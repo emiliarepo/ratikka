@@ -55,7 +55,7 @@ test('a train that waits between stops keeps its picture',()=>{
 })
 
 for(const stock of ['M100','M200','M300'] as const)test(`no part of an ${stock} covers a screen`,()=>{
-  const train=createMetroTrain({stock}),{centres,doors}=stockGeometry(stock),car=train.cars[1]
+  const train=createMetroTrain({stock}),{centres,doors}=stockGeometry(stock),car=train.sections[2].group
   train.group.updateMatrixWorld(true)
   for(const s of doors.slice(3,6))for(const side of [-1,1])for(const corner of screenCorners(stock,side,centres[1]-s)){
     // From a metre away on the side of the seats, straight at the corner.

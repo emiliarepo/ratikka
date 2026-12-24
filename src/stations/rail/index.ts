@@ -390,7 +390,7 @@ const looks:Partial<Record<string,Look>>={Huopalahti:huopalahti,Malmi:malmi,Vant
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
 function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMaterial,sky?:Sky){
-  const root=group('Rautatieasema'),station=new StationBatch(),structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
+  const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
   yield
@@ -437,7 +437,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
     yield
   }
-  barriers.push(...woodRoofs(wooden,station,panes,root))
+  woodRoofs(wooden,station,panes,root)
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
     stairwell(well,station,panes,underCanopy(well,[...i.canopy?[i.canopy]:[],...i.roofs??[]]),tiled[i.canopy?.name??'']))??[])
@@ -473,11 +473,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const hill=ilmala(data.islands,station,panes,paving,root)
   yield
   const west=coast(data.islands,station,root,panes)
-  barriers.push(west.blocked)
   // The K and T trains take nobody along yet, so the platforms where only they stop have no furniture. People still walk there.
-  if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)barriers.push(openLamps(i.canopy,
+  if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)openLamps(i.canopy,
     (x,z,y)=>{for(const sample of islands){const hit=sample(x,z,y);if(hit)return hit}return null},
-    (i.wells??[]).flatMap(({points})=>points.slice(1).flatMap((b,k)=>[0,.25,.5,.75,1].map(t=>lerp3(points[k],b,t)))),station))
+    (i.wells??[]).flatMap(({points})=>points.slice(1).flatMap((b,k)=>[0,.25,.5,.75,1].map(t=>lerp3(points[k],b,t)))),station)
   entranceSigns(data.islands,station,root)
   const windows=panes.i.length?paint({transparent:true,opacity:.28,depthWrite:false}):null
   if(windows)panes.add(root,windows,'Portaikkojen lasit')
@@ -521,7 +520,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     for(const sample of islands){
       const hit=sample(x,z,y)
       if(hit){
-        hit.blocked=barriers.some(blocks=>blocks(x,z))
+        hit.blocked=drawn.some(s=>s.meets(x,z,hit.y))||barriers.some(blocks=>blocks(x,z))
         if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
         // The hall walls are at street level below the Myyrmäki platforms.
         if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
@@ -546,8 +545,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
   if(fittings){
-    const {batch,details,blocked}=fittings
-    barriers.push(blocked)
+    const {batch,details}=fittings
+    drawn.push(batch.solid)
     batch.add(details,mat,'Kalusteet')
     batch.glow.add(details,lit,'Valaisimet')
     lamps.push(...batch.lamps)
@@ -593,6 +592,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){
+      if(drawn.some(s=>s.stops(from,x,z)))return false
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
       if(cabin!==undefined||!western.overTram(from,x,z))return cabin
       const deck=surface(x,z,from[1])
@@ -983,6 +983,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   if(!stream)for(const site of sites)show(site,0,Infinity)
   let lastX=NaN,lastZ=NaN,departures:Departures|undefined
+  // Where the tracks and bridges were last looked through, and whether any of them still has to be laid.
+  let seenX=NaN,seenZ=NaN,seenInside:boolean|undefined,unfinished=true
   function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
     if(!eye)return
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
@@ -1005,9 +1007,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
     if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
+    if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
+    seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.
     const end=performance.now()+STEP
-    const waits=(d:number)=>d>DRAWN&&!jumped&&performance.now()>end
+    const waits=(d:number)=>d>DRAWN&&!jumped&&performance.now()>end&&(unfinished=true)
     for(const section of sections){
       const d=Math.hypot(section.x-eye.x,section.z-eye.z)-section.radius
       if(d>1000&&section.mesh){
@@ -1029,7 +1033,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       mesh.visible=Math.hypot(center.x-eye.x,center.z-eye.z)<DRAWN+radius
     }
     // A journey that begins here has its tracks already. Anyone else who lands beside them waits.
-    if(!plan&&!layFor(jumped&&railNear(eye)?Infinity:PLAN))return
+    if(!plan&&!layFor(jumped&&railNear(eye)?Infinity:PLAN)){unfinished=true;return}
     updateEquipment(eye.x,eye.z)
     for(const row of parts.values()){
       const bounds=row.sphere??row.approx
@@ -1052,6 +1056,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         // Drawn from 185 m, so there is time to build it over several frames.
         const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint)
         while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
+        if(row.work)unfinished=true
       }else if(d>408)row.work=undefined
       const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
       if(row.bed)row.bed.visible=seen&&d<DRAWN

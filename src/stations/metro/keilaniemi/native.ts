@@ -681,8 +681,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   const bearing=Math.atan2(m.side[1],m.side[0])
   const departureScreens=[
-    {at:m.world([44.92,hall+2.18,4.36]),bearing,width:1.52,roof:hall+hallHeight},
-    {at:m.world([18.95,high+2.6,22.07]),bearing:bearing-m.sign*.42,width:1.54,roof:high+4.95},
+    {at:m.world([44.92,hall+2.18,4.36]),bearing,width:1.52},
+    {at:m.world([18.95,high+2.6,22.07]),bearing:bearing-m.sign*.42,width:1.54},
   ]
   signs.hanging(m.at(20,20),m.axis,high+.49,4.95,'platform',mainExit,4.49)
   for(const [s,y,d] of [[7,deck,.14],[7,deck,2.89],[39.35,hall,20.68],[39.35,hall,upper.centre]]){

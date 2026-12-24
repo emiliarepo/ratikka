@@ -54,7 +54,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     if(!station||outOfService(frame))return
     if(screens?.model!==model){
       screens?.dispose()
-      screens={model,run,boarded:stop??next-1,...trainScreens(model.geometry.stock,model.cars)}
+      screens={model,run,boarded:stop??next-1,...trainScreens(model.geometry.stock,model.sections)}
     }
     if(screens.run!==run)Object.assign(screens,{run,boarded:stop??next-1})
     screens.show(programme({s,next,stop,stops:route.stops,first:run.first,last:run.last,clock:journey.clock,boarded:screens.boarded}),
@@ -89,7 +89,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       for(const row of journey.frames(direction)){
         const route=journey.routeFor(direction,row.run)
         const track=row.path??route
-        const p=track.pose(row.s)
+        const p=row.path?row.path.pose(row.s):route.place(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
         const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
         if(!player&&span>SOON)continue

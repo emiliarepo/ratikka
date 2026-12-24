@@ -483,6 +483,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
+  game.signals=signals.priority
+  game.roadUsers=()=>life.roadUsers??[]
   life.shops={fronts,entrances:[...metro?.stations.flatMap(s=>s.entrances)??[],...halls.flatMap(hall=>hall.streetDoors??[])]}
   let pendingStreet:Promise<void>|undefined
   async function prepareStreet(){
@@ -599,7 +601,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    lens.lastFov=0
   }
   function title(){
     game.mode='menu'
@@ -639,7 +640,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     hold.end()
-    signals.reset()
+    signals.priority?.reset()
     calls.reset()
     winter.reset()
     scenes.reset()
@@ -685,7 +686,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
-    signals.reset()
+    signals.priority?.reset()
     calls.reset()
     winter.reset()
     scenes.reset()
@@ -753,7 +754,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }),
   ],mobileBoot)
   function updatePortals(){
-    for(const hall of halls)hall.update?.(game.clock)
+    for(const hall of halls)if(hall.group?.visible!==false)hall.update?.(game.clock)
     portals?.animateNearby(camera.position,game.clock)
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
@@ -887,8 +888,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
     }else life.guests=[]
     life.update(game,ctx,camera,forward)
-    fleet.drawRiders(ctx,camera.position)
-    signals.update(ctx,camera.position,game,life.roadUsers)
+    fleet.drawRiders(ctx,camera.position,mirror||reflective&&settings.ultra?undefined:forward)
+    signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
@@ -914,12 +915,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=settings.ultra?mirrorMoved?1:6:mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
-    if(tramView){
-      if(drawMirror)updatePortals()
-      else withEscalatorView(updatePortals)
-    }
     part('mirror and light')
-    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye,onTram)
+    stationsNear(p,()=>{
+      // Aboard a tram only the halls and parts that this picture shows need to
+      // move. They follow the clock, so the first picture of the rest is right too.
+      if(tramView){
+        if(drawMirror)updatePortals()
+        else withEscalatorView(updatePortals)
+      }
+      sky.reflect(camera,mirror,drawMirror,mirrorHide)
+    },metroEye,onTram)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
