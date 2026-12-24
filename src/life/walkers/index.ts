@@ -269,6 +269,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(halt)a.lag+=dt
       const p=halt?origin:sample(loop,s+speed*dt,sign)
       const round=aside?.(p,base.y,dx,dz)??p
+      // Nobody out of view is drawn, so they need no ground to stand on.
+      if(!inView(p,dist(focus,p))&&(round===p||!inView(round,dist(focus,round))))continue
       let groundPoint=ground.surface(round.x,round.z)
       // Keep to the path where a wall leaves no room beside it.
       if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
