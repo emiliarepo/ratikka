@@ -492,8 +492,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lamplight=mobileBoot?createLamplight(display,city,sky.u.haze):undefined
   if(lamplight)scene.add(lamplight.halos,lamplight.dots)
   if(optics.dots)scene.add(optics.dots)
-  const glass=mobileBoot?wetGlass(sky):undefined
-  if(glass)scene.add(glass.group)
+  const glass=wetGlass(sky)
+  scene.add(glass.group)
   const lighting=createLighting(city.ground,settings,optics.supported,()=>pointer.matches)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
@@ -559,8 +559,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
     fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
     bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
-  const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
-  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees]
+  const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
+  const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
@@ -1074,7 +1074,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front'}:null
     lamplight?.update(camera,ctx,lampmap)
-    glass?.update(ctx,camera)
+    glass.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
       stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
