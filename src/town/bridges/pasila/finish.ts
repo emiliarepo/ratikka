@@ -3,6 +3,7 @@ import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,attribute,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalView,positionLocal,positionViewDirection,select,smoothstep,step,
   texture,varying,vec2,vec3} from 'three/tsl'
 import {studyWeather,type DeckUniforms} from '../finish.js'
+import {fitting} from '../../../render/lamplight.js'
 import {dress,painted} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {paint,type Batch,type Vertex,type Ink} from '../../../render/mesh.js'
@@ -102,7 +103,7 @@ const pavingOf=({grains:{value:noise},rain,snow,skyMid}:DeckUniforms)=>Fn(()=>{
 
 export function deckMaterial(weather?:PavingWeather|null){
   const u=weather?.u??studyWeather()
-  const material=steady(dress(paint(),{colorNode:pavingOf(u)}))
+  const material=steady(dress(paint(),{colorNode:pavingOf(u)},fitting))
   if(!weather?.u)material.addEventListener('dispose',()=>u.grains.value.dispose())
   return material
 }

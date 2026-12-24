@@ -251,6 +251,26 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   }
 }
 
+/** How freely the eye sees a lamp past the houses, from 0 to 1. */
+export function sightline(city:LightCity|undefined){
+  let last:LightTile|undefined
+  function tileAt(x:number,z:number){
+    const within=({tile}:LightTile)=>x>=tile.x&&z>=tile.z&&x<tile.x+192&&z<tile.z+192
+    if(last&&within(last))return last
+    for(const row of city?.active.values()??[])if(within(row))return last=row
+  }
+  return (eye:T.Vector3,x:number,y:number,z:number)=>{
+    const far=Math.hypot(x-eye.x,z-eye.z),steps=Math.floor((far-3)/3)
+    let hidden=0
+    for(let i=1;i<=steps&&hidden<3;i++){
+      const t=i*3/far,u=eye.x+(x-eye.x)*t,w=eye.z+(z-eye.z)*t
+      const row=tileAt(u,w),roofs=row?.house?.userData.skyline
+      if(roofs&&roofs[Math.floor((w-row.tile.z)/4)*48+Math.floor((u-row.tile.x)/4)]>eye.y+(y-eye.y)*t)hidden++
+    }
+    return 1-hidden/3
+  }
+}
+
 /** Single lamps end this many metres from the eye. */
 const REACH=180
 const COUNT=160,POOL=1024,REST=20_000
@@ -315,23 +335,6 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       count++
     }
   }
-  /** How freely the eye sees a lamp past the houses, from 0 to 1. */
-  function open(x:number,y:number,z:number){
-    const eye=camera.position,far=Math.hypot(x-eye.x,z-eye.z),steps=Math.floor((far-3)/3)
-    let hidden=0
-    for(let i=1;i<=steps&&hidden<3;i++){
-      const t=i*3/far,u=eye.x+(x-eye.x)*t,w=eye.z+(z-eye.z)*t
-      const row=tileAt(u,w),roofs=row?.house?.userData.skyline
-      if(roofs&&roofs[Math.floor((w-row.tile.z)/4)*48+Math.floor((u-row.tile.x)/4)]>eye.y+(y-eye.y)*t)hidden++
-    }
-    return 1-hidden/3
-  }
-  let last:LightTile|undefined
-  function tileAt(x:number,z:number){
-    const within=({tile}:LightTile)=>x>=tile.x&&z>=tile.z&&x<tile.x+192&&z<tile.z+192
-    if(last&&within(last))return last
-    for(const row of city?.active.values()??[])if(within(row))return last=row
-  }
   /** Hand the lamps to the materials, before the city is drawn. */
   function light(ctx:LightTime&CinemaFrame){
     const {lamps}=display
@@ -342,8 +345,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
-    last=undefined
-    const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(u,y,w):0
+    const open=sightline(city)
+    const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)

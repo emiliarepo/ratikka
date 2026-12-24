@@ -11,7 +11,7 @@ import {underLamps} from '../../render/gpu/lamplight.js'
 import {soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {WEAR_METRES,wearTexture} from './wear.js'
-import {addLamplight} from '../../render/lamplight.js'
+import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
@@ -447,6 +447,7 @@ export function createGround(u:GroundUniforms){
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })
+    addStreaks(light,world,abs(flat.y))
   }
 
   // The coarse ground behind the tiles, down to where they have not loaded yet.
