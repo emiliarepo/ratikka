@@ -13,7 +13,9 @@ import {Cab} from '../web/travel/drive.js'
 import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
 import {spacingTo} from '../web/travel/separation.js'
 import {Session,isSessionSave} from '../web/travel/session.js'
-import {docking,doorsAlong,endUnit,lampsOf,mostUnits,realTrain,shiftAt,stockOf,unitLength,unitNumber,unitPlace,unitsAt,unitsThatFit} from '../web/vehicles/commuter/coupling.js'
+import {journeyCommand} from '../web/ui/journey-command.js'
+import {cabEnd} from '../web/vehicles/saloon/index.js'
+import {docking,doorsAlong,endUnit,lampsOf,mostUnits,realTrain,shiftAt,stockOf,unitLength,unitNumber,unitsOf,unitPlace,unitsAt,unitsThatFit} from '../web/vehicles/commuter/coupling.js'
 import {trains,trainStock} from '../web/vehicles/train-type.js'
 
 const at=(text:string)=>{const [h,m]=text.split(':').map(Number);return h*3600+m*60}
@@ -207,4 +209,112 @@ test('the player can board any unit, ride and drive it, and find it again',{skip
     session.move(1/60,{})
     assert.equal(session.unit,endUnit(run,-1))
   }
+})
+
+test('Drive always gives the leading cab, on every line both ways and after each turn',{skip:!full},t=>{
+  const {routes,table}=city(),session=new Session(routes,table)
+  const seen=new Set<string>()
+  let turned=0
+  /** The unit that the player drives has every other one behind it, and its cab is at the leading end. */
+  function leads(what:string){
+    const {train,route}=session
+    assert.ok(train instanceof Cab&&session.mode==='drive'&&session.view==='cab',what)
+    const way=train.direction,{car}=session,own=session.others.filter(o=>o.uid==='own')
+    assert.equal(own.length,unitsOf(train)-1,what)
+    for(const o of own)assert.ok((car.s-o.s)*way>40,what+': a unit stands before the windscreen')
+    const end=cabEnd(car),doors=session.interior.portals(route,{...car,doors:1,speed:0} as never)
+    const door=doors.reduce((a,b)=>b.z*end>a.z*end?b:a),{x,z}=door.point(0)
+    assert.ok((route.nearest(x,z,car.s-60,car.s+60).s-car.s)*way>15,what+': the cab is at the back of the unit')
+  }
+  /** Walk to the desk at each end of the unit where the player is. */
+  function desks(what:string){
+    const {interior}=session,front=session.unit===endUnit(session.train,1)
+    session.stand()
+    for(const end of [1,-1]){
+      session.rider={...session.rider!,x:0,z:end>0?interior.maxZ:interior.minZ,bearing:end>0?Math.PI:0}
+      assert.equal(session.interaction()==='take',front&&end===cabEnd(session.train),`${what}, desk ${end}`)
+    }
+  }
+  /** Where each unit stands, by its number. */
+  const places=()=>new Map([{s:session.car.s,number:session.number},...session.others.filter(o=>o.uid===session.controlled||o.uid==='own')]
+    .map(({s,number})=>[number,session.route.pose(s)]))
+  function stays(before:ReturnType<typeof places>,what:string){
+    const after=places()
+    assert.deepEqual([...after.keys()].sort(),[...before.keys()].sort(),what)
+    for(const [number,p] of before){
+      const q=after.get(number)!
+      assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<4,`${what}: unit ${number} jumps`)
+    }
+  }
+  for(const [key,days] of Object.entries(table.runs)){
+    const route=routes[key]
+    if(route.vehicle!=='sm5'||!route.serviceCount)continue
+    for(const flip of [false,true])for(const units of [2,3,4]){
+      const day=days.findIndex(runs=>runs.some(r=>(r.units??1)===units&&!!r.flip===flip))
+      if(day<0)continue
+      const run=days[day].find(r=>(r.units??1)===units&&!!r.flip===flip)!
+      // Past the first stop. Some routes have only two.
+      const index=1,time=day*86400+(run.arrive[1]+run.depart[0])/2
+      for(let unit=0;unit<units;unit++){
+        const what=`${key}, ${units} units${flip?', turned round':''}, from unit ${unit}`
+        const ride=()=>{
+          session.startOnFoot(time,{x:0,y:0,z:0,bearing:0,pitch:0})
+          const entry=session.traffic.find(e=>e.run===run)
+          assert.ok(entry,what)
+          session.follow(entry as never,'saloon',unit)
+          assert.equal(session.unit,unit,what)
+        }
+        ride()
+        desks(what)
+        ride()
+        assert.ok(session.takeOver(),what)
+        leads(what)
+        // R drives back along the line, and the driver changes ends.
+        const cab=session.train as Cab
+        cab.speed=0;cab.open=false;cab.doors=0
+        for(const way of [-1,1]){
+          assert.ok(cab.reverse())
+          session.move(1/60,{})
+          assert.equal(cab.direction,way)
+          leads(`${what}, way ${way}`)
+        }
+        // At the terminus R changes ends.
+        cab.s=route.last;cab.speed=0;cab.open=false;cab.doors=0
+        session.refresh()
+        const stood=places()
+        assert.ok(journeyCommand('reverse',session)?.cab)
+        session.move(1/60,{})
+        leads(what+', back from the terminus')
+        stays(stood,what)
+        // A rider stays on board while the train turns, and then takes over.
+        const {next}=run
+        if(next&&(next.units??1)===units&&!run.ends){
+          ride()
+          const gone=day*86400+run.arrive[route.stops.length-1]
+          session.clock=gone
+          session.move(1/60,{})
+          const rode=places()
+          session.clock=day*86400+next.start+1
+          session.move(1/60,{})
+          assert.equal(session.key,next.key,what)
+          stays(rode,what+' riding')
+          desks(what+' after the turn')
+          assert.ok(session.takeOver())
+          leads(what+' after the turn')
+          turned++
+        }
+        seen.add(key)
+      }
+      // The menu starts a drive too, and so does a saved one.
+      session.start({mode:'drive',key,index,time} as never)
+      if(unitsOf(session.train)>1)leads(key+' from the menu')
+      const saved=JSON.parse(JSON.stringify(session.save()))
+      session.start(saved)
+      if(unitsOf(session.train)>1)leads(key+' from a save')
+    }
+  }
+  t.diagnostic([...seen].sort().join(' ')+`; ${turned} turns`)
+  const lines=new Set([...seen].map(key=>routes[key].line))
+  for(const line of new Set(Object.keys(table.runs).filter(k=>table.runs[k].flat().some(r=>(r.units??1)>1)).map(k=>routes[k].line)))assert.ok(lines.has(line),line)
+  assert.ok(turned>0)
 })
