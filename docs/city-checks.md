@@ -19,7 +19,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 15 jobs | Ubuntu, no browser |
 | `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
-| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30. Not part of `all` | Ubuntu, no browser |
+| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` in Chromium | macOS, Metal |
 | `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for, in 20 parts | Ubuntu, SwiftShader |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
