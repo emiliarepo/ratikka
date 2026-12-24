@@ -13,7 +13,7 @@ type V3=Node<'vec3'>
  * the place in the world. Only near ground knows its `rcLand` and `rcOrigin`. */
 export type Known=Readonly<Record<string,unknown>>
 
-type Expr=
+export type Expr=
   |{kind:'number';text:string}
   |{kind:'name';name:string}
   |{kind:'unary';op:string;of:Expr}
@@ -22,7 +22,7 @@ type Expr=
   |{kind:'call';name:string;args:Expr[]}
   |{kind:'part';of:Expr;name:string}
   |{kind:'item';of:Expr;at:Expr}
-type Statement=
+export type Statement=
   |{kind:'block';body:Statement[]}
   |{kind:'declare';type:string;name:string;value:Expr}
   |{kind:'list';name:string;values:number[]}
