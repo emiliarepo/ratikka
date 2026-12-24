@@ -4,6 +4,7 @@ import {lighting} from './light.js'
 import {clocks} from './clock.js'
 import {portal} from './portal.js'
 import {hallBacking,railFrontage} from './hall-frontage.js'
+import {doors,lobbies,lobby,rooms} from './hall-plan.js'
 import {wings} from './wings.js'
 
 export const replacedIds=['b739621','b873275','b873276','b873277','b873278']
@@ -16,7 +17,7 @@ export function createAsema(openPublicHall=false){
   group.position.set(-200,0,-100)
   group.rotation.y=.052
   const g=atelier(group),clock=clocks(g,group)
-  const {wall,face,panel,block,ring,loft}=g
+  const {wall,face,panel,pierced,block,ring,loft}=g
   const {roof,gallery,platforms,west,east,hotel,hotelEntrance,windowBay}=wings(g)
 
   wall(-47.5,0)
@@ -29,16 +30,16 @@ export function createAsema(openPublicHall=false){
     face(seam,p(i,1.58),p(i,-37.34),[p(i,0)[0],p(i,0)[1]+.067,-37.34],
       [p(i,0)[0],p(i,0)[1]+.067,1.58])
   }
+  // The way from the entrance hall to the long hall, in the walls on both sides of the light shaft between them.
+  const arch=[(rooms.arch.u0+rooms.arch.u1)/2+47.5,(rooms.arch.u1-rooms.arch.u0)/2,4,9.6] as const
   if(openPublicHall){
+    // The hall inside stands in the station model. Only the shell round it belongs here.
     const l=-10.94,r=10.94,y=1.39,h=12.76,a=-1.62,b=-37.33
     const {left,right,back}=railFrontage.stair
     hallBacking(g,r,y,h,a,stone)
-    panel(0,r-l,y,h,b,stone)
-    face(stone,[l,y,b,.56],[l,y,a],[l,h,a],[l,h,b,.56])
-    face(stone,[r,y,a],[r,y,b,.56],[r,h,b,.56],[r,h,a])
+    pierced(l,r,y,h,b,stone,[arch])
     for(const [x0,x1,end] of [[l,left,a],[left,right,back],[right,r,a]] as const)
       face(stone,[x0,y,b,.58],[x1,y,b,.58],[x1,y,end,.82],[x0,y,end,.82])
-    face(stone,[l,h,-23.25],[r,h,-23.25],[r,h,b],[l,h,b])
   }else block(0,21.88,1.39,12.76,-1.62,-37.33,stone,true)
   for(const s of [-1,1])block(s*11.54,1.22,1.48,15.92,.17,-15,shade,true)
   wall(-47.5,-37.32,PI)
@@ -66,37 +67,57 @@ export function createAsema(openPublicHall=false){
   }
   wall(-47.5,-12.1)
   if(openPublicHall){
-    // The original solid backing block crosses the middle of the real
-    // hall. Split only its face at the room's measured side-wall envelope;
-    // keep both wing masses, the bottom and the entire rear skin. The independent vault
-    // remains the visible outer roof.
+    // The solid wings end at the side walls of the entrance hall. Its own vault is the roof between them.
     const sides:[number,number]=[-12.20,11.42]
     const a=110.22/2
     block((-a+sides[0])/2,sides[0]+a,1.35,15.59,-.78,-24.76,stone,true)
     block((a+sides[1])/2,a-sides[1],1.35,15.59,-.78,-24.76,stone,true)
-    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,15.59,-24.70,-24.76,stone,true)
-    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,4.12,-.78,-24.76,stone,true)
+    // Under the floor it begins behind the stairs to the Metro.
+    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,4.12,-3,-24.76,stone,true)
   }else block(0,110.22,1.35,15.59,-.78,-24.76,stone,true)
   for(const s of [-1,1]){
     gallery(s*32.85,28.76,7,15.85,3.55)
     gallery(s*51.41,7.86,2,15.86,3.55)
-    roof(s*32.81,45.8,0,16.3,15.91,5, s<0?0x879ba2:slate)
+    // Inside an open station this roof ends where the vault begins.
+    const trim=openPublicHall?.5:0
+    roof(s*(32.81+trim/2),45.8-trim,0,16.3,15.91,5, s<0?0x879ba2:slate)
   }
   wall(-104.02,-24.19,PI/2)
   gallery(0,23.33,6,15.78,3.54)
   wall(-106.53,-44.84,PI/2)
-  portal(g,clock)
-  block(0,17.1,1.46,21.74,-2.62,-25,stone,true)
+  if(openPublicHall){
+    // The west end of the long hall runs through to the doors on Asema-aukio.
+    const leaves=doors.filter(d=>d.id.startsWith('west')).map(d=>[d.at+44.84,d.half,d.floor,6.9] as const)
+    portal(g,clock,false,leaves)
+    pierced(-8.55,8.55,1.46,21.74,-2.62,stone,leaves)
+    block(8.45,.2,1.46,21.74,-2.62,-25,stone,true)
+    // The shopping passage leaves through the north wall.
+    const {u0,u1}=rooms.passage,from=-106.53-u0,to=-106.53-u1
+    block(-8.45,.2,1.46,21.74,-2.62,from,stone,true)
+    block(-8.45,.2,7.2,21.74,from,to,stone,true)
+    block(-8.45,.2,1.46,21.74,to,-25,stone,true)
+    block(0,17.1,18,21.74,-2.62,-25,stone,true)
+  }else{
+    portal(g,clock)
+    block(0,17.1,1.46,21.74,-2.62,-25,stone,true)
+  }
   roof(0,17.14,-.27,24.71,21.84,.87)
   wall(-93.96,-53.65,PI)
   for(let i=-1;i<=1;i++)windowBay(i*2.85,1.94,15.77,19.92,.04,i)
   block(0,14.67,20.87,21.03,.12,-.19,seam)
   wall(-47.5,-28)
-  roof(0,69,0,25.29,15.03,1.95)
-  block(41,17.91,1.41,15.02,-.08,-26.44,stone,true)
-  platforms()
-  west()
-  east()
+  if(openPublicHall){
+    // The vault of the entrance hall stands between two halves of this roof, up to the light shaft.
+    for(const s of [-1,1])roof(s*(34.5+10.94)/2,34.5-10.94,0,25.29,15.03,1.95)
+    roof(0,21.9,-9.74,15.55,15.03,1.95)
+    for(const [y,a,b] of [[1.41,-.08,-11.9],[1.41,-22.3,-26.44],[10.2,-11.9,-22.3]] as const)block(42.25,15.3,y,15.02,a,b,stone,true)
+  }else{
+    roof(0,69,0,25.29,15.03,1.95)
+    block(41,17.91,1.41,15.02,-.08,-26.44,stone,true)
+  }
+  platforms(openPublicHall?{arch,lobbies:lobbies.map(u=>[-47.5-u,lobby.half,4,7.6] as const),front:lobby.front}:undefined)
+  west(openPublicHall)
+  east(openPublicHall?doors.filter(d=>d.id.startsWith('east')).map(d=>[-45-d.at,d.half,d.floor,6.4] as const):undefined)
 
   // Historic administration ranges enclose the courtyard on three sides.
   const pink=0xe0b595

@@ -15,11 +15,13 @@ import {platformFittings} from '../web/stations/metro/admission/platform-fitting
 import {prepareSourceEastAccess} from '../web/stations/metro/admission/source-east-atlas.js'
 import {wholeMapNativeStreetRelease} from '../web/stations/metro/admission/whole-map-native-roster.js'
 import {stationList} from '../web/stations/list.js'
+import {createRata} from '../web/stations/rail/index.js'
 import type {StationHall,StationRoom} from '../web/stations/room.js'
 import {createStations} from '../web/stations/parts/platforms/index.js'
 import {fitEastTile} from '../web/stations/metro/admission/masks.js'
 import {joinStreets} from '../web/stations/room.js'
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
+import {doorWalls,stationModels,streetDoors} from '../web/stations/parts/access/door-walls.js'
 import {crossedStreetPortal,StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {archivedFiles,westernTracks} from '../web/scene/west-extension.js'
 import {prepareEast} from '../web/scene/east-extension.js'
@@ -33,7 +35,7 @@ const revision='2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb
 
 /** Every station of a staged regional city with its floors and walls, put together in the order of scene/stage.ts.
  * `stage` holds release.json beside city/. The pages stay blank, since nothing is drawn. */
-export async function wholeMetro(stage:string){
+export async function wholeMetro(stage:string,quality:'light'|'high'='light'){
   const bytes=(name:string)=>readFileSync(join(stage,name==='release.json'?'':'city',name))
   const buffer=async(name:string)=>Uint8Array.from(bytes(name)).buffer
   const read=(name:string):unknown=>JSON.parse((name.endsWith('.rc')?gunzipSync(bytes(name)):bytes(name)).toString())
@@ -42,7 +44,7 @@ export async function wholeMetro(stage:string){
   Object.defineProperty(globalThis,'document',{configurable:true,value:withStationCanvas(()=>document)})
   const {regional:terrain}=await cityFiles(release,appSource,buffer)
   if(!terrain)throw Error('Not a regional city: '+stage)
-  const files=await archivedFiles(terrain.checked),paths=read('paths.rc'),scene=new Scene(),quality='light'
+  const files=await archivedFiles(terrain.checked),paths=read('paths.rc'),scene=new Scene()
   if(!record(paths)||!record(paths.routes))throw Error('Invalid paths')
   const bridged=paths as unknown as {bridges:Parameters<typeof fitBridges>[0];routes:Parameters<typeof fitBridges>[1]}
   bridged.bridges=fitBridges(bridged.bridges,bridged.routes)
@@ -75,6 +77,8 @@ export async function wholeMetro(stage:string){
     tiles.set(key,tile)
     return tile
   }
+  // The stairs of exit J start on the floor of the railway hall.
+  ground.rata=createRata(paths,true)??undefined
   const landmarks=new Group(),bridges=new Group()
   scene.add(landmarks,bridges,...portals.components.map(d=>d.group),...halls.flatMap(h=>h.group??[]))
   landmarks.add(atlas.group)
@@ -95,6 +99,11 @@ export async function wholeMetro(stage:string){
   const westRooms:StationRoom[]=[],reader={read:async(key:string)=>load(key)}
   for(const {open} of modules)if(open)
     westRooms.push(await open({stations:metro.stations,quality,ground,reader,suppressed:new Set()}))
+  for(const room of westRooms)scene.add(room.group)
+  const thresholds=streetDoors(portals,westRooms,sourceEast.gates)
+  const models=stationModels({portals,halls,westRooms,scenery,groups:[atlas.group,branch.group]})
+  const pavement=ground.passageContact
+  doorWalls(ground,thresholds,models)
   const {mappedWalks,openings}=stationRooms(metro.stations,portals,halls,sourceEast.room)
   for(const [id,walk] of branch.walks)mappedWalks.set(id,walk)
   for(const room of westRooms){
@@ -133,5 +142,5 @@ export async function wholeMetro(stage:string){
     const j=journey()
     return {j,start:getOff(j,service,station,direction,line)}
   }
-  return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,ground,streets,read,journey,doorsAt,arrive}
+  return {release,metro,service,portals,sourceEast,westRooms,thresholds,models,pavement,mappedWalks,ground,streets,read,journey,doorsAt,arrive}
 }

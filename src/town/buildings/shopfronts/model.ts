@@ -71,6 +71,18 @@ export function frontsOf(records:unknown,building:Building){
   return visibleStreetRows((record(records)?records[building.id]:undefined)||(record(building.sompa)?building.sompa.fronts:undefined),building)
 }
 
+/** Where a street sign hangs on its wall: its middle, its size, and how far its face stands out.
+ * Courses and pilasters stand out up to 11 cm, so the sign is a deeper box in front of them. */
+export function streetSign(row:StreetRow){
+  const {wall:[x,z,u,v],shops,street}=row
+  if(!street)return
+  const {right,fi,sv,y}=street,length=Math.hypot(u-x,v-z)
+  const width=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
+  const middle=right?length-width/2-.24:width/2+.24
+  const shop=shops.some(s=>Math.abs(s.x-middle)<(s.width+width)/2)
+  return {x:middle,y:y+(shop?3.82:3.18),width,height:.55,out:.13}
+}
+
 function panel(value:unknown):value is DisplayPanel {
   return list(value)&&value.length===7&&value.slice(0,6).every(finite)&&typeof value[6]==='boolean'
 }

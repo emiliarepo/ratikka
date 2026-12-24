@@ -29,7 +29,8 @@ VISIT = """async ([id,each])=>{
   for(let i=0;i<200&&!papers;i++){
     w.render(s.display,0,false)
     // The nearest sheet, for a neighbour can be built already.
-    s.scene.traverse(o=>{if(o.name==='adverts'){
+    // A poster at a tram stop has the same name, but no parts.
+    s.scene.traverse(o=>{if(o.name==='adverts'&&o.children.length){
       const box=o.children[0].geometry;box.computeBoundingSphere()
       const c=box.boundingSphere.center.clone().applyMatrix4(o.matrixWorld)
       if(Math.hypot(c.x-mid[0],c.z-mid[2])<160)papers=o.children[0]
