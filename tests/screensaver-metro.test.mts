@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createCuts,daylight,metroRides} from '../web/screensaver/ride/metro.js'
+import {createCuts,daylight,dull,metroRides} from '../web/screensaver/ride/metro.js'
 
 test('the Metro runs in the open on its viaduct, but not under a road',()=>{
   const line={surface:[1000,3000] as [number,number],underpass:[2000,2050] as [number,number]}
   assert.deepEqual([500,1500,2020,2500,3500].map(s=>daylight(line,s)),[false,true,false,true,false])
   assert.equal(daylight({},10),false)
+})
+
+test('the film leaves out waits and the dark, but not the platform coming closer',()=>{
+  const at=(s:number,speed:number,light=false)=>dull({s,speed,stop:1000,daylight:light})
+  assert.deepEqual([at(500,18),at(850,18),at(1000,0),at(1010,4),at(500,18,true)],[true,false,true,false,false])
 })
 
 test('every stop is seen from its platform, and no shot is a flash',()=>{

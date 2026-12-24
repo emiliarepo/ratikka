@@ -3,7 +3,6 @@ import type {MetroStart} from '../../travel/metro/journey.js'
 import type {MetroView} from '../../scene/lens.js'
 import type {MetroClient} from '../../scene/metro-client.js'
 import type {Stage} from '../../scene/stage.js'
-import {LONGEST} from './sights.js'
 import type {Candidate,Random} from './cast.js'
 
 export interface MetroRide extends Candidate {metro:MetroStart}
@@ -27,7 +26,7 @@ export function metroRides({corridors,forLine}:Pick<MetroService,'corridors'|'fo
     if(forLine(line)!==pair||depart-time>900||run.last-index<1)continue
     let sky=0
     for(let d=0;d<1800;d+=100)if(daylight(route.direction,route.stops[index].s+d))sky+=1/18
-    out.push({id:['metro',line,direction,index].join(' '),line,vehicle:'metro',start:0,seconds:Math.min(LONGEST,(run.last-index)*80),
+    out.push({id:['metro',line,direction,index].join(' '),line,vehicle:'metro',start:0,seconds:Math.min(80,(run.last-index)*40),
       beauty:.55+.35*sky,place:route.stations[index].fi,metro:{mode:'ride',index,direction,line,time}})
   }
   return out
@@ -38,13 +37,17 @@ export interface Position {s:number;speed:number
   stop:number;daylight:boolean}
 /** The platform camera sees the train from here to there, in metres from the stop. */
 const PLATFORM=[-42,36] as const
+/** Metres before the next stop where the film goes on after a tunnel. */
+const LIGHTS=-190
+/** What the film leaves out at a cut: the wait at a platform, and the dark of a tunnel. */
+export const dull=({s,speed,stop,daylight}:Position)=>speed<.1||!daylight&&!(s-stop>LIGHTS&&s-stop<30)
 /** Cuts between the train's own cameras: each stop is seen from its platform, and the way there from inside. */
 export function createCuts(random:Random){
-  let view:MetroView='exterior',age=0,length=10,filmed:number|undefined
+  let view:MetroView='exterior',age=0,length=10,stood=0,filmed:number|undefined
   const go=(to:MetroView)=>{
     view=to
-    age=0
-    length=(to==='cab'?8:9)+random()*4
+    age=stood=0
+    length=(to==='cab'?7:6)+random()*3
     return to
   }
   return {
@@ -53,10 +56,11 @@ export function createCuts(random:Random){
     /** The camera to cut to now, if any. */
     next({s,speed,stop,daylight}:Position,dt:number):MetroView|undefined{
       age+=dt
+      stood=speed<.1?stood+dt:0
       const at=s-stop
       if(view==='exterior'){
         filmed??=stop
-        if(at>PLATFORM[1]||at<PLATFORM[0]||age>15&&speed<.1)return go(daylight||speed<.1?'saloon':'cab')
+        if(at>PLATFORM[1]||at<PLATFORM[0]||stood>5)return go('saloon')
         return
       }
       if(at>PLATFORM[0]&&at<2&&filmed!==stop&&age>2.5){
@@ -72,6 +76,24 @@ export function createCuts(random:Random){
 /** Films a Metro train from its own cameras. Work of `client.film` changes the city, so wait for it before anything else. */
 export async function createMetroFilm(client:Pick<MetroClient,'film'>,display:Stage['display'],ride:MetroRide,random:Random){
   const world=await client.film(ride.metro),{journey}=world,cuts=createCuts(random)
+  // Down the saloon with its passengers, and not at the door of the cab.
+  if(journey.rider)Object.assign(journey.rider,{bearing:Math.PI,pitch:-.06})
+  const position=():Position|undefined=>{
+    const f=journey.train
+    if(!f)return
+    const stop=journey.route.stops.reduce((best,{s})=>Math.abs(s-f.s)<Math.abs(best-f.s)?s:best,Infinity)
+    return {s:f.s,speed:f.speed,stop,daylight:daylight(journey.route.direction,f.s)}
+  }
+  /** Go on until the train is somewhere to look at. */
+  const skip=(until:(p:Position)=>boolean)=>{
+    for(let n=0;n<600;n++){
+      const p=position()
+      if(!p||until(p))return
+      world.advance(.25,{})
+    }
+  }
+  // The doors close, and it leaves.
+  for(let n=0;n<16;n++)world.advance(.25,{})
   world.choose('exterior')
   return {
     get shot(){return {kind:cuts.view,age:cuts.age}},
@@ -91,9 +113,12 @@ export async function createMetroFilm(client:Pick<MetroClient,'film'>,display:St
       if(seconds)world.advance(seconds,{})
       const f=journey.train
       if(f&&seconds){
-        const stop=journey.route.stops.reduce((best,{s})=>Math.abs(s-f.s)<Math.abs(best-f.s)?s:best,Infinity)
-        const to=cuts.next({s:f.s,speed:f.speed,stop,daylight:daylight(journey.route.direction,f.s)},seconds)
-        if(to)world.choose(to)
+        const at=position(),to=at&&cuts.next(at,seconds)
+        if(to){
+          if(to==='saloon'&&at.speed<.1)skip(({speed})=>speed>.5)
+          else if(to==='cab')skip(p=>!dull(p))
+          world.choose(to)
+        }
       }
       return world.render(display,seconds,!seconds)
     },
