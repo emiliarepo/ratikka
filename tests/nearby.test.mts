@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {nearbyStations,updateVisibleOnly} from '../web/scene/nearby.js'
+import {freezeStaticSubtree,nearbyStations,updateVisibleOnly} from '../web/scene/nearby.js'
 import {joinCasters} from '../web/render/shadows.js'
 import {createLiftCar} from '../web/stations/parts/access/lift-car.js'
 import {StreetPortals,type StreetPortal} from '../web/stations/parts/access/street-portal.js'
@@ -284,12 +284,11 @@ test('loading and evicting tiles, lazy landmark models, and dynamic rail lifts s
     const tile=new T.Group(),mesh=new T.Mesh(new T.BoxGeometry())
     mesh.position.set(x,2,z)
     tile.add(mesh)
-    tile.updateMatrixWorld(true)
-    tile.traverse(o=>{o.matrixAutoUpdate=false})
     return {tile,mesh}
   }
   const tile1=makeTile(100,200)
   buildings.add(tile1.tile)
+  freezeStaticSubtree(tile1.tile)
   scene.updateMatrixWorld()
   assert.equal(tile1.mesh.matrixWorld.elements[12],100)
 
@@ -297,8 +296,10 @@ test('loading and evicting tiles, lazy landmark models, and dynamic rail lifts s
   tile1.tile.removeFromParent()
   const tile2=makeTile(-300,450)
   buildings.add(tile2.tile)
+  freezeStaticSubtree(tile2.tile)
   const landmark=makeTile(773,151)
   localWrapper.add(landmark.tile)
+  freezeStaticSubtree(landmark.tile)
   lift.traverse(o=>{o.matrixAutoUpdate=false})
   // Simulate airportLifts un-freezing its lift group after initial freeze.
   lift.traverse(o=>{o.matrixAutoUpdate=true})
@@ -308,6 +309,51 @@ test('loading and evicting tiles, lazy landmark models, and dynamic rail lifts s
   assert.deepEqual([...tile2.mesh.matrixWorld.elements],stockWorld(scene,tile2.mesh))
   assert.deepEqual([...landmark.mesh.matrixWorld.elements],stockWorld(scene,landmark.mesh))
   assert.equal(cab.matrixWorld.elements[13],7.5,'dynamic lift inside rata updates after un-freezing')
+})
+
+test('frozen static subtrees skip child recursion until forced or moved by an ancestor',()=>{
+  const scene=new T.Scene(),layer=new T.Group(),tile=new T.Group(),child=new T.Mesh(new T.BoxGeometry())
+  layer.matrixAutoUpdate=false
+  child.position.set(5,0,0)
+  tile.add(child)
+  layer.add(tile)
+  scene.matrixAutoUpdate=false
+  updateVisibleOnly(scene)
+  scene.add(layer)
+  freezeStaticSubtree(tile)
+
+  let childVisits=0
+  const baseUpdate=T.Object3D.prototype.updateMatrixWorld
+  child.updateMatrixWorld=function(force?:boolean){
+    childVisits++
+    return baseUpdate.call(this,force)
+  }
+
+  scene.updateMatrixWorld()
+  scene.updateMatrixWorld()
+  assert.equal(childVisits,0,'steady frames skip descending into a frozen static subtree')
+
+  // Moving an ancestor or forcing an update propagates through the frozen subtree.
+  layer.position.set(12,0,0)
+  layer.updateMatrix()
+  scene.updateMatrixWorld()
+  assert.equal(childVisits,1,'moving an ancestor descends into the frozen subtree')
+  assert.equal(child.matrixWorld.elements[12],17)
+
+  // Hidden while ancestor moves -> catches up when shown again.
+  tile.visible=false
+  layer.position.set(20,0,0)
+  layer.updateMatrix()
+  scene.updateMatrixWorld()
+  assert.equal(childVisits,1,'hidden frozen subtree waits until shown')
+  tile.visible=true
+  scene.updateMatrixWorld()
+  assert.equal(childVisits,2,'shown frozen subtree catches up with moved ancestor')
+  assert.equal(child.matrixWorld.elements[12],25)
+
+  // Forced update also descends.
+  scene.updateMatrixWorld(true)
+  assert.equal(childVisits,3,'forced updateMatrixWorld(true) still visits frozen subtree')
 })
 
 test('paused film camera and sun still update world matrices while city tiles stand still',()=>{
