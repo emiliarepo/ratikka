@@ -75,12 +75,12 @@ export function wayIn(entry:Entry,out:boolean,wide:(half:number)=>number):Spot[]
     return [{u:-94.2,v:-57+wide(.8)},{u,v:-57+wide(.8)},{u,v}]
   }
   const stair=-44.6+(out?.75:-.75)+wide(.5),u=-47.5+(out?1.6:-1.6)+wide(1.2)
-  return [{u:stair,v:STAIRS.end},{u:stair,v:STAIRS.head-1.6},{u,v:-15},{u,v:-44.4+wide(.8)}]
+  return [{u:stair,v:STAIRS.end},{u:stair,v:STAIRS.head-1.6},{u,v:-15},{u,v:-46.4+wide(1.5)}]
 }
 /** On through the glass doors to the head of the platforms. */
 export function wayThrough(from:Spot,gate:number,out:boolean,wide:(half:number)=>number):Spot[]{
-  const door=doorOf(gate,out,wide),v=Math.abs(from.v+48.5)<1.8?from.v:-46.6+wide(1.4)
-  return [{u:from.u,v},{u:door,v},{u:door,v:lobby.front-2}]
+  const door=doorOf(gate,out,wide)
+  return [{u:door,v:from.v},{u:door,v:lobby.front-2}]
 }
 
 /**

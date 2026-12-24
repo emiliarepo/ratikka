@@ -219,6 +219,14 @@ the southeast end by about 0.9 m. The posts, glazing, seating, lights
 and signs follow the platform photos above. Their spacing and heights
 are estimates. The compiled outline measures 90.94 by 6.29 m.
 
+### Halls of Helsinki Central
+
+Looked at on 24 December 2026 for the plan in `src/town/landmarks/asema/hall-plan.ts`. Nothing of them is stored in the game.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) gives the street doors n315279614 and n315279616, the lobbies and the stairs to the Metro.
+The [list of advertising places](https://paarautatieasema.fi/info/mainonta) and [accessibility page](https://paarautatieasema.fi/info/esteettomyys) are the station owner's, all rights reserved.
+[Commons photographs of the interior](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) are CC BY-SA 4.0 and 3.0, CC BY and CC0.
+See [what is known and what is invented](commuter-rail.md#central-halls).
+
 ### Ring Rail station diagrams
 
 See the [dated HSL inventory and layout audit](ring-stations.md) for all
