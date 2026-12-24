@@ -19,7 +19,7 @@ test('a clean trip scores 100 and ends when the last doors open',()=>{
   assert.equal(shift.done,false)
   shift.observe(1,1190,car({stop:2,doorsOpen:true}))
   assert.equal(shift.done,true)
-  assert.deepEqual(shift.result(),{score:100,onTime:[3,3],doors:[3,3],smooth:100,speed:100,excused:0})
+  assert.deepEqual(shift.result(),{score:100,onTime:[3,3],doors:[3,3],smooth:100,speed:100,excused:0,signals:0})
 })
 
 test('time lost to traffic is forgiven, time lost by the driver is not',()=>{
@@ -118,8 +118,21 @@ test('the driver reads one short line',()=>{
 })
 
 test('passengers comment on what went worst',()=>{
-  const fine={score:80,onTime:[9,10],doors:[10,10],smooth:90,speed:100,excused:0} as const
+  const fine={score:80,onTime:[9,10],doors:[10,10],smooth:90,speed:100,excused:0,signals:0} as const
   assert.match(passengerRemark({...fine,doors:[3,10]},0)[1],/stop go by/)
   assert.match(passengerRemark({...fine,smooth:20},0)[1],/cinnamon bun/)
   assert.match(passengerRemark({...fine,score:100},0)[1],/Nothing to report/)
+})
+
+test('each signal passed at stop costs ten points',()=>{
+  const drive=(signals:number)=>{
+    const shift=new DriverShift([leg('a',1000)])
+    shift.observe(1,970,car({signals:3}))
+    serve(shift,0,980,1004)
+    shift.observe(1,1050,running({signals:3+signals}))
+    serve(shift,1,1090,1112)
+    shift.observe(1,1190,car({stop:2,doorsOpen:true}))
+    return shift.result()
+  }
+  assert.deepEqual([drive(0),drive(2)].map(r=>[r.score,r.signals]),[[100,0],[80,2]])
 })
