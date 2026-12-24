@@ -57,7 +57,7 @@ The client plans openings from the visible wall triangles in `src/town/buildings
 - `solid/gateways.ts` finds passages through a house from its shell alone: a flat low ceiling with walls along it and open ends. Those walls get no windows, and `facade.ts` lights them from the ends by day and by lamps at night. Recesses, canopies and high ceilings are left alone.
 - `residential/entrances.ts` adds steps, stone surrounds, canopies, lamps, gateway frames and iron gates close by, and nothing on phones. One end of a passage gets a gate, the one whose ground looks most like a street.
 - A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Deeper burial stays as it is and needs a look.
-- Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step.
+- Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step. A shop leaves out any opening that a station cuts in its wall, such as a Metro door (`visibleStreetRows`).
 
 Packed heights cannot reveal a buried garage, a planted roof or an outside stair. Counts from the audits describe generated openings, never real windows. Distant buildings have no ground heights, so a sill can change as you approach.
 
