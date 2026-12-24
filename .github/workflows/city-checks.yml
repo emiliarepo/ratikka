@@ -106,9 +106,36 @@ jobs:
           read -ra args <<< "$CHECK"
           node "qa/metro_${args[0]}.mjs" "$STAGE" "${args[@]:1}"
 
+  ways:
+    name: Metro ways
+    if: inputs.suite == 'doors'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+      - name: Find the ways without a browser
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          STATIONS: ${{ inputs.stations }}
+        run: node qa/metro_entrances.mjs "$STAGE" --routes --station "${STATIONS// /,}" --out .local/ci/ways.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        with:
+          name: metro-ways
+          path: .local/ci/ways.json
+          include-hidden-files: true
+          retention-days: 1
+
   doors:
     name: Metro doors ${{ matrix.part }}
-    if: inputs.suite == 'doors'
+    # The ways are found once. Every part takes its own walks from the same list,
+    # also when a door without a way fails that job.
+    needs: ways
+    if: ${{ !cancelled() && inputs.suite == 'doors' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -124,13 +151,11 @@ jobs:
         id: city
         with:
           browsers: chromium
-      - name: Find the ways without a browser
-        env:
-          STAGE: ${{ steps.city.outputs.stage }}
-          STATIONS: ${{ inputs.stations }}
-        run: node qa/metro_entrances.mjs "$STAGE" --routes --station "${STATIONS// /,}" --out .local/ci/ways.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: metro-ways
+          path: .local/ci
       - name: Walk them in the game
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         env:
           STAGE: ${{ steps.city.outputs.stage }}
           PART: ${{ matrix.part }}/20

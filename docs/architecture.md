@@ -75,7 +75,8 @@ F2 suspends travel and unlocks the camera. Enter projected easting, northing and
 - Edit TypeScript only. `src/` builds the browser modules into `web/`. The tests and Node tools compile beside their sources. `qa/page/` and `media/film/` hold code that runs inside a page, compiled with settings of its own. A missing `.mjs` file means you have not run `npm run build`.
 - Write relative imports with the browser's `.js` extension.
 - Node 20 is the oldest version the tools support, which is why they are compiled instead of run directly.
-- The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them.
+- The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them. It refreshes `web/` too, so do not run it while a browser reads that folder.
+- The compiler remembers unchanged files in `.cache/tsc`. The build forgets them when an output is missing. After an edit by hand in `web/`, delete `.cache/tsc`.
 - Treat downloaded files and saved games as `unknown` and check them once where they come in. Avoid casts that skip a check, silenced diagnostics and `any`.
 
 What the main readers promise:

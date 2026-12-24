@@ -22,6 +22,8 @@ from scipy.ndimage import minimum_filter1d
 
 OUT = ROOT/'.local'/'trailer-score'
 TARGET = -14.
+BREATHS = 7, 39  # Bars that open after half a beat of nothing.
+OUTRO = RATE  # Samples of the last fade.
 CEILING = 10**(-1.6/20)  # Room for the AAC preview under the -1 dBTP limit.
 LEVEL = dict(drums=.84, bass=1.5, harmony=1.25, lead=1.25, effects=1.6)
 ROOM = dict(drums=(.9, 1.), bass=(.6, 0.), harmony=(2.4, .9), lead=(2., 1.), effects=(2.6, 1.))
@@ -105,14 +107,14 @@ def perform(name):
         x = x*shade+(1-shade)*sections(x, 1, 1500 if name == 'drums' else 1100)
     x = x*(LEVEL[name]*10**(ramp(RIDE[name])/20))[:, None]
     # A breath before each drop, and silence by the last frame.
-    for bar in (7, 39):
+    for bar in BREATHS:
         stop = place(bar)
         cut = stop-BEAT//2
         x[cut-240:cut] *= np.linspace(1, 0, 240)[:, None]
         # Reopen just before the bar so a player who leans ahead keeps the start of the note.
         x[cut:stop-240] = 0
         x[stop-240:stop] *= np.linspace(0, 1, 240)[:, None]
-    x[-RATE:] *= np.cos(np.linspace(0, np.pi/2, RATE))[:, None]**2
+    x[-OUTRO:] *= np.cos(np.linspace(0, np.pi/2, OUTRO))[:, None]**2
     x[:48] *= np.linspace(0, 1, 48)[:, None]
     np.save(OUT/f'{name}.npy', x.astype('f4'))
     return name, round(time.time()-start, 1)

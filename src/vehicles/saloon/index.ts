@@ -201,7 +201,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
   }
   function enter({d,out,along}:Entrance<D>,p:Partial<Rider>){
     const [lo,hi]=opening(d)
-    return out<entry.reach&&Math.abs(along)<d.width/2-.17?
+    return out<entry.reach&&Math.abs(along)<d.width/2?
       aisle(clamp(d.z+along,lo,hi),p.bearing===undefined?-d.side*Math.PI/2:p.bearing+d.yaw,p.pitch,d.side*entry.through):
       aisle((lo+hi)/2,-d.side*Math.PI/2,entry.pitch,d.side*entry.aside)
   }
@@ -212,7 +212,8 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
   /** Whether a pedestrian moving at this velocity is stepping in through the door. */
   function walkingIn({d,out,along}:Entrance,v:Horizontal){
     const outward=(v.x*Math.cos(d.yaw)-v.z*Math.sin(d.yaw))*d.side
-    return walkingThroughDoor(out-entry.reach+1.6,along,d.width/2,outward)
+    // People at the door push a walker aside. Whoever still stands in the opening slips past its edge.
+    return walkingThroughDoor(out-entry.reach+1.6,along,d.width/2+.17,outward)
   }
   function landing(route:Route,t:Train,ground:PlatformGround,z:number){
     if(!openAtRest(t))return null

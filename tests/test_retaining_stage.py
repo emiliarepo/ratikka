@@ -365,3 +365,13 @@ def test_only_ground_that_stops_people_is_lost():
     cliff[:, 97:] = 16.
     assert not ways.lost(0, 0, flat, flat, [wall]) and len(ways.level(0, 0, flat, wall)) == 1
     assert ways.lost(0, 0, bank, bank, [wall]) and not ways.lost(0, 0, cliff, cliff, [wall])
+
+
+def test_every_field_of_the_ways_can_be_compared(ways, tmp_path):
+    """A set or a dict in here has no fixed order, so nothing could tell whether the map beside a wall changed."""
+    ways(('w1', dict(highway='steps'), [(90, 50), (112, 50)]), ('w2', dict(highway='footway'), [(90, 70), (112, 70)]),
+         ('w3', dict(highway='footway', tunnel='yes'), [(105, 60), (60, 60)]), ('w4', dict(barrier='fence'), [(100, 0), (100, 90)]))
+    found = rw.Ways.mapped(tmp_path/'features.jsonl').entered([dict(way='w3-mouth-0')])
+    assert found.stairs.tolist() == [True, False] and len(found.mouths) == len(found.tunnels) == 1
+    assert all(len(getattr(found, name)) == len(getattr(found, tree)) for tree, names in found.EACH.items() for name in names)
+    assert {type(value) for value in vars(found).values()} <= {list, np.ndarray, np.float64, sh.STRtree}

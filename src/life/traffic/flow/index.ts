@@ -14,6 +14,7 @@ export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
   speed:number;braking:boolean;d:number
   bend:number       // how far a tractor turns from its trailer
+  signal:-1|0|1     // the indicator: left, none or right
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
 /** The other side of a tram street: it takes the lanes that cars can cross over by. */
@@ -66,6 +67,7 @@ export class Flow{
   private merge=new Uint8Array(0)
   private level=new Uint8Array(0)
   private smooth=new Uint8Array(0)
+  private veer=new Uint8Array(0)     // turns that drivers signal: 1 to the right, 2 to the left
   private clash:number[][]=[]        // turns that cannot be driven at the same time
   private past:number[][]=[]         // and where each of those has cleared this one
   private first:number[][]=[]        // and where this one first comes near them
@@ -166,7 +168,7 @@ export class Flow{
     const early=new Float32Array(n);early.set(this.early);this.early=early
     this.halt=grow(this.halt);this.asked=grow(this.asked);this.stood=grow(this.stood);this.until=grow(this.until)
     const stand=new Float64Array(n);stand.set(this.stand);this.stand=stand
-    this.kind=bytes(this.kind);this.merge=bytes(this.merge);this.level=bytes(this.level);this.smooth=bytes(this.smooth)
+    this.kind=bytes(this.kind);this.merge=bytes(this.merge);this.level=bytes(this.level);this.smooth=bytes(this.smooth);this.veer=bytes(this.veer)
     this.owner=grow(this.owner);this.source=grow(this.source);this.goal=grow(this.goal);this.tail=grow(this.tail)
     this.head=grow(this.head);this.left=grow(this.left);this.users=grow(this.users)
     for(let i=n-1;i>=old;i--)this.unused.push(i)
@@ -304,6 +306,9 @@ export class Flow{
     this.turns[a].push(t);this.entries[b].push(t)
     // Straight on beats a turn, and a main road beats a side street.
     this.smooth[t]=gentle?1:0
+    // Nobody signals where the road only bends, or on the way into a roundabout.
+    const n0=this.owner[t]
+    this.veer[t]=Math.abs(angle)<.5||net.flags[f]&RING||net.at[n0+1]-net.at[n0]<3?0:angle>0?1:2
     this.level[t]=net.rank[e]*4+(net.flags[e]&RING?30:0)+(gentle?2:0)
     const others:number[]=[]
     for(let i=net.at[this.owner[t]];i<net.at[this.owner[t]+1];i++)for(const link of this.active.get(net.meet[i])?.links??[])
@@ -1267,6 +1272,8 @@ export class Flow{
       row.id=this.id[i];row.kind=type==='bus'?'bus':'car';row.type=type
       row.x=px;row.y=(joined?.y??(fy+q[1])/2)+(off?off[1]*late:0);row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
       row.bend=joined?.bend??0
+      const t=this.kind[k]===TURN?k:l.length[k]-s<30?this.goalOf(i):-1
+      row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

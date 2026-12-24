@@ -63,3 +63,20 @@ test('nothing of a train on its way is left behind',{skip:!geometryDir},t=>{
   assert.equal(layer.children.length,0)
   assert.equal(fleet.cars.size,0)
 })
+
+test('trains under a station hall come in steps, and are there on the platform',{skip:!geometryDir},t=>{
+  const {service}=geometry([]),j=new MetroJourney(service,[])
+  const fleet=metroFleet(j,new Group(),'light',2,0)
+  t.after(()=>fleet.dispose())
+  j.clock=43200
+  const route=service.routes[0],end=route.direction.bore![1],row=j.frames(0).find(f=>f.s>310&&f.s<end-310)!
+  const {x,y,z}=route.pose(row.s),there=()=>[...fleet.cars.values()].some(car=>car.frame.run===row.run)
+  fleet.updateCars(new Vector3(x+30,y+14,z))
+  assert.equal(there(),false,'not all at once')
+  for(let i=0;i<400&&!there();i++)fleet.updateCars(new Vector3(x+30,y+14,z))
+  assert.ok(there(),'ready while the way down is still long')
+  const other=metroFleet(j,new Group(),'light',2,0)
+  t.after(()=>other.dispose())
+  other.updateCars(new Vector3(x+30,y+3,z))
+  assert.ok([...other.cars.values()].some(car=>car.frame.run===row.run),'on the platform it is there at once')
+})
