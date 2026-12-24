@@ -72,13 +72,15 @@ out.mkdir(parents=True, exist_ok=True)
 (out/'walkers.rc').write_bytes(Path('web/city/paths.rc').read_bytes())
 """)
     for name in ('web/town/ground/spatial.js', 'web/town/bridges/profile.js', 'web/life/traffic/flow/map.js', 'compiler/sources/walkers/routes.mjs',
-                 'compiler/sources/walkers/city.mjs', 'compiler/sources/traffic/city.mjs'):
+                 'compiler/sources/walkers/city.mjs', 'compiler/sources/walkers/squares.mjs', 'compiler/sources/walkers/busy.mjs',
+                 'web/town/ground/solids.js', 'web/life/encounters/setpieces.js', 'compiler/sources/traffic/city.mjs'):
         write(name, '')
     city = tmp_path/'trial'
     manifest = write('trial/city.json', '{"partial":false,"bounds":[-12096,-7488,7488,2496]}')
     original = manifest.read_bytes()
     write('trial/horizon.rc', 'terrain')
     write('trial/paths.rc', 'walk')
+    write('trial/timetable.rc', 'times')
     write('trial/vehicle-mark.json', 'custom')
     (city/'tiles').mkdir()
     monkeypatch.setenv('RATIKKA_OUT', str(tmp_path/'.local/geometry20'))
