@@ -73,3 +73,18 @@ def test_a_bridge_comes_from_the_older_city_or_lies_level(tmp_path):
     assert first['axis'][5:7] == [15, 15.75] and last['axis'][5:7] == [15.75, 16]
     assert last['faces'][0][2][1::3] == [15.75, 16, 16] and [p[1] for p in last['rim']] == [15.75, 16, 16, 15.75]
     assert taken['depth'] == .3
+
+
+def test_a_circle_gets_the_older_walls(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, z in ((stage, 60), (old, 62)):
+        name = folder/'city/tiles/0_0.rc'
+        body = [[20, z], [100, z], [100, z+1], [20, z+1]]
+        name.write_bytes(gzip.compress(json.dumps(dict(read(name), retaining=[[0, [20, z, 8, 10, 100, z, 8, 12], 1]],
+                                                       walls=[['rw0_0_0', [body]], ['house', [body]]])).encode()))
+    restore_ground.apply(stage, old/'city', [(60, 61, 10)], walls=True)
+    tile = read(stage/'city/tiles/0_0.rc')
+    west, east, middle = [np.reshape(row[1], (-1, 4)) for row in tile['retaining']]
+    assert {*west[:, 1], *east[:, 1]} == {60} and {*middle[:, 1]} == {62}
+    assert west[0, 0] == 20 and west[-1, 0] < 51 and 69 < east[0, 0] and middle[0, 0] > 50 and abs(middle[:, 3].mean()-11) < .02
+    assert [w[0] for w in tile['walls']] == ['house', 'rw0_0_0', 'rw0_0_1', 'rw0_0_2']

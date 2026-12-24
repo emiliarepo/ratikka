@@ -1,10 +1,11 @@
 """Put the ground of an older city back on small places of a stage, where a new rule made it worse.
 
     python scripts/restore_ground.py STAGE CITY --at x,z,metres [--at ...] [--drop DECK ...]
-        [--deck DECK ...] [--level WAY,FIRST,LAST ...]
+        [--deck DECK ...] [--level WAY,FIRST,LAST ...] [--walls]
 
 Heights, paint, blocked ground, plants and props inside each circle come from CITY. Heights ease
-over EASE metres at its edge. Walls come later, from the ground. `--drop` takes decks away and `--deck` takes
+over EASE metres at its edge. Walls come later, from the ground. After the last step that makes walls, run it again
+with `--walls`, which also puts the walls of CITY back inside the circles. `--drop` takes decks away and `--deck` takes
 them from CITY. `--level` lays all slabs of a bridge on one line between two heights, for a bridge that dips below the
 ones beside it. It fails when the edge of a circle is steeper than both cities, so move or resize that circle.
 """
@@ -17,6 +18,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+import shapely as sh
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -27,7 +29,7 @@ from compiler.over_tracks import base, raise_to  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
-from scripts.retaining_walls import packed, read  # noqa: E402
+from scripts.retaining_walls import encode as encode_shift, layers, packed, read  # noqa: E402
 
 T = 192
 EASE = 4.
@@ -76,6 +78,42 @@ def restored(tile, old, places):
     return int((after != before).sum())
 
 
+def parted(row, area, inside):
+    """The pieces of a wall inside or outside an area, as rows of their own."""
+    kind, flat, *fence = row
+    p = np.reshape(flat, (-1, 4))
+    line = sh.LineString(p[:, :2])
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
+    out = []
+    for piece in sh.get_parts(line.intersection(area) if inside else line.difference(area)):
+        if piece.geom_type != 'LineString' or piece.length < .3:
+            continue
+        a, b = sorted(line.project(sh.Point(q)) for q in (piece.coords[0], piece.coords[-1]))
+        at = np.r_[a, s[(s > a) & (s < b)], b]
+        out.append([kind, np.column_stack([np.interp(at, s, c) for c in p.T]).round(2).ravel().tolist(), *fence])
+    return out
+
+
+def walled(tile, old, places):
+    """Give a tile the walls of the older one inside the circles, and the ground that was moved to their faces."""
+    i, k = tile['i'], tile['k']
+    grid = np.arange(T+1)
+    inside = within(places, *np.meshgrid(i*T+grid, k*T+grid)) > 0
+    moves = np.where(inside[..., None], layers(old)[..., 1:], layers(tile)[..., 1:])
+    area = sh.union_all([sh.Point(x, z).buffer(r, 32) for x, z, r in places])
+    both = (tile, False), (old, True)
+    rows = [part for t, on in both for row in t.get('retaining') or () for part in parted(row, area, on)]
+    bodies = [part for t, on in both for ident, rings in t.get('walls') or () if ident.startswith('rw')
+              for ring in [sh.make_valid(sh.Polygon(rings[0]))]
+              for part in sh.get_parts(ring.intersection(area) if on else ring.difference(area)) if part.geom_type == 'Polygon' and part.area > .02]
+    for key, value in (('shift', encode_shift(moves[..., 0]/100, moves[..., 1]/100)), ('retaining', rows)):
+        tile.pop(key, None)
+        if value:
+            tile[key] = value
+    tile['walls'] = [w for w in tile.get('walls') or () if not w[0].startswith('rw')] + \
+        [[f'rw{i}_{k}_{n}', [np.round(part.exterior.coords[:-1], 2).tolist()]] for n, part in enumerate(bodies)]
+
+
 def steps(h):
     """The largest step from a lattice point to the next ones, by point."""
     out = np.zeros(h.shape)
@@ -102,7 +140,7 @@ def levelled(decks, first, last):
         raise_to(deck, ends)
 
 
-def apply(stage, city, places, drop=(), found=None, decks=(), levels=()):
+def apply(stage, city, places, drop=(), found=None, decks=(), levels=(), walls=False):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -121,6 +159,8 @@ def apply(stage, city, places, drop=(), found=None, decks=(), levels=()):
         old = read(city/name)
         heights = [unpack_heights(t['hPlanes']).astype(float) for t in (tile, old)]
         moved[name] = restored(tile, old, places)
+        if walls:
+            walled(tile, old, places)
         if found is not None:
             found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
         put(name, tile)
@@ -149,11 +189,12 @@ if __name__ == '__main__':
     parser.add_argument('--drop', action='append', default=[], metavar='DECK')
     parser.add_argument('--deck', action='append', default=[], metavar='DECK')
     parser.add_argument('--level', action='append', default=[], metavar='WAY,FIRST,LAST')
+    parser.add_argument('--walls', action='store_true')
     args = parser.parse_args()
     edges = []
     circles = [tuple(map(float, a.split(','))) for a in args.at]
     levels = [(way, float(first), float(last)) for way, first, last in (a.split(',') for a in args.level)]
-    for name, points in apply(args.stage, args.city, circles, args.drop, edges, args.deck, levels).items():
+    for name, points in apply(args.stage, args.city, circles, args.drop, edges, args.deck, levels, args.walls).items():
         print(name, points)
     for step, x, z in edges:
         print(f'the edge at ({x}, {z}) is {step} cm a metre steeper than both cities')
