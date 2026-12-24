@@ -54,7 +54,7 @@ test('wet ground mirrors the nearest lamps in line with the eye',()=>{
   assert.deepEqual(listed(lamps,direction(0)),[],'dry ground')
 })
 
-test('houses report how high they stand, so that they hide the lamps behind',()=>{
+test('houses report how high they stand and what colour their walls are',()=>{
   const ring:[number,number][]=[[-600,-400],[600,-400],[600,400],[-600,400]],tri:number[]=[]
   for(const face of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]))for(const v of face)tri.push(ring[v][0],781,ring[v][1])
   ring.forEach(([x,z],i)=>{
@@ -68,4 +68,12 @@ test('houses report how high they stand, so that they hide the lamps behind',()=
   assert.ok(Math.abs(at(1,1)-7.81)<.01)
   assert.ok(at(10,1)<0)
   assert.ok(at(1,9)<0)
+  // Light that bounces off a wall takes its colour, which is kept as square roots.
+  const walls=mesh?.userData.walls as Uint8Array,paint=mesh?.geometry.getAttribute('color')
+  const wall=(x:number,z:number)=>[...walls.subarray((Math.floor((z+96)/4)*48+Math.floor((x+96)/4))*4).subarray(0,4)]
+  const [r,g,b,known]=wall(1,4)
+  assert.equal(known,255)
+  const normal=mesh?.geometry.getAttribute('normal'),side=Array.from({length:normal?.count??0},(_,i)=>i).find(i=>Math.abs(normal?.getY(i)??1)<.3)??0
+  for(const [seen,own] of [[r,paint?.getX(side)],[g,paint?.getY(side)],[b,paint?.getZ(side)]])assert.ok(Math.abs((seen!/255)**2-own!)<.02)
+  assert.equal(wall(1,20)[3],0)
 })

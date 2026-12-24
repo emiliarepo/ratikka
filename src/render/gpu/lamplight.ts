@@ -1,11 +1,12 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
-import {Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode} from 'three/webgpu'
+import {IrradianceNode,Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
   normalView,normalWorld,positionWorld,pow,property,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
+import type {Surroundings} from './surroundings.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -208,12 +209,17 @@ export class Lamplight {
 const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
 
 class LampsNode extends LightsNode {
-  constructor(private readonly lamps:Lamplight){super()}
+  constructor(private readonly lamps:Lamplight,private readonly around:Surroundings){super()}
   override setupLights(builder:NodeBuilder,nodes:LightingNode[]){
-    super.setupLights(builder,nodes)
+    // Light painted into a map, as the handrails of a bridge throw it on the walkway, comes on top of the light from around.
+    const painted=nodes.filter(node=>(node as object) instanceof IrradianceNode)
+    super.setupLights(builder,nodes.filter(node=>!painted.includes(node)))
     const {directDiffuse,directSpecular}=lightOf(builder) as unknown as Record<string,{toStack():void}>
     directDiffuse.toStack()
     directSpecular.toStack()
+    const {irradiance}=builder.context as unknown as {irradiance:VarNode<'vec3',V3>}
+    irradiance.assign(this.around.light(positionWorld,normalWorld,irradiance))
+    for(const node of painted)node.build(builder)
     this.lamps.shine(builder,this)
   }
   override setup(builder:NodeBuilder){
@@ -223,6 +229,6 @@ class LampsNode extends LightsNode {
 }
 /** Three's lights and all the lamps. */
 export class LampLighting extends Lighting {
-  constructor(private readonly lamps:Lamplight){super()}
-  override createNode(lights:Lamp3[]=[]){return new LampsNode(this.lamps).setLights(lights)}
+  constructor(private readonly lamps:Lamplight,private readonly around:Surroundings){super()}
+  override createNode(lights:Lamp3[]=[]){return new LampsNode(this.lamps,this.around).setLights(lights)}
 }

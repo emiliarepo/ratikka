@@ -87,10 +87,10 @@ test('the roof map holds the canopies and bridges of a railway, once',()=>{
   const drawn:unknown[]=[]
   const display={getRenderTarget:()=>null,setRenderTarget(){},getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
     renderObject:(o:unknown)=>drawn.push(o),render(scene:Object3D){scene.traverse(o=>{if(o instanceof Mesh)paint?.(o)})}}
-  const casters=createCasters(display as unknown as Parameters<typeof createCasters>[0],{layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map()})
-  casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),[],[station,hall])
+  const casters=createCasters(display as unknown as Parameters<typeof createCasters>[0],{layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map(),palette:[]})
+  casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),[...casters.all(),station,hall],[station,hall])
   assert.deepEqual(drawn,[canopy,deck,hall],'what casts no shadow and is no roof stays out')
   drawn.length=0
-  casters.draw(new WebGLRenderTarget(),new OrthographicCamera())
+  casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),casters.all())
   assert.deepEqual(drawn,[],'the sun map stays as it was')
 })
