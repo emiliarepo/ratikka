@@ -83,13 +83,17 @@ export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,pavi
   }
 }
 
-/** Green glass around a lift, on a lattice of steel. Both doors stay open. */
-export function liftTower(p:LinePose,r:number,s:number,bottom:number,top:number,m:Batch,glass:Batch){
-  const w=1.3,d=1.42,storeys=Math.max(2,Math.round((top-bottom)/2.5)),frame=0x3f7f73
+/** Colours of the glass, the ceiling and the frame around a lift. */
+export interface Hue {glass:number,ceiling:number,frame:number,pane:number}
+const lush:Hue={glass:tint,ceiling:0x8cb443,frame:0x3f7f73,pane:0x4fa392}
+
+/** Glass around a lift, on a lattice of steel. Both doors stay open. */
+export function liftTower(p:LinePose,r:number,s:number,bottom:number,top:number,m:Batch,glass:Batch,{frame,pane}=lush){
+  const w=1.3,d=1.42,storeys=Math.max(2,Math.round((top-bottom)/2.5))
   const at=(e:number,f:number,h:number):Point=>xyz(p,r+e*w,h,s+f*d)
   for(const e of [-1,1]){
     for(const f of [-1,1])m.beam(at(e,f,bottom),at(e,f,top),.1,.1,frame)
-    glass.quad(at(e,-1,bottom+.1),at(e,1,bottom+.1),at(e,1,top),at(e,-1,top),0x4fa392)
+    glass.quad(at(e,-1,bottom+.1),at(e,1,bottom+.1),at(e,1,top),at(e,-1,top),pane)
     for(let i=0;i<storeys;i++){
       const h=bottom+(top-bottom)*i/storeys,k=bottom+(top-bottom)*(i+1)/storeys,f=i%2?1:-1
       m.beam(at(e,-f,h),at(e,f,k),.05,.05,frame)
@@ -111,8 +115,8 @@ export function slattedStair(p:LinePose,end:number,rise:number,half:number,m:Bat
   }
 }
 
-/** The bridge over the tracks: glazed trusses, a green ceiling and lamps in it. The stair and the lift at the end keep their openings. */
-export function coveredBridge(p:LinePose,cross:number,rise:number,reach:number,openEnd:number|undefined,m:StationBatch,glass:Batch){
+/** The bridge over the tracks: glazed trusses, a coloured ceiling and lamps in it. The stair and the lift at the end keep their openings. */
+export function coveredBridge(p:LinePose,cross:number,rise:number,reach:number,openEnd:number|undefined,m:StationBatch,glass:Batch,hue=lush){
   const {half,ceiling}=BRIDGE,low=rise-.36,high=rise+ceiling+.06
   const at=(r:number,h:number,e:number)=>xyz(p,r,h,cross+e*half)
   function truss(from:number,to:number,e:number){
@@ -124,7 +128,7 @@ export function coveredBridge(p:LinePose,cross:number,rise:number,reach:number,o
       const q=from+(to-from)*(i+1)/bays,up=(from+to)/2>0===i%2>0
       m.beam(at(up?r:q,low+.2,e),at(up?q:r,high-.1,e),.1,.12,steel)
     }
-    glass.quad(at(from,rise+.12,e),at(to,rise+.12,e),at(to,high,e),at(from,high,e),tint)
+    glass.quad(at(from,rise+.12,e),at(to,rise+.12,e),at(to,high,e),at(from,high,e),hue.glass)
   }
   truss(-reach,-2.72,-1)
   truss(2.72,reach,-1)
@@ -135,7 +139,7 @@ export function coveredBridge(p:LinePose,cross:number,rise:number,reach:number,o
   }
   for(let r=-reach;r<=reach;r+=4)m.axis(p,r,rise-.42,cross,.2,.34,2*half,dark)
   m.axis(p,0,high+.17,cross,2*reach+.5,.14,2*half+.4,steel)
-  m.axis(p,0,rise+ceiling,cross,2*reach,.05,2*half-.1,0x8cb443)
+  m.axis(p,0,rise+ceiling,cross,2*reach,.05,2*half-.1,hue.ceiling)
   for(let r=-reach+2;r<reach;r+=4)m.axis(p,r,rise+ceiling-.05,cross,.34,.06,.32,glowing)
   // The stair's roof is a little higher than the bridge.
   m.axis(p,0,high+.36,cross-half-.02,5.5,.42,.12,steel)

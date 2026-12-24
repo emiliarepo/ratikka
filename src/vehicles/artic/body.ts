@@ -133,8 +133,10 @@ export function body(
       for (let j = 0; j < 5; j++)
         box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
     if (end) {
-      box(dark, s * 1.173, 2.096, tip + 3.49, 0.056, 0.321, 1.19);
-      side(0xffffff, 1.214, 1.948, tip + 3.49, 0.297, 1.16, sign);
+      // Behind the place where the open front door stands.
+      const board = tip + 4.35;
+      box(dark, s * 1.173, 2.096, board, 0.056, 0.321, 1.19);
+      side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign);
     }
     function wall(start: number, stop: number) {
       const l = stop - start,
@@ -145,7 +147,7 @@ export function body(
       band(start, stop, 0.554, 1.129, 1.207, 1.207);
       b.livery(false);
       box(0xc5cfd1, s * 1.15, 0.841, z, 0.1, 0.575, l);
-      box(dark, s * 1.159, 1.147, z, 0.095, 0.044, l);
+      box(dark, s * 1.161, 1.147, z, 0.099, 0.044, l);
       box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
@@ -227,7 +229,7 @@ export function body(
           ring.map(() => [x, y, z]),
         );
       }
-      side(0xffffff, 1.217, 0.957, tip + 3.108, 0.152, 0.298, fleet);
+      side(0xffffff, 1.217, 0.957, tip + 3.95, 0.152, 0.298, fleet);
     }
     for (const p of wheels) {
       box(dark, s * 1.211, 0.522, p, 0.023, 0.064, 2.409);
@@ -236,7 +238,7 @@ export function body(
         for (const t of sides) box(dark, s * 1.171, 0.337, p + t * 1.183, 0.032, 0.324, 0.02, 'paint', 0);
       }
     }
-    for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.059);
+    for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.067);
   }
   if (!low) {
     // Capture the same row centres used to draw the cushions. The last

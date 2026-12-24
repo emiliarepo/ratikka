@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {Mesh} from 'three'
+import {complete,type Work} from '../web/core/works.js'
+import {carve,type Sheet} from '../web/town/ground/carve.js'
+import {readHoles} from '../web/town/ground/holes.js'
+import {root} from './fixtures/baseline.mjs'
+import {startGame} from './fixtures/game.mjs'
+import {compareGround,goneBy,spots} from './fixtures/ground-holes.mjs'
+
+const never=()=>false
+const grid=(wide:number,deep:number)=>{
+  const index=new Uint16Array(6*(wide-1)*(deep-1))
+  let p=0
+  for(let k=0;k<deep-1;k++)for(let i=0;i<wide-1;i++){
+    const a=i+k*wide
+    index.set([a,a+wide,a+1,a+1,a+wide,a+wide+1],p)
+    p+=6
+  }
+  return index
+}
+/** Rolling ground 40 metres wide, from `x`,`z`. */
+function field(x:number,z:number):Sheet{
+  const position=new Float32Array(3*41*41),normal=new Float32Array(position.length)
+  for(let k=0;k<41;k++)for(let i=0;i<41;i++){
+    position.set([x+i,5+Math.sin(i*.3)*2+Math.cos(k*.4),z+k],3*(i+41*k))
+    normal[3*(i+41*k)+1]=1
+  }
+  return {position,normal,index:grid(41,41)}
+}
+const outline=[[4,4],[20,6],[22,18],[12,12],[5,21]]
+const turns=outline.map(([x,z],i)=>{
+  const [u,v]=outline[(i+1)%outline.length]
+  return `if((p.y>${z}.)!=(p.y>${v}.)&&p.x<(${u}.-${x}.)*(p.y-${z}.)/(${v}.-${z}.)+${x}.)inside=!inside;`
+}).join('')
+const cases:Record<string,string>={
+  'a box':'if(worldPos.x>8.&&worldPos.x<14.25&&worldPos.z>8.&&worldPos.z<9.5)discard;',
+  'corners exactly on the grid':'{vec2 p=worldPos.xz;if(p.x>8.&&p.x<16.&&p.y>8.&&p.y<16.)discard;}',
+  'a turned box between two heights':'{vec2 p=worldPos.xz-vec2(20.,20.);float s=dot(p,vec2(.8,.6)),v=dot(p,vec2(-.6,.8));if(abs(s)<6.&&abs(v)<2.5&&worldPos.y>4.&&worldPos.y<6.2)discard;}',
+  'a stair under a sloping roof':'{vec2 p=worldPos.xz;float s=(p.x-5.)/20.;if(min(s,1.-s)>0.&&abs(p.y-20.)<3.&&worldPos.y>mix4)discard;}'.replace('mix4','3.*(1.-s)+7.*s'),
+  'an outline with a bay':`{vec2 p=worldPos.xz;bool inside=false;${turns}if(inside&&worldPos.y>1.)discard;}`,
+  'two that overlap':'if(worldPos.x>8.&&worldPos.x<14.&&worldPos.z>8.&&worldPos.z<12.)discard;{vec2 q=worldPos.xz-vec2(12.,11.);if(max(abs(q.x+q.y),abs(q.x-q.y))<4.)discard;}',
+  'a table of cells':'{const uint gone[2]=uint[2](1009254u,24u);vec2 q=worldPos.xz-vec2(10.,10.);if(q.x>=0.&&q.y>=0.&&q.x<12.&&q.y<12.){int cell=int(q.x*.5)*6+int(q.y*.5);if((gone[cell>>5]>>uint(cell&31)&1u)==1u)discard;}}',
+  'a slit of two millimetres':'if(abs(worldPos.x-worldPos.z*.5-7.)<.001&&worldPos.z>5.)discard;',
+}
+test('the cut ground is the ground that the shader showed',()=>{
+
+  for(const [name,text] of Object.entries(cases))for(const flip of [1,-1]){
+    const before=field(0,0),{solids,rest}=complete(readHoles(text,[0,0,40,40]))
+    assert.equal(rest,'',name)
+    if(flip<0)solids.reverse()
+    const after=complete(carve(before,solids)),{faults,compared,inHole}=compareGround(before,after,goneBy(text),never,4000,spots([0,0,40,40],solids))
+    assert.deepEqual(faults,[],name)
+    assert.ok(compared>1500&&(inHole>50||name.includes('slit')),`${name}: ${compared} ${inHole}`)
+  }
+})
+test('ground without a hole stays the very same',()=>{
+  const sheet=field(0,0)
+  assert.equal(complete(carve(sheet,[])),sheet)
+  assert.equal(complete(carve(sheet,complete(readHoles('if(worldPos.x>8.&&worldPos.x<9.&&worldPos.y>50.)discard;',[0,0,40,40])).solids)),sheet)
+})
+test('what has round sides or follows the eye stays with the shader',()=>{
+  const round='{vec2 p=worldPos.xz-vec2(20.,20.);if(dot(p,p)<9.)discard;}',eye='{vec2 e=cameraPosition.xz;if(e.x>0.&&worldPos.x>30.)discard;}'
+  const {solids,rest}=complete(readHoles(round+cases['a box']+eye,[0,0,40,40]))
+  assert.equal(solids.length,1)
+  assert.equal(goneBy(rest)(20,5,20),true)
+  assert.equal(goneBy(rest)(10,5,9),false)
+  assert.equal((rest.match(/discard/g)??[]).length,2)
+})
+
+test('all distant ground of the city opens where its stations say',{skip:root?false:'needs a compiled city'},async t=>{
+  const {stage:{city},stop}=await startGame()
+  t.after(stop)
+  // A ride through the city at 45 metres a second, 60 frames a second, with eight short steps of work in a frame.
+  const steps:number[]=[],ride=(z:number)=>{
+    let late=0
+    for(let x=-9000;x<9000;x+=34){
+      const hurried=city.terrain.cull(x,z,1000)
+      // Right after the jump to the start the ground round about is still being laid.
+      if(x>-8700)late+=hurried
+      for(let step=0;step<45*8;step++){
+        const start=performance.now()
+        if(!city.terrain.prepare(0))break
+        steps.push(performance.now()-start)
+      }
+    }
+    return late
+  }
+  assert.equal(ride(-1200)+ride(-4800),0,'distant ground that was not ready in time')
+  // The stations work out their own texts ahead of this. The second time only the ground is left.
+  steps.length=0
+  ride(-1200)
+  ride(-4800)
+  steps.sort((a,b)=>b-a)
+  t.diagnostic(`${steps.length} steps on the way, the longest ${steps.slice(0,8).map(v=>v.toFixed(1)).join(' ')} ms, one in a hundred ${steps[Math.floor(steps.length/100)]?.toFixed(1)} ms`)
+  t.diagnostic(`started after ${Math.round(performance.now()/1000)} s`)
+  city.terrain.cull(0,0,1e6)
+  const patches=city.terrain.distant.children.filter(o=>o instanceof Mesh),cut=patches.filter(m=>String(m.userData.cuts).trim())
+  assert.ok(cut.length,'no openings in the distant ground')
+  let compared=0,inHole=0
+  const wrong:string[]=[],longest:number[]=[]
+  for(const mesh of cut){
+    const {position,normal}=mesh.geometry.attributes,text=String(mesh.userData.cuts),rest=String(mesh.material.userData.cuts)
+    const after={position:position.array,normal:normal.array,index:mesh.geometry.index!.array} as Sheet,p=after.position
+    // The old corners keep their places, row by row, before all new ones.
+    const wide=Array.from({length:100},(_,i)=>i).find(i=>i&&p[3*i+2]!==p[2])!
+    let deep=1
+    while(p[3*wide*deep]===p[0]&&p[3*wide*deep+2]>p[3*wide*(deep-1)+2])deep++
+    const before:Sheet={position:p.slice(0,3*wide*deep),normal:after.normal.slice(0,3*wide*deep),index:grid(wide,deep)}
+    const {min,max}=mesh.geometry.boundingBox!,area=[min.x,min.z,max.x,max.z] as const,{solids}=complete(readHoles(text,area))
+    // Every step at its fastest of three times, so that a busy computer does not count.
+    const fastest:number[]=[]
+    for(let turn=0;turn<3;turn++){
+      const work=(function*():Work<Sheet>{return yield* carve(before,(yield* readHoles(text,area)).solids)})()
+      for(let n=0,done=false;!done;n++){
+        const start=performance.now()
+        done=!!work.next().done
+        fastest[n]=Math.min(fastest[n]??Infinity,performance.now()-start)
+      }
+    }
+    longest.push(Math.max(...fastest))
+    const got=compareGround(before,after,goneBy(text),goneBy(rest),1500,spots(area,solids))
+    compared+=got.compared
+    inHole+=got.inHole
+    if(got.faults.length)wrong.push(`${area.map(Math.round).join(' ')}: ${got.faults.length} faults, first ${got.faults.slice(0,3).join(', ')}`)
+  }
+  const shaders=new Set(patches.map(m=>m.material))
+  t.diagnostic(`${patches.length} patches, ${cut.length} with openings, ${shaders.size} shaders, ${compared} points, ${inHole} in holes, after ${Math.round(performance.now()/1000)} s`)
+  assert.deepEqual(wrong,[])
+  t.diagnostic(`longest step ${Math.max(...longest).toFixed(1)} ms`)
+  // A frame has two milliseconds for this. GitHub's machines are slower than a player's.
+  assert.ok(Math.max(...longest)<4,'a step that would hold up a frame')
+  // The stations inside `rest` are few. One shader for each patch again would make rides stutter.
+  assert.ok(shaders.size*5<cut.length,`${shaders.size} shaders for ${cut.length} patches`)
+})

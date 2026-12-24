@@ -2,6 +2,7 @@ import {Texture} from 'three'
 import {islandLobby} from './layout.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
+import {signPaper} from '../../parts/platforms/symbols.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 
 const rows=['west','east','westSide','eastSide','name','north','south','fire','escape','helma','terminal','hallLift','shaft','islandLift','escapeEnd','westGate','eastGate','toMetro','toTerminal','westArrival','eastArrival'] as const
@@ -52,7 +53,7 @@ export function printSigns(){
         for(const [i,s] of glyphs.entries())signSymbol(c,s,1024-(4-i)*cell,y+96,cell,96)
       }else if(row==='hallLift'){
         stationName(c,y,96,'Tapiola','Hagalund')
-        rect(0,y+96,1024,96,'#f9fbff')
+        rect(0,y+96,1024,96,signPaper)
         for(const [j,glyph] of (['access','lift','bus'] as const).entries())
           signSymbol(c,glyph,204+j*97,y+96,96)
         text('Ulos E-I',515,y+122,43,412,'#101419')

@@ -59,7 +59,7 @@ INSTALL = """() => {
   };
 
   const snap = () => {
-    const gl = s.display.getContext();
+    const gl = s.gl;
     if (gl.getError() || s.city.failed.size) throw Error('WebGL or city tile error');
     return s.display.domElement.toDataURL('image/png').split(',')[1];
   };
@@ -140,13 +140,20 @@ INSTALL = """() => {
     j.rider.z = doors[Math.min(doors.length - 1, Math.floor(doors.length * doorPick))].z;
     j.rider.x = 0;
     const exit = v.throwOut('summer');
-    a.tickets.leave(exit, v);
+    a.tickets.leave(exit, a.tickets.crew(v));
     const duration = Math.max(1.6, 2 * exit.length / 6.4);
     const targetTime = duration * frac;
     const steps = Math.max(1, Math.round(targetTime * 30));
     for (let i = 0; i < steps; i++) {
       w.render(s.display, targetTime / steps, false);
+      await new Promise(requestAnimationFrame);
     }
+    // Three leaves people out while the browser still builds their shader.
+    const patience = performance.now() + 10000;
+    do {
+      await new Promise(requestAnimationFrame);
+      w.render(s.display, 0, false);
+    } while (s.display.missed && performance.now() < patience);
     const pixels = snap();
     a.tickets.reset();
     a.subway.end();

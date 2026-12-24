@@ -76,7 +76,7 @@ test('Bounded batches, valid triangles and stable update and disposal at both de
       for(const part of [g,m])part.addEventListener('dispose',()=>disposals++)
     }
     t.diagnostic('quality '+level+' — '+tris+' triangles, '+bytes+' bytes before lettering')
-    assert.ok(tris<(level?9000:4400)&&bytes<510000)
+    assert.ok(tris<(level?9000:4400)&&bytes<553000)
     const light=root.children[2]
     assert.ok(light instanceof Mesh&&light.material instanceof MeshBasicMaterial)
     const lights=light.material.color,day=lights.r

@@ -95,3 +95,20 @@ test('guard rails and noise walls stand on the ground or the deck',()=>{
   assert.equal(streetScene(tile({barriers:[[0,75,line]]}),2),null)
   assert.ok(points(tile({barriers:[[1,300,line]]}),2,'street furniture').length>0)
 })
+
+test('a noise wall on a slope has upright ends with a post, and a level one keeps its size',()=>{
+  const h=new Int16Array(193**2)
+  for(let z=0;z<193;z++)for(let x=0;x<193;x++)h[z*193+x]=320+x*20
+  const line=[1000,5000,1200,0]
+  for(const slope of [{h},{}]){
+    const p=points(tile({barriers:[[1,300,line]],...slope}),2,'street furniture')
+    // Seen along the wall nothing leans past its ends, and both ends are a full wall high.
+    assert.ok(Math.min(...p.map(q=>q[0]))>9.99&&Math.max(...p.map(q=>q[0]))<22.01)
+    for(const x of [10,22]){
+      const end=p.filter(q=>Math.abs(q[0]-x)<.01).map(q=>q[1])
+      assert.ok(Math.abs(Math.max(...end)-Math.min(...end)-3.2)<.02,String(end))
+    }
+    const posts=points(tile({barriers:[[1,300,line]],...slope}),0,'street furniture')
+    for(const x of [10,16,22])assert.ok(posts.some(q=>Math.abs(q[0]-x+.1)<.01),`no post at ${x}`)
+  }
+})

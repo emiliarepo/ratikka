@@ -1,3 +1,5 @@
+import {complete} from '../../../core/works.js'
+import {adverts} from '../../parts/adverts/index.js'
 import {vilhonkatuCorner,cornerSurfaces} from './vilhonkatu.js'
 import {landingBoard,landingStrip,mirrorCeiling} from './finishes.js'
 import type {Group} from 'three'
@@ -9,6 +11,7 @@ import {stationName,exitBoard,signSymbol} from '../../parts/platforms/wayfinding
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {universityEast} from './east.js'
 import {hallAxis as axis,hallPoint as at,wcFront,universityB,universityBank,universityHallPlan as plan,universityPublicLevels} from './public-fit.js'
+import {redGranite,shopGlass} from './gleam.js'
 
 const {hall,platform}=universityPublicLevels
 const steel=0xa9aeb1,ink=0x23252b,white=0xfff9ed,blue=0x1669af
@@ -192,37 +195,6 @@ function windowDisplay(c:Paint){
   }
 }
 
-function posters(c:Paint){
-  for(let i=0;i<3;i++){
-    const y=i*560
-    c.fillStyle=['#073f70','#f0dec4','#173a36'][i];c.fillRect(0,y,384,560)
-    c.fillStyle=['#ffd29a','#e89d37','#eab699'][i]
-    c.beginPath();c.arc(225,y+279,104,0,2*Math.PI);c.fill()
-    for(let j=0;j<36;j++){
-      const u=j*11,h=48+((j*193+i*71)%130)
-      c.fillStyle=['#3c5a75','#9d3e2d','#487164'][i];c.fillRect(u,y+476-h,12,h+84)
-      c.fillStyle='#ffefb6';c.fillRect(u+4,y+485-h,3,6)
-    }
-    c.fillStyle='#fff9e8';c.font='bold 46px Arial';c.textAlign='center'
-    c.fillText(['HELSINKI','SAARET','KAISANIEMI'][i],192,y+79,348)
-    c.fillRect(28,y+96,328,4)
-    c.font='25px Arial';c.fillText(['Helsingfors','Suomenlinna · Sveaborg','Kajsaniemi'][i],192,y+140,352)
-  }
-  const dark=c.createLinearGradient(0,0,320,480)
-  dark.addColorStop(0,'#1b1113');dark.addColorStop(.42,'#9b3417');dark.addColorStop(1,'#0e0909')
-  c.fillStyle=dark;c.fillRect(0,0,384,560)
-  for(let i=0;i<6;i++){
-    c.strokeStyle=['#7b371f','#b34e16','#ffa05b','#fde0b8','#833422','#2b1d1b'][i];c.lineWidth=7+i*2
-    c.beginPath();c.moveTo(143+i*12,-8)
-    c.bezierCurveTo(102+i*14,183,438,103+18*i,158,195+21*i)
-    c.bezierCurveTo(44,238+20*i,107,322,265,366+i*12)
-    c.stroke()
-  }
-  c.fillStyle='#fffbf5';c.font='italic bold 73px Georgia';c.fillText('Classic',181,351)
-  c.fillStyle='#c69252';c.fillRect(246,457,22,93)
-  c.fillStyle='#451e0e';c.beginPath();c.ellipse(257,420,46,74,0,0,Math.PI*2);c.fill()
-  c.fillStyle='#f8edd4';c.beginPath();c.ellipse(245,372,31,16,-.28,0,Math.PI*2);c.fill()
-}
 export function universityInterior(group:Group,bankY:(s:number)=>number,high:boolean,kaisa:boolean,vuori:boolean,east:boolean){
   const release:(()=>void)[]=[]
   const art=new Batch(p=>p),sign=concourseSigns(art,'Helsingin yliopisto','Helsingfors universitet')
@@ -232,7 +204,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     release.push(()=>map?.dispose())
     return b
   }
-  const ads=textured(384,1680,posters)
+  const ads=adverts(p=>p,'1000104')
   const shop=textured(1024,3072,windowDisplay),glass=textured(2048,512,neon),polish=textured(1024,512,mirror)
   const head=new Batch(([s,h,w])=>point(at(s,w),hall+h))
   const lower=new Batch(([s,h,w])=>point(island(s,w),platform+h))
@@ -340,21 +312,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     head.box(-2.63,.005,w,.43,.009,.88,0x78797a)
     for(let i=0;i<6;i++)head.box(-2.82+i*.071,.015,w,.023,.004,.849,steel)
   }
-  release.push(polished(shop,group,[1,0],`
-    vec3 n = normalize(cross(dFdx(eyeRay),dFdy(eyeRay)));
-    vec3 ray = reflect(normalize(eyeRay),n);
-    float angle = clamp(1.-abs(dot(ray,n)),.0,1.);
-    float panel = fract(vMapUv.y*6.);
-    float window = 1.-smoothstep(.793,.844,panel);
-    vec3 hit = ray*6.9+eyeRay;
-    float lamp = exp(-8.*abs(hit.y-2.67));
-    float fascia = exp(-13.*abs(hit.y-2.23))*(.44+.56*smoothstep(-.4,.4,sin(hit.x*1.92+hit.z*.27)));
-    float iron = 1.-smoothstep(.007,.029,abs(fract((hit.z+hit.x)*.52)-.5));
-    float dusk = .34+.47*pow(angle,2.);
-    vec3 glass = vec3(.12,.12,.103)+lamp*vec3(.48,.47,.44)+fascia*vec3(.19,.035,.01);
-    outgoingLight *= .78+.23*smoothstep(.03,.24,panel);
-    outgoingLight += window*dusk*(glass*(1.-iron*.61)+vec3(.038,.042,.049)*sin(hit.z*4.-hit.x));
-  `))
+  release.push(polished(shop,group,[1,0],shopGlass))
   const hsl=textured(512,512,c=>{
     c.fillStyle='#0a63ab';c.fillRect(0,0,256,512)
     c.fillStyle='white';c.font='bold 30px Arial';c.fillText('HSL',22,53);c.fillText('HRT',22,88)
@@ -485,18 +443,18 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
   const corner=textured(768,768,cornerSurfaces)
   vilhonkatuCorner(art,corner,high)
   const {lift,door,vuorikatu}=universityB
-  for(const [z,id] of [[-257.42,1],[-260.44,0],[-263.18,2]]){
+  for(const z of [-257.42,-260.44,-263.18]){
     art.box(69.367,6.608,z,.074,1.887,1.285,0x353434)
     const face=(w:number,y:number):Point=>[69.406,y,z-w]
-    ads.quad(face(-.591,6.659),face(.591,6.659),face(.591,8.448),face(-.591,8.448),white,undefined,1,.331,id/3+.001)
+    ads.frame(face(-.591,6.659),face(.591,6.659),1.789)
     art.box(69.399,8.47,z,.11,.025,1.189,steel)
   }
-  for(const [offset,id] of [[.186,0],[.419,2],[.652,1]]){
+  for(const offset of [.186,.419,.652]){
     const ahead=unit([66.22,-247.27],[82.27,-231.14]),inward=normal(ahead)
     const centre=add([66.22,-247.27],ahead,offset*22.75)
     const edge=(u:number,y:number,d:number)=>point(add(add(centre,ahead,u),inward,-d),hall+y)
     art.quad(edge(-.695,1.02,.051),edge(.695,1.02,.051),edge(.695,2.954,.051),edge(-.695,2.954,.051),ink)
-    ads.quad(edge(-.628,1.08,.056),edge(.628,1.08,.056),edge(.628,2.91,.056),edge(-.628,2.91,.056),white,undefined,1,.331,id/3+.001)
+    ads.frame(edge(.628,1.08,.056),edge(-.628,1.08,.056),1.83)
   }
   sign.face([70.69,-267.671],[0,-1],8.31,2.06,.318,'platform')
   sign.hanging([70.55,-262.1],[0,-1],6.13,2.24,'platform',['B','Vilhonkatu','Vilhelmsgatan','↑'],3.17)
@@ -644,14 +602,14 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     }
   }
 
-  const caseAt=(s:number,id:number)=>{
+  const caseAt=(s:number)=>{
     const w=universityBank.liftEdge+.07,edge=(u:number,h:number)=>point(at(s+u,w+.109),hall+h)
     head.box(s,.42,w,1.37,2.07,.19,ink)
-    ads.quad(edge(-.617,.49),edge(.617,.49),edge(.617,2.41),edge(-.617,2.41),0xffffff,undefined,1,.331,id/3+.001)
+    ads.frame(edge(-.617,.49),edge(.617,.49),1.92)
     head.box(s,2.431,w+.085,1.27,.022,.043,white)
   }
-  caseAt(2.3,1)
-  caseAt(4.4,2)
+  caseAt(2.3)
+  caseAt(4.4)
   head.box(wcFront-.052,.026,6.69,.097,2.38,1.58,ink)
   head.box(wcFront-.105,.045,6.69,.037,2.29,1.47,0x64666a)
   head.box(wcFront-.13,.054,6.69,.034,.15,1.46,steel)
@@ -676,10 +634,10 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     const dir=-Math.sign(w)
     lower.box(throat/2,0,w,throat+.014,3.61,.024,0x26374d)
     lower.box(throat/2,.03,w+dir*.033,throat,.125,.043,0x526576)
-    for(const [s,id] of [[1.73,dir>0?0:1],[3.29,dir>0?1:0]]){
+    for(const s of [1.73,3.29]){
       lower.box(s,.54,w+dir*.11,1.5,2.13,.14,ink)
       const panel=(u:number,h:number)=>lp(s+u*dir,w+dir*.19,h)
-      ads.quad(panel(-.7,.62),panel(.7,.62),panel(.7,2.6),panel(-.7,2.6),white,undefined,1,.331,id/3+.001)
+      ads.frame(panel(-.7,.62),panel(.7,.62),1.98)
     }
     const back=w-dir*wing
     const centre=(mouth+throat)/2
@@ -696,7 +654,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     lower.box(throat-.108,-.01,(w+back)/2,.23,3.57,wing,0xdbd1be)
     lower.box(throat+.12,.005,w-dir*.89,.21,2.98,1.21,ink)
     const ad=(d:number,y:number)=>lp(throat+.23,w-dir*.89-d,y)
-    ads.quad(ad(-.54,.48),ad(.54,.48),ad(.54,2.875),ad(-.54,2.875),white,undefined,1,.331,.668)
+    ads.frame(ad(-.54,.48),ad(.54,.48),2.395)
     lower.box(throat+.19,.008,w-dir*.89,.102,.069,1.12,steel)
     lower.box(throat+.12,3.48,w,.256,.14,1.89,ink)
     for(let j=0;j<4;j++)downlight(throat+1+2.08*j,w-1.45*dir,.139)
@@ -736,25 +694,6 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
 
   release.push(corner.finish(group,.998),art.finish(group),head.finish(group),lower.finish(group))
   return {update,finish(){
-    release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],`
-      vec2 p = vMapUv*2.4;
-      vec2 hit = p+eyeRay.xz*3.47/max(.06,-eyeRay.y);
-      vec2 uv = abs(fract((hit-vec2(1.,-.51))/vec2(2.08,1.98))-.5);
-      float led = smoothstep(.2,.47,uv.x)*smoothstep(.27,.48,uv.y);
-      float edge = 1.-smoothstep(.01,.65,abs(hit.y+.04));
-      float side = 1.-smoothstep(.1,.77,abs(abs(hit.y-.56)-4.31));
-      float glare = .007+.049*pow(1.-abs(normalize(eyeRay).y),2.);
-      float bank = -p.x/min(-.016,eyeRay.x);
-      float point = p.y+bank*eyeRay.z;
-      float falling = abs(eyeRay.y*bank);
-      float rail = abs(fract((point+.72)/1.44)-.5);
-      float green = (1.-smoothstep(.0,.073,abs(rail-.29)))*(1.-smoothstep(1.,3.4,falling));
-      green *= (1.-smoothstep(1.5,2.3,abs(point+1.36)))*smoothstep(.02,.24,falling);
-      float fixture = exp(-30.*dot(uv-.5,uv-.5))*(1.-smoothstep(11.,14.,hit.x))*smoothstep(-1.,1.,hit.x);
-      float border = 1.-smoothstep(.1,2.67,abs(abs(p.y-.65)-4.31));
-      outgoingLight *= .89+.038*sin(p.x*3.)+.06*cos(p.y*3.)-.36*border*(1.-smoothstep(3.,6.,p.x));
-      outgoingLight += vec3(.018,.077,.048)*green+.037*fixture*vec3(.99,.88,.81);
-      outgoingLight += glare*(vec3(.59,.53,.44)*led+vec3(.1,.52,.21)*edge+vec3(.48,.32,.16)*side);
-    `),sign.finish(group),hsl.finish(group),ads.finish(group),polish.finish(group),glass.finish(group),dial.finish(group,.998))
+    release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],redGranite),sign.finish(group),hsl.finish(group),complete(ads.finishing(group)),polish.finish(group),glass.finish(group),dial.finish(group,.998))
   },dispose(){release.forEach(f=>f())}}
 }

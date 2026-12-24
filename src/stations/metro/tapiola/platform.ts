@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {M300_DOORS} from '../../../vehicles/m300/geometry.js'
 import {bankWidth,islandLift,islandLobby,tapiolaScreens,type Bank,type Gallery} from './layout.js'
@@ -143,8 +144,8 @@ export function tapiolaPlatform(station:Station,high:boolean,solid:Batch,island:
     function band(lo:number,hi:number,c:number){
       solid.quad(plane(0,lo,.155),plane(L,lo,.155),plane(L,hi,.155),plane(0,hi,.155),c)
     }
-    band(3.39,3.706,0xf8fbff)
-    band(3.706,4.022,0xe30c1a)
+    band(3.39,3.706,bandWhite)
+    band(3.706,4.022,bandRed)
     band(4.022,4.128,ink)
     for(let x=6;x<L;x+=13)
       board(signs,plane(x+s*3.18,3.39,.166),plane(x-s*3.18,3.39,.166),.632,s<0?'north':'south')

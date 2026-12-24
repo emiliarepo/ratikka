@@ -2,6 +2,9 @@ import * as T from 'three'
 import {inside,type Residence} from './layout.js'
 import type {Tile} from '../../ground/spatial.js'
 
+/** The tint of a lamp. No paint has more than 1 of red, so the material knows by it what glows at night. */
+export const LAMP=new T.Color(1.1,.9,.66)
+
 export type Instance=[matrix:T.Matrix4,tint:number|T.Color]
 
 // Positive local Z faces out. Instanced unit boxes use metre dimensions.

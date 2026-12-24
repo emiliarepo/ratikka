@@ -22,6 +22,7 @@ ROOM = 2.3       # A passage lower than this is no passage
 SIDE = .7        # From the edge of the way to the foot of the trench
 SEAT = 1.9       # The slab lies this far on both banks
 DEPTH = .35
+AHEAD = 60.      # A street keeps its own ground this far out of a tunnel mouth
 LIFT = 1.8       # The roof of a tunnel mouth rises this far to a track at most
 
 
@@ -97,6 +98,33 @@ def mouths(crossings):
             # One shape, or the points on the line between the two would belong to neither.
             out.append(sh.union_all([shape, front.buffer(shape.area/length/2, cap_style='flat')]).buffer(.05))
     return out
+
+
+def approaches(ways, crossings):
+    """The streets that lead on from the openings of `tunnel_mouths`. They can turn and run down beside a track."""
+    ends = []
+    for deck in crossings:
+        if '-mouth-' in str(deck.get('way')):
+            x, z, u, v, length = deck['axis'][:5]
+            ends += [(x, z), (x+u*length, z+v*length)]
+    if not ends:
+        return []
+    tree, out = cKDTree(ends), []
+    for line, half in ways:
+        for g in (line, sh.reverse(line)):
+            if tree.query(g.coords[0])[0] < 1.5:
+                out.append(trench(substring(g, 0, AHEAD), half))
+    return out
+
+
+def opened(pbf):
+    """Every street and path in the open, with half its width."""
+    for w in osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.KeyFilter('highway')):
+        if not w.is_way() or len(w.nodes) < 2 or w.is_closed():
+            continue
+        tags = dict(w.tags)
+        if kind(tags) in (*ROADS, *PATHS) and all(tags.get(k, 'no') in ('no', '0') for k in ('tunnel', 'bridge', 'indoor', 'layer')):
+            yield sh.LineString(xz([PROJECT.transform(n.lon, n.lat) for n in w.nodes])), width(tags, tags['highway'])/2
 
 
 def lift(crossings, branches):

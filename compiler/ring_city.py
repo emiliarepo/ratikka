@@ -263,6 +263,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
     if branches:
         open_below = ring_north.lower_tracks(paths, branches)+[rail_passages.trench(row[1], row[2]) for row in passages]
         open_below += rail_passages.mouths(paths.get('crossings', ()))
+        open_below += rail_passages.approaches(rail_passages.opened(pbf), paths.get('crossings', ()))
         ring_north.grade(output, branches, links, paths['rata']['spans'], open_below,
                          paths['rata'].get('tunnels', ()), [axis for axis, _ in earth])
     if terrain is not None:

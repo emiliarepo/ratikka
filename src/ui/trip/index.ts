@@ -1,6 +1,6 @@
 import {H_BEARING,H_DECK_START,tapiolaH} from '../../stations/metro/tapiola/h-route.js'
 import {RollingStock,labels,portrait} from '../rolling.js'
-import {isBeta,reverse,runningDays,wayLabel} from './lines.js'
+import {reverse,runningDays,wayLabel} from './lines.js'
 import {DriverShift,dutyLegs,nextDuty,shiftLengths} from '../../travel/driver-shift.js'
 import {tripsLabel,type FinishedShift} from '../shift-page.js'
 import {head} from '../head.js'
@@ -14,7 +14,7 @@ import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
 import {landing} from './landing.js'
 import {outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
-import {trainNames,trainStock} from '../../vehicles/train-type.js'
+import {isTrain,trainNames,trainStock} from '../../vehicles/train-type.js'
 import type {ActiveRun} from '../../travel/service.js'
 import type {Pose} from '../../core/route.js'
 import type {TrafficEntry} from '../../travel/separation.js'
@@ -73,7 +73,7 @@ const PACE=.1
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const distance=(metres:number)=>metres<1000?Math.round(metres/10)*10+' m':(metres/1000).toFixed(1)+' km'
 const day=(time:number)=>mod(Math.floor(time/86400),7)
-const carName=(c:VehicleRow)=>(c.dir.vehicle?trainNames[trainStock(c.dir.line)]:'Tram')+' '+c.number
+const carName=(c:VehicleRow)=>(c.dir.vehicle?trainNames[isTrain(c.entry.stock)?c.entry.stock:trainStock(c.dir.line)]:'Tram')+' '+c.number
 const model=(name:string)=>name.replace(' MLNRV II','')
 const row=(sub:Sub,glyph:IconName,label:string,value:string)=>
   `<button type="button" class="trip-row" data-do="sub" data-sub="${sub}">${icon(glyph)}<span>${label}</span><b>${esc(value)}</b>${icon('next')}</button>`
@@ -291,8 +291,7 @@ export class Trip{
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
     const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
-    const beta=isBeta(d)?'<span class="line-beta">Beta</span>':''
-    const disc=`<span class="route-disc" style="background:${colour(d.line)}">${d.line}${beta}</span>`
+    const disc=`<span class="route-disc" style="background:${colour(d.line)}">${d.line}</span>`
     const way=ways.length>1?`<div class="segment" role="group" aria-label="Direction">${ways.map(o=>
       `<button type="button" data-do="way" data-value="${o.key}" aria-pressed="${o.key===d.key}">${esc(wayLabel(o))}</button>`).join('')}</div>`:
       `<strong>${esc(wayLabel(d))}</strong>`

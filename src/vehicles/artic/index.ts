@@ -7,6 +7,7 @@ import { joint } from './joint.js';
 import { dashboard } from './dashboard.js';
 import { wipers } from './cab.js';
 import { body, type BodySection, type DoorMotion } from './body.js';
+import { joinShut } from './shut.js';
 import type { collector } from './running.js';
 
 export interface Service {
@@ -88,6 +89,8 @@ export function createTram({
     rear.add(screen.copy());
     rear.add(blades.mesh.clone());
   }
+  const roots = new Set(doors.map(d => d.g.parent!));
+  const settle = Array.from(roots, root => joinShut(root, doors.map(d => d.g).filter(g => g.parent === root)));
   function update(state: VehicleState = {}) {
     const { speed = 0, doors: open = 0, doorSide = 1, night = 0, reverse = false, wireHeight = 5.5 } = state;
     const f = THREE.MathUtils.clamp(open, 0, 1);
@@ -99,6 +102,7 @@ export function createTram({
       g.position.x = s * 0.111 * Math.min(1, f * 6);
       g.position.z = t * travel * Math.max(0, (f - 0.15) / 0.85);
     }
+    for (const join of settle) join();
     if (state.destination && (state.destination !== destination || state.line !== line)) {
       line = state.line ?? line;
       destination = state.destination;

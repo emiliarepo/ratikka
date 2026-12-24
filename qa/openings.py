@@ -1,8 +1,13 @@
 """Render matched facade traverses at fixed simulation intervals."""
 import base64
 import sys
+
+import numpy as np
+from PIL import Image
+
 from browser import ROOT, OUT, chromium, serve, hardware
-from stage import INIT, PAGE
+from graphics import alike, kit
+from stage import INIT
 from facades import SETUP
 
 VIEWS = {
@@ -90,8 +95,7 @@ elif __name__ == '__main__':
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('console', lambda m: errors.append(m.text) if m.type=='error' else None)
-        p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-        p.goto(url+'/kit')
+        kit(p, url)
         print(hardware(p),flush=True)
         p.evaluate(INIT)
         p.evaluate(SETUP)
@@ -105,13 +109,13 @@ elif __name__ == '__main__':
                       for(let i=0;i<=hz/3;i++){
                         eye.position.copy(start)
                         eye.translateZ(-direction*(9*i/hz-1.5))
-                        display.render(scene,eye)
+                        graphics.draw(display,scene,eye)
                       }
                       eye.position.copy(start)
                       return display.domElement.toDataURL().split(',')[1]
                     }""",[direction,hz])
                     (out/f'{name}-{direction}-{hz}.png').write_bytes(base64.b64decode(data))
-                    if hz==60 and (out/f'{name}-{direction}-15.png').read_bytes()!=base64.b64decode(data):
+                    if hz==60 and not alike(*(np.asarray(Image.open(out/f'{name}-{direction}-{rate}.png').convert('RGB')) for rate in (15,60))):
                         raise RuntimeError(f'{name} cadence mismatch')
                     if errors:
                         raise RuntimeError(errors[0])

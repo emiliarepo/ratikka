@@ -20,7 +20,7 @@ function phone():City{
   const city=Object.create(CityView.prototype) as City
   Object.assign(city,{travel:{x:0,z:0},fast:false,skipped:0,mobile:true,quality:0,ultra:false,origin:{x:0,z:0},force:false,generation:0,changed:0,stepCount:0,
     budget:{tiles:0,peak:0},landmarks:[],ground:{keys:all,tiles:new Map()},active:new Map(),loaded:new Map(),pending:new Map(),desired:new Map(),failed:new Set(),
-    renderQueue:[],loadQueue:[],unready:new Map(),horizon:{update(){},flush(){},pump(){}},terrain:{cull(){},distant:{children:[]}},zoo:nothing,made,read,
+    renderQueue:[],loadQueue:[],unready:new Map(),horizon:{update(){},flush(){},pump(){}},terrain:{cull(){},prepare(){},distant:{children:[]}},zoo:nothing,made,read,
     fit:{tileBytes:()=>undefined},reader:{read(key:string){read.push(key);return new Promise(()=>{})}},
     evict(key:string){city.active.delete(key)},
     make({key}:{key:string},level:number){made.push(key);city.active.set(key,{level});city.loaded.delete(key);Object.assign(city,{changed:made.length})}})

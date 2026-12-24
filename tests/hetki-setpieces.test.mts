@@ -238,7 +238,7 @@ test('stages and rinks light themselves at night only',t=>{
     assert.ok(site)
     const at=(night:number)=>{
       h.update({...activeCtx(site,6),hour:20,night},{x:site.x,y:site.y+1.7,z:site.z+9})
-      return h.lamps.map(lamp=>[...lamp])
+      return h.lamps.map(lamp=>[...lamp] as const)
     }
     assert.deepEqual(at(0),[],id+' by day')
     const lamps=at(1)

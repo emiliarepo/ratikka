@@ -28,6 +28,7 @@ from compiler.ramps import REACH, ramps  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
 from scripts.retaining_walls import RAIL, WET, packed, read, seams, write  # noqa: E402
 
 T = 192
@@ -62,6 +63,19 @@ def mapped(source):
             road.append(kind in ROAD_WIDTH)
             ids.append(ident)
     return (sh.STRtree(lines), np.array(half), np.array(road), ids), apart
+
+
+def beds(paths):
+    """The ground of trams and trains, which keeps its height, and the lowest level of the track on each piece."""
+    out, low = [], []
+    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (RAIL, paths.get('rata', {}).get('lines', []))):
+        for q in lines:
+            at = np.asarray(q['points'])[:, :3]
+            # Short pieces keep the search near a block small.
+            for n in range(0, len(at)-1, 40):
+                out.append(sh.LineString(at[n:n+41, [0, 2]]).buffer(reach))
+                low.append(at[n:n+41, 1].min())
+    return sh.STRtree(out), np.array(low)
 
 
 def convert(job):
@@ -119,6 +133,9 @@ def convert(job):
                  for a, b, rise, slope, long, n in places if (int((a+x)//T), int((b+z)//T)) in own]
 
 
+RULES = code(__file__, 'convert')  # Read with the modules, see scripts/remember.py
+
+
 def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
     """Write the ramps of the named tiles into a stage. Returns the number of tiles and every ramp as
     (x, z, metres moved, slope, length, way, whether it is a street)."""
@@ -127,22 +144,26 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     WAYS, apart = mapped(source)
     paths = read(stage/'city/paths.rc')
     decks = [sh.Polygon(c['outline']).buffer(DECK) for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
-    tracks = []
-    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (RAIL, paths.get('rata', {}).get('lines', []))):
-        for q in lines:
-            at = np.asarray(q['points'])[:, [0, 2]]
-            # Short pieces keep the search near a block small.
-            tracks += [sh.LineString(at[n:n+41]).buffer(reach) for n in range(0, len(at)-1, 40)]
-    SOLID = sh.STRtree(decks), sh.STRtree(tracks), sh.STRtree(apart)
+    SOLID = sh.STRtree(decks), beds(paths)[0], sh.STRtree(apart)
     groups = {}
     for name in names:
         i, k = map(int, name.split('_'))
         if (i, k) not in keep:
             groups.setdefault((i//SIDE, k//SIDE), []).append(name)
     release = json.loads((stage/'release.json').read_bytes())
-    with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
-        # Read everything before the first write, since blocks read their neighbours.
-        results = list(pool.map(convert, [(str(stage/'city'), g, tuple(keep), tuple(doors)) for g in groups.values()]))
+    tree, half, road, ids = WAYS
+    near = Near([(tree.geometries, list(zip(half.tolist(), road.tolist(), ids))), *((layer.geometries, None) for layer in SOLID),
+                 ([sh.Point(x, z).buffer(r) for x, z, r in doors], [tuple(d) for d in doors]),
+                 ([sh.box(i*T, k*T, i*T+T, k*T+T) for i, k in sorted(keep)], None)], SIDE)
+    blocks = [[(i*SIDE+a, k*SIDE+b) for a in range(SIDE) for b in range(SIDE)] for i, k in groups]
+    named = list(groups.values())
+    known = keys(stage/'city', blocks, near, RULES, jobs=named)
+
+    def compute(order):
+        with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
+            yield from pool.map(convert, [(str(stage/'city'), named[n], tuple(keep), tuple(doors)) for n in order])
+    # Read everything before the first write, since blocks read their neighbours.
+    results = reuse(default(), 'Ramps', known, compute)
 
     def put(name, data):
         write(stage/f'city/tiles/{name}.rc', data)

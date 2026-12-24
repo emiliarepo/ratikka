@@ -7,7 +7,7 @@ import type {JourneyInput,Session} from '../../travel/session.js'
 import type {Stage} from '../stage.js'
 import type {Underground} from '../metro-world.js'
 import {Patrol,type Notice} from './patrol.js'
-import {openAir,standing} from './landing.js'
+import {floorOf,openAir,standing} from './landing.js'
 import {farDoor,shownOut,type FarDoor} from './far-door.js'
 import {createShow,OFFICERS,type Actor,type Exit,type Show} from './show.js'
 import {holdsTicket,inspectorsBoard,readWallet,VALID,type Wallet} from './ticket.js'
@@ -174,8 +174,10 @@ export class Tickets {
     if(this.vehicle)this.stepOff()
     const reduced=app.settings.reduced
     show.begin(exit,exit.kind==='flight'?
-      {clear:(x,y,z)=>openAir(ground,x,y,z),stand:(x,z,y)=>!!standing(ground,x,z,y)}:
-      {clear:()=>true,stand:(x,z,y)=>app.metro?!!app.metro.journey.mappedWalk||app.metro.journey.nativePlatformFoot(app.metro.journey.direction,app.metro.journey.index(),[x,y,z]):!ground.surface(x,z,y).blocked},reduced)
+      {clear:(x,y,z)=>openAir(ground,x,y,z),stand:(x,z,y)=>!!standing(ground,x,z,y),floor:floorOf(ground)}:
+      {clear:()=>true,stand:(x,z,y)=>app.metro?!!app.metro.journey.mappedWalk||app.metro.journey.nativePlatformFoot(app.metro.journey.direction,app.metro.journey.index(),[x,y,z]):!ground.surface(x,z,y).blocked,
+        // The platforms of the Metro are level.
+        floor:app.metro?(_x,_z,y)=>y:floorOf(ground,'platform')},reduced)
     this.setFined(true)
     this.say(exit.kind==='flight'?'launch':'slide',Math.max(3,show.duration))
     if(!reduced)sound.antic(exit.kind==='flight'?'launch':'sweep',show.duration)
@@ -207,7 +209,6 @@ export class Tickets {
       this.left=[]
       this.since=0
       lens.reset()
-      lens.lastFov=0
       app.transition()
     }
   }

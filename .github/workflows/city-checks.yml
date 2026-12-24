@@ -37,7 +37,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [rooms, legacy, ring, coast]
+        check:
+          - rooms
+          - legacy
+          - ring
+          # A part takes 15 to 20 minutes with a software renderer.
+          - coast --part 1/4
+          - coast --part 2/4
+          - coast --part 3/4
+          - coast --part 4/4
+          - shaders
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,7 +59,9 @@ jobs:
         env:
           STAGE: ${{ steps.city.outputs.stage }}
           CHECK: ${{ matrix.check }}
-        run: python -u -m qa.regional_selector "$STAGE" "--$CHECK"
+        run: |
+          read -ra args <<< "--$CHECK"
+          python -u -m qa.regional_selector "$STAGE" "${args[@]}"
 
   metro:
     name: Metro ${{ matrix.check }}
@@ -77,6 +88,10 @@ jobs:
           - entrances --lifts --part 1/3
           - entrances --lifts --part 2/3
           - entrances --lifts --part 3/3
+          - walls --part 1/2
+          - walls --part 2/2
+          - walls --high --part 1/2
+          - walls --high --part 2/2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,6 +134,8 @@ jobs:
         env:
           STAGE: ${{ steps.city.outputs.stage }}
           PART: ${{ matrix.part }}/20
+          # These walks test the ways, not the renderer. Without a graphics card WebGPU takes more than twice as long as WebGL 2.
+          FALLBACK: '1'
         run: python -u -m qa.metro_walks "$STAGE" .local/ci/ways.json --out .local/ci/doors --part "$PART" --minutes 60
       - uses: actions/upload-artifact@v4
         if: always()
@@ -206,14 +223,14 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        lines: [1-0 1-1 8-1, 3-0 3-1 8-0, 4-0 4-1 10-0, 5-0 5-1 2-0 2-1, 6-0 6-1 12-0 12-1, 7-0 13-0 13-1, 7-1 10-1 11-0, 9-0 9-1 11-1, 15-0 15-1]
+        lines: [1-0 1-1, 2-0 2-1, 3-0 3-1, 4-0 4-1, 5-0 5-1, 6-0 6-1, 7-0 7-1, 8-0 8-1, 9-0 9-1, 10-0 10-1, 11-0 11-1, 12-0 12-1, 13-0 13-1, 15-0 15-1]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/city
         id: city
-      - name: Look for road users who wait for each other in a circle
+      - name: Look for road users who wait for each other in a circle or hold the tram
         # With a pipe, only bash started this way reports the failure of the first command.
         shell: bash
         env:
@@ -225,6 +242,14 @@ jobs:
             node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
           done
           [ -z "$failed" ]
+      - name: Look for vehicles that appear or vanish in view
+        if: "!cancelled() && steps.city.outcome == 'success'"
+        shell: bash
+        env:
+          LINES: ${{ matrix.lines }}
+        run: |
+          read -ra lines <<< "$LINES"
+          node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
 
   ui:
     name: Menus and HUD
@@ -256,13 +281,22 @@ jobs:
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u qa/ride_pace.py
       - name: A missing program file
+        id: missing
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: |
           python -u -m qa.missing_part webkit
           python -u -m qa.missing_part chromium
       - name: Reload after a ride
+        id: reload
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.reload
+      # A virtual Mac sometimes resets its graphics chip. Then the browser only says that the graphics are lost.
+      - name: What the Mac says about lost graphics
+        if: ${{ !cancelled() && (steps.missing.outcome == 'failure' || steps.reload.outcome == 'failure') }}
+        run: qa/mac_graphics_log.sh 20
+      - name: A phone that loses its graphics without a word
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.lost_graphics
       - name: Inspectors under the loading cover
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.inspectors "${{ steps.city.outputs.stage }}" --cover
@@ -271,6 +305,9 @@ jobs:
         run: |
           python -u -m qa.moving_flicker "${{ steps.city.outputs.stage }}" --settings balanced ultra phone \
             --shots 'saloon x54' 'cab valmet' 'saloon sparakoff' 'saloon metro' 'ring cars' 'far tram'
+      - name: Colours of Metro walls on a phone
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.phone_walls "${{ steps.city.outputs.stage }}"
 
   views:
     name: Street views

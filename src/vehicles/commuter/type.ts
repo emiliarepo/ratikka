@@ -34,7 +34,8 @@ export interface TrainType {
   gap: { half: number; depth: number; fold: number; ink: number };
   /** Height of the wall over a door. */
   lintel: number;
-  leaf: { ink: number; inside: number; frame: number; glass: number };
+  /** The doors. `pane` is the part of the printed saloon that shows through their glass. An oval spans both leaves. */
+  leaf: { ink: number; inside: number; frame: number; glass: number; pane: Rect; oval?: true };
   print: Print;
   trim: Trim;
   face(batch: Batch, shell: Shell, end: number, high: boolean): void;

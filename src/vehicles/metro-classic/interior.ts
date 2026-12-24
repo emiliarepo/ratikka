@@ -2,12 +2,14 @@ import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import {stockGeometry,type ClassicStock} from '../metro-stock.js'
 import {seatShell} from '../m300/model.js'
+import {screenCase} from '../metro-screens/index.js'
 import {classicRows} from './geometry.js'
 import {sides,chrome,rubber,charcoal} from './body.js'
 
 const shell=0xff4b19, lining=0xefe9e1, trim=0x99928a
 
-export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],end:number){
+export function saloon(kit:Batch,stock:ClassicStock,doors:number[],end:number){
+  const {box,rod,strip}=kit
   const modern=stock==='M200',rows=classicRows(stock),start=stockGeometry(stock).cab.partitionZ
   const centre=(start+end)/2,length=end-start
   box(0x625e58,0,1.076,centre,3.015,.048,length,'glow')
@@ -43,12 +45,7 @@ export function saloon({box,rod,strip}:Batch,stock:ClassicStock,doors:number[],e
           support([side*.539,2.897,dz],[side*1.413,2.897,dz],.013)
         }
       }
-      const screen=z+side*.785
-      box(charcoal,side*1.254,2.676,screen,.414,.601,.062,'glow')
-      for(const dir of sides){
-        const line=(y:number):Point[]=>sides.map(a=>[side*1.254+dir*a*.177,y,screen+dir*.034])
-        strip(0xffffff,line(2.422),line(2.932),'print',[0,0,95/768,.25])
-      }
+      screenCase(kit,stock,side,z)
     }
     for(const [j,{z,dir}] of rows.entries()){
       const x=side*.959,w=modern?.921:.952
@@ -91,7 +88,7 @@ export function cab({box,rod,strip}:Batch,stock:ClassicStock,front:number){
   const light=modern?0xc7cccb:0x817c71
   // Keep the slab inside the sloped lower nose and its curved corners.
   const floorFront=front+.06
-  box(0x343238,0,1.064,(floorFront+l.partitionZ)/2,3.025,.072,l.partitionZ-floorFront,'glow')
+  box(0x343238,0,1.068,(floorFront+l.partitionZ)/2,3.025,.072,l.partitionZ-floorFront,'glow')
   box(charcoal,x,l.seatTop-.075,(l.seatZ0+l.seatZ1)/2,.541,.15,.55,'glow')
   box(0x29343b,x,1.91,(l.backZ0+l.backZ1)/2,.538,.88,.16,'glow')
   rod(charcoal,[x,1.1,z],[x,1.5,z],.145,'glow')

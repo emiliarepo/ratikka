@@ -1,11 +1,14 @@
 """A bad shape does not end a bake, and does not pass unseen."""
+import gzip
+import json
+
 import numpy as np
 import pytest
 import shapely as sh
 
 from compiler import robust
 from compiler.spread import spread
-from qa.bake_holes import refused
+from qa.bake_holes import main, refused
 
 
 @pytest.fixture(autouse=True)
@@ -70,3 +73,16 @@ def test_only_a_hole_beside_a_line_refuses_the_city():
     near, far, fixed = (dict(kind=k, at=at) for k, at in (
         ('lost', [0, 192, 192, 384]), ('lost', [0, 960, 192, 1152]), ('repaired', [0, 0, 192, 192])))
     assert refused([near, far, fixed, dict(kind='lost', at=None)], line) == [near, dict(kind='lost', at=None)]
+
+
+def test_a_hole_beside_the_end_of_a_shared_route_is_refused(tmp_path):
+    routes = {'P-0': {'points': [[0, 3, 0, 0], [500, 3, 0, 500]]},
+              'P-0b': {'of': 'P-0', 'start': {'at': 1, 'points': [[0, 3, 2000], [300, 3, 2000]]}}}
+    (tmp_path/'paths.rc').write_bytes(gzip.compress(json.dumps({'routes': routes}).encode()))
+
+    def bad(at):
+        fault = {'kind': 'lost', 'step': 'streets', 'at': at, 'error': 'x'}
+        (tmp_path/'audit.json').write_text(json.dumps({'faults': [fault]}))
+        return len(main(tmp_path, tmp_path))
+    assert bad([100, 1950, 110, 1960]) == 1
+    assert bad([100, 900, 110, 910]) == 0

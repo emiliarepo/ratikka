@@ -2,11 +2,12 @@ import { panelSteps } from '../../render/panels.js';
 import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
+import { PANE } from '../saloon/glass.js';
 
 export type Batch = ReturnType<typeof batch>;
 export type Finish = keyof Materials;
 type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];
-type Surface = 0 | 1 | 2 | 3 | 4 | 5;
+type Surface = 0 | 1 | 2 | 3 | 4 | 5 | typeof PANE;
 interface Buffer {
   p: number[];
   c: number[];
@@ -39,10 +40,13 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   const panels: number[] = [];
   const buffers = new Map<Finish, Buffer>();
   const surface: number[] = [];
-  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining.
-  let finishId: Surface = 0;
+  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining, 6 glass of a light model.
+  let finishId: Surface = 0,
+    pane = false;
   function buffer(color: number, type: Finish) {
-    if (finishes.glass === finishes.paint && (type === 'glass' || type === 'glow')) type = 'paint';
+    const plain = finishes.glass === finishes.paint;
+    pane = plain && type === 'glass';
+    if (plain && (type === 'glass' || type === 'glow')) type = 'paint';
     let b = buffers.get(type);
     if (!b) {
       b = { p: [], c: [], i: [], uv: [], color: rgb(color), hasLivery: false };
@@ -55,7 +59,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print')) b.uv.push(u, v);
-    if (b === buffers.get('paint')) surface.push(b.hasLivery ? 1 : finishId);
+    if (b === buffers.get('paint')) surface.push(pane ? PANE : b.hasLivery ? 1 : finishId);
   }
   function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
     if (!g.index) throw Error('Tram solids require indexed geometry');

@@ -75,6 +75,10 @@ A full bake spends about an hour and a half before its first tile, mostly on sha
 
 The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows, so add the hash of `.local/trial/release.json` to `reviewedRegional` in a local build to look at it. The result of the old compiler is kept for the next try.
 
+Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
+
+Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, straighten one that dips, or raise the ground where a bridge ends with a lip over it. Each place waits for a rule, so take it out when the rule works.
+
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 
 ## The regional city
@@ -112,12 +116,14 @@ Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, w
 | – buildings | 3.5 min | |
 | – tiles | 16 min | Street lines first, in one process, then three |
 | – road joins and lamps | 8 min | |
-| Large map | 16 min | 82% reads the land cover |
-| Traffic and walking routes | 21 min | One process each |
+| Large map | 16 min | 82% reads the land cover. This part now has three processes |
+| Traffic and walking routes | 21 min | One process each. They now run beside the large map |
 | Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
 | Release check, network and duties | 4 min | |
 
 Moving this work to the GPU does not pay. Filling shapes and work on whole grids take 14 to 18% of painting, and shape geometry has no GPU library on a Mac. The gains come from work that repeats, from steps that can run side by side, and from tiles that did not change.
+
+Ramps, walls and house feet keep what they made of each tile in `.local/stage-cache.sqlite`, up to 3 GB. A later stage uses a result again if the code of the step, the tile, its neighbours and the map near it are all the same. Every run also computes 12 of the reused blocks again and stops if one differs. `RATIKKA_STAGE_CACHE` names another file, for example to share it between checkouts, and an empty value turns the reuse off.
 
 ## What to preserve
 

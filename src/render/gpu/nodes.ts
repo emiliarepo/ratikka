@@ -1,0 +1,71 @@
+import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,Matrix4,SRGBColorSpace,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
+import type {Node,UniformNode} from 'three/webgpu'
+import {renderGroup,texture,uniform} from 'three/tsl'
+
+// A uniform of the whole picture. It is an ordinary `{value}` for the code that
+// sets it, and a node for the shaders that read it. Three uploads the group once
+// per pass and not once per object, so use it for all that is not of one object.
+export const number=(value=0)=>uniform(value,'float').setGroup(renderGroup)
+/** Typed as the plain vector it is in a shader, where Three's types part the two. */
+export const colour=(value=new Color())=>uniform(value,'color').setGroup(renderGroup) as unknown as UniformNode<'vec3',Color>
+export const pair=(x=0,y=0)=>uniform(new Vector2(x,y),'vec2').setGroup(renderGroup)
+export const triple=(x=0,y=0,z=0)=>uniform(new Vector3(x,y,z),'vec3').setGroup(renderGroup)
+export const four=(x=0,y=0,z=0,w=0)=>uniform(new Vector4(x,y,z,w),'vec4').setGroup(renderGroup)
+export const matrix=(value=new Matrix4())=>uniform(value,'mat4').setGroup(renderGroup)
+export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
+
+/** The material whose own values count. A shadow is drawn with a material of its
+ * own, which borrows the nodes that cut holes. */
+interface Drawn {material?:Material|null;object?:Object3D|null}
+const own=<M>({material,object}:Drawn)=>(material&&'isShadowPassMaterial' in material?(object as Mesh).material:material) as M
+
+/** Stands in for a drawing until the first real one is known. The shader is built
+ * from it. Three never smooths a texture that asks for the nearest texel, as a
+ * `DataTexture` does by itself, and lettering would be jagged for good. */
+export function blankDrawing(){
+  const map=new DataTexture(new Uint8Array(4),1,1)
+  map.colorSpace=SRGBColorSpace
+  map.magFilter=LinearFilter
+  map.minFilter=LinearMipmapLinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+// The nodes of a material can serve every material of its kind. Three then builds
+// the shader once and shares it, where nodes of their own cost each tile a build.
+// What differs from tile to tile comes from the material, looked up as it is drawn.
+/** `stand` only shows the format and filter that the real textures have. */
+export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
+  const node=texture(stand).onObjectUpdate(frame=>get(own(frame)))
+  // Three would join two textures that start from the same stand-in.
+  node.mergeable=false
+  return node
+}
+export const ownNumber=<M>(get:(material:M)=>number)=>uniform(0,'float').onObjectUpdate(frame=>get(own(frame)))
+export const ownTriple=<M>(get:(material:M)=>Vector3)=>uniform(new Vector3(),'vec3').onObjectUpdate(frame=>get(own(frame)))
+
+/** Three's `equal` for a list: is the value one of these? */
+export const among=(value:Node<'float'>,...options:number[])=>options.slice(1)
+  .reduce((all,option)=>all.or(value.equal(option)),value.equal(options[0]))
+
+type Watched=Texture|{value:number}
+const watched=new WeakMap<Material,readonly Watched[]>(),restless=new WeakSet<Material>()
+/** Say that this material never stands still, whatever light it gets later. Three looks at it in every picture. */
+export const moving=<M extends Material>(material:M)=>{
+  restless.add(material)
+  watched.delete(material)
+  return material
+}
+/** Say that what the material holds of its own stays as it is once drawn. Three
+ * then skips its objects while they stand still, and otherwise prepares every
+ * one in every frame. Values of the whole picture may change as they like. Name
+ * the textures that are painted again in place, and values from 0 to 1 that change. */
+export const steady=<M extends Material>(material:M,...changing:Watched[])=>{
+  if(!restless.has(material))watched.set(material,changing)
+  return material
+}
+/** Changes when a steady material needs a full look. Undefined for all others. */
+export function editionOf(material:Material){
+  // No eye sees less than a step of 1/255.
+  return watched.get(material)?.reduce((sum,one)=>sum*1021+('value' in one?Math.round(one.value*255):one.version),0)
+}

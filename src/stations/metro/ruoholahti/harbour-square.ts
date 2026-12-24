@@ -1,48 +1,11 @@
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {Mesh,MeshBasicMaterial} from 'three'
-import {floorView} from './harbour-ceramic.js'
+import {gleam} from '../../parts/platforms/gleam.js'
+import {squareGleam} from './gleam.js'
 
 const navy=0x101324,pale=0xfff8ea,bronze=0xad9973
 const pitchX=5.49,pitchZ=4.63,pendantHeight=4.14
-
-function glaze(floor:MeshBasicMaterial,axis:number[],origin:number[],size:number[]){
-  floor.onBeforeCompile=shader=>{
-    shader.uniforms.deckAxis={value:axis}
-    shader.uniforms.seat={value:origin}
-    shader.uniforms.deckSize={value:size}
-    shader.uniforms.lampGrid={value:[pitchX,pitchZ,pendantHeight]}
-    shader.vertexShader=floorView(shader.vertexShader)
-    shader.fragmentShader='uniform vec2 seat; uniform vec3 deckSize,lampGrid; varying vec3 eyeRay;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-      float grain = texture2D(map,vMapUv).g;
-      vec2 deck = vMapUv*2.4;
-      vec2 ray = eyeRay.xz / max(.05,-eyeRay.y);
-      vec2 hit = deck + ray*lampGrid.z + (grain-.91)*vec2(.55,.3);
-      vec2 lamp = clamp(floor(hit/lampGrid.xy+.5),vec2(-1.),vec2(1.,1.));
-      vec2 d = hit-lamp*lampGrid.xy;
-      float blur = .18+.14*length(ray);
-      float pool = 1.-smoothstep(.06,blur+.26,length(d));
-      vec2 raft = abs(deck+ray*5.45);
-      float centre = 1.-smoothstep(1.38,1.96,max(raft.x,raft.y));
-      vec2 tray = deck+seat+ray*3.74;
-      float margin = mix(deckSize.y,deckSize.z,tray.x/deckSize.x)-abs(tray.y);
-      float lamps = abs(abs(margin-2.46)-1.81);
-      float inRoom = smoothstep(0.,2.,min(tray.x,deckSize.x-tray.x));
-      float strip = inRoom*(1.-smoothstep(.06,.41+blur*.66,lamps));
-      vec2 board = abs(deck+ray*3.24+vec2(13.13,0.));
-      float panel = 1.-smoothstep(.5,1.53,max(board.x,board.y*.27));
-      float gloss = (.19+.21*(1.-abs(normalize(eyeRay).y)))*grain*grain;
-      vec2 cove = deck+ray*2.08+vec2(8.44,0.);
-      float side = abs(cove.y);
-      float glass = (1.-smoothstep(.15,.83,abs(cove.x+.16*(side-5.8)*(side-5.8))))*
-        smoothstep(2.6,4.,side)*(1.-smoothstep(7.5,8.7,side));
-      vec3 direct = vec3(.87,.93,1.)*(strip*.41+pool*.62*step(.5,length(lamp)));
-      outgoingLight += gloss*(direct+vec3(1.,.97,.91)*centre*.21+vec3(1.,.5,.4)*panel+glass*.49);
-      #include <opaque_fragment>
-      `)
-  }
-}
 
 export function* square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number,bay:number){
   const floor=Batch.platformFloor(world,maps.floor,([a,,b])=>[(a-x)/2.4,(b-z)/2.4])
@@ -157,6 +120,6 @@ export function* square({frame:{world,length,half},group,solid,block,maps,high}:
   const release=yield* floor.finishing(group),slab=group.children.at(-1)
   const [a,,b]=world([0,0,0]),[u,,v]=world([length,0,0])
   if(high&&slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial)
-    glaze(slab.material,[(u-a)/length,(v-b)/length],[x,z],[length,half(0),half(length)])
+    gleam(slab.material,[(u-a)/length,(v-b)/length],squareGleam([x,z],[length,half(0),half(length)],[pitchX,pitchZ,pendantHeight]))
   return release
 }

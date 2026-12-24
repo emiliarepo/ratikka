@@ -41,6 +41,7 @@ export const makkyla:CoastStation={name:'Mäkkylä',sv:'Mäkkylä',decks:['w4614
       rim:[east.corner(-SIDE,17.6,RAMP),east.corner(SIDE,17.6,RAMP),east.corner(SIDE+.6,20.8,13.2),east.corner(-SIDE-.6,20.8,13.2)],open:{0:true,2:true}}],
   walls:[west.block([-6,-21.5],[3.4,-21.5],12.45,14.35,.35,concrete),west.block([-6,6.8],[3.4,6.8],12.35,14.3,.35,concrete),
     east.block([-SIDE-1.5,-8.2],[SIDE+1.5,-8.2],16.15,17.95,.35,concrete),east.block([-SIDE-1.5,17.8],[SIDE+1.5,17.8],16.15,17.95,.35,concrete)],
+  screens:[{room:'w5369194',side:1,at:17.7},{room:'w30728486',side:1,at:5}],
   signs:[
     {at:west.spot(-1.3,-21.75,13.4),towards:west.at(-1.3,-40),width:3,text:'Mäkkylä',flat:true},
     {at:west.spot(-1.3,7.05,13.3),towards:west.at(-1.3,40),width:3,text:'Mäkkylä',flat:true},

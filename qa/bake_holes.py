@@ -25,7 +25,10 @@ def refused(faults, lines):
 def main(raw, city):
     faults = json.loads((raw/'audit.json').read_bytes())['faults']
     paths = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))
-    lines = sh.MultiLineString([[p[::2] for p in (q[:3] for q in r['points'])] for r in paths['routes'].values()])
+    # A route that shares the track of another one holds only its own ends.
+    parts = [r.get(key) for r in paths['routes'].values() for key in ('points', 'start', 'end')]
+    parts = [p['points'] if isinstance(p, dict) else p for p in parts if p]
+    lines = sh.MultiLineString([[(q[0], q[2]) for q in p] for p in parts if len(p) > 1])
     for f in faults:
         print(f['kind'], f['step'], f['at'], f['error'], f.get('inputs', ''))
     bad = refused(faults, lines)
