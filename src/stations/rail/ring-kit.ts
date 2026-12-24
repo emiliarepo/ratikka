@@ -27,10 +27,11 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
   const polished=dress(pictured(chips()),{colorNode:painted,emissiveNode:(materialEmissive as unknown as Node<'vec3'>).add(vec3(.5,.49,.46).mul(facing.pow(5).mul(.6).add(.02)))})
   const prints=keep(sheet.material())
   if(prints.map)keep(prints.map)
-  const surfaces=[[cast,pictured(castConcrete()),'betoni'],[pierced,pictured(piercedMetal()),'reikälevyt'],
+  const concrete=castConcrete(),holes=piercedMetal()
+  const surfaces=[[cast,pictured(concrete),'betoni'],[pierced,pictured(holes),'reikälevyt'],
     [rough,keep(paint({map:rock})),'käytävien kallio'],[floor,polished,'lattiat'],[print,prints,'opasteet']] as const
   let takeDown:(()=>void)|undefined
-  return {cast,pierced,rough,floor,print,rock,posters,printed:sheet.printed,
+  return {cast,pierced,rough,floor,print,rock,concrete,holes,posters,printed:sheet.printed,
     /** An upright print. `way` tells whether its front looks back along the line or on along it. */
     facing(name:N,p:LinePose,s:number,r:number,h:number,w:number,tall:number,way:-1|1,light=1){
       const d=-way*w/2

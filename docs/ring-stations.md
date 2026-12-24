@@ -353,18 +353,25 @@ Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
 The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
-side of the box. On 22 December 2026 I rebuilt the station from the architect's
-photographs. They show panels of about two by one metres in cool greys
-with a few beige ones, pairs of round columns, a pale glass ceiling with
-round lights between them, board-marked concrete above the tracks,
-small pale paving, blue track signs beside the columns and spotlights
-on arms. The entrance halls follow the outlines of OSM buildings
-320317131, 320317134 and 452947236, 40 m by 6.6 m, and replace them.
-Their coloured blades, concrete base, side doors with pale canopies and
-grille ceiling come from the photographs. The 8.4 m height, the column
-spacing, the door positions and which hall has which colour are
-estimates. Each entrance has two through lifts, a fixed stair and two
-moving escalators.
+side of the box. On 24 December 2026 I rebuilt the station from the
+architect's photographs and those on [Wikimedia
+Commons](https://commons.wikimedia.org/wiki/Category:Kivist%C3%B6_railway_station)
+of 2015 to 2025. They give the cast panels of two metres by one, the columns
+with two lamps on an arm, the milky glass ceiling with its round lamps, the
+brown wood wool and pale concrete beside it, the blocks and the dark guide
+band of the platform, and the back-to-back steel seats. Each way up has a
+glass lobby, bare concrete beside the escalators, posts with a red or a green
+lamp, and dark glass along the platform.
+
+The entrance halls follow the outlines of OSM buildings 320317131, 320317134
+and 452947236, 40 m by 6.6 m, and replace them. OSM also has their doors and
+lifts: people come up the stairs, reach the doors after 4 to 6 m, and have the
+two lifts behind them. The lifts open to the stairs in the street and to the
+open platform below. The hall height of 8.4 m, the low ceiling around the
+lobbies, the letters of the platform sectors, the places of the maps and
+benches, and which hall has which colour are estimates. The two eastern stairs
+are 11 m long in OSM. They take 13 m here, so that the escalators are not
+steeper than 30 degrees.
 
 ### Northern station replay
 
