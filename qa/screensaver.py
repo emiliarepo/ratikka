@@ -77,7 +77,7 @@ RECORD = """async seconds=>{
   const stream=to.captureStream(30)
   if(window.heard)stream.addTrack(window.heard.stream.getAudioTracks()[0])
   let saving=Promise.resolve(),bytes=0;const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:14e6})
-  recorder.ondataavailable=e=>{bytes+=e.data.size;saving=saving.then(async()=>{const read=new FileReader();await new Promise(done=>{read.onload=done;read.readAsDataURL(e.data)});await window.keepFilm(read.result.split(',')[1]??'')})}
+  recorder.ondataavailable=e=>{if(!e.data.size)return;bytes+=e.data.size;saving=saving.then(async()=>{const read=new FileReader();await new Promise(done=>{read.onload=done;read.readAsDataURL(e.data)});await window.keepFilm(read.result.slice(read.result.indexOf('base64,')+7))})}
   recorder.start(1000)
   await new Promise(done=>setTimeout(done,seconds*1000))
   await new Promise(done=>{recorder.onstop=done;recorder.stop()})
