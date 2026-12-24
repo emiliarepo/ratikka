@@ -4,6 +4,7 @@ import {cutStreetShell} from '../parts/access/shell-opening.js'
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
 import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
+import {toned} from './lentoasema-finish.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 const steel=0x455158,white=0xe7e6dd,light=glowing
@@ -37,7 +38,11 @@ export function pavilion(root:Group,m:Batch,glass:Batch,upper:Run,name:string,st
   for(let s=back;s<front;s+=2)m.axis(p,mid,height+.42*Math.sin((s-back)*.15),s,hi-lo+.35,.2,.13,steel)
 }
 
-export type Walk={axis:Run,left:number,right:number,steps:boolean}
+/** Draws one side of a way out, from one place to another on the line of its edge. */
+export type Side=(edge:Run,outward:number,from:number,to:number)=>void
+export type Walk={axis:Run,left:number,right:number,steps:boolean,side?:Side,ceiling?:false,
+  /** Closes the wall over an opening, where the room is higher than what opens there. */
+  over?:(edge:Run,from:number,to:number)=>void}
 
 // Close exposed edges of each landing. Adjacent runs punch out their own
 // doorways, including both sides of the switchback on the same level.
@@ -48,12 +53,12 @@ export function enclose(m:StationBatch,walks:Walk[],accent:number,red=false){
     if(steps||p.y>41||red&&n===1)continue
     const [x,y,z]=end(p)
     if(red)m.glow.stripe(p,{...p,x,y,z},right,left,3.6,0xe4e0d4)
-    else m.stripe(p,{...p,x,y,z},left,right,3.62,white)
+    else if(w.ceiling!==false)m.stripe(p,{...p,x,y,z},left,right,3.62,w.side?toned(0xf4f1e8,2.6):white)
     function edge(a:Point,b:Point){
       const q=run(a,b),n=Math.ceil(q.length/.25)
       const center=xyz(p,(left+right)/2,0,p.length/2)
       const outward=Math.sign((q.x-center[0])*(-q.tz)+(q.z-center[2])*q.tx)
-      let start=0
+      let start=0,since=0,open=false
       for(let i=0;i<=n;i++){
         const [u,h,v]=xyz(q,outward*.035,0,(i+.5)*q.length/n)
         const gap=i===n||walks.some(other=>{
@@ -62,8 +67,14 @@ export function enclose(m:StationBatch,walks:Walk[],accent:number,red=false){
           return s>=-slack&&s<=t.length+slack&&r>=other.left-slack&&r<=other.right+slack&&
             Math.abs(h-t.y-t.rise*s/t.length)<(other.steps?3.5:.55)
         })
+        if(gap!==open){
+          if(open)w.over?.(q,since*q.length/n,Math.min(i,n)*q.length/n)
+          since=i;open=gap
+        }
+        if(i===n&&open&&since<n)w.over?.(q,since*q.length/n,q.length)
         if(!gap)continue
-        if(start<i){
+        if(start<i&&w.side)w.side(q,outward,start*q.length/n,i*q.length/n)
+        else if(start<i){
           const length=(i-start)*q.length/n,mid=(i+start)*q.length/(2*n)
           m.axis(q,0,1.8,mid,.13,3.66,length+.08,red?0xb5b1a6:0xa7a6a2)
           // At Aviapolis the red concrete of the wells runs on along the passage.

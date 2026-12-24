@@ -195,7 +195,9 @@ function under({a,b,c}:Triangle,x:number,z:number){
  * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
  * They keep clear of the finished station in `root` and of furniture it already has.
  */
-export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[],screens:readonly Clock[]=[]){
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[],screens:readonly Clock[]=[],
+    /** Displays hang from a roof up to this high above the platform. Under a higher one they stand on posts. */
+    hang=6.5){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
   /** Where something stands on the floor. */
   const placed:Point[]=[]
@@ -260,11 +262,11 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   for(const spots of wanted.boards){
     const options=spots.toSorted((a,b)=>beside(b)-beside(a))
     const place=yield* choose(options,
-      o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+6.5)
+      o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+hang)
     if(!place)continue
     const {berth,at:[x,y,z],roof}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     heads.push(place.at)
-    const hung=roof<y+6.5
+    const hung=roof<y+hang
     if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
     else{
       m.solid.post([x,y,z],.07,3,post)

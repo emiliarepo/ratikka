@@ -6,6 +6,8 @@ import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
 import {pavilion,enclose,type Walk} from './airport-halls.js'
 import {HALL,LIFTS,OPEN,WELL,landingGlass,streetHall,wellWalls} from './aviapolis-access.js'
+import {highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
+import type {LentoasemaKit} from './lentoasema-kit.js'
 import {glowing,StationBatch} from './station-batch.js'
 
 type Walker={x:number,y:number,z:number}
@@ -45,30 +47,8 @@ function escalator(root:Group,m:Batch,p:Run,width:number,material:ReturnType<typ
   return (time:number)=>{for(const move of bands)move(time)}
 }
 
-/** Walls, a roof and lights around a bank at Lentoasema. */
-function shaft(m:Batch,p:Run,accent:number,width:number){
-  const [x,y,z]=end(p),top={...p,x,y,z}
-  for(const side of [-1,1]){
-    const r=side*(width+.08)
-    m.stripe(p,top,r,r,-.42,accent,3.8)
-    m.beam(xyz(p,r,3.74),xyz(p,r,p.rise+3.74,p.length),.16,.19,steel)
-    m.beam(xyz(p,r,1.08),xyz(p,r,p.rise+1.08,p.length),.16,.1,0xe7e6dd)
-    m.beam(xyz(p,r*.94,3.33),xyz(p,r*.94,p.rise+3.33,p.length),.12,.09,light)
-    for(let j=0;j<p.length;j+=1.6){
-      const h=j*p.rise/p.length
-      m.axis(p,r,h+1.66,j,.17,3.5,.04,steel)
-    }
-  }
-  m.stripe(p,top,-width-.15,width+.15,3.68,0xedeee9)
-  for(const s of [0,p.length]){
-    const h=s?p.rise:0
-    m.axis(p,0,h+3.6,s,width*2+.31,.22,.33,steel)
-    for(const side of [-1,1])m.axis(p,side*(width+.08),h+1.76,s,.22,3.63,.37,accent)
-  }
-}
-
-export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
-  const lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[]
+export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit){
+  const terminal=!!kit,lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   const animate:{p:Run,move:(time:number)=>void}[]=[]
   yield
@@ -82,16 +62,25 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
     else if(name!=='Lentoasema'){
       pavilion(root,m,panes,flights.at(-1)!,name,street)
     }
-    function deck(axis:Run,left:number,right:number,colour=0xc4c3b9){
-      const w={axis,left,right,steps:false}
+    function deck(axis:Run,left:number,right:number,look:Look='cast'){
+      const w:Walk={axis,left,right,steps:false}
       walks.push(w)
+      if(kit){
+        // Stone chips, and concrete, rock or metal at the sides.
+        w.side=(q,outward,from,to)=>side(m,kit,look,q,outward,from,to)
+        const at=(r:number,s:number):Point=>xyz(axis,r,axis.rise*s/axis.length,s)
+        const places=[at(left,0),at(right,0),at(right,axis.length),at(left,axis.length)] as const
+        const [a,b,c,d]=places.map(([x,,z])=>[x-axis.x,z-axis.z] as const)
+        kit.floor.sheet(places,[a,b,c,d],0xffffff)
+        return w
+      }
       const [x,y,z]=end(axis)
-      m.stripe(axis,{...axis,x,y,z},left,right,0,colour)
+      m.stripe(axis,{...axis,x,y,z},left,right,0,0xc4c3b9)
       return w
     }
-    function landing(p:Run,start:number,finish:number,left:number,right:number,top:boolean){
+    function landing(p:Run,start:number,finish:number,left:number,right:number,top:boolean,look?:Look){
       const h=top?p.rise:0,s=top?p.length:0
-      return deck(run(xyz(p,0,h,s+start),xyz(p,0,h,s+finish)),left,right)
+      return deck(run(xyz(p,0,h,s+start),xyz(p,0,h,s+finish)),left,right,look)
     }
     yield
     for(const [i,p] of [platform,...flights].entries()){
@@ -100,22 +89,28 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       const w={axis:p,left:-width,right:width,steps:true}
       walks.push(w)
       animate.push({p,move:escalator(root,m,p,width,material)})
-      if(avi)wellWalls(m,p,i>0)
-      else shaft(m,p,accent,width)
+      if(!kit)wellWalls(m,p,i>0)
+      else if(i)shaft(m,kit,p,width,i===flights.length,i===1)
+      else well(m,panes,kit,p,width,name==='Lentoasema')
       if(i===0){
         openings.push(w,landing(p,0,7.6,-4,4,true))
-        platformBoard(root,m,p,0,2.95,-.35,'↑',name,sv)
+        if(kit)kit.sign(m,p,p.length+.32,0,p.rise+2.95,2.6,.45,'trains','trains')
+        else{
+          platformBoard(root,m,p,0,2.95,-.35,'↑',name,sv)
+          platformBoard(root,m,p,0,p.rise+2.87,p.length+.32,'↓','Raiteet 1–2','Spår · Tracks')
+        }
         const liftSide=name==='Aviabulevardi'||name==='Tietotie'?-1:1
         platformBoard(root,m,p,liftSide*3.86,3.2,1.6,'↕','Hissi','Hiss · Lift')
-        platformBoard(root,m,p,0,p.rise+2.87,p.length+.32,'↓','Raiteet 1–2','Spår · Tracks')
       }else if(i===1){
-        landing(p,-8,0,-6,avi?7:6,false)
+        const look=name==='Tietotie'?'rock':'cast',foot=landing(p,-8,0,-6,avi?7:6,false,look)
+        if(kit)highHall(m,kit,look,p,width,foot)
         if(avi){
           m.axis(p,4.7,3.2,0,4.72,1.08,.32,steel)
           m.axis(p,4.7,2.77,-.19,4.36,.095,.075,light)
           m.axis(p,2.49,1.36,0,.26,2.72,.23,steel)
         }
-        platformBoard(root,m,p,0,2.96,-.3,'↑',name,sv)
+        if(kit)kit.sign(m,p,-.3,0,2.96,2.9,.5,name==='Lentoasema'?'airport':'road','trains')
+        else platformBoard(root,m,p,0,2.96,-.3,'↑',name,sv)
       }
       if(i===flights.length){
         cuts.push({...w,axis:run(xyz(p,0,p.rise-14*p.rise/p.length,p.length-14),end(p)),right:avi?7:width})
@@ -167,6 +162,7 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       }else if(i>0){
         const next=flights[i],r=across(p,next.x,next.z)
         landing(p,0,5,Math.min(0,r)-width,Math.max(0,r)+width,true)
+        if(kit&&name==='Lentoasema')posterRow(kit,m,{...p,y:p.y+p.rise},p.length+4.92,r/2,4)
       }
     }
     yield
@@ -175,11 +171,31 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       for(let i=1;i<points.length;i++){
         yield
         const p=run(points[i-1],points[i]),len=p.length
-        const w=deck(p,-half,half)
-        if(!outside)openings.push(w)
+        const long=len>25,look:Look=long?name==='Lentoasema'?'pierced':'rock':'cast'
+        const w=deck(p,-half,half,look)
+        if(kit&&!outside){
+          w.ceiling=false
+          // It ends where the high hall before the escalators begins.
+          const first=flights[0],into=i<points.length-1?len:Array.from({length:Math.ceil(len*4)},(_,k)=>k/4).find(s=>{
+            const [x,,z]=xyz(p,0,0,s),a=along(first,x,z)
+            return a>-8&&a<0&&Math.abs(across(first,x,z))<6
+          })??len
+          passageCeiling(m,p,half,3.45,into)
+          // People on the platform see the way out from below.
+          if(i<4)m.beam(xyz(p,0,-.2),xyz(p,0,-.2,into),half*2+3.4,.3,0x6d7173)
+          if(look==='rock')m.stripe(p,{...p,x:xyz(p,0,0,into)[0],z:xyz(p,0,0,into)[2]},-half-1.6,half+1.6,4.66,0x26282a)
+          else m.stripe(p,{...p,x:xyz(p,0,0,into)[0],z:xyz(p,0,0,into)[2]},-half,half,3.62,0x26282a)
+          if(look==='pierced')posterWall(kit,m,p,half,1)
+        }
+        // Rock needs more room than the way beside it.
+        if(!outside)openings.push(look==='rock'?{...w,left:-half-1.7,right:half+1.7}:w)
         else cuts.push(w)
         if(i>1)landing(p,-1.7,.1,-half,half,false)
         if(outside&&(i===points.length-1||name!=='Lentoasema'))continue
+        if(kit&&!outside){
+          if(len>12)kit.sign(m,p,len*.52,0,2.98,2.9,.5,name==='Lentoasema'?'airport':'road','trains')
+          continue
+        }
         const h=outside?5:3.57
         m.beam(xyz(p,0,h),xyz(p,0,p.rise+h,len),half*2+.44,.22,outside?0xdbd6c6:0xd9dad5)
         if(avi)m.glow.quad(xyz(p,-half,p.rise+h-.12,len),xyz(p,half,p.rise+h-.12,len),xyz(p,half,h-.12),xyz(p,-half,h-.12),0xe4e0d4)
