@@ -532,7 +532,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       }
       if(!line&&!fitted&&!rows?.length&&pitch>=2.4&&p.finish===0&&Math.abs(p.ny)<.02&&balconied(b,typ,p,longest,levels,i,j)){
         // The door of a balcony. Without room for one the bay gets a small window below.
-        width=.2;sill=.03;rhythm=BALCONY
+        width=.2;sill=.03;head+=.045;rhythm=BALCONY
       }
       const center=p.lo+(i+.5)*pitch,y=datum+j*step
       if(line){
@@ -620,10 +620,14 @@ const BALCONY=20
  * The map does not say what a house is used for, so very long and low ones, which are mostly offices and halls, have none. */
 function balconied(b:Building,typ:number,p:Plane,longest:number,levels:number,i:number,j:number){
   if(typ<5||typ>7||b.landmark||b.sompa||!((b.floors??0)>=4)||longest>45||j<2||j>levels-2||p.spans<5||p.hi-p.lo<Math.max(12,longest*.4))return false
-  const lot=Math.floor(b.seed/7)%5,middle=Math.floor(p.spans*.51),side=Math.round(p.spans*.2)
-  if(typ===7)return lot<3&&i%4===1+b.seed%3&&i!==middle&&i<p.spans-1
+  const lot=Math.floor(b.seed/7)%5,form=Math.floor(b.seed/35)%6,middle=Math.floor(p.spans*.51),last=p.spans-1
+  // Not every stack starts on the same floor or reaches the one below the eaves.
+  if(j<2+(form%3===1&&levels>5?1:0)||form>3&&levels>6&&j===levels-2)return false
+  if(typ===7)return lot<3&&i>0&&i<last&&i!==middle&&i%(3+form%3)===1+b.seed%3
   if(lot>=(typ===5?2:3)||typ===5&&j>3)return false
-  return p.spans<9?i===middle:i===side||i===p.spans-1-side
+  const side=1+Math.floor((p.spans-4)*(.1+.05*(b.seed%4)))
+  if(p.spans<9||form===0)return i===middle
+  return form<4?i===side||i===last-side:i===(form===4?side:last-side)
 }
 /** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
 function spareDoors(planes:readonly Plane[],base:number,storey:number){

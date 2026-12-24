@@ -6,39 +6,41 @@ import {clearance,frame,type Instance} from './place.js'
 const slab=0xbcb7ad,iron=0x24282a,stone=0xa39c90
 const parapets=[0xd9d3c4,0xc4beb2,0xcfc4ab,0xb7b9b6,0x8b9392]
 /** Free height under a balcony over the ground, in metres. */
-const HEADROOM=4.2,DEPTH=.95
+const HEADROOM=4.2
 
 /** Balconies that hang outside the walls of old houses, at the glazed doors that the layout of the wall has for them.
- * A classic house has iron railings, and later ones have a rendered parapet. Only for tiles close by. */
+ * A classic house has iron railings, one of the thirties a rendered parapet, and a jugend house either. Only for tiles close by. */
 export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:Tile,fronts:unknown,solids:Instance[]){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
-  const classic=b.kind==='classic',front=parapets[Math.floor(b.seed/3)%parapets.length]
+  // The shader paints far balconies by the same rule.
+  const irons=b.kind==='classic'||b.kind==='jugend'&&b.seed%251%2===0
+  const depth=.8+.07*(b.seed%4),wide=1.95+.15*(b.seed%5),front=parapets[Math.floor(b.seed/3)%parapets.length]
   for(const wall of painted.walls)if(wall.upright)for(const {left,right,bottom,top,balcony} of wall.openings)if(balcony){
-    const w=Math.min(wall.pitch*.8,2.4),middle=(left+right)/2,y=bottom-.02
+    const w=Math.min(wall.pitch*.85,wide),middle=(left+right)/2,y=bottom-.02
     const {x,z}=wall.at(middle,bottom),{dx,dz}=wall,box=frame(solids,x,z,dx,dz)
     if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
     if(middle-w/2<wall.lo+.4||middle+w/2>wall.hi-.4||!wall.covers(left-.05,right+.05,y-.3,top)||
-       !(clearance(tile,b,x,z,dx,dz,w,DEPTH,true)<y-.16-HEADROOM)){
+       !(clearance(tile,b,x,z,dx,dz,w,depth,true)<y-.16-HEADROOM)){
       // No room for a balcony. A railing across the door keeps people in.
       const half=(right-left)/2+.06
       for(const h of [.12,.55,1])box(0,y+h,.09,half*2,.04,.04,iron)
       continue
     }
-    box(0,y-.08,DEPTH/2,w,.16,DEPTH,slab)
-    if(!classic){
-      box(0,y+.46,DEPTH-.04,w,.92,.08,front)
-      for(const s of [-1,1])box(s*(w/2-.04),y+.46,DEPTH/2-.04,.08,.92,DEPTH-.08,front)
-      box(0,y+.95,DEPTH-.04,w+.04,.05,.12,iron)
+    box(0,y-.08,depth/2,w,.16,depth,slab)
+    if(!irons){
+      box(0,y+.46,depth-.04,w,.92,.08,front)
+      for(const s of [-1,1])box(s*(w/2-.04),y+.46,depth/2-.04,.08,.92,depth-.08,front)
+      box(0,y+.95,depth-.04,w+.04,.05,.12,iron)
       continue
     }
-    for(const s of [-1,1])box(s*(w/2-.22),y-.3,DEPTH*.3,.16,.3,DEPTH*.6,stone)
+    for(const s of [-1,1])box(s*(w/2-.22),y-.3,depth*.3,.16,.3,depth*.6,stone)
     for(const h of [.1,.72,.98]){
-      box(0,y+h,DEPTH-.05,w-.06,h>.9?.05:.03,.04,iron)
-      for(const s of [-1,1])box(s*(w/2-.05),y+h,DEPTH/2,.04,h>.9?.05:.03,DEPTH-.1,iron)
+      box(0,y+h,depth-.05,w-.06,h>.9?.05:.03,.04,iron)
+      for(const s of [-1,1])box(s*(w/2-.05),y+h,depth/2,.04,h>.9?.05:.03,depth-.1,iron)
     }
     const n=Math.round(w/.2)
-    for(let k=0;k<=n;k++)box((k/n-.5)*(w-.1),y+.49,DEPTH-.05,k%n?.022:.05,.98,k%n?.022:.05,iron)
-    for(const s of [-1,1])for(const d of [.2,.4,.6])box(s*(w/2-.05),y+.49,d,.022,.98,.022,iron)
+    for(let k=0;k<=n;k++)box((k/n-.5)*(w-.1),y+.49,depth-.05,k%n?.022:.05,.98,k%n?.022:.05,iron)
+    for(const s of [-1,1])for(let d=.2;d<depth-.2;d+=.2)box(s*(w/2-.05),y+.49,d,.022,.98,.022,iron)
   }
 }
