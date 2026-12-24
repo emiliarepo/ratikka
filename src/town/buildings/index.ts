@@ -530,6 +530,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           else if(phase===2){width=.328;rhythm=255}
         }
       }
+      if(!line&&!fitted&&!rows?.length&&pitch>=2.4&&p.finish===0&&Math.abs(p.ny)<.02&&balconied(b,typ,p,longest,levels,i,j)){
+        // The door of a balcony. Without room for one the bay gets a small window below.
+        width=.2;sill=.03;rhythm=BALCONY
+      }
       const center=p.lo+(i+.5)*pitch,y=datum+j*step
       if(line){
         // Leave wall between the soil and the sill, or drop the window.
@@ -610,6 +614,17 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 const DOOR=12,WINDOW=5
 /** The last byte of a window on the street floor with a window of the cellar below it. */
 const CELLAR=8
+/** The last byte of the glazed door to a balcony that hangs outside the wall. */
+const BALCONY=20
+/** Whether an old house has a balcony in this bay: one or two stacks on a long wall of a stone house, and more on one of the thirties.
+ * The map does not say what a house is used for, so very long and low ones, which are mostly offices and halls, have none. */
+function balconied(b:Building,typ:number,p:Plane,longest:number,levels:number,i:number,j:number){
+  if(typ<5||typ>7||b.landmark||b.sompa||!((b.floors??0)>=4)||longest>45||j<2||j>levels-2||p.spans<5||p.hi-p.lo<Math.max(12,longest*.4))return false
+  const lot=Math.floor(b.seed/7)%5,middle=Math.floor(p.spans*.51),side=Math.round(p.spans*.2)
+  if(typ===7)return lot<3&&i%4===1+b.seed%3&&i!==middle&&i<p.spans-1
+  if(lot>=(typ===5?2:3)||typ===5&&j>3)return false
+  return p.spans<9?i===middle:i===side||i===p.spans-1-side
+}
 /** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
 function spareDoors(planes:readonly Plane[],base:number,storey:number){
   const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
@@ -647,6 +662,8 @@ export interface Opening {
   left:number;right:number;bottom:number;top:number
   /** A street door. It reaches down to the floor. */
   door?:boolean
+  /** The door of a balcony outside the wall. */
+  balcony?:boolean
 }
 export interface PaintedWall {
   lo:number;hi:number;bottom:number;pitch:number;spans:number
@@ -678,6 +695,7 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85&&atlas[cell+3]!==DOOR
       const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
       openings.push({left:middle-half,right:middle+half,
+        balcony:atlas[cell+3]===BALCONY,
         door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
     }

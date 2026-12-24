@@ -114,6 +114,8 @@ On Ultra the stone base keeps one level over three bays and steps down with the 
 
 Each house has one colour for its window frames, chosen by its seed: pale paint, brown, green or grey. Doors, shops, halls and towers keep dark metal. The table byte `CELLAR` marks a street-floor window with a low cellar window below it. `layout` sets it only where the pavement lies under the opening, and leaves the window above as it was. The shader draws the lamp over a door never smaller than a pixel, so far doors stay lit.
 
+`balconied` in `src/town/buildings/index.ts` gives some old houses stacks of balconies from the third floor up: one or two on a classic or jugend wall, and every fourth bay on a functional one. Such a bay gets a glazed door with the table byte `BALCONY`. Houses under four storeys and those with a wall over 45 m have none, because the map does not tell homes from offices and halls. Close by, `residential/balconies.ts` hangs a slab with an iron railing or a rendered parapet at each door, at least 4.2 m above the ground. Where there is no room the door gets a railing across it. Far off, and on phones, the shader paints the parapet. The share and places are judgements, never surveyed balconies.
+
 Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts, and [`decorateShed`](../src/town/buildings/residential/shed.ts) adds doors and windows to sheds. Their orientation, spacing and share are judgements from photos.
 
 ## Fitted street fronts
