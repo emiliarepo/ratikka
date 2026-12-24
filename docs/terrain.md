@@ -58,7 +58,8 @@ Stations, tunnels and lifts say in a few lines of text where the ground gives wa
 
 - `src/town/ground/holes.ts` reads the text as solids with flat sides. `src/town/ground/carve.ts` cuts them out of the triangles. Triangles that share an edge also share every new corner on it, so no gap can show.
 - An opening with round sides, or one that looks at the eye or at a picture, stays in the shader. It is worth writing openings with straight sides.
-- `tests/ground-holes.test.mts` starts the game in Node with whatever city `RATIKKA_STAGE` names. It compares all distant ground with openings to the text at many points, and looks for gaps and doubled triangles. It takes about a minute.
+- Cutting a patch takes up to 30 ms where the texts are long. `prepare()` in `terrain.ts` does it in steps of about a millisecond, nearest patch first, from 180 m before the patch is needed. Only a jump still has to wait.
+- `tests/ground-holes.test.mts` starts the game in Node with whatever city `RATIKKA_STAGE` names. It compares all distant ground with openings to the text at many points, and looks for gaps and doubled triangles. It also rides through the city twice: no patch may come late, and no step may hold up a frame. It takes about a minute and a half.
 
 On 24 December 2026, 97 of 2,412 distant patches had openings. They needed 97 shaders before and 4 since.
 

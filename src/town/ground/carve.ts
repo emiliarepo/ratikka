@@ -1,3 +1,4 @@
+import type {Work} from '../../core/works.js'
 import type {Line,Solid} from './holes.js'
 
 export interface Sheet {position:Float32Array<ArrayBuffer>;normal:Float32Array<ArrayBuffer>;index:Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>}
@@ -5,6 +6,8 @@ export interface Sheet {position:Float32Array<ArrayBuffer>;normal:Float32Array<A
 /** Metres. A corner this near to a side of a hole lies on it. */
 const TOUCH=1e-5
 const CELL=8
+/** Triangles that are looked at in one go. */
+const SLICE=1024
 
 /** The side of a shape: a piece of an edge between two old corners, or of a cut along a plane. */
 type Side={from:number;to:number}|{plane:number}
@@ -13,9 +16,10 @@ interface Shape {corners:number[];sides:Side[]}
 /**
  * Cuts solids out of a sheet of triangles. Triangles that share an edge share all corners on it
  * too, also those that a cut puts there, so no gap can show between them. A new corner lies in
- * the plane of its old triangle, and light and paint stay as they were.
+ * the plane of its old triangle, and light and paint stay as they were. It stops after every solid
+ * and every few triangles, so that a frame need not wait for all of it.
  */
-export function carve(sheet:Sheet,solids:readonly Solid[]):Sheet{
+export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
   const {position,normal,index}=sheet,old=position.length/3,whole=index.length/3
   const extra:number[]=[],slopes:number[]=[],faces:number[]=[]
   const gone=new Set<number>()
@@ -44,7 +48,10 @@ export function carve(sheet:Sheet,solids:readonly Solid[]):Sheet{
     // A corner on an edge can come out a hair beside it, across the border of a bin.
     for(let i=cell(x0-TOUCH);i<=cell(x1+TOUCH);i++)for(let k=cell(z0-TOUCH);k<=cell(z1+TOUCH);k++)bins.get(keyOf(i,k))?.push(f)
   }
-  for(let f=0;f<whole;f++)file(f)
+  for(let f=0;f<whole;f++){
+    file(f)
+    if(f%SLICE===SLICE-1)yield
+  }
   const face=(a:number,b:number,c:number)=>{
     faces.push(a,b,c)
     file(whole+faces.length/3-1)
@@ -159,20 +166,26 @@ export function carve(sheet:Sheet,solids:readonly Solid[]):Sheet{
     }
     for(const {corners,plain} of shapes)fill(corners,plain)
   }
-  for(const solid of solids)cut(solid)
+  for(const solid of solids){
+    yield
+    cut(solid)
+  }
   if(!gone.size)return sheet
 
   // Leave out what no triangle uses any more.
   const place=new Map<number,number>(),points:number[]=[],leans:number[]=[],kept:number[]=[]
-  for(let f=0;f<whole+faces.length/3;f++)if(!gone.has(f))for(let k=0;k<3;k++){
-    const v=corner(f,k)
-    if(v<old){kept.push(v);continue}
-    let n=place.get(v)
-    if(n===undefined){
-      place.set(v,n=old+place.size)
-      for(let j=0;j<3;j++){points.push(at(v,j));leans.push(lean(v,j))}
+  for(let f=0;f<whole+faces.length/3;f++){
+    if(f%SLICE===0)yield
+    if(!gone.has(f))for(let k=0;k<3;k++){
+      const v=corner(f,k)
+      if(v<old){kept.push(v);continue}
+      let n=place.get(v)
+      if(n===undefined){
+        place.set(v,n=old+place.size)
+        for(let j=0;j<3;j++){points.push(at(v,j));leans.push(lean(v,j))}
+      }
+      kept.push(n)
     }
-    kept.push(n)
   }
   const join=(a:Float32Array,b:readonly number[])=>{
     const all=new Float32Array(a.length+b.length)

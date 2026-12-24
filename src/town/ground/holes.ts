@@ -1,3 +1,4 @@
+import type {Work} from '../../core/works.js'
 import {parseOpenings,type Expr,type Statement} from '../../render/gpu/openings.js'
 
 // Stations write their openings in the ground as text, which a shader can read for every pixel.
@@ -273,25 +274,36 @@ function settle(rule:Rule,part:Part,seen:Map<Rule,Line|boolean>):Line|boolean{
   return found
 }
 /** Divides a part until the rule holds all over a piece, or nowhere in it. */
-function divide(rule:Rule,part:Part,sure=new Map<Rule,Line|boolean>()):readonly Part[]{
+function* divide(rule:Rule,part:Part,sure=new Map<Rule,Line|boolean>()):Work<readonly Part[]>{
   if(!real(part))return []
   // What holds all over a part holds all over its halves.
   const seen=new Map([...sure].filter(([,v])=>typeof v==='boolean')),side=settle(rule,part,seen)
   if(typeof side==='boolean')return side?[part]:[]
-  const halves=[add(part,side),add(part,flip(side))],found=halves.map(half=>divide(rule,half,seen))
+  if(part.planes.length%PAUSE===0)yield
+  const halves=[add(part,side),add(part,flip(side))],found:(readonly Part[])[]=[]
+  for(const half of halves)found.push(yield* divide(rule,half,seen))
   // Both halves whole: the side was not needed.
   return halves.every((half,i)=>found[i].length===1&&found[i][0]===half||!real(half))?[part]:found.flat()
 }
+/** After so many sides of a part the next frame may go on. */
+const PAUSE=3
 /** The solids of a rule: one for each way through its choices. */
-function spread(rule:Rule,parts:readonly Part[]):readonly Part[]{
+function* spread(rule:Rule,parts:readonly Part[]):Work<readonly Part[]>{
   if(typeof rule==='boolean')return rule?parts:[]
-  if('any' in rule)return rule.any.flatMap(r=>spread(r,parts))
-  if('all' in rule)return rule.all.reduce((left,r)=>spread(r,left),parts)
-  if(!('plane' in rule))return parts.flatMap(part=>divide(rule,part))
-  return parts.map(part=>add(part,rule.plane)).filter(real)
+  if('plane' in rule)return parts.map(part=>add(part,rule.plane)).filter(real)
+  if('all' in rule){
+    let left=parts
+    for(const r of rule.all)left=yield* spread(r,left)
+    return left
+  }
+  const found:Part[]=[]
+  if('any' in rule)for(const r of rule.any)found.push(...yield* spread(r,parts))
+  else for(const part of parts)found.push(...yield* divide(rule,part))
+  return found
 }
-function solids(rule:Rule,[x0,z0,x1,z1]:Box):Solid[]{
-  return spread(rule,[{planes:[],shape:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]}]).map(({planes,shape})=>{
+function* solids(rule:Rule,[x0,z0,x1,z1]:Box):Work<Solid[]>{
+  const parts=yield* spread(rule,[{planes:[],shape:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]}])
+  return parts.map(({planes,shape})=>{
     const xs=shape.map(p=>p[0]),zs=shape.map(p=>p[1])
     // An upright side that the outline does not touch at two corners bounds nothing.
     const own=planes.filter(p=>p[1]||shape.filter(q=>Math.abs(height(p,q))<THIN/10).length>1)
@@ -314,13 +326,18 @@ function* statements(text:string){
   if(code.slice(from).trim())yield code.slice(from).trim()
 }
 
-/** Reads openings as solids within an area. `rest` is the text of those that only a shader can read. */
-export function readHoles(text:string,area:Box):{solids:Solid[];rest:string}{
+export interface Holes {solids:Solid[];rest:string}
+/**
+ * Reads openings as solids within an area. `rest` is the text of those that only a shader can read.
+ * It stops after every opening, so that a frame need not wait for all of a long text.
+ */
+export function* readHoles(text:string,area:Box):Work<Holes>{
   const found:Solid[]=[]
   let names='',rest=''
   for(const part of statements(text)){
     if(!/^(?:if\b|\{)/.test(part)){names+=part;continue}
-    try{found.push(...solids(discards(parseOpenings(names+part)),area))}
+    yield
+    try{found.push(...yield* solids(discards(parseOpenings(names+part)),area))}
     catch(error){
       if(!(error instanceof Curved))throw error
       // Its own names must not meet those of the next one.

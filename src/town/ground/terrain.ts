@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {vec2} from 'three/tsl'
+import {complete,type Work} from '../../core/works.js'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
@@ -15,7 +16,9 @@ type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8
 type RockSkin={map:T.DataTexture;at:T.Vector3}
 type TerrainLevel=0|1|2
 type TerrainMesh=T.Mesh<T.BufferGeometry,GroundMaterial>
-type Patch={submerged?:boolean; surveyed?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
+type Patch={surveyed?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null; /** Square of the way to the eye, for the order. */ away:number; laying?:Work<Laid|null>; laid?:Laid|null}
+/** The shape of distant ground, the text of its openings and what of that is left to a shader. */
+type Laid={shape:T.BufferGeometry; cuts:string; rest:string}
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -42,7 +45,9 @@ function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.Pi
 }
 
 // Ask about distant ground this much before it is laid, in metres past its limit.
-const SURVEY=350
+const SURVEY=480
+// Start to cut its openings this much before, a little at a time.
+const AHEAD=180
 /** How far detail steps can part along a tile edge. A deeper skirt hangs into rooms below. */
 export function skirtDrop(h:ArrayLike<number>,edge:number){
   const at=(i:number)=>h[[i,192+i*193,i+192*193,i*193][edge]]
@@ -205,11 +210,12 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     return material
   }
   /** Leaves out the triangles in the openings. Returns the text of those that only a shader can read. */
-  function open(g:T.BufferGeometry,cuts:string){
+  function* open(g:T.BufferGeometry,cuts:string):Work<string>{
     if(!cuts.trim())return ''
+    yield
     const {min,max}=g.boundingBox??(g.computeBoundingBox(),g.boundingBox!)
-    const {solids,rest}=readHoles(cuts,[min.x,min.z,max.x,max.z])
-    const sheet={position:g.attributes.position.array,normal:g.attributes.normal.array,index:g.index!.array} as Sheet,cut=carve(sheet,solids)
+    const {solids,rest}=yield* readHoles(cuts,[min.x,min.z,max.x,max.z])
+    const sheet={position:g.attributes.position.array,normal:g.attributes.normal.array,index:g.index!.array} as Sheet,cut=yield* carve(sheet,solids)
     if(cut!==sheet){
       g.setAttribute('position',new T.BufferAttribute(cut.position,3))
       g.setAttribute('normal',new T.BufferAttribute(cut.normal,3))
@@ -241,7 +247,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
       if(h&&!h.some(t=>t>=18))continue
       const origin:[number,number]=[x+(col+dx*.5)*step,z+(row+dz*.5)*step]
       const sample=h?{x:x+col*step,z:z+row*step,h}:null
-      patches.push({sample,origin,col,row,dx,dz,mesh:null})
+      patches.push({sample,origin,col,row,dx,dz,mesh:null,away:0})
     }
   }
   // The coarse grid spans omitted and inactive detail cells too. Only its
@@ -270,13 +276,41 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     g.computeBoundingSphere()
     return g
   }
+  function* lay({sample:kept,col,row,dx,dz}:Patch):Work<Laid|null>{
+    let sample=kept
+    if(!sample&&grid){
+      const h=patchHeights(grid,col,row,dx,dz)
+      if(!h.some(t=>t>=18))return null
+      sample={x:x+col*step,z:z+row*step,h}
+    }
+    if(!sample)return null
+    const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,step*Math.max(dx,dz))
+    yield
+    const shape=patchGeometry(sample,dx,dz)
+    return {shape,cuts,rest:yield* open(shape,cuts)}
+  }
+  const laying=new Set<Patch>()
+  /** Lays distant ground that is about to come into reach, for some milliseconds. Says whether there was any. */
+  function prepare(ms:number){
+    const until=performance.now()+ms
+    let any=false
+    for(const patch of [...laying].sort((a,b)=>a.away-b.away))for(;;){
+      if(any&&performance.now()>=until)return true
+      any=true
+      const {done,value}=patch.laying!.next()
+      if(done){patch.laid=value;laying.delete(patch);break}
+    }
+    return any
+  }
   // Keep the 16-bit heights for recovery and return trips. Expand only
   // nearby patches, with a margin on either side of the original cutoff.
+  /** Returns how many patches had to be laid at once, because nobody had come near them before. */
   function cull(cx:number,cz:number,radius:number){
     const limit=radius+410
+    let hurried=0
     for(const patch of patches){
       const {origin,col,row,dx,dz}=patch
-      const d2=(origin[0]-cx)**2+(origin[1]-cz)**2
+      const d2=patch.away=(origin[0]-cx)**2+(origin[1]-cz)**2
       if(patch.mesh&&d2>(limit+192)**2){
         patch.mesh.removeFromParent()
         patch.mesh.geometry.dispose()
@@ -286,16 +320,21 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
         patch.surveyed=true
         survey(x+col*step,z+row*step,step*Math.max(dx,dz))
       }
-      if(!patch.mesh&&!patch.submerged&&d2<(limit+48)**2){
-        let sample=patch.sample
-        if(!sample&&grid){
-          const h=patchHeights(grid,col,row,dx,dz)
-          if(!h.some(t=>t>=18)){patch.submerged=true;continue}
-          sample={x:x+col*step,z:z+row*step,h}
+      if(patch.laid===undefined&&!patch.mesh&&d2<(limit+AHEAD)**2){
+        patch.laying??=lay(patch)
+        laying.add(patch)
+      }else if(patch.laying&&d2>(limit+AHEAD+100)**2)forget(patch)
+      if(!patch.mesh&&patch.laid!==null&&d2<(limit+48)**2){
+        if(!patch.laid){
+          // After a jump the ground cannot wait.
+          hurried++
+          patch.laid=complete(patch.laying!)
+          laying.delete(patch)
+          if(!patch.laid)continue
         }
-        if(!sample)continue
-        const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,step*Math.max(dx,dz)),shape=patchGeometry(sample,dx,dz)
-        const mesh=patch.mesh=new T.Mesh(shape,distantMaterial(open(shape,cuts)))
+        const {shape,cuts,rest}=patch.laid
+        patch.laid=patch.laying=undefined
+        const mesh=patch.mesh=new T.Mesh(shape,distantMaterial(rest))
         mesh.userData.cuts=cuts
         mesh.renderOrder=10
         mesh.userData.origin=origin
@@ -305,6 +344,13 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
       }
       if(patch.mesh)patch.mesh.visible=d2<limit**2
     }
+    return hurried
+  }
+  /** Drops what was prepared on a way that was not taken. */
+  function forget(patch:Patch){
+    laying.delete(patch)
+    patch.laid?.shape.dispose()
+    patch.laid=patch.laying=undefined
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
   function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material']){
@@ -364,5 +410,5 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     mask.needsUpdate=true
   }
   const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
-  return {distant,create,mark,shared,cull,opening}
+  return {distant,create,mark,shared,cull,prepare,opening}
 }

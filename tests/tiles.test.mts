@@ -166,7 +166,7 @@ function streamingCity(mobile:boolean){
     layers:{terrain:new Group()},buildings:{build(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
     horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
-    terrain:{mark(){},cull(){},create(tile:Tile){
+    terrain:{mark(){},cull(){},prepare(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
       return field
