@@ -7,7 +7,7 @@ export interface Coupled {
   units?:number
   /** Unit 0 is at the front. Otherwise it is at the rear. It is the end at the buffers in Helsinki. */
   mirrored?:boolean
-  /** A moving vehicle can also be a tram. */
+  /** The type. A moving vehicle can also be a tram. */
   stock?:string
 }
 /** Any train of the timetable, or the player's own. */

@@ -4,7 +4,7 @@ import type {DutyRun} from './duties.js'
 import type {Run,RunningChart,Timetable} from './service.js'
 import type {Route} from '../core/route.js'
 import {ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
-import {halfTrain,realTrain,unitsThatFit} from '../vehicles/commuter/coupling.js'
+import {halfTrain,mostUnits,realTrain,stockOf,unitsThatFit} from '../vehicles/commuter/coupling.js'
 
 /** Where two routes are too close for two trains: metres along each. The first is often the way out of a terminus, and the other the way in. */
 export type Meet=readonly [out:string,into:string,from:number,to:number,theirFrom:number,theirTo:number]
@@ -60,7 +60,7 @@ function link(table:Timetable,runs:readonly DutyRun[]){
 }
 
 const central=(route:Route,end:0|-1)=>route.stops.at(end)?.name==='Helsinki'
-/** Give every train its type and its units. Units join and leave only at Helsinki, so a train that turns elsewhere stays as it is. */
+/** Give every train its type and its units. Units join and leave only at Helsinki, and the type never changes on the way. */
 function couple(table:Timetable,runs:readonly DutyRun[]){
   for(const first of runs){
     if(first.previousId!==undefined||table.routes[first.key].far)continue
@@ -72,6 +72,7 @@ function couple(table:Timetable,runs:readonly DutyRun[]){
     const at=chain.findIndex(({key})=>central(table.routes[key],0)||central(table.routes[key],-1))
     if(at<0)continue
     const inbound=!central(table.routes[chain[at].key],0)
+    let came:DutyRun|undefined
     for(let from=0,to=0;from<chain.length;from=to){
       do to++
       while(to<chain.length&&!central(table.routes[chain[to-1].key],-1))
@@ -79,7 +80,10 @@ function couple(table:Timetable,runs:readonly DutyRun[]){
       const known=part.find(({key})=>central(table.routes[key],0)||central(table.routes[key],-1))
       if(!known)continue
       const route=table.routes[known.key],out=central(route,0),{departures,arrivals}=known.trip
-      const real=realTrain(route.line,out?'out':'in',known.day,out?departures[0]:arrivals[arrivals.length-1])
+      let real=realTrain(route.line,out?'out':'in',known.day,out?departures[0]:arrivals[arrivals.length-1])
+      // The compiler guesses which train goes out again. Where the real one was of another type, this one stays as it came.
+      if(came?.stock&&came.stock!==real.stock)real={stock:stockOf(route,came),units:Math.min(came.units??1,mostUnits(route.line,stockOf(route,came)))}
+      came=known
       const units=part.reduce((n,{key})=>unitsThatFit(table.routes[key],n,real.stock),real.units)
       for(const run of part)run.stock=real.stock
       if(units>1)for(const [i,run] of part.entries()){

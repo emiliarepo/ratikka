@@ -99,11 +99,11 @@ export const sm7Interior=trainInterior({
 })
 
 // Each car has the same distance from its middle to both doors. Its floor is low between the bogies.
-const middle4=13.6,rows4=[-9.5,-8.3,-7.65,-6.45,-3.1,-2.45,-1.25,-.6,.6,1.25,2.45,3.1,6.45,7.65,8.3,9.5]
-  .map((d,i)=>({z:middle4+d,facing:i<4||i>11?i%2?1:-1:i%2?-1:1}))
+const middle4=13.6,rows4=[-9.5,-8.3,-7.65,-6.45,-3.125,-1.975,-1.425,-.275,.275,1.425,1.975,3.125,6.45,7.65,8.3,9.5]
+  .map((d,i)=>({z:middle4+d,facing:i%2?1:-1}))
 // One more bay at the inner end, where the wall has no window.
 rows4.unshift({z:2.25,facing:-1},{z:3.45,facing:1})
-const windows4=[4.1,5.35,6.6,10.57,12.59,14.61,16.63,20.6,21.85,23.1].map(at=>({at,width:at>9&&at<18?1.36:.98}))
+const windows4=[4.1,5.35,6.6,11.05,12.75,14.45,16.15,20.6,21.85,23.1].map(at=>({at,width:at>9&&at<18?1.26:.98}))
 for(const at of [8.05,19.15])windows4.push({at,width:.46})
 windows4.sort((a,b)=>a.at-b.at)
 const wc4=[11.9,17.2]

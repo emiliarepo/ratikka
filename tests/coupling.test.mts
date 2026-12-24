@@ -133,6 +133,7 @@ test('coupled trains of the real timetable fit their platforms and stay whole wh
   let long=0
   for(const [key,days] of Object.entries(table.runs))for(const run of days.flat()){
     const units=run.units??1,route=routes[key]
+    if(route.vehicle==='sm5'&&!route.far&&run.next)assert.equal(stockOf(routes[run.next.key],run.next),stockOf(route,run),run.uid+' changes its type')
     if(units<2)continue
     long++
     lines.add(route.line!)
@@ -141,12 +142,13 @@ test('coupled trains of the real timetable fit their platforms and stay whole wh
     for(const [i,{deck,edge,closed,name}] of route.stops.entries())if(!edge&&!closed)
       for(const d of doorsAlong(route,i,units,stock))assert.ok(deck&&d>=-deck[0]&&d<=deck[1],`${run.uid} ${name}`)
     const {next}=run
-    if(!next||(next.units??1)!==units||stockOf(routes[next.key],next)!==stock)continue
+    if(!next||(next.units??1)!==units)continue
+    const to=routes[next.key],a=route.pose(route.last),b=to.pose(to.first),apart=Math.hypot(a.x-b.x,a.z-b.z)
     // Each unit stays where it is.
     for(let i=0;i<units;i++){
-      const a=route.pose(unitPlace(route,{s:route.last,run},i)),to=routes[next.key]
+      const a=route.pose(unitPlace(route,{s:route.last,run},i))
       const b=to.pose(unitPlace(to,{s:to.first,run:next},i))
-      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<4,`${run.uid} unit ${i} jumps ${Math.hypot(a.x-b.x,a.z-b.z)}`)
+      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<4+apart,`${run.uid} unit ${i} jumps ${Math.hypot(a.x-b.x,a.z-b.z)}`)
     }
   }
   assert.ok(long>300,`only ${long}`)

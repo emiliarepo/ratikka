@@ -98,7 +98,7 @@ export const sm4Type: TrainType = {
         face(1.593, at, y, width, h, rubber, 0, undefined, 0.13);
         face(1.596, at, y + 0.045, width - 0.09, h - 0.09, white, SALOON, pane, 0.1);
         // The second window from a door shows where the train goes.
-        if (Math.abs(at) === 12.59) {
+        if (Math.abs(at) === 12.75) {
           face(1.599, at, y + 0.82, width - 0.16, 0.19, rubber);
           face(1.602, at, y + 0.835, 1.02, 0.16, white, LED, sign);
         }
