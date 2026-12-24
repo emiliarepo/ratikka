@@ -17,6 +17,7 @@ import {terminals,terminalPlatforms,type Platform} from '../stations/rail/berths
 import {status,type Departures} from '../stations/rail/departures.js'
 import {xyz} from '../render/mesh.js'
 import {createRaide} from '../town/landmarks/central-tracks/index.js'
+import {createConcourseScreens} from '../town/landmarks/central-tracks/screens.js'
 import {createTrain} from '../vehicles/commuter/index.js'
 import type {RouteData,Routes} from '../core/route.js'
 import type {CentralTrains,TrackSigns} from '../town/landmarks/central-tracks/index.js'
@@ -117,7 +118,8 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   for(const item of models){item.group.visible=false;group.add(item.group)}
   const wires=data&&yard?traction(yard.group,data):null
   const boards=data&&yard?createRaide(data,stock,central):null
-  if(boards&&yard)yard.group.add(boards.group)
+  const screens=boards?createConcourseScreens():null
+  if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
   const travellers=yard?createTravellers({surface,blocks},data,stands,share[Math.round(crowd)]):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
@@ -134,11 +136,14 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
       boards.group.visible=dist<620
       if(boards.group.visible){
         boards.update(ctx)
+        screens?.update(ctx)
         const next=signs(),now=Math.floor(ctx.clock/60)
         if(next&&(now!==minute||next!==source)){
           minute=now
           source=next
-          boards.show(next(ctx.clock))
+          const signs=next(ctx.clock)
+          boards.show(signs)
+          screens?.trains(signs,ctx.clock)
         }
       }
       travellers.update(ctx,p)
@@ -178,6 +183,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   function dispose(){
     travellers?.group.removeFromParent()
     travellers?.dispose()
+    screens?.dispose()
     boards?.group.removeFromParent()
     boards?.dispose()
     for(const {sm5} of stock)sm5.dispose()

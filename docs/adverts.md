@@ -35,6 +35,14 @@ A glass tram shelter has a lit case with two posters at its far end. All shelter
 
 `python -m qa.adverts STAGE --out DIR` takes pictures of the frames in the game. Add `--phone` for the smaller sheet, or `--stops 12-0:3` for a shelter.
 
+## Railway stations
+
+- **Helsinki Central** has three wide screens of 10.4 × 2.5 m over the concourse, in `src/town/landmarks/central-tracks/screens.ts`. All three show adverts towards the station building. The outer two also show them towards the trains, and the middle one has the departures there. The owner of the screens lists these [five surfaces](https://paarautatieasema.fi/info/mainonta). The four in the entrance hall are missing, because the game has no entrance hall.
+- **Pasila and Leppävaara** have lit cases on the platforms, in `src/stations/rail/advert-cases.ts`. They stand at a post of the roof and leave 3 m free in front. They use the same six posters for two weeks, like the Metro stations.
+- Photographs of the commuter trains show only stops on their screens, and those of the Aviapolis platforms only information, so neither has adverts. No photograph settles where the frames at the airport and Tikkurila hang.
+
+A wide screen shows eight pictures for ten seconds each. `media/adverts/wide.py` draws them at 2400 × 576 and writes a WebP of 1600 × 384 below 46 kB. All faces share one canvas, 3.3 MB with mipmaps. `Kapsäkki` and `Takaisin` are real companies, so the case is by `Omin Pyörin` and the travel agent is `Paluupuoli`.
+
 ## Screens in the Metro trains
 
 Every Metro car has a portrait screen on each side of its three doors, lit towards the seats. `src/vehicles/metro-screens/` draws them. They work in the train that the player rides, and are plain blue in the others.
