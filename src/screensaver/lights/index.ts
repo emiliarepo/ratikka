@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {metroService} from '../../travel/metro/service.js'
 import {helsinkiTime} from '../../travel/session.js'
 import {readLight} from '../../ui/map/light.js'
 import type {Host,Part} from '../part.js'
@@ -17,10 +18,10 @@ const SLICE=24
 const turn=()=>new Promise<void>(done=>setTimeout(done))
 
 /** The living map of the city at night. */
-export function createLights({stage,settings,trains}:Host):Part{
+export function createLights({stage,settings,subway}:Host):Part{
   const {display,city,table}=stage,phone=matchMedia('(pointer:coarse)').matches
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,20,90000),stop=new AbortController()
-  const traffic=new Traffic(table,trains?.service,settings.time??helsinkiTime())
+  const traffic=new Traffic(table,subway?.service??(stage.metro&&metroService(stage.metro)),settings.time??helsinkiTime())
   const houses=new Houses(phone?.55:1),lines=new Glow(network(traffic.ways),{least:.8,behind:.3})
   const flight=new Flight(traffic,Math.random,settings.reduced)
   const own:{dispose():void}[]=[traffic,houses,lines]
