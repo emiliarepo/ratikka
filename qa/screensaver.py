@@ -87,6 +87,40 @@ RECORD = """async seconds=>{
 }"""
 
 
+# Where the time of slow frames goes, while the ride runs by itself and nothing is recorded.
+PACE = """async seconds=>{
+  const {show,stage}=ratikka,{game,city}=stage,rows=[],spent={},began=performance.now()
+  const time=(of,name,as)=>{const run=of[name];of[name]=function(...a){const t=performance.now();try{return run.apply(this,a)}finally{spent[as]=(spent[as]??0)+performance.now()-t}}}
+  time(stage,'frame','picture');time(game,'advance','simulation');time(stage.display,'render','drawing');time(city,'update','city');time(city,'select','tiles')
+  const {device}=stage.display.backend??{}
+  if(device)for(const name of ['createRenderPipeline','createRenderPipelineAsync','createShaderModule'])time(device,name,'pipelines')
+  const frame=show.frame.bind(show);let last=began,before=stage.lens.operator?.shot,clock=game.clock
+  show.frame=dt=>{
+    for(const k in spent)delete spent[k]
+    const from=performance.now(),{programs:shaders,textures}=stage.display.info.memory
+    frame(dt)
+    const to=performance.now(),shot=stage.lens.operator?.shot
+    rows.push({t:+((to-began)/1000).toFixed(2),gap:Math.round(from-last),work:Math.round(to-from),cut:!!shot&&!!before&&(shot.kind!==before.kind||shot.age<before.age),kind:shot?.kind,moving:!!shot?.moving,
+      jump:+(game.clock-clock-dt).toFixed(1),shaders:stage.display.info.memory.programs-shaders,textures:stage.display.info.memory.textures-textures,
+      waiting:city.pending.size+city.loadQueue.length,...Object.fromEntries(Object.entries(spent).filter(([,v])=>v>=1).map(([k,v])=>[k,Math.round(v)]))})
+    before=shot;clock=game.clock;last=from
+  }
+  await new Promise(done=>setTimeout(done,seconds*1000))
+  show.frame=frame
+  return rows
+}"""
+
+
+def pace(page, seconds):
+    rows = page.evaluate(PACE, seconds)
+    gaps = sorted(r['gap'] for r in rows)
+    print('Frames:', len(rows), 'ms between them (half, 95 %, 99 %, longest):', [gaps[int(q*(len(gaps)-1))] for q in (.5, .95, .99, 1)])
+    # A long gap belongs to the work of the frame before it.
+    for before, after in zip(rows, rows[1:]):
+        if after['gap'] > 60 or before['cut']:
+            print(after['gap'], 'ms after', json.dumps(before))
+
+
 # A page with a moving picture and a tone, to try the recorder without a city.
 TRIAL = """()=>{
   const from=document.createElement('canvas'),pen=from.getContext('2d'),line=document.createElement('p')
@@ -147,6 +181,7 @@ def main():
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
+    parser.add_argument('--pace', type=float, default=0, help='Only measure the frames for so many seconds, and explain the slow ones')
     parser.add_argument('--line', help='Film this line only, or one line for the first ride and another for the next, such as 4,12')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -200,6 +235,10 @@ def main():
             picture(page, args.out/'stuck.jpg')
             raise
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
+        if args.pace:
+            page.evaluate('ratikka.loading=false')
+            pace(page, args.pace)
+            return
         if args.video:
             page.evaluate('ratikka.loading=false')
             record(page, args.out/'film.webm', args.video)
