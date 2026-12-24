@@ -4,6 +4,7 @@ import {curve,gateFor,gates,STAIRS,towards,wayIn,wayOut,wayThrough,yieldTo,type 
 import {arrivals} from '../passages/arrivals.js'
 import {seed} from '../people/kit.js'
 import {floorHeight,hallFloor,lobby,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
+import {stockOf,unitsOf,type Coupled} from '../../vehicles/commuter/coupling.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 
 export interface Planar {x:number; z:number}
@@ -24,10 +25,13 @@ export interface Stand {
   marks?:Readonly<Record<string,number>>
   /** How many people come here, where 1 is a whole line. */
   part?:number
+  /** The doors of this train. `doors` are those of the train that stands here now, or stood here last. */
+  doorsOf?(train:Running):readonly Spot[]
+  line?:string
   /** The long-distance train that stands here now, or stood here last. */
   far?:string
 }
-export interface Running {key:string;s:number;doors?:number}
+export interface Running {key:string;s:number;doors?:number;run?:Coupled|null}
 export interface Moment {clock:number;hour:number;eye:Position;walker?:Planar|null;trains?:readonly Running[];own?:Running|null;far?:readonly AtPlatform[]}
 
 export interface Traveller {
@@ -123,7 +127,7 @@ export function sitters(){
 /** Everybody who walks between the station hall and the trains. */
 export function createFlow(station:Station,data:StationData|null|undefined,stands:readonly Stand[],share=1){
   const pads=new Map((data?.pads??[]).map(p=>[p.track,p])),people:Traveller[]=[]
-  const placeOf=(stand:Stand)=>({stand,open:false,board:0,alight:0,spots:undefined as Spot[]|undefined})
+  const placeOf=(stand:Stand)=>({stand,units:1,type:stockOf(stand),open:false,board:0,alight:0,spots:undefined as Spot[]|undefined})
   const places=stands.filter(p=>pads.has(p.track)&&p.doors.length).map(placeOf)
   let serial=0,last=NaN,browse=0,below=false
   /** Nobody appears at the foot of the stairs while the player is there. */
@@ -147,9 +151,9 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     return x+side*(LANE+(out?.42:-.42)+wide(.2))
   }
   /** Places to wait, by the doors and clear of columns and benches. */
-  function spotsOf(stand:Stand){
+  function spotsOf(stand:Stand,most:number){
     const {x,side}=pads.get(stand.track)!,found:Spot[]=[]
-    for(let i=0;i<WAITING*3&&found.length<WAITING;i++){
+    for(let i=0;i<most*3&&found.length<most;i++){
       const n=stand.track*1000+i*7,door=stand.doors[Math.floor(random(n)*stand.doors.length)]
       const spot={u:x+side*(2.75+1.9*random(n+1)),v:door.v+(random(n+2)<.5?-1:1)*(1.1+2.6*random(n+3))}
       if(found.some(o=>Math.hypot(o.u-spot.u,o.v-spot.v)<.7))continue
@@ -173,7 +177,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
       const {side,x}=pads.get(stand.track)!
       return person([curve([...way,turn,{u:x+side*(EDGE+.9),v:door.v},{u:x+side*ABOARD,v:door.v}])],id,{})
     }
-    const spots=place.spots??=spotsOf(stand),taken=new Set(people.filter(p=>p.stand===stand).map(p=>p.legs[1]))
+    const spots=place.spots??=spotsOf(stand,WAITING*place.units),taken=new Set(people.filter(p=>p.stand===stand).map(p=>p.legs[1]))
     const free=spots.filter(spot=>![...taken].some(leg=>{const q=leg.at(0);return Math.hypot(q.u-spot.u,q.v-spot.v)<.1}))
     if(!free.length)return
     const spot=free[Math.floor(random(id+13)*free.length)],{side}=pads.get(stand.track)!
@@ -228,6 +232,16 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     if(part===1){p.moving=false;p.effort=0}
   }
 
+  /** Those whom the last train left halfway to its door walk on to a door of this one. */
+  function moved(place:typeof places[number]){
+    const {stand}=place
+    place.spots=undefined
+    for(const p of people)if(p.stand===stand&&p.leg===1){
+      const from=p.legs[1].at(p.along)
+      p.legs=[p.legs[0],into(stand,from,doorNear(stand,from.v))]
+      p.along=0
+    }
+  }
   /** Long-distance trains stand anywhere on the outer tracks, each with doors of its own. */
   function meet(far:readonly AtPlatform[]=[]){
     for(const {uid,track,leaves,ends,doors} of far){
@@ -239,22 +253,26 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
       const stand:Stand={track,leaves,ends,doors:spots,far:uid},known=places.find(p=>p.stand.far&&p.stand.track===track)
       if(known){
         Object.assign(known.stand,stand)
-        known.spots=undefined
-        // Those whom the last train left halfway to its door walk on to a door of this one.
-        for(const p of people)if(p.stand===known.stand&&p.leg===1){
-          const from=p.legs[1].at(p.along)
-          p.legs=[p.legs[0],into(known.stand,from,doorNear(known.stand,from.v))]
-          p.along=0
-        }
+        moved(known)
       }
       else places.push(placeOf(stand))
     }
   }
-  const openAt=({marks,far}:Stand,{trains=[],own,far:standing=[]}:Moment)=>{
+  const openAt=(place:typeof places[number],{trains=[],own,far:standing=[]}:Moment)=>{
+    const {stand}=place,{marks,far,doorsOf}=stand
     if(far)return standing.some(t=>t.uid===far&&t.doors.some(d=>d.open>.6))
     if(!marks)return true
     const here=(t:Running)=>t.key in marks&&Math.abs(t.s-marks[t.key])<STOPPED&&(t.doors??0)>.6
-    return !!own&&here(own)||trains.some(here)
+    const train=own&&here(own)?own:trains.find(here)
+    if(!train)return false
+    const units=unitsOf(train),type=stockOf(stand,train)
+    if(doorsOf&&(units!==place.units||type!==place.type)){
+      place.units=units
+      place.type=type
+      stand.doors=doorsOf(train)
+      moved(place)
+    }
+    return true
   }
   /** Fill the station as if it had been in use for a while. */
   function fill(level:number,now:Moment){
@@ -270,10 +288,10 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     }
     for(const place of places){
       const {stand}=place
-      place.open=openAt(stand,now)
+      place.open=openAt(place,now)
       if(stand.leaves&&(!stand.far||place.open)){
-        some(stand.far?FAR_BOARD:BOARD*(stand.part??1),()=>boarder(place))
-        if(stand.marks)for(let i=0;i<WAITING*.7*level*share*(stand.part??1);i++)skip(boarder(place),1)
+        some(stand.far?FAR_BOARD:BOARD*(stand.part??1)*place.units,()=>boarder(place))
+        if(stand.marks)for(let i=0;i<WAITING*.7*level*share*(stand.part??1)*place.units;i++)skip(boarder(place),1)
       }
       if(stand.ends&&always(stand))some(ALIGHT,()=>alighter(stand))
     }
@@ -296,11 +314,11 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     const due=(rate:number)=>rate*level*share*dt
     meet(now.far)
     for(const place of places){
-      const {stand}=place,open=openAt(stand,now)
-      if(stand.leaves&&(!stand.far||open)&&(place.board+=due(stand.far?FAR_BOARD:BOARD*(stand.part??1)))>=1){place.board--;boarder(place)}
+      const {stand}=place,open=openAt(place,now)
+      if(stand.leaves&&(!stand.far||open)&&(place.board+=due(stand.far?FAR_BOARD:BOARD*(stand.part??1)*place.units))>=1){place.board--;boarder(place)}
       if(stand.ends){
         if(always(stand))place.alight+=due(ALIGHT)
-        else if(open&&!place.open)place.alight=Math.round((stand.far?FAR_ARRIVING:ARRIVING)*level*share)
+        else if(open&&!place.open)place.alight=Math.round((stand.far?FAR_ARRIVING:ARRIVING*place.units)*level*share)
         else if(!open)place.alight=0
         // A full train empties through its doors in about half a minute.
         if(place.alight>=1&&(always(stand)||random(Math.floor(clock*2)+stand.track)<.5)){place.alight--;alighter(stand)}
@@ -322,7 +340,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
         if(!place||place.open)p.until-=dt
         if(p.until>0||place&&!place.open)continue
         // Another train may have come than the one they came for.
-        if(place?.stand.far){const from=path.at(path.length);p.legs=[path,into(place.stand,from,doorNear(place.stand,from.v))]}
+        if(place&&(place.stand.far||place.stand.doorsOf)){const from=path.at(path.length);p.legs=[path,into(place.stand,from,doorNear(place.stand,from.v))]}
         if(!p.legs[++p.leg]){people.splice(i,1);continue}
         p.along=0
         continue

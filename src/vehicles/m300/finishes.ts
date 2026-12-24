@@ -12,13 +12,16 @@ export function printSide({strip}:Batch,side:number,y:number,z:number,w:number,h
   strip(white,row(-h/2),row(h/2),'print',uv)
 }
 
+/** A sticker lets no light through, so its back is dark for someone behind the window. */
+const stickerBack=0x101214
 export function bicycle(kit:Batch,side:number,z:number){
   const dot=(u:number,v:number)=>{
-    const row=(s:number):Point[]=>Array.from({length:5},(_,k)=>{
+    const row=(s:number,x=1.6):Point[]=>Array.from({length:5},(_,k)=>{
       const t=k*Math.PI/4
-      return [side*1.6,1.715+v+s*.018*Math.sin(t),z+u+.018*Math.cos(t)]
+      return [side*x,1.715+v+s*.018*Math.sin(t),z+u+.018*Math.cos(t)]
     })
     kit.strip(white,row(-1),row(1))
+    if(v>.15)kit.strip(stickerBack,row(-1,1.594),row(1,1.594))
   }
   for(const a of [-.40,.40]){
     for(let n=0;n<18;n++)dot(a+.25*Math.cos(n*Math.PI/9),.25*Math.sin(n*Math.PI/9))

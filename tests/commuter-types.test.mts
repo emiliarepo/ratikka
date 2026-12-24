@@ -1,0 +1,141 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {DoubleSide,Group,Mesh,Raycaster,Vector3} from 'three'
+import {Route,type Point} from '../web/core/route.js'
+import {DutyTable} from '../web/travel/duties.js'
+import {Session} from '../web/travel/session.js'
+import {lineStocks,trains} from '../web/vehicles/train-type.js'
+import {trainBody} from '../web/life/traffic/clearance.js'
+import {createTrain,trainTypes} from '../web/vehicles/commuter/index.js'
+import {saloon} from '../web/vehicles/commuter/saloon.js'
+import {unitLength} from '../web/vehicles/commuter/coupling.js'
+import {runningTrain} from '../web/vehicles/commuter/service.js'
+
+const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing,width:1,height:1})},configurable:true})
+
+const key='R-0',week='2026-12-14'
+const route=new Route(key,{vehicle:'sm5',line:'R',first:60,last:3060,length:3120,
+  points:Array.from({length:1561},(_,i):Point=>[0,0,-2*i]),speed:Array(1561).fill(120),
+  stops:[{s:60,side:-1,code:'H0001'},{s:3060,side:1,code:'H0082'}]})
+const table=new DutyTable({[key]:route},{week,routes:{[key]:[
+  {date:week,trip_id:'riihimäki',arrivals:[28800,29040],departures:[28800,29040]}]}},{})
+// Metres over the couplers, cars, and the highest places of the floor. The toilet stands before some windows.
+const types=[
+  {stock:'sm4',length:54.37,cars:2,doors:4,raised:[-22,-4,4,22],wc:[11.9,17.2]},
+  {stock:'sm7',length:106.4,cars:4,doors:8,raised:[-47,47],wc:[10.4,15.2]},
+] as const
+
+test('R and Z have both the Sm4 and the Sm7, D and T the Sm4, and the other lines their Sm5s',()=>{
+  for(const line of ['R','Z'])assert.deepEqual(lineStocks(line),['sm4','sm7'])
+  for(const line of ['D','T'])assert.deepEqual(lineStocks(line),['sm4'])
+  for(const line of ['I','P','K','A','E','L','U','Y'])assert.deepEqual(lineStocks(line),['sm5'])
+  assert.ok(Math.abs(unitLength('sm5')-75.2)<1e-9)
+})
+
+const meshes=(root:Group)=>{
+  const out:Mesh[]=[]
+  root.traverse(o=>{if(o instanceof Mesh){for(const m of [o.material].flat())m.side=DoubleSide;out.push(o)}})
+  return out
+}
+
+for(const {stock,length,cars,doors:count,raised,wc} of types){
+  const {name}=trainTypes[stock],plan=trains[stock],room=plan.saloon
+
+  test(`an ${name} is ${length} m long and opens every door on the platform side`,()=>{
+    assert.ok(Math.abs(unitLength(stock)-length)<1e-9)
+    const {parts,spec}=trainBody(route,1500,stock)
+    assert.equal(parts.length,cars)
+    assert.ok(Math.abs(spec.lengths.reduce((a,b)=>a+b)-length)<1e-9)
+    const game=new Session({[key]:route},table)
+    game.start({mode:'drive',key,time:28786,stock})
+    assert.equal(game.stock,stock)
+    assert.ok(game.number>=1&&game.number<=plan.units)
+    const at={...game.train,doors:1,speed:0,stop:0},doors=room.portals(route,at)
+    assert.equal(doors.length,count)
+    for(const door of doors){
+      assert.equal(room.entrance(route,at,{...door.point(2.4),y:.55})?.d.z,door.z)
+      assert.equal(room.entrance(route,at,{...door.point(-2.4),y:.55}),null)
+    }
+  })
+
+  test(`the ${name} aisle is clear from end to end, and its floor is level at doors, seats and joints`,()=>{
+    for(const {z,side} of room.doors){
+      for(const d of [-.65,0,.65])assert.equal(plan.floorAt(z+d),.6)
+      const p=room.aisle(z),v={x:0,z:0}
+      for(let i=0;i<60;i++)room.stride(p,v,{right:side},1/60)
+      assert.equal(p.x,1.27*side)
+    }
+    for(const z of [...plan.joints,...raised])assert.ok(Math.abs(plan.floorAt(z)-1.12)<.001,'floor at '+z)
+    for(const hz of [15,60]){
+      const p=room.aisle(room.maxZ),v={x:0,z:0}
+      for(let i=0;i<50*hz;i++){
+        room.stride(p,v,{forward:1},1/hz)
+        assert.ok(room.seats.every(s=>Math.abs(s.z-p.z)>.3||Math.abs(p.x-s.x)>.47))
+      }
+      assert.equal(p.z,room.minZ)
+    }
+    for(const s of room.seats){
+      assert.ok(plan.doorCentres.every(z=>Math.abs(s.z-z)>1))
+      assert.ok(Math.abs(plan.floorAt(s.z)-plan.floorAt(s.z-.22*s.facing))<.001,'level under the seat at '+s.z)
+    }
+  })
+
+  test(`the door leaves of the ${name} stand where passengers walk in, and uncover the way`,t=>{
+    const train=createTrain({stock,detail:1})
+    t.after(()=>train.dispose())
+    const parts=meshes(train.group),ray=new Raycaster()
+    const depth=(z:number,side:number)=>{
+      ray.set(new Vector3(side*3,1.7,z),new Vector3(-side,0,0))
+      const hit=ray.intersectObjects(parts,false)[0]
+      return 3-(hit?.distance??9)
+    }
+    for(const {z,side} of room.doors){
+      const [lo,hi]=[z-.48,z+.48]
+      train.update({doors:0,side})
+      train.group.updateMatrixWorld(true)
+      for(const at of [lo,z-.1,z+.1,hi])assert.ok(depth(at,side)>1.5,'closed at '+at)
+      train.update({doors:1,side})
+      train.group.updateMatrixWorld(true)
+      for(const at of [lo,z-.1,z+.1,hi])assert.ok(depth(at,side)<1.3,'open at '+at)
+      for(const at of [lo,hi])assert.ok(depth(at,-side)<-9||depth(at,-side)>1.5,'the far side stays shut')
+    }
+  })
+
+  test(`an ${name} costs no more to draw than an Sm5`,t=>{
+    const cost=(stock:'sm4'|'sm5'|'sm7',detail:'high'|'low')=>{
+      const train=runningTrain({line:'R',destination:'Riihimäki',number:7,detail},stock)
+      t.after(()=>train.dispose())
+      let triangles=0
+      const parts=meshes(train.group)
+      for(const {geometry} of parts)triangles+=geometry.index!.count/3
+      return {draws:parts.length,triangles}
+    }
+    for(const detail of ['low','high'] as const){
+      const old=cost('sm5',detail),fresh=cost(stock,detail)
+      t.diagnostic(`${detail}: Sm5 ${old.draws} draws, ${old.triangles} triangles; ${name} ${fresh.draws} draws, ${fresh.triangles} triangles`)
+      assert.ok(fresh.draws<=old.draws)
+      assert.ok(fresh.triangles<=old.triangles)
+    }
+  })
+
+  test(`every window with seats in the ${name} can be seen through from the seat`,t=>{
+    const sections=plan.lengths.map((_,i)=>{
+      const group=new Group()
+      group.position.z=plan.centres[i]
+      return {group}
+    })
+    const rooms=saloon(sections,plan,trainTypes[stock].trim)
+    t.after(()=>rooms.dispose())
+    const parts=sections.flatMap(({group})=>{group.updateMatrixWorld(true);return meshes(group)})
+    assert.ok(typeof plan.windows!=='number')
+    const ray=new Raycaster()
+    for(const {at} of plan.windows)for(const side of [-1,1]){
+      // The toilet stands before some of them.
+      if(side<0&&at>wc[0]&&at<wc[1])continue
+      if(!room.seats.some(s=>Math.abs(s.z-at)<.7&&s.x*side>0))continue
+      ray.set(new Vector3(side*.4,plan.floorAt(at)+1.2,at),new Vector3(side,0,0))
+      assert.equal(ray.intersectObjects(parts,false).length,0,'window at '+at)
+    }
+  })
+}

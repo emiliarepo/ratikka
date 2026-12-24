@@ -3,7 +3,7 @@ import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,d
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {GlossMaterial,seen} from '../../render/gpu/lit.js'
-import {glazing,plainGlazing} from '../../render/rainlight/shaders.js'
+import {glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
 import {PANE,saloonBehind,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
@@ -41,7 +41,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
     }
     // The street beside the nearest vehicle, or the sky.
     sum.assign(min(sum,vec3(1.1)).mul(.16).add(street(ray).mul(vec3(.78,.89,1)).mul(rim.mul(.45).add(.51))))
-    a.assign(min(.89,rim.mul(.27).add(.65)))
+    a.assign(min(.89,rim.mul(.27).add(mix(.44,.65,pane.live))))
   })
 }
 const glass=(stable:boolean)=>seen(sum=>outer(sum,stable))

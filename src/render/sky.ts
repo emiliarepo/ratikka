@@ -63,7 +63,10 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       const drift=vec2(.00091,.00036).mul(u.cloudPhase).toVar()
       const base=slope.mul(.266).add(drift).add(vec2(.33,.72)).toVar()
       const erosion=noise(base.mul(116)).sub(.5).mul(.065).add(noise(base.mul(284)).sub(.5).mul(.034))
-      const cover=amber.mul(.037).add(.565).add(erosion).sub(cloud.sub(.59).mul(.46))
+      // Rain and snow fall from a closed deck, which opens as they stop. Soft patches of light stand in for the gaps.
+      const shut=u.deck
+      const patches=smoothstep(.25,.75,noise(base.mul(5)).mul(.7).add(noise(base.mul(19)).mul(.3))).mul(.7).add(.15).toVar()
+      const cover=amber.mul(.037).add(.565).add(erosion).sub(cloud.sub(.59).mul(.46)).sub(shut.mul(.55))
         .add(noise(base.mul(6)).sub(.5).mul(.14)).toVar()
       const light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z)
       const rim=sunlight.mul(sunBright).mul(exp(distSun.mul(-6.5)).mul(.34).add(.09)).toVar()
@@ -81,7 +84,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
         const thick=shape.add(detail.mul(fine).mul(.375)).sub(cover).sub(pow2(f.sub(.39)).mul(.44)).toVar()
         const a=smoothstep(-.017,.09,thick).mul(.79).toVar()
         const shade=density(p.add(light.mul(.058)))
-        const lit=smoothstep(-.106,.198,shape.sub(shade).add(f.mul(.16)).sub(thick.mul(.65))).toVar()
+        const lit=mix(smoothstep(-.106,.198,shape.sub(shade).add(f.mul(.16)).sub(thick.mul(.65))),patches,shut).toVar()
         const tint=mix(u.cloudShade,u.cloudLight,lit).add(rim.mul(lit)).add(scatter.mul(lit.mul(.58).add(.42)))
         bank.addAssign(tint.mul(veil.mul(a)))
         veil.mulAssign(float(1).sub(a))

@@ -19,6 +19,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | HSY building register | [Storeys, age and cladding](#building-register) of unsurveyed buildings | `pks_rakennukset_paivittyva`, CC BY 4.0. The client holds a 384 m summary. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](surveys.md#orthophotos). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](vehicles.md#valmet). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
+| Sm4 commuter train | Length, layout, colours and interior | [Facts and what is unconfirmed](commuter-rail.md#sm4). Wikipedia, and photographs CC BY-SA that were only looked at. None is stored here or copied into a texture. |
 | Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
@@ -349,6 +350,10 @@ Which track every train used, and when it came and left, from Fintraffic's [trai
 #### Long-distance trains
 
 `python -m compiler.sources.rails.long_distance OUTPUT` fetches the trains and their vehicles for the week from 14 December 2026, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1`, under the same licence. It keeps the times and tracks at Helsinki, Pasila, Tikkurila and Leppävaara, and leaves out museum trains and cancelled ones. The answer is 876 trains, SHA-256 `f117cee99d3de536da2dfbf8747abd0b0cc2a42e52218523675a221d3655e7b9`. Fintraffic can correct old days, so a new download can have another hash.
+
+#### Commuter train lengths
+
+How many units each commuter train had, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1` for 15 to 20 December 2026, under the same licence. The [table of lengths](commuter-rail.md#trains-of-several-units) keeps the hours when every train of a line had more than one unit, on each day from Tuesday to Friday, on the Saturday or on the Sunday. Nothing reads the files at build time.
 
 ## Soundtrack
 

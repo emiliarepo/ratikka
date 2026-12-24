@@ -193,6 +193,20 @@ test('a recording sees with the eye that asks for it, also after a mirror drew t
   assert.equal(s.eyes[0],s.camera)
 })
 
+test('a record that ends in one view is not repeated in another',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera()
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  // Three made another record while the mirror drew. The buffers of the old one are gone, though it looks the same.
+  const old=s.drawn.get(still[1].object)!
+  old.camera=mirror
+  s.recorder.forget(Object.assign(old,{scene:s.scene}))
+  s.drawn.delete(still[1].object)
+  assert.equal(s.frame(still),'ground house kerb lamp')
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+})
+
 /** Six shapes in one square, drawn by Three itself onto a card that notes what each draw reads. */
 async function square(record:boolean){
   const card=createCard()
