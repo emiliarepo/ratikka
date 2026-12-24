@@ -182,7 +182,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       // The lamp pass reads the car's frame.
       cinema.update(ctx,camera,film,smear)
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5?1:0
-      if(u.misty.value)mist?.update(camera,ctx.night*(ctx.weather==='mist'?.0065:ctx.weather==='rain'||ctx.weather==='snow'?.0018:.001))
+      if(u.misty.value)mist?.update(camera)
       measure.draw(display,range)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)
