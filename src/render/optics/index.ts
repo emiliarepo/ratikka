@@ -5,8 +5,9 @@ import {pair} from '../gpu/nodes.js'
 import {vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import type {Sky} from '../weather.js'
-import {createDistantSun,type CasterCity} from './distance.js'
+import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
+import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
@@ -27,7 +28,8 @@ function drawsLight(display:Display){
 
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
-export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity){
+export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity,
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   // Metres to the surface. Depth has four samples and no filter, and dozens of taps read it.
@@ -41,11 +43,12 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
-  const distance=createDistantSun(display,sky,city),sun=pictureNode(noSun)
+  const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
+  const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
-  const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far}):undefined
+  const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far},cover):undefined
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
@@ -196,9 +199,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function dispose(){
     lights.dispose()
     distance.dispose()
+    casters.dispose()
     mist?.dispose()
+    cover?.dispose()
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,dots:lights.dots,render,warmStreet,resize,release,dispose}
+  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,release,dispose}
 }

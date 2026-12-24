@@ -215,7 +215,6 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
-| Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
 
 Lamps came first, since dusk and wet streets gain most. See [graphics](graphics.md#how-the-light-works). They sit in one floating point picture and not in a storage buffer, so WebGL 2 could read them too. On 22 December 2026 they took no more than 0.2 ms more graphics time than the old pass on a wet street at 2448 by 1530, and 0.35 ms of script, on an M1 Max busy with other work. The glow in the air is all that is left of the old pass, at half size.
 
@@ -226,7 +225,7 @@ What the ported materials already make cheap:
 | Effect | Ready | Still to do |
 | --- | --- | --- |
 | Mist and light shafts | `optics/mist.ts` fills a grid of 160 × 90 × 64 cells in one compute pass. Sun maps and lamps light each cell. | Mist in high places: it lies near sea level now |
-| Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them, which needs a height map |
+| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges, stop shelters, station rooms, railway stations with their canopies, and rail bridges (marked with `userData.roof`) from above, and ends each drop there. Drops outside the picture, nine in ten, fold up before they look up a roof or a lamp. Near a station it does so on every quality. Vehicles move, so they are not on that map: `dry.ts` gives the shader the bodies of the 16 nearest trams and trains, and no drop falls inside one. A new kind of vehicle calls `keepDry`. | Drops that wait on leaves |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
 | Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
 

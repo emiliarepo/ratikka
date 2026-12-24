@@ -5,6 +5,7 @@ import type {Display} from '../gpu/display.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import {matrix,number} from '../gpu/nodes.js'
 import type {SkyUniforms} from '../weather.js'
+import type {Cover} from './cover.js'
 import type {Space} from './space.js'
 import type {OpticsUniforms} from './steps.js'
 
@@ -23,7 +24,7 @@ const MISTY=260
  * it: the sky already has that haze, and the last pass gives it to everything else. The last pass looks up its pixel
  * once. Sunbeams end where a house stands in the sun, lamps glow in fog, and low mist lies on the water. */
 export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUniforms,u:OpticsUniforms,banks:Data3DTexture,
-  maps:{sun:TextureNode;distantSun:TextureNode}){
+  maps:{sun:TextureNode;distantSun:TextureNode},cover?:Cover){
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
   const toWorld=matrix(),low=number(),lampAir=number()
@@ -69,6 +70,8 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
         // Banks of mist on the water and in low places, drifting with the wind.
         const rolls=bank.sample(p.mul(vec3(.011,.03,.011)).add(vec3(cloudPhase.mul(.011),0,cloudPhase.mul(.004)))).level(float(0)).r
         thick.addAssign(low.mul(exp(max(0,p.y.sub(.2)).div(-4.5))).mul(smoothstep(.36,.62,rolls)))
+        // None drifts into a station hall by the sea.
+        if(cover)thick.mulAssign(cover.open(p))
       })
       const lost=float(1).sub(exp(thick.mul(span).negate())).toVar()
       const glow=mix(airTint,sunlight,haze.mul(lit)).mul(lost).toVar()
