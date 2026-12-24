@@ -28,7 +28,13 @@ class Story:
         page.on('pageerror', lambda error: self.said.append(f'error: {error}'))
         page.on('console', lambda line: line.type in ('error', 'warning') and self.said.append(f'{line.type}: {line.text[:300]}'))
         page.on('crash', lambda: self.said.append('the page crashed'))
-        page.on('requestfailed', lambda request: self.said.append(f'failed: {request.url} {request.failure}'))
+        page.on('requestfailed', self.failed)
+
+    def failed(self, request):
+        why = str(request.failure)
+        # A reload cancels whatever still loads, which would push out the rest.
+        if 'cancel' not in why.lower() and 'ERR_ABORTED' not in why:
+            self.said.append(f'failed: {request.url} {why}')
 
     def count_frames(self):
         """Count the frames from now on. The longest gap and the total end at the last frame."""
