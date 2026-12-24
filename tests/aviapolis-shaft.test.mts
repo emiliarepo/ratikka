@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
+import {Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {OPEN,wellWalls} from '../web/stations/rail/aviapolis-access.js'
 import {entrances} from '../web/stations/rail/airport-plan.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
@@ -10,7 +10,8 @@ test('a rider on the Aviapolis escalators sees no daylight over the sloping lift
   for(const {name,flights:[p]} of entrances.filter(e=>e.station==='Aviapolis')){
     const batch=new StationBatch(),root=new Group()
     wellWalls(batch,p,true)
-    const material=new MeshBasicMaterial({side:DoubleSide})
+    // Seen from the front only, as in the game.
+    const material=new MeshBasicMaterial()
     for(const part of [batch,batch.glow])part.add(root,material,'shaft')
     root.updateMatrixWorld(true)
     assert(root.children.every(o=>o instanceof Mesh))
