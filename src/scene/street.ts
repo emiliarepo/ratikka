@@ -317,8 +317,10 @@ export class Neighbours{
       for(const a of region.near)yields.push(a)
     }
     this.cars=cars.slice(0,most)
-    this.fleet.reset()
-    for(const a of [...cars.slice(most),...large])this.fleet.add(a,focus,ctx.night)
+    // The fleet draws all vans, buses and lorries, and the cars past the few nearest.
+    const own=(a:StreetVehicle)=>!a.type||a.type==='car'
+    this.fleet.reset(clock)
+    for(const a of [...this.cars.filter(a=>!own(a)),...cars.slice(most),...large])this.fleet.add(a,focus,ctx.night)
     for(const a of region?.rest??[])this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
     // The walking routes can load after the journey starts, and nobody may stand on them.
@@ -347,7 +349,7 @@ export class Neighbours{
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,
-      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:this.cars})
+      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:this.cars.filter(own)})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
