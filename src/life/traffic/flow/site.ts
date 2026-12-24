@@ -51,11 +51,18 @@ export function reserveMotorway(net:Net,ground:Ground){
 // Tiles near the player and the distant relief everywhere else.
 export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number>},bounds:readonly number[]):Site{
   const {step,h}=horizon,[x0,z0,x1]=bounds,wide=Math.round((x1-x0)/step)+1,deep=Math.floor(h.length/wide)
+  // Questions follow each other along a road, so the next one is nearly always about the same tile.
+  let ti=NaN,tk=NaN,key=''
+  const tileAt=(x:number,z:number)=>{
+    const i=Math.floor(x/SIZE),k=Math.floor(z/SIZE)
+    if(i!==ti||k!==tk){ti=i;tk=k;key=cellKey(x,z)}
+    return ground.tiles.get(key)
+  }
   return {
     surface:(x,z,y)=>ground.surface(x,z,y),
     deck:(x,z,y)=>(ground.levels.at(x,z,y)??ground.levels.secondary(x,z,y)??ground.levels.at(x,z)??ground.levels.secondary(x,z))?.y,
     parked(x,z){
-      const tile=ground.tiles.get(cellKey(x,z))
+      const tile=tileAt(x,z)
       return !!tile&&taken(tile,x,z,STAND)
     },
     relief(x,z){
@@ -65,7 +72,7 @@ export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number
       return ((h[o]*(1-s)+h[o+1]*s)*(1-t)+(h[o+wide]*(1-s)+h[o+wide+1]*s)*t)*.01
     },
     paving(x,z){
-      const tile=ground.tiles.get(cellKey(x,z))
+      const tile=tileAt(x,z)
       if(!tile)return
       const last=SIZE*tile.factor-1,f=tile.factor
       const u=Math.max(0,Math.min(last,Math.floor((x-tile.x)*f))),v=Math.max(0,Math.min(last,Math.floor((z-tile.z)*f)))
