@@ -76,14 +76,14 @@ RECORD = """async seconds=>{
   }
   const stream=to.captureStream(30)
   if(window.heard)stream.addTrack(window.heard.stream.getAudioTracks()[0])
-  const parts=[],recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:14e6})
-  recorder.ondataavailable=e=>parts.push(e.data)
+  let saving=Promise.resolve(),bytes=0;const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:14e6})
+  recorder.ondataavailable=e=>{bytes+=e.data.size;saving=saving.then(async()=>{const read=new FileReader();await new Promise(done=>{read.onload=done;read.readAsDataURL(e.data)});await window.keepFilm(read.result.split(',')[1]??'')})}
   recorder.start(1000)
   await new Promise(done=>setTimeout(done,seconds*1000))
   await new Promise(done=>{recorder.onstop=done;recorder.stop()})
-  window.recorded=new Blob(parts)
+  await saving
   gaps.sort((a,b)=>a-b)
-  return {frames:gaps.length,'ms between frames':[.5,.95,.99].map(q=>Math.round(gaps[Math.floor(q*gaps.length)])),sound:!!window.heard,bytes:window.recorded.size}
+  return {frames:gaps.length,'ms between frames':[.5,.95,.99].map(q=>Math.round(gaps[Math.floor(q*gaps.length)])),sound:!!window.heard,bytes}
 }"""
 
 
@@ -170,10 +170,10 @@ def main():
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
         if args.video:
             page.evaluate('ratikka.loading=false')
-            print('Video:', page.evaluate(RECORD, args.video))
-            with page.expect_download() as got:
-                page.evaluate('()=>{const a=document.createElement("a");a.href=URL.createObjectURL(window.recorded);a.download="film.webm";a.click()}')
-            got.value.save_as(args.out/'film.webm')
+            with (args.out/'film.webm').open('wb', buffering=0) as film:
+                # Each second goes to disk at once, so that a job which is cut off keeps its film.
+                page.expose_function('keepFilm', lambda part: film.write(base64.b64decode(part)) and None)
+                print('Video:', page.evaluate(RECORD, args.video), flush=True)
             assert not errors, errors[:5]
             return
         rows = []
