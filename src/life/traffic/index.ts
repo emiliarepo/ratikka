@@ -47,7 +47,7 @@ type Kind='car'|'bus'|'cycle'
 interface Edge {p:readonly XYZ[];v:number;w:number;d?:number;next:readonly (readonly [number,readonly XYZ[]])[]}
 interface TrafficData {version:number;modes:Partial<Record<Kind,readonly Edge[]>>}
 interface Ground {
-  surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}|null|undefined
+  surface(x:number,z:number,y:number):{y:number;missing?:boolean;kind?:string}|null|undefined
 }
 interface Profile {points:Float64Array;start:number;end:number;length:number;v:number}
 interface Ring {length:number}
@@ -2026,7 +2026,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         if(d>range**2)continue
         const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
         // Near the end of a bridge a lane can lie a metre below the deck it belongs to.
-        if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>1.6||s.kind==='platform')continue
+        if(!s||s.missing||!Number.isFinite(s.y)||Math.abs(y-s.y)>2||s.kind==='platform')continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
         visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:kind})

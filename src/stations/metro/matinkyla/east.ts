@@ -1,27 +1,22 @@
 import {Group} from 'three'
 import {stationInterior} from '../../parts/access/street-portal.js'
-import {orientedLift} from '../../parts/access/lift-car.js'
-import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {hallAxis} from '../../parts/hall/axis.js'
+import {movingStairs,threeLanes,twoLanes,type Flight} from '../../parts/hall/flights.js'
+import {hallLift} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Entrance,Point} from '../../parts/platforms/frame.js'
 import {hallContact,insideFloor,type HallFloor} from '../west/contact.js'
 import {eastView} from './east-view.js'
 
 // Rounded frame at crossway 5396172664. u points east, v towards Suomenlahdentie.
-const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
-export function eastWorld([u,y,v]:Point):Point{
-  return [-11466.2+c*u+s*v,y,1097.5-s*u+c*v]
-}
-function plan(x:number,z:number):[number,number]{
-  const a=x+11466.2,b=z-1097.5
-  return [a*c-b*s,a*s+b*c]
-}
+const axis=hallAxis([-11466.2,0,1097.5],Math.cos(Math.PI/8),-Math.sin(Math.PI/8)),plan=axis.local
+export const eastWorld=([u,y,v]:Point)=>axis.world(u,y,v)
 const edge=(v:number)=>1.70262+(v+6.19132)*(2.89229-1.70262)/(7.79932+6.19132)
 const platform=-20,turn=-1.5,hall=8.53,bridge=12.92
-export const eastBanks=[
-  {u:9.6,v:3,north:false,run:40.7,low:platform,high:turn,lanes:3},
-  {u:53.2,v:-3.55,north:true,run:22.85,low:turn,high:hall,lanes:3},
-  {u:51.8,v:-66.5,north:false,run:10.1,low:hall,high:bridge,lanes:2},
+export const eastBanks:Flight[]=[
+  {u:9.6,v:3,low:platform,run:40.7,rise:turn-platform,up:[1,0],lanes:threeLanes,tread:.5},
+  {u:53.2,v:-3.55,low:turn,run:22.85,rise:hall-turn,up:[0,-1],lanes:threeLanes,tread:.5},
+  {u:51.8,v:-66.5,low:hall,run:10.1,rise:bridge-hall,up:[1,0],lanes:twoLanes,tread:.5},
 ]
 export const eastCars=[
   {u:46.7,v:-3.6,low:platform,high:hall},
@@ -84,41 +79,27 @@ export const eastFloors:HallFloor[]=[
     [61.9,-68.4],[58.65,-68.4],[58.65,-70.15]],open:[4,8,11]},
 ]
 
-function belt(u:number,v:number,y:number){
-  for(const {u:x,v:z,north,run,low,high,lanes} of eastBanks){
-    const along=north?z-v:u-x,across=north?u-x:v-z
-    if(along<0||along>run)continue
-    const lane=Math.round(across/1.8+(lanes-1)/2)
-    if(lane<0||lane>=lanes||Math.abs(across-(lane-(lanes-1)/2)*1.8)>.5)continue
-    const height=low+escalatorHeight(along,run,high-low)
-    if(Math.abs(y-height)>.18)continue
-    const speed=(lane===0?-1:1)*escalatorSpeed(run,high-low)
-    return {height,x:(north?-s:c)*speed,z:(north?-c:-s)*speed}
-  }
-}
+const belt=movingStairs(eastBanks.map(bank=>({...bank,axis})))
 
 export function eastHall(quality:'light'|'high',defer=false){
-  const origin=eastWorld([0,0,0])
-  const view=stationInterior(origin,defer,function*(host){
+  const view=stationInterior(axis.world(0,0,0),defer,function*(host){
     const hall=yield* eastView(quality,eastFloors,eastBanks,eastCars,eastDoors,underpass)
-    hall.group.position.set(...origin)
-    hall.group.rotation.y=Math.PI/8
+    axis.place(hall.group)
     host.add(hall.group)
     return hall
   })
   const group=new Group()
   const lifts=eastCars.map(({u,v,low,high})=>{
-    const [x,,z]=eastWorld([u,0,v])
-    return orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:1,
-      levels:[high,low],travel:low===hall?4:18,atBottom:true,glazed:true,
+    return hallLift(axis,u,v,{width:1.04,depth:1.15,door:.77,
+      levels:[high,low],travel:low===hall?4:18,glazed:true,
       name:'Matinkylä · Mattby',cab:'Hissi · Hiss',
       destinations:low===hall?['B · Piispansilta · Biskopsbron','Bussiterminaali · Bussterminal']:
-        ['Lippuhalli · Biljetthall','Metro']},[x,z],[c,-s])
+        ['Lippuhalli · Biljetthall','Metro']})
   })
   group.add(view.group,...lifts.map(l=>l.group))
   function surface([,y]:Point,x:number,z:number){
     const [u,v]=plan(x,z)
-    const lane=belt(u,v,y)
+    const lane=belt([x,y,z])
     if(lane)return lane.height
     const path=lowerPath(u,v)
     if(path!==undefined&&Math.abs(path-y)<.15)return path
@@ -129,10 +110,7 @@ export function eastHall(quality:'light'|'high',defer=false){
     return lifts.some(l=>l.contains(p))||surface(p,p[0],p[2])!==undefined
   }
   const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,
-    surface,([x,y,z])=>{
-      const [u,v]=plan(x,z)
-      return belt(u,v,y)
-    })}
+    surface,belt)}
   return {station:'2000106',group,walk,residency:view.residency,update:view.update,
     dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}}
 }

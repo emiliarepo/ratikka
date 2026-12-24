@@ -272,7 +272,9 @@ export class Neighbours{
       const t=game.traffic[i]
       if(t.uid===game.controlled||t.uid===game.displaced)continue
       trams.push(t)
-      const pose=this.routes[t.key].pose(t.s)
+      const route=this.routes[t.key]
+      if(route.beyond(t.s,focus.x,focus.z,340))continue
+      const pose=route.pose(t.s)
       const dx=pose.x-focus.x,dz=pose.z-focus.z
       if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors})
     }

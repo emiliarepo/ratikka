@@ -293,12 +293,17 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     fixture.group.visible=false
     return fixture
   }
+  let lastX=NaN,lastZ=NaN
   function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
-    updateRails(x,z)
-    if(scenery.length)updateScenery(x,z)
-    for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
+    // Whatever stands still is looked through once for each metre. A jump is longer than that.
+    if(!((x-lastX)**2+(z-lastZ)**2<1)){
+      lastX=x;lastZ=z
+      updateRails(x,z)
+      if(scenery.length)updateScenery(x,z)
+      for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
+    }
     routeLamps.emissiveIntensity=ctx.night*2.5
     // Load before signs enter view and keep a little margin on the way out.
     // The logical platform and timetable exist throughout the journey.

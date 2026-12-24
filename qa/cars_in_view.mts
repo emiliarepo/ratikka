@@ -3,22 +3,19 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
 import {routesFrom} from '../web/core/route.js'
-import {finite,list,record} from '../web/core/rc.js'
+import {record} from '../web/core/rc.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
-import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
-import {decodeHorizon} from '../web/town/ground/horizon.js'
 import {cityCars,createTraffic} from '../web/life/traffic/index.js'
-import {RegionTraffic,roadRequest} from '../web/life/traffic/flow/region.js'
-import {readRoads} from '../web/life/traffic/flow/roads.js'
 import {CityView} from '../web/scene/city.js'
 import {roof} from '../web/ui/photo/roofs.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
+import {loadTiles,openRegion} from './region.mjs'
 
 const args=process.argv.slice(2),[dir='web/city',...keys]=args.filter(a=>!a.startsWith('--'))
 const option=(name:string,other:string)=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3)??other
@@ -28,22 +25,13 @@ const [h,m]=option('time','17:30').split(':').map(Number)
 
 const paths=readRC(dir,'paths'),roads=readRC(dir,'traffic') as Parameters<typeof createTraffic>[0]
 const meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
-assert.ok(record(paths)&&record(meta)&&list(meta.bounds)&&meta.bounds.length===4&&meta.bounds.every(finite))
+assert.ok(record(paths))
 const raw=routesFrom(paths)
 paths.bridges=fitBridges(bridgeFittings(paths.bridges),raw)
 const routes=dutyRoutes(raw,paths.turns),table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
 table.sharing=createSharing(paths.sharing)
-const ground=new Ground(meta,paths,section),[x0,z0,x1,z1]=meta.bounds
-const bytes=readFileSync(join(dir,'horizon.rc')),{step,h:heights}=await decodeHorizon(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
-const city={ground,horizon:{step,h:heights},bounds:[x0,z0,x1,z1] as const,routes:paths.routes as Parameters<typeof roadRequest>[1]['routes']}
-const net=await readRoads(roadRequest(roads,city,!phone),()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
+const ground=new Ground(meta,paths,section),openLayer=await openRegion(dir,roads,ground,!phone)
 
-function load(x:number,z:number){
-  for(let u=x-400;u<=x+400;u+=100)for(let v=z-400;v<=z+400;v+=100){
-    const key=cellKey(u,v)
-    if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)))
-  }
-}
 // The tiles of a phone: the real choice of what to load next, a quarter of a second for each, one built a frame.
 interface Streaming {travel:object;read:string[];desired:Map<string,object>;pending:Map<string,unknown>;loaded:Map<string,object>
   select(x:number,z:number,tx:number,tz:number):void;process():void;pump():void
@@ -102,7 +90,7 @@ function hidden(eye:Eye,a:Row){
 }
 function ride(key:string,rate:number){
   const traffic=createTraffic(roads,ground,routes,undefined,phone?1:cityCars),game=new Session(routes,table,ground)
-  const region=new RegionTraffic({...net,open:net.open.slice()},city,late>0),day=table.runs[key].findIndex(runs=>runs.length>0)
+  const region=openLayer(late>0),day=table.runs[key].findIndex(runs=>runs.length>0)
   game.roads=traffic
   game.start({mode:'ride',key,index:0,time:day*86400+h*3600+m*60})
   game.rate=rate
@@ -115,7 +103,7 @@ function ride(key:string,rate:number){
     const was=eye,dt=game.clock-last,now=new Map<string,Row>()
     eye=chase(game);last=game.clock
     if(tiles)tiles.frame(eye,frames/hz)
-    else load(eye.x,eye.z)
+    else loadTiles(dir,ground,eye.x,eye.z)
     const trams=game.traffic.filter(t=>t.uid!==game.controlled).map(t=>({...routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
     const own={...game.pose,key:game.key,s:game.train.s,flip:game.train.flip,speed:game.train.speed,doors:game.train.doors}
     const actors=traffic.update({dt:0,clock:game.clock,focus:eye,trams:[...trams,own],limit:Infinity,range:320})

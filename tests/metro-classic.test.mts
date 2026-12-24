@@ -1,5 +1,6 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {metroCamera} from '../web/scene/metro-camera.js'
+import {metroSight} from '../web/scene/metro-world.js'
+import type {ClearGround} from '../web/scene/clearance.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroFleet} from '../web/scene/metro-fleet.js'
 import {saloonFor} from '../web/vehicles/m300/saloon.js'
@@ -56,7 +57,7 @@ for(const stock of ['M100','M200'] as const)for(const detail of ['near','far'] a
 test('a passenger can walk only to the end of their own connected saloon',()=>{
   for(const stock of ['M100','M200','M300'] as const)for(const sign of [-1,1]){
     const seat={x:0,z:sign*39,bearing:0,pitch:0},layout=saloonFor(stock)
-    for(let i=0;i<1000;i++)layout.floor.move(seat,0,-sign*.10)
+    for(let i=0;i<1000;i++)layout.corridor.move(seat,0,-sign*.10)
     if(stock==='M100')assert.ok(sign*seat.z>23)
     if(stock==='M200')assert.ok(sign*seat.z>2&&sign*seat.z<3)
     if(stock==='M300')assert.ok(sign*seat.z<-40)
@@ -83,10 +84,11 @@ test('the route and speed stay in view at the physical seat in portrait and land
     assert.ok(panel instanceof Mesh)
     panel.updateWorldMatrix(true,false)
     const vertices=panel.geometry.getAttribute('position')
-    const camera=new PerspectiveCamera(),eyes=metroCamera(j,camera,{fov:54})
+    const camera=new PerspectiveCamera(),eyes=metroSight(j,camera,{} as ClearGround,{fov:54})
     eyes.reset()
     for(const aspect of [393/852,3/4,16/9]){
-      eyes.frame(aspect,own,1/60,false)
+      Object.assign(globalThis,{innerWidth:900*aspect,innerHeight:900})
+      eyes.frame(own,1/60,false)
       camera.updateMatrixWorld()
       const seat=own.model.cab()
       assert.ok(camera.position.distanceTo(new Vector3(seat.x,seat.y,seat.z))<.001)
