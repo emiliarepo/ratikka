@@ -229,7 +229,7 @@ export function body(
           ring.map(() => [x, y, z]),
         );
       }
-      side(0xffffff, 1.217, 0.957, tip + 3.108, 0.152, 0.298, fleet);
+      side(0xffffff, 1.217, 0.957, tip + 3.95, 0.152, 0.298, fleet);
     }
     for (const p of wheels) {
       box(dark, s * 1.211, 0.522, p, 0.023, 0.064, 2.409);
