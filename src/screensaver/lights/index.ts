@@ -7,7 +7,7 @@ import {Flight} from './flight.js'
 import {Glow,STRIDE} from './glow.js'
 import {district,Houses} from './houses.js'
 import {createLand,streets} from './land.js'
-import {landmarks} from './landmarks.js'
+import {landmarks,plain} from './landmarks.js'
 import {u} from './look.js'
 import {Traffic} from './traffic.js'
 import {network} from './ways.js'
@@ -47,7 +47,7 @@ export function createLights({stage,settings,subway}:Host):Part{
     let due=performance.now()+SLICE
     for await(const shells of city.horizon.shells()){
       if(stop.signal.aborted)return
-      const made=district(shells,phone?90:undefined)
+      const made=district(shells.filter(shell=>!plain(shell)),phone?90:undefined)
       if(made)houses.add(made)
       if(performance.now()<due)continue
       await turn()

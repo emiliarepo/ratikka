@@ -6,6 +6,7 @@ import {STRIDE} from '../web/screensaver/lights/glow.js'
 import {network,along,colours,type Way} from '../web/screensaver/lights/ways.js'
 import {Flight,nameOf,placeOn} from '../web/screensaver/lights/flight.js'
 import {busyAfter,type Light} from '../web/screensaver/lights/traffic.js'
+import {landmarks,plain} from '../web/screensaver/lights/landmarks.js'
 
 const way=(key:string,z:number,length=8000,line='4'):Way=>{
   const n=length/10,points=new Float32Array(3*(n+1))
@@ -64,6 +65,12 @@ test('captions name the bridge or the next stop',()=>{
   assert.deepEqual(out,[1234,3,0])
   along(four,99999,out)
   assert.equal(out[0],8000)
+})
+test('a floodlit church takes the place of its plain box, and its neighbours stay',()=>{
+  const box=(x:number,z:number,half:number):Shell=>[8,72,'civic',[x-half,z-half,x+half,z-half,x+half,z+half,x-half,z+half]]
+  assert.ok(plain(box(345,-56,29))&&plain(box(190,-1590,24)))
+  assert.ok(!plain(box(345+60,-56,25)))
+  assert.ok(landmarks.length>8)
 })
 test('the map goes on when the city is busy again, and stays there',()=>{
   const day=86400,count=(clock:number)=>Math.max(0,(clock%day/3600-5)*50)
