@@ -27,7 +27,7 @@ export const street=probe(),pane=probe()
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour()}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
-const skyAt=({horizon,skyMid,skyTop}:Tones,ray:V3)=>
+export const skyAt=({horizon,skyMid,skyTop}:Tones,ray:V3)=>
   mix(mix(horizon,skyMid,smoothstep(-.05,.32,ray.y)),skyTop,smoothstep(.22,.96,ray.y))
 const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
 

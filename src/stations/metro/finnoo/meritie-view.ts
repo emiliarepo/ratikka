@@ -1,6 +1,8 @@
 import {type Steps} from '../../../core/works.js'
-import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vector2} from 'three'
+import {CircleGeometry,Group,Mesh,MeshBasicMaterial,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import type {HallAxis} from '../../parts/hall/axis.js'
+import {hangSign} from '../../parts/hall/sign-plate.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
@@ -28,10 +30,9 @@ export function spans(rings:readonly HallFloor['plan'][],at:number,swap:boolean)
 }
 
 export function finnooRooms(group:Group,release:(()=>void)[]){
-  return function room(axis:Pick<West,'world'|'dx'|'dz'>){
+  return function room(axis:Pick<HallAxis,'place'>){
     const node=new Group(),mesh=new Batch(p=>p)
-    node.position.set(...axis.world(0,0,0))
-    node.rotation.y=Math.atan2(-axis.dz,axis.dx)
+    axis.place(node)
     group.add(node)
     release.push(()=>node.removeFromParent())
     function board(u:number,y:number,v:number,angle:number,label:'portalA'|'portalB'|'portalC'|'toLifts'|'left'|'right'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
@@ -64,11 +65,7 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
           }
         }else exitBoard(c,64,64,label==='C'?['C','Finnoonsilta','Finnobron']:[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
       })
-      const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-      face.rotation.y=angle*Math.PI/2
-      face.position.set(u,y+width/16,v)
-      node.add(face)
-      release.push(()=>{face.geometry.dispose();face.material.dispose();map.dispose()})
+      release.push(hangSign(node,map,[u,y+width/16,v],angle*Math.PI/2,width))
     }
     function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[],
       {floorPlan=plan,island,ceiling=dark}:{floorPlan?:HallFloor['plan'];island?:HallFloor['plan'];ceiling?:number}={}){

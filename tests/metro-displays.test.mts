@@ -80,7 +80,7 @@ test('suspended boards per track, shared faces, cached repaints and complete rel
       const pos=mesh.geometry.getAttribute('position')
       for(let j=0;j<pos.count;j++){
         const [x,y,z]=frame.local([pos.getX(j),pos.getY(j),pos.getZ(j)])
-        assert.ok(y>=2.399&&y<=(deck?4.591:3.841))
+        assert.ok(y>=2.399&&y<=3.4)
         assert.ok(Math.abs(z)<frame.half(x)-(compact?.25:deck?.74:1.7))
         if(!deck)assert.ok(Math.sign(z)===trackSide)
       }

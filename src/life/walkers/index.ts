@@ -175,7 +175,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
     const bodies:Body[]=[],people:Visible[]=[]
     const player=trams.find(t=>t.player)
-    const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&dist(routes[t.key].pose(t.s),focus)<100**2)
+    const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
+      !routes[t.key].beyond(t.s,focus.x,focus.z,100)&&dist(routes[t.key].pose(t.s),focus)<100**2)
     exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
@@ -185,6 +186,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     for(const t of trams){
       const route=routes[t.key]
       if(!route)continue
+      if(route.beyond(t.s,focus.x,focus.z,260))continue
       const distance=dist(route.pose(t.s),focus)
       if(distance>260**2)continue
       if(t.stock==='sparakoff'){
@@ -270,6 +272,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(halt)a.lag+=dt
       const p=halt?origin:sample(loop,s+speed*dt,sign)
       const round=aside?.(p,base.y,dx,dz)??p
+      // Nobody out of view is drawn, so they need no ground to stand on.
+      if(!inView(p,dist(focus,p))&&(round===p||!inView(round,dist(focus,round))))continue
       let groundPoint=ground.surface(round.x,round.z)
       // Keep to the path where a wall leaves no room beside it.
       if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
