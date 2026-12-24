@@ -9,7 +9,7 @@ const FLOOR=4.5,STREET=9.2
 /** The walls over stairs end inside the platform. */
 const DECK=9.1
 /** The bridge of Kehä I over the platforms. */
-const KEHA=16.35
+const KEHA=15.35
 
 const brown='#8a6f5a',green='#37513f'
 const floor:Tiles={size:[.3,.3],joint:'#6b5a4c',rows:[brown,brown,brown,brown,brown,brown,brown,green],grain:16}
@@ -96,24 +96,25 @@ export const leppavaara:CoastStation={name:'Leppävaara',sv:'Alberga',
       open:{0:true,2:true}}],
   walls:[{line:[[-7334.15,-5555.4],[-7312,-5552.5]],low:FLOOR-.3,high:8.7,width:.45}],
   walks:[
-    {id:'w30926835',line:[[-7233.4,-5538.5],[-7211.7,-5535.6,16.35]],width:3,steps:53,glass:true},
-    {id:'w30926834',line:[[-7233.7,-5516],[-7212.4,-5513.3,16.35]],width:3,steps:53,glass:true},
-    {id:'w30926833',line:[[-7234.2,-5497.2],[-7212.9,-5494.5,16.35]],width:3,steps:53,glass:true},
-    {id:'w1136170700',line:[[-7211.7,-5535.6,16.35],[-7202.8,-5533.8,16.35]],width:3,rail:true},
-    {id:'w1136170699',line:[[-7212.4,-5513.3,16.35],[-7203.4,-5512.2,16.35]],width:3,rail:true},
-    {id:'w1136170698',line:[[-7212.9,-5494.5,16.35],[-7204,-5493.3,16.35]],width:3,rail:true},
-    {id:'w737871691',line:[[-7206.3,-5531.5,16.35],[-7202.9,-5531.05,16.35]],width:2.6,rail:true},
-    {id:'w461412340',line:[[-7207,-5508.8,16.35],[-7203.5,-5508.35,16.35]],width:2.6,rail:true},
-    {id:'w1545398488',line:[[-7208.3,-5490.6,16.35],[-7204.1,-5490.2,16.35]],width:2.6,rail:true},
+    // The real stairs have 53 steps and end at a bridge with a slight arch, which the map draws straight.
+    {id:'w30926835',line:[[-7233.4,-5538.5],[-7211.7,-5535.6,KEHA]],width:3,steps:49,glass:true},
+    {id:'w30926834',line:[[-7233.7,-5516],[-7212.4,-5513.3,KEHA]],width:3,steps:49,glass:true},
+    {id:'w30926833',line:[[-7234.2,-5497.2],[-7212.9,-5494.5,KEHA]],width:3,steps:49,glass:true},
+    {id:'w1136170700',line:[[-7211.7,-5535.6,KEHA],[-7202.8,-5533.8,KEHA]],width:3,rail:true},
+    {id:'w1136170699',line:[[-7212.4,-5513.3,KEHA],[-7203.4,-5512.2,KEHA]],width:3,rail:true},
+    {id:'w1136170698',line:[[-7212.9,-5494.5,KEHA],[-7204,-5493.3,KEHA]],width:3,rail:true},
+    {id:'w737871691',line:[[-7206.3,-5531.5,KEHA],[-7202.9,-5531.05,KEHA]],width:2.6,rail:true},
+    {id:'w461412340',line:[[-7207,-5508.8,KEHA],[-7203.5,-5508.35,KEHA]],width:2.6,rail:true},
+    {id:'w1545398488',line:[[-7208.3,-5490.6,KEHA],[-7204.1,-5490.2,KEHA]],width:2.6,rail:true},
     ...galleries.flatMap(g=>g.walks),
     // The paving stops short of these two lifts.
     {id:'landing-1',line:[[-7128.2,-5519.8],[-7130,-5520]],width:2.4,rail:true},
     {id:'landing-4',line:[[-7346.7,-5507.7],[-7344.7,-5507.4]],width:2.7}],
   shafts:[{id:'n2348129169',at:[-7347.4,-5528.8],lower:FLOOR,door:[-7345.2,-5528.5],sameSide:true,to:['Raiteet 2–3','Leppävaarankäytävä']},
     {id:'n2348129135',at:[-7348,-5507.9],lower:FLOOR,door:[-7345.9,-5507.6],sameSide:true,to:['Raide 4','Leppävaarankäytävä']},
-    {id:'n6909017830',at:[-7207.6,-5531.7],upper:16.35,door:[-7201,-5530.8],to:['Kehä I','Raide 1']},
-    {id:'n3820791601',at:[-7208.3,-5509],upper:16.35,door:[-7201,-5508],to:['Kehä I','Raiteet 2–3']},
-    {id:'n3820791598',at:[-7209.6,-5490.8],upper:16.35,door:[-7202,-5490],to:['Kehä I','Raide 4']},
+    {id:'n6909017830',at:[-7207.6,-5531.7],upper:KEHA,door:[-7201,-5530.8],to:['Kehä I','Raide 1']},
+    {id:'n3820791601',at:[-7208.3,-5509],upper:KEHA,door:[-7201,-5508],to:['Kehä I','Raiteet 2–3']},
+    {id:'n3820791598',at:[-7209.6,-5490.8],upper:KEHA,door:[-7202,-5490],to:['Kehä I','Raide 4']},
     ...galleries.map(g=>g.shaft)],
   roofs:[{id:'w179049897',width:7.6,from:north[0],to:north[1],glass:true},
     {id:'w179049895',width:7.8,from:middle[0],to:middle[1],glass:true},
