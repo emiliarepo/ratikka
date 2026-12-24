@@ -1,4 +1,4 @@
-import {Group} from 'three'
+import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,touch,type Point} from '../platforms/frame.js'
 import type {Steps} from '../../../core/works.js'
 import {arrange,hanging} from '../../../town/adverts/choice.js'
@@ -27,7 +27,8 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
     const n=distance(a,b)>1.2*h?2:1
     for(let i=0;i<n;i++)frames.push({a:between(a,b,i/n),b:between(a,b,(i+1)/n),h})
   }
-  function* finishing(group:Group):Steps<()=>void>{
+  /** `outdoors` keeps the same light by day and by night, where the picture as a whole gets brighter in the dark. */
+  function* finishing(group:Group,outdoors=false):Steps<()=>void>{
     if(!frames.length||typeof document==='undefined')return ()=>{}
     const names=hanging(station,now),sheet=posterSheet(names,touch?.matches?.5:1)
     const batch=new Batch(p=>p,sheet.map)
@@ -53,6 +54,11 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
     const paper=new Group()
     paper.name='adverts'
     const dispose=yield* batch.finishing(paper)
+    if(outdoors)paper.traverse(o=>{
+      if(!(o instanceof Mesh)||!(o.material instanceof MeshBasicMaterial))return
+      o.material.toneMapped=false
+      o.material.color.setScalar(.8)
+    })
     sheet.ready(()=>group.add(paper))
     return ()=>{
       sheet.dispose()

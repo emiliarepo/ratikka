@@ -26,11 +26,18 @@ export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number
   const kind=kinds[roofs[0]?.roof.name??'']
   if(!kind)return
   const ads=adverts(p=>p,kind.number)
+  // Two roofs can meet, so the posts of all of them count.
+  const poles=roofs.flatMap(({roof:{axis:[a,b]},posts})=>{
+    const {pose}=wellPose({points:[a,b]})
+    return posts.map(s=>xyz(pose,0,0,s))
+  })
   for(const {roof:{axis:[a,b]},posts,wells=[],shafts=[]} of roofs){
     const {pose,length}=wellPose({points:[a,b]}),busy=doorways(wells,shafts)
+    const [ox,,oz]=xyz(pose,0,0,0),[ux,,uz]=xyz(pose,0,0,1)
+    const behind=(p:Point,s:number,face:number)=>((p[0]-ox)*(ux-ox)+(p[2]-oz)*(uz-oz)-s)*face<0
     const clear=(s:number,face:number)=>[0,ROOM/2,ROOM].every(d=>{
       const [x,,z]=xyz(pose,0,0,s+face*d)
-      return s+face*d>0&&s+face*d<length&&!busy(x,z)
+      return s+face*d>0&&s+face*d<length&&!busy(x,z)&&poles.every(p=>Math.hypot(p[0]-x,p[2]-z)>.85||behind(p,s,face))
     })
     for(const [n,face] of stands){
       const post=posts.slice(n).find(s=>clear(s+face*AWAY,face))
@@ -48,7 +55,7 @@ export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number
   }
   // Nothing here waits for a frame, so every step is work.
   return function*(root:Group):Work<()=>void>{
-    const steps=ads.finishing(root)
+    const steps=ads.finishing(root,true)
     for(;;){
       const step=steps.next()
       if(step.done)return step.value

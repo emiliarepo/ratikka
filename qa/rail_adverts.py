@@ -91,7 +91,8 @@ CASES = """async ([name,hour])=>{
     }
     for(const side of [-1.2,1.2]){
       const hit=g.ground.surface(c.x-n[1]*side,c.z+n[0]*side,y)
-      if(hit.kind!=='platform'||hit.blocked)faults.push([i,'past',side,hit.kind,!!hit.blocked])
+      // Beside the platform there can be a lawn.
+      if(hit.blocked)faults.push([i,'past',side,hit.kind])
     }
     if(!g.ground.surface(c.x-n[0]*.1,c.z-n[1]*.1,y).blocked)faults.push([i,'walk through'])
   }
@@ -115,7 +116,8 @@ def main():
         page.evaluate(HELP)
         for name, script, value in (('Helsinki-13', CENTRAL, 13), ('Helsinki-22', CENTRAL, 22),
                                     ('Pasila', CASES, ['Pasila', 13]), ('Leppävaara', CASES, ['Leppävaara', 13]),
-                                    ('Leppävaara-22', CASES, ['Leppävaara', 22])):
+                                    ('Leppävaara-22', CASES, ['Leppävaara', 22]),
+                                    ('Pasila-22', CASES, ['Pasila', 22])):
             try:
                 result = page.evaluate(script, value)
             except Exception as error:
