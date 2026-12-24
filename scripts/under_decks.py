@@ -38,6 +38,8 @@ HUMP = .4     # A smaller rise stops nobody
 ROOM = 1.6    # Headroom above the ground of both sides, or the way does not pass below
 BANK = .25    # Ground that falls more than this in a metre is a bank
 SIDE = .4     # Beside the way the ground is level with it this far
+LAP = 1.      # The ground below a track that a bridge carries can go this far out from below it
+GAP = 2.      # Two bridges this close to each other, or a little more, leave no bank between them
 RISE = 1.     # and then climbs this much a metre
 RIDGE = 3     # Half the width of what a survey shows of a bridge that is not in its record
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
@@ -189,11 +191,18 @@ def humps(ground, ways, deck):
                 yield n, line, first, last, low, high, float(rise[(s > first) & (s < last)].max())
 
 
-def off_track(area, rails, top=np.inf):
-    """The part of an area without the beds of the tracks on it. A track above the top is on a bridge."""
-    tree, level = rails
-    near = tree.query(area, predicate='intersects')
-    return area.difference(sh.union_all(tree.geometries[near[level[near] < top]]))
+class Tracks:
+    """The beds of trams and trains, which keep their ground unless a bridge carries them."""
+    def __init__(self, paths, decks):
+        self.beds, self.level = beds(paths)
+        self.decks = sh.STRtree([sh.Polygon(d['outline']).buffer(LAP+GAP) for d in decks if len(d.get('outline') or ()) > 2])
+
+    def beside(self, area, top=np.inf):
+        """An area without the beds on it. A track above the top hangs in the air below the decks."""
+        near = self.beds.query(area, predicate='intersects')
+        air = sh.union_all(self.decks.geometries[self.decks.query(area, predicate='intersects')]).buffer(-GAP)
+        kept = [bed.difference(air) if level > top else bed for bed, level in zip(self.beds.geometries[near], self.level[near])]
+        return area.difference(sh.union_all(kept))
 
 
 def clear(ground, ways, rails, decks):
@@ -211,7 +220,7 @@ def clear(ground, ways, rails, decks):
                 return s+RISE*np.maximum(0, sh.distance(line, q)-reach)
             part = substring(line, first, last)
             area = part.buffer(reach+3, cap_style='flat')
-            ground.lower(off_track(area, rails, max(low, high)+ROOM), level)
+            ground.lower(rails.beside(area, max(low, high)+ROOM), level)
             at = part.interpolate(.5, normalized=True)
             places.append((round(at.x), round(at.y), round(rise, 1), ways.ids[n], deck['way']))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
@@ -224,7 +233,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     *found, drawn = mapped(source)
     ways, ground, places = Ways(*found), Ground(stage/'city'), []
     paths = read(stage/'city/paths.rc')
-    rails = beds(paths)
+    rails = Tracks(paths, paths['crossings'])
     # What one bridge leaves beside the next one shows on another look.
     for _ in range(3):
         found = clear(ground, ways, rails, paths['crossings'])
@@ -232,7 +241,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
         if not found:
             break
     for area in drawn:
-        ground.shave(off_track(area, rails))
+        ground.shave(rails.beside(area))
     release = json.loads((stage/'release.json').read_bytes())
     for (i, k), h in ground.fresh.items():
         path = stage/f'city/tiles/{i}_{k}.rc'

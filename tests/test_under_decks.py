@@ -1,0 +1,84 @@
+"""The ground below bridges, on a small stage."""
+import gzip
+import hashlib
+import json
+
+import numpy as np
+import pytest
+
+from scripts import under_decks
+from scripts.compact_tiles import fold, unpack_heights
+from scripts.retaining_walls import read
+
+AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
+
+
+@pytest.fixture
+def clear(tmp_path):
+    """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
+    def run(ways, tracks=(), deck=True, crest=15.):
+        z = np.arange(193.)
+        h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
+        (tmp_path/'city/tiles').mkdir(parents=True, exist_ok=True)
+        files = {}
+
+        def put(name, data):
+            data = gzip.compress(json.dumps(data).encode(), mtime=0)
+            (tmp_path/'city'/name).write_bytes(data)
+            files[name] = hashlib.sha256(data).hexdigest()
+        put('tiles/0_0.rc', dict(i=0, k=0, factor=1, hPlanes=fold(np.rint(h*100).astype('<i2')), buildings=[], plants=[], props=[]))
+        outline = [[90, 55], [110, 55], [110, 65], [90, 65]]
+        far = dict(points=[[-500., 0., float(n), 0, 1] for n in range(3)])
+        put('paths.rc', dict(routes={'12-0': far, **{f't{n}': dict(points=t) for n, t in enumerate(tracks)}},
+                             crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9'])] if deck else []))
+        (tmp_path/'release.json').write_text(json.dumps(dict(format=3, files=files)))
+        source = tmp_path/'features.jsonl'
+        source.write_text(''.join(json.dumps([name, tags, [(25497000+x, 6673000-z) for x, z in points]])+'\n'
+                                  for name, tags, points in ways))
+        places = under_decks.apply(tmp_path, source=source)
+        name = 'tiles/0_0.rc'
+        files = json.loads((tmp_path/'release.json').read_bytes())['files']
+        assert files[name] == hashlib.sha256((tmp_path/'city'/name).read_bytes()).hexdigest()
+        return places, h, unpack_heights(read(tmp_path/'city'/name)['hPlanes'])/100
+    return run
+
+
+PATH = {'highway': 'cycleway'}
+
+
+def test_a_path_below_a_bridge_gets_level_ground(clear):
+    places, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])])
+    assert [p[3:] for p in places] == [('w1', 'w9')]
+    assert before[60, 100] == 15 and after[20:100, 100] == pytest.approx(10, abs=.05)
+    # The bank stays away from the path.
+    assert np.array_equal(after[:, :90], before[:, :90]) and np.array_equal(after[:, 110:], before[:, 110:])
+
+
+def test_the_way_is_read_on_through_the_next_ones(clear):
+    _, _, after = clear([('w1', PATH, [(100, 20), (100, 56)]), ('w2', dict(PATH, tunnel='yes', layer='-1'), [(100, 56), (100, 64)]),
+                         ('w3', PATH, [(100, 64), (100, 100)])])
+    assert after[20:100, 100] == pytest.approx(10, abs=.05)
+
+
+@pytest.mark.parametrize('tags', [dict(PATH, bridge='yes', layer='1'), {'highway': 'steps'}, {'railway': 'rail'}])
+def test_ground_without_a_way_below_stays(clear, tags):
+    places, before, after = clear([('w1', tags, [(100, 20), (100, 100)])])
+    assert not places and np.array_equal(before, after)
+
+
+def test_ground_away_from_bridges_stays(clear):
+    places, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], deck=False)
+    assert not places and np.array_equal(before, after)
+
+
+@pytest.mark.parametrize('height, stays', [(11., True), (21., False)])
+def test_a_track_keeps_its_bed_but_not_the_ground_below_its_bridge(clear, height, stays):
+    track = [[float(x), height, 60., 1, 0] for x in range(80, 121)]
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], [track])
+    assert (after[60, 100] == before[60, 100]) == stays
+
+
+def test_a_track_beside_the_bridge_keeps_its_bank(clear):
+    track = [[float(x), 21., 69., 1, 0] for x in range(80, 121)]
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], [track], crest=20.)
+    assert np.array_equal(after[69, 90:111], before[69, 90:111]) and after[60, 100] < 11

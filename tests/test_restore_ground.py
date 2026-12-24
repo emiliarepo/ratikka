@@ -1,0 +1,48 @@
+"""Ground of an older city on a new stage."""
+from base64 import b64decode, b64encode
+import gzip
+import hashlib
+import json
+
+import numpy as np
+
+from scripts import restore_ground
+from scripts.compact_tiles import fold, unpack_heights
+from scripts.retaining_walls import read
+
+
+def city(folder, height, paint, plants):
+    """One flat tile of one paint."""
+    (folder/'city/tiles').mkdir(parents=True)
+    n = 194
+    edges = np.concatenate([np.column_stack([np.full(-(-n*n//256), v), np.r_[np.full(n*n//256, 255), n*n % 256-1]]).ravel()
+                            for v in (0, 0)]).astype('u1')
+    tile = dict(i=0, k=0, factor=1, ground=b64encode(np.full((n, n), paint, 'u1').tobytes()).decode(),
+                edges=b64encode(edges.tobytes()).decode(), hPlanes=fold(np.full((193, 193), height, '<i2')),
+                blocked=b64encode(np.packbits(np.full(193*193, paint == 2, 'u1'), bitorder='little').tobytes()).decode(),
+                plants=plants, props=[])
+    data = {'tiles/0_0.rc': tile, 'paths.rc': dict(crossings=[dict(way='w1'), dict(way='w2')])}
+    files = {}
+    for name, value in data.items():
+        raw = gzip.compress(json.dumps(value).encode(), mtime=0)
+        (folder/'city'/name).write_bytes(raw)
+        files[name] = hashlib.sha256(raw).hexdigest()
+    (folder/'release.json').write_text(json.dumps(dict(format=3, files=files)))
+    return folder
+
+
+def test_a_circle_gets_the_older_ground_and_the_rest_stays(tmp_path):
+    stage = city(tmp_path/'new', 1500, 1, [[60, 15., 60], [150, 15., 150]])
+    old = city(tmp_path/'old', 1000, 2, [[62, 10., 60], [150, 10., 150]])
+    moved = restore_ground.apply(stage, old/'city', [(60, 60, 12)], ['w2'])
+    tile = read(stage/'city/tiles/0_0.rc')
+    h = unpack_heights(tile['hPlanes'])
+    assert moved['tiles/0_0.rc'] and (h[53:68, 60] == 1000).all() and h[60, 73] == 1500 and 1000 < h[60, 70] < 1500
+    ground = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(194, 194)
+    assert ground[60, 60] == 2 and ground[60, 80] == 1
+    solid = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), 'u1'), bitorder='little')[:193*193].reshape(193, 193)
+    assert solid[60, 60] and not solid[60, 80]
+    assert sorted(p[0] for p in tile['plants']) == [62, 150]
+    assert [c['way'] for c in read(stage/'city/paths.rc')['crossings']] == ['w1']
+    files = json.loads((stage/'release.json').read_bytes())['files']
+    assert all(sha == hashlib.sha256((stage/'city'/name).read_bytes()).hexdigest() for name, sha in files.items())
