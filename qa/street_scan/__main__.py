@@ -19,7 +19,7 @@ import numpy as np
 import shapely as sh
 
 from qa.ground_scan import OSM, PAVED
-from qa.world.report import unmatched
+from qa.street_scan.compare import blocked, compared, listed, moved, rails
 from qa.world.ways import T, load, mapped
 
 HERE = Path(__file__).resolve().parent
@@ -124,45 +124,6 @@ class Source:
         return ', '.join(out+['over a mapped tunnel'] if any(map(self.below, others)) else out) or 'neither below a mapped bridge nor over a tunnel'
 
 
-def moved(new, old, source=None, least=1., reach=20.):
-    """Ways that lie higher or lower than in the older city, once for every 20 m. Each city is (ways, places) as `look` gives them.
-    That is a change and no fault. The step says whether the way got better, and the source why it may have moved."""
-    def keyed(city):
-        ways, places = city
-        return {(ways[int(w)], round(float(x), 1), round(float(z), 1)): (float(y), float(step)) for x, z, y, w, step in places if y == y}
-    now, then = keyed(new), keyed(old)
-    changes = [(k, y-then[k][0]) for k, (y, _) in now.items() if k in then and abs(y-then[k][0]) > least]
-    along, out, taken = defaultdict(list), [], defaultdict(list)
-    for (way, x, z), (y, _) in now.items():
-        along[way].append((x, y, z))
-    for (way, x, z), change in sorted(changes, key=lambda r: -abs(r[1])):
-        kind = 'way raised' if change > 0 else 'way lowered'
-        if any(np.hypot(x-a, z-b) < reach for a, b in taken[kind]):
-            continue
-        taken[kind].append((x, z))
-        (y, step), (_, before) = now[way, x, z], then[way, x, z]
-        # Look at it from about 10 m along the way.
-        a, h, b = min(along[way], key=lambda p: abs(np.hypot(p[0]-x, p[2]-z)-10))
-        eye = [a, round(h+1.6, 2), b] if (a, b) != (x, z) else [x+8, round(y+1.6, 2), z]
-        out.append(dict(kind=kind, x=x, y=round(y, 2), z=z, size=round(change, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1), eye=eye, what=way, views=1,
-                        note=f"step {before:.1f} before, {step:.1f} now, {source.note(way, x, z) if source else ''}"))
-    return out
-
-
-def compared(new, old, changes=()):
-    """A table of both reports, and the new findings with the ways that moved. One that only moved a little is known."""
-    both = {tuple(c) for c in new['cells']} & {tuple(c) for c in old['cells']}
-    here = [[f for f in r['findings'] if (int(f['x']//T), int(f['z']//T)) in both] for r in (new, old)]
-    fresh, gone = unmatched(here[0], here[1]), unmatched(here[1], here[0])
-    count = [Counter(f['kind'] for f in rows) for rows in (here[1], here[0], gone, fresh)]
-    lines = ['| Finding | Before | After | Gone | New |', '| --- | ---: | ---: | ---: | ---: |']
-    for kind in sorted(count[0]+count[1], key=lambda k: -(count[0]+count[1])[k]):
-        lines.append(' | '.join([f'| {kind}', *(str(c[kind]) for c in count)])+' |')
-    if changes:
-        lines += ['', 'Changed, which is no fault by itself: '+', '.join(f'{n} places with a {kind} over 1 m' for kind, n in sorted(Counter(f['kind'] for f in changes).items()))+'.']
-    return '\n'.join(lines), [*fresh, *changes]
-
-
 def gathered(rows, doors=None, reach=6.):
     """One finding for each place, with the clearest view of it first."""
     kinds = defaultdict(list)
@@ -201,7 +162,7 @@ def main():
     ap.add_argument('--pause', type=Path, nargs='+', default=[], help='wait while one of these files exists')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--raw', type=Path, help='keep every view that shows something')
-    ap.add_argument('--against', type=Path, help='report of an older city, to list only what is new')
+    ap.add_argument('--against', type=Path, nargs='+', help='report of an older city, to list only what is new, then those of cities in between')
     ap.add_argument('--top', type=int, default=5)
     argv = [' '+a if a[:1] == '-' and a[1:2].isdigit() else a for a in sys.argv[1:]]
     args = ap.parse_args(argv)
@@ -217,18 +178,21 @@ def main():
         args.raw.write_text(json.dumps(rows))
     source = Source(mapped(args.map))
     found = robbed(rows)+source.buried(rows)+gathered(rows, Doors(ways))
-    stood = [w[0] for w in walks], places
+    kinds = {w[0]: w[1] for w in ways}
+    here = dict(ways=[w[0] for w in walks], kinds=[kinds[w[0]] for w in walks], places=places, **rails(args.city))
     report = dict(cost=cost, cells=sorted(cells), findings=found)
     if args.json:
         args.json.write_text(json.dumps(report)+'\n')
-        np.savez_compressed(args.json.with_suffix('.npz'), ways=stood[0], places=places)
+        np.savez_compressed(args.json.with_suffix('.npz'), **here)
     print(json.dumps(cost))
     if args.against:
-        heights = args.against.with_suffix('.npz')
-        if not heights.exists():
-            print(f'{heights} is missing, so ways that moved up or down are not listed')
-        changes = moved(stood, tuple(np.load(heights)[k] for k in ('ways', 'places')), source) if heights.exists() else []
-        table, found = compared(report, json.loads(args.against.read_bytes()), changes)
+        old = [np.load(p.with_suffix('.npz')) for p in args.against]
+        shut, opened = blocked([*old, here])
+        print(f'\nWays that were free and have a step of over 1 m now: {len(shut)}\n'+listed(shut))
+        if old[1:]:
+            print(f'\nThe same in a city in between, and free again now: {len(opened)}\n'+listed(opened))
+        table, found = compared(report, json.loads(args.against[0].read_bytes()), moved(here, old[0], source))
+        found = [*shut, *found]
         if args.json:
             args.json.with_suffix('.new.json').write_text(json.dumps(dict(findings=found))+'\n')
         print(f'\n{table}\n\nNew:')

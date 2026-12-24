@@ -9,7 +9,9 @@ python -m qa.street_scan CITY --json .local/looks.json
 python -m qa.street_scan CITY --cells 20_0 19_0             # a few tiles take seconds
 python -m qa.street_scan CITY --pause .local/one-lane       # wait while that file exists
 python -m qa.street_scan NEW --json .local/new.json --against .local/looks.json   # what is new
+python -m qa.street_scan NEW --json .local/new.json --against live.json earlier.json      # and what is free again
 python -m qa.street_scan.sheet CITY .local/looks.json .local/sheet.png --kind 'gap under a house' --count 10 --seed 1
+python -m qa.street_scan.sheet NEW .local/new.new.json .local/sheet.png --kind 'way blocked' --beside CITY   # both cities side by side
 ```
 
 Pass `--map` when the source cache is elsewhere, as for the world check. After a change of the shader run `node qa/street_scan/check.mjs`, which tests it on a made-up house. That needs a graphics chip and the library, so GitHub only runs the tests of the rest.
@@ -32,9 +34,15 @@ One Node process unpacks each tile with the code of the game: ground with its sh
 
 The list is sorted by pixels, so what fills most of the view comes first. `size` is the gap, the height of the spike or how high the obstacle reaches, in metres. For `wall not drawn` it is the area of the triangles in square metres.
 
-`--against` takes the report of an older city, made with the same version of the tool. It prints how many findings of each kind came and went, and lists only the new ones. A finding is new when the older city has none of its kind within 12 m, so one that moved a little is known. With `--json` the new ones also go to a `.new.json` file, which the sheet can draw.
+`--against` takes the report of an older city, made with the same version of the tool. Its `.npz` file must lie beside it, because it has the heights. The answer comes in this order:
 
-The older city is not the truth, so a change is no fault by itself. `way raised` and `way lowered` list places where somebody now stands more than 1 m higher or lower than there, once for every 20 m. Each row has the largest step in the way before and now, and whether the map source has a bridge above the place or a tunnel below it. A hill that returns over a mapped tunnel is right. The heights lie beside the report in an `.npz` file, so keep both. The street over the mouth of a tunnel counts at the height of its deck.
+1. Ways that had no step of over 1 m and have one now, nearest to a line first, with the step in each city. Look at these first. They are `way blocked` in the `.new.json` file, which the sheet can draw.
+2. With more reports, such as one of a city that was not published: which of its new steps are gone again. The first report is always the one that counts as before.
+3. How many findings of each kind came and went, and the new ones. A finding is new when the older city has none of its kind within 12 m, so one that moved a little is known.
+
+The older city is not the truth, so a change is no fault by itself. `way raised` and `way lowered` list places where somebody now stands more than 1 m higher or lower than there, once for every 20 m. Each row has the largest step in the way before and now, and whether the map source has a bridge above the place or a tunnel below it. A hill that returns over a mapped tunnel is right.
+
+Where decks lie over the ground, the scan follows the whole way and takes the levels on which it climbs least. A street over the mouth of a tunnel stays on its deck, and a path on the roof of a tunnel does not fall into the pit below. Flights of stairs count where the city has them. Most stairs have none and are only ground.
 
 These are not reported:
 

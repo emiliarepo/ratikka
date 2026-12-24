@@ -55,13 +55,34 @@ export function strays(tri:ArrayLike<number>,drawn:ArrayLike<number>,source:Arra
   }
   return [...out.values()]
 }
-/** The level that a way follows where decks lie over the ground. `beside` is its height at the nearest place where only one is possible. */
-export function follow(bare:number,decks:readonly number[],bridge:boolean,beside:number|undefined):number|undefined{
-  const levels=bridge&&decks.length?decks:[bare,...decks]
-  // Without a neighbour a bridge has the lowest deck, for another bridge may cross above it, and any other way the ground.
-  const y=beside===undefined?bridge&&decks.length?Math.min(...decks):bare:levels.reduce((a,b)=>Math.abs(b-beside)<Math.abs(a-beside)?b:a)
-  if(y!==bare)return y
-  const above=decks.filter(d=>d>bare),low=Math.min(...above)-bare
-  // A thin slab on the ground is walked on. Nobody fits below one that is a little higher.
-  return low<1?bare+low:low<2.2?undefined:bare
+/** Heights that somebody on a way can stand on, the likely one first: the deck of a bridge, otherwise the ground. */
+export function levels(bare:number,decks:readonly number[],bridge:boolean):number[]{
+  if(bridge&&decks.length)return [...decks].sort((a,b)=>a-b)
+  // A thin slab on the ground is walked on.
+  return decks.some(d=>d>bare&&d<bare+1)?decks.filter(d=>d>bare).sort((a,b)=>a-b):[bare,...decks]
+}
+const EASY=.5,OTHER=1
+/** One height for each metre of a way, so that the whole way climbs least. A slope costs nothing, and starting on a less likely level costs a little. */
+export function walk(places:readonly (readonly number[])[]):(number|undefined)[]{
+  const from:number[][]=[],back:number[]=[]
+  let last:readonly number[]=[],cost:number[]=[],row=-1
+  for(const [n,now] of places.entries()){
+    back.push(row)
+    if(!now.length){from.push([]);continue}
+    const pick=now.map((y,k)=>{
+      if(row<0)return {k:-1,sum:k?OTHER:0}
+      return last.map((was,j)=>({k:j,sum:cost[j]+Math.max(0,Math.abs(y-was)-EASY)})).reduce((a,b)=>b.sum<a.sum?b:a)
+    })
+    from.push(pick.map(p=>p.k))
+    cost=pick.map(p=>p.sum)
+    last=now
+    row=n
+  }
+  const out:(number|undefined)[]=places.map(()=>undefined)
+  for(let n=row,k=cost.indexOf(Math.min(...cost));n>=0;){
+    out[n]=places[n][k]
+    k=from[n][k]
+    n=back[n]
+  }
+  return out
 }

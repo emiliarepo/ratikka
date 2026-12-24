@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {FAULTS,Kind,read} from '../qa/street_scan/gpu.mjs'
 import {BLOCK,BLOCKS,Soup} from '../qa/street_scan/scene.mjs'
-import {encloses,follow,strays} from '../qa/street_scan/shell.mjs'
+import {encloses,levels,strays,walk} from '../qa/street_scan/shell.mjs'
 
 test('a row of the shader becomes a place in the city',()=>{
   const view={x:1000,y:11.6,z:-500,ahead:1,tx:1,tz:0,rise:0,foot:1.6},fault=FAULTS.indexOf('gap under a house')
@@ -59,16 +59,20 @@ test('a wall is not drawn when its cut names another triangle',()=>{
 })
 
 test('a way keeps its level where decks cross above or below it',()=>{
+  const along=(ground:number[],decks:number[][],bridge=false)=>walk(ground.map((y,n)=>levels(y,decks[n],bridge)))
   // A street over the mouth of a tunnel, and the one that goes into it.
-  assert.equal(follow(9,[17],false,17.1),17)
-  assert.equal(follow(9,[17],false,9.4),9)
-  // A cycle bridge with a road bridge above it, and a path on a hill over a tunnel roof.
-  assert.equal(follow(20,[24,35],true,24.3),24)
-  assert.equal(follow(20,[24,35],true,undefined),24)
-  assert.equal(follow(15.5,[35.8],false,36),35.8)
-  assert.equal(follow(9,[17],false,undefined),9)
-  assert.equal(follow(27,[23],false,undefined),27)
-  // On a thin slab, and below one where nobody fits.
-  assert.equal(follow(9,[9.4],false,9),9.4)
-  assert.equal(follow(9,[10.8],false,9),undefined)
+  assert.deepEqual(along([17,9,9,17],[[],[17],[17],[]]),[17,17,17,17])
+  assert.deepEqual(along([9.4,9,9],[[],[17],[17]]),[9.4,9,9])
+  // A cycle bridge with a road bridge above it, also when it begins below that one.
+  assert.deepEqual(along([24,20,20],[[],[24,35],[24]],true),[24,24,24])
+  assert.deepEqual(along([20,20],[[24,35],[24,35]],true),[24,24])
+  // A cycleway that lies on the roof of a tunnel for all its length, with the pit and its edge below.
+  assert.deepEqual(along([22.1,16.6,22.1,16.6],[[24.6],[24.6],[24.6],[24.7]]),[24.6,24.6,24.6,24.7])
+  // A street that lies below a wide bridge for all its length, and is less smooth.
+  assert.deepEqual(along([9,9.4,9.1],[[17],[17],[17]]),[9,9.4,9.1])
+  // A roof higher than the ground beside it stays a step, and a thin slab is walked on.
+  assert.deepEqual(along([21.9,16.5,16.5,22.6],[[],[24.5],[24.5],[]]),[21.9,24.5,24.5,22.6])
+  assert.deepEqual(along([9,9,9],[[],[9.4],[]]),[9,9.4,9])
+  // Nothing is known of a missing tile.
+  assert.deepEqual(walk([[9],[],[9.2]]),[9,undefined,9.2])
 })

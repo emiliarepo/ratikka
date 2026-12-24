@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip('scipy')
-from qa.street_scan.__main__ import Doors, Source, compared, gathered, lines, moved, robbed
+from qa.street_scan.__main__ import Doors, Source, gathered, lines, robbed
+from qa.street_scan.compare import blocked, compared, listed, moved
 
 
 def way(points, below=None):
@@ -49,16 +50,33 @@ def test_only_a_new_place_is_new():
 
 def test_a_way_that_moved_up_or_down_is_listed_once():
     places = lambda *heights: np.array([(10*n, 5, y, 0, .2) for n, y in enumerate(heights)], 'f4')
-    old = ['w1'], places(2, 2, 2, 2, 2, 2, np.nan)
-    assert moved((['w1'], places(2, 2.9, 2, 2, 1.1, 2, 9)), old) == []
-    found = moved((['w1'], places(2, 5, 4, 2, 2, .5, 9)), old)
+    city = lambda way, *heights: dict(ways=[way], places=places(*heights))
+    old = city('w1', 2, 2, 2, 2, 2, 2, np.nan)
+    assert moved(city('w1', 2, 2.9, 2, 2, 1.1, 2, 9), old) == []
+    found = moved(city('w1', 2, 5, 4, 2, 2, .5, 9), old)
     assert [(f['kind'], f['x'], f['size'], f['what']) for f in found] == [('way raised', 10, 3, 'w1'), ('way lowered', 50, -1.5, 'w1')]
     assert found[0]['eye'][0] in (0, 20)
     # A way of the same place with another number is another way.
-    assert moved((['w2'], places(5, 5)), old) == []
+    assert moved(city('w2', 5, 5), old) == []
     empty = dict(cells=[[0, 0]], findings=[])
     table, fresh = compared(empty, empty, found)
     assert '1 places with a way raised over 1 m' in table and fresh == found
+
+
+def test_ways_that_were_free_and_are_blocked_come_first_and_from_the_line():
+    def city(near, far):
+        rows = [(10*n, 5, 2, 0, step) for n, step in enumerate(near)]+[(10*n, 90, 2, 1, step) for n, step in enumerate(far)]
+        return dict(ways=['w1', 'w2'], kinds=['footway', 'steps'], places=np.array(rows, 'f4'), line=np.array([(10*n, 0) for n in range(6)]), stops=np.array([(0, 0)]), names=['Tori'])
+    live, middle = city([.2, .2, .2, .2, .2], [.2, 1.8, .2]), city([.2, 3, .2, .2, .2], [.2, 1.9, .2])
+    shut, opened = blocked([live, middle, city([.2, .2, .2, .2, 2], [.2, 4, .2])])
+    # The stairs had a high step before. What came with the city in between is free again.
+    assert [(f['what'], f['x'], f['line'], f['stop']) for f in shut] == [('w1', 40, 5, ['Tori', 40])]
+    assert np.allclose(shut[0]['steps'], [.2, .2, 2])
+    assert [(f['what'], f['x']) for f in opened] == [('w1', 10)]
+    assert listed(opened) == '  0.2 > 3.0 > 0.2 m, footway w1 at 10.0, 5.0, 5 m from a line, 11 m from Tori'
+    # A way that the first city does not have, and a step that hardly grew.
+    assert blocked([dict(live, ways=['w8', 'w9']), middle]) == ([], [])
+    assert blocked([city([.9]*5, [.2]*3), city([1.2]*5, [.2]*3)]) == ([], [])
 
 
 def test_the_map_source_decides_what_is_a_fault():

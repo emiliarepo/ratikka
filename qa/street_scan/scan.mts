@@ -13,7 +13,7 @@ import {occupied} from '../../web/town/buildings/walls.js'
 import {cellKey,localSurface,type Tile} from '../../web/town/ground/spatial.js'
 import {FACES,FAULTS,Gpu,REACH,VIEWS,type Found,type Run,type View} from './gpu.mjs'
 import {BLOCK,BLOCKS,OUT,Scene} from './scene.mjs'
-import {encloses,follow,strays} from './shell.mjs'
+import {encloses,levels,strays,walk} from './shell.mjs'
 
 const [,,city,file,library,...pause]=process.argv,ROOM=48,PICTURE=512,EYE=1.6,SIZE=192
 const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;stands?:string;eyes?:number[][];pictures?:string}
@@ -190,26 +190,52 @@ function decks(world:World,x:number,z:number,bare:number){
   }
   return out.sort((a,b)=>a-b)
 }
-/** Height of the nearest place of the same way where there is no choice between levels. */
-function beside(world:World,all:Float64Array,n:number,bridge:0|1){
-  for(let far=1;far<=12;far++)for(const m of [n-far,n+far]){
-    const [x,z,,,way]=all.subarray(5*m,5*m+5)
-    if(m<0||way!==all[5*n+4])continue
-    const tile=world.tile(x,z)
-    if(!tile)continue
-    const {y}=localSurface(tile,x,z),over=decks(world,x,z,y)
-    if(!over.length)return y
-    if(bridge&&over.length===1)return over[0]
+/** Heights where somebody walks from each place to the next, metre by metre. A way is followed as a whole when decks lie over it. */
+class Walks{
+  private readonly known=new Map<number,{first:number;heights:(number|undefined)[][]}|undefined>()
+  constructor(private readonly world:World,private readonly all:Float64Array){}
+  private metres(n:number){
+    const [x,z,u,v]=this.all.subarray(5*n,5*n+4),count=Math.max(1,Math.round(Math.hypot(u-x,v-z)))
+    return Array.from({length:count+1},(_,k)=>[x+(u-x)*k/count,z+(v-z)*k/count] as const)
+  }
+  private bare(x:number,z:number){
+    const tile=this.world.tile(x,z)
+    return tile&&localSurface(tile,x,z).y
+  }
+  /** Every metre of a way that has a deck somewhere, or nothing for one that has the ground alone. */
+  private whole(first:number,end:number,bridge:boolean){
+    const parts=Array.from({length:end-first},(_,k)=>this.metres(first+k)),places=parts.flat()
+    if(!places.some(([x,z])=>this.world.ground.bridge(x,z,NaN)!==undefined))return
+    const near=places.map(([x,z])=>{
+      const bare=this.bare(x,z)
+      return bare===undefined?undefined:{bare,over:decks(this.world,x,z,bare)}
+    })
+    const all=walk(near.map(p=>p?levels(p.bare,p.over,bridge):[])).map((y,k)=>{
+      const p=near[k]
+      // Nobody fits below a deck that is only a little higher.
+      return p&&y===p.bare&&p.over.some(d=>d>y&&d<y+2.2)?undefined:y
+    })
+    let used=0
+    return {first,heights:parts.map(p=>all.slice(used,used+=p.length))}
+  }
+  at(n:number){
+    const {all}=this,way=all[5*n+4]
+    if(!this.known.has(way)){
+      let first=n,end=n+1
+      while(first&&all[5*first-1]===way)first--
+      while(all[5*end+4]===way)end++
+      this.known.set(way,this.whole(first,end,!!job.ways[way][1]))
+    }
+    const whole=this.known.get(way),heights=whole?.heights[n-whole.first]
+    return this.metres(n).map(([x,z],k)=>({x,z,y:heights?heights[k]:this.bare(x,z)}))
   }
 }
-/** Largest jump of the ground from metre to metre on the way to the next place, and where. */
-function jump(p:Float64Array,at:(x:number,z:number)=>number|undefined){
-  const [x,z,u,v]=p,count=Math.max(1,Math.round(Math.hypot(u-x,v-z)))
-  let size=0,where=[x,0,z],last=at(x,z)
-  for(let k=1;k<=count;k++){
-    const a=x+(u-x)*k/count,b=z+(v-z)*k/count,y=at(a,b)
-    if(y!==undefined&&last!==undefined&&Math.abs(y-last)>size){size=Math.abs(y-last);where=[a,Math.max(y,last),b]}
-    last=y
+/** Largest step from metre to metre, and where. */
+function jump(p:readonly {x:number;z:number;y:number|undefined}[]){
+  let size=0,where=[p[0].x,0,p[0].z]
+  for(let k=1;k<p.length;k++){
+    const {x,z,y}=p[k],last=p[k-1].y
+    if(y!==undefined&&last!==undefined&&Math.abs(y-last)>size){size=Math.abs(y-last);where=[x,Math.max(y,last),z]}
   }
   return {size,where}
 }
@@ -237,19 +263,12 @@ function buried(world:World){
 }
 
 /** Where somebody on a way stands, or nothing below the ground, in a house, on water and between levels. */
-function foot(world:World,x:number,z:number,bridge:0|1,beside:()=>number|undefined){
-  const tile=world.tile(x,z),y=level(world,x,z,bridge,beside)
-  if(!tile||y===undefined||y!==localSurface(tile,x,z).y)return y
-  const {id}=localSurface(tile,x,z)
-  if(id===255||y<.25||tile.walls&&occupied(tile as Tile&{walls:NonNullable<Tile['walls']>},x,z))return
-  return y
-}
-/** The deck or the ground, whichever the way follows. */
-function level(world:World,x:number,z:number,bridge:0|1,beside:()=>number|undefined){
+function foot(world:World,{x,z,y}:{x:number;z:number;y:number|undefined}){
   const tile=world.tile(x,z)
-  if(!tile)return
-  const {y}=localSurface(tile,x,z),over=decks(world,x,z,y)
-  return over.length?follow(y,over,!!bridge,bridge&&over.length===1?undefined:beside()):y
+  if(!tile||y===undefined)return y
+  const ground=localSurface(tile,x,z)
+  if(y===ground.y&&(ground.id===255||y<.25||tile.walls&&occupied(tile as Tile&{walls:NonNullable<Tile['walls']>},x,z)))return
+  return y
 }
 
 /** A wall of the city's own models can face the wrong way. The game draws both sides, so only the back of a wall seen from within is an opening. */
@@ -283,16 +302,15 @@ for(const [n,[x,y,z]] of (job.eyes??[]).entries()){
   await scanner.done()
   writeFileSync(`${job.pictures}/${n}.bin`,await gpu.picture())
 }
-const {all,order}=clock('open',eyes),stands=new Float32Array(5*order.length)
+const {all,order}=clock('open',eyes),stands=new Float32Array(5*order.length),walks=new Walks(world,all)
 for(const [m,n] of order.entries()){
-  const [x,z,u,v,way]=all.subarray(5*n,5*n+5),bridge=job.ways[way][1]
-  let known:{y:number|undefined}|undefined
-  const around=()=>(known??={y:beside(world,all,n,bridge)}).y
+  const [x,z,u,v,way]=all.subarray(5*n,5*n+5)
+  const line=clock('walk',()=>walks.at(n))
   const place=clock('stand',()=>{
-    const y=foot(world,x,z,bridge,around)
-    return y===undefined?undefined:{y,next:foot(world,u,v,bridge,around),covered:world.ground.bridge(x,z,NaN)!==undefined}
+    const y=foot(world,line[0])
+    return y===undefined?undefined:{y,next:foot(world,line[line.length-1]),covered:world.ground.bridge(x,z,NaN)!==undefined}
   })
-  const {size,where}=clock('steps',()=>jump(all.subarray(5*n,5*n+4),(a,b)=>level(world,a,b,bridge,around)))
+  const {size,where}=jump(line)
   stands.set([x,z,place?.y??NaN,way,size],5*m)
   if(size>1)process.stdout.write(JSON.stringify({t:'hit',fault:'step in the way',pixels:0,distance:r(Math.hypot(where[0]-x,where[2]-z)),size:r(size),at:where.map(r),
     eye:[r(x-3*(u-x)/(Math.hypot(u-x,v-z)||1)),r((place?.y??where[1])+EYE),r(z-3*(v-z)/(Math.hypot(u-x,v-z)||1))],way:job.ways[way][0]})+'\n')
