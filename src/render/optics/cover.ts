@@ -50,6 +50,6 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
     const inside=step(0,at.x.min(at.y)).mul(step(at.x.max(at.y),1))
     return select(ready.mul(inside).greaterThan(.5).and(down.lessThan(.999)).and(p.y.lessThan(roof)),0,1) as unknown as Node<'float'>
   }
-  return {update,open,dispose(){map.dispose();depth.dispose()}}
+  return {update,open,again(){ready.value=0},dispose(){map.dispose();depth.dispose()}}
 }
 export type Cover=ReturnType<typeof createCover>
