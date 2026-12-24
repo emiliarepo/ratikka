@@ -19,7 +19,8 @@ SMALL = ('light', 'bin', 'seat', 'rack', 'parked_car', 'tree', 'station')
 
 
 def node(*args):
-    run = subprocess.run(['node', '--max-old-space-size=3000', str(HERE/'measure.mjs'), *map(str, args)],
+    # Tiles come and go quickly. More room for young objects and one thread to clean up save a quarter of the processor time.
+    run = subprocess.run(['node', '--max-old-space-size=3000', '--max-semi-space-size=64', '--single-threaded-gc', str(HERE/'measure.mjs'), *map(str, args)],
                          stdout=subprocess.PIPE, text=True, check=True)
     rows = [json.loads(line) for line in run.stdout.splitlines()]
     assert rows and rows[-1]['t'] == 'done', 'measure.mjs stopped early'

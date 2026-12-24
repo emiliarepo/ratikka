@@ -1,3 +1,4 @@
+import {random} from '../../../core/random.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 
@@ -6,8 +7,7 @@ export const shopBays=12
 // KUVIO's August 2022 views 083 and 088 show pale baffles over grey stone and lit, crowded windows.
 // The displays are generic. No shop name or fit-out is claimed.
 export function mallFinishes(local:(p:Point)=>Point){
-  let seed=2000110
-  const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+  const noise=random(2000110)
   const pick=<T>(values:readonly T[])=>values[Math.floor(noise()*values.length)]
   const art=(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void)=>
     typeof document==='undefined'?undefined:batchArtwork(w,h,draw)

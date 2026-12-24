@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferAttribute} from 'three'
+import {BoxGeometry,BufferAttribute,Texture} from 'three'
 import {Cab,railAdhesion,SANDING,STEP} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
-import {CELL,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
+import {createBanks,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
 import {Levels} from '../web/town/ground/spatial.js'
 import {roofLip} from '../web/life/winter/roofs.js'
 import {exhales} from '../web/life/winter/breath.js'
@@ -28,8 +28,7 @@ function tile(){
 }
 
 test('a plough leaves banks beside the street and never on the rails, a crossing or a platform',()=>{
-  const t=tile(),rails=railMap({'12-0':{points:Array.from({length:193},(_,x)=>[x,0,60])}}),heaps=[]
-  for(let i=0;i<8;i++)for(let k=0;k<8;k++)heaps.push(...layBanks(t,i,k,rails))
+  const t=tile(),rails=railMap({'12-0':{points:Array.from({length:193},(_,x)=>[x,0,60])}}),heaps=layBanks(t,rails)
   assert(heaps.length>150,String(heaps.length))
   for(const h of heaps){
     assert(Math.abs(h.z-60)-h.wide>=1.2,'too close to the rails')
@@ -38,22 +37,18 @@ test('a plough leaves banks beside the street and never on the rails, a crossing
     assert(h.x<100||h.x>=130||h.z<61||h.z>64,'on the platform')
     assert(heaps.some(o=>o!==h&&Math.hypot(o.x-h.x,o.z-h.z)<3),'a mound on its own')
   }
-  assert.deepEqual(layBanks(t,2,3,rails),layBanks(t,2,3,rails),'the same snow on every visit')
-  assert(CELL*8===192)
+  assert.deepEqual(layBanks(t,rails),heaps,'the same snow on every visit')
 })
 
-test('a bank is one ridge across cell borders and breaks only at a crossing or a platform',()=>{
-  const t=tile(),cells=Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
+test('a bank is one ridge that breaks only at a crossing or a platform',()=>{
+  const t=tile(),cells=layBanks(t,railMap({}))
   const at=new Map(cells.map(h=>[h.x+'_'+h.z,h]))
-  assert.equal(at.size,cells.length,'two cells laid the same snow')
-  let across=0
+  assert.equal(at.size,cells.length,'the same snow twice')
   for(const h of cells)if(h.next&&h.next.x<192){
     const {next:_a,...end}=h.next,{next:_b,...same}=at.get(end.x+'_'+end.z)??assert.fail('the ridge runs on to nothing')
     assert.deepEqual(end,same,'neighbouring steps disagree about where they meet')
-    if(Math.floor(h.x/CELL)!==Math.floor(end.x/CELL))across++
     assert(!(Math.min(h.x,end.x)<40&&Math.max(h.x,end.x)>40),'a ridge over the crossing')
   }
-  assert(across>=12,'ridges stop at cell borders: '+across)
   // The far kerb breaks at the crossing, the near one also at the platform. Each end runs out into the ground.
   const ends=(far:boolean)=>cells.filter(h=>h.high===0&&h.z>70===far).map(h=>Math.round(h.x)).sort((a,b)=>a-b)
   assert.equal(ends(true).length,2)
@@ -61,12 +56,44 @@ test('a bank is one ridge across cell borders and breaks only at a crossing or a
   assert(ends(true)[1]-ends(true)[0]>8,'no gap at the crossing')
 })
 
+test('banks stand far ahead of the eye, and rise from the ground where they come in late',()=>{
+  const street=tile(),far={...tile(),key:'1_0',x:192},banks=createBanks({grains:{value:new Texture()}},{})
+  const shown=()=>banks.group.children.filter(o=>o.visible)
+  const eye={x:-20,z:70}
+  let now=0
+  const step=(active:Map<string,{tile:typeof street}>)=>{banks.update(eye,active,true,true,now+=1000/60);return shown()}
+  // The first tile is there at once, as after a jump.
+  const first=step(new Map([['0_0',{tile:street}]]))
+  assert.deepEqual(first.map(o=>o.matrixWorld.elements[13]),[0])
+  // The next one is 212 m away. It has one draw, and never jumps.
+  const both=new Map([['0_0',{tile:street}],['1_0',{tile:far}]])
+  let before:number|undefined
+  for(let n=0;n<600&&before!==0;n++){
+    const next=step(both)[1]
+    if(!next)continue
+    const y=next.matrixWorld.elements[13]
+    if(before===undefined)assert(y<-1,'it starts below the ground')
+    else assert(y>=before&&y-before<.1,`a jump from ${before} to ${y}`)
+    before=y
+  }
+  assert.equal(before,0,'it stands at last')
+  assert.equal(shown().length,2,'one draw for each tile')
+  const laid=banks.heaps
+  assert(laid>200)
+  // Nothing is left of a tile that goes, or of a street without winter.
+  step(new Map([['0_0',{tile:street}]]))
+  assert(banks.heaps<laid*.6)
+  banks.update(eye,both,false,true,now)
+  assert.equal(banks.group.children.length,0)
+  banks.dispose()
+})
+
 test('a slanted kerb leaves no hole in the bank',()=>{
   for(const slope of [.2,.4,.6,.8,1,1.3]){
     const t=tile()
     t.props=[]
     for(let k=0;k<192;k++)for(let i=0;i<192;i++)t.ground[(k+1)*t.dim+i+1]=Math.abs(i-30-k*slope)<9?7:0
-    const cells=Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
+    const cells=layBanks(t,railMap({}))
     const middle=(h:{x:number;z:number})=>h.z>8&&h.z<184&&h.x>8&&h.x<184
     // A short side row may start or stop, but only beside a ridge that carries on at full height.
     const led=new Set(cells.flatMap(h=>h.next?[h.next.x+'_'+h.next.z]:[]))
@@ -83,7 +110,7 @@ test('a slanted kerb leaves no hole in the bank',()=>{
 })
 
 test('no snow lies on a wall beside the street',()=>{
-  const lay=(t:ReturnType<typeof tile>)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
+  const lay=(t:ReturnType<typeof tile>)=>layBanks(t,railMap({}))
   const wall=tile(),bank=tile(),far=(h:{x:number;z:number})=>h.z>70&&h.x>90&&h.x<150
   // Beyond the far kerb the ground stands four metres up, or climbs a gentle verge.
   for(let k=77;k<=192;k++)for(let i=90;i<=150;i++){
@@ -99,7 +126,7 @@ test('no snow lies on a wall beside the street',()=>{
 
 test('no snow lies under a stop platform or pokes through it',()=>{
   const t=tile(),track=Array.from({length:193},(_,x)=>[x,0,60,1,0]),rails=railMap({'12-0':{points:track}})
-  const lay=(raised?:Raised)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,rails,raised))).flat(2)
+  const lay=(raised?:Raised)=>layBanks(t,rails,raised)
   // The platform is a slab beside the track, over plain lawn.
   const levels=new Levels({bridges:[],platforms:[{track:'12-0',code:'H1',s:160,side:-1,width:2.4,start:140,end:180,points:track.slice(140,181)}]})
   const under=(h:{x:number;z:number})=>h.x>140&&h.x<180&&h.z<60&&h.z>60-1.35-2.4

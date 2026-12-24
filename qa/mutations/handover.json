@@ -82,8 +82,8 @@
   {
     "name": "a car leaves at its real instead of its counted metres",
     "file": "life/traffic/index.js",
-    "from": "nominal(scale, a.s - (1 - u) * a.speed * step)",
-    "to": "a.s - (1 - u) * a.speed * step",
+    "from": "nominal(scale, a.s - (1 - drawn) * a.speed * step)",
+    "to": "a.s - (1 - drawn) * a.speed * step",
     "check": "tests/handover-protocol.test.mjs",
     "fails": "exactly where it was"
   },
@@ -102,5 +102,21 @@
     "to": "l.length[k])), to",
     "check": "tests/side-roads.test.mjs",
     "fails": "right up to the end"
+  },
+  {
+    "name": "a car that changes layer stops for its own old place",
+    "file": "life/traffic/index.js",
+    "from": "others = others.filter(b => b.id !== car.id);",
+    "to": "",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "keeps its speed"
+  },
+  {
+    "name": "a car changes layer where the step ends and not where it was drawn",
+    "file": "life/traffic/index.js",
+    "from": "drawn = Math.min(u, 1);",
+    "to": "",
+    "check": "tests/side-roads.test.mjs",
+    "fails": "exactly once"
   }
 ]
