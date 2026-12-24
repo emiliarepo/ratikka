@@ -48,7 +48,7 @@ T = 192
 STAGE = None
 SIZE = T+1+2*HALO
 CUT = 25.     # A railway cutting can leave fins of ground this far from a track
-RAIL = 2.6    # Beside a track the cutting or the platform has a face of its own
+TRACKSIDE = 2.6  # Beside a track the cutting or the platform has a face of its own
 FRONT, BACK = .3, .3  # The body of a wall, from its line
 WET = -160
 STAIR = 2.5   # Ground beside a stair that belongs to it
@@ -114,27 +114,77 @@ class Ways:
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
                 for n in self.tree.query(area, predicate='intersects')]
 
+    def steps(self, i, k, way, half, *grounds):
+        """Distances along a way inside the window of a tile, and for each ground the heights of its middle there and
+        the climb in each metre. People take the best of its middle and its two sides."""
+        s = np.linspace(0, way.length, max(2, int(way.length)+1))
+        p = sh.get_coordinates(sh.line_interpolate_point(way, s))-(i*T-HALO, k*T-HALO)
+        inside = ((p >= 1) & (p <= SIZE-2)).all(axis=1)
+        p, s = p[inside], s[inside]
+        if len(p) < 2:
+            return s[:0], ()
+        u = np.gradient(p, axis=0)
+        side = np.column_stack((-u[:, 1], u[:, 0]))/np.maximum(np.hypot(*u.T), 1e-6)[:, None]*(min(half, 2.)+.3)
+        out = []
+        for h in grounds:
+            rows = [map_coordinates(h, q[:, ::-1].T, order=1, mode='nearest') for q in (p, p+side, p-side)]
+            out.append((rows[0], np.min([np.abs(np.gradient(y)) for y in rows], axis=0)))
+        return s, out
+
+    def cuts(self, n, lines):
+        """Where lines cross a way, away from its ends."""
+        way = self.open.geometries[n]
+        at = sh.line_locate_point(way, sh.points(sh.get_coordinates(way.intersection(lines))))
+        return [d for d in at if MIDDLE < d < way.length-MIDDLE]
+
+    def around(self, n, at):
+        """The ground of a way around a point on it."""
+        way = self.open.geometries[n]
+        return substring(way, max(0, at-REACH/2), min(way.length, at+REACH/2)).buffer(self.wide[n]+CLEAR, cap_style='flat')
+
     def lost(self, i, k, before, after, walls=()):
-        """The parts of ways that people could walk along before, and that lie on other ground now or behind a wall."""
+        """The parts of ways that people could walk along before, and where new ground or a wall now stops them."""
         x, z = i*T-HALO, k*T-HALO
         lines, out = sh.MultiLineString([wall[:, :2] for wall in walls]), []
         for n in self.open.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects'):
-            way = self.open.geometries[n]
-            s = np.linspace(0, way.length, max(2, int(way.length)+1))
-            p = sh.get_coordinates(sh.line_interpolate_point(way, s))-(x, z)
-            inside = ((p >= 0) & (p <= SIZE-1)).all(axis=1)
-            p, s = p[inside], s[inside]
-            if len(p) < 2:
+            s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], before, after)
+            if not len(s):
                 continue
-            was, now = (map_coordinates(h, p[:, ::-1].T, order=1) for h in (before, after))
-            slope, dry = np.abs(np.gradient(was)), was > WET/100+.1
-            even, climbed = (slope < EVEN) & dry, (slope < CLIMB) & dry
-            spots = s[even & (np.abs(now-was) > LOST)].tolist()
-            for at in sh.line_locate_point(way, sh.points(sh.get_coordinates(way.intersection(lines)))):
-                if MIDDLE < at < way.length-MIDDLE and climbed[np.abs(s-at) < 2].all():
+            (was, slope), (now, step) = rows
+            dry = was > WET/100+.1
+            even, climbed, moved = (slope < EVEN) & dry, (slope < CLIMB) & dry, np.abs(now-was) > LOST
+            worse = even & (step > EVEN)
+            # Earth that a wall takes off a way is no loss. New ground is one where the way climbs to it or drops from it.
+            runs = np.split(np.arange(len(s)), np.flatnonzero(np.diff(moved))+1)
+            spots = [at for run in runs if moved[run[0]] and worse[max(0, run[0]-1):run[-1]+2].any() for at in s[run][even[run]]]
+            for at in self.cuts(n, lines):
+                near = np.abs(s-at) < 2
+                if near.any() and climbed[near].all() and step[near].max() > EVEN:
                     spots.append(at)
-            out += [substring(way, max(0, at-REACH/2), min(way.length, at+REACH/2)).buffer(self.wide[n]+CLEAR, cap_style='flat')
-                    for at in spots]
+            out += [self.around(n, at) for at in spots]
+        return out
+
+    def freed(self, i, k, area, before, after):
+        """Whether the ways in an area run even on the ground of a finished wall, and no better on the survey. Then the
+        wall took leaning earth off them."""
+        found = False
+        for n in self.tree.query(area, predicate='intersects'):
+            for part in sh.get_parts(self.tree.geometries[n].intersection(area.buffer(REACH/2))):
+                s, rows = self.steps(i, k, part, self.half[n], before, after)
+                if len(s) < 3 or rows[1][1].max() > max(EVEN, rows[0][1].max()):
+                    return False
+                found = True
+        return found
+
+    def level(self, i, k, ground, wall):
+        """The parts of ways that go through a wall on even ground."""
+        line, out = sh.LineString(wall[:, :2]), []
+        for n in self.open.query(line, predicate='intersects'):
+            s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], ground)
+            for at in self.cuts(n, line):
+                near = np.abs(s-at) < 2
+                if near.any() and rows[0][1][near].max() < EVEN:
+                    out.append(self.around(n, at))
         return out
 
     @classmethod
@@ -317,14 +367,14 @@ class Stage:
         self.tile = lru_cache(maxsize=60)(self.load)
         paths = read(self.city/'paths.rc')
         self.ways = (ways or Ways()).entered(paths['crossings'])
-        rails = [sh.LineString(np.asarray(q['points'])[:, [0, 2]]).buffer(RAIL)
+        rails = [sh.LineString(np.asarray(q['points'])[:, [0, 2]]).buffer(TRACKSIDE)
                  for q in paths.get('rata', {}).get('lines', []) if len(q['points']) > 1]
         # A train that runs only part of a line refers to the whole one.
         self.trams = np.concatenate([np.asarray(q['points'])[:, :3] for q in paths['routes'].values() if 'of' not in q])
         self.tram = cKDTree(self.trams[:, [0, 2]])
         self.rails = sh.STRtree(rails)
         # No wall comes between a platform and its track, nor beside a track that the lines leave out.
-        self.berths = sh.STRtree([*zones(paths, *railway), *(line.buffer(RAIL) for line in (*terminal(paths), *railway[0]))])
+        self.berths = sh.STRtree([*zones(paths, *railway), *(line.buffer(TRACKSIDE) for line in (*terminal(paths), *railway[0]))])
         decks = [(sh.Polygon(c['outline']), c['axis']) for c in paths['crossings']
                  if len(c.get('outline') or ()) > 2 and not c.get('meshLevels')]
         decks += modelled(paths)
@@ -409,7 +459,7 @@ class Stage:
 
         def burn(shapes):
             return burned(shapes, i, k)
-        cut = [self.rails.geometries[n].buffer(CUT-RAIL) for n in self.rails.query(area, predicate='dwithin', distance=CUT)]
+        cut = [self.rails.geometries[n].buffer(CUT-TRACKSIDE) for n in self.rails.query(area, predicate='dwithin', distance=CUT)]
         if cut:
             near = burn(cut) & ~maximum_filter(h == WET, 15)
             if solid:
@@ -470,8 +520,8 @@ def opened(stage, i, k):
     room = free
     for _ in range(4):
         found = build(h, paint, free, known, room)
-        gaps = [(stage.ways.through(wall+origin), bool(known) and sh.distance(lines, sh.points(wall[:, :2])).max() < .05)
-                for wall in found[0]]
+        gaps = [([g for g in stage.ways.through(wall+origin) if not stage.ways.freed(i, k, g, h, found[3])],
+                 bool(known) and sh.distance(lines, sh.points(wall[:, :2])).max() < .05) for wall in found[0]]
         lost = stage.ways.lost(i, k, h, found[3], [wall+origin for wall in found[0]])
         if not lost and not any(g for g, _ in gaps):
             break
@@ -492,6 +542,7 @@ def opened(stage, i, k):
             walls += parted(wall, gaps) if gaps else [wall]
         found = walls, *found[1:]
     walls, dx, dz, fresh = found
+    ways += stage.ways.lost(i, k, h, fresh)
     # Where a way climbs through, it keeps the slope of the survey. Elsewhere the wall makes that slope a step.
     calm = burned(ways, i, k) & (dx == 0) & (dz == 0)
     return h, paint, (walls, dx, dz, np.where(calm, h, fresh))
@@ -563,7 +614,7 @@ def finish(stage, i, k):
         def pieces(part):
             for piece in within(part, T):
                 piece = straighten(piece, .06)+origin
-                gaps = stage.ways.through(piece, SURE)
+                gaps = [*stage.ways.through(piece, SURE), *stage.ways.level(i, k, fresh, piece)]
                 yield from parted(piece, gaps) if gaps else [piece]
         for part, fence in guards(wall, paint, crossed, stage.ways.above(wall+origin)):
             fence = PAINTED if fence == PARAPET and painted else fence
