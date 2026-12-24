@@ -79,3 +79,22 @@ test('near rock adds one instanced mesh and releases it with the ground',()=>{
   near.userData.dispose()
   assert.equal(released,1)
 })
+
+test('rocks keep their material at every level of a tile, or their shader would be built again',()=>{
+  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+  const source=tile(x=>x<70?ROAD:x>88&&x<101?ROCK:GRASS),here={...source,bedrock:fitBedrock(source)}
+  const rocks=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh)
+  let field=kit.create(here,1),gone=0
+  const {material}=rocks(field)??{}
+  assert.ok(material&&!Array.isArray(material))
+  material.addEventListener('dispose',()=>gone++)
+  for(const level of [0,2,1] as const){
+    const next=kit.create(here,level,field.material)
+    field.userData.dispose(true)
+    field=next
+    if(level<2)assert.equal(rocks(field)?.material,material,'level '+level)
+  }
+  assert.equal(gone,0)
+  field.userData.dispose()
+  assert.equal(gone,1)
+})

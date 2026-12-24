@@ -1,7 +1,7 @@
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
@@ -14,6 +14,7 @@ import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
+import {nearView} from './precise.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */
@@ -90,6 +91,17 @@ export interface Order {readonly done:boolean}
 
 const shadowMasks=new WeakMap<Node,Node>()
 
+/** Leaves out objects that a depth pass cannot draw before Three tests them
+ * against the camera frustum or adds them to the render list. Still lets
+ * `project` walk into their children, which may cast shadows on their own. */
+class FilteringPipeline extends StandardDrawingPipeline {
+  keep:((object:Object3D)=>boolean)|null=null
+  override isCulled(object:Object3D,camera:Camera){
+    if(this.keep&&!this.keep(object))return true
+    return super.isCulled(object,camera)
+  }
+}
+
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
@@ -135,14 +147,17 @@ export class Display extends WebGPURenderer {
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
   private before:[RenderTarget|null,number,number]|undefined
+  private readonly culling=new FilteringPipeline()
 
   /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
   constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
     super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
       powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+    this.drawingPipeline=this.culling
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
+    Object.assign(this.contextNode.value as object,{modelViewMatrix:nearView})
     this.library.addMaterial(PlainMaterial,'ShaderMaterial')
     this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
     const complain=this.onError,gone=this.onDeviceLost
@@ -171,6 +186,13 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  /** Skip objects that fail `keep` before Three's frustum test during `draw`. */
+  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T){
+    const previous=this.culling.keep
+    this.culling.keep=keep
+    try{return draw()}
+    finally{this.culling.keep=previous}
+  }
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
   close(){
@@ -309,12 +331,18 @@ export class Display extends WebGPURenderer {
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
-    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),all=2
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),looked=new WeakSet<object>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
       // Three takes any node for one that changes with every object and frame.
-      if(edition!==undefined)drawn.getMonitor().hasNode=false
+      const monitor=drawn.getMonitor()
+      if(edition!==undefined)monitor.hasNode=false
+      // It does the same for `nearView`, which only changes when the shape or the eye moves.
+      else if(!looked.has(monitor)){
+        looked.add(monitor)
+        monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
+      }
       const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
