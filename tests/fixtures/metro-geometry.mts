@@ -17,16 +17,22 @@ import type {Obstacle,Point} from '../../web/stations/parts/platforms/frame.js'
 
 export const geometryDir=process.env.RATIKKA_GEOMETRY_DIR
 
-export function geometry(keys:string[]){
+/** The released Metro service as it is packed, and the reader that the game uses for it. */
+export function releasedPack(){
   assert.ok(geometryDir)
   const raw=(name:string)=>readFileSync(join(geometryDir,name))
   const sha=(name:string)=>createHash('sha256').update(raw(name)).digest('hex')
   const read=(name:string):unknown=>JSON.parse((name.endsWith('.rc')?gunzipSync(raw(name)):raw(name)).toString())
   assert.equal(sha('city.json'),releasedEast.manifest)
   assert.equal(sha('metro.rc'),releasedEast.metro)
-  const data=readReleasedEastService(read('metro.rc'),{
+  const tile=sha('tiles/-41_-3.rc')
+  return {sha,read,pack:read('metro.rc'),parse:(pack:unknown)=>readReleasedEastService(pack,{
     manifestSha256:releasedEast.manifest,inventorySha256:releasedEast.world,fitSha256:releasedEast.branchFit,
-  },sha('tiles/-41_-3.rc'))
+  },tile)}
+}
+
+export function geometry(keys:string[]){
+  const {sha,read,pack,parse}=releasedPack(),data=parse(pack)
   const ground=new Ground(read('city.json'),{bridges:[],platforms:[]})
   for(const key of keys){
     const t=hydrate(read('tiles/'+key+'.rc'))
@@ -35,6 +41,20 @@ export function geometry(keys:string[]){
   }
   return {data,ground,sha,service:metroService(data)}
 }
+
+/** The released line and week from Aalto University to Herttoniemi. Trains turn back beside the line at
+ * Tapiola, which tests/metro-turn.test.mts drives, and nobody gets off at the other two before their rooms load. */
+export function plainLine(){
+  const {tapiolaPocket:_,...data}=geometry([]).data,left=new Set(['2000103','1000110','1000111'])
+  const directions=data.directions.map(({eastLeadouts:_,...d})=>{
+    const keep=<T,>(row:readonly T[])=>row.filter((_,i)=>!left.has(d.stops[i].station))
+    return {...d,stops:keep(d.stops),trips:d.trips.map(({tapiolaCall:_,...t})=>({...t,departures:keep(t.departures),arrivals:keep(t.arrivals)}))}
+  })
+  return {...data,stations:data.stations.filter(s=>!left.has(s.id)),directions}
+}
+
+/** The released stations from Keilaniemi to Kulosaari. The others have their own doors and halls from the start. */
+export const trunkStations=()=>geometry([]).data.stations.filter(s=>s.id==='2000101'||s.id.startsWith('1000')&&s.id<='1000108'||s.id>='1000117'&&s.id<='1000119')
 
 export function platformModels(...args:Parameters<typeof createStations>){
   return withStationCanvas(()=>createStations(...args))

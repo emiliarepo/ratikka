@@ -188,6 +188,25 @@ test('Sm5 steps, offset aisle and door access stay aligned through all four sect
   }
 })
 
+test('a passenger steps into an Sm5 from a platform that curves away from its door',()=>{
+  const train={s:42,speed:0,doors:1,doorSide:1,stop:0}
+  for(const door of sm5.portals(route,train)){
+    const at=(out:number)=>{
+      const entry=sm5.entrance(route,train,{...door.point(out),y:door.y})
+      assert(entry)
+      return entry
+    }
+    const side=door.point(3),near=door.point(2),towards={x:near.x-side.x,z:near.z-side.z},away={x:-towards.x,z:-towards.z}
+    // The edge stands 1.8 m from the track on a straight and up to 2 m in a bend.
+    for(const out of [1.82,1.92,2.02]){
+      assert(sm5.walkingIn(at(out),towards),`${out} m from the track`)
+      assert(!sm5.walkingIn(at(out),away))
+    }
+    // Where a passenger lands after getting off, nobody is drawn back in.
+    assert(!sm5.walkingIn(at(2.1),towards))
+  }
+})
+
 test('opposing trains at Käpylä keep independent H0072 platform times',()=>{
   const journey=(key:string,platform:string,other:string)=>{
     const reverse=key==='P-1'

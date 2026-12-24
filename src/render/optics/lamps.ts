@@ -148,10 +148,12 @@ const fragmentShader=`
     // form along the view ray, so near lamps have a round, soft glow.
     vec3 haze=vec3(0.);
     if(air>.0){
-      float far=length(p);
-      vec3 ray=p/far;
-      float along=dot(source.xyz,ray);
-      float h2=max(.03,dot(source.xyz,source.xyz)-along*along);
+      // The glow of a lamp right beside the eye would fill the picture. Seen
+      // from less than 10 m, it looks as it does from there.
+      float eye=length(source.xyz),push=max(1.,10./max(eye,.1)),range=length(p);
+      vec3 ray=p/range;
+      float far=range*push,along=dot(source.xyz,ray)*push;
+      float h2=max(.03,eye*eye*push*push-along*along);
       float edge=max(0.,1.-h2/reach);
       float h=sqrt(h2);
       haze=emission.rgb*(emission.w*air*edge*edge*(atan((far-along)/h)+atan(along/h))/h);

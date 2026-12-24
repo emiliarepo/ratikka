@@ -2,6 +2,7 @@ import {Group} from 'three'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import {inPassage,passage,passageCarry,passageFloor,section,type Plan} from '../../parts/access/passage.js'
 import {joinStationContact,type DepartureScreen} from '../../parts/access/street-portal.js'
+import type {StreetWalls} from '../../parts/access/street-walls.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import {HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_LIFTS,HERTSI_PORTALS,hertsiBearing as bearing,hertsiLocal,hertsiWorld} from './survey.js'
 
@@ -55,6 +56,18 @@ export function hertsiRoute(name:HertsiEntrance,deck:0|1){
   const outside:Point=[street[0]+1.6*Math.sin(outward),hertsiOutsideY[name],street[2]-1.6*Math.cos(outward)]
   return {key:`Hertsi ${name}` as const,station:plan.station,id:plan.entrance,door:plan.label as 'A'|'B'|'C',
     deck,outside,street,outward,landing:plan.landing,legs:[[street,...plan.legs.map(l=>l.to)]]}
+}
+
+/** The glass round the hall of C, with a gap for a body in the open middle of each door. */
+export const hertsiGlassC=():StreetWalls=>{
+  const {x1,x2,z1,z2}=HERTSI_HALLS.C,open=.65,door=HERTSI_PORTALS.C1.position
+  const [u,,v]=hertsiLocal(door),[u2]=hertsiLocal(HERTSI_PORTALS.C2.position)
+  // Seen from C1, out runs along the hall's z axis and side runs against its x axis.
+  const line=(a:number,b:number,c:number,d:number):StreetWalls['walls'][number]=>[[b-v,u-a],[d-v,u-c]]
+  return {door,outward:hertsiOutward('C1'),walls:[
+    line(x1,z2,u-open,z2),line(u+open,z2,x2,z2),line(x1,z1,u2-open,z1),line(u2+open,z1,x2,z1),
+    line(x1,z1,x1,z2),line(x2,z1,x2,z2),
+  ]}
 }
 
 // The packed east routes call the southeast sill A. HSL labels that bus-side

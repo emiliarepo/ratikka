@@ -69,6 +69,8 @@ export interface Trunk {
 
 /** What a trunk station adds to its street doors, such as a hall that they share. */
 export interface StationHall {
+  /** Doors to the street that are not on the list of Metro entrances. */
+  streetDoors?:readonly {x:number;z:number}[]
   readonly station:string
   readonly group?:Group
   /** Where people walk between the doors and the platform. */

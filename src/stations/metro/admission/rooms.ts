@@ -1,5 +1,6 @@
 import type {Ground} from '../../../town/ground/spatial.js'
-import {crossedStreetPortal,type StreetThreshold} from '../../parts/access/street-portal.js'
+import {crossedStreetPortal,withJambs,type StreetThreshold} from '../../parts/access/street-portal.js'
+import {hertsiExit} from './local-hertsi-walk.js'
 import {hertsiPublicLabel} from '../hertsi/access.js'
 import {itisDLeaves} from '../itakeskus/d-native.js'
 import {ITAKESKUS} from '../itakeskus/layout.js'
@@ -19,7 +20,7 @@ function threshold(route:AccessRoute):StreetThreshold{
     if(!pair)throw Error('Missing Itäkeskus vestibule')
     return pair.outer.threshold
   }
-  return {point:route.street,outward:route.outward,halfWidth:route.station===HERTSI?.53:.97}
+  return {point:route.street,outward:route.outward,halfWidth:route.station===HERTSI?.65:.97}
 }
 
 export function easternRooms(atlas:EasternScene,ground:Ground,routes:readonly AccessRoute[]){
@@ -33,6 +34,8 @@ export function easternRooms(atlas:EasternScene,ground:Ground,routes:readonly Ac
     const gate=threshold(route)
     return {route,station:route.station,entrance:route.id,threshold:gate,label:hertsiPublicLabel(route.id)??route.door}
   })
+  for(const [id,room] of rooms)rooms.set(id,{...room,contact:withJambs(room.contact,
+    gates.filter(g=>g.station===id).map(g=>id===HERTSI?hertsiExit(g.route):g.threshold))})
   function crossing(from:Point,to:Point,entering:boolean,station?:string){
     for(const gate of gates){
       const {route,threshold}=gate

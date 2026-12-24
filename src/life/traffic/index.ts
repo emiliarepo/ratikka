@@ -1883,7 +1883,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const here=[],waiting=[]
     for(const a of local?reachable(actors,local):actors){
       const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
-      if(d>(a.sleeping?335:390)**2){
+      // Whoever found no room at the edge of the view may not appear inside it.
+      // They drive on unseen and come back at the other side.
+      const unseen=moving&&a.sleeping&&!!local&&d<320**2
+      if(unseen||d>(a.sleeping?335:390)**2){
         a.home=spared(a)
         if(moving&&a.sleeping&&!a.home&&d<1050**2&&a.id%10===phase)coast(a)
         a.sleeping=true
@@ -1895,7 +1898,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       else if(!(a.home||=spared(a)))waiting.push(a)
     }
     if(!waiting.length)return here
-    // Rejoin outside the visible range, once neither a moving vehicle nor
+    // Rejoin at the edge of the view, or anywhere after a cut, once neither a moving vehicle nor
     // the current tram envelope occupies the waiting driver's slot.
     const grid:Grid<Actor>=new Map()
     for(const a of here)insert(grid,a)
@@ -2022,7 +2025,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>range**2)continue
         const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
-        if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
+        // Near the end of a bridge a lane can lie a metre below the deck it belongs to.
+        if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>1.6||s.kind==='platform')continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
         visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:kind})
