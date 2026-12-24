@@ -366,7 +366,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Whoever cannot get clear of a tram any more is gone before it comes.
       if(conflict(groundPoint,halt?0:vx,halt?0:vz,rails,1.2))continue
       // Nobody first appears where a tram is about to pass, such as at the start of a journey.
-      if(!known&&conflict(groundPoint,0,0,rails,AHEAD))continue
+      if(!last.has(id)&&conflict(groundPoint,0,0,rails,AHEAD))continue
       // The wheels of a pram are about a metre ahead.
       let climb:number|undefined
       if(a.aid==='pram'){
