@@ -18,7 +18,7 @@ export function screenCorners(stock:MetroStock,side:number,door:number){
 export function screenCase({box,strip}:Batch,stock:MetroStock,side:number,door:number){
   const {across,along}=middle(stock),z=door+side*along,x=side*across
   box(0x24282b,x,Y,z,.4,.69,.05,'glow')
-  box(0xa9abaa,x,Y,z-side*.029,.4,.69,.012,'glow')
+  box(0xa9abaa,x,Y,z-side*.03,.4,.69,.01,'glow')
   const row=(y:number):T.Vector3Tuple[]=>sides.map(a=>[x+side*a*WIDE/2,Y+y,z+side*.027])
   strip(0x2d6f9e,row(-HIGH/2),row(HIGH/2),'glow')
 }
