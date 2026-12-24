@@ -54,3 +54,22 @@ def test_a_circle_whose_edge_is_a_step_is_reported(tmp_path):
         found = []
         restore_ground.apply(stage, old/'city', [(60, 60, 12)], found=found)
         assert [step for step, *_ in found] == rough
+
+
+def slab(way, x, length, y0, y1, depth=1.):
+    ring = [[x, 0, 0], [x+length, 0, 0], [x+length, 0, 4], [x, 0, 4]]
+    top = [[p[0], y1 if p[0] > x else y0, p[2]] for p in ring]
+    return dict(way=way, axis=[x, 2, 1, 0, length, y0, y1, 0], depth=depth, outline=[p[::2] for p in ring], supports=[],
+                rim=[[*p, 1] for p in top], faces=[[7, way, [v for p in top[:3] for v in p]]])
+
+
+def test_a_bridge_comes_from_the_older_city_or_lies_level(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, decks in ((stage, [slab('w1/1', 30, 10, 13, 12), slab('w1/0', 0, 30, 15, 13), slab('w3', 90, 10, 20, 20)]),
+                          (old, [slab('w3', 90, 10, 20, 20, .3)])):
+        (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
+    restore_ground.apply(stage, old/'city', [], decks=['w3'], levels=[('w1', 15, 16)])
+    last, first, taken = read(stage/'city/paths.rc')['crossings']
+    assert first['axis'][5:7] == [15, 15.75] and last['axis'][5:7] == [15.75, 16]
+    assert last['faces'][0][2][1::3] == [15.75, 16, 16] and [p[1] for p in last['rim']] == [15.75, 16, 16, 15.75]
+    assert taken['depth'] == .3

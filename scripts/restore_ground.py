@@ -1,10 +1,12 @@
 """Put the ground of an older city back on small places of a stage, where a new rule made it worse.
 
     python scripts/restore_ground.py STAGE CITY --at x,z,metres [--at ...] [--drop DECK ...]
+        [--deck DECK ...] [--level WAY,FIRST,LAST ...]
 
 Heights, paint, blocked ground, plants and props inside each circle come from CITY. Heights ease
-over EASE metres at its edge. Walls come later, from the ground. `--drop` takes decks away. It fails when
-the edge of a circle is steeper than both cities, so move or resize that circle.
+over EASE metres at its edge. Walls come later, from the ground. `--drop` takes decks away and `--deck` takes
+them from CITY. `--level` lays all slabs of a bridge on one line between two heights, for a bridge that dips below the
+ones beside it. It fails when the edge of a circle is steeper than both cities, so move or resize that circle.
 """
 import argparse
 from base64 import b64decode
@@ -21,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 
 from compiler.edges import _runs, _unpack  # noqa: E402
 from compiler.objects import encode  # noqa: E402
+from compiler.over_tracks import base, raise_to  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
@@ -90,7 +93,16 @@ def rough(i, k, new, old, after, places):
     return [(round(float(more[at])), int(x[at]), int(z[at])) for at in [np.unravel_index(more.argmax(), more.shape)] if more[at] > ROUGH]
 
 
-def apply(stage, city, places, drop=(), found=None):
+def levelled(decks, first, last):
+    """Lay the slabs of one bridge, in their order along it, on a line between two heights."""
+    decks = sorted(decks, key=lambda d: int(d['way'].rpartition('/')[2]) if '/' in d['way'] else 0)
+    at = np.r_[0, np.cumsum([d['axis'][4] for d in decks])]
+    y = np.interp(at, at[[0, -1]], (first, last))
+    for deck, ends in zip(decks, zip(y, y[1:])):
+        raise_to(deck, ends)
+
+
+def apply(stage, city, places, drop=(), found=None, decks=(), levels=()):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -112,12 +124,16 @@ def apply(stage, city, places, drop=(), found=None):
         if found is not None:
             found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
         put(name, tile)
-    if drop:
+    if drop or decks or levels:
         paths = read(stage/'city/paths.rc')
-        standing = [c['way'] for c in paths['crossings']]
-        if missing := set(drop)-set(standing):
+        old = {c['way']: c for c in read(city/'paths.rc')['crossings']} if decks else {}
+        standing = {c['way'] for c in paths['crossings']}
+        ways = {base(c) for c in paths['crossings']}
+        if missing := {*drop, *decks}-standing | set(decks)-set(old) | {way for way, *_ in levels}-ways:
             raise SystemExit(f'No such deck: {sorted(missing)}')
-        paths['crossings'] = [c for c in paths['crossings'] if c['way'] not in drop]
+        paths['crossings'] = [old[c['way']] if c['way'] in decks else c for c in paths['crossings'] if c['way'] not in drop]
+        for way, first, last in levels:
+            levelled([c for c in paths['crossings'] if base(c) == way], first, last)
         put('paths.rc', paths)
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
@@ -131,9 +147,13 @@ if __name__ == '__main__':
     parser.add_argument('city', type=Path)
     parser.add_argument('--at', action='append', required=True, metavar='X,Z,METRES')
     parser.add_argument('--drop', action='append', default=[], metavar='DECK')
+    parser.add_argument('--deck', action='append', default=[], metavar='DECK')
+    parser.add_argument('--level', action='append', default=[], metavar='WAY,FIRST,LAST')
     args = parser.parse_args()
     edges = []
-    for name, points in apply(args.stage, args.city, [tuple(map(float, a.split(','))) for a in args.at], args.drop, edges).items():
+    circles = [tuple(map(float, a.split(','))) for a in args.at]
+    levels = [(way, float(first), float(last)) for way, first, last in (a.split(',') for a in args.level)]
+    for name, points in apply(args.stage, args.city, circles, args.drop, edges, args.deck, levels).items():
         print(name, points)
     for step, x, z in edges:
         print(f'the edge at ({x}, {z}) is {step} cm a metre steeper than both cities')

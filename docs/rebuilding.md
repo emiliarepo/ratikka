@@ -77,7 +77,7 @@ The script compiles the area twice, with the compiler of that commit and with yo
 
 Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
 
-Where a new rule makes one place worse and the rule cannot wait, `scripts/restore_ground.py STAGE CITY --at x,z,metres` puts the ground of an older city back in a circle. Each such place waits for a rule, so list it in the pull request.
+Where a new rule makes one place worse and the rule cannot wait, `scripts/restore_ground.py STAGE CITY --at x,z,metres` puts the ground of an older city back in a circle. `--deck` takes a bridge from the older city and `--level WAY,FIRST,LAST` straightens one that dips. Each such place waits for a rule, so list it in the pull request.
 
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 
