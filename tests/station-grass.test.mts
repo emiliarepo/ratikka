@@ -2,18 +2,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {CELL,sow} from '../web/town/flora/blades.js'
+import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
+import {CELL,sow,survey,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
 import type {YardData} from '../web/town/landmarks/yard/data.js'
 import {createRata} from '../web/stations/rail/index.js'
-import {coastIslands} from '../web/stations/rail/coast.js'
+import {Batch} from '../web/render/mesh.js'
+import {coast,coastIslands} from '../web/stations/rail/coast.js'
+import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {ramps} from '../web/stations/rail/ramps.js'
 import {plainSides} from '../web/stations/rail/platform-edge.js'
 import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.js'
+import {itisBallastHidesTerrain,itisBallastTerrainFragment} from '../web/stations/metro/itakeskus/ballast-view.js'
+import {itisWorld} from '../web/stations/metro/itakeskus/layout.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {layBanks,railMap} from '../web/life/winter/banks.js'
+import {calm} from './calm-sky.mjs'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -44,6 +51,48 @@ function world(){
   }
   return {paths,rata,ground,tileAt,cuts}
 }
+
+test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn beside it stays',()=>{
+  // The station takes the ground away only near the eye. A lawn at the height of the rails covers the whole tile.
+  const [x,z]=[37*192,-24*192],dim=196
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const kit=terrainKit({bounds:[x,z,x+192,z+192]},{step:8,h:'',ground:''},calm(),undefined,'',itisBallastTerrainFragment)
+  const removed=kit.removed(tile),walked=()=>null,inBed=(at:[number,number,number])=>itisBallastHidesTerrain(at)
+  let bare=0,lawn=0
+  for(let i=x/CELL;i<(x+192)/CELL;i+=3)for(let k=z/CELL;k<(z+192)/CELL;k+=2){
+    const before=sow(tile,i,k,[],walked),after=sow(tile,i,k,[],walked,removed)
+    const roots=({n,root}:typeof before)=>Array.from({length:n},(_,j):[number,number,number]=>[root[4*j],root[4*j+1],root[4*j+2]])
+    const left=roots(before).filter(at=>!inBed(at))
+    bare+=before.n-left.length
+    lawn+=after.n
+    assert(roots(after).filter(inBed).length<4)
+    // The lawn may end up to half a metre before the bed, but no earlier.
+    const kept=new Set(roots(after).map(String))
+    const clear=left.filter(([u,y,v])=>[-.75,0,.75].every(a=>[-.75,0,.75].every(b=>!inBed([u+a,y,v+b]))))
+    assert.deepEqual(clear.filter(at=>!kept.has(String(at))).length,0)
+  }
+  assert(bare>5000&&lawn>5000,`${bare} tufts in the bed, ${lawn} beside it`)
+  // A track runs out of the station, and the snow beside it begins where the roof ends.
+  const rails=railMap({a:{points:Array.from({length:120},(_,j)=>itisWorld([-150+j,0,12])).map(([u,,v])=>[u,5.2,v])}})
+  const heaps=(gone?:typeof removed)=>layBanks(tile,rails,undefined,gone)
+  const [plain,open]=[heaps(),heaps(removed)]
+  assert(plain.some(h=>inBed([h.x,h.y,h.z])))
+  assert(open.length>0&&open.every(h=>!inBed([h.x,h.y,h.z])))
+})
+
+test('no grass grows in the gravel of a train track, and a tram lawn and the lawn over a tunnel stay',()=>{
+  const dim=196,tile={key:'0_0',i:0,k:0,x:0,z:0,dim,factor:1,h:new Int16Array(193*193).fill(500),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const count=(vehicle:string,y:number)=>{
+    const near=trackMap({a:{vehicle,points:[[30,y,-9],[30,y,3],[30,y,15],[30,y,27]]}})
+    const {n,root}=sow(tile,2,1,near(2,1),()=>null)
+    return Array.from({length:n},(_,j)=>Math.abs(root[4*j]-30)).filter(off=>off<2).length
+  }
+  assert.equal(count('sm5',5.2),0)
+  assert(count('artic',5.2)>500)
+  assert(count('sm5',-9)>500)
+})
 
 /** Height of a platform over a place. */
 function over({x0,x1,z0,z1,tops}:Platform,x:number,z:number){
@@ -99,21 +148,70 @@ test('no grass or plants grow through a platform',{skip},t=>{
 })
 
 test('no ground stands between the stairs and the walls of a stairwell',{skip},t=>{
-  const {paths,tileAt,cuts}=world()
-  if(!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  const {paths,rata,tileAt,cuts}=world()
+  if(!rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
   let looked=0
   const wrong=new Set<string>()
+  const tread=(id:string,x:number,z:number)=>{
+    for(let y=0;y<60;y+=.5){const hit=rata.surface(x,z,y);if(hit&&'id' in hit&&hit.id===id)return hit.y}
+    assert.fail('No stairs '+id)
+  }
   for(const {name,walks=[]} of coastPlan)for(const {id,line:[a,b],dug} of walks){
     if(typeof dug!=='number')continue
     const l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l
-    for(let along=.5;along<l-.5;along+=.25)for(let side=.1-dug/2;side<dug/2-.1;side+=.1){
-      const x=a[0]+u*along-v*side,z=a[1]+v*along+u*side,tile=tileAt(x,z)
-      assert(tile)
-      looked++
-      if(!cuts.get(tile)?.(x,z))wrong.add(`${name} ${id} at ${along} m`)
+    for(let along=.5;along<l-.5;along+=.25){
+      const step=tread(id,a[0]+u*along,a[1]+v*along)
+      for(let side=.1-dug/2;side<dug/2-.1;side+=.1){
+        const x=a[0]+u*along-v*side,z=a[1]+v*along+u*side,tile=tileAt(x,z)
+        assert(tile)
+        looked++
+        // Ground that lies under the steps can stay.
+        if(!cuts.get(tile)?.(x,z)&&localSurface(tile,x,z).y>step)wrong.add(`${name} ${id} at ${along} m`)
+      }
     }
   }
   assert(looked>1000)
+  assert.deepEqual([...wrong],[])
+})
+
+test('no wall of a passage and no slab under a platform sticks up through its paving',{skip},t=>{
+  const {paths}=world(),rata=createRata(paths)
+  if(!rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  const platforms=(paths.rata?.islands??[]).map(openPlatform),wrong=new Map<string,number>()
+  let looked=0
+  // Halls over the platforms begin higher than this.
+  const look=(what:string,x:number,y:number,z:number,most=2)=>{
+    for(const p of platforms){
+      const top=over(p,x,z)
+      if(top===undefined||y<top-3)continue
+      looked++
+      if(y>top&&y<top+most)wrong.set(what,Math.max(wrong.get(what)??0,Math.round((y-top)*100)))
+    }
+  }
+  rata.group.updateMatrixWorld(true)
+  rata.group.traverse(o=>{
+    if(!(o instanceof Mesh)||o.name!=='Käytävän seinät')return
+    const {index,attributes:{position}}=o.geometry
+    for(let i=0;i<(index?.count??0);i+=3){
+      const corners=[0,1,2].map(j=>new Vector3().fromBufferAttribute(position,index!.getX(i+j)).applyMatrix4(o.matrixWorld))
+      corners.forEach((a,j)=>{
+        const b=corners[(j+1)%3],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)*4)||1
+        for(let k=0;k<=n;k++){const q=a.clone().lerp(b,k/n);look(`wall near ${a.x.toFixed(0)}, ${a.z.toFixed(0)}`,q.x,q.y,q.z)}
+      })
+    }
+  })
+  // A slab that stands higher is a wall that people should see. Rails of fences are thinner.
+  const batch=new StationBatch(),draw=batch.solid.beam.bind(batch.solid)
+  batch.solid.beam=(a,b,width,height,colour)=>{
+    draw(a,b,width,height,colour)
+    if(width<=.1)return
+    const l=Math.hypot(b[0]-a[0],b[2]-a[2])||1,u=(b[0]-a[0])/l,v=(b[2]-a[2])/l
+    for(let s=0;s<=l;s+=.25)for(const r of [-width/2,0,width/2])
+      look(`slab near ${a[0].toFixed(0)}, ${a[2].toFixed(0)}`,a[0]+u*s-v*r,a[1]+(b[1]-a[1])*s/l+height/2,a[2]+v*s+u*r,.35)
+  }
+  coast(coastIslands<Island>(paths.rata?.islands??[]),batch,new Group(),new Batch())
+  t.diagnostic(looked+' places')
+  assert(looked>3000)
   assert.deepEqual([...wrong],[])
 })
 
@@ -292,4 +390,18 @@ test('people walk between the street and the platform on every ramp',{skip},t=>{
   assert.deepEqual([...near],[],'too near a track')
   assert(here.length>=15)
   assert.deepEqual(wrong,[])
+})
+
+test('a cell whose ground is looked up over several frames grows the same grass',()=>{
+  const [x,z]=[37*192,-24*192],dim=196
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const i=Math.floor((x+90)/CELL),k=Math.floor((z+90)/CELL),gone=(px:number)=>px<(i+.5)*CELL,walked=()=>undefined
+  const whole=sow(tile,i,k,[],walked as never,gone),taken=new Uint8Array((CELL/.5+3)**2)
+  let done=0
+  while(done<taken.length)done=survey(tile,i,k,gone,taken,done,performance.now()+.02)
+  const parts=sow(tile,i,k,[],walked as never,()=>{throw Error('Asked again')},taken)
+  assert.ok(whole.n>100)
+  assert.equal(parts.n,whole.n)
+  assert.deepEqual(parts.root,whole.root)
 })

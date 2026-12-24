@@ -93,7 +93,7 @@ export const families:Families={
   animals:['src/life/wildlife/'],
 }
 /** Everybody else in the street: they travel, walk and drive, or draw and light those who perform. */
-const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/tripla/',
+const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/passages/','src/life/tripla/',
   'src/life/metro-exchange/','src/life/metro-passengers/','src/life/encounters/{company,figures,lamps}.ts']
 const spread=(rows:readonly string[])=>rows.flatMap(row=>{
   const m=/^(.*)\{(.*)\}(.*)$/.exec(row)
@@ -175,7 +175,7 @@ export function openWorld(folder:string){
     }
     eyes.push(...seats.values())
     eyes.sort((a,b)=>flat(a,at)-flat(b,at))
-    return eyes.slice(0,60).find(eye=>sight(eye,target))
+    return eyes.find(eye=>sight(eye,target))
   }
   /** Whether a player can walk there over open ground from the nearest pavement. */
   function reachable(at:Point,room:number){
@@ -580,15 +580,15 @@ export function judgeMetro(stations?:readonly Station[],floors?:(station:string,
 
 /** Two inspectors in every vehicle that takes HSL tickets: do they reach whoever sits there? */
 export function judgeInspectors(world?:World):Verdict[]{
-  const cabins:[string,Cabin,{x:number;z:number}[]][]=(['x54','x34','valmet','sm5','sm7'] as const).map(stock=>{
+  const cabins:[string,Cabin,{x:number;z:number}[]][]=(['x54','x34','valmet','sm4','sm5','sm7'] as const).map(stock=>{
     const room=interior(stock)
     return [stock,{reach:[room.minZ,room.maxZ],doors:room.doors,half:room.halfWidth,people:room.seats.filter((_,i)=>room.occupied(1,i)),
       lane:(z,x)=>room.aisle(z,0,0,x).x},room.seats.map(s=>({x:s.x,z:s.z}))]
   })
   for(const stock of new Set(Object.values(lineStock).flat())){
-    const room=saloonFor(stock),geometry=stockGeometry(stock),[lo,hi]=room.reach(0)
+    const room=saloonFor(stock),geometry=stockGeometry(stock),[lo,hi]=room.roomAt(0)
     cabins.push([stock,{reach:[lo,hi],doors:geometry.doors.flatMap(d=>[{z:-d,side:1},{z:-d,side:-1}]),half:1.6,people:[],
-      lane:(z,x)=>{const [a,b]=room.aisle(z);return Math.max(a,Math.min(b,x))}},Array.from({length:12},(_,i)=>({x:0,z:lo+1+(hi-lo-2)*i/11}))])
+      lane:(z,x)=>{const [a,b]=room.bounds(z,x);return Math.max(a,Math.min(b,x))}},Array.from({length:12},(_,i)=>({x:0,z:lo+1+(hi-lo-2)*i/11}))])
   }
   const rides=cabins.map(([stock,cabin,seats]):Verdict=>{
     let missed=0,stuck=0

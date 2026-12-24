@@ -40,7 +40,7 @@ export function connectHall(station:Station,ground:Ground,doors:StreetPortal[],d
     pavement?.(from,x,z)??(active?streets.pavement(from,x,z):undefined)
   ground.passageSurface=surface
   ground.passageContact=move
-  return {points:streets.mapPoints([]),
+  return {points:streets.mapPoints([]),thresholds:doors.map(d=>d.threshold),
     crossing(from:Point,to:WalkPose,inward:boolean){
       const door=streets.crossing(from,to,inward,station.id)
       return door&&entrances.find(e=>e.id===door.entrance)

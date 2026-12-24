@@ -63,6 +63,17 @@ def test_the_bed_leaves_an_opened_tunnel_mouth_and_its_street_free(tmp_path):
     assert rail_passages.mouths([other]) == []
 
 
+def test_the_street_that_turns_beside_the_track_keeps_its_ground():
+    deck = dict(way='w9-mouth-0', axis=[90, Z-4, 0, 1, 18., 12, 12, 0])
+    down = sh.LineString([(90, Z-4), (90, Z-5), (170, Z-5)])
+    far = sh.LineString([(60, Z-5), (60, Z-30)])
+    area, = rail_passages.approaches([(down, 1.5), (sh.reverse(far), 1.5)], [deck])
+    assert area.covers(sh.Point(140, Z-5)) and not area.intersects(sh.Point(152, Z-5))
+    # The map can end the street at the far end of an open tunnel.
+    assert len(rail_passages.approaches([(sh.LineString([(90, Z+40), (90, Z+14)]), 1.5)], [deck])) == 1
+    assert rail_passages.approaches([(down, 1.5)], [dict(deck, way='w10')]) == []
+
+
 def test_the_roof_of_a_tunnel_mouth_carries_the_track():
     def roof(way, y):
         return dict(way=way, faces=[[1, '', [90, y, Z, 90, y, Z+12, 92, y, Z]]], rim=[[90, y, Z, 1]],

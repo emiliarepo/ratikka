@@ -1,6 +1,14 @@
 import type { Rect } from './batch.js';
 import type { Print } from './type.js';
 import * as T from 'three';
+import type { Node } from 'three/webgpu';
+import {
+  If, abs, atan, attribute, cameraWorldMatrix, diffuseColor, dot, float, floor, fract, mix, normalView, positionViewDirection,
+  pow, reflect, select, sin, smoothstep, varying, vec3, vec4,
+} from 'three/tsl';
+import { dress } from '../../render/dress.js';
+import { seen } from '../../render/gpu/lit.js';
+import { ownNumber, steady } from '../../render/gpu/nodes.js';
 import { drawnPicture } from '../../render/drawn.js';
 
 // Rectangles in the generated print sheet, measured from its top left.
@@ -9,6 +17,7 @@ export const sign: Rect = [6, 6, 1012, 132],
   fleetA: Rect = [520, 150, 232, 138],
   fleetB: Rect = [774, 150, 232, 138],
   pane: Rect = [6, 300, 600, 206],
+  doorPane: Rect = [268, 300, 66, 206],
   button: Rect = [620, 300, 110, 110],
   plate: Rect = [750, 300, 262, 190];
 export const GLASS = 1,
@@ -106,48 +115,51 @@ function atlas(print: Print, line: string, destination: string, number: number) 
   }};
 }
 
+/** Night from 0 to 1, and 1 or -1 for the end that leads. A coupled unit has 2 for white lamps only, 3 for red ones only and 0 for none. */
+interface Own { state: { value: T.Vector2 } }
+const night = ownNumber<Own>((m) => m.state.value.x),
+  leading = ownNumber<Own>((m) => m.state.value.y);
+const code = varying(attribute<'float'>('finishId', 'float')),
+  one = float(1);
+const coat = seen((sum) => {
+  const f = abs(code).toVar(),
+    print = diffuseColor.rgb as unknown as Node<'vec3'>;
+  If(f.greaterThan(0.5).and(f.lessThan(2.5)), () => {
+    const eye = positionViewDirection,
+      ray = cameraWorldMatrix.mul(vec4(reflect(eye.negate(), normalView), 0)).xyz.toVar(),
+      rim = pow(one.sub(abs(dot(normalView, eye))), 3).toVar(),
+      block = floor(atan(ray.x, ray.z).mul(10)),
+      roof = fract(sin(block).mul(152)).mul(0.13).add(0.08).toVar(),
+      sky = mix(vec3(0.019, 0.032, 0.045), vec3(0.39, 0.55, 0.68), smoothstep(roof.sub(0.026), roof.add(0.026), ray.y))
+        .mul(one.sub(smoothstep(0.15, 0.83, ray.y).mul(0.6))),
+      room = select(f.greaterThan(1.5), night.mul(0.89).add(0.102).mul(one.sub(rim.mul(0.72))), 0.16);
+    sum.assign(sum.mul(0.14).add(sky.mul(one.sub(night.mul(0.94))).mul(rim.mul(0.53).add(0.18))).add(print.mul(room)));
+  }).ElseIf(f.greaterThan(2.5).and(f.lessThan(3.5)), () => {
+    sum.assign(print.mul(1.65));
+  }).ElseIf(f.greaterThan(3.5).and(f.lessThan(5.5)), () => {
+    // Without a direction the vehicle stands inside the train and shows no lamps.
+    const ahead = f.lessThan(4.5);
+    If(code.mul(leading).mul(select(ahead, 1, -1)).greaterThan(0).and(abs(leading).notEqual(select(ahead, 3, 2))), () => {
+      sum.assign(select(ahead, vec3(3, 2.55, 1.67), vec3(1.7, 0.009, 0.012)));
+    });
+  }).ElseIf(f.greaterThan(5.5), () => {
+    sum.addAssign(print.mul(night.add(0.25)));
+  });
+});
+
 export function finish(print: Print, line: string, destination: string, number: number) {
   const state = { value: new T.Vector2(0, 1) };
-  const {map, repaint} = atlas(print, line, destination, number);
-  const material = new T.MeshPhongMaterial({
+  const { map, repaint } = atlas(print, line, destination, number);
+  const own: Own = { state };
+  const material = Object.assign(
+    new T.MeshPhongMaterial({ map, side: T.DoubleSide, vertexColors: true, shininess: 47, specular: 0x202126 }),
+    own,
+  );
+  steady(
+    dress(material, {}, coat),
     map,
-    side: T.DoubleSide,
-    vertexColors: true,
-    shininess: 47,
-    specular: 0x202126,
-  });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.trainState = state;
-    shader.vertexShader =
-      'attribute float finishId; varying float finishCode;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n finishCode=finishId;',
-      );
-    shader.fragmentShader =
-      'varying float finishCode; uniform vec2 trainState;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
- float f=abs(finishCode), night=trainState.x;
- if(f>.5 && f<2.5){
- vec3 eye=normalize(vViewPosition);
- vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
- float rim=pow(1.-abs(dot(normal,eye)),3.);
- float az=atan(ray.x,ray.z);
- float roof=.08+.13*fract(sin(floor(az*10.))*152.);
- vec3 sky=mix(vec3(.019,.032,.045),vec3(.39,.55,.68),smoothstep(roof-.026,roof+.026,ray.y));
- sky*=1.-.6*smoothstep(.15,.83,ray.y);
- outgoingLight=outgoingLight*.14+(1.-.94*night)*sky*(.18+.53*rim)
- +diffuseColor.rgb*(f>1.5 ? (.102+night*.89)*(1.-.72*rim) : .16);
- } else if(f>2.5 && f<3.5) outgoingLight=diffuseColor.rgb*1.65;
- else if(f>3.5 && f<5.5){
- // Without a direction the vehicle stands inside the train and shows no lamps.
- if(finishCode*trainState.y*(f<4.5 ? 1. : -1.)>0.)
- outgoingLight=f<4.5 ? vec3(3.,2.55,1.67) : vec3(1.7,.009,.012);
- } else if(f>5.5) outgoingLight+=diffuseColor.rgb*(.25+night);
- #include <opaque_fragment>`,
-      );
-  };
+    { get value() { return state.value.x; } },
+    { get value() { return state.value.y; } },
+  );
   return { material, state, repaint };
 }

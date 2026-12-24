@@ -1,5 +1,6 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding.js'
-import {batchArtwork,nameplate,paint} from '../../parts/platforms/finishes.js'
+import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
 import type {Group} from 'three'
 import {ITAKESKUS,banks,lifts,liftWidth,liftOpening,itisMallSides,itisWorld,platformY,railY,streetY,ceilingY,shoulderY,tallinnanaukioCover,westPlatformEdge,wellStart} from './layout.js'
@@ -153,9 +154,9 @@ function tiledBrick(b:Batch,wall:Batch,a:number,e:number,z:number,ceil:number){
   const m=(a+e)/2
   b.box(m,base-.157,z,e-a,.157,.082,0x756b61)
   b.box(m,y+1.956,z+k*.076,e-a,.53,.127,0x453533)
-  for(const [h,t,color] of [[1.995,2.184,0xf5f2e7],[2.184,2.449,0xcf201c]]){
+  for(const [h,t,color] of [[1.995,2.184,bandWhite],[2.184,2.449,bandRed]]){
     const face=z+k*.149
-    b.quad([a,y+h,face],[e,y+h,face],[e,y+t,face],[a,y+t,face],color,[.84,.92,1.18,1.15])
+    b.quad([a,y+h,face],[e,y+h,face],[e,y+t,face],[a,y+t,face],color)
   }
 }
 
@@ -565,16 +566,16 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
     for(let u=a;u<e;u+=.294)b.box(x,y+.103,u,.126,2.889,.044,0x797265)
   }
 
-  const plate=nameplate('Itäkeskus','Östra centrum')
+  // The name stands in the red half of the strip on the wall.
+  const plate=typeof document==='undefined'?undefined:paint(1024,64,c=>stationName(c,0,64,'Itäkeskus','Östra centrum'))
   if(plate){
     const labels=new Batch(itisWorld,plate)
-    for(const z of [-6.254,20.39]){
+    for(const z of [-6.317,20.452]){
       const k=z<0?1:-1
-      for(let x=-33.57;x<88;x+=15.16){
+      for(let x=-33.57;x<87;x+=15.16){
         if(holeAt(x,z,4.7,.32))continue
-        const a=x-k*2.28,e=x+k*2.28,v=z+k*.062
-        b.box(x,y+1.98,z,4.64,.52,.112,iron)
-        labels.quad([a,y+2.02,v],[e,y+2.02,v],[e,y+2.46,v],[a,y+2.46,v],0xffffff)
+        const a=x-k*2.12,e=x+k*2.12
+        labels.quad([a,y+2.184,z],[e,y+2.184,z],[e,y+2.449,z],[a,y+2.449,z],0xffffff)
       }
     }
     finish.push(labels.finish(group),()=>plate.dispose())

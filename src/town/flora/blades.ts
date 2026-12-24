@@ -1,5 +1,10 @@
 import * as T from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
+  select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
 import {localSurface,type Tile} from '../ground/spatial.js'
+import {LitMaterial,type Light} from '../../render/gpu/lit.js'
+import {number,steady} from '../../render/gpu/nodes.js'
 import {rockAt} from '../ground/rock/field.js'
 import type {Season} from './atlas.js'
 
@@ -7,10 +12,15 @@ export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
 // Paving is looked up at points this far apart. Grass keeps at least as far away from it.
 const PAVED=.5
+// Milliseconds a frame to look where stations have taken the ground.
+const SURVEY=2
+/** Metres of bare gravel on each side of the middle of a train track. */
+const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
-type Uniforms=Record<string,T.IUniform<unknown>>
-interface Track {points:readonly (readonly number[])[]}
+/** Whether a station has taken the ground of a tile away at a place. */
+export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
+interface Track {points:readonly (readonly number[])[];vehicle?:string}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
 
@@ -18,16 +28,88 @@ interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;co
 const growth:Record<number,readonly [height:number,share:number]>={
   0:[.21,.62],1:[.135,1],2:[.27,.42],3:[.17,.95]
 }
-const tints=`
-  uniform sampler2D grains,rcTint;
-  uniform float t,wind,autumn,snow,rain;
-  float grain(vec2 p){return textureLod(grains,p/256.,0.).x;}
-`
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+interface Shared {grains:{value:T.Texture};rcTint:{value:T.Texture};t:F;wind:F;autumn:F;rain:F;sunDir:V3}
+/** Written by the vertex shader and read for each pixel: the colour, and the height along the blade. */
+const colour=varyingProperty('vec3','bladeColour'),tip=varyingProperty('float','bladeTip')
 
-/** Places the tufts of one cell. Tracks nearby come as pairs of points. */
-export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked){
+function bladePosition({grains,rcTint,t,wind,autumn,rain}:Shared,pixel:F){
+  const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
+  const grain=(p:V2)=>at(grains.value,p.div(256)).x,one=float(1)
+  return Fn(()=>{
+    const root=attribute<'vec4'>('root','vec4'),kind=attribute<'vec2'>('kind','vec2'),shape=positionGeometry
+    const strand=shape.z,up=shape.y
+    const own=fract(root.w.mul(13.7).add(strand.mul(.618))).toVar(),pick=fract(own.mul(7.31)).toVar(),turn=own.mul(39.7).toVar()
+    const across=vec2(cos(turn),sin(turn)).toVar(),away=distance(root.xyz,cameraPosition).toVar()
+    const calm=smoothstep(5,24,away).toVar(),level=one.sub(calm.mul(.8)).mul(.42).toVar()
+    normalLocal.assign(normalize(vec3(across.y.negate().mul(level),1,across.x.mul(level))))
+    const swirl=strand.mul(2.4).add(root.w.mul(50)).toVar()
+    const p=root.xz.add(vec2(cos(swirl),sin(swirl)).mul(strand).mul(.024)).toVar()
+    // Lose the outer strands of a tuft first.
+    const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)).toVar()
+    const spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
+    const kept=one.sub(smoothstep(REACH*.42,REACH-4,away.add(pick.mul(9)))).mul(spare).toVar()
+    const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
+    const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
+    // A blade never gets thinner than its pixel. Far rows stay calm.
+    const breadth=max(pick.mul(.0045).add(.0045),away.mul(pixel).mul(.7)).mul(step(.001,kept))
+    const gust=vec2(t.mul(1.15).mul(max(.3,wind)),t.mul(.42)).toVar()
+    const sway=grain(p.mul(.55).sub(gust.mul(1.9))).sub(.5).mul(1.3).add(grain(p.mul(2.6).sub(gust.mul(4.6))).sub(.5).mul(.6))
+    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
+    const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
+
+    const base=at(rcTint.value,vec2(kind.y.add(.5).div(32),.5)).rgb.toVar()
+    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar(),m=grain(p.mul(.71)).toVar()
+    base.assign(select(kind.y.lessThan(.5),base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)),
+      mix(base.mul(vec3(.77,.84,.71)),base.mul(vec3(1.33,1.15,.88)),stain).mul(mix(.80,1.17,m))))
+    const beyond=smoothstep(6,20,away).toVar()
+    const dry=smoothstep(.35,.76,m.mul(.48).add(patina.mul(.32)).add(mix(pick,.5,beyond).mul(.20)))
+    base.mulAssign(mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry))
+    // Some straw, and fresher tips.
+    base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
+    base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
+    const top=smoothstep(0,1,up).toVar()
+    // Far blades are finer than a pixel. Bring them to one shade so
+    // they do not sparkle as the tram moves.
+    const shade=mix(mix(.42,1.45,top).mul(fract(own.mul(17.7)).mul(.42).add(.80)),1.02,calm.mul(.85))
+    colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
+    tip.assign(top)
+    return vec3(p.x.add(out.x),root.y.add(up.mul(tall).mul(one.sub(bend.mul(.22)))).sub(.012),p.y.add(out.y))
+  })()
+}
+
+/** Track centres near a cell. Mown turf stays below the railheads. */
+export function trackMap(routes:Record<string,unknown>){
+  const map=new Map<string,number[]>()
+  for(const {points,vehicle} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
+    const [x,y,z]=points[i],[u,v,w]=points[i+1],bed=vehicle==='sm5'?(y+v)/2:NaN
+    const key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
+    const row=map.get(key)
+    if(row)row.push(x,z,u,w,bed)
+    else map.set(key,[x,z,u,w,bed])
+  }
+  return (i:number,k:number)=>[-1,0,1].flatMap(a=>[-1,0,1].flatMap(b=>map.get((i+a)+'_'+(k+b))??[]))
+}
+
+// The grid of a cell begins one step outside it.
+const side=CELL/PAVED+3
+/** Notes in a grid of `side` by `side` where the ground is still there (1) and where it is gone (2), until the time is up.
+ * The text of a station's openings takes a while to read. Gives the first point that is left. */
+export function survey(tile:Tile,i:number,k:number,removed:ReturnType<Removed>,taken:Uint8Array,from=0,until=Infinity){
+  let n=from
+  for(;n<taken.length&&(n%16||performance.now()<until);n++){
+    const at=localSurface(tile,i*CELL+(n%side-1)*PAVED,k*CELL+(Math.floor(n/side)-1)*PAVED)
+    if(growth[at.id])taken[n]=removed(at.x,at.y,at.z)?2:1
+  }
+  return n
+}
+
+/** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
+export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side)){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
-  const side=CELL/PAVED+3,known=new Uint8Array(side*side)
+  const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
   function covered(a:number,b:number){
     const n=b*side+a
@@ -42,6 +124,18 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     for(let i=a;i<a+4;i++)for(let k=b;k<b+4;k++)if(covered(i,k))return true
     return false
   }
+  /** Whether the ground is gone here or up to half a metre away. Asking for every tuft would be slow. */
+  function gone(px:number,pz:number){
+    const a=Math.floor((px-x)/PAVED)+1,b=Math.floor((pz-z)/PAVED)+1
+    for(const n of [b*side+a,b*side+a+1,(b+1)*side+a,(b+1)*side+a+1]){
+      if(!taken[n]){
+        const at=localSurface(tile,x+(n%side-1)*PAVED,z+(Math.floor(n/side)-1)*PAVED)
+        taken[n]=removed(at.x,at.y,at.z)?2:1
+      }
+      if(taken[n]===2)return true
+    }
+    return false
+  }
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
@@ -52,15 +146,17 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     if(!growth[localSurface(tile,px+.3,pz).id]||!growth[localSurface(tile,px-.3,pz).id]||
        !growth[localSurface(tile,px,pz+.3).id]||!growth[localSurface(tile,px,pz-.3).id])continue
     let tall=type[0],rail=false
-    for(let s=0;s<near.length;s+=4){
+    for(let s=0;s<near.length;s+=5){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
       const along=((px-ax)*dx+(pz-az)*dz)/l2
       if(along<-.1||along>1.1)continue
       const off=Math.abs((px-ax)*dz-(pz-az)*dx)/Math.sqrt(l2)
+      // Trains run on gravel. A lawn may lie above their tunnel or below their bridge.
+      if(off<GRAVEL&&Math.abs(at.y-near[s+4])<1){rail=true;break}
       if(off<1.7)tall=Math.min(tall,.075)
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
-    if(rail||paved(px,pz))continue
+    if(rail||gone(px,pz)||paved(px,pz))continue
     root.set([px,at.y,pz,pick],n*4)
     kind[n*2]=tall;kind[n*2+1]=at.id
     low=Math.min(low,at.y);high=Math.max(high,at.y)
@@ -73,7 +169,7 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
-export function createBlades(shared:Uniforms,routes:Record<string,unknown>,opening:(x:number,z:number)=>string,walked:Walked){
+export function createBlades(shared:Shared,routes:Record<string,unknown>,removed:Removed,walked:Walked){
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
@@ -84,110 +180,40 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     for(let j=0;j<7;j++)shape.set([outline[2*j],outline[2*j+1],i],i*21+j*3)
     index.push(...[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6].map(v=>v+i*7))
   }
-  const materials=new Map<string,T.MeshLambertMaterial>()
-  const pixel={value:.001}
-  let rails:Map<string,number[]>|undefined
+  const pixel=number(.001),material=new LitMaterial(({directDiffuse}:Light)=>{
+    // Thin leaves glow when the sun is behind them.
+    const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
+    directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
+  })
+  material.side=T.DoubleSide
+  material.positionNode=bladePosition(shared,pixel)
+  // Both faces of a leaf see the same light.
+  material.normalNode=normalViewGeometry
+  material.colorNode=colour
+  steady(material)
+  let rails:ReturnType<typeof trackMap>|undefined
+  // The next cell, while we still look where its ground is gone.
+  let next={key:'',tile:undefined as Tile|undefined,taken:new Uint8Array(0),done:0}
 
-  function material(cut:string){
-    let mat=materials.get(cut)
-    if(mat)return mat
-    mat=new T.MeshLambertMaterial({side:T.DoubleSide})
-    mat.customProgramCacheKey=()=>'grass-blades-2'+cut
-    mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,shared,{bladePixel:pixel})
-      shader.vertexShader=`
-        attribute vec4 root; attribute vec2 kind;
-        varying vec3 worldPos; varying vec4 bladeColour;
-        uniform float bladePixel;
-      `+tints+shader.vertexShader.replace('#include <beginnormal_vertex>',`
-        float strand=position.z,own=fract(root.w*13.7+strand*.618);
-        float pick=fract(own*7.31),turnBy=own*39.7;
-        vec2 across=vec2(cos(turnBy),sin(turnBy));
-        float level=.42*(1.-.8*smoothstep(5.,24.,distance(root.xyz,cameraPosition)));
-        vec3 objectNormal=normalize(vec3(-across.y*level,1.,across.x*level));
-      `).replace('#include <begin_vertex>',`
-        vec3 foot=root.xyz;
-        float away=distance(foot,cameraPosition);
-        foot.xz+=strand*.024*vec2(cos(strand*2.4+root.w*50.),sin(strand*2.4+root.w*50.));
-        // Lose the outer strands of a tuft first.
-        float last=strand<.5?1.e4:strand<2.5?26.:13.;
-        float spare=1.-smoothstep(last*.62,last,away+pick*2.);
-        float keep=1.-smoothstep(${REACH*.42},${REACH-4}.,away+pick*9.);
-        float tall=kind.x*(.45+.75*fract(own*3.17))*(.62+.95*smoothstep(.3,.72,grain(foot.xz*1.7)*.6+grain(foot.xz*.43)*.4))*keep*spare;
-        float up=position.y;
-        // A blade never gets thinner than its pixel. Far rows stay calm.
-        float breadth=max(.0045+.0045*pick,away*bladePixel*.7)*step(.001,keep*spare);
-        vec2 gust=vec2(t*1.15*max(.3,wind),t*.42);
-        float sway=(grain(foot.xz*.55-gust*1.9)-.5)*1.3+(grain(foot.xz*2.6-gust*4.6)-.5)*.6;
-        vec2 lean=vec2(-across.y,across.x)*(.18+.5*fract(own*11.3))+vec2(.85,.5)*sway*wind*1.25;
-        float bend=up*up;
-        vec3 transformed=foot+vec3(across.x*position.x*breadth+lean.x*bend*tall,up*tall*(1.-.22*bend)-.012,across.y*position.x*breadth+lean.y*bend*tall);
-        worldPos=transformed;
-        vec2 p=foot.xz;
-        vec3 base=texture2D(rcTint,vec2((kind.y+.5)/32.,.5)).rgb;
-        float patina=grain(p*.293),scatter=grain(p*.049),m=grain(p*.71);
-        float stain=scatter*.5+patina*.5;
-        base=kind.y<.5?base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain):
-          mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain)*mix(.80,1.17,m);
-        float dry=smoothstep(.35,.76,m*.48+patina*.32+mix(pick,.5,smoothstep(6.,20.,away))*.20);
-        base*=mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry);
-        // Some straw, and fresher tips.
-        base=mix(base,vec3(.36,.31,.15),step(.93,fract(own*23.9))*.55*(1.-smoothstep(6.,20.,away)));
-        base=mix(base,base*vec3(1.55,.88,.68),autumn);
-        float tip=smoothstep(0.,1.,up);
-        // Far blades are finer than a pixel. Bring them to one shade so
-        // they do not sparkle as the tram moves.
-        float calm=smoothstep(5.,24.,away);
-        float shade=mix(mix(.42,1.45,tip)*(.80+.42*fract(own*17.7)),1.02,calm*.85);
-        bladeColour=vec4(base*shade*(1.-.18*rain),tip);
-      `)
-      shader.fragmentShader='varying vec3 worldPos; varying vec4 bladeColour; uniform vec3 sunDir;\n'+
-        shader.fragmentShader.replace('#include <color_fragment>',cut+'diffuseColor.rgb=bladeColour.rgb;')
-          // Both faces of a leaf see the same light, and thin leaves glow
-          // when the sun is behind them.
-          .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;')
-          .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-            float behind=max(0.,dot(normalize(worldPos-cameraPosition),sunDir));
-            reflectedLight.directDiffuse*=1.+bladeColour.w*vec3(1.1,1.25,.45)*behind*behind*1.5;`)
-    }
-    materials.set(cut,mat)
-    return mat
-  }
-
-  // Track centres in coarse buckets. Mown turf stays below the railheads.
-  function tracks(){
-    const map=new Map<string,number[]>()
-    for(const {points} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
-      const [x,,z]=points[i],[u,,w]=points[i+1]
-      const key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
-      const row=map.get(key)
-      if(row)row.push(x,z,u,w)
-      else map.set(key,[x,z,u,w])
-    }
-    return map
-  }
-
-  function fill(i:number,k:number,tile:Tile):Cell{
+  function fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>):Cell{
     const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
     // Skip paved cells before placing anything.
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[localSurface(tile,x+a,z+b).id]){green=true;break}
     if(!green)return cell
-    rails??=tracks()
-    const near:number[]=[]
-    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
-    const {n,root,kind,low,high}=sow(tile,i,k,near,walked)
+    rails??=trackMap(routes)
+    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
-    // The shader makes its own normals. Without this attribute Three shades flat.
+    // The shader makes its own normals. Three still asks for this attribute.
     g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
     g.setIndex(index)
     g.setAttribute('root',new T.InstancedBufferAttribute(root.slice(0,n*4),4))
     g.setAttribute('kind',new T.InstancedBufferAttribute(kind.slice(0,n*2),2))
     g.instanceCount=n
     g.boundingSphere=new T.Sphere(new T.Vector3(cell.x,(low+high)/2,cell.z),CELL*.75+(high-low)/2)
-    const mesh=new T.Mesh(g,material(opening(tile.x,tile.z)))
+    const mesh=new T.Mesh(g,material)
     mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
     cell.mesh=mesh
@@ -216,12 +242,17 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     }
     wanted.sort((a,b)=>a[0]-b[0])
     let budget=cells.size?2:Infinity
+    const until=cells.size?performance.now()+SURVEY:Infinity
     for(const [,i,k] of wanted){
       if(budget<=0)break
       const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))?.tile
       if(!tile)continue
-      const cell=fill(i,k,tile)
-      cells.set(i+'_'+k,cell)
+      const key=i+'_'+k
+      if(next.key!==key||next.tile!==tile)next={key,tile,taken:new Uint8Array(side*side),done:0}
+      next.done=survey(tile,i,k,removed(tile),next.taken,next.done,until)
+      if(next.done<next.taken.length)break
+      const cell=fill(i,k,tile,next.taken)
+      cells.set(key,cell)
       if(cell.mesh)budget--
     }
     for(const [key,cell] of cells){
@@ -238,7 +269,7 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
   }
   function dispose(){
     clear()
-    for(const mat of materials.values())mat.dispose()
+    material.dispose()
   }
   return {group,update,dispose}
 }

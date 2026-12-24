@@ -53,6 +53,13 @@ def test_a_short_bump_goes_and_the_street_keeps_its_level(lay, kind, bump):
     assert at(h, 30, 0) == pytest.approx(6, abs=.02)
 
 
+def test_the_ground_under_a_model_of_the_game_stays(lay, monkeypatch):
+    bump = 6+.65*np.maximum(0, 1-abs(AXIS)/4)
+    monkeypatch.setattr(graded_streets, 'MODELLED', [sh.box(-6, -48, 6, 48)])
+    h, _ = lay(bump, STREET)
+    assert (h[:, R-5:R+6] == bump[R-5:R+6].astype('f4')).all()
+
+
 @pytest.mark.parametrize('kind', ['footway', 'residential'])
 def test_a_grade_stays(lay, kind):
     h, _ = lay(12+.09*AXIS, way('street', [(-46, 0), (46, 0)], highway=kind))

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from browser import ROOT, OUT, chromium, hardware, serve
+from graphics import kit
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('fixture',type=Path)
@@ -19,10 +20,8 @@ with serve(ROOT/'web') as url, chromium() as browser:
     page=browser.new_page(viewport=dict(width=1320,height=820))
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
+    kit(page,url)
     print(hardware(page))
-    page.route('**/study',lambda r:r.fulfill(content_type='text/html',body="""<body style="margin:0;background:#111">
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script></body>"""))
-    page.goto(url+'/study')
     print(page.evaluate("""async data=>{
       const T=await import('three')
       const {makeHelmaSurface}=await import('/stations/metro/tapiola/helma-surface.js')
@@ -33,9 +32,7 @@ with serve(ROOT/'web') as url, chromium() as browser:
       root.add(deck); scene.add(root)
       root.position.set(-origin[0],0,-origin[2])
       scene.background=new T.Color('#e3e6e4')
-      const r=new T.WebGLRenderer({antialias:true})
-      r.setSize(innerWidth,innerHeight)
-      document.body.appendChild(r.domElement)
+      const r=await graphics.stand()
       function mesh(verts,material,colors,uv){
         const g=new T.BufferGeometry()
         g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
@@ -134,7 +131,7 @@ with serve(ROOT/'web') as url, chromium() as browser:
       window.captureHelma=(name,after)=>{
         const [from,to]=cameras[name]
         deck.visible=after
-        camera.position.set(...from);camera.lookAt(...to);r.render(scene,camera)
+        camera.position.set(...from);camera.lookAt(...to);graphics.draw(r,scene,camera)
       }
       return {nativeRayPoints:data.samples.length,maxDifference,walkTraces:passes,steps:totalSteps,
         twoLevelsAtH:[s[3],s[1]],deckFaces:surface.faces.length,outerBoundary:surface.perimeter.length}

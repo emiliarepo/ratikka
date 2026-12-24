@@ -1,4 +1,5 @@
 import {Mesh, type Group} from 'three'
+import {cutOpening,openings} from '../../../render/gpu/openings.js'
 import {aaltoAThreshold} from './a-approach.js'
 import {fitAaltoSouthFacade} from './south-render.js'
 import type {Landmark} from '../../../town/landmarks/station-parts.js'
@@ -21,23 +22,12 @@ function cutOwners(group:Group,owners:readonly string[],volume:string){
   const matches=group.children.filter((o):o is Mesh=>o instanceof Mesh&&owners.includes(o.name))
   if(matches.length!==owners.length||owners.some(n=>!matches.some(o=>o.name===n))||
      matches.some(o=>Array.isArray(o.material)))throw Error('Missing reviewed Aalto A facade owner')
-  for(const match of matches){
-    const material=match.material
-    if(Array.isArray(material))continue
-    const cut=`${inner('aPos')}
-${volume}`
-    material.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 aPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\naPos=(modelMatrix*vec4(transformed,1.)).xyz;')
-      shader.fragmentShader='varying vec3 aPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>\n'+cut)
-    }
-    material.customProgramCacheKey=()=>cut
-  }
+  const keep=openings()(inner('worldPos')+volume)
+  for(const {material} of matches)if(keep&&!Array.isArray(material))cutOpening(material,keep)
 }
 export function fitAaltoAShell(group:Group){
-  cutOwners(group,[aaltoAShellOwner],`if(aS>9.55&&aS<14.5&&aU>-4.34&&aU<4.74&&aPos.y>6.61&&aPos.y<10.79)discard;
-    if(aS>21.3&&aS<35.0&&aU> -3.76&&aU<10.63&&aPos.y>5.38&&aPos.y<7.48)discard;`)
+  cutOwners(group,[aaltoAShellOwner],`if(aS>9.55&&aS<14.5&&aU>-4.34&&aU<4.74&&worldPos.y>6.61&&worldPos.y<10.79)discard;
+    if(aS>21.3&&aS<35.0&&aU> -3.76&&aU<10.63&&worldPos.y>5.38&&worldPos.y<7.48)discard;`)
 }
 export function aaltoAOuterContains(p:{x:number;y:number;z:number}){
   const dx=p.x-x,dz=p.z-z,s=dx*along[0]+dz*along[1],u=dx*across[0]+dz*across[1]
@@ -47,7 +37,7 @@ export function fitAaltoAPortal(group:Group){
   // Väre was modeled as continuous opaque glass behind the true sill.
   // Its angled faces cut through the open plane even though Ground
   // is clear. Remove only that witnessed obstruction between the jambs.
-  cutOwners(group,aaltoAOuterOwners,'if(aS>-.19&&aS<1.11&&abs(aU)<1.34&&aPos.y>6.66&&aPos.y<9.41)discard;')
+  cutOwners(group,aaltoAOuterOwners,'if(aS>-.19&&aS<1.11&&abs(aU)<1.34&&worldPos.y>6.66&&worldPos.y<9.41)discard;')
 }
 
 export function fitAaltoLandmark(landmark:Landmark,group:Group){

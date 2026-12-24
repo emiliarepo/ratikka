@@ -114,7 +114,7 @@ async function westernThresholds(candidate:(key:string)=>Tile,records:ReturnType
   }))
 }
 
-// Repeat the three lanes of qa.metro_hertsi_ground without scene or access overlays.
+// Walk in and out along three lanes, without scene or access overlays.
 export function hertsiWalk(ground:Ground,route:AccessRoute){
   const [x,y,z]=route.street,s=Math.sin(route.outward),c=Math.cos(route.outward)
   return [-.31,0,.31].flatMap(offset=>[true,false].map(inbound=>{

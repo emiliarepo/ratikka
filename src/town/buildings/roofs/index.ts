@@ -1,0 +1,110 @@
+import * as T from 'three'
+import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type UniformNode} from 'three/webgpu'
+import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
+import {number,steady} from '../../../render/gpu/nodes.js'
+import {finite} from '../../../core/rc.js'
+import {frame,type Instance} from '../residential/place.js'
+import {roofTone} from '../index.js'
+import {DORMER,roofPlan,type RoofPlan} from './plan.js'
+import type {Building,Tile} from '../../ground/spatial.js'
+
+type House=Building & {base:number;top:number;seed:number;kind:string}
+
+const brick=0x7d5546,render=0xb9ae9c,sheet=0x5d6264,cap=0x34383a,frames=0xd9d4c6
+/** Lamps behind the panes, as in the windows below. Black is a dark room. */
+const lamps=[0x000000,0xffb765,0x000000,0xffc988,0x000000,0x000000,0xffa552]
+
+// Surveyed houses with storeys to live in. Halls, sheds and landmarks have roofs of their own.
+const housed=(b:Building):b is House=>!!b.mesh&&!b.landmark&&!b.sompa&&typeof b.kind==='string'&&
+  !['small','works','campus','garage','station','hall','mall'].includes(b.kind)&&
+  finite(b.base)&&finite(b.top)&&finite(b.seed)&&b.top-b.base>7
+
+/** A pane that mirrors the sky by day and shows its lamp at night. */
+function glazing(night:UniformNode<'float',number>){
+  const mat=new MeshBasicNodeMaterial(),lamp=varyingProperty('vec3','dormerLamp')
+  mat.positionNode=Fn(()=>{
+    // Three would tint the pane with its lamp.
+    lamp.assign(instanceColor)
+    instanceColor.assign(vec3(1))
+    return positionLocal
+  })()
+  const sky=mix(vec3(.05,.075,.085),vec3(.20,.28,.33),smoothstep(.1,.95,uv().y))
+  mat.colorNode=mix(sky,sky.mul(.06).add(lamp.mul(float(.62).add(uv().y.mul(.3)))),night)
+  return steady(mat)
+}
+
+/** Painted metal and brick. In winter snow lies on top, as on the roof below. */
+function painted(snow:UniformNode<'float',number>){
+  const mat=new MeshLambertNodeMaterial(),tint=varyingProperty('vec3','roofTint')
+  mat.positionNode=Fn(()=>{
+    // Three would tint the snow too.
+    tint.assign(instanceColor)
+    instanceColor.assign(vec3(1))
+    return positionLocal
+  })()
+  mat.colorNode=mix(tint,vec3(.744,.81,.865),smoothstep(.47,.78,normalGeometry.y).mul(snow).mul(.91))
+  return steady(mat)
+}
+
+function build({chimneys,rails,dormers}:RoofPlan,b:House,cx:number,cz:number,near:boolean,solids:Instance[],panes:Instance[]){
+  const metal=roofTone(b),stack=b.facade==='brick'||b.seed%3===0?brick:b.seed%3===1?render:sheet
+  for(const {x,y,z,dx,dz,width} of chimneys){
+    const box=frame(solids,x+cx,z+cz,dx,dz)
+    box(0,y+.05,0,width,2.1,.62,stack)
+    box(0,y+1.13,0,width+.14,.1,.76,cap)
+    if(near)for(let i=0,n=Math.max(2,Math.round(width/.45));i<n;i++)box(((i+.5)/n-.5)*(width-.1),y+1.28,0,.2,.26,.24,stack===brick?0x8f6350:cap)
+  }
+  dormers.forEach(({x,y,z,dx,dz,width,depth},i)=>{
+    const box=frame(solids,x+cx,z+cz,dx,dz),h=DORMER.height
+    // The sides run back into the slope, and the roof folds over them.
+    box(0,y+h/2-.05,.06-depth/2,width,h+.1,depth+.02,metal)
+    box(0,y+h+.05,.06-depth/2+.08,width+.24,.09,depth+.2,metal)
+    box(0,y+h/2,.075,width-.12,h-.16,.05,frames)
+    const lamp=new T.Color(lamps[(b.seed+i*5)%lamps.length])
+    const glass=frame(panes,x+cx,z+cz,dx,dz)
+    for(const side of [-1,1])glass(side*(width-.26)/4,y+h/2,.108,(width-.26)/2-.03,h-.3,1,lamp)
+    if(near)box(0,y+h*.7,.1,width-.2,.05,.03,frames)
+  })
+  if(near)for(const {x,y,z,dx,dz,width} of rails){
+    const box=frame(solids,x+cx,z+cz,dx,dz)
+    for(const up of [.14,.3])box(0,y+up,0,width,.035,.035,cap)
+    for(let i=0,n=Math.max(2,Math.round(width/2));i<=n;i++)box((i/n-.5)*(width-.04),y+.15,-.02,.035,.34,.05,cap)
+  }
+}
+
+/** Chimneys, dormers and snow rails for the surveyed houses. Close and middle tiles have them, the skyline does not.
+ * Phones go without. The city learns that it is on one after the kits are made, so each tile asks. */
+export function createRoofs(city:{readonly mobile?:boolean}={}){
+  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),night=number(),snow=number()
+  const solid=painted(snow),glass=glazing(night),color=new T.Color()
+  const plans=new WeakMap<object,RoofPlan>()
+  function makeTile(tile:Tile,level:number){
+    if(level>1||city.mobile)return null
+    const solids:Instance[]=[],panes:Instance[]=[]
+    for(const b of tile.buildings){
+      if(!housed(b))continue
+      let plan=plans.get(b.tri)
+      if(!plan)plans.set(b.tri,plan=roofPlan(b))
+      build(plan,b,tile.x+96,tile.z+96,level===0,solids,panes)
+    }
+    if(!solids.length)return null
+    const group=new T.Group(),meshes:T.InstancedMesh[]=[]
+    group.name='Katot '+tile.key
+    for(const batch of [solids,panes]){
+      if(!batch.length)continue
+      const opaque=batch===solids,mesh=new T.InstancedMesh(opaque?cube:plane,opaque?solid:glass,batch.length)
+      batch.forEach(([matrix,tint],i)=>{
+        mesh.setMatrixAt(i,matrix)
+        mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
+      })
+      mesh.castShadow=opaque&&level===0
+      mesh.receiveShadow=opaque
+      meshes.push(mesh)
+      group.add(mesh)
+    }
+    group.userData.dispose=()=>meshes.forEach(m=>m.dispose())
+    return group
+  }
+  return {makeTile,update(ctx:{night?:number;season?:string}){night.value=ctx.night??0;snow.value=ctx.season==='winter'?1:0},
+    dispose(){for(const item of [cube,plane,solid,glass])item.dispose()}}
+}

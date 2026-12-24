@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import json
+from graphics import kit
 import stage
 
 EXTRA = """async()=>{
@@ -56,8 +57,7 @@ def main():
         errors=[]
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
-        p.route(url+'/kit',lambda r:r.fulfill(body=stage.PAGE,content_type='text/html'))
-        p.goto(url+'/kit')
+        kit(p,url)
         print(stage.hardware(p),flush=True)
         p.evaluate(stage.INIT)
         cameras=p.evaluate(EXTRA)
@@ -67,7 +67,7 @@ def main():
             if errors:
                 raise RuntimeError(errors)
             p.screenshot(path=args.out/(name+'.png'))
-            print(name,report[name]['calls'],flush=True)
+            print(name,report[name]['draws'],flush=True)
         (args.out/'report.json').write_text(json.dumps(report,indent=2))
 
 

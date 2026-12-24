@@ -55,6 +55,12 @@ WET = .26
 BLOCK = 768    # Lattice points solved together, each way
 AROUND = 200.  # with the streets this far outside
 RIM = 24       # and the ground this far outside
+# Ground that a model in the game is fitted to: the stair of Eduskunta, the paths below the end of
+# Opastinsilta, and the bank at the end of Kellosilta.
+MODELLED = [sh.Polygon(q) for q in (
+    [(-675, -272.3), (-659.8, -277.1), (-683.4, -353.5), (-698.7, -348.7)],
+    [(-647.3, -3237.1), (-635.6, -3239.9), (-630.1, -3216.6), (-641.8, -3213.8)],
+    [(-640, -3206), (-628, -3206), (-620, -3166), (-632, -3166)])]
 
 
 class Block:
@@ -453,7 +459,8 @@ def held(block):
 
 
 def fit(city, x, z):
-    """The ground that the streets of a block change: lattice points, their new heights, which are free and the number of sections."""
+    """The ground that the streets of a block change: lattice points, their new heights, which are free, which lie at a
+    stair, and the number of sections."""
     block, land = Block(city, x, z), city.land
     s = Sections(block)
     if len(s.p):
@@ -461,7 +468,7 @@ def fit(city, x, z):
         s.stairs(block)
     parts = [np.concatenate(q) for q in zip(*splat(s, block, BANK+.5))] if len(s.p) else []
     if not parts or not len(parts[0]):
-        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), 0
+        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), np.empty(0, bool), 0
     at, k, edge, y, side = clear(block, s, parts)
     # Deepest inside wins. A street beats a path of the same depth.
     order = np.lexsort((edge+np.where(s.road[k], 0, .3)+np.where(s.raised[k], .3, 0), at))
@@ -515,7 +522,7 @@ def fit(city, x, z):
     rails = [f.g for f in city.tracks.near(block.box, RIM) if not f.get('operating') and f.get('railway') != 'tram']
     beside = block.read(block.burn([(g.buffer(TRACK), 1) for g in rails]), spot) > 0
     fresh = np.where(beside, np.minimum(fresh, old), fresh)
-    keep = wet | (old < WET)
+    keep = wet | (old < WET) | (block.read(block.burn([(g, 1) for g in MODELLED if g.intersects(block.box)]), spot) > 0)
     # Trains run at the bottom of a deep cutting that was covered later. Its roof is a model of its own.
     keep |= s.dug[k[first]] & (level-old > 2)
     # A side street never rises over the tram track beside it.
@@ -526,7 +533,8 @@ def fit(city, x, z):
         near, top = near[np.abs(fresh[near]-top) < SAME], top[np.abs(fresh[near]-top) < SAME]
         fresh[near] = np.minimum(fresh[near], top)
     inside = ((s.p >= block.lo) & (s.p < block.hi)).all(axis=1)
-    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), int((s.known & inside).sum())
+    # The survey reads the streets alone. Stairs come after them.
+    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), k[first] >= len(s.level), int((s.known & inside).sum())
 
 
 def shave(h, was, free):
@@ -555,11 +563,15 @@ def apply(city, workers=3):
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,
-                 lost=((), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
+                 lost=((), (), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
-    for cells, h, _, _ in out:
+    for cells, h, *_ in out:
         city.land.h.flat[cells] = h
-    for (cells, _, free, _), old in zip(out, was):
+    for (cells, _, free, *_), old in zip(out, was):
         shave_strips(city.land.h, cells, old, free)
+    # The bank that a stair climbs on, with the ground that was measured there.
+    banks = [(cells[up], old[up]) for (cells, h, _, stair, _), old in zip(out, was) for up in [stair & (h > old)]]
+    cells, old = (np.concatenate(q) for q in zip(*banks)) if banks else (np.empty(0, int), np.empty(0, 'f4'))
+    city.land.stair_banks = cells, old
     city.counts['street_sections'] = sum(n for *_, n in out)

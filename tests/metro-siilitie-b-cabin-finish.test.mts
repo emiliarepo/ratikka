@@ -6,6 +6,7 @@ import {siiliLiftViewFootprint} from '../web/stations/metro/siilitie/lift-view.j
 import {siiliLiftCar} from '../web/stations/metro/siilitie/lift.js'
 import {siiliMainBank,siiliStudyLevels as levels,siiliThresholds,siiliWorld} from '../web/stations/metro/siilitie/survey.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
+import {calm} from './calm-sky.mjs'
 
 const locate=(x:number,z:number,y:number=levels.b):Point=>siiliWorld([x,y,z])
 const c=siiliLiftCar

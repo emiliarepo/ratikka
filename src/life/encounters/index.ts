@@ -1,4 +1,5 @@
 import type {Ground,Platform} from '../../town/ground/spatial.js'
+import {streetLight} from '../../render/lamplight.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
 export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Land
@@ -89,7 +90,7 @@ function sessionSeed(){
 }
 
 export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[],pieces}:Inputs){
-  const group=new Group(),pool=batches(group),people=company(group,pool.part),draw=figures(pool.part,people)
+  const group=new Group(),light=streetLight(),pool=batches(group,undefined,light),people=company(group,pool.part,light),draw=figures(pool.part,people)
   const {lamps,shine,begin:lampsAt}=sceneLamps()
   group.name='Hetki'
   let rave:Rave|undefined

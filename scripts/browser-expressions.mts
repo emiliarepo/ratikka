@@ -20,8 +20,8 @@ export function browserExpression(output: string, name: string): string {
   return expression + '\n'
 }
 
-const names = ['media/film/captions.js', 'media/film/camera.js', 'media/film/espoo/live.js', 'media/film/espoo/sound.js', 'media/film/trailer/effects.js', 'media/film/trailer/gag.js', 'media/film/trailer/live.js', 'qa/page/traverse.js']
-const destinationFor = (name: string) => name === 'qa/page/traverse.js' ? 'qa/traverse.mjs' : name
+const names = ['media/film/captions.js', 'media/film/camera.js', 'media/film/espoo/live.js', 'media/film/espoo/sound.js', 'media/film/trailer/effects.js', 'media/film/trailer/gag.js', 'media/film/trailer/live.js', 'qa/page/exits.js', 'qa/page/graphics.js', 'qa/page/platforms.js', 'qa/page/traverse.js']
+const destinationFor = (name: string) => name.replace(/^qa\/page\/(.*)\.js$/, 'qa/$1.mjs')
 
 function emit() {
   const root = fileURLToPath(new URL('../', import.meta.url))

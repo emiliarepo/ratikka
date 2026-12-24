@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {arrivalBoards} from '../../parts/platforms/wayfinding.js'
 import type { Batch, Point } from '../../parts/platforms/frame.js'
 
@@ -54,8 +55,8 @@ function kurviReturn(b:Batch,x:number,direction:number,a:number,d:number,enamel:
     }
   }
   b.box(x+direction*.045,0,mid,.074,.318,d-a,0x47494e)
-  b.box(x+direction*.045,2.22,mid,.08,.25,d-a,0xebe6d9)
-  b.box(x+direction*.045,2.47,mid,.08,.36,d-a,0xc93320)
+  b.box(x+direction*.045,2.22,mid,.08,.25,d-a,bandWhite,true)
+  b.box(x+direction*.045,2.47,mid,.08,.36,d-a,bandRed,true)
   b.box(x+direction*.091,.292,mid,.037,.026,d-a,0x9f9e96)
   b.box(x+direction*.092,2.204,mid,.04,.019,d-a,0x56514c)
   b.box(x+direction*.057,2.83,mid,.092,.057,d-a,0x121418)

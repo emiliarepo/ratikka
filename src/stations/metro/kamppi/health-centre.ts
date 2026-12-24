@@ -4,6 +4,7 @@ import {batchArtwork,polished} from '../../parts/platforms/finishes.js'
 import {signBlue,signSymbol} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName} from '../../parts/platforms/wayfinding.js'
 import {busBank,kamppiApron,kamppiHallY,kamppiInHall,kamppiWestDoors,kamppiWestHall,kamppiWestUpper,kamppiWorld,westOffset,westU,westV} from './west-fit.js'
+import {steelGleam} from './gleam.js'
 
 const iron=0x20232b,silver=0xb3b6b5
 const hand=[-1,1] as const
@@ -290,21 +291,6 @@ function facilities(group:Group,art:Batch,map?:Texture){
     art.box(a+.131,y+1.433,2.16,.071,.036,.018,0x32d395)
   }
   const finish=strip.finish(group)
-  const steel=polished(cladding,group,[westU,westV],`
-    float s=vMapUv.x,h=vMapUv.y;
-    float dent=.016*sin(s*14.)+.006*sin(25.*s+6.*h);
-    vec3 ray=eyeRay/max(.01,eyeRay.x);
-    vec2 hit=vec2(2.22,-h)+(s+4.25)*vec2(ray.z+dent,ray.y+dent*.3);
-    vec2 uv=vec2(.5+(.95-hit.x)/1.4,(-hit.y-.69)/1.45);
-    float face=1.-abs(normalize(eyeRay).z);
-    float sheen=smoothstep(.35,1.,face);
-    float visible=step(.02,eyeRay.x)*step(.0,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
-    float lights=step(.02,eyeRay.y)*abs(cos(1.288*(s+(3.67-h)/max(.001,ray.y)+dent*6.)));
-    float halo=pow(lights,30.);
-    float stripe=smoothstep(.95,1.,cos((s+dent)*4.8));
-    vec3 tint=mix(vec3(.35,.36,.38),vec3(.118,.113,.12),smoothstep(.15,.83,h));
-    tint+=vec3(.12,.12,.128)*(.38*stripe+halo*sheen+1.3*exp(-abs(h-1.6)*7.));
-    outgoingLight=mix(tint,texture2D(map,uv).rgb,.56*visible*sheen);
-  `)
+  const steel=polished(cladding,group,[westU,westV],steelGleam)
   return ()=>{finish();steel();fascia?.dispose()}
 }

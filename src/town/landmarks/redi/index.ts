@@ -1,4 +1,10 @@
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,If,abs,attribute,cameraPosition,clamp,cos,cross,diffuseColor,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalWorld,normalize,positionViewDirection,
+  positionWorld,reflect,select,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {seen} from '../../../render/gpu/lit.js'
+import {among,number,steady} from '../../../render/gpu/nodes.js'
 import type {StationParts} from '../station-parts.js'
 import {detailKit,type Wall} from './detail.js'
 import {arcade} from './arcade.js'
@@ -26,123 +32,79 @@ const towers:[number,Plan[]][]=[
 const stone=0xbcb8af, chalk=0xe7e6dd, steel=0x46525b, bronze=0xad7550, glass=0x537888
 const residential=1, retail=2, screen=3, light=4, station=5, office=6
 
+type V2=Node<'vec2'>
 // Metre coordinates on each elevation. Filter small mullions before they alias.
 // The component uses the same solar twilight blend as ordinary city windows.
-function material(night:{value:number}){
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.65})
-  m.onBeforeCompile=s=>{
-    s.uniforms.rediNight=night
-    const varying='varying vec3 vBay;\n'
-    s.vertexShader=varying+'attribute vec3 bay;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvBay=bay;')
-    s.fragmentShader=varying+`
-      uniform float rediNight;
-      float randomBay(vec2 p){
-        vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-        q+=dot(q,q.yzx+33.33);
-        return fract((q.x+q.y)*q.z);
-      }
-    `+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 uv=vBay.xy;
-      float kind=vBay.z;
-      float px=max(.001,length(fwidth(uv)));
-      if(kind>3.5 && kind<4.5){
-        outgoingLight+=diffuseColor.rgb*(.55+rediNight*2.);
-      }else if(kind>5.5){
-        // Recessed paired windows in the pale wings around the park.
-        vec2 cell=vec2(uv.x/3.92,(uv.y-14.4)/3.84);
-        vec2 f=abs(fract(cell)-.5);
-        vec2 aa=max(fwidth(cell),vec2(.002));
-        float unit=randomBay(floor(cell));
-        float pier=mod(floor(cell.x),5.)==0.?.17:.36;
-        vec2 pane=1.-smoothstep(vec2(pier,.32)-aa,vec2(pier,.32)+aa,f);
-        float reveal=pane.x*pane.y;
-        float glass=smoothstep(.011-aa.x,.011+aa.x,f.x);
-        vec3 sky=mix(vec3(.038,.066,.079),vec3(.16,.27,.31),unit);
-        vec3 fill=sky*(.52+.48*glass)*(1.-rediNight*.9);
-        fill+=vec3(.75,.49,.25)*rediNight*step(.69,unit)*glass;
-        outgoingLight=mix(outgoingLight*(.93+.07*unit),fill,reveal);
-      }else if(kind>2.5 && kind<3.5){
-        outgoingLight*=.79+.21*cos(uv.x*17.)*(1.-smoothstep(.07,.31,px));
-      }else if(kind>.5 && kind<1.5){
-        // Residential UVs count panes and storeys. The fraction identifies the elevation.
-        float face=floor((kind-1.)*128.+.5);
-        vec2 unit=floor(uv*vec2(.5,1.))+vec2(face*17.,face);
-        float room=randomBay(unit);
-        // Long winter-garden elevations have fewer solid piers than the ends.
-        bool terrace=face==10.||face==19.||face==44.||face==26.;
-        float groupWidth=terrace?6.:face==43.?4.:2.;
-        float pane=randomBay(floor(uv)+face*9.);
-        vec2 f=fract(uv),edge=min(f,1.-f);
-        vec2 aa=max(vec2(.001),.55*fwidth(uv));
-        float nearPane=1.-smoothstep(.07,.46,px);
-        float nearRoom=1.-smoothstep(.24,1.1,px);
-        vec3 eye=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-        vec3 wall=inverseTransformDirection(normal,viewMatrix);
-        float front=max(.18,dot(eye,wall));
-        // Recessed returns, ceiling and curtains behind a continuous outer glass skin.
-        vec2 slope=vec2(dot(eye,cross(wall,vec3(0.,1.,0.))),eye.y)/front;
-        vec2 back=fract(uv*vec2(.5,1.))-slope*(.13+.14*room);
-        float side=min(back.x,1.-back.x);
-        float reveal=1.-smoothstep(-.02,.04,min(side,min(back.y,1.-back.y)));
-        float curtain=1.-smoothstep(.02,.07,side-.32*max(0.,room-.42));
-        float shade=smoothstep(.34+.68*pane,.39+.68*pane,f.y)*step(.57,room);
-        vec3 daylight=outgoingLight;
-        vec3 interior=vec3(.042,.083,.093)+vec3(.115,.13,.124)*room;
-        interior+=nearPane*(curtain*vec3(.26,.225,.178)+shade*.34);
-        interior*=1.-nearPane*(.68*reveal+.16*(1.-f.y));
-        vec3 reflected=reflect(-eye,wall);
-        float horizon=reflected.y+.045*(pane-.5)*nearPane;
-        float skyline=smoothstep(-.15,.22,horizon);
-        float ridge=.026*sin(38.*reflected.x)+.041*sin(21.*reflected.z);
-        float city=1.-smoothstep(ridge-.025,ridge+.025,horizon);
-        vec3 sky=mix(vec3(.045,.069,.079),vec3(.33,.51,.63),skyline);
-        sky*=1.-.34*city*nearPane;
-        sky*=1.-.38*smoothstep(.24,.92,reflected.y);
-        vec3 glazing=daylight*interior+sky*(.26+.43*(1.-front)+.06*room)*(1.-.92*rediNight);
-        float lamp=step(.73,randomBay(unit+17.))*rediNight;
-        glazing+=vec3(.92,.54,.25)*lamp*(.17+.59*room)*(1.-.76*reveal-.21*shade);
-        vec2 seam=1.-smoothstep(vec2(.019,.056)-aa,vec2(.019,.056)+aa,edge);
-        float offset=mod(uv.x,groupWidth);
-        float pier=1.-smoothstep(.055-aa.x,.055+aa.x,min(offset,groupWidth-offset));
-        float apron=1.-smoothstep(.33-aa.y,.33+aa.y,f.y);
-        vec3 enamel=mix(vec3(.39,.55,.61),vec3(.81,.88,.87),room);
-        if(terrace||face==43.||face==25.){
-          glazing=mix(glazing,daylight*enamel+sky*.08*(1.-rediNight),apron*(terrace?.65:.41));
-        }
-        vec3 average=daylight*vec3(.22,.31,.35)+sky*.18*(1.-rediNight)+vec3(.11,.06,.03)*rediNight;
-        glazing=mix(glazing,daylight*.086,seam.x*nearPane);
-        outgoingLight=mix(average,mix(glazing,daylight,max(pier,seam.y)),nearRoom);
-      }else if(kind>1.5){
-        bool shop=kind>1.5 && kind<2.5;
-        vec2 cell=uv/vec2(1.88,4.6);
-        vec2 f=fract(cell);
-        float room=randomBay(floor(cell*vec2(.5,1.)));
-        float detail=1.-smoothstep(.09,.8,px);
-        float frame=max(step(f.x,.054),step(f.y,.04))*detail;
-        float sky=clamp(normalize(vViewPosition).y*-.85+.48,.05,1.);
-        vec3 reflection=mix(vec3(.027,.047,.061),vec3(.46,.64,.76),sky*sky);
-        outgoingLight=outgoingLight*(vec3(.25+room*.4))+reflection*(1.-rediNight*.91)*.54;
-        float lit=(shop?.32+.62*rediNight:.14+.36*rediNight);
-        float inner=mix(.33,1.,smoothstep(.05,.95,f.y));
-        if(shop){
-          // A second rhythm behind the front mullions suggests counters and partitions.
-          float shopBay=fract(cell.x*.72+room*.23);
-          float counter=step(uv.y,4.35+room*.65)*step(.19,shopBay);
-          float strip=1.-smoothstep(.03,.095,abs(uv.y-7.15));
-          inner*=.44+.56*step(.14,shopBay);
-          inner+=strip*.95;
-          outgoingLight*=.79+.21*step(.14,shopBay);
-          outgoingLight*=1.-counter*.38;
-          inner*=1.-counter*.52;
-        }
-        outgoingLight+=vec3(1.,.58,.26)*lit*inner*(.3+room);
-        outgoingLight=mix(outgoingLight,vec3(.036,.054,.072)*(1.-rediNight*.8),frame);
-      }
-      #include <opaque_fragment>`)
-  }
-  return m
-}
+const one=float(1),dusk=number(),dark=(share:number)=>one.sub(dusk.mul(share))
+const randomBay=Fn(([p]:[V2])=>{
+  const q=fract(p.xyx.mul(vec3(.1031,.103,.0973))).toVar()
+  q.addAssign(dot(q,q.yzx.add(33.33)))
+  return fract(q.x.add(q.y).mul(q.z))
+})
+/** 1 up to an edge and 0 beyond it, softened over a pixel. */
+const inner=(edge:V2,aa:V2,x:V2)=>vec2(1).sub(smoothstep(edge.sub(aa),edge.add(aa),x))
+const elevation=seen(sum=>{
+  const bay=attribute<'vec3'>('bay','vec3'),uv=bay.xy.toVar(),kind=bay.z.toVar(),span=fwidth(uv).toVar(),px=max(.001,length(span)).toVar()
+  If(kind.greaterThan(3.5).and(kind.lessThan(4.5)),()=>{
+    sum.addAssign(diffuseColor.rgb.mul(dusk.mul(2).add(.55)))
+  }).ElseIf(kind.greaterThan(5.5),()=>{
+    // Recessed paired windows in the pale wings around the park.
+    const size=vec2(3.92,3.84),cell=uv.sub(vec2(0,14.4)).div(size).toVar(),f=abs(fract(cell).sub(.5)).toVar(),aa=max(span.div(size),vec2(.002)).toVar()
+    const unit=randomBay(floor(cell)).toVar(),pier=select(mod(floor(cell.x),5).equal(0),.17,.36)
+    const pane=inner(vec2(pier,.32),aa,f).toVar(),glass=smoothstep(float(.011).sub(aa.x),aa.x.add(.011),f.x).toVar()
+    const fill=mix(vec3(.038,.066,.079),vec3(.16,.27,.31),unit).mul(glass.mul(.48).add(.52)).mul(dark(.9))
+      .add(vec3(.75,.49,.25).mul(dusk).mul(step(.69,unit)).mul(glass))
+    sum.assign(mix(sum.mul(unit.mul(.07).add(.93)),fill,pane.x.mul(pane.y)))
+  }).ElseIf(kind.greaterThan(2.5),()=>{
+    sum.mulAssign(cos(uv.x.mul(17)).mul(one.sub(smoothstep(.07,.31,px))).mul(.21).add(.79))
+  }).ElseIf(kind.greaterThan(.5).and(kind.lessThan(1.5)),()=>{
+    // Residential UVs count panes and storeys. The fraction identifies the elevation.
+    const face=floor(kind.sub(1).mul(128).add(.5)).toVar(),unit=floor(uv.mul(vec2(.5,1))).add(vec2(face.mul(17),face)).toVar(),room=randomBay(unit).toVar()
+    // Long winter-garden elevations have fewer solid piers than the ends.
+    const terrace=among(face,10,19,44,26).toVar(),groupWidth=select(terrace,6,select(face.equal(43),4,2)).toVar()
+    const pane=randomBay(floor(uv).add(face.mul(9))).toVar(),f=fract(uv).toVar(),edge=min(f,vec2(1).sub(f)),aa=max(vec2(.001),span.mul(.55)).toVar()
+    const nearPane=one.sub(smoothstep(.07,.46,px)).toVar(),nearRoom=one.sub(smoothstep(.24,1.1,px))
+    const eye=normalize(cameraPosition.sub(positionWorld)).toVar(),wall=normalWorld,front=max(.18,dot(eye,wall)).toVar()
+    // Recessed returns, ceiling and curtains behind a continuous outer glass skin.
+    const slope=vec2(dot(eye,cross(wall,vec3(0,1,0))),eye.y).div(front),back=fract(uv.mul(vec2(.5,1))).sub(slope.mul(room.mul(.14).add(.13))).toVar()
+    const side=min(back.x,one.sub(back.x)).toVar(),reveal=one.sub(smoothstep(-.02,.04,min(side,min(back.y,one.sub(back.y))))).toVar()
+    const curtain=one.sub(smoothstep(.02,.07,side.sub(max(0,room.sub(.42)).mul(.32))))
+    const shade=smoothstep(pane.mul(.68).add(.34),pane.mul(.68).add(.39),f.y).mul(step(.57,room)).toVar(),daylight=sum.toVar()
+    const interior=vec3(.042,.083,.093).add(vec3(.115,.13,.124).mul(room)).add(vec3(.26,.225,.178).mul(curtain).add(shade.mul(.34)).mul(nearPane))
+      .mul(one.sub(nearPane.mul(reveal.mul(.68).add(one.sub(f.y).mul(.16)))))
+    const reflected=reflect(eye.negate(),wall).toVar(),horizon=reflected.y.add(pane.sub(.5).mul(nearPane).mul(.045)).toVar()
+    const ridge=sin(reflected.x.mul(38)).mul(.026).add(sin(reflected.z.mul(21)).mul(.041)).toVar(),city=one.sub(smoothstep(ridge.sub(.025),ridge.add(.025),horizon))
+    const sky=mix(vec3(.045,.069,.079),vec3(.33,.51,.63),smoothstep(-.15,.22,horizon)).mul(one.sub(city.mul(nearPane).mul(.34)))
+      .mul(one.sub(smoothstep(.24,.92,reflected.y).mul(.38))).toVar()
+    const lamp=step(.73,randomBay(unit.add(17))).mul(dusk)
+    const glazing=daylight.mul(interior).add(sky.mul(one.sub(front).mul(.43).add(room.mul(.06)).add(.26)).mul(dark(.92)))
+      .add(vec3(.92,.54,.25).mul(lamp).mul(room.mul(.59).add(.17)).mul(one.sub(reveal.mul(.76)).sub(shade.mul(.21)))).toVar()
+    const seam=inner(vec2(.019,.056),aa,edge).toVar(),offset=mod(uv.x,groupWidth).toVar()
+    const pier=one.sub(smoothstep(float(.055).sub(aa.x),aa.x.add(.055),min(offset,groupWidth.sub(offset))))
+    const apron=one.sub(smoothstep(float(.33).sub(aa.y),aa.y.add(.33),f.y)),enamel=mix(vec3(.39,.55,.61),vec3(.81,.88,.87),room)
+    const share=select(terrace,.65,select(among(face,43,25),.41,0))
+    glazing.assign(mix(glazing,daylight.mul(enamel).add(sky.mul(dark(1)).mul(.08)),apron.mul(share)))
+    const average=daylight.mul(vec3(.22,.31,.35)).add(sky.mul(dark(1)).mul(.18)).add(vec3(.11,.06,.03).mul(dusk))
+    glazing.assign(mix(glazing,daylight.mul(.086),seam.x.mul(nearPane)))
+    sum.assign(mix(average,mix(glazing,daylight,max(pier,seam.y)),nearRoom))
+  }).ElseIf(kind.greaterThan(1.5),()=>{
+    const shop=kind.lessThan(2.5).toVar(),cell=uv.div(vec2(1.88,4.6)).toVar(),f=fract(cell).toVar(),room=randomBay(floor(cell.mul(vec2(.5,1)))).toVar()
+    const frame=max(step(f.x,.054),step(f.y,.04)).mul(one.sub(smoothstep(.09,.8,px)))
+    const sky=clamp(positionViewDirection.y.mul(-.85).add(.48),.05,1).toVar(),reflection=mix(vec3(.027,.047,.061),vec3(.46,.64,.76),sky.mul(sky))
+    sum.assign(sum.mul(room.mul(.4).add(.25)).add(reflection.mul(dark(.91)).mul(.54)))
+    const lit=select(shop,dusk.mul(.62).add(.32),dusk.mul(.36).add(.14)),glow=mix(.33,1,smoothstep(.05,.95,f.y)).toVar()
+    If(shop,()=>{
+      // A second rhythm behind the front mullions suggests counters and partitions.
+      const shopBay=fract(cell.x.mul(.72).add(room.mul(.23))).toVar(),post=step(.14,shopBay).toVar()
+      const counter=step(uv.y,room.mul(.65).add(4.35)).mul(step(.19,shopBay)).toVar(),strip=one.sub(smoothstep(.03,.095,abs(uv.y.sub(7.15))))
+      glow.assign(glow.mul(post.mul(.56).add(.44)).add(strip.mul(.95)).mul(one.sub(counter.mul(.52))))
+      sum.mulAssign(post.mul(.21).add(.79).mul(one.sub(counter.mul(.38))))
+    })
+    sum.addAssign(vec3(1,.58,.26).mul(lit).mul(glow).mul(room.add(.3)))
+    sum.assign(mix(sum,vec3(.036,.054,.072).mul(dark(.8)),frame))
+  })
+})
+const material=()=>steady(dress(new T.MeshStandardMaterial({vertexColors:true,roughness:.65}),{},elevation))
 
 const rect=(x:number,z:number,w:number,d:number):Plan[]=>[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]
 function contains(p:Plan[],x:number,z:number){
@@ -157,11 +119,11 @@ function contains(p:Plan[],x:number,z:number){
 export function createRedi(daylight=false,parts:StationParts=new Set(),stream=false){
   const streetA=parts.has('kalasatama-street'),northLift=parts.has('kalasatama-north-lift')
   const southLift=parts.has('kalasatama-south-lift'),extended=parts.has('redi-hall')
-  const group=new T.Group(),night={value:0},mat=material(night),solids:[Plan[],number,number][]=[]
+  const group=new T.Group(),mat=material(),solids:[Plan[],number,number][]=[]
   group.name='REDI'
   group.position.set(1742,0,-1942)
   group.rotation.y=-angle
-  const kit=detailKit(group,night)
+  const kit=detailKit(group,dusk)
   let xyz:number[]=[],rgb:number[]=[],bay:number[]=[],indices:number[]=[]
   const tint=new T.Color()
   function batch(name:string,range=Infinity){
@@ -414,7 +376,7 @@ export function createRedi(daylight=false,parts:StationParts=new Set(),stream=fa
     if(bounds.boundingSphere)near.push({mesh,sphere:bounds.boundingSphere,range,counts})
   }
   const result={group,update(ctx:{night:number},camera?:{position:{x:number,z:number}}){
-    night.value=ctx.night
+    dusk.value=ctx.night
     detail.update()
     const eye=camera?.position
     if(eye){

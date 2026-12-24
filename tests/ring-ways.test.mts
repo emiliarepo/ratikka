@@ -7,6 +7,8 @@ import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {entrances} from '../web/stations/rail/entrances.js'
+import {end,entrances as deep} from '../web/stations/rail/airport-plan.js'
+import {xyz} from '../web/render/mesh.js'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -14,17 +16,21 @@ const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(`${city}/${
 const skip=!existsSync(city+'/paths.rc')&&'No local city'
 /** Metres across and along a platform from its lift. */
 type Spot=[across:number,along:number]
+interface Position {x:number,y:number,z:number}
 interface Frame {x:number,z:number,tx:number,tz:number}
 const at=({x,z,tx,tz}:Frame,[r,s]:Spot)=>({x:x-tz*r+tx*s,z:z+tx*r+tz*s})
 const hill:Frame={x:-1383.35,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park:Frame={x:5005,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const hoplax:Frame={x:-2965.52,z:-5436.17,tx:-.812,tz:-Math.sqrt(1-.812**2)}
+const halt:Frame={x:-14710,z:-4087.3,tx:-.96373,tz:-.26688}
 const dixi:Frame={x:5485.475,z:-13714.488,tx:.2240284,tz:-Math.sqrt(1-.2240284**2)}
 const kapyla:Frame={x:35.87,z:-5597.59,tx:.77657024,tz:-Math.sqrt(1-.77657024**2)}
 const moss:Frame={x:4593,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
 const malm:Frame={x:3585.39,z:-9021.2,tx:.67504241,tz:-Math.sqrt(1-.67504241**2)}
 const pukin:Frame={x:2650.51,z:-8054.95,tx:.68837551,tz:-Math.sqrt(1-.68837551**2)}
 const oulu:Frame={x:1092.58,z:-6436.15,tx:.69930172,tz:-Math.sqrt(1-.69930172**2)}
+const koivu:Frame={x:6340,z:-17140,tx:.43,tz:-Math.sqrt(1-.43**2)}
+const rekola:Frame={x:6790,z:-18145,tx:.34,tz:-Math.sqrt(1-.34**2)}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
 /** Each way from a platform with its two heights. */
@@ -41,8 +47,10 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Puistola, stair at the near side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-24.95,-14.8],[-24.95,11],[-25.1,13],[-27.4,20]],
   'Puistola, stair at the far side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-47.4,-14.8],[-47.4,7],[-47.4,18.5]],
   'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
-  'Huopalahti, stair at the south end':[hoplax,17.4,21.78,[-11.8,-133],[-11.1,-150],[-5,-150]],
+  'Huopalahti, south underpass to the west':[hoplax,17.4,17.59,[.2,-133],[9.6,-133],[9.6,-149],[-8,-149],[-11,-149],[-11,-154]],
+  'Huopalahti, south underpass to the east':[hoplax,17.4,18.11,[.2,-133],[9.6,-133],[9.6,-149],[36.5,-149],[36.5,-150]],
   'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
+  'Tuomarila, stair to Tuomarilanportti':[halt,17.49,13.58,[3,24],[3,18],[0,16.5],[0,-2],[2.4,-3.5],[2.4,-10],[0,-19],[20,-19],[25.5,-19]],
   'Tikkurila, north underpass to the arcade of Dixi':[dixi,20.4,19.85,[-21.88,129],[-21.88,191.55],[-46.5,191.55],[-46.26,168.42],[-46.26,152]],
   'Tikkurila, south underpass to Dixi':[dixi,19.89,19.85,[-20,-117],[-20,-130.8],[-36.4,-130.8],[-36.4,-118.1],[-36.4,-112]],
   'Tikkurila, south underpass under Dixi and up its stair':[dixi,19.89,18.8,[-20,-117],[-20,-130.8],[-52,-130.8],[-78.3,-129.4],[-79.8,-128.2],[-80,-113.5]],
@@ -60,7 +68,16 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Tapanila, north ramp to the east': [moss, 21.6, 17.5, [-.8, 78], [-.8, 86], [-4.5, 150], [19, 151], [22, 151], [22, 129]],
   'Tapanila, west':[moss,21.73,27.2,[-1.04,-60],[-1.04,-85.3],[-18,-85],[-28,-85.5],[-36,-91],[-45,-94.67]],
   'Tapanila, lift to the street and over the cycle lane':[moss,27.41,27.35,[1.1,-83.5],[.6,-86],[-.4,-90],[-14,-91]],
-  'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
+  'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]],
+  'Koivukylä, underpass in the west and up the escalator':[koivu,22.4,27.35,[-50,25.1],[-22.3,25.4],[-1.7,25.8],[-1.7,43],[0,46]],
+  'Koivukylä, underpass to the lift':[koivu,22.27,22.27,[-20,25.5],[-1.5,25.5],[-1.5,23.3]],
+  'Koivukylä, bridge to the lift':[koivu,33.55,33.55,[30,18.2],[-1.5,18.2],[-1.5,20]],
+  'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[-1.5,16],[-1.5,20]],
+  'Koivukylä, bridge from the east and down the escalator':[koivu,31.84,27.35,[76.4,18.3],[41.3,18.2],[2.1,18.2],[2.1,43],[.2,46]],
+  'Koivukylä, south stair':[koivu,21.99,27.31,[-38.4,-64],[.1,-63],[.1,-61.1],[-.2,-41],[2.5,-37],[2.5,0]],
+  'Rekola, stair from the west':[rekola,24.06,28.3,[-45.6,13.3],[-20.2,13.4],[1.1,13.4],[1.1,34],[4,38],[4,50]],
+  'Rekola, ramp from the west':[rekola,23.81,27.9,[-29,13],[1,13.4],[1,-35],[4,-40],[4,-60]],
+  'Rekola, under the tracks':[rekola,26.22,23.81,[29.6,13.2],[19.9,12.8],[13.8,13.1],[-20,13.4],[-29,13]]
 }
 
 function world(){
@@ -77,7 +94,7 @@ function world(){
     const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
     // Houses that the map draws over stairs give way, as in the game.
     rata!.inTheWay(tile)
-    tile.walls=tile.walls?.filter(([id])=>!rata!.roofs.has(id))
+    tile.walls=rata!.openWalls(tile.walls)
     ground.tiles.set(key,tile)
   }
   return {rata,ground,open}
@@ -117,6 +134,38 @@ test('every way at the stations with many ways in is open',{skip},t=>{
     }
     assert.ok(seen.size>8000,'The walk covers the platform')
     t.diagnostic(seen.size+' places')
+  }
+})
+
+test('nothing stands in the halls between the escalators at Lentoasema and Aviapolis',{skip},()=>{
+  const {ground,open}=world(),faults:string[]=[]
+  for(const {name,platform,hall,flights:[flight]} of deep)for(const back of [false,true]){
+    const spots=[end(platform,0,2.4),...hall.slice(1,-1),xyz(flight,0,0,-3.6)],route=back?spots.toReversed():spots
+    for(const [x,,z] of route)open(x,z)
+    const [x,y,z]=route[0],p={x,y,z}
+    for(const [u,,v] of route.slice(1)){
+      const dx=u-p.x,dz=v-p.z,n=Math.ceil(Math.hypot(dx,dz)/.1)
+      for(let i=0;i<n;i++)if(!ground.move(p,dx/n,dz/n)){faults.push(`${name}${back?', back':''} stops at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);break}
+    }
+  }
+  assert.deepEqual(faults,[])
+})
+
+test('at Tuomarila the fence and the stair house stop people',{skip},()=>{
+  const {ground,open}=world()
+  const stops=(from:Position,to:Position)=>{
+    for(const d of [-20,0,20]){open(from.x+d,from.z);open(from.x,from.z+d)}
+    const p={...from},n=Math.ceil(Math.hypot(to.x-p.x,to.z-p.z)/.1),dx=(to.x-p.x)/n,dz=(to.z-p.z)/n
+    for(let i=0;i<n;i++)if(!ground.move(p,dx,dz))return Math.hypot(p.x-to.x,p.z-to.z)
+  }
+  // The fence at the eastern end of the platform, from the platform.
+  for(const k of [.1,.3,.5,.62]){
+    const x=-14573.13+.38*k,z=-4061.04-10.1*k,y=18.73-.46*k,left=stops({x:x-1.5,y,z},{x:x+1,y,z})
+    assert.ok(left!==undefined&&left>1.15,`fence at ${k}: ${left}`)
+  }
+  for(const side of [-1,1])for(const s of [6,9,12]){
+    const from={...at(halt,[side*3,s]),y:17.6},left=stops(from,{...at(halt,[side*1.2,s]),y:17.6})
+    assert.ok(left!==undefined&&left>.45,`stair house at ${s}: ${left}`)
   }
 })
 

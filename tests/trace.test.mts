@@ -65,6 +65,12 @@ test('shared geometry and pictures count once',()=>{
   assert.deepEqual(heldBy(scene),{mesh:4,picture:2,canvas:0})
 })
 
+test('a map of the land weighs one byte for each point',()=>{
+  const scene=new T.Scene(),map=new T.DataTexture(new Uint8Array(2e6),2000,1000,T.RedFormat)
+  scene.add(new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({map})))
+  assert.equal(heldBy(scene).picture,2)
+})
+
 test('weighing the scene leaves packed shapes packed',()=>{
   const scene=new T.Scene(),geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(9000),3))
@@ -103,4 +109,13 @@ test('the ride before a crashed reload is still there',()=>{
   old.setItem('ratikka.v1.trace',JSON.stringify({opened:'2026',ended:'open',steps:['0.0 menu'],facts:{}}))
   old.setItem('ratikka.v1.trace.past','{"not":"a list"}')
   assert.deepEqual(createTrace(old).past.map(r=>r.steps),[['0.0 menu']])
+})
+
+test('an error that turns out to be lost graphics is told as that',()=>{
+  const kept=new Map<string,string>()
+  const store={getItem:(k:string)=>kept.get(k)??null,setItem:(k:string,v:string)=>{kept.set(k,v)}}
+  const page=createTrace(store)
+  page.step('shaders')
+  page.end('error');page.end('graphics lost');page.end('error');page.end('closed')
+  assert.equal(createTrace(store).past[0].ended,'graphics lost')
 })

@@ -17,11 +17,21 @@ const wire=0x323535,hood=0x3b4646,plate=0x6f7a78,glass=0xf4eee0,pole=0x546365,he
 // Metres from the wire down to the light, as in the compiler's clearance check.
 const drop=.4
 
-export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batch,lights:Lamp[]){
+function checked(rows:unknown):readonly Row[]{
   // City bundles before the lamp register have no rows.
-  if(rows===undefined)return
+  if(rows===undefined)return []
   if(!list(rows)||!rows.every(row))throw Error('Bad RC hanging lamps')
-  for(const [,mount,x,y,z,...anchors] of rows){
+  return rows
+}
+export const hangingLight=(mount:string,x:number,y:number,z:number):Lamp=>mount==='mast'?[x,y-.25,z,17,150,1,.88,.68]:mount==='span'?[x,y-drop,z,18,150,1,.87,.67]:[x,y-drop,z,12,70,1,.84,.62]
+const lightOf=([,mount,x,y,z]:Row)=>hangingLight(mount,x,y,z)
+/** The light of these lamps alone, for tiles that are too far away to draw them. */
+export const hangingLights=(rows:unknown)=>checked(rows).map(lightOf)
+
+export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batch,lights:Lamp[]){
+  for(const own of checked(rows)){
+    const [,mount,x,y,z,...anchors]=own
+    lights.push(lightOf(own))
     const at:Point=[x,y,z]
     if(mount==='mast'){
       // Lengthen the mast, then reach over the carriageway like a street pole.
@@ -31,7 +41,6 @@ export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batc
       props.beam([mx,y-.33,mz],xyz(p,-.2,-.13),.08,.087,pole)
       props.axis(p,0,-.13,0,.739,.146,.323,head)
       lanterns.axis(p,0,-.205,0,.534,.03,.254,0xe6e1d5)
-      lights.push([x,y-.25,z,17,150,1,.88,.68])
       continue
     }
     for(const end of anchors){
@@ -43,6 +52,5 @@ export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batc
     props.post([x,y-.33,z],.29,.15,hood,.07)
     // A shallow bowl under the hood, seen from the pavement.
     lanterns.post([x,y-.33,z],.26,-.07,glass,.03)
-    lights.push(mount==='span'?[x,y-drop,z,18,150,1,.87,.67]:[x,y-drop,z,12,70,1,.84,.62])
   }
 }
