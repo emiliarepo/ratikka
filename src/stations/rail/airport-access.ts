@@ -5,10 +5,10 @@ import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
 import {pavilion,enclose,type Walk} from './airport-halls.js'
-import {HALL,LIFTS,OPEN,WELL,landingGlass,redWell,streetHall,tallShaft} from './aviapolis-access.js'
+import {HALL,LIFTS,OPEN,WELL,landingGlass,streetHall,tallShaft} from './aviapolis-access.js'
 import type {AviapolisPrint} from './aviapolis-print.js'
 import type {Print} from './lentoasema-print.js'
-import {ROOFED,highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
+import {ROOFED,STAIN,gateSigns,highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
 import type {RingKit} from './ring-kit.js'
 import {glowing,StationBatch} from './station-batch.js'
 
@@ -95,9 +95,16 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       animate.push({p,move:escalator(root,m,p,width,material)})
       if(!place.terminal){
         if(i)tallShaft(m,panes,place.kit,p)
-        else redWell(m,place.kit,p,name==='Aviabulevardi')
+        else{
+          well(m,panes,kit,p,width,STAIN.red)
+          const way=name==='Aviabulevardi'?'north':'south'
+          place.kit.sign(m,p,-.4,0,3.24,2.6,.45,way,way)
+        }
       }else if(i)shaft(m,kit,p,width,i===1,i<flights.length?undefined:name==='Tietotie'?'well':'covered')
-      else well(m,panes,place.kit,p,width,name==='Lentoasema')
+      else{
+        well(m,panes,kit,p,width,STAIN.blue)
+        gateSigns(m,place.kit,p,width,name==='Lentoasema')
+      }
       if(i===0){
         // The hall gives way as far as the walls beside the steps.
         openings.push({...w,left:-width-.14,right:width+.14},landing(p,0,7.6,-4,4,true))

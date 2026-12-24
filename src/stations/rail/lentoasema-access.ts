@@ -9,15 +9,17 @@ import {glowing,type StationBatch} from './station-batch.js'
 
 // Photographs of 2015–2026: blue concrete wells under glass, a steel gate before the escalators, grey cast
 // concrete halls, a passage beside bare rock to Tietotie and one between metal screens to the terminal.
+/** The stained concrete of Aviapolis. */
+export const RED=0xb4553c
 const steel=0x55595a,dark=0x24282b,sea=0x3f8f98,white=0xf4f1e8
 /** Light on walls and ceilings of the ways out, so that a paint of 1 means what it shows. */
 const WALL=1.9,CEILING=3
-/** The stained concrete of Aviapolis. */
-export const RED=0xb4553c
 export type Look='cast'|'rock'|'pierced'|'red'
 
-/** Glass, blue concrete and the gate around the escalators at a platform. */
-export function well(m:StationBatch,panes:Batch,kit:RingKit<Print>,p:Run,width:number,airport:boolean){
+/** The stain of the concrete beside the escalators: two shades of blue at the airport, two of red at Aviapolis. */
+export const STAIN={blue:[sea,0x3a8090],red:[RED,0xa04a35]} as const
+/** Glass, stained concrete and the gate around the escalators at a platform. The signs of the gate are `gateSigns`. */
+export function well(m:StationBatch,panes:Batch,kit:RingKit,p:Run,width:number,[tone,other]:readonly [number,number]){
   const slope=p.rise/p.length,r=width+.12,CLEAR=8.1,n=Math.round(p.length/1.4)
   const head=(s:number)=>4.7+(p.rise+1.1-4.7)*s/p.length,top=(s:number)=>Math.max(CLEAR,s*slope+3.68)
   for(const side of [-1,1]){
@@ -26,15 +28,15 @@ export function well(m:StationBatch,panes:Batch,kit:RingKit<Print>,p:Run,width:n
       // The stain in the concrete runs from green at the foot to blue at the top.
       const shade=(s:number,h:number)=>1.5+.5*noise(s*.7+side*9,h*.9)-.05*h
       kit.cast.sheet([xyz(p,q,0,a),xyz(p,q,0,b),xyz(p,q,head(b),b),xyz(p,q,head(a),a)],[[a,0],[b,0],[b,head(b)],[a,head(a)]],
-        k%3?sea:0x3a8090,[shade(a,0),shade(b,0),shade(b,head(b)),shade(a,head(a))])
+        k%3?tone:other,[shade(a,0),shade(b,0),shade(b,head(b)),shade(a,head(a))])
       m.beam(xyz(p,q,head(a),a),xyz(p,q,head(b),b),.2,.09,dark)
       panes.quad(xyz(p,q,head(a),a),xyz(p,q,head(b),b),xyz(p,q,top(b),b),xyz(p,q,top(a),a),0x9db3b0)
       m.beam(xyz(p,q,head(a),a),xyz(p,q,top(a),a),.1,.1,dark)
       for(const u of [.45,.97])m.beam(xyz(p,q,head(a)+(top(a)-head(a))*u,a),xyz(p,q,head(b)+(top(b)-head(b))*u,b),.08,.08,dark)
     }
-    kit.cast.sheet([xyz(p,side*r,0,p.length),xyz(p,side*r,0,p.length+.3),xyz(p,side*r,p.rise,p.length+.3),xyz(p,side*r,p.rise,p.length)],[[0,0],[.3,0],[.3,p.rise],[0,p.rise]],sea,[1.5,1.5,1.2,1.2])
+    kit.cast.sheet([xyz(p,side*r,0,p.length),xyz(p,side*r,0,p.length+.3),xyz(p,side*r,p.rise,p.length+.3),xyz(p,side*r,p.rise,p.length)],[[0,0],[.3,0],[.3,p.rise],[0,p.rise]],tone,[1.5,1.5,1.2,1.2])
   }
-  kit.cast.sheet([xyz(p,-r,0,p.length+.3),xyz(p,r,0,p.length+.3),xyz(p,r,p.rise-.3,p.length+.3),xyz(p,-r,p.rise-.3,p.length+.3)],[[0,0],[2*r,0],[2*r,p.rise],[0,p.rise]],sea,[1.6,1.6,1.2,1.2])
+  kit.cast.sheet([xyz(p,-r,0,p.length+.3),xyz(p,r,0,p.length+.3),xyz(p,r,p.rise-.3,p.length+.3),xyz(p,-r,p.rise-.3,p.length+.3)],[[0,0],[2*r,0],[2*r,p.rise],[0,p.rise]],tone,[1.6,1.6,1.2,1.2])
   // Where the steps come near the ceiling of the hall, a white one of their own follows them.
   const near=(CLEAR-3.68)/slope
   m.quad(xyz(p,-r,CLEAR,near),xyz(p,r,CLEAR,near),xyz(p,r,p.rise+3.68,p.length),xyz(p,-r,p.rise+3.68,p.length),toned(white,CEILING*.8))
@@ -53,6 +55,10 @@ export function well(m:StationBatch,panes:Batch,kit:RingKit<Print>,p:Run,width:n
     m.axis(p,side*r/2,4.5,-.26,.03,2,.03,0x4b5053)
   }
   m.axis(p,0,5.62,-.2,2*r+.3,.14,.4,dark)
+}
+/** What stands on the gate at Lentoasema. */
+export function gateSigns(m:StationBatch,kit:RingKit<Print>,p:Run,width:number,airport:boolean){
+  const r=width+.12
   if(airport){
     kit.facing('gate',p,-.45,0,3.24,2*r,.42,-1,1.25)
     m.axis(p,0,3.24,-.4,2*r+.05,.47,.09,0x17191a)

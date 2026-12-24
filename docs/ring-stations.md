@@ -443,6 +443,13 @@ Light down there does not change with the hour. It is painted into the colours
 of the rock, walls and ceiling, brightest at the lamps. `ring-kit.ts` holds what
 the hall and the ways out share, and Aviapolis uses it too.
 
+Aviapolis followed on the same day, from the PES photographs and
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Aviapolis_railway_station)
+photographs of 2014 to 2022. They give the arches, the ceiling and its rods, the
+gate, the red wells, the concrete and rock on either side of the passages, the
+slanted steel beside the lifts and the balloon lamps. The floor mirrors the light
+boxes along a circle that keeps within 0.7 m of the middle of the platform.
+
 Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
 directory containing `city` and `release.json`. The check
 prepares Line 12 in both directions. At each I and P call it checks the

@@ -33,26 +33,6 @@ function redWall(kit:RingKit,p:Run,r:number,from:number,to:number,low:(s:number)
       [stain(a,al),stain(b,bl),stain(b,bh),stain(a,ah)])
   }
 }
-/** Red concrete beside the escalators at the platform, and the steel gate before them. */
-export function redWell(m:StationBatch,kit:RingKit<AviapolisPrint>,p:Run,north:boolean){
-  const slope=p.rise/p.length,head=(s:number)=>s*slope+PARAPET
-  for(const side of [-1,1]){
-    const r=side*WELL
-    redWall(kit,p,r,0,p.length+.3,()=>0,s=>Math.min(head(s),p.rise+PARAPET))
-    m.beam(xyz(p,r,head(0),0),xyz(p,r,head(p.length),p.length),.2,.09,steel)
-  }
-  kit.cast.sheet([xyz(p,-WELL,0,p.length+.3),xyz(p,WELL,0,p.length+.3),xyz(p,WELL,p.rise-.3,p.length+.3),xyz(p,-WELL,p.rise-.3,p.length+.3)],
-    [[0,0],[2*WELL,0],[2*WELL,p.rise],[0,p.rise]],RED,[1.7,1.7,1.4,1.4])
-  // Steel posts with a light for each direction carry a flat roof and the sign.
-  for(const q of [-WELL-.1,0,WELL+.1]){
-    m.axis(p,q,1.45,-.4,.24,2.9,.34,steel)
-    m.axis(p,q,1.35,-.575,.2,2.7,.02,0x8f9496)
-  }
-  for(const side of [-1,1])m.glow.axis(p,side*.07,1.3,-.6,.07,.07,.03,side>0?0x4dff7c:0xff3a2c)
-  m.axis(p,0,2.95,-.3,2*WELL+.5,.16,1.4,dark)
-  kit.sign(m,p,-.5,0,3.34,2.9,.5,north?'north':'south',north?'north':'south')
-}
-
 /** A cluster of white balloons with a warm glow at the foot, hung at different heights under a roof. */
 function balloons(m:StationBatch,p:LinePose,s:number,r:number,roof:number,low:number,count:number){
   const RINGS=5,SIDES=8
