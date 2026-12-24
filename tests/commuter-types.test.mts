@@ -21,13 +21,14 @@ const route=new Route(key,{vehicle:'sm5',line:'R',first:60,last:3060,length:3120
 const table=new DutyTable({[key]:route},{week,routes:{[key]:[
   {date:week,trip_id:'riihimäki',arrivals:[28800,29040],departures:[28800,29040]}]}},{})
 // Metres over the couplers, cars, and the highest places of the floor. The toilet stands before some windows.
-const types=[
+const types:readonly {stock:'sm2'|'sm4'|'sm7',length:number,cars:number,doors:number,raised:readonly number[],wc?:readonly [number,number]}[]=[
+  {stock:'sm2',length:53.25,cars:2,doors:4,raised:[-22,-12.8,-4,4,12.8,22]},
   {stock:'sm4',length:54.37,cars:2,doors:4,raised:[-22,-4,4,22],wc:[11.9,17.2]},
   {stock:'sm7',length:106.4,cars:4,doors:8,raised:[-47,47],wc:[10.4,15.2]},
-] as const
+]
 
-test('R and Z have both the Sm4 and the Sm7, D and T the Sm4, and the other lines their Sm5s',()=>{
-  for(const line of ['R','Z'])assert.deepEqual(lineStocks(line),['sm4','sm7'])
+test('R and Z have the Sm4, the Sm7 and the Sm2, D and T the Sm4, and the other lines their Sm5s',()=>{
+  for(const line of ['R','Z'])assert.deepEqual(lineStocks(line),['sm4','sm7','sm2'])
   for(const line of ['D','T'])assert.deepEqual(lineStocks(line),['sm4'])
   for(const line of ['I','P','K','A','E','L','U','Y'])assert.deepEqual(lineStocks(line),['sm5'])
   assert.ok(Math.abs(unitLength('sm5')-75.2)<1e-9)
@@ -103,7 +104,7 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
   })
 
   test(`an ${name} costs no more to draw than an Sm5`,t=>{
-    const cost=(stock:'sm4'|'sm5'|'sm7',detail:'high'|'low')=>{
+    const cost=(stock:'sm2'|'sm4'|'sm5'|'sm7',detail:'high'|'low')=>{
       const train=runningTrain({line:'R',destination:'Riihimäki',number:7,detail},stock)
       t.after(()=>train.dispose())
       let triangles=0
@@ -132,7 +133,7 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
     const ray=new Raycaster()
     for(const {at} of plan.windows)for(const side of [-1,1]){
       // The toilet stands before some of them.
-      if(side<0&&at>wc[0]&&at<wc[1])continue
+      if(wc&&side<0&&at>wc[0]&&at<wc[1])continue
       if(!room.seats.some(s=>Math.abs(s.z-at)<.7&&s.x*side>0))continue
       ray.set(new Vector3(side*.4,plan.floorAt(at)+1.2,at),new Vector3(side,0,0))
       assert.equal(ray.intersectObjects(parts,false).length,0,'window at '+at)
