@@ -9,6 +9,8 @@ import {Route} from '../web/core/route.js'
 import {interior,type Stock} from '../web/vehicles/stock.js'
 import {makeCar,loadValmet} from '../web/scene/fleet.js'
 import {saloonFor} from '../web/vehicles/m300/saloon.js'
+import {saloonPlace} from '../web/vehicles/saloon/camera.js'
+import {M300_FLOOR} from '../web/vehicles/m300/geometry.js'
 import {createMetroTrain} from '../web/vehicles/m300/index.js'
 
 const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>
@@ -125,7 +127,7 @@ test('the Metro driver sits down in one short move through the open cab door',()
     for(const hz of rates)for(const way of ['in','out'] as const){
       const rider=way==='in'?{x:.1,z:-layout.leadingDoor-.4,bearing:0,pitch:0}:layout.leaveControls(0,0)
       const move=way==='in'?layout.reachControls(rider):layout.enterSaloon(rider)
-      const at=()=>{const p=train.aisleEye(rider.x,rider.z,move.eye);return new Vector3(p.x,p.y,p.z)}
+      const at=()=>{const at=new Vector3();saloonPlace(train,layout,{...layout.sectionAt(rider.z),x:rider.x,y:M300_FLOOR+move.eye,z:rider.z},at,new Quaternion());return at}
       let last=at(),seconds=0,done=false
       while(!done){
         done=move.advance(1/hz);seconds+=1/hz

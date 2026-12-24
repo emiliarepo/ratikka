@@ -47,17 +47,18 @@ def check_ring(page):
           const a=window.player,g=a.game,run=g.table.next(key,0,28800)[0].run
           await a.start({key,mode:'drive',time:run.start-20,number:36})
           for(const hz of [15,60])for(let i=0;i<5;i++)a.stage.frame(1/hz,{})
-          return [g.stock,g.key,a.stage.gl.getError(),a.stage.city.failed.size]
+          return [g.stock,g.key,trouble()]
         }""", key)
-        assert result == ['x54' if key.startswith('12-') else 'sm5', key, 0, 0], result
+        assert result == ['x54' if key.startswith('12-') else 'sm5', key, None], result
     for key in ('I-0', 'P-0'):
         assert page.evaluate('key=>ratikka.game.routes[key].serviceCount', key) == 26
         remaining_calls(page, key)
-        assert page.evaluate('!ratikka.stage.gl.getError() && !ratikka.stage.city.failed.size')
+        wrong = page.evaluate('trouble()')
+        assert not wrong, wrong
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
-def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missing=None):
+def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missing=None, part='1/1'):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
@@ -65,18 +66,19 @@ def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missin
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         if rooms or legacy or ring or coast or missing:
-            from qa.regional_rooms import check_missing_room, check_rooms, expose_player
+            from qa.regional_rooms import check_missing_room, check_rooms, expose_player, wait_for_start
             expose_player(page)
             if missing:
                 check_missing_room(page, url, missing)
                 assert not errors, errors
                 return
             page.goto(url, wait_until='commit')
+            wait_for_start(page)
             if ring:
                 check_ring(page)
             if coast:
                 from qa.coast_walk import check_coast
-                check_coast(page)
+                check_coast(page, part)
             if rooms:
                 check_rooms(page)
             if legacy:
@@ -109,7 +111,8 @@ if __name__ == '__main__':
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
     parser.add_argument('--coast', action='store_true', help='Walk the stations of the coast line, with their stairs and lifts')
+    parser.add_argument('--part', default='1/1', help='Walk only this share of the coast line, such as 2/4')
     parser.add_argument('--missing', metavar='URL_GLOB',
                         help="Block a Metro file, such as '**/stations/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.coast, args.missing)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.coast, args.missing, args.part)

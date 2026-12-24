@@ -20,7 +20,7 @@ import {platformReflections} from '../stations/parts/platforms/reflection.js'
 import {createApproach} from './metro-approach.js'
 import {works} from '../core/works.js'
 import {createStations} from '../stations/parts/platforms/index.js'
-import {metroCamera} from './metro-camera.js'
+import {Lens,type MetroGame,type MetroView} from './lens.js'
 import {createExchange} from '../life/metro-exchange/index.js'
 import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
@@ -31,6 +31,8 @@ import {MetroJourney} from '../travel/metro/journey.js'
 import {callAt,outOfService,type MetroService} from '../travel/metro/service.js'
 import type {MetroData} from '../travel/metro/data.js'
 import type {Stage} from './stage.js'
+import type {ClearGround} from './clearance.js'
+import type {Car} from './metro-fleet.js'
 
 // This many metres down, only a door that says so has the street in sight.
 const SEALED=10
@@ -65,6 +67,36 @@ export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>>
   speech:number
   captions:boolean
   reduced?:boolean
+}
+
+/** The player's view of the Metro, through a lens of its own on the shared camera. */
+export function metroSight(journey:MetroJourney,camera:T.PerspectiveCamera,ground:ClearGround,settings:Pick<MetroSettings,'fov'|'reduced'>){
+  const lens=Lens.metro(camera,ground)
+  const game:MetroGame={
+    journey,view:'saloon',
+    get walking(){return journey.walking},
+    get standing(){return !!journey.rider&&(!!journey.crossing||journey.changingEnds||game.view==='saloon')},
+    get walker(){return journey.person},
+    get rider(){return journey.rider},
+  }
+  function choose(view:MetroView){
+    game.view=view
+    lens.reset()
+  }
+  return {
+    choose,
+    reset(){
+      choose(journey.mode==='drive'?'cab':'saloon')
+      const seated=journey.settling?.rider
+      if(seated){lens.yaw=-seated.bearing;lens.pitch=seated.pitch+.12}
+    },
+    look:(dx:number,dy:number)=>lens.look(game,dx,dy),
+    zoom:(amount:number)=>lens.zoom(amount),
+    frame:(own:Car|undefined,dt:number,paused:boolean)=>lens.metro(game,own,dt,paused,{fov:settings.fov,reduced:!!settings.reduced}),
+    stepOff:()=>journey.alight(-lens.yaw,lens.pitch-.12),
+    reverse:()=>journey.reverse(-lens.yaw,lens.pitch-.12),
+    get view(){return journey.walking?'platform':journey.changingEnds?'saloon':game.view},
+  }
 }
 
 function audioMix(context:AudioContext,caption:(line:string|null)=>void){
@@ -128,9 +160,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const exchange=createExchange(service,quality,seed,people)
   const wheels=createWheels(service,seed,people,freeFloor(data.stations,fixtures,stations.deferred,places))
   let mix:ReturnType<typeof audioMix>|undefined
+  const interiors=[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
+    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]]
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
-  ])
+  ],[stations.group,...interiors.filter(root=>root!==undefined)])
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group,wheels.group,people.group)
   // Trains cast their shadows from where they are in every frame.
   const traffic=new T.Group()
@@ -139,8 +173,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
-    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]],data.stations)
+  const approach=createApproach(stage.display,stage.scene,layer,interiors,data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
@@ -149,8 +182,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     return actors
   }
   let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
-  const screenSize=new T.Vector2()
-  const eyes=metroCamera(journey,camera,settings)
+  const eyes=metroSight(journey,camera,stage.city.ground,settings)
   function reset(){
     eyes.reset()
     fresh=true
@@ -210,8 +242,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(sourceEast&&!sourceEast.live())return true
     const {own,nearest}=updateCars()
     boarded=own
-    const aspect=display.getSize(screenSize).x/screenSize.y
-    const view=eyes.frame(aspect,own,dt,paused)
+    const view=eyes.frame(own,dt,paused)
     const eye=camera.position
     approach.follow(eye,true)
     branch?.updateTracks(eye)

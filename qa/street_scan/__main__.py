@@ -2,6 +2,7 @@
 
     PYTHONPATH=. python -m qa.street_scan CITY --json .local/looks.json
     PYTHONPATH=. python -m qa.street_scan CITY --cells 20_0 19_0
+    PYTHONPATH=. python -m qa.street_scan NEW --json .local/new.json --against .local/looks.json
 
 Needs Dawn for Node, which the game itself does not use: npm install --prefix .local/dawn webgpu@0.6.2
 See docs/street-scan.md for what it finds and how far to trust it.
@@ -18,6 +19,7 @@ import numpy as np
 import shapely as sh
 
 from qa.ground_scan import OSM, PAVED
+from qa.world.report import unmatched
 from qa.world.ways import T, load
 
 HERE = Path(__file__).resolve().parent
@@ -60,16 +62,49 @@ def look(city, job, library, pause):
     return rows[:-1], rows[-1]
 
 
+class Doors:
+    """Where a way may lead into a house: at its ends, and at a passage through one. The same distance as the world check."""
+    REACH = 2.6
+
+    def __init__(self, rows):
+        ends = {}
+        passages = []
+        for ident, _, below, _, _, _, flat in rows:
+            ends.setdefault(ident, []).extend((flat[:2], flat[-2:]))
+            if below == 'passage' and len(flat) > 2:
+                passages.append(sh.LineString(np.reshape(flat, (-1, 2))))
+        self.ends = ends
+        self.passages = sh.STRtree(passages)
+
+    def at(self, way, x, z):
+        return (any(np.hypot(a-x, b-z) < self.REACH for a, b in self.ends.get(way, ()))
+                or len(self.passages.query(sh.Point(x, z), 'dwithin', self.REACH)) > 0)
+
+
 def drawn(material):
     """Paving or gravel. Many forest paths of the map are not drawn, and trees may stand there."""
     return material is not None and bool(PAVED[material] or material == 9)
 
 
-def gathered(rows, reach=6.):
+def compared(new, old):
+    """A table of both reports, and the new findings. One that only moved a little is known."""
+    both = {tuple(c) for c in new['cells']} & {tuple(c) for c in old['cells']}
+    here = [[f for f in r['findings'] if (int(f['x']//T), int(f['z']//T)) in both] for r in (new, old)]
+    fresh, gone = unmatched(here[0], here[1]), unmatched(here[1], here[0])
+    count = [Counter(f['kind'] for f in rows) for rows in (here[1], here[0], gone, fresh)]
+    lines = ['| Finding | Before | After | Gone | New |', '| --- | ---: | ---: | ---: | ---: |']
+    for kind in sorted(count[0]+count[1], key=lambda k: -(count[0]+count[1])[k]):
+        lines.append(' | '.join([f'| {kind}', *(str(c[kind]) for c in count)])+' |')
+    return '\n'.join(lines), fresh
+
+
+def gathered(rows, doors=None, reach=6.):
     """One finding for each place, with the clearest view of it first."""
     kinds = defaultdict(list)
     for r in rows:
         if r['pixels'] < FEW[r['fault']] or r['fault'] in ('spike of ground', 'thing across') and not drawn(r.get('material')):
+            continue
+        if doors and r['fault'] == 'house across' and doors.at(r['way'], r['at'][0], r['at'][2]):
             continue
         kinds[r['fault']].append(r)
     out = []
@@ -99,6 +134,7 @@ def main():
     ap.add_argument('--pause', type=Path, nargs='+', default=[], help='wait while one of these files exists')
     ap.add_argument('--json', type=Path)
     ap.add_argument('--raw', type=Path, help='keep every view that shows something')
+    ap.add_argument('--against', type=Path, help='report of an older city, to list only what is new')
     ap.add_argument('--top', type=int, default=5)
     argv = [' '+a if a[:1] == '-' and a[1:2].isdigit() else a for a in sys.argv[1:]]
     args = ap.parse_args(argv)
@@ -107,13 +143,18 @@ def main():
     cells = {tuple(map(int, k.split('_'))) for k in json.loads((args.city/'city.json').read_bytes())['cells']}
     if args.cells:
         cells &= {tuple(map(int, c.split('_'))) for c in args.cells}
-    rows, cost = look(args.city.resolve(), dict(ways=lines(load(args.map), cells), step=args.step), args.library.resolve(), args.pause)
+    ways = load(args.map)
+    rows, cost = look(args.city.resolve(), dict(ways=lines(ways, cells), step=args.step), args.library.resolve(), args.pause)
     if args.raw:
         args.raw.write_text(json.dumps(rows))
-    found = gathered(rows)
+    found = gathered(rows, Doors(ways))
+    report = dict(cost=cost, cells=sorted(cells), findings=found)
     if args.json:
-        args.json.write_text(json.dumps(dict(cost=cost, findings=found))+'\n')
+        args.json.write_text(json.dumps(report)+'\n')
     print(json.dumps(cost))
+    if args.against:
+        table, found = compared(report, json.loads(args.against.read_bytes()))
+        print(f'\n{table}\n\nNew:')
     for kind, count in Counter(f['kind'] for f in found).most_common():
         print(f'\n{kind}: {count}')
         for f in [f for f in found if f['kind'] == kind][:args.top]:

@@ -1,14 +1,14 @@
 import {isTrain} from '../vehicles/train-type.js'
 import {driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
-import type {Stock} from '../vehicles/stock.js'
+import {interior,type Stock} from '../vehicles/stock.js'
+import type {DoorTimes} from '../vehicles/saloon/index.js'
 import {valmetSpec} from '../vehicles/valmet/spec.js'
 import {x34Spec} from '../vehicles/x34/spec.js'
 import {clamp,approach,type Route,type Stop} from '../core/route.js'
 
 export const STEP=1/120
 export const DOOR_DOCKING_METRES=10
-const tramDoors={openSeconds:1.38,closeSeconds:1.75}
 export class FixedClock{
   left=0
   ticks=0
@@ -84,9 +84,11 @@ export class Cab implements CabState {
   // Approximate the power-limited region with rated watts per kg.
   // This is an empty-car bound. Low-speed adhesion and jerk stay shared.
   readonly #specificPower:number
+  readonly #doorTimes:DoorTimes
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
     const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
     this.#specificPower=isTrain(stock)?2000/132:equipment?equipment.powerKW*1000/equipment.massKg:10.6
+    this.#doorTimes=interior(stock).doorTimes
     this.route=route
     this.s=station
     this.approach=route.first
@@ -141,7 +143,7 @@ export class Cab implements CabState {
     return true
   }
   step(dt:number,input:DriveInput={}){
-    const motion=passengerDoorFrame(this.doors,this.open,this.interlock,dt,tramDoors)
+    const motion=passengerDoorFrame(this.doors,this.open,this.interlock,dt,this.#doorTimes)
     this.doors=motion.doors
     this.interlock=motion.interlock
     const {locked}=motion

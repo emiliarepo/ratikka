@@ -1,6 +1,6 @@
 import type {Duty} from './tapiola-service.js'
-import {stockGeometry} from '../../vehicles/metro-stock.js'
-import {callAt,doorSeconds,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
+import {doorSeconds,stockGeometry} from '../../vehicles/metro-stock.js'
+import {callAt,dwell,handoverLeg,shift,week,type Adjustment,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
 export interface SavedHold extends Adjustment {
   direction:0|1

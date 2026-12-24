@@ -5,7 +5,6 @@
   --ink:#122f32;--grey:#526967;--paper:#f8f6ee;--surface:#fffef9;--raised:#e8ebe2;--hover:#dce4d9;--tint:#e2eee3;
   --border:#c5d0c8;--faint:#d5ded6;--off:#a0b4ab;--scroll:#21545435;--dim:#051f2650;
   --jade:#007052;--action:#007052;--on-action:#fcf9eb;--action-hover:#005e44;
-  --note:#f8e6ab;--note-ink:#64470d;
   --water:#b8d9e3;--map-control:#fffdf7f7;--map-edge:#163b3825;--map-credit:#fffdf6de;
   --sign:#fbf9effa;
   /* Panels over the city look the same in both themes. */
@@ -30,7 +29,6 @@
   --ink:#f3f5ef;--grey:#aac3c2;--paper:#10272b;--surface:#193639;--raised:#214246;--hover:#2a5051;--tint:#16483f;
   --border:#477073;--faint:#315053;--off:#547074;--scroll:#acd1c044;--dim:#03141970;
   --jade:#73e1bd;--action:#78e4bf;--on-action:#083530;--action-hover:#9deccd;
-  --note:#4b3b20;--note-ink:#ffda7d;
   --water:#12272e;--map-control:#10272bf7;--map-edge:#d6e5de44;--map-credit:#10272bde;
   --sign:#10272bf7;--petrol:#0c2024
 }

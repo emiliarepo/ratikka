@@ -1,5 +1,6 @@
-import {CanvasTexture,SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshPhysicalMaterial,ShapeUtils,Vector2,
+import {CanvasTexture,SRGBColorSpace,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshPhysicalMaterial,
   type Group,type Texture} from 'three'
+import {planTriangles} from '../../parts/hall/deck.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {keilaGSlabSections as sideStairSlabSections} from './g-approach.js'
 import {reflectGrille} from './lighting.js'
@@ -165,8 +166,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
     body.quad(a,b,[b[0],b[1]+w,b[2]],[a[0],a[1]+w,a[2]],color,[.72,.72,1.13,1.13])
   }
 
-  const contour=ring.map(([a,b])=>new Vector2(a,b))
-  for(const [j,k,l] of ShapeUtils.triangulateShape(contour,[])){
+  for(const [j,k,l] of planTriangles(ring)){
     const a=roof[j],b=roof[k],c=roof[l]
     if(mesh){
       const [l0,l1,l2]=[j,k,l].map(i=>flat(ring[i][0],glassTop,ring[i][1]))
@@ -184,8 +184,7 @@ export function keilaPavilion(site:Group,shell:Shell,atlas:Texture|undefined,hig
     const q=view([a,0,b]);return [q.u,q.v]
   })).map(poly=>poly.map(([u,v])=>frame(u,-.032,v))):[ring.map(([a,b]):Point=>[a,-.032,b])]
   for(const section of slab){
-    const outline=section.map(p=>new Vector2(p[0],p[2]))
-    for(const [a,b,c] of ShapeUtils.triangulateShape(outline,[]))
+    for(const [a,b,c] of planTriangles(section.map(p=>[p[0],p[2]])))
       tiles.quad(section[a],section[b],section[c],section[c],lobby?0x6a6867:0x8a8580,[.91,1.08,1.04,1.04])
   }
   if(main){

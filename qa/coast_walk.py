@@ -398,17 +398,27 @@ DOORS = """async()=>{
 }"""
 
 
-def check_coast(page):
+def share(rows, part):
+    """Every `of`th row, beginning with row `n`. The parts together hold each row once."""
+    n, of = map(int, part.split('/'))
+    assert 1 <= n <= of, f'No part {part}'
+    return rows[n-1::of]
+
+
+def check_coast(page, part='1/1'):
     page.wait_for_function('window.player?.subway?.cityJourney')
     if not page.evaluate("!!window.player.stage.paths.routes['A-0']"):
         print('This city has no trains on the coast line, so there is nothing to walk')
         return
     faults = []
-    for name in page.evaluate(SETUP):
+    names, places = page.evaluate(SETUP), page.evaluate(DOORS)
+    mine = share(names, part), share(places, part)
+    print(f'Part {part}: {len(mine[0])} of {len(names)} stations and the doors at {len(mine[1])} of {len(places)} tracks', flush=True)
+    for name in mine[0]:
         result = page.evaluate('name=>window.coastWalk.check(name)', name)
         print(name, dumps(result, ensure_ascii=False), flush=True)
         faults += [f'{name}: {fault}' for fault in result['faults']]
-    for place in page.evaluate(DOORS):
+    for place in mine[1]:
         where = f"{place['name']}, track {place['track']}, {place['key']}"
         result = page.evaluate('place=>window.coastDoors.check(place)', place)
         print(where, dumps(result), flush=True)

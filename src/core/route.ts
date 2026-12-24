@@ -143,6 +143,16 @@ export class Route {
     }
   }
 
+  /** True when `pose(s)` is certainly farther than `reach` from a place, at a fraction of its price.
+   * The metre to spare covers rounding. Beyond the ends it leaves the answer to `pose`. */
+  beyond(s: number,x: number,z: number,reach: number){
+    const t=s/this.step
+    if(!(t>=0&&t<=this.points.length-1))return false
+    const i=Math.min(Math.floor(t),this.points.length-2),u=t-i,a=this.points[i],b=this.points[i+1]
+    const dx=mix(a[0],b[0],u)-x,dz=mix(a[2],b[2],u)-z
+    return dx*dx+dz*dz>(reach+1)**2
+  }
+
   nearest(x: number,z: number,lo=0,hi=this.length){
     const first=Math.max(0,Math.floor(lo/this.step)),last=Math.min(this.points.length-1,Math.ceil(hi/this.step))
     let dst=Infinity,s=lo
