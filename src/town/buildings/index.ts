@@ -1,13 +1,10 @@
-import {lampShader} from '../../render/lamplight.js'
-import {surroundingsShader} from '../streets/furniture/index.js'
-import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from './solid/openings.js'
+import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type Triangle} from './solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
-import {alignSashes,sashFlag} from './stone/survey.js'
+import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
 import {roofFinish,sheet,setback,soffit,type WallExtent} from './roof.js'
-import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
@@ -15,7 +12,9 @@ import {blankGable,frontScore,registerFacts} from './residential/typology.js'
 import {stationShells} from './residential/stations.js'
 import type {Ring} from './solid/outline.js'
 import type {PitchedRoof} from './solid/pitched.js'
-import type {Sky} from '../../render/weather.js'
+import {createFacade,FacadeMaterial} from './facade.js'
+import type {Sky,SkyUniforms} from '../../render/weather.js'
+import {window,type ShopLight} from '../../render/optics/lamps.js'
 
 interface Building extends BuildingFinish,Finish {
   rings?:unknown
@@ -35,7 +34,8 @@ interface BuildingTile {
   key?:string
   buildings:readonly unknown[]
 }
-type WeatherUniforms=Partial<Pick<Sky,'u'>>
+// Without weather the kit only builds shapes.
+type WeatherUniforms={u?:SkyUniforms&Pick<Sky['u'],'grains'>}
 interface Plane extends WallExtent,BayPlane {
   finish:number;occupied:number;offset:number
   // Ground heights follow the window cells of this wall.
@@ -48,10 +48,10 @@ interface Attributes {
   pos:Float32Array;rgb:Float32Array;norm:Float32Array
   field:Float32Array;type:Float32Array
 }
-type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+type Mesh=T.Mesh<T.BufferGeometry,FacadeMaterial>
 interface BuildingKit {
   build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>):Mesh|null
-  plaster:T.MeshLambertMaterial
+  plaster:FacadeMaterial
   fronts?:unknown
 }
 const unrestricted:ReadonlySet<string>=new Set()
@@ -171,497 +171,6 @@ function metal(b:BuildingFinish & Finish){
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
   return gradeSwatch(b,roof[hash(b.seed+17)%roof.length],2)
-}
-
-const vary=`
-  varying vec4 vField;
-  flat varying vec4 vType;
-  flat varying int vOffset;
-  varying vec3 vSurface, vRealNormal;
-`
-const head=vary+openingShader+`
-  uniform sampler2D grains;
-  uniform vec2 wallGrain;
-  uniform vec3 skyMid,cloudShade,skyTop,sunlight,sunDir;
-  uniform float t,night,rain,snow,sunBright,high,lowSun,closed;
-  float hash(vec2 p){return texelFetch(grains,ivec2(mod(floor(p),256.)),0).r;}
-  float noise(vec2 p){return texture2D(grains,p/256.).x;}
-  // Each shop closes at its own time and leaves a dim light on.
-  float trading(vec2 shop){return mix(1.,.2,step(hash(shop)+.004,closed));}
-  float line(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,d);}
-  // Render, stone and brick as weather leaves them. P is metres along and up
-  // the wall. Octaves are turned against each other to hide the noise grid,
-  // and each one fades into its own average before it reaches a pixel.
-  vec3 weathered(vec3 wall,vec2 p,vec3 n,float seed,float dist,float fromTop,float rise,bool smoothWall){
-    const mat2 turn=mat2(.8,.6,-.6,.8);
-    vec2 q=turn*p+seed*3.7;
-    float amount=smoothWall?.55:1.;
-    float broad=noise(q*.31)*.55+noise(turn*q*.83+9.)*.45-.5;
-    float patchy=noise(turn*p*2.3+seed*41.)*.6+noise(q*5.1)*.4-.5;
-    wall*=1.+amount*(.30*broad+.13*patchy);
-    // Old repairs dried a slightly different colour.
-    float repair=smoothstep(.70,.76,noise(q*.21+31.)*.8+noise(q*1.9)*.2);
-    wall=mix(wall,wall*vec3(1.07,1.055,1.02),repair*amount);
-    // Rain draws soot down from the eaves in long narrow runs.
-    float runs=smoothstep(.50,.86,noise(vec2(p.x*3.3+seed*11.,p.y*.11))*.62+noise(vec2(p.x*9.1,p.y*.23+seed))*.38);
-    float reach=exp(-max(0.,fromTop)*.42)*.8+.2;
-    wall*=1.-amount*.34*runs*reach*vec3(.92,1.,1.12);
-    // Splash and road dust at the foot of the wall.
-    float splash=(1.-smoothstep(.0,.62+.5*patchy,rise))*(.55+.45*noise(q*3.7));
-    wall=mix(wall,wall*vec3(.70,.66,.60),splash*.62);
-    float close=1.-smoothstep(14.,52.,dist);
-    if(close>0.){
-      // Trowelled relief, lit from the side the sun is on.
-      vec2 side=vec2(dot(sunDir.xz,vec2(-n.z,n.x)),sunDir.y);
-      side*=.42/max(.3,length(side));
-      float relief=noise(p*31.-side)-noise(p*31.+side)+.7*(noise(q*13.-side)-noise(q*13.+side));
-      float grit=noise(q*67.)-.5;
-      wall*=1.+close*amount*(relief*.16*(.35+.65*sunBright)+grit*.10);
-    }
-    return wall;
-  }
-  // Coated sheet in metres along and up the wall: upright profile, wide flat
-  // panels, or shallow horizontal profile. Detail fades before it can shimmer.
-  vec3 clad(vec3 wall,vec2 p,float pattern,float dist){
-    vec2 size=pattern<.5?vec2(1.15,99.):pattern<1.5?vec2(6.,1.2):vec2(6.,99.);
-    vec2 q=p/size,aa=max(fwidth(p),vec2(.002));
-    float tone=.95+.1*hash(floor(q)+7.);
-    vec2 gap=min(fract(q),1.-fract(q))*size;
-    vec2 joint=(1.-smoothstep(vec2(.012),vec2(.012)+aa,gap))*min(vec2(1.),.03/aa);
-    float along=pattern<.5?p.x*4.:p.y*5.;
-    float fold=pattern>.5&&pattern<1.5?0.:cos(6.2831853*along)*(1.-smoothstep(.18,.5,fwidth(along)));
-    float dust=noise(vec2(p.x*.9,p.y*.12)+3.)-.5;
-    return wall*mix(1.,tone,1.-smoothstep(60.,180.,dist))*(1.+.09*fold+.10*dust)*(1.-.38*max(joint.x,joint.y));
-  }
-  vec3 halls(vec3 wall,vec2 p,float rise,float headRoom,vec3 n,vec3 v,vec3 refl,float dist,float seed,out vec3 glow){
-    glow=vec3(0.);
-    vec3 base=wall;
-    // Long walls change shade from one building phase to the next.
-    if(mod(seed,5.)<3.)wall*=mix(1.,.72,step(.6,hash(vec2(floor(p.x/12.),seed))));
-    wall=clad(wall,p,mod(seed,3.),dist);
-    vec2 wp=vField.xy,cell=floor(wp),uv=wp-cell,dd=max(fwidth(wp)*.68,vec2(.0002));
-    // A darker or lighter band under the roof edge.
-    if(mod(seed,4.)<2.)wall=mix(wall,mod(seed,8.)<4.?base*.45:mix(base,vec3(.8),.6),line(headRoom,.13,dd.y));
-    float kerb=max(.04,wp.y-rise+.10),concrete=1.-smoothstep(kerb-dd.y,kerb+dd.y,wp.y);
-    wall=mix(wall,vec3(.36,.355,.34)*(.88+.24*noise(p*1.9)),concrete);
-    if(vOffset<=0||cell.x<0.||cell.x>=vField.w||wp.y<0.||wp.y>=vField.z)return wall;
-    vec4 bay=openingAt(vOffset+int(cell.x)*int(vField.z+.5)+int(cell.y));
-    if(bay.x==0.)return wall;
-    float x=abs(uv.x-.5),reach=bay.x>.49?.6:bay.x;
-    float inner=smoothstep(-dd.x,dd.x,reach-x)*smoothstep(-dd.y,dd.y,min(uv.y-bay.y,bay.z-uv.y));
-    if(bay.w>.9){
-      // Sectional door with a row of small lights.
-      float slat=line(abs(fract((uv.y-bay.y)*8.)-.5),.44,dd.y*8.);
-      vec3 door=mix(vec3(.50,.52,.53),base,mod(seed,2.)*.4)*(.7+.3*slat);
-      float lights=line(abs(uv.y-bay.y-(bay.z-bay.y)*.62),.028,dd.y)*line(abs(fract(uv.x*7.)-.5),.36,dd.x*7.)*line(x,bay.x*.86,dd.x);
-      door=mix(door,vec3(.07,.09,.10),lights);
-      float rim=smoothstep(-dd.x,dd.x,reach+.02-x)*smoothstep(-dd.y,dd.y,bay.z+.02-uv.y)*step(bay.y,uv.y);
-      return mix(mix(wall,vec3(.12),rim),door,inner);
-    }
-    bool shop=bay.w>.5;
-    float fres=.12+.7*pow(1.-max(0.,dot(n,v)),3.);
-    vec3 reflected=mix(vec3(.05,.08,.09),mix(skyMid,skyTop,.27),smoothstep(.08,.16,refl.y));
-    #ifdef STREET_MIRROR
-      if(inner>.01&&dist<120.)reflected=streetSeen(vSurface+n*.2,refl);
-    #endif
-    float mullion=line(abs(fract(uv.x*4.+.5)-.5),.022,dd.x*4.);
-    if(shop)mullion=max(mullion,line(abs(uv.y-bay.z+.13),.007,dd.y));
-    mullion*=1.-smoothstep(.02,.12,dd.x);
-    float shelf=noise(vec2(floor(uv.x*8.)+cell.x*8.,floor(uv.y*9.))+seed);
-    vec3 glass=(shop?vec3(.13,.12,.10):vec3(.05,.06,.065))*(.6+.8*shelf);
-    float pane=inner*(1.-mullion);
-    glow=(reflected*fres+vec3(1.,.82,.55)*night*(shop?.75*trading(vec2(seed,91.)):.25*step(.5,hash(cell+seed))))*pane;
-    return mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane);
-  }
-  vec3 windows(vec3 wall,out vec3 glow){
-    float style=vType.x,seed=mod(vType.y,256.);
-    bool grounded=vType.y>255.5;
-    bool ground=vField.y<1.;
-    bool civic=style==3.;
-    bool wood=style==4.;
-    bool historic=style>=5.&&style<=6.;
-    bool jugend=style==6.;
-    bool classic=style==5.||civic;
-    bool funz=style==7.;
-    bool mall=style==14.;
-    bool office=style==11.||mall;
-    bool works=style==1.;
-    bool newbuild=style>=9.;
-    bool tower=office||newbuild;
-    bool shop=ground&&vField.w>1.5&&(historic||funz||office||style==9.);
-    int flags=int(vType.z);
-    bool brick=(flags&1)!=0;
-    bool balcony=(style==8.||style==9.||style==10.)&&!ground&&mod(floor(vField.x)+seed,3.)<.1;
-    vec2 wp=vField.xy;
-    vec2 dd=max(fwidth(wp)*.68,vec2(.0002));
-    vec2 cell=floor(wp);
-    vec2 uv=wp-cell;
-    float glassID=hash(cell+seed);
-    float fullRow=hash(vec2(seed,cell.y));
-    vec3 n=normalize(vRealNormal);
-    vec3 eye=cameraPosition-vSurface;
-    float dist=length(eye);
-    vec3 v=eye/dist;
-    vec3 refl=reflect(-v,n);
-    float fade=smoothstep(.04,.44,dd.x+dd.y);
-    float close=1.-smoothstep(40.,149.,dist);
-    float x=abs(uv.x-.5),y=uv.y;
-    float floorNo=max(.1,vField.z);
-    float headRoom=floorNo-wp.y;
-    // Grounding and the separate, often rusticated granite plinth.
-    // Dressed buildings carry the ground line outside each wall.
-    float soil=0.;
-    if(grounded&&vField.w>.9){
-      float at=clamp(wp.x,0.,vField.w-.001);
-      vec4 line=openingAt(vOffset+int(vField.w+.5)*int(floorNo+.5)+int(at));
-      float part=fract(at)*3.;
-      soil=(part<1.?mix(line.x,line.y,part):part<2.?mix(line.y,line.z,part-1.):mix(line.z,line.w,part-2.))*2.5-1.25;
-    }
-    float rise=wp.y-soil;
-    wall*=mix(high>0.?.42:.46,1.,smoothstep(-.05,high>0.?.42:.36,rise));
-    wall*=1.-.11*smoothstep(.24,.0,headRoom);
-    wall*=wallGrain.x+wallGrain.y*noise(vSurface.xz*.19+vSurface.y*.11);
-    vec2 metres=vec2(dot(vSurface.xz,vec2(-n.z,n.x)),vSurface.y);
-    if(high>0.&&style!=11.)wall=weathered(wall,metres,n,seed,dist,headRoom*3.2,rise*3.2,brick||wood||newbuild);
-    // Continuous folded sheet on parking garages. Window bays
-    // otherwise restart on each small facet of the surveyed cylinder.
-    if(vType.z<-.5){
-      glow=vec3(0.);
-      if(vType.z<-2.5)return clad(wall,vec2(dot(vSurface.xz,vec2(-n.z,n.x)),vSurface.y),1.,dist)
-        *mix(vec3(.62,.64,.66),vec3(1.),smoothstep(.10,.18,wp.y));
-      vec2 rib=vSurface.xz*4.;
-      vec2 wave=cos(6.2831853*rib)*(1.-smoothstep(vec2(.20),vec2(.52),fwidth(rib)));
-      float fold=dot(wave,n.zx*n.zx);
-      float seam=line(abs(y-.08),.018,dd.y);
-      float vent=line(abs(y-.76),.105,dd.y);
-      float light=.89+.11*fold-.24*seam-.36*vent;
-      return wall*light*mix(vec3(.58,.61,.64),vec3(.86,.95,1.),smoothstep(.10,.18,wp.y));
-    }
-    // Station cladding uses large sheets in metres, whatever the storey height.
-    if(style==13.){
-      vec2 along=vec2(vSurface.x*n.z-vSurface.z*n.x,vSurface.y)/vec2(1.45,2.6);
-      vec2 joint=min(fract(along),1.-fract(along))*vec2(1.45,2.6);
-      vec2 aa=max(fwidth(along)*vec2(1.45,2.6),vec2(.003));
-      vec2 gap=(1.-smoothstep(vec2(.008),vec2(.008)+aa,joint))*min(vec2(1.),.02/aa);
-      float sheet=mix(.93,1.08,hash(floor(along)+seed));
-      float edge=1.-max(0.,dot(n,v));
-      // Seen along its length the anodised sheet turns silver.
-      glow=mix(skyMid,skyTop,.4)*(.03+.62*edge*edge*edge)*(1.-night*.8);
-      return wall*mix(1.,sheet,close)*(1.-.45*max(gap.x,gap.y));
-    }
-    if(mall&&cell.y>=2.){
-      glow=vec3(0.);
-      float strip=hash(vec2(floor(wp.x*2.),seed));
-      float seam=line(min(fract(wp.x*2.),1.-fract(wp.x*2.)),.02,dd.x*2.);
-      float weave=.5+.5*sin(vSurface.y*42.)*(1.-smoothstep(.02,.09,fwidth(vSurface.y)));
-      vec3 pale=vec3(.70,.70,.68),perforated=vec3(.27,.255,.235)*(.82+.3*weave);
-      vec3 panel=mix(perforated,pale,step(.5,strip));
-      float soffit=smoothstep(.0,.05,wp.y-2.);
-      return panel*(1.-.35*seam)*mix(.45,1.,soffit)*(1.-.3*line(headRoom,.05,dd.y));
-    }
-    if(style==15.)return halls(wall,metres,rise,headRoom,n,v,refl,dist,seed,glow);
-    float footed=grounded?max(.05,soil+.11):.168;
-    if(grounded){
-      if(wp.y<footed){
-        // Cast concrete from the soil up to just above the floor.
-        vec3 slab=vec3(.33,.325,.31)*(.9+.2*noise(metres*vec2(1.7,2.9)+seed));
-        slab*=1.-.35*(1.-smoothstep(.0,.05,rise));
-        slab*=1.-.4*line(footed-wp.y,.012,dd.y);
-        glow=vec3(0.);
-        wall=slab;
-      }
-    }else if(wp.y<.21&&!office){
-      vec3 plinth=mix(wall,vec3(.236,.209,.179),.65);
-      vec2 block=vec2(wp.x*2.35,wp.y*6.5+.22);
-      block.x+=.5*mod(floor(block.y),2.);
-      float join=1.-smoothstep(.0,.038,min(fract(block.x),fract(block.y)));
-      plinth*=.76+.31*hash(block);
-      wall=mix(plinth*(1.-close*.49*join),wall,smoothstep(.156,.18,wp.y));
-    }
-    if(brick&&wp.y>(grounded?footed:.17)){
-      vec2 tile=vec2(wp.x*10.,vSurface.y*11.);
-      tile.x+=.5*mod(floor(tile.y),2.);
-      vec2 d=min(1.-fract(tile),fract(tile));
-      float grout=1.-smoothstep(.01,.079,min(d.x*2.4,d.y));
-      grout=mix(grout,.12,smoothstep(.003,.019,max(dd.x,dd.y)));
-      wall*=mix(1.,.82+.37*hash(tile)+.33*grout,close*(1.-smoothstep(.005,.04,max(dd.x,dd.y))));
-    }else if(wood&&wp.y>(grounded?footed:-99.)){
-      wall*=1.-.21*close*line(abs(fract(wp.x*12.)-.5),.05,dd.x*5.);
-    }else if(!newbuild&&(historic||civic||funz)){
-      if(ground||classic){
-        float band=fract(wp.y*(ground?7.:5.));
-        wall*=1.-(ground?.26:.09)*(1.-fade)*line(abs(band-.08),.043,dd.y*5.);
-      }
-      float course=abs(wp.y-1.024);
-      wall*=1.-.31*line(course,.033,dd.y);
-      wall=mix(wall,vec3(.86,.77,.60),line(abs(wp.y-1.068),.021,dd.y)*.71);
-      wall*=1.-.22*line(abs(headRoom-.145),.032,dd.y);
-      if(historic||civic){
-        float crown=line(abs(headRoom-.079),.044,dd.y);
-        float dental=mix(step(.51,fract(uv.x*6.)),.49,smoothstep(.02,.09,dd.x));
-        wall*=1.+crown*(.15+.22*dental);
-      }
-    }else if(style>=8.&&style<11.){
-      wall*=1.-.14*line(min(uv.y,1.-uv.y),.004,dd.y);
-      wall*=1.-.086*line(min(uv.x,1.-uv.x),.006,dd.x);
-    }
-    glow=vec3(0.);
-    if(style==.0||wp.y<0.||wp.y>=floorNo||vField.w<.91||headRoom<.05)return wall;
-    if(cell.x<0.||cell.x>=vField.w)return wall;
-    if(ground&&flags>1&&cell.x<23.&&
-       (flags&(2<<int(cell.x)))!=0)return wall;
-    float halfW=shop?.417:office?.441:works?.348:historic?.244:funz?.301:tower?.319:wood?.242:civic?.258:.284;
-    float sill=shop?.103:balcony?.13:works?.40:office?.205:.225;
-    float lintel=shop?.85:civic?.812:jugend?.824:historic?.777:office?.871:.766;
-    if(vType.w<-.5){halfW*=.80;sill+=.057;}
-    bool entry=ground&&!grounded&&abs(cell.x-floor(vField.w*.51))<.1;
-    if(entry){sill=.012;halfW=shop?.32:.284;}
-    float rhythm=0.;
-    bool plainPane=false;
-    if(vOffset>0){
-      vec4 bay=openingAt(vOffset+int(cell.x)*int(floorNo+.5)+int(cell.y));
-      if(bay.x==0.)return wall;
-      // A raised sill or a wall cut can leave room only for the glass.
-      plainPane=bay.w>.25&&bay.w<.4;
-      if(plainPane)shop=false;
-      if(bay.y>sill+.005||plainPane)balcony=false;
-      halfW=bay.x;sill=bay.y;lintel=bay.z;rhythm=bay.w;
-      // A door starts within a few centimetres of the soil. Windows do not.
-      if(grounded&&ground)entry=sill<soil+.1&&sill<.2;
-    }
-    // Water leaves the ends of each sill and streaks the render below.
-    if(high>0.&&!ground&&!balcony&&uv.y<sill){
-      float ends=line(abs(x-halfW-.012),.022+.02*noise(metres*vec2(7.,.9)),dd.x+.012);
-      float below=(sill-uv.y)*3.2;
-      float dirt=noise(vec2(metres.x*13.,metres.y*.35)+seed);
-      wall*=1.-(1.-fade)*(.26*ends+.13*step(x,halfW)*dirt)*exp(-below*2.1)*(tower?.5:1.);
-    }
-    bool arched=(civic||historic)&&(ground||jugend&&headRoom<1.01);
-    if(arched){
-      float a=clamp(x/halfW,.0,1.);
-      lintel-=.175*(1.-sqrt(max(0.,1.-a*a)));
-    }
-    vec2 edge=vec2(halfW-x,min(y-sill,lintel-y));
-    float inner=smoothstep(-dd.x,dd.x,edge.x)*smoothstep(-dd.y,dd.y,edge.y);
-    float rimW=historic?.051:rhythm>.8?.036:.021;
-    float outer=smoothstep(-dd.x,dd.x,edge.x+rimW)*smoothstep(-dd.y,dd.y,edge.y+rimW*.71);
-    float crown=max(.0,outer-inner);
-    // Keep stair bays aligned from floor to floor. All finishes stay on
-    // the admitted wall, including the return beside a recessed balcony.
-    float facade=mod(seed,7.);
-    bool landing=rhythm>.5&&rhythm<.8;
-    if(landing){
-      vec3 tile=facade<3.?vec3(.105,.181,.177):facade<5.?vec3(.257,.14,.091):vec3(.258,.279,.268);
-      float strip=line(x,halfW+.039,dd.x);
-      wall=mix(wall,tile*(.74+.4*y),strip*(1.-fade)*.79);
-      wall*=1.-.26*strip*line(abs(y-lintel-.028),.02,dd.y);
-    }else if(!ground&&office&&!plainPane){
-      float backing=line(x,halfW+.018,dd.x);
-      vec3 metal=facade<3.?vec3(.095,.145,.16):vec3(.226,.217,.207);
-      wall=mix(wall,metal,backing*(1.-fade)*.79);
-      wall*=1.+.26*line(abs(y-sill+.021),.012,dd.y)*backing;
-    }else if(balcony){
-      float recess=line(x,.425,dd.x)*line(abs(y-.494),.448,dd.y);
-      float returnSide=smoothstep(.29,.419,x);
-      wall*=1.-recess*(.31+.25*returnSide+.18*y)*(1.-fade);
-    }
-    // Moulded lintels and sill caps. Relief is dark on the underside.
-    vec3 trim=brick?vec3(.555,.465,.37):mix(vec3(.94,.895,.807),wall,.37);
-    if(classic||jugend||civic||wood){
-      float cap=line(abs(y-sill+.038),.015,dd.y)*line(x,halfW+.071,dd.x);
-      float shadow=line(abs(y-sill+.065),.016,dd.y)*line(x,halfW+.058,dd.x);
-      wall=mix(wall,trim*.91,max(cap,crown*.88));
-      wall*=1.-.29*shadow;
-      if(classic&&!ground){
-        float over=lintel+.071-(x*.132);
-        if(facade<3.)over=lintel+.054;
-        if(facade>=5.)over-=x*x*.41;
-        float capWidth=line(x,halfW+.054,dd.x);
-        wall=mix(wall,trim,line(abs(y-over),.024,dd.y)*capWidth);
-        wall*=1.-.19*capWidth*line(abs(y-over+.028),.012,dd.y);
-      }
-      if(arched&&headRoom>.4){
-        float key=line(x,.039+.048*max(y-lintel,0.),dd.x)*line(abs(y-lintel-.042),.044,dd.y);
-        wall=mix(wall,trim*1.17,key*(1.-fade)*.75);
-      }
-    }else wall*=1.-.29*crown;
-    vec2 ang=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)/max(.21,dot(v,n));
-    vec2 inset=vec2(uv.x,y)-ang*vec2(.034,.025);
-    vec2 reveal=vec2(halfW-abs(inset.x-.5),min(inset.y-sill,lintel-inset.y));
-    float pane=smoothstep(-dd.x,dd.x,reveal.x-.016)*smoothstep(-dd.y,dd.y,reveal.y-.015);
-    float room=hash(cell+seed+27.);
-    float tint=hash(cell+seed+53.);
-    vec2 inside=inset-ang*.094;
-    vec3 interior=mix(vec3(.035,.045,.054),vec3(.166,.128,.09),tint*.84);
-    if(close>.01){
-      // Single-ray box-room parallax behind glass for authentic architectural depth.
-      float roomD=.42+.34*room;
-      vec2 back=inset-ang*(.11+roomD*.38);
-      float ceiling=smoothstep(lintel-.06,lintel+.02,back.y);
-      float floorBand=1.-smoothstep(sill-.02,sill+.08,back.y);
-      float shelf=smoothstep(.25,.75,sin(back.x*22.+seed*3.1))*smoothstep(.3,.7,back.y);
-      vec3 backWall=mix(interior*.78,interior*1.28,shelf*.45);
-      backWall=mix(backWall,vec3(.58,.54,.47),ceiling*.55);
-      backWall=mix(backWall,vec3(.11,.09,.08),floorBand*.55);
-      interior=mix(interior,backWall,close*.85);
-    }
-    // Homes and offices draw curtains and blinds. Shops show their goods.
-    float curtain=shop?0.:(1.-smoothstep(.07,.14,abs(abs(inside.x-.5)-halfW+.03)))*step(.32,room);
-    interior=mix(interior,vec3(.41,.37,.31),curtain*.74);
-    float blind=shop?0.:step(.72,room)*smoothstep(.3+glassID*.44,.33+glassID*.44,y);
-    interior=mix(interior,vec3(.63,.59,.488),blind*.85);
-    float skyRise=.1+.14*hash(vec2(floor(atan(refl.x,refl.z)*24.),seed));
-    float skyFade=smoothstep(skyRise-.019,skyRise+.019,refl.y);
-    vec3 reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),skyFade);
-    float specAA=1.-smoothstep(.05,.36,dd.x+dd.y);
-    float specExp=mix(18.,56.,specAA);
-    #ifdef STREET_MIRROR
-      // Old panes sit a little out of true, so each shows its own slice.
-      vec3 lean=(vec3(hash(cell+seed+71.),hash(cell+seed+83.),hash(cell+seed+97.))-.5)*.03;
-      if(inner*pane*(1.-fade)>.01)reflected=streetSeen(vSurface+n*.2,normalize(refl+lean));
-    #endif
-    reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),specExp)*sunBright*mix(.38,.92,specAA);
-    reflected+=sunlight*pow(max(0.,dot(refl,sunDir)),150.)*sunBright*.95*specAA;
-    float fres=.25+.63*pow(1.-max(.0,dot(n,v)),3.);
-    vec3 glass=interior*.40+vec3(.007,.027,.039);
-    if(shop)glass=mix(glass,vec3(.051,.077,.081),.58);
-    float lamp=shop?1.:step(office?.65:.54,glassID);
-    vec3 warmth=mix(vec3(1.,.43,.13),vec3(1.,.78,.41),tint);
-    // Three neighbouring bays belong to the same shop.
-    float lit=lamp*(shop?(.24*step(.12,glassID)+night)*trading(vec2(floor(cell.x/3.)+seed,91.)):night)*(1.-curtain*.44)*(.42+.37*room);
-    ${windowLight}
-    if(entry){
-      float timber=(1.-smoothstep(.30,.31,y));
-      glass=mix(glass,vec3(.129,.058,.027),timber*.86);
-      lit*=1.-timber;
-    }
-    float rail=historic||wood?.013:office?.009:.011;
-    float vertical=line(abs(inset.x-.5),rail,dd.x);
-    if(!shop&&!office&&!historic&&glassID>.33)vertical=line(abs(inset.x-.372),.013,dd.x);
-    float transom=line(abs(inset.y-(shop?.727:.61)),.011,dd.y);
-    if(newbuild&&!shop||works)transom*=.24;
-    if(office||works)vertical=max(vertical,line(abs(abs(inset.x-.5)-.238),.009,dd.x));
-    bool postwar=rhythm>.1&&rhythm<.25;
-    if(postwar){
-      // A narrow opening light beside the fixed picture window.
-      vertical=line(abs(inset.x-.5-halfW*.49),.017,dd.x);
-      transom*=smoothstep(.15,.19,inset.x-.5);
-    }else if(rhythm>.8){
-      // A paired casement with a masonry pier and a common recessed head.
-      float pier=line(x,.041,dd.x);
-      // The pier stops at the frame instead of running up the whole storey.
-      wall=mix(wall,trim,pier*.26*outer);
-      inner*=1.-pier;
-      vertical=line(abs(abs(inset.x-.5)-.194),.011,dd.x);
-    }else if(rhythm>.5){
-      vertical=line(abs(inset.x-.5),.016,dd.x);
-      transom=line(abs(inset.y-.52),.019,dd.y);
-    }
-    float muntins=clamp(max(vertical,transom),.0,1.)*(1.-fade);
-    float aperture=inner*pane*(1.-muntins);
-    vec3 frame=wood||classic?vec3(.62,.54,.42):(funz||style==8.?vec3(.54,.51,.46):vec3(.064,.062,.06));
-    vec3 setIn=mix(wall*.36,frame,pane);
-    vec3 result=mix(wall,setIn,inner);
-    result=mix(result,glass,aperture);
-    glow=(reflected*fres*(.67+.26*fullRow)+warmth*lit)*aperture;
-    float streetBounce=1.-smoothstep(.0,2.2,wp.y);
-    glow+=(sunlight*sunBright*.032+vec3(1.,.68,.36)*night*.028)*streetBounce*(1.-aperture)*wall;
-    if(rain>.01){
-      float dampFres=.03+.18*pow(1.-max(0.,dot(n,v)),4.);
-      glow+=mix(skyMid,skyTop,.3)*dampFres*rain*(1.-aperture)*(1.-snow)*.42;
-    }
-    // A passing tram sees fascia, painted metal mullions and recessed shop glass.
-    if(shop){
-      float sign=line(abs(y-.919),.044,dd.y)*line(x,.487,dd.x);
-      vec3 enamel=mod(seed,3.)<1.?vec3(.045,.148,.135):mod(seed,3.)<2.?vec3(.24,.062,.031):vec3(.034,.062,.088);
-      result=mix(result,enamel,sign);
-    }
-    if(balcony){
-      float width=line(x,.434,dd.x);
-      float rail=line(abs(y-.412),.015,dd.y)*width;
-      float ledge=line(abs(y-.086),.023,dd.y)*width;
-      float lower=line(x,.423,dd.x)*line(abs(y-.25),.15,dd.y);
-      float posts=line(abs(fract(uv.x*13.)-.5),.11,dd.x*10.);
-      float grille=posts*(1.-smoothstep(.012,.066,dd.x));
-      vec3 screen=vec3(.168,.187,.178);
-      if(postwar){
-        vec3 enamel=facade<3.?vec3(.052,.185,.185):facade<5.?vec3(.32,.107,.061):vec3(.19,.254,.318);
-        screen=enamel*(.79+.61*y+.15*grille);
-        grille=1.;
-      }else if(newbuild&&facade<5.){
-        grille=.58+.39*line(abs(x-.205),.009,dd.x);
-        screen=mix(vec3(.103,.166,.154),reflected,.42);
-      }else if(facade>=5.){
-        grille=.97;
-        screen=mix(trim,wall,.4)*(.72+.62*y);
-      }
-      grille=max(max(ledge,rail),grille*lower);
-      result=mix(result,mix(screen,trim,max(rail,ledge)),grille);
-      glow*=1.-grille;
-    }
-    return mix(result,wall*.79,fade*.75);
-  }
-`
-
-const finish=`
-  #include <color_fragment>
-  vec3 glowWindow=vec3(0.);
-  if(vType.x>=0.){
-    vec3 walls=windows(diffuseColor.rgb,glowWindow);
-    diffuseColor.rgb=walls;
-  }else if(vType.x< -2.5){
-    // Matt plaster. A ceiling sees the ground and never mirrors the sky.
-    diffuseColor.rgb*=mix(.93,1.04,noise(vSurface.xz*.8));
-  }else{
-    vec2 uvRoof=vSurface.xz;
-    float fade=1.-smoothstep(75.,255.,length(cameraPosition-vSurface));
-    float pitch=max(fwidth(vField.x),.005);
-    float seam=abs(fract(vField.x)-.5);
-    float rib=line(seam,.028,pitch*.55)*(1.-smoothstep(.08,.56,pitch));
-    float wear=noise(uvRoof*.62+vSurface.y*.11);
-    diffuseColor.rgb*=mix(.90,1.08,wear)*(1.-.24*rib*fade*vField.w);
-    if(vType.x< -1.5){
-      // Small elevated casings have a folded cap and a shadow at the foot.
-      float base=smoothstep(.0,.32,vField.y);
-      float cap=1.-smoothstep(.08,.16,vField.z);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.183,.19,.19),.38)
-                       *(.67+.33*base+.18*cap);
-    }
-    float cover=smoothstep(.47,.78,vRealNormal.y)*snow;
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.744,.81,.865),cover*.91);
-    if(cover<.85){
-      vec3 rn=normalize(vRealNormal);
-      vec3 rv=normalize(cameraPosition-vSurface);
-      vec3 rh=normalize(rv+sunDir);
-      float rfres=.06+.94*pow(1.-max(dot(rn,rv),0.),4.5);
-      float rspec=pow(max(dot(rn,rh),0.),42.)*sunBright*max(dot(rn,sunDir),0.);
-      float metalMask=(1.-cover*.92)*(1.-.35*rib*fade);
-      glowWindow+=(sunlight*rspec*.55+mix(skyMid,skyTop,.35)*rfres*(.20+.18*(1.-night)))*metalMask;
-    }
-  }
-  totalEmissiveRadiance+=glowWindow;
-`
-
-function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.userData.panes=true
-  mat.customProgramCacheKey=()=> 'helsinki-facade-12'
-  mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
-    shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vSurface=position;
-      vRealNormal=normal;
-      vField=fieldInfo;
-      vType=houseInfo;
-      vOffset=int(abs(houseInfo.w))/4;
-      vType.w=sign(houseInfo.w)*mod(abs(houseInfo.w),4.);
-    `)
-    shader.fragmentShader=surroundingsShader+alignSashes(head)+shader.fragmentShader.replace('#include <color_fragment>',finish)
-    if(weather.u&&'lampMap' in weather.u)shader.fragmentShader=lampShader+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamplight(vSurface,normalize(vRealNormal));`)
-  }
-  return mat
 }
 
 // An underside above the datum can be a through passage or a split floor.
@@ -1086,6 +595,29 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
   return {walls,storey,levels}
 }
 
+/** The light of each shop on the pavement in front. A shop has three bays, as the
+ * shader draws them, and shuts at the hour that `chance` gives it there. */
+function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:ReturnType<typeof layout>,atlas:readonly number[],chance:(x:number,y:number)=>number,out:ShopLight[]){
+  if(![5,6,7,9,11].includes(typ))return
+  const seed=b.seed%251
+  for(const p of new Set(faces.map(f=>f.plane))){
+    if(!p||p.finish!==0||p.spans<2||!p.offset||Math.abs(p.ny)>.05)continue
+    const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx,pitch=(p.hi-p.lo)/p.spans
+    for(let shop=0;shop*3<p.spans;shop++){
+      let panes=0,middle=0
+      for(let i=shop*3;i<Math.min(p.spans,shop*3+3);i++){
+        const cell=(p.offset+i*levels)*4
+        if(!atlas[cell]||atlas[cell+3]===85)continue
+        panes++
+        middle+=p.lo+(i+.5)*pitch
+      }
+      if(!panes)continue
+      const y=b.base+storey*.76,u=middle/panes,d=p.distance*.01-y*p.ny
+      out.push([window(cx+(u*p.nz-d*p.dz)/det,y,cz+(d*p.dx-u*p.nx)/det,p.nx/run,p.nz/run,panes*pitch,chance(shop+seed,93)),chance(shop+seed,91)])
+    }
+  }
+}
+
 const ceilingPaint=new T.Color(0xc9c4b8)
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
@@ -1183,8 +715,62 @@ function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Buil
   })
 }
 
+/** How high the houses of a tile stand, in 48 by 48 squares of 4 m. */
+function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,north:number){
+  const heights=new Float32Array(48*48).fill(-99),row=[0,0,0],col=[0,0,0]
+  for(let i=0;i<count;i+=3){
+    if(Math.abs(norm[i*3+1])<.3)continue
+    let top=-Infinity
+    for(let k=0;k<3;k++){
+      const o=(i+k)*3
+      col[k]=(pos[o]-west)/4-.5
+      row[k]=(pos[o+2]-north)/4-.5
+      top=Math.max(top,pos[o+1])
+    }
+    const [ax,bx,cx]=col,[az,bz,cz]=row,area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)
+    if(!area)continue
+    for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)));z<=Math.min(47,Math.max(az,bz,cz));z++)
+      for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)));x<=Math.min(47,Math.max(ax,bx,cx));x++){
+        const u=((x-ax)*(cz-az)-(cx-ax)*(z-az))/area,v=((bx-ax)*(z-az)-(x-ax)*(bz-az))/area
+        if(u>=0&&v>=0&&u+v<=1)heights[z*48+x]=Math.max(heights[z*48+x],top)
+      }
+  }
+  return heights
+}
+
+/** The colours of the walls of a tile, in the squares of `skyline`, as square roots. The last of four is 0 without a wall. */
+function wallColours(pos:Float32Array,norm:Float32Array,rgb:Float32Array,count:number,west:number,north:number){
+  const sums=new Float32Array(48*48*4),out=new Uint8Array(48*48*4)
+  for(let i=0;i<count;i+=3){
+    const o=i*3
+    if(Math.abs(norm[o+1])>.3)continue
+    // Walk along the wall from its western or northern end to the other.
+    const xs=[pos[o],pos[o+3],pos[o+6]],zs=[pos[o+2],pos[o+5],pos[o+8]],lie=Math.max(...xs)-Math.min(...xs)>Math.max(...zs)-Math.min(...zs)?xs:zs
+    const a=lie.indexOf(Math.min(...lie)),b=lie.indexOf(Math.max(...lie)),long=Math.hypot(xs[b]-xs[a],zs[b]-zs[a]),steps=Math.ceil(long/3)
+    const tall=Math.max(pos[o+1],pos[o+4],pos[o+7])-Math.min(pos[o+1],pos[o+4],pos[o+7]),share=tall*long/Math.max(steps,1)
+    for(let k=0;k<steps;k++){
+      const t=(k+.5)/steps,x=Math.floor((xs[a]+(xs[b]-xs[a])*t-west)/4),z=Math.floor((zs[a]+(zs[b]-zs[a])*t-north)/4)
+      if(x<0||z<0||x>47||z>47)continue
+      const to=(z*48+x)*4
+      for(let c=0;c<3;c++)sums[to+c]+=rgb[o+c]*share
+      sums[to+3]+=share
+    }
+  }
+  for(let i=0;i<sums.length;i+=4)if(sums[i+3]>0){
+    for(let c=0;c<3;c++)out[i+c]=Math.round(Math.sqrt(Math.min(sums[i+c]/sums[i+3],1))*255)
+    out[i+3]=255
+  }
+  return out
+}
+
+// Reads the same grains as the hash of the facade shader.
+const chanceOf=(grains:T.Texture|undefined)=>{
+  const data=(grains?.image as {data?:ArrayLike<number>}|undefined)?.data
+  return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
+}
+
 export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
-  const plaster=material(weather)
+  const {u}=weather,material:(map?:T.Texture)=>FacadeMaterial=u?createFacade(u,u.grains.value):()=>new FacadeMaterial(),plaster=material()
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
@@ -1198,19 +784,27 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const atlas=[0,0,0,0]
     recent.clear()
     let i=0
-    for(const {b,roof,plant} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+    const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[]
+    for(const {b,roof,plant} of dressed){
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+      const known=recent.get(b)
+      if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
+    }
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
     const map=openingMap(g,atlas)
-    const surface=material(weather,map)
-    surface.onBeforeRender=()=>{surface.depthFunc=plaster.depthFunc}
+    const surface=material(map)
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
     const mesh=new T.Mesh(g,surface)
     // Draw the shell before its trim regardless of tile material creation order.
     mesh.renderOrder=-1
     mesh.castShadow=mesh.receiveShadow=true
     mesh.name='talot '+tile.key
+    mesh.userData.shops=shops
+    mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
+    mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
+    mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

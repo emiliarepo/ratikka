@@ -2,14 +2,14 @@ import {frustumOf} from '../../render/depth.js'
 import {Frustum,Matrix4,Vector3,type Camera} from 'three'
 import type {StreetPerson} from '../../life/people/index.js'
 import {xyz,type Point} from '../../render/mesh.js'
-import {doorCentres} from '../../vehicles/commuter/interior.js'
+import {trains,trainStock} from '../../vehicles/train-type.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import {signedBerths,type Berth} from './berths.js'
 
 interface Hit {y:number,blocked?:boolean,kind?:string}
 interface Train {key:string,s:number,speed:number,doors?:number}
 interface Frame {
-  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>
+  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'coordinateSystem'|'reversedDepth'>
   trains:readonly Train[],people:(StreetPerson&{d:number})[],share:number
   /** Long-distance trains at any platform, with the places of their doors. */
   far?:readonly AtPlatform[]
@@ -45,7 +45,9 @@ export function demand(clock:number){
 }
 
 /** People who wait for commuter trains, step in through the open doors and are replaced out of sight. */
-export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit){
+export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit,
+    /** The door for prams and wheelchairs, in metres along the track. The crowd leaves it free. */
+    wheels:(berth:Berth)=>number=()=>NaN){
   const platforms=signedBerths(paths).map((berth,i):Platform=>
     ({berth,centre:xyz(berth.at(0)),seed:52000000+i*1000,crowd:[],guests:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
   let last=NaN
@@ -70,9 +72,12 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
   /** A free place to wait, with a clear way to a door. */
   function waiter(p:Platform,n:number,id:number):Waiter|undefined{
     // People gather beside the doors. A few stand well back.
+    const {doorCentres}=trains[trainStock(p.berth.line)]
     const door=Math.floor(random(n)*doorCentres.length),back=random(n+1)>.7
     const s=doorCentres[door]+(random(n+2)<.5?-1:1)*(1+random(n+3)*(back?3.4:1.9))
     const r=p.edge+(back?2.4+1.7*random(n+4):1.05+1.3*random(n+4))
+    const free=wheels(p.berth)
+    if(Math.abs(doorCentres[door]-free)<4.5||Math.abs(s-free)<3.7&&r<p.edge+2.4)return
     const home=room(p,r,s)
     if(!home||[...p.crowd,...p.guests].some(o=>Math.hypot(o.home[0]-home[0],o.home[2]-home[2])<.62))return
     // Keep the way to the door clear of columns and benches.

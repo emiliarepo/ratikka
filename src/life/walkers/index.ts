@@ -8,7 +8,7 @@ interface Pose extends Point {yaw:number}
 interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
 interface Car extends Pose {kind:string;speed?:number}
 export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
-  {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;trip?:{cars?:string;length?:number}}}
+  {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;number?:number;trip?:{cars?:string;length?:number}}}
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
 interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
@@ -24,6 +24,7 @@ interface Frame {
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
+import {isTrain} from '../../vehicles/train-type.js'
 import {isWork,type Stock,type SceneryStock} from '../../vehicles/stock.js'
 import {workSections,workSpecs} from '../../vehicles/workcars/spec.js'
 import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
@@ -235,6 +236,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const uid=t.uid??t.key
       for(let i=0;i<parts.length;i++)bodies.push(body(parts[i],(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.55,1.66))
       // Fleet only animates leaves on the player and close walk-mode cars.
+      // Commuter trains have people of their own, in train-wheels.ts and stations/rail/waiting.ts.
+      if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
     function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}

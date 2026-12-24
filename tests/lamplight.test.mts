@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ShapeUtils,Vector2} from 'three'
+import {buildingKit} from '../web/town/buildings/index.js'
+import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
+import {closedShops} from '../web/render/weather.js'
+import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
+
+// The first part of the picture holds two lamps in each number, 1023 for none.
+const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
+const square=(x:number,z:number)=>((Math.floor(z/8)+24)*48+Math.floor(x/8)+24)*2
+const direction=(angle:number)=>48*48*2+Math.floor(((angle+2*Math.PI)%(2*Math.PI))/(2*Math.PI)*256)
+const eye={x:0,y:2,z:0}
+
+test('a lamp is listed in every square that it reaches and in no other',()=>{
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.add(20,8,4,15,120,1,1,1,0)
+  assert.equal(lamps.end(),true)
+  assert.deepEqual(listed(lamps,square(20,4)),[0])
+  assert.deepEqual(listed(lamps,square(33,4)),[0])
+  assert.deepEqual(listed(lamps,square(44,4)),[])
+  assert.deepEqual(listed(lamps,square(33,17)),[],'the corner of its reach')
+  lamps.begin(eye)
+  assert.equal(lamps.end(),false,'dark by day')
+  assert.equal(lamps.lit.value,false)
+})
+
+test('a beam lights the road ahead and not behind',()=>{
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.add(0,1,0,45,400,1,1,1,0,0)
+  lamps.end()
+  assert.deepEqual(listed(lamps,square(1,40)),[0])
+  assert.deepEqual(listed(lamps,square(1,-20)),[])
+})
+
+test('wet ground mirrors the nearest lamps in line with the eye',()=>{
+  const lamps=new Lamplight()
+  lamps.wet.value=1
+  lamps.begin(eye)
+  for(let i=0;i<10;i++)lamps.add(0,8,100-i*8,15,120,1,1,1,1)
+  lamps.add(0,8,-20,15,120,1,1,1,0)
+  // A headlight that faces the other way has nothing to mirror.
+  lamps.add(-20,1,0,45,400,1,1,1,1,-Math.PI/2)
+  lamps.add(20,1,0,45,400,1,1,1,1,-Math.PI/2)
+  lamps.end()
+  assert.deepEqual(listed(lamps,direction(0)),[9,8,7,6,5,4,3,2])
+  assert.deepEqual(listed(lamps,direction(Math.PI)),[],'hidden behind a house')
+  assert.deepEqual(listed(lamps,direction(-Math.PI/2)),[])
+  assert.deepEqual(listed(lamps,direction(Math.PI/2)),[12])
+  lamps.wet.value=0
+  lamps.begin(eye)
+  lamps.add(0,8,20,15,120,1,1,1,1)
+  lamps.end()
+  assert.deepEqual(listed(lamps,direction(0)),[],'dry ground')
+})
+
+test('houses report how high they stand and what colour their walls are',()=>{
+  const ring:[number,number][]=[[-600,-400],[600,-400],[600,400],[-600,400]],tri:number[]=[]
+  for(const face of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]))for(const v of face)tri.push(ring[v][0],781,ring[v][1])
+  ring.forEach(([x,z],i)=>{
+    const [a,c]=ring[(i+1)%4]
+    tri.push(x,0,z,x,781,z,a,781,c,x,0,z,a,781,c,a,0,c)
+  })
+  const house={id:'one',kind:'timber',seed:3,floors:2,base:0,top:7.81,tri:new Int16Array(tri)}
+  const mesh=buildingKit({}).build({x:-96,z:-96,buildings:[house]},new Set())
+  const roofs=mesh?.userData.skyline as Float32Array
+  const at=(x:number,z:number)=>roofs[Math.floor((z+96)/4)*48+Math.floor((x+96)/4)]
+  assert.ok(Math.abs(at(1,1)-7.81)<.01)
+  assert.ok(at(10,1)<0)
+  assert.ok(at(1,9)<0)
+  // Light that bounces off a wall takes its colour, which is kept as square roots.
+  const walls=mesh?.userData.walls as Uint8Array,paint=mesh?.geometry.getAttribute('color')
+  const wall=(x:number,z:number)=>[...walls.subarray((Math.floor((z+96)/4)*48+Math.floor((x+96)/4))*4).subarray(0,4)]
+  const [r,g,b,known]=wall(1,4)
+  assert.equal(known,255)
+  const normal=mesh?.geometry.getAttribute('normal'),side=Array.from({length:normal?.count??0},(_,i)=>i).find(i=>Math.abs(normal?.getY(i)??1)<.3)??0
+  for(const [seen,own] of [[r,paint?.getX(side)],[g,paint?.getY(side)],[b,paint?.getZ(side)]])assert.ok(Math.abs((seen!/255)**2-own!)<.02)
+  assert.equal(wall(1,20)[3],0)
+})
+
+test('a full square keeps its brightest lamps, and a window lights nothing behind it',()=>{
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  for(let i=0;i<16;i++)lamps.add(4,3,4,15,5,1,1,1,0)
+  lamps.add(4,8,4,15,120,1,1,1,0)
+  lamps.add(4,3,4,15,1,1,1,1,0)
+  lamps.end()
+  const ids=listed(lamps,square(4,4))
+  assert.ok(ids.includes(16),'the street lamp has taken the place of a weak one')
+  assert.ok(!ids.includes(17))
+  lamps.begin(eye)
+  lamps.add(4,3,4,15,60,1,1,1,0,WINDOW)
+  lamps.end()
+  assert.deepEqual(listed(lamps,square(4,12)),[0])
+  assert.deepEqual(listed(lamps,square(4,-4)),[])
+})
+
+test('a shop with a name lights the pavement in front, and a café stays open later',()=>{
+  const cafe={x:4,y:10,width:4,kind:'cafe',name:'Kahvila',id:'n23'},row:StreetRow={wall:[0,0,10,0],shops:[cafe],doors:[]}
+  const [[x,y,z,,,,,,ahead],shuts]=frontLights(row,cafe)[0]
+  assert.deepEqual([x,y],[4,11.5])
+  assert.ok(z>0&&z<1,'in front of the wall')
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.add(x,y,z,8,120,1,1,1,0,ahead)
+  lamps.end()
+  assert.deepEqual(listed(lamps,square(4,5)),[0])
+  assert.deepEqual(listed(lamps,square(4,-9)),[])
+  assert.equal(ahead,WINDOW,'it shines out of the house and not into it')
+  assert.equal(frontLights(row,{...cafe,width:8}).length,2,'a long front has more lamps')
+  assert.ok(shuts>closedShops(23))
+  assert.ok(frontLights(row,{...cafe,kind:'music'})[0][1]<closedShops(23))
+})

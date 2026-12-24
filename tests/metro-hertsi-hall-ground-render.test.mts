@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Vector2,type Intersection} from 'three'
+import {Mesh,type Material,PerspectiveCamera,Raycaster,Vector2,type Intersection} from 'three'
 import {Ground,hydrate,localSurface,SIZE} from '../web/town/ground/spatial.js'
 import {geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {easternAccessScene} from '../web/stations/metro/admission/scene.js'
@@ -13,6 +13,7 @@ import {hertsiArtworkVisible,hertsiCHallGroundPrism as cPrism,hertsiHallGroundPr
   hertsiHallTerrainHidden as hidden} from '../web/stations/metro/hertsi/hall-ground-render.js'
 import {HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/stations/metro/hertsi/survey.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
+import {calm} from './calm-sky.mjs'
 
 const sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex')
 const bytes=(a:NodeJS.ArrayBufferView)=>sha(Buffer.from(a.buffer,a.byteOffset,a.byteLength))
@@ -21,12 +22,7 @@ const Aeye={x:4725.938118076294,z:-2783.159885475313}
 const farEye={x:4690+275,z:-2760}
 const cell=[24*SIZE,-15*SIZE,SIZE] as const
 
-function program(mat:MeshLambertMaterial){
-  const s={uniforms:{},vertexShader:'#include <begin_vertex>',
-    fragmentShader:'#include <color_fragment>\n#include <opaque_fragment>'}
-  mat.onBeforeCompile(s as Parameters<MeshLambertMaterial['onBeforeCompile']>[0],undefined as never)
-  return s.fragmentShader
-}
+const program=(mat:Material)=>String(mat.userData.cuts)
 
 test('upper A/B terrain cut follows the authored interior and the actual room cull, never public pavements or the C thresholds',()=>{
   const AB=HERTSI_HALLS.AB
@@ -111,7 +107,7 @@ test('C1/C2 pavilion clips only the terrain burying its original tile and upper 
     tested++
   }
   assert(tested>18500&&coveredGrass>16500&&coveredStairs>4300)
-  const unchanged=terrainKit(meta,horizon,{u:{}}),trimmed=terrainKit(meta,horizon,{u:{}},undefined,'',fragment)
+  const unchanged=terrainKit(meta,horizon,calm()),trimmed=terrainKit(meta,horizon,calm(),undefined,'',fragment)
   const atlas=withStationCanvas(()=>easternAccessScene('high',undefined,true,true))
   try{
     const art=atlas.hertsiArtwork

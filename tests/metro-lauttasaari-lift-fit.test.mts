@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {seaFragmentWithCut} from '../web/render/weather.js'
 import {gyldenUpper,otavantieMain,otavantieThreshold} from '../web/stations/metro/lauttasaari/street.js'
 import {createOtavantieIncline,otavantieIncline as incline,otavantieInclineDryAt,otavantieInclineSeaCut} from '../web/stations/metro/lauttasaari/incline-b.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
@@ -115,16 +114,4 @@ test('The moving Otavantie cabin clears the shaft floor and sea in both directio
     until(4.69,-1);for(let i=0;i<90;i++)advance()
     assert.equal(hasPanel(-1,0),false);assert.equal(hasPanel(1,0),true)
   }finally{dispose()}
-})
-
-
-test('B mask references the actual interpolated world position in the assembled sea fragment',()=>{
-  const mask=otavantieInclineSeaCut(),glsl=seaFragmentWithCut(mask)
-  assert.ok(glsl.includes(mask))
-  assert.match(glsl,/varying vec3 vSurface, vSun;/)
-  assert.match(mask,/vSurface\.xz/)
-  assert.match(mask,/vSurface\.y>bLevel/)
-  assert.doesNotMatch(glsl,/\bworldPos\b/)
-  assert.ok(glsl.indexOf('varying vec3 vSurface, vSun;')<glsl.indexOf(mask))
-  assert.ok(glsl.indexOf(mask)<glsl.indexOf('vec3 v=cameraPosition-vSurface;'))
 })

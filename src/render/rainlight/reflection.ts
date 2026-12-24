@@ -1,5 +1,5 @@
-import {Vector3,type WebGLRenderer,type WebGLRenderTarget,type Scene,type PerspectiveCamera} from 'three'
-
+import {Vector3,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
+import type {Display} from '../gpu/display.js'
 import {copyEye} from '../depth.js'
 
 const direction=new Vector3()
@@ -16,7 +16,7 @@ export function reflectFloor(camera:PerspectiveCamera,eye:PerspectiveCamera,floo
   eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
 }
 
-export function drawReflection(display:WebGLRenderer,pass:Scene,eye:PerspectiveCamera,target:WebGLRenderTarget){
+export function drawReflection(display:Pick<Display,'shadowMap'|'getRenderTarget'|'getActiveCubeFace'|'getActiveMipmapLevel'|'setRenderTarget'|'render'>,pass:Scene,eye:PerspectiveCamera,target:RenderTarget){
   const previous=display.getRenderTarget(),face=display.getActiveCubeFace(),mip=display.getActiveMipmapLevel()
   const shadow=display.shadowMap,auto=shadow.autoUpdate,needs=shadow.needsUpdate
   try{

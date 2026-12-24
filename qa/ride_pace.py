@@ -84,15 +84,11 @@ def main():
         until('a new choice restores the picture', 'd.width>full.width*.95&&d.shadow===1&&d.mirror===1', 3)
         until('and slows down again', 'd.mirror===0', 20)
 
-        page.evaluate("""()=>{const e=ratikka.stage.gl.getExtension('WEBGL_lose_context')
-          e.loseContext();setTimeout(()=>e.restoreContext(),500)}""")
-        page.wait_for_function('ratikka.interrupted')
-        page.wait_for_function('!ratikka.interrupted')
-        # Relief after a lost context has its own, lower settings.
-        page.wait_for_timeout(1000)
-        # The first frame may still free a shadow map of the lost context.
-        page.evaluate('ratikka.stage.gl.getError();full=drawn()')
-        until('relief still reaches a restored context', 'd.width<full.width*.8', 25)
+        # A lost graphics device does not come back. The page starts again by itself and goes on.
+        with page.expect_navigation(wait_until='commit'):
+            page.evaluate("setTimeout(()=>ratikka.stage.display.onDeviceLost({api:'check',message:'lost on purpose'}))")
+        page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
+        page.wait_for_function("ratikka.playing&&!ratikka.loading&&ratikka.game.mode==='drive'")
 
         saved = page.evaluate("JSON.parse(localStorage['ratikka.v1.preferences'])")
         assert saved['shadows'] and saved['reflections'] and saved['quality'] == 1, saved

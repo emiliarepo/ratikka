@@ -180,6 +180,8 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
     next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number,swedish:boolean)=>void,alternate=false,rods?:Rods){
   let lastTime=NaN,lastText=''
   group.visible=false
+  // There is nothing to upload before the first drawing.
+  map.version=0
   return {group,rods,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
     if(!group.visible)return

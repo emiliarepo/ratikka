@@ -12,7 +12,7 @@ import { combineLeaves, wall, dark, steel, lining, seal } from './panels.js';
 import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
-import { jointHalf } from './interior.js';
+import { foldedUp, jointHalf } from './interior.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
@@ -126,7 +126,7 @@ export function sides(
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
     b.box(dark, 0, 0.736, t * 4.405, 1.602, 0.318, 0.793);
-    if (!low) b.box(lining, 0, 0.876, t * 4.405, 1.593, 0.067, 0.799);
+    if (!low) b.box(lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
     b.box(dark, -0.331, 0.679, t * 1.03, 1.33, 0.282, 4.383);
   }
   for (const t of [-1, 1]) {
@@ -184,7 +184,7 @@ export function createValmet({
     const [a, c] = sides(b, section, i, materials, low, leaves);
     if (!low) moves.push(combineLeaves(section, materials, leaves));
     if (i !== 1) end(b, i === 0, low);
-    if (!low) saloon(b, i, a, c, seats);
+    if (!low) saloon(b, i, a, c, seats, foldedUp(number));
     return { section, body: b };
   }
   const { section: a, body } = buildSection(0);

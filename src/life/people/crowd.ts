@@ -6,6 +6,7 @@ import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike} from './body/pose.js'
 import {aids} from './aid.js'
+import type {Shape} from '../../render/gpu/lit.js'
 import {bicycles} from './bike.js'
 import {smallCrowd} from './budget.js'
 import {suitOf} from './body/suit.js'
@@ -41,8 +42,8 @@ const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
  * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
-export function createPeople(group:Group,part:Part,glide?:Glide){
-  const skins=new Skins(group),bodies=new Map<number,Body>(),spare:number[]=[]
+export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
+  const skins=new Skins(group,light),bodies=new Map<number,Body>(),spare:number[]=[]
   let night=0,round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false,fresh=true
   let helps:ReturnType<typeof aids>|undefined
   let bike:ReturnType<typeof bicycles>|undefined

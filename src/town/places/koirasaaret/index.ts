@@ -1,6 +1,11 @@
 // Optional cell detail for the reclamation site at Koirasaaret.
+import * as T from 'three'
+import {Fn,abs,attribute,float,floor,fwidth,length,mix,normalGeometry,positionGeometry,smoothstep,varying,vec3} from 'three/tsl'
+import {grain3} from '../../../render/gpu/grain.js'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import {finite,list,record} from '../../../core/rc.js'
-import {Batch,linePose,paint,xyz} from '../../../render/mesh.js'
+import {Batch,linePose,xyz} from '../../../render/mesh.js'
 import type {LinePose,Point} from '../../../render/mesh.js'
 
 type Kind = 'rock'|'rail'|'mesh'|'barrier'|'box'|'hut'|'stake'|'digger'|'pipes'|'sign'|'van'
@@ -209,43 +214,20 @@ function pipes(m:Batch,p:LinePose,d:number){
 }
 
 export function createNiemi(){
-  const mat=paint(),snow={value:0}
+  const mat=new LitMaterial(),snow=number()
+  mat.side=T.DoubleSide
   // One material per kit. Keep weathering fixed in world metres as cells
   // switch detail, with wet feet on the granite and snow on top faces.
-  mat.onBeforeCompile=shader=>{
-    shader.uniforms.niemiSnow=snow
-    shader.vertexShader='varying vec3 sitePos; varying float cap;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nsitePos=position; cap=abs(normal.y);')
-    shader.fragmentShader=`
-      varying vec3 sitePos;
-      varying float cap;
-      uniform float niemiSnow;
-      float speck(vec3 p){
-        vec3 a=fract(p*vec3(.1031,.1030,.0973));
-        a+=dot(a,a.yzx+33.33);
-        return fract((a.x+a.y)*a.z);
-      }
-      // Blend the corners of each cell, or posts and fences turn into checkers.
-      float fleck(vec3 p){
-        vec3 i=floor(p),f=smoothstep(0.,1.,p-i);
-        vec2 e=vec2(0.,1.);
-        vec4 low=vec4(speck(i),speck(i+e.yxx),speck(i+e.xyx),speck(i+e.yyx));
-        vec4 high=vec4(speck(i+e.xxy),speck(i+e.yxy),speck(i+e.xyy),speck(i+1.));
-        vec4 z=mix(low,high,f.z);
-        return mix(mix(z.x,z.y,f.x),mix(z.z,z.w,f.x),f.y);
-      }
-    `+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      float stepM=length(fwidth(sitePos));
-      float fine=(fleck(sitePos*39.)-.5)*(1.-smoothstep(.012,.065,stepM));
-      float rough=(fleck(sitePos*6.)-.5)*(1.-smoothstep(.05,.26,stepM));
-      float dry=smoothstep(.22,.85,sitePos.y+.08*rough);
-      diffuseColor.rgb*=1.+.32*fine+.12*rough;
-      diffuseColor.rgb*=mix(vec3(.33,.39,.38),vec3(1.),dry);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.79,.85),
-        niemiSnow*dry*smoothstep(.56,.98,cap)*(.79+.13*rough));
-    `)
-  }
+  mat.colorNode=Fn(()=>{
+    const one=float(1),site=varying(positionGeometry),cap=varying(abs(normalGeometry.y)),stepM=length(fwidth(site)).toVar()
+    const fleck=(size:number)=>grain3(site.mul(size)).sub(.5)
+    const fine=fleck(39).mul(one.sub(smoothstep(.012,.065,stepM)))
+    const rough=fleck(6).mul(one.sub(smoothstep(.05,.26,stepM))).toVar()
+    const dry=smoothstep(.22,.85,site.y.add(rough.mul(.08))).toVar()
+    const base=attribute<'vec3'>('color','vec3').mul(fine.mul(.32).add(rough.mul(.12)).add(1)).mul(mix(vec3(.33,.39,.38),vec3(1),dry))
+    return mix(base,vec3(.73,.79,.85),snow.mul(dry).mul(smoothstep(.56,.98,cap)).mul(rough.mul(.13).add(.79)))
+  })()
+  steady(mat)
   return {
     makeTile(tile:unknown,level:number){
       if(!record(tile)||tile.niemi===undefined)return null

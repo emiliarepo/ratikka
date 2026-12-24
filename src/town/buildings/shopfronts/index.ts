@@ -1,8 +1,14 @@
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,step,uv,vec3} from 'three/tsl'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,frontsOf,type StreetRow} from './model.js'
+import {displayPanels,eatery,frontLights,frontsOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
+import type {ShopLight} from '../../../render/optics/lamps.js'
+import {closedLight,closedShops} from '../../../render/weather.js'
 import type {Tile} from '../../ground/spatial.js'
 
 type Point=[number,number,number]
@@ -14,22 +20,40 @@ type Atlas=Pick<ReturnType<typeof makeAtlas>,'panes'> & {
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
 const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
 
+/** Shop windows and signs, each with a sheet of drawings of its own. */
+class PrintMaterial extends LitMaterial {
+  constructor(readonly sheet:T.Texture){super()}
+}
+const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet).sample(uv()) as unknown as Node<'vec4'>
+const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
+const lamp=materialEmissive as unknown as Node<'vec3'>
+const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
+const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
+const paneColour=mix(sheetColour,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.58).add(.15))
+// A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
+const shut=number(),shining=number()
+const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
+// At night the lamps in the picture burn, and its dark corners stay dark.
+const paneGlow=lamp.mul(drawing.rgb.mul(mix(vec3(1),drawing.rgb.mul(2).add(.25),shining))).mul(float(1).sub(paneEdge.mul(.8))).mul(trading)
+
 function batch(){
-  const pos:number[]=[],rgb:number[]=[],uv:number[]=[],indices:number[]=[],color=new T.Color()
-  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1]){
+  const pos:number[]=[],rgb:number[]=[],uv:number[]=[],shuts:number[]=[],indices:number[]=[],color=new T.Color()
+  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],shut=1){
     const i=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
     for(let k=0;k<4;k++)rgb.push(color.r,color.g,color.b)
     uv.push(tex[0],tex[1],tex[2],tex[1],tex[2],tex[3],tex[0],tex[3])
+    shuts.push(shut,shut,shut,shut)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  function mesh(material:T.MeshLambertMaterial){
+  function mesh(material:T.Material,panes=false){
     if(!pos.length)return null
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    if(panes)g.setAttribute('shuts',new T.Float32BufferAttribute(shuts,1))
     g.setIndex(indices)
     g.computeVertexNormals()
     const m=new T.Mesh(g,material)
@@ -53,16 +77,16 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch){
+function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[]){
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
   const districtProfile=DISTRICT_PROFILES[classifyDistrict({x:(x0+x1)/2,z:(z0+z1)/2})]
   const plinthColor=districtProfile.palette.plinth
   const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
   // Local +X reads left to right, +D points out into the street.
-  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid){
+  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid,shuts?:number){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
-    dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture)
+    dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture,shuts)
   }
   function box(x:number,y:number,d:number,w:number,h:number,depth:number,paint:number){
     panel(x,y,d,w,h,paint)
@@ -80,12 +104,14 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
   for(const shop of row.shops){
     const {x,y,width:w,kind,name}=shop
     const seed=Number(shop.id.slice(1))%5
-    const food=['pub','cafe','restaurant'].includes(kind)
+    const food=eatery(kind)
     const awning=kind==='cafe'||kind==='restaurant'&&seed!==2
     const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[seed]
     const frame=food?0x49332b:iron
     const count=Math.max(1,Math.round(w/2.5)),bay=w/count
     const left=x-w/2
+    const own=frontLights(row,shop),shuts=own[0][1]
+    lights.push(...own)
     box(x,y+1.49,.085,w,3.54,.095,frame)
     box(x,y+.12,.14,w,.42,.12,plinthColor)
     for(let i=0;i<count;i++){
@@ -94,7 +120,7 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
-      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-2*crop])
+      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-2*crop],print,shuts)
       if(near){
         box(u,y+2.28,.157,bay,.057,.06,frame)
         box(u,y+.32,.185,bay,.085,.10,bronze)
@@ -166,30 +192,18 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
 export function createFronts(data:unknown={}){
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  const signs=new Map<T.MeshLambertMaterial,T.CanvasTexture>()
+  const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
   function material(map:T.CanvasTexture,glass:boolean){
-    const print=new T.MeshLambertMaterial({vertexColors:true,map,emissiveMap:map,
-      emissive:0xffe6c1,emissiveIntensity:intensity})
-    print.customProgramCacheKey=()=>glass?'streetfront-glass-2':'streetfront-sign'
-    print.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-        vec3 ink=texture2D(emissiveMap,vEmissiveMapUv).rgb;
-        ${glass?`
-          vec3 ray=normalize(vViewPosition);
-          float edge=pow(1.-abs(dot(ray,normal)),3.);
-          vec3 sky=vec3(.11,.18,.23)*(.4+edge);
-          diffuseColor.rgb=mix(diffuseColor.rgb,sky,.15+.58*edge);
-          totalEmissiveRadiance*=ink*(1.-edge*.8);
-        `:`
-          totalEmissiveRadiance*=ink*smoothstep(.35,.76,ink.g);
-        `}
-      `)
-    }
-    return print
+    const print=new PrintMaterial(map)
+    print.emissive.setHex(0xffe6c1)
+    print.emissiveIntensity=intensity
+    print.colorNode=glass?paneColour:sheetColour
+    print.emissiveNode=glass?paneGlow:inkGlow
+    return steady(print)
   }
   const print=material(atlas.texture,true)
-  function release(sign:T.MeshLambertMaterial){
+  function release(sign:PrintMaterial){
     const map=signs.get(sign)
     if(!map)return
     signs.delete(sign)
@@ -201,14 +215,14 @@ export function createFronts(data:unknown={}){
     const walls=tile.buildings.flatMap(b=>frontsOf(data,b))
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const a=batch(),b=batch()
+    const a=batch(),b=batch(),lights:ShopLight[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,label(name,bg,serif){
       const {page,uv,aspect}=labels.label(name,bg,serif)
       const ink=pages[page]??=batch()
       return {uv,aspect,ink}
     }}
-    for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b)
+    for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b,lights)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -222,7 +236,7 @@ export function createFronts(data:unknown={}){
     }
     const group=new T.Group()
     group.name='Katutasot '+tile.key
-    const meshes=[a.mesh(solid),b.mesh(print)].filter(m=>m!==null)
+    const meshes=[a.mesh(solid),b.mesh(print,true)].filter(m=>m!==null)
     const materials=pages.map((page,i)=>{
       const map=labels.draw(i),sign=material(map,false)
       signs.set(sign,map)
@@ -231,6 +245,7 @@ export function createFronts(data:unknown={}){
       return sign
     })
     group.add(...meshes)
+    group.userData.shops=lights
     group.userData.dispose=()=>{
       for(const mesh of meshes)mesh.geometry.dispose()
       for(const sign of materials)release(sign)
@@ -238,8 +253,11 @@ export function createFronts(data:unknown={}){
     return group
   }
   return {makeTile,
-    update({night=0}:{night?:number}){
-      print.emissiveIntensity=intensity=.31+.55*night
+    update({night=0,hour=12}:{night?:number;hour?:number}){
+      shut.value=closedShops(hour)
+      intensity=.31+.55*night
+      shining.value=night
+      print.emissiveIntensity=.31+3*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){

@@ -1,4 +1,10 @@
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,cross,dFdx,dFdy,float,floor,length,max,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
+  positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {LitMaterial} from '../../render/gpu/lit.js'
+import {addLamplight} from '../../render/lamplight.js'
+import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
@@ -234,58 +240,63 @@ const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
 /** Metres from the eye where a bank begins to lose its clods, and where only the far shape is left. */
 const NEAR={simple:[34,62],full:[76,112]} as const
 
-type Reach=T.IUniform<T.Vector2>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+type Reach=ReturnType<typeof pair>
 /** The snow used by the banks and the roof edges. */
-export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach={value:new T.Vector2(...NEAR.full)}){
-  const material=new T.MeshLambertMaterial({side:heaped?T.FrontSide:T.DoubleSide})
-  material.customProgramCacheKey=()=>'talvi-'+heaped
-  material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{grains:shared.grains,snowReach:reach})
-    const head='uniform sampler2D grains;\nvarying vec3 snowAt;varying float snowRise;\n'
-    shader.vertexShader=head+(heaped?`attribute vec4 ridgeFrom,ridgeTo,ridgeForm;uniform vec2 snowReach;
-      const float roofTop=${TOP.toFixed(2)},roofPeak=${PEAK.toFixed(2)};
-      vec3 clods(vec2 at,float size){return textureLod(grains,at/(256.*size),0.).xyz-.5;}
-      `:'attribute float rise;\n')+shader.vertexShader
-      .replace('#include <beginnormal_vertex>',heaped?`
-        vec2 ridgeSide=mix(vec2(sin(ridgeForm.x),cos(ridgeForm.x)),vec2(sin(ridgeForm.y),cos(ridgeForm.y)),position.x);
-        float ridgeWide=mix(ridgeForm.z,ridgeForm.w,position.x);
-        vec4 ridgeCrest=mix(ridgeFrom,ridgeTo,position.x);
-        float ridgeHigh=ridgeCrest.w+.12;
-        float away=smoothstep(snowReach.x,snowReach.y,length(ridgeCrest.xz-cameraPosition.xz));
-        float front=(position.z+1.)/(1.+roofTop),back=(position.z-roofTop)/(1.9-roofTop);
-        float ridgeUp=mix(position.y,min(front,1.-back)*roofPeak,away);
-        vec3 roof=position.z<roofTop?mix(vec3(0.,roofTop+1.,-roofPeak),vec3(0.,2.9,0.),front):mix(vec3(0.,2.9,0.),vec3(0.,1.9-roofTop,roofPeak),back);
-        vec3 bankNormal=mix(normal,roof,away);
-        vec3 objectNormal=normalize(vec3(ridgeSide.x*bankNormal.z*ridgeHigh,bankNormal.y*ridgeWide,ridgeSide.y*bankNormal.z*ridgeHigh));
-      `:'#include <beginnormal_vertex>')
-      .replace('#include <begin_vertex>',heaped?`
-        // Noise comes from the place, so neighbouring steps meet without a seam.
-        vec3 transformed=ridgeCrest.xyz+vec3(ridgeSide.x,0.,ridgeSide.y)*position.z*ridgeWide;
-        vec3 slab=clods(transformed.xz,.8),chunk=clods(floor(transformed.xz/.27)+.5,1.);
-        // A cross-section shifts as one, or a low bank would fold into spikes.
-        float shift=clods(floor(ridgeCrest.xz/.27)+.5,1.).y;
-        float crust=min(1.,ridgeCrest.w*4.)*(1.-away),upper=smoothstep(.1,.7,ridgeUp);
-        // The foot sinks in, so no edge floats over a slope or a kerb.
-        transformed.y+=ridgeUp*ridgeHigh*(1.+crust*(.8*slab.x+upper*.75*chunk.x))-.12;
-        transformed.xz+=ridgeSide*crust*(.3*slab.y+.3*shift*upper);
-        snowAt=transformed;snowRise=ridgeUp;
-      `:'#include <begin_vertex>\nsnowAt=transformed;snowRise=rise;')
-    shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',`
-      float coarse=texture2D(grains,snowAt.xz*2.3/256.*8.).x,fine=texture2D(grains,(snowAt.xz+snowAt.y)*19./256.*4.).y;
-      vec3 snowTone=vec3(.80,.835,.89)*(.88+.17*coarse+.08*fine);
-      ${heaped?`// Slush and grit from the street collect at the foot and between the clods.
-      float grit=texture2D(grains,(snowAt.xz+snowAt.y*.7)*3.1/256.).z;
-      float pit=texture2D(grains,(snowAt.xz+snowAt.y*vec2(.7,-.9))*46./256.).x*.5+texture2D(grains,(snowAt.xz-snowAt.y*vec2(.5,.8))*17./256.).y*.5;
-      snowTone*=mix(.74,1.06,smoothstep(.25,.6,pit));
-      snowTone=mix(snowTone,vec3(.36,.345,.33),max((1.-smoothstep(.2,.95,snowRise+.8*(coarse-.5)))*.75,smoothstep(.56,.8,grit)*.5));`:''}
-      diffuseColor.rgb=snowTone;`)
-    if(heaped)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-      // Broken crust: flat faces, with smaller crumbs close by.
-      vec3 facet=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-      vec3 crumb=texture2D(grains,(snowAt.xz+snowAt.y*vec2(.6,-.8))*14./256.).xyz+texture2D(grains,(snowAt.xz-snowAt.y*vec2(.8,.5))*5./256.).xyz-1.;
-      normal=normalize(mix(normal,facet,.5)+mat3(viewMatrix)*crumb*1.5/(1.+.12*length(vViewPosition)));`)
-  }
-  return material
+export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...NEAR.full)){
+  const one=float(1),grains=texture(shared.grains.value as T.Texture)
+  const sample=(uv:V2)=>(grains.sample(uv) as unknown as Node<'vec4'>).xyz
+  const at=varyingProperty('vec3','snowAt'),rise=varyingProperty('float','snowRise')
+  // On phones the snow takes the light of the street lamps as the ground beside it does.
+  const material=new LitMaterial(light=>addLamplight(light,at,vec3(0,1,0)))
+  material.side=heaped?T.FrontSide:T.DoubleSide
+  material.positionNode=heaped?Fn(()=>{
+    const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
+    const clods=(p:V2,size:number)=>(grains.sample(p.div(256*size)).level(float(0)) as unknown as Node<'vec4'>).xyz.sub(.5)
+    const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),positionGeometry.x).toVar()
+    const wide=mix(form.z,form.w,positionGeometry.x).toVar(),crest=mix(from,to,positionGeometry.x).toVar(),high=crest.w.add(.12).toVar()
+    const away=smoothstep(reach.x,reach.y,length(crest.xz.sub(cameraPosition.xz))).toVar()
+    const across=positionGeometry.z,front=across.add(1).div(TOP+1),back=across.sub(TOP).div(1.9-TOP)
+    const p=vec3(positionGeometry.x,mix(positionGeometry.y,min(front,float(1).sub(back)).mul(PEAK),away),across).toVar()
+    const roof=select(across.lessThan(TOP),mix(vec3(0,TOP+1,-PEAK),vec3(0,2.9,0),front),mix(vec3(0,2.9,0),vec3(0,1.9-TOP,PEAK),back))
+    const n=mix(normalGeometry,roof,away).toVar()
+    normalLocal.assign(normalize(vec3(side.x.mul(n.z).mul(high),n.y.mul(wide),side.y.mul(n.z).mul(high))))
+    // Noise comes from the place, so neighbouring steps meet without a seam.
+    const place=crest.xyz.add(vec3(side.x,0,side.y).mul(p.z).mul(wide)).toVar()
+    const slab=clods(place.xz,.8).toVar(),chunk=clods(floor(place.xz.div(.27)).add(.5),1)
+    // A cross-section shifts as one, or a low bank would fold into spikes.
+    const shift=clods(floor(crest.xz.div(.27)).add(.5),1).y
+    const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar(),upper=smoothstep(.1,.7,p.y).toVar()
+    // The foot sinks in, so no edge floats over a slope or a kerb.
+    place.y.addAssign(p.y.mul(high).mul(crust.mul(slab.x.mul(.8).add(upper.mul(.75).mul(chunk.x))).add(1)).sub(.12))
+    place.xz.addAssign(side.mul(crust).mul(slab.y.mul(.3).add(shift.mul(.3).mul(upper))))
+    at.assign(place)
+    rise.assign(p.y)
+    return place
+  })():Fn(()=>{
+    at.assign(positionLocal)
+    rise.assign(attribute<'float'>('rise','float'))
+    return positionLocal
+  })()
+  material.colorNode=Fn(()=>{
+    const coarse=sample(at.xz.mul(2.3/256*8)).x.toVar(),fine=sample(at.xz.add(at.y).mul(19/256*4)).y
+    const tone=vec3(.80,.835,.89).mul(coarse.mul(.17).add(.88).add(fine.mul(.08))).toVar()
+    if(!heaped)return tone
+    // Slush and grit from the street collect at the foot and between the clods.
+    const grit=sample(at.xz.add(at.y.mul(.7)).mul(3.1/256)).z
+    const pit=sample(at.xz.add(at.y.mul(vec2(.7,-.9))).mul(46/256)).x.mul(.5).add(sample(at.xz.sub(at.y.mul(vec2(.5,.8))).mul(17/256)).y.mul(.5))
+    tone.mulAssign(mix(.74,1.06,smoothstep(.25,.6,pit)))
+    return mix(tone,vec3(.36,.345,.33),max(one.sub(smoothstep(.2,.95,rise.add(coarse.sub(.5).mul(.8)))).mul(.75),smoothstep(.56,.8,grit).mul(.5)))
+  })()
+  if(heaped)material.normalNode=Fn(()=>{
+    // Broken crust: flat faces, with smaller crumbs close by.
+    const facet=normalize(cross(dFdx(positionView),dFdy(positionView)))
+    const crumb=sample(at.xz.add(at.y.mul(vec2(.6,-.8))).mul(14/256)).add(sample(at.xz.sub(at.y.mul(vec2(.8,.5))).mul(5/256))).sub(1) as V3
+    return normalize(mix(normalize(normalViewGeometry),facet,.5)
+      .add(cameraViewMatrix.mul(vec4(crumb,0)).xyz.mul(1.5).div(length(positionView).mul(.12).add(1))))
+  })()
+  return steady(material)
 }
 
 /** Banks stand on all ground that is loaded this close to the eye. A kerb is a pixel or two wide there on a phone. */
@@ -299,10 +310,10 @@ interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:n
 
 /** Ploughed snow around the eye. Every tile is one draw, laid a little per frame and long before it matters. */
 export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised){
-  const group=new T.Group(),beds=new Map<string,Bed>(),reach={value:new T.Vector2()}
+  const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
   const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
-  let rails:Map<string,number[]>|undefined,material:T.MeshLambertMaterial|undefined,plainly:boolean|undefined,last=0
+  let rails:Map<string,number[]>|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
   const distance=({x,z}:Tile,eye:{x:number;z:number})=>Math.hypot(Math.max(0,Math.abs(x+SIZE/2-eye.x)-SIZE/2),Math.max(0,Math.abs(z+SIZE/2-eye.z)-SIZE/2))
   /** Give the laid heaps a shape. */
   function shape(bed:Bed,heaps:readonly Heap[]){

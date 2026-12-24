@@ -5,6 +5,7 @@ import json
 import subprocess
 import wave
 from browser import ROOT, OUT, chromium, serve
+from graphics import IMPORTS
 
 target = ROOT / ".local/metro-sound-qa"
 subprocess.run(["node_modules/.bin/tsc", "--ignoreConfig", "--strict", "--target", "es2023",
@@ -15,7 +16,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 with serve(ROOT / "web") as url, chromium() as browser:
     page = browser.new_page()
     page.route("**/fixture", lambda route: route.fulfill(content_type="text/html", body="""
-        <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>
+        """ + IMPORTS + """
         <button>Audio</button>"""))
     page.route("**/qa/page/metro-sound.mjs", lambda route: route.fulfill(
         path=target / "qa/page/metro-sound.mjs", content_type="text/javascript"))

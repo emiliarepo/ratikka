@@ -1,14 +1,16 @@
-import {lampLit} from '../render/lamplight.js'
+import {lampLit,streetLight} from '../render/lamplight.js'
+import {lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
+import type {Shine} from '../render/optics/lamp-places.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 
 type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
-type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
+type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;season?:string;far?:readonly AtPlatform[]}
@@ -17,7 +19,7 @@ import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
-import {hangingLamps} from '../town/streets/hanging-lamps.js'
+import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {sideRails} from '../town/track/points/index.js'
@@ -37,10 +39,11 @@ import {createFleet} from '../life/traffic/flow/fleet.js'
 import type {Net} from '../life/traffic/flow/net.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {createWaiting} from '../stations/rail/waiting.js'
+import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
-const pore=lampLit(paint())
-const stripe=lampLit(paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
-const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
+const pore=lampLit()
+const stripe=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+const lamp=lampHead(0xffdd9d)
 
 function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){
@@ -135,6 +138,16 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
+const isClassic=(x:number,z:number,size:number)=>size===1&&x<490&&z> -520
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(p.x,p.z,size)?[p.x,p.y+5.04,p.z,9.7,64,1,.65,.34]:
+  [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68]
+const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
+/** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
+export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>
+  type==='light'&&!lobby(x,z)?[poleLight(linePose(x,y,z,yaw),size)]:[]),...hangingLights(tile.lamps)]
+/** The same for a lamp in `lamps.rc`. */
+export const shine:Shine=(mount,size,x,y,z,yaw)=>mount!=='post'?hangingLight(mount,x,y,z):lobby(x,z)?undefined:poleLight(linePose(x,y,z,yaw),size)
+
 export function streetScene(tile:Tile,level:number){
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
   if(level>1){
@@ -152,13 +165,11 @@ export function streetScene(tile:Tile,level:number){
   const junctions=sideRails({rails:tile.rails},level)
   if(junctions)root.add(junctions)
   for(const [type,x,y,z,yaw,size,id] of tile.props){
-    if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
+    if(lobby(x,z))continue // Vuorikatu lobby and stairs
     const p=linePose(x,y,z,yaw)
     if(type==='light'){
-      const classic=size===1&&x<490&&z> -520
-      light(p,props,lanterns,classic,size)
-      lamps.push(classic?[x,y+5.04,z,9.7,64,1,.65,.34]:
-        [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68])
+      light(p,props,lanterns,isClassic(x,z,size),size)
+      lamps.push(poleLight(p,size))
     }
     else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
@@ -191,6 +202,7 @@ export class Neighbours{
   private readonly fade=createFade<StreetPerson&{d:number}>()
   readonly vaihto:ReturnType<typeof createVaihto>
   readonly waiting:ReturnType<typeof createWaiting>
+  readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
@@ -229,8 +241,10 @@ export class Neighbours{
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
-    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
-    this.life=createLife(this.glide)
+    const surface=(x:number,z:number,y:number)=>city.ground.surface(x,z,y)
+    this.wheels=createTrainWheels(paths,surface)
+    this.waiting=createWaiting(paths,surface,this.wheels.roomAt)
+    this.life=createLife(this.glide,streetLight())
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.fleet=createFleet(this.glide)
@@ -283,7 +297,7 @@ export class Neighbours{
     if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
-      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,number:game.number,s,speed,doors,doorSide,flip,open,until,player:true})
       const pose=this.routes[game.key].pose(s)
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
@@ -335,6 +349,7 @@ export class Neighbours{
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail],far:ctx.far})
+    this.wheels.update({clock,eye:focus,trams,routes:this.routes,walking:game.mode==='walk',people:this.people})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})

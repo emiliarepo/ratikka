@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createLand,dryCells,landFragment} from '../web/render/land.js'
-import {seaFragmentWithCut} from '../web/render/weather.js'
+import type {DataTexture} from 'three'
+import {createLand,dryCells} from '../web/render/land.js'
 
 const flat=(height:number)=>new Int16Array(193**2).fill(height)
 const tile=(i:number,k:number,h:Int16Array<ArrayBuffer>)=>({tile:{i,k,h}})
 /** The same lookup as the shader. */
 function dry({uniforms}:ReturnType<typeof createLand>,x:number,z:number){
-  const {data,width}=uniforms.land.value.image,{x:u,y:v}=uniforms.landFrom.value
+  const {data,width}=(uniforms.land.value as DataTexture).image,{x:u,y:v}=uniforms.landFrom.value
   const i=Math.floor(x/3),k=Math.floor(z/3)
   if(i<u||k<v||i>=u+width||k>=v+width||!data)return false
   return data[(k&width-1)*width+(i&width-1)]>0
@@ -62,9 +62,4 @@ test('The sea is whole for an eye above the ground',()=>{
   // The switch follows the eye at once, also when nothing else has changed.
   land.update({x:5,z:5},active,1,false)
   assert.equal(land.uniforms.underground.value,false)
-  assert.match(landFragment,/^if\(underground\)/)
-})
-
-test('The sea drops covered ground with and without station cuts',()=>{
-  for(const cut of ['','{discard;}'])assert.ok(seaFragmentWithCut(cut).includes(landFragment+cut))
 })

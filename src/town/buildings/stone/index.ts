@@ -257,7 +257,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
 }
 
 // Retain the game's reflective and illuminated panes on projected fronts.
-function bayGlass(material:T.MeshLambertMaterial){
+function bayGlass(material:T.Material){
   const pos:number[]=[],rgb:number[]=[],normal:number[]=[],field:number[]=[],type:number[]=[]
   function front(p:Bay['p'],b:KivitaloBuilding,i:number,X:number,Z:number,a:number,t:number,r:number,d:number){
     for(const [s,y] of [[-1,a],[1,a],[1,t],[-1,a],[1,t],[-1,t]]){
@@ -286,7 +286,7 @@ function bayGlass(material:T.MeshLambertMaterial){
   return {front,gable,finish}
 }
 
-export function createKivitalo(data?:unknown,plaster?:T.MeshLambertMaterial,replacements?:ReadonlySet<string>){
+export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:ReadonlySet<string>){
   const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays()
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()

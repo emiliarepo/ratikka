@@ -9,6 +9,7 @@ page with its shorter limits, including those that hold aboard a tram.
 import argparse
 from pathlib import Path
 
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
@@ -25,13 +26,10 @@ COMPARE = """async ([index,distance,turn,up,aboard])=>{
   s.camera.position.set(ex,ground+up,ez)
   s.camera.lookAt(x,y+1,z)
   s.camera.updateMatrixWorld(true)
-  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,info=s.display.info
   const shot=draw=>{
-    info.reset()
-    const pixels=new Uint8Array(w*h*4)
-    draw(()=>s.display.render(s.scene,s.camera))
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-    return [pixels,info.render.calls,info.render.triangles]
+    draw(()=>graphics.draw(s.display,s.scene,s.camera))
+    const {draws,triangles}=graphics.counts(s.display)
+    return [graphics.pixels(s.display),draws,triangles]
   }
   const [all,calls,triangles]=shot(render=>render())
   const [near,nearCalls,nearTriangles]=shot(render=>stationCulling(s.camera.position,render,false,aboard))
@@ -65,6 +63,7 @@ def main():
 
         page.route('**/scene/nearby.js*', expose)
         expose_player(page)
+        install(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         count = page.evaluate('player.stage.streetAccess.portals.components.length')

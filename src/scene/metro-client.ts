@@ -160,9 +160,11 @@ export class MetroClient {
     await this.settle()
     return true
   }
+  /** Draw the station again as it is. */
+  still(){this.world?.render(this.app.stage.display,0,true)}
   /** Finish the station around the player. The loading cover must be up. */
   private settle(){
-    const {app}=this,draw=()=>this.world?.render(app.stage.display,0,true)
+    const {app}=this,draw=()=>{this.still()}
     // Playing starts under the cover. Hold the clock until it lifts.
     app.loading=true
     draw()

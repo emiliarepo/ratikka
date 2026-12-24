@@ -1,4 +1,7 @@
 import {BufferAttribute,DoubleSide,MeshBasicMaterial} from 'three'
+import {Fn,abs,cameraPosition,dot,float,floor,fract,max,mix,modelWorldMatrixInverse,normalLocal,normalize,positionLocal,reflect,select,smoothstep,step,vec2,vec4,vec3} from 'three/tsl'
+import {dress,painted} from '../../../render/dress.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import {group,paint} from '../../../render/mesh.js'
 import {packSurface} from '../../../render/packed.js'
 import {Site} from './facade.js'
@@ -9,40 +12,22 @@ export const replacedIds=['b739782'] as const
 
 // Opaque glazing, with a reflected skyline and light behind the glass.
 // Both shift with the eye. No environment capture or transparency pass.
-function glazing(night:{value:number}){
-  const mat=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
-  mat.customProgramCacheKey=()=> 'kamppi-glass-1'
-  mat.onBeforeCompile=shader=>{
-    shader.uniforms.kNight=night
-    const varyings='varying vec3 kPos, kNormal, kEye;\n'
-    shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      kPos=position;
-      kNormal=normal;
-      kEye=(vec4(cameraPosition-(modelMatrix*vec4(position,1.)).xyz,0.)*modelMatrix).xyz;`)
-    shader.fragmentShader=varyings+'uniform float kNight;\n'+shader.fragmentShader
-      .replace('#include <color_fragment>',`
-        #include <color_fragment>
-        vec3 n=normalize(kNormal), e=normalize(kEye), ray=reflect(-e,n);
-        vec2 along=vec2(n.z,-n.x);
-        float incidence=abs(dot(n,e));
-        float a=dot(kPos.xz,along);
-        float az=dot(ray.xz,along)*16.+a*.076;
-        float tower=fract(floor(az)*.318);
-        float sky=smoothstep(.07,.1,ray.y-tower*.19);
-        vec2 uv=vec2(a,kPos.y)-vec2(dot(e.xz,along),e.y)*2.6/max(.32,incidence);
-        vec2 bay=uv/vec2(4.1,3.8);
-        float band=fract(bay.y), trim=abs(fract(bay.x)-.5);
-        float lit=step(.51,fract(dot(floor(bay),vec2(.367,.543))));
-        float shop=1.-step(kPos.x> -67.2 && kPos.z<79.5?17.8:25.14,kPos.y);
-        float warm=mix(.065+.48*lit,.58,shop)*smoothstep(.01,.12,trim);
-        float lamp=step(.86,band)*step(band,.915)*step(.15,trim)*max(lit,shop);
-        vec3 city=diffuseColor.rgb*(.28+.47*tower+.79*sky)+vec3(.09,.13,.16)*(1.-incidence);
-        vec3 room=vec3(1.,.61,.3)*(warm*(.18+.65*incidence)+lamp*.48);
-        diffuseColor.rgb=mix(city+.16*room,city*.096+room,kNight);`)
-  }
-  return mat
-}
+const dusk=number()
+const view=Fn(()=>{
+  const one=float(1),p=positionLocal,n=normalize(normalLocal).toVar()
+  const e=normalize(modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz.sub(p)).toVar(),ray=reflect(e.negate(),n).toVar()
+  const along=vec2(n.z,n.x.negate()).toVar(),incidence=abs(dot(n,e)).toVar(),a=dot(p.xz,along).toVar()
+  const az=dot(ray.xz,along).mul(16).add(a.mul(.076)),tower=fract(floor(az).mul(.318)).toVar(),sky=smoothstep(.07,.1,ray.y.sub(tower.mul(.19)))
+  const bay=vec2(a,p.y).sub(vec2(dot(e.xz,along),e.y).mul(2.6).div(max(.32,incidence))).div(vec2(4.1,3.8)).toVar()
+  const band=fract(bay.y).toVar(),trim=abs(fract(bay.x).sub(.5)).toVar(),lit=step(.51,fract(dot(floor(bay),vec2(.367,.543)))).toVar()
+  const shop=one.sub(step(select(p.x.greaterThan(-67.2).and(p.z.lessThan(79.5)),17.8,25.14),p.y)).toVar()
+  const warm=mix(lit.mul(.48).add(.065),.58,shop).mul(smoothstep(.01,.12,trim))
+  const lamp=step(.86,band).mul(step(band,.915)).mul(step(.15,trim)).mul(max(lit,shop))
+  const city=painted.mul(tower.mul(.47).add(sky.mul(.79)).add(.28)).add(vec3(.09,.13,.16).mul(one.sub(incidence))).toVar()
+  const room=vec3(1,.61,.3).mul(warm.mul(incidence.mul(.65).add(.18)).add(lamp.mul(.48))).toVar()
+  return mix(city.add(room.mul(.16)),city.mul(.096).add(room),dusk)
+})()
+const glazing=()=>steady(dress(new MeshBasicMaterial({side:DoubleSide,vertexColors:true}),{colorNode:view}))
 
 export function createKamppi(quality=1,metroD=false){
   const root=group('Kampin keskus')
@@ -52,7 +37,7 @@ export function createKamppi(quality=1,metroD=false){
   root.rotation.y=Math.atan2(44.48,65.88)
   const b=new Site(quality>0),hands=narinkka(b,metroD)
   urho(b,metroD)
-  const night={value:0},body=paint(),glass=glazing(night)
+  const body=paint(),glass=glazing()
   const light=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
   const shell=b.shell.add(root,body,'Kamppi · tiili ja teräs',true)
   const panes=b.glass.add(root,glass,'Kamppi · lasi')
@@ -64,7 +49,7 @@ export function createKamppi(quality=1,metroD=false){
   if(!(position instanceof BufferAttribute))throw Error('Missing clock positions')
   const update=(n:number,seconds=0)=>{
     const t=Number.isFinite(n)?Math.min(1,Math.max(0,n)):0
-    night.value=t
+    dusk.value=t
     body.emissive.setHex(0x7796b9).multiplyScalar(.042*t)
     light.color.setScalar(.91+.48*t)
     hands(position,seconds)

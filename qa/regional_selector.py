@@ -47,13 +47,14 @@ def check_ring(page):
           const a=window.player,g=a.game,run=g.table.next(key,0,28800)[0].run
           await a.start({key,mode:'drive',time:run.start-20,number:36})
           for(const hz of [15,60])for(let i=0;i<5;i++)a.stage.frame(1/hz,{})
-          return [g.stock,g.key,a.stage.gl.getError(),a.stage.city.failed.size]
+          return [g.stock,g.key,trouble()]
         }""", key)
-        assert result == ['x54' if key.startswith('12-') else 'sm5', key, 0, 0], result
+        assert result == ['x54' if key.startswith('12-') else 'sm5', key, None], result
     for key in ('I-0', 'P-0'):
         assert page.evaluate('key=>ratikka.game.routes[key].serviceCount', key) == 26
         remaining_calls(page, key)
-        assert page.evaluate('!ratikka.stage.gl.getError() && !ratikka.stage.city.failed.size')
+        wrong = page.evaluate('trouble()')
+        assert not wrong, wrong
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
@@ -65,13 +66,14 @@ def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missin
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         if rooms or legacy or ring or coast or missing:
-            from qa.regional_rooms import check_missing_room, check_rooms, expose_player
+            from qa.regional_rooms import check_missing_room, check_rooms, expose_player, wait_for_start
             expose_player(page)
             if missing:
                 check_missing_room(page, url, missing)
                 assert not errors, errors
                 return
             page.goto(url, wait_until='commit')
+            wait_for_start(page)
             if ring:
                 check_ring(page)
             if coast:
