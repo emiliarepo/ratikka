@@ -24,7 +24,7 @@ function parsePalette(terrainSource:string):number[]{
 
 test('a study without a sky has all that a deck reads', () => {
   const u = studyWeather()
-  for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'snow', 't'] as const) {
+  for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'falling', 'snow', 't'] as const) {
     assert.ok(key in u, `studyWeather missing uniform ${key}`)
   }
   const mat = new THREE.MeshStandardMaterial({vertexColors: true})

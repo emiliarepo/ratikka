@@ -6,6 +6,8 @@ import {copyEye} from './depth.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
+import {falling,rainfall,wetness} from './wetness.js'
+import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
 import {createDome} from './sky.js'
@@ -17,6 +19,10 @@ export interface SkyTime {
   hour:number
   season:Season
   weather:Weather
+  /** How wet the ground is, from 0 to 1. Left out, it is wet while it rains. */
+  wet?:number
+  /** The sky while it moves from one weather to another. */
+  turning?:Turning
   wind?:number
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
   below?:number
@@ -143,7 +149,7 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
 export const skyUniforms=()=>({
   sunDir:triple(0,1,0),
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
-  t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),snow:number(),
+  t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
   sunBright:number(),haze:number(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
@@ -228,23 +234,29 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     }
   }
 
-  function update({time,hour,season,weather,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
+  const LOOK=['cloud','mist','fair','open'] as const
+  function update({time,hour,season,weather,wet,turning,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
     water.position.z=Math.round(camera.position.z/200)*200
     u.t.value=mod(time,18000)
+    // `rain` is water on the ground. Drops make rings in it only while they fall.
+    u.rain.value=wetness({weather,wet})
+    u.falling.value=rainfall({weather,turning})
+    // `snow` is winter on the ground. This is rain or snow in the air, which closes the clouds.
+    u.deck.value=falling({weather,turning})
     // Keep cloud travel on its own shared clock: neither scene time jumps
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
     if(last!==key){
       last=key
-      const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
-      const mist=u.mist.value=weather==='mist'?.94:weather==='rain'?.49:weather==='snow'?.6:0
-      u.rain.value=weather==='rain'?1:0
+      const look=turning??LOOKS[weather],{cloud,mist}=look
+      u.cloud.value=cloud
+      u.mist.value=mist
       u.snow.value=season==='winter'?1:0
       u.closed.value=closedShops(hour)
       const sunVec=sunPosition(hour,season)
@@ -288,13 +300,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       sun.shadow.radius=mix(2.0,2.4,high)+grey*1.1
       // Preserve the approved western summer sky, including its sea and
       // building reflections. Ease out on both sides of the golden hour.
-      const clear=weather==='clear'||weather==='clouds'
-      const sunset=season==='summer'&&clear&&sunVec.x<0?
-        smooth((.48-h)/.14)*smooth((h+.12)/.12):0
+      const sunset=season==='summer'&&sunVec.x<0?
+        look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=u.high.value=lighting?1-sunset:0
-      const daylight=clear?strength*smooth((h-.44)/.19):0
+      const daylight=look.fair*strength*smooth((h-.44)/.19)
       // Broad daylight only. Retain the low sun profile at either edge.
-      const clearDay=weather==='clear'&&season!=='winter'?strength*smooth((h-.34)/.22):0
+      const clearDay=season==='winter'?0:look.open*strength*smooth((h-.34)/.22)
       sun.shadow.bias=-.00022+.000085*clearDay
       // The shadow edge of a moving tram on its own walls jumps by whole texels
       // of the map. A coarse map hides that with a softer edge and a wider gap.
@@ -375,10 +386,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         }
       }
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
-      if(weather==='rain'&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+      if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
           const l=value.r*.3+value.g*.55+value.b*.15
-          value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night)
+          value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night*u.falling.value)
         }
       fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
       let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber

@@ -63,8 +63,8 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       const drift=vec2(.00091,.00036).mul(u.cloudPhase).toVar()
       const base=slope.mul(.266).add(drift).add(vec2(.33,.72)).toVar()
       const erosion=noise(base.mul(116)).sub(.5).mul(.065).add(noise(base.mul(284)).sub(.5).mul(.034))
-      // Rain and snow fall from a closed deck. Soft patches of light stand in for the gaps.
-      const shut=max(u.rain,u.snow).toVar()
+      // Rain and snow fall from a closed deck, which opens as they stop. Soft patches of light stand in for the gaps.
+      const shut=u.deck
       const patches=smoothstep(.25,.75,noise(base.mul(5)).mul(.7).add(noise(base.mul(19)).mul(.3))).mul(.7).add(.15).toVar()
       const cover=amber.mul(.037).add(.565).add(erosion).sub(cloud.sub(.59).mul(.46)).sub(shut.mul(.55))
         .add(noise(base.mul(6)).sub(.5).mul(.14)).toVar()

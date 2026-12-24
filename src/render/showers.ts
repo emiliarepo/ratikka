@@ -8,7 +8,8 @@ import {number} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
 import type {Cover} from './optics/cover.js'
 import {lampAir} from './lamplight.js'
-import type {Sky,Weather} from './weather.js'
+import type {Sky,SkyTime} from './weather.js'
+import {falling} from './wetness.js'
 
 /** Drops around the eye on Light and Medium, on phones, on High, and on Ultra. */
 const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
@@ -125,12 +126,13 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   rain.renderOrder=9000
   rain.frustumCulled=false
   scene.add(rain)
-  return function update(ctx:{time:number,night:number,weather:Weather,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera,vehicles:Iterable<T.Object3D>=[]){
-    rain.visible=(ctx.weather==='rain'||ctx.weather==='snow')&&(ctx.below??0)<.98
+  return function update(ctx:Pick<SkyTime,'time'|'weather'|'turning'>&{night:number,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera,vehicles:Iterable<T.Object3D>=[]){
+    const amount=falling(ctx)
+    rain.visible=amount>0&&(ctx.below??0)<.98
     // On High the mist of the open air asks for the roofs of stations too.
     if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
     if(!rain.visible)return
-    g.instanceCount=phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY
+    g.instanceCount=Math.ceil((phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY)*amount)
     if(eye)dry.value=rooms.collect(vehicles,eye.position,(phone||rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
     mapped.value=quality<2?0:1
     sunk.value=ctx.below??0
