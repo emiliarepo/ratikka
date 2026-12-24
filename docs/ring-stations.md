@@ -443,6 +443,12 @@ Light down there does not change with the hour. It is painted into the colours
 of the rock, walls and ceiling, brightest at the lamps. `lentoasema-kit.ts` holds
 what the hall and the ways out share.
 
+The escalators are the shared ones with steel sides (`skirt: 'steel'`). Their
+bright bands move with the eye, as on brushed metal, and cost no reflection
+pass. The moving steps do not hold the ground back, because
+[`ground-cuts.ts`](../src/stations/rail/ground-cuts.ts) counts only faces that stand
+still. A closed frame below the steps does, so leave it in place.
+
 Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
 directory containing `city` and `release.json`. The check
 prepares Line 12 in both directions. At each I and P call it checks the
