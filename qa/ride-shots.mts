@@ -11,7 +11,7 @@ import {Session} from '../web/travel/session.js'
 import {Ground,hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {Clearance} from '../web/scene/clearance.js'
 import {createScenery,tracks} from '../web/screensaver/ride/scenery.js'
-import {plan,trouble,worth,type Kind} from '../web/screensaver/ride/shots.js'
+import {pause,plan,share,trouble,worth,type Kind} from '../web/screensaver/ride/shots.js'
 import {choose,type Told} from '../web/screensaver/ride/cast.js'
 import {services} from '../web/screensaver/ride/index.js'
 
@@ -29,6 +29,7 @@ class Tiles extends Map<string,Tile>{
     return super.get(key)
   }
 }
+Object.assign(globalThis,{innerWidth:1280,innerHeight:720})
 let state=Number(seed)
 const random=()=>{state=Math.imul(state^state>>>15,1|state);state^=state+Math.imul(state^state>>>7,61|state);return ((state^state>>>14)>>>0)/4294967296}
 
@@ -39,17 +40,18 @@ const table=new DutyTable(routes,read('timetable.rc') as ConstructorParameters<t
 const ground=new Ground(read('city.json'),paths,section)
 ground.tiles=new Tiles(ground.keys)
 const clearance=new Clearance(ground),rail=tracks(Object.values(rails)),told:Told[]=[]
-const count:Partial<Record<Kind,number>>={},times:number[]=[],steps:number[]=[],faults:string[]=[]
+const count:Partial<Record<Kind,number>>={},times:number[]=[],sizes:number[]=[],steps:number[]=[],faults:string[]=[]
 let sum=0,shots=0,dull=0
 for(let n=0;n<Number(rides);n++){
   const time=2*86400+Number(hour)*3600+n*97,game=new Session(routes,table,ground)
   const c=choose(services(game,table,time),told,random)
   if(!c)throw Error('No tram')
-  told.push({line:c.line,vehicle:c.vehicle})
+  told.push(c)
   const {entry}=c,set=createScenery(game,table,ground,clearance,rail),past:Kind[]=[]
-  game.start({mode:'ride',view:'cab',key:entry.key,rideId:entry.run.uid,offset:entry.offset,time,stock:entry.stock as 'x54',number:entry.number})
-  let line=c.line+' '+c.vehicle+':'
-  for(let film=0;film<75;){
+  game.start({mode:'ride',view:'cab',key:entry.key,rideId:entry.run.uid,offset:entry.offset,time:time+c.start,stock:entry.stock as 'x54',number:entry.number})
+  let line=`${c.line} ${c.vehicle}, ${c.place} ${c.seconds} s ${c.beauty.toFixed(2)}:`
+  for(let film=0;film<c.seconds;){
+    for(let skip=pause(set,game.clock);skip>0;skip-=.25)game.advance(.25)
     const start=game.clock,work=plan(set,start,past,random),began=performance.now()
     let step
     do{const at=performance.now();step=work.next();steps.push(performance.now()-at)}while(!step.done)
@@ -65,6 +67,7 @@ for(let n=0;n<Number(rides);n++){
       game.advance(.25)
       if(!shot.look)continue
       const view=shot.look(t+.25,game.train.s),why=trouble(set,view.eye)
+      if(t===Math.floor(shot.seconds/2))sizes.push(share(set,view,game.train.s))
       if(why)faults.push(`${entry.key} at ${Math.round(game.train.s)}: ${shot.kind} ${why}`)
       bad=worth(set.now(),view,game.train.s,shot.kind!=='wide')<.4?bad+.25:0
       if(bad>1.2){line+=' (given up)';past.push('cab');film+=t-shot.seconds;break}
@@ -74,5 +77,5 @@ for(let n=0;n<Number(rides);n++){
   console.log(line)
 }
 const at=(list:number[],q:number)=>list.sort((a,b)=>a-b)[Math.floor(q*(list.length-1))].toFixed(1)
-console.log(JSON.stringify({shots,mean:+(sum/shots).toFixed(2),dull,count,'ms per plan':[at(times,.5),at(times,.95)],'ms per step':[at(steps,.5),at(steps,.99),at(steps,1)],faults:faults.length}))
+console.log(JSON.stringify({shots,mean:+(sum/shots).toFixed(2),dull,'fills a third':+(sizes.filter(v=>v>.33).length/sizes.length).toFixed(2),count,'ms per plan':[at(times,.5),at(times,.95)],'ms per step':[at(steps,.5),at(steps,.99),at(steps,1)],faults:faults.length}))
 for(const f of faults.slice(0,10))console.log(f)

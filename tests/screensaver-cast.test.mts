@@ -1,38 +1,51 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {choose,moment,score,type Candidate,type Told} from '../web/screensaver/ride/cast.js'
+import {sight,stretch,type Step} from '../web/screensaver/ride/sights.js'
 
-const car=(line:string,more:Partial<Candidate>={}):Candidate=>({id:line,line,vehicle:'tram',left:900,bridge:Infinity,centre:1500,open:1,...more})
+const car=(line:string,more:Partial<Candidate>={}):Candidate=>({id:line,line,vehicle:'tram',start:0,seconds:90,beauty:.8,place:line,...more})
 
-test('a vehicle near its last stop is not filmed',()=>{
-  assert.equal(score(car('12',{left:60}),[]),0)
-  assert.equal(choose([car('12',{left:60})],[],()=>.5),undefined)
-})
-test('the line just seen comes back last, and a bridge ahead attracts',()=>{
-  const past:Told[]=[{line:'12',vehicle:'tram'}]
+test('beauty decides, and the line or the place just seen comes back last',()=>{
+  const past:Told[]=[{line:'12',vehicle:'tram',place:'Nihti'}]
+  assert.ok(score(car('4',{beauty:.9}),[])>score(car('4',{beauty:.5}),[])*2)
   assert.ok(score(car('12'),past)<score(car('4'),past)*.2)
-  assert.ok(score(car('12',{bridge:30}),[])>score(car('12'),[])*1.5)
+  assert.ok(score(car('13',{place:'Nihti'}),past)<score(car('4'),past)*.3)
+  assert.equal(choose([],[],()=>.5),undefined)
 })
 test('an evening of it visits many lines and kinds',()=>{
   const all=['1','2','3','4','6','7','12','13'].map(line=>car(line)),told:Told[]=[]
-  all.push(car('5',{vehicle:'old tram'}),car('P',{vehicle:'train',centre:9000}),car('K',{vehicle:'train'}),car('M1',{vehicle:'metro'}))
+  all.push(car('5',{vehicle:'old tram'}),car('P',{vehicle:'train'}),car('K',{vehicle:'train'}),car('M1',{vehicle:'metro'}))
   let n=.37
   for(let i=0;i<40;i++){
     n=(n*9301+.49297)%1
     const c=choose(all,told,()=>n)
     assert.ok(c)
     assert.notEqual(c.line,told.at(-1)?.line)
-    told.push({line:c.line,vehicle:c.vehicle})
+    told.push(c)
   }
   assert.ok(new Set(told.map(t=>t.line)).size>=8)
   assert.ok(new Set(told.map(t=>t.vehicle)).size>=3)
 })
-test('the hour stays the player’s own, except now and then and when nothing runs',()=>{
-  const now={time:2*86400+14*3600,weather:'clouds'} as const
-  assert.equal(moment(now,'summer',false,0,()=>.9),now)
-  assert.equal(moment(now,'summer',false,5,()=>.1),now)
-  const other=moment(now,'winter',true,0,()=>.5)
-  assert.equal(Math.floor(other.time/86400),2)
-  assert.ok(other.time%86400>8*3600&&other.time%86400<24*3600)
-  for(let i=0;i<20;i++)assert.notEqual(moment(now,'summer',true,0,()=>i/20).weather,'snow')
+test('the player’s light stays, unless nothing runs',()=>{
+  const now=2*86400+3*3600
+  assert.equal(moment(now,'summer',false,()=>.9),now)
+  const other=moment(now,'winter',true,()=>.5)
+  assert.equal(Math.floor(other/86400),2)
+  assert.ok(other%86400>8*3600&&other%86400<24*3600)
+})
+test('the Senate Square is a sight, and a junction in Pasila is not',()=>{
+  assert.equal(sight(227,95).place,'Senate Square')
+  assert.ok(sight(227,95).beauty>.95)
+  assert.equal(sight(-957,-3028).beauty,0)
+})
+test('a ride begins shortly before its sight, on the move, and ends with it',()=>{
+  const way:Step[]=[]
+  // It stands from 70 to 90 seconds. The sight lasts from 100 to 190.
+  for(let t=0,s=0;t<=300;t+=5){way.push({t,s,beauty:t>=100&&t<=190?.9:.1,place:'Square'});s+=t>=70&&t<90?0:40}
+  const got=stretch(way)
+  assert.ok(got)
+  assert.ok(got.start>=85&&got.start<=95,String(got.start))
+  assert.equal(got.start+got.seconds,190)
+  assert.equal(got.place,'Square')
+  assert.equal(stretch(way.map(p=>({...p,beauty:.2}))),undefined)
 })

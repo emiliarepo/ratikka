@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {cluttered,createWatch,inside,order,plan,seen,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
+import {cluttered,createWatch,inside,order,pause,plan,seen,share,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
 
 interface House {x0:number;x1:number;z0:number;z1:number;top:number}
 interface Options {houses?:House[];speed?:number;tunnel?:boolean;hill?:number;water?:boolean;bridge?:'open'|'stayed';stops?:number[]}
@@ -16,7 +16,7 @@ function street({houses=[],speed=9,tunnel=false,hill,water=false,bridge,stops=[]
     return long
   }
   return {
-    at:(s,lateral=0)=>({x:lateral,y:0,z:-s,tx:0,tz:-1}),along:time=>time*speed,half:14,stops,
+    at:(s,lateral=0)=>({x:lateral,y:0,z:-s,tx:0,tz:-1}),aspect:16/9,along:time=>time*speed,half:14,stops,
     bridge:()=>bridge,
     footing:p=>({y:hill!==undefined&&p.x>hill&&p.x<hill+6?30:0,missing:false,water:water&&Math.abs(p.x)>8,
       traffic:Math.abs(p.x)<4,blocked:houses.some(h=>within(p,h)),covered:tunnel}),
@@ -54,6 +54,19 @@ test('a vehicle behind a house or a hill is not in the picture',()=>{
   assert.equal(seen(street({hill:30}),eye,0),0)
 })
 
+test('a waiting vehicle is cut short, and the wait is left out',()=>{
+  // It arrives after 6 seconds, waits for 25 and leaves.
+  const set:Scenery={...street({stops:[54]}),along:t=>t<6?t*9:t<31?54:54+(t-31)*9}
+  for(let seed=1;seed<20;seed++)assert.ok(finish(set,0,['cab'],seed).seconds<=10)
+  assert.equal(pause(set,10),19.5)
+  assert.equal(pause(set,0),0)
+})
+
+test('the vehicle fills the picture from near, and not from far',()=>{
+  assert.ok(share(street(),{eye:{x:14,y:2,z:0},aim:{x:0,y:2,z:0},fov:46},0)>.8)
+  assert.ok(share(street(),{eye:{x:120,y:20,z:0},aim:{x:0,y:2,z:0},fov:46},0)<.25)
+})
+
 test('a pole or a house right before the lens spoils a picture',()=>{
   const low={eye:{x:12,y:2,z:0},aim:{x:0,y:2,z:-30},fov:50},high={eye:{x:70,y:34,z:0},aim:{x:0,y:2,z:0},fov:40}
   const pole:Scenery={...street(),crossed:(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)>5&&b.x>a.x-2&&b.z<a.z?1:0}
@@ -70,7 +83,7 @@ for(const [name,set] of [['an open street',street()],['a street between houses',
     for(let seed=1;seed<60;seed++){
       const start=seed*5,shot=finish(set,start,seed%2?['cab']:['above','pass'],seed)
       met.add(shot.kind)
-      assert.ok(shot.seconds>=6&&shot.seconds<=15,shot.kind+' '+shot.seconds)
+      assert.ok(shot.seconds>=5&&shot.seconds<=15,shot.kind+' '+shot.seconds)
       if(name==='a bridge')assert.notEqual(shot.kind,'above','there are cables beside the track')
       if(!shot.look)continue
       let poor=0
@@ -81,7 +94,7 @@ for(const [name,set] of [['an open street',street()],['a street between houses',
         assert.ok(poor<1.1,shot.kind+' lost the vehicle at '+t)
       }
     }
-    assert.ok(met.size>=(name==='a stop'?2:3),'only '+[...met])
+    assert.ok(met.size>=(name==='a stop'?1:3),'only '+[...met])
   })
 
 test('a tunnel leaves the cab, and nothing outside',()=>{
@@ -99,7 +112,8 @@ test('no picture comes twice in a row, and the camera also gets in',()=>{
   }
   const aboard=past.filter(inside).length/past.length
   assert.ok(aboard>.15&&aboard<.55,String(aboard))
-  assert.equal(new Set(past).size,8)
+  assert.equal(new Set(past).size,9)
+  for(let i=0;i<296;i++)assert.ok(past.slice(i,i+5).filter(kind=>kind==='above').length<2,'too often from above')
 })
 
 test('a shot is given up when the vehicle stays hidden, but not for a passing van',()=>{

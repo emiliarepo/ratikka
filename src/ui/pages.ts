@@ -380,11 +380,11 @@ function help(swap:boolean,metro:boolean,back:boolean){
 
 /** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
 function screensaverPage(){
-  const rows:readonly (readonly [action:string,name:string,what:string,glyph:IconName])[]=[
-    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','ride'],
+  const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
+    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
   ]
-  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,glyph])=>
-    `<button type="button" data-do="${action}">${icon(glyph)}<span>${name}<small>${what}</small></span></button>`).join('')+
+  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
+    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
     '</nav><p class="hint">It uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
 }
 

@@ -3,9 +3,10 @@ import type {MetroStart} from '../../travel/metro/journey.js'
 import type {MetroView} from '../../scene/lens.js'
 import type {MetroClient} from '../../scene/metro-client.js'
 import type {Stage} from '../../scene/stage.js'
+import {LONGEST} from './sights.js'
 import type {Candidate,Random} from './cast.js'
 
-export interface MetroRide extends Candidate {start:MetroStart}
+export interface MetroRide extends Candidate {metro:MetroStart}
 type Along=Pick<MetroRoute['direction'],'surface'|'underpass'|'corridorSections'>
 
 /** Whether the track is under the open sky here. */
@@ -15,7 +16,7 @@ export function daylight({surface,underpass,corridorSections}:Along,s:number){
   return !!surface&&s>surface[0]&&s<surface[1]&&!(underpass&&s>underpass[0]&&s<underpass[1])
 }
 /** A few departures to choose from. Not all, or the Metro would crowd out the trams. */
-export function metroRides({corridors}:Pick<MetroService,'corridors'>,time:number,random:Random,many=9):MetroRide[]{
+export function metroRides({corridors}:Pick<MetroService,'corridors'>,time:number,random:Random,many=6):MetroRide[]{
   const out:MetroRide[]=[]
   for(let tries=0;tries<many*3&&out.length<many;tries++){
     const branch=Math.min(corridors.length-1,Math.floor(random()*corridors.length)),pair=corridors[branch]
@@ -25,9 +26,8 @@ export function metroRides({corridors}:Pick<MetroService,'corridors'>,time:numbe
     if(depart-time>900||run.last-index<1)continue
     let sky=0
     for(let d=0;d<1800;d+=100)if(daylight(route.direction,route.stops[index].s+d))sky+=1/18
-    const {x,z}=route.pose(route.stops[index].s)
-    out.push({id:['metro',line,direction,index].join(' '),line,vehicle:'metro',left:(run.last-index)*115,bridge:Infinity,centre:Math.hypot(x,z),
-      open:.5+.5*sky,start:{mode:'ride',index,direction,line,time}})
+    out.push({id:['metro',line,direction,index].join(' '),line,vehicle:'metro',start:0,seconds:Math.min(LONGEST,(run.last-index)*80),
+      beauty:.55+.35*sky,place:route.stations[index].fi,metro:{mode:'ride',index,direction,line,time}})
   }
   return out
 }
@@ -70,7 +70,7 @@ export function createCuts(random:Random){
 
 /** Films a Metro train from its own cameras. Work of `client.film` changes the city, so wait for it before anything else. */
 export async function createMetroFilm(client:Pick<MetroClient,'film'>,display:Stage['display'],ride:MetroRide,random:Random){
-  const world=await client.film(ride.start),{journey}=world,cuts=createCuts(random)
+  const world=await client.film(ride.metro),{journey}=world,cuts=createCuts(random)
   world.choose('exterior')
   return {
     get shot(){return {kind:cuts.view,age:cuts.age}},

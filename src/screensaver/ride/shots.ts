@@ -22,6 +22,8 @@ export interface Scenery {
   along(time:number):number
   /** Half the length of the vehicle. */
   readonly half:number
+  /** Width of the picture for its height. */
+  readonly aspect:number
   readonly stops:readonly number[]
   /** The long bridge that carries the line here. One with stays has cables beside the track. */
   bridge(s:number):'open'|'stayed'|undefined
@@ -35,7 +37,7 @@ export interface Scenery {
   /** The roof of a house here, or -Infinity. */
   roof(x:number,z:number):number
 }
-export type Kind='cab'|'window'|'chase'|'beside'|'pass'|'above'|'crane'|'wide'
+export type Kind='cab'|'window'|'chase'|'beside'|'pass'|'behind'|'platform'|'above'|'crane'|'wide'
 export const inside=(kind:Kind)=>kind==='cab'||kind==='window'
 export interface View {eye:Place;aim:Place;fov:number}
 export interface Shot {
@@ -56,6 +58,8 @@ const between=(a:Place,b:Place,t:number):Place=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y
 
 /** How near the lens may come to anything solid. */
 const ROOM=.9
+/** Metres before the lens that stay free. */
+const NEAR=6.5
 const ways=[0,1,2,3,4,5,6,7].map(i=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)] as const)
 /** Why a camera cannot stand here, or nothing. */
 export function trouble(set:Scenery,eye:Place):string|undefined{
@@ -64,10 +68,9 @@ export function trouble(set:Scenery,eye:Place):string|undefined{
   if(ground.covered)return 'under a roof'
   if(eye.y<ground.y+(ground.water?1.6:.55))return 'in the ground'
   if(set.roof(eye.x,eye.z)+ROOM>eye.y)return 'in a house'
-  if(eye.y<ground.y+3.2){
-    if(ground.blocked&&!ground.water)return 'in a wall'
-    if(ground.traffic)return 'on the road'
-  }
+  if(eye.y<ground.y+3.2&&ground.blocked&&!ground.water)return 'in a wall'
+  // Cars pass below a camera at window height.
+  if(eye.y<ground.y+2.2&&ground.traffic)return 'on the road'
   if(set.rail(eye,2.9)<2.9&&eye.y<ground.y+7)return 'on a track'
   for(const [x,z] of ways)if(set.reach(eye,{x:eye.x+x*ROOM*1.6,y:eye.y,z:eye.z+z*ROOM*1.6})<ROOM)return 'at a wall'
   if(set.crossed(eye,eye,ROOM))return 'in a tree'
@@ -107,18 +110,34 @@ function depth(set:Scenery,{eye,aim}:View){
   return sum
 }
 
-/** A pole, a crown or a house right before the lens takes the picture over, even when the vehicle can be seen past it. */
+/** The middle half of the picture is free of poles, crowns and houses right before the lens. A soft crown at the edge does no harm. */
 export function cluttered(set:Scenery,{eye,aim}:View){
   const dx=aim.x-eye.x,dy=aim.y-eye.y,dz=aim.z-eye.z,l=Math.hypot(dx,dz)||1
   let houses=0
-  for(const turn of [-.36,-.18,0,.18,.36]){
+  for(const turn of [-.34,-.17,0,.17,.34]){
     const c=Math.cos(turn),s=Math.sin(turn),x=(dx*c-dz*s)/l,z=(dx*s+dz*c)/l
-    for(const slope of [dy/l,dy/l+.3])if(set.crossed(eye,{x:eye.x+x*9,y:eye.y+slope*9,z:eye.z+z*9},.2))return true
+    for(const slope of [dy/l-.2,dy/l,dy/l+.28]){
+      const p={x:eye.x+x*NEAR,y:eye.y+slope*NEAR,z:eye.z+z*NEAR}
+      if(set.crossed(eye,p,.2)||set.reach(eye,p)<away(eye,p)-1e-3)return true
+    }
     // The street between the lens and the vehicle, which fills the lower half.
     const foot={x:eye.x+x*l*.5,y:aim.y-1,z:eye.z+z*l*.5}
     if(eye.y-aim.y>5&&set.reach(eye,foot)<away(eye,foot)*.92)houses++
   }
   return houses>1
+}
+
+/** The share of the picture's width that the vehicle fills. */
+export function share(set:Scenery,{eye,aim,fov}:View,s:number){
+  const wide=Math.atan(Math.tan(fov*Math.PI/360)*set.aspect),to=Math.atan2(aim.x-eye.x,aim.z-eye.z)
+  let lo=wide,hi=-wide
+  for(const lead of [-set.half,0,set.half])for(const side of [-1.25,1.25]){
+    const p=set.at(s+lead,side),turn=Math.atan2(p.x-eye.x,p.z-eye.z)-to
+    const angle=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-wide,wide)
+    lo=Math.min(lo,angle)
+    hi=Math.max(hi,angle)
+  }
+  return Math.max(0,hi-lo)/(2*wide)
 }
 
 /** What a view is worth now, or 0 for a picture nobody should see. */
@@ -134,7 +153,7 @@ interface Idea {kind:Kind;seconds:number;look:Look;bonus:number}
 
 /** Follow every frame of a shot in advance. Yields between samples, so that the planning never costs a frame. */
 export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):Generator<void,number>{
-  let sum=0,open=0,hidden=0,crowded=0,n=0,last:Place|undefined
+  let sum=0,open=0,hidden=0,size=0,largest=0,n=0,last:Place|undefined
   for(let t=0;t<=seconds+1e-6;t+=STEP){
     const s=set.along(start+t),view=look(t,s),value=worth(set,view,s,kind!=='wide')
     // The first picture must show what the shot is about, and so must nearly all of the others.
@@ -142,8 +161,10 @@ export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):G
     if(last&&away(last,view.eye)>.05&&(set.crossed(last,view.eye,.5)||set.reach(last,view.eye)<away(last,view.eye)-1e-3))return 0
     hidden=value<.5?hidden+1:0
     if(hidden>1)return 0
-    // A camera that moves may pass one pole.
-    if(cluttered(set,view)&&++crowded>1)return 0
+    if(cluttered(set,view))return 0
+    const part=share(set,view,s)
+    size+=part
+    largest=Math.max(largest,part)
     last=view.eye
     sum+=value
     open+=depth(set,view)
@@ -151,7 +172,9 @@ export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):G
     yield
   }
   open/=n
-  return open<.12?0:(sum/n*.6+open*.7)*bonus
+  // The vehicle is what the picture is about. Only a wide view over water may keep it small.
+  const fit=clamp((size/n+largest)/2/.36,kind==='wide'&&bonus>1?.8:0,1)
+  return open<.12?0:(sum/n*.6+open*.55)*bonus*fit
 }
 
 /** Moves that suit the place, best guesses first. */
@@ -173,28 +196,58 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
           aim:aimAt(s,-clamp(past,-set.half,set.half)*.85,1.9),fov:mix(34,58,smooth(near))}
       }}
     }
+  }else if(kind==='behind'){
+    // Between trunks and people, from the other side of the street.
+    for(const seconds of [8,7])for(const side of [first,-first])for(const lateral of [17,21,14,25]){
+      const travel=set.along(start+seconds)-s0
+      if(travel<set.half+10)break
+      const at=s0+travel*.5,eye=level(set.at(at+4,side*lateral),1.6)
+      const between=[-12,0,12].reduce((n,d)=>n+set.crossed(eye,up(set.at(at+d),2),.1),0)
+      if(between<1||between>8)continue
+      yield {kind,seconds,bonus:1.1,look:(t,s)=>({eye,aim:aimAt(mix(at,s,.75),0,2.1),fov:40})}
+    }
+  }else if(kind==='platform'){
+    for(const stop of set.stops){
+      if(stop<s0+12||stop>s0+75)continue
+      const seconds=11
+      for(const side of [first,-first])for(const [ahead,lateral] of [[5,3.3],[9,3.8],[-4,3.2],[3,4.6]]){
+        const lead=stop+set.half+ahead,eye=level(set.at(lead,side*lateral),1.62)
+        // Its face as it comes, then along its side when it stands here.
+        yield {kind,seconds,bonus:1.2,look:(t,s)=>({eye,aim:up(set.at(Math.min(s+set.half*.8,lead-7)),1.8),fov:46})}
+      }
+    }
+  }else if(kind==='beside'){
+    const seconds=10+Math.round(random()*3)
+    if(set.along(start+seconds)-s0<35)return
+    // At window height, a little ahead or behind, and slowly along it.
+    for(const lateral of [6,7.5,9.5,12])for(const side of [first,-first])for(const lead of [.55,-.45]){
+      yield {kind,seconds,bonus:1.15,look:(t,s)=>{
+        const p=set.at(s+lead*set.half+mix(-2.5,2.5,smooth(t/seconds)),side*lateral)
+        return {eye:up(p,2.45),aim:aimAt(s,lead*set.half*.25,1.95),fov:48}
+      }}
+    }
   }else if(kind==='above'){
     // Cables leave no room for a camera beside the track.
     if([0,4,8,12].some(t=>set.bridge(set.along(start+t))==='stayed'))return
-    for(const side of [first,-first])for(const [back,high,aside] of [[30,13,9],[24,17,4],[36,20,14],[-34,15,10]]){
+    for(const side of [first,-first])for(const [back,high,aside] of [[17,7,7],[14,9.5,4.5],[21,9,9],[-19,8,8]]){
       const seconds=11+Math.round(random()*3),level0=set.at(s0).y
       const rise=random()<.5?1:-1,waits=set.along(start+seconds)-s0<12
       yield {kind,seconds,bonus:waits?.7:1,look:(t,s)=>{
-        const k=smooth(t/seconds),p=set.at(s-back-Math.sign(back)*set.half*.5,side*mix(aside,aside*.35,k)),own=set.at(s)
-        return {eye:{...p,y:mix(level0,own.y,.8)+high+rise*mix(-2.5,2.5,k)},aim:aimAt(s,Math.sign(back)*7,1.5),fov:46}
+        const k=smooth(t/seconds),p=set.at(s-back-Math.sign(back)*set.half*.35,side*mix(aside,aside*.35,k)),own=set.at(s)
+        return {eye:{...p,y:mix(level0,own.y,.8)+high+rise*mix(-1.6,1.6,k)},aim:aimAt(s,Math.sign(back)*7,1.5),fov:46}
       }}
     }
   }else if(kind==='crane'){
     for(const stop of set.stops){
-      if(stop<s0-4||stop>s0+90)continue
+      if(stop<s0-4||stop>s0+60)continue
       const seconds=12
       // It must stand here for a part of the shot.
       if(Math.abs(set.along(start+seconds)-stop)>45&&Math.abs(set.along(start+seconds/2)-stop)>6)continue
-      for(const side of [first,-first])for(const [ahead,lateral] of [[22,8],[26,12],[-20,9],[14,14],[30,6]]){
+      for(const side of [first,-first])for(const [ahead,lateral] of [[17,6.5],[21,9],[-15,8],[9,11],[24,5]]){
         const foot=level(set.at(stop+ahead,side*lateral),1.6),{tx,tz}=set.at(stop)
         yield {kind,seconds,bonus:1.15,look:(t,s)=>{
           const k=smooth(t/seconds)
-          return {eye:{x:foot.x+tx*k*3,y:foot.y+k*6.2,z:foot.z+tz*k*3},aim:aimAt(s,Math.sign(ahead)*3,mix(2,1.2,k)),fov:50}
+          return {eye:{x:foot.x+tx*k*3,y:foot.y+k*3.6,z:foot.z+tz*k*3},aim:aimAt(s,Math.sign(ahead)*3,mix(2,1.2,k)),fov:50}
         }}
       }
     }
@@ -202,18 +255,18 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
     // A tram that waits is no wide view.
     if(set.along(start+13)-s0<25)return
     const middle=set.along(start+6),bridge=!!set.bridge(middle)
-    for(const side of [first,-first])for(const [lateral,high,ahead] of bridge?[[95,16,60],[140,34,40],[70,9,75]]:[[60,30,45],[85,42,30],[48,24,60]]){
+    for(const side of [first,-first])for(const [lateral,high,ahead] of bridge?[[48,7,26],[75,14,30],[36,4.5,20]]:[[26,6,12],[34,11,18],[22,9,-10]]){
       const seconds=13,eye=set.at(middle+ahead,side*lateral),{tx,tz,y}=set.at(middle),drift=random()<.5?9:-9
-      yield {kind,seconds,bonus:bridge?1.5:.95,look:(t,s)=>{
+      yield {kind,seconds,bonus:bridge?1.45:.95,look:(t,s)=>{
         const k=t/seconds-.5
-        return {eye:{x:eye.x+tx*k*drift,y:y+high+k*3,z:eye.z+tz*k*drift},aim:aimAt(s,4,2),fov:bridge?34:38}
+        return {eye:{x:eye.x+tx*k*drift,y:y+high+k*3,z:eye.z+tz*k*drift},aim:aimAt(s,4,2),fov:bridge?36:44}
       }}
     }
   }
 }
 
 /** The game's own cameras keep clear of walls by themselves. What they show can still be dull. */
-function *own(set:Scenery,kind:'cab'|'window'|'chase'|'beside',start:number,random:Random):Generator<void,Shot|undefined>{
+function *own(set:Scenery,kind:'cab'|'window'|'chase',start:number,random:Random):Generator<void,Shot|undefined>{
   const seconds=9+Math.round(random()*4),from=set.along(start),travel=set.along(start+seconds)-from
   let covered=0,n=0
   const open={'1':0,'-1':0}
@@ -236,16 +289,17 @@ function *own(set:Scenery,kind:'cab'|'window'|'chase'|'beside',start:number,rand
   if(kind==='cab')return {kind,seconds,score:covered>n/2?.55:travel<30?.3:.85}
   if(covered)return
   const width=(open[1]+open[-1])/n/2
-  if(kind==='beside'&&(open[1]/n<.12||travel<25))return
-  return {kind,seconds,score:(travel<15?.35:.62)+width*.35}
+  return {kind,seconds,score:(travel<15?.3:.45)+width*.3}
 }
 
 /** Mostly from outside, and never the same picture twice in a row. */
 export function order(past:readonly Kind[],random:Random):Kind[]{
-  const all:Kind[]=['pass','above','crane','wide','cab','window','chase','beside']
-  const weight:Record<Kind,number>={pass:1.25,above:1.1,crane:1.1,wide:1.05,cab:.95,window:.9,chase:.6,beside:.75}
+  const all:Kind[]=['pass','beside','platform','behind','window','crane','cab','wide','above','chase']
+  const weight:Record<Kind,number>={pass:1.25,beside:1.2,platform:1.25,behind:1.1,window:1.1,crane:1,cab:.95,wide:.9,above:.75,chase:.3}
   const last=past.at(-1)
-  return all.filter(kind=>kind!==last).map(kind=>{
+  // Far pictures are rare: at most one in five from above, and one in five over the street.
+  const rare=(kind:Kind)=>(kind==='above'||kind==='wide')&&past.slice(-4).includes(kind)
+  return all.filter(kind=>kind!==last&&!rare(kind)).map(kind=>{
     const ago=[...past].reverse().indexOf(kind)
     let w=weight[kind]*(ago<0?1:ago<2?.35:.75)
     // After a view from inside, step out. After two from outside, get in.
@@ -260,12 +314,31 @@ export function order(past:readonly Kind[],random:Random):Kind[]{
 const GOOD=.72
 /** Find the next shot from `start` on. It always finds one: the cab is there even in a tunnel. */
 export function *plan(set:Scenery,start:number,past:readonly Kind[],random:Random):Generator<void,Shot>{
+  const shot=yield* search(set,start,past,random)
+  return {...shot,seconds:ending(set,start,shot.seconds)}
+}
+/** Seconds that a film leaves out, because the vehicle stands still from here on. */
+export function pause(set:Scenery,time:number){
+  const s=set.along(time)
+  for(let t=1;t<=90;t+=.5)if(set.along(time+t)-s>.5)return t>4?t-2:0
+  return 0
+}
+/** A shot ends soon after its vehicle has stopped. */
+function ending(set:Scenery,start:number,seconds:number){
+  let stood=0
+  for(let t=0;t<seconds;t+=.5){
+    stood=set.along(start+t+.5)-set.along(start+t)<.05?stood+.5:0
+    if(stood>=3.5)return Math.max(5,t)
+  }
+  return seconds
+}
+function *search(set:Scenery,start:number,past:readonly Kind[],random:Random):Generator<void,Shot>{
   // When the street offers nothing, the view from the cab goes on.
   let best:Shot={kind:'cab',seconds:7,score:.35}
   for(const [n,kind] of order(past,random).entries()){
     // Later choices must be better to win, so that the order keeps its say.
     const late=1-.05*n
-    if(kind==='cab'||kind==='window'||kind==='chase'||kind==='beside'){
+    if(kind==='cab'||kind==='window'||kind==='chase'){
       const shot=yield* own(set,kind,start,random)
       if(shot&&shot.score*late>best.score)best={...shot,score:shot.score*late}
     }else for(const idea of ideas(set,kind,start,random)){

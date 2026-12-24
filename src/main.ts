@@ -701,13 +701,26 @@ export class Player{
   }
   private async endScreensaver(take?:Take){
     if(!this.show||this.loading)return
-    // From here on it is a journey like any other.
-    const metro=this.subway?.cityJourney,below=take&&metro?.train&&metro.checkpoint(this.game),here=take&&!below&&this.game.save()
-    if(below||here){
+    const metro=this.subway?.cityJourney
+    if(take&&metro?.train){
+      const below=metro.checkpoint(this.game)
       await this.closeShow()
       if(below)await this.continueMetro(below)
-      else if(here)await this.start(here)
       if(take==='drive'&&this.playing)this.action('take')
+      return
+    }
+    if(take&&this.game.mode==='ride'){
+      // The street, the vehicle and its passengers are all here. Only the player gets in.
+      await this.closeShow()
+      const here=this.game.save()
+      if(here)metro?.loadStreet(here)
+      this.shift=null
+      this.game.onward=undefined
+      this.stage.lens.cutTo(this.game,'saloon')
+      this.play()
+      this.underWay()
+      if(take==='drive')this.action('take')
+      this.save()
       return
     }
     await this.loadJourney('Helsinki',async()=>{
@@ -716,12 +729,25 @@ export class Player{
       this.menu()
     })
   }
+  /** Begin to measure a journey that has just started. */
+  private underWay(){
+    this.note('under way')
+    this.steady?.choose(picture(),getItem('steady'))
+    this.riding=0
+    this.nextPace=15
+    this.pace.reset()
+    this.stage.display.tally?.read()
+    this.marks=[2,5,10,15,20,30,60,180,600]
+    this.weighing=undefined
+    this.rate=1
+    this.ratedAt=-Infinity
+    this.nextSeen=0
+  }
   private async closeShow(){
     const {loading}=this
     this.loading=true
     await this.show?.dispose()
     this.show=undefined
-    this.game.mode='menu'
     this.loading=loading
   }
   private leaveTrip(){
@@ -776,7 +802,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.stage.display.tally?.read();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.underWay()}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.

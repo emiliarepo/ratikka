@@ -4,10 +4,11 @@ import {helsinkiTime,type Session,type SessionTraffic} from '../../travel/sessio
 import {isTrain} from '../../vehicles/train-type.js'
 import {isScenery} from '../../vehicles/stock.js'
 import type {DutyTable} from '../../travel/duties.js'
-import {choose,moment,LONGEST,SHORTEST,type Candidate,type Told,type Moment,type Vehicle} from './cast.js'
+import {choose,moment,type Candidate,type Told,type Vehicle} from './cast.js'
+import {sight,stretch,SHORTEST,type Step} from './sights.js'
 import {createScenery,tracks} from './scenery.js'
 import {createMetroFilm,metroRides,type MetroFilm,type MetroRide} from './metro.js'
-import {createWatch,plan,trouble,worth,type Kind,type Place,type Shot} from './shots.js'
+import {createWatch,pause,plan,trouble,worth,type Kind,type Place,type Shot} from './shots.js'
 
 type Entry=SessionTraffic&{parked?:false}
 export interface Service extends Candidate {entry:Entry}
@@ -15,7 +16,8 @@ export interface Service extends Candidate {entry:Entry}
 const FADE=.9
 /** Planning starts this long before a cut and takes this many milliseconds of a frame. */
 const AHEAD=5,SLICE=2
-const CENTRE={x:0,z:-150}
+/** How far ahead the ride looks for a sight, in seconds. */
+const AHEAD_OF_IT=480
 
 /** Everything that runs at this time and that somebody can ride. */
 export function services(game:Pick<Session,'routes'|'dress'>,table:Pick<DutyTable,'at'|'charts'>,time:number):Service[]{
@@ -23,16 +25,16 @@ export function services(game:Pick<Session,'routes'|'dress'>,table:Pick<DutyTabl
   for(const running of table.at(time)){
     const entry=game.dress(running),route=game.routes[entry.key]
     if(entry.parked||!entry.active||isScenery(entry.stock)||route.passing||route.far||!route.line)continue
-    const local=time-entry.offset,last=entry.run.arrive.at(-1)??0,{x,z}=route.pose(entry.s)
-    // A vehicle that waits for its time is a poor beginning.
-    if(table.charts[entry.key].sample(entry.run,local+20).s-entry.s<40)continue
-    let bridge=Infinity
-    for(let t=10;t<=120&&bridge===Infinity;t+=10){
-      const b=route.bridgeAt(table.charts[entry.key].sample(entry.run,local+t).s)
-      if(b&&b.b-b.a>150)bridge=t
+    const local=time-entry.offset,last=entry.run.arrive.at(-1)??0
+    const way:Step[]=[]
+    for(let t=0;t<=AHEAD_OF_IT&&local+t<last-15;t+=5){
+      const {s}=table.charts[entry.key].sample(entry.run,local+t),{x,z}=route.pose(s)
+      way.push({t,s,...sight(x,z)})
     }
+    const good=stretch(way)
+    if(!good)continue
     const vehicle:Vehicle=isTrain(entry.stock)?'train':entry.stock==='sparakoff'?'pub tram':entry.stock==='valmet'||entry.stock==='x34'?'old tram':'tram'
-    out.push({entry,id:entry.uid,line:route.line,vehicle,left:last-local,bridge,centre:Math.hypot(x-CENTRE.x,z-CENTRE.z),open:1})
+    out.push({entry,id:entry.uid,line:route.line,vehicle,...good})
   }
   return out
 }
@@ -46,8 +48,8 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
   curtain.className='curtain'
   document.body.append(curtain)
   const told:Told[]=[],kinds:Kind[]=[]
-  const here:Moment={time:settings.time??helsinkiTime(),weather:settings.weather}
-  let sky=here.weather,unchanged=0,over=false
+  const now0=settings.time??helsinkiTime()
+  let over=false,missed=0,stood=0
   let shot:Shot={kind:'cab',seconds:8,score:0},age=0,ride=0,length=SHORTEST,next:Shot|undefined
   let thinking:ReturnType<typeof plan>|undefined,cutAt=0,dark=1,leaving=false,moving:Promise<void>|undefined
   let aim:Place|undefined,below:MetroFilm|undefined
@@ -56,7 +58,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
   const operator={
     /** For checks: what is filmed now. */
     get shot(){return below?{...below.shot,kind:'metro '+below.shot.kind,score:1,line:'M',moving:!!moving}:{kind:shot.kind,score:shot.score,age,line:game.route.line,moving:!!moving}},
-    get sky(){return {hour:(below?.clock??game.clock)/3600%24,season:settings.season,weather:sky}},
+    get sky(){return {hour:(below?.clock??game.clock)/3600%24,season:settings.season,weather:settings.weather}},
     place(camera:Parameters<NonNullable<typeof lens.operator>['place']>[0],dt:number){
       if(below||!shot.look)return false
       const view=shot.look(age,game.train.s),{eye}=camera
@@ -83,14 +85,19 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
   }
   function cut(to:Shot){
     shot=to
-    age=0
+    age=stood=0
+    // What happens while the vehicle waits is left out.
+    for(;missed>0;missed-=.25)game.advance(Math.min(.25,missed))
+    missed=0
     aim=undefined
     next=thinking=undefined
     watch.reset()
     kinds.push(to.kind)
     if(kinds.length>12)kinds.shift()
     if(to.kind==='window')seat(to.side??1)
-    lens.cutTo(game,to.kind==='cab'?'cab':to.kind==='window'?'saloon':to.kind==='chase'?'chase':'exterior')
+    lens.cutTo(game,to.kind==='cab'?'cab':to.kind==='window'?'saloon':'chase')
+    // An upright picture shows the road, and not mostly the desk.
+    if(to.kind==='cab'&&innerWidth<innerHeight)lens.pitch=.24
     // Out of the window, not at the seat in front.
     if(to.kind==='window'&&!isTrain(game.stock))lens.yaw=-(to.side??1)*.42
   }
@@ -101,25 +108,22 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
   }
 
   function pick(){
-    const present:Moment={time:here.time+(performance.now()-opened)/1000,weather:here.weather}
-    const open=(list:readonly Service[])=>list.filter(c=>c.id!==game.controlled)
-    const running=open(services(game,table,present.time)),usable=running.filter(c=>c.left>SHORTEST+20)
-    const at=moment(present,settings.season,usable.length<8,unchanged,random)
-    unchanged=at===present?unchanged+1:0
-    sky=at.weather
-    const list:(Service|MetroRide)[]=at===present?running:open(services(game,table,at.time))
-    if(host.subway)list.push(...metroRides(host.subway.service,at.time,random))
+    const present=now0+(performance.now()-opened)/1000
+    const open=(time:number):(Service|MetroRide)[]=>[...services(game,table,time).filter(c=>c.id!==game.controlled),
+      ...host.subway?metroRides(host.subway.service,time,random):[]]
+    let at=present,list=open(at)
+    if(list.length<4)list=open(at=moment(present,settings.season,true,random))
     return {at,service:choose(list,told,random)}
   }
   function leaveMetro(){
     below?.end()
     below=undefined
   }
-  function arrived({line,vehicle}:Candidate){
-    told.push({line,vehicle})
+  function arrived({line,vehicle,place,seconds}:Candidate){
+    told.push({line,vehicle,place})
     if(told.length>8)told.shift()
     ride=0
-    length=mix(SHORTEST,LONGEST,random())
+    length=seconds
     kinds.length=0
   }
   async function move(){
@@ -128,14 +132,14 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
       if(!service)continue
       try{
         leaveMetro()
-        if('start' in service){
+        if('metro' in service){
           if(!host.subway)continue
           below=await createMetroFilm(host.subway,stage.display,service,random)
           arrived(service)
           return
         }
         const {entry}=service
-        await stage.prepare({mode:'ride',view:'cab',key:entry.key,rideId:entry.run.uid,offset:entry.offset,time:at.time,
+        await stage.prepare({mode:'ride',view:'cab',key:entry.key,rideId:entry.run.uid,offset:entry.offset,time:at+service.start,
           stock:isScenery(entry.stock)?undefined:entry.stock,number:entry.number})
       }catch(error){
         // The next one will do.
@@ -164,9 +168,14 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     const end=game.finished||game.atEnd||!game.ride||(game.ride.run.arrive.at(-1)??0)+game.ride.offset-game.clock<14
     if(!leaving&&(end||ride>length&&age>shot.seconds-FADE))leaving=true
     if(leaving)return
+    // Something holds the vehicle longer than the timetable said.
+    stood=game.train.speed<.05?stood+seconds:0
+    if(stood>4.5&&shot.seconds-age>AHEAD)shot={...shot,seconds:age+AHEAD}
     const left=shot.seconds-age
     if(left<AHEAD&&!next&&!thinking){
       cutAt=game.clock+Math.max(left,.4)
+      missed=pause(set,cutAt)
+      cutAt+=missed
       thinking=plan(set,cutAt,[...kinds],random)
     }
     if(thinking){

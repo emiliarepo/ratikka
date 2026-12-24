@@ -78,6 +78,7 @@ export function createScenery(game:Session,table:DutyTable,ground:RideGround,cle
       return Math.min(route.last,table.charts[ride.key].sample(ride.run,time-ride.offset-late).s)
     },
     get half(){return half()},
+    get aspect(){return innerWidth/innerHeight},
     get stops(){return game.route.stops.map(({s})=>s)},
     bridge(s){
       const b=game.route.bridgeAt(s)
