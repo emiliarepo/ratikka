@@ -65,8 +65,8 @@ FAR = [(900, 900), (950, 950)]
     (ALONG, dict(barrier='hedge'), dict(barrier='retaining_wall')),
     (ALONG, dict(barrier='fence'), dict(barrier='guard_rail'))])
 def test_a_map_change_beside_a_wall_reaches_the_stage(walls, line, old, new):
-    walls([('w1', old, line)])
-    assert walls([('w1', new, line)]) == walls([('w1', new, line)], kept=False)
+    first = walls([('w1', old, line)])
+    assert walls([('w1', new, line)]) == walls([('w1', new, line)], kept=False) != first
 
 
 def test_a_wider_path_opens_a_wall_wider(walls):
@@ -75,9 +75,8 @@ def test_a_wider_path_opens_a_wall_wider(walls):
 
 def test_the_entrance_of_a_tunnel_reaches_the_stage(walls):
     tunnel = [('w1', dict(highway='footway', tunnel='yes', layer='-1'), [(105, 60), (60, 60)])]
-    walls(tunnel)
-    opened = [dict(way='w1-mouth-0')]
-    assert walls(tunnel, opened) == walls(tunnel, opened, kept=False)
+    first, opened = walls(tunnel), [dict(way='w1-mouth-0')]
+    assert walls(tunnel, opened) == walls(tunnel, opened, kept=False) != first
 
 
 def test_only_the_tiles_near_a_change_are_made_again(walls, capsys):

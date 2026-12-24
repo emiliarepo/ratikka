@@ -26,7 +26,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.facades import RENDER_EXCLUDED  # noqa: E402
 from compiler.feet import build  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.perustus import FITTED, SPECIAL  # noqa: E402
+from compiler.perustus import SPECIAL  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
@@ -83,7 +83,7 @@ def convert(job):
         middle, count = np.array([i*T+T/2, k*T+T/2]), 0
         for house in tile['buildings']:
             if house['id'] in SPECIAL or house['id'] in RENDER_EXCLUDED or house['id'] in named() or \
-                    house.get('ratu') in FITTED or house.get('landmark') or not house.get('rings'):
+                    house.get('landmark') or not house.get('rings'):
                 continue
             kind = '<i4' if house.get('wide') else '<i2'
             tri = np.frombuffer(b64decode(house['tri']), kind).reshape(-1, 3, 3)

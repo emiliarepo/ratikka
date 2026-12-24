@@ -1,8 +1,10 @@
 import * as T from 'three';
+import { joinShut } from '../artic/shut.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
+import type { Behind } from '../saloon/glass.js';
 import { instrumentDesk } from '../artic/cab.js';
 import { dashboard } from '../artic/dashboard.js';
 import { joint } from '../artic/joint.js';
@@ -21,6 +23,8 @@ export interface X34 extends Vehicle {
   place(route: Route, s: number): Section[];
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
+
+const behind: Behind = { seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55] };
 
 function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -58,9 +62,10 @@ export function createX34({
   if (detail !== 'high' && detail !== 'low') throw new RangeError('Expected high or low detail');
   const low = detail === 'low',
     group = new T.Group(),
-    moves: Move[] = [];
+    moves: Move[] = [],
+    settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true);
+  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
@@ -80,6 +85,8 @@ export function createX34({
     body(b, i, part, materials, low, moves);
     if (!low) saloon(b, i);
     b.finish();
+    const leaves = part.children.filter(o => o.name === 'Door');
+    if (!low && leaves.length) settle.push(joinShut(part, leaves));
     return { length, group: part };
   });
   const a = sections[0].group;
@@ -134,6 +141,7 @@ export function createX34({
   function update(state: VehicleState = {}) {
     const open = (state.doorSide ?? 1) === 1 ? T.MathUtils.clamp(state.doors ?? 0, 0, 1) : 0;
     for (const move of moves) move(open);
+    for (const join of settle) join();
     const next = state.line ?? line,
       to = state.destination ?? destination;
     if (next !== line || to !== destination) {

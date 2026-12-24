@@ -24,6 +24,7 @@ import base64
 import json
 from pathlib import Path
 
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
@@ -122,44 +123,36 @@ TAKE = """async ([v,quality,hz,seconds])=>{
     if(v.speed)g.train.s=v.at+v.speed*(i-n)/hz
     s.frame(1/hz,{})
   }
-  const gl=s.display.getContext()
+  const gl=s.gl
   if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
   const {x,y,z}=s.camera.position,r=s.display.info.render
-  return {x,y,z,calls:r.calls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
+  return {x,y,z,calls:r.drawCalls,triangles:r.triangles,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
 
 COST = """async count=>{
-  const s=player.stage,gl=s.display.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const s=player.stage
   // Drive the cab views, so motion blur and shadow redraws are in the price.
   const g=player.stage.game,drive=()=>{if(g.view==='cab')g.train.s+=.18}
   player.settings.reduced=false
-  const tick=()=>new Promise(requestAnimationFrame),queries=[],gpu=[],cpu=[],gaps=[]
+  const tick=()=>new Promise(requestAnimationFrame),gpu=[],cpu=[],gaps=[]
   for(let i=0;i<25;i++){drive();s.frame(1/60,{});await tick()}
   let last=await tick()
   for(let i=0;i<count;i++){
-    const q=gl.createQuery(),t=performance.now()
     drive()
-    gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
-    s.frame(1/60,{})
-    gl.endQuery(ext.TIME_ELAPSED_EXT)
-    cpu.push(performance.now()-t)
-    queries.push(q)
+    const spent=graphics.timed(s.display,()=>s.frame(1/60,{}))
+    cpu.push(spent.script)
+    gpu.push(spent.graphics)
     const now=await tick()
     gaps.push(now-last)
     last=now
   }
-  for(const q of queries){
-    for(let i=0;i<200&&!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE);i++)await tick()
-    gpu.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
-  }
-  if(gl.getParameter(ext.GPU_DISJOINT_EXT))throw Error('GPU clock changed')
-  const p=(a,f)=>+a.sort((x,y)=>x-y)[Math.floor(f*a.length)].toFixed(2),r=s.display.info
-  return {gpu:p(gpu,.5),gpu95:p(gpu,.95),cpu:p(cpu,.5),gap95:p(gaps,.95),calls:r.render.calls,
-    triangles:r.render.triangles,textures:r.memory.textures,width:gl.drawingBufferWidth}
+  const p=(a,f)=>a[0]===null?null:+a.sort((x,y)=>x-y)[Math.floor(f*a.length)].toFixed(2),times=await Promise.all(gpu)
+  const {draws,triangles,textures}=graphics.counts(s.display)
+  return {gpu:p(times,.5),gpu95:p(times,.95),cpu:p(cpu,.5),gap95:p(gaps,.95),draws,triangles,textures,width:s.gl.drawingBufferWidth}
 }"""
 
 MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
-  const a=window.player,s=a.stage,g=a.game,gl=s.display.getContext()
+  const a=window.player,s=a.stage,g=a.game,{gl}=s
   a.loading=true;a.playing=false
   Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
   s.resize()
@@ -169,8 +162,7 @@ MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
   for(let i=0;i<26;i++){
     g.train.s=at+8*i/hz
     s.frame(1/hz,{})
-    const rgba=new Uint8Array(w*h*4),y=new Float32Array(w*h)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+    const rgba=graphics.pixels(s.display),y=new Float32Array(w*h)
     for(let j=0;j<y.length;j++)y[j]=.2126*rgba[4*j]+.7152*rgba[4*j+1]+.0722*rgba[4*j+2]
     if(old.length===2){
       const [p,q]=old
@@ -223,6 +215,7 @@ def open_game(browser, url, errors, width, scale=1, phone=False):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     expose_player(page)
+    install(page)
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     return page

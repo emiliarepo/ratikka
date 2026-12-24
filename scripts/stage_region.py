@@ -31,11 +31,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler import lamp_places  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_feet, ramp_ground, retaining_walls, train_room  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_cuts, house_feet, house_passages, ramp_ground, retaining_walls, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -106,6 +107,17 @@ def move(tile, after):
     tile['hPlanes'] = planes(b64encode(after.astype('<i2').tobytes()).decode())
     reseat(tile['i'], tile['k'], before/100., after/100., tile['plants'], tile['props'])
     return True
+
+
+def dig(tile, fresh, decks):
+    """A kept tile takes the floor of the tunnel mouths that the new bake opened in it."""
+    before, after = (unpack_heights(t['hPlanes']) for t in (tile, fresh))
+    z, x = np.mgrid[tile['k']*T:tile['k']*T+T+1, tile['i']*T:tile['i']*T+T+1]
+    inside = np.zeros(before.shape, bool)
+    for deck in decks:
+        if '-mouth-' in str(deck.get('way')):
+            inside |= sh.contains_xy(sh.Polygon(deck['outline']), x, z)
+    return move(tile, np.where(inside & (after != -160), np.minimum(before, after), before))
 
 
 def relight(tile, fresh):
@@ -240,16 +252,20 @@ def newest(name, *folders):
 
 
 def last_steps(output, cells, doors, jobs=3):
-    """Ramps, walls, the feet of houses, slabs over trains and guard rails, for the named tiles of a packed stage."""
+    """Everything that comes after packing, for the named tiles of a stage. Steps that take no names look at all of it."""
+    print(len(under_decks.apply(output, keep=FROZEN)), 'humps cleared from the ways below bridges', flush=True)
     ramps, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
     length, _ = retaining_walls.apply(output, cells, jobs, FROZEN, doors)
     # A wall can move the ground of a way, so look once more.
     more, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
     print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
+    # Before the feet, which know a passage by the way that runs through the house.
+    print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
     houses, _ = house_feet.apply(output, cells, jobs, FROZEN)
     print(houses, 'houses brought down to the ground', flush=True)
     print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
     print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    print('Walls made whole:', house_cuts.mend(output), flush=True)
 
 
 def finish(output, cells, doors):
@@ -299,7 +315,7 @@ def assemble(folders, live, output, doors):
             tile = read(folder, key)
             return None if tile is None else unpack_heights(tile['hPlanes'])
         return load
-    tiles = {}
+    tiles, decks = {}, json.loads(gzip.decompress(newest('paths.rc', *folders).read_bytes()))['crossings']
     for group in clusters(FROZEN):
         for key, after in ease(group, grid(live), grid(output)).items():
             tile = read(output, key)
@@ -307,6 +323,7 @@ def assemble(folders, live, output, doors):
                 tiles[key] = tile
         for key in group:
             fresh, tile = read(output, key), read(live, key)
+            dig(tile, fresh, decks)
             relight(tile, fresh)
             tiles[key] = tile
     # A building stands in one tile only, and the kept tiles choose first.
@@ -328,6 +345,14 @@ def assemble(folders, live, output, doors):
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
     finish(output, cells, [(*d, SILL[1]) for d in own])
+    if wrong := house_cuts.check(city)[1]:
+        raise ValueError(f'{len(wrong)} houses would lose walls, see scripts/house_cuts.py: {wrong[:5]}')
+    # The kept tiles and the ramps moved some lamps since the bake.
+    if lamp_places.NAME in meta['extras']:
+        print(lamp_places.gather(city, cells), flush=True)
+        files = json.loads((output/'release.json').read_bytes())['files']
+        put(lamp_places.NAME, (city/lamp_places.NAME).read_bytes())
+        (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)

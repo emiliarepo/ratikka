@@ -54,7 +54,7 @@ Passengers riding fast (8×) skip road detail far from the route. Trams always k
 
 ## Accepting a line
 
-A line leaves Beta after whole rides pass in both directions at 15 and 60 Hz, on a weekday and a weekend day where it runs, with boarding at every stop, the turn, a transfer and the side streets. All tram lines have left Beta. The Metro lines still carry it.
+A line is ready for players after whole rides pass in both directions at 15 and 60 Hz, on a weekday and a weekend day where it runs, with boarding at every stop, the turn, a transfer and the side streets.
 
 ```sh
 node qa/service_acceptance.mjs web/city --list
@@ -72,7 +72,7 @@ A full ride boards eight seconds before departure, leaves and reboards at every 
 
 ## Gaps
 
-- Signals do not control trams, except the advisory heads at Hopealaakso. Their OSM tags do not say what the hardware does, and a tram can still pass a stop signal.
+- Tram signals exist only at Hopealaakso (city junction 655), where OSM maps the tram heads. Timetable trams stop there, and the player loses ten points of a shift for each signal passed at stop. No open source says what the heads at other junctions do for trams, so trams there only give way to what is in their path.
 - Segment timing, acceleration and many limits are approximations.
 - No depot moves or overnight vehicle assignment beyond the reviewed starts.
 - The tight Käpylä loop leaves 0.155–1.006 m at the doors. Do not claim level boarding there.

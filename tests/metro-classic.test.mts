@@ -1,5 +1,6 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {metroCamera} from '../web/scene/metro-camera.js'
+import {metroSight} from '../web/scene/metro-world.js'
+import type {ClearGround} from '../web/scene/clearance.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroFleet} from '../web/scene/metro-fleet.js'
 import {saloonFor} from '../web/vehicles/m300/saloon.js'
@@ -53,10 +54,29 @@ for(const stock of ['M100','M200'] as const)for(const detail of ['near','far'] a
   })
 }
 
+test('the M100 has a wall beside each door, and its bicycle shows no white dots inside',t=>{
+  const train=createMetroTrain({stock:'M100'})
+  t.after(()=>train.dispose())
+  train.update(straight,0)
+  train.group.updateMatrixWorld()
+  const door=train.door(11,'right').x
+  // From the cab side of the front door, look out at the height of the windows.
+  const through=(offset:number)=>ray(door+offset,2.6,1.2,0,1,.36).intersectObject(train.group)
+  for(const wall of [-1.2,-.8,.8,1.2])assert.ok(through(wall).some(hit=>hit.distance<.32),'wall at '+wall)
+  const colour=new Vector3(),dark:boolean[]=[]
+  for(let u=1.42;u<2.1;u+=.01)for(let y=1.98;y<2.3;y+=.01){
+    const [hit]=ray(door+u,y,1.57,0,1,.04).intersectObject(train.group),mesh=hit?.object
+    if(!hit?.face||!(mesh instanceof Mesh)||!mesh.geometry.attributes.color)continue
+    dark.push(colour.fromBufferAttribute(mesh.geometry.attributes.color,hit.face.a).length()<.2)
+  }
+  assert.ok(dark.length>15)
+  assert.ok(dark.every(Boolean),'a white dot shows through the window')
+})
+
 test('a passenger can walk only to the end of their own connected saloon',()=>{
   for(const stock of ['M100','M200','M300'] as const)for(const sign of [-1,1]){
     const seat={x:0,z:sign*39,bearing:0,pitch:0},layout=saloonFor(stock)
-    for(let i=0;i<1000;i++)layout.floor.move(seat,0,-sign*.10)
+    for(let i=0;i<1000;i++)layout.corridor.move(seat,0,-sign*.10)
     if(stock==='M100')assert.ok(sign*seat.z>23)
     if(stock==='M200')assert.ok(sign*seat.z>2&&sign*seat.z<3)
     if(stock==='M300')assert.ok(sign*seat.z<-40)
@@ -83,10 +103,11 @@ test('the route and speed stay in view at the physical seat in portrait and land
     assert.ok(panel instanceof Mesh)
     panel.updateWorldMatrix(true,false)
     const vertices=panel.geometry.getAttribute('position')
-    const camera=new PerspectiveCamera(),eyes=metroCamera(j,camera,{fov:54})
+    const camera=new PerspectiveCamera(),eyes=metroSight(j,camera,{} as ClearGround,{fov:54})
     eyes.reset()
     for(const aspect of [393/852,3/4,16/9]){
-      eyes.frame(aspect,own,1/60,false)
+      Object.assign(globalThis,{innerWidth:900*aspect,innerHeight:900})
+      eyes.frame(own,1/60,false)
       camera.updateMatrixWorld()
       const seat=own.model.cab()
       assert.ok(camera.position.distanceTo(new Vector3(seat.x,seat.y,seat.z))<.001)

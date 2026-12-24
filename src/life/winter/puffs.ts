@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {NodeMaterial,type Node} from 'three/webgpu'
+import {Fn,If,attribute,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,max,mix,normalize,positionGeometry,select,sin,
+  smoothstep,sqrt,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {among,number} from '../../render/gpu/nodes.js'
 
 /** Breath, falling sand, sand lying on the rail, snow thrown by a plough and sparks. */
 export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'
@@ -16,62 +20,57 @@ export function createPuffs(){
     return a
   })
   g.instanceCount=COUNT
-  const u={tm:{value:0},night:{value:0}}
-  const material=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
-    vertexShader:`
-      #include <common>
-      #include <logdepthbuf_pars_vertex>
-      attribute vec4 born,motion,look;
-      uniform float tm;
-      varying vec2 at,own;varying float alpha,kind;
-      void main(){
-        own=born.xz*3.+born.w;
-        float age=tm-born.w,life=motion.w;
-        kind=look.z;at=position.xy*2.;
-        float f=clamp(age/life,0.,1.);
-        bool falls=kind==1.||kind==3.||kind==5.;
-        // Air stops a puff within half a metre. Sand and snow just fall.
-        vec3 p=born.xyz+motion.xyz*(falls?age:(1.-exp(-2.2*age))/2.2);
-        if(falls)p.y-=4.9*age*age;
-        float size=mix(look.x,look.y,sqrt(f));
-        alpha=look.w*(kind==2.?1.-smoothstep(.7,1.,f):smoothstep(0.,.08,f)*(1.-f)*(1.-.4*f));
-        if(age<0.||age>=life){gl_Position=vec4(2.,2.,2.,1.);return;}
-        vec4 mv;
-        if(kind==2.){
-          vec2 d=normalize(motion.xz);
-          p.xz+=d*position.x*size*3.4+vec2(-d.y,d.x)*position.y*size;
-          mv=viewMatrix*vec4(p,1.);
-        }else{
-          mv=viewMatrix*vec4(p,1.);
-          mv.xy+=position.xy*size;
-        }
-        gl_Position=projectionMatrix*mv;
-        #include <logdepthbuf_vertex>
-      }`,
-    fragmentShader:`
-      #include <logdepthbuf_pars_fragment>
-      uniform float night;
-      varying vec2 at,own;varying float alpha,kind;
-      float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4758.5);}
-      float wisp(vec2 p){
-        vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-      }
-      void main(){
-        #include <logdepthbuf_fragment>
-        float r=dot(at,at);
-        // Torn edges keep a puff from reading as a ball.
-        if(kind<.5||kind>2.5&&kind<4.5)r+=.9*(wisp(at*1.7+own)-.35)+.4*(wisp(at*4.3+own.yx)-.5);
-        if(r>1.)discard;
-        if(kind>4.5){
-          gl_FragColor=vec4(mix(vec3(1.,.86,.5),vec3(1.,.36,.05),1.-alpha),smoothstep(0.,.3,alpha));
-          #include <colorspace_fragment>
-          return;
-        }
-        vec3 tone=kind>.5&&kind<2.5||kind>3.5?vec3(.52,.38,.21):vec3(.80,.85,.91);
-        gl_FragColor=vec4(tone*mix(1.,.34,night),alpha*(kind>.5&&kind<1.5?1.:(1.-max(r,0.))*(1.-max(r,0.))));
-        #include <colorspace_fragment>
-      }`})
+  const u={tm:number(),night:number()},one=float(1)
+  const at=varyingProperty('vec2','puffAt'),own=varyingProperty('vec2','puffOwn')
+  const alpha=varyingProperty('float','puffAlpha'),kind=varyingProperty('float','puffKind')
+  const material=new NodeMaterial()
+  Object.assign(material,{name:'Puffs',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide})
+  material.vertexNode=Fn(()=>{
+    const born=attribute<'vec4'>('born','vec4'),motion=attribute<'vec4'>('motion','vec4'),look=attribute<'vec4'>('look','vec4')
+    const corner=positionGeometry,age=u.tm.sub(born.w).toVar(),life=motion.w,f=clamp(age.div(max(life,.0001)),0,1).toVar()
+    const lies=look.z.equal(2),falls=among(look.z,1,3,5),place=vec4(2,2,2,1).toVar()
+    own.assign(born.xz.mul(3).add(born.w))
+    kind.assign(look.z)
+    at.assign(corner.xy.mul(2))
+    alpha.assign(look.w.mul(select(lies,one.sub(smoothstep(.7,1,f)),smoothstep(0,.08,f).mul(one.sub(f)).mul(one.sub(f.mul(.4))))))
+    If(age.greaterThanEqual(0).and(age.lessThan(life)),()=>{
+      // Air stops a puff within half a metre. Sand and snow just fall.
+      const p=born.xyz.add(motion.xyz.mul(select(falls,age,one.sub(exp(age.mul(-2.2))).div(2.2)))).toVar()
+      p.y.subAssign(select(falls,age.mul(age).mul(4.9),float(0)))
+      const size=mix(look.x,look.y,sqrt(f)).toVar(),view=vec4(0).toVar()
+      If(lies,()=>{
+        const d=normalize(motion.xz).toVar()
+        p.xz.addAssign(d.mul(corner.x).mul(size).mul(3.4).add(vec2(d.y.negate(),d.x).mul(corner.y).mul(size)))
+        view.assign(cameraViewMatrix.mul(vec4(p,1)))
+      }).Else(()=>{
+        view.assign(cameraViewMatrix.mul(vec4(p,1)))
+        view.xy.addAssign(corner.xy.mul(size))
+      })
+      place.assign(cameraProjectionMatrix.mul(view))
+    })
+    return place
+  })()
+  const hash=(p:Node<'vec2'>)=>fract(sin(dot(p,vec2(41.3,289.1))).mul(4758.5))
+  const wisp=Fn(([p]:[Node<'vec2'>])=>{
+    const i=floor(p).toVar(),s=p.sub(i).toVar(),f=s.mul(s).mul(float(3).sub(s.mul(2))).toVar()
+    return mix(mix(hash(i),hash(i.add(vec2(1,0))),f.x),mix(hash(i.add(vec2(0,1))),hash(i.add(vec2(1,1))),f.x),f.y)
+  }) as unknown as (p:Node<'vec2'>)=>Node<'float'>
+  material.fragmentNode=Fn(()=>{
+    const r=dot(at,at).toVar(),look=vec4(0).toVar()
+    // Torn edges keep a puff from reading as a ball.
+    If(kind.lessThan(.5).or(kind.greaterThan(2.5).and(kind.lessThan(4.5))),()=>{
+      r.addAssign(wisp(at.mul(1.7).add(own)).sub(.35).mul(.9).add(wisp(at.mul(4.3).add(own.yx)).sub(.5).mul(.4)))
+    })
+    r.greaterThan(1).discard()
+    If(kind.greaterThan(4.5),()=>{
+      look.assign(vec4(mix(vec3(1,.86,.5),vec3(1,.36,.05),one.sub(alpha)),smoothstep(0,.3,alpha)))
+    }).Else(()=>{
+      const sandy=kind.greaterThan(.5).and(kind.lessThan(2.5)).or(kind.greaterThan(3.5)),soft=one.sub(max(r,0)).toVar()
+      look.assign(vec4(select(sandy,vec3(.52,.38,.21),vec3(.80,.85,.91)).mul(mix(1,.34,u.night)),
+        alpha.mul(select(kind.greaterThan(.5).and(kind.lessThan(1.5)),one,soft.mul(soft)))))
+    })
+    return look
+  })()
   const mesh=new T.Mesh(g,material)
   mesh.name='Hengitys ja hiekka'
   mesh.frustumCulled=false

@@ -68,7 +68,7 @@ test('assembled surfaces compare transformed instances and respect material and 
 })
 
 test('escalator dividers and illuminated arrows have one face per painted area',()=>{
-  for(const skirt of ['glass','metal','backlit'] as const)for(const lanes of [1,2,3,4]){
+  for(const skirt of ['glass','metal','backlit','steel'] as const)for(const lanes of [1,2,3,4]){
     const escalator=createEscalator({run:12,rise:6,width:1.8*lanes,lanes,skirt,quality:'high'})
     try{
       const hits=sceneOverlaps(escalator.group,undefined,1e-4,m=>m.name!=='Escalator treads')

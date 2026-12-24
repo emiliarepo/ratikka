@@ -1,3 +1,5 @@
+import {vec3} from 'three/tsl'
+import {dress} from '../web/render/dress.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -55,10 +57,12 @@ test('retain distinct planes, twisted quads and special materials',()=>{
   assert.equal(b.mesh(paint(),'untouched')?.geometry.index?.count,24)
   const custom=paint()
   custom.onBeforeCompile=()=>{}
+  // Its nodes may read attributes that are added to the mesh later.
+  const dressed=dress(paint(),{emissiveNode:vec3(1)})
   {
     const m=new Batch()
     for(let i=0;i<2;i++)m.quad([0,0,1],[1,0,1],[1,1,1],[0,1,1],i)
-    for(const material of [custom,paint({transparent:true}),paint({map:new T.Texture()}),
+    for(const material of [custom,dressed,paint({transparent:true}),paint({map:new T.Texture()}),
       paint({polygonOffset:true}),paint({depthWrite:false}),paint({side:T.FrontSide})])
       assert.equal(m.mesh(material,'untouched')?.geometry.index?.count,12)
     assert.equal(m.mesh(paint(),'plain')?.geometry.index?.count,6)
@@ -268,4 +272,17 @@ test('overlapping station builds and recycled batches keep their own vertices an
       assert.equal(g.attributes.color.getComponent(i,channel),1)
     }
   }
+})
+
+test('a dressed material stays the same object and may be dressed twice',()=>{
+  const material=paint({color:0x808080}),key=material.customProgramCacheKey(),glow=vec3(1)
+  assert.equal(dress(material,{emissiveNode:glow}),material)
+  const once=material.customProgramCacheKey()
+  assert.notEqual(once,key)
+  // Vertex colours still count, as nothing has taken their place.
+  assert.ok(material.vertexColors)
+  dress(material,{colorNode:vec3(.5)},()=>{})
+  assert.ok(material.customProgramCacheKey().startsWith(once))
+  assert.equal(Reflect.get(material,'emissiveNode'),glow)
+  assert.ok(!material.vertexColors)
 })

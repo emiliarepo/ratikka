@@ -1,5 +1,6 @@
 """Repeatable rolling stock and clearance frames in the actual streaming scene."""
-from stage import PAGE,INIT as STAGE
+from graphics import kit
+from stage import INIT as STAGE
 from browser import ROOT, OUT, chromium, serve, hardware
 import sys
 CONFIG={
@@ -55,11 +56,9 @@ SETUP="""async()=>{
   const optics=createOptics(display,scene,eye,r.sky,city)
   const {showers}=await import('./render/showers.js')
   const rain=showers(scene)
-  display.info.autoReset=false
   r.optics=optics
   r.quality=1
   r.draw=()=>{
-    display.info.reset()
     rain(r.ctx,game)
     rainlight.update(r.ctx,r.quality,true)
     optics.render(r.ctx,r.quality)
@@ -68,7 +67,6 @@ SETUP="""async()=>{
   const car={s:0,doors:0,doorSide:1,speed:8}
   const game={key:'12-0',clock:55750,mode:'drive',train:car,traffic:[],view:'exterior'}
   window.hook=ctx=>{
-    display.info.reset()
     ctx.clock=ctx.hour*3600
     game.clock=ctx.clock
     actors.update(game,ctx,eye,eye.getWorldDirection(new T.Vector3()))
@@ -105,8 +103,7 @@ def main():
         print(str(text)[:2500], flush=True)
     p.on('pageerror',message)
     p.on('console',lambda m:message(m.text) if m.type=='error' else None)
-    p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-    p.goto(url+'/kit')
+    kit(p, url)
     print(hardware(p))
     p.evaluate(STAGE)
     print(p.evaluate(SETUP),flush=True)

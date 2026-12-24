@@ -2,7 +2,7 @@
 import {part} from '../../core/part.js'
 import * as T from 'three'
 import type {Routes} from '../../core/route.js'
-import type {Lamp} from '../../render/optics/lamps.js'
+import {headlight,type Lamp} from '../../render/optics/lamps.js'
 import type {Coach,FarStock} from './models.js'
 import {farSections,vehiclesOf,type FarRun} from './spec.js'
 
@@ -99,7 +99,7 @@ export function createFarTrains(){
     lamps(list:Lamp[],beam:number){
       for(const {x,y,z,yaw,front} of ends){
         const way=front?1:-1,dx=-Math.sin(yaw)*way,dz=-Math.cos(yaw)*way
-        list.push(front?[x+dx*20,y+1.7,z+dz*20,22,beam*8,1,.96,.84]:[x+dx*15,y+1.2,z+dz*15,7,beam*1.6,1,.14,.08])
+        list.push(front?headlight(x+dx*.4,y+1.5,z+dz*.4,dx,dz,beam*1.2):[x+dx*15,y+1.2,z+dz*15,7,beam*1.6,1,.14,.08])
       }
     },
     dispose(){

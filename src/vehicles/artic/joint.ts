@@ -55,11 +55,27 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
     v = new THREE.Vector3(),
     w = new THREE.Vector3();
   let initialized = false;
+  // The farthest that any point of the rear frame lies from the middle of its car.
+  const wide = Math.max(...profile.map((p) => (p ? Math.abs(p[0]) : 0))) + 0.049,
+    high = Math.max(...profile.map((p) => (p ? Math.abs(p[1]) : 0))) + 0.049,
+    long = Math.abs(back.length / 2 - 0.397);
+  /** Whether a point of the bellows can have moved by a millimetre along an axis since they were last shaped. */
+  function moved() {
+    const a = matrix.elements,
+      b = previous.elements;
+    for (let i = 0; i < 3; i++)
+      if (
+        Math.abs(a[i] - b[i]) * wide + Math.abs(a[i + 4] - b[i + 4]) * high +
+          Math.abs(a[i + 8] - b[i + 8]) * long + Math.abs(a[i + 12] - b[i + 12]) >= 0.001
+      )
+        return true;
+    return false;
+  }
   return () => {
     front.group.updateMatrix();
     back.group.updateMatrix();
     matrix.copy(front.group.matrix).invert().multiply(back.group.matrix);
-    if (initialized && matrix.elements.every((x, j) => Math.abs(x - previous.elements[j]) < 0.00005)) return;
+    if (initialized && !moved()) return;
     previous.copy(matrix);
     initialized = true;
     for (let i = 0; i <= count; i++)

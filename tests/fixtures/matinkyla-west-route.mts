@@ -24,9 +24,9 @@ export function westRoute(label:WestExit,pair?:LiftPair){
     for(const [u,v] of nodes)add(westWorld([u,y,v]))
   }
   function descend(index:number){
-    const {from,to,v,low,high}=westBanks[index]
-    walk(high,[to,v-.9])
-    add(westWorld([from,low,v-.9]),'escalator')
+    const {u,v,low,run,rise}=westBanks[index]
+    walk(low+rise,[u+run,v-.9])
+    add(westWorld([u,low,v-.9]),'escalator')
   }
   function lift(bank:0|1,high:number,low:number){
     const {u,v}=westLifts[bank][pair![bank]]

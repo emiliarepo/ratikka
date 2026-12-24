@@ -6,6 +6,7 @@ export interface Site {
   deck(x:number,z:number,y:number):number|undefined
   relief(x:number,z:number):number|undefined
   paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
+  parked?(x:number,z:number):boolean            // a car in a marked bay stands here
 }
 export interface Course {
   x:Float64Array;y:Float64Array;z:Float64Array
@@ -21,7 +22,7 @@ const road=new Set([7,8,11,18,19,22,25])
 const surely=new Set([7,22,25])
 
 interface Axis {x:Float64Array;z:Float64Array;nx:Float64Array;nz:Float64Array;step:number}
-interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean}
+interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean;cars?:readonly [left:Float64Array,right:Float64Array]}
 /** The surveyed cross-section of every road looked at so far. */
 export type Survey=Map<number,Axis&Cross>
 
@@ -111,7 +112,7 @@ function part(net:Net,e:number,x:Float64Array,z:Float64Array,nx:Float64Array,nz:
 function survey(net:Net,e:number,site:Site,known:Survey){
   const old=known.get(e)
   if(old?.whole)return old
-  const axis=old??line(net,e),row={...axis,...centre(net,e,site,axis)}
+  const axis=old??line(net,e),row={...axis,...centre(net,e,site,axis),cars:cars(site,axis)}
   known.set(e,row)
   return row
 }
@@ -134,6 +135,37 @@ function onward(net:Net,e:number,last:boolean){
   }
   const next=best(e,last)
   return next&&best(next.f,next.end)?.f===e?next:undefined
+}
+// How far from the line of the map the first parked car is on each side, eased along the road.
+function cars(site:Site,{x,z,nx,nz,step}:Axis){
+  if(!site.parked)return
+  const n=x.length,m=Math.max(1,Math.ceil(step/1.5)),sides=[new Float64Array(n).fill(Infinity),new Float64Array(n).fill(Infinity)] as const
+  let any=false
+  for(const [k,free] of sides.entries()){
+    const s=k?1:-1
+    for(let i=0;i<n;i++)for(let j=0;j<m&&(!j||i<n-1);j++){
+      const t=j/m,u=i+(i<n-1?1:0),px=x[i]+(x[u]-x[i])*t,pz=z[i]+(z[u]-z[i])*t
+      for(let d=.5;d<9;d+=.25)if(site.parked(px+nx[i]*d*s,pz+nz[i]*d*s)){
+        any=true;free[i]=Math.min(free[i],d);free[u]=Math.min(free[u],d)
+        break
+      }
+    }
+    // A car gives way to it over some twelve metres for each metre to the side.
+    for(let i=1;i<n;i++)free[i]=Math.min(free[i],free[i-1]+step*.08)
+    for(let i=n-2;i>=0;i--)free[i]=Math.min(free[i],free[i+1]+step*.08)
+  }
+  return any?sides:undefined
+}
+// Keep the outer lanes off the parked cars. The compiler leaves room on the line of the map itself.
+function squeeze(net:Net,e:number,{shift,width}:Pick<Cross,'shift'|'width'>,sides:Cross['cars']){
+  if(!sides)return
+  const [left,right]=sides
+  for(let i=0;i<shift.length;i++){
+    const most=offset(net,e,false,0,width[i])+1.05,least=(net.back[e]?offset(net,e,true,0,width[i]):offset(net,e,false,net.forward[e]-1,width[i]))-1.05
+    const high=right[i]-most,low=-left[i]-least
+    if(shift[i]>high)shift[i]=Math.max(high,Math.min(0,shift[i]))
+    if(shift[i]<low)shift[i]=Math.min(low,Math.max(0,shift[i]))
+  }
 }
 // Two roads that part or join at a small angle share their paving there.
 function forked(net:Net,e:number,last:boolean){
@@ -167,6 +199,7 @@ function level(net:Net,e:number,site:Site,known:Survey,own:Axis&Cross){
       if(lanes)width[at]+=dw*ease
     }
   }
+  squeeze(net,e,{shift,width},own.cars)
   return {shift,width}
 }
 

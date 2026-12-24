@@ -78,6 +78,10 @@ At [platform H0232](#simonkatu-timing), you can see one of three performances or
 
 **Places of the staged scenes.** The 23 scenes in `setpieces.ts` have fixed coordinates. `node qa/scene_places.mjs CITY` plays each one, measures the room it needs and fails when a scene would touch a house, stand higher or lower than the ground, or block a walking route, a tree, street furniture or a track. Boats need open water. When all pass, it saves the ground to `tests/fixtures/scene-places.json`, and `scene-places.test` checks against that without a city. Run it after moving a scene or publishing a city. It does not know what code in `src/town/places` and `landmarks` adds, such as planters and building-site fences, so look at a picture too.
 
+**Can a player meet everybody?** `node qa/encounters.mjs CITY` answers that for every performer: at the stops, in the street, on the lawns, in the Metro, on the ice, the ticket inspectors and the animals. It uses the game's own functions and goes through each season, weather and half-hour, and at a stop through 20 queues for each kind of tram and time of day. A scene fails when it never comes, stands in a house or on a track, cannot be seen or reached, is missing at a quality level, or is hidden by somebody else in more than a third of the looks. A scene that comes less than 28 half-hours a week needs a reason in `rare`. Add a family name to look at one part. `encounters-city.test` and `encounters-ride.test` run it all in City checks. New files with performers have to join a family there, or `encounters.test` fails.
+
+**Places of the performers.** Nobody waits for a tram within 1.15 m of a performer at a stop. The walkers get these places from `performers()`, so a new scene keeps its own place free. Before this rule, people in the queue hid 14 scenes for more than a third of the visits on some kind of tram, and six of them in every visit tried.
+
 ## Winter lights outside the centre
 
 From Puistola’s south underpass, head towards Tapulikaupunki and follow the road north to the circular grass island. The spruce stands all winter. Its warm bulbs shine from 16:00 until 08:00.
@@ -394,7 +398,7 @@ See [Metro crowds](metro.md) for placement, sound and checks.
 
 ## Working on winter
 
-[`src/life/winter`](../src/life/winter/index.ts) adds the winter to the finished city, without changing compiled data. `banks.ts` lays ploughed snow beside streets and rails from the ground materials, one 24 m cell per frame. `roofs.ts` hangs snow over open roof edges. `puffs.ts` draws breath, sand and thrown snow in one draw call, and none when the air is clear. `plough.ts` picks the cars that are drawn as tractors.
+[`src/life/winter`](../src/life/winter/index.ts) adds the winter to the finished city, without changing compiled data. `banks.ts` lays ploughed snow beside streets and rails from the ground materials, on all loaded ground within 260 m of the eye. Each tile takes under a millisecond per frame until it is done, is one draw, and then rises from the ground in 0.8 seconds. Farther than 62 m on phones and 112 m elsewhere a simple roof shape takes over, and the near banks settle into it on the way. `roofs.ts` hangs snow over open roof edges. `puffs.ts` draws breath, sand and thrown snow in one draw call, and none when the air is clear. `plough.ts` picks the cars that are drawn as tractors.
 
 `parked.ts` holds the parked car as a small state machine. It adds one limit to the driver’s own braking and one box for street traffic to queue behind, so the traffic rules stay as they are. Every path ends with the car gone. To see it, set `player.stage.winter.summoned = true` in a winter drive.
 

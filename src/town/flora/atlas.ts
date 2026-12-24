@@ -1,12 +1,8 @@
 import type {TreeModel} from './trees.js'
+import {random} from '../../core/random.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
 import { SRGBColorSpace } from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-
-export function random(seed:number) {
-  let s = seed >>> 0
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
-}
 
 const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
@@ -17,7 +13,7 @@ const palettes:Record<Season,readonly string[]> = {
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
 }
 
-function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string) {
+function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string|CanvasGradient) {
   c.beginPath()
   c.moveTo(x,y)
   c.lineTo(u,v)
@@ -26,20 +22,46 @@ function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:n
   c.stroke()
 }
 
-function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) {
+/** A bare twig that forks again and again, each time finer. Birch twigs hang. */
+function twig(c:CanvasRenderingContext2D,x:number,y:number,angle:number,l:number,w:number,order:number,hang:boolean,r:()=>number) {
+  let forks=order?3+Math.floor(r()*2):0
+  for(let i=0;i<4;i++) {
+    const u=x+Math.sin(angle)*l*.25,v=y-Math.cos(angle)*l*.25
+    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#75645a':'#94816f')
+    x=u
+    y=v
+    // Turn towards the ground on a birch and towards the light elsewhere.
+    angle+=(r()-.5)*.42+(hang?.2*Math.sin(angle)*(order<2?1.5:.5):-.1*Math.sin(angle))
+    if(forks&&i<3||forks>1) {
+      forks--
+      twig(c,x,y,angle+(forks%2?1:-1)*(.42+r()*.5),l*(.5+r()*.2),w*.58,order-1,hang,r)
+    }
+  }
+  if(forks>0)twig(c,x,y,angle,l*.5,w*.55,order-1,hang,r)
+}
+
+function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,fine:boolean) {
   const needles = id===2 || id===3
   const base = parseInt(palettes[season][id],16)
   const bare = season==='winter' && !needles
   const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
   c.lineCap='round'
+  if(bare&&fine) {
+    for(let i=0;i<5;i++)twig(c,256,256,i*1.26+(r()-.5)*.6,150+r()*60,4,2,id===0,r)
+    return
+  }
   if(bare) {
     // Leaf cards are attached to the supporting twig at their centre.
+    // Twigs lie so close in a shrub that dark ones close up to a black block.
+    const shrub=id===4,bark=shrub?'#8d7867':'#604c3e'
     for(let i=0;i<5;i++) {
       const x=75+r()*362, y=40+r()*145
       const u=256+(x-256)*.45, v=210-r()*40
-      line(c,256,256,u,v,5,'#604c3e')
-      line(c,u,v,x,y,2.4,'#604c3e')
-      line(c,u,v,x+r()*120-60,y+55,1.8,'#604c3e')
+      line(c,256,256,u,v,5,bark)
+      line(c,u,v,x,y,2.4,bark)
+      line(c,u,v,x+r()*120-60,y+55,1.8,bark)
+      // A trace of snow on the upper side.
+      if(shrub&&i%2===0)line(c,u,v-3,u+(x-u)*.6,v+(y-v)*.6-3,2.6,'#e6ecf1')
     }
     return
   }
@@ -52,8 +74,40 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
       c.fillStyle=color
       c.fill()
     }
+    /** Broad at the stalk and pointed at the tip, as birch and linden leaves are. */
+    function leaf(x:number,y:number,w:number,h:number,a:number,color:string) {
+      c.save()
+      c.translate(x,y)
+      c.rotate(a)
+      c.beginPath()
+      c.moveTo(0,h)
+      c.bezierCurveTo(-w*.35,h*.45,-w*1.25,h*.1,-w*.85,-h*.5)
+      c.quadraticCurveTo(-w*.45,-h*.95,0,-h*.7)
+      c.quadraticCurveTo(w*.45,-h*.95,w*.85,-h*.5)
+      c.bezierCurveTo(w*1.25,h*.1,w*.35,h*.45,0,h)
+      c.fillStyle=color
+      c.fill()
+      c.restore()
+    }
+    if(fine) {
+      // Single leaves make the outline on Ultra, and the sky shows between their tufts.
+      const tufts=Array.from({length:26},(_,i)=>{
+        const a=i*2.4+r()*.5,d=212*((i+.5)/26)**.64
+        // The middle stays dense. Further out the tufts are small and the sky shows between them.
+        return {x:256+Math.sin(a)*d,y:256+Math.cos(a)*d,w:(22+r()*20)*(1.1-d/480)}
+      }).sort((a,b)=>b.y-a.y)
+      for(const front of [false,true])for(const {x,y,w} of tufts) {
+        const light=(front?1.2-y*.0011:.5)+r()*.22,leaves=front?34:18
+        if(!front)line(c,256,256,x,y,3,tint(.4))
+        for(let j=0;j<leaves;j++) {
+          const a=j*2.4,d=Math.sqrt((j+.5)/leaves)*w*(front?1:1.25),l=(birch?5.5:7.5)+r()*4
+          const lean=birch?(r()-.5)*1.2:Math.sin(a)*.9+(r()-.5)
+          leaf(x+Math.sin(a)*d*(birch?.75:1.1),y+Math.cos(a)*d*(birch?1.3:.9),l*.72,l*1.12,lean,tint(light*(1-Math.cos(a)*d/w*.16+(r()-.5)*.4)))
+        }
+      }
+    }
     const lobes=[]
-    for(let i=0;i<17;i++) {
+    for(let i=0;i<(fine?0:17);i++) {
       const a=i*2.4,d=147*Math.sqrt(i/17)
       const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
       const w=43+37*r(),h=birch?w*1.24:w*.87
@@ -82,9 +136,11 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
     return
   }
   // Needle fans.
+  const tips:[x:number,y:number][]=[]
   for(let i=-4;i<=4;i++) {
     const x=256+i*40+r()*34-17, y=76+i*i*8+r()*80
     const sx=256,sy=424
+    tips.push([x,y])
     line(c,sx,sy,x,y,3,tint(.76))
     for(let j=0;j<11;j++) {
       const t=.18+j*.074, a=sx+(x-sx)*t,b=sy+(y-sy)*t
@@ -99,10 +155,17 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
     }
   }
   if(season==='winter') {
-    // Frost lies on the upper side of each fan.
-    for(let i=0;i<60;i++) {
-      const x=256+(r()-.5)*400,y=90+r()*250
-      line(c,x,y,x+(r()-.5)*54,y-6-r()*9,3+r()*3,'rgba(240,247,250,.8)')
+    // Snow lies in cushions on the outer half of each fan, and the needles stay dark below.
+    for(const [x,y] of tips)for(let i=0;i<2;i++) {
+      const t=1-i*.22,u=256+(x-256)*t+(r()-.5)*22,v=424+(y-424)*t-6,w=10+r()*9,h=4+r()*3
+      c.beginPath()
+      c.ellipse(u,v,w,h,(r()-.5)*.5,0,Math.PI*2)
+      c.fillStyle='#dfe7ee'
+      c.fill()
+      c.beginPath()
+      c.ellipse(u-w*.1,v-h*.35,w*.8,h*.6,0,0,Math.PI*2)
+      c.fillStyle='#f6f9fc'
+      c.fill()
     }
   }
 }
@@ -131,7 +194,7 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
   }
 }
 
-function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season) {
+function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean) {
   for(let i=0;i<16;i++) {
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
@@ -140,7 +203,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
     else c.rect(14,14,484,484)
     c.clip()
     const r=random(752+i)
-    if(i<5) spray(c,i,season,r)
+    if(i<5) spray(c,i,season,r,fine)
     else if(i<7) herbs(c,i,season,r)
     else if(i===7 || i===15) {
       const white=i===7
@@ -164,8 +227,16 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         c.rect(14,14,484,484)
         c.clip()
         const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
+        // The far shape is darkest at its foot. A bare shrub stands there in full sight, so its wood is painted lighter towards the ground.
+        const shrub=i===12&&season==='winter'
+        let bark:string|CanvasGradient=i===8?'#f4f3e7':'#584133'
+        if(shrub){
+          bark=c.createLinearGradient(0,Y(0),0,Y(.45))
+          bark.addColorStop(0,'#f0dccb')
+          bark.addColorStop(1,'#816d5d')
+        }
         if(layer===0||layer===3)for(const [a,b,w] of limbs)
-          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#f4f3e7':'#584133')
+          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),bark)
         for(const {p,w,h,yaw,angle,shade} of ordered) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
@@ -183,7 +254,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           c.restore()
         }
         // Preserve the open silhouette while shading the underside of the crown.
-        if(i<13) {
+        if(i<13&&!shrub) {
           const shadow=c.createLinearGradient(0,30,0,410)
           shadow.addColorStop(0,'rgba(15,44,49,0)')
           shadow.addColorStop(.54,'rgba(15,44,49,.15)')
@@ -199,9 +270,9 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
   }
 }
 
-/** Set `needsUpdate` after the season has changed. */
-export function atlas(models:readonly TreeModel[],season:()=>Season) {
-  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season()))
+/** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
+export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boolean) {
+  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season(),fine()))
   texture.colorSpace=SRGBColorSpace
   return texture
 }

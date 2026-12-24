@@ -145,7 +145,7 @@ test('a mesh made in steps equals the one made at once',()=>{
 
 test('a listener hears of each complete model once, however it was finished',()=>{
   const b=bench(),slow=room(b),rushed=room(b),heard:[unknown,number][]=[]
-  b.works.built.add(group=>heard.push([group,group.children.length]))
+  b.works.built.add(group=>{heard.push([group,group.children.length])})
   slow.it.visit(BEGIN-1,false)
   b.works.run(4)
   assert.equal(heard.length,0)
@@ -155,4 +155,26 @@ test('a listener hears of each complete model once, however it was finished',()=
   slow.it.drop()
   slow.it.visit(NEED-1,true)
   assert.equal(heard.length,3)
+})
+
+test('longer work on a finished model is done in steps before it shows, also when it is rushed halfway',()=>{
+  const b=bench(),slow=room(b),rushed=room(b),done:unknown[]=[]
+  b.works.built.add(function*(group){
+    for(let i=0;i<20;i++){b.spend(1);yield}
+    done.push(group)
+  })
+  slow.it.visit(BEGIN-1,false)
+  while(!slow.log.built)b.works.run(4)
+  assert.equal(slow.it.live,undefined)
+  while(!slow.it.live){
+    const from=b.now
+    b.works.run(4)
+    assert.ok(b.now-from<=5)
+  }
+  assert.deepEqual(done,[slow.group])
+  rushed.it.visit(BEGIN-1,false)
+  while(!rushed.log.built)b.works.run(1)
+  b.works.run(4)
+  rushed.it.visit(NEED-1,true)
+  assert.deepEqual([done.length,done[1]===rushed.group,!!rushed.it.live],[2,true,true])
 })

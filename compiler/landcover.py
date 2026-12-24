@@ -10,6 +10,7 @@ from shapely.geometry import shape
 
 from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz, minus
 from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
+from . import robust
 from .spread import spread
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
@@ -67,7 +68,7 @@ def hsy_cover(layer, props=None):
     return None
 
 
-def _hsy_file(path, sha256):
+def _hsy_file(path, sha256, materials=None):
     if sha256:
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != sha256:
@@ -80,6 +81,8 @@ def _hsy_file(path, sha256):
         if classified is None or not item.get('geometry'):
             continue
         material, priority = classified
+        if materials is not None and material not in materials:
+            continue
         raw_geom = sh.force_2d(shape(item['geometry']))
         if not raw_geom.is_valid:
             raw_geom = sh.make_valid(raw_geom)
@@ -97,8 +100,11 @@ def _hsy_file(path, sha256):
         yield Feature(f'hsy:{fid}', clipped, feature_props)
 
 
-def hsy_features(root=None, pattern='*', workers=1):
-    """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
+def hsy_features(root=None, pattern='*', workers=1, materials=None, make=list):
+    """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON.
+
+    `make` turns the features of one file into the rows to yield. It runs in the worker, which then
+    hands over only what is needed."""
     if root is not None:
         folder = Path(root)
     else:
@@ -115,7 +121,7 @@ def hsy_features(root=None, pattern='*', workers=1):
             hashes[entry['path']] = entry['sha256']
 
     def load(path):
-        return list(_hsy_file(path, hashes.get(path.name)))
+        return list(make(_hsy_file(path, hashes.get(path.name), materials)))
     for found in spread(load, sorted(folder.glob(f'{pattern}.geojson')), workers):
         yield from found
 
@@ -251,7 +257,7 @@ def recover_hsy(city, root=None, workers=1):
         return
     layers = _cut_layers(city)
     surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
-    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed), features, workers, chunk=200)
+    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed), features, workers, chunk=200, lost=None, at=lambda f: robust.around(f.g))
     yield from (f for f in fitted if f is not None)
 
 

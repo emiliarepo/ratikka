@@ -3,6 +3,8 @@ import json
 import sys
 
 from qa.browser import chromium, serve
+from qa.graphics import REPEAT, install
+from qa.trip import go
 
 
 # Compare packed RGBA pixels in the browser so only counts cross Playwright.
@@ -17,17 +19,12 @@ COMPARE = """async () => {
 
 SHADOWS = COMPARE + """
   const app = window.ratikka, stage = app.stage
-  const {display, optics, game} = stage, gl = display.getContext()
+  const {display, optics, game} = stage
   app.loading = true
   Object.assign(app.settings, {quality:2, shadows:true, resolution:1, reduced:false,
     optics:true, reflections:false, season:'summer', weather:'clear'})
   stage.resize()
-  function capture() {
-    const w=gl.drawingBufferWidth, h=gl.drawingBufferHeight
-    const pixels=new Uint8Array(w*h*4)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-    return new Uint32Array(pixels.buffer)
-  }
+  const capture=()=>new Uint32Array(graphics.pixels(display).buffer)
   const results=[]
   async function sample(key,view,hz) {
     const rear=key==='rear'
@@ -39,13 +36,14 @@ SHADOWS = COMPARE + """
     }
     const shadow=display.shadowMap
     const start=game.train.s
-    for(let i=0;i<8;i++) stage.frame(1/hz,{})
+    // The shadows of distant streets follow a jump after 20 pictures, see render/optics/distance.ts.
+    for(let i=0;i<24;i++) stage.frame(1/hz,{})
     function compare() {
       const actual=capture()
-      shadow.autoUpdate=true
-      optics.render(stage.ctx,2)
+      const draw=()=>{display.beginFrame();shadow.autoUpdate=true;optics.render(stage.ctx,2)}
+      draw()
       const fresh=capture()
-      optics.render(stage.ctx,2)
+      draw()
       return {delta:changed(actual,fresh), repeat:changed(fresh,capture())}
     }
     const frames=[]
@@ -54,9 +52,9 @@ SHADOWS = COMPARE + """
       frames.push(compare())
     }
     // Hold the previous caster pose for one frame to reproduce stale shadows.
-    const render=shadow.render
-    shadow.render=()=>{}
-    try { stage.frame(1/hz,{}) } finally { shadow.render=render }
+    const pace=rest=>Object.defineProperty(shadow,'autoUpdate',{configurable:true,enumerable:true,...rest})
+    pace({get:()=>false,set(){}})
+    try { stage.frame(1/hz,{}) } finally { pace({value:true,writable:true}) }
     const stale=compare()
     results.push({key,view,hz,moved:game.train.s-start,stale:stale.delta,
       repeat:Math.max(stale.repeat,...frames.map(f=>f.repeat)),
@@ -81,18 +79,15 @@ def check_map(page):
       }
     }""")
 
-    def click(action):
-        page.locator(f'[data-do="{action}"]:visible').first.click()
-
-    click("drive")
+    page.click("#journeys [data-do=trip]")
     page.evaluate("""() => {
       ratikka.pages.form.key='12-0'
       ratikka.pages.form.index=0
       ratikka.pages.trip.render()
     }""")
-    page.click("[data-main]")
+    go(page, "drive")
     page.wait_for_function("!ratikka.loading && ratikka.game.mode==='drive'")
-    click("map")
+    page.keyboard.press("m")
     page.wait_for_function("window.atlasReady")
     result = page.evaluate(COMPARE + """
       await document.fonts.ready
@@ -118,7 +113,7 @@ def check_map(page):
         back:changed(original,back),secondZoom:changed(zoom,secondZoom),
         wheel:changed(zoom,wheel),wheelBack:changed(zoom,wheelBack)}
     }""")
-    click("back")
+    page.keyboard.press("Escape")
     return result
 
 
@@ -127,6 +122,7 @@ def run(web):
         page = browser.new_page(viewport={"width": 960, "height": 540})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        install(page)
         page.goto(url + "/?qa&line=12", wait_until="domcontentloaded")
         page.wait_for_function("window.ratikka?.stage && !ratikka.loading")
         atlas = check_map(page)
@@ -135,10 +131,10 @@ def run(web):
         assert atlas["zoom"] > 0 and atlas["wheel"] > 0, atlas
         assert atlas["repeat"] == atlas["back"] == atlas["secondZoom"] == atlas["wheelBack"] == 0, atlas
         for row in shadows:
-            # Repeated Metal draws differed by a few pixels at 960 x 540.
-            # Allow 16 differences and require a clear stale-frame signal.
-            assert row["moved"] > 0 and row["stale"] >= 256, row
-            assert max(row["repeat"], row["delta"]) <= 16, row
+            # Repeated draws differ by a few pixels, see qa/graphics.py. A stale shadow must stand out.
+            noise = max(row["repeat"], row["delta"])
+            assert row["moved"] > 0 and row["stale"] >= max(256, 3*noise), row
+            assert noise <= 960*540/REPEAT, row
         assert not errors, errors
 
 

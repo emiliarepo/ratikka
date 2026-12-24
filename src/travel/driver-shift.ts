@@ -16,6 +16,8 @@ export interface DrivenCar {
   slipping:boolean
   /** Traffic, another vehicle or a signal keeps the driver from moving on. */
   held:boolean
+  /** Signals passed at stop, counted since the game was loaded. */
+  signals?:number
 }
 
 /** Leaving up to half a minute early or two minutes late counts as on time. */
@@ -28,15 +30,18 @@ export interface ShiftResult {
   readonly smooth:number
   readonly speed:number
   readonly excused:number
+  /** Signals passed at stop. Each costs ten points. */
+  readonly signals:number
 }
 
 const zero=()=>({leg:0,next:0,stand:-1,left:-1,opened:false,served:0,passed:0,timed:0,punctual:0,
-  harsh:0,braking:false,moving:0,fast:0,slip:0,excused:0,late:0,over:false})
+  harsh:0,braking:false,moving:0,fast:0,slip:0,signals:0,excused:0,late:0,over:false})
 type Tally=ReturnType<typeof zero>
 
 /** The driver's side of a vehicle duty: which trip is next and how well it goes. */
 export class DriverShift{
   private readonly t:Tally=zero()
+  private seen?:number
   constructor(readonly legs:readonly ShiftLeg[],tally?:Tally){
     if(tally)Object.assign(this.t,tally)
   }
@@ -75,6 +80,10 @@ export class DriverShift{
   observe(dt:number,clock:number,car:DrivenCar){
     const {t}=this
     if(t.over)return
+    if(car.signals!==undefined){
+      t.signals+=car.signals-(this.seen??car.signals)
+      this.seen=car.signals
+    }
     const count=this.leg.depart.length
     if(car.held)t.excused+=dt
     if(car.harsh&&!t.braking&&!car.held&&car.speed>.2)t.harsh++
@@ -111,8 +120,8 @@ export class DriverShift{
     const onTime=share(t.punctual,t.timed),doors=share(t.served,stops)
     const smooth=stops?clamp(1-(t.harsh*1.5+t.slip*.2)/stops,0,1):0
     const speed=t.moving?clamp(1-2*t.fast/t.moving,0,1):0
-    return {score:Math.round(40*onTime+25*smooth+20*doors+15*speed),onTime:[t.punctual,t.timed],doors:[t.served,stops],
-      smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused)}
+    return {score:Math.max(0,Math.round(40*onTime+25*smooth+20*doors+15*speed)-10*t.signals),onTime:[t.punctual,t.timed],doors:[t.served,stops],
+      smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused),signals:t.signals}
   }
   save(){return {legs:this.legs,tally:{...this.t}}}
   /** A damaged or older record ends the shift, never the trip. */

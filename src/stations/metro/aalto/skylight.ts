@@ -1,6 +1,9 @@
-import {type Group,Mesh,MeshBasicMaterial} from 'three'
+import {type Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
+import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
+import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,max,mix,modelWorldMatrixInverse,normalize,positionGeometry,pow,reflect,select,smoothstep,step,
+  texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {model,species} from '../../../town/flora/trees.js'
-import {random} from '../../../town/flora/atlas.js'
+import {random} from '../../../core/random.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -87,6 +90,61 @@ function plantRoom(group:Group){
   return ()=>{done();sheet?.dispose()}
 }
 
+type F=Node<'float'>
+type V3=Node<'vec3'>
+const one=float(1),axis=vec2(dx,dz),aside=vec2(dx,-dz)
+const eye=()=>modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz
+/** From the eye to the glass, and the place on the glass. The campus hall turns both into its own axes. */
+const viewed=(pavilion:boolean)=>turned(positionGeometry.sub(eye()),pavilion)
+const placed=(pavilion:boolean)=>turned(pavilion?positionGeometry:positionGeometry.sub(vec3(x0,0,z0)),pavilion)
+const turned=(p:V3,pavilion:boolean)=>pavilion?p:vec3(dot(p.xz,axis),p.y,dot(p.zx,aside))
+const facing=(away:F)=>pow(away,2)
+
+function pavilionGlass(leaves:Texture,sight:V3,glazing:V3,plain:V3){
+  return Fn(()=>{
+    const end=glazing.z.greaterThan(glazing.x.mul(.129).add(35.48)).toVar()
+    const n=select(end,normalize(vec3(-.129,0,1)),select(glazing.z.lessThan(-.01).and(abs(glazing.x).lessThan(3.27)),vec3(0,0,-1),vec3(1,0,0))).toVar()
+    const dir=normalize(sight).toVar(),incidence=dot(n,dir).toVar()
+    const shade=vec3(plain).toVar(),alpha=facing(one.sub(incidence)).mul(.17).add(.09).toVar()
+    If(incidence.lessThan(0),()=>{
+      const mirror=reflect(dir,n).toVar()
+      shade.assign(mix(vec3(.015,.019,.027),vec3(.18,.28,.39),smoothstep(.06,.68,mirror.y)))
+      const facade=glazing.add(mirror.mul(glazing.x.mul(.128).add(47.58).sub(glazing.z).div(max(.002,mirror.z.sub(mirror.x.mul(.128)))))).toVar()
+      If(facade.x.lessThan(-6.83).and(facade.x.greaterThan(-31.4)).and(facade.y.lessThan(10.65)).and(mirror.z.greaterThan(0)),()=>{
+        const st=fract(facade.xy.div(vec2(1.82,3.54))).toVar()
+        const window=step(.16,st.x).mul(step(st.x,.84)).mul(step(.27,st.y)).mul(step(st.y,.78))
+        shade.assign(mix(vec3(.104,.043,.028),vec3(.021,.028,.034),window))
+      })
+      const p=glazing.add(mirror.mul(select(end,float(54).sub(glazing.z).div(max(.002,mirror.z)),float(21).sub(glazing.x).div(max(.002,mirror.x))))).toVar()
+      const a=select(end,p.x,p.z).toVar()
+      const trees=select(end,step(-5,a).mul(step(a,9)),step(15,a).mul(step(a,49)))
+      const leaf=texture(leaves,vec2(fract(a.sub(1.6).div(13.7)),p.y.div(14.3))).toVar()
+      shade.assign(mix(shade,leaf.rgb,leaf.a.mul(trees).mul(step(0,p.y)).mul(step(p.y,14.3))))
+      alpha.assign(facing(incidence.add(1)).mul(.25).add(.61))
+    })
+    return vec4(shade,alpha)
+  })()
+}
+
+function campusGlass(leaves:Texture,sight:V3,glazing:V3,plain:V3){
+  return Fn(()=>{
+    const n=normalize(vec3(0,lean,-rise)),dir=normalize(sight).toVar(),incidence=dot(n,dir).toVar()
+    const shade=vec3(plain).toVar(),alpha=facing(one.sub(incidence)).mul(.18).add(.16).toVar()
+    If(incidence.lessThan(0),()=>{
+      const mirror=reflect(dir,n).toVar()
+      const p=glazing.xy.add(mirror.xy.mul(glazing.z.add(7.37)).div(max(.001,mirror.z.negate()))).toVar()
+      const row=floor(p.x.div(10.25).add(.5)).toVar(),tree=mix(9.8,12.5,smoothstep(1,2,row)).toVar()
+      const uv=vec2(p.x.sub(row.mul(10.25)).div(tree).add(.5),p.y.sub(8.2).div(tree)).toVar()
+      const branches=texture(leaves,uv).toVar()
+      const canopy=step(0,uv.y).mul(step(uv.y,1)).mul(step(0,mirror.z.negate())).mul(step(abs(uv.x.sub(.5)),.5)).toVar()
+      const sky=mix(vec3(.026,.049,.062),vec3(.23,.33,.41),smoothstep(.18,.95,mirror.y))
+      shade.assign(mix(sky,branches.rgb,branches.a.mul(canopy)))
+      alpha.assign(facing(incidence.add(1)).mul(.148).add(.68).add(canopy.mul(.121)))
+    })
+    return vec4(shade,alpha)
+  })()
+}
+
 export function reflectLindens(group:Group,pavilion=false){
   const window=group.children.at(-1)
   if(typeof document==='undefined'||!(window instanceof Mesh&&window.material instanceof MeshBasicMaterial))return
@@ -108,64 +166,15 @@ export function reflectLindens(group:Group,pavilion=false){
       }
     }
   })
-  const shaderBody=pavilion?`
-    bool end=glazing.z>35.48+.129*glazing.x;
-    vec3 n=end?normalize(vec3(-.129,0.,1.)):glazing.z<-.01&&abs(glazing.x)<3.27?vec3(0.,0.,-1.):vec3(1.,0.,0.);
-    vec3 dir=normalize(sight);
-    float incidence=dot(n,dir);
-    if(incidence<0.){
-      vec3 mirror=reflect(dir,n);
-      vec3 shade=mix(vec3(.015,.019,.027),vec3(.18,.28,.39),smoothstep(.06,.68,mirror.y));
-      vec3 facade=glazing+mirror*((47.58+.128*glazing.x-glazing.z)/max(.002,mirror.z-.128*mirror.x));
-      if(facade.x< -6.83&&facade.x> -31.4&&facade.y<10.65&&mirror.z>.0){
-        vec2 st=fract(facade.xy/vec2(1.82,3.54));
-        float window=step(.16,st.x)*step(st.x,.84)*step(.27,st.y)*step(st.y,.78);
-        shade=mix(vec3(.104,.043,.028),vec3(.021,.028,.034),window);
-      }
-      vec3 p=glazing+mirror*(end?(54.-glazing.z)/max(.002,mirror.z):(21.-glazing.x)/max(.002,mirror.x));
-      float a=end?p.x:p.z;
-      float trees=end?step(-5.,a)*step(a,9.):step(15.,a)*step(a,49.);
-      vec4 leaves=texture2D(campusLeaves,vec2(fract((a-1.6)/13.7),p.y/14.3));
-      shade=mix(shade,leaves.rgb,leaves.a*trees*step(.0,p.y)*step(p.y,14.3));
-      outgoingLight=shade;
-      diffuseColor.a=.61+.25*pow(1.+incidence,2.);
-    }else{
-      diffuseColor.a=.09+.17*pow(1.-incidence,2.);
-    }`:`
-    vec3 n=normalize(vec3(0.,${lean},-${rise}));
-    vec3 dir=normalize(sight);
-    float incidence=dot(n,dir);
-    if(incidence<0.){
-      vec3 mirror=reflect(dir,n);
-      vec2 p=glazing.xy+mirror.xy*(glazing.z+7.37)/max(.001,-mirror.z);
-      float row=floor(p.x/10.25+.5);
-      float tree=mix(9.8,12.5,smoothstep(1.0,2.0,row));
-      vec2 uv=vec2((p.x-row*10.25)/tree+.5,(p.y-8.2)/tree);
-      vec4 branches=texture2D(campusLeaves,uv);
-      float canopy=step(0.,uv.y)*step(uv.y,1.)*step(.0,-mirror.z)*step(abs(uv.x-.5),.5);
-      vec3 sky=mix(vec3(.026,.049,.062),vec3(.23,.33,.41),smoothstep(.18,.95,mirror.y));
-      outgoingLight=mix(sky,branches.rgb,branches.a*canopy);
-      diffuseColor.a=.68+.148*pow(1.+incidence,2.)+.121*canopy;
-    }else{
-      diffuseColor.a=.16+.18*pow(1.-incidence,2.);
-    }`
-  window.material.customProgramCacheKey=()=>shaderBody
-  window.material.onBeforeCompile=shader=>{
-    shader.uniforms.campusLeaves={value:leaves}
-    const vars='varying vec3 sight,glazing;\n'
-    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',pavilion?`
-      #include <begin_vertex>
-      sight=position+modelViewMatrix[3].xyz*mat3(modelViewMatrix);
-      glazing=position;`:`
-      #include <begin_vertex>
-      vec2 axis=vec2(${dx},${dz});
-      vec3 delta=position+modelViewMatrix[3].xyz*mat3(modelViewMatrix);
-      sight=vec3(dot(delta.xz,axis),delta.y,dot(delta.zx,axis*vec2(1.,-1.)));
-      vec3 p=position-vec3(${x0},0.,${z0});
-      glazing=vec3(dot(p.xz,axis),p.y,dot(p.zx,axis*vec2(1.,-1.)));`)
-    shader.fragmentShader=vars+'uniform sampler2D campusLeaves;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',shaderBody+'\n#include <opaque_fragment>')
-  }
+  const glass=window.material
+  const sight=varying(viewed(pavilion)),glazing=varying(placed(pavilion))
+  const light=(pavilion?pavilionGlass:campusGlass)(leaves,sight,glazing,vec3(attribute<'vec3'>('color','vec3')))
+  const mirrored=new MeshBasicNodeMaterial()
+  Object.assign(mirrored,{side:glass.side,fog:false,transparent:true,depthWrite:false,forceSinglePass:true})
+  mirrored.colorNode=light
+  window.material=mirrored
+  // The batch still holds the plain glass and disposes of it.
+  glass.addEventListener('dispose',()=>mirrored.dispose())
   return leaves
 }
 

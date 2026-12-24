@@ -88,7 +88,13 @@ test('station transform, opaque track troughs, supports and disposal',()=>{
     return yard.surface(x,z,4.1)
   }
   assert.equal(at(-60,-501),null)
-  assert.equal(at(-75,-55),null)
+  // The halls own the lobbies once they are drawn. Without them the whole front is closed.
+  assert.equal(at(-75,-55)?.kind,'wall')
+  assert.equal(at(-47.8,-55)?.kind,'wall')
+  const open=createYard(data,true),lobby=open.group.localToWorld(new Vector3(-47.8,0,-55)),shop=open.group.localToWorld(new Vector3(-75,0,-55))
+  assert.equal(open.surface(lobby.x,lobby.z,4.1),null)
+  assert.equal(open.surface(shop.x,shop.z,4.1)?.kind,'wall')
+  open.dispose()
   assert.equal(at(-130,-120),null)
   assert.equal(at(20,-220),null)
   for(const pad of data.pads){

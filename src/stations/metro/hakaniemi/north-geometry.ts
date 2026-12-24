@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {inPassage,passageCarry,passageEscalators,passageFloor} from '../../parts/access/passage.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {Group,InstancedMesh,MeshPhongMaterial,ShapeUtils,Vector2} from 'three'
@@ -352,8 +353,8 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
     }))
   }
   const junctions=[junction(226.27,-1232.61,lowerY,3.15,3.25,'left'),junction(215.17,-1237.47,lowerY,3.13,3.19,'straight',true)]
-  signs.hanging([194.19,-1287.04],[0,1],hallY,2.46,['A','Toinen linja','Andra linjen','↑'],'platform',3.65)
-  signs.hanging([216.51,-1286.12],[0,1],hallY,2.16,['B','Porthaninkatu','Porthansgatan','↑'],'platform',3.65)
+  signs.hanging([194.19,-1287.04],[0,1],hallY,2.46,['A','Toinen linja','Andra linjen','↑'],'platform',3.71)
+  signs.hanging([216.51,-1286.12],[0,1],hallY,2.16,['B','Porthaninkatu','Porthansgatan','↑'],'platform',3.71)
   if(deep){
     signs.hanging([220.34,-1284.96],[0,1],hallY,1.56,'lift',['B','Porthaninkatu','Porthansgatan','←'],3.73)
     signs.hanging([223.42,-1284.96],[0,1],hallY,3.58,'liftPair',['B','Porthaninkatu','Porthansgatan','←'],3.73)
@@ -465,8 +466,8 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         if(s.name==='north-hall'&&i<7){
           const edge=([x,z]:XY):XY=>[x-.052*dz*dir/len,z+.052*dx*dir/len]
           const a=edge(u),b=edge(v)
-          q.quad(t(a,2.482),t(b,2.482),t(b,2.658),t(a,2.658),0xfffcfa)
-          q.quad(t(a,2.658),t(b,2.658),t(b,2.834),t(a,2.834),0xe92723)
+          q.quad(t(a,2.482),t(b,2.482),t(b,2.658),t(a,2.658),bandWhite)
+          q.quad(t(a,2.658),t(b,2.658),t(b,2.834),t(a,2.834),bandRed)
         }
       }
     }

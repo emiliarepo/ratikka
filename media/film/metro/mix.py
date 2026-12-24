@@ -4,6 +4,7 @@ import json
 import subprocess
 import numpy as np
 from scipy.io import wavfile
+from graphics import IMPORTS
 from shoot import OUT, ROOT, shots, serve, chromium, FPS
 
 RATE = 48000
@@ -20,7 +21,7 @@ def render():
     with serve(ROOT/'web') as url, chromium() as browser:
         p = browser.new_page()
         p.route('**/studio',lambda r:r.fulfill(content_type='text/html',body="""
-            <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""))
+            """ + IMPORTS + """"""))
         p.goto(url+'/studio')
         p.route('**/sound.mjs',lambda r:r.fulfill(path=OUT/'media/film/metro/sound.mjs',content_type='text/javascript'))
         length = p.evaluate("async a=>(await import('/sound.mjs')).render(...a)",[automation,FPS])

@@ -1,4 +1,6 @@
 // Step from every open door to the platform and back: trams, commuter trains and the Metro, at every stop of every route.
+import {mostUnits,unitsAt,unitsThatFit} from '../../web/vehicles/commuter/coupling.js'
+import type {Route} from '../../web/core/route.js'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {World,type Point} from './ground.mjs'
@@ -7,7 +9,7 @@ import {list,numbers,record} from '../waychecks/paths.mjs'
 import {shortPlatforms} from '../../web/vehicles/compact.js'
 import {x54} from '../../web/vehicles/artic/interior.js'
 import {valmet} from '../../web/vehicles/valmet/interior.js'
-import {trains,trainStock} from '../../web/vehicles/train-type.js'
+import {lineStocks,trains} from '../../web/vehicles/train-type.js'
 
 const PACE=.15
 // Where a passenger may stand, in metres from the middle of the track. The first row is beside the vehicle.
@@ -27,18 +29,24 @@ export function between(world:World,a:Point,b:Point):Stop|null{
   return null
 }
 
+/** Every unit of every commuter train that stops here, of any type and length, or the usual tram. */
+const vehiclesAt=(route:Route,stop:Route['stops'][number])=>route.vehicle==='sm5'?
+  lineStocks(route.line).flatMap(stock=>Array.from({length:stop.deck?unitsThatFit(route,mostUnits(route.line,stock),stock):1},
+    (_,i)=>unitsAt(route,{s:stop.s,units:i+1,stock}))).flat().map(({s,stock})=>({s,saloon:trains[stock].saloon})):
+  [{s:stop.s,saloon:shortPlatforms(route.line)?valmet:x54}]
+
 export interface DoorRow {t:'door';line:string;mode:'tram'|'train'|'metro';stop:string;door:number;why:string;by?:string;size:number;at:Point}
 
 /** `wanted` leaves out stops away from the tiles that are measured. */
 export function* surfaceDoors(world:World,wanted:(x:number,z:number)=>boolean=()=>true):Generator<DoorRow|null>{
   const seen=new Set<string>()
   for(const [key,route] of Object.entries(world.routes)){
-    const train=route.vehicle==='sm5',saloon=train?trains[trainStock(route.line)].saloon:shortPlatforms(route.line)?valmet:x54
+    const train=route.vehicle==='sm5'
     // Long-distance trains only pass, and some lines end at a stop beyond the map.
     if(route.passing)continue
     for(const stop of route.stops){
       if(!stop.code||!wanted(route.pose(stop.s).x,route.pose(stop.s).z))continue
-      const doors=saloon.portals(route as never,{s:stop.s,doorSide:stop.side} as never) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
+      const doors=vehiclesAt(route,stop).flatMap(({s,saloon})=>saloon.portals(route as never,{s,doorSide:stop.side} as never)) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
       for(const [door,d] of doors.entries()){
         const spot=(out:number)=>d.point(out,d.entryOffset??0),{x,z}=spot(1.75)
         const id=[x,z].map(v=>Math.round(v/.8)).join()
@@ -74,11 +82,11 @@ export function* landings(world:World,wanted:(x:number,z:number)=>boolean):Gener
   const seen=new Set<string>()
   for(const [key,route] of Object.entries(world.routes)){
     if(route.passing)continue
-    const train=route.vehicle==='sm5',saloon=train?trains[trainStock(route.line)].saloon:shortPlatforms(route.line)?valmet:x54
+    const train=route.vehicle==='sm5'
     for(const stop of route.stops){
       const pose=route.pose(stop.s)
       if(!stop.code||!wanted(pose.x,pose.z))continue
-      const doors=saloon.portals(route as never,{s:stop.s,doorSide:stop.side} as never) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
+      const doors=vehiclesAt(route,stop).flatMap(({s,saloon})=>saloon.portals(route as never,{s,doorSide:stop.side} as never)) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
       for(const d of [doors[0],doors[doors.length>>1],doors[doors.length-1]])for(const out of train?[2.4,2.2,1.95]:[1.95,1.75]){
         const {x,z}=d.point(out,d.entryOffset??0),y=d.y+(d.sill??(train?.55:.27)),id=[x,z].map(v=>Math.round(v/2)).join()
         const s=world.tile(x,z)?world.ground.surface(x,z,y):undefined

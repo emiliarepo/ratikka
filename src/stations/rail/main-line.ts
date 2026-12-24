@@ -3,11 +3,12 @@ import type {Group} from 'three'
 import {xyz,lerp3,type Point,type Batch,type LinePose} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
 import type {Canopy} from './canopy.js'
+import {brick} from './hiekkaharju.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
+import {tapanilaHouse,tapanilaStair} from './tapanila.js'
 
-const ilmala={x:-1383.35,y:0,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park={x:5005,y:0,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const parkNorth={x:5063.823,y:0,z:-11963.769,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const sand={x:5742,y:0,z:-14905,tx:.224,tz:-Math.sqrt(1-.224**2)}
@@ -15,6 +16,9 @@ const moss={x:4593,y:0,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
 const steel=0x46525b,blue=0x244e8a,white=0xe0ded4,light=glowing
 const along=(p:LinePose,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
+/** The openings of the two stairs west of the tracks at Puistola. */
+const parkPits=[{r:-24.95,s:[-12.35,10.2]},{r:-47.4,s:[-12.35,5.3]}] as const
+const at=(p:LinePose,r:number,h:number,s:number)=>{const [x,y,z]=xyz(p,r,h,s);return {x,y,z}}
 const southSteps={r:-1.3,s:-108.5,w:3.1,l:20}
 const southLift={r:-1.3,s:-136,w:2.1,l:2.48}
 const openings=[southSteps,southLift]
@@ -36,11 +40,25 @@ export function islandOpenings(ids:string[]){
   if(ids.some(id=>['w395613886','w91325243','w462157300','w479885611','w479885609'].includes(id)))
     return {pose:tik,holes:wells,colour:0xb4afa4}
   if(ids.includes('w462493915')||ids.includes('w30744222'))
-    return {pose:sand,holes:openings,colour:0xb58d7c}
+    return {pose:sand,holes:openings,colour:brick}
+}
+
+type Box={x0:number,x1:number,z0:number,z1:number}
+function around(points:readonly Point[]):Box{
+  const box={x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
+  for(const [x,,z] of points){
+    if(x<box.x0)box.x0=x
+    if(x>box.x1)box.x1=x
+    if(z<box.z0)box.z0=z
+    if(z>box.z1)box.z1=z
+  }
+  return box
 }
 
 /** Whether a point lies on another platform at the same height. */
-function onPlatform({points}:Platform,x:number,y:number,z:number){
+function onPlatform({points}:Platform,{x0,x1,z0,z1}:Box,x:number,y:number,z:number){
+  // Most platforms of a station are nowhere near, and their outlines are long.
+  if(x<x0||x>x1||z<z0||z>z1)return false
   let inside=false
   for(let i=0,j=points.length-1;i<points.length;j=i++){
     const [a,,b]=points[i],[c,,d]=points[j]
@@ -54,6 +72,7 @@ const TOUCHING=.35
 type Platform={ids:string[],points:Point[],seams?:number[],faces?:number[][]}
 export function joinIslands(islands:Platform[]){
   const pairs=[['w166810743','w462170320'],['w462493915','w30744222'],['w167646258','w462148768']]
+  const boxes=islands.map(({points})=>around(points))
   return islands.map(island=>{
     const pair=pairs.find(ids=>ids.some(id=>island.ids.includes(id)))
     const other=pair&&islands.find(row=>row!==island&&pair.some(id=>row.ids.includes(id)))
@@ -63,7 +82,7 @@ export function joinIslands(islands:Platform[]){
       const a=island.points[i-1],b=island.points[i],length=Math.hypot(b[0]-a[0],b[2]-a[2])
       if(common.has(key(a))&&common.has(key(b))||length>.01&&[-1,1].some(side=>[.1,.5,.9].every(u=>{
         const [x,y,z]=lerp3(a,b,u),dx=side*TOUCHING*(b[2]-a[2])/length,dz=side*TOUCHING*(a[0]-b[0])/length
-        return islands.some(row=>row!==island&&onPlatform(row,x+dx,y,z+dz))
+        return islands.some((row,k)=>row!==island&&onPlatform(row,boxes[k],x+dx,y,z+dz))
       })))seams.add(i-1)
     }
     return seams.size?{...island,seams:[...seams]}:island
@@ -103,34 +122,6 @@ export function islandPaving(m:Batch,triangle:Point[],{pose:shared,holes,colour}
   }
 }
 
-function trim({axis:[a,b],name,width}:Canopy,m:Batch,root:Group){
-  const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
-  const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
-  const tapanila=name==='Tapanila',colour=tapanila?blue:white
-  const bays=Math.round((len-6)/8.5)
-  for(let i=0;i<=bays;i++){
-    const s=3+(len-6)*i/bays
-    m.axis(p,0,1.56,s,.44,3.54,.23,colour)
-    m.axis(p,0,.26,s,.46,.48,.25,0x939698)
-    for(const side of [-1,1]){
-      m.axis(p,side*width*.25,3.29,s,width*.5,.17,.22,colour)
-      if(tapanila)for(let j=0;j<6;j++){
-        const arch=(k:number)=>xyz(p,side*(.21+1.6*(1-Math.cos(k*Math.PI/12))),1.82+1.46*Math.sin(k*Math.PI/12),s)
-        m.beam(arch(j),arch(j+1),.23,.14,blue)
-      }
-      if(i===1||i===bays-1){
-        const track=(side*p.tz>0)?'3':'4'
-        platformBoard(root,m,p,side*1.94,2.77,s,track,name,tapanila?'Mosabacka':'Sandkulla')
-        for(const offset of [-.9,.9])m.axis(p,side*1.94+offset,3.21,s,.05,.35,.05,steel)
-      }
-    }
-  }
-  for(const side of [-1,1]){
-    m.axis(p,side*width/2,3.56,len/2,.14,.33,len,colour)
-    m.axis(p,side*1.3,3.4,len/2,.12,.1,len,colour)
-  }
-}
-
 /** Canopies whose name signs are drawn here. */
 export const mainCanopy=(c:Canopy)=>['w1458289084','w1458289085','w1029012030'].includes(c.id)
 
@@ -138,18 +129,19 @@ export function mainLineRoofs(canopies:Canopy[]){
   const roofs:string[]=[]
   if(canopies.some(c=>c.id==='w58530742'))roofs.push('bw192994318')
   const relevant=canopies.filter(mainCanopy)
-  if(relevant.some(c=>c.name==='Hiekkaharju'))roofs.push('bw1458289082','bw1458289088','bw1458289089')
-  if(relevant.some(c=>c.name==='Tapanila'))roofs.push('bw607249799','bw1029012029','bw1029012027')
+  // Open roofs over the stairs, which the map draws as houses.
+  if(canopies.some(c=>c.id==='w58530742'))roofs.push('bw58530729','bw58530735')
+  if(relevant.some(c=>c.name==='Hiekkaharju'))roofs.push('bw1458289075','bw1458289082','bw1458289088','bw1458289089')
+  if(relevant.some(c=>c.name==='Tapanila'))roofs.push('bw607249799','bw1029012029','bw1029012027','bw1029012028')
   return roofs
 }
 
-export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
+export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boolean){
   const lifts:StationLift[]=[]
   const paths:ReturnType<typeof accessDeck>[]=[]
   const cuts:Cut[]=[]
   const relevant=canopies.filter(mainCanopy)
-  for(const canopy of relevant)trim(canopy,m,root)
-  const hasIlmala=canopies.some(c=>c.id==='w1555932130')
+  let house:ReturnType<typeof tapanilaHouse>|undefined
   const hasPark=canopies.some(c=>c.id==='w58530742')
   const hasSand=relevant.some(c=>c.name==='Hiekkaharju')
   function path(p:LinePose,id:string,width:number,steps:number,...points:Point[]){
@@ -188,6 +180,22 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
       m.axis(p,x,top+1.12,(start+end)/2,.15,.07,Math.abs(end-start),steel)
     }
   }
+  /** A long low roof on slim posts, open to the pavement and with glass beside the stair. */
+  function streetRoof(p:LinePose,street:number,[a,b]:[number,number],[from,to]:[number,number]){
+    const h=street+2.8,mid=(from+to)/2,n=Math.round((to-from)/4),dark=0x3d444b
+    m.axis(p,(a+b)/2,h,mid,b-a,.14,to-from,0x6f767c)
+    for(const r of [a,b])m.axis(p,r,h-.02,mid,.12,.36,to-from,dark)
+    for(const s of [from,to])m.axis(p,(a+b)/2,h-.02,s,b-a,.36,.12,dark)
+    for(let i=0;i<=n;i++){
+      const s=from+.3+(to-from-.6)*i/n
+      for(const r of [a+.35,b-.35]){
+        m.axis(p,r,street+1.3,s,.1,2.9,.1,dark)
+        if(i<n)m.axis(p,r,street+.87,s+(to-from-.6)/n/2,.05,.06,(to-from-.6)/n,steel)
+      }
+      m.axis(p,(a+b)/2,h-.17,s,b-a-.7,.2,.1,dark)
+      if(i<n&&i%2===0)m.axis(p,(a+b)/2,h-.12,s+2,.14,.06,2,light)
+    }
+  }
   function subway(p:LinePose,s:number,h:number,west:number,east:number){
     path(p,'Alikulku',5,0,[west,h,s],[east,h,s])
     cuts.push(cutAround(p,(east+west)/2,s,east-west,5))
@@ -203,75 +211,6 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     m.axis(p,0,h+3.47,s,32,.23,5.3,0x8c8d89)
     for(let r=-14;r<=14;r+=4)m.axis(p,r,h+3.31,s,.14,.07,2.8,light)
   }
-  if(hasIlmala){
-    const p=ilmala,top=35.05,island=25.53,bottom=19.96
-    // Hakamäentie and Ilmalanrinne open northwest, tracks 3–4 southeast.
-    lifts.push({id:'4609883451',center:[p.x,p.z],direction:[-p.tx,-p.tz],levels:[top,bottom],
-      destinations:['Hakamäentie','Ilmalanrinne'],sameSide:true,
-      intermediate:{y:island,names:['Hakamäentie','Ilmalanrinne','tracks 3–4']}})
-    for(const side of [-1,1]){
-      m.axis(p,side*1.12,28.87,0,.2,17.92,2.77,steel)
-      for(let y=21;y<37;y+=2)m.axis(p,side*1.24,y,0,.09,.08,2.77,white)
-    }
-    m.axis(p,0,37.9,0,2.66,.25,3,steel)
-    path(p,'w466101184',2.52,0,[0,top,-1.24],[0,top,-3.3],[-3,top,-5.7])
-    path(p,'Ilmalanrinne',5.56,0,[-1.37,bottom,-12.8],[-1.37,bottom,-1.24])
-    path(p,'Ilmala middle landing',2.5,0,[0,island,1.24],[0,island,3.55])
-    path(p,'Ilmala lateral landing',6,0,[-3.4,island,2.64],[3.4,island,2.64])
-    // Rantaradan varsiraitti spans the railway between the two surveyed banks.
-    path(p,'w28520540',2.82,61,[-2.38,25.13,125.3],[-2.19,32.14,152.05])
-    path(p,'w1190817224',3,0,[-2.19,32.14,152.05],[-2.18,32.14,155.37])
-    path(p,'w1443966365',4.4,0,[-32.14,30.71,153.73],[-2.18,32.14,155.37],[9.77,31.07,155.5])
-    cuts.push(cutAround(p,-2.2,144,4,37))
-    for(const side of [-1,1]){
-      const r=-2.3+side*1.41
-      m.beam(xyz(p,r,24.94,125.3),xyz(p,r,31.95,152.05),.18,.54,steel)
-      for(const [a,b,y,z,start,end] of [[-32.14,-2.18,30.71,32.14,153.73,155.37],[-2.18,9.77,32.14,31.07,155.37,155.5]]){
-        const edge=(f:number,h:number)=>xyz(p,a+(b-a)*f,y+(z-y)*f+h,start+(end-start)*f+side*2.12)
-        for(let i=0;i<20;i++){
-          const mid=a+(b-a)*(i+.5)/20
-          if(side<0&&Math.abs(mid+2.18)<1.9)continue
-          for(const h of [.4,.74,1.12])m.beam(edge(i/20,h),edge((i+1)/20,h),.058,.058,steel)
-          m.post(edge(i/20,0),.04,1.14,steel)
-        }
-        m.beam(edge(0,-.31),edge(1,-.31),.2,.6,steel)
-      }
-    }
-    platformBoard(root,m,p,-.3,28.09,35.65,'↑','Hakamäentie','Hakamäentie')
-    // The lower flight sits directly below the flight to the road bridge.
-    path(p,'w724036619',2.8,33,[-.3,bottom,5],[-.3,25.58,25.8])
-    path(p,'Ilmala lower landing',2.93,0,[-2.68,bottom,-1.24],[-2.68,bottom,5])
-    path(p,'Ilmala stair landing',2.59,0,[.08,bottom,1.24],[.08,bottom,5])
-    m.axis(p,-1.35,22.53,4.92,5.6,.18,.18,steel)
-    m.axis(p,-2.98,22.56,4.94,2.38,5.32,.2,steel)
-    m.axis(p,0,22.56,1.28,2.45,5.32,.1,steel)
-    cuts.push(cutAround(p,-1.38,-3.9,5.7,17.8))
-    for(const r of [-4.16,1.43]){
-      m.axis(p,r,22.64,-3.94,.18,5.55,17.92,0xb6b8b4)
-      m.axis(p,r,20.18,-3.94,.24,.44,17.92,steel)
-      for(let s=-12;s<5;s+=2)m.axis(p,r,21.7,s,.196,3.58,.04,steel)
-    }
-    m.axis(p,-1.35,23.48,-7.12,5.65,.18,11.1,steel)
-    for(const r of [-2.7,.3])m.axis(p,r,23.35,-7.12,.14,.08,10.96,light)
-    path(p,'w1374748985',2.8,0,[-3.65,25.58,26],[3.5,25.58,26])
-    path(p,'w160401171',2.96,53,[-.3,25.6,35.6],[-.3,top,5.3])
-    path(p,'w466101182',2.9,0,[-.3,top,5.3],[-2.8,top,2.3],[-3,top,-5.7])
-    cuts.push(cutAround(p,-.25,10.4,3.1,31.2))
-    for(const side of [-1,1]){
-      const r=-.3+side*1.56
-      m.axis(p,r,22.64,14.4,.15,5.8,23.1,steel)
-      for(let j=0;j<=10;j++){
-        const s=5.3+3.03*j,h=top-.945*j
-        m.axis(p,r,h+1.35,s,.12,3,.12,steel)
-        if(side===1){
-          m.axis(p,-.3,h+2.9,s,3.35,.13,.14,steel)
-          if(j<10)m.beam(xyz(p,-.3,h+2.99,s),xyz(p,-.3,h+2.045,s+3.03),3.38,.1,0x9bafb4)
-        }
-      }
-      m.beam(xyz(p,r,top+.12,5.3),xyz(p,r,25.72,35.6),.17,.54,steel)
-      m.beam(xyz(p,r,top+2.9,5.3),xyz(p,r,28.5,35.6),.18,.19,steel)
-    }
-  }
   if(hasPark){
     // Southern island head. OSM 4575743330/1 are adjacent through cars.
     // Spread their centres slightly to accommodate the shared cabin profile.
@@ -283,8 +222,19 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(park,'Puistola south landing',2.47,0,[-3.63,18.98,9.3],[-3.63,18.98,13])
     path(park,'w25681934',2.47,0,[-3.63,13.65,.3],[-3.63,13.65,-14.8])
     path(park,'w462171910',4.72,0,[0,13.65,-1.24],[0,13.65,-14.8])
-    path(park,'w25681883',4.9,0,[-27,13.74,-14.8],[0,13.65,-14.8],[12,13.45,-14.8])
-    path(park,'w25682056',2.65,23,[-27,13.74,-14.8],[-27,17.78,10.6])
+    path(park,'w25681883',4.9,0,[-50,13.8,-14.8],[0,13.65,-14.8],[12,13.45,-14.8],[15.6,13.44,-14.8])
+    // West of the tracks a long stair and a steeper one lead up to both sides of Tapulikaupungintie.
+    path(park,'w36881102',2.6,0,[-47.4,13.8,-14.8],[-47.4,13.8,-8.8])
+    path(park,'w36881101',2.6,25,[-47.4,13.8,-8.8],[-47.4,17.76,5.3])
+    path(park,'w25682056',2.6,23,[-24.95,13.74,-12.35],[-24.95,17.8,10.2])
+    for(const {r,s:[a,b]} of parkPits){
+      stairWalls(park,r,a,b,17.8,13.74,2.72)
+      m.axis(park,r,17.72,a,2.72,2.4,.16,0xaba9a4)
+      cuts.push({p:park,s:[a,b+.1],r:[r-1.36,r+1.36]})
+    }
+    streetRoof(park,17.75,[-28,-22.3],[-21.8,10.2])
+    streetRoof(park,17.75,[-50.5,-45.4],[-12,16.8])
+    platformBoard(root,m,{...park,...at(park,-45.3,20.95,11),tx:-park.tz,tz:park.tx},0,0,0,'J','Puistolan asema','Parkstads station')
     // Replace the solid extrusion of the station building with the open
     // platform end and a clad service wing above the subway.
     pavilion(park,-1.2,-22.6,11.9,18.98,7.44)
@@ -301,25 +251,26 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     }
     for(const side of [-1,1])platformBoard(root,m,park,-1.2+side*1.95,21.73,11.55,side<0?'3':'4','Puistola','Parkstad')
     stairWalls(park,-3.63,9.3,.3,18.98,13.65,2.52)
-    cuts.push(cutAround(park,-1.24,-1.55,7.6,22.3),cutAround(park,-7.5,-14.8,39,5),
-      cutAround(park,-27,-2.1,2.72,25.4))
+    // The grass and the street above the tunnel stay.
+    cuts.push(cutAround(park,-1.24,-1.55,7.6,22.3),{...cutAround(park,-17.2,-14.8,65.6,5),below:17.2})
     for(const r of [-4.94,2.43])m.axis(park,r,15.87,-6.8,.14,4.7,11.2,0xbab5a8)
     m.axis(park,-1.25,17.52,-6.8,7.5,.32,11.2,steel)
     for(const side of [-1,1]){
-      const ranges=side<0?[[-27,10]]:[[-25.55,-5],[2.43,10]]
+      const ranges=side<0?[[-50,10]]:[[-50,-48.75],[-46.05,-26.3],[-23.6,-5],[2.43,10]]
       for(const [a,b] of ranges){
-        m.axis(park,(a+b)/2,15.56,-14.8+side*2.52,b-a,4.12,.2,0xbcbab1)
+        m.axis(park,(a+b)/2,15.36,-14.8+side*2.52,b-a,3.72,.2,0xbcbab1)
         m.axis(park,(a+b)/2,14.58,-14.8+side*2.4,b-a,.28,.05,blue)
       }
     }
-    m.axis(park,-8.5,17.52,-14.8,37,.32,5.1,steel)
-    for(let r=-25;r<10;r+=4)m.axis(park,r,17.31,-14.8,.15,.08,3.8,light)
+    m.axis(park,-50.1,15.36,-14.8,.2,3.72,5.1,0xbcbab1)
+    m.axis(park,-20,17.32,-14.8,60,.3,5.1,steel)
+    for(let r=-49;r<10;r+=4)m.axis(park,r,17.13,-14.8,.15,.08,3.8,light)
     for(let s=-11;s<-1;s+=3)m.axis(park,-1.24,17.31,s,5,.08,.14,light)
     // The north pedestrian way passes beneath the railway at 13.17 m.
     path(parkNorth,'w25682064',2.14,36,[.12,18.98,0],[.12,13.17,19.5])
     path(parkNorth,'north turn',2.4,0,[.12,13.17,19.5],[-2.35,13.17,19.5])
     path(parkNorth,'w87706977',2.25,0,[-2.35,13.17,19.5],[-2.35,13.17,1.2])
-    path(parkNorth,'w45110469',4,0,[-30,14.1,6],[-2.35,13.17,1.2],[21,13.6,-3.2])
+    path(parkNorth,'w45110469',4,0,[-30,14.1,6],[-2.35,13.17,1.2],[21,13.98,-3.2])
     cuts.push(cutAround(parkNorth,-1.15,10,4.96,21.5))
     stairWalls(parkNorth,.12,0,19.5,18.98,13.17,2.18)
     pavilion(parkNorth,.12,0,19.5,18.98,2.6)
@@ -341,7 +292,8 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
       }
     }
     tunnel('w30620090',-130.8,15.15,-52,18,south.map(f=>f.r))
-    path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-78.58,18.09,-129.4])
+    path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-80.2,15.5,-129.4])
+    path(tik,'w804932996',2.4,23,[-79.8,15.6,-126.9],[-80,18.8,-114.7])
     cuts.push(cutAround(tik,-65.3,-130.1,26.6,6.4))
     path(tik,'Maalipolku',5,0,[18,15.15,-130.8],[20,15.15,-130.8])
     for(const {id,r,start,end,top} of south){
@@ -356,7 +308,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     tunnel('w30619677',191.55,15.1,-52,13,[-46.5,...north.map(f=>f.r)])
     path(tik,'w30619558',5,0,[13,15.1,191.55],[20,14.95,191.68])
     path(tik,'w1109220410',3,0,[-46.5,15.1,191.55],[-46.44,15.1,181.51])
-    path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.3,168.42])
+    path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.75,168.42])
     cuts.push(cutAround(tik,-46.4,180,3.3,23.2))
     for(const {id,r} of north){
       path(tik,id,3.1,0,[r,20.4,130.5],[r,15.1,191.55])
@@ -375,6 +327,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(sand,'Urheilutie',4.8,0,[-35,20,-128.6],[-24,19.74,-125])
     path(sand,'Hiekkaharjuntie',4.8,0,[13,19.74,-125],[20,20.3,-125])
     path(sand,'w31568588',2.6,30,[-23.2,19.74,-128.81],[-23.21,24.94,-143.06])
+    streetRoof(sand,24.9,[-25.25,-21.15],[-143.2,-130.9])
     path(sand,'w309594332',2.6,34,[-23.65,19.74,-117.09],[-23.37,25.57,-98.53])
     path(sand,'w31568587',3,0,[-23.2,19.74,-128.81],[-23.65,19.74,-117.09])
     cuts.push(cutAround(sand,-23.4,-121,3.3,44.5))
@@ -395,47 +348,30 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     cuts.push(cutAround(sand,-1.3,-126.5,3.2,16.5))
   }
   if(relevant.some(c=>c.name==='Tapanila')){
-    path(moss,'w16087076',2.24,32,[-1.04,21.73,-61],[-1.04,27.15,-87.3])
-    path(moss,'w462150404',2.04,0,[1.25,21.73,-61],[1.25,21.73,-86.06])
-    lift(moss,'Tapanila',1.25,-87.3,27.15,21.73,-1)
-    path(moss,'w462150405',2.24,0,[-1.04,27.15,-87.3],[-1.04,27.15,-94])
-    path(moss,'Ylikulku',2.24,0,[1.25,27.15,-88.54],[1.25,27.15,-94])
-    path(moss,'w43759154',4.3,0,[0,27.15,-92],[-18,27.15,-92],[-36,26.39,-94])
-    path(moss,'w32760503',3.4,0,[-36,26.39,-94],[-41.37,26.22,-94.61])
-    pavilion(moss,0,-94,-62,27.15,4.9)
-    for(const side of [-1,1]){
-      const r=side*2.45
-      for(let j=0;j<=11;j++){
-        const s=-94+32*j/11
-        m.axis(moss,r,24.34,s,.15,5.65,.15,blue)
-      }
-      for(const h of [21.72,24.43,27.15])m.axis(moss,r,h,-78,.15,.15,32,blue)
-      m.beam(xyz(moss,r,21.73,-62),xyz(moss,r,27.15,-87.3),.15,.15,blue)
-    }
-    for(const side of [-1,1]){
-      const edge=side*2.1
-      m.beam(xyz(moss,-2.5,28.2,-92+edge),xyz(moss,-18,28.2,-92+edge),.09,.1,blue)
-      m.beam(xyz(moss,-18,28.2,-92+edge),xyz(moss,-36,27.44,-94+edge),.09,.1,blue)
-      for(let i=0;i<17;i++){
-        const r=-3-i*2,t=Math.max(0,(-r-18)/18)
-        m.axis(moss,r,27.64-.76*t,-92+edge-2*t,.08,1.1,.08,steel)
-      }
-    }
-    path(moss,'w167641348',2.72,0,[-.8,21.58,83],[-4.5,17.42,150.8])
+    const {low,high,foot,head,street}=tapanilaStair
+    path(moss,'w16087076',2.24,32,[-1.04,low,foot],[-1.04,high,head])
+    path(moss,'w462150404',2.04,0,[1.25,low,foot],[1.25,low,head+1.24])
+    lift(moss,'Tapanila',1.25,head,high,low,-1)
+    // The street bridge of the map goes on from here. Its railing opens for the hall.
+    path(moss,'w462150405',2.24,0,[-1.04,high,head],[-1.04,high,street])
+    path(moss,'Ylikulku',2.24,0,[1.25,high,head-1.24],[1.25,high,street-.1])
+    path(moss,'w1104113843',3.2,0,[-29.6,19.9,88],[-30.2,19.78,100],[-31.3,19.68,112],[-32,19.55,120],[-32.5,19.2,130],[-32.8,18.85,140],[-32.6,18.25,148.2],[-32.4,18.2,151])
+    // The inner corner of the turn.
+    path(moss,'w1104113843',3.2,0,[-31,18.2,147.3],[-28.3,17.98,147.3])
+    // Just under both parts, where grass showed between them.
+    path(moss,'w1104113843',2,0,[-31.9,18.56,143.6],[-29.6,18.06,147])
+    // A kerb holds the grass back along the ramp and round the corner.
+    const kerb=([[-30.4,19.55,120],[-30.9,19.2,130],[-31.2,18.85,140],[-31.05,18.6,143],[-29.3,18.3,145.65],[-28.25,18.1,145.65],[-28.25,18.05,148.4]] as const).map(([r,y,s])=>xyz(moss,r,y-.18,s))
+    for(let i=1;i<kerb.length;i++)m.beam(kerb[i-1],kerb[i],.2,.62,0xb4b1a9)
+    path(moss,'w167641348',2.72,0,[-.8,21.58,85.6],[-4.5,17.42,150.8])
     subway(moss,151,17.42,-20,26)
     path(moss,'Pohjoinen alikulku',5,0,[-20,17.42,151],[-35,18.36,151])
     cuts.push(cutAround(moss,-27.5,151,15,5))
-    const [x,,z]=xyz(moss,-.8,0,83),[ex,,ez]=xyz(moss,-4.5,0,150.8)
+    const [x,,z]=xyz(moss,-.8,0,85.6),[ex,,ez]=xyz(moss,-4.5,0,150.8)
     const length=Math.hypot(ex-x,ez-z)
     const ramp={x,y:0,z,tx:(ex-x)/length,tz:(ez-z)/length}
     cuts.push(cutAround(ramp,0,length/2,2.72,length))
-    for(const side of [-1,1]){
-      const r=side*1.48
-      m.beam(xyz(moss,-.8+r,22.94,83),xyz(moss,-4.5+r,18.78,148.5),.2,3.35,0xa9a8a4)
-      m.beam(xyz(moss,-.8+r,22.49,83),xyz(moss,-4.5+r,18.33,148.5),.29,.1,blue)
-    }
-    m.beam(xyz(moss,-.8,24.71,83),xyz(moss,-4.5,20.55,148.5),3.22,.21,steel)
-    m.beam(xyz(moss,-.8,24.54,83),xyz(moss,-4.5,20.38,148.5),.16,.06,light)
+    house=tapanilaHouse(moss,ramp,length,m,root)
     for(const side of [-1,1]){
       m.beam(xyz(moss,-35,18.9,151+side*2.47),xyz(moss,-16,17.97,151+side*2.47),.18,1.3,steel)
     }
@@ -445,13 +381,15 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||(Math.abs(x-sand.x)>90||Math.abs(z-sand.z)>180)&&
       (Math.abs(x-moss.x)>130||Math.abs(z-moss.z)>180)&&
-      (!hasIlmala||Math.abs(x-ilmala.x)>145||Math.abs(z-ilmala.z)>145)&&
       (!hasPark||Math.abs(x-park.x)>105||Math.abs(z-park.z)>320)&&
       (!hasDixi||Math.abs(x-tik.x)>130||Math.abs(z-tik.z)>220))return null
+    if(house?.(across(moss,x,z),along(moss,x,z),y))return {x,z,y,blocked:true,kind:'steps',id:'Tapanila'}
     for(const path of paths){
       const hit=path(x,z,y)
       if(hit)return hit
     }
+    if(hasPark&&y>16.4&&parkPits.some(o=>Math.abs(across(park,x,z)-o.r)<1.4&&along(park,x,z)>o.s[0]&&along(park,x,z)<o.s[1]))
+      return {x,z,y,blocked:true,kind:'steps',id:'Puistola'}
     if(hasDixi&&y>19&&wells.some(o=>Math.abs(across(tik,x,z)-o.r)<o.w/2&&Math.abs(along(tik,x,z)-o.s)<o.l/2))
       return {x,z,y,blocked:true,kind:'steps',id:'Tikkurila'}
     if(hasSand&&y>24&&openings.some(o=>Math.abs(across(sand,x,z)-o.r)<o.w/2&&Math.abs(along(sand,x,z)-o.s)<o.l/2))

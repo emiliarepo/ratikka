@@ -1,4 +1,7 @@
+import {bandRed,bandWhite,metroRed,signPaper} from '../../parts/platforms/symbols.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
+import {adverts} from '../../parts/adverts/index.js'
+import {complete} from '../../../core/works.js'
 import {ClampToEdgeWrapping,Group,Plane,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../../parts/escalator/index.js'
 import {flightCuts} from '../../parts/escalator/passage-cut.js'
@@ -230,7 +233,7 @@ function lobby(b:Batch,group:Group){
     for(const x of [front+.09,-3.39])box(x,2.294,k*3.86,.066,.015,2.7,0x75624f)
     box(-.12,2.994,k*3.59,.66,1.204,.151,0x423a37)
     const a=front-.089
-    for(const [h,c] of [[2.367,0xe7f5ff],[2.617,0xd92320]]){
+    for(const [h,c] of [[2.367,bandWhite],[2.617,bandRed]]){
       const u=2.61*k,v=5.291*k
       b.quad([a,h,u],[a,h,v],[a,h+.25,v],[a,h+.25,u],c)
     }
@@ -294,7 +297,7 @@ function cityPanel(c:CanvasRenderingContext2D){
 
 function paintCentralSigns(c:CanvasRenderingContext2D,through:boolean){
   directions(c)
-  c.fillStyle='#d92320'
+  c.fillStyle=metroRed
   c.fillRect(0,284,2048,111)
   c.fillStyle='#fff'
   c.font='bold 76px Arial'
@@ -303,6 +306,7 @@ function paintCentralSigns(c:CanvasRenderingContext2D,through:boolean){
   c.fillText('Järnvägstorget',1014,341,630)
   c.font='italic 73px Arial'
   c.fillText('Central Railway Station',1673,341,655)
+  c.fillStyle=signPaper
   c.fillRect(0,395,2048,117)
   for(const [i,symbol] of (['↑','escalator','tram','bus','access','lift','→'] as const).entries()){
     signSymbol(c,symbol,i<4?i*104:1736+(i-4)*104,400,103,103)
@@ -401,7 +405,8 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   bank.group.position.set(...centralBankFoot)
   bank.group.rotation.y=Math.atan2(-tz,tx)
   group.add(bank.group)
-  const geometry=new Batch(centralBankWorld)
+  // This number picks other posters than the halls at the two ends of the escalators.
+  const geometry=new Batch(centralBankWorld),posters=adverts(centralBankWorld,'1000112')
   const end=centralBankRun
   const through=openNorthBalcony&&!!streetSides?.has('A')&&streetSides.has('B')
   const access=through?createCompassLifts((s,d)=>centralBankWorld([end+s,rise,d])):undefined
@@ -453,12 +458,11 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
         geometry.box(a+.04,u+.598,d-k*.019,.015,2.33,.02,0x625a55)
         if(panel){
           const x=(a+b)/2,y=(u+v)/2
-          geometry.box(x,y+1.09,d-k*.035,.57,1.26,.051,0x15151b)
-          geometry.box(x,y+1.12,d-k*.073,.51,1.19,.027,0x9c8b7b)
-          const light=(w:number,h:number):Point=>[x+w,y+h,d-k*.092]
-          geometry.quad(light(-.215,1.158),light(.215,1.158),light(.215,2.274),light(-.215,2.274),0xfff1cc,[.89,1,1.16,.94])
+          geometry.box(x,y+1.09,d-k*.035,.84,1.26,.051,0x15151b)
+          geometry.box(x,y+1.12,d-k*.073,.79,1.19,.027,0x9c8b7b)
+          posters.frame([x+k*.38,y+1.138,d-k*.105],[x-k*.38,y+1.138,d-k*.105],1.14)
           if(quality==='high')for(const h of [1.124,2.29])
-            geometry.box(x,y+h,d-k*.096,.465,.023,.014,0x7d7772)
+            geometry.box(x,y+h,d-k*.096,.77,.023,.014,0x7d7772)
         }
       }
       if(i>1&&i<n-2)for(const z of [-1.8,0,1.8]){
@@ -706,7 +710,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     }
   }
   const disposeAprons=geometry.finish(group)
-  const probe=eastMeshProbe(group)
+  const probe=eastMeshProbe(group),disposePosters=complete(posters.finishing(group))
   if(access)group.add(access.group)
   if(lifts.length){
     const cladding=new Batch(p=>p),signs=concourseSigns(cladding,'Rautatientori','Järnvägstorget')
@@ -796,5 +800,5 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     obstructed:(from,to)=>Math.min(from[1],to[1])<centralBankHead[1]+3.19&&lift.contact.obstructed(from,to),
   },walk),contact)
   return {group,through,contact:access?joinStationContact(access.contact,combined):combined,renderedFloor:probe.renderedFloor,update(time:number){access?.update();for(const lift of lifts)lift.update();bank.update(time);for(const b of sideBanks)b.update(time);group.updateMatrixWorld(true)},
-    dispose(){access?.dispose();for(const lift of lifts)lift.dispose();if(backing)backing.dispose();if(finish)finish.dispose();disposeAprons();disposeBanner?.();squareStair?.dispose();for(const b of sideBanks)b.dispose();bank.dispose();group.removeFromParent();group.clear()}}
+    dispose(){access?.dispose();for(const lift of lifts)lift.dispose();if(backing)backing.dispose();if(finish)finish.dispose();disposeAprons();disposePosters();disposeBanner?.();squareStair?.dispose();for(const b of sideBanks)b.dispose();bank.dispose();group.removeFromParent();group.clear()}}
 }

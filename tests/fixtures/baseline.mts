@@ -7,7 +7,7 @@ import {InstancedMesh,Mesh,type BufferGeometry,type Material,type Object3D} from
 import {hydrate,type Tile} from '../../web/town/ground/spatial.js'
 
 // qa.ci_city links web/city to the folder beside release.json.
-const root=process.env.RATIKKA_STAGE??(existsSync('web/city/city.json')?dirname(realpathSync('web/city')):'')
+export const root=process.env.RATIKKA_STAGE??(existsSync('web/city/city.json')?dirname(realpathSync('web/city')):'')
 const inventory=root&&existsSync(join(root,'release.json'))?readFileSync(join(root,'release.json')):undefined
 export const release=inventory&&createHash('sha256').update(inventory).digest('hex')
 const pinned=readFileSync('deploy/city.sha256','utf8').trim()
@@ -73,7 +73,8 @@ export function compare(name:string,now:Record<string,string>,detail:(key:string
   const keys=[...new Set([...Object.keys(results),...Object.keys(now)])]
   const changed=keys.filter(k=>results[k]!==now[k])
   assert.ok(!changed.length,changed.length+' of '+keys.length+' changed:\n'+
-    changed.slice(0,40).map(k=>k+': '+(results[k]??'missing')+' -> '+(now[k]??'missing')+detail(k)).join('\n'))
+    changed.slice(0,40).map(k=>k+': '+(results[k]??'missing')+' -> '+(now[k]??'missing')+detail(k)).join('\n')+
+    '\nIf this is wanted, record again with RECORD_BASELINES=1 and commit tests/baselines/, see docs/city-checks.md')
 }
 
 /** One row for each second of a ride, stored as one hash for each minute. */

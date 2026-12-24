@@ -17,6 +17,7 @@ import {appendFennia,fenniaBank,fenniaContains,fenniaHallAperture,fenniaRouteC,f
 import {universityFPavilion} from './f-pavilion.js'
 import {universityStageWaterY,universityWaterSection,universityWaterShader,type WaterCell} from './native-water.js'
 import {hallPoint,universityA,universityB,universityF,universityBank as bank,universityHallHeight,universityHallPlan,universityPublicLevels as levels,type PlanPoint} from './public-fit.js'
+import {hallFloorGleam,metalCeilingGleam} from './gleam.js'
 
 type XY=PlanPoint
 type Bay={cornerLevels?:readonly number[];ring:readonly XY[];height:(p:XY)=>number;head:number;kind:'lift-lobby'|'hall'|'b-entrance'|'b-flight'|'bank'|'landing'|'apron'|'kaisa'|'kaisa-stairs'|'kaisa-junction'|'f-upper'|'f-west'|'f-return'}
@@ -229,73 +230,10 @@ function stoneBatch(){
   return {batch,lining,dispose:()=>tx?.dispose()}
 }
 function hallFloor(batch:Batch,group:Group){
-  return polished(batch,group,[1,0],`
-    vec2 p = vMapUv*.31;
-    vec2 toBank = p-vec2(${bank.from[0]},${bank.from[2]});
-    vec2 axis = vec2(${bankPath.direction});
-    vec2 side = vec2(-axis.y,axis.x);
-    vec2 bank = vec2(dot(toBank,axis),dot(toBank,side));
-    float lane = smoothstep(-204.,-194.,p.y)*(1.-smoothstep(-163.,-156.,p.y));
-    float approach = (1.-smoothstep(3.,4.7,abs(bank.y-.48)))*smoothstep(-17.,-11.,bank.x)*(1.-smoothstep(-1.,1.,bank.x));
-    float stripe = abs(fract((bank.x+3.475)/1.4+.5)-.5);
-    float ends = smoothstep(-21.05,-21.,bank.x)*(1.-smoothstep(-3.33,-3.32,bank.x));
-    float first = max(-3.74,-8.56-bank.x*.51);
-    float width = smoothstep(first,first+.023,bank.y);
-    float green = ends*width*(1.-smoothstep(5.04,5.06,bank.y))*(1.-smoothstep(.107,.111+min(.21,fwidth(stripe)),stripe));
-    vec2 q = p+eyeRay.xz*3.48/max(.12,-eyeRay.y);
-    vec2 lights = abs(fract((q-vec2(83.,-233.))/vec2(1.65,1.94)+.5)-.5);
-    float lamp = exp(-27.*dot(lights,lights));
-    lamp *= .27+.73*smoothstep(-.27,.28,sin(1.63*q.x+1.53*q.y));
-    float aisle = 1.-smoothstep(1.1,4.35,abs(p.x-86.5));
-    float glint = min(.43,pow(1.-abs(normalize(eyeRay).y),2.));
-    float lit = max(approach,lane*aisle);
-    float gloss = (.026+glint*.226)*lit;
-    float run = max(0.,-bank.x/max(.03,dot(eyeRay.xz,axis)));
-    float spread = bank.y+dot(eyeRay.xz,side)*run;
-    float rail = (1.-smoothstep(.05,.4,abs(fract((spread+1.59)/1.34)-.5)))*(1.-smoothstep(1.,4.,abs(spread+1.4)));
-    float reflected = smoothstep(.1,.45,-run*eyeRay.y)*(1.-smoothstep(1.82,3.8,-run*eyeRay.y));
-    vec3 glass = mix(vec3(.05,.09,.08),vec3(.11,.41,.29),rail);
-    float edge = smoothstep(2.9,5.53,abs(bank.y-.45));
-    float damper = .09*edge+.092*smoothstep(1.,4.7,abs(p.x-86.5))*lane;
-    float inlay = 1.-smoothstep(.11,.132,abs(p.x-clamp(83.45+(p.y+194.53)*.20,82.,86.35)));
-    inlay *= smoothstep(-195.1,-195.,p.y)*(1.-smoothstep(-163.,-162.9,p.y));
-    float pool = .54+.45*cos(p.x*3.8)*cos(p.y*3.24);
-    float shade = 0.;
-    ${columns.map(([s,w])=>`shade = max(shade,exp(-1.85*length(bank-vec2(${s},${w}))));`).join('\n')}
-    float ticket = length((bank-vec2(-6.93,5.84))*vec2(1.,.72));
-    shade = max(shade,exp(-2.7*ticket));
-    float light = .615+.065*pool+.12*lit-damper-.47*shade;
-    vec3 base = outgoingLight*light*mix(vec3(1.),vec3(.39,.62,.44),green);
-    vec2 wood = (p-vec2(86.32,-178.4))/vec2(3.82,5.14);
-    float panel = 1.-smoothstep(.988,1.,length(wood));
-    float seam = abs(fract(p.y*6.2)-.5);
-    float plank = .54+.07*sin(p.y*71.)+.05*cos(p.x*3.47+p.y*51.);
-    vec3 oak = vec3(.91,.67,.47)*(plank-.13*smoothstep(.48,.498,seam));
-    outgoingLight = mix(mix(base,vec3(.039,.032,.038),inlay),oak,panel);
-    float lightwell = exp(-3.3*abs(length(wood)-1.));
-    outgoingLight += vec3(.21,.096,.07)*lightwell;
-    float front = smoothstep(-188.,-181.,p.y)*(1.-smoothstep(-166.,-162.,p.y));
-    outgoingLight += vec3(.22,.13,.048)*front*exp(-abs(p.x-89.86)*1.12);
-    outgoingLight += vec3(.91,.97,1.)*lamp*gloss + glass*reflected*approach*.23;
-    outgoingLight += vec3(.10,.033,.024)*smoothstep(2.5,3.2,-run*eyeRay.y)*(1.-smoothstep(3.2,3.55,-run*eyeRay.y))*approach;
-  `)
+  return polished(batch,group,[1,0],hallFloorGleam(bankPath.direction,columns))
 }
 function metalCeiling(batch:Batch,group:Group){
-  return polished(batch,group,[1,0],`
-    vec2 p = vMapUv*vec2(.79,1.29);
-    vec2 cell = (p-vec2(83.,-233.))/vec2(1.65,1.94);
-    vec2 d = fract(cell+.5)-.5;
-    float lamp = exp(-12.*dot(d,d));
-    float opening = exp(-11.*dot(d*vec2(.68,1.),d*vec2(.68,1.)));
-    float panel = step(.5,mod(floor(cell.x+.5)+floor(cell.y+.5),2.));
-    float key = mix(lamp,opening,panel);
-    vec2 q = p+eyeRay.xz*1.1/max(.12,eyeRay.y);
-    float lit = exp(-7.*abs(dot(q-vec2(89.45,-204.35),vec2(${bankPath.direction}))));
-    lit *= 1.-smoothstep(4.,4.7,abs(dot(q-vec2(89.45,-204.35),vec2(${bankPath.normal}))-.61));
-    float shade = .52+.073*sin(p.x*1.1+p.y*.34)+.18*key;
-    outgoingLight *= shade;
-    outgoingLight += vec3(.19,.187,.213)*key + lit*vec3(.079,.025,.018);
-  `)
+  return polished(batch,group,[1,0],metalCeilingGleam(bankPath.direction,bankPath.normal))
 }
 function perforatedMetal(){
   const map=typeof document==='undefined'?undefined:paint(256,256,g=>{

@@ -1,4 +1,6 @@
 import {Group,type Camera,type MeshLambertMaterial,type MeshPhongMaterial} from 'three'
+import {diffuseColor,materialEmissive} from 'three/tsl'
+import {dress} from '../../render/dress.js'
 import {createPeople} from '../../life/people/crowd.js'
 import {batches,type Part} from '../../life/people/kit.js'
 import type {StreetPerson} from '../../life/people/index.js'
@@ -9,12 +11,7 @@ export interface Light {time:number;season?:string;night:number}
 export const roof={value:-1e6}
 export function underRoof<M extends MeshLambertMaterial|MeshPhongMaterial>(material:M){
   // Lamps light each colour as it is.
-  const prepare=material.onBeforeCompile
-  material.onBeforeCompile=(shader,renderer)=>{
-    prepare.call(material,shader,renderer)
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance *= diffuseColor.rgb;')
-  }
-  material.customProgramCacheKey=()=>'antic'
+  dress(material,{emissiveNode:materialEmissive.mul(diffuseColor.rgb)})
   return roomLight(material,roof,.7)
 }
 
