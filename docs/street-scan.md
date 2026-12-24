@@ -29,14 +29,14 @@ One Node process unpacks each tile with the code of the game: ground with its sh
 | `thing across` | The same for a tree, lamp, bench, bin, rack or parked car |
 | `nothing below` | The ground seen from below, or no ground where the tile has some |
 | `wall not drawn` | No pixels: a cut in the house data names a triangle that it does not lie in, so the game leaves out that wall or roof |
-| `step in the way` | No pixels: the ground or deck jumps by more than 1 m from one metre of the way to the next |
+| `step in the way` | No pixels: the ground or deck jumps by more than 1 m from one metre of the way to the next, outside houses |
 | `earth on a track` | No pixels: ground more than 0.8 m above the rails within the width of a vehicle, where the map source has the track in the open |
 
 The list is sorted by pixels, so what fills most of the view comes first. `size` is the gap, the height of the spike or how high the obstacle reaches, in metres. For `wall not drawn` it is the area of the triangles in square metres.
 
 `--against` takes the report of an older city, made with the same version of the tool. Its `.npz` file must lie beside it, because it has the heights. The answer comes in this order:
 
-1. Ways that had no step of over 1 m and have one now, nearest to a line first, with the step in each city. Look at these first. They are `way blocked` in the `.new.json` file, which the sheet can draw.
+1. Ways that had no step of over 1 m and have one now, nearest to a line first, with the step in each city and its place. Look at these first. They are `way blocked` in the `.new.json` file, which the sheet can draw.
 2. With more reports, such as one of a city that was not published: which of its new steps are gone again. The first report is always the one that counts as before.
 3. How many findings of each kind came and went, and the new ones. A finding is new when the older city has none of its kind within 12 m, so one that moved a little is known.
 
@@ -112,3 +112,4 @@ Each kind of fault should have something that finds it. A dash means that nobody
 - Colours. A street that turns into grass looks whole here.
 - Whether somebody can walk through a wall. The world check walks.
 - What stands in passages, underpasses and stations below the ground.
+- Dead ends. A way that ends at the wall of a garage ramp counts as blocked when that wall moves by a metre.
