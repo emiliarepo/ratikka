@@ -100,6 +100,42 @@ def test_cut_ground_above_tracks_without_filling_underpass(tmp_path):
     assert result[151,70]==1000 and np.all(result[155:158,62:80]==1700)
 
 
+def test_bridges_that_the_client_draws_count_as_decks(tmp_path):
+    import osmium
+    from pyproj import Transformer
+    from compiler.geo import ORIGIN
+    from compiler.regional_rail import SMEAR, client_bridges
+    from compiler.road_decks import DRAWN
+    drawn = int(min(DRAWN)[1:])
+    back = Transformer.from_crs(3879, 4326, always_xy=True)
+    source = str(tmp_path/'map.osm.pbf')
+    with osmium.SimpleWriter(source) as writer:
+        for i, (x, z) in enumerate(((0, 0), (40, 0)), 1):
+            writer.add_node(osmium.osm.mutable.Node(id=i, location=back.transform(ORIGIN[0]+x, ORIGIN[1]-z)))
+        for way in (drawn, 1):
+            writer.add_way(osmium.osm.mutable.Way(id=way, nodes=[1, 2], tags=dict(highway='footway', bridge='yes', width='4')))
+    bridge, = client_bridges(source)
+    assert bridge['way'] == f'w{drawn}'
+    low, high = np.min(bridge['outline'], axis=0), np.max(bridge['outline'], axis=0)
+    assert np.allclose([low, high], [[0, -2-SMEAR], [40, 2+SMEAR]], atol=.05)
+
+
+def test_a_cut_for_a_track_leaves_no_plant_on_its_face(tmp_path):
+    import base64
+    import gzip
+    import json
+    from compiler.regional_rail import T, fit_beds, pack
+
+    (tmp_path/'city.json').write_text(json.dumps(dict(cells=['0_0'])))
+    hill = np.full((T+1,T+1),1800,dtype='<i2')
+    face, beyond = [50.5,18,53.5,12,'spruce',1], [50.5,18,60.5,12,'spruce',2]
+    pack(tmp_path/'tiles/0_0.rc',dict(h=base64.b64encode(hill.tobytes()).decode(),plants=[face,beyond]))
+    fit_beds(tmp_path,tmp_path/'out',dict(lines=[
+        dict(points=[[10,10.385,50],[100,10.385,50]],scenic=True,bridge=False)]))
+    with gzip.open(tmp_path/'out/tiles/0_0.rc') as stream:
+        assert json.load(stream)['plants']==[beyond]
+
+
 def test_a_track_over_a_deeper_one_has_no_hole_and_its_own_copy_stays_out():
     # The covered line runs north. One track crosses above it, one map copy follows it in the cutting.
     deep=dict(points=[[0,10,z] for z in range(-5000,-5401,-5)])
@@ -220,3 +256,40 @@ def test_a_passenger_platform_keeps_the_same_gap_along_its_whole_length():
     assert near['seams'] and all(abs(p[k:k+2,0]-5).max()<.002 for k in near['seams'])
     area = sum(Polygon(p[f][:,::2]).area for f in near['faces'])
     assert area==pytest.approx(Polygon(p[:,::2]).area,rel=1e-3)
+
+
+def test_tracks_with_other_passenger_trains_count_too():
+    from shapely import LineString, Polygon
+    from compiler.regional_rail import EDGE, fit_edges
+    def city():
+        rim = [[2.4,10.55,20],[2.4,10.55,220],[7,10.55,220],[7,10.55,20],[2.4,10.55,20]]
+        return dict(lines=[dict(id='w7',points=[[0,10,0],[0,10,240]])],islands=[dict(ids=['w1'],points=rim)])
+    freight, passengers = city(), city()
+    fit_edges(freight,{'w8'})
+    fit_edges(passengers,{'w7'})
+    assert freight==city()
+    deck = Polygon(np.array(passengers['islands'][0]['points'])[:,::2])
+    assert deck.distance(LineString([[0,30],[0,210]]))==pytest.approx(EDGE,abs=.002)
+
+
+def test_platforms_of_the_bridge_model_follow_its_own_tracks():
+    from shapely import LineString, Polygon
+    from compiler.regional_rail import EDGE, fit_edges
+    # The bridge model has its own frame. The mapped sides lie 3.4 m and 1.5 m from the tracks.
+    track = lambda u,key: dict(ids=[key],kind='rail',points=[[u,23,-98],[u,22.8,48]])
+    outline = [[3.4,-90],[3.4,35],[8.5,36],[8.5,-90],[3.4,-90]]
+    def model():
+        return dict(lines=[track(0,'w7'),track(10,'w8'),dict(ids=['w9'],kind='tunnel',points=[[6,11,-98],[6,11,48]])],
+                    islands=[dict(ids=['w1'],plane=[23.56,-.003],outline=outline)])
+    data, unused = model(), model()
+    fit_edges(dict(lines=[],islands=[]),{'w7'},data)
+    fit_edges(dict(lines=[],islands=[]),{'w9'},unused)
+    assert unused==model()
+    island, = data['islands']
+    deck = Polygon(island['outline'])
+    assert deck.is_valid and island['plane']==[23.56,-.003]
+    for u in (0,10):
+        for v in range(-88,34,4):
+            assert deck.intersection(LineString([[-20,v],[30,v]])).distance(LineString([[u,-98],[u,48]]))==pytest.approx(EDGE,abs=.003)
+    # The ends stay where the platforms beyond the bridge begin.
+    assert deck.bounds[1]==pytest.approx(-90,abs=.002) and deck.bounds[3]==pytest.approx(36,abs=.002)

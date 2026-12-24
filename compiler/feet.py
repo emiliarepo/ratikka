@@ -17,6 +17,8 @@ ARCH = 150    # Higher than this, the lower edge of an upper wall is an arch or 
 WET = 35      # Ground this low is water
 BURIED = 8    # The new face ends this far below the ground
 INSIDE = 3.   # Metres of a path within a house that make it a passage
+ROOM = 1.25   # Metres that stay open on each side of a path that meets a wall
+PIECE = 2.    # A shorter piece of wall beside a path stays open too
 
 
 def hanging(tri):
@@ -33,7 +35,8 @@ def hanging(tri):
             if c[1] > max(a[1], b[1]):
                 # The face below runs along the shared edge the other way, so both look outward.
                 below[key] = b, a
-            elif c[1] < min(a[1], b[1]):
+            else:
+                # The wall goes on below or beside this edge, as at the diagonal of a wall with a sloping top.
                 above.add(key)
     rows = [v for key, v in below.items() if key not in above]
     if not rows:
@@ -61,6 +64,27 @@ def faces(edges, ends, bottom):
     return corners[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 3)
 
 
+def beside(edges, ends, paths):
+    """The parts of walls that stand clear of the paths that meet them."""
+    pieces, heights = [], []
+    for wall, y, line in zip(edges, ends, sh.linestrings(edges*.01)):
+        for part in sh.get_parts(line.difference(paths)):
+            if part.length >= PIECE:
+                ab = sh.get_coordinates(part)[[0, -1]]
+                t = sh.line_locate_point(line, sh.points(ab), normalized=True)
+                pieces.append(np.where(np.isin(t, (0, 1))[:, None], wall[np.rint(t).astype(int)], np.rint(ab*100)))
+                heights.append(np.rint(y[0]+t*(y[1]-y[0])))
+    return np.array(pieces, int).reshape(-1, 2, 2), np.array(heights, int).reshape(-1, 2)
+
+
+def lowest(h, origin, edges):
+    """The lowest ground along each edge."""
+    points, owner = trace(edges*.01-origin)
+    ground, low = elevation(h, points), np.full(len(edges), np.inf)
+    np.minimum.at(low, owner, np.where(np.isfinite(ground), ground, -np.inf))
+    return low
+
+
 def build(tri, h, origin, footprint, ways=(), floor=0):
     """New faces for one house, or None.
 
@@ -71,21 +95,28 @@ def build(tri, h, origin, footprint, ways=(), floor=0):
     if not len(edges):
         return None
     base = ends.min(axis=1)
-    points, owner = trace(edges*.01-origin)
-    ground = elevation(h, points)
-    low = np.full(len(edges), np.inf)
-    np.minimum.at(low, owner, np.where(np.isfinite(ground), ground, -np.inf))
+    low = lowest(h, origin, edges)
     gap = base-low
-    upper = base > max(tri[:, :, 1].min(), floor)+LOW
+    bottom = tri[:, :, 1].min()
+    # A roof or a house that hangs well above its own ground floor has no walls to bring down.
+    upper = base > (floor if floor and bottom > floor+ARCH else max(bottom, floor))+LOW
     take = (gap > GAP) & (low > WET) & ~(upper & (gap > ARCH))
+    # An edge steeper than any ramp is the side of a wall whose neighbour has other corners.
+    take &= np.abs(ends[:, 0]-ends[:, 1]) <= np.linalg.norm(edges[:, 0]-edges[:, 1], axis=1)
     if not take.any():
         return None
     ways = [w for w in ways if w.dwithin(footprint, 1)]
     if ways:
         through = any(w.intersection(footprint).length > INSIDE for w in ways)
         take &= ~(through & (gap > WALK))
-        crossed = sh.dwithin(sh.linestrings(edges*.01), sh.union_all(ways), .3)
-        take &= ~(crossed & (gap > STEP))
+        paths = sh.union_all(ways)
+        met = take & (gap > STEP) & sh.dwithin(sh.linestrings(edges*.01), paths, .3)
+        # One path to a door leaves an opening of its own width, not a whole wall in the air.
+        parts, heights = beside(edges[met], ends[met], paths.buffer(ROOM))
+        ground = lowest(h, origin, parts) if len(parts) else np.empty(0)
+        dry = (heights.min(axis=1) > ground+GAP) & (ground > WET)
+        edges, ends = np.concatenate((edges, parts)), np.concatenate((ends, heights))
+        low, take = np.concatenate((low, ground)), np.concatenate((take & ~met, dry))
     if not take.any():
         return None
     return faces(edges[take], ends[take], np.floor(low[take]).astype(int)-BURIED)
