@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {CELL,sow,trackMap} from '../web/town/flora/blades.js'
+import {CELL,sow,survey,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
@@ -390,4 +390,18 @@ test('people walk between the street and the platform on every ramp',{skip},t=>{
   assert.deepEqual([...near],[],'too near a track')
   assert(here.length>=15)
   assert.deepEqual(wrong,[])
+})
+
+test('a cell whose ground is looked up over several frames grows the same grass',()=>{
+  const [x,z]=[37*192,-24*192],dim=196
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const i=Math.floor((x+90)/CELL),k=Math.floor((z+90)/CELL),gone=(px:number)=>px<(i+.5)*CELL,walked=()=>undefined
+  const whole=sow(tile,i,k,[],walked as never,gone),taken=new Uint8Array((CELL/.5+3)**2)
+  let done=0
+  while(done<taken.length)done=survey(tile,i,k,gone,taken,done,performance.now()+.02)
+  const parts=sow(tile,i,k,[],walked as never,()=>{throw Error('Asked again')},taken)
+  assert.ok(whole.n>100)
+  assert.equal(parts.n,whole.n)
+  assert.deepEqual(parts.root,whole.root)
 })

@@ -12,6 +12,8 @@ export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
 // Paving is looked up at points this far apart. Grass keeps at least as far away from it.
 const PAVED=.5
+// Milliseconds a frame to look where stations have taken the ground.
+const SURVEY=2
 /** Metres of bare gravel on each side of the middle of a train track. */
 const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
@@ -91,10 +93,23 @@ export function trackMap(routes:Record<string,unknown>){
   return (i:number,k:number)=>[-1,0,1].flatMap(a=>[-1,0,1].flatMap(b=>map.get((i+a)+'_'+(k+b))??[]))
 }
 
+// The grid of a cell begins one step outside it.
+const side=CELL/PAVED+3
+/** Notes in a grid of `side` by `side` where the ground is still there (1) and where it is gone (2), until the time is up.
+ * The text of a station's openings takes a while to read. Gives the first point that is left. */
+export function survey(tile:Tile,i:number,k:number,removed:ReturnType<Removed>,taken:Uint8Array,from=0,until=Infinity){
+  let n=from
+  for(;n<taken.length&&(n%16||performance.now()<until);n++){
+    const at=localSurface(tile,i*CELL+(n%side-1)*PAVED,k*CELL+(Math.floor(n/side)-1)*PAVED)
+    if(growth[at.id])taken[n]=removed(at.x,at.y,at.z)?2:1
+  }
+  return n
+}
+
 /** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
-export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false){
+export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side)){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
-  const side=CELL/PAVED+3,known=new Uint8Array(side*side)
+  const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
   function covered(a:number,b:number){
     const n=b*side+a
@@ -109,7 +124,6 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     for(let i=a;i<a+4;i++)for(let k=b;k<b+4;k++)if(covered(i,k))return true
     return false
   }
-  const taken=new Uint8Array(side*side)
   /** Whether the ground is gone here or up to half a metre away. Asking for every tuft would be slow. */
   function gone(px:number,pz:number){
     const a=Math.floor((px-x)/PAVED)+1,b=Math.floor((pz-z)/PAVED)+1
@@ -178,15 +192,17 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
   material.colorNode=colour
   steady(material)
   let rails:ReturnType<typeof trackMap>|undefined
+  // The next cell, while we still look where its ground is gone.
+  let next={key:'',tile:undefined as Tile|undefined,taken:new Uint8Array(0),done:0}
 
-  function fill(i:number,k:number,tile:Tile):Cell{
+  function fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>):Cell{
     const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
     // Skip paved cells before placing anything.
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[localSurface(tile,x+a,z+b).id]){green=true;break}
     if(!green)return cell
     rails??=trackMap(routes)
-    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile))
+    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
@@ -226,12 +242,17 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     }
     wanted.sort((a,b)=>a[0]-b[0])
     let budget=cells.size?2:Infinity
+    const until=cells.size?performance.now()+SURVEY:Infinity
     for(const [,i,k] of wanted){
       if(budget<=0)break
       const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))?.tile
       if(!tile)continue
-      const cell=fill(i,k,tile)
-      cells.set(i+'_'+k,cell)
+      const key=i+'_'+k
+      if(next.key!==key||next.tile!==tile)next={key,tile,taken:new Uint8Array(side*side),done:0}
+      next.done=survey(tile,i,k,removed(tile),next.taken,next.done,until)
+      if(next.done<next.taken.length)break
+      const cell=fill(i,k,tile,next.taken)
+      cells.set(key,cell)
       if(cell.mesh)budget--
     }
     for(const [key,cell] of cells){
