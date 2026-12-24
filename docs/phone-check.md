@@ -27,6 +27,34 @@ node qa/phone.mjs --device UDID --runs 3
 
 One run of all parts takes about ten minutes. After a fault the tool opens the page again and goes on with the next step.
 
+## Compare two versions
+
+1. Connect the test phone with a cable to a USB port of the Mac, unlock it and trust the Mac. Settings as [before the first run](#before-the-first-run). Low Power Mode off, brightness at the middle, no case, and at least half a battery. Disconnect every other phone.
+2. Find its UDID with `xcrun devicectl list devices`.
+3. Run one command, and leave the phone alone until the table appears, about a quarter of an hour:
+
+```sh
+npm run build
+node qa/phone.mjs --device UDID --runs 5 --compare https://406a4400.ratikka.pages.dev/,https://beta.ratikka.pages.dev/play/,https://beta.ratikka.pages.dev/webgpu/
+```
+
+The first address is release 2.3.0, the second is the beta, and the third is the beta with WebGPU. Any addresses that open the game itself will do. Newer versions keep it under `/play/`, behind a front page. Cloudflare Pages keeps the address of every release, and the log of the workflow run that released it names it.
+
+Each version starts from the same saved trip in the cab of line 12 at 16:00, with the same settings and full power. They take turns, and the order turns round each time.
+
+| Number | Meaning |
+| --- | --- |
+| Whole frame | The time from one picture to the next. 16.7 ms is 60 pictures a second, which is the most that Safari shows. 33 ms is 30. |
+| Script | The game's own part of that, on the processor. It tells how much room is left when both versions reach 16.7 ms. |
+| Graphics | What drew the picture. `usual` is WebGL 2. Older versions do not say, and also use WebGL 2. |
+
+The middle of all rounds comes first, then the fastest and the slowest. A difference smaller than that spread means nothing. Look at the pictures beside the table, one from each round, to see that all versions show the same.
+
+- The time of the graphics chip alone cannot be read. If the whole frame is much longer than the script, the chip or the browser is what takes the time.
+- On a phone without WebGPU, compare only the first two. A version that does not start is named below the table, and the others go on.
+- All addresses get the city that is published now, so only the code differs. Sun shadows are on in all of them, although 2.3.0 left them out on phones.
+- If the last rounds are slower than the first, the phone got warm. Let it cool for ten minutes and run again.
+
 ## Read the result
 
 `.local/phone/TIME` holds a table of all runs. Each run has a folder with a picture of every step, `log.txt` with the lines of the game's own record, and `steps.json`. New reports from the phone about memory or WebKit go to `reports`. They also name other apps that ran, so keep them on this Mac.
