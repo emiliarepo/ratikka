@@ -33,6 +33,12 @@ test('what is drawn as solid looks the same and stops people at its height',()=>
   assert(solid.stops([0,10,.8],0,.6)&&!solid.stops([0,10,.6],0,.4)&&!solid.stops([0,10,.6],0,.8))
 })
 
+test('a slab that is wider than long stops people where it is drawn',()=>{
+  const solid=new DrawnSolids(new Batch())
+  solid.beam([0,11,0],[.3,11,0],6,2,0xffffff)
+  assert(solid.meets(0,2.9,10)&&!solid.meets(1,0,10)&&!solid.meets(-1,0,10))
+})
+
 test('a step and a roof stop nobody',()=>{
   const solid=new DrawnSolids(new Batch())
   solid.axis(pose,0,.1,0,1,.2,1,0xffffff)

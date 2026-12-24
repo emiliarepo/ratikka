@@ -60,11 +60,3 @@ export function along(points:readonly XY[],seen:(at:XY)=>boolean,step=24){
   }
   return out
 }
-/** Places beside a line for a number that has no room on it: the nearest first, and straight
- * out from the line before slanted. */
-export function* beside(places:ReturnType<typeof along>,gaps=[20,28,38,50,64,80]){
-  for(const gap of gaps)for(const turn of [0,.8,-.8])for(const {at,across:[u,v]} of places)for(const side of [gap,-gap]){
-    const c=Math.cos(turn)*side,s=Math.sin(turn)*side
-    yield {at:[at[0]+u*c-v*s,at[1]+v*c+u*s] as XY,from:at}
-  }
-}

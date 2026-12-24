@@ -251,7 +251,7 @@ type DisplayContent=
   | {direction?:0|1;landscape?:true;amber?:never;connections?:never}
   | {direction?:0|1;amber:true;connections?:never}
   | {direction?:never;amber?:never;connections:readonly BusConnection[]}
-export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
+export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&{wall?:true}
 export interface StreetPortal extends StreetGeometry {
   readonly departureScreens?:readonly DepartureScreen[]
   readonly entrance:string

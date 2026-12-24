@@ -32,7 +32,7 @@ function lightWeave(frame:Frame,walls:Batch,high:boolean){
   const n=Math.round((frame.length-4)/1.44),pitch=(frame.length-4)/n
   const tubes:Point[][]=[]
   const wire=(x:number,y:number,z:number)=>{
-    if(high)walls.quad([x-.006,y,z],[x+.006,y,z],[x+.006,ridge,z],[x-.006,ridge,z],0x38373a)
+    walls.quad([x-.006,y,z],[x+.006,y,z],[x+.006,ridge,z],[x-.006,ridge,z],0x38373a)
   }
   for(let i=0;i<n;i++){
     const x=2+(i+.5)*pitch
