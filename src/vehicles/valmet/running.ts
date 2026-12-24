@@ -52,7 +52,7 @@ export function roof(b: Batch, index: number, a: number, c: number, low: boolean
     for (let i = 0; i < 6; i++)
       b.box(steel, s * 0.789, 3.408, centre + (len * (i - 2.5)) / 6, 0.025, 0.195, 0.037);
     for (let i = 0; i < 4; i++)
-      b.box(0x1e2b30, s * 0.784, 3.36 + i * 0.041, centre, 0.013, 0.017, len - 0.204);
+      b.box(0x1e2b30, s * 0.7815, 3.36 + i * 0.041, centre, 0.018, 0.017, len - 0.204);
     for (const t of [-1, 1]) {
       const p = centre + t * len * 0.265;
       b.rod(seal, [s * 0.383, 3.546, p], [s * 0.383, 3.577, p], 0.315, 'paint', 24);
