@@ -175,6 +175,6 @@ export function createFleet(glide?:Glide){
     flush(){for(const m of all)m.flush()},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();paint.dispose();glow.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();group.clear()},
   }
 }

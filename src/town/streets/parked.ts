@@ -9,7 +9,7 @@ const paints=[0x283544,0xe3e4df,0x454954,0xb02a23,0x0f3a68,0x9ca3a8,0x23252c,0xf
 // Hatchbacks and estates are common, and a sports car is not.
 const common=[0,3,1,2,0,3,1,2,3,4,0,1]
 
-const kit:{round:(T.BufferGeometry|undefined)[];light:(T.BufferGeometry|undefined)[];paint?:T.Material}={round:[],light:[]}
+const kit:{round:(T.BufferGeometry|undefined)[];light:(T.BufferGeometry|undefined)[]}={round:[],light:[]}
 const hash=(id:string|number)=>{
   let h=0
   for(const c of String(id))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0
@@ -42,7 +42,7 @@ export function parkedCars(tile:Tile){
     else rows.set(shape,[car])
   }
   if(!rows.size)return null
-  const group=new T.Group(),paint=kit.paint??=paintwork(),ink=new T.Color()
+  const group=new T.Group(),paint=paintwork(),ink=new T.Color()
   group.name='parked cars'
   const kinds=[...rows].map(([shape,cars])=>{
     const crowd=(geometry:T.BufferGeometry,name:string)=>{
