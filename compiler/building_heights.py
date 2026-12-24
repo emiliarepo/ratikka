@@ -6,7 +6,6 @@ surveyed peers, and only then a guess by floor area.
 from bisect import bisect_right
 from collections import defaultdict
 from math import ceil
-import re
 from statistics import median
 
 from .perustus import FITTED, SPECIAL
@@ -44,7 +43,11 @@ def building_height(feature):
 
 
 def mapped_heights(source=None):
-    """The height tag of every OpenStreetMap building, by building ID. The common extract omits it."""
+    """The height of every OpenStreetMap building with such a tag, by building ID. The common extract omits it.
+
+    We draw flat roofs. A tall roof that makes up most of the height, such as the arch of a hall or
+    a slope down to the ground, counts by half: Keilaniemen Portti is 56 m high at one end only."""
+    from .canopies import metres
     from .geo import GEODATA
     source = source or GEODATA/'osm/Helsinki.osm.pbf'
     if not source.is_file():
@@ -53,9 +56,9 @@ def mapped_heights(source=None):
     found = {}
     rows = osmium.FileProcessor(source, osmium.osm.WAY | osmium.osm.RELATION)
     for row in rows.with_filter(osmium.filter.KeyFilter('building')):
-        text = re.fullmatch(r'\s*(\d+(?:[.,]\d+)?)\s*m?\s*', row.tags.get('height', ''))
-        if text:
-            found[('bw' if row.is_way() else 'br')+str(row.id)] = float(text[1].replace(',', '.'))
+        height, roof = metres(row.tags.get('height')), metres(row.tags.get('roof:height'))
+        if height:
+            found[('bw' if row.is_way() else 'br')+str(row.id)] = height-roof/2 if height > 10 and height/2 < roof <= height else height
     return found
 
 
@@ -72,6 +75,7 @@ def whole_storeys(floors, area, footprint):
 
 def record(buildings, register, heights):
     """Give unmeasured buildings the height and storeys that the sources know. Returns counts."""
+    from .canopies import hangs
     from .leikkaus import stations
     from .objects import CUSTOM
     counts = defaultdict(int)
@@ -91,9 +95,12 @@ def record(buildings, register, heights):
             counts['cappedStoreys' if known else 'registeredStoreys'] += 1
             f.p['register_year'] = register.match(f.g)[0]
         height = heights.get(f.id)
-        # A height below two metres a storey is a slip, such as the height of the roof alone. So is a home of 2 m.
-        least = max(2*(n or 0), 2.5 if f.get('building') in HOMES else 0)
-        if height and 1.5 < height < 230 and height >= least:
+        # A height below two metres a storey is a slip, such as the height of the roof alone. So is a home of 2 m,
+        # and one of 23 m with three storeys.
+        home, highest = f.get('building') in HOMES, known or floors
+        least = max(2*(n or 0), 2.5 if home else 0)
+        most = 5*highest+4+hangs(f) if home and highest else 230
+        if height and 1.5 < height < 230 and least <= height <= most:
             f.p['height_m'] = height
             counts['mappedHeight'] += 1
     return counts
