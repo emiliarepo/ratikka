@@ -134,5 +134,13 @@
     "to": "at <= a.solidLimit - 2",
     "check": "tests/order-protocol.test.mjs",
     "fails": "trams and cars get away"
+  },
+  {
+    "name": "somebody waits although nobody can go first",
+    "file": "life/traffic/index.js",
+    "from": "if (!next) {",
+    "to": "if (false) {",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "two cyclists and a bus"
   }
 ]

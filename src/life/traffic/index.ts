@@ -1443,6 +1443,11 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       // is the driver, then whoever holds them already still does.
       const next=taken??[...stuck??[]].find(b=>!blockers(b,actors,way,standing).some(c=>stuck!.has(c))&&
         !rails.some(({meets,stands})=>meets(b)<Math.min(...[...stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
+      if(!next){
+        // Nobody can go first, so waiting would not help either.
+        if(leaves())continue
+        move(actor,stand(a,stop,stop===at?actor.view:undefined))
+      }
       const limit=stop+2<=a.exit?0:stop+2
       if(next&&next!==actor)reserve(a,limit,next,'order')
       else a.limit=limit
