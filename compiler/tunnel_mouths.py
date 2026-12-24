@@ -27,6 +27,7 @@ LOW = 2.1        # Least headroom on paths and driveways. Garages are no higher
 ROOM = 3.7       # and on streets
 HIGH = {True: 4.8, False: 3.}    # A hill with more to spare gets a thicker head instead
 SLAB = .35       # The thinnest roof
+LIFT = .45       # The head of a mouth can stand this much above a hill that is a little too low
 COVER = 1.2      # Lower ground than this is no roof
 SLACK = 8.       # The map can put a mouth this far in front of the hill
 SHOULDER = .5    # From the edge of the street to the side wall
@@ -324,7 +325,15 @@ def fitted(land, whole):
     s = np.arange(0, m.g.length+.1, 1.)
     room = float((height(sh.get_coordinates(sh.line_interpolate_point(m.g, s)))-base(s)).min())
     need = ROOM if kind(m) in ROADS and kind(m) != 'service' else LOW
-    return (m, height, base, room) if room >= need+SLAB else None
+    if room >= need+SLAB:
+        return m, height, base, room
+    if room < need+SLAB-LIFT:
+        return None
+
+    def head(points):
+        s = np.clip(sh.line_locate_point(m.g, sh.points(np.atleast_2d(points))), 0, m.g.length)
+        return np.maximum(height(points), base(s)+need+SLAB)
+    return m, head, base, need+SLAB
 
 
 def bank(city, m, shape, height):

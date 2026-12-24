@@ -278,3 +278,13 @@ def test_the_hill_between_a_slab_and_the_mouth_becomes_a_roof(lay, monkeypatch):
     rail = way('rail', [(-46, 8), (46, 8)], railway='rail')
     _, decks, h = carriageways(lay, monkeypatch, 40, rail)
     assert not decks and at(h, 0, 8) > 9
+
+
+def test_the_head_of_a_mouth_stands_a_little_above_a_low_hill(dig):
+    # A lorry needs 4.05 m with the roof, and the hill has 3.7 m at the mouth.
+    low = np.interp(AXIS, [-2.5, .5, 12], [4., 7.7, 9.])
+    _, h, (deck,), _ = dig(low, OUT, LONG)
+    assert h[R, 5:R+17] == pytest.approx(4, abs=.1)
+    y = tops(deck)
+    assert y[y[:, 0] < 3, 1] == pytest.approx(8.05, abs=.15)
+    assert y[:, 1].min()-deck.get('depth')-4 >= tunnel_mouths.ROOM-.1
