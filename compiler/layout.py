@@ -290,14 +290,21 @@ class City:
         self.streets = registry('streets')
         self.buildings = self.collect_buildings()
         from . import graded_streets
+        from .height_owners import AUTHORED, STREET, TRACK, Heights, mapped
+        self.land.heights = Heights(self.land)
+        self.land.heights.claim(mapped(self))
         graded_streets.apply(self)
+        self.land.wrote('graded_streets', STREET)
         self.land.adjust()
+        self.land.wrote('tram_bed', TRACK)
         from . import raised_streets
         raised_streets.apply(self.land.h, X0, Z0, self.ways, self.land.water)
+        self.land.wrote('raised_streets', AUTHORED)
         self.shore = ShoreBridges(self,self.streets)
         from .dry_bridges import landings, models
         decks = list(models(self.land.dry_bridges, self.streets))
         landings(self.land, decks)
+        self.land.wrote('dry_bridges', STREET)
         self.crossings = Layer([*self.shore.layer, *decks])
         # Only explicit members inherit the upper grade. Proximity includes lower rails.
         for deck in decks:

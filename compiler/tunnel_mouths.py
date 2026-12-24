@@ -13,6 +13,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .crossings import grade
+from .height_owners import OPENING, OWNERS
 from .geo import BOUND, Feature, Layer, area_only
 from .layout import GRASS, STONE, main_surface, municipal, osm_surface, width
 from . import terrain
@@ -336,6 +337,20 @@ def fitted(land, whole):
     return m, head, base, need+SLAB
 
 
+def record(land, m, trench, base, room, half):
+    """Keep the opening for the passes that come after the bake."""
+    if not (heights := getattr(land, 'heights', None)):
+        return
+    tip = m.g.interpolate(min(1., m.g.length/2))
+    row, col = round(tip.y)-terrain.Z0, round(tip.x)-terrain.X0
+    end = m.g.length
+    heights.openings.append(dict(
+        id=m.id, way=m.get('way'), line=np.round(sh.get_coordinates(m.g), 2).tolist(), half=round(half, 2), room=round(float(room), 2),
+        floor=np.round([float(base(0)), float(base(end))], 2).tolist(), above=OWNERS[heights.owner_at(row, col)],
+        through=m.far is not None))
+    heights.claim([(trench, OPENING)])
+
+
 def bank(city, m, shape, height):
     """Ground that closes the gap beside a roof: rows, columns and heights.
 
@@ -436,6 +451,7 @@ def prepare(city):
         deck = roof(city, m, height, round(max(SLAB, room-HIGH[kind(m) in ROADS]), 2), half+SEAL+.5)
         y = base(sh.line_locate_point(m.g, sh.points(p)))
         cuts.append((k, i, y))
+        record(land, m, trench, base, room, half+SHOULDER+.2)
         banks.append(bank(city, m, deck.g, height))
         decks.append(deck)
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))

@@ -174,7 +174,7 @@ def osm_properties(tags):
     if len(colour)==7 and colour[0]=='#' and all(c in '0123456789abcdefABCDEF' for c in colour[1:]):
         props['wall_rgb'] = int(colour[1:],16)
     return dict(**props, building=tags['building'], floors=int(floors) if floors.isdecimal() else None,
-                **{k:tags[k] for k in ('historic','heritage','start_date','layer','location','parking',
+                **{k:tags[k] for k in ('amenity','historic','heritage','start_date','layer','location','parking',
                                           'min_height','building:min_level',
                                           'building:part','bridge','tunnel') if k in tags})
 

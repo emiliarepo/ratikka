@@ -5,7 +5,9 @@ import {cutOpening,openings} from '../../render/gpu/openings.js'
 import {paint,xyz,type Batch,type Point,type LinePose} from '../../render/mesh.js'
 import {aviapolis} from './aviapolis.js'
 import {lentoasema} from './lentoasema.js'
-import {lentoasemaKit} from './lentoasema-kit.js'
+import {ringKit} from './ring-kit.js'
+import {airportPrints} from './lentoasema-print.js'
+import {aviapolisPrints} from './aviapolis-print.js'
 import {frames,arch} from './vault.js'
 import {airportAccess} from './airport-access.js'
 import {glowing} from './station-batch.js'
@@ -90,11 +92,12 @@ export function airportPortals(data:AirportTunnel){
 }
 
 export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],floor:Batch,terminal:boolean){
-  const kit=terminal?yield* lentoasemaKit():undefined,access=yield* airportAccess(root,structures,kit),lining=paint()
+  const place=terminal?{terminal,kit:yield* ringKit('Lentoaseman',airportPrints)} as const:{terminal,kit:yield* ringKit('Aviapoliksen',aviapolisPrints)} as const
+  const access=yield* airportAccess(root,structures,place),lining=paint()
   const keep=openings({worldPos:positionLocal})(access.openings)
   if(keep)cutOpening(lining,keep)
-  const hall=kit?yield* lentoasema(data.airport,root,structures,floor,lining,data.tubes.slice(2),kit,o=>{if(keep)cutOpening(o,keep)}):
-    {blocked:yield* aviapolis(data.aviapolis,root,structures,floor,lining,data.tubes.slice(0,4)),dispose(){}}
-  if(kit)yield* kit.hang(root)
-  return {...access,blocked:hall.blocked,dispose(){lining.dispose();hall.dispose();kit?.dispose();access.dispose()}}
+  const hall=place.terminal?yield* lentoasema(data.airport,root,structures,floor,lining,data.tubes.slice(2),place.kit,o=>{if(keep)cutOpening(o,keep)}):
+    yield* aviapolis(data.aviapolis,root,structures,floor,lining,data.tubes.slice(0,4),place.kit,o=>{if(keep)cutOpening(o,keep)})
+  yield* place.kit.hang(root)
+  return {...access,blocked:hall.blocked,dispose(){lining.dispose();hall.dispose();place.kit.dispose();access.dispose()}}
 }
