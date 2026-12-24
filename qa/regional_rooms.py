@@ -80,6 +80,7 @@ def check_rooms(page):
       b.occupy(false)
       b.still()
       b.end()
+      a.playing=true
       let westernGates=0
       for(const room of s.westRooms){
         const st=s.metro.stations.find(st=>st.id===room.station)
