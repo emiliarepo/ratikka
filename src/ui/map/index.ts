@@ -4,13 +4,14 @@ import type {ActiveRun} from '../../travel/service.js'
 import type {MetroData,MetroDirection} from '../../travel/metro/data.js'
 import type {accessPoints} from '../../stations/parts/entrances/index.js'
 import type {Hit,StopNode,MetroHit} from './lettering.js'
-import {checkRoutes,networkFrom,context as canvasContext,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
+import {checkRoutes,networkFrom,context as canvasContext,type Bounds,type XY,type Projection,type Span,type Location,type MapStop,type MapData,type MapRoute} from './data.js'
 import {clamp} from '../../core/route.js'
 import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,drawnLines,clean,badgeIndex,type DrawnLine} from './network.js'
 import {lettering,dot} from './lettering.js'
 import {along,spreadStops,stopGap,under} from './spread.js'
+import {LineLabels,type Place} from './line-labels.js'
 
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]&{physicalPortal?:{streetName?:string}}>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
@@ -215,7 +216,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   let left=0,low=0,wide=false
   let interactive=false,trains:Train[]=[]
   let key=Object.keys(routes)[0],line=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
-  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,numbers:XY[]=[],unnumbered:string[]=[],player:MapState["player"]=null
+  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,unnumbered:string[]=[],player:MapState["player"]=null
   let underground:readonly MetroTrain[]=[],follow:string|undefined,crowded=false
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   let metro:ReturnType<typeof metroLayer>|undefined,metroHits:MetroHit[]=[]
@@ -226,14 +227,18 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   const coveredAt=(x:number,z:number)=>area.contains(x,z)||!!onDeck?.(x,z)
   const lines=networkLayer(network,coveredAt)
   const anchors=new WeakMap<object,XY|null>()
-  function anchor(source:object,count:number,at:(i:number)=>XY,stops:MapStop[]){
+  const labelled=new LineLabels(),signSides=new WeakMap<MetroEntrance,XY>()
+  const still=matchMedia('(prefers-reduced-motion: reduce)')
+  const nowhere:readonly Place[]=[]
+  let places=nowhere,placeAt=(p:Place):XY=>screen(p.x,p.z)
+  function anchor(source:object,count:number,at:(i:number)=>XY,stops:MapStop[]):Place|undefined{
     let point=anchors.get(source)
     if(point===undefined){
       const index=badgeIndex(count,at,stops,coveredAt)
       point=index<0?null:at(index)
       anchors.set(source,point)
     }
-    return point?screen(...point):null
+    return point?{id:-1,lines:[line],members:[],x:point[0],z:point[1],across:[0,0]}:undefined
   }
   const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
   const land=atlas(meta,()=>invalidate(),onReached)
@@ -339,7 +344,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     const labels=lettering(c,view,[[0,0,left,h],[left,0,left+63,70],[left,h-59-low,left+222,h],[0,h-low,w,h],[w-62,h-(player?195:151)-low,w,h]])
     const active=service(key)
     const route=routes[key]
-    let paths:XY[][],stops:MapStop[],number:XY|null
+    let paths:XY[][],stops:MapStop[],number:Place|undefined
     if(active){
       paths=[active.path.map(([x,z])=>screen(x,z))]
       stops=active.stops
@@ -391,24 +396,43 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     for(const route of others)if(rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     // A number or a name looks for another place. It never covers a stop.
     for(const {u,v} of nodes)labels.protect(u,v,5)
-    badge=labels.stops(spots.own,line,true,w>410?number:null)
-    metroHits=metro&&!active?labels.metro(metro.entrances,chosen):[]
-    hits=labels.hits
-    // Lines with the least in view choose first. The others have more places to go.
-    const lanes=others.flatMap(({points})=>along(points,()=>true,10).map(({at})=>at))
-    const seen=([x,y]:XY)=>x>left+20&&x<w-20&&y>20&&y<h-low-20
-    const shown=others.map(route=>({...route,room:along(route.points,seen).length})).sort((a,b)=>a.room-b.room)
-    numbers=[];unnumbered=[]
-    for(const {line,points,badges,room} of shown){
-      const at=labels.number(line,points,badges,lanes)
-      if(at)numbers.push(at)
-      else if(room>2&&k>=.045)unnumbered.push(line)
+    const every=rows.length?lines.labelPlaces(rows,line):nowhere
+    if(every!==places){places=every;labelled.reset()}
+    // A tram label stands across the lanes of its lines, wherever those are drawn now.
+    const lanesOf=new Map(others.toReversed().map(r=>[r.line,r.points]))
+    placeAt=p=>{
+      if(!p.members.length||!/^\d/.test(p.lines[0]))return screen(p.x,p.z)
+      let x=0,y=0
+      for(const {line,index} of p.members){const at=lanesOf.get(line)![index];x+=at[0];y+=at[1]}
+      return [x/p.members.length,y/p.members.length]
     }
+    const lanes=others.flatMap(({points})=>along(points,([x,y])=>x>0&&x<w&&y>0&&y<h,10).map(({at})=>at))
+    const fits=(pad:number)=>(r:Bounds,stem:readonly Bounds[])=>labels.clear(r,pad)&&stem.every(s=>labels.clear(s,0))
+    const frame={
+      gap:clamp(Math.min(w-left,h-low)*.7,240,480),small:w<480,
+      at(p:Place){
+        const at=placeAt(p)
+        return at[0]>left+8&&at[0]<w-8&&at[1]>8&&at[1]<h-low-8?at:undefined
+      },
+      take:labels.take,
+      hides:([l,t,r,b]:Bounds)=>lanes.some(([x,y])=>x>l-2&&x<r+2&&y>t-2&&y<b+2)
+    }
+    // One that is there may touch a stop. A new one looks for room to last.
+    labelled.keep(w>410?number:undefined,{...frame,fits:fits(-3)})
+    badge=labelled.shown.find(l=>l.place===number)?.at??null
+    labels.stops(spots.own,line,true)
+    metroHits=metro&&!active?labels.metro(metro.entrances,signSides,chosen):[]
+    hits=labels.hits
+    for(const room of [9,2])labelled.add(places,{...frame,fits:fits(room)})
+    for(const room of [9,2])labelled.rest(places,{...frame,fits:fits(room)})
+    const seen=([x,y]:XY)=>x>left+20&&x<w-20&&y>20&&y<h-low-20
+    unnumbered=k<.045?[]:[...lanesOf].filter(([line,points])=>
+      !labelled.shown.some(l=>l.place.lines.includes(line))&&along(points,seen).length>2).map(([line])=>line)
     for(const metro of [true,false]){
       const points=spots.stations.filter(s=>(s.line[0]==='M')===metro)
-      if(points.length)labels.stops(points,points[0].line,true,null)
+      if(points.length)labels.stops(points,points[0].line,true)
     }
-    if(k>=.25)labels.stops(spots.near,line,false,null,mapColours().leader)
+    if(k>=.25)labels.stops(spots.near,line,false,mapColours().leader)
     else for(const n of spots.near){labels.stem(n);dot(c,n.u,n.v,2.3,paper,mapColours().leader,1.2)}
     for(const route of others)if(!rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     if(!active&&route)labels.bridges(route.bridgeRanges)
@@ -439,7 +463,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     const placed=spreadStops(all,stopGap(k))
     return {own:placed.filter(n=>n.group==='own'),stations:placed.filter(n=>n.group==='stations'),near:placed.filter(n=>n.group==='near')}
   }
-  function draw(){
+  function draw(now=performance.now()){
     frame=0
     const {w,h,k}=view
     if(!shown||!w||!h)return
@@ -450,6 +474,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     }
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
+    if(labelled.draw(g,w<480,mapColours().paper,now,still.matches,placeAt))invalidate(false)
     const car=follow===undefined?undefined:traffic.find(t=>t.uid===follow),at=car&&routes[car.key]?.pose(car.s)
     if(selection&&at)Object.assign(selection,{x:at.x,z:at.z})
     const selected=selection?.index==null?selection:(service(selection.key||key)??routes[selection.key||key])?.stops[selection.index]??selection
@@ -469,9 +494,8 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
       const [x,y]=screen(p.x,p.z)
       if(x<left-50||y<-50||x>w+50||y>h-low+50)return
       if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)return
-      if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)return
       if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))return
-      if(numbers.some(([u,v])=>Math.abs(u-x)<17&&Math.abs(v-y)<13))return
+      if(labelled.shown.some(({box:[l,t,r,b]})=>x>l-5&&x<r+5&&y>t-3&&y<b+3))return
       // Full markers of every line would hide the map while the whole region is on screen.
       if(!own&&k<.06){dot(g,x,y,2.2,marker,rim,1);return}
       train(g,x,y,p,k)

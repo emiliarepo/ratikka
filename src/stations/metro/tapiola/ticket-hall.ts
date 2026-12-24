@@ -34,7 +34,7 @@ export const tapiolaHallScreens:readonly DepartureScreen[]=[
   } as const)),
   {at:world([-16.8,2.18,-5.17]),bearing:bearing-Math.PI/2,width:1.79,wall:true,connections:west},
   ...[west,east].map((connections,i)=>({
-    at:world([105.32+i*1.56,2.25,-3.18]),bearing,width:1.43,roof:hall+ceiling,connections,
+    at:world([105.32+i*1.56,2.25,-3.18]),bearing,width:1.43,connections,
   })),
 ]
 

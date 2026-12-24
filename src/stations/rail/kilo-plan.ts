@@ -23,9 +23,10 @@ const LIFT=-2.75
 
 const hang=FLOOR+2.38
 const gravel=0x8d847a
-/** The path from the end of platform 3 to the stairs at Kilonkartanontie. */
+/** The path from the end of platform 3 to the stairs at Kilonkartanontie. They end at the cycle path, which runs
+ * behind a wall more than a metre above the street. */
 const path=[[-8965.6,-5399.5],[-8945.1,-5404.1,20.3],[-8936,-5406.1,19.95],[-8926.7,-5408.2,19.6],[-8849.8,-5425.5,19.3]] as const
-const street=[-8831.1,-5429.4,13.2] as const
+const street=[-8831.1,-5429.4,14.36] as const
 
 export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380921'],tracks:['3','4'],ownRoofs:true,
   edges:['south','north'],
@@ -33,7 +34,7 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
   vaults:[{from:spot(-18.9,-1.05,DECK),to:spot(15,-1.05,DECK),width:6.2,arch:at(-.05,LIFT)}],
   walks:[{id:'w1545484286',line:[at(-1.35,LIFT),[-9190.6,-5350.6]],width:2.4,rail:true},
     {id:'w1417983365',line:path,width:2.5,rail:true},
-    {id:'w1421675957',line:[path[4],street],width:2.6,steps:40,dug:true,glass:true},
+    {id:'w1421675957',line:[path[4],street],width:2.6,steps:33,dug:true,glass:true},
     {id:'w771056481',line:[[-8966.7,-5385.2],[-8958.5,-5384.8,20.2]],width:2.4,rail:true}],
   shafts:[{id:'n13111739204',at:at(-.05,LIFT),lower:FLOOR,door:at(-1.8,LIFT),to:['Raide 3','Kilontori']}],
   roofs:[{id:'w1419903489',width:4.4,from:[-9093.8,-5371.7],to:[-9189.8,-5350.9],wood:{lean:'left',post:'slab'}},
@@ -70,11 +71,12 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
     {line:[[-8928,-5407.9],[-8850,-5425.45]],low:17.2,high:19.1,width:3,colour:gravel},
     ...[-1.55,1.55].flatMap(side=>{
       const by=(along:number):[number,number]=>[-8849.8+.979*along+.204*side,-5425.5-.204*along+.979*side]
-      return [{line:[by(0),by(8)] as const,low:13,high:19.3,width:.3},{line:[by(8),by(13.5)] as const,low:12.8,high:17.7,width:.3},
-        {line:[by(13.5),by(19)] as const,low:12.8,high:15.4,width:.3}]
+      return [{line:[by(0),by(8)] as const,low:13,high:19.3,width:.3},{line:[by(8),by(13.5)] as const,low:12.8,high:18.2,width:.3},
+        {line:[by(13.5),by(19)] as const,low:12.8,high:16.2,width:.3}]
     })],
   // Halfway between the two tracks.
   fences:[[[-8968.4,-5391.6,19.75],[-9190.4,-5343.2,19.95]],[[-9192.2,-5338.05],[-9191.22,-5333.7]]],
+  screens:[{room:'w1311219557',side:3,at:10.2},{room:'north',side:3,at:10.2}],
   signs:[
     {at:spot(MIDDLE,NORTH+.12,19.2),towards:at(MIDDLE,40),width:3.6,text:'Kilo',flat:true},
     {at:spot(MIDDLE,SOUTH-.12,19.2),towards:at(MIDDLE,-40),width:3.6,text:'Kilo',flat:true},
@@ -85,7 +87,7 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
     {at:spot(MIDDLE,SOUTH+1.5,hang),towards:at(MIDDLE,40),width:2.3,text:'Raide 4',sv:'Spår 4',arrow:'left',
       back:{text:'Raide 3',sv:'Spår 3',arrow:'up'}},
     {at:[-8849.9,-5425.5,22.4],towards:[-8900,-5414],width:2.3,text:'Kilonkartanontie',sv:'Kilogårdsvägen',arrow:'down',flat:true},
-    {at:[-8831,-5429.4,16.35],towards:[-8800,-5436],width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'up',flat:true},
+    {at:[-8831,-5429.4,17.5],towards:[-8800,-5436],width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'up',flat:true},
     // Posts stand at the back of the platforms.
     ...([[-1.6,-2],[-18.9,-19.4]] as const).flatMap(([roof,lamp])=>letters([
       ['A',-206,lamp,DECK+2.6,DECK-.2],['B',-106,roof,DECK+2.6],['C',-73,roof,DECK+2.6],['D',-40,roof,DECK+2.6]]))],

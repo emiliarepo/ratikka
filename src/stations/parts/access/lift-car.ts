@@ -148,12 +148,20 @@ export function createLiftCar(spec:CarSpec){
     }
   }
   const outer=landings.map(y=>leaves(sideAt(y),false,y)),inner=[leaves(0,true),through?leaves(1,true):undefined]
+  let shown=''
   function update(){
     const r=state()
     cab.position.y=r.y
     outer.forEach((move,i)=>move(landings[i]===r.y?r.doors[sideAt(r.y)]:0))
     for(const f of [0,1] as const)inner[f]?.(r.doors[f])
     group.updateMatrixWorld(true)
+  }
+  /** Most lifts stand still. The first call follows whoever placed the group. */
+  function follow(){
+    const {y,doors}=state(),now=y+' '+doors
+    if(now===shown)return
+    shown=now
+    update()
   }
   update()
   const inPlan=([x,,z]:Point,pad=0)=>Math.abs(x-cx)<width+pad&&Math.abs(z-cz)<depth+pad
@@ -205,6 +213,6 @@ export function createLiftCar(spec:CarSpec){
     canSave(at){return !inPlan(at,.11)},
     ownsFloor:at=>onCar(at),
   }
-  return {group,contact,contains:(at:Point)=>onCar(at),state,update,
+  return {group,contact,contains:(at:Point)=>onCar(at),state,update:follow,
     dispose(){group.removeFromParent();release.forEach(f=>f());group.clear()}}
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {FAULTS,Kind,read} from '../qa/street_scan/gpu.mjs'
 import {BLOCK,BLOCKS,Soup} from '../qa/street_scan/scene.mjs'
+import {encloses} from '../qa/street_scan/shell.mjs'
 
 test('a row of the shader becomes a place in the city',()=>{
   const view={x:1000,y:11.6,z:-500,ahead:1,tx:1,tz:0,rise:0,foot:1.6},fault=FAULTS.indexOf('gap under a house')
@@ -27,4 +28,18 @@ test('triangles are sorted into blocks, and those that reach far out of theirs c
   assert.deepEqual([2,BLOCKS,BLOCKS*BLOCKS].map(count),[3,3,3])
   for(const [block,kind] of [[2,Kind.wall],[BLOCKS,Kind.deck],[BLOCKS*BLOCKS,Kind.house]])assert.equal(kinds[4*starts[block]+3],kind)
   assert.equal(new Soup().pack(0,0),undefined)
+})
+
+test('a wall that faces the wrong way does not open a house, and a missing one does',()=>{
+  // A block of 10 m without a floor.
+  const at=[[0,0],[10,0],[10,10],[0,10]],walls=at.map(([a,b],i)=>{
+    const [c,d]=at[(i+1)%4]
+    return [a,0,b, c,0,d, c,10,d, a,0,b, c,10,d, a,10,b]
+  }),roof=[0,10,0, 10,10,0, 10,10,10, 0,10,0, 10,10,10, 0,10,10]
+  const turned=walls.map((wall,i)=>i?wall:[5,4,3,2,1,0].flatMap(n=>wall.slice(3*n,3*n+3)))
+  for(const block of [[...walls.flat(),...roof],[...turned.flat(),...roof],[...walls.slice(1).flat(),...roof]]){
+    assert.ok(encloses(block,[4,2,3]))
+    assert.ok(!encloses(block,[4,2,-1]))
+    assert.ok(!encloses(block,[4,11,3]))
+  }
 })

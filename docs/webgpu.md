@@ -128,6 +128,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Pictures of the city from another eye**
 
 - Draw them into a `scenePicture`. Three builds all shaders again for another format, sample count or kind of depth, or for other lights or another fog.
+- Its texture is marked as linear light, like the picture that Three makes for the screen. With another mark the two share one entry for each shape, but throw out each other’s shader, so every drawing of a mirror orders the city’s shaders again. On phones, which leave out a shape until its shader is ready, such shapes never come. `gpu-one-picture.test.mts` and the `shaders` City check guard this.
 - `tiltNear` cuts away what lies behind a mirror. It needs no `ClippingGroup`, so shapes keep their shaders. Hide the surface that shows the picture, as [platforms/reflection.ts](../src/stations/parts/platforms/reflection.ts) does. A target cannot be read while it is drawn.
 - Shaders also depend on the lights in the scene. A scene that `display.ahead` prepares for needs its lights in it at that moment, and not only while it is drawn.
 - Copy the eye with `copyEye`. `Camera.copy` forgets the reversed depth, and Three then undoes your changes to the projection. Call `display.adopt(camera)` if you read its projection before the first picture.
@@ -166,6 +167,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
 - `?shadowturns` in the address compares two ways to draw the shadows of what moves: a copy of the standing map and then a pass, or one pass that starts from that map. They change places with each line of speed in the session log, which names the one that was on.
+- On a phone, no frame may show the player's own vehicle with parts left out. The loading picture stays up to 8 s for anything that is missing, and up to 20 s for the own vehicle (`display.missedOwn`). When the vehicle changes in play, or a commuter train is first seen from inside, `render/settle.ts` keeps the last picture until the new one is ready, for about 4 s at most.
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
 - Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). When a tab loses WebGPU in plain view a second time, it goes on with WebGL 2 at once. After that it asks. The new page says in one line that the graphics stopped. In Settings, the session log ends such a session with "lost its graphics", and `graphics lost before` counts them on this device.
 

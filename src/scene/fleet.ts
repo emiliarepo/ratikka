@@ -1,7 +1,7 @@
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {runningTrain} from '../vehicles/commuter/service.js'
 import {createX34} from '../vehicles/x34/index.js'
-import {saloonCamera} from '../vehicles/saloon/camera.js'
+import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
@@ -39,7 +39,9 @@ export async function loadValmet(){
 }
 
 export {loadOperatorMark}
-const q=new T.Quaternion(),tmp=new T.Vector3()
+/** The views from inside the player's vehicle. */
+export const INSIDE:readonly string[]=['cab','saloon','aisle']
+const tmp=new T.Vector3()
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
 export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
@@ -101,15 +103,13 @@ export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=fal
   }:cab?tram.driverEye:tram.passengerEye
   const idx=turn&&cab?tram.sections.length-1:view==='aisle'?1:position.section
   const car=tram.sections[idx].group
-  if(view==='aisle')eye.position.set(0,1.941,-.15)
-  else eye.position.copy(position.position)
-  if(cab)eye.position.y+=lift
-  if(turn&&cab)eye.position.z*=-1
-  car.localToWorld(eye.position)
+  if(view==='aisle')tmp.set(0,1.941,-.15)
+  else tmp.copy(position.position)
+  if(cab)tmp.y+=lift
+  if(turn&&cab)tmp.z*=-1
   const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
   const pitch=view==='aisle'?-.09:cab?(isTrain(tram.stock)?-.187:-.087):-.055
-  eye.rotation.set(pitch+look.pitch-lift*1.35,yaw+look.yaw,0,'YXZ')
-  eye.quaternion.premultiply(car.getWorldQuaternion(q))
+  bodyEye(eye,car,tmp,yaw+look.yaw,pitch+look.pitch-lift*1.35)
 }
 
 export class Fleet{
@@ -189,15 +189,19 @@ export class Fleet{
   }
 
   /** Draw everybody inside the trams. Riders keep their place in a moving car,
-   * also in frames where the street stands still. */
-  drawRiders(ctx:Frame,eye:Position){
+   * also in frames where the street stands still. `ahead` is where every
+   * picture of this frame looks. Whoever is behind that keeps the last pose.
+   * Leave it out when a reflection can show them. */
+  drawRiders(ctx:Frame,eye:Position,ahead?:Position){
     for(const {person,body,spot,turn} of this.riders){
       const {x,y,z}=body.localToWorld(tmp.copy(spot))
       this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn,towel:this.current===this.heated})
     }
     if(this.passengers.length||this.hadPassengers){
       this.carriages.setLamps(lampLevel(ctx.night))
-      this.carriages.update({...ctx,eye,people:this.passengers,cars:[]})
+      this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
+        // Nobody reaches farther than 2.5 m from the point they stand or sit on.
+        unseen:ahead&&(({x,y,z})=>(x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z< -2.5)})
       this.hadPassengers=this.passengers.length>0
     }
   }
@@ -221,7 +225,7 @@ export class Fleet{
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
-    if(this.player.livery==='train')this.player.inside(inCar&&['cab','saloon','aisle'].includes(game.view))
+    if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view))
     this.passengers.length=0
     if(inCar){
       if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)
@@ -244,6 +248,7 @@ export class Fleet{
       // Maintenance cars and long-distance trains are drawn in src/vehicles/workcars and src/vehicles/long-distance.
       if(entry.uid===game.controlled||entry.uid===game.displaced||isScenery(stock))continue
       const route=this.routes[entry.key]
+      if(route.beyond(entry.s,here.x,here.z,maxDist))continue
       const pos=route.pose(entry.s)
       const dx=pos.x-here.x,dz=pos.z-here.z
       const dist=dx*dx+dz*dz
