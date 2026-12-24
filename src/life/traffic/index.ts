@@ -62,7 +62,7 @@ type Kind='car'|'bus'|'cycle'
 interface Edge {p:readonly XYZ[];v:number;w:number;d?:number;next:readonly (readonly [number,readonly XYZ[]])[]}
 interface TrafficData {version:number;modes:Partial<Record<Kind,readonly Edge[]>>}
 interface Ground {
-  surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}|null|undefined
+  surface(x:number,z:number,y:number):{y:number;blocked?:boolean;missing?:boolean;kind?:string}|null|undefined
 }
 interface Profile {points:Float64Array;start:number;end:number;length:number;v:number}
 interface Ring {length:number}
@@ -1575,9 +1575,9 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   // Near the end of a bridge a lane can lie a metre below the deck it belongs to.
   function shown({x,y,z}:Planar & {y:number}){
     const s=ground.surface(x,z,y)
-    return s&&!s.blocked&&Number.isFinite(s.y)&&Math.abs(y-s.y)<=1.6&&s.kind!=='platform'?s:undefined
+    return s&&!s.missing&&Number.isFinite(s.y)&&Math.abs(y-s.y)<=2&&s.kind!=='platform'?s:undefined
   }
-  // Lays a path on the ground. False where a car on it would not be drawn.
+  // Lays a path on the ground. False where a car on it would hit something.
   function lay(rows:readonly [number,number,number][]){
     let seen=true
     for(const p of rows){
