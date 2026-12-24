@@ -30,6 +30,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |
 | [Sound](sound.md) | You change music, announcements or effects. |
 | [Encounters](events.md) | You add or change a street scene or seasonal event. |
+| [Adverts](adverts.md) | You draw a poster or place an advertising frame. |
 
 ## Transport
 

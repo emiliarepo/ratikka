@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
@@ -15,12 +14,11 @@ import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {cityCars,createTraffic,overlaps} from '../web/life/traffic/index.js'
-import {RegionTraffic,roadRequest} from '../web/life/traffic/flow/region.js'
-import {readRoads} from '../web/life/traffic/flow/roads.js'
-import {decodeHorizon} from '../web/town/ground/horizon.js'
+import type {RegionTraffic} from '../web/life/traffic/flow/region.js'
 import {Priority,validData} from '../web/travel/signals.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
+import {loadTiles,openRegion} from './region.mjs'
 
 type RoadData=Parameters<typeof createTraffic>[0]
 type Edge=NonNullable<RoadData['modes']['car']>[number]
@@ -78,19 +76,10 @@ const signalled=(()=>{
   return data
 })()
 const traffic=createTraffic(roads,{surface},routes,undefined,cityCars)
-// The flow layer on every other road, joined to this controller as in the game.
-async function regionTraffic(){
-  const bytes=readFileSync(join(dir,'horizon.rc')),{step,h}=await decodeHorizon(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
-  assert.ok(record(meta)&&list(meta.bounds)&&meta.bounds.length===4&&meta.bounds.every(finite)&&record(paths))
-  const [a,b,c,d]=meta.bounds,lines=paths.routes as Parameters<typeof roadRequest>[1]['routes']
-  const city={ground,horizon:{step,h},bounds:[a,b,c,d] as const,routes:lines}
-  const net=await readRoads(roadRequest(roads,city,true),()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
-  return new RegionTraffic(net,city)
-}
-const region=process.argv.includes('--region')?await regionTraffic():undefined
+const region=process.argv.includes('--region')?(await openRegion(dir,roads,ground))():undefined
 function around(focus:{x:number;y:number;z:number},clock:number,trams:Parameters<RegionTraffic['advance']>[0]['trams']){
   if(!region)return
-  for(let x=focus.x-340;x<=focus.x+340;x+=170)for(let z=focus.z-340;z<=focus.z+340;z+=170)surface(x,z,focus.y)
+  loadTiles(dir,ground,focus.x,focus.z)
   region.advance({clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
     actors:traffic.update({dt:0,focus,limit:Infinity,range:320})})
   traffic.around(region.boxes)
