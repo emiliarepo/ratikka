@@ -178,9 +178,12 @@ export function finishes(
       // Anchor grain to the car and fade the weave before it aliases at distance.
       if (vSurface > 5.5) {
         // The glass of a light model, with the saloon that would be behind it.
-        vec3 room = saloon(carPosition, reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001)), vec3(.64,.62,.56)*(1.-daylight));
+        vec3 outside = reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001));
+        vec3 room = saloon(carPosition, outside, vec3(.64,.62,.56)*(1.-daylight));
         if (calm > .5) {${reflection(true, '.7')}
         } else {${reflection(false, '.7')}
+          // The house fronts across the street, which the detailed model sees in its mirror. They fade before it takes over.
+          if (gl_FrontFacing) outgoingLight += outside*vec3(.21,.21,.2)*(1.-smoothstep(.35,.6,ray.y))*(1.-smoothstep(50.,95.,length(vViewPosition)));
         }
         outgoingLight = mix(room, outgoingLight, diffuseColor.a);
         diffuseColor.a = 1.;
