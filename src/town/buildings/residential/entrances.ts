@@ -7,22 +7,22 @@ import {clearance,frame,type Instance} from './place.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
 const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51,globe=0xfff0cf
-/** Surfaces of streets, pavements and squares. */
-const paved=new Set([6,8,10,11,15,19,23,24])
+/** What lies in front of a gateway on a street: the asphalt of a pavement, road setts or a square. A driveway in a yard has none of them. */
+const STREET:Readonly<Record<number,number>>={23:2,24:2,22:1,11:1,10:.5,25:1}
 const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
 
 /** Steps, surrounds and canopies at the street doors of a house, and the frames, gates and lamps of its gateways.
  * The doors themselves are painted by the shader of the wall. Only for tiles close by. */
 export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number){
   const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind)
-  for(const {ceiling,mouths} of gateways(b.tri,b.base)){
+  for(const {ceiling,mouths,length} of gateways(b.tri,b.base)){
     // One gate for each passage, at the end on the street.
-    const street=mouths.findIndex(m=>paved.has(outside(m).id))
-    mouths.forEach((m,i)=>mouth(m,ceiling,i===street))
+    const score=mouths.map(front),best=Math.max(...score),street=best<2?-1:score.indexOf(best)
+    mouths.forEach((m,i)=>mouth(m,ceiling,i===street,i===0,mouths.length>1?length:6))
   }
   if(streetRows(fronts).length)return
   const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
-  if(painted)for(const wall of painted.walls)if(wall.upright)for(const {left,right,bottom,top,door} of wall.openings)if(door){
+  if(painted)for(const wall of painted.walls)if(wall.upright&&wall.hi-wall.lo>5)for(const {left,right,bottom,top,door} of wall.openings)if(door){
     const w=right-left,{x,z}=wall.at((left+right)/2,bottom),{dx,dz}=wall
     if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
     const box=frame(solids,x,z,dx,dz),ground=localSurface(tile,x-dz*.45,z+dx*.45).y,rise=bottom-ground
@@ -48,9 +48,14 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
     box(w/2+.3,top-.35,.1,.14,.24,.16,globe)
   }
 
-  function outside({x,z,dx,dz}:Mouth){return localSurface(tile,cx+x-dz*1.2,cz+z+dx*1.2)}
+  function outside({x,z,dx,dz}:Mouth,d=1.2){return localSurface(tile,cx+x-dz*d,cz+z+dx*d)}
+  /** How much the ground in front looks like a street. Streets with a model of their own leave the ground below without a name. */
+  function front(m:Mouth){
+    const ids=[1.2,2.5,4,6,8].map(d=>outside(m,d).id)
+    return ids.every(id=>id===0)?3:ids.reduce((sum,id)=>sum+(STREET[id]??0),0)
+  }
 
-  function mouth(m:Mouth,ceiling:number,gated:boolean){
+  function mouth(m:Mouth,ceiling:number,gated:boolean,first:boolean,length:number){
     const {dx,dz,width:w}=m,x=cx+m.x,z=cz+m.z,ground=outside(m).y,tall=ceiling-ground
     if(tall<1.9||tall>6)return
     const box=frame(solids,x,z,dx,dz),post=w>5?.3:.22,wall=(u:number)=>inside(b,x+dx*u+dz*.4,z+dz*u-dx*.4)&&!inside(b,x+dx*u-dz*.4,z+dz*u+dx*.4)
@@ -62,6 +67,8 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
     }
     const from=sides.includes(-1)?-post:0,to=sides.includes(1)?post:0
     box((from+to)/2,ceiling+.15,.04,w+to-from,.3,.12,stone)
+    // The shader lights the passage as if a lamp hung every 6 m, 3 m from the first end.
+    if(first)for(let s=3;s<Math.min(length,60);s+=6)box(0,ceiling-.05,-s,.34,.1,.34,globe)
     if(old)box(0,ceiling+.2,.07,.3,.48,.16,stone)
     if(!gated)return
     // Iron gates stand open against the side walls.
@@ -72,6 +79,5 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
       for(let k=0,n=Math.round(leaf/.16);k<=n;k++)box(u,ground+.1+(high-.05)/2,deep-leaf*k/n,k%n?.022:.05,high-.05,k%n?.022:.05,iron)
       box(u,ground+high*.32,deep-leaf/2,.02,high*.42,leaf-.06,iron)
     }
-    box(0,ceiling-.13,-.6,.22,.22,.22,globe)
   }
 }

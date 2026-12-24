@@ -595,9 +595,35 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
+    if(h&&!doors&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
+      streetDoor(b,h,p,levels,step,datum,fits,atlas)
     describe(p)
   }
   return {faces,levels,storey,typ:surface||typ,lanes}
+}
+
+/** The last byte of a cell with a street door above the lowest floor. */
+const DOOR=12
+/** A long wall without a door gets one in the bay closest to its middle where the pavement meets a floor.
+ * On a slope that is often one storey above the floor that the survey counts from. */
+function streetDoor(b:Building,h:Int16Array,p:Plane,levels:number,step:number,datum:number,fits:ReturnType<typeof wallCoverage>,atlas:number[]){
+  const line=groundLine(h,p),pitch=(p.hi-p.lo)/p.spans,middle=Math.floor(p.spans*.51),cell=(i:number,j:number)=>(p.offset+i*levels+j)*4
+  if(!line||pitch<2)return
+  const near=(sill:number,j:number,i:number)=>Math.abs(datum+(j+sill/255)*step-line(p.lo+(i+.5)*pitch))<.6
+  if(atlas[cell(middle,0)]&&atlas[cell(middle,0)+1]<51&&near(atlas[cell(middle,0)+1],0,middle))return
+  const half=clamp(.92/pitch,.2,.32)
+  for(let k=0;k<p.spans*2;k++){
+    const i=middle+(k%2?1:-1)*Math.ceil(k/2)
+    if(i<0||i>=p.spans)continue
+    const center=p.lo+(i+.5)*pitch,reach=half*pitch,soil=[center-reach,center,center+reach].map(line)
+    if(Math.max(...soil)-Math.min(...soil)>.35)continue
+    const j=Math.floor((Math.max(...soil)+.5-datum)/step),y=datum+j*step
+    if(j<0||j>=levels)continue
+    const sill=Math.max(.012,(Math.max(...soil)+.03-y)/step),head=Math.min(.94,sill+2.45/step)
+    if((head-sill)*step<2.05||!fits(center-reach-.12,center+reach+.12,y+sill*step+.02,y+(head+.03)*step))continue
+    atlas.splice(cell(i,j),4,Math.round(half*255),Math.round(sill*255),Math.round(head*255),DOOR)
+    return
+  }
 }
 
 export interface Opening {
@@ -632,10 +658,10 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
       const cell=(p.offset+i*levels+j)*4,width=atlas[cell]/255,sill=atlas[cell+1]/255,head=atlas[cell+2]/255
       if(!width)continue
-      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85
+      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85&&atlas[cell+3]!==DOOR
       const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
       openings.push({left:middle-half,right:middle+half,
-        door:j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
+        door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
     }
     const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx

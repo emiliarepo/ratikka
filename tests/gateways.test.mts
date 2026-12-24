@@ -26,7 +26,7 @@ function house({ends=2,sides=true}={}){
 }
 const built=(tri:Int16Array,extra:object={})=>({id:'gate',kind:'jugend',seed:6,floors:5,year:1910,base:0,top:16,mesh:true,facade:null,tri,
   rings:[[[[-12,-6],[12,-6],[12,6],[-12,6]]]],...extra})
-const street=(h=0)=>({x:-96,z:-96,factor:1,dim:194,key:'0_0',buildings:[],ground:new Uint8Array(194**2).fill(6),
+const street=(h=0)=>({x:-96,z:-96,factor:1,dim:194,key:'0_0',buildings:[],ground:new Uint8Array(194**2).fill(23),
   h:new Int16Array(193**2).fill(h),blocked:new Uint8Array(Math.ceil(193**2/8))}) as unknown as Tile
 
 test('a passage has a ceiling and an opening at each end that looks out of the house',()=>{

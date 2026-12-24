@@ -393,6 +393,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           rhythm.assign(bay.w)
           // A door starts within a few centimetres of the soil. Windows do not.
           If(grounded.and(ground),()=>{entry.assign(sill.lessThan(soil.add(.1)).and(sill.lessThan(.2)))})
+          // A door on another floor, or away from the middle of the wall, has its own mark.
+          If(rhythm.greaterThan(.04).and(rhythm.lessThan(.055)),()=>{
+            entry.assign(true)
+            shop.assign(false)
+            balcony.assign(false)
+          })
         })
         If(there,()=>{window()})
         function window(){
@@ -655,7 +661,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         // In a passage daylight comes in only from the ends. A lamp under the ceiling every 6 m burns at night.
         const end=max(min(field.x,field.z.sub(field.x)),0),away=fract(field.x.div(6)).sub(.5).mul(6),down=field.y
         const lamp=float(1).div(away.mul(away).mul(.32).add(down.mul(down).mul(.22)).add(1))
-        colour.mulAssign(mix(.42,1,exp(end.mul(-.38))).mul(one.sub(smoothstep(1.9,2.6,down).mul(.22))))
+        // The lower part has a coat of darker oil paint with a line above it.
+        const dado=step(1.75,down),tone=mod(house.y,4).toVar()
+        const oil=select(tone.lessThan(1),vec3(.50,.55,.47),select(tone.lessThan(2),vec3(.62,.50,.36),select(tone.lessThan(3),vec3(.47,.52,.57),vec3(.58,.36,.28))))
+        colour.assign(mix(colour,colour.mul(oil),dado).mul(one.sub(line(abs(down.sub(1.75)),.025,fwidth(down).add(.004)).mul(.45))))
+        colour.mulAssign(mix(.42,1,exp(end.mul(-.38))))
         glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night).mul(.95)))
       })
     }).Else(()=>{roofs(colour)})
