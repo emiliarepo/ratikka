@@ -238,6 +238,9 @@ export class Display extends WebGPURenderer {
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
     const order={done:false}
     void this.alone(async()=>{
+      // Three keeps `target` set over several steps of a promise. In a turn of its own,
+      // nobody who waits for something else can draw a frame into it in between.
+      await new Promise(turn=>setTimeout(turn))
       try{if(!this.gone)await this.offer(scene,view,shapes,target)}
       catch(fault){this.onError(String(fault))}
       order.done=true

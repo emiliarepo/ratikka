@@ -1,5 +1,6 @@
 import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
-import { atlas, random, type Season } from './atlas.js'
+import {random} from '../../core/random.js'
+import {atlas,type Season} from './atlas.js'
 import { seasonal, growth } from './seasons.js'
 import {floraMaterial,floraUniforms} from './shader.js'
 import { crown, species, model, geometry, distant } from './trees.js'

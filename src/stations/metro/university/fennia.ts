@@ -323,9 +323,9 @@ export function appendFennia(root:Group,quality:'light'|'high'){
   })
   const colour=new Batch(p=>p,tiles,undefined,([x,y,z])=>[(x-z)/4.2,y/2.7])
   const signsAt=concourseSigns(q,'Helsingin yliopisto','Helsingfors universitet')
-  signsAt.hanging([50.4,-183.27],west[8].dir,courtY,2.38,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.54)
+  signsAt.hanging([50.4,-183.27],west[8].dir,courtY,2.38,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.8)
   signsAt.hanging([21.19,-181.88],west[6].dir,1.765,2.32,'platform',['G','Mikonkatu','Mikaelsgatan','↑'],3.55)
-  signsAt.hanging([67.94,-197.57],east[2].dir,6.166,2.35,'platform',['C','Vuorikatu','Berggatan','↑'],3.41)
+  signsAt.hanging([67.94,-197.57],east[2].dir,6.166,2.35,'platform',['C','Vuorikatu','Berggatan','↑'],3.5)
   facade(q,c,false);facade(q,g,true)
   for(const k of [-1,1]){
     const w=k*pHall.b.half
