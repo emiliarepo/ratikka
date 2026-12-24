@@ -31,3 +31,15 @@ python3 media/adverts/fonts.py
 - If a picture cannot load, the frames hold white paper.
 
 `python -m qa.adverts STAGE --out DIR` takes pictures of the frames in the game. Add `--phone` for the smaller sheet.
+
+## Screens in the Metro trains
+
+Every Metro car has a portrait screen on each side of its three doors, lit towards the seats. `src/vehicles/metro-screens/` draws them. They work in the train that the player rides, and are plain blue in the others.
+
+- The next station fills the top of the screen, and nothing may cover it.
+- `programme.ts` picks what is below it from the position of the train alone. `story.ts` holds the serial, one part for each stretch between stations.
+- All screens share one canvas of 432 × 768, about 1.8 MB with mipmaps, and it is painted only when the picture changes.
+- `media/adverts/screens.py` draws the still pictures, 98 kB in all. The game loads each the first time it is shown, and writes the numbers and subtitles over it.
+- [Photographs of the cars](https://commons.wikimedia.org/wiki/Category:Interior_of_HKL_Class_M300) show where the screens hang and which way they face.
+
+`python -m qa.train_screens STAGE --out DIR` rides past a few stations and takes a picture of each thing they show.
