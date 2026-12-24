@@ -120,7 +120,7 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
     return false
   }
   return {
-    start,step,middle,colourAt,decks,
+    start,step,stop(){stage=-1},middle,colourAt,decks,
     /** Where the maps that are being drawn will lie. */
     next:()=>stage<0?undefined:next,
     /** The height of the roof, the ground or the sea at a place. */

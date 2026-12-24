@@ -1,11 +1,10 @@
 import type {Scene} from 'three'
 import type {Display} from '../render/gpu/display.js'
 
-/** Build the shaders of what the first picture shows, behind the loading cover.
+/** Build the shaders of what the first picture of a journey shows on a phone, behind the loading cover.
  * Three does this in small steps and lets the page breathe between them.
  * `again` has the reflections drawn anew. */
-export function createWarmup(display:Display,scene:Scene,again:()=>void,coarse:()=>boolean){
-  let done=false
+export function createWarmup(display:Display,scene:Scene,again:()=>void){
   /** Run a whole frame, but only collect what one of its views of the city would
    * draw. The list has to be taken at that moment: right after it, rooms that are
    * far away show again and Three would put all of them on the graphics card. */
@@ -21,8 +20,8 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,coarse:(
     try{frame()}finally{display.render=render}
     return ready
   }
-  return async function warm(menu:boolean,frame:()=>void){
-    if(document.hidden||menu||done&&!coarse())return
+  return async function warm(frame:()=>void){
+    if(document.hidden)return
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
     let view=0
@@ -37,6 +36,5 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,coarse:(
       display.setRenderTarget(target)
       again()
     }
-    done=true
   }
 }

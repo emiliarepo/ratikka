@@ -123,12 +123,16 @@ export class Display extends WebGPURenderer {
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
   patient=false
+  /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
+   * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
+  kept:{again():void;whole():boolean}|undefined
   /** The shapes that this frame built a shader for. On a phone, one can take a second. */
   readonly built:string[]=[]
+  private gathered:Promise<unknown>[]|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
-  private kept:[RenderTarget|null,number,number]|undefined
+  private before:[RenderTarget|null,number,number]|undefined
 
   /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
   constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
@@ -228,6 +232,18 @@ export class Display extends WebGPURenderer {
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Is this picture on the graphics card as it is now? */
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Draw a picture that nobody sees yet, and order every shader that it lacks at the same time. The usual way builds them one
+   * after the other. The picture leaves out what waits, even if it is `urgent`, and `missed` counts it. Says, once all are
+   * there, whether the next picture will show more. A phone may not hold so many at once, so there the picture is drawn as usual. */
+  async together(draw:()=>void){
+    if(this.idle){draw();return false}
+    const links=this.gathered=[] as Promise<unknown>[]
+    try{draw()}finally{this.gathered=undefined}
+    const holes=links.length>0||this.missed>0
+    if(holes)this.kept?.again()
+    await Promise.all(links)
+    return holes||this.kept?.whole()===false
+  }
   /** Wait for a turn to call `compileAsync`. Two at once would mix up their state inside Three. */
   alone<T>(build:()=>Promise<T>){
     const turn=this.orders.then(build)
@@ -274,17 +290,17 @@ export class Display extends WebGPURenderer {
   }
   private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
   /** Three is building something ahead at this moment, and not drawing. */
-  get preparing(){return !!this.kept}
+  get preparing(){return !!this.before}
   _beginPreCompile(state:{item:unknown}){
     // Three starts on the first shape while its caller still has a target of its own set.
-    this.kept=state.item?[null,0,0]:this.target();
+    this.before=state.item?[null,0,0]:this.target();
     (super['_beginPreCompile' as never] as (state:{item:unknown})=>void).call(this,state)
   }
   /** Three would leave its own target in place, and the next frame would be drawn into that. */
   _finishPreCompile(){
     (super['_finishPreCompile' as never] as ()=>void).call(this)
-    if(this.kept)this.setRenderTarget(...this.kept)
-    this.kept=undefined
+    if(this.before)this.setRenderTarget(...this.before)
+    this.before=undefined
   }
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
@@ -308,7 +324,7 @@ export class Display extends WebGPURenderer {
       // One that failed never comes.
       if(!pipeline||backend.get(pipeline).error)return false
       // Asked for once more without a list for promises, it is there on return.
-      if(this.urgent?.(drawn.object)){
+      if(!this.gathered&&(drawn.object instanceof QuadMesh||this.urgent?.(drawn.object))){
         backend.createRenderPipeline(drawn,null)
         if(isReady.call(_pipelines,drawn))return true
       }
@@ -318,8 +334,8 @@ export class Display extends WebGPURenderer {
     }
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
-      if(!links&&!this.preparing)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
-      createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
+      if(!links&&!this.preparing&&!this.gathered)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
+      createRenderPipeline.call(backend,drawn,links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
     }
     if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl&&backend.device)shrinkWithoutBundles(backend.textureUtils._getPassUtils(),backend.device)
