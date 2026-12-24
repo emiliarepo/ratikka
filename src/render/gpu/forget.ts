@@ -17,7 +17,8 @@ export interface Records {
 
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its
  * material goes. Ours are shared by the whole city, so each tile ever visited would
- * stay in memory. Let go of the record with the shape, and tell `gone` first.
+ * stay in memory. Let go of the record with the shape. `gone` hears of every
+ * record that ends, before its buffers do.
  * The result takes a shape off the graphics card that goes on to live. */
 export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometries}:Records,gone:(record:object)=>void){
   const {createRenderObject}=_objects,bind=_bindings.getForRender,build=_pipelines.getForRender,saved=new WeakMap<Material,Set<object>>(),left=new WeakSet<object>(),ours=new WeakSet<()=>void>()
@@ -53,7 +54,6 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     record.geometry.removeEventListener('dispose',record.onGeometryDispose)
     record.object.removeEventListener('dispose',record.onObjectDispose)
     record.onGeometryDispose=record.onObjectDispose=()=>{
-      gone(record)
       keepShader(record)
       // A shape that was made ready and never drawn is no user of its bindings yet. Three would
       // count it off all the same, and destroy the lights and the camera that others still use.
@@ -64,7 +64,9 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     record.geometry.addEventListener('dispose',record.onGeometryDispose)
     record.object.addEventListener('dispose',record.onObjectDispose)
     const {onDispose}=record
+    // Three also ends a record when it needs another one for the same shape.
     record.onDispose=()=>{
+      gone(record)
       onDispose?.call(record)
       left.add(record)
     }
