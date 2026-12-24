@@ -119,9 +119,9 @@ test('rush hour fills busy places near the eye, and nobody appears close by',()=
   })
   const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
   ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
-  const line=()=>({stops:[{s:0,code:'H1'}],pose:()=>({x:0,y:0,z:0,yaw:0})})
-  const town=(lines:readonly string[])=>createWalkers({version:1,loops},ground,
-    Object.fromEntries(lines.map(l=>[l+'-0',line()])) as unknown as Parameters<typeof createWalkers>[2],{platforms:[]})
+  const line=(x:number)=>({stops:[{s:0,code:'H1'}],pose:()=>({x,y:0,z:0,yaw:0})})
+  const town=(lines:readonly string[],stop=0)=>createWalkers({version:1,loops},ground,
+    Object.fromEntries(lines.map(l=>[l+'-0',line(stop)])) as unknown as Parameters<typeof createWalkers>[2],{platforms:[]})
   const focus={x:0,y:0,z:0},near=(people:readonly {d:number}[])=>people.filter(p=>p.d<30**2).length
   const many=['3','6','7','9'],rushAt=17*3600
   const show=(lines:readonly string[],clock:number,rush:boolean)=>{
@@ -146,11 +146,11 @@ test('rush hour fills busy places near the eye, and nobody appears close by',()=
     before=now
   }
   walkers.dispose()
-  // A tram rides into the busy place, whose lines call within 200 m.
-  const tram=town(many),fade=createFade()
+  // A tram rides through the streets. In the middle of them, 200 m before the stop, the place becomes busy.
+  const tram=town(many,210),fade=createFade()
   let seen=new Map<number,number>(),met=0
   for(let i=0;i<=900;i++){
-    const clock=rushAt+i/30,at={x:-260+8*i/30,y:0,z:0}
+    const clock=rushAt+i/30,at={x:-120+8*i/30,y:0,z:0}
     const now=fade(tram.update({clock,focus:at,limit:50,rush:true,forward:{x:1,z:0}}),clock,50)
     assert.ok(now.length<=50)
     const shares=new Map(now.map(p=>[p.id,p.fade??1]))
