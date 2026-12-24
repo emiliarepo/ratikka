@@ -1,0 +1,33 @@
+# Adverts
+
+The posters advertise companies, products and services that exist only in RATIKKA. They are deadpan: the design is that of a real advert, with one joke that reads from across the tracks and a quieter one in the small print.
+
+## Make a poster
+
+Each poster is a script in `media/adverts/` that draws an SVG of 1200 × 1800. Text becomes outlines, so the game needs no fonts.
+
+```sh
+python3 -m venv .local/adverts/venv
+.local/adverts/venv/bin/pip install uharfbuzz resvg_py pillow
+python3 media/adverts/fonts.py
+.local/adverts/venv/bin/python media/adverts/kuvatesti.py
+.local/adverts/venv/bin/python media/adverts/publish.py
+```
+
+`publish.py` writes a WebP of 640 × 960 below 46 kB to `web/adverts/` and a sheet of all posters to `.local/adverts/sheet.png`. Add the name to `posters` in `src/stations/parts/adverts/choice.ts`.
+
+- Give every company its own mark, colours, type and picture style. Two posters must not look like one designer made them.
+- Look at the picture at full size and at 120 pixels high.
+- Finnish comes first. Do not print real phone numbers, addresses or web domains, and do not refer to anybody real.
+- Search the [company register](https://avoindata.prh.fi/) and the web for every name. The first eight were checked on 24 December 2026. `Kotiovi` alone belongs to real estate agents, so the door is made by `Ulkopuoli`.
+
+## Hang it
+
+`adverts(world, station)` in `src/stations/parts/adverts/` collects the frames of one station. `frame` takes the lower corners as people see them, and the height. A wide frame holds two posters. Use it only where a real station sells the space, and leave maps, signs and art alone.
+
+- A station shows six posters for two weeks. The next station continues where it stopped, so no poster hangs everywhere.
+- Each frame takes the poster whose nearest copy is farthest away.
+- All frames of a station are one mesh with one sheet of 1920 × 1936, about 20 MB with mipmaps. Touch devices use half the size, 5 MB. The pictures are fetched when the station is built, and the sheet goes when the station does.
+- If a picture cannot load, the frames hold white paper.
+
+`python -m qa.adverts STAGE --out DIR` takes pictures of the frames in the game. Add `--phone` for the smaller sheet.

@@ -4,7 +4,7 @@ import {exitBanks,exitBoard,fitText,liftPair,metroRed,signSymbol,stationName} fr
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 
 const labels=['terminal','health','liftsWest','liftsEast','narinkka','salomonkatu',
-  'westExit','guide','blue','leaf','dusk','liftPair','enamel','exit','exitDown','recycle','city'] as const
+  'westExit','guide','liftPair','enamel','exit','exitDown','recycle'] as const
 type Print=(typeof labels)[number]
 
 export const terminalWall=0x10121d
@@ -120,42 +120,6 @@ export function kampinkujaExit(c:CanvasRenderingContext2D){
   bays('1–57',1327)
 }
 
-function poster(c:CanvasRenderingContext2D,key:'blue'|'leaf'|'dusk'|'city'){
-  const [sky,water,sun,text]={
-    blue:['#32599b','#174079','#f7a44d','SAARET'],leaf:['#348c82','#113b3a','#f0f3ae','METSÄ'],
-    dusk:['#cc437d','#392b65','#ffb467','HÄMÄRÄ'],city:['#e36842','#6e263b','#ffdd8f','HELSINKI'],
-  }[key]
-  const gradient=c.createLinearGradient(0,0,0,195)
-  gradient.addColorStop(0,sky);gradient.addColorStop(1,sun)
-  c.fillStyle=gradient;c.fillRect(0,0,192,256)
-  c.fillStyle=sun;c.beginPath();c.arc(112,109,48,0,Math.PI*2);c.fill()
-  c.fillStyle=water
-  for(let i=0;i<34;i++){
-    const x=i*6,h=114+19*Math.sin(i*.27)+7*Math.cos(i*1.1)
-    if(key==='leaf'){
-      c.beginPath();c.moveTo(x,63+h*.4+31*Math.sin(i));c.lineTo(x-23,h+40)
-      c.lineTo(x+23,h+40);c.fill()
-    }else if(key==='city'){
-      c.fillRect(x,h-16,15,120)
-      c.fillStyle=sun
-      for(let j=0;j<4;j++)c.fillRect(x+2,h-12+j*6,2,2)
-      c.fillStyle=water
-    }else c.fillRect(x,94+h*.4,9,119)
-  }
-  c.fillRect(0,155,192,108)
-  if(key==='blue'||key==='dusk'){
-    c.fillStyle='#fffbec'
-    c.beginPath();c.moveTo(91,74);c.lineTo(91,163);c.lineTo(57,163);c.fill()
-    c.beginPath();c.moveTo(95,87);c.lineTo(95,163);c.lineTo(129,163);c.fill()
-    c.fillRect(54,167,78,6)
-    for(let i=0;i<53;i++)c.fillRect((i*67)%192,175+((i*37)%24),i%13+4,.85)
-  }
-  c.textAlign='center';c.fillStyle='#fffced'
-  c.font='bold 27px Arial';fitText(c,text,96,220,172)
-  c.font='bold 10px Arial';fitText(c,'H E L S I N K I    •    F I',96,241,178)
-  c.font='bold 9px Arial';fitText(c,'KAUPUNKI      /      STADEN',96,22,179)
-}
-
 export function graphics({group,frame:{world},line,station}:PlatformInterior){
   const [west,east]=exitBanks(station)
   const panels=signPanels<Print>((c,key,h)=>{
@@ -193,10 +157,6 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
         const size=Math.min(step*.71,49)
         text(s.fi,135,y,size,ink,396);text(s.sv,548,y,size,ink,454)
       }
-    }else if(key==='blue'||key==='leaf'||key==='dusk'||key==='city'){
-      rect(0,0,1024,h,ink)
-      frame(192,256)
-      poster(c,key)
     }else if(key==='exit'||key==='exitDown'){
       rect(0,0,1024,h,'#009b84')
       frame(768,384)
