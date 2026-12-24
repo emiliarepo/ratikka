@@ -19,7 +19,7 @@ interface Plan {
   cabDepth:number
   /** How far the driver's desk stands behind the place it has in the Sm5. */
   deskBack:number
-  /** How far the accessible toilet of the third car is from its place in the Sm5. */
+  /** How far the accessible toilet, in the first car of the second half, is from its place in the Sm5. */
   wc:number
   /** Spacing of evenly spread windows, or every window. */
   windows:number|readonly Window[]
@@ -96,4 +96,23 @@ export const sm7Interior=trainInterior({
     z=>z>wc7[0]&&z<wc7[1]?[.7,1.16]:[-1.16,-.7,.7,1.16]),
   lane:.1,bounds:z=>z>wc7[0]&&z<wc7[1]?[.12,.22]:[-.2,.2],units:41,cabDepth:4.9,deskBack:.15,wc:3.96,
   windows:[...half7,...half7.map(at=>-at).reverse()].map(at=>({at,width:1.31})),
+})
+
+// Each car has the same distance from its middle to both doors. Its floor is low between the bogies.
+const middle4=13.6,rows4=[-9.5,-8.3,-7.65,-6.45,-3.1,-2.45,-1.25,-.6,.6,1.25,2.45,3.1,6.45,7.65,8.3,9.5]
+  .map((d,i)=>({z:middle4+d,facing:i<4||i>11?i%2?1:-1:i%2?-1:1}))
+// One more bay at the inner end, where the wall has no window.
+rows4.unshift({z:2.25,facing:-1},{z:3.45,facing:1})
+const windows4=[4.1,5.35,6.6,10.57,12.59,14.61,16.63,20.6,21.85,23.1].map(at=>({at,width:at>9&&at<18?1.36:.98}))
+for(const at of [8.05,19.15])windows4.push({at,width:.46})
+windows4.sort((a,b)=>a.at-b.at)
+const wc4=[11.9,17.2]
+export const sm4Interior=trainInterior({
+  lengths:[27.185,27.185],
+  doorCentres:[-18,-9.2,9.2,18],
+  stairs:[{at:8.2,up:-1},{at:19,up:1}],
+  seats:bank([...rows4.map(({z,facing})=>({z:-z,facing:-facing})).reverse(),...rows4],
+    z=>z>wc4[0]&&z<wc4[1]?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]),
+  lane,bounds:()=>[lane-.105,lane+.105],units:30,cabDepth:3.3,deskBack:0,wc:5.55,
+  windows:[...windows4.map(({at,width})=>({at:-at,width})).reverse(),...windows4],
 })

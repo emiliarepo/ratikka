@@ -284,7 +284,7 @@ export class Neighbours{
     this.previous=this.lastClock=clock
     this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
-    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number} & ReturnType<Routes[string]['pose']>)[]=[]
+    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
       const t=game.traffic[i]
       if(t.uid===game.controlled||t.uid===game.displaced)continue
@@ -292,7 +292,7 @@ export class Neighbours{
       if(route.beyond(t.s,focus.x,focus.z,340))continue
       const pose=route.pose(t.s)
       const dx=pose.x-focus.x,dz=pose.z-focus.z
-      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t)})
+      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t),stock:t.stock})
     }
     for(const t of game.others)trams.push(t.unit?{...t,uid:unitId(t.uid,t.unit)}:t)
     if(game.mode!=='walk'){
@@ -300,7 +300,7 @@ export class Neighbours{
       const until='until' in game.train?game.train.until:undefined
       trams.push({uid:unitId(game.controlled??'own',game.unit),key:game.key,stock:game.stock,number:game.number,s:car.s,at:car.at,speed,doors,doorSide,flip,open,until,player:true})
       const {s}=game.train
-      corridors.push({...this.routes[game.key].pose(s),key:game.key,s,flip,speed,doors,units:unitsOf(game.train)})
+      corridors.push({...this.routes[game.key].pose(s),key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
     }
     const {traffic}=this
     if(traffic)this.region?.join(traffic)

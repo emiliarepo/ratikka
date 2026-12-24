@@ -13,7 +13,7 @@ import {Cab} from '../web/travel/drive.js'
 import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
 import {spacingTo} from '../web/travel/separation.js'
 import {Session,isSessionSave} from '../web/travel/session.js'
-import {docking,doorsAlong,endUnit,lampsOf,mostUnits,realUnits,shiftAt,unitLength,unitNumber,unitPlace,unitsAt,unitsThatFit} from '../web/vehicles/commuter/coupling.js'
+import {docking,doorsAlong,endUnit,lampsOf,mostUnits,realTrain,shiftAt,stockOf,unitLength,unitNumber,unitPlace,unitsAt,unitsThatFit} from '../web/vehicles/commuter/coupling.js'
 import {trains,trainStock} from '../web/vehicles/train-type.js'
 
 const at=(text:string)=>{const [h,m]=text.split(':').map(Number);return h*3600+m*60}
@@ -27,40 +27,49 @@ function line(decks:readonly Stop[],letter='E'){
 const wide=[130,130] as const
 
 test('trains have as many units as the real ones at that hour',()=>{
-  assert.equal(realUnits('E','out',1,at('07:27')),2)
-  assert.equal(realUnits('E','out',1,at('12:27')),1)
-  assert.equal(realUnits('E','out',5,at('07:27')),1)
-  assert.equal(realUnits('U','out',3,at('06:37')),3)
+  assert.equal(realTrain('E','out',1,at('07:27')).units,2)
+  assert.equal(realTrain('E','out',1,at('12:27')).units,1)
+  assert.equal(realTrain('E','out',5,at('07:27')).units,1)
+  assert.equal(realTrain('U','out',3,at('06:37')).units,3)
   // After midnight the next day has begun.
-  assert.equal(realUnits('L','out',4,86400+at('00:03')),2)
-  for(const letter of ['R','Z','D','X',undefined])assert.equal(mostUnits(letter),1)
+  assert.equal(realTrain('L','out',4,86400+at('00:03')).units,2)
+  for(const letter of ['X',undefined])assert.equal(mostUnits(letter),1)
   assert.equal(mostUnits('U'),3)
+  // R trains are of two types, and an Sm7 always runs alone.
+  assert.deepEqual(realTrain('R','out',2,at('15:10')),{units:4,stock:'sm4'})
+  assert.deepEqual(realTrain('R','out',2,at('12:10')),{units:1,stock:'sm7'})
+  assert.deepEqual(realTrain('T','out',2,at('01:51')),{units:1,stock:'sm4'})
+  assert.equal(mostUnits('R'),4)
+  assert.equal(mostUnits('R','sm7'),1)
 })
 
 test('a train is only as long as every platform on its way',()=>{
-  assert.equal(unitsThatFit(line([stop(300,wide),stop(900,wide)]),3),3)
-  assert.equal(unitsThatFit(line([stop(300,wide),stop(900,[80,80])]),3),2)
-  assert.equal(unitsThatFit(line([stop(300,wide),stop(900,[40,40])]),3),1)
-  assert.equal(unitsThatFit(line([stop(300,undefined),stop(900,wide)]),2),1)
+  assert.equal(unitsThatFit(line([stop(300,wide),stop(900,wide)]),3,'sm5'),3)
+  assert.equal(unitsThatFit(line([stop(300,wide),stop(900,[80,80])]),3,'sm5'),2)
+  assert.equal(unitsThatFit(line([stop(300,wide),stop(900,[40,40])]),3,'sm5'),1)
+  assert.equal(unitsThatFit(line([stop(300,undefined),stop(900,wide)]),2,'sm5'),1)
   // It draws up when the platform is longer at one end.
   const route=line([stop(300,wide),stop(900,[40,115])])
-  const [first,second]=docking(route,2)!
+  const [first,second]=docking(route,2,'sm5')!
   assert.equal(first,0)
   assert.ok(second>25&&second<35)
-  for(const [i,{s}] of route.stops.entries())assert.equal(shiftAt(route,2,s),docking(route,2)![i])
-  for(const [i,{deck}] of route.stops.entries())for(const d of doorsAlong(route,i,2))assert.ok(d>-deck![0]&&d<deck![1])
+  for(const [i,{s}] of route.stops.entries())assert.equal(shiftAt(route,2,'sm5',s),docking(route,2,'sm5')![i])
+  for(const [i,{deck}] of route.stops.entries())for(const d of doorsAlong(route,i,2,'sm5'))assert.ok(d>-deck![0]&&d<deck![1])
   // The way between is smooth.
-  for(let s=300;s<900;s++)assert.ok(Math.abs(shiftAt(route,2,s+1)-shiftAt(route,2,s))<.12)
+  for(let s=300;s<900;s++)assert.ok(Math.abs(shiftAt(route,2,'sm5',s+1)-shiftAt(route,2,'sm5',s))<.12)
 })
 
 test('units stand coupler to coupler, off the buffers, with lamps at the two ends only',()=>{
-  const route=line([stop(300,[60,200],'Helsinki'),stop(900,wide)]),long=unitLength(route)
+  const route=line([stop(300,[60,200],'Helsinki'),stop(900,wide)]),long=unitLength('sm5')
   const train={s:300,units:3,number:80},cars=unitsAt(route,train)
   assert.ok(Math.abs(cars[0].s-300)<1e-9,'unit 0 stands where a single unit does')
   assert.ok(Math.abs(cars[1].s-cars[0].s-long)<1e-9&&Math.abs(cars[2].s-cars[1].s-long)<1e-9)
   assert.deepEqual(cars.map(c=>c.lamps),['rear','none','front'])
   assert.equal(new Set(cars.map(c=>c.number)).size,3)
   assert.deepEqual([0,1,2].map(i=>lampsOf({units:3,mirrored:true},i)),['front','none','rear'])
+  // Units of another type have another length.
+  const older=unitsAt(route,{...train,stock:'sm4'})
+  assert.ok(Math.abs(older[1].s-older[0].s-54.37)<1e-9&&Math.abs(older[0].s-300)<1e-9)
   assert.equal(endUnit({units:3},1),2)
   assert.equal(endUnit({units:3,mirrored:true},1),0)
   assert.equal(unitNumber('sm5',unitNumber('sm5',80,2),-2),80)
@@ -70,10 +79,12 @@ test('units stand coupler to coupler, off the buffers, with lamps at the two end
 })
 
 test('trains keep the length of every unit between them',()=>{
-  const route=line([stop(300,wide),stop(1800,wide)]),routes={[route.key]:route},extra=unitLength(route)
+  const route=line([stop(300,wide),stop(1800,wide)]),routes={[route.key]:route},extra=unitLength('sm5')
   const a={key:route.key,s:500},b={key:route.key,s:900},gap=spacingTo(routes,a,b)
   assert.ok(Math.abs(spacingTo(routes,{...a,run:{units:2}},b)-gap-extra/2)<1e-9)
   assert.ok(Math.abs(spacingTo(routes,{...a,run:{units:2}},{...b,run:{units:3}})-gap-extra*1.5)<1e-9)
+  // An Sm7 is longer than an Sm5, on each side of its middle.
+  assert.ok(Math.abs(spacingTo(routes,{...a,run:{stock:'sm7'}},b)-gap-(unitLength('sm7')-extra)/2)<1e-9)
 })
 
 test('people wait along the whole of a longer train and use its doors',()=>{
@@ -125,11 +136,12 @@ test('coupled trains of the real timetable fit their platforms and stay whole wh
     if(units<2)continue
     long++
     lines.add(route.line!)
-    assert.ok(units<=mostUnits(route.line),run.uid)
+    const stock=stockOf(route,run)
+    assert.ok(units<=mostUnits(route.line,stock),run.uid)
     for(const [i,{deck,edge,closed,name}] of route.stops.entries())if(!edge&&!closed)
-      for(const d of doorsAlong(route,i,units))assert.ok(deck&&d>=-deck[0]&&d<=deck[1],`${run.uid} ${name}`)
+      for(const d of doorsAlong(route,i,units,stock))assert.ok(deck&&d>=-deck[0]&&d<=deck[1],`${run.uid} ${name}`)
     const {next}=run
-    if(!next||(next.units??1)!==units)continue
+    if(!next||(next.units??1)!==units||stockOf(routes[next.key],next)!==stock)continue
     // Each unit stays where it is.
     for(let i=0;i<units;i++){
       const a=route.pose(unitPlace(route,{s:route.last,run},i)),to=routes[next.key]
@@ -141,7 +153,7 @@ test('coupled trains of the real timetable fit their platforms and stay whole wh
   assert.deepEqual([...lines].sort(),[...lines].filter(l=>mostUnits(l)>1).sort())
   // Doors at the buffers of Helsinki are those of a single unit.
   for(const {doors,doorsOf,leaves} of terminusStands(record(paths)?paths.routes:{})){
-    const two=doorsOf!(2)
+    const two=doorsOf!({key:'',s:0,run:{units:2}})
     assert.deepEqual(two.slice(0,doors.length),doors)
     assert.ok(two.length===2*doors.length&&typeof leaves==='boolean')
   }
@@ -167,7 +179,7 @@ test('the player can board any unit, ride and drive it, and find it again',{skip
     // The other unit is drawn as a vehicle of its own, coupled to this one.
     const mates=session.others.filter(t=>t.uid===session.controlled)
     assert.deepEqual(mates.map(m=>m.unit),[1-unit])
-    assert.ok(Math.abs(Math.abs(mates[0].s-session.car.s)-unitLength(route))<1e-6)
+    assert.ok(Math.abs(Math.abs(mates[0].s-session.car.s)-unitLength('sm5'))<1e-6)
     const saved=JSON.parse(JSON.stringify(session.save()))
     assert.ok(isSessionSave(saved,routes))
     const again=new Session(routes,table)

@@ -97,7 +97,7 @@ export function cabDesk(sections:CarSection[],back=0){
     ['doors',-.28,1.84,1.59],['bell',-.28,1.84,1.488],['emergency',.757,1.84,1.63]
   ]
   const handles=controls.map(([action])=>control(action))
-  const desks=[0,3].map(i=>{
+  const desks=[0,sections.length-1].map(i=>{
     const {group,length}=sections[i],end=i===0?-1:1
     const desk=new T.Group()
     desk.position.z=end*(length/2-back)
