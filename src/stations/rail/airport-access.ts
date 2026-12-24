@@ -23,14 +23,20 @@ const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 export interface Bank {pitch:number,lanes:readonly {r:number,way:-1|1}[]}
 /** People have this much room to each side of the middle of a lane. */
 const ROOM=.56
-function* escalators(root:Group,p:Run,width:number,count:2|3){
+function* escalators(root:Group,m:Batch,p:Run,width:number,count:2|3){
   const pitch=width*2/count,lanes=Array.from({length:count},(_,i)=>({r:(i-(count-1)/2)*pitch,way:i?1 as const:-1 as const}))
-  const bank=yield* escalatorSteps({run:p.length,rise:p.rise,width:pitch*count,lanes:count,steps:1.08,quality:'light',skirt:'steel'})
+  const model=yield* escalatorSteps({run:p.length,rise:p.rise,width:pitch*count,lanes:count,steps:1.08,quality:'light',skirt:'steel'})
   // Three lanes stand half a lane to one side of their own middle.
-  bank.group.position.set(...xyz(p,count===3?-pitch/2:0))
-  bank.group.rotation.y=Math.atan2(-p.tz,p.tx)
-  root.add(bank.group)
-  return {bank:{pitch,lanes} satisfies Bank,model:bank}
+  model.group.position.set(...xyz(p,count===3?-pitch/2:0))
+  model.group.rotation.y=Math.atan2(-p.tz,p.tx)
+  root.add(model.group)
+  // The frame under the steps. The ground gives way over it, and moving steps do not count.
+  const corners=[0,1.1,p.length-1.1,p.length],under=(s:number,r:number):Point=>xyz(p,r,escalatorHeight(s,p.length,p.rise)-.42,s)
+  for(let i=1;i<corners.length;i++){
+    const [a,b]=[corners[i-1],corners[i]]
+    m.quad(under(a,-width),under(a,width),under(b,width),under(b,-width),0x2f3335)
+  }
+  return {bank:{pitch,lanes} satisfies Bank,model}
 }
 
 /** The station at the airport or the one before it, with what its hall and ways out share. */
@@ -78,7 +84,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
     for(const [i,p] of [platform,...flights].entries()){
       yield
       const width=name==='Tietotie'&&i>0?1.64:2.32
-      const {bank,model}=yield* escalators(root,p,avi&&i?WELL-.01:width+.11,avi?LANES:2)
+      const {bank,model}=yield* escalators(root,m,p,avi&&i?WELL-.01:width+.11,avi?LANES:2)
       const w:Walk={axis:p,left:-width,right:width,steps:true,bank}
       walks.push(w)
       animate.push({p,move:model.update,dispose:model.dispose})
