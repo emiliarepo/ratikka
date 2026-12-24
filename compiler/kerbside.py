@@ -104,12 +104,33 @@ def followed(ways, modes):
                     yield line
 
 
+class Lines:
+    """The lines that cars, buses and cyclists follow."""
+    def __init__(self, ways):
+        self.cars = sh.STRtree(list(followed(ways, ('car', 'bus'))))
+        self.cycling = sh.STRtree(list(followed(ways, ('cycle',))))
+
+    def spare(self, shape):
+        """Metres that a thing here leaves beyond what traffic needs. Below zero it is in the way."""
+        return min((d-need for tree, need in ((self.cars, LANE), (self.cycling, CYCLING))
+                    for d in tree.query_nearest(shape, return_distance=True, all_matches=False)[1]), default=np.inf)
+
+
+def by_the_kerb(lines, middle, along, half, first):
+    """Place and side of an estimated car: at the kerb, where traffic has more room. None if it would be in the way."""
+    heading = atan2(along[1], along[0])
+    across = np.array([-along[1], along[0]])*(half-WIDTH/2)
+    places = {side: np.asarray(middle)+side*across for side in (first, -first)}
+    # The first side wins where both have the same room.
+    side = max(places, key=lambda n: round(lines.spare(footprint(places[n], heading)), 1))
+    return (places[side], side) if lines.spare(footprint(places[side], heading)) >= 0 else None
+
+
 class Street:
     """What stands and moves around a place."""
     def __init__(self, city, ways, nodes):
         self.city = city
-        self.lanes = sh.STRtree(list(followed(ways, ('car', 'bus'))))
-        self.cycling = sh.STRtree(list(followed(ways, ('cycle',))))
+        self.lines = Lines(ways)
         self.platforms = sh.STRtree([f.g for f in ways if 'platform' in (
             f.get('public_transport'), f.get('highway'), f.get('railway'))])
         self.stops = sh.STRtree([f.g for f in nodes if f.get('highway') == 'bus_stop' or f.get('railway') == 'tram_stop'
@@ -139,8 +160,7 @@ class Street:
         """Whether anybody who passes on the road would touch it."""
         if any(lane.distance(shape) < LANE for b in self.blocks(p) for lane in b.lanes):
             return True
-        if (self.lanes.query(shape, predicate='dwithin', distance=LANE).size
-                or self.cycling.query(shape, predicate='dwithin', distance=CYCLING).size):
+        if self.lines.spare(shape) < 0:
             return True
         return any(f.g.distance(shape) < (ONE_WAY if f.get('oneway') == 'yes' else PASSING)
                    for f in self.road.near(shape, PASSING) if f.get('highway') != 'service')

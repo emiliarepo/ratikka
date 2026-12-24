@@ -136,3 +136,23 @@ def test_registers_must_be_complete():
         rows(dict(features=[feature], numberMatched=2), 'points')
     with pytest.raises(ValueError):
         rows(dict(features=[feature, feature], numberMatched=2), 'points')
+
+
+@pytest.mark.parametrize('oneway, width, stands', [('no', 6., None), ('no', 9., None), ('no', 10., 1), ('yes', 6., None),
+                                                   ('yes', 6.5, -1)])
+def test_an_estimated_car_stands_at_the_kerb_or_not_at_all(oneway, width, stands):
+    # Cyclists keep right, so a one-way street has more room on its left.
+    street = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway=oneway))
+    lines = kerbside.Lines([street])
+    got = kerbside.by_the_kerb(lines, (90, 100), (1, 0), width/2, 1)
+    assert (got and got[1]) == stands
+    if got:
+        assert got[0] == pytest.approx((90, 100+stands*(width-kerbside.WIDTH)/2))
+
+
+def test_an_estimated_car_takes_the_side_with_more_room():
+    street = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway='yes'))
+    beside = Feature('w2', sh.LineString([(4, 105), (188, 105)]), dict(highway='residential', oneway='yes'))
+    lines = kerbside.Lines([street, beside])
+    (_, z), side = kerbside.by_the_kerb(lines, (90, 100), (1, 0), 3.5, 1)
+    assert side == -1 and z == pytest.approx(97.375)

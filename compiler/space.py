@@ -507,7 +507,9 @@ class Space:
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
+        from .kerbside import Lines, by_the_kerb
         from .streetlamps import Spots
+        lines = Lines(self.city.ways)
         existing_lights = Layer(f for f in self.furniture if f.get('kind') == 'light')
         added_lights = Spots()
         for f in road:
@@ -518,7 +520,6 @@ class Space:
                 continue
             w_half = self.city.roads.width(f.id) * 0.5
             lamp_offset = w_half + 0.85
-            car_offset = max(1.8, w_half - 1.05)
             for s in np.arange(12.0, f.g.length - 10.0, 28.0):
                 a, b = points_at(f.g, [s - 1.0, s + 1.0])
                 dx, dz = b - a
@@ -559,7 +560,10 @@ class Space:
 
                 # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
                 if hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
-                    px, pz = cx - side * nx * car_offset, cz - side * nz * car_offset
+                    spot = by_the_kerb(lines, (cx, cz), (tx, tz), w_half, -side)
+                    if not spot:
+                        continue
+                    (px, pz), kerb = spot
                     if not (X0 + 4 <= px < X1 - 4 and Z0 + 4 <= pz < Z1 - 4):
                         continue
                     cpt = Point(px, pz)
@@ -571,7 +575,8 @@ class Space:
                     py = self.city.land.at(px, pz)
                     if py < 0.3 or self.city.land.water[round(pz) - Z0, round(px) - X0]:
                         continue
-                    cyaw = math.atan2(dz, dx) + (0.0 if side > 0 else math.pi)
+                    # It faces the way traffic on its side goes.
+                    cyaw = math.atan2(dz, dx) + (0.0 if kerb > 0 or f.get('oneway') == 'yes' else math.pi)
                     cid = f'offroute-car:{f.id}:{int(s)}'
                     self.props[tile_key(px, pz)].append(['parked_car', round(px, 2), round(float(py), 2),
                                                          round(pz, 2), round(cyaw, 3), 1.0, cid])
