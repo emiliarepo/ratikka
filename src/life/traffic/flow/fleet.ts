@@ -6,6 +6,7 @@ import {Hull,chassis,glass,grey,lightCar,rubber,white,type P} from '../../../veh
 import {paintwork} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
+import {PIN} from '../hitch.js'
 import {makes,type FlowCar,type Make} from './index.js'
 
 // Bumper, bonnet, windscreen foot, roof and tail of the three car shapes.
@@ -59,11 +60,17 @@ function lorry(near:boolean){
 }
 function artic(near:boolean){
   const h=new Hull(),w=1.25
-  cab(h,-8.2,w,3.35)
   h.box(-5.35,8.18,1.1,3.95,1.275,white)
-  h.box(-8.1,-4.6,.45,1.08,1,chassis)
   h.box(2.8,8,.5,1.08,1,chassis)
-  if(near){boxTrim(h,-5.35,8.18,1.1,3.95,1.275);for(const z of [-6.9,-4,3.9,5.2,6.5])h.wheel(z,w,.5);h.ground(8.2,w)}
+  if(near){boxTrim(h,-5.35,8.18,1.1,3.95,1.275);for(const z of [3.9,5.2,6.5])h.wheel(z,w,.5);h.ground(8.18,w,-5.35)}
+  return h.geometry()
+}
+// The tractor turns about the pin of the trailer, so that lies at its middle.
+function tractor(near:boolean){
+  const h=new Hull(),w=1.25,o=PIN
+  cab(h,o-8.2,w,3.35)
+  h.box(o-8.1,1.2,.45,1.08,1,chassis)
+  if(near){for(const z of [o-6.9,o-4])h.wheel(z,w,.5);h.ground(1.2,w,o-8.2)}
   return h.geometry()
 }
 function bus(near:boolean){
@@ -88,7 +95,7 @@ const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0
 /** Metres up to which a car has its round body. */
 const CLOSE=60
 
-export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;braking?:boolean;d:number}
+export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;bend?:number;braking?:boolean;d:number}
 export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
@@ -142,7 +149,7 @@ export function createFleet(glide?:Glide){
   }
   const builds:[string,(near:boolean)=>T.BufferGeometry,number][]=[
     ...cars.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near),64]),
-    ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16]]
+    ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16],['tractor',tractor,16]]
   const models=builds.map(([name,build,n])=>[crowd(build(true),paint,n,name),crowd(build(false),paint,n*2,name+' far')] as const)
   const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
   // The few that drive past close by have round bodies.
@@ -158,19 +165,29 @@ export function createFleet(glide?:Glide){
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
       ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
-      const crowds=shape<3&&a.d<CLOSE*CLOSE?fine[shape]:models[shape][a.d<150*150?0:1]
+      const level=a.d<150*150?0:1,crowds=shape<3&&a.d<CLOSE*CLOSE?fine[shape]:models[shape][level]
       crowds.add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
       count++
       // Only the end turned to the viewer has lamps worth drawing.
-      const s=Math.sin(a.yaw),c=Math.cos(a.yaw),[y,w,l]=lamps[type]
-      const front=(eye.x-a.x)*-s+(eye.z-a.z)*-c>0,dir=front?1:-1,far=Math.sqrt(a.d)
+      let s=Math.sin(a.yaw),c=Math.cos(a.yaw),x=a.x,z=a.z
+      const [y,w,l]=lamps[type],bend=a.bend??0,front=(eye.x-x)*-s+(eye.z-z)*-c>0
+      if(type==='artic'){
+        const px=a.x-s*PIN,pz=a.z-c*PIN
+        models[7][level].add(px,a.y+Math.sin(pitch)*PIN,pz,a.yaw+bend,pitch,1,1,ink)
+        // The headlights turn with the tractor, the tail lights stay on the trailer.
+        if(front){
+          s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
+          x=px+s*PIN;z=pz+c*PIN
+        }
+      }
+      const dir=front?1:-1,far=Math.sqrt(a.d)
       if(!front&&night<.3&&!a.braking&&far>120)return
       ink.set(front?night>.34?0xfff3cf:0xe3edf1:a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
       // A lamp glares at a distance where its glass alone would be too small to see.
       const size=night>.34?Math.max(1.35,far/50):Math.max(1,far/300)
-      const px=a.x-s*l*dir,pz=a.z-c*l*dir,py=a.y+y+Math.sin(pitch)*l*dir
-      if(far>420)light.add(px,py,pz,a.yaw,0,size*1.5,size*1.2,ink)
-      else for(const side of [-w,w])light.add(px+c*side,py,pz-s*side,a.yaw,0,size,size,ink)
+      const px=x-s*l*dir,pz=z-c*l*dir,py=a.y+y+Math.sin(pitch)*l*dir
+      if(far>420)light.add(px,py,pz,a.yaw+(front?bend:0),0,size*1.5,size*1.2,ink)
+      else for(const side of [-w,w])light.add(px+c*side,py,pz-s*side,a.yaw+(front?bend:0),0,size,size,ink)
     },
     flush(){for(const m of all)m.flush()},
     /** The second half of a step, in the frame after an update. */

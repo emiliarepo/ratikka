@@ -5,6 +5,7 @@ import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
 import {readRoads} from '../web/life/traffic/flow/roads.js'
+import {halves} from '../web/life/traffic/hitch.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
@@ -21,6 +22,8 @@ const at=17.5*3600
 const net=(rails:number[]=[])=>build(town(),rails,bounds)
 const box=(a:FlowCar)=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
   h:{car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6}[a.type],w:a.type==='car'?.95:1.25})
+// A lorry with a trailer has two bodies.
+const bodies=(a:FlowCar)=>a.type==='artic'?halves(a).map(b=>({...b,id:a.id,y:a.y,w:1.25})):[{...box(a),id:a.id}]
 const copy=(rows:readonly FlowCar[])=>rows.map(r=>({...r}))
 const near=(n:Net,x:number,z:number)=>{
   let best=Infinity
@@ -298,7 +301,7 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
     const clock=at+i/10
     flow.advance(clock,0,20)
     const cars=copy(flow.visible(clock,0,20)).filter(c=>Math.hypot(c.x,c.z)<60)
-    if(i%5===0)cars.map(box).forEach((a,j,all)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,all[k],-.4),'overlap at '+a.x+','+a.z)})
+    if(i%5===0)cars.flatMap(bodies).forEach((a,j,all)=>{for(let k=0;k<j;k++)assert.ok(a.id===all[k].id||!overlaps(a,all[k],-.4),'overlap at '+a.x+','+a.z)})
     for(const c of flow.visible(clock,0,20)){
       if(c.speed>.5)since.delete(c.id)
       else since.set(c.id,(since.get(c.id)??0)+.1)
@@ -311,6 +314,28 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
   }
   assert.ok(seen.size>40,seen.size+' cars went round')
   assert.ok(longest<90,'a car stood for '+longest+' s')
+})
+
+test('lorries with a trailer bend on their way round',()=>{
+  const at8=(i:number)=>[16*Math.cos(-i*Math.PI/4),16*Math.sin(-i*Math.PI/4)].map(v=>Math.round(v*10)/10)
+  const roads=[...Array(4).keys()].map(i=>way([...at8(2*i),...at8(2*i+1),...at8(2*i+2)],4,{oneway:true,back:0,ring:true,speed:8,daily:20000}))
+  // They come by motorway, which turns into a main road before the roundabout.
+  roads.push(way([-1500,0,-150,0],5,{oneway:true,back:0,speed:16}),way([-150,0,-16,0],4,{oneway:true,back:0}),
+    way([16,0,1500,0],4),way([0,-16,0,-1500],4),way([0,16,0,1500],4))
+  const flow=new Flow(build(roads,[],bounds),flat),bends=new Map<number,number>()
+  let sharpest=0
+  for(let i=0;i<=3000;i++){
+    flow.advance(at+i/10,0,20)
+    const cars=copy(flow.visible(at+i/10,0,20)).filter(c=>Math.hypot(c.x,c.z)<90)
+    for(const c of cars){
+      if(c.type!=='artic'){assert.equal(c.bend,0);continue}
+      const was=bends.get(c.id)
+      assert.ok(was===undefined||Math.abs(c.bend-was)<.25,'the tractor of '+c.id+' snapped from '+was+' to '+c.bend)
+      bends.set(c.id,c.bend)
+      sharpest=Math.max(sharpest,Math.abs(c.bend))
+    }
+  }
+  assert.ok(bends.size>0&&sharpest>.35,bends.size+' lorries bent up to '+sharpest)
 })
 
 test('cars keep off the island of a roundabout, also beside its arms',()=>{
