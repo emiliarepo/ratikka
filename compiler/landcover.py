@@ -9,6 +9,7 @@ import shapely as sh
 from shapely.geometry import shape
 
 from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz, minus
+from .building_heights import storeys
 from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
 from . import robust
 from .spread import spread
@@ -218,12 +219,22 @@ def _cut_feature(f, layers, sea, extra_cuts=None):
     return None
 
 
+# Planting keeps this far from walls. The aerial land cover and the building register draw
+# the same wall up to about this far apart.
+WALL = 1.3
+
+
+def in_garden(house):
+    """A small house of one or two storeys. Its yard is often green up to the wall."""
+    return house.g.area < 250 and storeys(house) <= 2
+
+
 def _cut_layers(city):
     # Reuse long track buffers, but buffer buildings and trees only where
     # their existing spatial indexes find candidates near the patch.
     tracks = Layer(Feature(p.id, p.g.buffer(3.25, quad_segs=4), {}) for p in city.tracks)
     return ((Layer(protected(city)), 0), (tracks, 0), (city.platforms, 1.),
-            (city.bridges, 0), (city.crossings, 0), (city.buildings, 1.3),
+            (city.bridges, 0), (city.crossings, 0), (city.buildings, WALL),
             (city.grass_beds, 0), (city.trees, 1.))
 
 
@@ -235,7 +246,20 @@ def recover(city):
             yield kept
 
 
-def _fit_hsy(city, f, layers, surveyed):
+def _to_walls(f, town, soft):
+    """Continue paving to the town houses beside it, except where land cover shows something else."""
+    houses = [h.g.buffer(WALL, quad_segs=4) for h in town.near(f.g, WALL)]
+    if not houses:
+        return f
+    strip = area_only(f.g.buffer(WALL, quad_segs=4).intersection(sh.union_all(houses)))
+    strip = minus(strip, sh.union_all([s.g.intersection(strip.envelope) for s in soft.near(strip)]))
+    return Feature(f.id, area_only(sh.union_all([f.g, strip])), f.p)
+
+
+def _fit_hsy(city, f, layers, surveyed, walls=None):
+    if walls is not None and f.get('material') == PAVE:
+        town, soft, layers = walls
+        f = _to_walls(f, town, soft)
     kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
     if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'at'):
         cx, cz = kept.g.representative_point().coords[0]
@@ -252,7 +276,12 @@ def recover_hsy(city, root=None, workers=1):
         return
     layers = _cut_layers(city)
     surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
-    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed), features, workers, chunk=200, lost=None, at=lambda f: robust.around(f.g))
+    gardens = Layer(h for h in city.buildings if in_garden(h))
+    town = Layer(h for h in city.buildings if not in_garden(h))
+    soft = Layer(f for f in features if f.get('material') != PAVE)
+    paving = (*(layer for layer in layers if layer[0] is not city.buildings), (gardens, WALL), (town, 0))
+    walls = town, soft, paving
+    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed, walls), features, workers, chunk=200, lost=None, at=lambda f: robust.around(f.g))
     yield from (f for f in fitted if f is not None)
 
 
