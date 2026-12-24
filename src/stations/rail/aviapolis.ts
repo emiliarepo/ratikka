@@ -40,7 +40,7 @@ function lightBox(m:StationBatch,p:LinePose,r:number){
   const ring=[[-half,-half],[half,-half],[half,half],[-half,half]] as const
   for(let k=0;k<PARTS;k++)for(let j=0;j<4;j++){
     const [a,b]=ring[j],[c,d]=ring[(j+1)%4]
-    m.glow.quad(at(k+1,a,b),at(k+1,c,d),at(k,c,d),at(k,a,b),j===0?0xfffaf0:j===2?0xc9c2b4:0xe9e2d5)
+    m.glow.quad(at(k+1,a,b),at(k+1,c,d),at(k,c,d),at(k,a,b),toned(0xfff6e8,j===0?2.6:j===2?1:1.7))
   }
   for(const k of [0,PARTS])for(const [size,off,colour] of [[1,0,0xd8d0c6],[.6,.012,0xc65345],[.4,.02,0xf0b9a6]] as const){
     const s=k?off:-off
@@ -137,7 +137,7 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
     // The white ceiling: smooth panels, brightest over the light boxes.
     const white=(s:number,r:number)=>{
       const t=(s-first)/step+(r>0?.5:0),d=(t-Math.round(t))*step
-      return (.66+.5*Math.exp(-((d/3.6)**2)-(((Math.abs(r)-BOXES.out)/2.6)**2))-.14*(r/CEILING)**2+.05*noise(s/2,r))/UNDER
+      return (.47+.55*Math.exp(-((d/3.6)**2)-(((Math.abs(r)-BOXES.out)/2.6)**2))-.14*(r/CEILING)**2+.05*noise(s/2,r))/UNDER
     }
     const COLUMNS=12,l=(j:number)=>(j/COLUMNS*2-1)*CEILING
     for(let j=0;j<COLUMNS;j++){
