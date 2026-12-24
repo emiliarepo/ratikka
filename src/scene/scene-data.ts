@@ -92,7 +92,7 @@ function loopPoint(value:unknown):boolean {
 }
 export function walkerNetwork(value:unknown):value is PedestrianNetwork {
   return record(value)&&value.version===1&&list(value.loops)&&value.loops.every(loop=>
-    record(loop)&&(loop.hot===undefined||typeof loop.hot==='boolean')&&list(loop.points)&&loop.points.every(loopPoint))
+    record(loop)&&(loop.hot===undefined||typeof loop.hot==='boolean')&&(loop.busy===undefined||finite(loop.busy))&&list(loop.points)&&loop.points.every(loopPoint))
 }
 
 export interface SceneData {meta:Meta;paths:StagePaths;horizon:Horizon;traffic:RoadNetwork;walkers:PedestrianNetwork}
