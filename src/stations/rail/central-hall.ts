@@ -10,7 +10,7 @@ import {terminalPlatforms} from './berths.js'
 import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {finish} from './ground-cuts.js'
-import {roomLight} from './hall-light.js'
+import {roomLight,stoneGloss} from './hall-light.js'
 import {slabs} from './slabs.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -299,7 +299,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     // The signs over the arch lie on the walls, so that nobody sees their backs.
     sign(0,middle,hall.v0+.07,ARCH+.36,6.4,'south')
     // Three brass rings carry pairs of white shades.
-    for(const v of [-10.6,-20,-29.4]){
+    const rings=[-10.6,-20,-29.4]
+    for(const v of rings){
       const h=11.4,r=1.75
       box(middle,v,(h+SPRING+RISE)/2,.05,.05,SPRING+RISE-h,brass)
       for(let i=0;i<16;i++){
@@ -576,9 +577,12 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
 
     // ---- One mesh of each kind
-    const stone=slabs('#6f6c67',(i,j)=>136+(i*5+j*3)%7*3),ribs=ribbed()
+    const stone=slabs('#524e49',(i,j)=>112+(i*5+j*3)%7*2),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
-    const plain=roomLight(paint(),40,.56),paved=roomLight(paint({map:stone}),40,.5),dressed=roomLight(paint({map:ribs}),40,.6)
+    const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
+    const paved=roomLight(paint({map:stone}),40,.5,undefined,undefined,stoneGloss({axis:[ex-ox,ez-oz],stone,tile:TILE,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
+      window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}))
+    const plain=roomLight(paint(),40,.56),dressed=roomLight(paint({map:ribs}),40,.6)
     const ink=new MeshBasicMaterial({map:text.map}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
     disposables.push(stone,ribs,plain,paved,dressed,ink,lamplit,clear,text.map)
