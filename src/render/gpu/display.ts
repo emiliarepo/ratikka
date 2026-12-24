@@ -97,7 +97,7 @@ export class Display extends WebGPURenderer {
   /** What the graphics driver has complained about, oldest first. */
   readonly faults:string[]=[]
   /** Called once when the graphics device is gone. It does not come back. */
-  lost:((why:string)=>void)|undefined
+  lost:((why:string,api:Display['api'])=>void)|undefined
   /** Lights the street with its lamps. */
   lamps:Lamplight|undefined
   /** Light from all around, in place of an even light from above. */
@@ -151,7 +151,7 @@ export class Display extends WebGPURenderer {
       this.gone=true
       const {lost}=this
       this.lost=undefined
-      lost?.([info.reason,info.message].filter(Boolean).join(': ')||'no reason given')
+      lost?.([info.reason,info.message].filter(Boolean).join(': ')||'no reason given',this.api)
     }
     if(device)noticeDeath(device,message=>{if(!this.gone)this.onDeviceLost({api:'WebGPU',message,reason:null,originalEvent:null})})
   }

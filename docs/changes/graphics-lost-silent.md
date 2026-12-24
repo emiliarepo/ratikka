@@ -1,1 +1,1 @@
-The game now also starts again by itself when a phone loses its graphics without saying so. Before, the picture stood still or the loading screen never ended. A phone tries lighter graphics first, and the older WebGL drawing only after that.
+The game now also starts again by itself when a phone loses its graphics without saying so. Before, the picture stood still or the loading screen never ended. A phone tries lighter graphics first, and the older WebGL drawing only after that. It remembers for a week what worked.
