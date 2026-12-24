@@ -16,7 +16,7 @@ RATIKKA is a Helsinki transit game. The Python compiler builds the city. The sha
 Many agents work on one computer. Its processor and memory run out long before its GPU.
 
 - Check load, free memory and disk before a build, a bake or a new agent. Run heavy work with `nice -n 15` and one or two processes. Stop what you no longer need.
-- Start every browser through `.local/one-browser.sh` where it exists, for a few minutes at a time. `BROWSER_FIRST=1` is for urgent work only. Time the GPU alone, on a quiet computer.
+- Start every browser through `python3 qa/turn.py browser COMMAND`, and every build, long test and film through `python3 qa/turn.py heavy COMMAND`, for a few minutes at a time. While `.local/one-browser.sh` and `.local/one-heavy.sh` exist, use those instead, so that all wait in one line. Going ahead of the line (`--urgent`, `BROWSER_FIRST=1`) is only for what the lead names. Time the GPU alone, on a quiet computer.
 - Work in batches. Put small related fixes into one pull request, run City checks once per batch, and leave to GitHub what it runs anyway. Take the pictures of a batch in one browser turn.
 - Send long tests and rides to GitHub. Encode video with the hardware encoder and keep `libx264` for the final file.
 - On battery, only read, write and run tests under a minute.
