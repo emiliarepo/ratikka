@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {attribute,cameraProjectionMatrix,cameraViewMatrix,exp,max,mix,positionGeometry,screenSize,smoothstep,varying,vec3,vec4} from 'three/tsl'
+import {headGlare} from '../gpu/lamplight.js'
 import {number} from '../gpu/nodes.js'
 import type {Lamp} from './lamps.js'
 
@@ -9,7 +10,7 @@ const SIZE=.22,LEAST=.8
 /** The least brightness of a dot, in a picture this many pixels high. */
 const FAINT=.45,HIGH=700
 /** The heads of street lamps on tiles too far away for posts. A row of them marks a street from a bridge. */
-export function createLampDots(most:number,haze:Node<'float'>){
+export function createLampDots(most:number,haze:Node<'float'>,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
   const g=new T.InstancedBufferGeometry(),at=new T.InstancedBufferAttribute(new Float32Array(most*4),4).setUsage(T.DynamicDrawUsage)
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
@@ -26,9 +27,9 @@ export function createLampDots(most:number,haze:Node<'float'>){
     // Adds light, and leaves the mark of leaves in alpha alone.
     blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexNode:vec4(clip.xy.add(positionGeometry.xy.mul(half).mul(vec4(screenSize.y.div(screenSize.x),1,0,0).xy)),clip.zw),
-    // A dot wider than the lamp is as much darker, but never too dark to see. The mirror in water has
-    // fewer and larger pixels, so the same light is thinner there.
-    fragmentNode:vec4(vec3(1,.88,.68).mul(night).mul(clear).mul(max(share.mul(share),screenSize.y.div(HIGH).min(1).pow(2).mul(far).mul(FAINT))),1)})
+    // A dot wider than the lamp is as much darker, but never too dark to see. Only a head at its true size
+    // is a star on High. The mirror in water has fewer and larger pixels, so the same light is thinner there.
+    fragmentNode:vec4(vec3(tint[0],.88*tint[1],.68*tint[2]).mul(night).mul(clear).mul(max(share.mul(share).mul(headGlare),screenSize.y.div(HIGH).min(1).pow(2).mul(far).mul(FAINT))),1)})
   const mesh=new T.Mesh(g,material)
   mesh.name='Distant lamps'
   mesh.frustumCulled=false

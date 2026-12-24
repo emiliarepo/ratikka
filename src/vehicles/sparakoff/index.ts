@@ -142,7 +142,7 @@ export function createTram({
         (a + b) / 2,
         0.005,
         y === 1.579 ? 0.041 : 0.013,
-        b - a,
+        b - a + 0.008,
         "metal",
       );
     }
@@ -205,8 +205,8 @@ export function createTram({
     for (const { x, top } of steps) {
       const y = top - 0.0625;
       box(steel, x, y, z, 0.196, 0.08, 1.15);
-      box(black, x, y + 0.05, z, 0.197, 0.025, 1.15);
-      box(brass, x + 0.09, y + 0.064, z, 0.02, 0.014, 1.15, "metal");
+      box(black, x - 0.004, y + 0.05, z, 0.196, 0.025, 1.158);
+      box(brass, x + 0.094, y + 0.064, z, 0.02, 0.014, 1.158, "metal");
       box(steel, x - 0.09, y + 0.103, z, 0.016, 0.155, 1.15);
     }
     for (const t of sides) {
@@ -227,11 +227,11 @@ export function createTram({
         pi / 2,
         "glass",
       );
-      k.box(black, 0.003, 1.564, -t * 0.553, 0.068, 2.29, 0.022);
+      k.box(black, 0.003, 1.564, -t * 0.553, 0.078, 2.29, 0.022);
       if (!low) {
         k.box(wood, -0.035, 1.074, -t * 0.282, 0.01, 1.216, 0.535, "timber");
         for (const u of [0.12, 0.444])
-          k.box(black, 0, 2.142, -t * u, 0.066, 0.927, 0.022);
+          k.box(black, 0, 2.142, -t * u, 0.072, 0.927, 0.022);
         for (const y of [0.57, 1.24, 2.48])
           k.rod(black, [0.039, y, 0], [0.039, y + 0.124, 0], 0.024);
         k.rod(
@@ -265,7 +265,7 @@ export function createTram({
       [0.89, 6.55],
       [1.15, 5.82],
     ];
-    box(red, 0, 0.744, end * 6.16, 1.728, 0.22, 0.71);
+    box(red, 0, 0.744, end * 6.16, 1.74, 0.22, 0.71);
     for (let i = 1; i < points.length; i++) {
       const [a, b] = points[i - 1],
         [c, d] = points[i];
@@ -289,7 +289,7 @@ export function createTram({
           );
         }
         for (const y of [1.657, 2.702])
-          box(black, x, y, z, w, 0.035, 0.047, "paint", 0, angle);
+          box(black, x, y, z, w, 0.043, 0.053, "paint", 0, angle);
         for (const t of sides)
           box(
             black,

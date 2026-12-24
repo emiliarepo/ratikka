@@ -49,13 +49,19 @@ export const among=(value:Node<'float'>,...options:number[])=>options.slice(1)
   .reduce((all,option)=>all.or(value.equal(option)),value.equal(options[0]))
 
 type Watched=Texture|{value:number}
-const watched=new WeakMap<Material,readonly Watched[]>()
+const watched=new WeakMap<Material,readonly Watched[]>(),restless=new WeakSet<Material>()
+/** Say that this material never stands still, whatever light it gets later. Three looks at it in every picture. */
+export const moving=<M extends Material>(material:M)=>{
+  restless.add(material)
+  watched.delete(material)
+  return material
+}
 /** Say that what the material holds of its own stays as it is once drawn. Three
  * then skips its objects while they stand still, and otherwise prepares every
  * one in every frame. Values of the whole picture may change as they like. Name
  * the textures that are painted again in place, and values from 0 to 1 that change. */
 export const steady=<M extends Material>(material:M,...changing:Watched[])=>{
-  watched.set(material,changing)
+  if(!restless.has(material))watched.set(material,changing)
   return material
 }
 /** Changes when a steady material needs a full look. Undefined for all others. */

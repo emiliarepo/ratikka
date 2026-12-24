@@ -66,7 +66,9 @@ const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
   const cabin=one.sub(smoothstep(2.55,2.65,abs(p.z))).mul(one.sub(smoothstep(1.09,1.165,abs(p.x)))).mul(step(.351,p.y)).mul(one.sub(step(2.72,p.y)))
-  sum.addAssign(rgb.mul(vec3(.64,.62,.56)).mul(cabin.mul(one.sub(daylight))))
+  // From the street, eyes used to the dark see a bright room.
+  const lamps=vec3(.64,.60,.52).mul(one.sub(daylight)).mul(smoothstep(6,14,length(positionView)).mul(1.9).add(1)).toVar()
+  sum.addAssign(rgb.mul(lamps).mul(cabin))
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(PANE-.5),()=>{
@@ -74,7 +76,7 @@ const saloon=seen((sum,light)=>{
     // the pictures of the street and may not read them, so it reflects plain house fronts under the sky.
     // Far off they give way to the sky, as in the detailed model that is not beside a mirror.
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
-    const room=saloonBehind(outside,vec3(.64,.62,.56).mul(one.sub(daylight))).toVar(),{a}=diffuseColor
+    const room=saloonBehind(outside,lamps).toVar(),{a}=diffuseColor
     const houses=(ray:Node<'vec3'>)=>one.sub(smoothstep(.35,.6,ray.y)).mul(one.sub(smoothstep(50,95,length(positionView))))
     a.assign(.7)
     If(calm.greaterThan(.5),()=>outer(sum,true)).Else(()=>outer(sum,false,ray=>mix(plainGlazing(ray),outside.mul(FRONTS),houses(ray))))
