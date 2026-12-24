@@ -12,7 +12,7 @@ const white = 0xffffff,
   door = 0.713;
 const windows = sm4Interior.windows as readonly Window[];
 // Huge letters cover the wall at both ends of each car, as far as the stairs.
-const murals = [3.75, 7.75, 19.55, 23.55];
+const murals = [3.4, 7.4, 19.79, 23.79];
 
 export const sm4Type: TrainType = {
   name: 'Sm4',
@@ -22,7 +22,7 @@ export const sm4Type: TrainType = {
   // Every car stands on two bogies, and the inner one has the motors.
   bogies: { motor: [4.09], trailing: [23.09], shared: [] },
   gap: { half: 0.34, depth: 0.76, fold: 0.135, ink: 0x2b2e30 },
-  lintel: 0.4,
+  lintel: 0.02,
   leaf: { ink: green, inside: 0xc9ccc4, frame: 0.6, glass: 0.54, pane: doorPane, oval: true },
   print: { button, paint: printSm4 },
   trim: {
@@ -48,9 +48,9 @@ export const sm4Type: TrainType = {
       l = b - a,
       out = i ? 1 : -1;
     box(0, 3.5, z, 2.61, 0.9, l, 0x4c5059);
-    // Equipment under the low floor, between the bogies.
+    // Equipment under the low floor, and a closed bottom over the bogies, where the floor is higher.
     box(0, 0.44, out * 13.59, 2.86, 0.3, 14.6, rubber);
-    box(0, 0.86, z, 2.59, 0.2, l, rubber);
+    for (const [from, to] of [[0.34, 7.3], [19.9, sm4Nose.join]]) box(0, 0.86, (out * (from + to)) / 2, 2.59, 0.2, to - from, rubber);
     for (const s of [-1, 1]) {
       const face = panel(body, s, high);
       // Smoked panels lean over the eaves from the cab to the collector.
@@ -89,7 +89,7 @@ export const sm4Type: TrainType = {
         }
         start = to + 2 * door;
       }
-      for (const d of doors) face(1.587, d, 3.01, 2 * door, eaves - 3.01, cream);
+      for (const d of doors) face(1.5885, d, 3.01, 2 * door, eaves - 3.01, cream);
       for (const { at, width } of windows) {
         if (at < a || at > b) continue;
         const raised = sm4Interior.floorAt(at) > 0.85,
