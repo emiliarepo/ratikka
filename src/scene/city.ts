@@ -542,6 +542,22 @@ export class CityView {
     const walls=this.rata?.openWalls(tile.walls)
     if(walls&&walls!==tile.walls)tile.walls=walls
   }
+  /** Reads a tile and joins its ground to the stations. Between frames it asks whether anybody still wants it. */
+  async fetchTile(key:string,budget:()=>number,rest:()=>Promise<unknown>,wanted:()=>boolean){
+    const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
+    const raw=await(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key))
+    if(!wanted())return
+    const tile=fitEastTile(raw,this.regional??this.eastAtlas)
+    const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
+    const terminal=this.rata?.fitTerminal?.(street)
+    const fitted=terminal?await terminal:street
+    for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
+    if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
+    for(const other of [fitted,...this.loaded.values(),...this.ground.tiles.values()])this.openWalls(other)
+    await this.rata?.prepareGround(fitted,budget,rest,wanted,()=>this.terrain.cutTile(fitted))
+    this.openWalls(fitted)
+    return fitted
+  }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
     // What was left behind while it loaded takes no place, or a fast train would wait for tiles it has passed.
@@ -550,21 +566,9 @@ export class CityView {
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
-      const bytes=this.regional?undefined:this.fit.tileBytes?.(key)??eastAsset(this.eastAtlas,'tiles/'+key+'.rc')
-      const task=(bytes?decodeEastAsset(bytes).then(hydrate):this.reader.read(key)).then(async raw=>{
-        if(!this.desired.has(key))return
-        const tile=fitEastTile(raw,this.regional??this.eastAtlas)
-        const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
-        const terminal=this.rata?.fitTerminal?.(street)
-        const fitted=terminal?await terminal:street
-        for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
-        if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
-        for(const tile of [fitted,...this.loaded.values(),...this.ground.tiles.values()])this.openWalls(tile)
-        // Loading may take most of a frame. Play leaves the frame to the city.
-        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.fast?6:this.mobile?1.5:2,
-          ()=>pause(this.preparing?0:16),()=>this.desired.has(key))
-        this.openWalls(fitted)
-        if(this.desired.has(key))this.loaded.set(key,fitted)
+      // Loading may take most of a frame. Play leaves the frame to the city.
+      const task=this.fetchTile(key,()=>this.preparing?12:this.fast?6:this.mobile?1.5:2,()=>pause(this.preparing?0:16),()=>this.desired.has(key)).then(tile=>{
+        if(tile&&this.desired.has(key))this.loaded.set(key,tile)
       }).catch(e=>{
         if(this.desired.has(key)){
           this.failed.add(key)

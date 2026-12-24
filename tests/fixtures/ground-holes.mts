@@ -1,5 +1,6 @@
 import {parseOpenings,type Expr,type Statement} from '../../web/render/gpu/openings.js'
 import type {Sheet} from '../../web/town/ground/carve.js'
+import type {Solid} from '../../web/town/ground/holes.js'
 
 // Reads the openings of the ground point by point, as the shader does for a pixel, and compares
 // a cut sheet of ground with that. It shares nothing with `holes.ts` except the parser.
@@ -178,4 +179,12 @@ export function compareGround(before:Sheet,after:Sheet,gone:Gone,rest:Gone,tries
     if(!onBorder(x,y,z)&&![...around,...finely].some(([dx,dy,dz])=>gone(x+dx,y+dy,z+dz)))say('an open edge',x,y,z)
   }
   return {faults,compared,inHole}
+}
+
+let seed=7
+const random=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff
+/** Points all over the ground, but most of them near the holes. */
+export const spots=([x0,z0,x1,z1]:readonly number[],solids:readonly Solid[])=>(turn:number):[number,number]=>{
+  const [a,b,c,d]=turn%4?solids[turn%solids.length]?.box??[x0,z0,x1,z1]:[x0,z0,x1,z1]
+  return [a-.5+random()*(c-a+1),b-.5+random()*(d-b+1)]
 }
