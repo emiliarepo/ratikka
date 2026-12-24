@@ -59,15 +59,9 @@ def in_playable_detail(x, z):
     )
 
 
-def hsy_atlas_green(root=None):
-    """Project normalized HSY 2024 vegetation/field polygons into compact atlas rings."""
-    from .landcover import hsy_features
-    from .layout import GRASS, SHRUB, WOOD
-
-    rings = []
-    for feat in hsy_features(root=root):
-        if feat.get('material') not in (WOOD, SHRUB, GRASS):
-            continue
+def green_rings(features):
+    """Compact atlas rings of land-cover features."""
+    for feat in features:
         geom = feat.g.intersection(FRAME)
         if geom.is_empty or geom.area < 400:
             continue
@@ -76,8 +70,13 @@ def hsy_atlas_green(root=None):
                 continue
             path = coords(poly.exterior.simplify(4))
             if len(path) >= 4:
-                rings.append([feat.id, path, None])
-    return rings
+                yield [feat.id, path, None]
+
+
+def hsy_atlas_green(root=None, workers=1):
+    """Project normalized HSY 2024 vegetation/field polygons into compact atlas rings."""
+    from .landcover import GREENERY, hsy_features
+    return list(hsy_features(root, workers=workers, materials=GREENERY, make=green_rings))
 
 
 def project(lon, lat):
@@ -156,7 +155,7 @@ def relief():
     return dict(bounds=[X0, Z0, X1, Z1], png=base64.b64encode(blob.getvalue()).decode())
 
 
-def atlas():
+def atlas(workers=1):
     layers, names, coast = defaultdict(list), [], []
     stream = osmium.FileProcessor(SOURCE).with_locations().with_filter(
         osmium.filter.KeyFilter('natural', 'building', 'highway', 'leisure', 'landuse', 'railway', 'place'))
@@ -199,7 +198,7 @@ def atlas():
         layers[kind].append([obj.id, path, name])
 
     # Enrich off-route map greenery with normalized HSY 2024 land cover when cached locally.
-    layers['green'].extend(hsy_atlas_green())
+    layers['green'].extend(hsy_atlas_green(workers=workers))
     joined = lakes_and_parks()
     for kind in ('water', 'green'):
         layers[kind].extend(uncovered([(i, shape) for k, i, shape in joined if k == kind], layers[kind]))
@@ -220,4 +219,6 @@ def atlas():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=OUT)
-    pack(parser.parse_args().out/'kartta.rc', atlas())
+    parser.add_argument('--workers', type=int, default=3, help='processes that read the land cover. The result is the same')
+    args = parser.parse_args()
+    pack(args.out/'kartta.rc', atlas(args.workers))
