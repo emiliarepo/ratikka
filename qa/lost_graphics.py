@@ -1,7 +1,8 @@
 """Take the graphics away from an emulated phone without a word, as Safari can, and see the journey go on.
 
 The first time it happens while the ride is still being prepared, then twice in the middle of it. The game has to
-notice each time and start again by itself: with fewer effects, with the fewest, and only then on WebGL 2.
+notice each time and start again by itself: with fewer effects, with the fewest, and only then on WebGL 2. The next
+visit, in a new tab, must start on WebGL 2 at once.
 """
 import argparse
 from pathlib import Path
@@ -46,6 +47,16 @@ def main():
             if turn:
                 assert abs(now['s']-before['s']) < 80, 'the ride did not go on where it was'
             page.wait_for_timeout(4000)
+        context = page.context
+        page.close()
+        later = context.new_page()
+        later.set_default_timeout(400000)
+        later.goto(base+'/?qa', wait_until='commit')
+        later.wait_for_function("window.__ratikkaSmoke?.startsWith('PASS')&&window.ratikka")
+        now = later.evaluate(STATE)
+        print('next visit:', now, flush=True)
+        assert now['api'] == 'WebGL 2', (now, later.evaluate(STEPS))
+        assert now['drawn'], 'WebGL 2 draws all the player chose'
 
 
 main()
