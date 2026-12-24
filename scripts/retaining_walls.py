@@ -22,7 +22,7 @@ import sys
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from scipy.ndimage import binary_closing, binary_opening, map_coordinates, maximum_filter
+from scipy.ndimage import binary_closing, binary_opening, map_coordinates, maximum_filter, maximum_filter1d
 from scipy.spatial import cKDTree
 import shapely as sh
 import shapely.affinity
@@ -40,6 +40,7 @@ from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
 from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flatten_specks, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
+from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
@@ -72,6 +73,7 @@ MIDDLE = .6   # Nobody gets past a wall this close to the middle of a way
 MOUTH = 10.   # A tunnel stays open this far in
 LOST = .25    # Nobody meets a smaller change of the ground on a way
 EVEN = .6     # A way that climbs less than this in a metre can be walked
+NARROW = 2.   # Half the width of a way that is a path
 CLIMB = 2.    # and people get up this much where no wall stands
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
@@ -104,6 +106,8 @@ class Ways:
         self.mouths = mouths
         self.open = sh.STRtree([*lines, *(line for line, _ in self.tunnels.values())])
         self.wide = [*half, *(wide for _, wide in self.tunnels.values())]
+        # Stations and other models draw these tunnels, whatever the ground shows.
+        self.modelled = {len(half)+n for n, name in enumerate(self.tunnels) if name in MODELLED}
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
         self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
@@ -115,8 +119,9 @@ class Ways:
                 for n in self.tree.query(area, predicate='intersects')]
 
     def steps(self, i, k, way, half, *grounds):
-        """Distances along a way inside the window of a tile, and for each ground the heights of its middle there and
-        the climb in each metre. People take the best of its middle and its two sides."""
+        """Distances along a way inside the window of a tile, and for each ground the heights of its middle there, the
+        climb within a metre or two, and the same on the best line. People on a path can keep to a side of it, cars
+        need the middle."""
         s = np.linspace(0, way.length, max(2, int(way.length)+1))
         p = sh.get_coordinates(sh.line_interpolate_point(way, s))-(i*T-HALO, k*T-HALO)
         inside = ((p >= 1) & (p <= SIZE-2)).all(axis=1)
@@ -124,11 +129,14 @@ class Ways:
         if len(p) < 2:
             return s[:0], ()
         u = np.gradient(p, axis=0)
-        side = np.column_stack((-u[:, 1], u[:, 0]))/np.maximum(np.hypot(*u.T), 1e-6)[:, None]*(min(half, 2.)+.3)
+        side = np.column_stack((-u[:, 1], u[:, 0]))/np.maximum(np.hypot(*u.T), 1e-6)[:, None]*(half+.3)
+        lanes = (p, p+side, p-side) if half < NARROW else (p,)
         out = []
         for h in grounds:
-            rows = [map_coordinates(h, q[:, ::-1].T, order=1, mode='nearest') for q in (p, p+side, p-side)]
-            out.append((rows[0], np.min([np.abs(np.gradient(y)) for y in rows], axis=0)))
+            rows = [map_coordinates(h, q[:, ::-1].T, order=1, mode='nearest') for q in lanes]
+            climbs = [np.abs(np.diff(y)) for y in rows]
+            climbs = [maximum_filter1d(np.maximum(np.r_[c, 0], np.r_[0, c]), 3) for c in climbs]
+            out.append((rows[0], climbs[0], np.min(climbs, axis=0)))
         return s, out
 
     def cuts(self, n, lines):
@@ -150,16 +158,19 @@ class Ways:
             s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], before, after)
             if not len(s):
                 continue
-            (was, slope), (now, step) = rows
-            dry = was > WET/100+.1
-            even, climbed, moved = (slope < EVEN) & dry, (slope < CLIMB) & dry, np.abs(now-was) > LOST
-            worse = even & (step > EVEN)
-            # Earth that a wall takes off a way is no loss. New ground is one where the way climbs to it or drops from it.
+            (was, slope, _), (now, step, best) = rows
+            passed = (slope < CLIMB) & (was > WET/100+.1)
+            moved, tunnel = np.abs(now-was) > LOST, n >= len(self.half)
+            # Earth that a wall takes off a path is no loss.
+            worse = passed & (np.where(now < was, best, step) > np.maximum(EVEN, slope+LOST))
+            # The next way starts on the old ground.
+            worse[[0, -1]] |= passed[[0, -1]] & (now-was > EVEN)[[0, -1]]
             runs = np.split(np.arange(len(s)), np.flatnonzero(np.diff(moved))+1)
-            spots = [at for run in runs if moved[run[0]] and worse[max(0, run[0]-1):run[-1]+2].any() for at in s[run][even[run]]]
+            spots = [at for run in runs if moved[run[0]] and (tunnel or worse[max(0, run[0]-1):run[-1]+2].any())
+                     for at in s[run][passed[run]]]
             for at in self.cuts(n, lines):
                 near = np.abs(s-at) < 2
-                if near.any() and climbed[near].all() and step[near].max() > EVEN:
+                if near.any() and (n in self.modelled or passed[near].all() and best[near].max() > EVEN):
                     spots.append(at)
             out += [self.around(n, at) for at in spots]
         return out
@@ -171,7 +182,7 @@ class Ways:
         for n in self.tree.query(area, predicate='intersects'):
             for part in sh.get_parts(self.tree.geometries[n].intersection(area.buffer(REACH/2))):
                 s, rows = self.steps(i, k, part, self.half[n], before, after)
-                if len(s) < 3 or rows[1][1].max() > max(EVEN, rows[0][1].max()):
+                if len(s) < 3 or rows[1][2].max() > max(EVEN, rows[0][1].max()):
                     return False
                 found = True
         return found
@@ -183,7 +194,7 @@ class Ways:
             s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], ground)
             for at in self.cuts(n, line):
                 near = np.abs(s-at) < 2
-                if near.any() and rows[0][1][near].max() < EVEN:
+                if near.any() and (n in self.modelled or rows[0][2][near].max() < EVEN):
                     out.append(self.around(n, at))
         return out
 
