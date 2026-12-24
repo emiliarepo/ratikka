@@ -1,4 +1,4 @@
-// Prams and wheelchairs in commuter trains and at their platforms. All doors of an Sm5 and an Sm7 are low.
+// Prams and wheelchairs in commuter trains and at their platforms. All doors are low.
 import {bodySections,type Routes} from '../../core/route.js'
 import {xyz} from '../../render/mesh.js'
 import {seed as hash} from '../people/kit.js'
@@ -9,8 +9,9 @@ import type {Tram} from './index.js'
 import {close,figure,floorFor,placeAt,settle,somebody,visit,waitingAt,type Frame,type Place,type Room,type Seat,type Shown} from './rollers.js'
 
 const sill=1.6
-/** The folding seats beside the accessible toilet, next to the inner door of the third car. */
+/** The folding seats beside the accessible toilet, next to a door of the first car of the second half. */
 export const trainBays:Record<TrainStock,Room&{section:number;door:number}>={
+  sm4:{section:1,door:18,sill,mid:.2,past:1.4,x:-.82,z:-2.35},
   sm5:{section:2,door:12.45,sill,mid:.2,past:1.4,x:-.82,z:-2.35},
   sm7:{section:2,door:16.83,sill,mid:0,past:2.75,x:-.82,z:-2.72,back:.28},
 }

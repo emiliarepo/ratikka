@@ -11,7 +11,8 @@ import {createYard} from '../town/landmarks/yard/index.js'
 import {at,traction} from '../town/landmarks/yard/line.js'
 import {createLaiturikatos} from '../town/landmarks/laiturikatos/index.js'
 import {createTravellers} from '../life/central-passengers/index.js'
-import {local,type Stand} from '../life/central-passengers/flow.js'
+import {stockOf,unitsOf} from '../vehicles/commuter/coupling.js'
+import {local,type Running,type Stand} from '../life/central-passengers/flow.js'
 import {terminals,terminalPlatforms,type Platform} from '../stations/rail/berths.js'
 import {status,type Departures} from '../stations/rail/departures.js'
 import {keepDry} from '../render/dry.js'
@@ -67,10 +68,12 @@ const share=[.45,.75,1]
 export function terminusStands(routes:unknown):Stand[]{
   return terminals(routes).map(({track,marks,part,leaves,line,at:pose})=>{
     // The first unit stands at the buffers, and the others behind it.
-    const {doorCentres,half}=trains[trainStock(line)],away=leaves?1:-1
-    const doorsOf=(units:number)=>Array.from({length:units},(_,i)=>i*2*half*away).flatMap(on=>
-      doorCentres.map(d=>{const [x,,z]=xyz(pose(on+d));return local(x,z)}))
-    return {track,marks,part,leaves,ends:!leaves,doors:doorsOf(1),doorsOf}
+    const doorsOf=(train?:Running)=>{
+      const {doorCentres,half}=trains[stockOf({line},train)],away=leaves?1:-1
+      return Array.from({length:train?unitsOf(train):1},(_,i)=>i*2*half*away).flatMap(on=>
+        doorCentres.map(d=>{const [x,,z]=xyz(pose(on+d));return local(x,z)}))
+    }
+    return {track,marks,part,leaves,line,ends:!leaves,doors:doorsOf(),doorsOf}
   })
 }
 export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
