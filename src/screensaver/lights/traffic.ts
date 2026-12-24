@@ -35,7 +35,7 @@ export function busyAfter(clock:number,count:(clock:number)=>number){
 
 /** Every vehicle of the timetable as a light with a trail. */
 export class Traffic {
-  readonly glow=new Glow(MOST*(BODY+TRAIL),{least:1.35,behind:.25,dynamic:true})
+  readonly glow=new Glow(MOST*(BODY+TRAIL),{least:1.35,behind:.5,dynamic:true})
   /** The light that each vehicle throws around itself. */
   readonly aura=new Glow(MOST,{least:1.6,behind:.3,dynamic:true,soft:true})
   readonly lights=new Map<string,Light>()

@@ -1,6 +1,6 @@
 import {clamp,mix,mod} from '../../core/route.js'
 import {along,type Way} from './ways.js'
-import type {Light} from './traffic.js'
+import {PACE,type Light} from './traffic.js'
 
 /** The camera looks at a point on the ground from `far` metres, `high` radians above the horizon, towards `turn`. */
 export interface View {x:number;z:number;far:number;high:number;turn:number}
@@ -21,7 +21,15 @@ const ease=(t:number)=>{t=clamp(t,0,1);return t*t*t*(t*(t*6-15)+10)}
 const LOWEST=150
 /** Around the Central Railway Station, where most lines meet. */
 const CENTRE={x:-150,z:-300}
+/** Metres from there within which the city is dense enough for a close look. */
+const DENSE=6500
 const near=(from:number,to:number)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))
+
+const dense=(way:Way,s:number)=>{
+  const p=[0,0,0]
+  along(way,s,p)
+  return Math.hypot(p[0]-CENTRE.x,p[2]-CENTRE.z)<DENSE
+}
 
 export const nameOf=(way:Way,line=way.line)=>way.colour[0]===1?'Metro '+(line??''):line&&/^[A-Z]+$/.test(line)?(line==='IC'?'InterCity':'Train '+line):'Line '+(line??'')
 /** The bridge under a vehicle, or the stop that it comes to. */
@@ -57,7 +65,7 @@ export class Flight {
       far:far+grow*t,high:high+Math.sin(t*.05)*.03,turn:start+spin*t})}
   }
   private line():Shot{
-    const long=this.sights.ways.filter(way=>way.length>4500&&Math.hypot(way.points[0],way.points[2])<14000&&!this.recent.includes(way.line??way.key))
+    const long=this.sights.ways.filter(way=>way.length>4500&&dense(way,way.length*.4)&&!this.recent.includes(way.line??way.key))
     const way=this.pick(long)
     if(!way)return this.city()
     this.remember(way.line??way.key)
@@ -82,14 +90,15 @@ export class Flight {
   }
   private light():Shot{
     const all=[...this.sights.lights.values()].filter(({way,s,here,speed,line})=>here&&speed>1&&way.length-s>2600&&
-      Math.hypot(way.points[0],way.points[2])<16000&&!this.recent.includes(line??way.key))
+      dense(way,s)&&!this.recent.includes(line??way.key))
     const light=this.pick(all)
     if(!light)return this.city()
     this.remember(light.line??light.way.key)
     const {way}=light,spin=this.spin(.022),far=this.between(330,620),high=this.between(.2,.44),p=[0,0,0]
-    const start=this.last.turn+this.between(-.8,.8),follow=smooth(1.3)
+    const start=this.last.turn+this.between(-.8,.8),lag=1.3,follow=smooth(lag)
     return {kind:'light',lasts:this.between(20,32),at:t=>{
-      along(way,light.s,p)
+      // Look ahead by as much as the soft following falls behind.
+      along(way,light.s+light.speed*PACE*2*lag,p)
       const [x,z]=follow(t,p[0],p[2])
       return {x,z,far:far+Math.sin(t*.09)*40,high,turn:start+spin*t}
     },caption:()=>[nameOf(way,light.line),placeOn(way,light.s)].filter(Boolean).join(', '),over:()=>!light.here}

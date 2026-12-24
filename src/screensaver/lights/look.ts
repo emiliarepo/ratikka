@@ -14,8 +14,8 @@ export const u={
 /** The sky at the end of dusk: rose at the horizon, warmest in the west, and deep blue above. */
 export const skyAt=(towards:V3):V3=>{
   const west=smoothstep(-1,.9,towards.xz.dot(vec2(-.93,.36))),up=towards.y.max(0)
-  const low=mix(vec3(.13,.036,.075),vec3(.37,.072,.075),west),middle=mix(vec3(.045,.028,.085),vec3(.085,.036,.09),west)
-  return mix(mix(low,middle,smoothstep(0,.085,up)),vec3(.0085,.0165,.056),smoothstep(.035,.25,up)) as V3
+  const low=mix(vec3(.13,.036,.075),vec3(.3,.062,.078),west),middle=mix(vec3(.045,.028,.085),vec3(.085,.036,.09),west)
+  return mix(mix(low,middle,smoothstep(0,.06,up)),vec3(.0085,.0165,.056),smoothstep(.02,.17,up)) as V3
 }
 /** A few stars, high enough to be clear of the haze. */
 export const starsAt=(towards:V3):V3=>{
