@@ -55,6 +55,8 @@ interface PagesPlayer {
   score:Pick<Score,'request'|'current'>
   start(options:StartOptions):Promise<unknown>
   open(type:Page,mode?:JourneyMode):void
+  /** The session report hears how far the map has come. */
+  mapReached?(step:string):void
   readonly today:{label:string;season:Season;weather:Weather}
   setting(name:string,value:number|string|boolean|null):void
   adjustClock(time:number):void
@@ -111,7 +113,8 @@ export class Pages{
       covered:()=>this.covered(),
       onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
       onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
-      onTram:e=>{if(this.type==='trip')this.trip.board(e)}})
+      onTram:e=>{if(this.type==='trip')this.trip.board(e)},
+      onReached:step=>app.mapReached?.(step)})
     this.page.oninput=e=>{if(e.target instanceof HTMLInputElement)this.input(e.target)}
     this.page.onchange=e=>{
       const n=e.target
