@@ -32,6 +32,10 @@ SHOULDER = .5    # From the edge of the street to the side wall
 SEAL = 1.9       # The roof reaches past the wall, over the slope of the metre lattice
 GRADE = .08      # A street keeps its grade under the hill, up to this
 HOUSE = 1.5      # A tunnel stays closed this far in front of a house
+DRY = terrain.SEA_LEVEL+.14    # Lower ground counts as water, so streets are held at this level
+SIDE = 1.        # The ground beside a roof is level with it this far out
+FALL = 3.        # and from there drops this much a metre
+REACH = 3.       # up to here
 
 
 class Mouth(Feature):
@@ -129,8 +133,8 @@ def floor(land, m):
     a, slope = approach(land, m.outside)
     if m.far is not None:
         b = approach(land, m.far)[0]
-        return lambda s: a+(b-a)*np.clip(s/m.g.length, 0, 1)
-    return lambda s: a+slope*np.maximum(s, 0)
+        return lambda s: np.maximum(a+(b-a)*np.clip(s/m.g.length, 0, 1), DRY)
+    return lambda s: np.maximum(a+slope*np.maximum(s, 0), DRY)
 
 
 def strip(line, a, b, half):
@@ -282,9 +286,28 @@ def fitted(land, whole):
     return (m, height, base, room) if room >= need+SLAB else None
 
 
+def bank(city, m, shape, height):
+    """Ground that closes the gap beside a roof: rows, columns and heights.
+
+    The survey lets a hill slope down beside a mouth, and a roof is level to its front. Ways, tracks and houses keep
+    their ground."""
+    area = shape.buffer(REACH)
+    kept = [f.g.buffer(width(f, f.get('highway'))/2+.7) for f in city.ways.near(area)
+            if f.get('highway') and f.id != m.get('way') and main_surface(f) and f.g.geom_type == 'LineString']
+    kept += [line.buffer(m.get('half')+SHOULDER+.7) for line in (m.outside, m.far) if line is not None]
+    kept += [f.g.buffer(3) for name in ('tracks', 'buildings') if getattr(city, name, None) is not None
+             for f in getattr(city, name).near(area)]
+    k, i, p = cells(city.land, area.difference(sh.union_all(kept)))
+    if not len(k):
+        return k, i, np.empty(0)
+    y = height(p)-.05-FALL*np.maximum(0, sh.distance(shape, sh.points(p))-SIDE)
+    free = (y > city.land.h[k, i]) & ~city.land.water[k, i]
+    return k[free], i[free], y[free]
+
+
 def prepare(city):
     """Open the mouths that the ground above leaves room for."""
-    land, decks, floors, cuts, shut = city.land, [], [], [], 0
+    land, decks, floors, cuts, banks, shut = city.land, [], [], [], [], 0
     for whole in city.mouths:
         fit = fitted(land, whole)
         if fit is None:
@@ -306,10 +329,13 @@ def prepare(city):
         deck = roof(city, m, height, round(max(SLAB, room-HIGH[kind(m) in ROADS]), 2), half+SEAL+.5)
         y = base(sh.line_locate_point(m.g, sh.points(p)))
         cuts.append((k, i, y))
+        banks.append(bank(city, m, deck.g, height))
         decks.append(deck)
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
     # Only now, because a roof reads the ground above its neighbour too.
+    for k, i, y in banks:
+        land.h[k, i] = np.maximum(land.h[k, i], y)
     for k, i, y in cuts:
         land.h[k, i] = np.minimum(land.h[k, i], y)
     city.crossings = Layer([*city.crossings, *decks])
