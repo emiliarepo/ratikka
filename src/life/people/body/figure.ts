@@ -1,4 +1,4 @@
-import {blend,bones,bump,Clay,curve,ease,ink,joint,lerp,limb,shade,type Form,type Ink,type Skin,type XYZ} from './clay.js'
+import {blend,bones,bump,Clay,curve,drape,ease,ink,joint,lerp,limb,shade,type Form,type Ink,type Skin,type XYZ} from './clay.js'
 import {buildHead} from './head.js'
 import type {Look} from './look.js'
 import {bigFoot,bodyTone,buildCoat,buildCuff,buildRuff,buildSuitHead,buildTail,limbTone,paw,suitSocks,type Suit} from './suit.js'
@@ -39,10 +39,15 @@ function trunk({form,girth,belly,age}:Look,a:number,y:number,ease_:number,quilt=
   // A little squarer than an ellipse.
   return [Math.sign(n)*Math.abs(n)**.88*(at(0)+room),TORSO+y,(c>0?-(c**.9)*(at(1)+room)-chest-front:(-c)**.9*(at(2)+room*.8))]
 }
-/** Cloth round the hips follows both thighs. */
-function skinAt(x:number,y:number):Skin{
+/** Cloth round the hips follows both thighs. `z` tells the front of a skirt or a long coat from its back. */
+function skinAt(x:number,y:number,z=0):Skin{
   if(y>.47)return [bones.torso,bones.neck,Math.min(1,(y-.47)/.05)*.5]
   if(y>-.03)return joint(y,.11,bones.pelvis,bones.waist,bones.torso)
+  if(z&&y<=-.13){
+    // It hangs from the leg that is out furthest, so that no leg comes through between the two.
+    const low=y<-.43
+    return [z<0?low?drape.frontLow:drape.front:low?drape.backLow:drape.back,limb(Math.sign(x)||1,low?'shin':'thigh'),ease((Math.abs(x)-.06)/.09)]
+  }
   // The sides go with their own leg, and the cloth between them with both.
   if(Math.abs(x)>.05&&y>-.6)return legSkin(Math.sign(x),-y)
   const w=ease(.5+x/.1)
@@ -85,7 +90,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   // A short top goes inside a skirt. A long one hides its upper part.
   const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
-  const cut=tucked?{...plain,hem:-.02}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
+  const cut=tucked?{...plain,hem:.03}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
   // Boots go over tights and slim trousers, and under wide ones.
   const tall=!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
   const cols=full(angles[detail]),n=cols.length
@@ -114,12 +119,14 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   function top(){
     const extra:number[]=[]
     const last=cut.hem,step=near?.055:detail?.1:.2
-    for(let y=-.09;y>last+.02;y-=step)extra.push(y)
+    for(let y=-.09;y>last+.05;y-=step)extra.push(y)
+    // The cloth and its inside bend alike at the hem.
+    if(last<-.12)extra.push(last+.03)
     const ys=[...heights[detail].filter(y=>y>last+.01),...extra,last]
     const [high,low]=holes[detail],from=ys.indexOf(high),to=ys.indexOf(low)
     const rows=ys.map(y=>cols.map(a=>{
       const p=surface(a,y),armpit=y<=high&&y>=low&&Math.abs(Math.abs(Math.sin(a))-1)<.13
-      return clay.vertex(p,cloth(a,y),armpit?[bones.torso,limb(Math.sign(p[0]),'shoulder'),.3]:skinAt(p[0],y))
+      return clay.vertex(p,cloth(a,y),armpit?[bones.torso,limb(Math.sign(p[0]),'shoulder'),.3]:skinAt(p[0],y,p[2]))
     }))
     const right=cols.findIndex(a=>Math.abs(a-Math.PI/2)<.01),left=n-right
     // A band of another colour starts with a second ring in the same place.
@@ -133,7 +140,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       upper=lower
     }
     // Inside of the hem, so that nobody sees through.
-    const inner=cols.map(a=>{const p=surface(a,last+.03,-.014);return clay.vertex(p,shade(main,.4),skinAt(p[0],last))})
+    const inner=cols.map(a=>{const p=surface(a,last+.03,-.014);return clay.vertex(p,shade(main,.4),skinAt(p[0],last+.03,p[2]))})
     clay.sheet([rows[rows.length-1].map(i=>clay.copy(i,shade(main,.62))),inner],true)
     clay.lid(inner,[0,TORSO+last+.04,0],shade(main,.3),skinAt(0,last))
     for(const side of [-1,1]){
@@ -184,7 +191,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const m=(from+to)/2,across=near?[0,.5,1]:[0,1]
     clay.sheet(ys.map((y,k)=>across.map(u=>{
       const p=surface(m+(lerp(from,to,u)-m)*wide(k),y,lift)
-      return clay.vertex(p,colour(k),skinAt(p[0],y))
+      return clay.vertex(p,colour(k),skinAt(p[0],y,p[2]))
     })),false)
   }
   /** All the way round. */
@@ -304,6 +311,10 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     if(detail)tape(.12,.4,spread(.47,.22,near?6:4),near?.02:.028,k=>shade(colour,k%2?.93:1.02))
   }
 
+  /** Where a skirt ends, and the longest piece of clothing over the legs. */
+  const long=look.bottom==='gown'?-.88:look.bottom==='midi'?-.58:-.36,hung=skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'&&long<cut.hem-.05,hemmed=Math.min(cut.hem,hung?long:0)
+  /** The legs above this lie under other clothes. */
+  const inside=Math.max(.1,-hemmed-.055)
   const covered=skirt||look.top==='dress'||look.top==='robe'||look.top==='towel'
   /** Bare legs under a skirt or shorts, or dark tights when it is cold. */
   const bare=look.scarf===undefined&&look.top!=='coat'&&look.top!=='parka'&&look.top!=='puffer'&&look.top!=='jacket',tights=ink(0x26262b)
@@ -341,20 +352,24 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     const legInset=(t:number)=>legWidth(-t)[1]
     const paint=(t:number)=>furry?limbTone(furry,t/.85):bottom==='work'&&t>.5&&t<.6?ink(0xdfe3e2):shade(colour,t>.8?.86:1-.1*bump(t,.44,.05))
-    if(!skirted){
-      const rows=[.06,.0,...near?[-.03]:[],-.055].map(y=>cols.map(a=>{
-        const p=trunk(look,a,y,furry?lerp(.022,-.004,ease((y+.02)/.07)):.003)
-        if(under){p[0]*=.93;p[2]*=.93}
+    const ts=legRows[detail].filter(t=>t>inside+.03&&t<end-.02)
+    if(!skirted&&cut.hem<-.12){
+      // Under a long coat the legs start just inside its hem.
+      if(inside<end-.02)for(const side of [-1,1])leg(side,[inside,...ts,end],wide,paint)
+    }else if(!skirted){
+      // Trousers start just inside the hem of the top. Higher up they would come through it when the waist bends.
+      const rows=(furry?[.06,0,...near?[-.03]:[],-.055]:[cut.hem+.035,-.055]).map(y=>cols.map(a=>{
+        const p=trunk(look,a,y,furry?lerp(.022,-.004,ease((y+.02)/.07)):y>-.05?-.012:-.002)
         return clay.vertex(p,shade(colour,.9),y>-.02?[bones.pelvis,bones.waist,0]:skinAt(p[0],-.05))
       }))
       clay.sheet(rows,true)
-      const belt=rows[rows.length-1],inside=ringSize-half-1,front=belt[0],back=belt[half],mid:number[]=[]
+      const belt=rows[rows.length-1],between=ringSize-half-1,front=belt[0],back=belt[half],mid:number[]=[]
       const f=clay.place(front),b=clay.place(back)
-      for(let k=1;k<=inside;k++){
-        const t=k/(inside+1)
+      for(let k=1;k<=between;k++){
+        const t=k/(between+1)
         mid.push(clay.vertex([0,TORSO-.095-.012*Math.sin(Math.PI*t),lerp(b[2],f[2],t)*.8],shade(colour,.6),[limb(-1,'hip'),limb(1,'hip'),.5]))
       }
-      const ts=legRows[detail].filter(t=>t<end-.02);ts.push(end)
+      ts.push(end)
       if(near)ts.unshift(.1)
       for(const side of [-1,1]){
         // Listed from the inner front outwards, then along the middle back to the front.
@@ -364,14 +379,13 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     if(skirted||bottom==='shorts'){
       const tone=bare?skin:tights,socks=bottom==='shorts'&&look.shoes==='sneakers'
-      const from=skirted?.12:end-.04,ts=[from,...legRows[detail].filter(t=>t>from+.03&&(look.shoes!=='boots'||t<.73)),look.shoes==='slippers'?.885:look.shoes==='boots'?.75:.85]
+      const from=skirted?inside:Math.max(inside,end-.04),ts=[from,...legRows[detail].filter(t=>t>from+.03&&(look.shoes!=='boots'||t<.73)),look.shoes==='slippers'?.885:look.shoes==='boots'?.75:.85]
       for(const side of [-1,1])leg(side,ts,()=>-.004,t=>socks&&t>.72?ink(0xeeece6):tone)
-      if(skirt&&look.top!=='dress'&&look.top!=='robe'){
-        const long=bottom==='gown'?-.88:bottom==='midi'?-.58:-.36
-        const flare=bottom==='gown'?.62:bottom==='midi'?.32:.42,ys=spread(tucked?.07:cut.hem+.1,long,near?12:detail?6:3)
+      if(hung){
+        const flare=bottom==='gown'?.62:bottom==='midi'?.32:.42,ys=tucked?[.07,cut.hem,-.04,...spread(-.1,long,near?9:detail?5:3)]:spread(cut.hem+.05,long,near?6:3)
         const rows=ys.map(y=>cols.map((a,i)=>{
           const b=trunk(look,a,Math.max(y,-.08),tucked?cut.ease+.009:Math.max(-.004,cut.ease-.016)),drop=Math.max(0,(tucked?-.08:cut.hem-.012)-y),pleat=1+drop*(flare+(near&&i%2?.1:0))
-          return clay.vertex([b[0]*pleat,TORSO+y,b[2]*pleat],shade(colour,1-.12*(i%2)*ease(drop*6)),skinAt(b[0],y))
+          return clay.vertex([b[0]*pleat,TORSO+y,b[2]*pleat],shade(colour,1-.12*(i%2)*ease(drop*6)),skinAt(b[0],y,b[2]))
         }))
         clay.sheet(rows,true)
         clay.lid(rows[rows.length-1].map(i=>clay.copy(i,shade(colour,.5))),[0,TORSO+long+.05,0],shade(colour,.3),skinAt(0,long))

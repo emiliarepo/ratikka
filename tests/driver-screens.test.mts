@@ -5,9 +5,9 @@ import {painted} from '../web/vehicles/seen.js'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {instruments} from '../web/vehicles/commuter/instruments.js'
 
-const noop=()=>{}
+const noop=()=>{},written:string[]=[]
 Object.defineProperty(globalThis,'document',{configurable:true,value:{
-  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop})},{get:(target,key)=>Reflect.get(target,key)??noop})})
+  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),fillText:(said:string)=>{written.push(said)}},{get:(target,key)=>Reflect.get(target,key)??noop})})
 }})
 
 const scene=new Scene(),camera=new PerspectiveCamera(),renderer={} as WebGLRenderer
@@ -54,9 +54,26 @@ test('a tram that nobody looks at sends no picture of its driver’s screens, an
 })
 
 test('the screens of a commuter train follow the same rule',()=>{
-  const panel=instruments(),mesh=panel.watch(new Mesh()),before=panel.texture.version
+  const panel=instruments([1,2,2,1]),mesh=panel.watch(new Mesh()),before=panel.texture.version
   for(let i=0;i<50;i++)panel.draw({speed:i/2,clock:i})
   assert.equal(panel.texture.version,before)
   draw(mesh,1)
   assert.equal(panel.texture.version,before+1)
+})
+
+test('the desk of a train drives forward, whichever end of the vehicle leads',()=>{
+  const shows=(state:Parameters<ReturnType<typeof instruments>['draw']>[0])=>{
+    // A first look shows the newest numbers at once.
+    const panel=instruments([1,2,2,1]),mesh=panel.watch(new Mesh())
+    written.length=0
+    panel.draw(state)
+    draw(mesh,1)
+    return ['AJO ETEEN','PERUUTUS','OVET AUKI'].filter(said=>written.includes(said)).join()
+  }
+  for(const reverse of [false,true]){
+    assert.equal(shows({speed:22,reverse,...{direction:1}}),'AJO ETEEN')
+    assert.equal(shows({speed:22,reverse}),'AJO ETEEN')
+    assert.equal(shows({speed:-3,reverse,...{direction:-1}}),'AJO ETEEN')
+    assert.equal(shows({reverse,doors:1}),'OVET AUKI')
+  }
 })

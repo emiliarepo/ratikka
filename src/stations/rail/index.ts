@@ -969,9 +969,14 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const fit=(tile:HeightTile)=>fitted.get(tile)??keep(tile,fitGround(tile))
   let queue=Promise.resolve()
   /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
-  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true){
+  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true,
+    /** What else a tile needs once its heights are final, in the same time of a frame. */
+    after?:()=>Work<unknown>){
     const job=queue.then(async()=>{
-      const work=(function*():Work<void>{keep(tile,yield* fitting(tile))})()
+      const work=(function*():Work<void>{
+        keep(tile,yield* fitting(tile))
+        if(after)yield* after()
+      })()
       try{
         for(;;){
           const end=performance.now()+budget()

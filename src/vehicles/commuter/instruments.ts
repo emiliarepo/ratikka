@@ -3,7 +3,8 @@ import {painted} from '../seen.js'
 import type {VehicleState} from '../artic/index.js'
 
 // Three folded faces share a canvas. Each column spans one cabinet.
-export function instruments(){
+/** `cars` has the doors on one side of each car. */
+export function instruments(cars:readonly number[]){
   const canvas=document.createElement('canvas')
   canvas.width=2400
   canvas.height=320
@@ -73,11 +74,11 @@ export function instruments(){
   const screen=painted()
   let previous=''
   function draw(state:VehicleState){
-    const {speed=0,limit=0,nextStop='',distance=0,doors=0,doorSide=0,reverse,traction=0,brake=0,clock=0,line=''}=state
+    const {speed=0,limit=0,nextStop='',distance=0,doors=0,doorSide=0,traction=0,brake=0,clock=0,line=''}=state
     const kph=Math.round(Math.abs(speed)*3.6),metres=Math.round(distance)
     const time=new Date(Math.floor(clock)*1000).toISOString().slice(11,19)
     const effort=Math.round(100*(traction-brake))
-    const key=[kph,time,metres,nextStop,line,limit,doors>0,doorSide,reverse,effort].join('/')
+    const key=[kph,time,metres,nextStop,line,limit,doors>0,doorSide,effort].join('/')
     if(key===previous)return
     previous=key
     screen.change(()=>{
@@ -120,21 +121,23 @@ export function instruments(){
         for(let j=0;j<10;j++)rect(x+15,275-9*j,35,6,j<(i?-effort:effort)/10?(i?amber:green):grey)
       }
       for(const [i,label] of ['OVET','SEIS','AJO','R'].entries()){
-        button(966,31+i*49,label,[doors?amber:green,brake?red:'#a0372d',traction?green:'#428571',reverse?amber:'#aa8132'][i])
+        button(966,31+i*49,label,[doors?amber:green,brake?red:'#a0372d',traction?green:'#428571','#aa8132'][i])
         button(1272,31+i*49,['!','△','MG','P'][i],[kph>limit?red:'#912e26',amber,'#aa6420',white][i])
       }
       rect(970,236,375,65,black,3)
-      text(doors?'OVET AUKI':reverse?'PERUUTUS':'OVET KIINNI',1124,269,32,doors?amber:green)
+      // The driver changes ends to go the other way, so this desk always drives forward.
+      text(doors?'OVET AUKI':'AJO ETEEN',1124,269,32,doors?amber:green)
       for(let i=0;i<3;i++)circle(1267+i*27,268,8,i===1?amber:grey)
       monitor(1630,430)
       rect(1662,51,366,211,'#c7d4d7')
       text('JUNAN TILA',1845,79,21,black)
-      for(let i=0;i<4;i++){
-        const x=1677+i*85
+      const names=cars.length===2?'BA':'BCDA'
+      for(let i=0;i<cars.length;i++){
+        const x=1677+(i+(4-cars.length)/2)*85
         rect(x,110,82,60,grey,8)
         rect(x+3,113,76,54,'#edf6f5',7)
-        text('BCDA'[i],x+41,140,21,black)
-        for(const sign of [-1,1])for(const dx of i===0||i===3?[40]:[21,59]){
+        text(names[i],x+41,140,21,black)
+        for(const sign of [-1,1])for(const dx of cars[i]===1?[40]:[21,59]){
           rect(x+dx-9,133+sign*26,18,14,doors&&doorSide===sign?red:'#18834a')
         }
       }

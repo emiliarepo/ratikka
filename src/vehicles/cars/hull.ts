@@ -42,7 +42,7 @@ export class Hull {
     }
   }
   // The dark road under a vehicle, which stands in for its shadow.
-  ground(z:number,w:number){this.face([[w,.05,-z],[-w,.05,-z],[-w,.05,z],[w,.05,z]],0x0b0c0e)}
+  ground(z:number,w:number,a=-z){this.face([[w,.05,a],[-w,.05,a],[-w,.05,z],[w,.05,z]],0x0b0c0e)}
   geometry(){
     const g=new T.BufferGeometry()
     for(const [name,row] of [['position',this.p],['normal',this.n],['color',this.c]] as const)

@@ -87,6 +87,24 @@ test('binary terrain, skyline and crowns match ordinary packs after a return tri
   assert.deepEqual(run(packed),run(pack))
 })
 
+test('an opening beyond the last survey is cut out of the ground that is pulled outwards',()=>{
+  // The outermost ground reaches 288 metres past the map. This hole lies out there.
+  const kit=terrainKit({bounds:[0,0,1536,1536]},{...pack,h:heights,ground},calm(),undefined,'if(worldPos.x>1700.&&worldPos.x<1720.&&worldPos.z>1000.&&worldPos.z<1030.)discard;')
+  kit.cull(1536,1015,2000)
+  let covers=0,near=0
+  for(const mesh of kit.distant.children){
+    assert.ok(mesh instanceof Mesh)
+    const p=mesh.geometry.attributes.position.array,{index}=mesh.geometry
+    for(let f=0;f<index.count;f+=3){
+      const [a,b,c]=[0,1,2].map(k=>3*index.getX(f+k))
+      const over=(x:number,z:number)=>[[a,b],[b,c],[c,a]].every(([u,v])=>(p[v]-p[u])*(z-p[u+2])-(p[v+2]-p[u+2])*(x-p[u])<=0)
+      if(over(1710.3,1015.7))covers++
+      if(over(1725.3,1015.7))near++
+    }
+  }
+  assert.deepEqual({covers,near},{covers:0,near:1})
+})
+
 test('the mobile reader rejects incomplete packs and invalid rows before drawing',async()=>{
   await assert.rejects(decodeHorizon(encode(pack).slice(0,-1)))
   await assert.rejects(decodeHorizon(encode({...pack,skyline:{'0_0':[[1,8,'office',{},'id']]}})))

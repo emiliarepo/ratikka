@@ -13,6 +13,8 @@ export const railFrontage={
   floor:4.15,
   /** The well of the Metro stairs from the middle of the arch, and where the slab under the hall ends before it. */
   stair:{left:-3.72,right:3.72,back:-7.6},
+  /** Half the width of the lobby in front of those stairs, under the walls of the arch, and the level of its roof. */
+  lobby:{half:5.7,roof:3.2},
   leafHalf:1.09,
   /** Metres from one pair of doors to the next. */
   bay:2.5,
@@ -37,7 +39,7 @@ export const frontOpenings=doorBays.map(x=>[x-railFrontage.archCenter,railFronta
 
 /** The wall behind the main doors, with the way down to the Metro under its floor. */
 export function hallBacking({pierced}:ReturnType<typeof atelier>,radius:number,base:number,top:number,z:number,colour:number){
-  const {stair,floor}=railFrontage
-  pierced(-radius,radius,base,floor,z,colour,[[(stair.left+stair.right)/2,(stair.right-stair.left)/2,base,floor]])
+  const {stair,floor,lobby}=railFrontage
+  pierced(-radius,radius,base,floor,z,colour,[[0,lobby.half,base,floor]])
   pierced(-radius,radius,floor,top,z,colour,frontOpenings)
 }

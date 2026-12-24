@@ -20,7 +20,7 @@ const tunnelitie=['Tunnelitie','Tunnelvägen'] as const
 const three={text:'Raide 3',sv:'Spår 3',width:2.3} as const,four={text:'Raide 4',sv:'Spår 4',width:2.3} as const
 /** The platforms along the tracks, and the parts of platform 2 beside the stairs and the lift. */
 const EAST=-124,WEST=145.5
-const middle=[[EAST,-46.6],[-30.5,-28.4],[-23.6,33.2],[49.3,WEST]] as const
+const middle=[[EAST,-46.6],[-30.8,-28.4],[-23.6,33.5],[49.3,WEST]] as const
 
 export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w27443519','w1310745967'],tracks:['2–3','4'],
   ownRoofs:true,edges:['south','north'],
@@ -39,6 +39,9 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     {id:'east-4',line:[at(-44.3,-19),at(-44.3,-17.3)],width:2.4,rail:true},
     {id:'west-4',line:[at(43.8,-19),at(43.8,-17.2)],width:2.4,rail:true},
     {id:'w1545216861',line:[at(-18.8,-18.7),at(-18.8,-17.3)],width:1.8,rail:true},
+    // The mapped platform leaves out the stairs. Its paving goes on over their lower half and up to the walls of the rest.
+    ...([[-38.1,-31.02],[33.78,41]] as const).map(([from,to])=>({id:'over-stairs',line:[at(from,-.2),at(to,-.2)] as const,width:3.62})),
+    ...([[-46,-38.35],[41.25,48.7]] as const).map(([from,to])=>({id:'beside-stairs',line:[at(from,-1.75),at(to,-1.75)] as const,width:.5})),
     // Platform 2 has no trains yet, but one can walk on it.
     ...beside(EAST,WEST,3.2).map(line=>({id:'platform-2',line,width:3.2})),
     ...middle.flatMap(([from,to])=>beside(from,to,from===EAST?.68:.8).map(line=>({id:'platform-2',line,width:1.64})))],

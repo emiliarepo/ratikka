@@ -56,6 +56,13 @@ test('a tile that goes takes its record along, and leaves its shader for the nex
   assert.equal(state.usedTimes,0)
 })
 
+test('a record that Three replaces is reported while its shape lives on',()=>{
+  const {objects,gone}=setup(),geometry=new BoxGeometry(),material=new MeshBasicMaterial()
+  const old=objects.createRenderObject(geometry,material,true)
+  old.dispose()
+  assert.deepEqual(gone,[old])
+})
+
 test('repeated shapes leave their shader too, and are let go of once',()=>{
   const {objects,alive,gone,shader}=setup(),material=new MeshBasicMaterial(),geometry=new BoxGeometry(),balconies=new InstancedMesh(geometry,material,2)
   const record=objects.createRenderObject(geometry,material,true,true,balconies),{dispose}=record

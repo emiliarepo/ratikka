@@ -43,7 +43,7 @@ test('people only appear and disappear inside trains and the station hall, and n
 })
 
 test('people keep clear of walls, kiosks and glass on their way through the halls, and take the stairs',()=>{
-  const flow=createFlow(open,data,[standing,leaving,ending]);let deepest=0,seen=0
+  const flow=createFlow(open,data,[standing,leaving,ending]);let deepest=9,seen=0
   for(let i=0;i<900;i++){
     flow.update({clock:28800+i/3,hour:8,eye,trains:[{key:'I-0',s:42,doors:i%40<20?1:0},{key:'I-0',s:900,doors:i%40<20?1:0}]})
     for(const p of flow.people){
@@ -56,7 +56,8 @@ test('people keep clear of walls, kiosks and glass on their way through the hall
       }else assert.ok(roomToWalk(u,v),`inside something at ${u.toFixed(2)} ${v.toFixed(2)}`)
     }
   }
-  assert.ok(seen>5000&&deepest<-.79)
+  // The stairs end on the floor of the lobby below, .25 m above the lower floor of the passage.
+  assert.ok(seen>5000&&Math.abs(deepest-.25)<.03,`lowest ${deepest}`)
 })
 
 test('travellers gather before a departure and board while the doors are open',()=>{

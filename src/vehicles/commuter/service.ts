@@ -4,12 +4,16 @@ import {saloon} from './saloon.js'
 import {createTrain,trainTypes} from './index.js'
 import type {TrainStock} from '../train-type.js'
 import type {Service,VehicleState} from '../artic/index.js'
+import type {Lamps} from './coupling.js'
 
 export function runningTrain({line,destination,detail,number}:Service & {number:number},stock:TrainStock='sm5'){
-  const {room,trim}=trainTypes[stock],{lengths,centres,seats,floorAt,deskBack}=room
+  const {room,trim}=trainTypes[stock],{lengths,centres,seats,floorAt,deskBack,doorCentres}=room
   const sections=lengths.map(length=>({length,group:new T.Group()}))
   const train=createTrain({stock,line,destination,number,detail:detail==='high'?1:0},sections.map(s=>s.group))
-  const trainDesk=detail==='high'?cabDesk(sections,deskBack):undefined
+  const trainDesk=detail==='high'?cabDesk(sections,deskBack,
+    lengths.map((length,i)=>doorCentres.filter(z=>Math.abs(z-centres[i])<length/2).length)):undefined
+  // The desk is wider than the nose, so it shows only to whoever is inside.
+  trainDesk?.visible(false)
   let rooms:ReturnType<typeof saloon>|undefined
   function inside(visible:boolean){
     if(visible)rooms??=saloon(sections,room,trim)
@@ -22,11 +26,13 @@ export function runningTrain({line,destination,detail,number}:Service & {number:
     seats:seats.map(s=>({...s,z:s.z-centres[s.section],floor:floorAt(s.z),yaw:s.facing===1?0:Math.PI})),
     driverEye:{section:0,position:new T.Vector3(0,2.48,2.555-lengths[0]/2+deskBack),yaw:0},
     passengerEye:{section:1,position:new T.Vector3(0,2.19,0),yaw:0},
-    update(state:VehicleState={}){
-      const {doors,doorSide,night,reverse}=state
+    update(state:VehicleState & {lamps?:Lamps,direction?:number}={}){
+      const {doors,doorSide,night,reverse,lamps='both',direction=1}=state
       trainDesk?.draw(state)
       rooms?.draw(state)
-      train.update({night,doors,side:doorSide,leading:!reverse})
+      train.update({night,doors,side:doorSide,leading:!reverse,
+        // The front of the route is where a train going backwards has its red lamps.
+        lamps:lamps==='front'||lamps==='rear'?(lamps==='front')===(direction>0)?'white':'red':lamps})
     },
     dispose(){
       rooms?.dispose()

@@ -392,8 +392,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           sill.assign(bay.y)
           lintel.assign(bay.z)
           rhythm.assign(bay.w)
+          entry.assign(entry.and(rhythm.lessThan(.01)))
           // A door starts within a few centimetres of the soil. Windows do not.
           If(grounded.and(ground),()=>{entry.assign(sill.lessThan(soil.add(.1)).and(sill.lessThan(.2)))})
+          // A door on another floor, or away from the middle of the wall, has its own mark.
+          If(rhythm.greaterThan(.04).and(rhythm.lessThan(.055)),()=>{
+            entry.assign(true)
+            shop.assign(false)
+            balcony.assign(false)
+          })
         })
         If(there,()=>{window()})
         function window(){
@@ -406,6 +413,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(one.sub(fade).mul(ends.mul(.26).add(step(x,halfW).mul(.13).mul(dirt))).mul(exp(below.mul(-2.1))).mul(select(tower,.5,1))))
           })
           const arched=civic.or(historic).and(ground.or(jugend.and(headRoom.lessThan(1.01)))).toVar()
+          // The top of a door leaf stays level under an arch.
+          const level=lintel.toVar()
           If(arched,()=>{
             const a=clamp(x.div(halfW),0,1).toVar()
             lintel.subAssign(one.sub(sqrt(max(0,one.sub(a.mul(a))))).mul(.175))
@@ -507,10 +516,30 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             warmth.assign(mix(warmth,stocked.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))),share))
             lit.assign(mix(lit,burns.mul(night.mul(1.5).add(1.1)),share))
           })
+          const sheen=float(1).toVar()
           If(entry,()=>{
-            const timber=one.sub(smoothstep(.30,.31,y)).toVar()
-            glass.assign(mix(glass,vec3(.129,.058,.027),timber.mul(.86)))
-            lit.mulAssign(one.sub(timber))
+            // Two leaves with a light above them. Old houses have panels of dark wood with small panes, new ones tall glass.
+            const q=abs(inset.x.sub(.5)).div(halfW).toVar(),t=inset.y.sub(sill).div(max(.1,level.sub(sill))).toVar(),aq=dd.x.div(halfW).toVar(),at=dd.y.mul(1.4).toVar()
+            const between=(d:F,lo:F,hi:F,aa:F)=>smoothstep(lo.sub(aa),lo.add(aa),d).mul(one.sub(smoothstep(hi.sub(aa),hi.add(aa),d)))
+            const within=(lo:number,hi:number,low:number,high:number)=>between(q,float(lo),float(hi),aq).mul(between(t,float(low),float(high),at))
+            const airy=shop.or(newbuild).or(funz.and(facade.greaterThan(3))).toVar()
+            const above=within(-.1,.95,.835,.975),panes=select(airy,within(.1,.86,.13,.78),within(.2,.78,.42,.76)).toVar()
+            const field=select(airy,0,within(.2,.78,.07,.35)).toVar(),core=select(airy,0,within(.27,.71,.1,.32))
+            const ink=mod(seed,5).toVar()
+            const timber=select(airy,select(ink.lessThan(2),vec3(.075,.08,.08),select(ink.lessThan(4),vec3(.20,.105,.045),vec3(.30,.31,.30))),
+              select(ink.lessThan(1),vec3(.045,.085,.065),select(ink.lessThan(3),vec3(.165,.075,.032),select(ink.lessThan(4),vec3(.13,.035,.028),vec3(.075,.10,.125))))).toVar()
+            // The grain runs up the leaf, and the raised field catches light on its rim.
+            timber.mulAssign(noise(vec2(metres.x.mul(41),metres.y.mul(2.3))).mul(.32).add(.84))
+            timber.mulAssign(one.sub(field.sub(core).mul(.42)).add(core.mul(.10)))
+            timber.mulAssign(one.sub(line(q,.012,aq).mul(.7)).mul(one.sub(line(abs(t.sub(.805)),.014,at).mul(.45))))
+            const pull=select(airy,within(.075,.125,.36,.62),within(.075,.125,.40,.47)),plate=within(.17,.86,-.1,.05).mul(select(airy,0,1))
+            timber.assign(mix(timber,vec3(.52,.40,.20),max(pull,plate.mul(.7))))
+            const clear=max(above,panes).mul(one.sub(fade)).toVar()
+            glass.assign(mix(timber,glass,clear))
+            // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
+            lit.assign(clear.mul(select(shop,lit,night.mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1))))))
+            warmth.assign(mix(warmth,vec3(1,.72,.38),select(shop,0,1)))
+            sheen.assign(clear.mul(.94).add(.06))
           })
           // On surveyed houses the sash lies in the masonry plane.
           const sash=mix(inset,uv,deep?select(detailed.and(shop.not()),0,step(1.5,abs(flag)).mul(one.sub(smoothstep(65,125,dist)))):step(1.5,abs(flag)).mul(one.sub(smoothstep(65,125,dist)))).toVar()
@@ -535,6 +564,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             vertical.assign(line(abs(sash.x.sub(.5)),.016,dd.x))
             transom.assign(line(abs(inset.y.sub(.52)),.019,dd.y))
           })
+          // A door has its own bars.
+          If(entry,()=>{vertical.assign(0);transom.assign(0)})
           const muntins=clamp(max(vertical,transom),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
           const frame=select(wood.or(classic),vec3(.62,.54,.42),select(funz.or(style.equal(8)),vec3(.54,.51,.46),vec3(.064,.062,.06)))
@@ -557,10 +588,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             shaded.mulAssign(mix(1,mix(.72,1,open),inSun))
           })
           const result=(deep?mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture):mix(mix(wall,mix(recess,frame,pane),inner),glass,aperture)).toVar()
-          const mirror=reflected.mul(fresnel).mul(fullRow.mul(.26).add(.67))
+          const mirror=reflected.mul(fresnel).mul(fullRow.mul(.26).add(.67)).mul(sheen)
           glow.assign((deep?mirror.mul(mirrored):mirror).add(warmth.mul(lit)).mul(aperture))
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
+          If(entry,()=>{
+            // The lamp above the door lights the wall around it.
+            const to=vec2(uv.x.sub(.5).mul(3),y.sub(lintel).sub(.05).mul(3.2)).toVar()
+            glow.addAssign(wall.mul(vec3(1,.70,.38)).mul(night.mul(.85).mul(exp(dot(to,to).mul(-1.5)))).mul(one.sub(aperture)))
+          })
           If(rain.greaterThan(.01),()=>{
             const damp=pow(one.sub(max(0,dot(n,v))),4).mul(.18).add(.03)
             glow.addAssign(mix(skyMid,skyTop,.3).mul(damp.mul(rain).mul(one.sub(aperture)).mul(one.sub(snow)).mul(.42)))
@@ -624,6 +660,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     If(house.x.greaterThanEqual(0),()=>{walls(colour)}).ElseIf(house.x.lessThan(-2.5),()=>{
       // Matt plaster. A ceiling sees the ground and never mirrors the sky.
       colour.mulAssign(mix(.93,1.04,noise(surface.xz.mul(.8))))
+      If(house.x.lessThan(-3.5),()=>{
+        // In a passage daylight comes in only from the ends. A lamp under the ceiling every 6 m burns at night.
+        const end=max(min(field.x,field.z.sub(field.x)),0),away=fract(field.x.div(6)).sub(.5).mul(6),down=field.y
+        const lamp=float(1).div(away.mul(away).mul(.32).add(down.mul(down).mul(.22)).add(1))
+        // The lower part has a coat of darker oil paint with a line above it.
+        const dado=step(1.75,down),tone=mod(house.y,4).toVar()
+        const oil=select(tone.lessThan(1),vec3(.60,.66,.56),select(tone.lessThan(2),vec3(.72,.60,.45),select(tone.lessThan(3),vec3(.57,.62,.68),vec3(.68,.46,.37))))
+        colour.assign(mix(colour,colour.mul(oil),dado).mul(one.sub(line(abs(down.sub(1.75)),.025,fwidth(down).add(.004)).mul(.45))))
+        colour.mulAssign(mix(.66,1,exp(end.mul(-.25))))
+        glow.assign(colour.mul(vec3(1,.74,.42)).mul(lamp.mul(night).mul(.95)))
+      })
     }).Else(()=>{roofs(colour)})
     return colour
   })()
