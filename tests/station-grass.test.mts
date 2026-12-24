@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {CELL,sow} from '../web/town/flora/blades.js'
+import {CELL,sow,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
@@ -77,6 +77,19 @@ test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn 
   const [plain,open]=[heaps(),heaps(removed)]
   assert(plain.some(h=>inBed([h.x,h.y,h.z])))
   assert(open.length>0&&open.every(h=>!inBed([h.x,h.y,h.z])))
+})
+
+test('no grass grows in the gravel of a train track, and a tram lawn and the lawn over a tunnel stay',()=>{
+  const dim=196,tile={key:'0_0',i:0,k:0,x:0,z:0,dim,factor:1,h:new Int16Array(193*193).fill(500),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const count=(vehicle:string,y:number)=>{
+    const near=trackMap({a:{vehicle,points:[[30,y,-9],[30,y,3],[30,y,15],[30,y,27]]}})
+    const {n,root}=sow(tile,2,1,near(2,1),()=>null)
+    return Array.from({length:n},(_,j)=>Math.abs(root[4*j]-30)).filter(off=>off<2).length
+  }
+  assert.equal(count('sm5',5.2),0)
+  assert(count('artic',5.2)>500)
+  assert(count('sm5',-9)>500)
 })
 
 /** Height of a platform over a place. */

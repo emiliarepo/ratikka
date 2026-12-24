@@ -24,15 +24,16 @@ STOPS = """()=>{
 }"""
 
 LOOK = """async p=>{
-  const T=await import('three'),{sow,CELL}=await import('./town/flora/blades.js'),{layBanks,railMap,CELL:SNOW}=await import('./life/winter/banks.js')
+  const T=await import('three'),{sow,trackMap,CELL}=await import('./town/flora/blades.js'),{layBanks,railMap,CELL:SNOW}=await import('./life/winter/banks.js')
   const s=player.stage,c=s.city,route=lines[p.key],at=route.pose(p.s)
   await c.prepare({x:at.x,z:at.z,tx:at.tx??0,tz:at.tz??1},()=>{},true)
   const y=c.ground.surface(at.x,at.z,at.y).y
   player.game.startOnFoot(13*3600,{x:at.x,y,z:at.z,bearing:0,pitch:0})
   player.title=false;s.hold.end();s.frame(1/60,{})
   s.scene.updateMatrixWorld(true)
+  // Leaves are no roof.
   const skip=/taivas|itämeri|aurinko|trees|grass|lumi|pilv|sade/i,solid=[]
-  s.scene.traverseVisible(o=>{if(o.isMesh&&!o.isSkinnedMesh&&!skip.test(o.name)&&!skip.test(o.parent?.name??''))solid.push(o)})
+  s.scene.traverseVisible(o=>{if(o.isMesh&&!o.isSkinnedMesh&&![o.name,o.parent?.name,o.parent?.parent?.name].some(n=>n&&skip.test(n)))solid.push(o)})
   const ray=new T.Raycaster(),up=new T.Vector3(0,1,0),tileAt=(x,z)=>c.active.get(Math.floor(x/192)+'_'+Math.floor(z/192))?.tile
   // Every track near the stop, so that a place knows how far it is from the closest rails.
   const legs=[]
@@ -50,7 +51,7 @@ LOOK = """async p=>{
     return h&&h.distance>1.6?{name:h.object.name||h.object.parent?.name||h.object.parent?.parent?.name||'?',high:+h.distance.toFixed(1),off:+offset(x,z).toFixed(1)}:null
   }
   const wrong=[],beside=[],seen=new Set(),walked=(x,z,y)=>c.ground.surface(x,z,y),cellsDone=new Map(),banks=new Map()
-  const routes=c.paths?.routes??s.routes,rails=railMap(routes)
+  const routes=c.paths?.routes??s.routes,rails=railMap(routes),tracks=trackMap(routes)
   let tufts=0,cut=0,spent=0,before=0,snow=0
   for(let d=-100;d<=100;d+=5){
     if(p.s+d<0||p.s+d>(route.length??Infinity))continue
@@ -61,7 +62,7 @@ LOOK = """async p=>{
       seen.add(id)
       const home=tileAt((i+.5)*CELL,(k+.5)*CELL)
       if(home){
-        const removed=c.terrain.removed(home),t0=performance.now(),raw=sow(home,i,k,[],walked),t=performance.now(),now=sow(home,i,k,[],walked,removed)
+        const removed=c.terrain.removed(home),t0=performance.now(),raw=sow(home,i,k,tracks(i,k),walked),t=performance.now(),now=sow(home,i,k,tracks(i,k),walked,removed)
         spent=Math.max(spent,performance.now()-t);before=Math.max(before,t-t0);cut+=raw.n-now.n;tufts+=now.n
         const roofs=new Map()
         for(let j=0;j<now.n;j+=5){

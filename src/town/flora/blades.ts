@@ -12,11 +12,13 @@ export const CELL=12
 const TUFT=6,REACH=46,DENSITY=120
 // Paving is looked up at points this far apart. Grass keeps at least as far away from it.
 const PAVED=.5
+/** Metres of bare gravel on each side of the middle of a train track. */
+const GRAVEL=2
 /** The floor that people walk on at a place, on the level nearest to a height. */
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
-interface Track {points:readonly (readonly number[])[]}
+interface Track {points:readonly (readonly number[])[];vehicle?:string}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
 
@@ -76,7 +78,20 @@ function bladePosition({grains,rcTint,t,wind,autumn,rain}:Shared,pixel:F){
   })()
 }
 
-/** Places the tufts of one cell. Tracks nearby come as pairs of points. */
+/** Track centres near a cell. Mown turf stays below the railheads. */
+export function trackMap(routes:Record<string,unknown>){
+  const map=new Map<string,number[]>()
+  for(const {points,vehicle} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
+    const [x,y,z]=points[i],[u,v,w]=points[i+1],bed=vehicle==='sm5'?(y+v)/2:NaN
+    const key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
+    const row=map.get(key)
+    if(row)row.push(x,z,u,w,bed)
+    else map.set(key,[x,z,u,w,bed])
+  }
+  return (i:number,k:number)=>[-1,0,1].flatMap(a=>[-1,0,1].flatMap(b=>map.get((i+a)+'_'+(k+b))??[]))
+}
+
+/** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
 export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
   const side=CELL/PAVED+3,known=new Uint8Array(side*side)
@@ -117,11 +132,13 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     if(!growth[localSurface(tile,px+.3,pz).id]||!growth[localSurface(tile,px-.3,pz).id]||
        !growth[localSurface(tile,px,pz+.3).id]||!growth[localSurface(tile,px,pz-.3).id])continue
     let tall=type[0],rail=false
-    for(let s=0;s<near.length;s+=4){
+    for(let s=0;s<near.length;s+=5){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
       const along=((px-ax)*dx+(pz-az)*dz)/l2
       if(along<-.1||along>1.1)continue
       const off=Math.abs((px-ax)*dz-(pz-az)*dx)/Math.sqrt(l2)
+      // Trains run on gravel. A lawn may lie above their tunnel or below their bridge.
+      if(off<GRAVEL&&Math.abs(at.y-near[s+4])<1){rail=true;break}
       if(off<1.7)tall=Math.min(tall,.075)
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
@@ -160,20 +177,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
   material.normalNode=normalViewGeometry
   material.colorNode=colour
   steady(material)
-  let rails:Map<string,number[]>|undefined
-
-  // Track centres in coarse buckets. Mown turf stays below the railheads.
-  function tracks(){
-    const map=new Map<string,number[]>()
-    for(const {points} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
-      const [x,,z]=points[i],[u,,w]=points[i+1]
-      const key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
-      const row=map.get(key)
-      if(row)row.push(x,z,u,w)
-      else map.set(key,[x,z,u,w])
-    }
-    return map
-  }
+  let rails:ReturnType<typeof trackMap>|undefined
 
   function fill(i:number,k:number,tile:Tile):Cell{
     const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
@@ -181,10 +185,8 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[localSurface(tile,x+a,z+b).id]){green=true;break}
     if(!green)return cell
-    rails??=tracks()
-    const near:number[]=[]
-    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
-    const {n,root,kind,low,high}=sow(tile,i,k,near,walked,removed(tile))
+    rails??=trackMap(routes)
+    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile))
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
