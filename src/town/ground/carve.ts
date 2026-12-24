@@ -73,7 +73,7 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
     return Math.hypot(x,y,z)/2
   }
 
-  function cut({planes,box:[x0,z0,x1,z1]}:Solid){
+  function* cut({planes,box:[x0,z0,x1,z1]}:Solid):Work{
     const known=new Map<string,number>()
     const reach=(v:number,p:number)=>{
       const [a,b,c,d]:Line=planes[p],s=a*at(v,0)+b*at(v,1)+c*at(v,2)+d
@@ -84,7 +84,9 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
     const near=new Set<number>()
     for(let i=cell(x0);i<=cell(x1);i++)for(let k=cell(z0);k<=cell(z1);k++)for(const f of bins.get(keyOf(i,k))??[])if(!gone.has(f))near.add(f)
     const done:{parts:Shape[];onPlane:Map<number,number[]>}[]=[]
+    let looked=0
     for(const f of near){
+      if(++looked%64===0)yield
       const [a,b,c]=[corner(f,0),corner(f,1),corner(f,2)]
       if(planes.some((_,p)=>reach(a,p)<=0&&reach(b,p)<=0&&reach(c,p)<=0))continue
       const edge=(u:number,v:number):Side=>u<v?{from:u,to:v}:{from:v,to:u}
@@ -145,12 +147,14 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
       })
       return list
     }
+    yield
     const shapes=done.flatMap(({parts,onPlane})=>parts.map(part=>{
       const corners=complete(part,onPlane)
       return {corners,plain:corners.length===part.corners.length}
     }))
     // The triangle on the other side of an edge may lie outside the hole. It takes the new corners too.
     const beside=new Set<number>()
+    yield
     for(const [key,list] of onEdge){
       const [u,v]=key.split(' ').map(Number),[m]=list.keys()
       for(const f of bins.get(keyOf(cell(at(m,0)),cell(at(m,2))))??[]){
@@ -168,7 +172,7 @@ export function* carve(sheet:Sheet,solids:readonly Solid[]):Work<Sheet>{
   }
   for(const solid of solids){
     yield
-    cut(solid)
+    yield* cut(solid)
   }
   if(!gone.size)return sheet
 

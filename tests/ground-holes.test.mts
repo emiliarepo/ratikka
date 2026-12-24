@@ -136,7 +136,7 @@ test('all distant ground of the city opens where its stations say',{skip:root?fa
   assert.deepEqual(wrong,[])
   t.diagnostic(`longest step ${Math.max(...longest).toFixed(1)} ms`)
   // A frame has two milliseconds for this. GitHub's machines are slower than a player's.
-  assert.ok(Math.max(...longest)<6,'a step that would hold up a frame')
+  assert.ok(Math.max(...longest)<4,'a step that would hold up a frame')
   // The stations inside `rest` are few. One shader for each patch again would make rides stutter.
   assert.ok(shaders.size*5<cut.length,`${shaders.size} shaders for ${cut.length} patches`)
 })
