@@ -18,8 +18,8 @@ export const hertsiOutward=(name:HertsiEntrance)=>{
 
 const {hall,platform}=HERTSI_LEVELS
 export const hertsiDepartureScreens:readonly DepartureScreen[]=[
-  {at:hertsiWorld([-7.95,hall+2.173,4.52]),bearing:bearing-.42,width:1.32,roof:HERTSI_HALLS.AB.ceiling},
-  {at:hertsiWorld([1.21,hall+2.173,-4.06]),bearing:bearing-.42,width:1.32,roof:HERTSI_HALLS.AB.ceiling},
+  {at:hertsiWorld([-7.95,hall+2.173,4.52]),bearing:bearing-.42,width:1.32},
+  {at:hertsiWorld([1.21,hall+2.173,-4.06]),bearing:bearing-.42,width:1.32},
 ]
 const A_B=[[-6.35,5.6],[-6.35,-5.6]] as const
 const X_C=-111.79

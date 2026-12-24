@@ -62,4 +62,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
 | Every test file runs in CI | CI names no test files, and lists the skipped tests in its summary |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
+| Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
 | What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, fails on a new check written by hand. Its list may only shrink |

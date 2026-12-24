@@ -126,9 +126,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed,people)
   let mix:ReturnType<typeof audioMix>|undefined
+  const interiors=[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
+    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]]
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
-  ])
+  ],[stations.group,...interiors.filter(root=>root!==undefined)])
   if(openings.size)stage.display.localClippingEnabled=true
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group,people.group)
   // Trains cast their shadows from where they are in every frame.
@@ -138,8 +140,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
-    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]],data.stations)
+  const approach=createApproach(stage.display,stage.scene,layer,interiors,data.stations)
   const floors=settings.quality>0?platformReflections(stage.display,camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,people.group]
