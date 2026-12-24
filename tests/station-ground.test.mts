@@ -6,6 +6,7 @@ import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeo
 import {hydrate} from '../web/town/ground/spatial.js'
 import {footprint} from '../web/stations/parts/access/footprint.js'
 import {walked} from '../web/stations/rail/coast-clearance.js'
+import {end,entrances} from '../web/stations/rail/airport-plan.js'
 import {stationPlans} from '../web/stations/rail/coast-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
@@ -222,6 +223,11 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     const top=islands.flatMap(i=>i.points).reduce((a,b)=>Math.hypot(b[0]-head[0],b[2]-head[1])<Math.hypot(a[0]-head[0],a[2]-head[1])?b:a)[1]
     return {name:name+', escalator',foot,head,low:foot[2]??top,high:head[2]??top}
   })):[]
+  // The long escalators at the airport and at Aviapolis come up through the floor of a hall in the street.
+  for(const {name,flights} of entrances){
+    const p=flights.at(-1)!,open=6,[x,high,z]=end(p),[u,low,v]=xyz(p,0,p.rise*(1-open/p.length),p.length-open)
+    slopes.push({name:name+', escalators',foot:[u,v],head:[x,z],low,high})
+  }
   // Trains of other lines stop at some of these stations.
   for(const [x,z] of [...floors.flatMap(f=>f.outline),...slopes.flatMap(({foot,head})=>[foot,head])])tiles.add(Math.floor(x/192)+'_'+Math.floor(z/192))
   const buried=new Map<string,number>()
