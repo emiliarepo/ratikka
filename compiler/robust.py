@@ -2,7 +2,7 @@
 
 The shape library can fail on valid shapes whose edges almost coincide. Such an operation runs again on
 cleaned shapes and a millimetre grid. If that fails too, a step that can do without the tile leaves it as
-it was. The bake writes all of these to audit.json, and qa/bake_faults.py refuses a city that lost
+it was. The bake writes all of these to audit.json, and qa/bake_holes.py refuses a city that lost
 something beside a served line.
 """
 import functools

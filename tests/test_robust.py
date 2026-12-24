@@ -5,7 +5,7 @@ import shapely as sh
 
 from compiler import robust
 from compiler.spread import spread
-from qa.bake_faults import refused
+from qa.bake_holes import refused
 
 
 @pytest.fixture(autouse=True)
