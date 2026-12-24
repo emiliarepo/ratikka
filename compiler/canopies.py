@@ -19,6 +19,9 @@ STOREY = 3.08
 STEP = 6.5            # Metres between posts along an edge
 PATHS = ('footway', 'cycleway', 'path', 'steps', 'pedestrian', 'track', 'corridor')
 RAILS = ('rail', 'subway', 'light_rail', 'narrow_gauge')
+HELD = .25            # Share of its rim along a house that carries a roof without posts
+BOARD = 1.4           # Metres that people need between a tram or a train and a post
+KERB = .8             # Metres between a lane and a post at a stop
 
 
 def metres(value):
@@ -77,23 +80,67 @@ def places(p, inset):
         yield from kept
 
 
+def held(city, f, g):
+    """Whether houses beside a roof carry it."""
+    walls = [h.g for h in city.buildings.near(g, .7) if h.id != f.id and not is_open(h)]
+    return bool(walls) and g.boundary.intersection(sh.union_all(walls).buffer(.7)).length > HELD*g.length
+
+
+def spare_places(city, g, size):
+    """Places for the posts of a roof that would hang in the air, where the first choice leaves none.
+
+    The outline of a square, a yard or a platform is no path. Lanes, tracks and the strip where
+    people board stay free, and so does the middle of a path that runs below."""
+    from .layout import width
+    near, room = city.ways.near(g, 12), []
+    kerb = KERB if any(w.get('highway') == 'platform' and w.g.dwithin(g, 1) for w in near) else .3
+    for w in near:
+        kind = w.get('highway')
+        if w.get('tunnel') not in (None, 'no', 'building_passage', 'covered') or w.get('bridge') not in (None, 'no'):
+            continue
+        if w.get('railway') in (*RAILS, 'tram'):
+            room.append((w.g, 1.7+BOARD+size/2))
+        elif kind == 'platform' or kind and w.g.is_ring and w.get('area') == 'yes':
+            continue
+        elif kind in PATHS:
+            room.append((w.g, width(w, kind)/2+size/2))
+        elif kind:
+            room.append((w.g, width(w, kind)/2+kerb+size/2))
+    room += [(t.g, 1.3+BOARD+size/2) for t in city.tracks.near(g, 6)]
+    gap, kept = min(STEP, max(1.5, g.area**.5*.6)), []
+    for p in sh.get_parts(g):
+        edge = [q for part in sh.get_parts(p.buffer(-size/2-.1)) if not part.is_empty
+                for q in sh.get_coordinates(sh.segmentize(part.exterior, .5))]
+        for at in [*places(p, size/2+.1), *edge]:
+            if (all(np.hypot(*(at-k)) >= gap for k in kept)
+                    and not any(line.dwithin(sh.Point(at), clear) for line, clear in room)):
+                kept.append(at)
+                yield at
+
+
 def posts(city, f, g, ways, low, size):
     """Posts from the ground to `low`, clear of every way and of the houses beside."""
     from .layout import width
     room = [(w.g, (.5 if w.get('railway') else width(w, w.get('highway'))/2)+.3+size/2) for w in ways]
-    for p in sh.get_parts(g):
-        for x, z in places(p, size/2+.1):
-            at = sh.Point(x, z)
-            if any(line.dwithin(at, clear) for line, clear in room):
-                continue
-            if any(h.id != f.id and not is_open(h) for h in city.buildings.near(at, .3)):
-                continue
-            r = size/2
-            foot = float(city.land.height(np.array([[x, z]]))[0])-.15
-            if low-foot > 1.5:
-                post = solid(sh.orient_polygons(sh.box(x-r, z-r, x+r, z+r)), foot, low)
-                # Its top would lie in the same plane as the underside of the roof.
-                yield post[post[:, :, 1].min(axis=1) < low]
+    first = [at for p in sh.get_parts(g) for at in places(p, size/2+.1)
+             if not any(line.dwithin(sh.Point(at), clear) for line, clear in room)]
+    stand = [*raised(city, f, first, low, size)]
+    if not stand and not held(city, f, g):
+        stand = [*raised(city, f, spare_places(city, g, size), low, size)]
+    return stand
+
+
+def raised(city, f, spots, low, size):
+    """The posts at those places that no house fills."""
+    for x, z in spots:
+        if any(h.id != f.id and not is_open(h) for h in city.buildings.near(sh.Point(x, z), .3)):
+            continue
+        r = size/2
+        foot = float(city.land.height(np.array([[x, z]]))[0])-.15
+        if low-foot > 1.5:
+            post = solid(sh.orient_polygons(sh.box(x-r, z-r, x+r, z+r)), foot, low)
+            # Its top would lie in the same plane as the underside of the roof.
+            yield post[post[:, :, 1].min(axis=1) < low]
 
 
 def model(city, f, g, base):
