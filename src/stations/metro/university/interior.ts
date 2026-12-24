@@ -467,7 +467,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     const centre=add([66.22,-247.27],ahead,offset*22.75)
     const edge=(u:number,y:number,d:number)=>point(add(add(centre,ahead,u),inward,-d),hall+y)
     art.quad(edge(-.695,1.02,.051),edge(.695,1.02,.051),edge(.695,2.954,.051),edge(-.695,2.954,.051),ink)
-    ads.frame(edge(-.628,1.08,.056),edge(.628,1.08,.056),1.83)
+    ads.frame(edge(.628,1.08,.056),edge(-.628,1.08,.056),1.83)
   }
   sign.face([70.69,-267.671],[0,-1],8.31,2.06,.318,'platform')
   sign.hanging([70.55,-262.1],[0,-1],6.13,2.24,'platform',['B','Vilhonkatu','Vilhelmsgatan','↑'],3.17)
