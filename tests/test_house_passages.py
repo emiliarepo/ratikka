@@ -153,3 +153,13 @@ def test_a_roof_that_loses_all_its_walls_stands_on_posts():
 def test_a_house_that_keeps_its_walls_gets_no_posts():
     _, (area,) = cut(house(), PLAN, [(WAY, 1.3, False)], level)
     assert area.equals(sh.box(-1.3, -5.6, 1.3, 5.6))
+
+
+def test_posts_stay_in_the_outline_that_stops_people_and_slivers_do_not():
+    plan = sh.box(-1.2, -10, 1.2, 10)
+    _, areas = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)
+    tile = dict(walls=[['bw1', [sh.get_coordinates(plan)[:-1].tolist()]]])
+    assert house_passages.outline(tile, {'bw1': areas})
+    shapes = [sh.Polygon(rings[0]) for _, rings in tile['walls']]
+    assert len(shapes) >= 8 and all(.005 < p.area < .02 for p in shapes)
+    assert not house_passages.standing(sh.box(0, 0, 2, .03))
