@@ -6,8 +6,8 @@ rules use only local windows, so a full bake and a pass over finished tiles
 give the same vertices on both sides of a tile edge.
 """
 import numpy as np
-from scipy.ndimage import (binary_dilation, distance_transform_edt, gaussian_filter, grey_closing, maximum_filter,
-                           minimum_filter)
+from scipy.ndimage import (distance_transform_edt, gaussian_filter, grey_closing, maximum_filter, minimum_filter,
+                           uniform_filter)
 from scipy.spatial import cKDTree
 import shapely as sh
 
@@ -157,11 +157,13 @@ def banks(h, wet, signed, soft):
     return out
 
 
-def batters(h, free, solid=None, rising=None):
+def batters(h, free, solid=None, rising=None, paved=None):
     """Relax one-cell cliffs in soft ground into even slopes between fixed edges.
 
     Ground under a building does not pull on the soil outside it. Beside a
-    building the soil may only rise, so no wall loses its footing."""
+    building the soil may only rise, so no wall loses its footing. Paving is
+    drawn up to the next vertex. That one may only come nearer to its height, so
+    no edge tilts and no cliff stays right beside it."""
     solid = np.zeros(h.shape, bool) if solid is None else solid
     step = np.zeros(h.shape, bool)
     for axis in (0, 1):
@@ -184,11 +186,19 @@ def batters(h, free, solid=None, rising=None):
     total = sum(weight)
     held = total == 0
     total[held] = 1
-    floor = np.where(rising[z, x], h[z, x], -np.inf) if rising is not None else -np.inf
+    floor = np.where(rising[z, x], h[z, x], -np.inf) if rising is not None else np.full(len(z), -np.inf)
+    top = np.full(len(z), np.inf)
+    if paved is not None:
+        share = uniform_filter(paved.astype('float64'), 3)[z, x]
+        edge = share > .05
+        level = uniform_filter(np.where(paved, h, 0.), 3)[z, x][edge]/share[edge]
+        here = h[z, x][edge]
+        floor[edge] = np.maximum(floor[edge], np.minimum(here, level))
+        top[edge] = np.maximum(here, level)
     out = h.astype('float64')
     for _ in range(STEPS):
         y = sum(out[n]*w for n, w in zip(around, weight))/total
-        out[z, x] = np.maximum(np.where(held, out[z, x], y), floor)
+        out[z, x] = np.clip(np.where(held, out[z, x], y), floor, top)
     return out
 
 
@@ -376,9 +386,7 @@ class Relief:
         held = kept if doors else fixed
         h = np.where(held | wet, h, footings(h, solid))
         out = banks(h, wet, signed, soft)
-        # Paving is drawn up to the next vertex, so that one stays level with it.
-        out = batters(out, soil & ~wet & ~fixed & ~binary_dilation(paved, np.ones((3, 3))) & (signed > 2),
-                      solid, beside)
+        out = batters(out, soil & ~wet & ~fixed & (signed > 2), solid, beside, paved)
         changed = np.abs(out-source) > 1e-6
         if not changed.any():
             return source

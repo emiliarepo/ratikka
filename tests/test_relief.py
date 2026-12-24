@@ -131,6 +131,19 @@ def test_paving_above_a_cliff_keeps_its_edge():
     assert steepest(out[5:-5]) < 1.2 < steepest(h)
 
 
+def test_a_cliff_right_beside_paving_rises_towards_it():
+    h = np.full((200, 200), 4.)
+    h[:, 98:] = 1
+    ground = np.full(h.shape, GRASS, 'u1')
+    ground[:, :98] = ROAD
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(h, np.zeros(h.shape, bool), ground, 0, 0)
+    assert np.array_equal(out[:, :98], h[:, :98])
+    assert steepest(out[5:-5]) < 1.2 < steepest(h)
+    # And paving at the foot of a cliff gets no taller edge either.
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(5-h, np.zeros(h.shape, bool), ground, 0, 0)
+    assert steepest(out[5:-5]) < 1.2
+
+
 def test_overlapping_windows_give_the_same_vertices():
     rng = np.random.default_rng(4)
     water = sh.Polygon([(0, 100), (520, 260), (520, 300), (0, 160)])
