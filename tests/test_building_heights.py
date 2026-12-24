@@ -31,6 +31,10 @@ def house(i, x=200, **props):
     return Feature(str(i), box(x, 0, x+20, 10), p)
 
 
+def measured_roof(height):
+    return SimpleNamespace(height=lambda outline: height)
+
+
 def measured(heights, x=800, **props):
     return [house(i, x+i*21, height_m=h, mesh_count=12, **props)
             for i, h in enumerate(heights)]
@@ -355,10 +359,32 @@ def test_a_roof_that_makes_up_most_of_the_height_counts_by_half(tmp_path):
 
 
 def test_surveyed_and_client_fitted_buildings_keep_their_height():
-    surveyed, mall = house('b1', height_m=9., mesh_count=12, floors=3), unmeasured('bw8034765', floors=8)
-    record([surveyed, mall], registered((9, 1800)), dict(b1=50., bw8034765=50.))
+    surveyed, entrance = house('b1', height_m=9., mesh_count=12, floors=3), unmeasured('bw320317131', floors=8)
+    record([surveyed, entrance], registered((9, 1800)), dict(b1=50., bw320317131=50.), measured_roof(20.))
     assert surveyed.get('floors') == 3 and building_height(surveyed) == 9
-    assert mall.get('floors') == 8 and mall.get('height_m') is None
+    assert entrance.get('floors') == 8 and entrance.get('height_m') is None
+
+
+def test_a_measured_roof_comes_before_the_map_and_the_storeys():
+    # Iso Omena has eight mapped levels, half of them parking.
+    mall = unmeasured('bw8034765', floors=8)
+    counts = record([mall], registered((4, None)), dict(bw8034765=26.), measured_roof(18.4))
+    assert building_height(mall) == 18.4 and counts['measuredRoof'] == 1
+
+
+@pytest.mark.parametrize('props', [dict(min_height='5'), {'building:min_level': '2'}, dict(building='roof')])
+def test_a_house_above_the_ground_does_not_take_the_measured_roof(props):
+    raised = unmeasured('bw1', **props)
+    record([raised], registered((1, None)), {}, measured_roof(18.4))
+    assert raised.get('height_m') is None
+
+
+def test_no_model_and_a_silly_height_leave_the_other_sources():
+    # At 2.6 m the model still has the foundations of the house.
+    for roofs in (measured_roof(None), measured_roof(.4), measured_roof(2.6)):
+        f = unmeasured('bw1', floors=2)
+        record([f], registered((2, None)), dict(bw1=7.), roofs)
+        assert building_height(f) == 7.
 
 
 def test_a_chimney_has_no_windows_and_a_tower_block_has():

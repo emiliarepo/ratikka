@@ -11,12 +11,13 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 
 An extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
 
-1. `height` on the map, unless it leaves less than 2 m for each storey.
-2. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one. A car park keeps its storeys, because the register counts no floor area for its decks. The extract must keep `amenity=parking` for this, since most are only `building=yes`.
-3. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
-4. A guess by floor area.
+1. The mean height of the roof in the [City of Espoo's 3D model](sources.md#roof-heights-in-espoo), for an outline of which the model covers three fifths ([`roofs.py`](../compiler/roofs.py)). It counts from the lowest wall. A roof below 1.4 m a storey is left out, because the model then shows an unfinished house. A house above the ground on posts takes the next sources.
+2. `height` on the map, unless it leaves less than 2 m for each storey.
+3. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one. A car park keeps its storeys, because the register counts no floor area for its decks. The extract must keep `amenity=parking` for this, since most are only `building=yes`.
+4. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
+5. A guess by floor area.
 
-Tested on 9,178 surveyed houses that the register knows, against the average height of the roof. The guess is 6.8 m off in the middle case, and the storeys of the register 1.4 m. For the 382 houses where the floor area fills far fewer storeys, the middle error falls from 4.6 to 2.6 m with the limit. Houses that the client names by ID keep their old height, because station doors were cut to their walls.
+Tested on 9,178 surveyed houses that the register knows, against the average height of the roof. The guess is 6.8 m off in the middle case, and the storeys of the register 1.4 m. For the 382 houses where the floor area fills far fewer storeys, the middle error falls from 4.6 to 2.6 m with the limit. Houses that the client names by ID keep their old height, because station doors were cut to their walls. To let one follow the sources, add its ID to `RESIZED` in [`leikkaus.py`](../compiler/leikkaus.py) and give the station `planSha256`, the hash of its shell without heights, as for Iso Omena.
 
 [Building colours](surveys.md#building-colours) from the textured city model are estimates from sunlit photos. Do not infer a wall material from colour alone.
 
@@ -32,7 +33,7 @@ Cuts that fall between centimetres go into the optional `cuts` field, which only
 
 ## Walls that meet the ground
 
-Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps passages, stations and houses over water open. A path that meets a wall keeps 2.5 m of it open and the rest reaches the ground. Only edges at most as steep as a ramp count, so the diagonal of a wall never gets a second wall below it.
+Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps stations, houses over railway tracks and houses over water open. A path through or beside a house keeps its own width of the wall open, a street its lanes and kerbs, and the rest of the house reaches the ground. A wall with a path up to 4 m behind it, below the house, is an arcade and stays open. Only edges at most as steep as a ramp count, so the diagonal of a wall never gets a second wall below it.
 
 A wall qualifies when the floor is one closed loop, matches surveyed walls edge for edge and follows the register boundary within 35 cm. [`slab_rim.py`](../compiler/slab_rim.py) covers some irregular floors, and exterior paths that end at a recess have their own rule. The pass leaves these for a person to look at:
 

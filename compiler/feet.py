@@ -1,8 +1,9 @@
 """Walls that end above the ground get a base down to it.
 
 `perustus` closes small gaps early, for houses it knows everything about. This rule runs on the
-finished ground and asks one question: does the lower edge of a wall hang in the air? A place where
-people walk or trains run below a house stays open.
+finished ground and asks one question: does the lower edge of a wall hang in the air? A wall stays
+open where a path or street goes through it, and where people walk behind it, as in an arcade. A house
+over a railway stays open all round.
 """
 import numpy as np
 import shapely as sh
@@ -18,6 +19,8 @@ WET = 35      # Ground this low is water
 BURIED = 8    # The new face ends this far below the ground
 INSIDE = 3.   # Metres of a path within a house that make it a passage
 ROOM = 1.25   # Metres that stay open on each side of a path that meets a wall
+ARCADE = 4.   # A path this close behind a wall and along it makes the wall the front of an arcade
+ALONG = .8    # Cosine of the angle between a wall and a path along it
 PIECE = 2.    # A shorter piece of wall beside a path stays open too
 
 
@@ -64,11 +67,25 @@ def faces(edges, ends, bottom):
     return corners[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 3)
 
 
-def beside(edges, ends, paths):
-    """The parts of walls that stand clear of the paths that meet them."""
+def straights(shapes):
+    """The straight pieces of lines."""
+    rows = [sh.get_coordinates(g) for g in sh.get_parts(shapes) if g.geom_type in ('LineString', 'LinearRing')]
+    return sh.linestrings(np.concatenate([np.stack((p[:-1], p[1:]), 1) for p in rows])) if rows else np.array([])
+
+
+def beside(edges, ends, paths, inner=()):
+    """The parts of walls that stand clear of the paths that meet them and of the arcades behind them.
+
+    `paths` is the room of the paths and `inner` the straight pieces of paths below the house."""
     pieces, heights = [], []
+    inner = np.asarray(inner, object)
+    along = np.array([sh.get_coordinates(p)[1]-sh.get_coordinates(p)[0] for p in inner]).reshape(-1, 2)
+    along = along/np.maximum(np.linalg.norm(along, axis=1), 1e-9)[:, None]
     for wall, y, line in zip(edges, ends, sh.linestrings(edges*.01)):
-        for part in sh.get_parts(line.difference(paths)):
+        way = (wall[1]-wall[0])/np.linalg.norm(wall[1]-wall[0])
+        behind = inner[(np.abs(along @ way) > ALONG) & sh.dwithin(inner, line, ARCADE)] if len(inner) else ()
+        open_ = sh.union_all([paths, *sh.buffer(behind, ARCADE, cap_style='flat')]) if len(behind) else paths
+        for part in sh.get_parts(line.difference(open_)):
             if part.length >= PIECE:
                 ab = sh.get_coordinates(part)[[0, -1]]
                 t = sh.line_locate_point(line, sh.points(ab), normalized=True)
@@ -85,12 +102,13 @@ def lowest(h, origin, edges):
     return low
 
 
-def build(tri, h, origin, footprint, ways=(), floor=0):
+def build(tri, h, origin, footprint, ways=(), floor=0, rooms=None):
     """New faces for one house, or None.
 
     `h` is the ground in centimetres, `origin` the place of its first point, `footprint` the house and `ways`
-    the paths and tracks near it, all in the metres of `tri`. `floor` is the recorded height of the ground floor
-    in centimetres: part of a house can go deeper."""
+    the paths near it as lines and the tracks as areas, all in the metres of `tri`. `rooms` holds the metres that
+    stay open on each side of each of the ways. `floor` is the recorded height of the ground floor in centimetres:
+    part of a house can go deeper."""
     edges, ends = hanging(tri)
     if not len(edges):
         return None
@@ -105,14 +123,21 @@ def build(tri, h, origin, footprint, ways=(), floor=0):
     take &= np.abs(ends[:, 0]-ends[:, 1]) <= np.linalg.norm(edges[:, 0]-edges[:, 1], axis=1)
     if not take.any():
         return None
-    ways = [w for w in ways if w.dwithin(footprint, 1)]
-    if ways:
-        through = any(w.intersection(footprint).length > INSIDE for w in ways)
-        take &= ~(through & (gap > WALK))
-        paths = sh.union_all(ways)
-        met = take & (gap > STEP) & sh.dwithin(sh.linestrings(edges*.01), paths, .3)
+    rooms = [ROOM]*len(ways) if rooms is None else rooms
+    near = [(w, room) for w, room in zip(ways, rooms) if w.dwithin(footprint, 1)]
+    if near:
+        ways, rooms = zip(*near)
+        tracks = [w for w in ways if w.geom_type != 'LineString']
+        take &= ~(any(w.intersection(footprint).length > INSIDE for w in tracks) & (gap > WALK))
+        below = [w.intersection(footprint) for w in ways if w.geom_type == 'LineString']
+        inner = straights([w for w in below if w.length > INSIDE])
+        lines, paths = sh.linestrings(edges*.01), sh.union_all(ways)
+        met = sh.dwithin(lines, paths, .3)
+        if len(inner):
+            met |= (gap > WALK) & sh.dwithin(lines, sh.union_all(inner), ARCADE)
+        met &= take & (gap > STEP)
         # One path to a door leaves an opening of its own width, not a whole wall in the air.
-        parts, heights = beside(edges[met], ends[met], paths.buffer(ROOM))
+        parts, heights = beside(edges[met], ends[met], sh.union_all(sh.buffer(ways, rooms)), inner)
         ground = lowest(h, origin, parts) if len(parts) else np.empty(0)
         dry = (heights.min(axis=1) > ground+GAP) & (ground > WET)
         edges, ends = np.concatenate((edges, parts)), np.concatenate((ends, heights))
