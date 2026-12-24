@@ -2,6 +2,9 @@ import copy
 import gzip
 import hashlib
 import json
+import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -106,6 +109,60 @@ def test_finish_changes_only_its_own_files(tmp_path, flat):
     assert unpack_heights(json.loads(gzip.decompress(data))['hPlanes'])[96, 96] == 530
     release = json.loads((tmp_path/'new/release.json').read_text())
     assert release['files'] == files | {'tiles/0_0.rc': hashlib.sha256(data).hexdigest()}
+
+
+def test_a_trial_finishes_only_the_tiles_around_a_change(tmp_path, flat, monkeypatch):
+    stage = tmp_path/'stage'
+    (stage/'city/tiles').mkdir(parents=True)
+    (stage/'before/tiles').mkdir(parents=True)
+    files = {}
+    # Every tile stood at 5 m until the last steps raised it to 6 m.
+    for i in range(12):
+        name = f'tiles/{i}_0.rc'
+        (stage/'before'/name).write_bytes(area_bake.packed(packed(raw(flat, i=i))))
+        data = area_bake.packed(packed(raw(flat+100, i=i)))
+        (stage/'city'/name).write_bytes(data)
+        files[name] = hashlib.sha256(data).hexdigest()
+    (stage/'before/doors.json').write_text('[]')
+    (stage/'release.json').write_text(json.dumps(dict(files=files)))
+    seen = {}
+
+    def height(name, folder=tmp_path/'new/city'):
+        return int(unpack_heights(json.loads(gzip.decompress((folder/name).read_bytes()))['hPlanes'])[96, 96])
+
+    def last_steps(output, cells, doors):
+        release = json.loads((output/'release.json').read_text())
+        for i in range(12):
+            seen[i] = height(f'tiles/{i}_0.rc')
+        for key in cells:
+            tile = json.loads(gzip.decompress((output/f'city/tiles/{key}.rc').read_bytes()))
+            h = unpack_heights(tile['hPlanes']).astype(int)+200
+            data = area_bake.packed(tile | dict(hPlanes=planes(encode(h.astype('<i2')))))
+            (output/f'city/tiles/{key}.rc').unlink()
+            (output/f'city/tiles/{key}.rc').write_bytes(data)
+            release['files'][f'tiles/{key}.rc'] = hashlib.sha256(data).hexdigest()
+        (output/'release.json').write_text(json.dumps(release))
+    monkeypatch.setattr('scripts.stage_region.last_steps', last_steps)
+    before = {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+    old, new = (dict(tiles={(1, 0): raw(h, i=1)}, decks={}) for h in (flat, flat+30))
+    area_bake.finish(stage, tmp_path/'new', [((1, 0, 2, 1), old, new)])
+    # The steps saw the unfinished tiles near the change and the finished ones far away.
+    assert seen == {0: 500, 1: 530, 2: 500, 3: 500, 4: 500, 5: 500} | dict.fromkeys(range(6, 12), 600)
+    assert [height(f'tiles/{i}_0.rc') for i in range(12)] == [700, 730, 700]+[600]*9
+    release = json.loads((tmp_path/'new/release.json').read_text())['files']
+    assert all(hashlib.sha256((tmp_path/'new/city'/n).read_bytes()).hexdigest() == d for n, d in release.items())
+    assert before == {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+
+
+def test_a_trial_loads_every_rule_before_it_starts():
+    # A fresh process, because the other tests have loaded them already.
+    script = """import sys
+from scripts import area_bake
+area_bake.Trial = lambda *args: sys.exit('early' if 'scripts.stage_region' in sys.modules else 'late')
+area_bake.finish(None, None, [])"""
+    run = subprocess.run([sys.executable, '-c', script], cwd=area_bake.ROOT, capture_output=True, text=True,
+                         env={**os.environ, 'RATIKKA_LINES': '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8'})
+    assert run.stderr.strip() == 'early'
 
 
 def test_areas_take_points_and_tile_names():

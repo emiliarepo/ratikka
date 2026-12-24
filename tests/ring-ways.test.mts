@@ -33,6 +33,9 @@ const koivu:Frame={x:6340,z:-17140,tx:.43,tz:-Math.sqrt(1-.43**2)}
 const rekola:Frame={x:6790,z:-18145,tx:.34,tz:-Math.sqrt(1-.34**2)}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
+const kivi=(x:number,z:number,way:number):Frame=>({x,z,tx:-way*.73982,tz:way*.67281})
+const vantaankoskentie=kivi(-5542.9,-16047.8,1),topaasiaukio=kivi(-5449.4,-16133.3,1),keimolantie=kivi(-5362.7,-16211.2,-1)
+
 /** Each way from a platform with its two heights. */
 const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Ilmala, north stair to Hakamäentie':[hill,24.8,33.85,[2.5,-104],[2.5,-117.5],[-.05,-117.5],[-.05,-110.15],[2.2,-110],[10,-109]],
@@ -75,6 +78,15 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[-1.5,16],[-1.5,20]],
   'Koivukylä, bridge from the east and down the escalator':[koivu,31.84,27.35,[76.4,18.3],[41.3,18.2],[2.1,18.2],[2.1,43],[.2,46]],
   'Koivukylä, south stair':[koivu,21.99,27.31,[-38.4,-64],[.1,-63],[.1,-61.1],[-.2,-41],[2.5,-37],[2.5,0]],
+  'Kivistö, through the lobby to Vantaankoskentie':[vantaankoskentie,48.46,55.75,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,22.2],[12.5,22.2]],
+  'Kivistö, along the platform to the lifts of Vantaankoskentie':[vantaankoskentie,48.46,48.46,[-4.3,-7],[-4.3,28.8],[-1.28,28.8]],
+  'Kivistö, from the street to the lifts of Vantaankoskentie':[vantaankoskentie,55.7,56,[-11.5,22.2],[0,22.2],[1.28,24.4]],
+  'Kivistö, through the lobby to Topaasiaukio':[topaasiaukio,48.46,55.52,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,17.2],[12.5,17.2]],
+  'Kivistö, along the platform to the lifts of Topaasiaukio':[topaasiaukio,48.46,48.46,[-4.3,-7],[-4.3,28.0],[-1.28,28.0]],
+  'Kivistö, from the street to the lifts of Topaasiaukio':[topaasiaukio,55.47,55.75,[-11.5,17.2],[0,17.2],[1.28,23.6]],
+  'Kivistö, through the lobby to Keimolantie':[keimolantie,48.46,55.3,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,17],[8,17]],
+  'Kivistö, along the platform to the lifts of Keimolantie':[keimolantie,48.46,48.46,[-4.3,-7],[-4.3,26.2],[-1.28,26.2]],
+  'Kivistö, from the street to the lifts of Keimolantie':[keimolantie,55.3,55.3,[-8,17],[0,17],[1.28,21.8]],
   'Rekola, stair from the west':[rekola,24.06,28.3,[-45.6,13.3],[-20.2,13.4],[1.1,13.4],[1.1,34],[4,38],[4,50]],
   'Rekola, ramp from the west':[rekola,23.81,27.9,[-29,13],[1,13.4],[1,-35],[4,-40],[4,-60]],
   'Rekola, under the tracks':[rekola,26.22,23.81,[29.6,13.2],[19.9,12.8],[13.8,13.1],[-20,13.4],[-29,13]]

@@ -247,6 +247,7 @@ def main():
     parser.add_argument('--view', action='append', default=[], type=custom)
     parser.add_argument('--sky', action='append', default=[], type=sky, help='hour[,weather[,season]]')
     parser.add_argument('--phone', action='store_true', help='Portrait touch page at quality 0')
+    parser.add_argument('--trial', action='store_true', help='Open a stage from scripts/area_bake.py that nobody has reviewed')
     parser.add_argument('--against', type=Path, help='Older built web directory to time against')
     args = parser.parse_args()
     if args.against or args.motion:
@@ -262,7 +263,7 @@ def main():
         names = list(scenes)
     quality = 0 if args.phone else args.quality
     errors = []
-    with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
+    with pinned_city(args.stage.resolve(), args.web.resolve(), trial=args.trial) as url, chromium() as browser:
         page = open_game(browser, url, errors, args.width, phone=args.phone)
         for name in names:
             data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])

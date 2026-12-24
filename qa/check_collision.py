@@ -23,7 +23,6 @@ canopy.ts 1
 coast-parts.ts 1
 haaga.ts 2
 hiekkaharju.ts 1
-kivisto.ts 1
 koivukyla.ts 1
 leinela.ts 1
 myyrmaki.ts 1
