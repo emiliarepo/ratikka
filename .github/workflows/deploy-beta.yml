@@ -3,14 +3,11 @@ name: Deploy beta
 # The newest main, for trying changes before a release. It is a preview branch of the
 # same Pages project and reads the same city files. Players keep the released version.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**', '.agents/**', 'qa/**', 'tests/**', 'qa/**', 'tests/**']
   workflow_dispatch:
 
 # Only the newest merge matters.
 concurrency:
-  group: deploy-beta
+  group: deploy-phone-builds
   cancel-in-progress: true
 
 permissions:
@@ -19,9 +16,16 @@ permissions:
 
 jobs:
   beta:
-    name: Package & deploy beta
+    name: Phone build ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: now, ref: 6738b2ab4a41928ccbf58b5c1ad014739a483091}
+          - {name: before, ref: e2c255129d40de9fc1144402850c2fe588bc4588}
+          - {name: queue, ref: 403bc4cafae5b7980a082197e039b9cdf311300a}
     env:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -29,6 +33,9 @@ jobs:
       LIVE_URL: ${{ vars.CLOUDFLARE_LIVE_URL || 'https://ratikka.emiliarepo.dev' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -56,11 +63,11 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=beta --commit-dirty=true
+          command: pages deploy .local/cloudflare/dist --project-name="${{ env.CF_PAGES_PROJECT }}" --branch=phone-${{ matrix.name }} --commit-dirty=true
 
       - name: Check the deployed beta
         env:
           DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
         run: |
           python3 scripts/city_release.py "$DEPLOYMENT_URL" --live --pages-preview-project "$CF_PAGES_PROJECT"
-          printf 'Beta: https://beta.%s.pages.dev\n' "$CF_PAGES_PROJECT" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Beta: https://phone-${{ matrix.name }}.%s.pages.dev/play/\n' "$CF_PAGES_PROJECT" >> "$GITHUB_STEP_SUMMARY"
