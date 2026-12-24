@@ -17,7 +17,8 @@ Files in `.local/sources/rails/` are in EPSG:3879 metres and have no heights. Th
 
 ## Grades
 
-- The steepest tram street we know is Helsinginkatu east of the railway, 6.3% in both surveys. Fit steep sections of the city lines towards 7% and reject a solve above 7.15%. Lines 11, 12, 13 and 15 keep their own limit of 5%. The packed check allows 7.2%.
+- Fit steep sections towards 4.9% and reject a solve above 5.05%. The packed check allows 5.1%.
+- Helsinginkatu east of the railway is the exception, because it climbs 6.3% in both surveys. There the fit allows 7% and the packed check 7.2%. The climb begins with a hollow of 160 m radius at the end of the railway bridge. Allowing 7% everywhere would put the stop at Ilmalantori on a 7% slope.
 - Track heights come from terrain, street plans and bridge profiles. No surveyed railheads were available, so every height is an estimate, and even more so under decks and in tunnels.
 - Control rows in the per-line modules (`korkeus.py`, `seiska.py`, `nelonen.py`, `vallila.py`, `koirasaaret.py` and others) tie the fit to a street or bridge. Their sources are in [landmark evidence](track-evidence.md).
 - A slope across a seam or bridge end must stay continuous. The approaches at Hämeentie tie into the deck over three metres because a 20 mm recess at the abutment once lowered the rail ends.

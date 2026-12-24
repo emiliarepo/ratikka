@@ -286,7 +286,9 @@ export function scan(route:Route,paths:{bridges:readonly SpanLink[]},world:World
     const a=route.points[i-1],s=i*route.step
     const ds=Math.hypot(b[0]-a[0],b[2]-a[2])
     check('adjacentErrorMm',Math.abs(ds-route.step)*1000,s,10,i)
-    check('adjacentGrade',Math.abs(b[1]-a[1])/ds,s,.072,i)
+    // Helsinginkatu east of the railway is the one steep street, as in CLIMB of compiler/korkeus.py.
+    const hill=b[0]>-490&&b[0]<-199&&b[2]>-1850&&b[2]<-1720
+    check('adjacentGrade',Math.abs(b[1]-a[1])/ds,s,hill?.072:.051,i)
   }
   for(const p of stations(route)){
     samples++

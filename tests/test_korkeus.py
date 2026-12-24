@@ -24,6 +24,16 @@ def test_reject_missing_coverage_and_drift():
         korkeus._surface(r, lambda xy: np.ones(len(xy)), [[20, 5, 6, 8, 3, 0, 'w1']])
 
 
+def test_only_helsinginkatu_may_climb_more_than_five_percent():
+    # From the end of the railway bridge up the hill, the same distance north of it, and in Ilmala.
+    away = np.arange(0., 250.)
+    hill = SimpleNamespace(xy=np.column_stack((korkeus.FOOT[0]+away, korkeus.FOOT[1]-.2*away)))
+    limit = korkeus.limits(hill)
+    assert limit[0] < .02 and np.diff(limit).max() <= 1.1/korkeus.ROUND and limit[20:].min() == limit.max() == korkeus.STEEPEST
+    for x, z in ((0, 400), (-950, -2450), (400, 0)):
+        assert (korkeus.limits(SimpleNamespace(xy=hill.xy+(x, z))) == korkeus.EASY).all()
+
+
 @pytest.fixture(scope='module')
 def circuit():
     north = pytest.importorskip('compiler.north')
@@ -67,7 +77,7 @@ def test_grade_and_through_stops(circuit):
     for key, turn in kierros.turns({}).items():
         r, b = routes[key], routes[turn['to']]
         delta = np.diff(np.asarray(r.export()['points']), axis=0)
-        assert np.max(abs(delta[:,1])/np.linalg.norm(delta[:,[0,2]], axis=1)) < korkeus.STEEPEST+.002
+        assert np.max(abs(delta[:,1])/np.linalg.norm(delta[:,[0,2]], axis=1)) < .051
         assert np.max(abs(np.diff(r.h, 2))) < .005
         u = np.arange(-30, 30.01, .25)
         diff = r.pose(r.stops[-1]['s']+u)[:,1]-b.pose(b.stops[0]['s']+u)[:,1]
