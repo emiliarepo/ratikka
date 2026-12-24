@@ -19,7 +19,7 @@ python3 media/adverts/fonts.py
 - Give every company its own mark, colours, type and picture style. Two posters must not look like one designer made them.
 - Look at the picture at full size and at 120 pixels high.
 - Finnish comes first. Do not print real phone numbers, addresses or web domains, and do not refer to anybody real.
-- Search the [company register](https://avoindata.prh.fi/) and the web for every name. The first eight were checked on 24 December 2026. `Kotiovi` alone belongs to real estate agents, so the door is made by `Ulkopuoli`.
+- Search the [company register](https://avoindata.prh.fi/) and the web for every name. All names so far were checked on 24 December 2026. `Kotiovi` alone belongs to real estate agents, so the door is made by `Ulkopuoli`. Companies have `Lapanen` and `hiljaisuus` in their names, so the posters say `Toinen lapanen` and `Äänettä`. A creative agency has `Huomenna`, so the gym is `Huomissali`.
 
 ## Hang it
 
