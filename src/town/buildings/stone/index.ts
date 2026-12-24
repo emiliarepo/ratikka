@@ -30,22 +30,6 @@ function surveyed(value:Building):value is KivitaloBuilding {
 const brass=0xbb9258,iron=0x32383b,granite=0x716860,shadow=0x62574c,cream=0xede4cf
 const sides=[-1,1]
 
-// Same red texel as weather.js's grain texture, sampled at the cell centre.
-// Jump ahead four LCG steps at a time (one RGBA pixel).
-let red:Uint8Array|undefined
-function offset(seed:number,x:number,y:number){
-  if(!red){
-    red=new Uint8Array(65536)
-    let s=672036
-    for(let i=0;i<red.length;i++){
-      s=(Math.imul(s,1664525)+1013904223)|0
-      red[i]=s>>>24
-      for(let j=0;j<3;j++)s=(Math.imul(s,1664525)+1013904223)|0
-    }
-  }
-  return red[((seed+x)&255)+256*((seed+y)&255)]>84?-.128:0
-}
-
 // Cache matrices in a flat arena. All returns, hoods and arch segments share
 // one unit cube and a single material, including sloping and splayed pieces.
 function batch(cube:T.BoxGeometry,material:T.MeshLambertMaterial){
@@ -197,9 +181,6 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     }
     const topY=arch?head-.175*h:head
     for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.127:.078),palace?trim:shade,d-.012)
-    const split=office||palace&&style!==3?0:w*offset(b.seed%251,i,j)
-    box(split,(sill+head)/2,.058,head-sill,d+.038,frame,d-.008)
-    box(0,floor+.61*h,2*r,.056,d+.042,frame,d-.008)
     if(classic||jugend){
       for(const s of sides)box(s*(r-.028),(sill+topY)/2,.048,topY-sill,d+.073,frame,d-.011)
     }
