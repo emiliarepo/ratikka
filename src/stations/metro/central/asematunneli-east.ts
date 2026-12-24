@@ -7,7 +7,7 @@ import {drawnPicture} from '../../../render/drawn.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {asematunneliColumn} from './kompass-atrium.js'
 import {asemaLevel,citycenterDoors,compassMouth,discColumns,edgeWest,galleryA,galleryB,lampRows,lowerCeiling,lowerFloor,mouthP,onAscent,paleTiles,piers,plainColumns,planFrame,ramps,shopRoomsOf,sidesOutline,stepCorner,steps,upperFloor,UPPER,type XY} from './asematunneli-plan.js'
-import {hallMirror,hallShade,type HallLights} from './asematunneli-mirror.js'
+import {hallMirror,hallShade,slatSheet,type HallLights} from './asematunneli-mirror.js'
 import {ascentPictures,drawAscent} from './asematunneli-steps.js'
 import {createEastCompass,eastCompassStart} from './compass-side-bank.js'
 import {centralBankRun,centralBankWorld} from './mapped-bank.js'
@@ -584,7 +584,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   const disposeGlass=shops.solid(g,group),disposeGlassAbove=shopsAbove.solid(g,group),disposeGeo=g.finish(group)
   // Under the lamps the hall itself is rather dim and warm.
   hallShade(group)
-  const mirror=hallMirror(shining),finishes=[mirror.slats(slats,group),mirror.bronze(bronze,group),lamps.finish(group)]
+  const mirror=hallMirror(shining),finishes=[slatSheet(slats,group,'east'),mirror.bronze(bronze,group),lamps.finish(group)]
   const probe=eastMeshProbe(group)
   const q=privateQFit?createCentralQFit():undefined
   const r=privateQFit?westWell.create():undefined

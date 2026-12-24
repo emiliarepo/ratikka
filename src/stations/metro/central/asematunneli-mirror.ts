@@ -26,6 +26,25 @@ function dressed(batch:Batch,group:Group,colour?:()=>V){
   return release
 }
 
+/** Here in the plan, metres above the lower floor, and the way from the eye. */
+const sight=()=>{
+  const d=positionLocal.xz.sub(vec2(ax,az)),[ux,uz]=east
+  return {at:vec2(dot(d,vec2(ux,uz)),dot(d,vec2(-uz,ux))).div(scale).add(vec2(au,av)),
+    h:positionLocal.y.sub(level),way:varying(turned(east,fromEye()))}
+}
+
+/** Pale slats below a dark ceiling on one sheet, from west to east or from north to south. The stripes melt into
+ * their mean colour before they get narrower than a pixel, so that they do not flicker. */
+export function slatSheet(batch:Batch,group:Group,run:'east'|'south'){
+  return dressed(batch,group,typeof document==='undefined'?undefined:()=>{
+    const {at}=sight(),v=(run==='east'?at.y:at.x).mul(scale/PITCH),w=max(fwidth(v),.002)
+    // How much of a pixel the slats cover, exactly.
+    const before=(x:F)=>floor(x).mul(SLAT).add(min(fract(x),SLAT))
+    const cover=before(v.add(w.mul(.5))).sub(before(v.sub(w.mul(.5)))).div(w)
+    return painted.mul(mix(vec3(.2,.185,.165),vec3(1),mix(clamp(cover,0,1),float(SLAT),smoothstep(.12,.55,w))))
+  })
+}
+
 /** The light of the passage on what `Batch.finish` has just put in the group. */
 export function hallShade(group:Group){
   const mesh=group.children.at(-1)
@@ -47,12 +66,6 @@ export function hallMirror(lights:HallLights){
     }
   })
   const seen=(at:Node<'vec2'>,blur:F|number)=>(texture(picture!,vec2(at.x.sub(left).div(extent),float(1).sub(at.y.sub(top).div(extent)))) as unknown as {level:(b:F|number)=>Node<'vec4'>}).level(blur)
-  /** Here in the plan, metres above the lower floor, and the way from the eye. */
-  const sight=()=>{
-    const d=positionLocal.xz.sub(vec2(ax,az)),[ux,uz]=east
-    return {at:vec2(dot(d,vec2(ux,uz)),dot(d,vec2(-uz,ux))).div(scale).add(vec2(au,av)),
-      h:positionLocal.y.sub(level),way:varying(turned(east,fromEye()))}
-  }
   const lampsOver=(at:Node<'vec2'>)=>select(at.y.lessThan(steps.north),float(LAMPS.high),float(LAMPS.low))
   /** A polished stone floor. The lamps draw out towards the eye on it. */
   const polish=(plain:()=>V):V=>{
@@ -62,9 +75,9 @@ export function hallMirror(lights:HallLights){
     let lamps:F=float(0),windows:F=float(0)
     for(const [k,w] of [[.7,.08],[.82,.14],[.93,.2],[1.04,.2],[1.17,.17],[1.33,.13],[1.52,.08]] as const)lamps=lamps.add(seen(at.add(slope.mul(rise).mul(k)),blur).r.mul(w))
     for(const [k,w] of [[.6,.3],[1.2,.4],[1.9,.3]] as const)windows=windows.add(seen(at.add(slope.mul(k)),3).g.mul(w))
-    const strength=down.oneMinus().pow(3).mul(.85).add(.09)
+    const strength=down.oneMinus().pow(3).mul(.95).add(.15)
     return plain().mul(strength.mul(.45).oneMinus()).add(vec3(.2,.185,.165).mul(strength))
-      .add(vec3(1.25,1.16,1.02).mul(lamps).add(vec3(.52,.45,.33).mul(windows)).mul(strength))
+      .add(vec3(1.6,1.48,1.3).mul(lamps).add(vec3(.52,.45,.33).mul(windows)).mul(strength))
   }
   /** Metal sheet: `brushed` spreads what it mirrors, `dents` bend it and `streaks` run down round posts. The colour of the metal is that of the vertices. */
   const metal=(brushed:number,dents:number,streaks:number)=>():V=>{
@@ -81,15 +94,6 @@ export function hallMirror(lights:HallLights){
     const edge=abs(dot(n,ray)).oneMinus().pow(4)
     return painted.mul(room.mul(h.mul(.16).add(.8)).add(lamp.mul(3.8)).add(side.mul(.9)).add(edge.mul(.35))).add(vec3(1,.95,.86).mul(lamp.mul(.42)))
   }
-  /** Pale slats below a dark ceiling, from west to east on one sheet. The stripes melt into their mean colour
-   * before they get narrower than a pixel, so that they do not flicker. */
-  const slats=():V=>{
-    const v=sight().at.y.mul(scale/PITCH),w=max(fwidth(v),.002)
-    // How much of a pixel the slats cover, exactly.
-    const before=(x:F)=>floor(x).mul(SLAT).add(min(fract(x),SLAT))
-    const cover=before(v.add(w.mul(.5))).sub(before(v.sub(w.mul(.5)))).div(w)
-    return painted.mul(mix(vec3(.2,.185,.165),vec3(1),mix(clamp(cover,0,1),float(SLAT),smoothstep(.12,.55,w))))
-  }
   const bright=!!picture
   return {
     /** What a floor of its own looks like with the room on it. */
@@ -97,7 +101,6 @@ export function hallMirror(lights:HallLights){
     floor:(batch:Batch,group:Group)=>dressed(batch,group,bright?()=>polish(()=>painted):undefined),
     bronze:(batch:Batch,group:Group)=>dressed(batch,group,bright?metal(3.3,.045,.05):undefined),
     steel:(batch:Batch,group:Group)=>dressed(batch,group,bright?metal(4.2,.016,.17):undefined),
-    slats:(batch:Batch,group:Group)=>dressed(batch,group,bright?slats:undefined),
     dispose(){picture?.dispose()},
   }
 }

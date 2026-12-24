@@ -1,3 +1,4 @@
+import {slatSheet} from './asematunneli-mirror.js'
 import {createLiftCar} from '../../parts/access/lift-car.js'
 import {inclinedLift} from '../../parts/access/inclined-lift.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
@@ -117,6 +118,7 @@ export {eastCompassHalf}
 export const eastCompassStart=20,eastCompassHead=7.6,eastCompassLanding=12.5
 export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,south=false){
   const group=new Group(),art=new Batch(p=>p)
+  const slats=new Batch(p=>p)
   group.name='Kompassitaso · Asematunneli'
   const at=(s:number)=>add(foot,axis,s)
   const cut=(s:number)=>section(at(s),[-axis[0],-axis[1]],eastCompassHalf)
@@ -125,7 +127,7 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,sou
   const landing=passage(cut(.4),cut(0),-4.2,-4.2,{open:.4,kind:'landing'})
   const mall=citycenterArcade(group,art,foot,axis)
   const sections=[stairs,landing,upper,...mall.sections]
-  const finish=passageFinish(art,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33)
+  const finish=passageFinish(art,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33,slats)
   finish.finish(upper)
   finish.finish(stairs)
   finish.finish(landing)
@@ -200,7 +202,7 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,sou
     signs.hanging(add(at(10.47),[-axis[1],axis[0]],k*3.47),axis,-.8,2.29,
       ['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
   }
-  const dispose=[mall.dispose,lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
+  const dispose=[mall.dispose,slatSheet(slats,group,'south'),lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
   const find=(x:number,z:number)=>sections.find(p=>inPassage(p,[x,z]))
   const contact:StationContact={
     floor(from,x,z){
