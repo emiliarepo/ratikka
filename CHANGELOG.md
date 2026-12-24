@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 2.11.1 · 2026-12-24
+
+- The front page shows a new trailer, with more stations, the streets of a rainy evening and a map you can hold in your hand.
+- The entrances of the western Metro stations stay in the street after a Metro trip.
+- The M100 Metro train has its real windows, with a wall beside each door, and the back of its bicycle sign no longer shows as loose white dots.
+
 ## 2.11.0 · 2026-12-24
 
 - Helsinki has opened up. Hundreds of streets, paths and stairs that used to end at a wall now go through, about 3,600 more passages lead through houses to courtyards and side streets, and streets under bridges are clear.
