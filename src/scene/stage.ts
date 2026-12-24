@@ -1,4 +1,4 @@
-import type {Coupled} from '../vehicles/commuter/coupling.js'
+import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {packStationLighting} from '../render/packed.js'
@@ -563,8 +563,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
   const tramLamps:Lamp[]=[]
-  function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean){
-    tramLamps.push(headlight(x+tx*13.6,y+1.05,z+tz*13.6,tx,tz,beam))
+  function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean,lamps:Lamps='both'){
+    // Between two units nothing lights the track.
+    if(lamps==='both'||lamps==='front')tramLamps.push(headlight(x+tx*13.6,y+1.05,z+tz*13.6,tx,tz,beam))
+    if(lamps==='front'||lamps==='none')return
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
@@ -1043,13 +1045,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!game.walking){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
-        pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking)
+        pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking,game.car.lamps)
         pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,!!lampmap)
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:64);i++){
         const v=fleet.visible[i]
         if(v.dist>6400)continue
-        pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
+        pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2,v.entry.lamps)
         pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,!!lampmap)
       }
       yard.lamps(tramLamps,beam,game.clock)
