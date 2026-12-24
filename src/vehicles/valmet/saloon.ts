@@ -21,7 +21,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
         [2.05, end - 2.05, 0.91],
       ]) {
         deck(b, 0, (a + d / 2) * s, 2.216, d, y);
-        b.box(steel, 0, y - 0.095, (a + 0.016) * s, 2.203, 0.177, 0.031);
+        b.box(steel, 0, y - 0.095, (a + 0.012) * s, 2.203, 0.177, 0.031);
         b.box(yellow, 0, y + 0.004, (a + 0.035) * s, 2.202, 0.008, 0.035);
       }
     }
@@ -42,7 +42,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
         if (y > 0.36) b.box(yellow, x + 0.086, y + 0.004, z, 0.048, 0.008, width);
       }
       for (const s of [-1, 1]) {
-        b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.726, 0.553, 0.027);
+        b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.718, 0.553, 0.027);
         b.surface(4);
         b.rod(steel, [0.51, 0.91, z + s * 0.825], [0.51, 2.966, z + s * 0.825], 0.021);
         b.rod(steel, [0.51, 1.85, z + s * 0.825], [1.056, 1.38, z + s * 0.825], 0.021);
@@ -55,7 +55,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
   b.surface(0);
 }
 
-export function saloon(b: Batch, index: number, start: number, end: number, seats: ValmetSeat[]) {
+export function saloon(b: Batch, index: number, start: number, end: number, seats: ValmetSeat[], up = false) {
   const mid = index === 1;
   for (const {localZ, ...place} of layout) {
     if (place.section !== index) continue;
@@ -66,11 +66,19 @@ export function saloon(b: Batch, index: number, start: number, end: number, seat
       b.box(color, ...p(u, v, w), fold ? depth : width, height, fold ? width : depth);
     b.surface(4);
     block(dark, 0, 0.24, 0.064, 0.089, 0.42, 0.094);
-    block(steel, 0, 0.386, 0, 0.414, 0.048, 0.42);
+    const raised = fold && up;
+    if (raised) block(steel, 0, 0.64, 0.003, 0.414, 0.42, 0.048);
+    else block(steel, 0, 0.386, 0, 0.414, 0.048, 0.42);
     block(dark, 0, 0.714, 0.216, 0.42, 0.622, 0.058);
     b.surface(2);
-    block(0x167969, 0, 0.441, -0.006, 0.405, 0.086, 0.374);
-    b.rod(0x167969, p(-0.201, 0.441, -0.193), p(0.201, 0.441, -0.193), 0.043, 'paint', 10);
+    if (raised) {
+      // The cushion leans against the backrest, with its frame outwards.
+      block(0x167969, 0, 0.64, 0.07, 0.405, 0.374, 0.086);
+      b.rod(0x167969, p(-0.201, 0.827, 0.07), p(0.201, 0.827, 0.07), 0.043, 'paint', 10);
+    } else {
+      block(0x167969, 0, 0.441, -0.006, 0.405, 0.086, 0.374);
+      b.rod(0x167969, p(-0.201, 0.441, -0.193), p(0.201, 0.441, -0.193), 0.043, 'paint', 10);
+    }
     block(0x106758, 0, 0.735, 0.155, 0.396, 0.543, 0.081);
     b.rod(0x106758, p(-0.197, 1.006, 0.155), p(0.197, 1.006, 0.155), 0.041, 'paint', 10);
     for (const s of [-1, 1]) {

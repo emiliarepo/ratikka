@@ -13,6 +13,8 @@ export interface StreetPerson extends MovingActor {
   grip?:number
   sill?:Sill
   aboard?:boolean
+  /** How far somebody who has just come into view has taken shape, from 0 to 1. */
+  fade?:number
   footing?:Footing
   /** A ticket inspector's plain dark clothes and hi-vis vest. */
   officer?:boolean
@@ -76,12 +78,15 @@ interface LifeFrame {
   people?:readonly StreetPerson[]
   cars?:readonly StreetVehicle[]
   eye?:Position|null
+  /** Who cannot be in any picture of this frame. They keep their body, but not the pose of the moment. */
+  unseen?:(person:StreetPerson)=>boolean
 }
 
 import * as THREE from 'three'
 import {batches} from './kit.js'
 import {cleared} from './clear.js'
 import type {Glide} from './glide.js'
+import type {Shape} from '../../render/gpu/lit.js'
 import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
 
@@ -107,18 +112,18 @@ function odometer() {
   }
 }
 
-export function createLife(glide?:Glide) {
+export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()
   group.name='Street life'
-  const pool=batches(group,glide)
-  const people=createPeople(group,pool.part,glide), car=vehicles(pool.part)
+  const pool=batches(group,glide,light,true)
+  const people=createPeople(group,pool.part,glide,light), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,
-    update({time,season='summer',night=0,people:actors=[],cars=[],eye}:LifeFrame) {
+    update({time,season='summer',night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       people.begin(night)
-      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
+      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()

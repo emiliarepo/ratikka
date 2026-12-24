@@ -308,7 +308,7 @@ export function scan(route:Route,paths:{bridges:readonly SpanLink[]},world:World
 }
 
 export async function inspect(city:string){
-  const root=resolve(city,'..'),vendor=resolve(root,'vendor/build/three.module.js')
+  const root=resolve(city,'..'),vendor=resolve(root,'vendor/build/three.webgpu.js')
   register('./waychecks/web.mjs',import.meta.url,{data:{root:pathToFileURL(root+'/').href,
     three:existsSync(vendor)?pathToFileURL(vendor).href:import.meta.resolve('three')}})
   const [{routesFrom,angle},{fitBridges},{deck},{contains,Levels},{x54:{portals}}]=await Promise.all([

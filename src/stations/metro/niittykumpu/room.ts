@@ -1,36 +1,27 @@
 import {stationRoom,type Site} from '../../room.js'
 import {registerHallDoors} from '../west/registration.js'
-import {Group,Plane,ShapeUtils,Vector2,Vector3} from 'three'
+import {Group,Plane,Vector3} from 'three'
 import type {Ground} from '../../../town/ground/spatial.js'
-import {orientedLift} from '../../parts/access/lift-car.js'
-import {crossedStreetPortal} from '../../parts/access/street-portal.js'
-import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {crossedStreetPortal,type StreetThreshold} from '../../parts/access/street-portal.js'
 import {flightCuts} from '../../parts/escalator/passage-cut.js'
+import {planTriangles} from '../../parts/hall/deck.js'
+import {movingStairs} from '../../parts/hall/flights.js'
+import {hallLift} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {angle,banks,hall,lifts,niittykumpuDoors,passageFixtures,platform,portals,roof,street,turn,world,type Plan} from './access.js'
-import {underpassShells,createNiittykumpuAccess,createUnderpassCovers} from './access-view.js'
+import {angle,axis,banks,hall,lifts,niittykumpuDoors,passageFixtures,platform,portals,roof,street,turn,world,type Plan} from './access.js'
+import {createNiittykumpuAccess} from './access-view.js'
+import {createUnderpassCovers,underpassShells} from './underpass.js'
 import {createMallStreet} from './street-view.js'
 import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut} from './openings.js'
 export {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuWaterCut,underpassShells as shells,niittykumpuWaterCut as sea}
 
-const [x0,,z0]=world([0,0],0),c=Math.cos(angle),s=Math.sin(angle)
-function local(x:number,z:number):Plan{return [c*(x-x0)+s*(z-z0),c*(z-z0)-s*(x-x0)]}
 function along([u,v]:Plan,[x,z]:Plan,yaw:number):Plan{
   return [(u-x)*Math.cos(yaw)-(v-z)*Math.sin(yaw),(u-x)*Math.sin(yaw)+(v-z)*Math.cos(yaw)]
 }
 
-function belt(p:Plan,y:number){
-  for(const {at,run,yaw,low,high} of banks){
-    const [d,w]=along(p,at(0),yaw),lane=Math.round(w/1.8)
-    if(d<0||d>run||Math.abs(lane)>1||Math.abs(w-lane*1.8)>.52)continue
-    const height=low+escalatorHeight(d,run,high-low)
-    if(Math.abs(y-height)>.18)continue
-    const speed=(lane<0?-1:1)*escalatorSpeed(run,high-low)
-    return {height,x:speed*Math.cos(angle-yaw),z:speed*Math.sin(angle-yaw)}
-  }
-}
+const belt=movingStairs(banks.map(bank=>({...bank,axis})))
 
 // The turn crosses above the island. Remove the suspended ceiling inside
 // the passage and shafts, keeping the deck below the turn and both tracks.
@@ -52,11 +43,13 @@ export async function open({stations,quality,ground}:Site){
   return stationRoom({...westHall(stations,quality,ground),street:{cut:niittykumpuTerrainCut,fitTile:fitNiittykumpuTile}})
 }
 
+const [x0,,z0]=world([0,0],0)
+
 export function westHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
   const station=registerHallDoors(stations,'2000105',niittykumpuDoors.map(d=>d.entrance))
-  const view=createNiittykumpuAccess(quality,true),group=new Group()
+  const view=createNiittykumpuAccess(quality),group=new Group()
   const {plan,open}=view.floors.find(f=>f.y===turn)!
-  const openings=ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[]).map(t=>
+  const openings=planTriangles(plan).map(t=>
     opening(t.map(i=>plan[i]),t.map((a,k)=>{
       const b=t[(k+1)%3],edge=(a+1)%plan.length===b?a:(b+1)%plan.length===a?b:-1
       return edge>=0&&!open.includes(edge)
@@ -67,13 +60,13 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
       half:2.79,below:.22,above:roof}))
   }
   const cars=lifts.flatMap((pair,i)=>pair.map(([u,v])=>{
-    const [x,,z]=world([u,v],0),yaw=i?0:.96
+    const yaw=i?0:.96
     if(!i)openings.push(opening([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
       [u+1.15*(a*Math.cos(yaw)+b*Math.sin(yaw)),v+1.15*(b*Math.cos(yaw)-a*Math.sin(yaw))])))
-    const car=orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:i?1:-1,sameSide:!i,
-      levels:i?[street,hall]:[hall,platform],travel:i?6:14,atBottom:true,
+    const car=hallLift(axis,u,v,{width:1.04,depth:1.15,door:.77,upperSide:i?1:-1,sameSide:!i,
+      levels:i?[street,hall]:[hall,platform],travel:i?6:14,
       name:'Niittykumpu · Hissi',cab:'Hissikori',
-      destinations:i?['Niitty A, C · 1','Ticket hall −1']:['Ticket hall −1','Metro −3']},[x,z],[Math.cos(angle-yaw),Math.sin(angle-yaw)])
+      destinations:i?['Niitty A, C · 1','Ticket hall −1']:['Ticket hall −1','Metro −3']},[Math.cos(angle-yaw),Math.sin(angle-yaw)])
     // The lower shafts end beneath the mall's step-free approach.
     if(!i){
       const {obstructed}=car.contact
@@ -86,7 +79,7 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
   const first=banks[0]
   const contains=([x,y,z]:Point)=>{
     if(Math.abs(y-platform)>.01)return true
-    const p=local(x,z),[d,w]=along(p,first.at(0),first.yaw)
+    const p=axis.local(x,z),[d,w]=along(p,first.at(0),first.yaw)
     return d>=-1.7&&d<first.run+.25&&Math.abs(w)<3.15||lifts[0].some(base=>{
       const [a,b]=along(p,base,.96)
       return Math.abs(a)<1.45&&Math.abs(b)<1.32
@@ -94,7 +87,7 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
   }
   const walk:MappedStationWalk={contains,contact:hallContact(cars,contains,
     (from,x,z)=>{
-      const p=local(x,z),[u,v]=p,y=from[1],lane=belt(p,y)
+      const p=axis.local(x,z),[u,v]=p,y=from[1],lane=belt([x,y,z])
       if(lane)return lane.height
       if(Math.abs(y-platform)<.15){
         const [d,w]=along(p,first.at(0),first.yaw)
@@ -124,12 +117,11 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
       if(Math.abs(y-street)<.15&&[18.5,23.5].some(a=>Math.abs(u-a)<.44&&[-5,1,7].some(b=>
         !(a===18.5&&b===1)&&Math.abs(v-b)<.44)))return
       return view.floors.find(f=>Math.abs(y-f.y)<.15&&insideFloor(f,u,v))?.y
-    },([x,y,z])=>belt(local(x,z),y))}
-  return {station:station.id,group,walk,openings,points:niittykumpuDoors.map(d=>d.point),
+    },belt)}
+  const thresholds=niittykumpuDoors.map(({point:p}):StreetThreshold=>({point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:1.85}))
+  return {station:station.id,group,walk,openings,points:niittykumpuDoors.map(d=>d.point),thresholds,
     crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-      return niittykumpuDoors.find(({point:p})=>crossedStreetPortal({
-        point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:1.85,
-      },from,[to.x,to.y,to.z],inward))?.entrance
+      return niittykumpuDoors.find((_,i)=>crossedStreetPortal(thresholds[i],from,[to.x,to.y,to.z],inward))?.entrance
     },
     streetSight:([,y]:Point)=>y>3,
     update(eye:{x:number;z:number},seconds:number){

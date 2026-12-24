@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { batch } from './batch.js';
 import { cab, pearl, rubber, slate, steel } from './cab.js';
-import { finish, GLASS, STRIP } from './finish.js';
+import { finish, GLASS, SALOON, STRIP } from './finish.js';
 import { bogie } from './gear.js';
 import { panel } from './panel.js';
 import { sm5Type } from './sm5.js';
@@ -47,9 +47,9 @@ function build(type: TrainType, high: boolean) {
         inner(-1.501, z, 1.41, leaf.glass, 1.305, 0x263a42, GLASS, undefined, 0.075);
         inner(-1.498, z - dir * 0.31, 0.64, 0.034, 2.27, rubber);
         inner(-1.497, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
-        buf.box(1.547 * s, 1.81, z, 0.074, 2.4, 0.663, leaf.ink);
+        buf.box(1.5495 * s, 1.81, z, 0.069, 2.4, 0.663, leaf.ink);
         face(1.587, z, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
-        face(1.59, z, 1.41, leaf.glass, 1.305, 0x263a42, GLASS, undefined, 0.075);
+        face(1.59, z, 1.41, leaf.glass, 1.305, white, SALOON, leaf.pane, 0.075);
         face(1.593, z - dir * 0.324, 0.61, 0.022, 2.4, rubber);
         face(1.595, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
         if (high) {
@@ -77,7 +77,7 @@ function build(type: TrainType, high: boolean) {
     box(0, 3.43, z, 3.174, type.lintel, 1.426, pearl);
     box(0, 2.966, z, 3.19, 0.115, 1.432, rubber);
     for (const d of sides) {
-      box(0, 1.78, z + d * 0.693, 3.18, 2.37, 0.074, 0xabb2b2);
+      box(0, 1.78, z + d * 0.693, 3.172, 2.37, 0.074, 0xabb2b2);
       box(0, 1.78, z + d * 0.647, 2.79, 2.37, 0.024, 0x8c939b, STRIP);
       box(d * 1.25, 1.73, z + d * 0.611, 0.041, 2.23, 0.043, 0xe3aa45, STRIP);
       box(-d * 1.25, 1.73, z + d * 0.611, 0.041, 2.23, 0.043, 0xe3aa45, STRIP);

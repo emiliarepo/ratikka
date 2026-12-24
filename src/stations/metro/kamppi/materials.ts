@@ -3,8 +3,8 @@ import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paintAhead} from '../../../render/drawn.js'
 import {batchArtwork,terrazzoPainter} from '../../parts/platforms/finishes.js'
-import {gekkoCove} from './east-fit.js'
-import {westBank,westOffset,westToe} from './west-fit.js'
+import {gleam} from '../../parts/platforms/gleam.js'
+import {eastGleam,islandGleam,terminalGleam,westGleam} from './gleam.js'
 
 type World=(p:Point)=>Point
 type Surface='island'|'west'|'east'|'terminal'
@@ -13,117 +13,7 @@ export function polishedFloor(group:Group,world:World,surface:Surface,exit?:Text
   const floor=group.children.at(-1)
   if(!(floor instanceof Mesh&&floor.material instanceof MeshBasicMaterial&&floor.material.map))return
   const [x,,z]=world([0,0,0]),[u,,v]=world([1,0,0])
-  const material=floor.material
-  material.customProgramCacheKey=()=>`kamppi-floor-${surface}-${!!exit}`
-  material.onBeforeCompile=shader=>{
-    if(exit)shader.uniforms.exitSign={value:exit}
-    shader.uniforms.deckAxis={value:[u-x,v-z]}
-    shader.vertexShader='uniform vec2 deckAxis; varying vec3 deckView;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec3 sight = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      deckView = vec3(dot(sight.xz,deckAxis),sight.y,dot(sight.zx,deckAxis*vec2(1.,-1.)));
-      `)
-    shader.fragmentShader=`
-      ${exit?'uniform sampler2D exitSign;':''}
-      varying vec3 deckView;
-      float spot(float d,float s){return exp(-d*d/(s*s));}
-      float band(float u,float a,float b){return smoothstep(a-.35,a+.35,u)*(1.-smoothstep(b-.35,b+.35,u));}
-      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float grain = texture2D(map,vMapUv).g;
-      vec2 deck = vMapUv * ${surface==='island'?'2.56':'2.'};
-      vec2 slope = deckView.xz/max(-deckView.y,.18);
-      vec2 ray = slope+(grain-.72)*vec2(.34,.18);
-      vec2 hit = deck + 3.79*ray;
-      float gloss = (.16+.84*pow(1.-abs(normalize(deckView).y),2.))*grain;
-      vec3 lamps = vec3(0.);
-      ${surface==='island'?`
-        float az=abs(hit.y);
-        float span=band(hit.x,0.,120.)*(hit.y<0.?band(hit.x,16.5,81.):1.);
-        span*=smoothstep(6.7,9.,min(abs(deck.y),abs(hit.y)))*step(0.,deck.y*hit.y);
-        float ceiling=spot(abs(az-13.81)-1.67,.33);
-        float run=.72+.28*cos(hit.x*4.189)*exp(-.12*abs(ray.x));
-        lamps+=span*run*vec3(.39,.42,.49)*(ceiling+.24*spot(az-13.81,2.4));
-        vec2 soffit=deck+3.45*ray;
-        float head=band(soffit.y,-4.78,4.78)*band(soffit.x,8.74,13.95);
-        lamps+=head*vec3(.67,.62,.56)*(.24+spot(soffit.x-13.62,.36)*pow(abs(cos(soffit.y*1.487)),18.));
-        vec2 rim=deck+2.55*ray;
-        float corner=band(rim.x,32.,77.);
-        float fascia=spot(abs(rim.y)-8.4,.77)*corner;
-        float end=(spot(rim.x-32.,.68)+spot(rim.x-77.,.68))*(1.-smoothstep(8.,8.7,abs(rim.y)));
-        float glazed=band(rim.x,43.,66.);
-        vec3 panel=mix(vec3(.27,.12,.08),vec3(.21,.24,.25),glazed);
-        lamps+=panel*(fascia+end)*(.76+.24*cos(rim.x*5.464));
-        lamps+=vec3(.27,.47,.72)*spot(rim.x-90.91,1.12)*spot(rim.y+12.,1.61);
-        vec2 poster=deck+1.46*ray;
-        lamps+=vec3(.86,.21,.18)*spot(poster.x-90.65,1.17)*spot(poster.y+8.66,.82);
-        lamps+=vec3(.61,.23,.41)*spot(abs(poster.y)-21.05,1.28)*spot(abs(poster.x-60.)-30.,2.34);
-        lamps+=vec3(.58,.46,.34)*(spot(hit.x-18.5,.36)+spot(hit.x-26.5,.36)
-          +spot(hit.x-81.,.36)+spot(hit.x-86.,.36))*pow(abs(cos(hit.y*1.047)),32.);
-        float casing=length(max(abs(deck-vec2(54.5,0.))-vec2(22.5,8.4),vec2(0.)));
-        outgoingLight*=(.76+.023*cos(4.189*deck.x))*(1.-.4*spot(casing,.65));
-      `:surface==='west'?`
-        ray=slope+(grain-.48)*vec2(.13,.16);
-        hit=deck+3.68*ray;
-        float row=spot(mod(hit.x+15.37,2.44)-1.22,.135)*band(hit.x,-15.,-.2);
-        float lamp=row*spot(mod(hit.y+13.58,1.58)-.79,.139)*band(hit.y,-12.1,7.74);
-        float radius=length(hit-vec2(-24.4,-10.8));
-        float angle=atan(hit.x+24.4,hit.y+10.8);
-        float curve=spot(radius-8.94,.165)*band(angle*8.94,.1,14.04);
-        curve*=spot(mod(angle*8.4+.9,1.)-.5,.185);
-        lamps+=vec3(1.87,1.81,1.78)*(lamp+curve);
-        vec2 wall=deck+ray*1.78;
-        float glass=spot(length(wall-vec2(-24.4,-10.8))-8.4,.74)*band(wall.x,-24.4,-15.99)*band(wall.y,-10.8,-2.4);
-        glass+=spot(wall.x+16.,.64)*band(wall.y,-18.2,-10.8)+spot(wall.y+2.4,.64)*band(wall.x,-31.8,-24.4);
-        lamps+=vec3(.03,.14,.39)*glass*(.67+.34*cos(wall.x*6.2));
-        ${exit?`
-        float height=(8.992-deck.y)/max(.001,ray.y);
-        vec2 uv=vec2((-9.844-deck.x-height*ray.x)/6.712,(height-2.465)/.49);
-        float inside=step(.0,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.)*step(.01,ray.y);
-        vec3 signLight=texture2D(exitSign,uv).rgb;
-        lamps+=inside*(1.46*signLight-.26);
-        `:''}
-        float wc=(2.13-deck.y)/max(.001,ray.y);
-        float lift=(-5.33-deck.x)/max(.001,ray.x);
-        vec2 axis=vec2(${westToe/westBank.length},${westOffset/westBank.length});
-        float bank=(-.26-dot(deck+vec2(0.,${westOffset}),axis))/max(.001,dot(ray,axis));
-        vec3 h=vec3(wc-2.56,lift-2.59,bank-3.);
-        vec3 edge=vec3(band(deck.x+ray.x*wc,-24.53,-20.03),band(deck.y+ray.y*lift,3.54,8.06),band(deck.y+ray.y*bank,-11.41,-5.34));
-        edge*=1.-smoothstep(vec3(.18),vec3(.28),abs(h));
-        vec3 red=smoothstep(vec3(-.04),vec3(.04),h);
-        lamps+=vec3(.93,-.19,-.22)*dot(edge,red)+vec3(.68,.77,.81)*dot(edge,1.-red);
-        float west=spot(abs(hit.y-.74)-.898,.14)*band(hit.x,-35.68,-16.13);
-        lamps+=vec3(.86,.85,.82)*west*pow(abs(cos(hit.x*2.685)),13.);
-        float dark=spot(deck.x+16.,.53)*band(deck.y,-18.2,-9.9)+spot(deck.y+2.4,.64)*band(deck.x,-31.8,-24.4);
-        float access=spot(deck.x+6.74,.71)*band(deck.y,-12.,2.34)*pow(abs(cos((deck.y-1.97)*.47)),26.);
-        float column=spot(wall.x+6.74,.41)*band(wall.y,-12.,2.34)*pow(abs(cos((wall.y-1.97)*.47)),34.);
-        lamps+=vec3(.35,.32,.29)*column;
-        outgoingLight*=(1.03+.09*row+.11*spot(deck.y+8.23,3.8))*(1.-dark*.48-.20*access);
-        gloss*=1.28;
-      `:surface==='east'?`
-        vec2 axis=vec2(${gekkoCove.u},${gekkoCove.v});
-        float cove=length((hit-axis)/vec2(${gekkoCove.rx},${gekkoCove.rz}));
-        float aisle=band(hit.x,-88.,0.)*spot(hit.y-40.9,.37);
-        lamps+=vec3(.79,.76,.67)*(.6*spot(cove-2.27,.31)+aisle);
-        vec2 rim=deck+ray*1.88;
-        float gate=spot(length((rim-axis+vec2(1.46,0.))*vec2(.69,1.))-2.75,.41)*band(rim.x,-62.,-53.);
-        lamps+=vec3(.54,.42,.04)*gate;
-        float shop=spot(rim.y-17.12,.66)*band(rim.x,-65.,-54.);
-        float lights=spot(abs(hit.y-40.645)-2.035,.13)*band(hit.x,-38.91,-3.18);
-        lamps+=vec3(.83,.82,.71)*(shop+lights*pow(abs(cos((hit.x+38.48)*2.685)),13.));
-        lamps+=vec3(.09,.24,.42)*band(hit.x,-88.,-39.)*spot(hit.y-42.6,.59);
-        outgoingLight*=.76+.32*spot(deck.y-40.88,3.8)+.39*spot(length(deck-axis),5.72);
-      `:`
-        float centre=abs(hit.y-13.928);
-        lamps+=vec3(.23,.22,.21)*(spot(centre-2.77,.4)+.47*spot(centre,2.8));
-        float strip=spot(centre-7.43,.17)*(.5+.5*cos((hit.x+113.)*2.205));
-        lamps+=vec3(.83,.74,.66)*strip+vec3(.08,.15,.25)*spot(centre-7.9,.72)*pow(abs(cos((hit.x+.16)*.5483)),6.);
-        outgoingLight*=.95+.13*spot(abs(deck.y-13.928)-2.87,.93);
-      `}
-      outgoingLight+=lamps*gloss;
-      #include <opaque_fragment>
-      `)
-  }
+  gleam(floor.material,[u-x,v-z],surface==='west'?westGleam(exit):{island:islandGleam,east:eastGleam,terminal:terminalGleam}[surface])
 }
 
 export function shopWindows(world:World,art:Batch,y:number){

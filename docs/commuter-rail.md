@@ -11,7 +11,8 @@ Use this when you work on the I and P trains, the railway they run on, or their 
 | Which type runs on a line, and its length | `src/vehicles/train-type.ts` | |
 | Helsinki Central tracks and platforms | `src/town/landmarks/yard` | `compiler/yard.py` |
 | Helsinki Central platform signs and clocks | `src/town/landmarks/central-tracks` | |
-| People on the Central platforms | `src/life/central-passengers` | |
+| Helsinki Central halls: plan, shell and inside | `src/town/landmarks/asema/hall-plan.ts`, `asema/index.ts`, `src/stations/rail/central-hall.ts` | |
+| People in the Central halls and on the platforms | `src/life/central-passengers` | |
 | Ilmala depot | `src/stations/rail/depot.ts` | `compiler/rail_depot.py` |
 
 I and P trains run in the tram session as stock `sm5`, so they share its clock, saves and controls. The railway is added to an existing city with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See [rebuilding](rebuilding.md).
@@ -86,7 +87,7 @@ On a phone that starts at Light quality, the Central platforms, wires and trains
 - Teollisuuskatu and the passage south of Pasila lack their own lower street. Wing walls end abruptly and some overhead wires are missing.
 - Slab thickness, pier positions and mast positions are approximate.
 - Travellers on the Central platforms do not board trains. They turn back at the doors, can sidestep suddenly and disappear beyond 96 m.
-- The two tram signals that guard the crossing at Pasila are advisory. The city register marks that junction as under construction.
+- The two tram signals at the Hopealaakso junction hold trams. The city register marks that junction as under construction.
 - Depot walls have no collision of their own except where halls are open.
 
 ## Sources
@@ -120,12 +121,26 @@ Checked on 22 December 2026.
 | Ortoilmakuva_2026_5cm south | `dfa6e6ba92b695ea50f1d86ee91c9b6e9b61aac975118b9a0b3db2d14e12533b` |
 | Ortoilmakuva_2026_5cm north | `023253f643d59536073b85f462d741e0b5a834fb55032703b72129f5df6b6fc2` |
 
+### Central halls
+
+One plan, `hall-plan.ts`, holds every room, door, kiosk and screen. The drawing, the walkers, the travellers, the rain and the sound all read it, so a wall moves for all of them at once. The model is built in small steps from 240 m away and drawn within 120 m.
+
+| | |
+| --- | --- |
+| From maps | Outline, street doors, and the three lobbies: OpenStreetMap ([ODbL](https://www.openstreetmap.org/copyright)) and the city model of the building. |
+| From the owner | [Advertising screens](https://paarautatieasema.fi/info/mainonta), four over the doors to the platforms, two on each side of the departure board. [Ways without steps](https://paarautatieasema.fi/info/esteettomyys). |
+| From photographs | The vault with its ribs, the arched windows, ring lamps, tiles, kiosks, brick piers, beams and red granite lines: [seat61.com](https://www.seat61.com/stations/helsinki.htm), [Bauer Media Outdoor](https://www.bauermediaoutdoor.fi/en/resources/tuotantotiedot/the-grand-central) and [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) (CC BY, CC BY-SA and CC0). They were looked at only. No photograph is in the game. |
+| Fitted to photographs | The stairwell of exit J and the row of main doors. The camera of four photographs from 2020 to 2025 was solved from the door row and the arch. The well lies on the middle line of the hall, 6.05 m from the doors, 11.7 m long and 7 m wide inside its parapet. The stairs are in the middle with one escalator on each side. OpenStreetMap draws the stairs 1.25 m to the east of that. The five double doors are equal, and the second and fourth stand open in the game. The [photographs](sources.md#halls-of-helsinki-central) are listed with their licences. |
+| Colours of the floor and stairs | The dark grey floor, the bluish steps and the dark bronze escalator sides follow the photographs in neutral light, April 2020 and May 2022. The shine of the window and the lamps is worked out in the floor's own material (`stoneGloss`), without another pass. |
+| Estimated | Heights inside, widths of the kiosks, the size of the screens (9.9 by 2.38 m, the shape of the wide pictures) and the slopes at the two ends, which join the street levels of the city model. |
+| Invented | Names and goods of the shops. The restaurant and the ticket hall beside the entrance hall are lit but closed. The shopping passage ends round its first corner. |
+
 ### Ilmala depot
 
 - [OSM way 25542109](https://www.openstreetmap.org/way/25542109) bounds the service roads and fences. Their centre lines follow the local Helsinki PBF and sample the packed one-metre terrain triangles. Rail crossings through walls cut 4.9 m wide bays centred on the supplied tracks. The renderer aims for 7 m above each rail, capped below the roof. Only halls with openings lose the original building collision. Solid wall segments do not acquire individual walking collisions.
 - [Rautatietekniikka 2/2026, p. 16](https://bin.yhdistysavain.fi/1605615/8zmbQAZqtQ55Ei9b1li90e0OuM/Rautatietekniikka_2_2026_harva.pdf#page=16) describes the workshops. The [yard panorama](https://vaunut.org/kuva/171616) and [maintenance siding](https://vaunut.org/kuva/173903) provide context. Colours, glazing, framing, roof vents, service lane widths and fence construction are illustrative. No photo assets are included. This work does not change the passenger station.
 
-### Tram signals at Pasila
+### Tram signals at Hopealaakso
 
 - [Finnish Road Traffic Act, annex 2 item 8](https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/2018/729) and [Traficom drawing 12-5](https://www.finlex.fi/api/media/authority-regulation/535793/media/LIITE%2012%20Liikennevalojen%20mitoitus.pdf?timestamp=2025-04-16T17%3A36%3A48.000Z&typeDiscriminator=traficom-transport-rail#page=6) informed the white S, bar and forward arrow. The 210 mm aperture, 25 mm strokes and 150 mm bar follow the drawing. The procedural masks approximate the contours. [Helsinki photo pair in Lantto](https://www.theseus.fi/bitstream/handle/10024/159384/ON_Lantto.pdf?sequence=1#page=72) confirms the vertical order. Reviewed through the indexed photo descriptions after direct PDF download returned HTTP 403. No photographs are shipped.
 - [City of Helsinki, Urban Environment Division, junction register](https://avoindata.suomi.fi/data/en_GB/dataset/helsingin-liikenne-ja-varoitusvaloliittymat/resource/d869cd3e-adfb-43a0-abe8-a919a8e068dc), [regional attribution and CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/helsingin-espoon-ja-vantaan-liikennevaloristeykset). WFS Liikennevalot_piste.533, number 655, updated 2026-12-10, says **Rakenteilla** (under construction). The register corroborates the junction only. Its point is not a lamp position. No pole-level WFS layer was found. The compiler joins this record to the two reviewed upstream OSM nodes on the actual rail walks, rejects drift and records SHA-256 for the manifest, paths, local tile, rail walks, register and active OSM extract.

@@ -5,11 +5,10 @@ import type {M300Pose} from '../../vehicles/m300/index.js'
 import {alignment} from '../../stations/tunnel/alignment.js'
 import {platformFor} from '../../stations/parts/platforms/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
-import {lineStock,stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
+import {doorSeconds,lineStock,stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
 
 export const week=604800
 export const dwell=12
-export const doorSeconds=1.35
 const acceleration=1.2
 
 // Fit a symmetric acceleration, cruise and braking profile to a published interval.
@@ -107,7 +106,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
   const stations=stops.map(stop=>platformFor(data.stations.find(s=>s.id===stop.station)!,id))
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
-  const pose=track.railPose
+  const pose=track.railPose,place=track.pose
   function limit(s:number){
     let value=d.limits[0][1]
     for(const [at,n] of d.limits){
@@ -313,7 +312,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
     if(groups.length>1)rows.sort((a,b)=>b.s-a.s)
     return rows
   }
-  return {id,direction:d,stops,stations,tapiola,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
+  return {id,direction:d,stops,stations,tapiola,length,pose,place,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){

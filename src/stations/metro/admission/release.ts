@@ -91,9 +91,8 @@ export type RegionalTerrain=NonNullable<Awaited<ReturnType<typeof cityFiles>>['r
 export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29',
   'b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73',
   'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4',
-  '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206']
-const supplements=['matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
-const archive=['release.json','city.json','metro.rc','metro-world.rc',...guards].map(name=>'trunk/'+name)
+  '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206',
+  'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352']
 
 /** Keep the regional tile inventory separate from its embedded 16-station archive. */
 export async function cityFiles(revision:string,producer:string,load:(name:string)=>Promise<ArrayBuffer>){
@@ -120,10 +119,6 @@ export async function cityFiles(revision:string,producer:string,load:(name:strin
   }
   const city=fromJSON(await checked('city.json'))
   insist(record(city)&&Array.isArray(city.cells)&&city.cells.length>=18298,'Incomplete regional city')
-  // Cities before the minimap have no small map file.
-  const optional=['minimap.rc'].filter(n=>Object.hasOwn(files,n))
-  const roles=[...baselineNames,...extras.filter(n=>!n.startsWith('metro')),...optional,'service.rc',
-    ...supplements,...archive,...city.cells.map(k=>'tiles/'+k+'.rc')]
-  insist(keySet(files,roles),'Unexpected regional file set')
-  return {legacy:undefined,regional:{city,checked,roles,hashMap:files}}
+  // scripts/city_release_v3.py decides which files a city has.
+  return {legacy:undefined,regional:{city,checked,roles:Object.keys(files),hashMap:files}}
 }

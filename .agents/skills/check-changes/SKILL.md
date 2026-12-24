@@ -9,6 +9,22 @@ Changes that pass alone can break each other. Test the exact combination that `m
 
 **Work in batches.** Put small related fixes into one pull request. Run City checks once for a batch, not for each change, and do not repeat locally what GitHub runs. A visible change still needs its picture, and a change to stations, traffic or the compiler still needs its focused tests with the city.
 
+## Land pull requests
+
+Several open pull requests are fine. An open one that nobody lands is not: it goes stale, conflicts and gets checked again. Aim to merge each one.
+
+- **Merge small and early.** When one is good, it lands. It does not wait for the next idea or for the rest of a stack.
+- **Land a stack from the bottom.** Each step works by itself. Run City checks once on the top, which holds the others, then merge them one by one in order.
+- **Do not swallow other pull requests.** If your branch needs open work, stack on it or ask for it to land first. Close one only when its idea lost, such as a speed-up without a measured gain, and say why.
+- **Look first.** `gh pr list --search "WORDS"` shows whether somebody already works on the same fault. Add to theirs or ask.
+- **A draft says why.** One line `Waiting for: ...` names the picture, run, decision or pull request. When that is done, mark it ready and tell the lead the head and the evidence.
+- **Your conflict is yours.** Merge `main` as soon as yours conflicts, before you ask for a review or start City checks. In a stack, start from the bottom.
+- **Land before you open more.** With several ready or nearly ready, finish those first.
+
+`python3 qa/open_prs.py` lists the open ones that need somebody. The lead runs it each day and before a release, and merges what is ready.
+
+## Review and merge
+
 1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `docs/changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
 2. Combine them on a throwaway checkout in your own worktree:
 
@@ -34,3 +50,20 @@ It must end with `failed []` and list all stations, gates, western rooms and `12
 Merging updates the [beta](https://beta.ratikka.pages.dev). Players get the change with the next [release](../release/SKILL.md). Changes to `compiler/` stay invisible until a [new city](../city-bake/SKILL.md) is published. Say so when you report.
 
 Never merge with a failing check, force-push `main`, or change `deploy/` as part of ordinary work.
+
+## Mistakes that cannot come back
+
+When a mistake happens twice, stop it in the code or a type. If that cannot work, add a check whose error names the fix, and prove that it fails on the old mistake. Remove a row when nothing can break its rule any more.
+
+| Rule | What enforces it |
+| --- | --- |
+| A city can bring a new file without a release of the route first | `functions/city/[[path]].js` lists no names under a revision. `tests/city-release.test.mts` asks for a made-up one |
+| The files of a city are named only in `scripts/city_release_v3.py` | The client and `package_site.py` read the inventory. An unlisted file fails the packaging |
+| A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
+| Every test file runs in CI | CI names no test files, and lists the skipped tests in its summary |
+| A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
+| A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
+| Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
+| Windows and the rooms behind them take the size of a bay from the table, never from neighbouring pixels | `facade.ts` keeps the size from the pixels inside the branch for walls without windows. `tests/openings.test.mts` checks the table for every wall |
+| The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |
+| What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, fails on a new check written by hand. Its list may only shrink |

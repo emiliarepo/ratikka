@@ -1,6 +1,7 @@
-import {Group,Plane,ShapeUtils,Vector2,Vector3} from 'three'
+import {Group,Plane,Vector3} from 'three'
 import {sotkatieConnections,sotkatieMaterials} from './finishes.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {planTriangles} from '../../parts/hall/deck.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {SIZE,type Tile} from '../../../town/ground/spatial.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -99,7 +100,7 @@ function clip(poly:PlanPoint[],where:(p:PlanPoint)=>number){
   }
   return out
 }
-const faces=ShapeUtils.triangulateShape(hull.map(([s,d])=>new Vector2(s,d)),[])
+const faces=planTriangles(hull)
 const shaderFloat=(n:number)=>n.toFixed(7)
 function projection(scope:string){
   const n=shaderFloat

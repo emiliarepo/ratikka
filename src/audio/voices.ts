@@ -1,0 +1,117 @@
+/** A run of numbers from 0 to 1 that is the same every time. */
+export function seeded(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+export const unit = (x: number) => Math.max(0, Math.min(1, x));
+
+interface Tuning {
+  /** Length of the noise loop. */
+  seconds: number;
+  /** How slowly a running voice changes pitch, and the pitch it wakes up with. */
+  slide: number;
+  rest?: number;
+  /** Rise of a single hit in seconds, and the share of it spent on the way to its last pitch. */
+  attack: number;
+  bend: number;
+}
+
+/** Oscillators and filtered noise, which every vehicle sound is made of. */
+export function createVoices(c: AudioContext, random: () => number, { seconds, slide, rest, attack: rise, bend }: Tuning) {
+  const noise = c.createBuffer(1, Math.ceil(c.sampleRate * seconds), c.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+
+  // Avoid re-queuing identical automation every frame.
+  const targets = new WeakMap<AudioParam, number>();
+  function glide(param: AudioParam, value: number, tau = .045) {
+    if (targets.get(param) === value) return;
+    targets.set(param, value);
+    param.setTargetAtTime(value, c.currentTime, tau);
+  }
+  function bus(target: AudioNode, pan = 0, cutoff = 9000, q = -.5) {
+    const input = c.createGain(), filter = c.createBiquadFilter(), output = c.createStereoPanner();
+    filter.frequency.value = cutoff;
+    filter.Q.value = q;
+    output.pan.value = pan;
+    input.connect(filter).connect(output).connect(target);
+    return { input, output, cutoff: filter.frequency, pan: output.pan };
+  }
+
+  const sources = new Set<AudioScheduledSourceNode>(), hits = new Set<AudioScheduledSourceNode>();
+  /** A tone, or a band of noise when q is set. Silent until its level is raised. */
+  function source(sink: AudioNode, q: number, at: number, hz?: number) {
+    const gain = c.createGain();
+    gain.gain.value = 0;
+    gain.connect(sink);
+    let src: AudioScheduledSourceNode, pitch: AudioParam;
+    if (q) {
+      const band = c.createBiquadFilter(), loop = c.createBufferSource();
+      band.type = 'bandpass';
+      band.Q.value = q;
+      loop.buffer = noise;
+      loop.loop = true;
+      loop.connect(band).connect(gain);
+      loop.start(at, random() * noise.duration);
+      src = loop;
+      pitch = band.frequency;
+    } else {
+      const osc = c.createOscillator();
+      osc.connect(gain);
+      osc.start(at);
+      src = osc;
+      pitch = osc.frequency;
+    }
+    if (hz !== undefined) pitch.value = hz;
+    sources.add(src);
+    src.onended = () => {
+      sources.delete(src);
+      hits.delete(src);
+      src.disconnect();
+      gain.disconnect();
+    };
+    return { src, pitch, level: gain.gain };
+  }
+  /** A voice that runs all the time. Call it with a pitch and a level. */
+  function layer(out: AudioNode, q = 0, pan = 0) {
+    let sink = out;
+    if (pan) {
+      const p = c.createStereoPanner();
+      p.pan.value = pan;
+      p.connect(out);
+      sink = p;
+    }
+    const { pitch, level } = source(sink, q, c.currentTime, rest);
+    return (hz: number, volume: number) => {
+      glide(pitch, hz, slide);
+      glide(level, volume);
+    };
+  }
+  /** One short sound. A chirp rises first, as a bird does. */
+  function hit(out: AudioNode, hz: number, volume: number, duration: number, delay = 0, q = 0, end = hz, attack = rise, chirp = false) {
+    const t = c.currentTime + delay, { src, pitch, level } = source(out, q, t, hz);
+    pitch.setValueAtTime(hz, t);
+    if (chirp) {
+      pitch.exponentialRampToValueAtTime(hz * 1.21, t + attack);
+      pitch.exponentialRampToValueAtTime(hz * 1.17, t + attack + .055);
+    }
+    pitch.exponentialRampToValueAtTime(end, t + duration * bend);
+    level.setValueAtTime(0, t);
+    level.linearRampToValueAtTime(volume, t + attack);
+    level.exponentialRampToValueAtTime(.00001, t + duration);
+    hits.add(src);
+    src.stop(t + duration);
+  }
+  /** Cut off every hit that still sounds. */
+  function hush() {
+    for (const src of hits) src.stop();
+    hits.clear();
+  }
+  function dispose() {
+    for (const src of sources) src.stop();
+    sources.clear();
+  }
+  return { glide, bus, layer, hit, hush, dispose };
+}

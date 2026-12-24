@@ -10,10 +10,10 @@ import {aaltoBThreshold,aaltoTietotieBuilding,fitAaltoBWallTile} from '../web/st
 import {aaltoBTerrainCut,aaltoBWaterCut} from '../web/stations/metro/aalto/b-native-clearance.js'
 import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../web/stations/metro/aalto/layout.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
-const root=process.env.METRO_AALTO_B_CITY
 const read=(path:string)=>{
-  const b=readFileSync(join(root!,path))
+  const b=readFileSync(join(geometryDir!,path))
   return JSON.parse((b[0]===31?gunzipSync(b):b).toString())
 }
 type Walker={x:number;y:number;z:number;bearing:number;pitch:number}
@@ -33,7 +33,7 @@ const city=(fit:boolean)=>{
 }
 const withTietotie=(points:ReturnType<typeof accessPoints>)=>points.map(o=>o.entrance===AALTO_TIETOTIE?
   {...o,x:aaltoBThreshold.point[0],y:aaltoBThreshold.point[1],z:aaltoBThreshold.point[2],key:'15-0',bearing:aaltoBThreshold.outward}:o)
-test('exact B contact only clips the reviewed four halo facade copies, retaining setts, A and both full 15 routes',{skip:!root},()=>{
+test('exact B contact only clips the reviewed four halo facade copies, retaining setts, A and both full 15 routes',{skip:!geometryDir},()=>{
   const stations:Station[]=read('metro.rc').stations,s=stations.find(o=>o.id===AALTO)!
   const original=accessPoints([s],false,true),selected=withTietotie(accessPoints([s],false,true))
   assert.deepEqual(original.find(o=>o.entrance===AALTO_CAMPUS),selected.find(o=>o.entrance===AALTO_CAMPUS))
@@ -72,7 +72,7 @@ test('exact B contact only clips the reviewed four halo facade copies, retaining
   }
 })
 
-test('the actual B portal frame and original island end expose a clear eye-level opening without mutating A contacts',{skip:!root},async()=>{
+test('the actual B portal frame and original island end expose a clear eye-level opening without mutating A contacts',{skip:!geometryDir},async()=>{
   const {CanvasTexture,Group,Raycaster,Vector3}=await import('three')
   const {aaltoPortal}=await import('../web/stations/metro/aalto/entrances.js')
   const {createStations}=await import('../web/stations/parts/platforms/index.js')

@@ -1,0 +1,250 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BoxGeometry,DirectionalLight,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,Scene} from 'three'
+import {MeshBasicNodeMaterial} from 'three/webgpu'
+import {color} from 'three/tsl'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {Recorder,type Drawn,type Host,type Item} from '../web/render/gpu/record.js'
+
+bePage()
+const {createDisplay}=await import('../web/render/gpu/display.js'),{ownNumber,steady}=await import('../web/render/gpu/nodes.js')
+
+/** A renderer that notes what reaches the graphics card, in order. */
+function setup(){
+  const scene=new Scene(),camera=new PerspectiveCamera(),context={},lights={},log:string[]=[]
+  const kept=new WeakMap<object,Record<string,unknown>>(),drawn=new Map<object,Drawn>(),moved=new Set<object>(),unready=new Set<object>()
+  /** The first of these to be drawn brings up to date what all share, such as the eye. */
+  const shared=new Set<object>(),eyes:Drawn['camera'][]=[]
+  const get=(of:object)=>{let own=kept.get(of);if(!own)kept.set(of,own={});return own}
+  let into=log,prepared=0,counted=0,looking=camera
+  const tapes=new WeakMap<object,string[]>()
+  const renderObject=()=>{},renderObjectDirect=()=>{}
+  const host={
+    _currentRenderContext:context,_currentRenderBundle:null as object|null,
+    _currentRenderObjectFunction:renderObject,renderObject,_handleObjectFunction:renderObjectDirect,_renderObjectDirect:renderObjectDirect,
+    _nodes:{needsRefresh(d:Drawn){
+      if(!moved.delete(d.object))return shared.delete(d.object)?1:0
+      recorder.changed(d,scene)
+      return 2
+    },updateBefore(){},updateForRender(d:Drawn){prepared++;eyes.push(d.camera)},updateAfter(){}},
+    _geometries:{updateForRender(){}},_bindings:{updateForRender(){},updateSharedForRender(){}},
+    info:{update(){counted++}},
+    backend:{get,
+      beginBundle(){into=[]},
+      finishBundle(_context:object,bundle:object){const tape={};tapes.set(tape,into);get(bundle).bundleGPU=tape;into=log}},
+  } satisfies Host
+  const recorder=new Recorder(host)
+  get(context).currentPass={executeBundles(ready:object[]){
+    // The card forgets its state here, so what Three believes is set no longer holds.
+    get(context).currentSets='stale'
+    for(const tape of ready)log.push('['+tapes.get(tape)!.join(' ')+']')
+  }}
+  function direct(items:readonly Item[]){
+    assert.notEqual(get(context).currentSets,'stale')
+    for(const {object,geometry,material} of items){
+      let d=drawn.get(object)
+      if(!d){
+        const bindings=[{}]
+        get(bindings[0]).group={}
+        drawn.set(object,d={object,geometry,material,context,camera,version:material.version,clippingContext:null,clippingContextCacheKey:'',
+          initialNodesCacheKey:1,getDynamicCacheKey:()=>1,needsGeometryUpdate:false,getBindings:()=>bindings,
+          getDrawParameters:()=>({vertexCount:3,instanceCount:1})})
+      }
+      d.camera=looking
+      host._nodes.needsRefresh(d)
+      const bundle=host._currentRenderBundle&&get(host._currentRenderBundle)
+      if(bundle)(bundle.renderObjects as Drawn[]).push(d)
+      if(unready.has(object)){if(bundle)bundle.version=-1}
+      else into.push(object.name)
+    }
+  }
+  function item(name:string,x=0,renderOrder=0):Item{
+    const object=new Mesh(new BoxGeometry(),new MeshBasicMaterial())
+    object.name=name
+    object.position.x=x
+    object.updateMatrixWorld()
+    return {object,geometry:object.geometry,material:object.material,group:null,groupOrder:0,renderOrder,z:0,clippingContext:null}
+  }
+  return {recorder,scene,camera,moved,shared,eyes,unready,item,drawn,get,get prepared(){return prepared},get counted(){return counted},
+    /** Draw these once and tell what the card was asked for. */
+    frame(items:readonly Item[],eye=camera){
+      log.length=0
+      recorder.repeated=0
+      looking=eye
+      recorder.draw(items,eye,scene,lights,direct)
+      return log.join(' ')
+    }}
+}
+const street=(s:ReturnType<typeof setup>)=>['ground','house','kerb','lamp'].map(name=>s.item(name))
+function settle(s:ReturnType<typeof setup>,items:readonly Item[]){for(let i=0;i<20;i++)s.frame(items)}
+
+test('what stands still is recorded and repeated, and what moves is drawn before it',()=>{
+  const s=setup(),still=street(s),tram=s.item('tram'),decal=s.item('decal',0,1)
+  const items=[still[0],tram,...still.slice(1),decal]
+  assert.equal(s.frame(items),'ground tram house kerb lamp decal')
+  for(let i=0;i<20;i++){s.moved.add(tram.object);s.frame(items)}
+  s.moved.add(tram.object)
+  assert.equal(s.frame(items),'tram [ground house kerb lamp] decal')
+  assert.equal(s.recorder.repeated,4)
+})
+
+test('a square is recorded again when a shape comes or goes, and far squares are kept apart',()=>{
+  const s=setup(),still=street(s),far=street(s).map(({object})=>s.item('far '+object.name,900))
+  settle(s,[...still,...far])
+  assert.equal(s.frame([...still,...far]),'[ground house kerb lamp] [far ground far house far kerb far lamp]')
+  // The first look without the lamp draws the rest as usual. The other square goes on.
+  const fewer=[...still.slice(0,3),s.item('sign'),...far]
+  settle(s,fewer)
+  assert.equal(s.frame(fewer),'[ground house kerb sign] [far ground far house far kerb far lamp]')
+  assert.equal(s.frame([...still.slice(0,3),...far]),'ground house kerb [far ground far house far kerb far lamp]')
+})
+
+test('sorting anew keeps a recording',()=>{
+  const s=setup(),still=street(s)
+  settle(s,still)
+  assert.equal(s.frame([...still].reverse()),'[ground house kerb lamp]')
+})
+
+test('a change to a recorded shape reaches the card in the same picture',()=>{
+  const s=setup(),still=street(s)
+  settle(s,still)
+  s.moved.add(still[1].object)
+  assert.equal(s.frame(still),'ground house kerb lamp')
+  assert.equal(s.prepared,1)
+  // Too few are left without it.
+  assert.equal(s.frame(still),'house ground kerb lamp')
+  settle(s,still);settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+})
+
+test('a recording is dropped when its resources are gone or a shader is another',()=>{
+  const s=setup(),still=street(s)
+  settle(s,still)
+  s.get(s.drawn.get(still[2].object)!.getBindings()[0]).group={}
+  assert.equal(s.frame(still),'ground house kerb lamp')
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  still[0].material.needsUpdate=true
+  assert.equal(s.frame(still),'ground house kerb lamp')
+})
+
+test('a shape whose shader is not ready is asked for again in every picture',()=>{
+  const s=setup(),still=street(s)
+  s.unready.add(still[3].object)
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb]')
+  s.unready.clear()
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  assert.equal(s.recorder.repeated,4)
+})
+
+test('glass, hooks and shadow passes are left to Three',()=>{
+  const s=setup(),still=street(s)
+  still[3].object.onBeforeRender=()=>{}
+  settle(s,still)
+  assert.equal(s.frame(still),'lamp ground house kerb')
+  const glass=street(s)
+  for(const {material} of glass)material.transparent=true
+  settle(s,glass)
+  assert.equal(s.frame(glass),'ground house kerb lamp')
+  const walls=street(s)
+  settle(s,walls)
+  s.scene.overrideMaterial=new MeshBasicMaterial()
+  assert.equal(s.frame(walls),'ground house kerb lamp')
+})
+
+test('shapes with an order of their own are recorded too, each at its place',()=>{
+  const s=setup(),still=street(s)
+  // House shells stand hundreds of metres apart and come first, far ground comes last.
+  const shells=[-1,1,2,3].map(i=>s.item('shell '+i,i<0?20:i*190,-1)),far=[1,2,3,4].map(i=>s.item('far '+i,i*100,10))
+  const tram=s.item('tram'),flag=s.item('flag',0,-1),items=[...shells,flag,...still,tram,...far]
+  for(let i=0;i<20;i++){s.moved.add(tram.object);s.moved.add(flag.object);s.frame(items)}
+  s.moved.add(tram.object);s.moved.add(flag.object)
+  assert.equal(s.frame(items),'flag [shell -1 shell 1 shell 2 shell 3] tram [ground house kerb lamp] [far 1 far 2 far 3 far 4]')
+  assert.equal(s.recorder.repeated,12)
+})
+
+test('a shape that ignores depth keeps its place, and a new order moves a shape',()=>{
+  const s=setup(),still=street(s),film=['a','b','c','d'].map(name=>s.item(name,0,3))
+  for(const {material} of film)material.depthWrite=false
+  settle(s,[...still,...film])
+  assert.equal(s.frame([...still,...film]),'[ground house kerb lamp] a b c d')
+  for(const item of still)item.renderOrder=4
+  settle(s,[...film,...still])
+  assert.equal(s.frame([...film,...still]),'a b c d [ground house kerb lamp]')
+})
+
+test('a mirror and too few shapes of one order do not disturb the recordings',()=>{
+  const s=setup(),still=street(s),shells=[1,2,3].map(i=>s.item('shell '+i,i,-1)),mirror=new PerspectiveCamera()
+  for(let i=0;i<20;i++){s.frame([...shells,...still]);s.frame(still.slice(0,3),mirror)}
+  assert.equal(s.frame([...shells,...still]),'shell 1 shell 2 shell 3 [ground house kerb lamp]')
+  assert.equal(s.frame(still.slice(0,3),mirror),'ground house kerb')
+  assert.equal(s.frame([...shells,...still]),'shell 1 shell 2 shell 3 [ground house kerb lamp]')
+})
+
+test('a recording sees with the eye that asks for it, also after a mirror drew the same shapes',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera()
+  settle(s,still)
+  s.frame(still,mirror)
+  s.shared.add(still[0].object)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  assert.equal(s.eyes.length,1)
+  assert.equal(s.eyes[0],s.camera)
+})
+
+/** Six shapes in one square, drawn by Three itself onto a card that notes what each draw reads. */
+async function square(record:boolean){
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas),{recorder,moved}=display
+  assert.ok(recorder&&moved)
+  recorder.on=record
+  // Drawing the short way sends the same numbers, but in another order.
+  moved.on=false
+  display.setSize(320,180,false)
+  const scene=new Scene(),eyes=[48,46].map(z=>{
+    const eye=new PerspectiveCamera(55,16/9,.5,300)
+    eye.position.set(16,12,z)
+    eye.lookAt(16,0,0)
+    return eye
+  })
+  const plain=new MeshLambertMaterial(),own={level:{value:.4}},glowing=Object.assign(new MeshBasicNodeMaterial(),{own})
+  glowing.colorNode=color(0xffffff).mul(ownNumber<typeof glowing>(m=>m.own.level.value))
+  steady(glowing,own.level)
+  const shapes=[0,1,2,3,4,5].map(i=>{
+    const shape=new Mesh(new BoxGeometry(2,2,2),i<4?plain:glowing)
+    shape.position.set(6+i*4,1,6)
+    return shape
+  })
+  scene.add(new DirectionalLight(),...shapes)
+  return {recorder,shapes,plain,level:own.level,
+    draw(view=0){
+      card.take()
+      display.beginFrame()
+      display.render(scene,eyes[view])
+      // The last pass to the canvas names its numbers in another order each time.
+      return card.take().filter(line=>!line.includes('draw 3,1,0,0'))
+    }}
+}
+type Square=Awaited<ReturnType<typeof square>>
+// The street and a reflection can share what the card holds for a shape.
+const brief:Record<string,(s:Square,away:boolean)=>void>={
+  'its place':({shapes},away)=>{shapes[2].position.y=away?5:1},
+  'a value of its material':({level},away)=>{level.value=away?.9:.4},
+  'its colour':({plain},away)=>{plain.color.set(away?0xff5522:0xffffff)},
+}
+for(const [what,change] of Object.entries(brief))test('what changes for one view only is as it was in the other: '+what,async()=>{
+  const taped=await square(true),direct=await square(false)
+  for(let i=0;i<24;i++)for(const s of [taped,direct])s.draw()
+  assert.equal(taped.recorder.repeated,6)
+  const [seen,right]=[taped,direct].map(s=>{
+    const before=s.draw()
+    change(s,true)
+    assert.notDeepEqual(s.draw(1),before)
+    change(s,false)
+    return s.draw()
+  })
+  assert.ok(right.length>=6)
+  assert.deepEqual(seen.toSorted(),right.toSorted())
+})

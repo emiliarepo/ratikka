@@ -1,17 +1,20 @@
+import {bandRed,bandWhite,signPaper} from '../../parts/platforms/symbols.js'
 import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
+import {random} from '../../../core/random.js'
 import {islandOpenings} from './vestibule.js'
 import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,finishEach,stationFrame,type Obstacle,type Point,type Station} from '../../parts/platforms/frame.js'
 import {batchArtwork,finishes,paint,signPanels,signs} from '../../parts/platforms/finishes.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
+import {gleam} from '../../parts/platforms/gleam.js'
+import {graniteGleam} from './gleam.js'
 
 const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
 
 export function keilaStone(polished=false){
   return batchArtwork(512,512,function*(c){
-    let seed=465
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(465)
     c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)
     for(let i=0;i<8;i++)for(let j=0;j<16;j++){
       const n=Math.floor(polished?212+noise()*26:199+noise()*50)
@@ -30,7 +33,7 @@ function lightWeave(frame:Frame,walls:Batch,high:boolean){
   const n=Math.round((frame.length-4)/1.44),pitch=(frame.length-4)/n
   const tubes:Point[][]=[]
   const wire=(x:number,y:number,z:number)=>{
-    if(high)walls.quad([x-.006,y,z],[x+.006,y,z],[x+.006,ridge,z],[x-.006,ridge,z],0x38373a)
+    walls.quad([x-.006,y,z],[x+.006,y,z],[x+.006,ridge,z],[x-.006,ridge,z],0x38373a)
   }
   for(let i=0;i<n;i++){
     const x=2+(i+.5)*pitch
@@ -65,43 +68,7 @@ function polish(group:Group,frame:Frame,reflection:Texture){
   const slab=group.children.at(-1)
   if(!(slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial))throw Error('Missing granite floor')
   const [x,,z]=frame.world([0,0,0]),[u,,v]=frame.world([frame.length,0,0])
-  const axis=[(u-x)/frame.length,(v-z)/frame.length]
-  const profile=[frame.length,frame.half(0),frame.half(frame.length),cap]
-  const material=slab.material
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.weave={value:reflection}
-    shader.uniforms.islandAxis={value:axis}
-    shader.uniforms.islandSize={value:profile}
-    shader.vertexShader='uniform vec2 islandAxis; varying vec3 graniteRay;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      graniteRay = vec3(dot(delta.xz,islandAxis),delta.y,dot(delta.zx,islandAxis*vec2(1.,-1.)));
-      `)
-    shader.fragmentShader='uniform sampler2D weave; uniform vec4 islandSize; varying vec3 graniteRay;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-      vec2 deck = vMapUv * 4.8;
-      vec2 ray = graniteRay.xz / max(.05,-graniteRay.y);
-      float grain = texture2D(map, vMapUv).g;
-      vec2 hit = deck + ray * islandSize.w + (grain-.75)*vec2(.24,.14);
-      float width = mix(islandSize.y,islandSize.z,clamp(hit.x/islandSize.x,0.,1.))-.24;
-      float end = (mix(.45,islandSize.x-.45,step(0.,ray.x))-deck.x)/(ray.x+.00001);
-      float inRoom = smoothstep(4.5,6.1,end);
-      float side = (sign(ray.y)*width-deck.y) / (ray.y+.00001);
-      float band = min(end,side) + (grain-.75)*.14;
-      float fascia = smoothstep(2.04,2.34,band)*(1.-smoothstep(2.86,3.15,band));
-      float lit = smoothstep(3.55,3.76,abs(hit.y))*(1.-smoothstep(5.2,5.5,side));
-      vec2 uv = vec2(hit.x/islandSize.x, .5+hit.y*.125);
-      vec3 lines = texture2D(weave,uv, .65).rgb*(1.-smoothstep(3.4,3.65,abs(hit.y)));
-      vec3 signLight = mix(vec3(.84,.9,1.),vec3(.86,.06,.025),smoothstep(2.49,2.7,band));
-      float gloss = (.05+.33*pow(1.-abs(normalize(graniteRay).y),2.))*grain;
-      vec3 ceiling = lines*1.65 + lit*vec3(.42,.42,.49);
-      float jamb = abs(fract((deck.y+end*ray.y)/1.8)-.5);
-      vec3 endGlass = vec3(.162,.181,.196)*smoothstep(0.,.9,end)*smoothstep(.01,.12,jamb);
-      outgoingLight += gloss*(mix(endGlass,ceiling,inRoom) + fascia*signLight);
-      #include <opaque_fragment>
-      `)
-  }
+  gleam(slab.material,[(u-x)/frame.length,(v-z)/frame.length],graniteGleam(reflection,[frame.length,frame.half(0),frame.half(frame.length)],cap))
 }
 
 function* paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){
@@ -146,7 +113,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   const wayOut=signPanels<number>((c,row,h)=>{
     const south=row>=2,accessible=row%2===1,half=h/2
     stationName(c,0,half,station.fi,station.sv)
-    c.fillStyle='#fffcfb';c.fillRect(0,half,1024,half)
+    c.fillStyle=signPaper;c.fillRect(0,half,1024,half)
     const names=south?['A, F','Keilaniementie','Kägeluddsvägen','Keilasatama','Kägelhamnen']:
       ['B, G','Keilaportti','Kägelporten','Keilaranta','Kägelstranden']
     const col=accessible?510:446
@@ -179,8 +146,8 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
       strip(4.1,.04,2.35,.18,black)
       strip(2.35,.18,2.35,.27,0xffe6c6,1.43)
       strip(2.35,.27,2.41,.27,black)
-      strip(2.41,.26,2.65,.26,0xf7fbff,1.08)
-      strip(2.65,.26,2.89,.26,0xe0201c)
+      strip(2.41,.26,2.65,.26,bandWhite)
+      strip(2.65,.26,2.89,.26,bandRed)
       strip(2.89,.27,2.942,.27,black)
       strip(2.942,.27,2.942,.11,0x303138)
       const g=.95+.038*Math.cos(i*.81)
@@ -244,8 +211,10 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
         obstacles.push({stationId:station.id,x:px,z:pz,radius:(v-u)*.5})
       }
       panel(a,b,2.52,3.05,0x111317,.046)
-      panel(a,b,2.56,2.79,0xfffcfa,.062)
-      panel(a,b,2.79,3.02,0xd52224,.062)
+      for(const [y,h,ink] of [[2.545,2.785,bandWhite],[2.785,3.025,bandRed]]){
+        const u=end+.062*f
+        walls.quad([u,y,a],[u,y,b],[u,h,b],[u,h,a],ink)
+      }
     }
     for(let i=0;i<8;i++){
       yield
@@ -296,7 +265,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   }
   const panes=yield* glass.finishing(group,.39)
   const releases=yield* finishEach([walls,rock,floors],group)
-  releases.push(yield* atlas.finishing(group,world,[1.12,1.12,1.19,1.19]),yield* wayOut.finishing(group,world,[1.12,1.12,1.12,1.12]))
+  releases.push(yield* atlas.finishing(group,world),yield* wayOut.finishing(group,world))
   polish(group,frame,reflection)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())

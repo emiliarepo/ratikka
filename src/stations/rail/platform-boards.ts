@@ -1,21 +1,13 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {drawnPicture} from '../../render/drawn.js'
+import {StationBatch} from './station-batch.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
 
-// Both sides share a texture. Allocate its full canvas only when a face is drawn.
+// Both sides share a picture, painted when a face is first drawn.
 export function boardMaterial(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=1
-  const map=new CanvasTexture(canvas)
+  const map=drawnPicture(width,height,draw)
   map.colorSpace=SRGBColorSpace
-  const material=new MeshBasicMaterial({map})
-  material.onBeforeRender=()=>{
-    canvas.width=width
-    canvas.height=height
-    draw(canvas.getContext('2d')!)
-    map.needsUpdate=true
-    material.onBeforeRender=MeshBasicMaterial.prototype.onBeforeRender
-  }
-  return material
+  return new MeshBasicMaterial({map})
 }
 
 export function platformBoard(root:Group,m:Batch,p:LinePose,r:number,h:number,s:number,track:string,name:string,sv:string){
@@ -31,6 +23,7 @@ export function platformBoard(root:Group,m:Batch,p:LinePose,r:number,h:number,s:
     c.font='65px Arial'
     c.fillText(sv,202,164,544)
   })
+  if(m instanceof StationBatch)m.names.push(xyz(p,r,h,s))
   const panel=new PlaneGeometry(2.64,.66)
   m.axis(p,r,h,s,2.68,.7,.1,0x29354a)
   for(const side of [-1,1]){

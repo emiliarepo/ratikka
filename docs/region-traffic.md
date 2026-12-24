@@ -58,11 +58,32 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
 
 ## Between the layers
 
-No vehicle changes layer. The flow layer closes a section at street level with a tram track in its
-carriageway, or with a track within 20 m where the controller drives a lane along the same road. A
-road that only runs beside a tram line stays open. A main road that ends at a closed section is a
-gate: cars appear and leave only out of sight. While the player is near, drivers choose another
-road and nobody sets out for one that leads only to a gate.
+The flow layer closes a section at street level that runs along or across a tram track, or that has
+a track within 20 m where the controller drives a lane along the same road. A road that only runs
+beside a tram line stays open, and so does a side road that touches the tracks only where it meets
+the street.
+
+Cars cross over where a side road meets a street the controller drives. `gates.ts` finds the turns
+that fit. Each car has one owner:
+
+- The flow layer owns it on the side road, up to the stop line and while it waits there.
+- The controller takes it once the whole turn is clear of road users and trams, and owns it through
+  the turn and along the street.
+- After 20 seconds of waiting, drivers on the street who can still stop let the car out, for up to 20
+  seconds at a time and never in front of a tram. They leave room for whoever is turning off.
+- Nobody sets off less than 1.5 seconds ahead of the next car, which would stop it halfway across.
+- A car that turns off stays with the controller until its rear has left the junction. The flow
+  layer then takes it if there is room in the lane.
+
+`exchange` in `region.ts` makes every move at the start of the next step of the streets, when both layers stand at the same time, by adding the car on one side
+and at once taking it off the other. The car keeps its ID, looks, speed and place. Visitors leave the
+controller when they fall asleep out of sight. When one of its own cars turns off, another sets out
+far away. The more visitors there are, the more cars turn off.
+
+Where no turn fits, a road ends at a gate: cars appear and leave only out of sight. While the player
+is near, drivers choose another road and nobody sets out for one that leads only to a gate.
+
+If these roads finish loading when a ride has begun, their cars drive in from beyond the view.
 Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
 The rebuilt motorway at Kalasatama keeps its own cars.
 
@@ -97,7 +118,7 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs tests/junction-protocol.test.mjs
+node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs tests/*-protocol.test.mjs
 node qa/flow_watch.mjs web/city
 node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region
@@ -136,5 +157,5 @@ rule out the next few. Both skip only work that cannot change an answer.
 All of the traffic is out from six in the morning until about half past six in the evening. After
 that the clock keeps some drivers at home (`awake` in
 [day.ts](../src/life/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
-beyond 335 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
+beyond 320 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
 night, because the game never moves those out of sight.

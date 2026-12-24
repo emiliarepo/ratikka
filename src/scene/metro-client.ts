@@ -160,9 +160,11 @@ export class MetroClient {
     await this.settle()
     return true
   }
+  /** Draw the station again as it is. */
+  still(){this.world?.render(this.app.stage.display,0,true)}
   /** Finish the station around the player. The loading cover must be up. */
   private settle(){
-    const {app}=this,draw=()=>this.world?.render(app.stage.display,0,true)
+    const {app}=this,draw=()=>{void app.stage.display.together(()=>{this.still()})}
     // Playing starts under the cover. Hold the clock until it lifts.
     app.loading=true
     draw()
@@ -211,8 +213,9 @@ export class MetroClient {
       if(!j.walking)w.choose(name==='cam0'?'cab':name==='cam1'?'saloon':name==='cam2'?'exterior':w.view==='cab'?'saloon':w.view==='saloon'?'exterior':'cab')
       a.hud.refresh()
     }else if(name==='reset'){
-      if(j.walking)j.person.pitch=-.07
-      else w.choose(w.view)
+      const {view}=w
+      if(view==='platform')j.person.pitch=-.07
+      else w.choose(view)
       a.hud.refresh()
     }else return false
     return true

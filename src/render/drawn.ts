@@ -13,6 +13,18 @@ export function* paintAhead(map:Texture):Steps{
   if(picture)yield* picture.ahead()
 }
 
+// Three's WebGL 2 fallback looks at the image of every texture in every frame.
+// The display says when it uploads, and no other look paints anything.
+let uploads:number|undefined
+/** Pictures are painted only inside `upload` from now on. */
+export function paintOnlyFor<A extends unknown[],R>(upload:(...args:A)=>R){
+  uploads??=0
+  return (...args:A)=>{
+    uploads=(uploads??0)+1
+    try{return upload(...args)}finally{uploads--}
+  }
+}
+
 /** A picture drawn by the page. It is painted when somebody reads it, which is
  * normally the upload to the graphics chip, and forgotten straight after. A
  * canvas that stays would keep the same picture several times over: in the
@@ -48,6 +60,7 @@ export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,
     }
   }})
   Object.defineProperty(map.source,'data',{configurable:true,enumerable:true,get(){
+    if(uploads===0)return canvas
     if(!whole){
       const rest=steps??paint()
       steps=undefined

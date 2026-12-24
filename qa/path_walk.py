@@ -10,7 +10,6 @@ import argparse
 import gzip
 import json
 from pathlib import Path
-import tempfile
 
 import numpy as np
 import shapely as sh
@@ -74,18 +73,17 @@ def scan(city, osm, workers=3, cache=None):
     decks = sh.STRtree(deck_shapes(paths))
     xy, at, owner, owners = samples(ways(osm))
     below = np.array([o[2] for o in owners])
-    with tempfile.TemporaryDirectory(dir=cache) as folder:
-        lat = Lattice(city, Path(folder), workers)
-        y, seams = lat.at(*xy.T), lat.seams
-        here = np.isfinite(y)
-        points = sh.points(xy)
-        close = np.zeros(len(y), bool)
-        close[decks.query(points, predicate='dwithin', distance=6)[0]] = True
-        clear = here & (y > .3) & ~close & ~below[owner]
-        inside = np.zeros(len(y))
-        n = np.flatnonzero(clear)
-        houses = sh.STRtree(sh.buffer(lat.houses.geometries, -INSIDE))
-        inside[n[houses.query(points[n], predicate='intersects')[0]]] = 1
+    lat = Lattice(city, cache, workers)
+    y, seams = lat.at(*xy.T), lat.seams
+    here = np.isfinite(y)
+    points = sh.points(xy)
+    close = np.zeros(len(y), bool)
+    close[decks.query(points, predicate='dwithin', distance=6)[0]] = True
+    clear = here & (y > .3) & ~close & ~below[owner]
+    inside = np.zeros(len(y))
+    n = np.flatnonzero(clear)
+    houses = sh.STRtree(sh.buffer(lat.houses.geometries, -INSIDE))
+    inside[n[houses.query(points[n], predicate='intersects')[0]]] = 1
     rise = rises(y, clear, owner)
 
     def row(n, size):

@@ -4,7 +4,6 @@ import type {Deck} from '../town/ground/spatial.js'
 import type {YardData} from '../town/landmarks/yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
 import {createAsema} from '../town/landmarks/asema/index.js'
-import type {StationParts} from '../town/landmarks/station-parts.js'
 import {createTeatteri} from '../town/landmarks/teatteri/index.js'
 import {createEliel} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
@@ -15,8 +14,10 @@ import {createTravellers} from '../life/central-passengers/index.js'
 import {local,type Stand} from '../life/central-passengers/flow.js'
 import {terminals,terminalPlatforms,type Platform} from '../stations/rail/berths.js'
 import {status,type Departures} from '../stations/rail/departures.js'
+import {keepDry} from '../render/dry.js'
 import {xyz} from '../render/mesh.js'
 import {createRaide} from '../town/landmarks/central-tracks/index.js'
+import {createConcourseScreens} from '../town/landmarks/central-tracks/screens.js'
 import {createTrain} from '../vehicles/commuter/index.js'
 import type {RouteData,Routes} from '../core/route.js'
 import type {CentralTrains,TrackSigns} from '../town/landmarks/central-tracks/index.js'
@@ -69,12 +70,13 @@ export function terminusStands(routes:unknown):Stand[]{
     doors:trains[trainStock(line)].doorCentres.map(d=>{const [x,,z]=xyz(pose(d));return local(x,z)})
   }))
 }
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,parts:StationParts=new Set(),trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
   ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{
   let signs:Signs
+  // The railway draws the halls when its trains run. Without them the building stays closed.
   const station=centralStation(mobile,()=>{
     const front=createEliel(data?.supports||[])
-    return {models:[createAsema(parts.has('central-hall')),createTeatteri(),front],
+    return {models:[createAsema(!!data&&!!trains),createTeatteri(),front],
       platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,front,trains,stands,()=>signs)}
   })
   return Object.assign(station,{
@@ -99,6 +101,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
       if(central?.has(index)||central?.lines.has(line))continue
       const pad=data.pads[index-1],type=trainStock(line),sm5=createTrain({stock:type,line,destination,number,detail:quality>0?1:0})
       yard.group.add(sm5.group)
+      keepDry(sm5.group,trains[type].half*2,3.2)
       const {x,z,yaw}=standing(pad,type)
       sm5.group.position.set(x,pad.y,z)
       sm5.group.rotation.y=yaw
@@ -117,9 +120,10 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   for(const item of models){item.group.visible=false;group.add(item.group)}
   const wires=data&&yard?traction(yard.group,data):null
   const boards=data&&yard?createRaide(data,stock,central):null
-  if(boards&&yard)yard.group.add(boards.group)
+  const screens=boards?createConcourseScreens():null
+  if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
-  const travellers=yard?createTravellers({surface,blocks},data,stands,share[Math.round(crowd)]):null
+  const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)]):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
   let minute=NaN,source:Signs
   function update(ctx: StationFrame,p: StationPoint){
@@ -134,11 +138,14 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
       boards.group.visible=dist<620
       if(boards.group.visible){
         boards.update(ctx)
+        screens?.update(ctx)
         const next=signs(),now=Math.floor(ctx.clock/60)
         if(next&&(now!==minute||next!==source)){
           minute=now
           source=next
-          boards.show(next(ctx.clock))
+          const signs=next(ctx.clock)
+          boards.show(signs)
+          screens?.trains(signs,ctx.clock)
         }
       }
       travellers.update(ctx,p)
@@ -178,6 +185,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   function dispose(){
     travellers?.group.removeFromParent()
     travellers?.dispose()
+    screens?.dispose()
     boards?.group.removeFromParent()
     boards?.dispose()
     for(const {sm5} of stock)sm5.dispose()

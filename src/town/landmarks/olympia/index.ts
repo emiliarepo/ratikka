@@ -34,7 +34,7 @@ export function createOlympia(quality=1,ground?:Ground){
   group.name='Olympiaterminaali'
   group.position.set(east,0,south)
   group.rotation.y=-angle
-  const night={value:0},mat=finish(night)
+  const {walls:mat,stone,night}=finish()
   const m=new Parts(),detail=new Parts()
   terminal(m,detail)
   portico(m,detail)
@@ -51,7 +51,6 @@ export function createOlympia(quality=1,ground?:Ground){
     packSurface(trim.geometry)
   }
   let pavingMesh:ReturnType<typeof apron>
-  const stone=finish(night)
   stone.polygonOffset=true
   stone.polygonOffsetFactor=-1
   stone.polygonOffsetUnits=-2

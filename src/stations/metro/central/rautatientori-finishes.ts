@@ -1,4 +1,5 @@
 import {Batch,finishEach,type Point} from '../../parts/platforms/frame.js'
+import {adverts} from '../../parts/adverts/index.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {exitBanks,metroRed,stationName,platformStrip} from '../../parts/platforms/wayfinding.js'
@@ -28,7 +29,7 @@ function ribs(c:Paint){
   }
 }
 
-function prints(c:Paint,{station,line}:PlatformInterior){
+function guide(c:Paint,{station,line}:PlatformInterior){
   function rect(x:number,y:number,w:number,h:number,tone:string){
     c.fillStyle=tone
     c.fillRect(x,y,w,h)
@@ -66,41 +67,11 @@ function prints(c:Paint,{station,line}:PlatformInterior){
   rect(203,221,821,35,blue)
   c.fillStyle=paper;c.font='bold 19px Arial'
   c.fillText('Ulos  A–S       Rautatieasema       Järnvägsstation       Railway station',613,244)
-  rect(0,256,1024,256,'#f8c5a6')
-  disc(740,379,84,'#faf2b2')
-  rect(0,421,1024,91,'#77424d')
-  for(let n=0;n<42;n++){
-    const x=n*25,h=18+15*Math.sin(n*.86)**2
-    rect(x,419-h,25,h+6,'#401d32')
-    if(n%7===1){rect(x+7,356,9,58,'#401d32');disc(x+11,358,8,'#401d32')}
-    for(let j=0;j<7;j++)rect(x+13*Math.cos(n+j),430+(31*n+j*29)%80,5+(n*7+j)%26,2,j%2?'#ec9785':'#401d32')
-  }
-  c.fillStyle='#401d32';c.textAlign='left';c.font='bold 65px Arial'
-  c.fillText('Helsinki',28,339)
-  rect(0,512,1024,256,'#35375d')
-  for(let j=0;j<8;j++){
-    const x=64+128*j
-    disc(x,600,62,j%2?'#e1a8b7':'#8479bb')
-    rect(x-62,600,124,141,j%2?'#e1a8b7':'#8479bb')
-    disc(x,600,32,'#35375d')
-    rect(x-32,600,64,141,'#35375d')
-  }
-  rect(0,768,1024,256,'#d7e8d2')
-  for(let i=0;i<9;i++){
-    const x=68+i*111
-    for(let j=0;j<10;j++)disc(x+37*Math.sin(j*.628),891+37*Math.cos(j*.628),18,i%2?'#266372':'#59aaa5')
-    disc(x,891,22,'#ffec92')
-  }
-  rect(0,1024,1024,256,'#b3cbd3')
-  for(let i=0;i<38;i++)for(let j=0;j<9;j++){
-    const tone=['#485c71','#7b94a6','#a1b1b8','#d8e6e5'][Math.round(i+1.6*Math.sin(j*.88)+4)%4]
-    rect(i*27,1028+j*28,26,27,tone)
-  }
 }
 
 export function finishes(room:PlatformInterior){
   const {world}=room.frame
-  const ceramic=paint(512,512,glaze),metal=paint(256,16,ribs),posters=paint(1024,1280,c=>prints(c,room))
+  const ceramic=paint(512,512,glaze),metal=paint(256,16,ribs),map=paint(1024,256,c=>guide(c,room))
   const names=paint(1536,256,c=>{
     const [exit]=exitBanks(room.station)
     for(const dir of [0,1]){
@@ -110,21 +81,22 @@ export function finishes(room:PlatformInterior){
     }
   })
   const tile=new Batch(world,ceramic),flute=new Batch(world,metal)
-  const signs=new Batch(world,names),post=new Batch(world,posters)
+  const signs=new Batch(world,names),post=new Batch(world,map),ads=adverts(world,room.station.id)
   const paving=Batch.platformFloor(world,room.maps.floor,([x,,z])=>[x/2.4,z/2.4])
-  function ribbon(a:Point,b:Point,right:boolean,h=.56,shade=1){
+  function ribbon(a:Point,b:Point,right:boolean,h=.56){
     const top=(p:Point):Point=>[p[0],p[1]+h,p[2]]
-    signs.quad(a,b,top(b),top(a),white,Array(4).fill(shade),1,126/256,(right?1:129)/256)
+    signs.quad(a,b,top(b),top(a),white,undefined,1,126/256,(right?1:129)/256)
   }
-  function poster(a:Point,b:Point,h:number,i:number,shade=1){
-    post.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],white,Array(4).fill(shade),1,254/1280,(1025-i*256)/1280)
+  function guideBoard(a:Point,b:Point,h:number){
+    post.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],white,undefined,1,254/256,1/256)
   }
   function* finishing(){
-    const dispose=yield* finishEach([tile,flute,signs,post,paving],room.group)
+    const dispose=yield* finishEach([tile,flute,signs,post,paving],room.group),papers=yield* ads.finishing(room.group)
     return ()=>{
+      papers()
       for(const d of dispose)d()
-      for(const t of [ceramic,metal,names,posters])t.dispose()
+      for(const t of [ceramic,metal,names,map])t.dispose()
     }
   }
-  return {tile,flute,ribbon,poster,paving,finishing}
+  return {tile,flute,ribbon,guideBoard,advert:ads.frame,paving,finishing}
 }

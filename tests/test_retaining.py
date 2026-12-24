@@ -54,6 +54,34 @@ def test_a_wall_smeared_by_the_survey_stands_upright():
     assert np.median(walls[0][:, 3]-walls[0][:, 2]) == pytest.approx(4+LIP+SUNK, abs=.1)
 
 
+@pytest.mark.parametrize('up', [1, -1])
+def test_no_teeth_stay_behind_beside_a_smeared_wall(up):
+    # A face as surveyed beside a street in the north, eight metres wide.
+    face = [45, 45.2, 45.5, 46.1, 46.9, 47.8, 48.8, 49.9, 50.8, 51.6, 52.1, 52.4, 52.5]
+    h = np.interp(up*(x-32-.14*(z-32)), np.arange(-6, 7), face)
+    line = np.array([[32-.14*32, 0], [32+.14*31, 63]])
+    walls, _, _, out = build(h, PAVED, FREE, [line])
+    assert len(walls) == 1
+    # Walking up to the wall, the ground never climbs and drops again.
+    rows = out[12:52, ::up]
+    assert (np.maximum.accumulate(rows, axis=1)-rows).max() < .15
+
+
+def test_ground_that_rises_away_from_a_smeared_wall_stays():
+    # A street falls towards the wall, and the terrace on top falls away from it.
+    away = 32+.3*(z-32)-x
+    h = np.interp(away, [-30, -1.2, 1.2, 30], [12.5, 14, 10, 11.5])
+    walls, _, _, out = build(h, PAVED, FREE)
+    assert walls
+    assert np.abs(out-h)[np.abs(away) > 4].max() < .06
+
+
+def test_a_terrace_in_front_of_a_wall_stays():
+    h = np.where(x > 34, 14., np.where(x > 31, 12., 10.))
+    out = build(h, PAVED, FREE)[3]
+    assert (out[12:52] == h[12:52]).all()
+
+
 def test_a_steep_grass_bank_beside_a_path_stays_a_bank():
     # As surveyed beside a street in Pasila.
     bank = np.interp(x, np.arange(20, 33), [24, 24, 24, 24, 23.6, 22.8, 21.7, 20.4, 19.8, 19.2, 18.7, 18.4, 18.2])
@@ -305,5 +333,19 @@ def test_a_wall_that_ends_inside_a_stair_opens_for_it():
     def openings(*points):
         return len(stair.through(np.column_stack((points, np.zeros((len(points), 2))))))
     assert openings((.5, 5), (4, 5)) == 1 and openings((-4, 5), (4, 5)) == 1
-    # One that stops beside the stair, runs along it or stands behind its end is not in the way.
-    assert not openings((1.5, 5), (5, 5)) and not openings((.5, 3), (.6, 9)) and not openings((-3, 12.3), (.5, 12.3))
+    # So is one along its middle, which leaves no room on either side.
+    assert openings((.1, 3), (.2, 9)) == 1
+    # One that stops beside the stair, runs along its side or stands behind its end is not in the way.
+    assert not openings((1.5, 5), (5, 5)) and not openings((.7, 3), (.8, 9)) and not openings((-3, 12.3), (.5, 12.3))
+
+
+def test_a_wall_close_to_the_middle_of_a_path_opens_all_along_it():
+    path = Ways([sh.LineString([(0, 0), (0, 40)])], [1.])
+
+    def gap(*points):
+        return sh.union_all(path.through(np.column_stack((points, np.zeros((len(points), 2))))))
+    # It bends in beside the path for ten metres and never crosses its line.
+    open_ = gap((5, 5), (.4, 8), (.4, 18), (5, 21))
+    assert open_.covers(sh.LineString([(.4, 8), (.4, 18)])) and not open_.intersects(sh.Point(0, 30))
+    # A wall at the edge of the path stays, and so does one across its end.
+    assert gap((.9, 5), (.9, 20)).is_empty and gap((-3, 40.3), (3, 40.3)).is_empty

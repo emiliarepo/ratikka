@@ -1,3 +1,4 @@
+import {bandRed} from '../platforms/symbols.js'
 import {Batch,type Point} from '../platforms/frame.js'
 import {servedLift,type LiftFloor,type LiftStop,type MiddleStop} from './vertical-lift.js'
 import type {StationContact} from './walk-surface.js'
@@ -96,7 +97,7 @@ export function createLiftCar(spec:CarSpec){
     b.box(0,y-.032,z+side(f)*.061,2*width-.016,.040,.286,trim)
     if(!spec.customHeader){
       b.box(0,y+2.322,z+side(f)*.077,1.207,.408,.044,bodywork)
-      b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,0xc62c2a)
+      b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,bandRed,true)
       b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)
     }
     b.box(-.760*side(f),y+.889,z+side(f)*.077,.12,.27,.044,trim)
@@ -148,12 +149,20 @@ export function createLiftCar(spec:CarSpec){
     }
   }
   const outer=landings.map(y=>leaves(sideAt(y),false,y)),inner=[leaves(0,true),through?leaves(1,true):undefined]
+  let shown=''
   function update(){
     const r=state()
     cab.position.y=r.y
     outer.forEach((move,i)=>move(landings[i]===r.y?r.doors[sideAt(r.y)]:0))
     for(const f of [0,1] as const)inner[f]?.(r.doors[f])
     group.updateMatrixWorld(true)
+  }
+  /** Most lifts stand still. The first call follows whoever placed the group. */
+  function follow(){
+    const {y,doors}=state(),now=y+' '+doors
+    if(now===shown)return
+    shown=now
+    update()
   }
   update()
   const inPlan=([x,,z]:Point,pad=0)=>Math.abs(x-cx)<width+pad&&Math.abs(z-cz)<depth+pad
@@ -205,6 +214,6 @@ export function createLiftCar(spec:CarSpec){
     canSave(at){return !inPlan(at,.11)},
     ownsFloor:at=>onCar(at),
   }
-  return {group,contact,contains:(at:Point)=>onCar(at),state,update,
+  return {group,contact,contains:(at:Point)=>onCar(at),state,update:follow,
     dispose(){group.removeFromParent();release.forEach(f=>f());group.clear()}}
 }

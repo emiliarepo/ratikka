@@ -16,13 +16,14 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](surveys.md#ground-and-public-infrastructure) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](bridges.md). Technical references only. |
 | Espoo, HSY and Finnish Transport Infrastructure Agency | Regional samples and line 15 building footprints | The [extent assembler](surveys.md#line-15-and-the-metro-corridor) uses five HSY building windows from the [regional survey](surveys.md#regional-samples). |
-| HSY building register | Usual age and cladding of unsurveyed buildings | 154,154 buildings from the [open WFS](buildings.md), CC BY 4.0. The client holds a 384 m summary. Page hashes go to the local manifest. |
+| HSY building register | [Storeys, age and cladding](#building-register) of unsurveyed buildings | `pks_rakennukset_paivittyva`, CC BY 4.0. The client holds a 384 m summary. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](surveys.md#orthophotos). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](vehicles.md#valmet). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
 | Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
-| Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
+| Poster typography | Outlines in the pictures of `web/adverts` | Google Fonts [Schibsted Grotesk, Onest, Unbounded, Newsreader, Space Grotesk, Hanken Grotesk, Archivo, Sora, Fraunces, Source Serif 4, Figtree, Public Sans, Bricolage Grotesque, Caprasimo, Outfit, Red Hat Display, Jost, Cinzel, Gabarito, Big Shoulders, Syne, Libre Franklin, Familjen Grotesk, Instrument Serif, Lexend, Anton, Josefin Sans, IBM Plex Mono, Overpass, Playfair Display, Barlow Condensed, League Gothic, Rubik, Manrope, Epilogue, Bitter, Limelight and Lora](https://github.com/google/fonts/tree/main/ofl), SIL OFL 1.1. [`media/adverts/fonts.py`](../media/adverts/fonts.py) fetches them with their notices. No font file ships. |
+| Three.js | WebGPU and WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
 
 The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.
 
@@ -89,6 +90,12 @@ The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
 - Bollards, floodlights and lights set in the ground are skipped.
 
 To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.streetlamps` with the line profile and geodata of that bake.
+
+## Building register
+
+[`compiler/sources/buildings/fetch.py`](../compiler/sources/buildings/fetch.py) caches the [buildings of the capital region](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) from Helsinki Region Environmental Services (HSY), listed by Helsinki Region Infoshare as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit HSY. It reads the layer `asuminen_ja_maankaytto:pks_rakennukset_paivittyva` of `https://kartta.hsy.fi/geoserver/wfs` in EPSG:3879, sorted by permanent building ID, 8,000 at a time. The copy of 23 December 2026 has 154,154 buildings in 20 pages, 182 MB, and SHA-256 `257123993b3fa9469ac5ef93b13d982bbdd1ffa1d0a5140061600aae9562c7ce` over the pages in order. The register is updated all the time, so a new copy has another hash. A manifest beside it keeps the hash of each page, and pages that are there are not fetched again.
+
+The compiler reads storeys, floor area, construction year and cladding. See [building heights](buildings.md).
 
 ## Kerbs
 
@@ -232,6 +239,17 @@ The two platform polygons enclose two stair wells. The canopy overhangs
 the southeast end by about 0.9 m. The posts, glazing, seating, lights
 and signs follow the platform photos above. Their spacing and heights
 are estimates. The compiled outline measures 90.94 by 6.29 m.
+
+### Halls of Helsinki Central
+
+Looked at on 24 December 2026 for the plan in `src/town/landmarks/asema/hall-plan.ts`. Nothing of them is stored in the game.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) gives the street doors n315279614 and n315279616, the lobbies and the stairs to the Metro.
+The [list of advertising places](https://paarautatieasema.fi/info/mainonta) and [accessibility page](https://paarautatieasema.fi/info/esteettomyys) are the station owner's, all rights reserved.
+[Commons photographs of the interior](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) are CC BY-SA 4.0 and 3.0, CC BY and CC0.
+The stairwell of exit J and the main doors follow photographs of the hall from [April 2020](https://commons.wikimedia.org/wiki/File:Great_hall_of_the_Central_Station_in_Helsinki,_Finland_during_the_COVID-19_pandemic,_2020_April.jpg) (CC BY 4.0), [September 2023](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Helsinki_Central_railway_station_on_an_evening_in_September_2023.jpg), [December 2023](https://commons.wikimedia.org/wiki/File:Interior_of_Helsinki_Central_railway_station_with_a_puddle_on_the_floor.jpg) and [2025](https://commons.wikimedia.org/wiki/File:Helsingin_p%C3%A4%C3%A4rautatieaseman_aula_2025L-3-marit_Henriksson.jpg) (all CC BY-SA 4.0). They gave the measures.
+Photographs from [May 2022](https://commons.wikimedia.org/wiki/File:Central_station,_Helsinki_%28IMG_20220521_102942_1-RR%29.jpg) (CC BY-SA 4.0) and [2015](https://commons.wikimedia.org/wiki/File:Up_the_stairs_into_the_great_hall_of_Central_railway_station_in_Helsinki,_Finland,_2015.jpg) (CC BY 2.0) confirmed them.
+The clock and the letters over the main doors follow photographs from [October 2024](https://commons.wikimedia.org/wiki/File:Entrance_to_Helsinki_Central_railway_station_in_October_2024.jpg) (CC BY-SA 4.0) and [December 2022](https://commons.wikimedia.org/wiki/File:Helsinki_Central_railway_station_main_entrance,_Finland,_2022_December.jpg) (CC BY 2.0).
+See [what is known and what is invented](commuter-rail.md#central-halls).
 
 ### Ring Rail station diagrams
 

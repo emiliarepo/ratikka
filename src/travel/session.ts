@@ -6,6 +6,7 @@ import {Separation,clearOfSwitches,spacingTo,drive,sameBerth,spacing,turnbackOcc
 import type {StreetSurface,RailSurface} from '../town/ground/spatial.js'
 import {stepWalker} from '../core/stride.js'
 import {Courtesy,type Courteous} from './courtesy.js'
+import type {Priority,RoadUser} from './signals.js'
 import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,type Bystander,type SolidGround} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
@@ -236,6 +237,10 @@ function canExit(t:Train):t is Train & {stop:number}{
 }
 const still=():Train=>({s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,traction:0,brake:0})
 const zero=()=>({x:0,z:0})
+/** Seconds of a step of the roads, and the most that the trams take at once. */
+const TICK=.1,SLICE=.4
+/** Seconds of the city that one frame of a fast ride makes up for at most. */
+const MOST=.8
 export class Session{
   stock:Stock='x54'
   assignment?:Assignment
@@ -243,9 +248,20 @@ export class Session{
   table:JourneyTable
   ground?:JourneyGround
   rate:number
+  /** The most the city can keep up with. The chosen rate stays, and comes back once the streets ahead are there. */
+  most=Infinity
+  /** Eases towards `most` while that holds the ride back. */
+  private brake=Infinity
   clock:number
   separation:Separation
   roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
+  /** Tram signals. Timetable trams obey them, and a driver can fail to. */
+  signals?:Priority
+  /** Everybody on the streets nearby, for the signals to see. */
+  roadUsers:()=>readonly RoadUser[]=()=>[]
+  /** The player drove past a signal at stop. */
+  onSignal?:()=>void
+  private signalsPassed=0
   elapsed:number
   fixed:FixedClock
   key:string
@@ -471,9 +487,16 @@ export class Session{
     return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,obstacle(car.s,dir)),
       {claim:room?.claim,yielding:room?.yielding,onStall:room?.onStall})
   }
+  private signalled():RoadRoom|undefined{
+    const {signals}=this,room=this.roads?.room
+    if(!signals)return room
+    return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,signals.room(car,dir)),{
+      claim:(car:Car,dir:number)=>{if((room?.(car,dir)??Infinity)<=2)room?.claim?.(car,dir)},
+      yielding:(car:Car,dir=1)=>signals.room(car,dir)<=2||!!room?.yielding?.(car,dir),onStall:room?.onStall})
+  }
   /** What timetable trams have ahead. A player on the track counts like a road user. */
   private tramRoom():RoadRoom|undefined{
-    const {courtesy}=this,room=this.roads?.room
+    const {courtesy}=this,room=this.signalled()
     if(!this.walking||!this.walker)return room
     return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,courtesy.room(car)),{
       claim:(car:Car,dir:number)=>{
@@ -481,7 +504,24 @@ export class Session{
         if((room?.(car,dir)??Infinity)<=2)room?.claim?.(car,dir)
       },yielding:room?.yielding,onStall:room?.onStall})
   }
+  /** The roads take a step every tenth of a second and see each tram where it is at that time. The
+   * trams themselves were worked out for the whole of a longer time at once. */
+  private advanceRoadsBetween(before:readonly SessionTraffic[],own:{key:string;s:number},dt:number){
+    const {traffic,train,clock}=this,steps=Math.ceil(dt/TICK-1e-9),old=new Map(before.map(t=>[t.uid,t]))
+    const at=<P extends {s:number}>(from:{key:string;s:number}|undefined,key:string,to:P,share:number):P=>
+      from?.key===key?{...to,s:from.s+(to.s-from.s)*share}:to
+    try{
+      for(let i=1;i<steps;i++){
+        this.clock=clock-dt+dt*i/steps
+        this.traffic=traffic.map(t=>at(old.get(t.uid),t.key,t,i/steps))
+        this.train=Object.assign(Object.create(train) as typeof train,{s:own.key===this.key?own.s+(train.s-own.s)*i/steps:train.s})
+        this.advanceRoads(dt/steps)
+      }
+    }finally{Object.assign(this,{traffic,train,clock})}
+    this.advanceRoads(dt/steps)
+  }
   private advanceRoads(dt:number,metroFocus?:Horizontal){
+    this.signals?.update(this.clock,this,this.roadUsers)
     if(!this.roads)return
     const trams:(Car & {flip?:boolean;doors?:number})[]=[]
     for(const t of this.traffic){
@@ -618,7 +658,7 @@ export class Session{
   drivenCar():DrivenCar|null{
     const t=this.train
     if(this.mode!=='drive'||!(t instanceof Cab))return null
-    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,...handling(t,this.route)}
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,signals:this.signalsPassed,...handling(t,this.route)}
   }
   /** Pass the time at a stop. The city moves on around the standing vehicle. */
   skipTo(time:number){
@@ -830,22 +870,31 @@ export class Session{
       if(this.aside.far)this.onAside?.(maker)
     }
   }
+  /** How many times faster than the clock the ride goes now. */
+  get tempo(){return this.mode==='ride'?Math.max(1,Math.min(this.rate,this.brake)):1}
+  /** Slows down quickly and speeds up gently, so that the ride never jerks. */
+  private ease(real:number){
+    const {rate,most}=this,from=Math.min(this.brake,rate),to=Math.min(most,rate)
+    const next=from+(to-from)*(1-Math.exp(-real/(to<from?.2:.8)))
+    this.brake=most>=rate&&next>rate*.98?Infinity:next
+  }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
-    // Roads have their own 10 Hz clock. At accelerated playback or low
-    // frame rates exchange positions at least once per road tick.
-    const rate=this.mode==='ride'?this.rate:1
-    let left=clamp(real,0,.4)
-    while(this.roads&&left*rate>.1+1e-9){
-      this.move(.1/rate,input)
-      left-=.1/rate
+    this.ease(real)
+    const rate=this.tempo
+    // A frame that takes too long makes the ride slower, or the next one would have still more to do.
+    let left=clamp(real,0,this.roads?Math.min(.4,MOST/rate):.4)
+    while(this.roads&&left*rate>SLICE+1e-9){
+      this.move(SLICE/rate,input)
+      left-=SLICE/rate
     }
     this.move(left,input)
   }
   move(real:number,input:JourneyInput){
     const previous=this.walking&&this.walker?{...this.walker}:null
-    const dt=clamp(real,0,.4)*(this.mode==='ride'?this.rate:1)
+    const dt=clamp(real,0,.4)*this.tempo
     this.elapsed+=dt
+    const before=this.traffic,own={key:this.key,s:this.train.s}
     if(this.mode==='ride'){
       this.clock+=dt
       this.refresh()
@@ -855,8 +904,15 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
+          const {key,signals}=this,before={key,s:this.train.s}
           this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
             (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))
+          // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
+          const {s,speed,open,doors,direction}=this.train
+          if(signals&&direction>0){
+            if(!open&&!doors&&signals.room({key,s})<=speed*speed/1.8+speed*1.6+40)this.held=true
+            if(signals.passed(before,{key,s})){this.signalsPassed++;this.onSignal?.()}
+          }
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)
@@ -869,7 +925,8 @@ export class Session{
       if(does&&(does!=='help'||this.help(this.walker)))this.onCourtesy?.(does)
     }
     if(this.mode!=='ride')this.refresh()
-    this.advanceRoads(dt)
+    if(this.mode==='ride'&&dt>TICK+1e-9)this.advanceRoadsBetween(before,own,dt)
+    else this.advanceRoads(dt)
     if(!this.walking){this.aside.reset();this.courtesy.reset()}
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.

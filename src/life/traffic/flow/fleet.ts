@@ -1,59 +1,12 @@
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
+import {coachwork,coachworks} from '../../../vehicles/cars/coachwork.js'
+import {Hull,chassis,glass,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
+import {paintwork} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
 import {makes,type FlowCar,type Make} from './index.js'
-
-// Light instanced bodies for every vehicle past the few detailed ones.
-// White surfaces take the paint of the car. The front faces -z.
-type P=readonly [number,number,number]
-const white=0xffffff,glass=0x26333d,rubber=0x15171b,chassis=0x23262b,grey=0x8d9498
-
-class Hull {
-  readonly p:number[]=[]
-  readonly n:number[]=[]
-  readonly c:number[]=[]
-  private ink=new T.Color()
-  face(points:readonly P[],color:number){
-    const [a,b,c]=points
-    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
-    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,d=Math.hypot(x,y,z)||1
-    this.ink.set(color)
-    for(let i=2;i<points.length;i++)for(const q of [points[0],points[i-1],points[i]]){
-      this.p.push(...q);this.n.push(x/d,y/d,z/d);this.c.push(this.ink.r,this.ink.g,this.ink.b)
-    }
-  }
-  // A side view, given as z, y and half width, clockwise from the front
-  // bumper up over the roof to the rear, extruded across the vehicle.
-  side(row:readonly P[],color:number,colors:readonly (number|undefined)[]=[]){
-    this.face(row.map(([z,y,w])=>[-w,y,z] as const).reverse(),color)
-    this.face(row.map(([z,y,w])=>[w,y,z] as const),color)
-    for(let i=1;i<row.length;i++){
-      const [z,y,w]=row[i-1],[Z,Y,W]=row[i]
-      this.face([[w,y,z],[-w,y,z],[-W,Y,Z],[W,Y,Z]],colors[i-1]??color)
-    }
-  }
-  box(z0:number,z1:number,y0:number,y1:number,w:number,color:number){
-    this.side([[z0,y0,w],[z0,y1,w],[z1,y1,w],[z1,y0,w]],color)
-  }
-  wheel(z:number,w:number,r:number){
-    for(const s of [-1,1]){
-      const rim:P[]=[]
-      for(let i=0;i<8;i++)rim.push([s*w,r+r*Math.sin(i*Math.PI/4+.39),z-s*r*Math.cos(i*Math.PI/4+.39)])
-      this.face(rim,rubber)
-      this.face(rim.map(([x,y,q])=>[x+s*.008,r+(y-r)*.55,z+(q-z)*.55]),grey)
-    }
-  }
-  // The dark road under a vehicle, which stands in for its shadow.
-  ground(z:number,w:number){this.face([[w,.05,-z],[-w,.05,-z],[-w,.05,z],[w,.05,z]],0x0b0c0e)}
-  geometry(){
-    const g=new T.BufferGeometry()
-    for(const [name,row] of [['position',this.p],['normal',this.n],['color',this.c]] as const)
-      g.setAttribute(name,new T.Float32BufferAttribute(row,3))
-    return g
-  }
-}
 
 // Bumper, bonnet, windscreen foot, roof and tail of the three car shapes.
 const cars=[
@@ -61,19 +14,6 @@ const cars=[
   {l:2.36,w:.93,belt:.97,roof:1.52,foot:-1.32,front:-.53,back:1.94,tail:2.26},
   {l:2.3,w:.91,belt:.92,roof:1.44,foot:-1.32,front:-.48,back:.92,tail:1.72},
 ]
-function car({l,w,belt,roof,foot,front,back,tail}:typeof cars[number],near:boolean){
-  const h=new Hull(),top=w-.2
-  h.side([[-l+.05,.2,w-.08],[-l,.42,w-.05],[-l+.06,.68,w-.02],[foot,belt,w-.02],[tail,belt,w-.02],[l-.05,belt-.06,w-.04],[l,.42,w-.05],[l-.05,.2,w-.08]],white)
-  h.side([[foot,belt-.01,w-.07],[front,roof-.05,top],[back,roof-.05,top],[tail,belt-.01,w-.07]],glass,[glass,white,glass])
-  if(!near)return h.geometry()
-  h.side([[front-.03,roof-.07,top+.02],[front+.12,roof,top-.06],[back-.1,roof,top-.06],[back+.03,roof-.07,top+.02]],white)
-  for(const z of [-l*.63,l*.61])h.wheel(z,w+.005,.32)
-  for(const z of [front+.62,back-.12])for(const s of [-1,1])
-    h.face([[s*(w-.055),belt,z-.05*s],[s*(w-.055),belt,z+.05*s],[s*(top+.015),roof-.06,z+.04*s],[s*(top+.015),roof-.06,z-.04*s]],white)
-  h.box(-l-.015,-l+.1,.3,.46,w*.6,rubber)
-  h.ground(l,w)
-  return h.geometry()
-}
 function van(near:boolean){
   const h=new Hull(),w=1.01
   h.side([[-2.62,.25,.93],[-2.66,.6,.97],[-2.5,1.02,w-.02],[-2.1,1.15,w-.03],[2.62,1.15,w-.03],[2.66,.4,w-.02],[2.6,.25,.95]],white)
@@ -145,18 +85,14 @@ const lamps:Readonly<Record<Make,readonly [number,number,number]>>={
   car:[.66,.64,2.32],van:[.85,.78,2.72],lorry:[.85,.95,4.74],artic:[.9,.95,8.24],bus:[.75,.98,6.05]}
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
+/** Metres up to which a car has its round body. */
+const CLOSE=60
+
 export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;braking?:boolean;d:number}
 export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
-  const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  paint.onBeforeCompile=shader=>{
-    // Glass, tyres and grilles keep their own colour under any paint.
-    shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
-#ifdef USE_INSTANCING_COLOR
-vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(color.g,color.b))));
-#endif`)
-  }
+  const paint=paintwork()
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
   const ink=new T.Color()
   function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string){
@@ -205,10 +141,13 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
     }
   }
   const builds:[string,(near:boolean)=>T.BufferGeometry,number][]=[
-    ...cars.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>car(s,near),64]),
+    ...cars.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near),64]),
     ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16]]
   const models=builds.map(([name,build,n])=>[crowd(build(true),paint,n,name),crowd(build(false),paint,n*2,name+' far')] as const)
-  const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps'),all=[...models.flat(),light]
+  const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
+  // The few that drive past close by have round bodies.
+  const fine=cars.map((_,i)=>crowd(coachwork(coachworks[i]),paint,24,'car '+i+' close'))
+  const all=[...models.flat(),...fine,light]
   let count=0
   return {
     group,
@@ -219,7 +158,8 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
       ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
-      models[shape][a.d<150*150?0:1].add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
+      const crowds=shape<3&&a.d<CLOSE*CLOSE?fine[shape]:models[shape][a.d<150*150?0:1]
+      crowds.add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
       count++
       // Only the end turned to the viewer has lamps worth drawing.
       const s=Math.sin(a.yaw),c=Math.cos(a.yaw),[y,w,l]=lamps[type]
@@ -235,6 +175,6 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
     flush(){for(const m of all)m.flush()},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();paint.dispose();glow.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();group.clear()},
   }
 }
