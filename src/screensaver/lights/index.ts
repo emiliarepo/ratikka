@@ -25,7 +25,7 @@ export function createLights({stage,settings,subway}:Host):Part{
   const traffic=new Traffic(table,subway?.service??(stage.metro&&metroService(stage.metro)),settings.time??helsinkiTime())
   const houses=new Houses(phone?.55:1),lines=new Glow(network(traffic.ways),{least:.9,behind:.22})
   // Soft light under the lines, which lies on the water like a reflection.
-  const pools=new Glow(lines.data.map((v,i)=>i%STRIDE===STRIDE-1?13:i%STRIDE===3||i%STRIDE===7?.2:i%4===1&&i%STRIDE<8?.3:v),{least:2,flat:true,soft:true})
+  const pools=new Glow(lines.data.map((v,i)=>i%STRIDE===STRIDE-1?13:i%STRIDE===3||i%STRIDE===7?.27:i%4===1&&i%STRIDE<8?.3:v),{least:2,flat:true,soft:true})
   const flight=new Flight(traffic,Math.random,settings.reduced)
   const own:{dispose():void}[]=[traffic,houses,lines,pools]
   scene.add(houses.group,pools.group,lines.group,traffic.aura.group,traffic.glow.group)

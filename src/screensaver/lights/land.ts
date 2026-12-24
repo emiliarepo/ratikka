@@ -75,7 +75,7 @@ export function streets(ways:CompactWays){
   let from=0
   for(const way of shapes(ways,'main'))for(let i=1;i<way.length;i++){
     const [x,z]=way[i-1],[a,c]=way[i],to=from+Math.hypot(a-x,c-z)
-    rods.push(x,.4,z,from,a,.4,c,to,.03,.0155,.0065,3.2)
+    rods.push(x,.4,z,from,a,.4,c,to,.02,.0105,.0048,2.1)
     from=to%50000
   }
   if(rods.length%STRIDE)throw Error('Uneven rods')
@@ -107,8 +107,8 @@ export function createLand(ways:CompactWays,[left,,right,bottom]:Bounds){
   const far=positionWorld.sub(cameraPosition).length()
   const swell=mx_noise_float(positionWorld.xz.mul(vec2(.011,.023)).add(drift)).add(mx_noise_float(positionWorld.xz.mul(vec2(.047,.031)).sub(drift.mul(3))).mul(.5))
     .mul(float(1).sub(far.div(7000).clamp(0,1)))
-  const mirror=skyAt(vec3(from.x,from.y.abs().add(swell.mul(.06)).max(.01),from.z))
-  const water=vec3(.0016,.0085,.0215).add(mirror.mul(pow(float(1).sub(from.y.abs()),4).mul(.5).add(.05)))
+  const mirror=skyAt(vec3(from.x,from.y.abs().add(swell.mul(.11)).max(.01),from.z))
+  const water=vec3(.0016,.0085,.0215).add(mirror.mul(pow(float(1).sub(from.y.abs()),4).mul(.55).add(.1)))
   layer(flat([...nest(sea),...lakes],0),inAir(water as Node<'vec3'>),3)
   return {group,
     /** The sky and the plain have no end, wherever the eye goes. */

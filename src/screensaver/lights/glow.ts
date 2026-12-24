@@ -67,9 +67,9 @@ const GAP=46,DRIVE=26
 function carsOn(s:Node<'float'>,side:Node<'float'>,width:Node<'float'>,near:Node<'float'>){
   const lane=step(0,side),way=lane.mul(2).sub(1),at=s.sub(u.time.mul(DRIVE).mul(way)).div(GAP),place=floor(at)
   const own=hash(place.add(200000).mul(2).add(lane)),there=step(.62,own)
-  const off=fract(at).sub(own.sub(.62).mul(1.6).add(.2)).mul(GAP).div(width.max(2.2)),aside=side.abs().sub(.5).mul(1.9)
+  const off=fract(at).sub(own.sub(.62).mul(1.6).add(.2)).mul(GAP).div(width.max(1.7)),aside=side.abs().sub(.5).mul(1.9)
   const spot=exp(off.mul(off).add(aside.mul(aside)).mul(-2.2)).mul(there).mul(near.mul(near))
-  return mix(vec3(.5,.02,.008),vec3(.62,.5,.34),lane).mul(spot) as Node<'vec3'>
+  return mix(vec3(.3,.014,.006),vec3(.4,.32,.22),lane).mul(spot) as Node<'vec3'>
 }
 
 function glowMaterial({least,flat,soft,cars}:GlowOptions,share:number){
