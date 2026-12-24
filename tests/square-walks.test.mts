@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {busyness,calls} from '../compiler/sources/walkers/busy.mjs'
 import {walks,type XZ} from '../compiler/sources/walkers/squares.mjs'
 import {Ground} from '../web/town/ground/spatial.js'
+import {UNSEEN,besideOf,createFade} from '../web/life/walkers/fade.js'
 import {createWalkers,pedestrianIndex} from '../web/life/walkers/index.js'
 
 const outer:XZ[]=[[0,0],[90,0],[90,70],[0,70]]
@@ -78,17 +79,30 @@ test('whoever is in the picture is drawn first, also after the eye turns',()=>{
     return on>0&&Math.abs(p.z*Math.cos(a)-p.x*Math.sin(a))<on*half
   }).length
   function look(frame?:number){
-    const walkers=town(),seen:number[]=[]
+    const walkers=town(),fade=createFade(),seen:number[]=[],drawn=new Set<number>()
+    let sudden=0
     for(let i=0;i<=240;i++){
       const a=Math.min(1,Math.max(0,(i-60)/60))*Math.PI/2
-      const people=walkers.update({clock:17*3600+i/30,focus,limit:22,forward:{x:Math.cos(a),z:Math.sin(a)},frame})
+      const forward={x:Math.cos(a),y:0,z:Math.sin(a)}
+      const people=walkers.update({clock:17*3600+i/30,focus,limit:22,forward,beside:frame?besideOf(focus,forward,frame):undefined})
       assert.ok(people.length<=22)
+      const clock=17*3600+i/30,off=besideOf(focus,forward,half),now=fade(people,clock,22,frame?off:undefined)
+      for(const p of now)if(!drawn.has(p.id)&&i>30&&off(p)<UNSEEN-.5&&Math.hypot(p.x,p.z)<55)sudden++
+      drawn.clear()
+      for(const p of now)drawn.add(p.id)
       if(i%60===0)seen.push(visible(people,a))
     }
     walkers.dispose()
-    return seen
+    return {seen,sudden}
   }
-  const usual=look(),framed=look(half)
+  const {seen:usual}=look(),{seen:framed,sudden}=look(half)
   assert.ok(framed[0]>=1.5*usual[0],`${usual[0]} people in the picture became ${framed[0]}`)
+  assert.ok(sudden<=2,`${sudden} people appeared in the middle of the picture`)
   assert.ok(framed[4]>=.6*framed[0],`${framed[0]} people became ${framed[4]} after the turn`)
+})
+
+test('the edge of the picture lies where the camera puts it, also when it looks down',()=>{
+  const eye={x:0,y:10,z:0},off=besideOf(eye,{x:0,y:0,z:-1},.5),down=besideOf(eye,{x:0,y:-.6,z:-.8},.5)
+  assert.equal(off({x:12,y:0,z:-20}),2);assert.equal(off({x:-8,y:0,z:-20}),-2)
+  assert.equal(Math.round(down({x:12,y:0,z:-20})*1e6),1e6);assert.equal(off({x:0,y:0,z:9}),Infinity)
 })

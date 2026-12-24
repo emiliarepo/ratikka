@@ -22,8 +22,8 @@ interface Frame {
   windows?:readonly Spot[]
   /** At rush hour, more people around the eye in busy places and fewer far away. */
   rush?:boolean
-  /** Half the width of the picture at a distance of one. Whoever is in it is drawn before those beside it. */
-  frame?:number
+  /** Metres from the edge of the picture, from `besideOf`. Whoever is in the picture is drawn before those beside it. */
+  beside?:(p:Point)=>number
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
@@ -35,6 +35,7 @@ import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
 import {taken,type Spot} from './windows.js'
+import {UNSEEN} from './fade.js'
 import {createExchange,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
@@ -196,7 +197,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
   let previous=NaN,hadWalker=false,crowded=false,frame=0,left=new Set<number>(),last=new Map<number,Visible>()
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,frame:half}:Frame){
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -208,6 +209,19 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     const player=trams.find(t=>t.player)
     const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
       !routes[t.key].beyond(t.s,focus.x,focus.z,100)&&dist(routes[t.key].pose(t.s),focus)<100**2)
+    function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
+    function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
+    /** Metres outside the picture. The height of a path is not known here, and seldom matters. */
+    const off=(p:Planar)=>beside!({x:p.x,y:focus.y,z:p.z})
+    /** The picture and a strip beside it, so that people are there before the eye turns to them. */
+    const framed=(p:Planar,d:number)=>beside?off(p)<4+.3*Math.sqrt(d):!!forward&&onward(p)>.65*Math.sqrt(d)
+    /** Who is drawn first: the nearest, those ahead, those waiting at a stop and those already in view. */
+    function rank(id:number,p:Planar,d:number){
+      const known=last.has(id)
+      // People come in from the sides or from far away, rather than appear in the middle of the picture.
+      const first=!beside?.47:!known&&!reset&&d<100**2&&off(p)<UNSEEN?1:.2
+      return d*(framed(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(known?.42:1)
+    }
     exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
@@ -244,15 +258,6 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Commuter trains have people of their own, in train-wheels.ts and stations/rail/waiting.ts.
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
-    }
-    function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
-    function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
-    /** The picture with a margin of ten degrees, so that people are there before the eye turns to them. */
-    const edge=half===undefined?.65:Math.cos(Math.min(Math.PI/2,Math.atan(half)+Math.PI/18)),first=half===undefined?.47:.12
-    const inFrame=(p:Planar,d:number)=>!!forward&&onward(p)>edge*Math.sqrt(d)
-    /** Who is drawn first: the nearest, those ahead, those waiting at a stop and those already in view. */
-    function rank(id:number,p:Planar,d:number){
-      return d*(inFrame(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
     }
     function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
@@ -293,7 +298,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     let extras=0
     const out=new Set<number>()
     /** Whoever finds no room in the picture does not turn up close by later. Beside the picture nobody would see it. */
-    const turnAway=(id:number,p:Planar)=>{if(half===undefined||inFrame(p,dist(focus,p)))out.add(id)}
+    const turnAway=(id:number,p:Planar)=>{if(!beside||framed(p,dist(focus,p)))out.add(id)}
     const opening=busy&&!crowded&&!reset
     const chosen:{loop:Loop;a:LoopActor;s:number;sign:number;origin:ReturnType<typeof sample>;rank:number}[]=[]
     for(const {loop,actors,extra} of loops)for(const a of actors){
