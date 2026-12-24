@@ -1,7 +1,8 @@
 import {paint} from '../../parts/platforms/finishes.js'
 import {hallStrip} from '../../parts/platforms/wayfinding.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
-import {CanvasTexture,Group,ShapeUtils,Vector2} from 'three'
+import {CanvasTexture,Group,Vector2} from 'three'
+import {planTriangles} from '../../parts/hall/deck.js'
 
 import {reflectLindens} from './skylight.js'
 import {facet,perforation,spotlight} from './material.js'
@@ -38,7 +39,7 @@ function tietotiePavilion(site:Group,solid:Batch,panes:Batch,high:boolean,open:b
   const corner=point(ring[1],.47),side=point(highSide,heights[1]),end=point(highEnd,heights[2])
   sheet(side,end,corner,0x44444a)
   ridge(corner,side);ridge(corner,end);ridge(end,side)
-  for(const [a,b,d] of ShapeUtils.triangulateShape(roof,[])){
+  for(const [a,b,d] of planTriangles(roof.map(p=>[p.x,p.y]))){
     const p=point(roof[a],heights[a]),q=point(roof[b],heights[b]),r=point(roof[d],heights[d])
     sheet(p,q,r,0x393a3e)
   }

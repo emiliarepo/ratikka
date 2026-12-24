@@ -81,8 +81,8 @@ def test_more_trains_pass_when_players_can_find_them_or_only_see_them(regional):
     v3.check_service(*split)
 
 
-@pytest.mark.parametrize('files', [['minimap.rc'], ['minimap.rc', 'map-index.rc', 'map--3-12.rc', 'map-0--1.rc']])
-def test_the_smaller_map_files_are_optional(regional, files):
+@pytest.mark.parametrize('files', [['minimap.rc'], ['minimap.rc', 'map-index.rc', 'map--3-12.rc', 'map-0--1.rc'], ['lamps.rc']])
+def test_files_that_only_newer_cities_have_are_optional(regional, files):
     meta = v2.strict(regional['city.json'])
     meta['extras'] = [*meta['extras'], *files]
     listed = {**regional, 'city.json': v2.canonical(meta), **dict.fromkeys(files, b'map')}

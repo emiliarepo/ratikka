@@ -2,7 +2,7 @@ type Limb=[Vector3,Vector3,number,number,number]
 interface Card {p:Vector3;w:number;h:number;yaw:number;angle:number;tilt:number;shade:number}
 export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
-import { random } from './atlas.js'
+import { random } from '../../core/random.js'
 
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
 const radial=(a:number,d:number,y:number)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
