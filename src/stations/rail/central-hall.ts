@@ -294,7 +294,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     box(middle,hall.v0+.1,ARCH+.95,wide*2,.2,.5,moulding)
     for(const u of [arch.u0,arch.u1])box(u,(arch.v0+arch.v1)/2,(F+ARCH)/2,.02,arch.v1-arch.v0,ARCH-F,moulding)
     flat(m,arch,ARCH,plaster)
-    sign(0,middle,hall.v0+.32,ARCH-.35,6.4,'south')
+    // The signs over the arch lie on the walls, so that nobody sees their backs.
+    sign(0,middle,hall.v0+.07,ARCH+.36,6.4,'south')
     // Three brass rings carry pairs of white shades.
     for(const v of [-10.6,-20,-29.4]){
       const h=11.4,r=1.75
@@ -360,7 +361,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       if(i%2)lamp(u,v,10.6,15,80)
     }
     // Way in from the entrance hall, seen from here.
-    sign(6,middle,long.v1-.28,ARCH-.35,6.4,'north')
+    sign(6,middle,long.v1-.07,ARCH+.36,6.4,'north')
     // The departure board and its clock over the middle doors, and two screens on each side.
     const boardHigh=board.width*HALL_HIGH/WIDE
     box(board.u,board.v-.24,board.y,board.width+.2,.44,boardHigh+.2,steel)
