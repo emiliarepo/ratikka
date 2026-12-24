@@ -63,6 +63,12 @@ export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.6
     light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(all))
   })
 }
+/** The lamplight in the air at a place, for the drops of rain. */
+export const lampAir=(at:V3)=>{
+  const uv=at.xz.sub(area.xy).div(SIDE).toVar(),edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus()
+  const pool=look(pools,uv.clamp(-.5,.5).add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
+  return pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(area.w)
+}
 /** Add the long streaks of the lamps ahead to a wet surface. `level` is 1 where it lies flat. */
 export function addStreaks(light:Light,at:V3,level:F){
   if(!phone)return

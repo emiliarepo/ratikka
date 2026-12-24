@@ -341,6 +341,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         if(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post&&renderer.shadowMap.enabled){
           fill.intensity*=1-.24*bright
           sun.intensity*=1+.12*bright
+          // Nor does light bounce there. Sunny ground lights the shaded side of trams and houses from below.
+          fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(2.7,2.8,3.05),bright*(1-grey)))
         }
 
         // Rose light in the east, blue ambient in the shadows. Reflections
@@ -372,6 +374,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
+      // Wet air scatters the lamps of the city. The air of the light pass does that on High.
+      if(weather==='rain'&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+        for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
+          const l=value.r*.3+value.g*.55+value.b*.15
+          value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night)
+        }
       fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
       let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
       density*=1-.15*daylight-.16*clearDay

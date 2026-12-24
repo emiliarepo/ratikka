@@ -7,10 +7,11 @@ import type {Display} from './gpu/display.js'
 import {number} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
 import type {Cover} from './optics/cover.js'
+import {lampAir} from './lamplight.js'
 import type {Sky,Weather} from './weather.js'
 
-/** Drops around the eye on Light and phones, on High, and on Ultra. */
-const FEW=2800,MANY=36000,MOST=60000
+/** Drops around the eye on Light and Medium, on phones, on High, and on Ultra. */
+const FEW=2800,PHONE=9000,MANY=36000,MOST=60000
 /** Metres across the two cubes of drops. The wide one makes the rain at the end of the street. */
 const NEAR=30,WIDE=84
 
@@ -23,7 +24,7 @@ export interface Shelter {x:number;z:number;cos:number;sin:number;boxes:readonly
 export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,phone=false,shelter?:Shelter){
   let state=1292
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-  const rich=!!cover&&!phone,steps=rich?MOST:FEW, data=new Float32Array(steps*4)
+  const rich=!!cover&&!phone,steps=rich?MOST:phone?PHONE:FEW, data=new Float32Array(steps*4)
   for(let i=0;i<steps;i++){
     // The first drops are the near cube of old. The rest are mostly far. A negative share marks those.
     const far=i>=FEW&&i%5>1,box=far?WIDE:NEAR
@@ -34,7 +35,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=FEW
-  const lampShare=number(),mapped=number(),sunk=number(),tm=number(),flakes=number(),night=number(),roof=number(),high=sky?.u.high??number(),under=sky?.u.cover??number()
+  const lampShare=number(),mapped=number(),sunk=number(),tm=number(),flakes=number(),night=number(),roof=number(),high=sky?.u.high??number(),under=sky?.u.cover??number(),streak=phone?float(1):high
   const rooms=dryRooms(),dry=number()
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const floors=list(rooms.a),ways=list(rooms.b)
@@ -71,6 +72,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       }
       // Lamps light the drops around them.
       lit.assign(vec3(0))
+      if(phone)If(alpha.greaterThan(.01).and(lampShare.greaterThan(0)),()=>{lit.assign(lampAir(at).mul(1.6))})
       if(rich)If(alpha.greaterThan(.01).and(lampShare.greaterThan(0)),()=>{
         display?.lamps?.around(at,(place,light)=>{
           const delta=place.xyz.sub(at).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach)))).toVar()
@@ -84,7 +86,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
       // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
       const thin=mix(.012,.043,flakes),grown=max(1,range.mul(mix(.0011,.0021,flakes)).div(thin)).toVar()
       alpha.divAssign(mix(1,grown.pow(mix(.7,.35,flakes)),wide))
-      If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
+      If(streak.greaterThan(0).and(flakes.lessThan(.5)),()=>{
         // Project a short segment of the actual drop trajectory. Looking
         // sideways changes the wind slope, looking up shortens the streak.
         const trail=cameraViewMatrix.mul(vec4(vec3(-1.43,seed.w.mul(.26).add(.83).mul(11.9),.64).mul(.019),0)).xyz.toVar()
@@ -110,7 +112,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   mat.fragmentNode=Fn(()=>{
     const v=shown.mul(one.sub(smoothstep(mix(.15,0,blurred),.55,length(across)))).mul(mix(.50,.92,flakes)).toVar()
     const tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night).toVar()
-    If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
+    If(streak.greaterThan(0).and(flakes.lessThan(.5)),()=>{
       tint.assign(mix(vec3(.74,.82,.92),vec3(.21,.30,.42),night))
       v.mulAssign(float(1.24).sub(across.y.mul(.48)))
     })
@@ -128,11 +130,11 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     // On High the mist of the open air asks for the roofs of stations too.
     if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
     if(!rain.visible)return
-    g.instanceCount=!rich||quality<2?FEW:quality>2?MOST:MANY
-    if(eye)dry.value=rooms.collect(vehicles,eye.position,(rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
+    g.instanceCount=phone?PHONE:!rich||quality<2?FEW:quality>2?MOST:MANY
+    if(eye)dry.value=rooms.collect(vehicles,eye.position,(phone||rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
     mapped.value=quality<2?0:1
     sunk.value=ctx.below??0
-    lampShare.value=quality<2?0:ctx.night*.9
+    lampShare.value=quality<2&&!phone?0:ctx.night*.9
     tm.value=ctx.time
     night.value=ctx.night
     flakes.value=ctx.weather==='snow'?1:0
