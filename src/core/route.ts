@@ -1,4 +1,5 @@
 import {finite, list, numbers, record} from './rc.js'
+import {measureDecks,type Deck} from './decks.js'
 
 export type Point = [x: number, y: number, z: number]
 export interface Stop {
@@ -16,6 +17,8 @@ export interface Stop {
   edge?: boolean
   /** The train waits here with its doors shut. */
   closed?: boolean
+  /** How much platform a commuter train has here. See measureDecks. */
+  deck?: Deck
 }
 // Opposite faces at Käpylä and Ilmala share the public station code.
 export function berth(route:Route,stop:Stop){
@@ -300,6 +303,7 @@ export function routesFrom(source: unknown): Routes {
     if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001)
       six.stops=six.stops.with(3,{...old,s})
   }
+  measureDecks(data,routes)
   return routes
 }
 
