@@ -67,8 +67,8 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   }
   const glowAt=(s:number,k:number)=>{
     const h=k<2?k*.6:vault(row(k))[1],bay=.5+.5*Math.cos((s/BAY-.5)*2*Math.PI),covered=s>from&&s<to
-    const foot=(.95+.75*bay)*Math.exp(-Math.max(0,h-.5)/1.15),ceilingLight=(covered?.8:.42)*Math.exp(-(((h-4.6)/3.2)**2))
-    return 3.6*(.1+foot*.72+ceilingLight*(.86+.14*Math.cos((s-lamps.first)/LAMPS*2*Math.PI)))
+    const foot=(.95+.75*bay)*Math.exp(-Math.max(0,h-.5)/1.15),ceilingLight=(covered?.36:.2)*Math.exp(-(((h-4.2)/2.8)**2))
+    return 3*(.055+foot*.66+ceilingLight*(.75+.25*Math.cos((s-lamps.first)/LAMPS*2*Math.PI)))
   }
   for(let i=0;i<columns;i++){
     if(i%4===0)yield
@@ -98,20 +98,20 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
     for(const side of [-1,1]){
       const top=(r:number,h:number,z=s)=>at(z,side*r,h)
       cast.sheet([top(11.15,-.47),top(11.15,-.47,t),top(11.15,.5,t),top(11.15,.5)],[[s,0],[t,0],[t,.97],[s,.97]],toned(0xffffff,.62))
-      cast.sheet([top(11.15,.5),top(11.15,.5,t),top(VAULT+.5,.5,t),top(VAULT+.5,.5)],[[s,1],[t,1],[t,3.4],[s,3.4]],toned(0xffffff,.55))
+      cast.sheet([top(11.15,.5),top(11.15,.5,t),top(VAULT+.5,.5,t),top(VAULT+.5,.5)],[[s,1],[t,1],[t,3.4],[s,3.4]],toned(0xffffff,.45))
       const [x,y,z]=at(s+BAY/2,side*12.55,.52),q=.12
       m.glow.quad([x-q,y,z+q],[x+q,y,z+q],[x+q,y,z-q],[x-q,y,z-q],0xfff6e4)
       // A web and a flange, bent like the vault. The foot leans out from the ledge.
       const line:[number,number][]=[[12.05,.5],...arcs.map(v=>{const [r,h]=vault(v,ARCH-VAULT);return [r,h] as [number,number]})]
       for(let k=1;k<line.length;k++){
-        const [r0,h0]=line[k-1],[r1,h1]=line[k],shade=k<3?1.15:k<5?.95:k<7?.72:.5
+        const [r0,h0]=line[k-1],[r1,h1]=line[k],shade=k<3?.95:k<5?.62:k<7?.42:.28
         const l=Math.hypot(r1-r0,h1-h0),u=(h1-h0)/l*.13,v=(r1-r0)/l*-.13,ink=toned(steel,shade*1.25),web=toned(steel,shade*.72)
         m.quad(at(s-.1,side*r0,h0),at(s+.1,side*r0,h0),at(s+.1,side*r1,h1),at(s-.1,side*r1,h1),ink)
         for(const e of [-.1,.1])m.quad(at(s+e,side*r0,h0),at(s+e,side*(r0+u),h0+v),at(s+e,side*(r1+u),h1+v),at(s+e,side*r1,h1),web)
       }
       for(const v of [.34,.6,.87,1.18]){
         const [r,h]=vault(v,ARCH-VAULT+.12)
-        if(!artOver(s+1,side)||v>1)m.beam(at(s,side*r,h),at(t,side*r,h),.05,.09,toned(steel,v<.7?.8:.5))
+        if(!artOver(s+1,side)||v>1)m.beam(at(s,side*r,h),at(t,side*r,h),.05,.09,toned(steel,v<.7?.5:.28))
       }
       // Dark ducts and a row of small lamps run beside the ceiling.
       const [duct,over]=[7.35,8.35]
@@ -139,7 +139,7 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
     const parts=Math.round((e-b)/1.25),rows=12,first=.14,last=1.13
     const spot=(s:number,k:number)=>{
       const v=first+(last-first)*k/rows,[r,h]=vault(v,ARCH-VAULT-.06)
-      return {p:at(s,side*r,h),v:(v-first)*11.4,light:(.62+.85*Math.exp(-(((h-4.4)/3.1)**2)))/WALL}
+      return {p:at(s,side*r,h),v:(v-first)*11.4,light:(.3+.8*Math.exp(-(((h-3.7)/2.9)**2)))/WALL}
     }
     for(let i=0;i<parts;i++){
       if(i%4===0)yield
@@ -160,7 +160,7 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   // The white ceiling: smooth panels between thin arches, brightest over the lamps.
   const white=(s:number,r:number)=>{
     const d=((s-lamps.first)/LAMPS%1+1.5)%1-.5
-    return (.6+.72*Math.exp(-((d*LAMPS/3.4)**2)-(r/4.2)**2)-.16*(r/CEILING)**2)/UNDER
+    return (.27+.95*Math.exp(-((d*LAMPS/2.7)**2)-(r/3.1)**2)-.1*(r/CEILING)**2)/UNDER
   }
   const across=Array.from({length:11},(_,i)=>(i/5-1)*CEILING),pieces=Math.round((to-from)/1.25)
   for(let i=0;i<pieces;i++){
