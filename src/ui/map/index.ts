@@ -108,6 +108,8 @@ export interface MapOptions extends MapData {
   onDeck?:(x:number,z:number)=>boolean
   onStop?:(point:StopSelection)=>void
   onTram?:(entry:ActiveRun)=>void
+  /** How far the streets have come: here, read, drawn. */
+  onReached?:(step:string)=>void
 }
 export interface MapShow {
   key?:string; point?:Location|null; frame?:'local'|'line'|'keep'; selection?:MapSelection|null
@@ -187,7 +189,7 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
   }
 }
 
-export function createMap(container:HTMLElement,{meta,routes:all,network:raw,offered,covered,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
+export function createMap(container:HTMLElement,{meta,routes:all,network:raw,offered,covered,onPick,onStop,onTram,onOutside,onDeck,onReached}:MapOptions){
   const network=networkFrom(raw)
   // Trains that only pass have no stops to choose.
   const compiled=Object.fromEntries(Object.entries(all).filter(([,r])=>!r.passing&&!r.of))
@@ -239,7 +241,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return point?{id:-1,lines:[line],members:[],x:point[0],z:point[1],across:[0,0]}:undefined
   }
   const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
-  const land=atlas(meta,()=>invalidate())
+  const land=atlas(meta,()=>invalidate(),onReached)
   const input=gestures(live,view,interact,tap,fit,()=>[view.w+left,view.h-low])
   const panel=controls(root,input.step,fit,()=>{if(player)focus(player.x,player.z)})
   const observer=new ResizeObserver(resize)

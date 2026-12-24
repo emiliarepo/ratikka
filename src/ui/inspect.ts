@@ -21,7 +21,7 @@ interface InspectStage {
   routes:Routes
   frame(dt:number,input:object):void
   forward:T.Vector3
-  display:{info:{render:{calls:number}}}
+  display:{info:{render:{drawCalls:number}}}
 }
 interface InspectPlayer {
   stage:InspectStage
@@ -267,6 +267,6 @@ export class Inspector{
     write('survey-hit',label)
     const ms=[...this.times].sort((a,b)=>a-b)
     const stat=(q:number)=>fixed(ms[Math.floor((ms.length-1)*q)],1)
-    write('survey-perf',`${city.active.size} tiles · ${city.pending.size} pending · ${display.info.render.calls} draws\np50 ${stat(.5)} / p95 ${stat(.95)} / p99 ${stat(.99)} ms\n${game.key} · ${city.failed.size} failed`)
+    write('survey-perf',`${city.active.size} tiles · ${city.pending.size} pending · ${display.info.render.drawCalls} draws\np50 ${stat(.5)} / p95 ${stat(.95)} / p99 ${stat(.99)} ms\n${game.key} · ${city.failed.size} failed`)
   }
 }

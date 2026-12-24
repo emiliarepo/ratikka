@@ -5,8 +5,9 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import tunnel_mouths
+from compiler import height_owners, tunnel_mouths
 from compiler.geo import Feature, Layer
+from compiler.objects import footing
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
 
 OUT = way('out', [(-46, 0), (0, 0)], highway='primary')
@@ -109,6 +110,15 @@ def test_the_opening_stops_before_a_house(dig):
     assert dig(HILL, OUT, LONG, houses=[Feature('house', sh.box(3, -10, 40, 10), {})])[2] == []
 
 
+def test_a_house_with_a_corner_over_the_opening_stays_on_the_hill(dig):
+    side = next(f for f in dig(HILL, OUT, LONG)[3].surfaces if f.id.endswith('-floor')).g.bounds[3]
+    house, far = Feature('house', sh.box(6, side-.1, 14, side+8), {}), Feature('far', sh.box(6, side+9, 14, side+20), {})
+    _, _, decks, city = dig(HILL, OUT, LONG, houses=[house, far])
+    assert len(decks) == 1 and list(city.footings) == ['house']
+    assert footing(city.footings['house']) == pytest.approx(11, abs=.1)
+    assert footing(city.land.height(sh.get_coordinates(house.g))) < 10
+
+
 @pytest.mark.parametrize('ground', [
     np.full(2*R+1, 4.),                        # The survey shows the way open
     np.interp(AXIS, [-2.5, .5], [4., 6.5]),    # No lorry fits below this roof
@@ -198,10 +208,36 @@ def test_a_place_with_a_model_of_its_own_stays(dig):
     assert decks == [] and (h == was).all()
 
 
+def test_a_tunnel_that_a_station_draws_itself_stays(dig):
+    own = way('w60082977', [(0, 0), (40, 0)], highway='primary', tunnel='yes', layer='-1')
+    was, h, decks, city = dig(HILL, OUT, own)
+    assert decks == [] and not len(city.mouths) and (h == was).all()
+
+
 def test_an_arcade_and_a_tunnel_without_a_street_are_no_mouths(lay):  # noqa: F811
     arcade = way('tunnel', [(0, 0), (40, 0)], highway='footway', tunnel='building_passage')
     for ways in ((OUT, arcade), (LONG,)):
         assert not len(lay(HILL, *ways)[1].mouths)
+
+
+def test_an_opening_is_kept_for_the_passes_after_the_bake(lay):  # noqa: F811
+    _, city = lay(HILL, OUT, LONG)
+    city.crossings, city.surfaces, city.shore = Layer([]), Layer([]), SimpleNamespace(by_way={})
+    heights = city.land.heights = height_owners.Heights(city.land)
+    before = city.land.h.copy()
+    tunnel_mouths.prepare(city)
+    (row,) = heights.openings
+    assert row['way'] == 'tunnel' and 0 <= row['line'][0][0] < 1 and row['above'] == 'soil' and not row['through']
+    assert row['floor'] == pytest.approx([4, 4], abs=.1) and row['room'] == pytest.approx(7, abs=.2)
+    # The trench, but not the street in front of it.
+    assert heights.owner_at(R, R+9) == height_owners.OPENING and heights.owner_at(R, R-5) == height_owners.SOIL
+    tally = heights.wrote('tunnel_mouths', height_owners.OPENING)
+    assert tally['refused'] == 0 and tally['points']['opening'] > 50
+    # The trench only goes down. The bank beside its roof goes up and is booked as the soil that it was.
+    trench = heights.owner.all() == height_owners.OPENING
+    raised = city.land.h > before
+    assert (city.land.h[trench] <= before[trench]).all()
+    assert (heights.owner.all()[raised] == height_owners.SOIL).all() and tally['points'].get('soil', 0) >= raised.sum()
 
 
 def test_a_floor_below_the_sea_is_held_dry(dig):

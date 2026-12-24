@@ -10,6 +10,16 @@ Use this when the game stutters, loads slowly or runs out of memory, or before y
 - A short drive says nothing about a phone. Memory, heat and long Safari journeys need a physical device. Touch mode in Chromium does not copy the memory limits of iOS.
 - **Browser counters miss memory.** JS heap plus backing storage leaves out Blobs, GPU allocations and the process itself.
 
+## When to time
+
+A timing run needs a quiet computer, so everybody else waits for it.
+
+- **Once per release**, by one owner: the new version against the last release, in a few fixed places. Time line 12, the Metro, a commuter train, rush hour and rain at night, on High and at phone size. When a place got slower, look for the change that did it.
+- **A pull request on its own** only when it claims to be faster, or when it changes what runs in every frame across the city or the whole screen: traffic, crowds, lighting, shaders. Do one round of alternating pairs. Do not repeat it to make a small difference look certain.
+- **Nothing else.** A station, a sign, a vehicle, a texture or a colour gets its pictures and its tests, and does not wait for a number.
+
+A speed-up that shows no gain in its one round is closed.
+
 ## How the city streams
 
 The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so hidden ground can be skipped. Workers decode tiles. The nearest tiles get full detail, and a new request replaces the old wish list.
@@ -55,7 +65,7 @@ The gap between showing and dropping stops a small reversal from rebuilding ever
 
 - **Builders are generators.** Put a `yield` in long loops. `complete()` runs the same code at once, so both ways give the same shapes.
 - **One job runs at a time**, because the scratch arrays of an unfinished room stay alive between its steps.
-- **A room stays hidden until it is whole.** `src/render/prime.ts` first compiles its shaders for the passes in use, then paints and uploads one picture or shape after another, about 700 kB a frame, by drawing them at no size.
+- **A room stays hidden until it is whole.** `src/render/prime.ts` paints its pictures, then builds its shaders for the passes in use and uploads it, about 700 kB at a time.
 - **When a ride gets there first**, the last picture stays up and the loading cover comes down until the room is ready. In the street the rest is built on the spot.
 - **`src/scene/metro-approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
 - **Underground, streets and far rooms that are not ready are left out of the picture**, because rock hides them. They get ready in the background.
@@ -68,11 +78,13 @@ Railway switches are planned from the track map once, 3 ms a frame behind the ti
 
 During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/render/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
 
-Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
+Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. No warm-up can cover them all. Metal gets lost in long chains of `&&`, which are branches inside branches: with the outline of a station, one shader took 34 s on a busy Mac and 1 s without it. `gpu/openings.ts` therefore joins long lists of tests without branches, and the same shader takes 1.3 s (23 December 2026).
+
+Three drops a shader with its last material. So what a tile draws anew at another level keeps its material: the ground, and the rocks beside a station, whose shader would otherwise be built again at every change, for 30 ms of script on a fast Mac (24 December 2026).
 
 ## When the graphics context is lost
 
-The game saves the trip, stops the clock, clears input and suspends sound, then rebuilds from the scene. After 12 seconds it also offers a reload. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
+Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
 
 ## Cab drives on a Mac
 
@@ -93,7 +105,7 @@ One run each on the regional city on 21 December 2026 ([#529](https://github.com
 | Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
 | Is any station drawn before it is finished? | `.venv/bin/python -m qa.station_ready STAGE`. Add `--phone` for touch |
 | Do stations still look the same after a rewrite? | `.venv/bin/python -m qa.station_hashes STAGE --against OLD_WEB` |
-| Does recovery from a lost context work? | `.venv/bin/python qa/context.py` |
+| Does the game go on after it loses the graphics card? | `.venv/bin/python qa/context.py` |
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
 | What does road traffic cost on the CPU? | `node qa/road-ride.mjs web/city 12-0` |
 | Where does a frame go, by system, picture and garbage? | `.venv/bin/python -m qa.frame_budget STAGE cab`. Scenes: `cab`, `rush`, `rain`, `metro`, `train`. Add `--phone` for touch |

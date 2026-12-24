@@ -172,7 +172,7 @@ def capture(browser, url, key, quality, views, first, last, out):
             return {terrain,holes,s:g.train.s,view:g.view,camera:s.camera.position.toArray(),
               quaternion:s.camera.quaternion.toArray(),fov:s.camera.fov,
               failed:[...s.city.failed],gl:s.gl.getError(),tiles:s.city.active.size,
-              calls:s.display.info.render.calls,triangles:s.display.info.render.triangles}
+              calls:s.display.info.render.drawCalls,triangles:s.display.info.render.triangles}
         }""")
         if state['view'] != view or abs(state['s']-position) > .01:
             raise RuntimeError(f'Unexpected capture state {state}')

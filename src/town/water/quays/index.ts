@@ -1,4 +1,9 @@
 import * as T from 'three'
+import type {UniformNode} from 'three/webgpu'
+import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {grain,speck} from '../../../render/gpu/grain.js'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch,group,paint,xyz,type Point,type LinePose,type Ink} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 
@@ -26,49 +31,24 @@ function along(a:Sample,b:Sample,t:number):Sample{
 
 // Coordinates are metres along the original ring, N2000 elevation and finish.
 // Filter both the joints and the grain before they shrink below a pixel.
-function masonry(snow:{value:number}){
-  const mat=paint()
-  mat.onBeforeCompile=shader=>{
-    shader.uniforms.quaySnow=snow
-    shader.vertexShader='attribute vec3 quay; varying vec3 wall;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nwall=quay;')
-    shader.fragmentShader=`
-      varying vec3 wall;
-      uniform float quaySnow;
-      float fleck(vec2 p){
-        vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-        a+=dot(a,a.yzx+33.33);
-        return fract((a.x+a.y)*a.z);
-      }
-      float grain(vec2 p){
-        vec2 i=floor(p),u=fract(p);
-        u=u*u*(3.-2.*u);
-        return mix(mix(fleck(i),fleck(i+vec2(1,0)),u.x),
-                   mix(fleck(i+vec2(0,1)),fleck(i+1.),u.x),u.y);
-      }
-    `+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 p=wall.xy;
-      float footprint=max(.0001,length(fwidth(p)));
-      float stone=step(.5,wall.z), cap=step(1.5,wall.z);
-      vec2 span=mix(vec2(3.6,2.4),vec2(1.21,.43),stone);
-      span=mix(span,vec2(1.75,9.),cap);
-      vec2 cell=p/span;
-      cell.x+=.5*mod(floor(cell.y),2.)*stone;
-      vec2 edge=(.5-abs(fract(cell)-.5))*span;
-      float joint=min(edge.x,edge.y+cap);
-      float seam=(1.-smoothstep(.004,.012+footprint*.45,joint))*(1.-smoothstep(.018,.15,footprint));
-      float tint=fleck(floor(cell))-.5;
-      float stain=grain(p*vec2(2.7,.48));
-      float chips=grain(p*68.)-.5;
-      float dry=smoothstep(.22,.74,p.y+.14*(stain-.5));
-      diffuseColor.rgb*=1.+tint*mix(.16,.33,stone)+.22*(stain-.5)
-          +chips*.38*(1.-smoothstep(.008,.045,footprint))-.53*seam;
-      diffuseColor.rgb*=mix(vec3(.32,.39,.33),vec3(1.),dry);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.81),cap*quaySnow*.66);
-    `)
-  }
-  return mat
+function masonry(snow:UniformNode<'float',number>){
+  const mat=new LitMaterial()
+  mat.side=T.DoubleSide
+  mat.colorNode=Fn(()=>{
+    const one=float(1),wall=varying(attribute<'vec3'>('quay','vec3')),p=wall.xy
+    const footprint=max(.0001,length(fwidth(p))).toVar(),stone=step(.5,wall.z).toVar(),cap=step(1.5,wall.z).toVar()
+    const span=mix(mix(vec2(3.6,2.4),vec2(1.21,.43),stone),vec2(1.75,9),cap).toVar(),cell=p.div(span).toVar()
+    cell.x.addAssign(mod(floor(cell.y),2).mul(.5).mul(stone))
+    const edge=float(.5).sub(abs(fract(cell).sub(.5))).mul(span).toVar()
+    const joint=min(edge.x,edge.y.add(cap))
+    const seam=one.sub(smoothstep(.004,footprint.mul(.45).add(.012),joint)).mul(one.sub(smoothstep(.018,.15,footprint)))
+    const tint=speck(floor(cell)).sub(.5),stain=grain(p.mul(vec2(2.7,.48))).toVar(),chips=grain(p.mul(68)).sub(.5)
+    const dry=smoothstep(.22,.74,p.y.add(stain.sub(.5).mul(.14)))
+    const base=attribute<'vec3'>('color','vec3').mul(tint.mul(mix(.16,.33,stone)).add(1).add(stain.sub(.5).mul(.22))
+      .add(chips.mul(.38).mul(one.sub(smoothstep(.008,.045,footprint)))).sub(seam.mul(.53))).mul(mix(vec3(.32,.39,.33),vec3(1),dry))
+    return mix(base,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
+  })()
+  return steady(mat)
 }
 
 function at([x,y,z,nx,nz]:Sample,offset:number,h:number):Point{
@@ -195,7 +175,7 @@ function fixture(batch:Batch,p:LinePose,kind:string){
 }
 
 export function createQuays(){
-  const snow={value:0},wall=masonry(snow),metal=paint()
+  const snow=number(),wall=masonry(snow),metal=paint()
   function makeTile(tile:unknown,level:number){
     if(!record(tile))return null
     const {quays=[],retaining:held=[]}=tile

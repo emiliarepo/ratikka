@@ -1,4 +1,4 @@
-import {isTrain,trainNames,trainStock} from '../../vehicles/train-type.js'
+import {isTrain,lineStocks,trainNames} from '../../vehicles/train-type.js'
 import {lineStock} from '../../vehicles/metro-stock.js'
 import {lineKey,type Routes} from '../../core/route.js'
 import type {Session,SessionTraffic,StartOptions} from '../../travel/session.js'
@@ -44,7 +44,7 @@ export function catalogue({network,routes,meta}:CatalogueStage){
     const dir:LineDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line,route.vehicle)}
     if(route?.vehicle==='sm5')dir.vehicle='sm5'
     if(route)dir.serviceCount=route.serviceCount
-    dir.alias=fold([dir.vehicle?'train '+trainNames[trainStock(dir.line)]+' lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
+    dir.alias=fold([dir.vehicle?'train '+lineStocks(dir.line).map(stock=>trainNames[stock]).join(' ')+' lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
     const stops:MapStop[]=route?route.stops.map(s=>{checkStop(s);return s}):
       r.stops.map(([code,name,x,z,name_sv])=>({code,name,x,z,name_sv}))
     if(!stops.length)throw Error('Missing compiled stops on '+key)

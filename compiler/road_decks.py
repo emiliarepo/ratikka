@@ -37,6 +37,7 @@ RAMP = 2.5  # A survey can miss an approach on stilts or between walls, at most 
 CLIMB = .08
 TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
 STOREY = 1.5  # Paths further apart in height than this at one end of a bridge are on two levels
+ASTEP = .5  # Lanes on one slab differ less than this in height
 FLIGHT = 2.5  # Slabs closer in height than this are one level
 
 
@@ -180,8 +181,8 @@ def levels(ways, chosen, taken, land):
     return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
 
 
-def groups(ways, chosen):
-    """Ways on one slab: inside one mapped outline, or side by side on one layer."""
+def groups(ways, chosen, stops):
+    """Ways on one slab: inside one mapped outline, or side by side on one layer, and level with each other."""
     index = {f.id: n for n, f in enumerate(chosen)}
     parent = list(range(len(chosen)))
 
@@ -195,7 +196,20 @@ def groups(ways, chosen):
         return d/max(np.linalg.norm(d), .01)
 
     def beside(a, b):
-        return a.get('layer', '1') == b.get('layer', '1') and abs(heading(a)@heading(b)) > .94
+        return a.get('layer', '1') == b.get('layer', '1') and abs(heading(a)@heading(b)) > .94 and level_with(a, b)
+
+    def level_with(a, b):
+        # A slab is level from side to side, so a lower lane on it would end at a step.
+        a, b = sorted((a, b), key=lambda f: f.g.length)
+        # Over a railway the lanes rise together. Alone the lower one can stay in the way of the trains.
+        if any(w.get('railway') in ('rail', 'subway', 'light_rail') and w.get('tunnel') in (None, 'no') and
+               (w.g.crosses(a.g) or w.g.crosses(b.g)) for w in ways.near(sh.union(a.g, b.g))):
+            return True
+        s = np.linspace(0, a.g.length, 9)
+        at = sh.line_locate_point(b.g, sh.line_interpolate_point(a.g, s))
+        side = (at > 0) & (at < b.g.length)    # Not where one goes on from the other
+        rows = [np.interp(q[side], *zip(*stops[f.id])) for q, f in ((s, a), (at, b))]
+        return not side.any() or np.abs(rows[0]-rows[1]).max() < ASTEP
     layer, outlines = Layer(chosen), {}
     for o in ways:
         if o.get('man_made') != 'bridge' or not o.g.is_ring:
@@ -482,7 +496,7 @@ def build(ways, streets, land, taken, entrances_at=()):
         return []
     stops = levels(ways, chosen, taken, land)
     slabs, left_out = [], []
-    found = [(members, shapes, spine(members)) for members, shapes in groups(ways, chosen)]
+    found = [(members, shapes, spine(members)) for members, shapes in groups(ways, chosen, stops)]
     # One mapped outline can carry several streets that cross or meet on it.
     users = defaultdict(list)
     for n, (_, shapes, _) in enumerate(found):

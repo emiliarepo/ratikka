@@ -204,56 +204,20 @@ def posts(plan, rooms):
 
 
 def opened(faces, area, ceiling):
-    """The faces with an opening taken out, and for each the number of the face it comes from."""
+    """The faces with an opening taken out."""
     x0, z0, x1, z1 = area.bounds
     low, high = faces[:, :, [0, 2]].min(1), faces[:, :, [0, 2]].max(1)
     hit = (low[:, 0] < x1) & (high[:, 0] > x0) & (low[:, 1] < z1) & (high[:, 1] > z0) & (faces[:, :, 1].min(1) < ceiling)
-    parts = [without(f, area, ceiling) for f in faces[hit]]
-    return (np.concatenate([faces[~hit], *parts]),
-            np.concatenate([np.flatnonzero(~hit), np.repeat(np.flatnonzero(hit), [len(p) for p in parts])]))
+    return np.concatenate([faces[~hit], *(without(f, area, ceiling) for f in faces[hit])])
 
 
-def renumber(cuts, old, new, source):
-    """The rows that replace triangles where houses touch, for the triangles of the opened house.
-
-    A row holds the number of a triangle and the pieces drawn in its place. `source` gives the number that each new
-    triangle had in the old house, or -1. A part of an opened triangle draws what the pieces cover of it."""
-    where = {}
-    for n, was in enumerate(source.tolist()):
-        where.setdefault(was, []).append(n)
-    out = []
-    for was, *flat in cuts:
-        a, b, c = old[was]*SCALE
-        normal = np.cross(b-a, c-a)
-        up = np.abs(normal).argmax()
-        plan = [n for n in range(3) if n != up]
-        drawn = None
-        for n in where.get(was, ()):
-            if (new[n] == old[was]).all():
-                out.append([n, *flat])
-                continue
-            if drawn is None:
-                pieces = sh.polygons(np.reshape(flat, (-1, 3, 3))[..., plan]*SCALE[plan]) if flat else []
-                drawn = sh.union_all([p for p in pieces if p.area > 0])
-            face = sh.Polygon(new[n][:, plan]*SCALE[plan])
-            left = triangles(face.intersection(drawn))
-            if len(left) and face.difference(drawn).area < 1e-4:
-                continue
-            faces = np.empty((len(left), 3, 3))
-            faces[..., plan] = left
-            faces[..., up] = a[up]-((left-a[plan]) @ normal[plan])/normal[up]
-            out.append([n, *(facing(faces, normal)*BACK).round(2).ravel().tolist()])
-    return sorted(out, key=lambda row: row[0])
-
-
-def cut(tri, plan, ways, ground, cuts=(), beside=None):
-    """A house with its passages, as (triangles in centimetres, areas that are open, rows of `cuts`), or None.
+def cut(tri, plan, ways, ground, beside=None):
+    """A house with its passages, as (triangles in centimetres, areas that are open), or None.
 
     `tri` holds whole centimetres, `plan` and `ways` metres from the same middle. `ground` gives the height of
-    places in centimetres. `cuts` are the rows that replace triangles by their number. `beside` are the outlines of
-    the neighbours."""
+    places in centimetres. `beside` are the outlines of the neighbours."""
     faces, rooms = tri*SCALE, []
-    numbers, top = np.arange(len(tri)), faces[:, :, 1].max()
+    top = faces[:, :, 1].max()
     for area, middle, car in openings(plan, ways):
         levels = ground(sh.get_coordinates(sh.segmentize(middle, 1.)))
         if not np.isfinite(levels).all():
@@ -263,8 +227,7 @@ def cut(tri, plan, ways, ground, cuts=(), beside=None):
             ceiling = round(levels.max()+100*PATH)
             if ceiling+100*ABOVE > top:
                 continue
-        faces, rows = opened(faces, area, ceiling)
-        numbers = numbers[rows]
+        faces = opened(faces, area, ceiling)
         rooms.append((area, middle, car, levels.min()-FOOT, ceiling))
     if not rooms:
         return None
@@ -272,7 +235,5 @@ def cut(tri, plan, ways, ground, cuts=(), beside=None):
     low, high = min(r[3] for r in rooms), max(r[4] for r in rooms)
     sides = [side[side[:, :, 1].min(1) < high] for side in (prism(p, low, high) for p in stand)]
     out = np.rint(np.concatenate((faces, lining(plan, [(*r[:2], *r[3:]) for r in rooms], beside), *sides))*BACK).astype(np.int64)
-    numbers = np.concatenate((numbers, np.full(len(out)-len(numbers), -1)))
     full = np.cross(out[:, 1]-out[:, 0], out[:, 2]-out[:, 0]).any(axis=1)
-    return (out[full], [area.difference(sh.union_all(stand)) for area, *_ in rooms],
-            renumber(cuts, tri, out[full], numbers[full]))
+    return out[full], [area.difference(sh.union_all(stand)) for area, *_ in rooms]

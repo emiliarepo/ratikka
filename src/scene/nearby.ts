@@ -41,7 +41,11 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
     row.root.updateWorldMatrix(true,true)
     row.root.traverse(o=>{if(o instanceof Mesh&&top(o)<row.level-.5)row.buried.push(o)})
   }
-  return function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false){
+  /** The rooms with a door within `reach` metres. */
+  function near(eye:Pick<Eye,'x'|'z'>,reach:number){
+    return rows.filter(row=>row.doors.some(([x,,z])=>(x-eye.x)**2+(z-eye.z)**2<reach**2)).map(row=>row.root)
+  }
+  function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false){
     const reach=phone&&!onTrack?PHONE.reach:REACH,street=phone?aboard?PHONE.aboard:PHONE.street:STREET
     for(const row of rows){
       let near=Infinity
@@ -59,6 +63,19 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
       hidden.length=0
     }
   }
+  return Object.assign(draw,{near})
+}
+
+const staticSubtrees=new WeakSet<Object3D>()
+
+/** Freeze a subtree whose transforms and children never change once built.
+ * `updateVisibleOnly` skips recursing into it unless an ancestor moves or a
+ * forced update runs. */
+export function freezeStaticSubtree(root:Object3D){
+  root.parent?.updateWorldMatrix(true,false)
+  root.updateMatrixWorld(true)
+  root.traverse(o=>{o.matrixAutoUpdate=false})
+  staticSubtrees.add(root)
 }
 
 function update(o:Object3D,force:boolean){
@@ -76,7 +93,7 @@ function update(o:Object3D,force:boolean){
     }
     o.matrixWorldNeedsUpdate=false
     force=true
-  }
+  }else if(staticSubtrees.has(o))return
   for(const child of o.children)update(child,force)
 }
 

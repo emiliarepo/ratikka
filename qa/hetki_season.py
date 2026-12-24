@@ -1,8 +1,9 @@
-"""Repeatable player-height WebGL views of the seasonal encounters."""
+"""Repeatable player-height views of the seasonal encounters."""
 import argparse
 import base64
 
 from browser import ROOT, OUT, chromium, hardware, serve
+from graphics import install
 
 TAKE = """async ([name,hz,side,view,phase])=>{
   const {stage:s,game:g,settings}=ratikka
@@ -67,21 +68,16 @@ TAKE = """async ([name,hz,side,view,phase])=>{
   const eye=s.camera.position
   const pixels=s.display.domElement.toDataURL().split(',')[1]
   const meshes=s.hetki.group.children.filter(m=>m.visible)
-  const gl=s.gl,wid=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-  const read=()=>{
-    const buf=new Uint8Array(wid*h*4)
-    gl.readPixels(0,0,wid,h,gl.RGBA,gl.UNSIGNED_BYTE,buf)
-    return buf
-  }
-  const a=read()
+  const a=graphics.pixels(s.display)
   s.hetki.group.visible=false
+  s.display.beginFrame()
   s.optics.render(s.ctx,settings.quality)
   s.hetki.group.visible=true
-  const b=read()
+  const b=graphics.pixels(s.display)
   let changed=0
   for(let i=0;i<a.length;i+=4)
     if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++
-  if(!meshes.length||s.gl.getError()||s.city.failed.size)throw Error('Missing scene '+name)
+  if(s.gl.getError()||s.city.failed.size)throw Error('Broken picture '+name)
   return {pixels,changed,key,hour,eye:eye.toArray().map(n=>n.toFixed(1)),parts:meshes.map(m=>m.count)}
 }"""
 
@@ -104,6 +100,7 @@ def main():
                                is_mobile=not args.quality, has_touch=not args.quality)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        install(page)
         page.goto(url+'/?qa')
         page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
         smoke = page.evaluate('window.__ratikkaSmoke')
@@ -118,13 +115,20 @@ def main():
           ...(await import('/life/encounters/lux.js')).luxSites.map(a=>a.name),
           ...(await import('/life/encounters/street.js')).street
             .filter(a=>ratikka.stage.paths.platforms.some(p=>p.code===a.code)).map(a=>a.cast[0][0])]""")
-        hidden = []
+        hidden, missing = [], []
         for name in args.names or names:
-            shot = page.evaluate(TAKE, [name, args.hz, args.side, args.view, args.phase])
+            # A street performer stays away while somebody walks past the spot. Look again a little later.
+            for later in 0, 5, 10:
+                shot = page.evaluate(TAKE, [name, args.hz, args.side, args.view, args.phase+later])
+                if shot['parts']:
+                    break
+            else:
+                missing.append(name)
             (out/(name+'.png')).write_bytes(base64.b64decode(shot.pop('pixels')))
             print(name, shot, flush=True)
             if shot['changed'] <= 50:
                 hidden.append(name)
+        assert not missing, ('nobody there', missing)
         assert not hidden, ('hidden by scenery or vehicle', hidden)
         assert not errors, errors[:5]
 

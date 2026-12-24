@@ -299,7 +299,7 @@ export const wanted=(list:unknown)=>[...new Set(strings(record(list)?list.result
 const reports=async(device:string)=>wanted(await devicectl(['device','info','files','--device',device,'--domain-type','systemCrashLogs']))
 
 async function main(){
-  const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/webgpu/'},
+  const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/play/'},
     runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload,shadows'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
   const {device,url}=given,runs=Number(given.runs),parts=given.only.split(',')
   if(!device||!/^[0-9A-Fa-f-]{24,40}$/.test(device))throw Error('Name the phone with --device UDID. This never picks one by itself.')

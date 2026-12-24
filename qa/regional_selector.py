@@ -9,17 +9,35 @@ from qa.browser import ROOT, chromium, serve
 from scripts.city_release_v3 import PRODUCER, reviewed
 
 
+def admit(root, web, revision):
+    """Let the client under `root` open a trial. `web` stays as it is."""
+    name = Path('stations/metro/admission/release.js')
+    text = (web / name).read_text()
+    known = 'reviewedRegional = ['
+    assert text.count(known) == 1
+    # Links stand in for all that lies beside the changed file.
+    for folder in reversed(name.parents[:-1]):
+        (root / folder).unlink()
+        (root / folder).mkdir()
+        for path in (web / folder).iterdir():
+            (root / folder / path.name).symlink_to(path)
+    (root / name).unlink()
+    (root / name).write_text(text.replace(known, f"{known}'{revision}', "))
+
+
 @contextmanager
-def pinned_city(stage, web, small=None):
-    """`small` is a minimap.rc that the stage does not have yet."""
+def pinned_city(stage, web, small=None, trial=False):
+    """`small` is a minimap.rc that the stage does not have yet. `trial` opens a stage that nobody has reviewed."""
     stage, web = stage.resolve(), web.resolve()
     revision = sha256((stage / 'release.json').read_bytes()).hexdigest()
-    assert reviewed(revision), 'Stage is not a reviewed release'
+    assert trial or reviewed(revision), 'Stage is not a reviewed release'
     with TemporaryDirectory() as folder:
         root = Path(folder)
         for path in web.iterdir():
             if path.name not in {'city', 'index.html'} and not path.name.startswith('.'):
                 (root / path.name).symlink_to(path)
+        if trial:
+            admit(root, web, revision)
         pin = root / 'city' / 'r' / revision
         pin.mkdir(parents=True)
         for path in (stage / 'city').iterdir():
@@ -47,31 +65,37 @@ def check_ring(page):
           const a=window.player,g=a.game,run=g.table.next(key,0,28800)[0].run
           await a.start({key,mode:'drive',time:run.start-20,number:36})
           for(const hz of [15,60])for(let i=0;i<5;i++)a.stage.frame(1/hz,{})
-          return [g.stock,g.key,a.stage.gl.getError(),a.stage.city.failed.size]
+          return [g.stock,g.key,trouble()]
         }""", key)
-        assert result == ['x54' if key.startswith('12-') else 'sm5', key, 0, 0], result
+        assert result == ['x54' if key.startswith('12-') else 'sm5', key, None], result
     for key in ('I-0', 'P-0'):
         assert page.evaluate('key=>ratikka.game.routes[key].serviceCount', key) == 26
         remaining_calls(page, key)
-        assert page.evaluate('!ratikka.stage.gl.getError() && !ratikka.stage.city.failed.size')
+        wrong = page.evaluate('trouble()')
+        assert not wrong, wrong
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
-def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missing=None, part='1/1'):
+def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missing=None, part='1/1', shaders=False):
     with pinned_city(stage, web) as url, chromium() as browser:
+        if shaders:
+            from qa.settled_shaders import check_shaders
+            check_shaders(browser, url)
+            return
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         if rooms or legacy or ring or coast or missing:
-            from qa.regional_rooms import check_missing_room, check_rooms, expose_player
+            from qa.regional_rooms import check_missing_room, check_rooms, expose_player, wait_for_start
             expose_player(page)
             if missing:
                 check_missing_room(page, url, missing)
                 assert not errors, errors
                 return
             page.goto(url, wait_until='commit')
+            wait_for_start(page)
             if ring:
                 check_ring(page)
             if coast:
@@ -109,8 +133,9 @@ if __name__ == '__main__':
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
     parser.add_argument('--coast', action='store_true', help='Walk the stations of the coast line, with their stairs and lifts')
+    parser.add_argument('--shaders', action='store_true', help='On a phone page by the water, no shape may stay without its shader')
     parser.add_argument('--part', default='1/1', help='Walk only this share of the coast line, such as 2/4')
     parser.add_argument('--missing', metavar='URL_GLOB',
                         help="Block a Metro file, such as '**/stations/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.coast, args.missing, args.part)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.coast, args.missing, args.part, args.shaders)

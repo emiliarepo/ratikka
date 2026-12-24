@@ -1,4 +1,5 @@
 """Generate checkpoints from the pinned V2 timetable and resume them in V3."""
+from qa.regional_rooms import wait_for_start
 from qa.story import Story
 
 
@@ -63,13 +64,15 @@ def check_legacy(page, url):
     assert result['count'] == 90
     assert not result['failures']
     page.goto(url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney')
+    wait_for_start(page)
     assert page.evaluate('player.saved') == result['example']
-    # A click waits for a few frames, which can take a software renderer many seconds.
+    # A click waits for a few frames. On GitHub a software renderer has needed 90 seconds for nine of them.
+    page.set_default_timeout(240000)
     story.count_frames()
     try:
         page.click('#menu [data-do=continue]')
-        page.wait_for_function('player.playing && player.subway.cityJourney.train')
+        # The cover stays until the first picture is whole, and nothing is saved before that.
+        page.wait_for_function('player.playing && !player.loading && player.subway.cityJourney.train')
     except Exception:
         story.tell()
         raise
@@ -154,6 +157,7 @@ def check_legacy(page, url):
      if(!j.walking)throw Error('No platform arrival')
      await b.preparePosition()
      b.frame(performance.now(),0)
-     if(s.display.getContext().getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
+     const wrong=trouble()
+     if(wrong)throw Error(wrong)
      return [j.station.fi,run]
     }"""))

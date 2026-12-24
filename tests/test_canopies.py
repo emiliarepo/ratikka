@@ -1,23 +1,24 @@
 """Roofs without walls and lifted houses stand on posts, and people walk through below."""
+from base64 import b64decode
 from collections import Counter, defaultdict
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from shapely import LineString, Polygon, box
+from shapely import LineString, Polygon, box, get_parts, union_all
 
-from compiler.canopies import DRIVE, LOW, is_open
+from compiler.canopies import BOARD, DRIVE, KERB, LOW, is_open
 from compiler.geo import Feature, Layer
 from compiler.leikkaus import stations
 from compiler.objects import Buildings
 from compiler.walls import footprint
 
 
-def bake(footprint_, tags, ways=(), others=(), ground=lambda p: np.full(len(p), 5.)):
+def bake(footprint_, tags, ways=(), others=(), tracks=(), ground=lambda p: np.full(len(p), 5.)):
     f = Feature('bw1', footprint_, dict(high=3.8, mesh_count=0) | tags)
     model = Buildings.__new__(Buildings)
     model.city = SimpleNamespace(counts=Counter(), land=SimpleNamespace(height=ground),
-                                 ways=Layer(ways), buildings=Layer([f, *others]), nodes=Layer([]))
+                                 ways=Layer(ways), tracks=Layer(tracks), buildings=Layer([f, *others]), nodes=Layer([]))
     model.colour, model.distant = {}, {}
     model.by_tile, model.skyline = defaultdict(list), defaultdict(list)
     model.add(f, None)
@@ -112,3 +113,47 @@ def test_a_roof_that_a_station_draws_itself_stays_as_it_was(ident):
     """The client names the first by the number of its outline, the second in full. The rail steps list the third."""
     assert ident in stations()
     assert not is_open(Feature(ident, box(0, 0, 40, 20), dict(building='roof')))
+
+
+def feet(*args, **named):
+    """Where the posts stand, the thin ones too, which stop nobody who walks."""
+    item, _, _ = bake(*args, **named)
+    tri = np.frombuffer(b64decode(item['tri']), '<i2').reshape(-1, 3, 3)*.01+[96, 0, 96]
+    low = [Polygon(t[:, [0, 2]]) for t in tri if np.ptp(t[:, 1]) < .01 and t[:, 1].max() < item['base']+1]
+    return list(get_parts(union_all(low, grid_size=.01)))
+
+
+def ring(shape, **tags):
+    return Feature('w2', LineString(shape.exterior.coords), dict(area='yes') | tags)
+
+
+def test_a_stop_shelter_stands_on_posts_and_leaves_the_boarding_strip_free():
+    """The platform is mapped through the shelter. A tram passes on one side and a bus on the other."""
+    platform = way([(-20, 1), (24, 1)], highway='platform')
+    lane = Feature('w3', LineString([(-20, -4.5), (24, -4.5)]), dict(highway='residential'))
+    track = Feature('t1', LineString([(-20, 4.4), (24, 4.4)]), {})
+    walls = feet(box(0, 0, 4, 2), dict(building='roof', amenity='shelter'), [platform, lane], tracks=[track])
+    assert len(walls) >= 2
+    assert not any(w.dwithin(track.g, 1.3+BOARD-.01) for w in walls)
+    assert not any(w.dwithin(lane.g, 2.95+KERB-.01) for w in walls)
+
+
+def test_a_roof_whose_outline_is_also_a_square_stands_on_posts():
+    square = ring(box(0, 0, 10, 10), highway='pedestrian')
+    lane = way([(5, -20), (5, 30)], highway='service', width='3')
+    walls = feet(box(0, 0, 10, 10), dict(building='roof'), [square, lane])
+    assert len(walls) >= 4 and not any(w.dwithin(lane.g, 1.75) for w in walls)
+
+
+def test_no_post_stands_on_a_lane_or_a_track_that_fills_the_roof():
+    lane = way([(2, -20), (2, 30)], highway='service', width='4')
+    assert not feet(box(0, 0, 4, 4), dict(building='roof'), [lane])
+    track = Feature('t1', LineString([(-20, 1), (24, 1)]), {})
+    path = way([(-20, 1), (24, 1)], highway='platform')
+    assert not feet(box(0, 0, 4, 2), dict(building='roof'), [path], tracks=[track])
+
+
+def test_a_canopy_that_hangs_on_a_house_gets_no_posts():
+    house = Feature('bw2', box(0, 2, 10, 12), dict(building='house', mesh_count=0))
+    path = way([(-20, 1), (24, 1)], width='3')
+    assert not feet(box(0, 0, 10, 2), dict(building='roof'), [path], [house])

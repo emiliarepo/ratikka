@@ -36,7 +36,7 @@ from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_cuts, house_feet, house_passages, ramp_ground, retaining_walls, train_room  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_cuts, house_feet, house_passages, ramp_ground, retaining_walls, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -251,6 +251,37 @@ def newest(name, *folders):
     return next((folder/name for folder in folders if (folder/name).exists()), folders[-1]/name)
 
 
+def last_steps(output, cells, doors, jobs=3):
+    """Everything that comes after packing, for the named tiles of a stage. Steps that take no names look at all of it."""
+    print(len(under_decks.apply(output, keep=FROZEN)), 'humps cleared from the ways below bridges', flush=True)
+    ramps, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    length, _ = retaining_walls.apply(output, cells, jobs, FROZEN, doors)
+    # A wall can move the ground of a way, so look once more.
+    more, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
+    # Before the feet, which know a passage by the way that runs through the house.
+    print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
+    houses, _ = house_feet.apply(output, cells, jobs, FROZEN)
+    print(houses, 'houses brought down to the ground', flush=True)
+    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
+    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    print('Walls made whole:', house_cuts.mend(output), flush=True)
+
+
+def finish(output, cells, doors):
+    """Run the last steps. `before` keeps the files that they replace, so that a trial can run them again on a few tiles."""
+    city, before = output/'city', output/'before'
+    (before/'tiles').mkdir(parents=True)
+    names = [*(f'tiles/{key}.rc' for key in cells), 'paths.rc', 'traffic.rc']
+    for name in names:
+        os.link(city/name, before/name)
+    last_steps(output, cells, doors)
+    for name in names:
+        if (before/name).samefile(city/name):
+            (before/name).unlink()
+    (before/'doors.json').write_text(json.dumps(doors))
+
+
 def assemble(folders, live, output, doors):
     """Pack a city whose newest files come first in folders. The last folder has all of them."""
     own = [at for name, at in doors.items() if name in fitted()]
@@ -313,18 +344,7 @@ def assemble(folders, live, output, doors):
         put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
-    still = [(*d, SILL[1]) for d in own]
-    ramps, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    # A wall can move the ground of a way, so look once more.
-    more, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
-    # Before the feet, which know a passage by the way that runs through the house.
-    print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
-    houses, _ = house_feet.apply(output, cells, jobs=3, keep=FROZEN)
-    print(houses, 'houses brought down to the ground', flush=True)
-    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
-    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    finish(output, cells, [(*d, SILL[1]) for d in own])
     if wrong := house_cuts.check(city)[1]:
         raise ValueError(f'{len(wrong)} houses would lose walls, see scripts/house_cuts.py: {wrong[:5]}')
     # The kept tiles and the ramps moved some lamps since the bake.

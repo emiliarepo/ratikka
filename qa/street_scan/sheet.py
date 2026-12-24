@@ -50,6 +50,7 @@ def main():
     ap.add_argument('report', type=Path)
     ap.add_argument('out', type=Path)
     ap.add_argument('--kind')
+    ap.add_argument('--beside', type=Path, help='another city, drawn to the right of each picture from the same place')
     ap.add_argument('--count', type=int, default=9)
     ap.add_argument('--seed', type=int, help='draw a sample instead of taking the first')
     ap.add_argument('--library', type=Path, default=DAWN)
@@ -59,16 +60,18 @@ def main():
     if args.seed is not None:
         random.Random(args.seed).shuffle(found)
     found = found[:args.count]
-    with tempfile.TemporaryDirectory() as folder:
-        look(args.city.resolve(), dict(ways=[], step=1, eyes=[f['eye'] for f in found], pictures=folder), args.library.resolve(), args.pause)
-        wide = min(5, len(found))
-        sheet = Image.new('RGB', (wide*(SHOW+6), -(-len(found)//wide)*(SHOW+40)), 'white')
-        draw = ImageDraw.Draw(sheet)
-        for n, f in enumerate(found):
-            words = np.fromfile(Path(folder)/f'{n}.bin', '<u4').reshape(FACE, 4*FACE)
-            x, y = n % wide*(SHOW+6), n//wide*(SHOW+40)
-            sheet.paste(crop(words, f), (x, y+34))
-            draw.text((x+2, y+2), f"{n+1}. {f['kind']}, {f['pixels']} px, size {f['size']}\n{f['x']}, {f['y']}, {f['z']}  {f['what']}, {f['distance']} m away", 'black')
+    cities = [args.city, *([args.beside] if args.beside else [])]
+    wide, step = min(5//len(cities), len(found)), len(cities)*SHOW+6
+    sheet = Image.new('RGB', (wide*step, -(-len(found)//wide)*(SHOW+40)), 'white')
+    draw = ImageDraw.Draw(sheet)
+    for side, city in enumerate(cities):
+        with tempfile.TemporaryDirectory() as folder:
+            look(city.resolve(), dict(ways=[], step=1, eyes=[f['eye'] for f in found], pictures=folder), args.library.resolve(), args.pause)
+            for n, f in enumerate(found):
+                words = np.fromfile(Path(folder)/f'{n}.bin', '<u4').reshape(FACE, 4*FACE)
+                sheet.paste(crop(words, f), (n % wide*step+side*SHOW, n//wide*(SHOW+40)+34))
+    for n, f in enumerate(found):
+        draw.text((n % wide*step+2, n//wide*(SHOW+40)+2), f"{n+1}. {f['kind']}, {f['pixels']} px, size {f['size']}\n{f['x']}, {f['y']}, {f['z']}  {f['what']}, {f['distance']} m away", 'black')
     sheet.save(args.out)
 
 

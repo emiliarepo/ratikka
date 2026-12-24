@@ -71,7 +71,7 @@ TAKE = """async ([shot,weather,season,view,quality=2,hz=60,fixed,playback={}])=>
   }
   if(s.gl.getError()||s.city.failed.size||g.key!==key)throw Error('Failed scene on '+key)
   const {x,y,z}=s.camera.position
-  return {x,y,z,key,distance,number:g.number,calls:s.display.info.render.calls,
+  return {x,y,z,key,distance,number:g.number,calls:s.display.info.render.drawCalls,
      pixels:document.querySelector('#world').toDataURL('image/png').split(',')[1]}
 }"""
 

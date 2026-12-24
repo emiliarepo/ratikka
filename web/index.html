@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="../ui/metro.css">
   <link rel="stylesheet" href="../ui/photo/style.css">
   <link rel="stylesheet" href="../ui/trip/style.css">
-  <script type="importmap">{"imports":{"three":"../vendor/build/three.module.js"}}</script>
+  <script type="importmap">{"imports":{"three":"../vendor/build/three.webgpu.js","three/webgpu":"../vendor/build/three.webgpu.js","three/tsl":"../vendor/build/three.tsl.js"}}</script>
 </head>
 <body>
   <canvas id="world" aria-label="Helsinki tram and metro simulation" tabindex="-1"></canvas>
@@ -81,7 +81,7 @@
     <div class="load-label"><span id="state">Preparing Helsinki</span><strong id="percent">0%</strong></div>
     <div class="track-line"><span id="progress"></span></div>
     <div id="problem" hidden><h2>Journey interrupted</h2><p id="reason"></p><button onclick="location.reload()">Try again</button></div>
-    <noscript>RATIKKA requires JavaScript and WebGL 2.</noscript>
+    <noscript>RATIKKA requires JavaScript and WebGPU or WebGL 2.</noscript>
   </div>
   <script>
     // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.

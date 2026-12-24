@@ -2,7 +2,7 @@ import {stationRoom,type Site} from '../../room.js'
 import {registerHallDoors} from '../west/registration.js'
 import {Group,Plane,Vector3} from 'three'
 import type {Ground} from '../../../town/ground/spatial.js'
-import {crossedStreetPortal} from '../../parts/access/street-portal.js'
+import {crossedStreetPortal,type StreetThreshold} from '../../parts/access/street-portal.js'
 import {flightCuts} from '../../parts/escalator/passage-cut.js'
 import {planTriangles} from '../../parts/hall/deck.js'
 import {movingStairs} from '../../parts/hall/flights.js'
@@ -118,11 +118,10 @@ export function westHall(stations:readonly Station[],quality:'light'|'high',grou
         !(a===18.5&&b===1)&&Math.abs(v-b)<.44)))return
       return view.floors.find(f=>Math.abs(y-f.y)<.15&&insideFloor(f,u,v))?.y
     },belt)}
-  return {station:station.id,group,walk,openings,points:niittykumpuDoors.map(d=>d.point),
+  const thresholds=niittykumpuDoors.map(({point:p}):StreetThreshold=>({point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:1.85}))
+  return {station:station.id,group,walk,openings,points:niittykumpuDoors.map(d=>d.point),thresholds,
     crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-      return niittykumpuDoors.find(({point:p})=>crossedStreetPortal({
-        point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:1.85,
-      },from,[to.x,to.y,to.z],inward))?.entrance
+      return niittykumpuDoors.find((_,i)=>crossedStreetPortal(thresholds[i],from,[to.x,to.y,to.z],inward))?.entrance
     },
     streetSight:([,y]:Point)=>y>3,
     update(eye:{x:number;z:number},seconds:number){

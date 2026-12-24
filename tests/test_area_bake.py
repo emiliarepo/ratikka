@@ -2,6 +2,9 @@ import copy
 import gzip
 import hashlib
 import json
+import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -108,14 +111,108 @@ def test_finish_changes_only_its_own_files(tmp_path, flat):
     assert release['files'] == files | {'tiles/0_0.rc': hashlib.sha256(data).hexdigest()}
 
 
+def test_a_trial_finishes_only_the_tiles_around_a_change(tmp_path, flat, monkeypatch):
+    stage = tmp_path/'stage'
+    (stage/'city/tiles').mkdir(parents=True)
+    (stage/'before/tiles').mkdir(parents=True)
+    files = {}
+    # Every tile stood at 5 m until the last steps raised it to 6 m.
+    for i in range(12):
+        name = f'tiles/{i}_0.rc'
+        (stage/'before'/name).write_bytes(area_bake.packed(packed(raw(flat, i=i))))
+        data = area_bake.packed(packed(raw(flat+100, i=i)))
+        (stage/'city'/name).write_bytes(data)
+        files[name] = hashlib.sha256(data).hexdigest()
+    (stage/'before/doors.json').write_text('[]')
+    (stage/'release.json').write_text(json.dumps(dict(files=files)))
+    seen = {}
+
+    def height(name, folder=tmp_path/'new/city'):
+        return int(unpack_heights(json.loads(gzip.decompress((folder/name).read_bytes()))['hPlanes'])[96, 96])
+
+    def last_steps(output, cells, doors):
+        release = json.loads((output/'release.json').read_text())
+        for i in range(12):
+            seen[i] = height(f'tiles/{i}_0.rc')
+        for key in cells:
+            tile = json.loads(gzip.decompress((output/f'city/tiles/{key}.rc').read_bytes()))
+            h = unpack_heights(tile['hPlanes']).astype(int)+200
+            data = area_bake.packed(tile | dict(hPlanes=planes(encode(h.astype('<i2')))))
+            (output/f'city/tiles/{key}.rc').unlink()
+            (output/f'city/tiles/{key}.rc').write_bytes(data)
+            release['files'][f'tiles/{key}.rc'] = hashlib.sha256(data).hexdigest()
+        (output/'release.json').write_text(json.dumps(release))
+    monkeypatch.setattr('scripts.stage_region.last_steps', last_steps)
+    before = {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+    old, new = (dict(tiles={(1, 0): raw(h, i=1)}, decks={}) for h in (flat, flat+30))
+    area_bake.finish(stage, tmp_path/'new', [((1, 0, 2, 1), old, new)])
+    # The steps saw the unfinished tiles near the change and the finished ones far away.
+    assert seen == {0: 500, 1: 530, 2: 500, 3: 500, 4: 500, 5: 500} | dict.fromkeys(range(6, 12), 600)
+    assert [height(f'tiles/{i}_0.rc') for i in range(12)] == [700, 730, 700]+[600]*9
+    release = json.loads((tmp_path/'new/release.json').read_text())['files']
+    assert all(hashlib.sha256((tmp_path/'new/city'/n).read_bytes()).hexdigest() == d for n, d in release.items())
+    assert before == {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+
+
+def test_a_trial_loads_every_rule_before_it_starts():
+    # A fresh process, because the other tests have loaded them already.
+    script = """import sys
+from scripts import area_bake
+area_bake.Trial = lambda *args: sys.exit('early' if 'scripts.stage_region' in sys.modules else 'late')
+area_bake.finish(None, None, [])"""
+    run = subprocess.run([sys.executable, '-c', script], cwd=area_bake.ROOT, capture_output=True, text=True,
+                         env={**os.environ, 'RATIKKA_LINES': '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8'})
+    assert run.stderr.strip() == 'early'
+
+
 def test_areas_take_points_and_tile_names():
     assert list(area_bake.areas(['pasila=-1034,-3848,1', '3_-2,0'])) == [
         ('pasila', (-7, -22, -4, -19)), ('3_-2', (3, -2, 4, -1))]
 
 
+def mesh(*heights):
+    return encode(np.array([[n, y, n] for n, y in enumerate(heights)], '<i2'))
+
+
 def test_a_house_that_a_later_pass_shaped_stays():
-    old = dict(id='b1', tri='AA', base=5, top=9, year=1970)
-    new = old | dict(tri='BB', base=4)
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9, year=1970)
+    new = old | dict(tri=mesh(0, 0, 400), base=4)
     assert area_bake.rebuilt(old | dict(kind='shop'), old, new) == new | dict(kind='shop')
-    fitted = old | dict(top=8, cuts=[[1]])
-    assert area_bake.rebuilt(fitted, old, new) == fitted
+    assert area_bake.rebuilt(old | dict(top=8, cuts=[[1]]), old, new) is None
+    assert area_bake.rebuilt(old | dict(tri=mesh(0, 20, 300)), old, new) is None
+
+
+def test_a_house_on_other_ground_takes_its_new_shape_along():
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9)
+    new = old | dict(tri=mesh(0, 0, 300, -50))
+    house = old | dict(tri=mesh(17, 17, 317), base=5.36, top=9.17)
+    assert area_bake.rebuilt(house, old, new) == house | dict(tri=mesh(17, 17, 317, -33))
+
+
+def test_a_new_height_replaces_another_one():
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=8, floors=1)
+    house = old | dict(tri=mesh(0, 0, 340), top=8.4)
+    new = old | dict(tri=mesh(0, 0, 900), top=14, floors=3)
+    assert area_bake.rebuilt(house, old, new) == new
+    assert area_bake.rebuilt(old | dict(tri=mesh(0, 40, 300)), old, old | dict(tri=mesh(0, 0, 300, 9))) is None
+
+
+def test_a_change_that_finds_no_place_in_the_stage_stops_the_bake(tmp_path, flat):
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9)
+    stage = tmp_path/'stage'
+    (stage/'city/tiles').mkdir(parents=True)
+    (stage/'city/tiles/0_0.rc').write_bytes(area_bake.packed(packed(raw(flat, buildings=[old | dict(tri=mesh(0, 20, 300))]))))
+    (stage/'release.json').write_text(json.dumps(dict(files={})))
+    runs = [((0, 0, 1, 1), *(dict(tiles={(0, 0): raw(flat, buildings=[b])}, decks={}) for b in (old, old | dict(tri=mesh(0, 0, 400)))))]
+    with pytest.raises(SystemExit, match='b1 in tiles/0_0.rc'):
+        area_bake.finish(stage, tmp_path/'bad', runs)
+    assert not (tmp_path/'bad/release.json').exists()
+    assert area_bake.finish(stage, tmp_path/'good', runs, ['b1'])[0][0]['tile'] == '0_0'
+
+
+def test_only_bridges_that_reach_the_area_change():
+    def deck(x0, x1):
+        return dict(outline=[[x0, 10], [x1, 10], [x1, 20], [x0, 20]])
+    old = {'in': deck(10, 30), 'far': deck(300, 330)}
+    new = {'in/0': deck(10, 30), 'edge/0': deck(180, 200), 'edge/1': deck(200, 230), 'far/0': deck(300, 330)}
+    assert area_bake.inside((0, 0, 1, 1), old, new) == {'in', 'in/0', 'edge/0', 'edge/1'}

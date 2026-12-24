@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {Fn,If,abs,cameraPosition,dot,float,floor,fract,max,mix,modelWorldMatrixInverse,normalLocal,normalize,positionLocal,reflect,select,smoothstep,step,
+  vec2,vec3,vec4} from 'three/tsl'
+import {dress,painted} from '../../../render/dress.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch,type Ink,type Point,type Vertex} from '../../../render/mesh.js'
 import type {Plan} from './site.js'
 
@@ -26,84 +30,48 @@ export function triangle(m:Batch,a:Vertex,b:Vertex,c:Vertex,ink:Ink){
 
 // Opaque curtain walls. An analytic horizon and a recessed layer for the
 // lights and escalators give parallax without cubemaps, sorting or extra passes.
-// Keep Three's fog, colour management and clipping in the shared renderer.
-export function glazing(night:T.IUniform<number>){
-  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.uTwilight=night
-    const varyings='varying vec3 vTerminal, vToEye, vWall;\n'
-    shader.vertexShader=varyings+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vTerminal = position;
-      vWall = normal;
-      vec3 eye = cameraPosition - (modelMatrix * vec4(position,1.0)).xyz;
-      vToEye = (vec4(eye,0.0) * modelMatrix).xyz;
-    `)
-    shader.fragmentShader=varyings+'uniform float uTwilight;\n'+shader.fragmentShader
-      .replace('#include <color_fragment>',`
-        #include <color_fragment>
-        vec3 p = vTerminal, n = normalize(vWall), eye = normalize(vToEye);
-        vec3 ray = reflect(-eye,n);
-        float angle = abs(dot(n,eye));
-        float angle2 = (1.0-angle)*(1.0-angle);
-        vec3 tint = diffuseColor.rgb;
-        bool entrance = p.z < 0.1 && abs(p.x) < 15.01 && abs(n.z) > 0.8;
-        bool doors = entrance && p.y < 7.5;
-        float xx = abs(n.x)>0.8 ? p.z : p.x;
-        vec2 shift = vec2(abs(n.x)>0.8 ? eye.z : eye.x,eye.y)/max(0.38,angle);
-        vec2 uv = vec2(xx,p.y) - 3.2 * shift;
-        vec2 farWall = vec2(xx,p.y) - 8.7 * shift;
+// Three's fog, colour management and clipping stay in the shared renderer.
+const one=float(1),twilight=number(),p=positionLocal
+const curtain=Fn(()=>{
+  const n=normalize(normalLocal).toVar(),eye=normalize(modelWorldMatrixInverse.mul(vec4(cameraPosition,1)).xyz.sub(p)).toVar()
+  const ray=reflect(eye.negate(),n).toVar(),angle=abs(dot(n,eye)).toVar(),tint=painted.toVar()
+  const entrance=p.z.lessThan(.1).and(abs(p.x).lessThan(15.01)).and(abs(n.z).greaterThan(.8)).toVar(),doors=entrance.and(p.y.lessThan(7.5)).toVar()
+  const side=abs(n.x).greaterThan(.8),xx=select(side,p.z,p.x).toVar(),shift=vec2(select(side,eye.z,eye.x),eye.y).div(max(.38,angle)).toVar()
+  const uv=vec2(xx,p.y).sub(shift.mul(3.2)).toVar(),farWall=vec2(xx,p.y).sub(shift.mul(8.7)).toVar()
 
-        // A low quay skyline and foreground paving in the raked glass.
-        float az = ray.x*16.3 + ray.z*22.2 + 0.32*xx;
-        float face = floor(az);
-        float block = fract(face*0.461 + floor(0.35*face)*0.783);
-        float elevation = ray.y + (entrance && !doors ? 0.48 : 0.0);
-        float skyline = smoothstep(-0.006,0.008,elevation - 0.115*block);
-        float paving = smoothstep(-0.28,-0.14,elevation);
-        float zenith = smoothstep(0.07,0.63,elevation);
-        vec3 sky = mix(vec3(1.14,1.35,1.38),vec3(0.38,0.74,1.18),zenith);
-        float windows = step(0.18,fract(az*5.0))*step(0.44,fract(elevation*37.0));
-        float quay = 0.23 + block*0.44 - 0.14*windows;
-        vec3 reflected = tint * mix(vec3(0.45),mix(vec3(quay),sky,skyline),paving);
-        reflected += angle2 * vec3(0.12,0.19,0.21);
+  // A low quay skyline and foreground paving in the raked glass.
+  const az=ray.x.mul(16.3).add(ray.z.mul(22.2)).add(xx.mul(.32)).toVar(),face=floor(az).toVar()
+  const block=fract(face.mul(.461).add(floor(face.mul(.35)).mul(.783))).toVar()
+  const elevation=ray.y.add(select(entrance.and(doors.not()),.48,0)).toVar()
+  const skyline=smoothstep(-.006,.008,elevation.sub(block.mul(.115))),paving=smoothstep(-.28,-.14,elevation)
+  const sky=mix(vec3(1.14,1.35,1.38),vec3(.38,.74,1.18),smoothstep(.07,.63,elevation))
+  const windows=step(.18,fract(az.mul(5))).mul(step(.44,fract(elevation.mul(37)))),quay=block.mul(.44).sub(windows.mul(.14)).add(.23)
+  const reflected=tint.mul(mix(vec3(.45),mix(vec3(quay),sky,skyline),paving)).add(vec3(.12,.19,.21).mul(one.sub(angle)).mul(one.sub(angle))).toVar()
 
-        float post = abs(fract(uv.x*0.137)-0.5);
-        float frame = smoothstep(0.019,0.032,post);
-        float floorLight = smoothstep(5.4,16.0,uv.y);
-        float lamp = 0.0;
-        float interior = mix(0.11,0.52,floorLight);
-        if(entrance && !doors){
-          // Two depths of vertical fins, the escalator flight, its handrail
-          // and foreshortened strips of light in the suspended ceiling.
-          float flight = abs(uv.y + 0.41*uv.x - 10.1);
-          float rise = smoothstep(0.62,0.67,flight);
-          float beam = abs(fract((farWall.x + farWall.y*0.29)*0.069)-0.5);
-          float ceiling = smoothstep(11.9,12.1,farWall.y + 0.22*abs(farWall.x));
-          interior *= (0.28+0.72*rise) * (0.54+0.46*smoothstep(0.039,0.051,beam));
-          interior *= 0.63+0.37*ceiling;
-          reflected *= (0.6+0.4*rise)*(0.72+0.28*frame);
-          reflected += vec3(0.066,0.094,0.10)*(1.0-smoothstep(0.035,0.069,abs(flight-0.8)));
-          float lampRow = abs(farWall.y-10.1-abs(farWall.x)*0.1);
-          lamp = (1.0-smoothstep(0.025,0.08,lampRow)) * step(0.18,fract(farWall.x*0.49));
-        }else{
-          float row = abs(uv.y-14.4);
-          lamp = (1.0-smoothstep(0.018,0.085,row)) * step(0.21,fract(uv.x*0.57));
-          interior *= 0.48+0.52*smoothstep(0.09,0.115,fract(uv.x*0.273));
-          if(doors){
-            float desk = step(4.2,farWall.y)*step(farWall.y,6.1);
-            interior = 0.028+0.12*desk+0.07*step(5.65,uv.y);
-            lamp = (1.0-smoothstep(0.024,0.072,abs(uv.y-6.02)))*step(0.4,fract(uv.x*0.46));
-          }
-        }
-        interior *= 0.27+0.73*frame;
-        vec3 inside = vec3(0.014,0.041,0.06)+vec3(0.96,0.73,0.45)*interior;
-        vec3 day = reflected*0.77 + interior*tint*0.68;
-        vec3 night = 0.073*reflected+inside*(0.14+0.86*angle);
-        diffuseColor.rgb = mix(day,night,uTwilight)
-                        + vec3(0.92,0.77,0.56)*lamp*(0.14+uTwilight);
-      `)
-  }
-  material.customProgramCacheKey=()=> 'lansi-curtain-wall-v1'
-  return material
-}
+  const frame=smoothstep(.019,.032,abs(fract(uv.x.mul(.137)).sub(.5))).toVar()
+  const interior=mix(.11,.52,smoothstep(5.4,16,uv.y)).toVar(),lamp=float(0).toVar()
+  If(entrance.and(doors.not()),()=>{
+    // Two depths of vertical fins, the escalator flight, its handrail
+    // and foreshortened strips of light in the suspended ceiling.
+    const flight=abs(uv.y.add(uv.x.mul(.41)).sub(10.1)).toVar(),rise=smoothstep(.62,.67,flight).toVar()
+    const beam=abs(fract(farWall.x.add(farWall.y.mul(.29)).mul(.069)).sub(.5))
+    const ceiling=smoothstep(11.9,12.1,farWall.y.add(abs(farWall.x).mul(.22)))
+    interior.mulAssign(rise.mul(.72).add(.28).mul(smoothstep(.039,.051,beam).mul(.46).add(.54)).mul(ceiling.mul(.37).add(.63)))
+    reflected.mulAssign(rise.mul(.4).add(.6).mul(frame.mul(.28).add(.72)))
+    reflected.addAssign(vec3(.066,.094,.10).mul(one.sub(smoothstep(.035,.069,abs(flight.sub(.8))))))
+    const lampRow=abs(farWall.y.sub(10.1).sub(abs(farWall.x).mul(.1)))
+    lamp.assign(one.sub(smoothstep(.025,.08,lampRow)).mul(step(.18,fract(farWall.x.mul(.49)))))
+  }).ElseIf(doors,()=>{
+    const desk=step(4.2,farWall.y).mul(step(farWall.y,6.1))
+    interior.assign(desk.mul(.12).add(step(5.65,uv.y).mul(.07)).add(.028))
+    lamp.assign(one.sub(smoothstep(.024,.072,abs(uv.y.sub(6.02)))).mul(step(.4,fract(uv.x.mul(.46)))))
+  }).Else(()=>{
+    lamp.assign(one.sub(smoothstep(.018,.085,abs(uv.y.sub(14.4)))).mul(step(.21,fract(uv.x.mul(.57)))))
+    interior.mulAssign(smoothstep(.09,.115,fract(uv.x.mul(.273))).mul(.52).add(.48))
+  })
+  interior.mulAssign(frame.mul(.73).add(.27))
+  const inside=vec3(.014,.041,.06).add(vec3(.96,.73,.45).mul(interior))
+  const day=reflected.mul(.77).add(tint.mul(interior).mul(.68)),night=reflected.mul(.073).add(inside.mul(angle.mul(.86).add(.14)))
+  return mix(day,night,twilight).add(vec3(.92,.77,.56).mul(lamp).mul(twilight.add(.14)))
+})()
+export const glazing=()=>({glass:steady(dress(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),{colorNode:curtain})),night:twilight})
