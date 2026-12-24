@@ -70,3 +70,17 @@ test('the frame of a gateway leaves the whole opening free',()=>{
     }
   }
 })
+
+test('a curved front in many short pieces has a door every 14 m at most, and windows between them',()=>{
+  const n=24,at=(i:number,y:number):P=>[Math.round(Math.sin(i/n*2*Math.PI)*1400),y,Math.round(Math.cos(i/n*2*Math.PI)*1400)]
+  const tri=new Int16Array(Array.from({length:n},(_,i)=>[
+    ...quad(at(i,0),at(i+1,0),at(i+1,TOP),at(i,TOP)),0,TOP,0,...at(i,TOP),...at(i+1,TOP)]).flat())
+  for(const h of [undefined,new Int16Array(193**2)]){
+    const walls=paintedWalls(built(tri),0,0,undefined,h)?.walls??[]
+    assert.equal(walls.length,n)
+    const doors=walls.flatMap(w=>w.openings.filter(o=>o.door).map(o=>w.at((o.left+o.right)/2,0)))
+    assert.ok(doors.length>=4&&doors.length<=6,`${doors.length} doors`)
+    assert.ok(doors.every((a,i)=>doors.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.z-b.z)>13.9)))
+    assert.ok(walls.every(w=>w.openings.some(o=>o.bottom<2)),'a wall lost its window beside the street')
+  }
+})

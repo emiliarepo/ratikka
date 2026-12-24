@@ -464,6 +464,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     for(let i=0;i<p.spans;i++)for(let k=0;k<4;k++)
       atlas.push(Math.round(clamp((line(p.lo+(i+k/3)*(p.hi-p.lo)/p.spans)-base)/storey/2.5+.5,0,1)*255))
   }
+  const spare=doors||fitted||b.landmark||b.sompa||b.type==='row'?undefined:spareDoors(planes,base,storey)
   for(const p of planes){
     if(!p.spans||!typ||unglazed(use))continue
     const line=soil?.get(p)
@@ -496,7 +497,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const historic=typ===5||typ===6,office=typ===11
       const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
       const entranceBay=i===Math.floor(p.spans*.51)
-      const entry=ground&&(doors?!!doors.get(p)?.has(i):entranceBay)
+      const spared=ground&&entranceBay&&!!spare?.has(p),entry=ground&&(doors?!!doors.get(p)?.has(i):entranceBay&&!spared)
       // Homes leave part of each wall blank instead of repeating every bay.
       if(b.bay&&!entry&&p.spans>1&&hash(b.seed+i*37+j*101+Math.round(p.lo*7))%4===0){
         atlas.push(0,0,0,0)
@@ -506,7 +507,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       let width=shop?.417:b.type==='pavilion'?.43:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
       let sill=shop?.103:balcony?.13:typ===1?.40:office?.205:.225
       let head=shop?.85:b.type==='pavilion'?.8:typ===3?.812:typ===6?.824:historic?.777:office?.871:.766
-      let rhythm=0
+      let rhythm=spared?WINDOW:0
       if(pitch<2.06){width*=.8;sill+=.057}
       if(entry){sill=.012;width=shop?.32:.284}
       // Near fitted frames retain their measured dimensions. The skyline
@@ -595,15 +596,26 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
-    if(h&&!doors&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
+    if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
       streetDoor(b,h,p,levels,step,datum,fits,atlas)
     describe(p)
   }
   return {faces,levels,storey,typ:surface||typ,lanes}
 }
 
-/** The last byte of a cell with a street door above the lowest floor. */
-const DOOR=12
+/** The last byte of a cell with a street door above the lowest floor, and of a window in the bay that would have the door of its wall. */
+const DOOR=12,WINDOW=5
+/** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
+function spareDoors(planes:readonly Plane[],base:number,storey:number){
+  const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
+  for(const p of planes.filter(p=>p.spans&&p.finish===0&&p.bottom<base+storey).sort((a,b)=>b.hi-b.lo-a.hi+a.lo)){
+    const u=p.lo+(Math.floor(p.spans*.51)+.5)*(p.hi-p.lo)/p.spans,d=p.distance*.01-base*p.ny,det=p.dx*p.nz-p.dz*p.nx
+    const x=(u*p.nz-d*p.dz)/det,z=(d*p.dx-u*p.nx)/det
+    if(p.hi-p.lo<8&&kept.some(k=>k.p.nx*p.nx+k.p.nz*p.nz>.5&&Math.hypot(k.x-x,k.z-z)<14))spare.add(p)
+    else kept.push({x,z,p})
+  }
+  return spare
+}
 /** A long wall without a door gets one in the bay closest to its middle where the pavement meets a floor.
  * On a slope that is often one storey above the floor that the survey counts from. */
 function streetDoor(b:Building,h:Int16Array,p:Plane,levels:number,step:number,datum:number,fits:ReturnType<typeof wallCoverage>,atlas:number[]){

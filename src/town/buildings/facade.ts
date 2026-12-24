@@ -392,6 +392,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           sill.assign(bay.y)
           lintel.assign(bay.z)
           rhythm.assign(bay.w)
+          entry.assign(entry.and(rhythm.lessThan(.01)))
           // A door starts within a few centimetres of the soil. Windows do not.
           If(grounded.and(ground),()=>{entry.assign(sill.lessThan(soil.add(.1)).and(sill.lessThan(.2)))})
           // A door on another floor, or away from the middle of the wall, has its own mark.
