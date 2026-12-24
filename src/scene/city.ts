@@ -288,7 +288,7 @@ export class CityView {
       this.replacements=new Set([...this.replacements,...eastShells])
     }
     this.buildings=buildingKit(weather,this.replacements,mobile)
-    this.flora=createFlora(mobile)
+    this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
@@ -488,7 +488,7 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
-  /** Only Ultra pays for walls with depth. */
+  /** Only Ultra pays for walls with depth and trees with single leaves. */
   private get deep(){return this.ultra&&!this.mobile}
   private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
@@ -843,7 +843,7 @@ export class CityView {
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.mobile?this.rich:this.quality===2
     this.flora.depth.value=this.mobile&&this.rich?1:0
-    this.flora.detail(!this.mobile&&this.quality===2)
+    this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0

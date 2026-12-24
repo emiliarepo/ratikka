@@ -1,7 +1,7 @@
 import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import { atlas, random, type Season } from './atlas.js'
 import { seasonal, growth } from './seasons.js'
-import {floraMaterial,floraUniforms,softenEdges} from './shader.js'
+import {floraMaterial,floraUniforms} from './shader.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
@@ -10,15 +10,14 @@ export interface FloraFrame {time?:number;season?:Season;wind?:number}
 const far=species.length-1
 const woody=(id:number)=>id<4||id>=7
 
-/** `plain` leaves out what only High shows. */
-export function createFlora(plain=false) {
-  let season:Season='summer'
+export function createFlora() {
+  let season:Season='summer',fine=false
   const models=species.map((_,i)=>model(i)),uniforms=floraUniforms()
-  const map=atlas(models,()=>season,()=>uniforms.fine.value>0)
-  const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms,undefined,plain))
-  const near=floraMaterial(map,0,uniforms,'out',plain)
-  const proxy=floraMaterial(map,2,uniforms,'in',plain)
-  const small=floraMaterial(map,2,uniforms,'shrub',plain)
+  const map=atlas(models,()=>season,()=>fine)
+  const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms))
+  const near=floraMaterial(map,0,uniforms,'out')
+  const proxy=floraMaterial(map,2,uniforms,'in')
+  const small=floraMaterial(map,2,uniforms,'shrub')
   const shapes=[...models.map(geometry),distant(true),distant(false)]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
 
@@ -104,11 +103,11 @@ export function createFlora(plain=false) {
     }
   }
 
-  /** High draws every leaf and twig, and lets more light through them. */
+  /** Ultra draws every leaf and twig, and lets more light through them. */
   function detail(on:boolean) {
-    if(on===uniforms.fine.value>0)return
-    uniforms.fine.value=on?1:0
-    for(const material of [...materials,near,proxy,small])softenEdges(material,on)
+    if(on===fine)return
+    fine=on
+    for(const material of [...materials,near,proxy,small])material.detail(on)
     map.needsUpdate=true
   }
 

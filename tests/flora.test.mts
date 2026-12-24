@@ -127,10 +127,20 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
   }
 })
 
-test('the leaves of a phone have no part of the shader for High',()=>{
-  const map=new DataTexture(),u=floraUniforms()
-  assert.ok(floraMaterial(map,0,u).alphaTestNode)
-  const plain=floraMaterial(map,0,u,undefined,true)
-  assert.equal(plain.alphaTestNode,null)
-  assert.equal(plain.alphaTest,.38)
+test('only Ultra has single leaves in its shader, and turning it off takes them out again',()=>{
+  const leaves=floraMaterial(new DataTexture(),0,floraUniforms()),paint=leaves.colorNode
+  const off=()=>{
+    assert.equal(leaves.alphaTestNode,null)
+    assert.equal(leaves.alphaTest,.38)
+    assert.equal(leaves.alphaToCoverage,false)
+  }
+  off()
+  const key=leaves.customProgramCacheKey()
+  leaves.detail(true)
+  assert.ok(leaves.alphaTestNode)
+  assert.equal(leaves.alphaToCoverage,true)
+  assert.notEqual(leaves.colorNode,paint)
+  assert.notEqual(leaves.customProgramCacheKey(),key)
+  leaves.detail(false)
+  off()
 })

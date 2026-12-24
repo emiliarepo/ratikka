@@ -90,7 +90,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       c.restore()
     }
     if(fine) {
-      // Single leaves make the outline on High, and the sky shows between their tufts.
+      // Single leaves make the outline on Ultra, and the sky shows between their tufts.
       const tufts=Array.from({length:26},(_,i)=>{
         const a=i*2.4+r()*.5,d=212*((i+.5)/26)**.64
         // The middle stays dense. Further out the tufts are small and the sky shows between them.
