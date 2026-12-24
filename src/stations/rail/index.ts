@@ -983,6 +983,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   if(!stream)for(const site of sites)show(site,0,Infinity)
   let lastX=NaN,lastZ=NaN,departures:Departures|undefined
+  // Where the tracks and bridges were last looked through, and whether any of them still has to be laid.
+  let seenX=NaN,seenZ=NaN,seenInside:boolean|undefined,unfinished=true
   function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
     if(!eye)return
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
@@ -1005,9 +1007,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
     if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
+    if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
+    seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.
     const end=performance.now()+STEP
-    const waits=(d:number)=>d>DRAWN&&!jumped&&performance.now()>end
+    const waits=(d:number)=>d>DRAWN&&!jumped&&performance.now()>end&&(unfinished=true)
     for(const section of sections){
       const d=Math.hypot(section.x-eye.x,section.z-eye.z)-section.radius
       if(d>1000&&section.mesh){
@@ -1029,7 +1033,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       mesh.visible=Math.hypot(center.x-eye.x,center.z-eye.z)<DRAWN+radius
     }
     // A journey that begins here has its tracks already. Anyone else who lands beside them waits.
-    if(!plan&&!layFor(jumped&&railNear(eye)?Infinity:PLAN))return
+    if(!plan&&!layFor(jumped&&railNear(eye)?Infinity:PLAN)){unfinished=true;return}
     updateEquipment(eye.x,eye.z)
     for(const row of parts.values()){
       const bounds=row.sphere??row.approx
@@ -1052,6 +1056,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         // Drawn from 185 m, so there is time to build it over several frames.
         const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint)
         while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
+        if(row.work)unfinished=true
       }else if(d>408)row.work=undefined
       const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
       if(row.bed)row.bed.visible=seen&&d<DRAWN

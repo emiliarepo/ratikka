@@ -98,7 +98,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     slot.page.write(slot.at,row,form(`${id} ${level} ${key}`,look,level,key.endsWith('s')))
     return slot
   }
-  function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null){
+  function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
     const {id,x,y,z,pose,officer,robe,towel,wears,tall,dress,stage}=person
     if(eye&&!moved&&last&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
     if(eye)last={x:eye.x,y:eye.y,z:eye.z}
@@ -115,7 +115,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
       forget(id,body)
       start(id,key,person,time,season,distance,level,suit)
       body=bodies.get(id)
-    }else if(body)show(person,body,time,distance)
+    }else if(body)show(person,body,time,distance,unseen)
     cast.push({away,body,id,make:body?undefined:level=>{
       if(glide)glide.slot=slot
       start(id,key,person,time,season,distance,level,suit)
@@ -135,11 +135,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     bodies.set(id,body)
     show(person,body,time,distance)
   }
-  function show(person:StreetPerson,body:Body,time:number,distance:number){
+  function show(person:StreetPerson,body:Body,time:number,distance:number,unseen=false){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
     body.seen=round
     body.owner=glide?.slot??-1
     skins.place(body.row,x,y,z,yaw,night*(person.lamps??0))
+    // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
+    if(unseen)return
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     const {aid}=person

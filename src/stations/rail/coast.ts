@@ -72,6 +72,18 @@ const level=(decks:readonly Deck[],[x,z,y]:Spot)=>{
   return h
 }
 
+/** Walls and slabs that would come through a platform by less than this end below it. Higher ones stand on it. */
+const POKE=.35,BELOW=.03
+/** How high something may reach between two points under the platforms, which can slope. */
+function belowPaving(decks:readonly Deck[],[ax,az]:readonly [number,number],[bx,bz]:readonly [number,number],high:number,width=0){
+  const l=Math.hypot(bx-ax,bz-az)||1,u=(bx-ax)/l,v=(bz-az)/l,n=Math.ceil(l/.5),tops:number[]=[]
+  for(let i=0;i<=n;i++)for(const r of width?[-width/2,0,width/2]:[0])for(const deck of decks){
+    const y=paving(deck,ax+u*l*i/n-v*r,az+v*l*i/n+u*r)
+    if(y!==undefined&&high>y-BELOW&&high<y+POKE)tops.push(y-BELOW)
+  }
+  return Math.min(high,...tops)
+}
+
 function shaftPose({at:[x,z],door:[u,v]}:Shaft):LinePose{
   const d=Math.hypot(u-x,v-z)
   return {x,y:0,z,tx:(u-x)/d,tz:(v-z)/d}
@@ -298,7 +310,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
     if(station.rooms){
-      const own=passages(station.rooms,m,root,glass)
+      const own=passages(station.rooms,m,root,glass,(a,b,high)=>belowPaving(decks,[a[0],a[2]],[b[0],b[2]],high))
       rooms.push(own)
       cuts.push(...own.cuts)
     }
@@ -306,9 +318,9 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const place=station.rooms?.find(r=>r.id===room)
       if(place)screens.push(wallScreen(place,side,at,m))
     }
-    for(const {line:[a,b],low,high,width,colour=0xa7a39a} of station.walls??[]){
-      const y=(low+high)/2
-      m.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
+    for(const {line:[a,b],low,high:top,width,colour=0xa7a39a} of station.walls??[]){
+      const high=belowPaving(decks,a,b,top,width),y=(low+high)/2
+      m.solid.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
     }
     for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
     for(const [a,b] of station.rails??[])railing(spot(a),spot(b),m,glass)

@@ -1,4 +1,5 @@
-import { doorSeconds, dwell } from '../../travel/metro/service.js';
+import { dwell } from '../../travel/metro/service.js';
+import { doorSeconds } from '../../vehicles/metro-stock.js';
 
 export interface MetroSoundFrame {
   dt: number;

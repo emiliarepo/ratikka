@@ -30,7 +30,8 @@ export class DrawnSolids {
   beam(a:Vertex,b:Vertex,w:number,h:number,color:Ink){
     this.batch.beam(a,b,w,h,color)
     const dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz),x=(a[0]+b[0])/2,z=(a[2]+b[2])/2
-    if(l<w){
+    // A post that leans. A slab can also be wider than long, and keeps its shape.
+    if(l<w&&l<=Math.abs(b[1]-a[1])){
       const y=(a[1]+b[1])/2
       this.blocks.push({x,z,tx:1,tz:0,half:(l+w)/2,side:(l+w)/2,from:y,to:y,up:Math.abs(b[1]-a[1])/2})
     }else this.blocks.push({x,z,tx:dx/l,tz:dz/l,half:l/2,side:w/2,from:a[1],to:b[1],up:h/2*Math.hypot(1,(b[1]-a[1])/l)})

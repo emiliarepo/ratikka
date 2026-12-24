@@ -133,7 +133,8 @@ function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolea
   stops[stops.length-1]={...call,s:last,side:sign===outgoing.stops[0].side?1:-1}
   const route=new Route(incoming.key,{...incoming,points,length:n*step,last,stops,speed})
   route.bridgeRanges=incoming.bridgeRanges
-  const pose=route.pose.bind(route)
+  const pose=route.pose.bind(route),beyond=route.beyond.bind(route)
+  route.beyond=(s,x,z,reach)=>s-last<=-26&&beyond(s,x,z,reach)
   route.pose=(s,lateral=0)=>{
     const d=s-last
     if(d<=-26)return pose(s,lateral)

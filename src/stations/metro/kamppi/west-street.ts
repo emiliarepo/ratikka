@@ -253,12 +253,12 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
   structural.box(-1.747,high+3.42,-11.763,.047,.35,.064,metal)
   frees.push(dial.dispose)
   const screens=new Batch(p=>p),signs=concourseSigns(screens,'Kamppi','Kampen')
-  const board=(s:number,d:number,axis:XY,w:number,back:Parameters<typeof signs.hanging>[5])=>{
+  const board=(s:number,d:number,axis:XY,w:number,back:Parameters<typeof signs.hanging>[5],top=3.77)=>{
     const [x,,z]=kamppiWorld([s,high,d])
-    signs.hanging([x,z],axis,kamppiHallY(s,d),w,'platform',back,3.77)
+    signs.hanging([x,z],axis,kamppiHallY(s,d),w,'platform',back,top)
   }
   board(-27.51,.64,[westU,westV],2.65,['B','Runeberginkatu','Runebergsgatan','↑'])
-  board(-11.68,-17.5,[-westV,westU],3.72,['A','Salomonkatu','Salomonsgatan','↑'])
+  board(-11.68,-17.5,[-westV,westU],3.72,['A','Salomonkatu','Salomonsgatan','↑'],3.86)
   for(const d of kamppiWestDoors){
     if(d.label==='C')continue
     const sv=d.label==='A'?'Salomonsgatan':'Runebergsgatan'
@@ -376,7 +376,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     return stationStep(contact,{x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},x,z)?.[1]??false
   }
   const common={station:kamppiStation,roomName:'Kamppi west · health centre',surfaceKey:'7-0',group,contact,contains,
-    departureScreens:[{at:kamppiWorld([-8.91,high+2.52,-2.12]),bearing:Math.atan2(westV,westU),width:1.75,roof}],
+    departureScreens:[{at:kamppiWorld([-8.91,high+2.52,-2.12]),bearing:Math.atan2(westV,westU),width:1.75}],
     seaCut(){
       const [x,,z]=kamppiWorld([0,0,0])
       return `{vec2 p=vSurface.xz-vec2(${x},${z});
