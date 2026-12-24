@@ -73,7 +73,7 @@ def main():
         print(f'{length} m at ({at.x:.0f}, {at.y:.0f})')
     lost = sum(length for length, _ in rows)
     print(f'{lost} of {metres:.0f} m of wall beside tracks are gone, {100*lost/max(metres, 1):.1f} %')
-    return lost > args.most*metres
+    return int(lost > args.most*metres)
 
 
 if __name__ == '__main__':

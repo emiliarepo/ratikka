@@ -164,7 +164,7 @@ class Ways:
             # Earth that a wall takes off a path is no loss.
             worse = passed & (np.where(now < was, best, step) > np.maximum(EVEN, slope+LOST))
             # The next way starts on the old ground.
-            worse[[0, -1]] |= passed[[0, -1]] & (now-was > EVEN)[[0, -1]]
+            worse |= passed & (now-was > EVEN) & ((s == 0) | (s == self.open.geometries[n].length))
             runs = np.split(np.arange(len(s)), np.flatnonzero(np.diff(moved))+1)
             spots = [at for run in runs if moved[run[0]] and (tunnel or worse[max(0, run[0]-1):run[-1]+2].any())
                      for at in s[run][passed[run]]]
@@ -622,11 +622,15 @@ def finish(stage, i, k):
         kind = int(np.mean([stone[z-1:z+2, x-1:x+2].any() for x, z in at]) > .5)
         painted = EAST_PASILA.contains(sh.Point(wall[0, :2]+origin[:2]))
 
+        def cleared(piece, looks=12):
+            """A wall without its openings. What is left can end in the next way."""
+            gaps = [*stage.ways.through(piece, SURE), *stage.ways.level(i, k, fresh, piece)] if looks else ()
+            return [q for rest in parted(piece, gaps) for q in cleared(rest, looks-1)] if gaps else [piece]
+
         def pieces(part):
             for piece in within(part, T):
                 piece = straighten(piece, .06)+origin
-                gaps = [*stage.ways.through(piece, SURE), *stage.ways.level(i, k, fresh, piece)]
-                yield from parted(piece, gaps) if gaps else [piece]
+                yield from cleared(piece)
         for part, fence in guards(wall, paint, crossed, stage.ways.above(wall+origin)):
             fence = PAINTED if fence == PARAPET and painted else fence
             for piece in pieces(part):

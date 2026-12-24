@@ -16,7 +16,7 @@ AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
 @pytest.fixture
 def clear(tmp_path):
     """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
-    def run(ways, tracks=(), deck=True, crest=15.):
+    def run(ways, tracks=(), deck=True, crest=15., keep=()):
         z = np.arange(193.)
         h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
         (tmp_path/'city/tiles').mkdir(parents=True, exist_ok=True)
@@ -27,7 +27,7 @@ def clear(tmp_path):
             (tmp_path/'city'/name).write_bytes(data)
             files[name] = hashlib.sha256(data).hexdigest()
         put('tiles/0_0.rc', dict(i=0, k=0, factor=1, hPlanes=fold(np.rint(h*100).astype('<i2')), buildings=[], plants=[], props=[]))
-        outline = [[90, 55], [110, 55], [110, 65], [90, 65]]
+        outline = deck if isinstance(deck, list) else [[90, 55], [110, 55], [110, 65], [90, 65]]
         far = dict(points=[[-500., 0., float(n), 0, 1] for n in range(3)])
         put('paths.rc', dict(routes={'12-0': far, **{f't{n}': dict(points=t) for n, t in enumerate(tracks)}},
                              crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9'])] if deck else []))
@@ -35,7 +35,7 @@ def clear(tmp_path):
         source = tmp_path/'features.jsonl'
         source.write_text(''.join(json.dumps([name, tags, [(25497000+x, 6673000-z) for x, z in points]])+'\n'
                                   for name, tags, points in ways))
-        places = under_decks.apply(tmp_path, source=source)
+        places = under_decks.apply(tmp_path, keep, source=source)
         name = 'tiles/0_0.rc'
         files = json.loads((tmp_path/'release.json').read_bytes())['files']
         assert files[name] == hashlib.sha256((tmp_path/'city'/name).read_bytes()).hexdigest()
@@ -82,3 +82,9 @@ def test_a_track_beside_the_bridge_keeps_its_bank(clear):
     track = [[float(x), 21., 69., 1, 0] for x in range(80, 121)]
     _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], [track], crest=20.)
     assert np.array_equal(after[69, 90:111], before[69, 90:111]) and after[60, 100] < 11
+
+
+def test_a_kept_tile_and_its_neighbour_share_their_edge(clear):
+    _, before, after = clear([('w1', PATH, [(4, 20), (4, 100)])], keep={(-1, 0)}, deck=[[-6, 55], [14, 55], [14, 65], [-6, 65]])
+    assert np.array_equal(after[:, 0], before[:, 0])
+    assert after[60, 4] < 14

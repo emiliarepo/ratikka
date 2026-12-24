@@ -41,6 +41,7 @@ SIDE = .4     # Beside the way the ground is level with it this far
 LAP = 1.      # The ground below a track that a bridge carries can go this far out from below it
 GAP = 2.      # Two bridges this close to each other, or a little more, leave no bank between them
 RISE = 1.     # and then climbs this much a metre
+EDGE = .5     # From the edge of a kept tile the ground can fall this much a metre
 RIDGE = 3     # Half the width of what a survey shows of a bridge that is not in its record
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
 
@@ -108,8 +109,9 @@ class Ways:
 
 class Ground:
     """Heights of a stage in metres, read and changed by position."""
-    def __init__(self, city):
+    def __init__(self, city, keep=()):
         self.city, self.tiles, self.fresh = city, {}, {}
+        self.kept = sh.union_all([sh.box(i*T, k*T, i*T+T, k*T+T) for i, k in keep]) if keep else None
 
     def tile(self, i, k):
         if (i, k) not in self.tiles:
@@ -134,6 +136,8 @@ class Ground:
         on = sh.contains_xy(area, x, z)
         x, z = x[on].astype(int), z[on].astype(int)
         y = level(np.column_stack((x, z)))
+        # Next to a kept tile the ground falls from its edge, so that both share it.
+        far = sh.distance(self.kept, sh.points(x, z)) if self.kept else np.full(len(x), np.inf)
         for i in range(int(x0//T)-1, int(x1//T)+1):
             for k in range(int(z0//T)-1, int(z1//T)+1):
                 a, b = x-i*T, z-k*T
@@ -141,8 +145,8 @@ class Ground:
                 if not own.any():
                     continue
                 h = self.fresh.setdefault((i, k), self.tile(i, k).copy())
-                h[b[own], a[own]] = np.fmin(h[b[own], a[own]], y[own])
-
+                now = h[b[own], a[own]]
+                h[b[own], a[own]] = np.fmin(now, np.fmax(y[own], now-EDGE*far[own]))
 
     def shave(self, area):
         """Take narrow ridges in an area away."""
@@ -231,7 +235,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
     *found, drawn = mapped(source)
-    ways, ground, places = Ways(*found), Ground(stage/'city'), []
+    ways, ground, places = Ways(*found), Ground(stage/'city', keep), []
     paths = read(stage/'city/paths.rc')
     rails = Tracks(paths, paths['crossings'])
     # What one bridge leaves beside the next one shows on another look.
