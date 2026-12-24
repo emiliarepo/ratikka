@@ -24,6 +24,8 @@ def floors(city):
         if way.id in city.land.obsolete or not passage(way):
             continue
         floor = osm_surface(Feature(way.id, way.g, {k: v for k, v in way.p.items() if k != 'tunnel'}))
+        if floor is None:
+            continue
         material, car = floor.get('material'), floor.get('road')
         if not way.get('surface'):
             ends = sh.MultiPoint([way.g.coords[0], way.g.coords[-1]])
