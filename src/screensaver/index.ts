@@ -1,46 +1,105 @@
 import {createWakeLock} from './wake.js'
-import type {Host,Part} from './part.js'
+import {createPadPress} from './pad.js'
+import type {Host,Part,Take} from './part.js'
 
 export type Kind='lights'|'ride'
 const parts:Record<Kind,(host:Host)=>Promise<Part>>={
   lights:async host=>(await import('./lights/index.js')).createLights(host),
   ride:async host=>(await import('./ride/index.js')).createRide(host),
 }
-/** What ends the mode. A key that only changes others, such as Shift, does not. */
-const ends=['pointerdown','keydown'] as const
+/** Keys that only change others, or the volume, are no wish to stop. */
 const idle=new Set(['Shift','Control','Alt','Meta','CapsLock','AudioVolumeUp','AudioVolumeDown','AudioVolumeMute'])
+/** Keys that work on the choice while it is open. */
+const choosing=new Set(['Tab','Enter',' ','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])
+/** Seconds until the choice closes again and the film goes on alone. */
+const PATIENCE=9
 
 /** Runs one part without the interface until the player touches anything. */
 export class Screensaver{
   private readonly node=document.createElement('section')
   private readonly line=document.createElement('p')
+  private readonly choice=document.createElement('nav')
   private readonly listeners=new AbortController()
   private readonly awake=createWakeLock()
+  private readonly pad=createPadPress(()=>navigator.getGamepads?.()??[])
   private said:string|undefined
+  /** Seconds since the choice opened. */
+  private asked:number|undefined
 
-  private constructor(private readonly part:Part,private readonly leave:()=>void){
+  private constructor(private readonly part:Part,private readonly leave:(take?:Take)=>void){
     this.node.id='screensaver'
     this.line.setAttribute('role','status')
-    this.node.append(this.line)
+    this.choice.hidden=true
+    this.choice.setAttribute('aria-label','Screensaver')
+    this.node.append(this.line,this.choice)
     document.body.append(this.node)
     document.body.classList.add('screensaver')
-    const {signal}=this.listeners
-    for(const type of ends)window.addEventListener(type,e=>{
-      if(e instanceof KeyboardEvent&&(e.repeat||idle.has(e.key)))return
+    const {signal}=this.listeners,options={signal,capture:true}
+    window.addEventListener('pointerdown',e=>{
       // The game underneath must not take the same press for a command.
-      e.preventDefault()
       e.stopImmediatePropagation()
-      this.leave()
-    },{signal,capture:true})
+      if(this.asked!==undefined&&e.target instanceof Node&&this.choice.contains(e.target))return
+      e.preventDefault()
+      this.press()
+    },options)
+    window.addEventListener('keydown',e=>{
+      if(idle.has(e.key))return
+      e.stopImmediatePropagation()
+      if(this.asked!==undefined&&choosing.has(e.key)){
+        this.asked=0
+        if(e.key.startsWith('Arrow'))this.step(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1)
+        return
+      }
+      e.preventDefault()
+      if(!e.repeat)this.press()
+    },options)
   }
-  static async open(kind:Kind,host:Host,leave:()=>void){
+  static async open(kind:Kind,host:Host,leave:(take?:Take)=>void){
     const part=await parts[kind](host)
     try{await part.ready}
     catch(error){await part.dispose();throw error}
     return new Screensaver(part,leave)
   }
+  /** The first press offers what the part offers. The next one ends the mode. */
+  private press(){
+    const offers=this.asked===undefined?this.part.offers?.()??[]:[]
+    if(!offers.length)return this.leave()
+    const button=(label:string,take?:Take)=>{
+      const b=document.createElement('button')
+      b.type='button'
+      b.textContent=label
+      b.addEventListener('click',()=>this.leave(take))
+      return b
+    }
+    this.choice.replaceChildren(...offers.map(({label,take})=>button(label,take)),button('Back to menu'))
+    this.choice.hidden=false
+    this.asked=0
+    document.body.classList.add('asked')
+    this.choice.querySelector('button')?.focus({preventScroll:true})
+  }
+  private step(by:1|-1){
+    const list=[...this.choice.querySelectorAll('button')],at=list.findIndex(b=>b===document.activeElement)
+    list[(at+by+list.length)%list.length]?.focus({preventScroll:true})
+  }
+  private close(){
+    this.asked=undefined
+    this.choice.hidden=true
+    document.body.classList.remove('asked')
+  }
   frame(seconds:number){
-    if(document.hidden)return
+    if(document.hidden||this.listeners.signal.aborted)return
+    const pressed=seconds?this.pad():undefined
+    if(pressed){
+      if(this.asked===undefined||pressed==='other')return this.press()
+      this.asked=0
+      if(pressed==='accept'){
+        const {activeElement}=document
+        if(activeElement instanceof HTMLButtonElement&&this.choice.contains(activeElement))activeElement.click()
+        return
+      }
+      this.step(pressed==='next'?1:-1)
+    }
+    if(this.asked!==undefined&&(this.asked+=seconds)>PATIENCE)this.close()
     this.part.frame(seconds)
     const said=this.part.caption()
     if(said===this.said)return
@@ -53,7 +112,7 @@ export class Screensaver{
     this.listeners.abort()
     this.awake.release()
     this.node.remove()
-    document.body.classList.remove('screensaver')
+    document.body.classList.remove('screensaver','asked')
     await this.part.dispose()
   }
 }

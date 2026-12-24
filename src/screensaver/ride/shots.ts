@@ -242,7 +242,8 @@ export function order(past:readonly Kind[],random:Random):Kind[]{
 const GOOD=.72
 /** Find the next shot from `start` on. It always finds one: the cab is there even in a tunnel. */
 export function *plan(set:Scenery,start:number,past:readonly Kind[],random:Random):Generator<void,Shot>{
-  let best:Shot={kind:past.at(-1)==='cab'?'chase':'cab',seconds:7,score:0}
+  // When the street offers nothing, the view from the cab goes on.
+  let best:Shot={kind:'cab',seconds:7,score:.35}
   for(const [n,kind] of order(past,random).entries()){
     // Later choices must be better to win, so that the order keeps its say.
     const late=1-.05*n

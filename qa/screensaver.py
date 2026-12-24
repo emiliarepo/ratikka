@@ -48,6 +48,14 @@ FILM = """async ([seconds,every])=>{
 }"""
 
 
+KEPT = """()=>JSON.stringify(Object.keys(localStorage).filter(k=>/journey|tram|trip|shifts|ticket/.test(k)).sort().map(k=>[k,localStorage[k]]))"""
+
+
+def picture(page, path):
+    page.wait_for_timeout(500)
+    page.screenshot(path=path, type='jpeg', quality=85)
+
+
 def sheet(rows, path, wide):
     pictures = []
     for row in rows:
@@ -90,18 +98,43 @@ def main():
         page.goto(url+'/?qa', wait_until='commit')
         page.wait_for_function('window.ratikka?.subway?.cityJourney')
         page.evaluate(SEED, args.seed)
-        page.evaluate("""async s=>{Object.assign(ratikka.settings,s);await ratikka.screensaver('ride');ratikka.loading=true}""",
+        page.wait_for_function("!ratikka.loading&&ratikka.game.mode==='menu'")
+        page.evaluate('s=>{Object.assign(ratikka.settings,s)}',
                       dict(time=2*86400+args.hour*3600, season=args.season, weather=args.weather))
+        saved = page.evaluate(KEPT)
+        picture(page, args.out/'menu.jpg')
+        page.click('#foot [data-do=screensaver]')
+        picture(page, args.out/'menu-page.jpg')
+        if not args.phone:
+            page.set_viewport_size(dict(width=390, height=844))
+            picture(page, args.out/'menu-page-phone.jpg')
+            page.click('#page [data-do=close]')
+            picture(page, args.out/'menu-phone.jpg')
+            page.set_viewport_size(dict(width=1280, height=720))
+            page.click('#foot [data-do=screensaver]')
+        page.click('[data-do=film-ride]')
+        page.wait_for_function('ratikka.show&&!ratikka.loading')
+        page.evaluate('ratikka.loading=true')
         rows = []
         while not rows or rows[-1]['t'] < args.film-args.every:
             got = page.evaluate(FILM, [min(20, args.film), args.every])
             rows += got['out']
             if got.get('over') or not got['out']:
                 break
+        page.evaluate('ratikka.loading=false')
+        kept = page.evaluate(KEPT) == saved
+        page.keyboard.press('a')
+        picture(page, args.out/'choice.jpg')
+        page.click('#screensaver nav button')
+        page.wait_for_function('!ratikka.show&&ratikka.playing')
+        picture(page, args.out/'driving.jpg')
+        mode = page.evaluate('ratikka.game.mode')
     sheet(rows, args.out/'sheet.jpg', 240 if args.phone else 480)
     for row in rows:
         (args.out/f"{row['t']:06.1f}-{row['line']}-{row['kind']}.jpg").write_bytes(base64.b64decode(row.pop('picture')))
         print(json.dumps(row))
+    assert kept, 'The film changed what the player had saved'
+    assert mode == 'drive', mode
     assert not errors, errors[:5]
 
 

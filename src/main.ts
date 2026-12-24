@@ -48,6 +48,7 @@ import {lines as winterLines} from './life/winter/index.js'
 import {captions as workCaptions} from './vehicles/workcars/index.js'
 import {caption} from './ui/caption.js'
 import type {Kind,Screensaver} from './screensaver/index.js'
+import type {Take} from './screensaver/part.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -60,7 +61,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
+  return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -355,6 +356,7 @@ export class Player{
       if(e.detail&&b.isConnected)b.blur()
     })
     document.addEventListener('visibilitychange',()=>{
+      if(this.show)(document.hidden?stage.sound.suspend():stage.sound.resume())?.catch(()=>{})
       if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
       if(!document.hidden&&!this.score.ctx&&!settings.muted)this.unlockAudio()
       if(this.game.mode==='menu'&&this.score.ctx){
@@ -642,7 +644,7 @@ export class Player{
     this.mapNote(type)
     // Before the page, so that the map finds the room.
     this.resting=type==='trip'&&this.stage.rest()
-    const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
+    const overlay=this.game.mode==='menu'&&['settings','help','about','changes','screensaver'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
@@ -686,12 +688,19 @@ export class Player{
         this.stage.sound.resume()?.catch(()=>{})
         this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
       }
-      this.show=await Screensaver.open(kind,this,()=>void this.endScreensaver())
+      this.show=await Screensaver.open(kind,this,take=>void this.endScreensaver(take))
     })
     this.last=0
   }
-  private async endScreensaver(){
+  private async endScreensaver(take?:Take){
     if(!this.show||this.loading)return
+    const here=take&&this.game.save()
+    if(here){
+      // From here on it is a journey like any other.
+      await this.start(here)
+      if(take==='drive'&&this.playing)this.action('take')
+      return
+    }
     await this.loadJourney('Helsinki',async()=>{
       await this.show?.dispose()
       this.show=undefined
@@ -710,6 +719,12 @@ export class Player{
     const former=this.game.mode
     const home=options.mode==='menu'
     this.save()
+    if(this.show){
+      this.loading=true
+      await this.show.dispose()
+      this.show=undefined
+      this.loading=false
+    }
     if(!home){
       this.score.scene(false)
       this.stage.sound.resume()?.catch(()=>{})
@@ -852,6 +867,8 @@ export class Player{
     if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
+    if(a==='film-ride')return this.screensaver('ride')
+    if(a==='film-lights')return this.screensaver('lights')
     if(a==='continue'){
       const saved=this.saved
       if(!saved)return

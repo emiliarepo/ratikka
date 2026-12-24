@@ -162,3 +162,5 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
  .shift-result blockquote small{margin-top:var(--space-1);font-size:var(--text-2)}
 }
 @media(pointer:coarse){.seat{height:var(--tap)}}
+#page .options.shows small{display:block;font:var(--regular) var(--text-2)/1.3 var(--ui);letter-spacing:0}
+#page .options.shows>button{padding-top:var(--space-5);padding-bottom:var(--space-5);margin-top:0;border-top:0;border-radius:var(--round-2)}

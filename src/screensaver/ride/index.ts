@@ -188,6 +188,11 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
       const place=bridge?.name??stop?.name
       return `${isTrain(game.stock)?'Train':'Line'} ${route.line}${place?', '+place:''}`
     },
+    offers(){
+      if(moving||game.mode!=='ride')return []
+      const what=isTrain(game.stock)?'train':'tram'
+      return [{take:'drive',label:'Drive this '+what},{take:'ride',label:'Ride along'}]
+    },
     async dispose(){
       over=true
       lens.operator=undefined

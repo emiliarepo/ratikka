@@ -22,6 +22,7 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/audio` | Music, speech and effects | |
 | `src/ui` | Input, menu, trip page, instruments, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `src/scene` | City streaming, fleets and cameras. Puts it all on screen | Stage owns the frame and camera. |
+| `src/screensaver` | The game by itself: the frame, the city of lights and the cinematic ride | Fetched when it starts. Films through `lens.operator`, and never saves. |
 | `src/landing` | The front page and its news | Canvas and DOM. Loads nothing of the game. |
 | `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 
