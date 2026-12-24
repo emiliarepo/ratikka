@@ -1,3 +1,4 @@
+import {adverts} from '../../parts/adverts/index.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import {fitText} from '../../parts/platforms/wayfinding.js'
@@ -39,13 +40,14 @@ function posters(){
   })
 }
 
-export function* galleries({frame:{world,length,half},solid,rock,boards,high,group,sign,block,landings}:PlatformInterior,west:number,east:number,bay:number){
+export function* galleries({station,frame:{world,length,half},solid,rock,boards,high,group,sign,block,landings}:PlatformInterior,west:number,east:number,bay:number){
   const box=solid.box.bind(solid)
   const perforated=paint(64,64,c=>{
     c.fillStyle='#deded6';c.fillRect(0,0,64,64)
     c.fillStyle='#202529'
     for(let i=0;i<8;i++)for(let j=0;j<8;j++)c.fillRect(i*8+(j%2)*3,j*8,4,4)
   })
+  const ads=adverts(world,station.id)
   const paper=posters(),prints=new Batch(world,paper),grille=new Batch(world,perforated)
   for(const s of [-1,1]){
     yield
@@ -54,9 +56,7 @@ export function* galleries({frame:{world,length,half},solid,rock,boards,high,gro
     box(kiosk,.004,side,.18,2.29,.715,0x15181e)
     box(kiosk+.058,.13,side,.078,2.09,.677,0x343b46)
     const face=(z:number,h:number):Point=>[kiosk+.102,h,side+z]
-    const poster=fitPanel([face(.314,.48),face(-.314,.48),face(-.314,2.163),face(.314,2.163)],192/(1024*.248))
-    prints.quad(...poster,
-      0xffffff,[1.17,1.3,1.5,1.48],1,.248,s>0?.251:.501)
+    ads.frame(face(.314,.48),face(-.314,.48),1.683,[1.17,1.3,1.5,1.48])
     box(kiosk+.096,.337,side,.017,.041,.44,0x8d9395)
     if(s<0){
       block(kiosk+.447,side,.32)
@@ -92,8 +92,12 @@ export function* galleries({frame:{world,length,half},solid,rock,boards,high,gro
       }else{
         for(let j=0;j<3;j++){
           const l=a+j*span/3+.03,r=l+span/3-.06
-          if((i*3+j)%7<2)continue
-          const x=s>0?r:l,u=s>0?l:r
+          const place=(i*3+j)%7,x=s>0?r:l,u=s>0?l:r
+          if(place<2)continue
+          if(place===3||place===6){
+            ads.frame(p(x,.69,-4.555),p(u,.69,-4.555),1.54,[.42,.51,.73,.68])
+            continue
+          }
           const art=fitPanel([p(x,.69,-4.555),p(u,.69,-4.555),p(u,2.23,-4.555),p(x,2.23,-4.555)],192/(1024*.248))
           prints.quad(...art,
             0xf3eadf,[.42,.51,.73,.68],1,.248,.001+((i*7+j)%4)/4)
@@ -190,8 +194,8 @@ export function* galleries({frame:{world,length,half},solid,rock,boards,high,gro
       for(const s of [-w,w])box(p(s,0)[0],.46,p(s,0)[2],.023,1.67,.023,silver)
     },
     *finishing(){
-      const release=yield* prints.finishing(group)
-      return ()=>{free();perforated.dispose();release();paper.dispose()}
+      const release=yield* prints.finishing(group),papers=yield* ads.finishing(group)
+      return ()=>{free();papers();perforated.dispose();release();paper.dispose()}
     },
   }
 }
