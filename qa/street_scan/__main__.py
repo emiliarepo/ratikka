@@ -52,14 +52,16 @@ def lines(rows, cells):
 
 
 def look(city, job, library, pause):
+    """Rows of the scan, its cost, and x, z, height and number of the way for every place."""
     with tempfile.TemporaryDirectory() as folder:
-        file = Path(folder)/'job.json'
-        file.write_text(json.dumps(job))
+        file, stands = Path(folder)/'job.json', Path(folder)/'stands.bin'
+        file.write_text(json.dumps(dict(job, stands=str(stands))))
         run = subprocess.run(['nice', '-n', '15', 'node', '--max-old-space-size=700', '--single-threaded-gc', str(HERE/'scan.mjs'), str(city), str(file), str(library), *map(str, pause)],
                              stdout=subprocess.PIPE, text=True, check=True)
+        places = np.fromfile(stands, '<f4').reshape(-1, 4)
     rows = [json.loads(line) for line in run.stdout.splitlines()]
     assert rows and rows[-1]['t'] == 'done', 'scan.mjs stopped early'
-    return rows[:-1], rows[-1]
+    return rows[:-1], rows[-1], places
 
 
 class Doors:
@@ -86,8 +88,38 @@ def drawn(material):
     return material is not None and bool(PAVED[material] or material == 9)
 
 
-def compared(new, old):
-    """A table of both reports, and the new findings. One that only moved a little is known."""
+def robbed(rows):
+    """Houses with walls that the game does not draw, because a cut names the wrong triangle. The size is in square metres."""
+    out = [dict(kind='wall not drawn', x=r['at'][0], y=r['at'][1], z=r['at'][2], size=r['area'], pixels=0, distance=12., eye=r['eye'], what=r['house'], views=r['triangles'])
+           for r in rows if r['t'] == 'house']
+    return sorted(out, key=lambda f: -f['size'])
+
+
+def moved(new, old, least=1., reach=20.):
+    """Ways that lie higher or lower than in the older city, once for every 20 m. Each city is (ways, places) as `look` gives them."""
+    def keyed(city):
+        ways, places = city
+        return {(ways[int(w)], round(float(x), 1), round(float(z), 1)): float(y) for x, z, y, w in places if y == y}
+    now, then = keyed(new), keyed(old)
+    changes = [(k, y-then[k]) for k, y in now.items() if k in then and abs(y-then[k]) > least]
+    along, out, taken = defaultdict(list), [], defaultdict(list)
+    for (way, x, z), y in now.items():
+        along[way].append((x, y, z))
+    for (way, x, z), change in sorted(changes, key=lambda r: -abs(r[1])):
+        kind = 'way raised' if change > 0 else 'way lowered'
+        if any(np.hypot(x-a, z-b) < reach for a, b in taken[kind]):
+            continue
+        taken[kind].append((x, z))
+        y = now[way, x, z]
+        # Look at it from about 10 m along the way.
+        a, h, b = min(along[way], key=lambda p: abs(np.hypot(p[0]-x, p[2]-z)-10))
+        eye = [a, round(h+1.6, 2), b] if (a, b) != (x, z) else [x+8, round(y+1.6, 2), z]
+        out.append(dict(kind=kind, x=x, y=round(y, 2), z=z, size=round(change, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1), eye=eye, what=way, views=1))
+    return out
+
+
+def compared(new, old, changes=()):
+    """A table of both reports, and the new findings with the ways that moved. One that only moved a little is known."""
     both = {tuple(c) for c in new['cells']} & {tuple(c) for c in old['cells']}
     here = [[f for f in r['findings'] if (int(f['x']//T), int(f['z']//T)) in both] for r in (new, old)]
     fresh, gone = unmatched(here[0], here[1]), unmatched(here[1], here[0])
@@ -95,13 +127,16 @@ def compared(new, old):
     lines = ['| Finding | Before | After | Gone | New |', '| --- | ---: | ---: | ---: | ---: |']
     for kind in sorted(count[0]+count[1], key=lambda k: -(count[0]+count[1])[k]):
         lines.append(' | '.join([f'| {kind}', *(str(c[kind]) for c in count)])+' |')
-    return '\n'.join(lines), fresh
+    lines += [f'| {kind} over 1 m | | | | {n} |' for kind, n in sorted(Counter(f['kind'] for f in changes).items())]
+    return '\n'.join(lines), [*changes, *fresh]
 
 
 def gathered(rows, doors=None, reach=6.):
     """One finding for each place, with the clearest view of it first."""
     kinds = defaultdict(list)
     for r in rows:
+        if r['t'] != 'hit':
+            continue
         if r['pixels'] < FEW[r['fault']] or r['fault'] in ('spike of ground', 'thing across') and not drawn(r.get('material')):
             continue
         if doors and r['fault'] == 'house across' and doors.at(r['way'], r['at'][0], r['at'][2]):
@@ -144,21 +179,30 @@ def main():
     if args.cells:
         cells &= {tuple(map(int, c.split('_'))) for c in args.cells}
     ways = load(args.map)
-    rows, cost = look(args.city.resolve(), dict(ways=lines(ways, cells), step=args.step), args.library.resolve(), args.pause)
+    walks = lines(ways, cells)
+    rows, cost, places = look(args.city.resolve(), dict(ways=walks, step=args.step), args.library.resolve(), args.pause)
     if args.raw:
         args.raw.write_text(json.dumps(rows))
-    found = gathered(rows, Doors(ways))
+    found = robbed(rows)+gathered(rows, Doors(ways))
+    stood = [w[0] for w in walks], places
     report = dict(cost=cost, cells=sorted(cells), findings=found)
     if args.json:
         args.json.write_text(json.dumps(report)+'\n')
+        np.savez_compressed(args.json.with_suffix('.npz'), ways=stood[0], places=places)
     print(json.dumps(cost))
     if args.against:
-        table, found = compared(report, json.loads(args.against.read_bytes()))
+        heights = args.against.with_suffix('.npz')
+        if not heights.exists():
+            print(f'{heights} is missing, so ways that moved up or down are not listed')
+        changes = moved(stood, tuple(np.load(heights)[k] for k in ('ways', 'places'))) if heights.exists() else []
+        table, found = compared(report, json.loads(args.against.read_bytes()), changes)
+        if args.json:
+            args.json.with_suffix('.new.json').write_text(json.dumps(dict(findings=found))+'\n')
         print(f'\n{table}\n\nNew:')
     for kind, count in Counter(f['kind'] for f in found).most_common():
         print(f'\n{kind}: {count}')
         for f in [f for f in found if f['kind'] == kind][:args.top]:
-            print(f"  {f['pixels']:5} pixels, size {f['size']}, at {f['x']}, {f['y']}, {f['z']} from {f['distance']} m, seen {f['views']} times, {f['what']}")
+            print(f"  {str(f['pixels'])+' pixels, ' if f['pixels'] else ''}size {f['size']}, at {f['x']}, {f['y']}, {f['z']} from {f['distance']} m, seen {f['views']} times, {f['what']}")
 
 
 if __name__ == '__main__':

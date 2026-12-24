@@ -26,10 +26,13 @@ One Node process unpacks each tile with the code of the game: ground with its sh
 | `ground across`, `wall across`, `house across` | Something between knee and head in the middle of the way, before the next place |
 | `thing across` | The same for a tree, lamp, bench, bin, rack or parked car |
 | `nothing below` | The ground seen from below, or no ground where the tile has some |
+| `wall not drawn` | No pixels: a cut in the house data names a triangle that it does not lie in, so the game leaves out that wall or roof |
 
-The list is sorted by pixels, so what fills most of the view comes first. `size` is the gap, the height of the spike or how high the obstacle reaches, in metres.
+The list is sorted by pixels, so what fills most of the view comes first. `size` is the gap, the height of the spike or how high the obstacle reaches, in metres. For `wall not drawn` it is the area of the triangles in square metres.
 
-`--against` takes the report of an older city, made with the same version of the tool. It prints how many findings of each kind came and went, and lists only the new ones. A finding is new when the older city has none of its kind within 12 m, so one that moved a little is known.
+`--against` takes the report of an older city, made with the same version of the tool. It prints how many findings of each kind came and went, and lists only the new ones. A finding is new when the older city has none of its kind within 12 m, so one that moved a little is known. With `--json` the new ones also go to a `.new.json` file, which the sheet can draw.
+
+It also lists `way raised` and `way lowered`: places where somebody now stands more than 1 m higher or lower than in the older city, once for every 20 m. The heights lie beside the report in an `.npz` file, so keep both. A better map moves ways too, so look at each place. The street over the mouth of a tunnel counts at the height of its deck.
 
 These are not reported:
 
@@ -75,11 +78,12 @@ Each kind of fault should have something that finds it. A dash means that nobody
 | Fault | Street scan | World check | Something else |
 | --- | --- | --- | --- |
 | Floating houses | yes | yes | |
-| Open or missing house walls | yes | - | |
+| Open or missing house walls | yes, also from the data | - | |
 | Spikes of ground | on paved ground | kerbs with teeth | |
 | Way blocked by ground, a wall or a house | as a lead | yes | `qa/wall_openings.py` |
 | Trees, lamps and cars in the way | yes | yes | |
 | Room for trams and trains | - | yes | `qa/rail-clearance.mjs` |
+| Way that jumped up or down since the last map | yes, with `--against` | - | |
 | Bridge without a deck, step at its end | - | yes | |
 | Water above its shore | - | yes | |
 | Holes that only the ground shader cuts | - | - | pictures |

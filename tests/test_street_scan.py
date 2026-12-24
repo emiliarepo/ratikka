@@ -1,7 +1,8 @@
+import numpy as np
 import pytest
 
 pytest.importorskip('scipy')
-from qa.street_scan.__main__ import Doors, compared, gathered, lines
+from qa.street_scan.__main__ import Doors, compared, gathered, lines, moved, robbed
 
 
 def way(points, below=None):
@@ -20,7 +21,7 @@ def test_ways_lose_small_bends_and_stay_near_the_tiles():
 
 def test_views_of_one_place_become_one_finding():
     hit = lambda x, pixels, fault='gap under a house', material=7: dict(
-        fault=fault, pixels=pixels, distance=5, size=1, at=[x, 2, 0], eye=[0, 1.6, 0], way='w1', material=material)
+        t='hit', fault=fault, pixels=pixels, distance=5, size=1, at=[x, 2, 0], eye=[0, 1.6, 0], way='w1', material=material)
     found = gathered([hit(5.9, 20), hit(6.1, 90), hit(40, 30), hit(80, 3)])
     assert [(f['x'], f['pixels'], f['views']) for f in found] == [(6.1, 90, 2), (40, 30, 1)]
     # Rock and lawn may be steep.
@@ -32,7 +33,7 @@ def test_a_way_may_lead_into_a_house_at_its_end_or_through_a_passage():
     street, passage = way([(0, 0), (50, 0)]), way([(20, -5), (20, 5)], 'passage')
     passage[0] = 'w2'
     doors = Doors([street, passage])
-    hit = lambda x: dict(fault='house across', pixels=50, distance=2, size=1, at=[x, 1, 0], eye=[0, 1.6, 0], way='w1', material=7)
+    hit = lambda x: dict(t='hit', fault='house across', pixels=50, distance=2, size=1, at=[x, 1, 0], eye=[0, 1.6, 0], way='w1', material=7)
     assert [f['x'] for f in gathered([hit(48), hit(21), hit(35)], doors)] == [35]
 
 
@@ -44,3 +45,23 @@ def test_only_a_new_place_is_new():
     assert fresh == [find(100)]
     assert '| wall across | 2 | 2 | 1 | 1 |' in table
     assert '| house across | 1 | 1 | 0 | 0 |' in table
+
+
+def test_a_way_that_moved_up_or_down_is_listed_once():
+    places = lambda *heights: np.array([(10*n, 5, y, 0) for n, y in enumerate(heights)], 'f4')
+    old = ['w1'], places(2, 2, 2, 2, 2, 2, np.nan)
+    assert moved((['w1'], places(2, 2.9, 2, 2, 1.1, 2, 9)), old) == []
+    found = moved((['w1'], places(2, 5, 4, 2, 2, .5, 9)), old)
+    assert [(f['kind'], f['x'], f['size'], f['what']) for f in found] == [('way raised', 10, 3, 'w1'), ('way lowered', 50, -1.5, 'w1')]
+    assert found[0]['eye'][0] in (0, 20)
+    # A way of the same place with another number is another way.
+    assert moved((['w2'], places(5, 5)), old) == []
+    empty = dict(cells=[[0, 0]], findings=[])
+    table, fresh = compared(empty, empty, found)
+    assert '| way raised over 1 m | | | | 1 |' in table and fresh == found
+
+
+def test_a_house_without_its_walls_comes_with_the_area():
+    house = lambda name, area: dict(t='house', house=name, triangles=2, area=area, at=[1, 2, 3], eye=[13, 1.6, 3])
+    assert [(f['what'], f['size']) for f in robbed([house('b1', 3), house('b2', 90.5)])] == [('b2', 90.5), ('b1', 3)]
+    assert gathered([house('b1', 3)]) == []

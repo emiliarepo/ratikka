@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {FAULTS,Kind,read} from '../qa/street_scan/gpu.mjs'
 import {BLOCK,BLOCKS,Soup} from '../qa/street_scan/scene.mjs'
-import {encloses} from '../qa/street_scan/shell.mjs'
+import {encloses,strays} from '../qa/street_scan/shell.mjs'
 
 test('a row of the shader becomes a place in the city',()=>{
   const view={x:1000,y:11.6,z:-500,ahead:1,tx:1,tz:0,rise:0,foot:1.6},fault=FAULTS.indexOf('gap under a house')
@@ -41,5 +41,19 @@ test('a wall that faces the wrong way does not open a house, and a missing one d
     assert.ok(encloses(block,[4,2,3]))
     assert.ok(!encloses(block,[4,2,-1]))
     assert.ok(!encloses(block,[4,11,3]))
+  }
+})
+
+test('a wall is not drawn when its cut names another triangle',()=>{
+  // Two halves of a wall of 4 by 3 m, and one round the corner.
+  const front=[0,0,0, 400,0,0, 400,300,0],upper=[0,0,0, 400,300,0, 0,300,0],side=[400,0,0, 400,0,500, 400,300,500]
+  const tri=[...front,...upper,...side],lower=[0,0,0, 400,0,0, 200,150,0]
+  assert.deepEqual(strays(tri,tri,[0,1,2]),[])
+  // Cut smaller and up to 5 cm off, as rounding leaves it.
+  assert.deepEqual(strays(tri,[...lower,...upper,...side],[0,1,2]),[])
+  assert.deepEqual(strays(tri,[...lower.map((v,i)=>i%3===2?4:v),...upper,...side],[0,1,2]),[])
+  for(const [wrong,area] of [[1,6e4],[2,7.5e4]]){
+    const rest=[0,1,2].filter(n=>n!==wrong),found=strays(tri,[...lower,...rest.flatMap(n=>tri.slice(9*n,9*n+9))],[wrong,...rest])
+    assert.deepEqual(found.map(s=>[s.triangle,s.area]),[[wrong,area]])
   }
 })
