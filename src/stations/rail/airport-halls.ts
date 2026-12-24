@@ -49,14 +49,13 @@ export type Walk={axis:Run,left:number,right:number,steps:boolean,side?:Side,cei
 
 // Close exposed edges of each landing. Adjacent runs punch out their own
 // doorways, including both sides of the switchback on the same level.
-export function enclose(m:StationBatch,walks:Walk[],accent:number,red=false){
+export function enclose(m:StationBatch,walks:Walk[],glazed=false){
   for(const [n,w] of walks.entries()){
     const {axis:p,left,right,steps}=w
-    // The first landing at Aviapolis has glass of its own.
-    if(steps||p.y>41||red&&n===1)continue
+    // The first landing at Aviapolis has glass of its own, and tells so with `glazed`.
+    if(steps||p.y>41||glazed&&n===1)continue
     const [x,y,z]=end(p)
-    if(red)m.glow.stripe(p,{...p,x,y,z},right,left,3.6,0xe4e0d4)
-    else if(w.ceiling!==false)m.stripe(p,{...p,x,y,z},left,right,3.62,w.side?toned(0xf4f1e8,2.6):white)
+    if(w.ceiling!==false)m.stripe(p,{...p,x,y,z},left,right,3.62,toned(0xf4f1e8,2.6))
     function edge(a:Point,b:Point){
       const q=run(a,b),n=Math.ceil(q.length/.25)
       const center=xyz(p,(left+right)/2,0,p.length/2)
@@ -66,7 +65,7 @@ export function enclose(m:StationBatch,walks:Walk[],accent:number,red=false){
         const [u,h,v]=xyz(q,outward*.035,0,(i+.5)*q.length/n)
         const gap=i===n||walks.some(other=>{
           if(other===w)return false
-          const t=other.axis,s=(u-t.x)*t.tx+(v-t.z)*t.tz,r=(v-t.z)*t.tx-(u-t.x)*t.tz,slack=red&&other===walks[1]?.15:.005
+          const t=other.axis,s=(u-t.x)*t.tx+(v-t.z)*t.tz,r=(v-t.z)*t.tx-(u-t.x)*t.tz,slack=glazed&&other===walks[1]?.15:.005
           return s>=-slack&&s<=t.length+slack&&r>=other.left-slack&&r<=other.right+slack&&
             Math.abs(h-t.y-t.rise*s/t.length)<(other.steps?3.5:.55)
         })
@@ -76,19 +75,7 @@ export function enclose(m:StationBatch,walks:Walk[],accent:number,red=false){
         }
         if(i===n&&open&&since<n)w.over?.(q,since*q.length/n,q.length)
         if(!gap)continue
-        if(start<i&&w.side)w.side(q,outward,start*q.length/n,i*q.length/n)
-        else if(start<i){
-          const length=(i-start)*q.length/n,mid=(i+start)*q.length/(2*n)
-          m.axis(q,0,1.8,mid,.13,3.66,length+.08,red?0xb5b1a6:0xa7a6a2)
-          // At Aviapolis the red concrete of the wells runs on along the passage.
-          if(red){
-            for(let s=0;s<length;s+=3)m.axis(q,0,.55,mid-length/2+Math.min(s+1.5,(s+length)/2),.17,1.1,Math.min(3,length-s)-.03,s%2?0x7c4b3b:accent)
-          }else{
-            m.axis(q,0,.35,mid,.16,.7,length+.08,steel)
-            m.axis(q,0,2.58,mid,.17,.13,length+.08,accent)
-          }
-          m.axis(q,0,3.33,mid,.17,.09,length+.08,light)
-        }
+        if(start<i)w.side?.(q,outward,start*q.length/n,i*q.length/n)
         start=i+1
       }
     }

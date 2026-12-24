@@ -24,7 +24,7 @@ export function* airportLifts(root:Group,terminal:boolean){
       for(const r of [3.7,5.83]){
         yield
         cars.push(inclinedLift({name:name+' '+r,head:end(first,r,-.97),toe:xyz(first,r,0,.97),
-          glazedSide:-1,glazedDoors:true,upper:name,lower:'Halli'}).create())
+          glazedSide:1,glazedDoors:true,upper:name,lower:'Halli'}).create())
       }
     }else{
       yield

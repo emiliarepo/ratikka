@@ -19,7 +19,6 @@ BY_HAND = re.compile(
     r'\bsolids?\.push\(|\bbarriers\.push\(\(|'
     r'\b(?:blocked|posts|columns|benches|shelters|solids?|blocks|walls|fences|railings)\b[^;]*\.some\([^;]*\bMath\.(?:abs|hypot)\(')
 LEFT = '''
-aviapolis.ts 2
 canopy.ts 1
 coast-parts.ts 1
 haaga.ts 2
