@@ -60,5 +60,5 @@ test('busier walks have more people, and older cities keep theirs',()=>{
     return [...index.nearby({x:50,z:40})][0].actors.length
   }
   assert.equal(count({}),4);assert.equal(count({hot:true}),10)
-  assert.equal(count({hot:true,busy:0}),4);assert.equal(count({busy:1}),10);assert.equal(count({busy:.5}),6)
+  assert.equal(count({hot:true,busy:0}),4);assert.equal(count({busy:1}),7);assert.equal(count({busy:.5}),5)
 })

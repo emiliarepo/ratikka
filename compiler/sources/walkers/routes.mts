@@ -131,6 +131,7 @@ console.log('squares',squares.length,'square edges',every.length-paths)
 // circuit. Vary spanning trees to avoid concentrating traffic on one spine.
 let seed=4531
 function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const cm=(n: number)=>Math.round(n*100)/100
 const loops: WalkLoop[]=[],seen=new Set<string>()
 // Certify both directions of a passing lane. Taper to the shared node
 // over two metres so every turn remains on the original junction.
@@ -183,7 +184,7 @@ function ring(e: Edge,least: number,shared: number){
   if(seen.has(id))return
   seen.add(id)
   for(const f of links)f.uses++
-  loops.push({hot: busy>=.5,busy: Math.round(busy*100)/100,points:nodes.map(({x,z,id},i)=>[x,z,id,links[i].way,+links[i].cross,lane(links[i])])})
+  loops.push({hot: busy>=.5,busy: Math.round(busy*100)/100,points:nodes.map(({x,z,id},i)=>[cm(x),cm(z),id,links[i].way,+links[i].cross,lane(links[i])])})
 }
 // The pavements get their walks first, as if there were no squares.
 const pavements=every.slice(0,paths)
