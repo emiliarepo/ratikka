@@ -31,8 +31,8 @@ export function polishedConcrete(level:number,boxes:{first:number,step:number,ou
   const joints=line(fract(s.div(5)).sub(.5).mul(5) as F).add(line(r.abs().sub(2.6) as F)).add(line(r as F)).min(1)
   // Broad clouds and worn paths, as the concrete dried and people walked.
   const cloud=texture(map,uv().mul(.021)).r.mul(1.5).add(texture(map,uv().mul(.0063)).g.mul(1.2)).sub(1.25)
-  let stone:V3=mix(vec3(.62,.61,.585),painted,.35)
-  stone=stone.mul(cloud.mul(.5).add(.95)).mul(joints.mul(-.38).add(1))
+  let stone:V3=mix(vec3(.62,.61,.585),painted,.35).mul(.56)
+  stone=stone.mul(cloud.mul(.16).add(.98)).mul(joints.mul(-.38).add(1))
   const ray=normalize(positionWorld.sub(cameraPosition)).toVar(),rise=ray.y.abs().max(.02).toVar(),go=ray.xz.div(rise).toVar()
   const a=bend(positionWorld.xz.add(go.mul(boxes.height-level)) as V2).toVar(),b=bend(positionWorld.xz.add(go.mul(10.4-level)) as V2).toVar()
   const blur=go.length().mul(.085).add(.35).toVar()
@@ -41,7 +41,7 @@ export function polishedConcrete(level:number,boxes:{first:number,step:number,ou
   const box=smoothstep(blur.add(2.6),float(2.4).sub(blur).max(0),near).mul(exp(a.y.abs().sub(boxes.out).div(blur.add(.4)).pow(2).negate()))
     .mul(smoothstep(ceiling[0],ceiling[0]+4,a.x)).mul(smoothstep(ceiling[1],ceiling[1]-4,a.x))
   const white=smoothstep(8.4,5.2,b.y.abs()).mul(smoothstep(ceiling[0]-3,ceiling[0]+3,b.x)).mul(smoothstep(ceiling[1]+3,ceiling[1]-3,b.x))
-  const facing=float(1).sub(rise),polish=facing.pow(5).mul(.6).add(.04).mul(cloud.mul(.5).add(.9))
-  const mirror=vec3(1,.985,.95).mul(white.mul(.42)).add(vec3(1,.98,.94).mul(box.mul(1.4))).mul(polish)
+  const facing=float(1).sub(rise),polish=facing.pow(5).mul(.6).add(.04).mul(cloud.mul(.2).add(.95))
+  const mirror=vec3(1,.985,.95).mul(white.mul(.36)).add(vec3(1,.98,.94).mul(box.mul(1.9))).mul(polish)
   return dress(paint({map}),{colorNode:stone,emissiveNode:(materialEmissive as unknown as V3).add(mirror)})
 }
