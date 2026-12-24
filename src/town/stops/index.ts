@@ -227,16 +227,20 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     plate(sx-.017,3.265,-.96,.965,.57,.97,.58,0,[0,.25,.375,.28125])
 
     // Rear glazing flows around the ends in quarter-circle returns.
+    // Rails and the safety pattern stand 4 mm off the glass, on the side they face.
+    // In one plane with it they would flicker.
     function pane(x:number,z:number,X:number,Z:number) {
+      const length=Math.hypot(X-x,Z-z),u=(z-Z)/length*.004,w=(X-x)/length*.004
       function band(target:ReturnType<typeof batch>,a:number,b:number,c:ColorRepresentation) {
         target.quad([x,a,z],[X,a,Z],[X,b,Z],[x,b,z],c)
       }
       band(glass,.185,2.565,0x75baca)
+      x+=u;X+=u;z+=w;Z+=w
       band(body,.145,.186,steel)
       band(body,2.555,2.59,silver)
       for(const y of [.91,1.51]) {
         band(body,y,y+.014,enamel)
-        const n=Math.ceil(Math.hypot(X-x,Z-z)/.105)
+        const n=Math.ceil(length/.105)
         for(let i=0;i<n;i++) {
           const at=(u:number,v:number):Point=>[x+(X-x)*u/n,y+v,z+(Z-z)*u/n]
           body.quad(at(i+.25,.041),at(i+.75,.041),at(i+.75,.074),at(i+.25,.074),enamel)
