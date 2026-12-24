@@ -64,7 +64,7 @@ test('a curved front of many short walls carries few pipes',()=>{
     const {placed}=pipes(house(seed,{tri:prism(ring,0,1600),rings:[[ring.map(([x,z]):[number,number]=>[x/100,z/100])]]}))
     // Wide windows in narrow bays can leave a house no strip of plain wall.
     if(placed.length>1)hung++
-    placed.forEach(([x,z],i)=>assert.ok(placed.slice(0,i).every(([a,c])=>Math.hypot(a-x,c-z)>=8),'two pipes close together'))
+    placed.forEach(([x,z],i)=>assert.ok(placed.slice(0,i).every(([a,c])=>Math.hypot(a-x,c-z)>=12),'two pipes close together'))
   }
   assert.ok(hung>seeds.length/2,`${hung} houses with pipes`)
 })

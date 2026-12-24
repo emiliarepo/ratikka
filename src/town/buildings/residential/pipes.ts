@@ -22,7 +22,7 @@ const OUT=.15,RADIUS=.055
 /** Metres between pipes on a long wall, and from a pipe to a window. */
 const APART=22,CLEAR=.13
 /** Metres between the pipes of one house, also around a corner or along a curved front, and from those of its neighbours. */
-const OWN=8,NEXT=2.6
+const OWN=12,NEXT=2.6
 
 const up=new T.Vector3(0,1,0)
 function tube(tubes:Tubes,a:Point,b:Point,radius:number,color:number){
