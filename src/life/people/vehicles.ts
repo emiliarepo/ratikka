@@ -33,18 +33,13 @@ function shell(rows:readonly (readonly [number,number,number,number])[],corner=.
   return g
 }
 
-const specs:readonly (readonly [number,number,number,number,number,number,number,number,number,number,number])[]=[
-  // width radius, half length, tyre radius, axles, belt, roof, windscreen and backlight
-  [.89,2.13,.321,-1.34,1.31,.887,1.47,-1.21,-.46,1.82,1.36],
-  [.93,2.36,.343,-1.47,1.41,.967,1.61,-1.32,-.53,2.23,1.94],
-  [.91,2.30,.323,-1.44,1.365,.922,1.437,-1.32,-.48,1.717,.92]
-]
-function vehicle(part:Part,index:number) {
-  const [w,l,r,front,rear,belt,roof,f,F,b,B]=specs[index]
+// The hatchback that stands under a blanket of snow. Everybody else drives in the fleet.
+const hatchback={w:.89,l:2.13,r:.321,front:-1.34,rear:1.31,belt:.887,roof:1.47,f:-1.21,F:-.46,b:1.82,B:1.36}
+function hatch(part:Part) {
+  const {w,l,r,front,rear,belt,roof,f,F,b,B}=hatchback
   const sill=w-.052, top=w-.189
   const ty=roof-.082
-  const capacity=28
-  const body=part(capacity,({add,box,rod,ball})=>{
+  const body=part(1,({add,box,rod,ball})=>{
     add(shell([[.184,w-.079,-l+.129,l-.126],[.269,w-.015,-l+.04,l-.035],
       [.422,w,-l,l],[belt-.164,w,-l+.032,l-.022],[belt-.075,w-.018,-l+.088,l-.05],
       [belt,sill,-l+.174,l-.08]]))
@@ -61,7 +56,7 @@ function vehicle(part:Part,index:number) {
       for(const z of [f+.982,f+1.904]) box(white,s*(w+.004),belt-.137,z,.028,.034,.179)
     }
   },'paint')
-  const glass=part(capacity,({add})=>{
+  const glass=part(1,({add})=>{
     const pane=add(shell([[belt-.01,sill,f,b],[belt+.038,sill-.009,f+.021,b-.018],
       [ty-.048,top+.012,F-.04,B+.029],[ty,top,F,B]],.098))
     const rgb=pane.attributes.color
@@ -70,7 +65,7 @@ function vehicle(part:Part,index:number) {
       rgb.setXYZ(i,shade,shade,shade)
     }
   },'glass')
-  const trim=part(capacity,({add,rod,box,ball,tube})=>{
+  const trim=part(1,({add,rod,box,ball,tube})=>{
     box(rubber,0,.203,0,2*w-.238,.103,2*l-.429)
     for(const s of sides){
       for(const axle of [front,rear]){
@@ -85,7 +80,6 @@ function vehicle(part:Part,index:number) {
       }
       box(charcoal,s*sill,belt+.003,(f+b)/2,.027,.039,b-f-.151)
       box(silver,s*(sill+.007),belt-.022,(f+b)/2,.022,.012,b-f-.152)
-      if(index===1) box(charcoal,s*(top-.131),roof+.024,(F+B)/2,.039,.046,B-F-.31)
       for(const end of sides){
         box(charcoal,s*w*.709,belt-.274,end*(l-.021),w*.452,.148,.066)
         box(end<0?0xb8c3c6:0x9b1923,s*(w-.009),belt-.246,end*(l-.295),.031,.109,.313)
@@ -118,13 +112,11 @@ function vehicle(part:Part,index:number) {
       for(let j=0;j<6;j++) box(charcoal,-s*(.145-j*.061),.438,z+s*.012,.027,.057,.006)
     }
   })
-  const lights=(s:number)=>part(capacity,({box})=>{
+  const lights=(s:number)=>part(1,({box})=>{
     for(const side of sides){
-      box(white,side*w*.708,belt-.257,s*(l+.017),w*.388,index===2?.031:.052,.027,0,0,side*(index===0?.098:-.052))
-      if(index===1) box(white,side*w*.708,belt-.311,s*(l+.018),w*.342,.021,.027)
-      else box(white,side*w*(index===2?.539:.879),belt-.285,s*(l+.018),.034,.093,.027)
+      box(white,side*w*.708,belt-.257,s*(l+.017),w*.388,.052,.027,0,0,side*.098)
+      box(white,side*w*.879,belt-.285,s*(l+.018),.034,.093,.027)
     }
-    if(index===2&&s>0) box(white,0,belt-.251,l+.01,w*1.08,.026,.016)
     if(s>0) box(white,0,ty-.018,B+.046,.437,.027,.031)
   },'lamp')
   const headlights=lights(-1),tails=lights(1)
@@ -195,7 +187,7 @@ function snowplough(part:Part){
 
 /** A night's snow over a parked car, with only the smallest hole scraped to see through. */
 function blanket(part:Part){
-  const [w,l,,,,belt,roof,f,F,b,B]=specs[0],top=w-.189
+  const {w,l,belt,roof,f,F,b,B}=hatchback,top=w-.189
   return part(1,({add,ball,box})=>{
     add(shell([[belt-.09,w-.01,f-.13,b+.1],[belt+.09,w-.04,f-.08,b+.09],[roof-.06,top+.09,F-.09,B+.12],[roof+.1,top+.03,F-.02,B+.05],[roof+.17,top-.2,F+.25,B-.25]],.2))
     ball(white,0,belt-.03,(f-l)/2+.03,w*.86,.11,(l+f)/2+.16)
@@ -223,14 +215,11 @@ export function vehicles(part:Part) {
     disk(0x959b9e,.265,.204)
     disk(charcoal,.275,.093)
   },'paint')
-  const models=specs.map((_,i)=>vehicle(part,i))
+  let car:ReturnType<typeof hatch>|undefined
   return ({id,x,y,z,yaw,pitch,braking,plough:clears,snowed}:StreetVehicle,distance:number,night:number,time=0)=>{
-    const a=seed(id+311)
-    const model=models[(a>>>9)%3]
     const flat=transform(null,x,y,z,0,yaw),base=pitch?transform(flat,0,0,0,pitch):flat
     if(clears)return (plough??=snowplough(part))(base,distance,braking,night,time,wheel)
-    // The blanket is cut for the hatchback.
     if(snowed)(snow??=blanket(part))(base)
-    model(base,a,distance,braking,night,wheel)
+    ;(car??=hatch(part))(base,seed(id+311),distance,braking,night,wheel)
   }
 }

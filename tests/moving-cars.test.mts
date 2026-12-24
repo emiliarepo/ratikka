@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {createFleet} from '../web/life/traffic/flow/fleet.js'
+import {lightCar} from '../web/vehicles/cars/hull.js'
+import {bends} from '../web/life/traffic/flow/rolling.js'
+import {Flow} from '../web/life/traffic/flow/index.js'
+import type {Way} from '../web/life/traffic/flow/map.js'
+import {build} from '../web/life/traffic/flow/net.js'
+import type {Site} from '../web/life/traffic/flow/lanes.js'
+import {createTraffic} from '../web/life/traffic/index.js'
+
+type Point=[number,number,number]
+
+const eye={x:0,y:1.7,z:0},place=new T.Matrix4()
+type Fleet=ReturnType<typeof createFleet>
+const row=(fleet:Fleet,name:string)=>fleet.group.children.flatMap(m=>{
+  if(!(m instanceof T.InstancedMesh)||!m.name.match(name))return []
+  return Array.from({length:m.count},(_,i)=>{
+    m.getMatrixAt(i,place)
+    const ink=new T.Color()
+    m.getColorAt(i,ink)
+    return {at:new T.Vector3().setFromMatrixPosition(place),z:new T.Vector3().setFromMatrixColumn(place,2).normalize(),x:new T.Vector3().setFromMatrixColumn(place,0).normalize(),ink}
+  })
+})
+const car=(more={})=>({id:4,type:'car',x:3,y:0,z:-12,yaw:0,speed:8,d:153,...more})
+const show=(fleet:Fleet,time:number,a:ReturnType<typeof car>,night=0)=>{fleet.reset(time);fleet.add(a,eye,night);fleet.flush()}
+
+test('a driven car has the size of the parked one, open windows and somebody inside',()=>{
+  for(const shape of coachworks){
+    const parked=coachwork(shape),driven=coachwork(shape,true),panes=coachGlass(shape)
+    for(const g of [parked,driven,panes])g.computeBoundingBox()
+    const a=parked.boundingBox!,b=driven.boundingBox!,c=panes.boundingBox!
+    assert.ok(a.max.distanceTo(b.max)<.02&&a.min.distanceTo(b.min)<.2)
+    assert.ok(b.containsBox(c.expandByScalar(-.05)))
+    assert.ok(driven.index!.count/3<2600,`${driven.index!.count/3} triangles`)
+    // The head of the driver is under the roof, on the left, and behind the windscreen.
+    const p=driven.attributes.position,ink=driven.attributes.color,skin=new T.Color(0xaa836b),head=new T.Box3()
+    for(let i=0;i<p.count;i++)if(Math.abs(ink.getX(i)-skin.r)+Math.abs(ink.getY(i)-skin.g)<1e-3)head.expandByPoint(new T.Vector3().fromBufferAttribute(p,i))
+    assert.ok(head.max.x<-.2&&head.max.y<shape.roof-.04&&head.min.y>shape.belt&&head.min.z>shape.front-.2&&head.max.z<shape.back,JSON.stringify(head))
+  }
+})
+
+test('only the front wheels follow a bend, to the side the car turns to',()=>{
+  for(const side of [-1,1]){
+    const fleet=createFleet(),R=12,v=6
+    let yaw=0
+    for(let i=0;i<40;i++){
+      yaw=side*v*i*.05/R
+      show(fleet,1+i*.05,car({yaw,speed:v}))
+    }
+    const wheels=row(fleet,'alloy wheels'),axle=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),nose=new T.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))
+    assert.equal(wheels.length,4)
+    for(const w of wheels){
+      const ahead=w.at.clone().sub(new T.Vector3(3,0,-12)).dot(nose)>0
+      // An axle that turns to the left points forward on the right.
+      const turned=Math.asin(w.x.dot(nose)*Math.sign(w.x.dot(axle)))
+      if(ahead)assert.ok(Math.abs(turned-side*.22)<.05,`${side}: turned by ${turned}`)
+      else assert.ok(Math.abs(turned)<1e-3,'a rear wheel turned by '+turned)
+    }
+    fleet.dispose()
+  }
+})
+
+test('a car changes its body once on its way past, and not to and fro',()=>{
+  const fleet=createFleet(),close=(time:number,far:number,within?:number)=>{
+    fleet.reset(time,within);fleet.add(car({z:-far,d:far*far}),eye,0);fleet.flush()
+    assert.equal(row(fleet,'^car').length,1)
+    return row(fleet,'^car . close$').length===1
+  }
+  assert.deepEqual([64,61,59,61,64,67,64].map((d,i)=>close(1+i*.1,d)),[false,false,true,true,true,false,false])
+  assert.equal(close(3,40,35),false)
+  assert.equal(close(3.1,34,35),true)
+  fleet.dispose()
+})
+
+test('the lamps of a car keep their size and place when it changes its body',()=>{
+  const fleet=createFleet()
+  for(const night of [0,.8])for(const yaw of [0,Math.PI]){
+    const sizes=[59.9,60.1].map((d,i)=>{
+      fleet.reset(1+i*10);fleet.add(car({z:-d+1,d:d*d,yaw,braking:true}),{x:3,y:1.7,z:1},night);fleet.flush()
+      const mesh=fleet.group.children.find(m=>m.name==='lamps')
+      assert.ok(mesh instanceof T.InstancedMesh)
+      // The two at the end that faces the viewer.
+      const at=Array.from({length:mesh.count},(_,k)=>{mesh.getMatrixAt(k,place);return {p:new T.Vector3().setFromMatrixPosition(place),s:new T.Vector3().setFromMatrixScale(place)}})
+      return at.filter(l=>l.p.z>-d+1&&l.p.y<1).map(l=>[l.p.x,l.p.y,l.s.x,l.s.y])
+    })
+    assert.equal(sizes[0].length,2)
+    sizes[0].flat().forEach((v,k)=>assert.ok(Math.abs(v-sizes[1].flat()[k])<.03,JSON.stringify(sizes)))
+  }
+  fleet.dispose()
+})
+test('indicators blink on their own side, at both ends, and brake lights shine behind',()=>{
+  const fleet=createFleet(),amber=({ink}:{ink:T.Color})=>ink.r>.9&&ink.g>.2&&ink.g<.5&&ink.b<.05
+  for(const signal of [-1,0,1]){
+    let on=0
+    for(let i=0;i<40;i++){
+      show(fleet,1+i*.05,car({signal,speed:0,braking:true}))
+      const lamps=row(fleet,'lamps').filter(amber)
+      if(!lamps.length)continue
+      on++
+      assert.deepEqual(lamps.map(l=>Math.sign(l.at.x-3)),[signal,signal])
+      assert.ok(lamps.some(l=>l.at.z< -13.8)&&lamps.some(l=>l.at.z> -10.2))
+    }
+    assert.ok(signal?on>12&&on<28:!on,`${on} of 40`)
+  }
+  const red=()=>row(fleet,'lamps').filter(({ink,at})=>ink.r>.9&&ink.g<.1&&at.z> -12).length
+  show(fleet,9,car({braking:true}))
+  assert.equal(red(),3)
+  show(fleet,9.1,car())
+  assert.equal(red(),0)
+  fleet.dispose()
+})
+
+test('every vehicle near the viewer has its own body, one dark road for each half, and windows',()=>{
+  for(const [type,bodies,glass] of [['car',['car . close'],1],['van',['van close'],1],['bus',['bus close'],1],['lorry',['lorry close'],1],['artic',['trailer close','tractor close'],1]] as const){
+    const fleet=createFleet()
+    show(fleet,1,car({type}))
+    const drawn=fleet.group.children.filter(m=>m instanceof T.InstancedMesh&&m.count&&m.name.endsWith(' close')).map(m=>m.name)
+    assert.equal(drawn.length,bodies.length,type+': '+drawn)
+    for(const name of bodies)assert.equal(row(fleet,'^'+name+'$').length,1,name)
+    assert.equal(row(fleet,'^windows$').length,glass)
+    assert.equal(row(fleet,'^dark road$').length,bodies.length)
+    fleet.dispose()
+  }
+})
+test('a turn to the right is one to the right',()=>{
+  // The map has its north at -z.
+  assert.equal(bends(0,-1,1,0),1)
+  assert.equal(bends(0,-1,-1,0),-1)
+  assert.equal(bends(0,-1,.2,-1),0)
+})
+
+/** Every turn of a car in view, with what it signalled just before. */
+function watch(rows:(i:number)=>readonly {id:number;kind:string;x:number;z:number;yaw:number;signal?:number}[],steps:number){
+  const past=new Map<number,{yaw:number;signal:number;i:number}[]>(),turns:{by:number;signal:number}[]=[]
+  let idle=0,shown=0
+  for(let i=0;i<steps;i++)for(const a of rows(i)){
+    if(a.kind==='cycle'||Math.hypot(a.x,a.z)>60)continue
+    const line=past.get(a.id)??[]
+    past.set(a.id,line)
+    line.push({yaw:a.yaw,signal:a.signal??0,i})
+    const old=line.at(-31)
+    if(!old||old.i!==i-30)continue
+    const by=Math.atan2(Math.sin(a.yaw-old.yaw),Math.cos(a.yaw-old.yaw))
+    if(Math.abs(by)>1.2){
+      // Yaw grows to the left.
+      turns.push({by:-Math.sign(by),signal:line.at(-20)!.signal})
+      line.length=0
+    }else if(Math.abs(by)<.02){idle++;if(old.signal)shown++}
+  }
+  return {turns,idle,shown}
+}
+test('drivers signal the way they turn at a crossing of the region',()=>{
+  const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+  const way=(p:number[],daily:number):Way=>({p,rank:2,speed:12,daily,oneway:false,forward:1,back:1,bridge:false,ring:false})
+  const flow=new Flow(build([way([-900,0,0,0,900,0],6000),way([0,0,0,900],5000),way([0,0,0,-900],5000)],[],[-1000,-1000,1000,1000]),flat),start=17*3600
+  const {turns,idle,shown}=watch(i=>{flow.advance(start+i/10,0,20,[]);return flow.visible(start+i/10,0,20)},2400)
+  assert.ok(turns.length>12&&new Set(turns.map(t=>t.by)).size===2,turns.length+' turns')
+  for(const {by,signal} of turns)assert.equal(signal,by)
+  assert.ok(shown<idle*.5,`${shown} of ${idle}`)
+})
+test('drivers signal on a tram street, except where it only bends',()=>{
+  const from:Point=[-200,10,0],at:Point=[0,10,0],arc=(side:number):Point[]=>[at,[3,10,.5*side],[5,10,2*side],[6,10,6*side]]
+  for(const side of [-1,1])for(const fork of [true,false]){
+    const p:Point[]=[[6,10,6*side],[6,10,150*side]],home:[number,Point[]]=[0,[p[1],[-400,10,150*side],[-400,10,0],from]]
+    const car=[{w:1,v:8,p:[from,at],next:[[1,arc(side)],...fork?[[2,[at,[6,10,0]]]]:[]]},{w:2,v:8,p,next:[home]},
+      {w:3,v:8,p:[[6,10,0],[150,10,0]],next:[[0,[[150,10,0],[150,10,-400],[-400,10,-400],from]]]}]
+    const sim=createTraffic({version:1,modes:{car}} as never,{surface:()=>({y:10})},{},[{id:3,kind:'car',edge:0,s:150,speed:8},{id:5,kind:'car',edge:0,s:120,speed:8},{id:8,kind:'car',edge:0,s:90,speed:8},{id:9,kind:'car',edge:0,s:60,speed:8}])
+    const {turns}=watch(()=>sim.update({dt:.1,focus:{x:0,z:0},limit:20,range:300}),700)
+    assert.ok(turns.length,'nobody turned')
+    for(const t of turns)assert.deepEqual(t,{by:side,signal:fork?side:0})
+  }
+})
+test('the sides of far cars and buses face sideways, so their paint is lit like that of near ones',()=>{
+  const bus=createFleet().group.children.find((m):m is T.InstancedMesh=>m instanceof T.InstancedMesh&&m.name==='bus')
+  assert.ok(bus)
+  for(const [name,g] of [['car',lightCar(coachworks[0],true)],['bus',bus.geometry]] as const){
+    const p=g.attributes.position,n=g.attributes.normal,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
+    let sides=0
+    for(let i=0;i<p.count;i+=3){
+      a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2)
+      const real=b.sub(a).cross(c.sub(a))
+      if(real.length()<1||Math.abs(real.normalize().x)<.95)continue
+      sides++
+      assert.ok(Math.abs(n.getZ(i))<.05,`${name}: a side faces ${n.getX(i).toFixed(2)}, ${n.getY(i).toFixed(2)}, ${n.getZ(i).toFixed(2)}`)
+    }
+    assert.ok(sides>1,name)
+  }
+})
