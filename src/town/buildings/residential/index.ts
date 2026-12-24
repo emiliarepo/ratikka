@@ -3,6 +3,7 @@ import {MeshBasicNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
 import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionLocal,pow,referenceAttribute,sin,
   smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {dress as dressed} from '../../../render/dress.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
 import {decorateWalls,eaves} from './trim.js'
@@ -16,6 +17,7 @@ import {decorateBlock,decorateHall} from './block.js'
 import {decorateShed,flatEdge} from './shed.js'
 import {ordinary} from '../index.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
+import {entrances} from './entrances.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
 interface House extends Residence,Building {floors:number;year:number}
@@ -182,7 +184,8 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 /** Phones go without gutters and rainwater pipes. The city learns that it is on one after the kits are made, so each tile asks. */
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
-  const finish=new T.MeshLambertMaterial(),night=number(),glass=glazing(night)
+  const night=number(),glass=glazing(night)
+  const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
@@ -220,6 +223,8 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         })
         decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,record(fronts)?fronts[b.id]:undefined)
       }
+      if(!city.mobile&&level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
+        entrances({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
       // Last, so that the pipes keep off the trim of their own house.
       if(!city.mobile&&level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,

@@ -253,7 +253,7 @@ export class Passenger{
       this.move=this.door=undefined
       if(!reduced&&from&&(view==='walk'||this.view==='walk')){
         const board=this.view==='walk'
-        const portals=g.interior.portals(g.route,g.train)
+        const portals=g.interior.portals(g.route,g.car)
         const door=portals.find(d=>board?g.rider&&Math.abs(g.rider.z-d.z)<d.width/2:
           Math.abs(d.project(camera.position).along)<d.width/2)
         if(door&&g.train.doors>=.78&&Math.abs(g.train.speed)<.01){

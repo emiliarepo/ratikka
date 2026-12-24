@@ -1,4 +1,5 @@
 import {isTrain,trains} from '../vehicles/train-type.js'
+import {unitId} from '../vehicles/commuter/coupling.js'
 import {runningTrain} from '../vehicles/commuter/service.js'
 import {createX34} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
@@ -68,7 +69,8 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
   function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null){
     const sections=place(s,state)
     const direction='direction' in state?state.direction:1
-    const next=route.stops[route.next(s,direction)]
+    // The units of a train have the same next stop.
+    const {at=s}=state,next=route.stops[route.next(at,direction)]
     const contact='place' in tram?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
     const activeRun=run!==undefined?run:('run' in state?state.run as Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>:null)
     const shown=displayService(route,activeRun,state)
@@ -76,7 +78,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
       doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:notice??shown.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
       wireHeight:ctx.contactHeight?.(contact)??5.5,
-      nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-s)})
+      nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-at)})
     tram.group.updateMatrixWorld()
     return sections
   }
@@ -228,7 +230,8 @@ export class Fleet{
     if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view))
     this.passengers.length=0
     if(inCar){
-      if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)
+      const {car}=game
+      if(!posed)this.player.pose(car.s,car,ctx,game.mode==='ride'?game.ride?.run:null)
       this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
     }
     const here=camera.position
@@ -242,11 +245,12 @@ export class Fleet{
     let spawned=0
     // Traffic owns physical separation. Comparing the centres in a straight
     // tangent frame loses an entire adjacent tram around tight bends.
-    for(let ti=0;ti<game.traffic.length;ti++){
-      const entry=game.traffic[ti]
+    const {others}=game,outside=inCar&&!INSIDE.includes(game.view)
+    for(let ti=0;ti<others.length;ti++){
+      const entry=others[ti]
       const stock=entry.stock??'x54'
       // Maintenance cars and long-distance trains are drawn in src/vehicles/workcars and src/vehicles/long-distance.
-      if(entry.uid===game.controlled||entry.uid===game.displaced||isScenery(stock))continue
+      if(isScenery(stock))continue
       const route=this.routes[entry.key]
       if(route.beyond(entry.s,here.x,here.z,maxDist))continue
       const pos=route.pose(entry.s)
@@ -267,11 +271,14 @@ export class Fleet{
         this.visible.push({entry,stock,train,pos,dist})
         continue
       }
-      const detail=dist<100*100&&game.mode==='walk'?'high':'low'
+      // A view of the player's train shows its other units as well as their own.
+      const own=outside&&entry.uid===(game.controlled??'own')
+      const detail=dist<100*100&&(own||game.mode==='walk')?'high':'low'
       const key=isTrain(stock)?detail+'/'+stock+'/'+route.key+'/'+numberFor(entry):detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
-      let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
+      const uid=unitId(entry.uid,entry.unit)
+      let train=cars.find(c=>c.uid===uid&&!using.has(c))||cars.find(c=>!using.has(c))
       let fresh=false
       if(!train){
         if((deferSpawn||spawned>=1)&&dist>110*110)continue
@@ -282,10 +289,10 @@ export class Fleet{
         fresh=true
         spawned++
       }
-      const reassigned=train.uid!==entry.uid||!train.group.visible
+      const reassigned=train.uid!==uid||!train.group.visible
       train.setRoute(route)
       train.usedAt=ctx.time
-      train.uid=entry.uid
+      train.uid=uid
       using.add(train)
       train.group.visible=true
       let shadow=this.shadows.get(train)

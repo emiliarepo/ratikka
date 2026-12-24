@@ -1,5 +1,6 @@
 // What a long-distance train is made of. The timetable gives its vehicles from the front.
 import type {Route,Section} from '../../core/route.js'
+import {shiftAt,type Coupled} from '../commuter/coupling.js'
 
 export type Carriage='loco'|'deck'|'driving'|'sleeper'|'diner'|'low'
 export interface Vehicle {
@@ -49,7 +50,7 @@ export function vehiclesOf(cars='Sr3 Ed Ed Edfs ERd CEd Edo'):readonly Vehicle[]
 }
 
 /** The run of a train, as far as its length goes. */
-export type FarRun={start?:number,trip?:{cars?:string,length?:number}}
+export type FarRun=Coupled & {start?:number,trip?:{cars?:string,length?:number}}
 
 // A long-distance train of any length has its place this far from the end at the buffers in Helsinki.
 // So it stops at the same point as all others, and stays where it is when it turns round.
@@ -58,14 +59,14 @@ const USUAL=178
 /** The most that any train can be on one side of its place. */
 export const LONGEST=306
 
-type On=Pick<Route,'far'|'stops'>
+type On=Pick<Route,'far'|'stops'|'line'>
 const outbound=(route:On)=>!route.stops[0].edge
-/** How far a train goes ahead of its place on the route, and behind it. half is that of a commuter train. */
-export function ahead(route:On,run?:FarRun,half=HEAD){
-  return !route.far?half:outbound(route)?(run?.trip?.length??USUAL)-HEAD:HEAD
+/** How far a train goes ahead of its place s on the route, and behind it. half is that of one commuter unit. */
+export function ahead(route:On,run?:FarRun,half=HEAD,s=route.stops[0].s){
+  return !route.far?half*(run?.units??1)+shiftAt(route,run?.units??1,s):outbound(route)?(run?.trip?.length??USUAL)-HEAD:HEAD
 }
-export function behind(route:On,run?:FarRun,half=HEAD){
-  return !route.far?half:outbound(route)?HEAD:(run?.trip?.length??USUAL)-HEAD
+export function behind(route:On,run?:FarRun,half=HEAD,s=route.stops[0].s){
+  return !route.far?half*(run?.units??1)-shiftAt(route,run?.units??1,s):outbound(route)?HEAD:(run?.trip?.length??USUAL)-HEAD
 }
 /** Where each vehicle stands, from the front of the train. */
 export function farSections(route:Route,s:number,run?:FarRun):Section[]{

@@ -90,7 +90,7 @@ export function mount(thing:Object3D,host:Host,d:number){
 function surfaceHost({stage,game:g}:App):Host|undefined{
   const {fleet}=stage,left=g.walking?fleet.visible.find(v=>g.ownsParkedCar(v.entry)):undefined
   if(g.walking&&!left)return
-  const car=left?.train??fleet.player,train=left?.entry??g.train,route=car.route
+  const car=left?.train??fleet.player,train=left?.entry??g.car,route=car.route
   const shape=shapes[car.stock],turned=cabEnd(train)===1,way='direction' in train&&train.direction===-1?-1:1
   // Lengths of the shape are rounded. The model knows its own.
   const half=car.sections.reduce((n,s)=>n+s.length,0)/2
@@ -105,7 +105,7 @@ function surfaceHost({stage,game:g}:App):Host|undefined{
   return {
     car,stock:car.stock,shape:{...shape,half},metro:false,bodies,turned,aboard:!left,driving:!left&&g.mode==='drive',
     view:left?'walk':g.view,speed:Math.abs(train.speed),doors:train.doors,stopped:Math.abs(train.speed)<.03,
-    mark:stop&&!stop.edge&&!stop.closed?{index,ahead:way*(stop.s-train.s),side:stop.side*way as 1|-1}:undefined,
+    mark:stop&&!stop.edge&&!stop.closed?{index,ahead:way*(stop.s-(train.at??train.s)),side:stop.side*way as 1|-1}:undefined,
     ahead,
     headroom(){
       const at=ahead(-shape.gull[1])

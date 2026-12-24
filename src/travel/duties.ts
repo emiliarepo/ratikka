@@ -11,6 +11,7 @@ export {bodySections} from '../core/route.js'
 
 import type {Point,Routes} from '../core/route.js'
 import type {Run,ActiveRun} from './service.js'
+import type {Coupled} from '../vehicles/commuter/coupling.js'
 import type {WorkStock} from '../vehicles/stock.js'
 import type {RailSharing} from './sharing/index.js'
 import {record,list,numbers} from '../core/rc.js'
@@ -24,7 +25,7 @@ export interface Turn {
 export type Turns = Record<string,Turn>
 export type DutyRoutes = Record<string,Route & {turn: Turn}>
 
-export interface DutyRun extends Run {
+export interface DutyRun extends Run, Coupled {
   restaurant?: boolean
   work?: {stock:WorkStock,job:'brush'|'grind'|'spray'}
   priorDeparture?: string

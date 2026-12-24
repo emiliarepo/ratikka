@@ -65,10 +65,13 @@ export function centralTrains(routes:Readonly<Record<string,Pick<RouteData,'line
 const share=[.45,.75,1]
 /** Where the trains of the timetable stand at Helsinki, with their doors. */
 export function terminusStands(routes:unknown):Stand[]{
-  return terminals(routes).map(({track,marks,part,leaves,line,at:pose})=>({
-    track,marks,part,leaves,ends:!leaves,
-    doors:trains[trainStock(line)].doorCentres.map(d=>{const [x,,z]=xyz(pose(d));return local(x,z)})
-  }))
+  return terminals(routes).map(({track,marks,part,leaves,line,at:pose})=>{
+    // The first unit stands at the buffers, and the others behind it.
+    const {doorCentres,half}=trains[trainStock(line)],away=leaves?1:-1
+    const doorsOf=(units:number)=>Array.from({length:units},(_,i)=>i*2*half*away).flatMap(on=>
+      doorCentres.map(d=>{const [x,,z]=xyz(pose(on+d));return local(x,z)}))
+    return {track,marks,part,leaves,ends:!leaves,doors:doorsOf(1),doorsOf}
+  })
 }
 export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
   ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{

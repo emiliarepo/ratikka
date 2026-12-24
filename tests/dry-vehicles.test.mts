@@ -83,10 +83,11 @@ test('the roof map holds the canopies and bridges of a railway, once',()=>{
   deck.userData.roof=true
   station.add(canopy)
   bridges.add(station,fence,deck)
-  let paint:((...drawing:unknown[])=>void)|null=null
+  let paint:((...drawing:unknown[])=>void)|null=null,kept=(_:Object3D)=>true
   const drawn:unknown[]=[]
   const display={getRenderTarget:()=>null,setRenderTarget(){},getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
-    renderObject:(o:unknown)=>drawn.push(o),render(scene:Object3D){scene.traverse(o=>{if(o instanceof Mesh)paint?.(o)})}}
+    withKeep(keep:typeof kept,draw:()=>void){kept=keep;draw();kept=()=>true},
+    renderObject:(o:unknown)=>drawn.push(o),render(scene:Object3D){scene.traverse(o=>{if(o instanceof Mesh&&kept(o))paint?.(o)})}}
   const casters=createCasters(display as unknown as Parameters<typeof createCasters>[0],{layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map(),palette:[]})
   casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),[...casters.all(),station,hall],[station,hall])
   assert.deepEqual(drawn,[canopy,deck,hall],'what casts no shadow and is no roof stays out')

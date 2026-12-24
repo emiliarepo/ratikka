@@ -1,6 +1,7 @@
 import {isTrain} from '../vehicles/train-type.js'
 import {driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
+import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {interior,type Stock} from '../vehicles/stock.js'
 import type {DoorTimes} from '../vehicles/saloon/index.js'
 import {valmetSpec} from '../vehicles/valmet/spec.js'
@@ -37,7 +38,7 @@ export function railAdhesion(season?: string, weather?: string): number {
   return 1
 }
 
-export interface CabSave {
+export interface CabSave extends Coupled {
   approach: number
   flip?: boolean
   s: number
@@ -80,6 +81,9 @@ export class Cab implements CabState {
   sand: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
+  // Only a coupled train has these.
+  declare units?: number
+  declare mirrored?: boolean
 
   // Approximate the power-limited region with rated watts per kg.
   // This is an empty-car bound. Low-speed adhesion and jerk stay shared.
@@ -183,7 +187,7 @@ export class Cab implements CabState {
     if(this.speed!==0)this.stop=-1
   }
   save():CabSave{
-    const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}=this
-    return {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}
+    const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,units,mirrored}=this
+    return {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
   }
 }
