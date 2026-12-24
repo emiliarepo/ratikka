@@ -87,6 +87,7 @@ STOP = """async ([key,index,hour])=>{
     const x=c.x-n[0]*d+r[0]*along,z=c.z-n[1]*d+r[1]*along,y=c.y+.35
     s.lens.fly({x,y,z,pitch:-.05,yaw:Math.atan2(x-c.x,z-c.z),fov})
     for(let i=0;i<4;i++){s.frame(1/60,{});await sleep(20)}
+    s.frame(0,{})
     shots.push([name,s.display.domElement.toDataURL('image/jpeg',.9)])
   }
   return {name:near.name,shots,calls:s.display.info.render.calls,error:s.display.getContext().getError()}
@@ -111,7 +112,7 @@ def main():
             for hour in (13, 22):
                 result = page.evaluate(STOP, [key, int(index), hour])
                 for name, data in result.pop('shots'):
-                    (args.out/f'{key}-{index}-{hour}-{name}.jpg').write_bytes(b64decode(data.split(',')[1]))
+                    save(args.out/f'{key}-{index}-{hour}-{name}.jpg', data)
                 print(json.dumps(result, ensure_ascii=False), flush=True)
         for station in () if args.stops else args.station.split(','):
             try:
