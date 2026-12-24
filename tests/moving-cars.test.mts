@@ -74,6 +74,22 @@ test('a car changes its body once on its way past, and not to and fro',()=>{
   fleet.dispose()
 })
 
+test('the lamps of a car keep their size and place when it changes its body',()=>{
+  const fleet=createFleet()
+  for(const night of [0,.8])for(const yaw of [0,Math.PI]){
+    const sizes=[59.9,60.1].map((d,i)=>{
+      fleet.reset(1+i*10);fleet.add(car({z:-d+1,d:d*d,yaw,braking:true}),{x:3,y:1.7,z:1},night);fleet.flush()
+      const mesh=fleet.group.children.find(m=>m.name==='lamps')
+      assert.ok(mesh instanceof T.InstancedMesh)
+      // The two at the end that faces the viewer.
+      const at=Array.from({length:mesh.count},(_,k)=>{mesh.getMatrixAt(k,place);return {p:new T.Vector3().setFromMatrixPosition(place),s:new T.Vector3().setFromMatrixScale(place)}})
+      return at.filter(l=>l.p.z>-d+1&&l.p.y<1).map(l=>[l.p.x,l.p.y,l.s.x,l.s.y])
+    })
+    assert.equal(sizes[0].length,2)
+    sizes[0].flat().forEach((v,k)=>assert.ok(Math.abs(v-sizes[1].flat()[k])<.03,JSON.stringify(sizes)))
+  }
+  fleet.dispose()
+})
 test('indicators blink on their own side, at both ends, and brake lights shine behind',()=>{
   const fleet=createFleet(),amber=({ink}:{ink:T.Color})=>ink.r>.9&&ink.g>.2&&ink.g<.5&&ink.b<.05
   for(const signal of [-1,0,1]){
