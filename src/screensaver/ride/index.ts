@@ -13,6 +13,8 @@ import {cabWasLately,createWatch,height,pause,plan,trouble,worth,type Kind,type 
 
 type Entry=SessionTraffic&{parked?:false}
 export interface Service extends Candidate {entry:Entry}
+/** The height of the view out of a window, in degrees. */
+const WINDOW=40
 /** Seconds of a fade to black, and of one back. */
 const FADE=.9
 /** Planning starts this long before a cut and takes this many milliseconds of a frame. */
@@ -79,9 +81,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     let best=-1,value=-Infinity
     for(const [i,s] of seats.entries()){
       if(game.interior.occupied(game.number,i)||Math.sign(s.x)*flip!==side)continue
-      // The back of the seat in front would fill the window.
-      const back=seats.some(o=>o!==s&&Math.abs(o.x-s.x)<.6&&(s.z-o.z)*s.facing>.2&&(s.z-o.z)*s.facing<1.5)
-      const v=Math.abs(s.x)*2+(s.facing===flip?2:0)-(back?3:0)-Math.abs(s.z)*.03+random()*.5
+      const v=Math.abs(s.x)*2+(s.facing===flip?2:0)-Math.abs(s.z)*.03+random()*.5
       if(v>value){value=v;best=i}
     }
     if(best>=0)game.seat=best
@@ -106,21 +106,25 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     // An upright picture shows the road, and not mostly the desk.
     if(to.kind==='cab'&&innerWidth<innerHeight)lens.pitch=.24
     if(to.kind==='window'&&innerWidth<innerHeight)lens.pitch=.26
-    // Out of the window, not at the seat in front.
-    if(to.kind==='window'&&!isTrain(game.stock))lens.yaw=-(to.side??1)*.42
+    // Straight out of the window, between its frame and the backs of the seats.
+    if(to.kind==='window'&&!isTrain(game.stock)){
+      const {x,facing}=game.interior.seats[game.seat]
+      lens.yaw=-Math.sign(x)*facing*.27
+      if(innerWidth>innerHeight)lens.wheel=(WINDOW-settings.fov)/20
+    }
   }
   /** Have the next picture built while the present one goes on, so that the cut does not stop the film. */
   function foresee(to:Shot){
     const s=set.along(cutAt)
     stage.foresee(()=>{
-      const kept={shot,age,aim,foreseen},{view,seat:taken}=game,{yaw,pitch}=lens
+      const kept={shot,age,aim,foreseen},{view,seat:taken}=game,{yaw,pitch,wheel}=lens
       shot=to;age=0;aim=undefined;foreseen=s
       enter(to)
       return ()=>{
         ({shot,age,aim,foreseen}=kept)
         game.seat=taken
         if(isTrainView(view))lens.cutTo(game,view)
-        Object.assign(lens,{yaw,pitch})
+        Object.assign(lens,{yaw,pitch,wheel})
       }
     }).catch((error:unknown)=>console.warn(error))
   }

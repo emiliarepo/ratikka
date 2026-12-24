@@ -245,6 +245,7 @@ def main():
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
+    parser.add_argument('--near', help='Begin with a vehicle that reaches this stop within a kilometre')
     parser.add_argument('--steps', choices=['picture', 'sound'], help='With --video, film in fixed steps: every frame of the picture, or in another run the sound')
     parser.add_argument('--pace', type=float, default=0, help='Only measure the frames for so many seconds, and explain the slow ones')
     parser.add_argument('--line', help='Film this line only, or one line for the first ride and another for the next, such as 4,12')
@@ -291,9 +292,11 @@ def main():
             page.set_viewport_size(dict(width=1280, height=720))
             page.click('#foot [data-do=screensaver]')
         if args.line:
-            page.evaluate("""list=>{const lines=list.split(','),{table,routes}=ratikka.stage,at=table.at
+            page.evaluate("""([list,near])=>{const lines=list.split(','),{table,routes}=ratikka.stage,at=table.at
               ratikka.keptSubway=ratikka.subway;ratikka.subway=undefined
-              table.at=function(...a){const all=at.apply(this,a);return new Error().stack.includes('services')?all.filter(e=>routes[e.key].line===lines[ratikka.show?lines.length-1:0]):all}}""", args.line)
+              table.at=function(...a){const all=at.apply(this,a);if(!new Error().stack.includes('services'))return all
+                const there=e=>{const stop=!ratikka.show&&near&&routes[e.key].stops.find(s=>s.name===near);return !near||ratikka.show||!!stop&&stop.s-e.s>60&&stop.s-e.s<1000}
+                return all.filter(e=>routes[e.key].line===lines[ratikka.show?lines.length-1:0]&&there(e))}}""", [args.line, args.near])
         page.evaluate(DICE, args.seed)
         if args.steps:
             page.evaluate(HOLD)
