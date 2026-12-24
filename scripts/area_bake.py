@@ -205,10 +205,6 @@ def compile_area(area, store, paths, info):
         from compiler.height_owners import OWNERS, Heights, mapped
         land.heights = Heights(land)
         land.heights.claim(mapped(city))
-    if find_spec('compiler.house_ground'):
-        from compiler import house_ground
-        house_ground.apply(city)
-        wrote('house_ground', 'soil')
     road_bed(city)
     wrote('graded_streets', 'street')
     land.adjust()
@@ -244,6 +240,10 @@ def compile_area(area, store, paths, info):
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
     wrote('protect_railheads', 'track')
+    if find_spec('compiler.house_ground'):
+        from compiler import house_ground
+        house_ground.passages(city)
+        wrote('passages', 'street')
     surface_cover.repair(city)
     wrote('surface_cover', 'street')
     landcover.complete(city)
