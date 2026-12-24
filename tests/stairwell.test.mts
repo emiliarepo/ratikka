@@ -15,7 +15,7 @@ const build=(w=well,roofed=false)=>{
 
 test('stairs lead from the platform to the street, and their walls hold',()=>{
   for(const steps of [33,0]){
-    const {surface}=build({...well,steps})
+    const {surface,batch}=build({...well,steps})
     let y=27
     for(let z=.1;z<20;z+=.2){
       const hit=surface(0,z,y)
@@ -23,6 +23,9 @@ test('stairs lead from the platform to the street, and their walls hold',()=>{
       assert(Math.abs(hit.y-y)<.4)
       y=hit.y
       for(const x of [-1.6,1.6])assert(surface(x,z,y)?.blocked,`wall at ${z}`)
+      // Nobody gets so close to a wall that the view cuts into it.
+      for(const x of [-1.35,1.35])assert(batch.solid.meets(x,z,y),`beside the wall at ${z}`)
+      assert(!batch.solid.meets(0,z,y),`between the walls at ${z}`)
     }
     assert(y<21.2)
   }

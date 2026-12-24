@@ -46,7 +46,7 @@ const mapped=decks.map(([id,x,y,z,u,v,w,width])=>{
 })
 const pen:unknown=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
-const islands=coastIslands(mapped),built=coast(islands,new StationBatch(),new Group(),new Batch())
+const islands=coastIslands(mapped),batch=new StationBatch(),built=coast(islands,batch,new Group(),new Batch())
 const wells=islands.flatMap(i=>('wells' in i&&Array.isArray(i.wells)?i.wells:[]).filter(wellData))
 const flat=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]-b[0],a[a.length-1]-b[b.length-1])
 
@@ -466,11 +466,14 @@ test('houses and plants give way where people walk, and their neighbours stay',(
   assert.equal(plant([80,7,4]),false)
   assert.equal(plant([30,10,9]),true)
   assert.equal(plant([30,18,4]),true,'on a hill over the platform')
-  // A wall across the stairs opens where they are. One under them stays whole.
-  const wall=(foot:number,top:number)=>[0,[80,-4,foot,top,80,12,foot,top],1],[a,b,...more]=retaining('0_0',[wall(6,9)]) as [number,number[],number][]
-  assert.equal(more.length,0)
-  assert(Math.abs(a[1].at(-3)!-2.5)<.3&&Math.abs(b[1][1]-5.5)<.3)
-  assert.equal(b[2],1)
+  // A wall across the stairs opens where they are, and does not end inside their sides. One under them stays whole.
+  const wall=(foot:number,top:number,from=-4)=>[0,[80,from,foot,top,80,12,foot,top],1]
+  for(const from of [-4,-3.9,-3.8]){
+    const [a,b,...more]=retaining('0_0',[wall(6,9,from)]) as [number,number[],number][],end=a[1].at(-3)!,start=b[1][1]
+    assert.equal(more.length,0)
+    assert(end>2&&end<=2.4&&start>=5.6&&start<6,`${end} and ${start}`)
+    assert.equal(b[2],1)
+  }
   assert.deepEqual(retaining('0_0',[wall(2,5)]),[wall(2,5)])
 })
 
@@ -493,6 +496,16 @@ test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'
     if((at[0]-cx)*u+(at[2]-cz)*v<0){u=-u;v=-v}
     const y=ground(at[0]+.8*u,at[2]+.8*v)
     if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
+  }
+  // Stairs that no other part of the station goes on from end on the ground.
+  for(const {name,walks=[],ways=[],rooms=[],shafts=[]} of coastPlan)for(const w of walks)if(w.steps){
+    const a=w.line[0],b=w.line[w.line.length-1],[top,foot]=(a[2]??1e3)>(b[2]??1e3)?[a,b]:[b,a]
+    if(foot[2]===undefined)continue
+    const near=(x:number,z:number)=>Math.hypot(x-foot[0],z-foot[1])<2.5
+    if(ways.some(p=>near(p.foot[0],p.foot[1]))||shafts.some(p=>near(...p.at))||walks.some(o=>o!==w&&o.line.some(p=>near(p[0],p[1])))||
+      rooms.some(r=>r.rim.some((p,i)=>{const q=r.rim[(i+1)%r.rim.length];return [0,.25,.5,.75].some(t=>near(p[0]+(q[0]-p[0])*t,p[2]+(q[2]-p[2])*t))})))continue
+    const d=Math.hypot(foot[0]-top[0],foot[1]-top[1]),y=ground(foot[0]+(foot[0]-top[0])*.8/d,foot[1]+(foot[1]-top[1])*.8/d)
+    if(y!==undefined&&Math.abs(y-foot[2])>.35)wrong.push(`${name} ${w.id}: ${foot[2]} m, ground ${y} m`)
   }
   assert.deepEqual(wrong,[])
 })
@@ -546,4 +559,42 @@ test('passages under the platforms begin at a stair, a lift or another passage',
       ...(s.walks??[]).filter(o=>o!==w).flatMap(o=>o.line)]
     assert(w.line.some(p=>others.some(o=>Math.hypot(o[0]-p[0],o[1]-p[1])<2)),`${s.name} ${w.id}`)
   }
+})
+
+test('the walls of a station hold people, and leave every way through open',()=>{
+  const stuck:string[]=[],ways=[...built.links.map(l=>({id:l.id,points:l.points})),...wells.map(w=>({id:w.id,points:w.points}))]
+  for(const {id,points} of ways)for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],n=Math.ceil(flat(a,b)/.25)
+    // A way may start right at a wall.
+    for(let k=i===1?2:0;k<=(i===points.length-1?n-2:n);k++){
+      const [x,y,z]=a.map((v,j)=>v+(b[j]-v)*k/n)
+      if(batch.solid.meets(x,z,y))stuck.push(`${id} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`)
+    }
+  }
+  for(const {name,rooms,walls=[]} of coastPlan){
+    for(const {room,at:[x,y,z]} of rooms?mouths(name):[])if(batch.solid.meets(x,z,y))stuck.push(`${name} ${room.id}`)
+    for(const {line:[a,b],low,high} of walls)if(high-low>.6)assert(batch.solid.meets((a[0]+b[0])/2,(a[1]+b[1])/2,low),name)
+  }
+  assert.deepEqual(stuck,[])
+  // Someone on a bridge stands above its slab, and someone in the street walks below it.
+  const slab=station('Kauniainen').walls![0],[x,z]=slab.line[0]
+  assert(!batch.solid.meets(x,z,slab.high)&&!batch.solid.meets(x,z,21.5))
+})
+
+test('a bridge of the city keeps clear of a passage beside it',()=>{
+  const {trims=[]}=station('Kauniainen'),[{way,line:[[ax,az],[bx,bz]]}]=trims,l=Math.hypot(bx-ax,bz-az)
+  const place=(s:number,r:number):Point=>[ax+(bx-ax)*s/l-(bz-az)*r/l,24,az+(bz-az)*s/l+(bx-ax)*r/l]
+  const right=([x,,z]:readonly number[])=>((z-az)*(bx-ax)-(x-ax)*(bz-az))/l
+  const [a,b,c,d]=[place(5,-1.4),place(18,-1.4),place(18,5.7),place(5,5.7)]
+  const deck={way:way+'/1',rim:[a,b,c,d,a].map(p=>[...p,0]),outline:[a,b,c,d].map(([x,,z])=>[x,z]),
+    faces:[[8,'w',[...a,...b,...c,...a,...c,...d]]] as [number,unknown,number[]][]}
+  const [kept,other]=coastCrossings([deck,{...deck,way:'w1/1'}])
+  assert.deepEqual(other.rim,deck.rim)
+  for(const p of [...kept.rim,...kept.outline.map(([x,z])=>[x,0,z])])assert(right(p)>-1e-6&&right(p)<5.71)
+  assert.equal(kept.rim.filter(p=>p[3]).length,1)
+  assert.deepEqual(kept.rim[0].slice(0,3),kept.rim[kept.rim.length-1].slice(0,3))
+  // The paving still covers the whole rest, the right way up.
+  let area=0
+  for(const [,,p] of kept.faces)for(let i=0;i<p.length;i+=9)area+=((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+6]-p[i])*(p[i+5]-p[i+2]))/2
+  assert(Math.abs(Math.abs(area)-13*5.7)<.01,`${area}`)
 })

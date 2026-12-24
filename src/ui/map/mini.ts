@@ -253,7 +253,7 @@ export class Minimap {
       return u<0||v<0||u>size||v>size?[]:[{key:'',index,x:a,z:b,u,v,end:false,name,priority:3-index}]
     })
     const line=hero?.key.replace(/-\d+$/,'')??(this.host.metro?'M':'')
-    labels.stops(nodes,line,true,null,line?colours.route(line):colours.leader)
+    labels.stops(nodes,line,true,line?colours.route(line):colours.leader)
   }
   /** Every other vehicle in the picture. */
   private traffic(screen:(x:number,z:number)=>XY){

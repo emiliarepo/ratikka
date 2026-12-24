@@ -1,5 +1,5 @@
-// The passenger saloon shared by every tram and commuter train. Each stock
-// supplies a Spec with its own dimensions. Behaviour belongs here.
+// The passenger saloon shared by every tram, commuter train and Metro train. Each
+// stock supplies its own dimensions. Behaviour belongs here.
 import {clamp,type Route,type Section} from '../../core/route.js'
 import {stepWalker,type Horizontal,type Walker,type WalkInput,type WalkGround} from '../../core/stride.js'
 import {occupied as commuters,type Door,type Seat} from './layout.js'
@@ -32,24 +32,37 @@ type Range=readonly [lo:number,hi:number]
 export interface EyePose extends Position {i:number,f:number,yaw:number,pitch:number}
 export interface SaloonDoor extends Door {sill?:number,entryOffset?:number}
 
-export interface Spec<D extends SaloonDoor=SaloonDoor,S extends Seat=Seat> {
+/** Seconds that the doors take. */
+export interface DoorTimes {open:number;close:number}
+/** Trams and commuter trains. */
+const usualDoors:DoorTimes={open:1.38,close:1.75}
+
+/** The floor that passengers walk on inside a train. */
+export interface AisleSpec<D extends SaloonDoor=SaloonDoor> {
   lengths: readonly number[]
   centres: readonly number[]
   /** Continuous z along the vehicle, negative towards cab A. */
   doors: readonly D[]
-  seats: readonly S[]
-  halfWidth: number
+  doorTimes?: DoorTimes
   /** Half the length of the floor plate between two sections. */
   joint: number
   reach: Range
-  /** Default x of a standing passenger. */
-  lane: number
+  /** Parts of the train without a way through to each other, from cab A. All of reach when left out. */
+  rooms?: readonly Range[]
   /** Clear width of the aisle at z. x tells which side is approached. */
   bounds(z:number,x:number): Range
   opening(door:D): Range
+  eyeHeight(p:Horizontal): number
+  /** The eye stays level when the car body tilts, and follows both bodies through a joint. */
+  level?: boolean
+}
+export interface Spec<D extends SaloonDoor=SaloonDoor,S extends Seat=Seat> extends AisleSpec<D> {
+  seats: readonly S[]
+  halfWidth: number
+  /** Default x of a standing passenger. */
+  lane: number
   sections(route:Route,s:number,flip?:boolean): readonly Section[]
   floorAt(p:Horizontal): number
-  eyeHeight(p:Horizontal): number
   /** Height of the point on a cushion that a standing passenger looks at. */
   cushion(seat:S): number
   pick: {angle:number,reaches(dx:number,dz:number,seat:S):boolean}
@@ -95,13 +108,9 @@ export function aisleGround(reach:(p:Horizontal)=>Range,bounds:(z:number,x:numbe
   }}
 }
 
-export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}>(spec:Spec<D,S>){
-  const {lengths,centres,doors,seats,halfWidth,joint,reach,bounds,opening,floorAt,eyeHeight,entry}=spec
-  const [minZ,maxZ]=reach,sides=new Set(doors.map(d=>d.side))
-  const occupied=spec.occupied??commuters
-  const halfTrain=lengths.reduce((sum,n)=>sum+n,0)/2
-  const corridor=aisleGround(()=>reach,bounds)
-
+/** Where a passenger can stand and walk, and which part of the train that is. */
+export function createAisle<D extends SaloonDoor>(spec:AisleSpec<D>){
+  const {lengths,centres,doors,doorTimes=usualDoors,joint,reach,rooms=[reach],bounds,opening,eyeHeight,level=false}=spec
   function sectionAt(z:number){
     for(let i=0;i<lengths.length-1;i++){
       const d=z-centres[i]-lengths[i]/2
@@ -116,6 +125,19 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       return d.side===side&&p.z>=lo&&p.z<=hi
     })
   }
+  const outside=(z:number,[lo,hi]:Range)=>Math.max(lo-z,z-hi)
+  const roomAt=(z:number)=>rooms.reduce((a,b)=>outside(z,b)<outside(z,a)?b:a)
+  const standing=(p:Rider):EyePose=>({...sectionAt(p.z),x:p.x,y:eyeHeight(p),z:p.z,yaw:-p.bearing,pitch:p.pitch})
+  return {lengths,centres,doors,doorTimes,joint,level,bounds,sectionAt,beside,roomAt,standing,corridor:aisleGround(p=>roomAt(p.z),bounds)}
+}
+
+export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}>(spec:Spec<D,S>){
+  const {lengths,centres,doors,seats,halfWidth,joint,reach,bounds,opening,floorAt,eyeHeight,entry}=spec
+  const {sectionAt,beside,standing,corridor,level,doorTimes}=createAisle(spec)
+  const [minZ,maxZ]=reach,sides=new Set(doors.map(d=>d.side))
+  const occupied=spec.occupied??commuters
+  const halfTrain=lengths.reduce((sum,n)=>sum+n,0)/2
+
   function aisle(z=0,bearing=0,pitch=-.105,x=spec.lane):Rider{
     z=clamp(z,minZ,maxZ)
     return {x:clamp(x,...bounds(z,x)),z,bearing,pitch}
@@ -147,7 +169,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
   }
   function pose(p:Rider|null,index=-1):EyePose|null{
     if(index!==-1)return seats[index]&&spec.seatPose?.(seats[index])||null
-    return p&&{...sectionAt(p.z),x:p.x,y:eyeHeight(p),z:p.z,yaw:-p.bearing,pitch:p.pitch}
+    return p&&standing(p)
   }
   const atDesk=(p:Rider,end:number)=>end*p.z>spec.desk.z&&p.x<spec.desk.x&&-end*Math.cos(p.bearing)>.55
 
@@ -240,7 +262,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       return {y:a.y,ring:[[-w,-l],[w,-l],[w,l],[-w,l]].map(([x,u]):[number,number]=>[a.x+x*c+u*s,a.z-x*s+u*c])}
     })
   }
-  return {lengths,centres,doors,seats,joint,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
+  return {lengths,centres,doors,doorTimes,seats,joint,level,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
     seatInSight,pose,atDesk,portals,entrance,board,walkingIn,landing,guardBody,
     // A method, so that a saloon with richer doors still satisfies Saloon.
     enter(portal:Entrance<D>,p:Partial<Rider>){return enter(portal,p)}}

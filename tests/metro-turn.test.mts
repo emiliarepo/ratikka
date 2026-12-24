@@ -1,6 +1,9 @@
+import {saloonFor} from '../web/vehicles/m300/saloon.js'
+import {saloonPlace} from '../web/vehicles/saloon/camera.js'
+import {M300_FLOOR} from '../web/vehicles/m300/geometry.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Raycaster,Vector3} from 'three'
+import {Quaternion,Raycaster,Vector3} from 'three'
 import {createBores} from '../web/stations/tunnel/index.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {MetroClient} from '../web/scene/metro-client.js'
@@ -156,8 +159,9 @@ test('The two cabs share one stationary train with three open gangways',{skip:!g
     train.group.updateMatrixWorld(true)
   }
   function eye(x:number,z:number,h:number){
-    const p=train.aisleEye(x,z,h)
-    return new Vector3(p.x,p.y,p.z)
+    const room=saloonFor('M300'),at=new Vector3()
+    saloonPlace(train,room,{...room.sectionAt(z),x,y:M300_FLOOR+h,z},at,new Quaternion())
+    return at
   }
   try{
     face(1)

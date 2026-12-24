@@ -124,8 +124,9 @@ export function clearance(areas:readonly Area[]){
           const a=points.slice(i,i+4),b=points.slice(i+4,i+8),n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/PIECE)
           const at=(t:number)=>a.map((v,k)=>v+(b[k]-v)*t)
           for(let j=0;j<n;j++){
-            const [x,z,foot,top]=at((j+.5)/n),run=runs[runs.length-1]
-            if(blocks(floors,x,z,foot,top)){
+            const run=runs[runs.length-1]
+            // One more piece on each side, or its end would show through the wall of a room.
+            if([-.5,.5,1.5].some(d=>{const [x,z,foot,top]=at((j+d)/n);return blocks(floors,x,z,foot,top)})){
               cut=true
               if(run.length)runs.push([])
             }else run.push(...run.length?[]:at(j/n),...at((j+1)/n))

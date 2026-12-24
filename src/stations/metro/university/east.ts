@@ -235,7 +235,7 @@ function signage(group:Group){
   const frame=new Batch(p=>p),sign=concourseSigns(frame,'Helsingin yliopisto','Helsingfors universitet')
   sign.face(xy(outer(-1.91,0,door[1])),first.t,8.274,2.1,.344,{letter:'E',fascia:true})
   const p=trace(3,parts[3].run*.5)
-  sign.hanging(xy(p),parts[3].t,p[1],2.42,'platform',['E','Kaisaniemenkatu','Kajsaniemigatan','↑'])
+  sign.hanging(xy(p),parts[3].t,p[1],2.42,'platform',['E','Kaisaniemenkatu','Kajsaniemigatan','↑'],3.05)
   const done=frame.finish(group),labels=sign.finish(group)
   return ()=>{done();labels()}
 }
