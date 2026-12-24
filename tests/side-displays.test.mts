@@ -12,7 +12,7 @@ type Car={roots:readonly Object3D[],open:(side:Side,doors:number)=>void}
 const destination='Länsiterminaali 2 via Lentoasema–Helsinki-Vantaa'
 const tram=(car:{sections:readonly {group:Object3D}[],update:(frame:{doors:number,doorSide:Side})=>unknown}):Car=>
   ({roots:car.sections.map(s=>s.group),open:(doorSide,doors)=>{car.update({doors,doorSide})}})
-const train=(stock:'sm4'|'sm5'|'sm7'):Car=>{
+const train=(stock:'sm2'|'sm4'|'sm5'|'sm7'):Car=>{
   const car=createTrain({stock,destination})
   return {roots:[car.group],open:(side,doors)=>car.update({doors,side})}
 }
@@ -21,6 +21,7 @@ const cars:Record<string,{boards:number,numbers?:number,make:()=>Car}>={
   X54:{boards:4,numbers:4,make:()=>tram(createTram({variant:'X54',destination}))},
   Valmet:{boards:2,make:()=>tram(createValmet({destination}))},
   X34:{boards:4,numbers:4,make:()=>tram(createX34({destination}))},
+  Sm2:{boards:2,make:()=>train('sm2')},
   Sm4:{boards:2,make:()=>train('sm4')},
   Sm5:{boards:8,make:()=>train('sm5')},
   Sm7:{boards:4,make:()=>train('sm7')},

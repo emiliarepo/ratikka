@@ -59,6 +59,9 @@ export interface CabState extends CabSave {
   emergency: boolean
 }
 
+// Rated watts per kg. The others have what the Sm5 has.
+const trainPower:Partial<Record<TrainStock,number>>={sm2:620/76.5,sm4:1200/114}
+
 export class Cab implements CabState {
   route: Route
   s: number
@@ -93,7 +96,7 @@ export class Cab implements CabState {
   readonly #doorTimes:DoorTimes
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
     const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
-    this.#specificPower=isTrain(stock)?stock==='sm4'?1200/114:2000/132:equipment?equipment.powerKW*1000/equipment.massKg:10.6
+    this.#specificPower=isTrain(stock)?(trainPower[stock]??2000/132):equipment?equipment.powerKW*1000/equipment.massKg:10.6
     this.#doorTimes=interior(stock).doorTimes
     this.route=route
     if(isTrain(stock))this.stock=stock
@@ -177,7 +180,7 @@ export class Cab implements CabState {
       ?clamp((demand-grip*.85)/(1-grip*.85),0,1):0
     const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
     this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
-    const next=clamp(v+this.acceleration*dt,0,dir>0?(this.route.vehicle==='sm5'?160/3.6:22.22):3.34)
+    const next=clamp(v+this.acceleration*dt,0,dir>0?(this.route.vehicle==='sm5'?(this.stock==='sm2'?120:160)/3.6:22.22):3.34)
     if(!next && (this.brake>0||this.traction===0))this.holding=true
     this.speed=next*dir
     this.s+=dir*(next+v)*.5*dt

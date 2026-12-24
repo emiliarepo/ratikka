@@ -122,6 +122,7 @@ export class Batch {
     return batch
   }
   private uv:number[]=[]
+  get empty(){return !this.quads}
   constructor(readonly world:(p:Point)=>Point,readonly map?:Texture,private enclosure?:Enclosure,
               readonly projectUV?:(p:Point)=>[number,number]){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=fullLight,u=1,v=1,offset=0,startU=0){

@@ -395,6 +395,35 @@ test('Meritie door leaves flank a clear opening and the upper deck leaves the st
   assert.equal(new Raycaster(over,new Vector3(0,-1,0),0,2).intersectObject(scene.group).length,0)
 })
 
+test('the street shows through the glass of both Finnoo halls, and rock and floors stay hidden',t=>{
+  const scene=createFinnooWest(station,'high')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {meritie:{hall,A,B},finnoonsilta:{silta,C}}=scene
+  const panes=(from:Point,to:Point)=>{
+    const a=new Vector3(...from),b=new Vector3(...to)
+    const hits=new Raycaster(a,b.clone().sub(a).normalize(),0,a.distanceTo(b)).intersectObject(scene.group)
+    return hits.map(({object})=>(object as Mesh<never,MeshBasicMaterial>).material.transparent)
+  }
+  // Frames and printed reeds hide a few lines, so most of many looks must pass.
+  const clear=({world}:Pick<typeof hall,'world'>,inside:[number,number],outside:[number,number],y:number)=>{
+    let open=0
+    for(let i=0;i<40;i++){
+      const s=i*.071,along=inside[0]===outside[0]?[s,0]:[0,s]
+      const h=y+.4+(i%7)*.29,at=([u,v]:[number,number])=>world(u+along[0],h,v+along[1])
+      const seen=panes(at(inside),at(outside))
+      if(seen.length&&seen.every(Boolean))open++
+    }
+    return open/40
+  }
+  assert.ok(clear(hall,[-9,.6],[-9,-.6],B)>.6,'Meritie B')
+  assert.ok(clear(hall,[20,.6],[20,-.6],A)>.6,'Meritie A')
+  assert.ok(clear(hall,[28.8,1.5],[30,1.5],A)>.6,'the side of Meritie A')
+  assert.ok(clear(silta,[12,.6],[12,-.6],C)>.6,'Finnoonsilta')
+  assert.equal(clear(hall,[20,.6],[20,-.6],A-4.4),0,'earth under the hall at A')
+  assert.equal(clear(silta,[-4.6,12],[-6,12],C),0,'the closed side at Finnoonsilta')
+})
+
 test('Meritie canopy supports clear walkers beside each post',t=>{
   const scene=createFinnooWest(station,'high')
   t.after(scene.dispose)

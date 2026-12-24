@@ -140,10 +140,10 @@ export class Fleet{
   /** Everybody in this car wears a towel. */
   heated?:Car
   private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
-  /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
   /** Detailed cars that will soon be wanted, by their place in the pool. */
   private makings=new Map<string,Making>()
-  /** `pace` is how many milliseconds of a frame may go to them. */
+  /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them.
+   * `pace` is how many milliseconds of a frame may go to the cars that are being made. */
   constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{},private pace=3){
     this.routes=routes
     this.group=new T.Group()

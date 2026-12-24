@@ -20,7 +20,7 @@ interface Plan {
   /** How far the driver's desk stands behind the place it has in the Sm5. */
   deskBack:number
   /** How far the accessible toilet, in the first car of the second half, is from its place in the Sm5. */
-  wc:number
+  wc?:number
   /** Spacing of evenly spread windows, or every window. */
   windows:number|readonly Window[]
 }
@@ -115,4 +115,18 @@ export const sm4Interior=trainInterior({
     z=>z>wc4[0]&&z<wc4[1]?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]),
   lane,bounds:()=>[lane-.105,lane+.105],units:30,cabDepth:3.3,deskBack:0,wc:5.55,
   windows:[...windows4.map(({at,width})=>({at:-at,width})).reverse(),...windows4],
+})
+
+// Every door has steps of its own, and the floor is high everywhere else. The windows of the right half, from the joint.
+const doors2=[8.35,17.3],step2=.82
+const rows2=[1,2.2,2.85,4.05,4.7,5.9,10.3,11.45,12,13.15,13.7,14.85,19.3,20.45,21,22.15,22.7].map((z,i)=>({z,facing:i%2?1:-1}))
+const windows2=[[1.5,.5],[3.1,1.3],[4.7,1.35],[6.25,1.05],[10.45,1.07],[12,1.33],[13.65,1.3],[15.2,1.05],[20,1.25],[21.5,1.25],[23,1.35]]
+  .map(([at,width])=>({at,width}))
+export const sm2Interior=trainInterior({
+  lengths:[26.625,26.625],
+  doorCentres:[...doors2.map(z=>-z).reverse(),...doors2],
+  stairs:doors2.flatMap(z=>[{at:z-step2,up:-1},{at:z+step2,up:1}]),
+  seats:bank([...rows2.map(({z,facing})=>({z:-z,facing:-facing})).reverse(),...rows2],()=>[-1.195,-.745,-.295,.745,1.195]),
+  lane,bounds:()=>[lane-.105,lane+.105],units:50,cabDepth:2.9,deskBack:0,
+  windows:[...windows2.map(({at,width})=>({at:-at,width})).reverse(),...windows2],
 })

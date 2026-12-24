@@ -18,7 +18,7 @@ const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<Prope
 Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing,width:1,height:1})},configurable:true})
 Object.assign(globalThis,{innerWidth:1280,innerHeight:720})
 
-const numbers:Record<Stock,number>={x54:641,x34:450,valmet:80,sparakoff:175,sm4:1,sm5:1,sm7:1}
+const numbers:Record<Stock,number>={x54:641,x34:450,valmet:80,sparakoff:175,sm2:1,sm4:1,sm5:1,sm7:1}
 const rates=[15,60]
 
 /** What stands between two places of the eye. */
@@ -41,7 +41,7 @@ function sight(root:Object3D){
 
 async function ride(stock:Stock){
   if(stock==='valmet')await loadValmet().catch(()=>{})
-  const line=stock==='sm5'?'K':stock==='sm4'||stock==='sm7'?'R':'2'
+  const line=stock==='sm5'?'K':stock==='sm2'||stock==='sm4'||stock==='sm7'?'R':'2'
   const route=new Route('2-0',{length:300,first:0,last:300,points:Array.from({length:301},(_,i)=>[0,0,-i]),
     speed:Array(301).fill(10),line,stops:[{s:0,side:1},{s:150,side:1},{s:300,side:1}]})
   const g:CameraGame=new Session({'2-0':route},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
@@ -70,7 +70,7 @@ type Place=keyof Awaited<ReturnType<typeof ride>>['place']
 const moves:[Place,Place][]=[['aisle','cab'],['cab','aisle'],['aisle','seat'],['seat','cab'],['cab','platform'],
   ['platform','inside'],['inside','platform'],['platform','cab']]
 
-for(const stock of ['x54','x34','valmet','sparakoff','sm4','sm5','sm7'] as const)test(`the eye settles smoothly and clear of walls in the ${stock}`,async t=>{
+for(const stock of ['x54','x34','valmet','sparakoff','sm2','sm4','sm5','sm7'] as const)test(`the eye settles smoothly and clear of walls in the ${stock}`,async t=>{
   const {car,eye,lens,frame,place,hits}=await ride(stock)
   t.after(()=>car.dispose())
   for(const hz of rates)for(const [from,to] of moves){

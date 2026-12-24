@@ -90,6 +90,8 @@ export class RegionTraffic {
     b.x=x;b.y=y;b.z=z;b.tx=tx;b.tz=tz;b.h=h;b.w=w;b.speed=speed
     this.bodies.push(b)
   }
+  /** The player rides underground and comes up here soon. */
+  approach(clock:number,{x,z}:Planar){this.flow.approach(clock,x,z,3)}
   advance({clock,detail,mobile,eye,forward,actors,trams,people,walker}:Frame){
     this.scale(detail,mobile)
     this.bodies.length=0
