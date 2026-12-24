@@ -182,8 +182,12 @@ export function finishes(
         vec3 room = saloon(carPosition, outside, vec3(.64,.62,.56)*(1.-daylight));
         if (calm > .5) {${reflection(true, '.7')}
         } else {${reflection(false, '.7')}
-          // The house fronts across the street, which the detailed model sees in its mirror. They fade before it takes over.
-          if (gl_FrontFacing) outgoingLight += outside*vec3(.21,.21,.2)*(1.-smoothstep(.35,.6,ray.y))*(1.-smoothstep(50.,95.,length(vViewPosition)));
+          // The house fronts across the street, which the detailed model sees in its mirror. Further off it sees the haze.
+          vec3 across = outside*vec3(.21,.21,.2);
+          #ifdef USE_FOG
+            across = mix(across, fogColor*vec3(.38,.43,.48), smoothstep(50.,95.,length(vViewPosition)));
+          #endif
+          if (gl_FrontFacing) outgoingLight += across*(1.-smoothstep(.35,.6,ray.y));
         }
         outgoingLight = mix(room, outgoingLight, diffuseColor.a);
         diffuseColor.a = 1.;
