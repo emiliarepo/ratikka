@@ -54,6 +54,28 @@ export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(
   }
 }
 
+/** Hand the graphics card no more than `most` pipelines at once. Each takes memory while it is built, and a phone has
+ * little. The others wait for their turn, in the order in which they were asked for. */
+export function buildFew(device:Pick<GPUDevice,'createRenderPipelineAsync'>,most:number){
+  const build=device.createRenderPipelineAsync.bind(device),waiting:(()=>void)[]=[]
+  let building=0
+  device.createRenderPipelineAsync=wish=>{
+    // Three fills in the same object for the next one.
+    const own={...wish,multisample:wish.multisample&&{...wish.multisample}}
+    return new Promise((resolve,reject)=>{
+      const start=()=>{
+        building++
+        void build(own).then(resolve,reject).finally(()=>{
+          building--
+          waiting.shift()?.()
+        })
+      }
+      if(building<most)start()
+      else waiting.push(start)
+    })
+  }
+}
+
 const slot='ratikka.v1.webgl'
 /** A phone keeps its tabs for weeks. A later visit tries WebGPU again. */
 const WHILE=3600_000
