@@ -1,11 +1,12 @@
 """Stand in front of the advertising frames of Metro stations, and look along the platform.
 
     python -m qa.adverts STAGE --out DIR [--station ID,ID] [--each 3] [--phone]
-    python -m qa.adverts STAGE --out DIR --stops 12-0:3,12-0:9
+    python -m qa.adverts STAGE --out DIR --stops 12-0:4,12-0:8
 
 Every station gives one picture of a whole platform and a few of single frames. The posters
 come from the station's own mesh, so a frame that moves is found again. With --stops it looks
 at the glass shelters of tram stops, by route and number of the stop, by day and by night.
+A platform under 3.23 m has no poster case.
 """
 import argparse
 import json
@@ -110,7 +111,11 @@ def main():
         for stop in args.stops.split(',') if args.stops else ():
             key, index = stop.split(':')
             for hour in (13, 22):
-                result = page.evaluate(STOP, [key, int(index), hour])
+                try:
+                    result = page.evaluate(STOP, [key, int(index), hour])
+                except Exception as error:
+                    print('FAIL', stop, str(error)[:400], flush=True)
+                    break
                 for name, data in result.pop('shots'):
                     save(args.out/f'{key}-{index}-{hour}-{name}.jpg', data)
                 print(json.dumps(result, ensure_ascii=False), flush=True)
