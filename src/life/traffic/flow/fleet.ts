@@ -124,7 +124,7 @@ export function createFleet(glide?:Glide){
     return {
       reset(){mesh.count=0},
       // Yaw and pitch only, written straight into the instance buffer.
-      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color){
+      add(x:number,y:number,z:number,yaw:number,pitch:number,sx:number,sy:number,color:T.Color,sz=1){
         if(mesh.count===mesh.instanceMatrix.count){
           const old=mesh
           mesh=make(old.count*2)
@@ -137,7 +137,7 @@ export function createFleet(glide?:Glide){
         const m=mesh.instanceMatrix.array,o=mesh.count*16,s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
         m[o]=c*sx;m[o+1]=0;m[o+2]=-s*sx;m[o+3]=0
         m[o+4]=s*p*sy;m[o+5]=q*sy;m[o+6]=c*p*sy;m[o+7]=0
-        m[o+8]=s*q;m[o+9]=-p;m[o+10]=c*q;m[o+11]=0
+        m[o+8]=s*q*sz;m[o+9]=-p*sz;m[o+10]=c*q*sz;m[o+11]=0
         m[o+12]=x;m[o+13]=y;m[o+14]=z;m[o+15]=1
         color.toArray(mesh.instanceColor!.array,mesh.count++*3)
       },
@@ -169,7 +169,14 @@ export function createFleet(glide?:Glide){
   const windows=new Map(([[3,round.vanGlass],[4,round.lorryGlass],[6,round.busGlass],[7,()=>round.tractorGlass(PIN)]] as const)
     .map(([shape,build])=>[shape as number,crowd(build(),pane,8,'windows')]))
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
-  const all=[...models.flat(),...fine,...rims,...windows.values(),light],rolled=odometer()
+  // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
+  const gloom=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  const under=crowd(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),gloom,32,'dark road')
+  function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number){
+    const l=(from+to)/2,h=.03
+    under.add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,2*w-.4,1,plain,to-from-.5)
+  }
+  const all=[...models.flat(),...fine,...rims,...windows.values(),under,light],rolled=odometer()
   /** The wheels of a body that stands at a place, after so many metres. */
   function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
@@ -194,7 +201,10 @@ export function createFleet(glide?:Glide){
       }
       body(shape,a.x,a.y,a.z,a.yaw)
       const metres=close&&type!=='car'?rolled.advance(car,now):0
-      if(close&&type!=='car')roll(axles[type],a,a.yaw,pitch,metres)
+      if(close&&type!=='car'){
+        roll(axles[type],a,a.yaw,pitch,metres)
+        shade(round.shades[type],a,a.yaw,pitch)
+      }
       count++
       // Only the end turned to the viewer has lamps worth drawing.
       let s=Math.sin(a.yaw),c=Math.cos(a.yaw),x=a.x,z=a.z
@@ -202,7 +212,10 @@ export function createFleet(glide?:Glide){
       if(type==='artic'){
         const px=a.x-s*PIN,pz=a.z-c*PIN,pin={x:px,y:a.y+Math.sin(pitch)*PIN,z:pz}
         body(7,px,pin.y,pz,a.yaw+bend)
-        if(close)roll(round.tractorWheels(PIN),pin,a.yaw+bend,pitch,metres)
+        if(close){
+          roll(round.tractorWheels(PIN),pin,a.yaw+bend,pitch,metres)
+          shade(round.tractorShade(PIN),pin,a.yaw+bend,pitch)
+        }
         // The headlights turn with the tractor, the tail lights stay on the trailer.
         if(front){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
@@ -229,6 +242,6 @@ export function createFleet(glide?:Glide){
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();gloom.dispose();group.clear()},
   }
 }
