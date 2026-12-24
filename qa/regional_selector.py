@@ -58,8 +58,12 @@ def check_ring(page):
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
-def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missing=None, part='1/1'):
+def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missing=None, part='1/1', shaders=False):
     with pinned_city(stage, web) as url, chromium() as browser:
+        if shaders:
+            from qa.settled_shaders import check_shaders
+            check_shaders(browser, url)
+            return
         page = browser.new_page(viewport={'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
@@ -111,8 +115,9 @@ if __name__ == '__main__':
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
     parser.add_argument('--coast', action='store_true', help='Walk the stations of the coast line, with their stairs and lifts')
+    parser.add_argument('--shaders', action='store_true', help='On a phone page by the water, no shape may stay without its shader')
     parser.add_argument('--part', default='1/1', help='Walk only this share of the coast line, such as 2/4')
     parser.add_argument('--missing', metavar='URL_GLOB',
                         help="Block a Metro file, such as '**/stations/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()
-    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.coast, args.missing, args.part)
+    check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.coast, args.missing, args.part, args.shaders)

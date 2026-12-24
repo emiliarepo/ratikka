@@ -15,7 +15,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 
 | Suite | Runs | Runner |
 | --- | --- | --- |
-| `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each, and `--coast` in four parts | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each, `--shaders`, and `--coast` in four parts | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
 | `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 15 jobs | Ubuntu, no browser |
 | `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
@@ -23,6 +23,8 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` and `qa.phone_walls` in Chromium | macOS, Metal |
 | `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for, in 20 parts | Ubuntu, SwiftShader |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
+
+`--shaders` opens a phone page by the water at Nihti, on lines 12 and 11, and waits until nothing is left out of the picture. In the 30 pictures after that, no shape may stay out and none may have its shader built again and again.
 
 `--coast` walks the coast line stations with the player's own movement: from every platform to the street, on all stairs, and in and out of every lift. There and at Helsinki it also walks through the train doors of every track, boards a train and gets off again. It looks at what is drawn too, because railings, glass and masts do not all stop the player: a fence between a platform and its train fails the check. It passes at once in a city without coast trains. `--part 2/4` takes every fourth station and track, beginning with the second.
 
