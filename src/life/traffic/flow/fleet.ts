@@ -97,6 +97,7 @@ const shapes:Readonly<Record<Exclude<Make,'car'>,number>>={van:VAN,lorry:LORRY,a
 const pulled=round.tractorWheels(PIN)
 const axles:readonly Wheels[]=[...coachworks.map(carWheels),round.VAN,round.LORRY,round.TRAILER,round.BUS,pulled]
 const lights=[...coachworks.map(carLights),round.lamps.van,round.lamps.lorry,round.lamps.artic,round.lamps.bus]
+const gloomy:readonly round.Shade[]=[...coachworks.map(({w,l}):round.Shade=>[w+.06,-l,l]),round.shades.van,round.shades.lorry,round.shades.artic,round.shades.bus,round.tractorShade(PIN)]
 const span=({axles}:Wheels)=>axles[axles.length-1]-axles[0]
 
 export function createFleet(glide?:Glide){
@@ -167,7 +168,14 @@ export function createFleet(glide?:Glide){
     .map(([shape,build])=>[shape,crowd(build(),pane,8,'windows')]))
 
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
-  const all=[...models.flat(),...fine,...rims,...windows.values(),light],near=rolling()
+  // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
+  const gloom=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  const under=crowd(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),gloom,32,'dark road')
+  function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number){
+    const l=(from+to)/2,h=.03
+    under.add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,2*w-.4,1,plain,to-from-.5)
+  }
+  const all=[...models.flat(),...fine,...rims,...windows.values(),under,light],near=rolling()
   /** The wheels of a body that stands at a place, after so many metres. The first two steer. */
   function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
@@ -206,15 +214,21 @@ export function createFleet(glide?:Glide){
         if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
       }
       body(shape,a.x,a.y,a.z,a.yaw)
-      if(close)roll(axles[shape],a,a.yaw,pitch,close.metres,type==='artic'?0:close.steer)
+      if(close){
+        roll(axles[shape],a,a.yaw,pitch,close.metres,type==='artic'?0:close.steer)
+        shade(gloomy[shape],a,a.yaw,pitch)
+      }
       count++
       // Only the end turned to the viewer has lamps worth drawing.
       let s=Math.sin(a.yaw),c=Math.cos(a.yaw),x=a.x,z=a.z
       const [y,w,l]=lamps[type],front=(eye.x-x)*-s+(eye.z-z)*-c>0
       if(type==='artic'){
         const px=a.x-s*PIN,pz=a.z-c*PIN,pin={x:px,y:a.y+Math.sin(pitch)*PIN,z:pz}
-        body(7,px,pin.y,pz,a.yaw+bend)
-        if(close)roll(pulled,pin,a.yaw+bend,pitch,close.metres,close.steer)
+        body(TRACTOR,px,pin.y,pz,a.yaw+bend)
+        if(close){
+          roll(pulled,pin,a.yaw+bend,pitch,close.metres,close.steer)
+          shade(gloomy[TRACTOR],pin,a.yaw+bend,pitch)
+        }
         // The headlights turn with the tractor, the tail lights stay on the trailer.
         if(front||close){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
@@ -248,6 +262,6 @@ export function createFleet(glide?:Glide){
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();gloom.dispose();group.clear()},
   }
 }

@@ -31,7 +31,7 @@ test('a driven car has the size of the parked one, open windows and somebody ins
     const parked=coachwork(shape),driven=coachwork(shape,true),panes=coachGlass(shape)
     for(const g of [parked,driven,panes])g.computeBoundingBox()
     const a=parked.boundingBox!,b=driven.boundingBox!,c=panes.boundingBox!
-    assert.ok(a.max.distanceTo(b.max)<.02&&a.min.distanceTo(b.min)<.05)
+    assert.ok(a.max.distanceTo(b.max)<.02&&a.min.distanceTo(b.min)<.2)
     assert.ok(b.containsBox(c.expandByScalar(-.05)))
     assert.ok(driven.index!.count/3<2600,`${driven.index!.count/3} triangles`)
     // The head of the driver is under the roof, on the left, and behind the windscreen.
@@ -96,6 +96,18 @@ test('indicators blink on their own side, at both ends, and brake lights shine b
   fleet.dispose()
 })
 
+test('every vehicle near the viewer has its own body, one dark road for each half, and windows',()=>{
+  for(const [type,bodies,glass] of [['car',['car . close'],1],['van',['van close'],1],['bus',['bus close'],1],['lorry',['lorry close'],1],['artic',['trailer close','tractor close'],1]] as const){
+    const fleet=createFleet()
+    show(fleet,1,car({type}))
+    const drawn=fleet.group.children.filter(m=>m instanceof T.InstancedMesh&&m.count&&m.name.endsWith(' close')).map(m=>m.name)
+    assert.equal(drawn.length,bodies.length,type+': '+drawn)
+    for(const name of bodies)assert.equal(row(fleet,'^'+name+'$').length,1,name)
+    assert.equal(row(fleet,'^windows$').length,glass)
+    assert.equal(row(fleet,'^dark road$').length,bodies.length)
+    fleet.dispose()
+  }
+})
 test('a turn to the right is one to the right',()=>{
   // The map has its north at -z.
   assert.equal(bends(0,-1,1,0),1)

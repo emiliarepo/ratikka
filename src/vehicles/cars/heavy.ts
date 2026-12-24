@@ -44,13 +44,10 @@ function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,look}:Shell,pa
   if(panes)return
   m.face([...rows[0],...rows[0].slice(1,-1).reverse().map(([x,y,z]):P=>[-x,y,z])].reverse(),white)
 }
-/** The road is darkest under the middle of a vehicle. */
-const dim=(m:Press,w:number,from:number,to:number)=>m.box(0,.03,(from+to)/2,2*w-.4,.01,to-from-.5,0x0b0c0e)
-/** The dark inside of the wheel arches, and the shade on the road. */
+/** The dark inside of the wheel arches. */
 function under(m:Press,w:number,r:number,axles:readonly number[],from:number,to:number,low:number){
   m.box(0,low+.09,(from+to)/2,2*w-.3,.14,to-from-.4,rubber)
   for(const z of axles)m.box(0,r+.16,z,2*w-.5,2*r-.1,2*r+.14,rubber)
-  dim(m,w,from,to)
 }
 const each=(f:(s:number)=>void)=>{f(-1);f(1)}
 /** A driver on the left, with the seat, the wheel and the dashboard. `y` is the height of the seat. */
@@ -97,7 +94,6 @@ export function van(){
     m.box(s*.72,.83,-2.52,.36,.17,.16,dark,-s*.42)
     m.box(s*.72,.85,-2.545,.31,.08,.16,lamp,-s*.42)
     m.box(s*.93,1.2,2.64,.09,.5,.05,red)
-    m.box(s*.5,2.09,2.55,.02,.05,.12,dark)
   })
   m.box(0,.8,-2.7,.86,.16,.05,dark)
   m.box(0,.45,-2.7,1.3,.15,.04,rubber)
@@ -243,7 +239,6 @@ export function lorry(){
   m.box(0,.86,1,1,.34,7.2,chassis)
   guards(m,-1.9,1.3,[2.1,3.35])
   m.box(-.95,.75,-2.15,.5,.5,.6,steel)
-  dim(m,1.24,-4.7,4.7)
   return m.geometry()
 }
 export const TRAILER:Wheels={axles:[3.9,5.2,6.5],x:1.22,r:.5,steel:true}
@@ -254,7 +249,6 @@ export function trailer(){
   guards(m,-1.7,3,[3.9,5.2,6.5])
   // The legs it stands on alone.
   each(s=>{m.box(s*.72,.72,-2.6,.12,.72,.12,steel);m.box(s*.72,.37,-2.6,.26,.04,.26,steel)})
-  dim(m,1.24,-5.35,8.18)
   return m.geometry()
 }
 /** `pin` is how far the pin lies ahead of the middle of the whole lorry. The tractor turns about it. */
@@ -269,9 +263,13 @@ export function tractor(pin:number){
     m.box(s*1.06,1.03,pin-4,.34,.03,1.06,rubber)
     m.box(s*.8,.75,1.18,.3,.13,.05,red)
   })
-  dim(m,1.24,nose,1.2)
   return m.geometry()
 }
+
+/** The road that lies dark under a body: half its width, and from where to where. */
+export type Shade=readonly [w:number,from:number,to:number]
+export const shades:Readonly<Record<'van'|'bus'|'lorry'|'artic',Shade>>={van:[.99,-2.6,2.62],bus:[1.24,-5.9,5.86],lorry:[1.24,-4.7,4.7],artic:[1.24,-5.35,8.18]}
+export const tractorShade=(pin:number):Shade=>[1.24,pin-8.2,1.2]
 
 export const lamps:Readonly<Record<'van'|'bus'|'lorry'|'artic',Lights>>={
   van:{front:[.85,.72,2.65,.42,1,.5],back:[1.2,.93,2.67,0,.3,2.9]},

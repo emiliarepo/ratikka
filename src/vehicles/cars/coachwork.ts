@@ -247,7 +247,7 @@ export function coachwork(car:Coachwork,driven=false){
   if(car.bar)m.box(0,red+.01,l,w*1.1,.045,.03,0x86121a)
   m.box(0,red-.17,l+.012,.46,.105,.02,0xe9ebe5)
   m.box(0,clear+.16,l-.01,w*1.3,.14,.06,dark)
-  // The dark road under the car.
-  m.face([[w,.04,-l],[-w,.04,-l],[-w,.04,l],[w,.04,l]],0x0b0c0e)
+  // The dark road under a parked car.
+  if(!driven)m.face([[w,.04,-l],[-w,.04,-l],[-w,.04,l],[w,.04,l]],0x0b0c0e)
   return m.geometry()
 }
