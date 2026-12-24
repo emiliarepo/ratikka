@@ -116,8 +116,8 @@ Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, w
 | – buildings | 3.5 min | |
 | – tiles | 16 min | Street lines first, in one process, then three |
 | – road joins and lamps | 8 min | |
-| Large map | 16 min | 82% reads the land cover |
-| Traffic and walking routes | 21 min | One process each |
+| Large map | 16 min | 82% reads the land cover. This part now has three processes |
+| Traffic and walking routes | 21 min | One process each. They now run beside the large map |
 | Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
 | Release check, network and duties | 4 min | |
 

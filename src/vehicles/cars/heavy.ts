@@ -26,7 +26,7 @@ function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,look}:Shell,pa
   const R=r+.07,side=[...marks]
   for(const z of axles)for(let i=0;i<=8;i++)side.push(z-R*Math.cos(i*Math.PI/8))
   side.sort((p,q)=>p-q)
-  const arch=(z:number)=>axles.reduce((y,c)=>Math.abs(z-c)<R?Math.max(y,r+Math.sqrt(R*R-(z-c)**2)):y,0)
+  const arch=(z:number)=>axles.reduce((y,c)=>Math.abs(z-c)<R-1e-6?Math.max(y,r+Math.sqrt(R*R-(z-c)**2)):y,0)
   const rows=rings.map(([y,w,nose,tail]):P[]=>{
     const row:P[]=[[0,y,nose-.05],[(w-a)*.6,y,nose-.03]]
     for(let i=0;i<=steps;i++){const t=i/steps*Math.PI/2;row.push([w-a+a*Math.sin(t),y,nose+a-a*Math.cos(t)])}

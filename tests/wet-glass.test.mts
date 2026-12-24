@@ -38,4 +38,8 @@ test('the panes with drops ride with the car, and are only there in rain',()=>{
   assert.deepEqual(drive(40,'rain',false),[false,true,false],'in the saloon')
   assert.deepEqual(drive(50,'clear',true),[false,false,false])
   assert.deepEqual(drive(60,'rain',undefined),[false,false,false],'outside the car')
+  u.film.value=1
+  assert.deepEqual(drive(70,'rain',false),[false,false,false],'High draws the drops in its final pass')
+  u.film.value=0
+  assert.deepEqual(drive(80,'rain',false),[false,true,false],'after a change from High to Medium')
 })

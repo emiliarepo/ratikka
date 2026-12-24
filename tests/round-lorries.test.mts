@@ -31,6 +31,19 @@ test('round bodies keep the length, width and height that traffic counts on',()=
   assert.ok(rim.boundingSphere!.radius<.62)
 })
 
+test('the side of a bus and a van reaches down to its lower edge between the wheels',()=>{
+  const ray=new T.Raycaster()
+  for(const [name,g,half] of [['bus',bus(),1.25],['van',van(),1]] as const){
+    const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
+    for(const side of [-1,1])for(const z of [-2.4,-1,-.5,0,.8])for(const y of [.36,.45,.7]){
+      if(name==='van'&&z< -1)continue
+      ray.set(new T.Vector3(side*5,y,z),new T.Vector3(-side,0,0))
+      const hit=ray.intersectObject(mesh)[0]
+      assert.ok(hit&&Math.abs(hit.point.x)>half-.04,`${name}: a hole at ${y}, ${z}`)
+    }
+  }
+})
+
 const at=(fleet:ReturnType<typeof createFleet>,name:string)=>{
   const mesh=fleet.group.children.find(m=>m.name===name)
   assert.ok(mesh instanceof T.InstancedMesh)
