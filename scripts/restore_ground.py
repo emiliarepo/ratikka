@@ -1,13 +1,15 @@
 """Put the ground of an older city back on small places of a stage, where a new rule made it worse.
 
-    python scripts/restore_ground.py STAGE CITY --at x,z,metres [--at ...] [--drop DECK ...]
-        [--deck DECK ...] [--level WAY,FIRST,LAST ...] [--walls]
+    python scripts/restore_ground.py STAGE CITY before
+    python scripts/restore_ground.py STAGE CITY after
 
-Heights, paint, blocked ground, plants and props inside each circle come from CITY. Heights ease
-over EASE metres at its edge. Walls come later, from the ground. After the last step that makes walls, run it again
-with `--walls`, which also puts the walls of CITY back inside the circles. `--drop` takes decks away and `--deck` takes
-them from CITY. `--level` lays all slabs of a bridge on one line between two heights, for a bridge that dips below the
-ones beside it. It fails when the edge of a circle is steeper than both cities, so move or resize that circle.
+compiler/overrides/restored_places.json lists the places as x, z, metres and why. `before` runs on the packed stage, and
+`after` runs when the last step that makes ramps and walls is done, because those steps change the ground again.
+
+Heights, paint, blocked ground, plants and props inside each circle come from CITY, and with `walls` the walls too.
+Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` takes them from CITY. `level` lays all
+slabs of a bridge on one line between two heights, for a bridge that dips below the ones beside it. The script fails
+when the edge of a circle is steeper than both cities, so move or resize that circle.
 """
 import argparse
 from base64 import b64decode
@@ -31,6 +33,7 @@ from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 from scripts.retaining_walls import encode as encode_shift, layers, packed, read  # noqa: E402
 
+PLACES = ROOT/'compiler/overrides/restored_places.json'
 T = 192
 EASE = 4.
 ROUGH = 30  # The edge of a circle can be this many centimetres a metre steeper than both cities
@@ -140,7 +143,7 @@ def levelled(decks, first, last):
         raise_to(deck, ends)
 
 
-def apply(stage, city, places, drop=(), found=None, decks=(), levels=(), walls=False):
+def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -164,15 +167,15 @@ def apply(stage, city, places, drop=(), found=None, decks=(), levels=(), walls=F
         if found is not None:
             found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
         put(name, tile)
-    if drop or decks or levels:
+    if drop or deck or level:
         paths = read(stage/'city/paths.rc')
-        old = {c['way']: c for c in read(city/'paths.rc')['crossings']} if decks else {}
+        old = {c['way']: c for c in read(city/'paths.rc')['crossings']} if deck else {}
         standing = {c['way'] for c in paths['crossings']}
         ways = {base(c) for c in paths['crossings']}
-        if missing := {*drop, *decks}-standing | set(decks)-set(old) | {way for way, *_ in levels}-ways:
+        if missing := {*drop, *deck}-standing | set(deck)-set(old) | {way for way, *_ in level}-ways:
             raise SystemExit(f'No such deck: {sorted(missing)}')
-        paths['crossings'] = [old[c['way']] if c['way'] in decks else c for c in paths['crossings'] if c['way'] not in drop]
-        for way, first, last in levels:
+        paths['crossings'] = [old[c['way']] if c['way'] in deck else c for c in paths['crossings'] if c['way'] not in drop]
+        for way, first, last in level:
             levelled([c for c in paths['crossings'] if base(c) == way], first, last)
         put('paths.rc', paths)
     part = stage/'release.part'
@@ -185,16 +188,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('stage', type=Path)
     parser.add_argument('city', type=Path)
-    parser.add_argument('--at', action='append', required=True, metavar='X,Z,METRES')
-    parser.add_argument('--drop', action='append', default=[], metavar='DECK')
-    parser.add_argument('--deck', action='append', default=[], metavar='DECK')
-    parser.add_argument('--level', action='append', default=[], metavar='WAY,FIRST,LAST')
-    parser.add_argument('--walls', action='store_true')
+    parser.add_argument('when', choices=('before', 'after'))
     args = parser.parse_args()
-    edges = []
-    circles = [tuple(map(float, a.split(','))) for a in args.at]
-    levels = [(way, float(first), float(last)) for way, first, last in (a.split(',') for a in args.level)]
-    for name, points in apply(args.stage, args.city, circles, args.drop, edges, args.deck, levels, args.walls).items():
+    places, edges = json.loads(PLACES.read_text())[args.when], []
+    circles = [tuple(row[:3]) for row in places.pop('at')]
+    for name, points in apply(args.stage, args.city, circles, found=edges, **places).items():
         print(name, points)
     for step, x, z in edges:
         print(f'the edge at ({x}, {z}) is {step} cm a metre steeper than both cities')

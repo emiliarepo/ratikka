@@ -1,0 +1,54 @@
+{
+  "before": {
+    "at": [
+      [-352, -348, 24, "a way ended at a wall or a step, Kaisantunneli"],
+      [-1282, -4118, 22, "a way ended at a wall or a step, south bridge of Ilmala"],
+      [-1381, -4219, 10, "a way ended at a wall or a step, Ilmala stairs"],
+      [635, -1097, 14, "a way ended at a wall or a step"],
+      [1000, -2186, 13, "a way ended at a wall or a step, Lautatarhankatu"],
+      [1018, -2180, 13, "a way ended at a wall or a step, Lautatarhankatu"],
+      [-3926, -7676, 9, "a way ended at a wall or a step, Kannelmäki"],
+      [-9786, 266, 18, "a way ended at a wall or a step"],
+      [-1990, -4304, 19, "a way ended at a wall or a step"],
+      [-7471, -5080, 5, "a way ended at a wall or a step"],
+      [3710, 78, 5, "a way ended at a wall or a step"],
+      [-5594, -15986, 23, "a way ended at a wall or a step, railway tunnel at Kivistö"],
+      [-5260, -16324, 29, "a lid stood on Kvartsiraitti"],
+      [-15375, 3078, 16, "the bridge of Soukanraitti ended at a step"],
+      [-9014, -4285, 10, "a way ended at a wall or a step, Turveradantie"],
+      [-6830, -1036, 28, "Tapiolantie ended at a wall beside a new tunnel mouth"],
+      [1589, 2357, 25, "a closed service tunnel on Suomenlinna cut the street above it"],
+      [-62, -5458, 12, "a way ended at a wall or a step, Käpylä station"],
+      [-2931, -5451, 15, "the track bank at Huopalahti stood over the paths beside it"]
+    ],
+    "drop": ["w753384651-mouth-0", "w1304733511-mouth-0", "w24428545-mouth-1"],
+    "deck": ["w462145076/0", "w462145076/1", "w29852448/3", "w29852448/4", "w17263493/0", "w17263493/1"],
+    "level": [["w5368350", 15.42, 15.36]]
+  },
+  "after": {
+    "at": [
+      [-15375, 3078, 10, "the bridge of Soukanraitti ended at a step"],
+      [1011, -2188, 23, "the bank under the tram tracks at Lautatarhankatu was dug away"],
+      [-4512, -5506, 27, "the bank under the tram tracks at Talin siirtolapuutarha was dug away"],
+      [-5258, -16326, 12, "Kvartsiraitti ended at a step"],
+      [10806, -4165, 11, "the stairs at the platform of Vuosaari ended at a bank"],
+      [-417, -3275, 10, "Kirjurinkatu ended at a step"],
+      [-532, -3488, 19, "a path in Pasila ended at a step where a bridge ends"],
+      [-644, -3228, 12, "the path below Pasilansilta had a dip"],
+      [-2513, 804, 10, "Tammasaarenlaituri ended at a step"],
+      [-2507, 825, 10, "Tammasaarenlaituri ended at a step"],
+      [-1018, 126, 9, "a wall or a step closed a path"],
+      [2661, -6708, 10, "a wall or a step closed a path"],
+      [6302, -1514, 10, "a wall or a step closed a path"],
+      [-2209, 1319, 9, "a wall or a step closed a path"],
+      [-17291, 1478, 10, "a wall or a step closed a path"],
+      [10719, -4731, 9, "a wall or a step closed a path"],
+      [-11209, 1050, 8, "a wall or a step closed a path"],
+      [612, 1312, 8, "a wall or a step closed a path"],
+      [-19180, 2055, 9, "a wall or a step closed a path"],
+      [-1511, 883, 9, "a wall or a step closed a path"],
+      [-2611, -4287, 9, "a wall or a step closed a path"]
+    ],
+    "walls": true
+  }
+}

@@ -68,7 +68,7 @@ def test_a_bridge_comes_from_the_older_city_or_lies_level(tmp_path):
     for folder, decks in ((stage, [slab('w1/1', 30, 10, 13, 12), slab('w1/0', 0, 30, 15, 13), slab('w3', 90, 10, 20, 20)]),
                           (old, [slab('w3', 90, 10, 20, 20, .3)])):
         (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
-    restore_ground.apply(stage, old/'city', [], decks=['w3'], levels=[('w1', 15, 16)])
+    restore_ground.apply(stage, old/'city', [], deck=['w3'], level=[('w1', 15, 16)])
     last, first, taken = read(stage/'city/paths.rc')['crossings']
     assert first['axis'][5:7] == [15, 15.75] and last['axis'][5:7] == [15.75, 16]
     assert last['faces'][0][2][1::3] == [15.75, 16, 16] and [p[1] for p in last['rim']] == [15.75, 16, 16, 15.75]
