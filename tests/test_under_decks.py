@@ -93,11 +93,29 @@ def test_a_kept_tile_and_its_neighbour_share_their_edge(clear):
 def test_a_street_that_comes_to_the_bridge_keeps_its_bank(clear):
     # The street on top ends at the bridge, 7 m from the middle of the path below.
     street = ('w2', {'highway': 'residential'}, [(60, 60), (90, 60)])
-    _, before, after = clear([('w1', PATH, [(92.5, 20), (92.5, 100)]), street])
+    _, before, after = clear([('w1', PATH, [(92.5, 20), (92.5, 100)]), street,
+                               ('w9', {'highway': 'residential', 'bridge': 'yes', 'layer': '1'}, [(90, 60), (110, 60)])])
     assert after[20:100, 93] == pytest.approx(10, abs=.05)
-    assert after[60, 60:89] == pytest.approx(before[60, 60:89], abs=.01)
+    # The grid has points a metre apart, so the first ones below the bridge carry the street too.
+    assert after[60, 60:91] == pytest.approx(before[60, 60:91], abs=.01)
     _, before, after = clear([('w1', PATH, [(92.5, 20), (92.5, 100)])])
     assert after[60, 88] < before[60, 88]-1
+
+
+@pytest.mark.parametrize('line, tags', [([(60, 60), (140, 60)], dict(bridge='yes', layer='1')),
+                                        ([(60, 60), (140, 60)], {})])
+def test_a_street_on_the_bridge_leaves_the_path_open(clear, line, tags):
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)]), ('w9', dict({'highway': 'residential'}, **tags), line)])
+    assert after[20:100, 100] == pytest.approx(10, abs=.05)
+    assert after[60, 60:91] == pytest.approx(before[60, 60:91], abs=.01)
+
+
+def test_a_way_that_meets_the_path_comes_down_to_it(clear):
+    side = ('w2', PATH, [(100, 66), (160, 66)])
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 66), (100, 100)]), side], crest=14.,
+                             deck=[[80, 45], [102, 45], [102, 75], [80, 75]])
+    assert after[20:100, 100] == pytest.approx(10, abs=.05)
+    assert np.abs(np.diff(after[66, 100:160])).max() < .5
 
 
 def test_a_tunnel_that_comes_back_to_its_mouth_cuts_no_trench(clear):

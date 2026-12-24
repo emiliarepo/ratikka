@@ -76,6 +76,7 @@ EVEN = .6     # A way that climbs less than this in a metre can be walked
 EASY = .3     # A path comes down this much a metre where a wall took the earth off it
 DEEP = 2.5    # unless that is more than this
 NARROW = 2.   # Half the width of a way that is a path
+CARS = 2.6    # A wall stands this far from the middle of a street, for a lorry that keeps to one side
 CLIMB = 2.    # and people get up this much where no wall stands
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
@@ -119,6 +120,11 @@ class Ways:
         """The ground of the ways in an area."""
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
                 for n in self.tree.query(area, predicate='intersects')]
+
+    def streets(self, area):
+        """The ground that cars need in an area. A wall stands beside it."""
+        return [self.tree.geometries[n].intersection(area).buffer(CARS, cap_style='flat')
+                for n in self.tree.query(area, predicate='intersects') if self.half[n] >= NARROW]
 
     def steps(self, i, k, way, half, *grounds):
         """Distances along a way inside the window of a tile, and for each ground the heights of its middle there, the
@@ -330,6 +336,7 @@ class Ways:
             # Where the way itself ends, a wall may stand behind it.
             places = places or [p for p in map(sh.Point, (line.coords[0], line.coords[-1])) if
                                 way.distance(p) < self.half[n] and .5 < way.project(p) < way.length-.5]
+            before = len(out)
             for p in places:
                 if np.interp(line.project(p), along, wall[:, 3]-wall[:, 2]) > high:
                     continue
@@ -337,7 +344,7 @@ class Ways:
                 if n in self.stairs or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
-            if places or way.length < 2*MIDDLE+.1:
+            if len(out) > before or way.length < 2*MIDDLE+.1:
                 continue
             # A wall that runs in a way without crossing its line. One across the end of the way closes a dead end.
             for part in sh.get_parts(line.intersection(substring(way, MIDDLE, way.length-MIDDLE).buffer(MIDDLE, cap_style='flat'))):
@@ -521,7 +528,7 @@ class Stage:
         # A path on a narrow bank is no fin.
         h = np.where(burn(self.ways.lost(i, k, survey/100, h/100)), survey, h)
         solid += [*kept, *(tree.geometries[n] for tree in (self.rails, self.berths) for n in tree.query(area, predicate='intersects'))]
-        free = (h != WET) & ~(maximum_filter(paint == ROCK, 5))
+        free = (h != WET) & ~(maximum_filter(paint == ROCK, 5)) & ~burn(self.ways.streets(area))
         if solid:
             free &= ~burn(solid)
         return h/100, paint, free

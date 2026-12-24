@@ -140,6 +140,21 @@ def test_a_stage_gets_the_opening_in_every_tile_that_knows_the_house(tmp_path):
     assert house_passages.apply(tmp_path, names, (), source) == (0, 0)
 
 
+def test_a_passage_from_a_high_bridge_is_a_floor_of_the_house(tmp_path):
+    line, slab = sh.LineString([(10, 5), (30, 5)]), sh.box(0, 0, 10, 10)
+    source = tmp_path/'map'
+    source.write_text('\n'.join(json.dumps([name, tags, [[25497000+x, 6673000-z] for x, z in points]], separators=(',', ':')) for name, tags, points in (
+        ('w1', dict(highway='footway', bridge='yes'), [(0, 5), (10, 5)]), ('w2', dict(highway='footway'), [(30, 5), (40, 5)]))))
+    ends = house_passages.ends_of_bridges(source)
+    assert ends == {(0., 5.), (10., 5.)}
+
+    def aloft(high, line=line):
+        return house_passages.aloft(line, ends, [(slab, np.array([0., 5, 1, 0, 10, high, high, 0]))], lambda p: np.full(len(p), 100.))
+    assert aloft(7.) and not aloft(1.5)
+    # A passage below the bridge is no part of it.
+    assert not aloft(7., sh.LineString([(9, 5), (30, 5)]))
+
+
 def test_a_roof_that_loses_all_its_walls_stands_on_posts():
     plan = sh.box(-1.2, -10, 1.2, 10)
     tri, (area,) = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)

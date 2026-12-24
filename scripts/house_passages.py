@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler.crossings import grade  # noqa: E402
 from compiler.facades import RENDER_EXCLUDED, redivide  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.house_passages import PARTY, POST, SHORT, cut  # noqa: E402
@@ -36,6 +37,7 @@ from scripts.house_feet import named, read  # noqa: E402
 T = 192
 DRAWN = {'b741746'}  # Houses with a whole front of the game's own: Elanto, src/town/landmarks/hameentie
 RINGS = 4  # Houses in a row that can share one wall
+STOREY = 2.  # A bridge this far above the ground leads into a floor above
 FAR = 200.  # A house belongs to the tile of its middle, which can lie this far from the passage
 
 
@@ -56,6 +58,27 @@ def passages(source):
             line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
             out.append((line, width(tags, kind)/2, kind in ROAD_WIDTH))
     return out
+
+
+def ends_of_bridges(source):
+    """The places where a mapped bridge for people or cars ends."""
+    out = set()
+    with Path(source).open() as rows:
+        for row in rows:
+            if row[2] == 'w' and '"bridge"' in row and '"highway"' in row:
+                _, tags, points = json.loads(row)
+                if tags.get('bridge', 'no') != 'no' and 'highway' in tags:
+                    out |= {(round(x-25497000, 2), round(6673000-y, 2)) for x, y in (points[0], points[-1])}
+    return out
+
+
+def aloft(line, ends, decks, ground):
+    """Whether a passage goes on from a bridge that ends high above the ground. It is a floor inside the house.
+
+    `decks` are rows of (outline, axis)."""
+    return any((round(x, 2), round(z, 2)) in ends and outline.dwithin(sh.Point(x, z), 1.) and
+               grade(axis, np.array([[x, z]]))[0]-ground([[x, z]])[0]/100 > STOREY
+               for x, z in (line.coords[0], line.coords[-1]) for outline, axis in decks)
 
 
 def open_houses(tile, i, k, ways, tree, ground):
@@ -151,8 +174,7 @@ def mirror(skyline, houses):
 def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Open the passages of the named tiles in a stage. Returns the number of houses and of tiles changed."""
     stage = Path(stage)
-    ways = passages(source)
-    tree, changed = sh.STRtree([line for line, *_ in ways]), {}
+    ways, changed = passages(source), {}
 
     def path(i, k):
         return stage/f'city/tiles/{i}_{k}.rc'
@@ -168,6 +190,12 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
             if (h := grid(i, k)) is not None:
                 out[n] = h[round(z-k*T), round(x-i*T)]
         return out
+    paths = stage/'city/paths.rc'
+    decks = [(sh.Polygon(d['outline']), np.asarray(d['axis'], float)) for d in (read(paths)['crossings'] if paths.exists() else ())
+             if len(d.get('outline') or ()) > 2 and d.get('axis')]
+    ends = ends_of_bridges(source)
+    ways = [way for way in ways if not aloft(way[0], ends, decks, ground)]
+    tree = sh.STRtree([line for line, *_ in ways])
     allowed = {tuple(map(int, n.split('_'))) for n in names}-set(keep)
     opened, before = {}, {}
     for i, k in sorted(allowed):

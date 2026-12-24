@@ -281,14 +281,22 @@ def test_decks_with_a_shape_of_their_own_have_its_height():
     assert road[0].contains(sh.Point(*middle[0])) and rw.grade(np.array(road[1]), middle) == pytest.approx([11.5])
 
 
-def test_a_wall_never_runs_up_the_middle_of_a_stair():
-    # The stair turns back on itself, and the wall meets it nearly along its first flight.
+def test_a_wall_never_runs_up_the_middle_of_a_way():
+    # The way turns back on itself, and the wall meets it nearly along its first flight.
     points = [(0, 0), (3, 3), (4, 2), (1, -1)]
     wall = np.array([[-3., -3.6, 5, 7], [6., 6.4, 5, 7]])
     line = sh.LineString(points)
-    assert not rw.Ways([line], [.9]).through(wall)
-    gap, = rw.Ways([line], [.9], stairs=[0]).through(wall)
-    assert gap.contains(line.interpolate(2))
+    for stairs in ((), (0,)):
+        gap, = rw.Ways([line], [.9], stairs=stairs).through(wall)
+        assert gap.contains(line.interpolate(2))
+
+
+def test_a_wall_leaves_a_street_its_width(stage, ways):
+    # The foot of the slope lies 1.5 m from the middle of the first street and 3 m from that of the second.
+    for middle, stands in ((102.5, False), (104, True)):
+        ways(('w1', {'highway': 'residential'}, [(middle, -40), (middle, 240)]))
+        rw.apply(stage, ['0_0'], jobs=1)
+        assert bool(tiles(stage)[0].get('retaining')) == stands
 
 
 def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path):
