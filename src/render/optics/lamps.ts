@@ -361,9 +361,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0)
   }
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500)
-  function draw(ctx:LightTime,w:number,h:number){
+  /** With `misty` the air has its glow from mist.ts, and nothing is left to draw. */
+  function draw(ctx:LightTime,w:number,h:number,misty=false){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
+    shared.spill.value=0
+    if(misty&&display.lamps?.lit.value)return
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
