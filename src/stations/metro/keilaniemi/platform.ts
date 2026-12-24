@@ -1,4 +1,5 @@
 import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
+import {random} from '../../../core/random.js'
 import {islandOpenings} from './vestibule.js'
 import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,finishEach,stationFrame,type Obstacle,type Point,type Station} from '../../parts/platforms/frame.js'
@@ -12,8 +13,7 @@ type Frame=ReturnType<typeof stationFrame>
 
 export function keilaStone(polished=false){
   return batchArtwork(512,512,function*(c){
-    let seed=465
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(465)
     c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)
     for(let i=0;i<8;i++)for(let j=0;j<16;j++){
       const n=Math.floor(polished?212+noise()*26:199+noise()*50)

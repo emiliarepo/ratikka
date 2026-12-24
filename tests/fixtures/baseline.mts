@@ -7,7 +7,7 @@ import {InstancedMesh,Mesh,type BufferGeometry,type Material,type Object3D} from
 import {hydrate,type Tile} from '../../web/town/ground/spatial.js'
 
 // qa.ci_city links web/city to the folder beside release.json.
-const root=process.env.RATIKKA_STAGE??(existsSync('web/city/city.json')?dirname(realpathSync('web/city')):'')
+export const root=process.env.RATIKKA_STAGE??(existsSync('web/city/city.json')?dirname(realpathSync('web/city')):'')
 const inventory=root&&existsSync(join(root,'release.json'))?readFileSync(join(root,'release.json')):undefined
 export const release=inventory&&createHash('sha256').update(inventory).digest('hex')
 const pinned=readFileSync('deploy/city.sha256','utf8').trim()

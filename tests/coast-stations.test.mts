@@ -8,10 +8,10 @@ import {list,numbers,record} from '../web/core/rc.js'
 import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
-import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
+import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
-import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
@@ -49,6 +49,28 @@ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElem
 const islands=coastIslands(mapped),built=coast(islands,new StationBatch(),new Group(),new Batch())
 const wells=islands.flatMap(i=>('wells' in i&&Array.isArray(i.wells)?i.wells:[]).filter(wellData))
 const flat=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]-b[0],a[a.length-1]-b[b.length-1])
+
+test('every list of trains hangs flat on a wall of its room, clear of signs, stairs and lifts',()=>{
+  // The footbridge at Kera and its towers have no walls for one.
+  assert.deepEqual(coastPlan.filter(s=>!s.screens?.length).map(s=>s.name),['Kera'])
+  assert.equal(built.screens.length,coastPlan.flatMap(s=>s.screens??[]).length)
+  for(const {name,rooms=[],screens=[],signs=[],ways=[],shafts=[]} of coastPlan)for(const {room:id,side,at} of screens){
+    const room=rooms.find(r=>r.id===id),label=`${name} ${id} ${side}`
+    assert.ok(room&&typeof room.height==='number'&&!room.open?.[side],label)
+    const {rim}=room,a=rim[side],b=rim[(side+1)%rim.length],length=Math.hypot(b[0]-a[0],b[2]-a[2])
+    const {centre:[x,y,z],out:[u,v],size}=wallScreen(room,side,at)
+    assert.ok(at>size/2+.1&&at<length-size/2-.1,`${label} is ${at} m along ${length}`)
+    assert.ok(Math.abs(u*(b[0]-a[0])+v*(b[2]-a[2]))<1e-9*length,label)
+    // Somebody can stand before it, at the height of its middle.
+    const floor=built.surface(x+u*.6,z+v*.6,y-1.9)
+    assert.ok(floor&&!floor.blocked&&y-floor.y>1.6&&y-floor.y<2.2,label)
+    assert.ok(y+.4<floor.y+room.height,label)
+    for(const {at:[p,q,h],width} of signs)assert.ok(Math.hypot(p-x,q-z)>(width+size)/2||Math.abs(h-y)>width/8+.4,`${label} is behind a sign`)
+    for(const {foot} of ways)assert.ok(Math.hypot(foot[0]-x,foot[1]-z)>1.4,`${label} is in the stairs`)
+    for(const {at:[p,q]} of shafts)assert.ok(Math.hypot(p-x,q-z)>2,`${label} is in the lift`)
+    for(const {at:[p,q]} of room.pillars??[])assert.ok(Math.hypot(p-x,q-z)>1,`${label} is behind a pillar`)
+  }
+})
 
 const station=(name:string)=>coastPlan.find(s=>s.name===name)!
 /** Every place that someone can reach on foot in the rooms of a station, on a grid. */
@@ -122,7 +144,7 @@ test('steps and ramps are as steep as real ones',()=>{
 
 test('a player can walk down every way to the underpass',()=>{
   for(const well of wells){
-    const {surface}=stairwell(well,new Batch(),new Batch(),false),{pose,length}=wellPose(well)
+    const {surface}=stairwell(well,new StationBatch(),new Batch(),false),{pose,length}=wellPose(well)
     let y=well.points[0][1]
     for(let s=.1;s<length;s+=.2){
       const [x,,z]=xyz(pose,0,0,s),hit=surface(x,z,y)
@@ -284,14 +306,15 @@ test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault'
 test('roofs with a wooden ceiling leave room for people, and the paving bands stay on the platform',()=>{
   const roofs=islands.flatMap(i=>('roofs' in i&&Array.isArray(i.roofs)?i.roofs as Canopy[]:[]).flatMap(roof=>roof.wood?[{roof:{...roof,wood:roof.wood}}]:[]))
   assert.equal(roofs.length,coastPlan.flatMap(s=>s.roofs??[]).filter(r=>r.wood).length)
-  const blocks=woodRoofs(roofs,new StationBatch(),new Batch(),new Group())
-  for(const [i,{roof:{axis:[a,b],width,wood}}] of roofs.entries()){
+  const m=new StationBatch()
+  woodRoofs(roofs,m,new Batch(),new Group())
+  for(const {roof:{axis:[a,b],width,wood}} of roofs){
     const {pose,length}=wellPose({points:[a,b]})
     // People walk in front of the posts, and nobody walks through them.
     let posts=0
     for(let s=.5;s<length;s+=.25)for(let r=-width/2;r<=width/2;r+=.2){
       const [x,,z]=xyz(pose,r,0,s)
-      if(blocks[i](x,z)){posts++;assert(wood.lean?Math.abs(r)>width/2-1.4:Math.abs(r)<.9,`${r}`)}
+      if(m.solid.meets(x,z,a[1]+(b[1]-a[1])*s/length)){posts++;assert(wood.lean?Math.abs(r)>width/2-1.4:Math.abs(r)<.9,`${r}`)}
     }
     assert(posts>20)
   }
@@ -396,7 +419,7 @@ test('Mäkkylä: both underpasses lead from street to street, and to the stairs,
 })
 
 test('rooms are high enough for people, and their ramps are gentle',()=>{
-  for(const {name,rooms=[],signs=[]} of coastPlan){
+  for(const {name,rooms=[],signs=[]} of stationPlans){
     for(const {id,height,rim} of rooms){
       if(typeof height==='number')assert(height>=2.4,id)
       const low=Math.min(...rim.map(p=>p[1])),rise=Math.max(...rim.map(p=>p[1]))-low
@@ -412,7 +435,7 @@ test('rooms are high enough for people, and their ramps are gentle',()=>{
 })
 
 test('every closed room has lamps',()=>{
-  for(const {name,rooms=[]} of coastPlan)for(const {id,height,lamps} of rooms)
+  for(const {name,rooms=[]} of stationPlans)for(const {id,height,lamps} of rooms)
     if(typeof height==='number')assert(lamps?.length,`${name} ${id}`)
 })
 
@@ -504,7 +527,7 @@ test('fences and railings leave room for the trains of a city',{skip:!city&&'set
     return points.slice(1).map((b,i)=>[points[i],b] as const)
   })
   const wrong:string[]=[]
-  for(const {name,fences=[],rails=[]} of coastPlan)for(const [a,b] of [...fences,...rails])for(let k=0;k<=1;k+=.05){
+  for(const {name,fences=[],rails=[]} of stationPlans)for(const [a,b] of [...fences,...rails])for(let k=0;k<=1;k+=.05){
     const x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k,y=a[2]===undefined||b[2]===undefined?undefined:a[2]+(b[2]-a[2])*k
     for(const [c,d] of tracks){
       const u=d[0]-c[0],v=d[2]-c[2],t=Math.max(0,Math.min(1,((x-c[0])*u+(z-c[2])*v)/(u*u+v*v||1)))

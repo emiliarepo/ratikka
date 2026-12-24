@@ -1,5 +1,6 @@
 import {stationInterior} from '../../parts/access/street-portal.js'
 import {Group,Mesh,MeshBasicMaterial,MeshPhongMaterial} from 'three'
+import {random} from '../../../core/random.js'
 import {keilaDirectory,mountKeilaDirectory} from './directory.js'
 import {liftReflection,reflectGrille} from './lighting.js'
 import {hallGlass,hallStone} from './gleam.js'
@@ -119,8 +120,7 @@ function blueGlass(){
 function columnFinish(){
   return batchArtwork(96,512,c=>{
     c.fillStyle='#ededeb';c.fillRect(0,0,96,512)
-    let seed=68
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(68)
     for(let i=0;i<3200;i++){
       c.fillStyle=i%2?'#ffffff49':'#443d340f'
       c.fillRect(noise()*96,noise()*512,noise()*3,noise()*7)
