@@ -88,8 +88,7 @@ export function geometry(m:TreeModel,species:number) {
   }
   function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
-  // The low wood of a shrub is always in sight, and black on snow without more light.
-  const [foot,rise]=id===4?[1.05,.7]:[.18,.68],bark=(y:number)=>foot+rise*(1-Math.exp(-32*y))
+  const bark=(y:number)=>.18+.68*(1-Math.exp(-32*y))
   for(const [a,b,w,v,sides] of m.limbs) {
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
