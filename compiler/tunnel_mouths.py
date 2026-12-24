@@ -45,6 +45,7 @@ MODELLED = {
     'w60082977', 'w1446302872', 'w28857616', 'w649127833',    # Pasila, the northern passage and the ways up from it
     'w464784091', 'w776058266',    # Leppävaara, Leppävaarankäytävä
     'w30620090',    # Tikkurila, the southern passage
+    'w25595808',    # Huopalahti, the cycle tunnel at Angervotie
 }
 # Tunnels where the ground outside does not show how a way gets down to the mouth. People walk across the top.
 SHUT = {

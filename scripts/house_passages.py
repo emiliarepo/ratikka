@@ -1,5 +1,7 @@
 """Open the mapped passages through the houses of a finished stage. See compiler/house_passages.py.
 
+A short path that the map calls a tunnel opens them too, where compiler/house_tunnels.py finds it at street level.
+
 It runs on the ground that every other pass has left behind, before the houses get their feet. A passage that is
 open already stays as it is.
 
@@ -27,6 +29,7 @@ from compiler.crossings import grade  # noqa: E402
 from compiler.facades import RENDER_EXCLUDED, redivide  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.house_passages import PARTY, POST, SHORT, cut  # noqa: E402
+from compiler.house_tunnels import joined, level, within  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.perustus import FITTED, SPECIAL  # noqa: E402
 from compiler.walls import outlines  # noqa: E402
@@ -58,6 +61,18 @@ def passages(source):
             line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
             out.append((line, width(tags, kind)/2, kind in ROAD_WIDTH))
     return out
+
+
+def tunnels(source):
+    """Short path tunnels that go on in the open at both ends, in the form of `passages`."""
+    ways = []
+    with Path(source).open() as rows:
+        for row in rows:
+            if row[2] == 'w' and '"highway"' in row:
+                _, tags, points = json.loads(row)
+                if len(points) > 1 and 'highway' in tags:
+                    ways.append((tags, sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))))
+    return [(line, width(tags, tags['highway'])/2, False) for tags, line in joined(ways)]
 
 
 def ends_of_bridges(source):
@@ -193,10 +208,19 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
     paths = stage/'city/paths.rc'
     decks = [(sh.Polygon(d['outline']), np.asarray(d['axis'], float)) for d in (read(paths)['crossings'] if paths.exists() else ())
              if len(d.get('outline') or ()) > 2 and d.get('axis')]
+    def houses(line):
+        """The outlines in the tiles of a path."""
+        x0, z0, x1, z1 = line.bounds
+        for i in range(int(x0//T), int(x1//T)+1):
+            for k in range(int(z0//T), int(z1//T)+1):
+                if path(i, k).exists():
+                    yield from (sh.make_valid(sh.Polygon(rings[0], rings[1:])) for _, rings, *_ in read(path(i, k)).get('walls', ()))
+    allowed = {tuple(map(int, n.split('_'))) for n in names}-set(keep)
+    ways += [way for way in tunnels(source) if tuple(int(v//T) for v in way[0].coords[0]) in allowed and
+             level(way[0], lambda p: ground(p)/100) and within(way[0], list(houses(way[0])))]
     ends = ends_of_bridges(source)
     ways = [way for way in ways if not aloft(way[0], ends, decks, ground)]
     tree = sh.STRtree([line for line, *_ in ways])
-    allowed = {tuple(map(int, n.split('_'))) for n in names}-set(keep)
     opened, before = {}, {}
     for i, k in sorted(allowed):
         if not len(tree.query(sh.box(i*T, k*T, i*T+T, k*T+T), predicate='dwithin', distance=FAR)) or not path(i, k).exists():
