@@ -119,3 +119,34 @@ def test_a_bridge_with_its_own_model_counts_as_drawn():
     shape, = scan.deck_shapes(paths)
     assert shape.area == pytest.approx(121*13, rel=.02)
     assert shape.contains(sh.Point(*pasilansilta.world([0., 6.])))
+
+
+def block(shape, low, high):
+    from compiler.canopies import solid
+    return solid(sh.orient_polygons(shape), low, high)
+
+
+def flat(x, z):
+    return np.full(len(x), 10.)
+
+
+ROOF = sh.box(0, 0, 10, 10)
+
+
+def test_a_roof_on_posts_or_on_a_house_does_not_float():
+    slab = block(ROOF, 13, 13.4)
+    post = block(sh.box(.1, .1, .3, .3), 9.85, 13)
+    house = (sh.box(10, 0, 20, 10), 9.8, 20., 10.)
+    assert not scan.carried(ROOF, slab, flat, [])
+    assert scan.carried(ROOF, np.concatenate([slab, post]), flat, [])
+    assert scan.carried(ROOF, slab, flat, [house])
+    # A house that ends below the roof, one that floats itself and one that touches a corner carry nothing.
+    assert not scan.carried(ROOF, slab, flat, [(house[0], 9.8, 12., 10.)])
+    assert not scan.carried(ROOF, slab, flat, [(house[0], 13., 20., 10.)])
+    assert not scan.carried(ROOF, slab, flat, [(sh.box(10, 9, 20, 20), 9.8, 20., 10.)])
+
+
+def test_a_house_floats_beside_another_but_not_inside_a_landmark():
+    body = block(ROOF, 11, 20)
+    assert not scan.carried(ROOF, body, flat, [(sh.box(10, 0, 20, 10), 9.8, 20., 10.)])
+    assert scan.carried(ROOF, body, flat, [(sh.box(-5, -5, 15, 15), 9.8, 20., 10.)])
