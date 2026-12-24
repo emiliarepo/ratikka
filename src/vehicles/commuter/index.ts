@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { batch } from './batch.js';
 import { cab, pearl, rubber, slate, steel } from './cab.js';
-import { finish, GLASS, STRIP } from './finish.js';
+import { finish, GLASS, SALOON, STRIP } from './finish.js';
 import { bogie } from './gear.js';
 import { panel } from './panel.js';
 import { sm5Type } from './sm5.js';
@@ -49,7 +49,7 @@ function build(type: TrainType, high: boolean) {
         inner(-1.497, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
         buf.box(1.547 * s, 1.81, z, 0.074, 2.4, 0.663, leaf.ink);
         face(1.587, z, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
-        face(1.59, z, 1.41, leaf.glass, 1.305, 0x263a42, GLASS, undefined, 0.075);
+        face(1.59, z, 1.41, leaf.glass, 1.305, white, SALOON, leaf.pane, 0.075);
         face(1.593, z - dir * 0.324, 0.61, 0.022, 2.4, rubber);
         face(1.595, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
         if (high) {
