@@ -8,11 +8,11 @@ come from the station's own mesh, so a frame that moves is found again. With --s
 at the glass shelters of tram stops, by route and number of the stop, by day and by night.
 """
 import argparse
-from base64 import b64decode
 import json
 from pathlib import Path
 
 from qa.immersion import open_game
+from qa.pictures import save
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 VISIT = """async ([id,each])=>{
@@ -47,6 +47,8 @@ VISIT = """async ([id,each])=>{
   const take=async(x,y,z,tx,tz)=>{
     const pose={x,y,z,bearing:Math.atan2(tx-x,z-tz),pitch:0}
     for(let i=0;i<14;i++){Object.assign(j.person,pose);w.render(s.display,0,false);await sleep(15)}
+    // The browser clears the canvas while the page sleeps.
+    w.render(s.display,0,false)
     return s.display.domElement.toDataURL('image/jpeg',.9)
   }
   const shots=[]
@@ -118,7 +120,7 @@ def main():
                 print('FAIL', station, str(error)[:400], flush=True)
                 continue
             for name, data in result.pop('shots'):
-                (args.out/f"{result['name']}-{name}.jpg").write_bytes(b64decode(data.split(',')[1]))
+                save(args.out/f"{result['name']}-{name}.jpg", data)
             print(json.dumps(result, ensure_ascii=False), flush=True)
     assert not errors, errors[:5]
 
