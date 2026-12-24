@@ -43,7 +43,7 @@ nice -n 15 env PYTHONPATH=.:qa .venv/bin/python -m qa.regional_selector "$STAGE"
 It must end with `failed []` and list all stations, gates, western rooms and `12-0`, `12-1`. It checks that routes and doors work. It does not check how anything looks.
 
 4. Run the focused tests of every changed area at the same time. Compiler changes also need their pytest files, since this city does not contain them yet.
-5. Look at the before and after pictures, and take your own if the views miss the risky part.
+5. Look at the before and after pictures, and take your own if the views miss the risky part. Do not ask for frame times, except where [performance](../../../docs/performance.md#when-to-time) does.
 6. Merge with `gh pr merge N --merge`, or add `--auto` while checks are pending. `--auto` fails with "clean status" once checks are green, so drop it then. For a stack, merge the base, run `gh pr edit N --base main`, then merge the next.
 7. Confirm that each pull request reports `MERGED` and that `git diff HEAD origin/main` is empty. If it is not, `main` differs from what you tested. Check that the solved issues closed, and open one for each defect that remains.
 
