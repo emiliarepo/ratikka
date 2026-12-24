@@ -1356,7 +1356,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       const to=standing(actor)
       for(const {t,from,reach} of shields)for(const {actor:b} of requests){
         if(b===actor)continue
-        if(t.reach()>reach&&t.takes(b)<t.reach())return new Set([b])
+        // Whoever drives ahead of the tram already keeps it behind them.
+        if(t.reach()>reach&&t.takes(b)<Math.min(t.reach(),standsAt(t.line,tracks,b.p)))return new Set([b])
         const d=t.meets(b),those=d<from||d===Infinity?undefined:cornered(b)
         if(!those)continue
         move(actor,old)

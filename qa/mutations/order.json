@@ -80,6 +80,14 @@
     "fails": "trams and cars get away"
   },
   {
+    "name": "a tram cuts off whoever drives on ahead of it",
+    "file": "life/traffic/index.js",
+    "from": "Math.min(t.reach(), standsAt(t.line, tracks, b.p))",
+    "to": "t.reach()",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a car turns out of the way"
+  },
+  {
     "name": "the road up to somebody's stop is not theirs",
     "file": "life/traffic/index.js",
     "from": "if (theirs.d > 0 && course.at + i >= (at ?? 0))",
