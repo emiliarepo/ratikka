@@ -340,7 +340,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.wet.value=ctx.weather==='rain'?1-(ctx.below??0):0
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
-    headGlare.value=shared.film.value>0?10:1
+    headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
     last=undefined
     const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(u,y,w):0
@@ -362,7 +362,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0)
   }
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
-  /** The air also glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
+  /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
