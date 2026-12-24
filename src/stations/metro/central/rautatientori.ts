@@ -88,8 +88,8 @@ function* cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:
       const u=x-s*1.52,v=x+s*1.52
       if(i%6<3){
         const a=edge(v,.46,-4.4),b=edge(u,.46,-4.4)
-        if(i%7===1)surface.guideBoard(a,b,1.62,.38)
-        else surface.advert(a,b,1.62,[.34,.36,.44,.42])
+        if(i%7===1)surface.guideBoard(a,b,1.62)
+        else surface.advert(a,b,1.62)
       }
       else rock.quad(edge(u,.46,-4.4),edge(v,.46,-4.4),edge(v,2.08,-4.4),edge(u,2.08,-4.4),0x9a8b7b,[.48,.5,.75,.73])
       if(i%3===1)for(const d of [.25,-4.3]){

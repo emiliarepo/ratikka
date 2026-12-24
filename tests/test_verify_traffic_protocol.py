@@ -156,7 +156,9 @@ def test_compiled_shared_turn_reservation_and_release():
     cases = [Turn(first=i) for i in range(12)]
     cases += [Turn(limit=2), Turn(opposed=False), Turn(stopped=False),
               Turn(shared=False), Turn(rail_overlap=False), Turn(crossing=True), Turn(exit=4)]
+    # These drivers have no road network, so leave out the order. It has its own tests.
     probe = """
+keepOrder = () => []
 const results = inputs.map(c => {
   function request(id, crossing, pose) {
     const path = Array.from({length:lookahead+1}, (_, i) => ({...pose(i), y:0, h:2.4, w:.97}))
@@ -226,3 +228,42 @@ console.log(JSON.stringify(results))
             yielding = held[0] if len(held) == 1 else (1 if speed > 3 else 2)
             expected[yielding - 1] = 1
         assert actual == expected, case
+
+
+def test_compiled_letting_out_leaves_no_circle_of_waits():
+    # A car waits at (1.7, 10) to turn left onto the far lane. Somebody turns off
+    # across its way, at any point of the turn. Whoever stops for the waiting car
+    # on the near lane has to stay clear of both, or all three wait for each other.
+    probe = """
+const box = (x, z, tx, tz) => ({x, y:0, z, tx, tz, h:2.4, w:.97})
+function curve(from, ctrl, to, before, after) {
+  const path = Array.from({length:before}, (_, i) => box(from[0]+(from[0]-ctrl[0])/9*(before-i), from[1]+(from[1]-ctrl[1])/9*(before-i), 0, 0))
+  for (let i = 0; i <= 14; i++) { const t = i/14, u = 1-t
+    path.push(box(u*u*from[0]+2*u*t*ctrl[0]+t*t*to[0], u*u*from[1]+2*u*t*ctrl[1]+t*t*to[1], 0, 0)) }
+  for (let i = 1; i <= after; i++) path.push(box(to[0]+(to[0]-ctrl[0])/9*i, to[1]+(to[1]-ctrl[1])/9*i, 0, 0))
+  path.forEach((p, i) => { const q = path[i+1] ?? path[i], o = path[i+1] ? p : path[i-1], d = Math.hypot(q.x-o.x, q.z-o.z)
+    p.tx = (q.x-o.x)/d; p.tz = (q.z-o.z)/d })
+  return path
+}
+const sweep = curve([1.7,10], [1.7,-3.4], [-9,-3.4], 0, 4), turning = curve([9,-3.4], [-1.7,-3.4], [-1.7,8], 0, 20)
+const driver = (id, path, speed) => ({actor:{id, p:path[0], speed}, path, exit:0, limit:Infinity})
+const results = inputs.map(([x, speed, along]) => {
+  const host = driver(1, Array.from({length:lookahead+1}, (_, i) => box(x+i, 3.4, 1, 0)), speed)
+  const other = along < 0 ? undefined : driver(2, turning.slice(along), 0)
+  const guest = {sweep, hosts:new Set(), ticks:1}
+  letOut(other ? [host, other] : [host], guest)
+  const rest = host.path[Math.max(0, Math.min(host.limit, lookahead+1)-2)]
+  const hits = path => path.some(p => overlaps(p, rest, .3))
+  const crossing = other && sweep.some(p => overlaps(p, other.path[0], .35))
+  return [Number.isFinite(host.limit), hits(sweep), !!crossing && hits(other.path.slice(0, 16)), !!other && Number.isFinite(other.limit) && crossing]
+})
+console.log(JSON.stringify(results))
+"""
+    cases = [(x / 2, speed, along) for x in range(-60, 1) for speed in (0, 3, 8, 11) for along in range(-1, 20)]
+    held = 0
+    for case, (stops, on_sweep, on_turn, turner_held) in zip(cases, run_controller(cases, probe), strict=True):
+        assert not turner_held, case
+        if stops:
+            held += 1
+            assert not on_sweep and not on_turn, case
+    assert held > 1000
