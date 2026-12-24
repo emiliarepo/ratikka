@@ -404,10 +404,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const floors=new Batch(),islands:ReturnType<typeof platform>[]=[]
   for(const island of joinIslands(data.islands)){
     yield
-    const own=!!data.kivisto||data.airport?.terminal===false||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
+    const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
     // Asphalt and drawn bricks stay as they are.
-    islands.push(platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)||data.airport?station:floors,own))
+    islands.push(platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
   }
   const slabbed=plainFloor(floors,root,data.islands)
   function level(x:number,z:number,y:number){
@@ -551,7 +551,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lamps.push(...batch.lamps)
     seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,[...west.screens,...bole?.screens??[]]):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,[...west.screens,...bole?.screens??[]],data.airport?.terminal?9:undefined):null
   const paper:MeshBasicMaterial[]=[]
   const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters,paper))
   if(posters)root.add(posters)
@@ -564,7 +564,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     root.add(details)
   }
   // Metres from the platforms up to the ground above an underground hall.
-  const depth=data.airport?20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
+  const depth=data.airport?data.airport.terminal?38:20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
   const fade=data.kivisto?1.2:3
   const indoor=depth?roomLight(paint(),ceiling,undefined,fade):undefined,own=new Set<Material>()
   if(indoor)root.traverse(o=>{

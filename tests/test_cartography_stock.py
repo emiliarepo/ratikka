@@ -48,6 +48,7 @@ def test_hsy_atlas_green_exports_woodland_and_skips_paving(tmp_path):
     assert len(rings) == 1
     assert rings[0][0] == 'hsy:maanpeite_puusto_yli20m_2024/w1'
     assert len(rings[0][1]) >= 4
+    assert hsy_atlas_green(root=tmp_path, workers=2) == rings
 
 
 def test_atlas_retains_old_context_and_covers_regional_rail():

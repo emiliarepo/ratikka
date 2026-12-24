@@ -9,7 +9,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Shore banks | `relief.banks` | Soft shores fall to the water over 6 m. Paved quays stay. |
 | Inland water | `relief.inland_level` | Ponds and rivers above 1.2 m N2000 keep their surveyed level and get ground id 255. Lower readings stay on the sea plane, because pontoons in harbours read the same. |
 | Culverts | `relief.culverts` | A road across a narrow stream without a mapped bridge stays on dry ground. |
-| Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. Beside a building soil may only rise. |
+| Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. The point beside paving may only come nearer to its height, so no edge tilts. Beside a building soil may only rise. |
 | Covered track | `relief.lids` | Street level returns over rail mapped as covered at layer 0 or −1. Deeper bores never touch the surface. Buildings that stood in the pit move up with it. |
 | Station doors | `relief.thresholds` | A bank at least 0.9 m above the sill within 8 m is cut down. Ground inside the hall stays below the street, except within 6 m of the door, where it may reach the sill. |
 | Decks | `crossings.carried` | A road tagged only by layer, across a mapped bridge outline over water, gets its deck. |
@@ -30,7 +30,8 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
 
 Ground within 200 m of a tram line keeps its fitted heights, with a 20 m
-fade. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
+fade. Line 15 is the exception: no place beside it was fitted by hand, so its
+banks and cuts follow the rules. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
 
 ## Overrides
 
