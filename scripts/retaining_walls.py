@@ -103,19 +103,24 @@ def encode(dx, dz):
 
 
 class Ways:
-    """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map."""
+    """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map.
+
+    Its fields are plain numbers, lists, arrays and trees, so that a digest can tell whether any of it changed."""
+    # The arrays that have one value for each shape of a tree.
+    EACH = {'tree': ('half', 'stairs'), 'open': ('wide', 'modelled')}
+
     def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=(), tunnels=None, mouths=()):
-        self.stairs = frozenset(stairs)  # Which of the lines are stairs
-        self.tunnels = tunnels or {}     # Line and half width by name
+        self.stairs = np.zeros(len(half), bool)  # Whether each of the lines is a stair
+        self.stairs[list(stairs)] = True
+        self.tunnels = [(name, *row) for name, row in (tunnels or {}).items()]  # Name, line and half width
         self.mouths = mouths
-        self.open = sh.STRtree([*lines, *(line for line, _ in self.tunnels.values())])
-        self.wide = [*half, *(wide for _, wide in self.tunnels.values())]
+        self.open = sh.STRtree([*lines, *(line for _, line, _ in self.tunnels)])
+        self.wide = np.array([*half, *(wide for *_, wide in self.tunnels)], float)
         # Stations and other models draw these tunnels, whatever the ground shows.
-        self.modelled = {len(half)+n for n, name in enumerate(self.tunnels) if name in MODELLED}
+        self.modelled = np.array([*[False]*len(half), *(name in MODELLED for name, *_ in self.tunnels)], bool)
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
-        self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
-                      (RAIL, 2., sh.STRtree(list(rails)))]
+        self.paths, self.fences, self.rails = (sh.STRtree(list(rows)) for rows in (paths, fences, rails))
 
     def near(self, area):
         """The ground of the ways in an area."""
@@ -190,7 +195,7 @@ class Ways:
                      and (tunnel or not 0 < (was-now)[run].min() < (was-now)[run].max() < DEEP) for at in s[run][passed[run]]]
             for at in self.cuts(n, lines):
                 near = np.abs(s-at) < 2
-                if near.any() and (n in self.modelled or passed[near].all() and best[near].max() > EVEN):
+                if near.any() and (self.modelled[n] or passed[near].all() and best[near].max() > EVEN):
                     spots.append(at)
             out += [self.around(n, at) for at in spots]
         return out
@@ -242,7 +247,7 @@ class Ways:
             s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], ground)
             for at in self.cuts(n, line):
                 near = np.abs(s-at) < 2
-                if near.any() and (n in self.modelled or rows[0][2][near].max() < EVEN):
+                if near.any() and (self.modelled[n] or rows[0][2][near].max() < EVEN):
                     out.append(self.around(n, at))
         return out
 
@@ -284,7 +289,7 @@ class Ways:
         ahead = np.gradient(wall[:, :2], axis=0)
         up = np.column_stack((ahead[:, 1], -ahead[:, 0]))/np.maximum(np.hypot(*ahead.T), 1e-6)[:, None]
         out = np.zeros(len(wall), 'u1')
-        for bit, reach, tree in self.along:
+        for bit, reach, tree in ((PATH, 3., self.paths), (FENCE, 2., self.fences), (RAIL, 2., self.rails)):
             # A path runs behind the edge, a railing on it.
             at = wall[:, :2]+up*2 if bit == PATH else wall[:, :2]
             out[np.unique(tree.query(sh.points(at), predicate='dwithin', distance=reach)[0])] |= bit
@@ -318,11 +323,11 @@ class Ways:
 
     def entered(self, decks):
         """The same ways, with the entrances of the tunnels that have a roof among the decks."""
-        mouths = []
+        mouths, tunnels = [], {name: row for name, *row in self.tunnels}
         for deck in decks:
             name, _, end = str(deck.get('way')).partition('-mouth-')
-            if end in ('0', '1') and name in self.tunnels:
-                line, half = self.tunnels[name]
+            if end in ('0', '1') and name in tunnels:
+                line, half = tunnels[name]
                 line = line if end == '0' else line.reverse()
                 # A wall closes the far end of the room that is dug here.
                 mouths.append((substring(line, 0, min(MOUTH, line.length/2)), half))
@@ -353,7 +358,7 @@ class Ways:
                 if np.interp(line.project(p), along, wall[:, 3]-wall[:, 2]) > high:
                     continue
                 # A wall can run along a street and touch it, but never up the middle of a stair.
-                if n in self.stairs or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
+                if self.stairs[n] or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
             if len(out) > before or way.length < 2*MIDDLE+.1:
