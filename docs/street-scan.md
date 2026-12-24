@@ -27,12 +27,14 @@ One Node process unpacks each tile with the code of the game: ground with its sh
 | `thing across` | The same for a tree, lamp, bench, bin, rack or parked car |
 | `nothing below` | The ground seen from below, or no ground where the tile has some |
 | `wall not drawn` | No pixels: a cut in the house data names a triangle that it does not lie in, so the game leaves out that wall or roof |
+| `step in the way` | No pixels: the ground or deck jumps by more than 1 m from one metre of the way to the next |
+| `earth on a track` | No pixels: ground more than 0.8 m above the rails within the width of a vehicle, where the map source has the track in the open |
 
 The list is sorted by pixels, so what fills most of the view comes first. `size` is the gap, the height of the spike or how high the obstacle reaches, in metres. For `wall not drawn` it is the area of the triangles in square metres.
 
 `--against` takes the report of an older city, made with the same version of the tool. It prints how many findings of each kind came and went, and lists only the new ones. A finding is new when the older city has none of its kind within 12 m, so one that moved a little is known. With `--json` the new ones also go to a `.new.json` file, which the sheet can draw.
 
-It also lists `way raised` and `way lowered`: places where somebody now stands more than 1 m higher or lower than in the older city, once for every 20 m. The heights lie beside the report in an `.npz` file, so keep both. A better map moves ways too, so look at each place. The street over the mouth of a tunnel counts at the height of its deck.
+The older city is not the truth, so a change is no fault by itself. `way raised` and `way lowered` list places where somebody now stands more than 1 m higher or lower than there, once for every 20 m. Each row has the largest step in the way before and now, and whether the map source has a bridge above the place or a tunnel below it. A hill that returns over a mapped tunnel is right. The heights lie beside the report in an `.npz` file, so keep both. The street over the mouth of a tunnel counts at the height of its deck.
 
 These are not reported:
 
@@ -83,7 +85,8 @@ Each kind of fault should have something that finds it. A dash means that nobody
 | Way blocked by ground, a wall or a house | as a lead | yes | `qa/wall_openings.py` |
 | Trees, lamps and cars in the way | yes | yes | |
 | Room for trams and trains | - | yes | `qa/rail-clearance.mjs` |
-| Way that jumped up or down since the last map | yes, with `--against` | - | |
+| Step that nobody can take | yes | yes | |
+| Earth over a track in the open | yes | - | |
 | Bridge without a deck, step at its end | - | yes | |
 | Water above its shore | - | yes | |
 | Holes that only the ground shader cuts | - | - | pictures |

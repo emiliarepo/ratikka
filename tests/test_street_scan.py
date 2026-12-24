@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip('scipy')
-from qa.street_scan.__main__ import Doors, compared, gathered, lines, moved, robbed
+from qa.street_scan.__main__ import Doors, Source, compared, gathered, lines, moved, robbed
 
 
 def way(points, below=None):
@@ -48,7 +48,7 @@ def test_only_a_new_place_is_new():
 
 
 def test_a_way_that_moved_up_or_down_is_listed_once():
-    places = lambda *heights: np.array([(10*n, 5, y, 0) for n, y in enumerate(heights)], 'f4')
+    places = lambda *heights: np.array([(10*n, 5, y, 0, .2) for n, y in enumerate(heights)], 'f4')
     old = ['w1'], places(2, 2, 2, 2, 2, 2, np.nan)
     assert moved((['w1'], places(2, 2.9, 2, 2, 1.1, 2, 9)), old) == []
     found = moved((['w1'], places(2, 5, 4, 2, 2, .5, 9)), old)
@@ -58,10 +58,26 @@ def test_a_way_that_moved_up_or_down_is_listed_once():
     assert moved((['w2'], places(5, 5)), old) == []
     empty = dict(cells=[[0, 0]], findings=[])
     table, fresh = compared(empty, empty, found)
-    assert '| way raised over 1 m | | | | 1 |' in table and fresh == found
+    assert '1 places with a way raised over 1 m' in table and fresh == found
+
+
+def test_the_map_source_decides_what_is_a_fault():
+    track = lambda i, z, **tags: (i, dict(railway='light_rail', **tags), np.array([(0, z), (100, z)], float))
+    source = Source([track('w1', 0, tunnel='yes', layer='-1'), track('w2', 50), track('w3', 90, bridge='yes')])
+    earth = lambda z: dict(t='track', track='15-0', size=9, at=[40, 5, z], eye=[40, 6, z+8])
+    # A hill belongs over a tunnel. Where the source has no track, nobody can tell.
+    assert [f['z'] for f in source.buried([earth(1), earth(51), earth(200)])] == [51]
+    assert source.note('w9', 40, 2) == 'over a mapped tunnel'
+    assert source.note('w9', 40, 88) == 'below a mapped bridge'
+    assert source.note('w2', 40, 50).startswith('neither')
 
 
 def test_a_house_without_its_walls_comes_with_the_area():
     house = lambda name, area: dict(t='house', house=name, triangles=2, area=area, at=[1, 2, 3], eye=[13, 1.6, 3])
     assert [(f['what'], f['size']) for f in robbed([house('b1', 3), house('b2', 90.5)])] == [('b2', 90.5), ('b1', 3)]
     assert gathered([house('b1', 3)]) == []
+
+
+def test_the_highest_step_of_a_place_comes_first():
+    step = lambda x, size: dict(t='hit', fault='step in the way', pixels=0, distance=5, size=size, at=[x, 2, 0], eye=[0, 1.6, 0], way='w1')
+    assert [(f['x'], f['size'], f['views']) for f in gathered([step(0, 1.2), step(3, 4), step(50, 2)])] == [(3, 4, 2), (50, 2, 1)]

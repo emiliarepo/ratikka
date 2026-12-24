@@ -55,3 +55,13 @@ export function strays(tri:ArrayLike<number>,drawn:ArrayLike<number>,source:Arra
   }
   return [...out.values()]
 }
+/** The level that a way follows where decks lie over the ground. `beside` is its height at the nearest place where only one is possible. */
+export function follow(bare:number,decks:readonly number[],bridge:boolean,beside:number|undefined):number|undefined{
+  const levels=bridge&&decks.length?decks:[bare,...decks]
+  // Without a neighbour a bridge has the lowest deck, for another bridge may cross above it, and any other way the ground.
+  const y=beside===undefined?bridge&&decks.length?Math.min(...decks):bare:levels.reduce((a,b)=>Math.abs(b-beside)<Math.abs(a-beside)?b:a)
+  if(y!==bare)return y
+  const above=decks.filter(d=>d>bare),low=Math.min(...above)-bare
+  // A thin slab on the ground is walked on. Nobody fits below one that is a little higher.
+  return low<1?bare+low:low<2.2?undefined:bare
+}

@@ -20,14 +20,14 @@ import shapely as sh
 
 from qa.ground_scan import OSM, PAVED
 from qa.world.report import unmatched
-from qa.world.ways import T, load
+from qa.world.ways import T, load, mapped
 
 HERE = Path(__file__).resolve().parent
 DAWN = HERE.parents[1]/'.local/dawn/node_modules/webgpu/index.js'
 
 # Fewer pixels than this are an edge or a sliver that nobody notices.
 FEW = {'inside of a house': 24, 'gap under a house': 8, 'spike of ground': 12, 'nothing below': 20,
-       'ground across': 12, 'house across': 12, 'wall across': 10, 'thing across': 4}
+       'ground across': 12, 'house across': 12, 'wall across': 10, 'thing across': 4, 'step in the way': 0}
 
 
 def lines(rows, cells):
@@ -52,13 +52,13 @@ def lines(rows, cells):
 
 
 def look(city, job, library, pause):
-    """Rows of the scan, its cost, and x, z, height and number of the way for every place."""
+    """Rows of the scan, its cost, and x, z, height, number of the way and step for every place."""
     with tempfile.TemporaryDirectory() as folder:
         file, stands = Path(folder)/'job.json', Path(folder)/'stands.bin'
-        file.write_text(json.dumps(dict(job, stands=str(stands))))
+        file.write_text(json.dumps(dict(job, stands=None if 'eyes' in job else str(stands))))
         run = subprocess.run(['nice', '-n', '15', 'node', '--max-old-space-size=700', '--single-threaded-gc', str(HERE/'scan.mjs'), str(city), str(file), str(library), *map(str, pause)],
                              stdout=subprocess.PIPE, text=True, check=True)
-        places = np.fromfile(stands, '<f4').reshape(-1, 4)
+        places = np.fromfile(stands, '<f4').reshape(-1, 5) if stands.exists() else None
     rows = [json.loads(line) for line in run.stdout.splitlines()]
     assert rows and rows[-1]['t'] == 'done', 'scan.mjs stopped early'
     return rows[:-1], rows[-1], places
@@ -95,26 +95,57 @@ def robbed(rows):
     return sorted(out, key=lambda f: -f['size'])
 
 
-def moved(new, old, least=1., reach=20.):
-    """Ways that lie higher or lower than in the older city, once for every 20 m. Each city is (ways, places) as `look` gives them."""
+class Source:
+    """What the map source says about a place. It decides what is a fault. The older city does not."""
+    def __init__(self, rows):
+        rows = [(i, t, p) for i, t, p in rows if t.get('railway') not in ('platform', 'abandoned', 'razed', 'disused', 'proposed') and ('highway' in t or 'railway' in t)]
+        self.rows, self.tree = rows, sh.STRtree([sh.LineString(p) for *_, p in rows])
+
+    def near(self, x, z, reach):
+        return [self.rows[n][:2] for n in self.tree.query(sh.Point(x, z), 'dwithin', reach)]
+
+    @staticmethod
+    def below(tags):
+        return tags.get('tunnel', 'no') != 'no' or tags.get('covered', 'no') != 'no' or tags.get('layer', '0').startswith('-')
+
+    def buried(self, rows, reach=4.):
+        """Earth on a track that the source has in the open. A track without a mapped one beside it is left out."""
+        out = []
+        for r in sorted((r for r in rows if r['t'] == 'track'), key=lambda r: -r['size']):
+            x, y, z = r['at']
+            tracks = [t for _, t in self.near(x, z, reach) if 'railway' in t]
+            if tracks and not any(map(self.below, tracks)) and all(np.hypot(f['x']-x, f['z']-z) > 20 for f in out):
+                out.append(dict(kind='earth on a track', x=x, y=y, z=z, size=r['size'], pixels=0, distance=8., eye=r['eye'], what=r['track'], views=1))
+        return out
+
+    def note(self, way, x, z, reach=8.):
+        others = [t for i, t in self.near(x, z, reach) if i != way]
+        out = ['below a mapped bridge'] if any(t.get('bridge', 'no') != 'no' for t in others) else []
+        return ', '.join(out+['over a mapped tunnel'] if any(map(self.below, others)) else out) or 'neither below a mapped bridge nor over a tunnel'
+
+
+def moved(new, old, source=None, least=1., reach=20.):
+    """Ways that lie higher or lower than in the older city, once for every 20 m. Each city is (ways, places) as `look` gives them.
+    That is a change and no fault. The step says whether the way got better, and the source why it may have moved."""
     def keyed(city):
         ways, places = city
-        return {(ways[int(w)], round(float(x), 1), round(float(z), 1)): float(y) for x, z, y, w in places if y == y}
+        return {(ways[int(w)], round(float(x), 1), round(float(z), 1)): (float(y), float(step)) for x, z, y, w, step in places if y == y}
     now, then = keyed(new), keyed(old)
-    changes = [(k, y-then[k]) for k, y in now.items() if k in then and abs(y-then[k]) > least]
+    changes = [(k, y-then[k][0]) for k, (y, _) in now.items() if k in then and abs(y-then[k][0]) > least]
     along, out, taken = defaultdict(list), [], defaultdict(list)
-    for (way, x, z), y in now.items():
+    for (way, x, z), (y, _) in now.items():
         along[way].append((x, y, z))
     for (way, x, z), change in sorted(changes, key=lambda r: -abs(r[1])):
         kind = 'way raised' if change > 0 else 'way lowered'
         if any(np.hypot(x-a, z-b) < reach for a, b in taken[kind]):
             continue
         taken[kind].append((x, z))
-        y = now[way, x, z]
+        (y, step), (_, before) = now[way, x, z], then[way, x, z]
         # Look at it from about 10 m along the way.
         a, h, b = min(along[way], key=lambda p: abs(np.hypot(p[0]-x, p[2]-z)-10))
         eye = [a, round(h+1.6, 2), b] if (a, b) != (x, z) else [x+8, round(y+1.6, 2), z]
-        out.append(dict(kind=kind, x=x, y=round(y, 2), z=z, size=round(change, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1), eye=eye, what=way, views=1))
+        out.append(dict(kind=kind, x=x, y=round(y, 2), z=z, size=round(change, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1), eye=eye, what=way, views=1,
+                        note=f"step {before:.1f} before, {step:.1f} now, {source.note(way, x, z) if source else ''}"))
     return out
 
 
@@ -127,8 +158,9 @@ def compared(new, old, changes=()):
     lines = ['| Finding | Before | After | Gone | New |', '| --- | ---: | ---: | ---: | ---: |']
     for kind in sorted(count[0]+count[1], key=lambda k: -(count[0]+count[1])[k]):
         lines.append(' | '.join([f'| {kind}', *(str(c[kind]) for c in count)])+' |')
-    lines += [f'| {kind} over 1 m | | | | {n} |' for kind, n in sorted(Counter(f['kind'] for f in changes).items())]
-    return '\n'.join(lines), [*changes, *fresh]
+    if changes:
+        lines += ['', 'Changed, which is no fault by itself: '+', '.join(f'{n} places with a {kind} over 1 m' for kind, n in sorted(Counter(f['kind'] for f in changes).items()))+'.']
+    return '\n'.join(lines), [*fresh, *changes]
 
 
 def gathered(rows, doors=None, reach=6.):
@@ -144,7 +176,7 @@ def gathered(rows, doors=None, reach=6.):
         kinds[r['fault']].append(r)
     out = []
     for fault, found in kinds.items():
-        found.sort(key=lambda r: -r['pixels'])
+        found.sort(key=lambda r: (-r['pixels'], -r['size']))
         grid = {}
         for r in found:
             x, _, z = r['at']
@@ -156,7 +188,7 @@ def gathered(rows, doors=None, reach=6.):
             f = dict(kind=fault, x=x, y=r['at'][1], z=z, size=r['size'], pixels=r['pixels'], distance=r['distance'], eye=r['eye'], what=r['way'], views=1)
             grid.setdefault((i, k), []).append(f)
             out.append(f)
-    return sorted(out, key=lambda f: -f['pixels'])
+    return sorted(out, key=lambda f: (-f['pixels'], -f['size']))
 
 
 def main():
@@ -183,7 +215,8 @@ def main():
     rows, cost, places = look(args.city.resolve(), dict(ways=walks, step=args.step), args.library.resolve(), args.pause)
     if args.raw:
         args.raw.write_text(json.dumps(rows))
-    found = robbed(rows)+gathered(rows, Doors(ways))
+    source = Source(mapped(args.map))
+    found = robbed(rows)+source.buried(rows)+gathered(rows, Doors(ways))
     stood = [w[0] for w in walks], places
     report = dict(cost=cost, cells=sorted(cells), findings=found)
     if args.json:
@@ -194,7 +227,7 @@ def main():
         heights = args.against.with_suffix('.npz')
         if not heights.exists():
             print(f'{heights} is missing, so ways that moved up or down are not listed')
-        changes = moved(stood, tuple(np.load(heights)[k] for k in ('ways', 'places'))) if heights.exists() else []
+        changes = moved(stood, tuple(np.load(heights)[k] for k in ('ways', 'places')), source) if heights.exists() else []
         table, found = compared(report, json.loads(args.against.read_bytes()), changes)
         if args.json:
             args.json.with_suffix('.new.json').write_text(json.dumps(dict(findings=found))+'\n')
@@ -202,7 +235,7 @@ def main():
     for kind, count in Counter(f['kind'] for f in found).most_common():
         print(f'\n{kind}: {count}')
         for f in [f for f in found if f['kind'] == kind][:args.top]:
-            print(f"  {str(f['pixels'])+' pixels, ' if f['pixels'] else ''}size {f['size']}, at {f['x']}, {f['y']}, {f['z']} from {f['distance']} m, seen {f['views']} times, {f['what']}")
+            print(f"  {str(f['pixels'])+' pixels, ' if f['pixels'] else ''}size {f['size']}, at {f['x']}, {f['y']}, {f['z']} from {f['distance']} m, seen {f['views']} times, {f['what']}{'. '+f['note'] if 'note' in f else ''}")
 
 
 if __name__ == '__main__':

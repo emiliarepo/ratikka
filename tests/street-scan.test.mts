@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {FAULTS,Kind,read} from '../qa/street_scan/gpu.mjs'
 import {BLOCK,BLOCKS,Soup} from '../qa/street_scan/scene.mjs'
-import {encloses,strays} from '../qa/street_scan/shell.mjs'
+import {encloses,follow,strays} from '../qa/street_scan/shell.mjs'
 
 test('a row of the shader becomes a place in the city',()=>{
   const view={x:1000,y:11.6,z:-500,ahead:1,tx:1,tz:0,rise:0,foot:1.6},fault=FAULTS.indexOf('gap under a house')
@@ -56,4 +56,19 @@ test('a wall is not drawn when its cut names another triangle',()=>{
     const rest=[0,1,2].filter(n=>n!==wrong),found=strays(tri,[...lower,...rest.flatMap(n=>tri.slice(9*n,9*n+9))],[wrong,...rest])
     assert.deepEqual(found.map(s=>[s.triangle,s.area]),[[wrong,area]])
   }
+})
+
+test('a way keeps its level where decks cross above or below it',()=>{
+  // A street over the mouth of a tunnel, and the one that goes into it.
+  assert.equal(follow(9,[17],false,17.1),17)
+  assert.equal(follow(9,[17],false,9.4),9)
+  // A cycle bridge with a road bridge above it, and a path on a hill over a tunnel roof.
+  assert.equal(follow(20,[24,35],true,24.3),24)
+  assert.equal(follow(20,[24,35],true,undefined),24)
+  assert.equal(follow(15.5,[35.8],false,36),35.8)
+  assert.equal(follow(9,[17],false,undefined),9)
+  assert.equal(follow(27,[23],false,undefined),27)
+  // On a thin slab, and below one where nobody fits.
+  assert.equal(follow(9,[9.4],false,9),9.4)
+  assert.equal(follow(9,[10.8],false,9),undefined)
 })
