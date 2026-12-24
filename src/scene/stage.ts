@@ -50,6 +50,7 @@ import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type 
 import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
+import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {part as fetched} from '../core/part.js'
@@ -71,6 +72,7 @@ import {posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
 import {canScreen,createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
+import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
 import {loadHorizon} from '../town/ground/horizon-stream.js'
 import {Neighbours} from './street.js'
@@ -486,6 +488,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lamplight=mobileBoot?createLamplight(display,city,sky.u.haze):undefined
   if(lamplight)scene.add(lamplight.halos,lamplight.dots)
   if(optics.dots)scene.add(optics.dots)
+  const glass=mobileBoot?wetGlass(sky):undefined
+  if(glass)scene.add(glass.group)
   const lighting=createLighting(city.ground,settings,optics.supported,()=>pointer.matches)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
@@ -1064,8 +1068,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const aboard=tramView&&!lens.free&&!lens.bird
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
-      {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
+      {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front'}:null
     lamplight?.update(camera,ctx,lampmap)
+    glass?.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
       stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)

@@ -1,18 +1,21 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
-  select,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,distance,dot,float,int,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
+  renderGroup,select,smoothstep,uniformArray,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
 import {DEEP,FarLamps} from './gpu/far-lamps.js'
-import {four,pair} from './gpu/nodes.js'
+import {mirrors,streaksOn,WARM} from './gpu/lamplight.js'
+import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
-import {eachLamp,pooled,type LightCity,type LightTime} from './optics/lamps.js'
+import {eachLamp,pooled,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
+type List={element(i:Node<'int'>):V4}
 // Lamplight for phones, which have no room for the light pass. Every pool is
 // drawn from above into one small map around the eye, and the ground and the
 // walls look their own light up in it. Alpha holds the height of the highest lamp.
@@ -23,6 +26,16 @@ const map=new T.RenderTarget(TEXELS,TEXELS,{type:T.HalfFloatType,depthBuffer:fal
 const pools=pictureNode(map.texture)
 /** Centre, height of the eye, and one while lamps are lit. */
 const area=four()
+/** The lamps that wet ground mirrors, strongest first, as numbers of `Lamplight.picture`. No texture holds them. */
+const MIRRORED=6,SLOTS=9
+const blank=()=>Array.from({length:SLOTS},()=>new T.Vector4())
+const mirrorPlaces=blank(),mirrorLights=blank()
+// In the group of the whole picture. As values of one object they would never reach ground that stands still.
+const shared=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as List
+const mirrorPlace=shared(mirrorPlaces),mirrorLight=shared(mirrorLights)
+const wet=number(),mirrorCount=number()
+/** How strongly lamps glow in the wet air, which ends with the rain. */
+const shower=number()
 /** Where the eye is on the ground. */
 const seat=pair()
 let phone=false
@@ -53,8 +66,21 @@ export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.6
     light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(all))
   })
 }
+/** Add the long streaks of the lamps ahead to a wet surface. `level` is 1 where it lies flat. */
+export function addStreaks(light:Light,at:V3,level:F){
+  if(!phone)return
+  const flat=smoothstep(.9,.985,level).mul(wet).toVar()
+  If(flat.greaterThan(.01),()=>{
+    light.directSpecular.addAssign(streaksOn(at,flat,(_ahead,use)=>{
+      Loop({start:int(0),end:int(mirrorCount),type:'int'},({i}:{i:Node<'int'>})=>{use(mirrorPlace.element(i).toVar(),mirrorLight.element(i).toVar())})
+    }).mul(1.7))
+  })
+}
 /** For fittings of the street. */
-export const fitting=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)
+export const fitting=(light:Light)=>{
+  addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)
+  addStreaks(light,positionWorld,normalWorldGeometry.y)
+}
 /** Where a pool is bright, its lamp is right overhead. It then lights heads and shoulders, and only grazes the rest of a body. */
 const body=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry,pool=>float(.4).div(max(pool.r,pool.g).mul(.25).add(1)))
 /** The last word on light for whatever stands or moves on the street, on phones. */
@@ -79,8 +105,44 @@ function quads(...names:string[]){
   })}
 }
 
+/** The lamps in front of the eye that shine most in wet ground, with the share of each. The weakest fades in, so that none jumps. */
+export function mirroredLamps(eye:T.Vector3,way:T.Vector3,each:(visit:(...lamp:Lamp)=>void)=>void,open:(x:number,y:number,z:number)=>number){
+  let rows:{score:number;lamp:Lamp;seen:number}[]=[]
+  each((...lamp)=>{
+    const [x,y,z,,watt,r,g,b,ahead]=lamp,dx=x-eye.x,dz=z-eye.z,gap=Math.hypot(dx,dz)
+    // Beside the view a lamp fades, and does not go out.
+    const side=T.MathUtils.smoothstep((dx*way.x+dz*way.z)/Math.max(gap,.01),.3,.6)*T.MathUtils.smoothstep(gap,2,5)
+    if(!side||!mirrors(dx,dz,ahead))return
+    // Headlights are dipped. Tail lights are faint, but red, low over the road and right ahead. The windows of a tram are as low and get no such help.
+    rows.push({score:watt*Math.max(r,g,b)*(ahead!==undefined?.07:y<eye.y+1&&g<r*.5?60:1)/(gap+12),lamp,seen:side})
+  })
+  const sort=()=>rows.sort((a,b)=>b.score-a.score)
+  // Looking past the houses takes time, so only the best are tried.
+  rows=sort().slice(0,MIRRORED*2)
+  for(const row of rows)row.score*=row.seen*=open(row.lamp[0],row.lamp[1],row.lamp[2])
+  const rest=sort()[MIRRORED]?.score??0
+  return rows.slice(0,MIRRORED).filter(r=>r.score>rest).map(({score,lamp,seen}):readonly [Lamp,number]=>[lamp,Math.min(1,(score-rest)/score*4)*seen])
+}
+/** Streaks come and go over a third of a second, whether a house, the edge of the view or a stronger lamp takes them away.
+ * `most` is how far a share may change now. Headlights and the faint tail lights move, are new in every frame and take their share at once. */
+export function easedLamps(){
+  let shown=new Map<string,readonly [Lamp,number]>()
+  return (chosen:readonly (readonly [Lamp,number])[],most:number)=>{
+    const next=new Map<string,readonly [Lamp,number]>(),moving:(readonly [Lamp,number])[]=[]
+    const key=([x,,z]:Lamp)=>x+','+z
+    for(const row of chosen)if(row[0][8]!==undefined||row[0][4]<20)moving.push(row);else next.set(key(row[0]),row)
+    for(const [name,[lamp]] of shown)if(!next.has(name))next.set(name,[lamp,0])
+    for(const [name,[lamp,share]] of next){
+      const was=shown.get(name)?.[1]??0,now=was+T.MathUtils.clamp(share-was,-most,most)
+      if(now>0)next.set(name,[lamp,now])
+      else next.delete(name)
+    }
+    shown=next
+    return [...moving,...[...next.values()].sort((a,b)=>b[1]-a[1])].slice(0,SLOTS)
+  }
+}
 export function createLamplight(display:Display,city:LightCity,haze:Node<'float'>){
-  const distant=createDistantLamps(display,city,far??=lampsFar(),haze,1500)
+  const distant=createDistantLamps(display,city,far??=lampsFar(),haze,1500,WARM)
   const {g,data:[place,light]}=quads('place','light')
   const poolMaterial=new NodeMaterial()
   {
@@ -99,34 +161,56 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   }
   const mesh=new T.Mesh(g,poolMaterial),screen=new T.OrthographicCamera()
   mesh.frustumCulled=false
-  // A soft round glow on every lamp head. WebGPU draws points one pixel wide, so these are squares.
+  // A soft round glow on every lamp head, and in rain a wide one in the wet air around it. WebGPU draws points one pixel wide, so these are squares.
   const {g:glow,data:[haloAt,haloTint]}=quads('halo','tint')
   const haloMaterial=new NodeMaterial()
   {
-    const at=varying(positionGeometry.xy),tint=varying(attribute<'vec4'>('tint','vec4').rgb) as unknown as V3
+    // Close by, the wide glow would lie over the whole picture like a veil.
+    const lampAt=attribute<'vec4'>('halo','vec4').xyz,air=varying(shower.mul(smoothstep(6,20,distance(lampAt,cameraPosition))))
+    const size=mix(.9,6.5,shower),at=varying(positionGeometry.xy.mul(size)),tint=varying(attribute<'vec4'>('tint','vec4').rgb) as unknown as V3
     Object.assign(haloMaterial,{lights:false,fog:false,transparent:true,depthWrite:false,
       // Adds light, and leaves the mark of leaves in alpha alone.
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
-      vertexNode:cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(attribute<'vec4'>('halo','vec4').xyz,1)).add(vec4(positionGeometry.xy.mul(.9),0,0))),
-      fragmentNode:vec4(tint.mul(max(0,length(at).oneMinus()).pow(2.6)),0)})
+      vertexNode:cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(lampAt,1)).add(vec4(positionGeometry.xy.mul(size),0,0))),
+      fragmentNode:vec4(tint.mul(max(0,length(at).div(.9).oneMinus()).pow(2.6).add(max(0,length(at).div(size).oneMinus()).pow(2.4).mul(air).mul(1.1))),0)})
   }
   const halos=new T.Mesh(glow,haloMaterial)
   halos.name='Lamp glow'
   halos.frustumCulled=halos.visible=false
   const old=new T.Color(),towards=new T.Vector3(),ahead=new T.Vector3(),middle=new T.Vector3()
+  const ease=easedLamps()
+  let clock=0
+  function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number}){
+    wet.value=ctx.season!=='winter'?wetness(ctx)*ctx.night:0
+    shower.value=ctx.season!=='winter'?rainfall(ctx)*ctx.night:0
+    mirrorCount.value=0
+    if(!wet.value)return
+    // A new one in every frame, for it holds on to a tile that may be let go.
+    const eye=camera.position,open=sightline(city)
+    camera.getWorldDirection(towards)
+    const time=ctx.time??0,chosen=ease(mirroredLamps(eye,towards,visit=>eachLamp(city,ctx,eye,true,visit),(x,y,z)=>open(eye,x,y,z)),Math.abs(time-clock)*3)
+    clock=time
+    chosen.forEach(([[x,y,z,,watt,r,g,b,ahead],share],i)=>{
+      const [,green,blue]=ahead===undefined?WARM:[1,1,1]
+      mirrorPlaces[i].set(x,y,z,share*.9)
+      mirrorLights[i].set(r*watt,g*watt*green,b*watt*blue,ahead===undefined?0:ahead+4)
+    })
+    mirrorCount.value=chosen.length
+  }
   let ready=false
   function off(){
     halos.visible=false
     distant.off()
-    area.value.w=0
+    area.value.w=wet.value=shower.value=0
   }
   /** Draw the pools around the eye. Call it outside other passes. */
-  function update(camera:T.Camera,ctx:LightTime,on:boolean){
+  function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},on:boolean){
     const eye=camera.position
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
     ready=true
     if(!first&&(!on||ctx.night<=.02))return off()
+    mirror(camera,ctx)
     let count=0,glows=0
     const dark=on&&ctx.night>.02&&(ctx.below??0)<=.99
     distant.update(eye,dark?ctx.night:0)
@@ -135,7 +219,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     camera.getWorldDirection(ahead)
     // Whole texels, so that a pool does not shimmer as the eye moves.
     const texel=SIDE/TEXELS,cx=Math.round((eye.x+ahead.x*AHEAD)/texel)*texel,cz=Math.round((eye.z+ahead.z*AHEAD)/texel)*texel
-    eachLamp(city,ctx,middle.set(cx,eye.y,cz),true,pooled((x,y,z,reach,watt,r,g,b)=>{
+    const give=pooled((x,y,z,reach,watt,r,g,b)=>{
       const far=Math.max(Math.abs(x-cx),Math.abs(z-cz))
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
@@ -147,7 +231,10 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
       towards.multiplyScalar(Math.min(.4,distance*.4)/Math.max(distance,.01))
       haloAt.setXYZ(glows,x+towards.x,y+towards.y,z+towards.z)
       haloTint.setXYZ(glows++,r*share,g*share,b*share)
-    }))
+    })
+    // Street lamps burn as warm as on a computer.
+    eachLamp(city,ctx,middle.set(cx,eye.y,cz),true,(x,y,z,reach,watt,r,g,b,ahead)=>
+      ahead===undefined?give(x,y,z,reach,watt,r,g*WARM[1],b*WARM[2]):give(x,y,z,reach,watt,r,g,b,ahead))
     if(!count&&!dark&&!first)return off()
     place.needsUpdate=light.needsUpdate=haloAt.needsUpdate=haloTint.needsUpdate=true
     g.instanceCount=count
