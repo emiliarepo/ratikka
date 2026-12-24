@@ -1,0 +1,50 @@
+[
+  {
+    "name": "a driver goes onto the track of a tram that is too close",
+    "file": "life/traffic/index.js",
+    "from": "if (near === undefined || near >= room)",
+    "to": "if (true)",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "a car does not turn into"
+  },
+  {
+    "name": "a tram does not wait for somebody who comes towards it",
+    "file": "life/traffic/index.js",
+    "from": "holds.set(",
+    "to": "0 && holds.set(",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "a bus beside"
+  },
+  {
+    "name": "a tram looks only 36 m along the way of somebody who comes towards it",
+    "file": "life/traffic/index.js",
+    "from": "|| far > 160)",
+    "to": "|| true)",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "a bus beside"
+  },
+  {
+    "name": "a tram forgets whom it waits for while it brakes",
+    "file": "life/traffic/index.js",
+    "from": "if (near === undefined || near < brakes)",
+    "to": "if (near === undefined || near < room)",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "a bus beside"
+  },
+  {
+    "name": "somebody waits for a tram that waits for them",
+    "file": "life/traffic/index.js",
+    "from": "if (facing())",
+    "to": "if (false)",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "a bus beside"
+  },
+  {
+    "name": "a way that leads towards a tram is not noticed",
+    "file": "life/traffic/order.js",
+    "from": "nearest < way[0] - 2",
+    "to": "false",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "one driver and a tram"
+  }
+]

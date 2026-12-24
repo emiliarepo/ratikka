@@ -38,6 +38,8 @@ A stationary queue can block a tram even if the tram eventually serves every sto
   - While somebody waits in a safe state, somebody can go. Bodies and the order never close a circle of waits, so every circle has a courtesy or a full roundabout in it that `breakOrderCycles` can release.
   - A tram never asks. It drives on to the first driver on its track. So it isn't enough to test the driver who moves up: the search also shows the locks this would leave.
 - Its bounds are up to three drivers on every route over four places, four drivers on every route over two of four or three of three places, and a tram of one or two places with two or three drivers. A larger group follows from the step rule and isn't searched. Margins, corners between two points, and a stop that turns into a remainder while braking are outside this model. Only the junction, the roundabout and the two tracks in the same file test those, with the whole controller.
+- `tests/head-on-protocol.test.mts` covers a lane on the track of oncoming trams. Unlike the model above, it keeps the stop that a driver has accepted apart from where they are. One driver and a tram of one or two places never lock, on every route over up to four places. Routes that turn round on the track or skip a part of it are left out.
+  - **Known limit.** Two drivers and a tram still lock on 183 of the small maps, and on 476 without the rule. There, somebody has accepted a stop beyond a track, the tram gets to that track first, and the driver whom the tram waits for needs their place. The test keeps that number from growing.
 - `qa/wait_circles.mts` rides a real city and lists every circle of waits it sees. It proves nothing about places or times it does not visit.
 
 ## Investigate a failure

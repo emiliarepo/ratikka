@@ -42,6 +42,12 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 - Bodies and the order never make a circle of waits. Giving way can add one, and then `breakOrderCycles` lets one of those drivers go.
 - The order can't undo a lock that was there when the scene began.
 
+**Head-on with a tram.** In a few narrow streets a lane lies on the track of the trams that come the other way. The order treats a tram as something that nobody can hold back, which is not enough there. `yieldHeadOn` adds three rules:
+
+- Nobody drives onto the track if the tram could no longer stop before the place where they leave it.
+- A tram that can still stop waits before that place until they are gone. It looks at their whole way off the track.
+- Whoever has only that tram in front of them drives on, because it waits for them.
+
 Road users far from the player sleep, and wake up 320 to 335 m away, beyond what the game draws. Whoever finds no room there drives on unseen and never appears inside the view. Only a cut, such as the start of a ride, places drivers near the player. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre.
 
 `node qa/wait_circles.mjs <city> 11-0 9-1` rides whole tram lines in the rush hour and lists every circle of road users and trams who each wait for the next. Any that lasts is a lock, also one the tram never meets. The cars of all other roads drive along, and the ride names who held the tram for a minute or more.
