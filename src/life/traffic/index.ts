@@ -98,8 +98,8 @@ function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
 import {arc,joint,type Lane} from './gates.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
-import {stranded,type Track as Ahead} from './order.js'
-import {createClearance,sight} from './clearance.js'
+import {headOn,stranded,type Track as Ahead} from './order.js'
+import {createClearance,sight,type Hold} from './clearance.js'
 import {awake} from './flow/day.js'
 import {bodySections} from '../../travel/duties.js'
 import {lengths} from '../../vehicles/saloon/layout.js'
@@ -1268,19 +1268,31 @@ function inTheWay(actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Sto
 /** The tracks that trams are about to use, for one tick. */
 interface Tracks {
   occupied(p:RoadSample):boolean
-  lines:readonly {touch(p:Box,crossing:boolean):number;met:Map<Actor,{points:number;at:[number,number][]}>}[]
+  lines:readonly {tram:Tram;touch(p:Box,crossing:boolean):number;met:Map<Actor,{points:number;at:[number,number][]}>}[]
 }
 function tracksAhead(trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance):Tracks{
   const lines=[]
   for(const t of trams){
     const touch=timed(t)&&!t.parked&&clearance.touches(t)
-    if(touch)lines.push({touch,met:new Map<Actor,{points:number;at:[number,number][]}>()})
+    if(touch)lines.push({tram:t,touch,met:new Map<Actor,{points:number;at:[number,number][]}>()})
   }
   return {occupied:rail.occupied,lines}
 }
 /** How far a tram can go before it stops 3 m short of a driver who stands there, and the metre that is kept free beyond. */
 function standsAt(line:Tracks['lines'][number],tracks:Tracks,p:RoadSample){
   return tracks.occupied(p)?Math.max(.25,line.touch(p,false)-2):Infinity
+}
+/** Where somebody's way meets a track, and how far the tram drives until it touches them there. */
+function contacts(line:Tracks['lines'][number],tracks:Tracks,b:Actor,{at,points}:Course){
+  let met=line.met.get(b)
+  if(!met)line.met.set(b,met={points:Math.max(0,Math.ceil(-at)),at:[]})
+  for(;met.points<points.length;met.points++){
+    const p=points[met.points]
+    if(!tracks.occupied(p))continue
+    const d=line.touch(p,true)
+    if(d<Infinity)met.at.push([at+met.points,d])
+  }
+  return met.at
 }
 /** Who stands on each track, and where the others meet it on their way out. */
 function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
@@ -1292,20 +1304,54 @@ function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop
     }
     // On the way out from their stop, or on the way there.
     const least=(b:Actor,there:boolean)=>{
-      const {course:{at,points}}=way(b),{d:from,end}=stop(b)
-      let met=line.met.get(b)
-      if(!met)line.met.set(b,met={points:Math.max(0,Math.ceil(-at)),at:[]})
-      for(;met.points<points.length;met.points++){
-        const p=points[met.points]
-        if(!tracks.occupied(p))continue
-        const d=line.touch(p,true)
-        if(d<Infinity)met.at.push([at+met.points,d])
-      }
-      return met.at.reduce((least,[i,d])=>i<=end&&i<from===there?Math.min(least,d):least,Infinity)
+      const {d:from,end}=stop(b)
+      return contacts(line,tracks,b,way(b).course).reduce((least,[i,d])=>i<=end&&i<from===there?Math.min(least,d):least,Infinity)
     }
     return {line,stands,meets:(b:Actor)=>least(b,false),takes:(b:Actor)=>least(b,true),
       reach:()=>Math.min(Infinity,...stands.values())}
   })
+}
+/** The first stretch of somebody's way that lies on a track, all the way to its end. */
+function stretch(line:Tracks['lines'][number],tracks:Tracks,b:Actor,{course,length}:Way){
+  for(let far=length;;far+=20){
+    courseOf(b,far)
+    const met=contacts(line,tracks,b,course),end=met.findIndex(([at],i)=>i>0&&at>met[i-1][0]+3)
+    if(end>0)return met.slice(0,end)
+    if(!met.length||met[met.length-1][0]<course.at+course.points.length-4||far>160)return met
+  }
+}
+// A driver and a tram can meet head-on where a lane lies on the oncoming track.
+// Nobody drives onto it if the tram could no longer stop before their way off.
+// Otherwise the tram stops there, and waits until they are gone.
+function yieldHeadOn(requests:readonly Request[],tracks:Tracks,way:(b:Actor)=>Way,clearance:Clearance){
+  const holds=new Map<string,Hold<Actor>>()
+  for(const line of tracks.lines){
+    const {tram}=line,speed=Math.abs(tram.speed??0),room=speed*speed/1.8+2*speed+1
+    let first:{actor:Actor;at:number}|undefined
+    for(const a of requests){
+      const {actor}=a,{p}=actor,at=standsAt(line,tracks,p)
+      if(at<Infinity){
+        if(!first||at<first.at)first={actor,at}
+        continue
+      }
+      const own=way(actor)
+      // The body of a tram reaches some 20 m from its middle.
+      if((tram.x-p.x)**2+(tram.z-p.z)**2>(room+own.length+p.h+25)**2)continue
+      const met=stretch(line,tracks,actor,own),near=headOn(met.map(([,d])=>d))
+      if(near===undefined||near>=room)continue
+      const d=Math.max(0,Math.floor(met[0][0]))
+      reserve(a,d<=a.exit?0:d,tram,'rail')
+    }
+    if(!first||!timed(tram))continue
+    const {actor}=first,near=headOn(stretch(line,tracks,actor,way(actor)).map(([,d])=>d))
+    if(near===undefined)continue
+    // Trams slow down by 1 m/s², and distances to a track count from the nearest
+    // half metre. Keep 10 m free, or less if that would take harder braking.
+    const dir=tram.claim??((tram.speed??0)<0?-1:1),from=dir*Math.round(tram.s*2)/2
+    const gap=[10,1].find(gap=>from+near-gap-dir*tram.s>=speed*speed/2-.25)
+    if(gap)holds.set(tram.uid??tram.key,{dir,limit:from+near-gap,actor})
+  }
+  clearance.hold(holds)
 }
 /**
  * How far the way out goes. Whoever drives into a roundabout looks as far past
@@ -1460,6 +1506,14 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       if(actor.view!==undefined)for(let d=need;d<=Math.min(free,actor.view);d++)if(keeps(d,actor.view))return true
       return false
     }
+    // With only the tram in front of them left, they go, because it waits.
+    const facing=()=>{
+      const among=stuck
+      if(!among)return false
+      move(actor,stand(a,Math.min(free,to)))
+      const front=rails.filter(({stands,meets})=>meets(actor)<Math.min(...[...stands].map(([b,d])=>among.has(b)?d:Infinity)))
+      return front.length>0&&front.every(t=>t.stands.get(actor)===t.reach())&&!blockers(actor).some(b=>among.has(b))
+    }
     if(trapped&&leaves())continue
     const stop=held()
     if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
@@ -1475,9 +1529,10 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       // is the driver, then whoever holds them already still does.
       const next=taken??[...stuck??[]].find(b=>!blockers(b).some(c=>stuck!.has(c))&&
         !rails.some(({meets,stands})=>meets(b)<Math.min(...[...stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
-      if(!next){
-        // Nobody can go first, so waiting would not help either.
-        if(leaves())continue
+      // Nobody can go first, so waiting would not help either.
+      if(!next&&leaves())continue
+      if(!next||next===actor){
+        if(facing())continue
         move(actor,stand(a,stop,stop===at?actor.view:undefined))
       }
       const limit=stop+2<=a.exit?0:stop+2
@@ -1564,8 +1619,9 @@ function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>,track
   }
 }
 
-function arbitrate(requests:Request[],work:Work,tracks:Tracks){
-  const approaches=new Map(requests.map(a=>[a.actor,a]))
+function arbitrate(requests:Request[],work:Work,tracks:Tracks,clearance:Clearance){
+  const approaches=new Map(requests.map(a=>[a.actor,a])),way=ways()
+  yieldHeadOn(requests,tracks,way,clearance)
   for(const a of requests)approachStop(a,approaches)
   const before=work.cells
   for(const a of requests)for(const b of a.near){
@@ -1794,7 +1850,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   const requests=actors.map(a=>request(a,neighbours(grid,a),trams,locks,rail,clearance,grid,draining))
   work.requests+=requests.length
   work.ticks++
-  arbitrate(requests,work,tracksAhead(trams,rail,clearance))
+  arbitrate(requests,work,tracksAhead(trams,rail,clearance),clearance)
   if(others.length)for(const a of requests)yieldTo(a,others)
   for(const guest of guests)letOut(requests,guest)
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
@@ -2328,7 +2384,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();meeting=undefined;guests.clear();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=visitors=0;part=drawn=1;clearance.refresh([])},
+    begin(){work=counters();meeting=undefined;guests.clear();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=visitors=0;part=drawn=1;clearance.refresh([]);clearance.hold(new Map())},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles,meet){others=vehicles;meeting=meet},
     open,close,enter,leaving,release,

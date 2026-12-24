@@ -38,8 +38,10 @@ interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number, blockedBy?:unknown }
-interface Train { stock?:Stock|SceneryStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
+interface Train { uid?:string, stock?:Stock|SceneryStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
 interface Path { pose(s:number):Axis }
+/** How far along its route a tram may go until somebody is off its track. */
+export interface Hold<A> { dir:number, limit:number, actor:A }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
 type Sections<R extends Path> = (route:R,s:number,lengths:readonly number[],flip?:boolean)=>Array<Point & { yaw:number }>
 
@@ -140,7 +142,12 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     limits.clear()
     paths.clear()
   }
+  let holds:ReadonlyMap<string,Hold<A>>=new Map()
   function constraint(t:Train,dir:number):Constraint{
+    const ahead=swept(t,dir),hold=holds.get(t.uid??t.key)
+    return hold&&hold.dir===dir&&hold.limit<ahead.limit?hold:ahead
+  }
+  function swept(t:Train,dir:number):Constraint{
     const route=routes[t.key]
     if(!fleet.length||!route?.pose)return {limit:Infinity}
     const speed=Math.abs(t.speed??0)
@@ -377,5 +384,5 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     }
     return false
   }
-  return {room,refresh,protect,touches,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
+  return {room,hold(next:typeof holds){holds=next},refresh,protect,touches,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
 }

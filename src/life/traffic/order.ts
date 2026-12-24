@@ -61,3 +61,16 @@ export function stranded<T>(a:T,blockers:(b:T)=>readonly T[],tracks:readonly Tra
   }
   return waits.has(a)?new Set(waits.keys()):undefined
 }
+/**
+ * How near a driver on a track gets to its tram on their way off it, or nothing
+ * if they do not drive towards it. `way` is how far the tram would go until it
+ * touches them, at each metre from where they drive onto the track.
+ *
+ * Whoever stands on the track holds the tram. If their way then leads up to it,
+ * neither can go on. So nobody drives onto the track unless the tram can still
+ * stop before that place, and then the tram waits there until they are gone.
+ */
+export function headOn(way:readonly number[]):number|undefined{
+  const nearest=Math.min(...way)
+  return way.length&&nearest<way[0]-2?nearest:undefined
+}
