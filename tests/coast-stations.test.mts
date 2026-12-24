@@ -598,3 +598,17 @@ test('a bridge of the city keeps clear of a passage beside it',()=>{
   for(const [,,p] of kept.faces)for(let i=0;i<p.length;i+=9)area+=((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+6]-p[i])*(p[i+5]-p[i+2]))/2
   assert(Math.abs(Math.abs(area)-13*5.7)<.01,`${area}`)
 })
+
+test('the paving at Kauniainen goes on over the lower half of the stairs',()=>{
+  const {ways=[],walks=[]}=station('Kauniainen')
+  const laid=walks.filter(w=>!w.steps).map(({line,width})=>carries({points:line.map(p=>[p[0],0,p[1]]),width}))
+  for(const way of ways){
+    const well=wells.find(w=>w.id===way.id)
+    assert(well)
+    const {pose,length}=wellPose(well)
+    for(let s=well.open+.4;s<length-1.2;s+=.5)for(let r=-1.5;r<=1.5;r+=.5){
+      const [x,,z]=xyz(pose,r,0,s)
+      assert(laid.some(on=>on(x,z,0)),`${way.id} ${s} m down, ${r} m from the middle`)
+    }
+  }
+})
