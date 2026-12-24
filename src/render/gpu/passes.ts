@@ -1,6 +1,6 @@
 import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,LinearSRGBColorSpace,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
-import {float,ivec2,texture,uv,vec2} from 'three/tsl'
+import {cos,float,fract,int,ivec2,max,min,select,sin,sqrt,step,texture,uv,vec2} from 'three/tsl'
 import type {Display} from './display.js'
 
 type V2=Node<'vec2'>
@@ -14,6 +14,19 @@ export const pick=(map:TextureNode,at:V2,size:V2)=>
 /** Share of the light that passes a depth map, for a place in the light's clip space. */
 export const passes=(map:TextureNode,at:Node<'vec3'>)=>
   map.sample(vec2(at.x,float(1).sub(at.y))).compare(at.z) as unknown as Node<'float'>
+/** The sun and the glow around it, as metres of soft edge for each metre from what throws the shadow, and the most metres. */
+const GLOW=.05,SOFT=6
+/** Another place for each step `i` along a view, spread evenly over a disc of `SOFT` metres. */
+export const besides=(i:Node<'float'>)=>vec2(cos(i.mul(2.399963)),sin(i.mul(2.399963))).mul(sqrt(fract(i.mul(.754878))).mul(SOFT))
+/** Whether the sun reaches a place in the air, or one up to `aside` metres beside it: the further away what stands before the
+ * sun, the further. Many steps along a view together see a tower's soft shadow and a twig's sharp one. `metre` is the size of a
+ * metre in the map, below 0 for a depth that grows away from the sun. Only WebGPU can read the depth of such a map. */
+export const softSun=(map:TextureNode,at:Node<'vec3'>,metre:Node<'vec3'>,aside:Node<'vec2'>)=>{
+  const size=vec2(map.size(int(0) as unknown as Node) as unknown as Node<'vec2'>).toVar(),off=aside.mul(metre.xy).toVar()
+  const gap=(q:Node<'vec2'>)=>pick(map,q,size).r.sub(at.z).div(metre.z)
+  const here=gap(at.xy).toVar(),far=max(select(here.greaterThan(0),here,gap(at.xy.add(off))),0)
+  return step(gap(at.xy.add(off.mul(min(1,far.mul(GLOW/SOFT))))),0)
+}
 /** The map of a light, of which only the depth is read. An empty one also stands in where no map
  * exists yet. The depth has to belong to its target: it then follows the size of the target, and
  * does not get the several samples of the canvas, which no shader can compare. */
