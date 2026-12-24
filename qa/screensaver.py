@@ -177,14 +177,31 @@ SOAK = """async seconds=>{
 }"""
 
 
+# Who holds shapes: by the names on the way from the scene, and how many none of them holds.
+HOLDERS = """()=>{
+  const {scene,display}=ratikka.stage,seen=new Set(),by={}
+  const walk=(o,path)=>{
+    if(o.geometry&&!seen.has(o.geometry)){seen.add(o.geometry);const key=path.slice(0,4).join(' > ');by[key]=(by[key]??0)+1}
+    for(const c of o.children)walk(c,[...path,(c.name||c.type).replace(/[-_ ]?\\d+/g,'#').slice(0,28)])
+  }
+  walk(scene,[])
+  return {...by,'outside the scene':display.info.memory.geometries-seen.size}
+}"""
+
+
 def soak(page, seconds):
     """What stays in memory must level off."""
+    first = {}
     cdp = page.context.new_cdp_session(page)
-    for _ in range(round(seconds/15)):
+    for turn in range(round(seconds/15)):
         row = page.evaluate(SOAK, 15)
         cdp.send('HeapProfiler.collectGarbage')
         row['MB'] = round(cdp.send('Runtime.getHeapUsage')['usedSize']/1e6)
         print(json.dumps(row), flush=True)
+        now = page.evaluate(HOLDERS)
+        first = now if turn < 4 else first
+    more = {k: v-first.get(k, 0) for k, v in now.items()}
+    print('More shapes than after the first minute:', {k: v for k, v in sorted(more.items(), key=lambda x: -x[1])[:14] if v})
 
 
 def pace(page, seconds):
