@@ -152,8 +152,14 @@ export class Clearance{
     const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
     let t=1
     for(const r of this.walls(a,b,bodies)){
-      if(contains(a.x,a.z,r.outer)&&a.y<r.top)continue
-      const {outer,top}=r
+      const {top}=r
+      let outer=r.outer
+      if(a.y<top&&contains(a.x,a.z,outer)){
+        // From a courtyard the walls around it hide the street.
+        const yard=r.holes.find(h=>contains(a.x,a.z,h))
+        if(!yard)continue
+        outer=yard
+      }
       for(let i=0,j=outer.length-1;i<outer.length;j=i++){
         const [x,z]=outer[j],ex=outer[i][0]-x,ez=outer[i][1]-z,cross=dx*ez-dz*ex
         if(!cross)continue

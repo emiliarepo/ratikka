@@ -177,31 +177,62 @@ SOAK = """async seconds=>{
 }"""
 
 
-# Who holds shapes: by the names on the way from the scene, and how many none of them holds.
-HOLDERS = """()=>{
-  const {scene,display}=ratikka.stage,seen=new Set(),by={}
-  const walk=(o,path)=>{
-    if(o.geometry&&!seen.has(o.geometry)){seen.add(o.geometry);const key=path.slice(0,4).join(' > ');by[key]=(by[key]??0)+1}
-    for(const c of o.children)walk(c,[...path,(c.name||c.type).replace(/[-_ ]?\\d+/g,'#').slice(0,28)])
+# Remember where each shape was first drawn, by the names on the way from the scene.
+WATCH = """()=>{
+  const known=ratikka.stage.display._geometries,update=known.updateForRender,rows=window.shapes=[]
+  known.updateForRender=function(drawn){
+    const {geometry,object}=drawn
+    if(!this.has(geometry)){
+      const path=[];for(let o=object;o?.parent;o=o.parent)path.unshift((o.name||o.type).replace(/[-_ ]?\\d+/g,'#').slice(0,28))
+      const row={ref:new WeakRef(geometry),path:path.slice(0,4).join(' > ')+' ('+Object.keys(geometry.attributes).length+')',gone:false}
+      geometry.addEventListener('dispose',()=>{row.gone=true})
+      rows.push(row)
+    }
+    return update.call(this,drawn)
   }
-  walk(scene,[])
-  return {...by,'outside the scene':display.info.memory.geometries-seen.size}
+}"""
+# Shapes since then that nobody gave back: still in the scene, kept outside it, or dropped so that only the counter knows them.
+HOLDERS = """()=>{
+  const seen=new Set(),out={scene:{},kept:{},dropped:{}}
+  ratikka.stage.scene.traverse(o=>o.geometry&&seen.add(o.geometry))
+  for(const {ref,path,gone} of shapes){
+    if(gone)continue
+    const geometry=ref.deref(),to=out[geometry?seen.has(geometry)?'scene':'kept':'dropped']
+    to[path]=(to[path]??0)+1
+  }
+  return out
 }"""
 
 
 def soak(page, seconds):
     """What stays in memory must level off."""
-    first = {}
     cdp = page.context.new_cdp_session(page)
     for turn in range(round(seconds/15)):
         row = page.evaluate(SOAK, 15)
         cdp.send('HeapProfiler.collectGarbage')
         row['MB'] = round(cdp.send('Runtime.getHeapUsage')['usedSize']/1e6)
         print(json.dumps(row), flush=True)
-        now = page.evaluate(HOLDERS)
-        first = now if turn < 4 else first
-    more = {k: v-first.get(k, 0) for k, v in now.items()}
-    print('More shapes than after the first minute:', {k: v for k, v in sorted(more.items(), key=lambda x: -x[1])[:14] if v})
+        if turn == 3:
+            page.evaluate(WATCH)
+            cdp.send('HeapProfiler.startSampling', {'samplingInterval': 65536})
+    for where, by in page.evaluate(HOLDERS).items():
+        print('Shapes', where, sum(by.values()), sorted(by.items(), key=lambda x: -x[1])[:12])
+    # What was made since the first minute and is still there, by the functions that made it.
+    made = {}
+
+    def walk(node, path):
+        call = node['callFrame']
+        path = [*path, call['functionName'] or f"{call['url'].rsplit('/', 1)[-1]}:{call['lineNumber']+1}"]
+        size = node['selfSize']
+        if size:
+            key = ' < '.join(reversed(path[-6:]))
+            made[key] = made.get(key, 0)+size
+        for child in node['children']:
+            walk(child, path)
+    walk(cdp.send('HeapProfiler.stopSampling')['profile']['head'], [])
+    print('MB made since the first minute and kept:', round(sum(made.values())/1e6, 1))
+    for key, size in sorted(made.items(), key=lambda x: -x[1])[:25]:
+        print(f'{size/1e6:6.2f}  {key}')
 
 
 def pace(page, seconds):

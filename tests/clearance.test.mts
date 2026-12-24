@@ -140,3 +140,13 @@ test('the branches of a spruce begin near the ground, and people walk under a li
   assert.ok(crossed('spruce')>0)
   assert.equal(crossed('linden'),0)
 })
+
+test('from a courtyard the house around it hides the street',()=>{
+  const yard:[number,number][]=[[20,20],[40,20],[40,40],[20,40]],house=block(10,10,50,50,18)
+  const clear=new Clearance(city({buildings:[{...house,rings:[[...house.rings[0],yard]]}]}))
+  const eye={x:30,y:1.6,z:30},tram={x:30,y:2,z:70}
+  assert.ok(Math.abs(clear.reach(eye,tram)-10)<.01)
+  // Above the roof nothing is in the way, and a building around the eye itself still does not count.
+  assert.ok(clear.reach({...eye,y:25},{...tram,y:25})>39.9)
+  assert.ok(clear.reach({x:15,y:1.6,z:15},{x:15,y:1.6,z:-20})>34.9)
+})
