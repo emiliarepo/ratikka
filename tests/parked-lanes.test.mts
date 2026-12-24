@@ -1,9 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {existsSync,readdirSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {createSite} from '../web/life/traffic/flow/site.js'
 import {build} from '../web/life/traffic/flow/net.js'
 import {course,laneLine,type Site} from '../web/life/traffic/flow/lanes.js'
-import type {Ground} from '../web/town/ground/spatial.js'
+import {hydrate,type Ground} from '../web/town/ground/spatial.js'
 
 test('traffic does not count the road under parked cars as free',()=>{
   const dim=194,tile={x:0,z:0,factor:1,dim,ground:new Uint8Array(dim*dim).fill(7),
@@ -41,4 +43,70 @@ test('a lone parked car on a wide road does not end up in a lane, and other road
   for(const back of [false,true])assert.ok(off(make(true),back)>.9,'half a car clear')
   const [a,b]=[make(false),{...make(false),parked:undefined}].map(site=>course(net,0,site))
   assert.deepEqual([...a.shift],[...b.shift])
+})
+
+type Prop=readonly [kind:string,x:number,y:number,z:number,yaw:number,scale:number,id:string,...unknown[]]
+interface Lot {x:number;z:number;factor:number;dim:number;ground:Uint8Array;props:readonly Prop[]}
+
+/** Asks about a tile in thousands of places, and compares with a look at every parked car of it. */
+function sameAsEveryCar(tile:Lot){
+  const rows=new Map<string,[seat:number,x:number,z:number,yaw:number][]>()
+  for(const [kind,x,,z,yaw,,id] of tile.props)if(kind==='parked_car'&&id.startsWith('bay:')){
+    const [,name,seat]=/^(.*):(\d+)$/.exec(id)??[]
+    rows.set(name,[...rows.get(name)??[],[+seat,x,z,yaw]])
+  }
+  const cars=[...rows.values()].flatMap(row=>row.sort((a,b)=>a[0]-b[0]).flatMap(([,x,z,yaw],i)=>{
+    const spots=[[x,z,yaw]],next=row.at(i+1),gap=next?Math.hypot(next[1]-x,next[2]-z):0
+    if(next&&gap<20)for(let d=1.5;d<gap;d+=1.5)spots.push([x+(next[1]-x)*d/gap,z+(next[2]-z)*d/gap,yaw])
+    return spots
+  }))
+  const near=(x:number,z:number,along:number,side:number)=>cars.some(([u,v,yaw])=>{
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    return Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side
+  })
+  const site=createSite({tiles:new Map([[tile.x/192+'_'+tile.z/192,tile]])} as unknown as Ground,{step:1000,h:[0,0,0,0]},[0,0,1000])
+  let taken=0
+  const ask=(x:number,z:number)=>{
+    if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192)return
+    const under=near(x,z,2.15,.875),beside=near(x,z,3.2,1)
+    if(site.parked?.(x,z)!==under)assert.fail(`a car stands at ${x}, ${z}: ${String(under)}`)
+    const material=tile.ground[(1+Math.floor((z-tile.z)*tile.factor))*tile.dim+Math.floor((x-tile.x)*tile.factor)+1]
+    if(site.paving(x,z)!==(beside?10:material))assert.fail(`no room at ${x}, ${z}: ${String(beside)}`)
+    if(beside)taken++
+  }
+  for(let u=.37;u<192;u+=2.9)for(let v=.53;v<192;v+=2.9)ask(tile.x+u,tile.z+v)
+  // Close to every car: a grid across it, and a hair inside and outside each of its corners.
+  for(const [x,z,yaw] of cars){
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    for(let a=-4;a<=4;a+=.8)for(let b=-1.5;b<=1.5;b+=.3)ask(x+a*c-b*s,z+a*s+b*c)
+    for(const [along,side] of [[2.15,.875],[3.2,1]])for(const e of [-1e-6,1e-6])for(const i of [-1,1])for(const j of [-1,1]){
+      const a=i*(along+e),b=j*(side+e)
+      ask(x+a*c-b*s,z+a*s+b*c)
+    }
+  }
+  return {cars:cars.length,taken}
+}
+
+test('looking only at the parked cars close by gives the same answers as looking at all of them',()=>{
+  let seed=7
+  const random=()=>(seed=seed*16807%2147483647)/2147483647,dim=194
+  for(const [x,z] of [[0,0],[-384,192]])for(let round=0;round<2;round++){
+    const props=Array.from({length:120},(_,i):Prop=>['parked_car',x+random()*192,5,z+random()*192,random()*7-3.5,1,`bay:${i>>2}.0:${i%4*(1+round%2)}`])
+    // Cars right on the lines between two squares, along them and across.
+    for(let i=0;i<40;i++)props.push(['parked_car',x+4*(i+3),5,z+4*(i+2),i%4*Math.PI/4,1,`bay:line${i}:0`])
+    assert.ok(sameAsEveryCar({x,z,factor:1,dim,ground:new Uint8Array(dim*dim).fill(7),props}).taken>1000)
+  }
+})
+
+const city=process.env.RATIKKA_CITY??'web/city',tiles=city+'/tiles'
+test('the same holds for tiles of the built city',{skip:!existsSync(tiles)&&'needs a city'},()=>{
+  const names=readdirSync(tiles).filter(name=>name.endsWith('.rc')).sort(),every=Math.max(1,Math.floor(names.length/600))
+  let seen=0,cars=0
+  for(let i=0;i<names.length;i+=every){
+    const text=gunzipSync(readFileSync(tiles+'/'+names[i])).toString()
+    if(!text.includes('"bay:'))continue
+    seen++
+    cars+=sameAsEveryCar(hydrate(JSON.parse(text)) as unknown as Lot).cars
+  }
+  assert.ok(seen>5&&cars>200,`only ${seen} tiles with ${cars} parked cars`)
 })

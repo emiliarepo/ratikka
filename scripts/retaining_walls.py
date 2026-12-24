@@ -44,6 +44,7 @@ from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
 
 T = 192
 STAGE = None
@@ -103,24 +104,29 @@ def encode(dx, dz):
 
 
 class Ways:
-    """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map."""
+    """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map.
+
+    Its fields are plain numbers, lists, arrays and trees, so that a digest can tell whether any of it changed."""
+    # The arrays that have one value for each shape of a tree.
+    EACH = {'tree': ('half', 'stairs'), 'open': ('wide', 'modelled')}
+
     def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=(), tunnels=None, mouths=()):
-        self.stairs = frozenset(stairs)  # Which of the lines are stairs
-        self.tunnels = tunnels or {}     # Line and half width by name
+        self.stairs = np.zeros(len(half), bool)  # Whether each of the lines is a stair
+        self.stairs[list(stairs)] = True
+        self.tunnels = [(name, *row) for name, row in (tunnels or {}).items()]  # Name, line and half width
         self.mouths = mouths
-        self.open = sh.STRtree([*lines, *(line for line, _ in self.tunnels.values())])
-        self.wide = [*half, *(wide for _, wide in self.tunnels.values())]
+        self.open = sh.STRtree([*lines, *(line for _, line, _ in self.tunnels)])
+        self.wide = np.array([*half, *(wide for *_, wide in self.tunnels)], float)
         # Stations and other models draw these tunnels, whatever the ground shows.
-        self.modelled = {len(half)+n for n, name in enumerate(self.tunnels) if name in MODELLED}
+        self.modelled = np.array([*[False]*len(half), *(name in MODELLED for name, *_ in self.tunnels)], bool)
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
-        self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
-                      (RAIL, 2., sh.STRtree(list(rails)))]
+        self.paths, self.fences, self.rails = (sh.STRtree(list(rows)) for rows in (paths, fences, rails))
 
     def near(self, area):
         """The ground of the ways in an area."""
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
-                for n in self.tree.query(area, predicate='intersects')]
+                for n in np.sort(self.tree.query(area, predicate='intersects'))]
 
     def streets(self, area):
         """The ground that cars need in an area. A wall stands beside it."""
@@ -174,7 +180,7 @@ class Ways:
         """The parts of ways that people could walk along before, and where new ground or a wall now stops them."""
         x, z = i*T-HALO, k*T-HALO
         lines, out = sh.MultiLineString([wall[:, :2] for wall in walls]), []
-        for n in self.open.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects'):
+        for n in np.sort(self.open.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects')):
             s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], before, after)
             if not len(s):
                 continue
@@ -190,7 +196,7 @@ class Ways:
                      and (tunnel or not 0 < (was-now)[run].min() < (was-now)[run].max() < DEEP) for at in s[run][passed[run]]]
             for at in self.cuts(n, lines):
                 near = np.abs(s-at) < 2
-                if near.any() and (n in self.modelled or passed[near].all() and best[near].max() > EVEN):
+                if near.any() and (self.modelled[n] or passed[near].all() and best[near].max() > EVEN):
                     spots.append(at)
             out += [self.around(n, at) for at in spots]
         return out
@@ -199,7 +205,7 @@ class Ways:
         """New ground where a way comes down to the level that a wall gave it, so that no step stands at the end."""
         x, z = i*T-HALO, k*T-HALO
         after = after.copy()
-        for n in self.tree.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects'):
+        for n in np.sort(self.tree.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects')):
             way = self.tree.geometries[n]
             s, rows = self.steps(i, k, way, self.half[n], before, after)
             if len(s) < 3:
@@ -238,11 +244,11 @@ class Ways:
     def level(self, i, k, ground, wall):
         """The parts of ways that go through a wall on even ground."""
         line, out = sh.LineString(wall[:, :2]), []
-        for n in self.open.query(line, predicate='intersects'):
+        for n in np.sort(self.open.query(line, predicate='intersects')):
             s, rows = self.steps(i, k, self.open.geometries[n], self.wide[n], ground)
             for at in self.cuts(n, line):
                 near = np.abs(s-at) < 2
-                if near.any() and (n in self.modelled or rows[0][2][near].max() < EVEN):
+                if near.any() and (self.modelled[n] or rows[0][2][near].max() < EVEN):
                     out.append(self.around(n, at))
         return out
 
@@ -284,7 +290,7 @@ class Ways:
         ahead = np.gradient(wall[:, :2], axis=0)
         up = np.column_stack((ahead[:, 1], -ahead[:, 0]))/np.maximum(np.hypot(*ahead.T), 1e-6)[:, None]
         out = np.zeros(len(wall), 'u1')
-        for bit, reach, tree in self.along:
+        for bit, reach, tree in ((PATH, 3., self.paths), (FENCE, 2., self.fences), (RAIL, 2., self.rails)):
             # A path runs behind the edge, a railing on it.
             at = wall[:, :2]+up*2 if bit == PATH else wall[:, :2]
             out[np.unique(tree.query(sh.points(at), predicate='dwithin', distance=reach)[0])] |= bit
@@ -318,11 +324,11 @@ class Ways:
 
     def entered(self, decks):
         """The same ways, with the entrances of the tunnels that have a roof among the decks."""
-        mouths = []
+        mouths, tunnels = [], {name: row for name, *row in self.tunnels}
         for deck in decks:
             name, _, end = str(deck.get('way')).partition('-mouth-')
-            if end in ('0', '1') and name in self.tunnels:
-                line, half = self.tunnels[name]
+            if end in ('0', '1') and name in tunnels:
+                line, half = tunnels[name]
                 line = line if end == '0' else line.reverse()
                 # A wall closes the far end of the room that is dug here.
                 mouths.append((substring(line, 0, min(MOUTH, line.length/2)), half))
@@ -342,7 +348,8 @@ class Ways:
             at = way.project(p)
             u = np.subtract(way.interpolate(at+.5).coords[0], way.interpolate(max(0, at-.5)).coords[0])
             return u/max(np.hypot(*u), 1e-6)
-        for n in self.tree.query(line, predicate='dwithin', distance=self.widest):
+        # In the order of the map, so that far ways change nothing here.
+        for n in np.sort(self.tree.query(line, predicate='dwithin', distance=self.widest)):
             way = self.tree.geometries[n]
             places = [p.centroid for p in sh.get_parts(way.intersection(line)) if not p.is_empty]
             # Where the way itself ends, a wall may stand behind it.
@@ -353,7 +360,7 @@ class Ways:
                 if np.interp(line.project(p), along, wall[:, 3]-wall[:, 2]) > high:
                     continue
                 # A wall can run along a street and touch it, but never up the middle of a stair.
-                if n in self.stairs or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
+                if self.stairs[n] or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
             if len(out) > before or way.length < 2*MIDDLE+.1:
@@ -441,6 +448,25 @@ class Stage:
         self.decks = sh.STRtree([shape for shape, _ in decks])
         self.axes = [np.asarray(axis, float) for _, axis in decks]
         self.landings = sh.STRtree(self.ways.landings(self.decks))
+
+    def around(self):
+        """What counts for the tiles near it, and all else that this knows, which counts for every tile."""
+        layers, rest = [], []
+        for owner in (self, self.ways, self.bridges):
+            each = {} if owner is self else owner.EACH
+            values = {'decks': self.axes, **{tree: list(zip(*(getattr(owner, name).tolist() for name in names)))
+                                             for tree, names in each.items()}}
+            told = {name for names in each.values() for name in names}
+            for name, value in sorted(vars(owner).items()):
+                if isinstance(value, sh.STRtree):
+                    layers.append((value.geometries, values.get(name)))
+                elif name == 'keep':
+                    layers.append((list(value.values()), None))
+                elif name == 'doors':
+                    layers.append((value, None))
+                elif name not in ('city', 'tile', 'ways', 'bridges', 'axes', 'tram', *told):
+                    rest.append((name, value))
+        return Near(layers, CUT), rest
 
     def load(self, i, k):
         path = self.city/f'tiles/{i}_{k}.rc'
@@ -716,13 +742,14 @@ def finish(stage, i, k):
     return encode(dx[inner], dz[inner]), rows, blocks, ground
 
 
-def convert(job):
-    """New bytes of the tiles that change."""
-    stage, out = STAGE, {}
-    for name in job:
+def convert(names):
+    """For each tile its new bytes and metres of wall, or none if it stays."""
+    stage, out = STAGE, []
+    for name in names:
         shift, rows, blocks, ground = finish(stage, *map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
         if not shift and not rows and ground is None and 'shift' not in tile:
+            out.append(None)
             continue
         for key, value in (('shift', shift), ('retaining', rows)):
             tile.pop(key, None)
@@ -734,8 +761,12 @@ def convert(job):
             tile['hPlanes'] = fold(ground)
         tile['walls'] = [w for w in tile.get('walls', []) if not w[0].startswith('rw')]+blocks
         length = sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in rows)
-        out[name] = packed(tile), float(length)
+        out.append((packed(tile), float(length)))
     return out
+
+
+# Read with the modules, so that an edit during a long stage cannot put old results under the key of new code.
+RULES = code(__file__, 'convert', 'Stage')
 
 
 def layers(tile):
@@ -798,14 +829,23 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     stage = Path(stage)
     # The workers fork, so they share what is built here.
     STAGE = Stage(stage/'city', keep, doors, Ways.mapped(source), mapped(source), Ways.bridges(source))
+    near, rest = STAGE.around()
     release = json.loads((stage/'release.json').read_bytes())
     names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
-    blocks = [names[n:n+64] for n in range(0, len(names), 64)]
+    known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], near, RULES, rest)
+
+    def compute(order):
+        blocks = [[names[n] for n in order[a:a+64]] for a in range(0, len(order), 64)]
+        with ProcessPoolExecutor(min(jobs, len(blocks) or 1), mp_context=get_context('fork')) as pool:
+            for out in pool.map(convert, blocks):
+                yield from out
     length = size = 0
-    with ProcessPoolExecutor(min(jobs, len(blocks) or 1), mp_context=get_context('fork')) as pool:
-        # Read everything before the first write, since tiles read their neighbours.
-        results = [row for out in pool.map(convert, blocks) for row in out.items()]
-    for name, (data, metres) in results:
+    # Read everything before the first write, since tiles read their neighbours.
+    results = reuse(default(), 'Retaining walls', known, compute)
+    for name, row in zip(names, results):
+        if row is None:
+            continue
+        data, metres = row
         path = stage/f'city/tiles/{name}.rc'
         size += len(data)-path.stat().st_size
         length += metres
