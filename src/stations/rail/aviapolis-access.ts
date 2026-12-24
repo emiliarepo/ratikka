@@ -1,7 +1,12 @@
 import {Mesh,PlaneGeometry,type Group} from 'three'
-import {xyz,type Batch,type Point} from '../../render/mesh.js'
+import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {end,run,type Run} from './airport-plan.js'
+import type {AviapolisPrint} from './aviapolis-print.js'
+import {RED,TALL} from './lentoasema-access.js'
+import {toned} from './lentoasema-finish.js'
+import {noise} from '../metro/finnoo/rock.js'
 import {boardMaterial,platformBoard} from './platform-boards.js'
+import type {RingKit} from './ring-kit.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 // The architect's photographs give red concrete beside the escalators, glass over it, and street
@@ -17,41 +22,110 @@ export const HALL={back:-17,front:12.4,left:-5.1,right:8.7,height:5.5}
 export const OPEN=8.7
 const PARAPET=1.1
 
-/** Red concrete walls beside a bank of escalators, a metre and a half to a panel. */
-export function wellWalls(m:StationBatch,p:Run,shaft:boolean){
-  const n=Math.round(p.length/1.5),slope=p.rise/p.length
-  const foot=(s:number)=>shaft?s*slope-.42:0
-  // Inside a street hall the walls stop at a parapet above the floor.
-  const head=(s:number,side:number)=>{
-    const low=s*slope+PARAPET
-    return !shaft||side>0?low:Math.max(low,Math.min(s*slope+3.8,p.rise+PARAPET))
+/** Stained concrete: paler and darker clouds of red. */
+const stain=(s:number,h:number)=>1.55+.6*noise(s*.5+h*.2,h*.7)-.03*h
+/** One wall of red concrete along a run, from `low` to `high` at each place, a panel at a time. */
+function redWall(kit:RingKit,p:Run,r:number,from:number,to:number,low:(s:number)=>number,high:(s:number)=>number){
+  const n=Math.max(1,Math.round((to-from)/1.6))
+  for(let k=0;k<n;k++){
+    const a=from+(to-from)*k/n,b=from+(to-from)*(k+1)/n,[al,ah,bl,bh]=[low(a),high(a),low(b),high(b)]
+    kit.cast.sheet([xyz(p,r,al,a),xyz(p,r,bl,b),xyz(p,r,bh,b),xyz(p,r,ah,a)],[[a,al],[b,bl],[b,bh],[a,ah]],RED,
+      [stain(a,al),stain(b,bl),stain(b,bh),stain(a,ah)])
   }
+}
+/** Red concrete beside the escalators at the platform, and the steel gate before them. */
+export function redWell(m:StationBatch,kit:RingKit<AviapolisPrint>,p:Run,north:boolean){
+  const slope=p.rise/p.length,head=(s:number)=>s*slope+PARAPET
   for(const side of [-1,1]){
     const r=side*WELL
-    for(let k=0;k<n;k++){
-      const a=k*p.length/n,b=(k+1)*p.length/n
-      m.quad(xyz(p,r,foot(a),a),xyz(p,r,foot(b),b-.025),xyz(p,r,head(b,side),b-.025),xyz(p,r,head(a,side),a),rust[(k*k+k+(side>0?1:0))%4])
-      m.beam(xyz(p,r,head(a,side),a),xyz(p,r,head(b,side),b),.16,.08,steel)
-      // The joints between the panels are dark, and not open to the outside.
-      const back=r+side*.05
-      m.quad(xyz(p,back,foot(a),a),xyz(p,back,foot(b),b),xyz(p,back,head(b,side),b),xyz(p,back,head(a,side),a),dark)
+    redWall(kit,p,r,0,p.length+.3,()=>0,s=>Math.min(head(s),p.rise+PARAPET))
+    m.beam(xyz(p,r,head(0),0),xyz(p,r,head(p.length),p.length),.2,.09,steel)
+  }
+  kit.cast.sheet([xyz(p,-WELL,0,p.length+.3),xyz(p,WELL,0,p.length+.3),xyz(p,WELL,p.rise-.3,p.length+.3),xyz(p,-WELL,p.rise-.3,p.length+.3)],
+    [[0,0],[2*WELL,0],[2*WELL,p.rise],[0,p.rise]],RED,[1.7,1.7,1.4,1.4])
+  // Steel posts with a light for each direction carry a flat roof and the sign.
+  for(const q of [-WELL-.1,0,WELL+.1]){
+    m.axis(p,q,1.45,-.4,.24,2.9,.34,steel)
+    m.axis(p,q,1.35,-.575,.2,2.7,.02,0x8f9496)
+  }
+  for(const side of [-1,1])m.glow.axis(p,side*.07,1.3,-.6,.07,.07,.03,side>0?0x4dff7c:0xff3a2c)
+  m.axis(p,0,2.95,-.3,2*WELL+.5,.16,1.4,dark)
+  kit.sign(m,p,-.5,0,3.34,2.9,.5,north?'north':'south',north?'north':'south')
+}
+
+/** A cluster of white balloons with a warm glow at the foot, hung at different heights under a roof. */
+function balloons(m:StationBatch,p:LinePose,s:number,r:number,roof:number,low:number,count:number){
+  const RINGS=5,SIDES=8
+  for(let k=0;k<count;k++){
+    const turn=k*2.4,out=.28+.3*(k%3),x=r+Math.cos(turn)*out,z=s+Math.sin(turn)*out*1.3,y=low+(k*.37)%1*Math.max(.2,(roof-low)*.45),R=.23
+    const at=(i:number,j:number):Point=>{
+      const v=i/RINGS*Math.PI,w=Math.sin(v)*R*(i<2?.82:1),a=j/SIDES*2*Math.PI
+      return xyz(p,x+w*Math.cos(a),y-Math.cos(v)*R*1.25,z+w*Math.sin(a))
     }
+    for(let i=0;i<RINGS;i++)for(let j=0;j<SIDES;j++)m.glow.quad(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),[0xff9a5a,0xffd0a8,0xfff2e4,0xffffff,0xe9ecee][i])
+    m.beam(xyz(p,x,y+R*1.2,z),xyz(p,x,roof,z),.018,.018,dark)
   }
-  if(!shaft){
-    // The wall across the back, under the landing.
-    for(let k=0;k<3;k++)m.quad(xyz(p,-WELL+k*1.6,0,p.length+.3),xyz(p,-WELL+k*1.6+1.575,0,p.length+.3),
-      xyz(p,-WELL+k*1.6+1.575,p.rise-.3,p.length+.3),xyz(p,-WELL+k*1.6,p.rise-.3,p.length+.3),rust[k])
-    for(const side of [-1,1])m.quad(xyz(p,side*WELL,0,p.length),xyz(p,side*WELL,0,p.length+.3),xyz(p,side*WELL,p.rise,p.length+.3),xyz(p,side*WELL,p.rise,p.length),rust[0])
-    return
+  m.lamp(xyz(p,r,low,s),11,55)
+}
+
+/** The long way up. Bare rock and red concrete at the foot, grey concrete further up, glass and slanted steel
+ * towards the lifts, a white ceiling with round lamps, and balloons where the two walls meet. */
+export function tallShaft(m:StationBatch,glass:Batch,kit:RingKit<AviapolisPrint>,p:Run){
+  const slope=p.rise/p.length,last=p.length-OPEN,right=LIFTS+.12,ROOF=3.62
+  const tall=(s:number)=>ROOF+(TALL-ROOF)*Math.max(0,Math.min(1,(last-1-s)/6))
+  const at=(s:number,r:number,h:number)=>xyz(p,r,s*slope+h,s),y=(s:number,h:number)=>s*slope+h
+  const n=Math.round(last/2.4),rocky=Math.round(n*.42),l=last/n
+  for(let k=0;k<n;k++){
+    const a=k*l,b=(k+1)*l
+    for(const [r,rock] of [[-WELL,k<rocky],[right,false]] as const){
+      if(rock)continue
+      kit.cast.sheet([at(a,r,-.42),at(b,r,-.42),at(b,r,tall(b)),at(a,r,tall(a))],[[a,y(a,-.42)],[b,y(b,-.42)],[b,y(b,tall(b))],[a,y(a,tall(a))]],0xf6f3ea,[1.5,1.5,1.25,1.25])
+    }
+    m.quad(at(a,-WELL,tall(a)),at(a,right,tall(a)),at(b,right,tall(b)-.012),at(b,-WELL,tall(b)-.012),toned(0xf4f1ea,k%2?2.5:2.65))
+    // Glass between the steps and the lifts, on slanted steel.
+    const q=WELL+.05,h=(s:number)=>Math.min(tall(s),TALL)
+    m.beam(at(a,q,PARAPET),at(b,q,PARAPET),.14,.09,steel)
+    if(k%2===0){
+      m.beam(at(a,q,PARAPET),at(Math.min(last,a+3.4),q,h(Math.min(last,a+3.4))),.11,.11,dark)
+      m.beam(at(a,q,h(a)),at(Math.min(last,a+1.6),q,PARAPET),.07,.07,dark)
+    }
+    m.beam(at(a,q,h(a)-.06),at(b,q,h(b)-.06),.1,.12,dark)
+    glass.quad(at(a,q,PARAPET),at(b,q,PARAPET),at(b,q,h(b)),at(a,q,h(a)),0x9db3b0)
   }
-  const last=p.length-OPEN,at=(s:number,r:number,h:number)=>xyz(p,r,s*slope+h,s)
-  m.glow.quad(at(last,-WELL,3.66),at(last,WELL+.3,3.66),at(0,WELL+.3,3.66),at(0,-WELL,3.66),pale)
-  // The sloping lifts run in tubes of their own. A strip closes the gap from their roof to the ceiling.
-  m.glow.quad(at(last,WELL+.3,2.3),at(0,WELL+.3,2.3),at(0,WELL+.3,3.66),at(last,WELL+.3,3.66),lit)
-  // The ceiling of the shaft ends above the ceiling of the hall below.
-  m.glow.quad(at(0,WELL+.3,3.3),at(0,-WELL,3.3),at(0,-WELL,3.7),at(0,WELL+.3,3.7),pale)
-  m.beam(at(0,-WELL+.12,3.3),at(last,-WELL+.12,3.3),.1,.08,glowing)
-  for(let s=3;s<last;s+=6)m.beam(at(s,-WELL,3.6),at(s,WELL+.3,3.6),.1,.09,steel)
+  // Near the street the well is open, with a parapet around it in the floor of the hall.
+  redWall(kit,p,-WELL,last,p.length,s=>s*slope-.42,()=>p.rise+PARAPET)
+  m.beam(xyz(p,-WELL,p.rise+PARAPET,last),xyz(p,-WELL,p.rise+PARAPET,p.length),.2,.09,steel)
+  redWall(kit,p,WELL+.05,last,p.length,s=>s*slope-.42,s=>s*slope+PARAPET)
+  m.beam(at(last,WELL+.05,PARAPET),at(p.length,WELL+.05,PARAPET),.14,.09,steel)
+  // The rock leans back behind a ledge with lamps in it.
+  const L=rocky*l,cells=Math.round(L/.6),ROWS=11
+  const spot=(i:number,k:number)=>{
+    const s=L*i/cells,h=-.42+(tall(s)+.42)*k/ROWS,ends=Math.min(1,i*L/cells/1.5,(cells-i)*L/cells/1.5),ridge=(a:number)=>1-Math.abs(2*a-1)
+    const out=.02+ends*Math.min(1,k/3)*(.3+.75*(.6*ridge(noise(s/2.6+p.x,h/2.1))+.4*ridge(noise(s/1.05+9,h/.85))))
+    return {p:at(s,-WELL-out,h),s,h,out}
+  }
+  for(let i=0;i<cells;i++)for(let k=0;k<ROWS;k++){
+    const c=[spot(i,k),spot(i+1,k),spot(i+1,k+1),spot(i,k+1)] as const
+    const light=c.map(o=>{
+      const lit=(1.15+2.1*Math.exp(-Math.max(0,o.h-.6)/1.5))*(1.3-.6*o.out),iron=noise(o.s/4,o.h/2.3)
+      return [lit*(.9+.22*iron),lit*(.88-.06*iron),lit*(.88-.2*iron)] as const
+    })
+    kit.rough.sheet([c[0].p,c[1].p,c[2].p,c[3].p],[[c[0].s,c[0].h],[c[1].s,c[1].h],[c[2].s,c[2].h],[c[3].s,c[3].h]],0xffffff,light)
+  }
+  // Its back edges, where concrete and the hall below begin.
+  for(const [s,ink] of [[L,0xf6f3ea],[0,RED]] as const)kit.cast.sheet([at(s,-WELL,-.42),at(s,-WELL-1.5,-.42),at(s,-WELL-1.5,tall(s)),at(s,-WELL,tall(s))],[[0,0],[1.5,0],[1.5,5],[0,5]],ink,[1.4,1.4,1.2,1.2])
+  for(const s of [0,L])m.beam(at(s,-WELL,-.4),at(s,-WELL,tall(s)),.2,.2,steel)
+  // Handrails on the walls, and round lamps in the ceiling.
+  for(const r of [-WELL+.08])m.beam(at(0,r,1),at(last,r,1),.08,.06,0x9ba0a2)
+  for(let s=1.8;s<last-1;s+=2.6)for(const r of [-1.5,0,1.5]){
+    const x=at(s,r,tall(s)-.02)
+    m.glow.post([x[0],x[1]-.16,x[2]],.13,.16,0xfff8ea,.13,8)
+    const q=.12
+    m.glow.quad([x[0]-q,x[1]-.161,x[2]+q],[x[0]+q,x[1]-.161,x[2]+q],[x[0]+q,x[1]-.161,x[2]-q],[x[0]-q,x[1]-.161,x[2]-q],0xffffff)
+    if(!r)m.lamp(at(s,0,tall(s)-.5),11,46)
+  }
+  const here=(s:number):LinePose=>({...p,y:p.y+s*slope})
+  for(const s of [2.6,L*.45,L+1])balloons(m,here(s),s,-1.35,tall(s),3.35,7)
 }
 
 /** The landing above the platform hangs in the hall behind glass. */
@@ -94,7 +168,7 @@ const lettering=()=>{
 }
 
 /** A street hall. Its frame starts at the top step and points towards the doors. */
-export function streetHall(root:Group,m:StationBatch,glass:Batch,upper:Run,name:string){
+export function streetHall(root:Group,m:StationBatch,glass:Batch,kit:RingKit<AviapolisPrint>,upper:Run,name:string){
   const {back,front,left,right,height}=HALL,p=run(end(upper),end(upper,0,1)),middle=(left+right)/2,width=right-left
   const PARTS=14,R=height/2,centre=back+5.4,ROUND=2.12,mid=2.62
   const angle=(k:number)=>Math.PI*(k/PARTS-.5)
@@ -135,8 +209,10 @@ export function streetHall(root:Group,m:StationBatch,glass:Batch,upper:Run,name:
   }
   // The back is a half tube of dark perforated metal with steel rings.
   for(let k=0;k<PARTS;k++){
-    const [s,h]=outer(k),[t,g]=outer(k+1),level=k%2?0x5f5148:0x68594f
-    m.quad(xyz(p,left,h,s),xyz(p,right,h,s),xyz(p,right,g,t),xyz(p,left,g,t),level)
+    const [s,h]=outer(k),[t,g]=outer(k+1)
+    // Lamps at its foot warm the metal after dark.
+    const v=R*Math.PI*k/PARTS,w=v+R*Math.PI/PARTS
+    kit.pierced.sheet([xyz(p,left,h,s),xyz(p,right,h,s),xyz(p,right,g,t),xyz(p,left,g,t)],[[0,v],[width,v],[width,w],[0,w]],0xb59a86)
     m.glow.quad(xyz(p,left,g,t+.25),xyz(p,right,g,t+.25),xyz(p,right,h,s+.25),xyz(p,left,h,s+.25),lit)
     for(let i=0;i<=7;i++){
       const r=left+width*i/7
@@ -172,7 +248,16 @@ export function streetHall(root:Group,m:StationBatch,glass:Batch,upper:Run,name:
   glass.quad(xyz(p,-2.65,3.2,front),xyz(p,2.65,3.2,front),xyz(p,2.65,height,front),xyz(p,-2.65,height,front),0x7f9c9a)
   m.axis(p,0,3.2,front,5.3,.14,.12,dark)
   platformBoard(root,m,p,0,3.75,front+.3,'J','Aviapolis',name)
-  platformBoard(root,m,p,-1.2,3.3,.6,'↓','Raiteet 1–2','Spår · Tracks')
+  kit.sign(m,p,.6,-1.2,3.3,2.9,.5,'trains','trains')
+  // Steel posts keep people in line before the steps, with a light for each direction.
+  for(const r of [-2.3,0,2.3]){
+    m.axis(p,r,.55,1.5,.12,1.1,.12,0xa9adaf)
+    m.axis(p,r,.95,.55,.09,1.9,.09,0xa9adaf)
+    m.beam(xyz(p,r,.9,.55),xyz(p,r,.5,1.5),.05,.05,0xa9adaf)
+    m.glow.axis(p,r+.02,1.86,.62,.08,.08,.04,r>0?0x4dff7c:0xff3a2c)
+  }
+  // White balloons hang over the hall, and are seen from the street through the glass.
+  for(const s of [-9,-2.5,5])balloons(m,p,s,s<0?-3.9:-1.5,height-.1,3.6,9)
   for(const u of [-1,1])m.beam(xyz(p,-1.2+u,3.6,.6),xyz(p,-1.2+u,height,.6),.05,.05,dark)
   for(const s of [-12,-4,4,10])m.lamp(xyz(p,middle,height-.4,s),13,70)
   // A parapet closes the end of the well, over the escalators.

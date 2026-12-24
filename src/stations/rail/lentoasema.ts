@@ -4,8 +4,8 @@ import type {Work} from '../../core/works.js'
 import {noise} from '../metro/finnoo/rock.js'
 import {entrances} from './airport-plan.js'
 import {DRAPE,Sheets,drapery,rockPaint,terrazzoPaint,toned,type Corners} from './lentoasema-finish.js'
-import type {LentoasemaKit} from './lentoasema-kit.js'
-import {printed,type Print} from './lentoasema-print.js'
+import type {RingKit} from './ring-kit.js'
+import type {Print} from './lentoasema-print.js'
 import {layFloor} from './slabs.js'
 import {StationBatch} from './station-batch.js'
 import {VAULT,endWall,frames} from './vault.js'
@@ -30,7 +30,7 @@ const ceiling=(r:number)=>HIGH-(HIGH-LOW)*(r/CEILING)**2
 /** A place on the vault: an angle from the floor of one side, and how far out from the arch of this radius. */
 const vault=(angle:number,out=0):[r:number,h:number]=>[(VAULT+out)*Math.cos(angle),1.2+(RISE+out)*Math.sin(angle)]
 
-export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:Batch,lining:ReturnType<typeof paint>,bores:Point[][],kit:LentoasemaKit,keepOut?:(m:Material)=>void):
+export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:Batch,lining:ReturnType<typeof paint>,bores:Point[][],kit:RingKit<Print>,keepOut?:(m:Material)=>void):
   Generator<undefined,{blocked:(x:number,z:number)=>boolean,dispose():void},void>{
   const m=new StationBatch(),[a]=frames(points),length=Math.hypot(points.at(-1)![0]-a.x,points.at(-1)![2]-a.z),own:{dispose():void}[]=[]
   const keep=<T extends {dispose():void}>(o:T)=>{own.push(o);return o}
@@ -81,7 +81,7 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   }
   yield* rock.hang(root,stone,'Lentoaseman kallio')
 
-  const {cast,print}=kit
+  const {cast,print,printed}=kit
   const show=(name:Print,corners:Corners,light=1,u0=0,u1=1)=>print.sheet(corners,printed(name,u0,u1),0xffffff,[light,light,light,light])
   const facing=(name:Print,s:number,r:number,h:number,w:number,tall:number,way:-1|1,light?:number)=>{kit.facing(name,a,s,r,h,w,tall,way,light)}
 

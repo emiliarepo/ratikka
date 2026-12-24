@@ -2,7 +2,8 @@ import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {noise} from '../metro/finnoo/rock.js'
 import type {Walk} from './airport-halls.js'
 import type {Run} from './airport-plan.js'
-import type {LentoasemaKit} from './lentoasema-kit.js'
+import type {RingKit} from './ring-kit.js'
+import type {Print} from './lentoasema-print.js'
 import {toned} from './lentoasema-finish.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
@@ -11,10 +12,12 @@ import {glowing,type StationBatch} from './station-batch.js'
 const steel=0x55595a,dark=0x24282b,sea=0x3f8f98,white=0xf4f1e8
 /** Light on walls and ceilings of the ways out, so that a paint of 1 means what it shows. */
 const WALL=1.9,CEILING=3
-export type Look='cast'|'rock'|'pierced'
+/** The stained concrete of Aviapolis. */
+export const RED=0xb4553c
+export type Look='cast'|'rock'|'pierced'|'red'
 
 /** Glass, blue concrete and the gate around the escalators at a platform. */
-export function well(m:StationBatch,panes:Batch,kit:LentoasemaKit,p:Run,width:number,airport:boolean){
+export function well(m:StationBatch,panes:Batch,kit:RingKit<Print>,p:Run,width:number,airport:boolean){
   const slope=p.rise/p.length,r=width+.12,CLEAR=8.1,n=Math.round(p.length/1.4)
   const head=(s:number)=>4.7+(p.rise+1.1-4.7)*s/p.length,top=(s:number)=>Math.max(CLEAR,s*slope+3.68)
   for(const side of [-1,1]){
@@ -62,7 +65,7 @@ export function well(m:StationBatch,panes:Batch,kit:LentoasemaKit,p:Run,width:nu
 }
 
 /** Two rows of round lamps under a ceiling that follows the steps. */
-function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
+export function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
   const slope=p.rise/p.length
   for(let s=from;s<to;s+=1.9)for(const side of [-1,1]){
     const [x,y,z]=xyz(p,side*out,s*slope+h,s),q=.13
@@ -72,12 +75,12 @@ function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
 }
 
 /** Metres from the steps to the roof of a shaft, and from the floor to the roof of the hall before it. */
-const TALL=5.4,HALL=7.2
+export const TALL=5.4,HALL=7.2
 /** The same near the street. */
 export const ROOFED=3.8
 /** Cast concrete around a long bank of escalators, high and dark above, with lamps in the roof. It opens into the
  * high hall at the foot, comes down before the street, or ends as an open well in the floor of a glass hall there. */
-export function shaft(m:StationBatch,kit:LentoasemaKit,p:Run,width:number,open:boolean,street?:'covered'|'well'){
+export function shaft(m:StationBatch,kit:RingKit,p:Run,width:number,open:boolean,street?:'covered'|'well'){
   const slope=p.rise/p.length,r=width+.13,LOW=ROOFED,PARAPET=1.05
   // The roof of a well ends where the steps have come this near the floor.
   const roof=street==='well'?p.length-(LOW+.1)/slope:p.length
@@ -131,14 +134,14 @@ export function passageCeiling(m:StationBatch,q:Run,half:number,h:number,until=q
 }
 
 /** One side of a way out between two places on its edge. `outward` points away from the people. */
-export function side(m:StationBatch,kit:LentoasemaKit,look:Look,q:Run,outward:number,from:number,to:number,H=3.62){
+export function side(m:StationBatch,kit:RingKit,look:Look,q:Run,outward:number,from:number,to:number,H=3.62){
   const l=to-from
   if(look==='rock'&&l>5){bareRock(m,kit,q,outward,from,to,H>4?H:4.7);return}
   const sheets=look==='pierced'?kit.pierced:kit.cast,n=Math.max(1,Math.round(l/2.4))
   for(let k=0;k<n;k++){
     const a=from+l*k/n,b=from+l*(k+1)/n
-    sheets.sheet([xyz(q,0,0,a),xyz(q,0,0,b),xyz(q,0,H,b),xyz(q,0,H,a)],[[a,0],[b,0],[b,H],[a,H]],0xffffff,
-      look==='pierced'?[1.35,1.35,1.9,1.9]:[WALL*.62,WALL*.62,WALL*.85,WALL*.85])
+    sheets.sheet([xyz(q,0,0,a),xyz(q,0,0,b),xyz(q,0,H,b),xyz(q,0,H,a)],[[a,0],[b,0],[b,H],[a,H]],look==='red'?RED:0xffffff,
+      look==='red'?[2,2,1.6,1.6]:look==='pierced'?[1.35,1.35,1.9,1.9]:[WALL*.62,WALL*.62,WALL*.85,WALL*.85])
   }
   m.beam(xyz(q,-outward*.03,.06,from),xyz(q,-outward*.03,.06,to),.05,.13,0x2a2d2f)
   if(look==='cast'&&l>4)for(let s=from+l/2-Math.floor(l/9)*4.5;s<to-1;s+=9){
@@ -148,20 +151,20 @@ export function side(m:StationBatch,kit:LentoasemaKit,look:Look,q:Run,outward:nu
 }
 
 /** What closes a high hall over a way in, and above the escalators. `foot` is the bank that begins there. */
-export function lintel(kit:LentoasemaKit,foot:Run,width:number,q:Run,from:number,to:number){
+export function lintel(kit:RingKit,look:Look,foot:Run,width:number,q:Run,from:number,to:number){
   const n=Math.ceil((to-from)/.3)
   for(let k=0;k<n;k++){
     const a=from+(to-from)*k/n,b=from+(to-from)*(k+1)/n,[x,,z]=xyz(q,0,0,(a+b)/2)
     const steps=(x-foot.x)*foot.tx+(z-foot.z)*foot.tz>-.15&&Math.abs((z-foot.z)*foot.tx-(x-foot.x)*foot.tz)<width+.2,low=steps?TALL-.02:3.45
-    kit.cast.sheet([xyz(q,0,low,a),xyz(q,0,low,b),xyz(q,0,HALL,b),xyz(q,0,HALL,a)],[[a,low],[b,low],[b,HALL],[a,HALL]],0xffffff,[1.5,1.5,1.1,1.1])
+    kit.cast.sheet([xyz(q,0,low,a),xyz(q,0,low,b),xyz(q,0,HALL,b),xyz(q,0,HALL,a)],[[a,low],[b,low],[b,HALL],[a,HALL]],look==='red'?RED:0xffffff,[1.6,1.6,1.3,1.3])
   }
 }
 /** The high hall at the foot of the long escalators, with a dark roof and lamps in it. */
-export function highHall(m:StationBatch,kit:LentoasemaKit,look:Look,foot:Run,width:number,w:Walk){
+export function highHall(m:StationBatch,kit:RingKit,look:Look,foot:Run,width:number,w:Walk){
   const {axis:p,left,right}=w
   w.ceiling=false
   w.side=(q,outward,from,to)=>side(m,kit,look,q,outward,from,to,HALL)
-  w.over=(q,from,to)=>lintel(kit,foot,width,q,from,to)
+  w.over=(q,from,to)=>lintel(kit,look,foot,width,q,from,to)
   m.quad(xyz(p,left-2,HALL,-2),xyz(p,right+2,HALL,-2),xyz(p,right+2,HALL,p.length),xyz(p,left-2,HALL,p.length),0x3a3e40)
   for(let s=1;s<p.length;s+=2)for(let r=left+1;r<right;r+=2){
     m.glow.axis(p,r,HALL-.05,s,.26,.08,.26,0xfff8ea)
@@ -170,7 +173,7 @@ export function highHall(m:StationBatch,kit:LentoasemaKit,look:Look,foot:Run,wid
 }
 
 /** Blasted rock behind a dark strip of floor, with steel posts along the way. */
-function bareRock(m:StationBatch,kit:LentoasemaKit,q:Run,outward:number,from:number,to:number,H:number){
+function bareRock(m:StationBatch,kit:RingKit,q:Run,outward:number,from:number,to:number,H:number){
   const l=to-from,n=Math.round(l/.55),ROWS=Math.round(H/.4),lean=H<5?.9:0
   const spot=(i:number,k:number)=>{
     const s=from+l*i/n,ends=Math.min(1,i*l/n/3,(n-i)*l/n/3),h=H*k/ROWS
@@ -201,7 +204,7 @@ function bareRock(m:StationBatch,kit:LentoasemaKit,q:Run,outward:number,from:num
 }
 
 /** Posters in a row on a wall across the way, for people who come up the steps. `middle` is across the bank. */
-export function posterRow(kit:LentoasemaKit,m:StationBatch,p:Run,s:number,middle:number,count:number){
+export function posterRow(kit:RingKit,m:StationBatch,p:Run,s:number,middle:number,count:number){
   for(let k=0;k<count;k++){
     const r=middle+(k-(count-1)/2)*1.6
     m.axis(p,r,1.72,s+.03,1.34,1.94,.07,dark)
@@ -210,7 +213,7 @@ export function posterRow(kit:LentoasemaKit,m:StationBatch,p:Run,s:number,middle
 }
 
 /** Posters along a wall of metal screens, and the bright outline of a train that shows the way. */
-export function posterWall(kit:LentoasemaKit,m:StationBatch,p:Run,half:number,out:-1|1){
+export function posterWall(kit:RingKit,m:StationBatch,p:Run,half:number,out:-1|1,neon=true){
   // Seen from the passage, left is where the wall begins on one side and where it ends on the other.
   const r=out*(half-.07),WIDE=1.2,HIGH=1.8
   for(let s=6;s<p.length-9;s+=3.6){
@@ -218,7 +221,7 @@ export function posterWall(kit:LentoasemaKit,m:StationBatch,p:Run,half:number,ou
     const a=xyz(p,r-out*.012,.82,s+out*WIDE/2),b=xyz(p,r-out*.012,.82,s-out*WIDE/2)
     kit.posters.frame(a,b,HIGH)
   }
-  neonTrain(m,p,-out*(half-.06),p.length-7.5,-out)
+  if(neon)neonTrain(m,p,-out*(half-.06),p.length-7.5,-out)
 }
 const train:readonly (readonly (readonly [number,number])[])[]=[
   // An arrow, the outline of a train, its windows and lamps, and the track.
