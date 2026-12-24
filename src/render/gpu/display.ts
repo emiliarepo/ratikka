@@ -115,6 +115,9 @@ export class Display extends WebGPURenderer {
   shadowTurns:{one:boolean}|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
+  /** Those of them that are a part of the player's own vehicle, which `own` names. */
+  missedOwn=0
+  own:((shape:Object3D)=>boolean)|undefined
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
@@ -305,6 +308,7 @@ export class Display extends WebGPURenderer {
         if(isReady.call(_pipelines,drawn))return true
       }
       this.missed++
+      if(this.own?.(drawn.object))this.missedOwn++
       return false
     }
     const {createRenderPipeline}=backend
@@ -356,7 +360,7 @@ export class Display extends WebGPURenderer {
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){
     this.info.reset()
-    this.missed=0
+    this.missed=this.missedOwn=0
     this.built.length=0
     this.idle?.step(performance.now())
     this.tally?.frame()
