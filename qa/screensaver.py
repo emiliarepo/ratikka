@@ -86,6 +86,7 @@ def main():
     parser.add_argument('--film', type=float, default=90, help='Seconds of film')
     parser.add_argument('--every', type=float, default=3, help='Seconds of film between pictures')
     parser.add_argument('--phone', action='store_true')
+    parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -102,6 +103,8 @@ def main():
         page.evaluate('s=>{Object.assign(ratikka.settings,s)}',
                       dict(time=2*86400+args.hour*3600, season=args.season, weather=args.weather))
         saved = page.evaluate(KEPT)
+        if args.metro:
+            page.evaluate('()=>{const {table}=ratikka.stage,at=table.at;table.at=function(...a){return ratikka.show||ratikka.loading?[]:at.apply(this,a)}}')
         picture(page, args.out/'menu.jpg')
         page.click('#foot [data-do=screensaver]')
         picture(page, args.out/'menu-page.jpg')
@@ -125,7 +128,7 @@ def main():
         kept = page.evaluate(KEPT) == saved
         page.keyboard.press('a')
         picture(page, args.out/'choice.jpg')
-        page.click('#screensaver nav button')
+        page.click('#screensaver nav button:nth-last-child(2)' if args.metro else '#screensaver nav button')
         page.wait_for_function('!ratikka.show&&ratikka.playing')
         picture(page, args.out/'driving.jpg')
         mode = page.evaluate('ratikka.game.mode')
@@ -134,7 +137,7 @@ def main():
         (args.out/f"{row['t']:06.1f}-{row['line']}-{row['kind']}.jpg").write_bytes(base64.b64decode(row.pop('picture')))
         print(json.dumps(row))
     assert kept, 'The film changed what the player had saved'
-    assert mode == 'drive', mode
+    assert args.metro or mode == 'drive', mode
     assert not errors, errors[:5]
 
 

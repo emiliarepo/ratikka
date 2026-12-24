@@ -688,25 +688,34 @@ export class Player{
         this.stage.sound.resume()?.catch(()=>{})
         this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
       }
-      this.show=await Screensaver.open(kind,this,take=>void this.endScreensaver(take))
+      this.show=await Screensaver.open(kind,{stage:this.stage,settings,subway:this.subway},take=>void this.endScreensaver(take))
     })
     this.last=0
   }
   private async endScreensaver(take?:Take){
     if(!this.show||this.loading)return
-    const here=take&&this.game.save()
-    if(here){
-      // From here on it is a journey like any other.
-      await this.start(here)
+    // From here on it is a journey like any other.
+    const metro=this.subway?.cityJourney,below=take&&metro?.train&&metro.checkpoint(this.game),here=take&&!below&&this.game.save()
+    if(below||here){
+      await this.closeShow()
+      if(below)await this.continueMetro(below)
+      else if(here)await this.start(here)
       if(take==='drive'&&this.playing)this.action('take')
       return
     }
     await this.loadJourney('Helsinki',async()=>{
-      await this.show?.dispose()
-      this.show=undefined
+      await this.closeShow()
       await this.stage.prepare({mode:'menu'})
       this.menu()
     })
+  }
+  private async closeShow(){
+    const {loading}=this
+    this.loading=true
+    await this.show?.dispose()
+    this.show=undefined
+    this.game.mode='menu'
+    this.loading=loading
   }
   private leaveTrip(){
     this.menu()
@@ -719,12 +728,6 @@ export class Player{
     const former=this.game.mode
     const home=options.mode==='menu'
     this.save()
-    if(this.show){
-      this.loading=true
-      await this.show.dispose()
-      this.show=undefined
-      this.loading=false
-    }
     if(!home){
       this.score.scene(false)
       this.stage.sound.resume()?.catch(()=>{})

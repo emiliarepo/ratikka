@@ -6,6 +6,7 @@ import {isScenery} from '../../vehicles/stock.js'
 import type {DutyTable} from '../../travel/duties.js'
 import {choose,moment,LONGEST,SHORTEST,type Candidate,type Told,type Moment,type Vehicle} from './cast.js'
 import {createScenery,tracks} from './scenery.js'
+import {createMetroFilm,metroRides,type MetroFilm,type MetroRide} from './metro.js'
 import {createWatch,plan,worth,type Kind,type Place,type Shot} from './shots.js'
 
 type Entry=SessionTraffic&{parked?:false}
@@ -35,7 +36,8 @@ export function services(game:Pick<Session,'routes'|'dress'>,table:Pick<DutyTabl
 }
 
 /** The game drives by itself and films itself. */
-export function createRide({stage,settings}:Host,random:()=>number=Math.random):Part{
+export function createRide(host:Host,random:()=>number=Math.random):Part{
+  const {stage,settings}=host
   const {game,lens,routes,table,city}=stage
   const set=createScenery(game,table,city.ground,lens.clearance,tracks(Object.values(stage.paths.routes)))
   const watch=createWatch(),curtain=document.createElement('div')
@@ -46,15 +48,15 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
   let sky=here.weather,unchanged=0,over=false
   let shot:Shot={kind:'cab',seconds:8,score:0},age=0,ride=0,length=SHORTEST,next:Shot|undefined
   let thinking:ReturnType<typeof plan>|undefined,cutAt=0,dark=1,leaving=false,moving:Promise<void>|undefined
-  let aim:Place|undefined
+  let aim:Place|undefined,below:MetroFilm|undefined
   const opened=performance.now()
 
   const operator={
     /** For checks: what is filmed now. */
-    get shot(){return {kind:shot.kind,score:shot.score,age,line:game.route.line,moving:!!moving}},
-    get sky(){return {hour:game.clock/3600%24,season:settings.season,weather:sky}},
+    get shot(){return below?{...below.shot,kind:'metro '+below.shot.kind,score:1,line:'M',moving:!!moving}:{kind:shot.kind,score:shot.score,age,line:game.route.line,moving:!!moving}},
+    get sky(){return {hour:(below?.clock??game.clock)/3600%24,season:settings.season,weather:sky}},
     place(camera:Parameters<NonNullable<typeof lens.operator>['place']>[0],dt:number){
-      if(!shot.look)return false
+      if(below||!shot.look)return false
       const view=shot.look(age,game.train.s),{eye}=camera
       // A steady hand: the lens follows the vehicle with a little weight.
       const k=aim?1-Math.exp(-7*dt):1
@@ -103,15 +105,34 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
     const at=moment(present,settings.season,usable.length<8,unchanged,random)
     unchanged=at===present?unchanged+1:0
     sky=at.weather
-    const list=at===present?running:open(services(game,table,at.time))
+    const list:(Service|MetroRide)[]=at===present?running:open(services(game,table,at.time))
+    if(host.subway)list.push(...metroRides(host.subway.service,at.time,random))
     return {at,service:choose(list,told,random)}
+  }
+  function leaveMetro(){
+    below?.end()
+    below=undefined
+  }
+  function arrived({line,vehicle}:Candidate){
+    told.push({line,vehicle})
+    if(told.length>8)told.shift()
+    ride=0
+    length=mix(SHORTEST,LONGEST,random())
+    kinds.length=0
   }
   async function move(){
     for(let tries=0;tries<6&&!over;tries++){
       const {at,service}=pick()
       if(!service)continue
-      const {entry}=service
       try{
+        leaveMetro()
+        if('start' in service){
+          if(!host.subway)continue
+          below=await createMetroFilm(host.subway,stage.display,service,random)
+          arrived(service)
+          return
+        }
+        const {entry}=service
         await stage.prepare({mode:'ride',view:'cab',key:entry.key,rideId:entry.run.uid,offset:entry.offset,time:at.time,
           stock:isScenery(entry.stock)?undefined:entry.stock,number:entry.number})
       }catch(error){
@@ -119,11 +140,7 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
         console.warn('The ride could not go to line '+service.line,error)
         continue
       }
-      told.push({line:service.line,vehicle:service.vehicle})
-      if(told.length>8)told.shift()
-      ride=0
-      length=mix(SHORTEST,LONGEST,random())
-      kinds.length=0
+      arrived(service)
       cut(now())
       return
     }
@@ -135,7 +152,7 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
       console.warn(error)
       leaving=false
       length=ride+SHORTEST
-      cut({kind:'cab',seconds:10,score:0})
+      if(!below)cut({kind:'cab',seconds:10,score:0})
     }).finally(()=>{moving=undefined})
   }
 
@@ -171,6 +188,11 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
     else if(shot.look)cut({kind:'cab',seconds:7,score:0})
   }
 
+  function film(train:MetroFilm,seconds:number){
+    ride+=seconds
+    if(train.frame(seconds)===false||train.ended||ride>length&&train.shot.age>4)leaving=true
+  }
+
   lens.operator=operator
   return {
     ready:move(),
@@ -179,17 +201,22 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
       dark=clamp(dark+(leaving?seconds:-seconds)/FADE,0,1)
       curtain.style.opacity=String(dark)
       if(leaving&&dark===1)return change()
-      stage.frame(seconds,{})
-      if(seconds)direct(seconds)
+      if(below)film(below,seconds)
+      else{
+        stage.frame(seconds,{})
+        if(seconds)direct(seconds)
+      }
     },
     caption(){
       if(leaving||moving||ride<1.2||ride>9)return
+      if(below)return `Metro${below.place?', '+below.place:''}`
       const {route}=game,bridge=route.bridgeAt(game.train.s),stop=route.stops[game.next]
       const place=bridge?.name??stop?.name
       return `${isTrain(game.stock)?'Train':'Line'} ${route.line}${place?', '+place:''}`
     },
     offers(){
-      if(moving||game.mode!=='ride')return []
+      if(moving||leaving)return []
+      if(below)return [...below.drivable?[{take:'drive' as const,label:'Drive this train'}]:[],{take:'ride' as const,label:'Ride along'}]
       const what=isTrain(game.stock)?'train':'tram'
       return [{take:'drive',label:'Drive this '+what},{take:'ride',label:'Ride along'}]
     },
@@ -198,6 +225,7 @@ export function createRide({stage,settings}:Host,random:()=>number=Math.random):
       lens.operator=undefined
       curtain.remove()
       await moving
+      below?.end()
     },
   }
 }

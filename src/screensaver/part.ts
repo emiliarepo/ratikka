@@ -1,12 +1,12 @@
 import type {Stage,StageSettings} from '../scene/stage.js'
-import type {MetroJourney} from '../travel/metro/journey.js'
+import type {MetroClient} from '../scene/metro-client.js'
 
 /** What a part may use of the game. It never saves, and never changes the player's settings. */
 export interface Host {
   readonly stage:Stage
   readonly settings:Readonly<StageSettings>
-  /** The Metro trains of the city, once the Metro has loaded. */
-  readonly trains?:MetroJourney
+  /** The Metro, once it has loaded. */
+  readonly subway?:Pick<MetroClient,'cityJourney'|'film'|'service'>
 }
 
 /** What the player can do with the vehicle in the picture. */
