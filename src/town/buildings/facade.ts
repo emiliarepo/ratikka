@@ -7,6 +7,7 @@ import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
+import {shopRoom,TRADES} from './shopfronts/room.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -65,9 +66,15 @@ export function dressing({shop,office,room,glassID,x,y,halfW,night,trading}:Room
   return {curtain,blind,lamp,lit}
 }
 
-/** The walls and roofs of ordinary houses. One shader draws them all. */
-export function createFacade(u:SkyUniforms,grains:Texture,deep=false){
+/** The walls and roofs of ordinary houses. One shader draws them all.
+ * With `rooms`, shops get goods and walls behind the glass on High. Phones keep the plain print. */
+export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false){
   const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,snow,high,lowSun}=u
+  // Metres to a bay and to a storey, from just before the windows of the wall.
+  const baySize=(first:Node<'int'>)=>{
+    const l=openingAt(table,first.sub(1)).toVar()
+    return vec2(l.x.mul(256).add(l.y),l.z.mul(256).add(l.w)).mul(16/257)
+  }
   const {noise}=createAir(u,grains),seen=texture(grains),table=ownTexture<FacadeMaterial>(blank,m=>m.openings)
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   // Each shop closes at its own time and leaves a dim light on.
@@ -270,13 +277,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,deep=false){
       })
       const broad=max(dd.x,dd.y).toVar()
       // Metres to a bay and to a storey.
-      const size=held(fwidth(metres).div(max(fwidth(wp),vec2(1e-6)))),fine=held(vec2(0))
+      const size=held(vec2(3,3.2)),fine=held(vec2(0))
       if(deep){
-        // The table holds the size exactly. Taken from the pixels it jumps between them, and so do the edges of deep windows.
-        If(offset.greaterThan(0),()=>{
-          const l=openingAt(table,offset.sub(1)).toVar()
-          size.assign(vec2(l.x.mul(256).add(l.y),l.z.mul(256).add(l.w)).mul(16/257))
-        })
+        // Taken from the pixels the size jumps between them, and so do the edges of windows. Only walls without windows may use that.
+        const rough=fwidth(metres).div(max(fwidth(wp),vec2(1e-6))).toVar()
+        If(offset.greaterThan(0),()=>{size.assign(baySize(offset))}).Else(()=>{size.assign(rough)})
         size.assign(size.clamp(vec2(.8,2),vec2(12,6)))
         fine.assign(max(dd.mul(size),vec2(.0004)))
       }
@@ -471,7 +476,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,deep=false){
             interior.assign(mix(interior,mix(lined,vec3(.11,.09,.08),floorBand.mul(.55)),close.mul(.85)))
           })
           // Three neighbouring bays belong to the same shop.
-          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(vec2(floor(cell.x.div(3)).add(seed),91))})
+          const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(entry.not()).and(fade.lessThan(1)).toVar()
+          if(rooms)If(roomy,()=>{
+            const bay=deep?size:baySize(offset).toVar()
+            const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(TRADES.length)),TRADES.length-1).toVar()
+            stocked.assign(shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
+              slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()}))
+          })
+          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(inShop)})
+          const burns=lit.toVar()
           interior.assign(mix(interior,vec3(.41,.37,.31),curtain.mul(.74)))
           interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
           const skyRise=hash(vec2(floor(atan(refl.x,refl.z).mul(24)),seed)).mul(.14).add(.1).toVar()
@@ -487,6 +500,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,deep=false){
           If(shop,()=>{glass.assign(mix(glass,vec3(.051,.077,.081),.58))})
           const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
           windowLight(reflected,warmth,lit,{office,shop,tint,room,glassID,fullRow,fade,blind,curtain,lamp,inset,ang,sill,lintel,halfW,refl})
+          if(rooms)If(roomy,()=>{
+            // By day the street outshines the lamps. A distant window falls back to the plain one.
+            const share=one.sub(fade)
+            glass.assign(mix(glass,stocked.mul(.30).add(vec3(.007,.02,.027)),share))
+            warmth.assign(mix(warmth,stocked.mul(mix(vec3(1,.84,.60),vec3(.92,.97,1),step(.8,tint))),share))
+            lit.assign(mix(lit,burns.mul(night.mul(1.5).add(1.1)),share))
+          })
           If(entry,()=>{
             const timber=one.sub(smoothstep(.30,.31,y)).toVar()
             glass.assign(mix(glass,vec3(.129,.058,.027),timber.mul(.86)))

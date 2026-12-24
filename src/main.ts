@@ -207,6 +207,7 @@ export class Player{
     if(state.out.includes('shadows')&&(state.poor||state.wait>20000))putItem('flat',releases[0].version)
   }):undefined
   nextMap:number
+  private nextSky=0
   stale:boolean
   /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
   resting=false
@@ -573,11 +574,15 @@ export class Player{
     this.stale=true
     this.title.update()
   }
-  /** A new sky appears on the title or while a trip loads, never in the middle of one. */
+  /** A new sky appears at once on the title or while a trip loads. During a trip it turns slowly. */
   async askWeather(){
     if(!settings.live)return
     await today.refresh()
-    if(this.playing)return
+    if(this.playing){
+      // Without an answer the sky stays. A new season waits for the next trip.
+      if(settings.live&&today.label)settings.weather=today.weather
+      return
+    }
     followToday()
     this.stale=true
     this.title.update()
@@ -1022,6 +1027,7 @@ export class Player{
       if(!this.playing&&g.mode==='menu')this.idle(dt)
       if(this.playing){
         this.riding+=dt
+        if(now>this.nextSky){this.nextSky=now+60e3;void this.askWeather()}
         this.follow()
         this.track()
         const m=this.metro?.journey,free=this.stage.lens.bird||this.stage.lens.free
@@ -1101,6 +1107,9 @@ async function boot(){
   }
   const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
   if(halted)return
+  // Checks and their pictures choose every weather themselves.
+  if(qa)stage.passing.chance=0
+  stage.damp.before=()=>settings.live?today.wet:0
   trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
