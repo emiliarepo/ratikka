@@ -11,6 +11,9 @@ from statistics import median
 
 from .perustus import FITTED, SPECIAL
 
+HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
+PARKING = ('parking', 'garage', 'garages')
+
 
 def storeys(feature):
     floors = feature.get('floors')
@@ -59,9 +62,10 @@ def mapped_heights(source=None):
 def whole_storeys(floors, area, footprint):
     """Storeys for one flat roof over the whole footprint.
 
-    A register and a map count the highest part. When the registered floor area fills far fewer
-    storeys, as in a mall with one tower, take those and one more."""
-    if floors and area:
+    A register and a map count the highest part. When the registered floor area fills less than
+    half of them, as in a mall with one tower, take those that it fills and one more. A slim tower
+    fills about three quarters, because walls and balconies are no floor area."""
+    if floors and area and area < floors*footprint/2:
         return min(floors, ceil(area/footprint)+1)
     return floors
 
@@ -76,14 +80,20 @@ def record(buildings, register, heights):
             continue
         known = storeys(f)
         floors, area = register.size(f.g)
+        # Parking decks are no floor area in the register. Where only the register has storeys and an area
+        # of more than one of them, they belong to the house below the parking.
+        if ((f.get('building') in PARKING or f.get('amenity') == 'parking')
+                and (known or area and area < f.g.area)):
+            area = None
         n = whole_storeys(known or floors, area, f.g.area)
         if n and n != known:
             f.p['floors'] = n
             counts['cappedStoreys' if known else 'registeredStoreys'] += 1
             f.p['register_year'] = register.match(f.g)[0]
         height = heights.get(f.id)
-        # A height below two metres a storey is a slip, such as the height of the roof alone.
-        if height and 1.5 < height < 230 and height >= 2*known:
+        # A height below two metres a storey is a slip, such as the height of the roof alone. So is a home of 2 m.
+        least = max(2*(n or 0), 2.5 if f.get('building') in HOMES else 0)
+        if height and 1.5 < height < 230 and height >= least:
             f.p['height_m'] = height
             counts['mappedHeight'] += 1
     return counts
