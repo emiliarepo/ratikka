@@ -122,6 +122,7 @@ export function bus(){
   shell(m,busSkin)
   driver(m,.62,.95,-4.95,2.2,-5.8)
   under(m,1.24,r,axles,-5.9,5.9,.22)
+  for(const z of axles)m.box(0,2*r+busGap+.035,z,2.46,.05,2*(r+busGap)+.1,rubber)
   // The destination in amber light, on a dark band over the windscreen.
   m.box(0,2.62,-5.93,1.5,.2,.03,0x0d0f11)
   for(const [x,w] of [[-.55,.2],[-.22,.24],[.08,.18],[.33,.2],[.58,.16]] as const)m.box(x,2.62,-5.95,w,.11,.012,0xffb52e)
@@ -172,14 +173,16 @@ function gleaming(m:Press){
   return g
 }
 const benches=[-3.7,-2.9,-2.1,-1.3,1,1.8,2.6,3.4]
+/** Seats over a wheel stand on its box. */
+const raised=(z:number)=>BUS.axles.some(a=>Math.abs(z-a)<.8)?.32:0
 /** The saloon of a bus: a floor, a pale ceiling with two rows of lamps, pairs of seats and yellow poles. */
 export function saloon(){
   const m=new Press()
   m.box(0,.36,0,2.3,.06,11.2,0x4a4f55)
   m.box(0,2.66,.2,2.2,.04,10.8,0xcfd4d4)
   for(const z of benches)each(s=>{
-    m.box(s*.74,.86,z,.86,.1,.44,0x2f5583)
-    m.box(s*.74,1.2,z+.23,.84,.66,.08,0x2f5583)
+    m.box(s*.74,.86+raised(z),z,.86,.1,.44,0x2f5583)
+    m.box(s*.74,1.2+raised(z),z+.23,.84,.66,.08,0x2f5583)
   })
   each(s=>m.box(s*.62,2.63,.1,.12,.03,9.6,white))
   for(const z of [-4.2,-.95,.35,3.75])each(s=>m.box(s*.3,1.5,z,.035,2.3,.035,0xe8a839))
@@ -196,12 +199,12 @@ export function riders(many:number){
   for(let k=0;k<many;k++){
     // Steps of 11 through 32 places reach each of them once.
     const place=(k*11+many)%32,side=place&1?1:-1
-    sit(k*3+many,side*(place&2?.95:.53),.92,benches[place>>2]+.06)
+    sit(k*3+many,side*(place&2?.95:.53),.92+raised(benches[place>>2]),benches[place>>2]+.06)
   }
   if(many>9)sit(many,-.3,1.22,.2)
   return gleaming(m)
 }
-/** The lit windows of a bus too far away to look into. */
+/** The lit windows of a bus too far away to look into. Seen from inside, they are the bright far side of a near one. */
 export function litWindows(){
   const m=new Press(),y=1.14,Y=2.56,x=1.285,X=1.255,shine=0xffe6bd
   m.face([[x,y,5.6],[x,y,-5.75],[X,Y,-5.7],[X,Y,5.6]],shine)
