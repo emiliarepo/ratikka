@@ -147,7 +147,7 @@ async () => {
     try{return draw()}finally{objects.forEach((o,i)=>{o.visible=was[i]})}
   }
   // Pixels of the moving bodies, but not of the street behind their glass.
-  function outline(){
+  async function outline(){
     const clear:import('three').Object3D[]=[],roots:import('three').Object3D[]=[fleet.group,life.group]
     const metro=scene.getObjectByName('Metro trains')
     if(metro)roots.push(metro)
@@ -158,7 +158,20 @@ async () => {
     const auto=display.shadowMap.autoUpdate
     display.shadowMap.autoUpdate=false
     const draw=()=>{display.render(scene,camera);return grab()}
-    const [a,b]=without(clear,()=>[draw(),without(roots,draw)])
+    const hide=()=>without(clear,()=>[draw(),without(roots,draw)])
+    // Nothing else draws straight to the canvas, so this needs shaders of its own. A phone leaves out what has
+    // none yet, and then nothing would seem to move. WebGL builds them at once and counts nothing.
+    const late=display as {missed?:number;beginFrame?():void}
+    let pair=hide()
+    for(let i=0;late.missed!==undefined;i++){
+      // Every frame may bring back only so many shapes, too.
+      late.beginFrame?.()
+      pair=hide()
+      if(!late.missed)break
+      if(i===600)throw Error(`${late.missed} shapes were never drawn`)
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+    const [a,b]=pair
     display.shadowMap.autoUpdate=auto
     return Uint8Array.from({length:a.length/4},(_,i)=>+(Math.abs(a[i*4]-b[i*4])+Math.abs(a[i*4+1]-b[i*4+1])+Math.abs(a[i*4+2]-b[i*4+2])>6))
   }
@@ -229,7 +242,7 @@ async () => {
       for(let i=0;i<8;i++)step(1/60)
     },
     /** `area` keeps to the middle of the picture, where the followed body is. */
-    film(count:number,hz:number,area:[w:number,h:number],threshold:number){
+    async film(count:number,hz:number,area:[w:number,h:number],threshold:number){
       const frames:Uint8Array[]=[],strays=new Set<string>(),redrawn:number[]=[],began=game.train.s
       for(let i=0;i<count;i++){
         step(1/hz)
@@ -237,7 +250,7 @@ async () => {
         if(!since)redrawn.push(i)
         frames.push(grab())
       }
-      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo||shot?.whole?new Uint8Array(w*h).fill(1):outline()
+      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo||shot?.whole?new Uint8Array(w*h).fill(1):await outline()
       const turns=new Uint8Array(w*h)
       let size=0,patch=0
       const light=(p:Uint8Array,i:number)=>(p[i*4]*54+p[i*4+1]*183+p[i*4+2]*19)>>8
