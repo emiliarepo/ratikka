@@ -50,7 +50,7 @@ def test_the_size_of_the_gap(gap, found):
 def test_a_passage_stays_open_and_a_doorstep_does_not():
     path = sh.LineString([(15, 0), (15, 40)])
     # The two walls that the path meets keep an opening of its width, and the others come down.
-    for floor, room in ((1100, 1.25), (1300, 1.25), (1700, 3.)):
+    for floor, room in ((1100, 1.25), (1300, 1.25), (1390, 3.)):
         faces = feet.build(house(*BOX, floor), H, np.zeros(2), PLAN, [path], rooms=[room])
         assert len(faces) == 4+8 and lowest(faces) == 992
         crossed = faces[(faces[:, :, 2] == 1000).all(axis=1)][:, :, 0]
@@ -65,6 +65,13 @@ def test_an_arcade_and_a_house_over_a_railway_stay_open():
     assert not (faces[:, :, 2] == 2400).all(axis=1).any() and (faces[:, :, 2] == 1000).all(axis=1).any()
     track = sh.LineString([(15, 0), (15, 40)]).buffer(TRACK)
     assert feet.build(house(*BOX, 1700), H, np.zeros(2), PLAN, [track]) is None
+
+
+def test_a_house_that_stands_high_above_a_street_on_all_sides_stays_open():
+    street = sh.LineString([(0, 20), (40, 20)])
+    assert feet.build(house(*BOX, 1700), H, np.zeros(2), PLAN, [street]) is None
+    # At 3 m the walls come down beside the street.
+    assert feet.build(house(*BOX, 1300), H, np.zeros(2), PLAN, [street]) is not None
 
 
 def test_a_path_along_a_wall_keeps_it_open():

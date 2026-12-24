@@ -3,7 +3,7 @@
 `perustus` closes small gaps early, for houses it knows everything about. This rule runs on the
 finished ground and asks one question: does the lower edge of a wall hang in the air? A wall stays
 open where a path or street goes through it, and where people walk behind it, as in an arcade. A house
-over a railway stays open all round.
+over a railway, or one that stands a storey above a path on all sides, stays open all round.
 """
 import numpy as np
 import shapely as sh
@@ -21,6 +21,8 @@ INSIDE = 3.   # Metres of a path within a house that make it a passage
 ROOM = 1.25   # Metres that stay open on each side of a path that meets a wall
 ARCADE = 4.   # A path this close behind a wall and along it makes the wall the front of an arcade
 ALONG = .8    # Cosine of the angle between a wall and a path along it
+RAISED = .9   # Share of the walls more than LORRY above the ground that makes a house over a path stand on posts
+LORRY = 400   # Room to drive below a house
 PIECE = 2.    # A shorter piece of wall beside a path stays open too
 
 
@@ -131,6 +133,9 @@ def build(tri, h, origin, footprint, ways=(), floor=0, rooms=None):
         take &= ~(any(w.intersection(footprint).length > INSIDE for w in tracks) & (gap > WALK))
         below = [w.intersection(footprint) for w in ways if w.geom_type == 'LineString']
         inner = straights([w for w in below if w.length > INSIDE])
+        size = np.linalg.norm(edges[:, 0]-edges[:, 1], axis=1)*(~upper & (low > WET))
+        if len(inner) and size.any() and np.average(gap > LORRY, weights=size) > RAISED:
+            return None
         lines, paths = sh.linestrings(edges*.01), sh.union_all(ways)
         met = sh.dwithin(lines, paths, .3)
         if len(inner):
