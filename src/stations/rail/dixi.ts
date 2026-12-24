@@ -254,7 +254,8 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
       m.axis(q,0,1.72,s,.26,4.55,.29,iron)
       barrier(f,0,s,.26,.29)
       if(j===2||j===5){
-        const seat=s+4
+        // The ramp of w1423819165 comes up on the other side of this post.
+        const seat=s+(f===d.roof6&&j===5?-4:4)
         m.seats.push(xyz(q,0,0,seat))
         for(const side of [-1,1]){
           for(let k=0;k<4;k++)m.axis(q,side*(.14+.11*k),.36,seat,.094,.065,3.2,0xa96a3d)
