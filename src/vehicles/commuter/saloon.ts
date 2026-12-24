@@ -242,7 +242,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
       box(.13,3.124,z+d*.737,.151,.139,.055,edging)
     }
   }
-  if(i===lengths.length/2)accessibleBay(b,centre-plan.wc,trim)
+  if(plan.wc!==undefined&&i===lengths.length/2)accessibleBay(b,centre-plan.wc,trim)
   for(const seat of seats)if(seat.section===i)chair(b,seat.x,floorAt(seat.z),seat.z-centre,seat.facing,trim)
   if(end){
     const at=(d:number)=>end*(half-d)

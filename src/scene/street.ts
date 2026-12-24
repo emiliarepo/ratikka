@@ -27,7 +27,7 @@ import {sideRails} from '../town/track/points/index.js'
 import {localSurface} from '../town/ground/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
-import {createFade} from '../life/walkers/fade.js'
+import {besideOf,createFade} from '../life/walkers/fade.js'
 import {createWalkers} from '../life/walkers/index.js'
 import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
@@ -327,9 +327,10 @@ export class Neighbours{
     // The walking routes can load after the journey starts, and nobody may stand on them.
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
+    const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
     this.people=this.fade(this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
-      walker:game.walker,limit,rush:this.detail>0}),clock,limit)
+      walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker

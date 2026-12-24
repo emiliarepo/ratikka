@@ -18,6 +18,7 @@ import {decorateShed,flatEdge} from './shed.js'
 import {ordinary} from '../index.js'
 import {drained,rainPipes,type Tubes} from './pipes.js'
 import {entrances} from './entrances.js'
+import {hangingBalconies} from './balconies.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
 interface House extends Residence,Building {floors:number;year:number}
@@ -225,6 +226,8 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       }
       if(!city.mobile&&level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
         entrances({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
+      if(!city.mobile&&level===0&&!area&&ordinary(b)&&finite(b.seed))
+        hangingBalconies({...b,seed:b.seed},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids)
       // Last, so that the pipes keep off the trim of their own house.
       if(!city.mobile&&level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,

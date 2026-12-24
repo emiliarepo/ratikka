@@ -7,7 +7,7 @@ import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
-import {shopRoom,TRADES} from './shopfronts/room.js'
+import {COMMON,shopRoom} from './shopfronts/room.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -292,11 +292,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const nearby=held(one.sub(smoothstep(95,138,dist)))
       const occupied=ground.and(flags.greaterThan(int(1))).and(cell.x.lessThan(23)).and(cell.x.greaterThanEqual(0))
         .and(flags.bitAnd(int(uint(2).shiftLeft(uint(max(cell.x,0))))).notEqual(int(0)))
-      const bare=held(wall),base=held(float(0))
+      const bare=held(wall),base=held(float(0)),stoneTop=held(float(-9))
       if(deep){
         If(detailed.and(grounded.not()).and(known).and(occupied.not()),()=>{
           // A base of granite or darker render, with a sloping top that throws a line of shade.
-          const up=rise.mul(size.y).toVar(),tall=select(historic.or(civic).or(funz),.95,.62).toVar()
+          // Its top lies level over three bays and steps down with the street, like the courses and the bands above.
+          const from=floor(clamp(cell.x,0,field.w.sub(1)).div(3)).mul(3).toVar(),grounds=offset.add(int(field.w.add(.5)).mul(int(floorNo.add(.5))))
+          const first=openingAt(table,grounds.add(int(from))).toVar(),last=openingAt(table,grounds.add(int(min(from.add(2),field.w.sub(1))))).toVar()
+          const crest=max(first.x.mul(256).add(first.y),last.z.mul(256).add(last.w)).div(257).sub(.5).mul(16)
+          const tall=select(historic.or(civic).or(funz),.95,.62).toVar()
+          const up=wp.y.sub(crest).mul(size.y).toVar(),foot=rise.mul(size.y).toVar()
+          stoneTop.assign(crest.add(tall.div(size.y)))
           base.assign(one.sub(smoothstep(tall.sub(fine.y),tall.add(fine.y),up)).mul(nearby))
           // The courses lie level and the pavement cuts them where the street slopes.
           const row=metres.y.div(tall).mul(2).toVar(),stone=vec2(metres.x.div(1.15).add(mod(floor(row),2).mul(.5)),row).toVar(),joint=min(fract(stone),vec2(1).sub(fract(stone))).mul(vec2(1.15,tall.div(2))).toVar()
@@ -305,7 +311,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const rock=select(historic.or(civic).or(funz),vec3(.25,.222,.205).mul(hash(stone.add(seed)).mul(.22).add(.89)).mul(one.sub(seam.mul(.5))),wall.mul(vec3(.56,.55,.55)))
           const lip=line(abs(up.sub(tall).add(.03)),.03,fine.y)
           wall.assign(mix(wall,rock.mul(speck).mul(lip.mul(.45).add(1)),base))
-          wall.mulAssign(one.sub(one.sub(smoothstep(0,.5,up)).mul(.35).mul(noise(metres.mul(vec2(1.7,5))).mul(.6).add(.5)).mul(nearby)))
+          wall.mulAssign(one.sub(one.sub(smoothstep(0,.5,foot)).mul(.35).mul(noise(metres.mul(vec2(1.7,5))).mul(.6).add(.5)).mul(nearby)))
           wall.mulAssign(one.sub(line(abs(up.sub(tall).add(.085)),.022,fine.y).mul(.35).mul(nearby)))
         })
       }
@@ -319,10 +325,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       }).ElseIf(newbuild.not().and(historic.or(civic).or(funz)),()=>{
         If(ground.or(classic),()=>{
           const band=fract(wp.y.mul(select(ground,7,5)))
-          wall.mulAssign(one.sub(select(ground,.26,.09).mul(one.sub(fade)).mul(line(abs(band.sub(.08)),.043,dd.y.mul(5)))))
+          // Joints in the render, not in the stone.
+          const joints=select(ground,.26,.09).mul(one.sub(fade)).mul(line(abs(band.sub(.08)),.043,dd.y.mul(5)))
+          wall.mulAssign(one.sub(deep?joints.mul(one.sub(base)):joints))
         })
-        wall.mulAssign(one.sub(line(abs(wp.y.sub(1.024)),.033,dd.y).mul(.31)))
-        wall.assign(mix(wall,vec3(.86,.77,.60),line(abs(wp.y.sub(1.068)),.021,dd.y).mul(.71)))
+        // The band above the street floor ends where the stone of the base reaches it.
+        const free=deep?step(stoneTop,.93):one
+        wall.mulAssign(one.sub(line(abs(wp.y.sub(1.024)),.033,dd.y).mul(.31).mul(free)))
+        wall.assign(mix(wall,vec3(.86,.77,.60),line(abs(wp.y.sub(1.068)),.021,dd.y).mul(.71).mul(free)))
         wall.mulAssign(one.sub(line(abs(headRoom.sub(.145)),.032,dd.y).mul(.22)))
         If(historic.or(civic),()=>{
           const crown=line(abs(headRoom.sub(.079)),.044,dd.y)
@@ -360,7 +370,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             })
           })
           // The street floor ends in a string course.
-          If(surveyed.not().and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(.16),stucco,one)})
+          If(surveyed.not().and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(.16),stucco,step(stoneTop,.93))})
         })
       }
       const inBay=style.notEqual(0).and(wp.y.greaterThanEqual(0)).and(wp.y.lessThan(floorNo)).and(field.w.greaterThanEqual(.91)).and(headRoom.greaterThanEqual(.05))
@@ -430,7 +440,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const byHouse=(a:V3,b:V3,c:V3)=>select(facade.lessThan(3),a,select(facade.lessThan(5),b,c))
           If(rhythm.greaterThan(.5).and(rhythm.lessThan(.8)),()=>{
             const tile=byHouse(vec3(.105,.181,.177),vec3(.257,.14,.091),vec3(.258,.279,.268))
-            const strip=line(x,halfW.add(.039),dd.x).toVar()
+            // The strip runs from the sill of the lowest stair window to the head of the highest one.
+            const stair=(by:number)=>{const w=openingAt(table,offset.add(int(cell.x).mul(int(floorNo.add(.5)))).add(int(cell.y).add(int(by)))).w;return w.greaterThan(.5).and(w.lessThan(.8))}
+            const low=select(cell.y.greaterThan(.5).and(stair(-1)),-1,sill.sub(.055)).toVar(),high=select(headRoom.add(y).greaterThan(1.5).and(stair(1)),2,lintel.add(.055)).toVar()
+            const strip=line(x,halfW.add(.039),dd.x).mul(smoothstep(low.sub(dd.y),low.add(dd.y),y)).mul(one.sub(smoothstep(high.sub(dd.y),high.add(dd.y),y))).toVar()
             wall.assign(mix(wall,tile.mul(y.mul(.4).add(.74)),strip.mul(one.sub(fade)).mul(.79)))
             wall.mulAssign(one.sub(strip.mul(.26).mul(line(abs(y.sub(lintel).sub(.028)),.02,dd.y))))
           }).ElseIf(ground.not().and(office).and(plain.not()),()=>{
@@ -459,7 +472,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               const key=line(x,max(y.sub(lintel),0).mul(.048).add(.039),dd.x).mul(line(abs(y.sub(lintel).sub(.042)),.044,dd.y))
               wall.assign(mix(wall,trim.mul(1.17),key.mul(one.sub(fade)).mul(.75)))
             })
-          }).Else(()=>{wall.mulAssign(one.sub(crown.mul(.29)))})
+          }).Else(()=>{
+            wall.mulAssign(one.sub(crown.mul(.29)))
+            // A strip of zinc on the sill, with its shade on the render below.
+            const flash=line(x,halfW.add(.026),dd.x).mul(select(shop.or(entry).or(balcony).or(office),0,1)).mul(one.sub(fade)).toVar()
+            wall.assign(mix(wall,vec3(.47,.49,.49),line(abs(y.sub(sill).add(.013)),.009,dd.y).mul(flash).mul(.85)))
+            wall.mulAssign(one.sub(line(abs(y.sub(sill).add(.036)),.013,dd.y).mul(flash).mul(.34)))
+          })
           if(deep){
             If(detailed.and(grounded.not()).and(shop.not()).and(entry.not()).and(balcony.not()).and(y.lessThan(sill)),()=>{
               ledge(sill.sub(y).mul(size.y),float(.075),float(.11),stucco,line(x,halfW.add(float(.07).div(size.x)),dd.x).mul(one.sub(fade)))
@@ -488,7 +507,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(entry.not()).and(fade.lessThan(1)).toVar()
           if(rooms)If(roomy,()=>{
             const bay=deep?size:baySize(offset).toVar()
-            const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(TRADES.length)),TRADES.length-1).toVar()
+            const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
             stocked.assign(shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
               slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()}))
           })
@@ -538,6 +557,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             glass.assign(mix(timber,glass,clear))
             // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
             lit.assign(clear.mul(select(shop,lit,night.mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1))))))
+            // From afar the panes blur into the leaf, and the door keeps the mean of its light.
+            lit.addAssign(night.mul(glassID.mul(.16).add(.16)).mul(fade))
             warmth.assign(mix(warmth,vec3(1,.72,.38),select(shop,0,1)))
             sheen.assign(clear.mul(.94).add(.06))
           })
@@ -566,9 +587,20 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           // A door has its own bars.
           If(entry,()=>{vertical.assign(0);transom.assign(0)})
+          // The door of a balcony has a wooden panel below its glass.
+          const gallery=rhythm.greaterThan(.07).and(rhythm.lessThan(.09)).toVar()
+          If(gallery,()=>{
+            // Two leaves with stiles, below a pane that opens on its own.
+            const over=line(abs(inset.y.sub(lintel.sub(.17))),.016,dd.y).toVar(),leaves=step(inset.y,lintel.sub(.17))
+            vertical.assign(max(over,line(abs(inset.x.sub(.5)),.024,dd.x).mul(leaves)))
+            transom.assign(max(line(inset.y,.24,dd.y),line(abs(halfW.sub(abs(inset.x.sub(.5)))),.036,dd.x).mul(leaves)))
+          })
           const muntins=clamp(max(vertical,transom),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
-          const frame=select(wood.or(classic),vec3(.62,.54,.42),select(funz.or(style.equal(8)),vec3(.54,.51,.46),vec3(.064,.062,.06)))
+          // Each house has one colour for all its frames: pale paint, green or brown, and dark metal in newer ones.
+          const coat=mod(seed,11).toVar()
+          const cream=vec3(.62,.54,.42),painted=select(coat.lessThan(5),select(wood.or(historic).or(civic),cream,vec3(.60,.585,.54)),select(coat.lessThan(7),vec3(.205,.105,.052),select(coat.lessThan(9),vec3(.085,.135,.105),vec3(.40,.385,.35))))
+          const frame=select(entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted)
           const recess=wall.mul(.36),lining=held(recess),shaded=held(float(1)),mirrored=held(float(1))
           if(deep)If(carved,()=>{
             // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.
@@ -596,10 +628,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             // The lamp above the door lights the wall around it.
             const to=vec2(uv.x.sub(.5).mul(3),y.sub(lintel).sub(.05).mul(3.2)).toVar()
             glow.addAssign(wall.mul(vec3(1,.70,.38)).mul(night.mul(.85).mul(exp(dot(to,to).mul(-1.5)))).mul(one.sub(aperture)))
+            // The lamp itself. It never gets smaller than a pixel, only weaker, so a row of doors stays a row of lights.
+            const at=vec2(uv.x.sub(.5).sub(halfW).sub(.09),y.sub(level).add(.11)),reach=max(dd,vec2(.022,.034)).toVar(),off=at.div(reach).toVar()
+            glow.addAssign(vec3(1.5,1.08,.62).mul(night).mul(exp(dot(off,off).mul(-1.2))).mul(max(.3,float(.022*.034).div(reach.x.mul(reach.y)))))
           })
           If(rain.greaterThan(.01),()=>{
             const damp=pow(one.sub(max(0,dot(n,v))),4).mul(.18).add(.03)
             glow.addAssign(mix(skyMid,skyTop,.3).mul(damp.mul(rain).mul(one.sub(aperture)).mul(one.sub(snow)).mul(.42)))
+          })
+          // A low window of the cellar under the one of the street floor.
+          If(rhythm.greaterThan(.025).and(rhythm.lessThan(.036)),()=>{
+            const to=vec2(x,abs(y.sub(.098))).toVar(),hole=line(to.x,.125,dd.x).mul(line(to.y,.052,dd.y)).toVar(),round=line(to.x,.147,dd.x).mul(line(to.y,.066,dd.y))
+            const bars=max(line(x,.008,dd.x),line(abs(x.sub(.125)),.012,dd.x)).mul(one.sub(fade)),panel=hole.mul(one.sub(bars)).toVar()
+            const someone=step(.8,hash(cell.add(seed).add(39)))
+            result.assign(mix(mix(result,result.mul(.62),round),mix(painted.mul(.8),vec3(.018,.024,.028),panel),hole))
+            glow.assign(mix(glow,reflected.mul(fresnel).mul(.5).add(vec3(1,.66,.34).mul(night).mul(someone).mul(.42)),panel))
           })
           // A passing tram sees fascia, painted metal mullions and recessed shop glass.
           If(shop,()=>{
@@ -624,6 +667,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             grille.assign(max(max(ledge,rail),grille.mul(lower)))
             result.assign(mix(result,mix(screen,trim,max(rail,ledge)),grille))
             glow.mulAssign(one.sub(grille))
+          })
+          // Far off, and on phones, a balcony is only paint. Close by its model stands in front.
+          If(gallery,()=>{
+            const parapet=line(x,.37,dd.x).mul(line(abs(y.sub(.15)),.185,dd.y)).mul(rooms?smoothstep(100,165,dist):1).toVar()
+            const under=line(abs(y.add(.03)),.03,dd.y).mul(.5)
+            const irons=classic.or(jugend.and(mod(seed,2).lessThan(.5)))
+            result.assign(mix(result,mix(select(irons,vec3(.06,.062,.06),mix(trim,wall,.4)),vec3(.05),under),parapet.mul(select(irons,.5,.95))))
+            glow.mulAssign(one.sub(parapet.mul(select(irons,.5,.95))))
           })
           wall.assign(mix(result,wall.mul(.79),fade.mul(.75)))
         }

@@ -6,7 +6,7 @@ import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3,type Object3D} from 
 import {buildingKit} from '../web/town/buildings/index.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
 import {createKivitalo} from '../web/town/buildings/stone/index.js'
-import {streetRows,streetSign,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
+import {streetRows,streetSign,visibleStreetRows,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {replacements} from '../web/town/landmarks/replacements.js'
 
@@ -20,6 +20,22 @@ test('a street sign hangs at its end of the wall, and above the sign of a shop t
   const shop={x:25,y:2,width:8,kind:'cafe',name:'Kahvila',id:'n1'}
   assert.ok(streetSign(row(true,[shop]))!.y>right.y+.5)
   assert.equal(streetSign(row(false,[shop]))!.y,left.y)
+})
+
+test('a shop leaves out the doorway that a station cuts in its wall',()=>{
+  const shop={x:6,y:2,width:10,kind:'pharmacy',name:'Apteekki',id:'n1'},far={...shop,x:20,width:6,id:'n2'}
+  const doorway=(from:number,to:number,low=2):Parameters<typeof visibleStreetRows>[1]=>({decorationCut:corners=>
+    Math.max(...corners.map(p=>p[0]))>from&&Math.min(...corners.map(p=>p[0]))<to&&
+    Math.max(...corners.map(p=>p[1]))>low&&Math.min(...corners.map(p=>p[1]))<low+2.6})
+  const spans=(door:ReturnType<typeof doorway>)=>visibleStreetRows([row(false,[shop,far])],door)[0].shops
+    .map(({id,x,width})=>[id,+(x-width/2).toFixed(1),+(x+width/2).toFixed(1)])
+  assert.deepEqual(spans(doorway(2,6)),[['n1',6,11],['n2',17,23]],'the strip of one metre beside the door goes')
+  assert.deepEqual(spans(doorway(4,6)),[['n1',1,4],['n1',6,11],['n2',17,23]])
+  assert.deepEqual(spans(doorway(0,12)),[['n2',17,23]])
+  assert.deepEqual(spans(doorway(12,15)),[['n1',1,11],['n2',17,23]],'a door between shops takes nothing')
+  assert.deepEqual(spans(doorway(2,6,-1.5)),[['n1',1,11],['n2',17,23]],'nor does a stair below them')
+  const hangs=(door:ReturnType<typeof doorway>)=>streetSign(visibleStreetRows([row(false)],door)[0])!.y
+  assert.ok(hangs(doorway(1,4))>hangs(doorway(12,15))+.5,'the street sign hangs above the sign of a station door')
 })
 
 const city=new URL('../web/city/',import.meta.url)
