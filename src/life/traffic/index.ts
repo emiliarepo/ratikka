@@ -1941,7 +1941,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     }
     for(const road of near)road.ways=road.ways!.filter(e=>!dead.has(e.dest))
     // Who set out before a lane opened may still head for a road of the other layer.
-    for(const a of active??[])if(a.kind!=='cycle'&&a.lease<=0&&a.path.some(road=>!road.dest&&ceded(road))&&wakes(a))a.forecast=a.exits=undefined
+    for(const a of active??[])if(a.kind!=='cycle'&&a.lease<=0&&a.path.some(road=>!road.dest&&ceded(road))&&wakes(a))a.forecast=a.exits=a.course=a.stop=a.view=undefined
   }
   // How a driver partway along a street goes on: along it, by a lane that leaves it, or not at all.
   function onward(road:Road,s:number,seed:number,from=-1,room=3):Leave|boolean{
