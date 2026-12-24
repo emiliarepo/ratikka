@@ -54,20 +54,23 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     panel(x,.79,4.14,7.23,back+.31,bronze)
     for(let i=-1;i<=1;i++)panel(x+i*.226,.137,4.28,7.04,back+.37,cream,'dim')
   }
-  const leaves=main&&open?[-.84,1.51]:[-4.30,-2.15,0,2.15,4.30].filter(x=>openings.every(o=>Math.abs(o[0]-x)>1))
-  for(const x of leaves){
-    block(x,2.04,3.6,sill,back+.37,back+.26,0x8e532e)
+  // Beside the open pairs the shut ones are narrower.
+  const leaves=main&&open?[[-4.66,1.5],[-.84,2.04],[1.51,2.04],[3.21,1.35]]
+    :[-4.30,-2.15,0,2.15,4.30].filter(x=>openings.every(o=>Math.abs(o[0]-x)>1)).map(x=>[x,2.04])
+  for(const [x,width] of leaves){
+    const k=width/2.04
+    block(x,width,3.6,sill,back+.37,back+.26,0x8e532e)
     for(const s of [-1,1]){
-      const a=x+s*.48
-      panel(a,.77,4.2,sill-.28,back+.41,brass)
-      panel(a,.68,4.27,sill-.37,back+.43,0x754a31)
-      for(const h of [4.85,5.86])panel(a,.76,h,h+.1,back+.46,bronze)
+      const a=x+s*.48*k
+      panel(a,.77*k,4.2,sill-.28,back+.41,brass)
+      panel(a,.68*k,4.27,sill-.37,back+.43,0x754a31)
+      for(const h of [4.85,5.86])panel(a,.76*k,h,h+.1,back+.46,bronze)
       for(const h of [4.69,5.49,6.46]){
-        ring(a,h,0,.25,back+.498,back+.498,brass,8)
-        ring(a,h,0,.211,back+.505,back+.505,bronze,8)
-        ring(a,h,0,.172,back+.52,back+.52,0x516575,8,0,2*PI,'warm')
+        ring(a,h,0,.25*k,back+.498,back+.498,brass,8)
+        ring(a,h,0,.211*k,back+.505,back+.505,bronze,8)
+        ring(a,h,0,.172*k,back+.52,back+.52,0x516575,8,0,2*PI,'warm')
       }
-      block(x+s*.16,.046,4.84,5.65,back+.57,back+.42,cream)
+      block(x+s*.16*k,.046,4.84,5.65,back+.57,back+.42,cream)
     }
   }
   for(const [x,half,floor,head] of openings){

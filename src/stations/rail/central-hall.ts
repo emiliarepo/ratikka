@@ -96,6 +96,8 @@ class Printed extends Batch {
 /** Halls of this many metres round the eye are drawn, and built a little earlier. */
 const SEEN=120,EARLY=240,AT_ONCE=25
 const STEP=1.2
+/** The rooms are lit evenly already, so the lamps only add a little warmth below them. */
+const SOFT=.15
 
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
@@ -163,7 +165,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         strip(top(high,a),top(high,b))
       }
     }
-    const lamp=(u:number,v:number,h:number,reach:number,power:number)=>m.lamp(at(u,v,h),reach,power)
+    const lamp=(u:number,v:number,h:number,reach:number,power:number)=>m.lamp(at(u,v,h),reach,power*SOFT)
 
     // ---- Floors
     const hall=rooms.entrance
@@ -239,7 +241,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     for(const u of [-56.1,-53.3,-47.9,-45.4,-40,-38.3]){
       const w=Math.abs(u+38.3)<.1?1.5:1.9
       box(u,hall.v1-.05,F+1.55,w,.1,3.1,wood)
-      for(const s of [-1,1])for(let k=0;k<3;k++)box(u+s*w/4,hall.v1-.11,F+1.1+k*.75,w*.34,.03,.5,amber,shine)
+      for(const s of [-1,1])for(let k=0;k<3;k++)box(u+s*w/4,hall.v1-.11,F+1.1+k*.75,w*.34,.03,.5,0xffffff,light)
       box(u,hall.v1-.12,F+1.05,w*.7,.06,.06,brass)
     }
     for(const {at:u,half} of main){
@@ -268,7 +270,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
           shine.quad(at(inner(.11),v+a,F+.03),at(inner(.11),v+b,F+.03),at(inner(.11),v+b,top(b)),at(inner(.11),v+a,top(a)),glass)
           m.beam(at(inner(.14),v+a,top(a)+.14),at(inner(.14),v+b,top(b)+.14),.22,.32,wood)
         }
-        for(const s of [-1,1])box(inner(.15),v+s*half,(F+top(half))/2,.24,.34,top(half)-F,wood)
+        for(const s of [-1,1])box(inner(.15),v+s*half,(F+top(half)+.3)/2,.24,.34,top(half)+.3-F,wood)
         for(let i=1;i<panes;i++){const x=-half+2*half*i/panes;box(inner(.15),v+x,(F+top(x))/2,.1,i%2?.07:.16,top(x)-F,wood)}
         for(const h of [F+.5,F+2.5,low+.1])box(inner(.15),v,h,.1,half*2,h<F+1?.9:.12,wood)
       }

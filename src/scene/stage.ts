@@ -844,7 +844,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(cover>-Infinity)below=T.MathUtils.smoothstep(cover,6,12)
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
-    const near=metroEye&&metroNetwork?metroNetwork.platform:0
+    const near=sheltered(camera.position.x,camera.position.z,camera.position.y)?1:metroEye&&metroNetwork?metroNetwork.platform:0
     platform+=(near-platform)*(settled.distanceTo(camera.position)>40?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
