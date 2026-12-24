@@ -291,6 +291,19 @@ def test_a_wall_never_runs_up_the_middle_of_a_way():
         assert gap.contains(line.interpolate(2))
 
 
+def test_a_street_reaches_its_bridge_on_the_ground(stage, ways):
+    # The survey has the end of the bridge a step before the deck.
+    ways(('w1', {'highway': 'residential'}, [(60, 60), (100, 60)]))
+    deck = dict(way='w9', outline=[[100, 55], [130, 55], [130, 65], [100, 65]], axis=[100., 60., 1., 0., 30., 10.6, 10.6, 0.], faces=[])
+    paths = rw.read(stage/'city/paths.rc')
+    (stage/'city/paths.rc').write_bytes(rw.packed(dict(paths, crossings=[deck])))
+    before = unpack_heights(tiles(stage)[0]['hPlanes'])
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = tiles(stage)[0]
+    assert np.array_equal(unpack_heights(tile['hPlanes'])[58:63, 90:101], before[58:63, 90:101])
+    assert all(sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]).distance(sh.Point(100, 60)) > 2 for r in tile['retaining'])
+
+
 def test_a_wall_leaves_a_street_its_width(stage, ways):
     # The foot of the slope lies 1.5 m from the middle of the first street and 3 m from that of the second.
     for middle, stands in ((102.5, False), (104, True)):

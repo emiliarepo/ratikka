@@ -76,6 +76,7 @@ EVEN = .6     # A way that climbs less than this in a metre can be walked
 EASY = .3     # A path comes down this much a metre where a wall took the earth off it
 DEEP = 2.5    # unless that is more than this
 NARROW = 2.   # Half the width of a way that is a path
+LAND = 1.5    # The end of a bridge has its wall this far below the deck, so that the way reaches it on the ground
 CARS = 2.6    # A wall stands this far from the middle of a street, for a lorry that keeps to one side
 CLIMB = 2.    # and people get up this much where no wall stands
 SURE = 5.8    # A finished wall can be lower than that below a deck
@@ -125,6 +126,17 @@ class Ways:
         """The ground that cars need in an area. A wall stands beside it."""
         return [self.tree.geometries[n].intersection(area).buffer(CARS, cap_style='flat')
                 for n in self.tree.query(area, predicate='intersects') if self.half[n] >= NARROW]
+
+    def landings(self, decks):
+        """The ground where a way comes to the end of a bridge, and a little more below it."""
+        out = []
+        for line, half in zip(self.tree.geometries, self.half):
+            p = sh.get_coordinates(line)
+            for tip, back in ((p[0], p[1]), (p[-1], p[-2])):
+                u = (tip-back)/max(np.hypot(*(tip-back)), 1e-6)
+                if not len(decks.query(sh.Point(tip-u*LAND), predicate='intersects')) and len(decks.query(sh.Point(tip+u*LAND), predicate='intersects')):
+                    out.append(sh.LineString([tip-u*LAND, tip+u*LAND]).buffer(half, cap_style='flat'))
+        return out
 
     def steps(self, i, k, way, half, *grounds):
         """Distances along a way inside the window of a tile, and for each ground the heights of its middle there, the
@@ -428,6 +440,7 @@ class Stage:
         decks += modelled(paths)
         self.decks = sh.STRtree([shape for shape, _ in decks])
         self.axes = [np.asarray(axis, float) for _, axis in decks]
+        self.landings = sh.STRtree(self.ways.landings(self.decks))
 
     def load(self, i, k):
         path = self.city/f'tiles/{i}_{k}.rc'
@@ -531,6 +544,7 @@ class Stage:
         free = (h != WET) & ~(maximum_filter(paint == ROCK, 5)) & ~burn(self.ways.streets(area))
         if solid:
             free &= ~burn(solid)
+        free &= ~burn([self.landings.geometries[n] for n in self.landings.query(area, predicate='intersects')])
         return h/100, paint, free
 
 
