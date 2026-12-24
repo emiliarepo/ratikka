@@ -180,7 +180,7 @@ export function terrazzoPaint(p:LinePose,lamps:{first:number,last:number,step:nu
 export const DRAPE=[34,9.4] as const
 /** The colours of the folds, from one end of the wall to the other and back. */
 const folds=[0xc89a80,0xd8c6b4,0x9c6a62,0xc2beb8,0x8c9a8e,0x62666c,0xcfcbc4,0xb58372].map(c=>[c>>16,c>>8&255,c&255] as const)
-/** Folded cloth in engraved lines, after the mood of the art on the walls of the real station. The folds are our own. */
+/** Folded cloth in soft lines, after the mood of the art on the walls of the real station. The folds are our own. */
 export function* drapery():Work<DataTexture>{
   const half=touch?.matches,w=half?512:1024,h=half?256:512,cloth=new Float32Array(w*h),hue=new Float32Array(w*h)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -197,8 +197,8 @@ export function* drapery():Work<DataTexture>{
     if(!x&&y%6===0)yield
     const i=y*w+x,c=cloth[i],dx=cloth[y*w+(x+1)%w]-c,dy=cloth[Math.min(h-1,y+1)*w+x]-c
     const light=Math.max(.22,Math.min(1.25,.78+(half?7:14)*(dy*.8-dx*.6)))
-    // An engraver's lines follow the folds, and swell in the shade.
-    const line=.5+.5*Math.sin(c*(half?70:120)),cut=line<.6-.34*light?.76:1
+    // Broad soft lines follow the folds. Finer ones would crawl when the camera moves.
+    const cut=.93+.07*Math.sin(c*26)
     const at=((hue[i]%folds.length)+folds.length)%folds.length,k=Math.floor(at),t=Math.min(1,Math.max(0,(at-k-.38)*4.2))
     const from=folds[k],to=folds[(k+1)%folds.length]
     for(let n=0;n<3;n++)pixels[4*i+n]=Math.min(255,(from[n]+(to[n]-from[n])*t)*light*cut)
