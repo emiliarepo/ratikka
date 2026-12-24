@@ -289,6 +289,14 @@ test('shadow pass draws a casting child under a non-casting parent and leaves ma
   shadows.moving.add(parent)
 
   const draws=watchDraws(display)
+  const tested=new Map<Object3D,number>()
+  for(const mesh of [floor,stillCaster,stillPlain,parent,child]){
+    const check=mesh.intersectsFrustum.bind(mesh)
+    mesh.intersectsFrustum=frustum=>{
+      tested.set(mesh,(tested.get(mesh)??0)+1)
+      return check(frustum)
+    }
+  }
   try{
     display.beginFrame()
     display.render(scene,cam)
@@ -302,6 +310,19 @@ test('shadow pass draws a casting child under a non-casting parent and leaves ma
   for(const mesh of [floor,stillCaster,stillPlain,parent,child]){
     assert.equal(draws.seen.main.has(mesh),true,'every visible mesh still draws in main pass')
   }
+  // Each mesh is frustum-tested once for the main pass; only casters are tested in the shadow pass.
+  assert.equal(tested.get(floor),1,'non-casting floor skips frustum test in shadow pass')
+  assert.equal(tested.get(stillPlain),1,'non-casting static mesh skips frustum test in shadow pass')
+  assert.equal(tested.get(parent),1,'non-casting parent skips frustum test in shadow pass')
+  assert.equal(tested.get(stillCaster),2,'static caster is frustum-tested in both passes')
+  assert.equal(tested.get(child),2,'casting child under non-casting parent is frustum-tested in both passes')
+  assert.throws(()=>display.withKeep(()=>false,()=>{throw Error('shadow')}),/shadow/)
+  const after=watchDraws(display)
+  try{
+    display.beginFrame()
+    display.render(scene,cam)
+  }finally{after.restore()}
+  assert.equal(after.seen.main.has(stillPlain),true,'withKeep restores filter on error')
 })
 
 test('VSM shadow pass keeps non-casting shadow receivers',async()=>{

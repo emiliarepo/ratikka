@@ -164,7 +164,8 @@ class LayeredShadow extends ShadowNode {
   /** Called with the depth material, the map and a clean renderer state set. */
   override renderShadow({renderer,scene}:Drawing){
     const {shadow,shadowMap:live}=this,{width,height}=shadow.mapSize
-    if(!live?.depthTexture)return
+    const liveDepth=live?.depthTexture
+    if(!live||!liveDepth)return
     this.showAll()
     const {roots,joined}=this.actors(),{camera}=shadow
     const one=this.display.shadowTurns?.one
@@ -179,33 +180,36 @@ class LayeredShadow extends ShadowNode {
       this.due=true
       allocated=true
     }
-    if(this.due){
-      this.due=false
-      shadow.updateMatrices(this.sun)
-      for(const root of roots)root.visible=false
-      try{
-        renderer.setRenderTarget(still)
-        renderer.render(scene,camera)
-      }finally{for(const root of roots)root.visible=true}
-      // The first pass over a new map also allocates it.
-      if(allocated&&!one){
-        renderer.setRenderTarget(live)
-        renderer.render(this.casters,camera)
+    const vsm=renderer.shadowMap.type===T.VSMShadowMap
+    renderer.withKeep(o=>o.castShadow||vsm&&o.receiveShadow,()=>{
+      if(this.due){
+        this.due=false
+        shadow.updateMatrices(this.sun)
+        for(const root of roots)root.visible=false
+        try{
+          renderer.setRenderTarget(still)
+          renderer.render(scene,camera)
+        }finally{for(const root of roots)root.visible=true}
+        // The first pass over a new map also allocates it.
+        if(allocated&&!one){
+          renderer.setRenderTarget(live)
+          renderer.render(this.casters,camera)
+        }
       }
-    }
-    this.casters.children=[...roots,...joined]
-    if(one){
-      this.standing??=carryOver()
-      this.standing.from.value=still.depthTexture!
-      this.casters.children.unshift(this.standing.mesh)
-    }else{
-      renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
-      renderer.autoClear=false
-    }
-    this.casters.overrideMaterial=scene.overrideMaterial
-    renderer.setRenderTarget(live)
-    try{if(this.casters.children.length)renderer.render(this.casters,camera)}
-    finally{this.casters.children=[]}
+      this.casters.children=[...roots,...joined]
+      if(one){
+        this.standing??=carryOver()
+        this.standing.from.value=still.depthTexture!
+        this.casters.children.unshift(this.standing.mesh)
+      }else{
+        renderer.copyTextureToTexture(still.depthTexture!,liveDepth)
+        renderer.autoClear=false
+      }
+      this.casters.overrideMaterial=scene.overrideMaterial
+      renderer.setRenderTarget(live)
+      try{if(this.casters.children.length)renderer.render(this.casters,camera)}
+      finally{this.casters.children=[]}
+    })
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
    * a frame may read them. */
