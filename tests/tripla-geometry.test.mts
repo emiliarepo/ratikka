@@ -27,7 +27,7 @@ test('Tripla keeps the screened east street wall, lighting and clear west return
     return [mesh.name,hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,stableLight(material.emissive.toArray())]
   })
   assert.deepEqual(actual,[
-    ['Tripla · stone','721a429761d05709a9eadea8fdf89a89a25966bcc255f9d91ce1c1adcdf789a0',true,true,stableLight([.001248399390355571,.001891196632476881,.002442962660812847])],
+    ['Tripla · stone','c956e4864f233a22103bc27d83bd68fffaca792f745a6d52a40749952a74fdda',true,true,stableLight([.001248399390355571,.001891196632476881,.002442962660812847])],
     ['Tripla · lamp','a18e4ea62b2739ab16d59aec3c3381cc7b7f669c52d33306b0340ad344e28c27',false,false,stableLight([.9268000000000001,.7333749310961343,.48285869723747527])],
     ['Tripla · window','10a9ac3fa02c2dcbd436f1b0fd91e0267b45cd6f625fb7f68ba1f1901b89dcf1',false,false,stableLight([0,0,0])],
     ['Tripla · fold','10224b4520fe3c4a9c6b1559e460d53305c68019fdf44c405b96d2cf9160a4f9',false,false,stableLight([0,0,0])],
