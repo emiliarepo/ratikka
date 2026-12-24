@@ -453,7 +453,8 @@ def held(block):
 
 
 def fit(city, x, z):
-    """The ground that the streets of a block change: lattice points, their new heights, which are free and the number of sections."""
+    """The ground that the streets of a block change: lattice points, their new heights, which are free, which lie at a
+    stair, and the number of sections."""
     block, land = Block(city, x, z), city.land
     s = Sections(block)
     if len(s.p):
@@ -461,7 +462,7 @@ def fit(city, x, z):
         s.stairs(block)
     parts = [np.concatenate(q) for q in zip(*splat(s, block, BANK+.5))] if len(s.p) else []
     if not parts or not len(parts[0]):
-        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), 0
+        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), np.empty(0, bool), 0
     at, k, edge, y, side = clear(block, s, parts)
     # Deepest inside wins. A street beats a path of the same depth.
     order = np.lexsort((edge+np.where(s.road[k], 0, .3)+np.where(s.raised[k], .3, 0), at))
@@ -526,7 +527,8 @@ def fit(city, x, z):
         near, top = near[np.abs(fresh[near]-top) < SAME], top[np.abs(fresh[near]-top) < SAME]
         fresh[near] = np.minimum(fresh[near], top)
     inside = ((s.p >= block.lo) & (s.p < block.hi)).all(axis=1)
-    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), int((s.known & inside).sum())
+    # The survey reads the streets alone. Stairs come after them.
+    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), k[first] >= len(s.level), int((s.known & inside).sum())
 
 
 def shave(h, was, free):
@@ -555,11 +557,15 @@ def apply(city, workers=3):
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,
-                 lost=((), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
+                 lost=((), (), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
-    for cells, h, _, _ in out:
+    for cells, h, *_ in out:
         city.land.h.flat[cells] = h
-    for (cells, _, free, _), old in zip(out, was):
+    for (cells, _, free, *_), old in zip(out, was):
         shave_strips(city.land.h, cells, old, free)
+    # The bank that a stair climbs on, with the ground that was measured there.
+    banks = [(cells[up], old[up]) for (cells, h, _, stair, _), old in zip(out, was) for up in [stair & (h > old)]]
+    cells, old = (np.concatenate(q) for q in zip(*banks)) if banks else (np.empty(0, int), np.empty(0, 'f4'))
+    city.land.stair_banks = cells, old
     city.counts['street_sections'] = sum(n for *_, n in out)

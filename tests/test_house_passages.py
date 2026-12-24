@@ -1,13 +1,15 @@
 import gzip
 import json
+from pathlib import Path
 
 import numpy as np
 import shapely as sh
 import shapely.affinity
 
+from compiler.facades import outside
 from compiler.house_passages import ROOM, cut, left
 from compiler.objects import encode, prism
-from scripts import house_passages
+from scripts import house_cuts, house_passages
 from scripts.compact_tiles import fold
 
 PLAN = sh.box(-10, -5, 10, 5)
@@ -42,7 +44,7 @@ def area(tri):
 
 
 def test_a_mapped_passage_opens_the_house_and_nothing_else():
-    tri, (gap,) = cut(house(), PLAN, [(WAY, 1.5, False)], level)
+    tri, (gap,), _ = cut(house(), PLAN, [(WAY, 1.5, False)], level)
     assert hits(house(), (.3, 1.5, -20), (.3, 1.5, 20)) and not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20))
     for x, y in ((0.3, 3.), (2., 1.5), (-9., 1.5)):
         assert hits(tri, (x, y, -20), (x, y, 20)) == hits(house(), (x, y, -20), (x, y, 20))
@@ -53,13 +55,13 @@ def test_a_mapped_passage_opens_the_house_and_nothing_else():
 
 
 def test_a_passage_for_cars_is_higher_and_wide_enough():
-    tri, _ = cut(house(), PLAN, [(WAY, .9, True)], level)
+    tri, *_ = cut(house(), PLAN, [(WAY, .9, True)], level)
     assert not hits(tri, (.3, 3.4, -20), (.3, 3.4, 20))
     assert not hits(tri, (1.4, 1., -20), (1.4, 1., 20)) and hits(tri, (1.6, 1., -20), (1.6, 1., 20))
 
 
 def test_the_side_walls_look_into_the_passage():
-    tri, _ = cut(house(), PLAN, [(WAY, 1.5, False)], level)
+    tri, *_ = cut(house(), PLAN, [(WAY, 1.5, False)], level)
     normal = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
     side = (tri[:, :, 0] == 150).all(axis=1)
     assert side.any() and (normal[side, 0] < 0).all()
@@ -73,17 +75,17 @@ def test_a_low_house_or_a_touched_corner_stays_whole():
 
 def test_two_ways_that_meet_inside_make_one_passage():
     ways = [(sh.LineString([(0, -20), (0, 0)]), 1.5, False), (sh.LineString([(0, 0), (0, 20)]), 1.5, False)]
-    tri, gaps = cut(house(), PLAN, ways, level)
+    tri, gaps, _ = cut(house(), PLAN, ways, level)
     assert len(gaps) == 1 and not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20))
 
 
 def test_a_passage_that_the_map_ends_just_inside_the_wall_comes_out():
     short = sh.LineString([(0, -20), (0, 3.4)])
-    tri, (gap,) = cut(house(), PLAN, [(short, 1.5, False)], level)
+    tri, (gap,), _ = cut(house(), PLAN, [(short, 1.5, False)], level)
     assert not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and sh.box(-1.4, -5, 1.4, 5).within(gap)
     # A garage or a hall is deeper in the house, and its back wall stays.
     deep = sh.LineString([(0, -20), (0, 2)])
-    tri, (gap,) = cut(house(), PLAN, [(deep, 1.5, False)], level)
+    tri, (gap,), _ = cut(house(), PLAN, [(deep, 1.5, False)], level)
     assert hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and gap.bounds[3] < 3
 
 
@@ -93,18 +95,18 @@ def test_a_passage_that_is_out_already_goes_no_further():
 
 def test_a_passage_that_joins_another_near_a_wall_does_not_break_through():
     along = sh.LineString([(-20, 3.8), (20, 3.8)])
-    tri, _ = cut(house(), PLAN, [(sh.LineString([(0, -20), (0, 3.8)]), 1., False), (along, 1., False)], level)
+    tri, *_ = cut(house(), PLAN, [(sh.LineString([(0, -20), (0, 3.8)]), 1., False), (along, 1., False)], level)
     assert not hits(tri, (.3, 1.5, -20), (.3, 1.5, 3.9)) and hits(tri, (.3, 1.5, 3.9), (.3, 1.5, 20))
 
 
 def test_the_ceiling_follows_the_highest_ground_in_the_passage():
-    tri, _ = cut(house(), PLAN, [(WAY, 1.5, False)], lambda p: 10*(p[:, 1]+5))
+    tri, *_ = cut(house(), PLAN, [(WAY, 1.5, False)], lambda p: 10*(p[:, 1]+5))
     assert not hits(tri, (.3, 3.4, -20), (.3, 3.4, 20)) and hits(tri, (.3, 3.8, -20), (.3, 3.8, 20))
 
 
 def test_passages_that_cross_leave_each_other_open():
     across = sh.LineString([(-20, 0), (20, 0)])
-    tri, _ = cut(house(), PLAN, [(WAY, 1.5, False), (across, 2., True)], level)
+    tri, *_ = cut(house(), PLAN, [(WAY, 1.5, False), (across, 2., True)], level)
     assert not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and not hits(tri, (-20, 1.5, .3), (20, 1.5, .3))
     # From the higher ceiling down to the lower one there is a wall, and beside both the house is closed.
     assert hits(tri, (.3, 3., .1), (.3, 3., 4)) == 1 and hits(tri, (0, 1.5, 3), (9, 1.5, 3.1)) == 1
@@ -139,7 +141,7 @@ def test_a_stage_gets_the_opening_in_every_tile_that_knows_the_house(tmp_path):
 
 def test_a_roof_that_loses_all_its_walls_stands_on_posts():
     plan = sh.box(-1.2, -10, 1.2, 10)
-    tri, (area,) = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)
+    tri, (area,), _ = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)
     # Posts stand at the corners and between them, and their squares stop people as well.
     post = plan.difference(area)
     assert len(sh.get_parts(post)) >= 8
@@ -151,15 +153,77 @@ def test_a_roof_that_loses_all_its_walls_stands_on_posts():
 
 
 def test_a_house_that_keeps_its_walls_gets_no_posts():
-    _, (area,) = cut(house(), PLAN, [(WAY, 1.3, False)], level)
+    _, (area,), _ = cut(house(), PLAN, [(WAY, 1.3, False)], level)
     assert area.equals(sh.box(-1.3, -5.6, 1.3, 5.6))
 
 
 def test_posts_stay_in_the_outline_that_stops_people_and_slivers_do_not():
     plan = sh.box(-1.2, -10, 1.2, 10)
-    _, areas = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)
+    _, areas, _ = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)
     tile = dict(walls=[['bw1', [sh.get_coordinates(plan)[:-1].tolist()]]])
     assert house_passages.outline(tile, {'bw1': areas})
     shapes = [sh.Polygon(rings[0]) for _, rings in tile['walls']]
     assert len(shapes) >= 8 and all(.005 < p.area < .02 for p in shapes)
     assert not house_passages.standing(sh.box(0, 0, 2, .03))
+
+
+def drawn(tri, cuts):
+    """What the game draws: every triangle, or the row that replaces it."""
+    rows = {n: np.reshape(flat, (-1, 3, 3)) for n, *flat in cuts}
+    return np.concatenate([rows.get(n, face[None]) for n, face in enumerate(tri)])
+
+
+def test_rows_that_replace_triangles_follow_them_into_the_opened_house():
+    tri = house()
+    front = int(np.flatnonzero((tri[:, :, 2] == 500).all(axis=1))[0])
+    end = int(np.flatnonzero((tri[:, :, 0] == -1000).all(axis=1))[0])
+    # One part of the front is drawn as two halves. A neighbour covers one triangle of the end wall.
+    a, b, c = tri[front].astype(float)
+    m = (a+b)/2
+    cuts = sorted([[front, *np.array([[a, m, c], [m, b, c]]).ravel().tolist()], [end]])
+    new, _, rows = cut(tri, PLAN, [(WAY, 1.5, False)], level, cuts)
+    plain, *_ = cut(tri, PLAN, [(WAY, 1.5, False)], level)
+    assert (new == plain).all() and [r[0] for r in rows] == sorted({r[0] for r in rows})
+    assert not outside(new, rows)
+    hidden = area(tri[end:end+1])
+    assert abs(area(drawn(new, rows))-(area(plain)-hidden)) < .01
+    seen = drawn(new, rows)
+    assert not hits(seen, (.3, 1.5, -20), (.3, 1.5, 20)) and hits(seen, (.3, 3., -20), (.3, 3., 20)) == 2
+
+
+def test_the_rows_of_a_real_house_stay_on_its_walls(tmp_path):
+    """Kasarmikatu 25: 29 rows where it touches its neighbours, and a passage for cars."""
+    data = json.loads(gzip.decompress((Path(__file__).parent/'fixtures/kasarmikatu-25.json.gz').read_bytes()))
+    tri, cuts = np.array(data['tri']).reshape(-1, 3, 3), data['cuts']
+    ways = [(sh.LineString(line), half, car) for line, half, car in data['ways']]
+    new, _, rows = cut(tri, sh.from_wkt(data['plan']), ways, lambda p: np.full(len(p), data['ground']), cuts)
+    assert len(cuts) == 29 and not outside(tri, cuts) and not outside(new, rows)
+    # Under the old numbers they would replace other triangles.
+    assert len(outside(new, cuts)) > 20
+    # A triangle that the passage left alone keeps its row, under its new number.
+    kept, found = {tuple(np.ravel(f)): n for n, f in enumerate(new)}, {n: flat for n, *flat in rows}
+    whole = [(n, flat) for n, *flat in cuts if tuple(tri[n].ravel()) in kept]
+    assert len(whole) == 12 and all(found[kept[tuple(tri[n].ravel())]] == flat for n, flat in whole)
+    # The same check for a whole city.
+    for cuts, wrong in ((rows, 0), (cuts, len(outside(new, cuts)))):
+        shell = dict(id='b741660', wide=True, tri=encode(new.astype('<i4')), cuts=cuts)
+        (tmp_path/'0_1.rc').write_bytes(gzip.compress(json.dumps({'buildings': [shell]}).encode()))
+        count, houses = house_cuts.tile(tmp_path/'0_1.rc')
+        assert count == len(cuts) and [house[3] for house in houses] == [wrong]*bool(wrong)
+
+
+def test_the_skyline_shows_the_passage_too():
+    def row(name, *rest):
+        return [0, 6, 'office', [], name, 0, None, None, 'old', *rest]
+    facts, cuts = [1921, 5], [[3]]
+    sky = {'0_0': [row('a'), row('b', None, False, [[1]], facts), row('c', None, False, [[1]]), row('d', None, False, None, facts)],
+           '1_0': [row('e', None, False), row('f'), [0, 6, 'office', [], 'flat', 0, None, None, None]]}
+    houses = [dict(id='a', tri='new'), dict(id='b', tri='new'), dict(id='c', tri='new'), dict(id='d', tri='new', cuts=cuts),
+              dict(id='e', tri='new', refined=True), dict(id='flat', tri='new'), dict(id='gone', tri='new')]
+    assert house_passages.mirror(sky, houses) == 4
+    a, b, c, d = sky['0_0']
+    assert [r[8] for r in (a, b, c, d)] == ['new']*4
+    assert len(a) == 9 and b[11:] == [None, facts] and len(c) == 11 and d[11:] == [cuts, facts]
+    assert [r[8] for r in sky['1_0']] == ['old', 'old', None]
+    far = {'0_0': [row('d')]}
+    assert house_passages.mirror(far, houses) == 1 and far['0_0'][0][9:] == [None, False, cuts]

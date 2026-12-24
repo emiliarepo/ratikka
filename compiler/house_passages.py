@@ -22,6 +22,8 @@ FOOT = 10   # Side walls end this many centimetres below the ground
 BARE = .35  # A house that keeps less of its ground floor than this has lost its walls, and its roof stands on posts
 FAR = 3.    # Posts stand where nothing else within this distance carries the roof
 POST = .1
+SCALE = np.array([.01, 1, .01])  # From centimetres to metres in plan
+BACK = np.array([100, 1, 100])
 
 
 def reaching(line, start, end):
@@ -189,13 +191,56 @@ def posts(plan, rooms):
     return [sh.orient_polygons(p.buffer(POST/2, cap_style='square')) for p in out]
 
 
-def cut(tri, plan, ways, ground):
-    """A house with its passages, as (triangles in centimetres, areas that are open), or None.
+def opened(faces, area, ceiling):
+    """The faces with an opening taken out, and for each the number of the face it comes from."""
+    x0, z0, x1, z1 = area.bounds
+    low, high = faces[:, :, [0, 2]].min(1), faces[:, :, [0, 2]].max(1)
+    hit = (low[:, 0] < x1) & (high[:, 0] > x0) & (low[:, 1] < z1) & (high[:, 1] > z0) & (faces[:, :, 1].min(1) < ceiling)
+    parts = [without(f, area, ceiling) for f in faces[hit]]
+    return (np.concatenate([faces[~hit], *parts]),
+            np.concatenate([np.flatnonzero(~hit), np.repeat(np.flatnonzero(hit), [len(p) for p in parts])]))
+
+
+def renumber(cuts, old, new, source):
+    """The rows that replace triangles where houses touch, for the triangles of the opened house.
+
+    A row holds the number of a triangle and the pieces drawn in its place. `source` gives the number that each new
+    triangle had in the old house, or -1. A part of an opened triangle draws what the pieces cover of it."""
+    where = {}
+    for n, was in enumerate(source.tolist()):
+        where.setdefault(was, []).append(n)
+    out = []
+    for was, *flat in cuts:
+        a, b, c = old[was]*SCALE
+        normal = np.cross(b-a, c-a)
+        up = np.abs(normal).argmax()
+        plan = [n for n in range(3) if n != up]
+        drawn = None
+        for n in where.get(was, ()):
+            if (new[n] == old[was]).all():
+                out.append([n, *flat])
+                continue
+            if drawn is None:
+                pieces = sh.polygons(np.reshape(flat, (-1, 3, 3))[..., plan]*SCALE[plan]) if flat else []
+                drawn = sh.union_all([p for p in pieces if p.area > 0])
+            face = sh.Polygon(new[n][:, plan]*SCALE[plan])
+            left = triangles(face.intersection(drawn))
+            if len(left) and face.difference(drawn).area < 1e-4:
+                continue
+            faces = np.empty((len(left), 3, 3))
+            faces[..., plan] = left
+            faces[..., up] = a[up]-((left-a[plan]) @ normal[plan])/normal[up]
+            out.append([n, *(facing(faces, normal)*BACK).round(2).ravel().tolist()])
+    return sorted(out, key=lambda row: row[0])
+
+
+def cut(tri, plan, ways, ground, cuts=()):
+    """A house with its passages, as (triangles in centimetres, areas that are open, rows of `cuts`), or None.
 
     `tri` holds whole centimetres, `plan` and `ways` metres from the same middle. `ground` gives the height of
-    places in centimetres."""
-    faces, rooms, middles = tri.astype(float)*[.01, 1, .01], [], []
-    top = faces[:, :, 1].max()
+    places in centimetres. `cuts` are the rows that replace triangles by their number."""
+    faces, rooms, middles = tri*SCALE, [], []
+    numbers, top = np.arange(len(tri)), faces[:, :, 1].max()
     for area, middle, car in openings(plan, ways):
         levels = ground(sh.get_coordinates(sh.segmentize(middle, 1.)))
         if not np.isfinite(levels).all():
@@ -205,11 +250,8 @@ def cut(tri, plan, ways, ground):
             ceiling = round(levels.max()+100*PATH)
             if ceiling+100*ABOVE > top:
                 continue
-        near = sh.box(*area.bounds)
-        low, high = faces[:, :, [0, 2]].min(1), faces[:, :, [0, 2]].max(1)
-        x0, z0, x1, z1 = near.bounds
-        hit = (low[:, 0] < x1) & (high[:, 0] > x0) & (low[:, 1] < z1) & (high[:, 1] > z0) & (faces[:, :, 1].min(1) < ceiling)
-        faces = np.concatenate([faces[~hit], *(without(f, area, ceiling) for f in faces[hit])])
+        faces, rows = opened(faces, area, ceiling)
+        numbers = numbers[rows]
         rooms.append((area, levels.min()-FOOT, ceiling))
         middles.append((area, middle, car))
     if not rooms:
@@ -217,6 +259,8 @@ def cut(tri, plan, ways, ground):
     stand = posts(plan, middles)
     low, high = min(r[1] for r in rooms), max(r[2] for r in rooms)
     sides = [side[side[:, :, 1].min(1) < high] for side in (prism(p, low, high) for p in stand)]
-    out = np.rint(np.concatenate((faces, lining(plan, rooms), *sides))*[100, 1, 100]).astype(np.int64)
-    flat = (np.cross(out[:, 1]-out[:, 0], out[:, 2]-out[:, 0]) == 0).all(axis=1)
-    return out[~flat], [area.difference(sh.union_all(stand)) for area, *_ in rooms]
+    out = np.rint(np.concatenate((faces, lining(plan, rooms), *sides))*BACK).astype(np.int64)
+    numbers = np.concatenate((numbers, np.full(len(out)-len(numbers), -1)))
+    full = np.cross(out[:, 1]-out[:, 0], out[:, 2]-out[:, 0]).any(axis=1)
+    return (out[full], [area.difference(sh.union_all(stand)) for area, *_ in rooms],
+            renumber(cuts, tri, out[full], numbers[full]))

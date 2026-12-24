@@ -31,6 +31,8 @@ EDGE=1.8
 HIGH=2.9
 # Metres from a track that a deck keeps clear of ground.
 UNDER=9
+# The survey shows a bridge this much wider than it is.
+SMEAR=2.5
 # From the middle of the outer track to the tunnel wall, as in the airport tunnel.
 BORE=4
 # From the rails to the underside of a building over them, above the wires.
@@ -74,6 +76,23 @@ def survey(pbf):
     # Only passengers see a tunnel from inside. Freight tunnels stay closed.
     ways=[way for way in ways if way[1]['train'] or not bored(way[1])]
     return ways,switches,platforms
+
+
+def client_bridges(pbf):
+    """What the survey takes for ground below the bridges that the client draws itself. They have no crossing record."""
+    from .layout import width
+    from .road_decks import DRAWN
+    out = []
+
+    class Survey(osmium.SimpleHandler):
+        def way(self, w):
+            if f'w{w.id}' in DRAWN and len(w.nodes)>1:
+                line = sh.LineString(xz([PROJECT.transform(n.lon, n.lat) for n in w.nodes]))
+                half = width(dict(w.tags), w.tags.get('highway','footway'))/2+SMEAR
+                out.append(dict(way=f'w{w.id}', outline=sh.get_coordinates(line.buffer(half, cap_style='flat')).tolist()))
+
+    Survey().apply_file(pbf,locations=True)
+    return out
 
 
 def bored(tags):
@@ -668,7 +687,7 @@ def main():
     data["equipment"]=build_equipment(args.pbf,args.city,data["lines"])
     data["depotScene"]=build_depot(args.pbf,args.city,data["lines"])
     if args.beds:
-        fit_beds(args.city,args.output.parent,data,paths.get('crossings',()))
+        fit_beds(args.city,args.output.parent,data,[*paths.get('crossings',()),*client_bridges(args.pbf)])
         from .platform_ground import clear
         print('Ground lowered at platforms',clear(args.city,args.output.parent,data))
         print('Raised',raise_halls(args.city,args.output.parent,data,{uid for uid,tags,*_ in ways if tags['train']}))

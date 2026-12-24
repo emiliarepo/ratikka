@@ -73,10 +73,14 @@ def open_houses(tile, i, k, ways, tree, ground):
         near = [(sh.affinity.translate(line, *-middle), half, car) for line, half, car in found]
         kind = '<i4' if house.get('wide') else '<i2'
         done = cut(np.frombuffer(b64decode(house['tri']), kind).reshape(-1, 3, 3), sh.affinity.translate(plan, *-middle),
-                   near, lambda p: ground(p+middle))
+                   near, lambda p: ground(p+middle), house.get('cuts') or ())
         if done is None:
             continue
         house['tri'] = b64encode(done[0].astype(kind).tobytes()).decode()
+        # Rows of `cuts` name triangles by their number.
+        house.pop('cuts', None)
+        if done[2]:
+            house['cuts'] = done[2]
         out[house['id']] = [sh.affinity.translate(area, *middle) for area in done[1]]
     return out
 
@@ -102,6 +106,21 @@ def outline(tile, opened):
     if changed:
         tile['walls'] = walls
     return changed
+
+
+def mirror(skyline, houses):
+    """Give the far copies of opened houses the same shape. Returns their number."""
+    rows, count = {row[4]: row for cell in skyline.values() for row in cell if row[8]}, 0
+    for house in houses:
+        row = rows.get(house['id'])
+        # A house from the finest model has a simple shape of its own on the skyline.
+        if row is None or house.get('refined') and len(row) == 11:
+            continue
+        row[8], count = house['tri'], count+1
+        if len(row) > 11 or house.get('cuts'):
+            row += [None, False][len(row)-9:]
+            row[11:12] = [house['cuts']] if house.get('cuts') else [None]*(len(row) > 12)
+    return count
 
 
 def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
@@ -142,15 +161,21 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
         tile = changed.get((i, k)) or (read(path(i, k)) if path(i, k).exists() else None)
         if tile and outline(tile, opened):
             changed[i, k] = tile
+    files = {f'tiles/{i}_{k}.rc': tile for (i, k), tile in changed.items()}
+    sky = stage/'city/horizon.rc'
+    if sky.exists():
+        data = read(sky)
+        if mirror(data['skyline'], (house for tile in changed.values() for house in tile['buildings'] if house['id'] in opened)):
+            files['horizon.rc'] = data
     release = json.loads((stage/'release.json').read_bytes())
-    for (i, k), tile in changed.items():
-        data = gzip.compress(json.dumps(tile, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
+    for name, content in files.items():
+        data = gzip.compress(json.dumps(content, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
                              compresslevel=7, mtime=0)
         # A trial shares its files with the stage, so never write into one.
-        part = path(i, k).with_suffix('.part')
+        part = (stage/'city'/name).with_suffix('.part')
         part.write_bytes(data)
-        os.replace(part, path(i, k))
-        release['files'][f'tiles/{i}_{k}.rc'] = hashlib.sha256(data).hexdigest()
+        os.replace(part, stage/'city'/name)
+        release['files'][name] = hashlib.sha256(data).hexdigest()
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
     os.replace(part, stage/'release.json')

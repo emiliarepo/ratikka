@@ -162,6 +162,30 @@ def resolve(tri, owner, records):
     return changes
 
 
+def outside(tri, cuts, most=5.):
+    """Rows of `cuts` with a corner more than `most` centimetres outside the triangle that they replace."""
+    out = []
+    for n, *flat in cuts:
+        if n >= len(tri):
+            out.append(n)
+            continue
+        if not flat:
+            continue
+        face, p = tri[n].astype(float), np.reshape(flat, (-1, 3))
+        edges = np.roll(face, -1, axis=0)-face
+        normal = np.cross(edges[0], edges[1])
+        size = np.linalg.norm(normal)
+        if not size:
+            out.append(n)
+            continue
+        inward = np.cross(normal, edges)
+        inward /= np.linalg.norm(inward, axis=1)[:, None]
+        beyond = -np.einsum('pej,ej->pe', p[:, None]-face, inward)
+        if max(np.abs((p-face[0]) @ normal).max()/size, beyond.max()) > most:
+            out.append(n)
+    return out
+
+
 def redundant(tri):
     """Catch collapsed edges and exact repeats left by off-grid intersections."""
     normal = np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
@@ -310,8 +334,9 @@ def supplement(tiles, skyline):
     for b in records:
         b.pop('cuts',None)
         r = raw.get(b['id'])
+        # What follows the cuts in a row keeps its place.
         if r and len(r)>11:
-            del r[11]
+            r[11:12] = [None]*(len(r)>12)
         if b['id'] not in changed:
             continue
         b['cuts'] = sorted(changed[b['id']])
@@ -320,5 +345,5 @@ def supplement(tiles, skyline):
                 r.append(None)
             if len(r)==10:
                 r.append(False)
-            r.insert(11,b['cuts'])
+            r[11:12] = [b['cuts']]
     return restored
