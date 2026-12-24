@@ -146,6 +146,20 @@ async () => {
     for(const o of objects)o.visible=false
     try{return draw()}finally{objects.forEach((o,i)=>{o.visible=was[i]})}
   }
+  const late=display as {missed?:number;beginFrame?():void}
+  /** A phone leaves out what has no shader yet, and a film without the saloon shows the street go by instead. Shaders
+   * are only built between frames, so wait for them until this many in a row were whole. WebGL builds them at once
+   * and counts nothing. */
+  async function whole(draw:()=>void,rows:number){
+    if(late.missed===undefined)return
+    for(let i=0,good=0;good<rows;i++){
+      draw()
+      good=late.missed?0:good+1
+      if(!late.missed)continue
+      if(i>=900)throw Error(`${late.missed} shapes were never drawn`)
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+  }
   // Pixels of the moving bodies, but not of the street behind their glass.
   async function outline(){
     const clear:import('three').Object3D[]=[],roots:import('three').Object3D[]=[fleet.group,life.group]
@@ -159,18 +173,13 @@ async () => {
     display.shadowMap.autoUpdate=false
     const draw=()=>{display.render(scene,camera);return grab()}
     const hide=()=>without(clear,()=>[draw(),without(roots,draw)])
-    // Nothing else draws straight to the canvas, so this needs shaders of its own. A phone leaves out what has
-    // none yet, and then nothing would seem to move. WebGL builds them at once and counts nothing.
-    const late=display as {missed?:number;beginFrame?():void}
+    // Nothing else draws straight to the canvas, so this needs shaders of its own.
     let pair=hide()
-    for(let i=0;late.missed!==undefined;i++){
+    await whole(()=>{
       // Every frame may bring back only so many shapes, too.
       late.beginFrame?.()
       pair=hide()
-      if(!late.missed)break
-      if(i===600)throw Error(`${late.missed} shapes were never drawn`)
-      await new Promise(resolve=>setTimeout(resolve,50))
-    }
+    },1)
     const [a,b]=pair
     display.shadowMap.autoUpdate=auto
     return Uint8Array.from({length:a.length/4},(_,i)=>+(Math.abs(a[i*4]-b[i*4])+Math.abs(a[i*4+1]-b[i*4+1])+Math.abs(a[i*4+2]-b[i*4+2])>6))
@@ -235,10 +244,13 @@ async () => {
       }
       if(app.settings.shadows&&!next.metro)align(next.phase??0)
     },
-    set(settings:Record<string,unknown>){
+    async set(settings:Record<string,unknown>){
       Object.assign(app.settings,settings)
       stage.resize()
-      // Shaders, tiles and the resized buffers.
+      // Some shadows and pictures are drawn anew only in every ninth frame or so.
+      await whole(()=>step(0),20)
+      if(app.settings.shadows&&shot&&!shot.metro)align(shot.phase??0)
+      // Tiles and the resized buffers.
       for(let i=0;i<8;i++)step(1/60)
     },
     /** `area` keeps to the middle of the picture, where the followed body is. */
