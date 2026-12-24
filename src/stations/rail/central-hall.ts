@@ -178,7 +178,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     pave(floor,{...rooms.east,u1:6.15})
     pave(floor,rooms.passage,0x8b8782)
     pave(floor,rooms.corner,0x8b8782)
-    pave(red,{...rooms.west,u0:-104.2},0x84483d)
+    pave(red,{...rooms.west,u0:-103.96},0x84483d)
     for(const u of lobbies)pave(red,{u0:u-lobby.half,u1:u+lobby.half,v0:lobby.front-.2,v1:lobby.back},mat)
     // Lines of red granite divide the grey stone. Grey bands cross the red terrazzo of the west end.
     for(const v of [-42.9,-49.3])pave(red,{u0:-82,u1:-13,v0:v-.11,v1:v+.11},granite,.008)

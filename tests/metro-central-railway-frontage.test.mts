@@ -55,7 +55,7 @@ test('open only the two real south arch bays and keep neighboring exterior, roof
 test('people go up to the main doors over the stone and not in under it',()=>{
   const step=(z:number,y:number)=>{const [u,,v]=world([arch.archCenter,y,z]);return railwayForecourtHeight(u,v,y)}
   assert.equal(step(2.3,4.10),4.15)
-  assert.equal(step(3.45,3.98),undefined) // lower decorative tread is under real square
+  assert.equal(step(3.45,3.98),undefined) // the square begins before the landing
   assert.equal(step(4.65,4.01),undefined)
   assert.equal(step(2.3,-22),undefined)
   // Beside the portico the street lies up to 0.6 m lower. Nobody goes in under the stone from there.

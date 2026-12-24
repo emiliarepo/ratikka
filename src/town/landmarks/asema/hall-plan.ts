@@ -1,4 +1,4 @@
-import {railFrontage} from './hall-frontage.js'
+import {porch,railFrontage} from './hall-frontage.js'
 
 /**
  * The public halls of Helsinki Central Station. Everything that draws them or walks in them reads this plan.
@@ -40,7 +40,7 @@ export const landing=area(well.u0,well.u1,-10.05,well.v0)
 /** Street doors. People walk through `half` metres to each side; the floor there is level with the street outside. */
 export interface HallDoor {id:string;along:'u'|'v';at:number;half:number;from:number;to:number;floor:number;outside:number}
 // A hand's breadth over the paving of the map, which runs on under the floor.
-const westFloor=3.92,eastFloor=3.8
+const westFloor=porch.floor,eastFloor=3.8
 export const doors:readonly HallDoor[]=[
   ...railFrontage.leaves.map(({x,side}):HallDoor=>({id:'main-'+side,along:'v',at:x,half:railFrontage.leafHalf,from:-2.1,to:.4,floor:hallFloor,outside:-.95})),
   ...[-46.99,-42.69].map((at,i):HallDoor=>({id:'west-'+i,along:'u',at,half:.77,from:-103.3,to:-108,floor:westFloor,outside:-106.9})),
@@ -90,6 +90,7 @@ const joints:readonly Area[]=[
 export function hallFloorAt(u:number,v:number){
   const door=doorAt(u,v)
   if(door)return door.floor
+  if(inside(porch,u,v))return porch.floor
   if(inside(well,u,v,-BODY)||inside(landing,u,v))return
   if(!all.some(a=>inside(a,u,v,BODY))&&!lobbyAreas.some(a=>inside(a,u,v,BODY))&&
     !joints.some(a=>inside(a,u,v)&&(a.u1-a.u0<2?v>=a.v0+BODY&&v<=a.v1-BODY:u>=a.u0+BODY&&u<=a.u1-BODY)))return
@@ -99,7 +100,7 @@ export function hallFloorAt(u:number,v:number){
 export function outdoors(u:number,v:number){
   const door=doorAt(u,v)
   if(door)return door.along==='u'?Math.abs(u+50)>Math.abs(door.outside+50):v>door.outside
-  return v<lobby.front
+  return v<lobby.front||inside(porch,u,v)
 }
 export const onStall=(u:number,v:number,edge=BODY)=>stalls.some(a=>inside(a,u,v,-edge))
 /** Whether a walking figure fits here: clear of walls, kiosks, the stairs and the fixed middle of the glass doors. */

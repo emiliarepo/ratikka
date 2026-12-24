@@ -5,6 +5,7 @@ import type {Point} from '../web/render/mesh.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {centralHall} from '../web/stations/rail/central-hall.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
+import {porch} from '../web/town/landmarks/asema/hall-frontage.js'
 import {doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,screens,sheltered,stalls,well} from '../web/town/landmarks/asema/hall-plan.js'
 
 const context={fillRect(){},fillText(){},beginPath(){},arc(){},stroke(){},fill(){},moveTo(){},lineTo(){},save(){},restore(){},translate(){},rotate(){},closePath(){}}
@@ -111,4 +112,16 @@ test('the drawn halls leave every way open to the eye and close the rest',()=>wi
     }
     assert.ok(lamps.length>8)
   }finally{asema.dispose()}
+}))
+
+test('the landing before the doors to Asema-aukio carries people from the square into the hall and along the front',()=>withHall(hall=>{
+  const {u0,u1,v0,v1,floor}=porch
+  for(const v of [v0+.3,-47,-44.8,-42.7,v1-.3]){
+    const from=hallWorld(u0-.1,v),to=hallWorld(u0+.1,v)
+    assert.equal(hall.contact([from.x,floor-.3,from.z],to.x,to.z),floor)
+    // A step down to the paving is no wall.
+    assert.equal(hall.contact([to.x,floor,to.z],from.x,from.z),undefined)
+  }
+  assert.equal(walk(hall,[[u0+.4,v0+.4],[u0+.4,v1-.4]],floor,15),floor)
+  assert.ok(outdoors((u0+u1)/2,-44.8)&&!sheltered(...Object.values(hallWorld(u0+.4,-44.8)) as [number,number],floor))
 }))

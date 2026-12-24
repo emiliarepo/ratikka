@@ -21,6 +21,9 @@ export const railFrontWorld=([x,y,z]:readonly [number,number,number]):[number,nu
 export const railFrontLocal=([x,y,z]:readonly [number,number,number]):[number,number,number]=>
   [(x+200)*c-(z+100)*s,y,(x+200)*s+(z+100)*c]
 
+/** The stone landing before the doors to Asema-aukio, in the frame of the station. It is level with the floor inside. */
+export const porch={floor:3.92,u0:-108.08,u1:-106.5,v0:-50.6,v1:-39.08} as const
+
 /** The two open leaves of the main doors in the frame of the façade, as openings in its walls. */
 export const frontOpenings=railFrontage.leaves.map(({x})=>[x-railFrontage.archCenter,railFrontage.leafHalf,railFrontage.floor,7.12] as const)
 

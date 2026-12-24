@@ -2,7 +2,7 @@ import {letters} from './letters.js'
 import {PI,cos,sin,sqrt,stone,light,shade,plinth,brass,bronze,ink,copper,edge,seam,cream,noise,type atelier,type Point3,type LoftSlice} from './atelier.js'
 import type {clocks} from './clock.js'
 import {bearers} from './bearers.js'
-import {frontOpenings,hallBacking} from './hall-frontage.js'
+import {frontOpenings,hallBacking,porch} from './hall-frontage.js'
 import type {Opening} from './atelier.js'
 
 // Fanlight over a broad bronze marquee. Each vertical stops at the actual
@@ -46,10 +46,11 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
   }
   if(main&&open)hallBacking(g,r,1.5,8,back+.27,ink)
   else pierced(-r,r,1.5,8,back+.27,ink,openings)
-  for(let i=0;i<4;i++){
-    const h=(main?4.15:3.88)-i*.128
-    block(0,2*r+.24,h-.19,h,(main?3.14:1.55)+i*.45,back-.2,i%2?plinth:shade)
-  }
+  // One stone landing before the doors. The square rises almost to it, so more steps would lie half under the paving.
+  // Its front reaches into the ground. Further in it is thin, because the stairs to the Metro run below it.
+  const landing=main?4.15:porch.floor,edgeAt=main?3.14:1.55
+  block(0,2*r+.24,landing-.19,landing,edgeAt,back-.2,shade)
+  block(0,2*r+.24,3.2,landing-.19,edgeAt,edgeAt-1.2,shade)
   for(const s of [-1,1]){
     const x=s*5.73
     panel(x,.79,4.14,7.23,back+.31,bronze)
