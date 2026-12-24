@@ -67,7 +67,7 @@ def test_grade_and_through_stops(circuit):
     for key, turn in kierros.turns({}).items():
         r, b = routes[key], routes[turn['to']]
         delta = np.diff(np.asarray(r.export()['points']), axis=0)
-        assert np.max(abs(delta[:,1])/np.linalg.norm(delta[:,[0,2]], axis=1)) < .051
+        assert np.max(abs(delta[:,1])/np.linalg.norm(delta[:,[0,2]], axis=1)) < korkeus.STEEPEST+.002
         assert np.max(abs(np.diff(r.h, 2))) < .005
         u = np.arange(-30, 30.01, .25)
         diff = r.pose(r.stops[-1]['s']+u)[:,1]-b.pose(b.stops[0]['s']+u)[:,1]

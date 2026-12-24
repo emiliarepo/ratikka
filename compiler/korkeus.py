@@ -10,6 +10,8 @@ from .geo import ROOT, read
 from .kierros import ORDER
 from .terrain import project_rail
 
+STEEPEST = .07  # Helsinginkatu climbs 6.3% beside the Linnanmäki hill
+
 
 def _surface(r, height, controls):
     y = np.asarray(height(r.xy), dtype=float).copy()
@@ -53,7 +55,7 @@ def _difference(r):
     return sparse.diags([-v, v], [0, 1], shape=(n-1,n), format='csr')
 
 
-def _fit(legs, weights, target, *, limit=.049):
+def _fit(legs, weights, target, *, limit=STEEPEST):
     """Penalise changes in grade, then constrain the steepest runs."""
     starts = np.cumsum([0]+[len(r.station) for r in legs])
     differences = [_difference(r) for r in legs]

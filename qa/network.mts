@@ -286,7 +286,7 @@ export function scan(route:Route,paths:{bridges:readonly SpanLink[]},world:World
     const a=route.points[i-1],s=i*route.step
     const ds=Math.hypot(b[0]-a[0],b[2]-a[2])
     check('adjacentErrorMm',Math.abs(ds-route.step)*1000,s,10,i)
-    check('adjacentGrade',Math.abs(b[1]-a[1])/ds,s,.051,i)
+    check('adjacentGrade',Math.abs(b[1]-a[1])/ds,s,.072,i)
   }
   for(const p of stations(route)){
     samples++

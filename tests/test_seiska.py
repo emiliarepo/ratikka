@@ -106,7 +106,7 @@ def _check(rails, city, patches, water):
     for r in rails:
         for hz in (15, 60):
             poses = r.pose(np.arange(0, r.line.length, 12/hz))
-            assert np.max(abs(np.diff(poses[:, 1])))*hz/12 < .051
+            assert np.max(abs(np.diff(poses[:, 1])))*hz/12 < korkeus.STEEPEST+.002
 
 
 @pytest.mark.skipif(not SOUTH, reason='Use RATIKKA_LINES=12,13,11,2,3')
