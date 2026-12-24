@@ -34,7 +34,7 @@
   {
     "name": "drivers in a roundabout look only 36 m ahead",
     "file": "life/traffic/index.js",
-    "from": "clamp(end + 2 * a.h, lookahead, 3 * lookahead)",
+    "from": "clamp(end + lookahead, lookahead, 4 * lookahead)",
     "to": "lookahead",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
@@ -50,8 +50,8 @@
   {
     "name": "a full roundabout never lets out who stands across its exit",
     "file": "life/traffic/index.js",
-    "from": "a.reason !== 'exit' && a.reason !== 'capacity'",
-    "to": "a.reason !== 'exit'",
+    "from": "a.reason === 'exit' || a.reason === 'capacity')",
+    "to": "a.reason === 'exit')",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
   },
@@ -66,7 +66,7 @@
   {
     "name": "the corner of a turning car is not seen between two points",
     "file": "life/traffic/index.js",
-    "from": "between[i] ??= [.25, .5, .75].map(f => sample(a, d + f));",
+    "from": "between[i] ??= [1, 2, 3, 4, 5, 6, 7].map(k => sample(a, d + k / 8));",
     "to": "between[i] ??= [];",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
