@@ -52,7 +52,8 @@
       [612, 1312, 8, "a wall or a step closed a path"],
       [-19180, 2055, 9, "a wall or a step closed a path"],
       [-1511, 883, 9, "a wall or a step closed a path"],
-      [-2611, -4287, 9, "a wall or a step closed a path"]
+      [-2611, -4287, 9, "a wall or a step closed a path"],
+      [815, -1158, 9, "the ground below a small bridge is dug away past its end, beside stairs"]
     ],
     "walls": true
   }
