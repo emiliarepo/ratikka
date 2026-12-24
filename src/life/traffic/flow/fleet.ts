@@ -75,13 +75,23 @@ function tractor(near:boolean){
 }
 function bus(near:boolean){
   const h=new Hull(),w=1.26
-  h.side([[-5.95,.3,w-.04],[-6,1.05,w],[-5.86,3,w-.05],[5.9,3,w-.05],[6,1,w],[5.95,.3,w-.04]],white,[white,glass,0xe6eaea,glass])
+  h.side([[-5.95,.3,w-.04],[-6,1.12,w],[-5.9,2.44,w-.03],[-5.88,2.78,w-.04],[-5.7,3,w-.1],[5.75,3,w-.1],[5.9,2.44,w-.03],[5.96,1.12,w],[5.95,.3,w-.04]],white,
+    [white,glass,rubber,white,white,white,glass])
   for(const s of [-1,1]){
     const f:P[]=[[-5.8,1.1,w],[-5.75,2.6,w-.03],[5.6,2.6,w-.03],[5.6,1.1,w]]
     h.face((s>0?f:f.reverse()).map(([q,y,x])=>[s*(x+.012),y,q] as const),glass)
   }
   if(near){
-    for(const z of [-3.28,2.95])h.wheel(z,w+.005,.48)
+    // What shows of the round body from far away: the destination, the doors on the right, the light band, the bumper and the grille.
+    h.face([[.7,2.57,-5.93],[-.7,2.57,-5.93],[-.7,2.67,-5.93],[.7,2.67,-5.93]],0xa8782a)
+    for(const z of [-5,-.3,4.35])h.face([[w+.06,.34,z+.63],[w+.06,.34,z-.63],[w+.045,2.46,z-.63],[w+.045,2.46,z+.63]],rubber)
+    for(const s of [-1,1]){
+      const f:P[]=[[-5.4,.885,w],[-5.4,.975,w],[5.4,.975,w],[5.4,.885,w]]
+      h.face((s>0?f:f.reverse()).map(([q,y,x])=>[s*(x+.012),y,q] as const),0xe4edf0)
+    }
+    h.face([[.75,.37,-6],[-.75,.37,-6],[-.75,.5,-6],[.75,.5,-6]],rubber)
+    h.face([[-.81,.59,6],[.81,.59,6],[.81,1.05,6],[-.81,1.05,6]],rubber)
+    for(const z of [-3.28,2.95])h.wheel(z,w+.005,.51)
     h.box(-2.5,3.6,2.99,3.2,.85,0xd9dddd)
     h.ground(5.95,w)
   }
