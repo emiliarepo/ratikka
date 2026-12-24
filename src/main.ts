@@ -688,7 +688,14 @@ export class Player{
         this.stage.sound.resume()?.catch(()=>{})
         this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
       }
-      this.show=await Screensaver.open(kind,{stage:this.stage,settings,subway:this.subway},take=>void this.endScreensaver(take))
+      try{
+        this.show=await Screensaver.open(kind,{stage:this.stage,settings,subway:this.subway},take=>void this.endScreensaver(take))
+      }catch(error){
+        console.warn('The screensaver could not start',error)
+        await this.stage.prepare({mode:'menu'})
+        this.menu()
+        tell('The screensaver could not start. Try again in a moment.')
+      }
     })
     this.last=0
   }

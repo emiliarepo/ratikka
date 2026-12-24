@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createWatch,inside,order,plan,seen,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
+import {cluttered,createWatch,inside,order,plan,seen,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
 
 interface House {x0:number;x1:number;z0:number;z1:number;top:number}
 interface Options {houses?:House[];speed?:number;tunnel?:boolean;hill?:number;water?:boolean;bridge?:'open'|'stayed';stops?:number[]}
@@ -52,6 +52,15 @@ test('a vehicle behind a house or a hill is not in the picture',()=>{
   assert.equal(seen(street(),eye,0),1)
   assert.equal(seen(street({houses:canyon}),eye,0),0)
   assert.equal(seen(street({hill:30}),eye,0),0)
+})
+
+test('a pole or a house right before the lens spoils a picture',()=>{
+  const low={eye:{x:12,y:2,z:0},aim:{x:0,y:2,z:-30},fov:50},high={eye:{x:70,y:34,z:0},aim:{x:0,y:2,z:0},fov:40}
+  const pole:Scenery={...street(),crossed:(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)>5&&b.x>a.x-2&&b.z<a.z?1:0}
+  assert.equal(cluttered(street(),low),false)
+  assert.equal(cluttered(pole,low),true)
+  assert.equal(cluttered(street(),high),false)
+  assert.equal(cluttered(street({houses:[{x0:25,x1:55,z0:-40,z1:40,top:24}]}),high),true)
 })
 
 for(const [name,set] of [['an open street',street()],['a street between houses',street({houses:canyon})],

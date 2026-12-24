@@ -7,7 +7,7 @@ import type {DutyTable} from '../../travel/duties.js'
 import {choose,moment,LONGEST,SHORTEST,type Candidate,type Told,type Moment,type Vehicle} from './cast.js'
 import {createScenery,tracks} from './scenery.js'
 import {createMetroFilm,metroRides,type MetroFilm,type MetroRide} from './metro.js'
-import {createWatch,plan,worth,type Kind,type Place,type Shot} from './shots.js'
+import {createWatch,plan,trouble,worth,type Kind,type Place,type Shot} from './shots.js'
 
 type Entry=SessionTraffic&{parked?:false}
 export interface Service extends Candidate {entry:Entry}
@@ -24,6 +24,8 @@ export function services(game:Pick<Session,'routes'|'dress'>,table:Pick<DutyTabl
     const entry=game.dress(running),route=game.routes[entry.key]
     if(entry.parked||!entry.active||isScenery(entry.stock)||route.passing||route.far||!route.line)continue
     const local=time-entry.offset,last=entry.run.arrive.at(-1)??0,{x,z}=route.pose(entry.s)
+    // A vehicle that waits for its time is a poor beginning.
+    if(table.charts[entry.key].sample(entry.run,local+20).s-entry.s<40)continue
     let bridge=Infinity
     for(let t=10;t<=120&&bridge===Infinity;t+=10){
       const b=route.bridgeAt(table.charts[entry.key].sample(entry.run,local+t).s)
@@ -176,7 +178,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     }
     if(shot.look){
       const view=shot.look(age,game.train.s)
-      if(watch.poor(worth(set.now(),view,game.train.s,shot.kind!=='wide'),seconds)){
+      if(trouble(set,view.eye)||watch.poor(worth(set.now(),view,game.train.s,shot.kind!=='wide'),seconds)){
         // Into the cab, which is always there, while the next picture is found.
         cut({kind:'cab',seconds:7,score:0})
         return
@@ -190,7 +192,9 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
 
   function film(train:MetroFilm,seconds:number){
     ride+=seconds
-    if(train.frame(seconds)===false||train.ended||ride>length&&train.shot.age>4)leaving=true
+    const shown=train.frame(seconds)
+    // Behind the cover a still picture may wait for its station.
+    if(seconds&&(shown===false||train.ended||ride>length&&train.shot.age>4))leaving=true
   }
 
   lens.operator=operator

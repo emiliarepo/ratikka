@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from qa.browser import chromium
 from qa.regional_selector import ROOT, pinned_city
@@ -116,7 +117,12 @@ def main():
             page.set_viewport_size(dict(width=1280, height=720))
             page.click('#foot [data-do=screensaver]')
         page.click('[data-do=film-ride]')
-        page.wait_for_function('ratikka.show&&!ratikka.loading')
+        try:
+            page.wait_for_function('ratikka.show&&!ratikka.loading', timeout=70000)
+        except PlaywrightTimeout:
+            print('Stuck:', page.evaluate("()=>JSON.stringify({show:!!ratikka.show,loading:ratikka.loading,shot:ratikka.stage.lens.operator?.shot,metro:ratikka.subway?.cityJourney.train?.run.id,cover:document.body.innerText.slice(0,200)})"))
+            picture(page, args.out/'stuck.jpg')
+            raise
         page.evaluate('ratikka.loading=true')
         rows = []
         while not rows or rows[-1]['t'] < args.film-args.every:

@@ -107,6 +107,20 @@ function depth(set:Scenery,{eye,aim}:View){
   return sum
 }
 
+/** A pole, a crown or a house right before the lens takes the picture over, even when the vehicle can be seen past it. */
+export function cluttered(set:Scenery,{eye,aim}:View){
+  const dx=aim.x-eye.x,dy=aim.y-eye.y,dz=aim.z-eye.z,l=Math.hypot(dx,dz)||1
+  let houses=0
+  for(const turn of [-.36,-.18,0,.18,.36]){
+    const c=Math.cos(turn),s=Math.sin(turn),x=(dx*c-dz*s)/l,z=(dx*s+dz*c)/l
+    for(const slope of [dy/l,dy/l+.3])if(set.crossed(eye,{x:eye.x+x*9,y:eye.y+slope*9,z:eye.z+z*9},.2))return true
+    // The street between the lens and the vehicle, which fills the lower half.
+    const foot={x:eye.x+x*l*.5,y:aim.y-1,z:eye.z+z*l*.5}
+    if(eye.y-aim.y>5&&set.reach(eye,foot)<away(eye,foot)*.92)houses++
+  }
+  return houses>1
+}
+
 /** What a view is worth now, or 0 for a picture nobody should see. */
 export function worth(set:Scenery,view:View,s:number,near=true){
   if(trouble(set,view.eye))return 0
@@ -120,7 +134,7 @@ interface Idea {kind:Kind;seconds:number;look:Look;bonus:number}
 
 /** Follow every frame of a shot in advance. Yields between samples, so that the planning never costs a frame. */
 export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):Generator<void,number>{
-  let sum=0,open=0,hidden=0,n=0,last:Place|undefined
+  let sum=0,open=0,hidden=0,crowded=0,n=0,last:Place|undefined
   for(let t=0;t<=seconds+1e-6;t+=STEP){
     const s=set.along(start+t),view=look(t,s),value=worth(set,view,s,kind!=='wide')
     // The first picture must show what the shot is about, and so must nearly all of the others.
@@ -128,6 +142,8 @@ export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):G
     if(last&&away(last,view.eye)>.05&&(set.crossed(last,view.eye,.5)||set.reach(last,view.eye)<away(last,view.eye)-1e-3))return 0
     hidden=value<.5?hidden+1:0
     if(hidden>1)return 0
+    // A camera that moves may pass one pole.
+    if(cluttered(set,view)&&++crowded>1)return 0
     last=view.eye
     sum+=value
     open+=depth(set,view)
@@ -162,8 +178,8 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
     if([0,4,8,12].some(t=>set.bridge(set.along(start+t))==='stayed'))return
     for(const side of [first,-first])for(const [back,high,aside] of [[30,13,9],[24,17,4],[36,20,14],[-34,15,10]]){
       const seconds=11+Math.round(random()*3),level0=set.at(s0).y
-      const rise=random()<.5?1:-1
-      yield {kind,seconds,bonus:1,look:(t,s)=>{
+      const rise=random()<.5?1:-1,waits=set.along(start+seconds)-s0<12
+      yield {kind,seconds,bonus:waits?.7:1,look:(t,s)=>{
         const k=smooth(t/seconds),p=set.at(s-back-Math.sign(back)*set.half*.5,side*mix(aside,aside*.35,k)),own=set.at(s)
         return {eye:{...p,y:mix(level0,own.y,.8)+high+rise*mix(-2.5,2.5,k)},aim:aimAt(s,Math.sign(back)*7,1.5),fov:46}
       }}
@@ -183,6 +199,8 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
       }
     }
   }else if(kind==='wide'){
+    // A tram that waits is no wide view.
+    if(set.along(start+13)-s0<25)return
     const middle=set.along(start+6),bridge=!!set.bridge(middle)
     for(const side of [first,-first])for(const [lateral,high,ahead] of bridge?[[95,16,60],[140,34,40],[70,9,75]]:[[60,30,45],[85,42,30],[48,24,60]]){
       const seconds=13,eye=set.at(middle+ahead,side*lateral),{tx,tz,y}=set.at(middle),drift=random()<.5?9:-9
