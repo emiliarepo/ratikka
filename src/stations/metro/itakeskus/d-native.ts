@@ -23,7 +23,7 @@ export function itisDLeaves(route:AccessRoute|undefined):Serial|undefined{
   if(!outer||!join||!inner||!near(outer,route.street)||!near(outer,route.legs[0][0])||
      !near(join,route.legs[0][1])||!near(inner,route.legs[0][2])||degrees(outer,route.outside)!==route.outward)return
   return {
-    outer:{id:itisVestibule.outer.id,threshold:{point:outer,outward:route.outward,halfWidth:1.04}},
+    outer:{id:itisVestibule.outer.id,threshold:{point:outer,outward:route.outward,halfWidth:.97}},
     inner:{id:doors.D.id,threshold:{point:inner,outward:degrees(inner,join),halfWidth:.97}},
   }
 }

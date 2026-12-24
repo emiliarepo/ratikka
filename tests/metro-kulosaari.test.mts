@@ -1,22 +1,19 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
 import {Mesh,Raycaster,Vector3} from 'three'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {localSurface,SIZE} from '../web/town/ground/spatial.js'
 import {gradePrototype} from '../web/stations/metro/kulosaari/native-underpass.js'
 import {createKulosaariNativeA} from '../web/stations/metro/kulosaari/native-a.js'
-import {readMetro,type MetroData} from '../web/travel/metro/data.js'
+import type {MetroData} from '../web/travel/metro/data.js'
 import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
 import {stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
 import {accessPoints} from '../web/stations/parts/entrances/index.js'
 import {createMetroTrain,M300_DOORS,M300_DOOR_WIDTH,M300_WIDTH} from '../web/vehicles/m300/index.js'
 import {metroService} from '../web/travel/metro/service.js'
 
-const path=process.env.METRO_FILE??'.local/metro-kulosaari/metro.rc'
-test('only the island extension creates a Kulosaari transfer and level M300 thresholds',{skip:!existsSync(path)},()=>{
-  const data=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
+test('only the island extension creates a Kulosaari transfer and level M300 thresholds',{skip:!geometryDir},()=>{
+  const data=geometry([]).data
   const station=data.stations.find(s=>s.id==='1000108')
   if(!station){
     assert.ok(data.directions.every(d=>!d.underpass&&!d.bridge))

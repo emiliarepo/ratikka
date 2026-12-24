@@ -21,6 +21,7 @@ from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
+from . import robust
 from .spread import spread
 from .anchors import clear_walls, seat_anchors
 from .walls import building_walls
@@ -220,6 +221,7 @@ def build(limit=None,workers=3):
     def info(*values):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
     OUT.mkdir(parents=True,exist_ok=True)
+    robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
     city=City()
     from .landings import finish
     from .decks import profiles,cut
@@ -399,7 +401,8 @@ def build(limit=None,workers=3):
     horizon(spaces,blocks,crowns)
     meta['counts']=dict(city.counts)
     write(OUT/'city.json',compact(meta))
-    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],
+    info('Faults',len(robust.faults),*(f"{f['kind']} {f['step']} {f['at']}" for f in robust.faults))
+    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],faults=robust.faults,
                                          edits=city.issues,bytes=total)))
     info('Complete',len(meta['cells']),'cells',round(total/1e6,2),'MB',city.counts['plants'],'plantings')
 

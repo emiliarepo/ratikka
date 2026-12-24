@@ -8,7 +8,7 @@ import type {TrafficRecord} from './compile.mjs'
 const load = <Module,>(file: string): Promise<Module> => import(file)
 const [
   {file,fetchCity}, {Ground,hydrate}, {section}, {createSky}, {terrainKit},
-  {buildingKit}, {streetScene}, {createLife}, {createTraffic}, {Route}, {createTrack}
+  {buildingKit}, {streetScene}, {createLife}, {createTraffic}, {Route}, {createTrack}, {createDisplay}
 ] = await Promise.all([
   load<typeof import('../../../web/town/ground/files.js')>('./town/ground/files.js'),
   load<typeof import('../../../web/town/ground/spatial.js')>('./town/ground/spatial.js'),
@@ -23,7 +23,8 @@ const [
   load<{createTrack(routes: Routes, paths: Paths, schedule: {next: () => never[]}): {
     railLayer: T.Object3D; wireLayer: T.Object3D; stops: T.Object3D
     update(camera: T.Camera, state: {night: number; time: number}): void
-  }}>('./town/track/index.js')
+  }}>('./town/track/index.js'),
+  load<typeof import('../../../web/render/gpu/display.js')>('./render/gpu/display.js')
 ])
 type RenderMeta = GroundMeta & Parameters<typeof terrainKit>[0]
 type Horizon = Parameters<typeof terrainKit>[1]
@@ -32,7 +33,7 @@ type PackedTraffic = {version: number; modes: Record<string,TrafficRecord[]>}
 const [meta,paths,horizon,data]=(await Promise.all([file('city.json'),file('paths.rc'),
   file('horizon.rc'),fetchCity(new URL('/traffic.rc',location.href))])) as [RenderMeta,Paths,Horizon,PackedTraffic]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,1.6,.15,2300)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=await createDisplay(document.createElement('canvas'))
 renderer.setSize(1280,800)
 document.body.appendChild(renderer.domElement)
 const weather=createSky(scene,renderer)

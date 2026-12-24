@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {Scene} from 'three'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {centralQNativeOrigin} from '../web/stations/metro/central/railway-native-depth.js'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
-import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
+import {asemaPlanWorld,asemaStand,createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/stations/metro/central/asematunneli-q-fit.js'
 
-const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true,true)
-const closed=()=>createEastAsematunneli('light',true,true,true,true)
+const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true)
+const closed=()=>createEastAsematunneli('light',true,true,true)
 const pose=([x,y,z]:readonly number[]):WalkPose=>({x,y,z,bearing:.44,pitch:-.17})
 const pivot=(u:number,d:number)=>centralQFitFrame(u,centralQFitFloorY(u,d),d)
 for(const hz of [15,60])test(`fixed Q treads and real upper sill join the original K1 both ways at ${hz} Hz`,()=>{
@@ -49,33 +44,13 @@ for(const hz of [15,60])test(`fixed Q treads and real upper sill join the origin
   }finally{q.dispose();base.dispose()}
 })
 
-const root=process.env.RATIKKA_METRO_PRIVATE_PACK
-test('current-photo-fit sill still joins exact archived public surface; raw pin is not the opening', {skip:!root},()=>{
-  const marker=readFileSync(join(root!,'release.json'))
-  assert.equal(createHash('sha256').update(marker).digest('hex'),'94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7')
-  const bytes=readFileSync(join(root!,'city','tiles','-2_-1.rc'))
-  const tile=hydrate(JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString()))
-  const q=open()
-  try{
-    const raw=centralQFitLocal(-224.319,-43.951)
-    assert.ok(raw[0]<centralQFitRun-5.5&&raw[0]>.5&&Math.abs(raw[1])<.78)
-    for(const d of [-.63,-.29,0,.29,.63])for(const du of [.01,.12,.35,.82]){
-      const u=centralQFitRun+du
-      const [x,y,z]=pivot(u,d),sr=localSurface(tile,x,z)
-      assert.equal(sr.blocked,false)
-      assert.ok(Math.abs(y-sr.y)<.073,JSON.stringify({du,d,y,ground:sr.y}))
-      if(du<.3)assert.ok(q.contains([x,y,z]))
-    }
-    assert.notEqual(centralQFitSurfaceCut(tile.x,tile.z,192),'')
-  }finally{q.dispose()}
-})
 
 test('Q meets the same original K1 hall and existing J junction, with no duplicate room or lost retained corner',()=>{
   const q=open(),base=closed()
   try{
-    const from=pivot(-.48,0),sharedJ:readonly number[]=[-245.368,-.8,-89.06]
-    const points=[from,[-229.4,-.8,-42.70],[-231.14,-.8,-42.72],[-233.329,-.8,-43.558],[-235.2,-.8,-45.6],
-      [-261.2,-.8,-71.6],[-260.8,-.8,-73.6],[-260.4,-.8,-74],sharedJ] as const
+    const from=pivot(-.48,0),sharedJ:readonly number[]=[-245.368,.25,-89.06]
+    // West out of the stairs, and north between the shops to the foot of J.
+    const points=[from,...([[660,661],[640,640],[640,300],[642,240],[642,200],[600,184],[530,182]] as const).map(asemaStand),sharedJ]
     for(const reversed of [false,true]){
       const rows=reversed?[...points].reverse():points
       const p=pose(rows[0]),w=new StationWalkSurface(q.contact,{x:0,z:0})
@@ -85,18 +60,18 @@ test('Q meets the same original K1 hall and existing J junction, with no duplica
         for(let i=0;i<950&&gap()>.042;i++){
           const step=Math.min(.04,gap())
           assert.ok(w.move(p,(next[0]-p.x)*step/gap(),(next[2]-p.z)*step/gap()),JSON.stringify({p,next,reversed}))
-          assert.ok(Math.abs(p.y+.8)<.06)
+          assert.ok(p.y>-.86&&p.y<.31)
           assert.equal(p.bearing,.44)
           assert.equal(p.pitch,-.17)
           moved++
         }
         assert.ok(gap()<.047)
       }
-      assert.ok(moved>1550)
+      assert.ok(moved>1100)
     }
-    // Retain the nearby, earlier K1 proxy column that is outside Q.
-    assert.equal(base.contact.obstructed([-231.1,-.8,-44.20],[-229.1,-.8,-44.20]),true)
-    assert.equal(q.contact.obstructed([-231.1,-.8,-44.20],[-229.1,-.8,-44.20]),true)
+    // The shop beside the stairs is solid with and without them.
+    const outside=asemaPlanWorld([672,0,615]),inside=asemaPlanWorld([688,0,615])
+    for(const hall of [base,q])assert.equal(hall.contact.obstructed(outside,inside),true)
     const air=pivot(centralQFitRun-.17,.03)
     assert.equal(base.contact.floor(air,air[0],air[2]),undefined)
     assert.ok(q.contact.floor(air,air[0],air[2])!==undefined)

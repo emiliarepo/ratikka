@@ -2,25 +2,26 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createHold} from '../web/render/hold.js'
+import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
-function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false){
+function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
-  const drawn:string[]=[],uploaded:T.Texture[]=[],programs:{done:boolean;isReady():boolean;getUniforms():void}[]=[]
-  const versions=new Map<object,{__version?:number}>()
+  const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
+  const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    info:{programs},clippingPlanes:[] as T.Plane[],
-    properties:{get(o:object){let v=versions.get(o);if(!v)versions.set(o,v={});return v}},
-    getRenderTarget:()=>null,setRenderTarget(){assert.fail('the target was right already')},
-    compile(){const p={done:false,isReady(){return p.done},getUniforms(){assert(p.done,'waited for a shader')}};programs.push(p)},
-    initTexture(map:T.Texture){uploaded.push(map);versions.set(map,{__version:map.version})},
-    renderBufferDirect(_view:T.Camera,_root:T.Scene|null,_shape:T.BufferGeometry,_material:T.Material,o:T.Object3D){drawn.push(o.name)},
+    preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
+    makeshift(){this.makeshifts++},
+    holds:(map:T.Texture)=>versions.get(map)===map.version,
+    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes};orders.push(order);return order},
+    initTexture(map:T.Texture){uploaded.push(map);versions.set(map,map.version)},
+    renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,material:T.Material){drawn.push(o.name+(material.name&&' in '+material.name))},
     render(root:T.Scene,view:T.Camera){
-      root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderBufferDirect(view,root,o.geometry as T.BufferGeometry,o.material as T.Material,o)})
+      root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderObject(o,root,view,o.geometry as T.BufferGeometry,o.material as T.Material)})
     },
   }
-  const hold=createHold(display as unknown as T.WebGLRenderer,scene,camera,never,waits,()=>clock)
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock,standIn&&{standIn,first:o=>o.name.startsWith('ground')})
   function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
     const o=new T.Mesh(new T.BoxGeometry(),material)
     o.name=name
@@ -33,7 +34,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
     display.render(scene,camera)
     return [...drawn]
   }
-  return {scene,camera,display,hold,mesh,frame,programs,uploaded,wait(ms:number){clock+=ms}}
+  return {scene,camera,display,hold,mesh,frame,orders,uploaded,versions,now:()=>clock,wait(ms:number){clock+=ms}}
 }
 
 test('a new material is left out until its shader is ready, and the rest is drawn',()=>{
@@ -45,8 +46,8 @@ test('a new material is left out until its shader is ready, and the rest is draw
   assert.deepEqual(s.frame(),['street'])
   assert.equal(s.hold.busy,true)
   assert.deepEqual(s.frame(),['street'],'still compiling')
-  assert.equal(s.programs.length,1,'asked for once')
-  s.programs[0].done=true
+  assert.equal(s.orders.length,1,'asked for once')
+  s.orders[0].done=true
   s.frame()
   assert.deepEqual(s.frame(),['street','tower'])
   assert.equal(s.hold.busy,false)
@@ -60,7 +61,7 @@ test('a shader that never reports back does not hide a shape for good',()=>{
   s.hold.begin(0)
   s.mesh('tower');s.frame()
   s.wait(3000)
-  assert.equal(s.programs[0].done,false)
+  assert.equal(s.orders[0].done,false)
   s.frame()
   assert.deepEqual(s.frame(),['tower'])
 })
@@ -75,10 +76,11 @@ test('large pictures are uploaded one a frame before the shape appears',()=>{
   s.display.initTexture=map=>{s.wait(40);slow(map)}
   s.hold.begin(0)
   s.mesh('sign',new T.MeshLambertMaterial({map:maps[0],emissiveMap:maps[1]}))
-  s.frame()
-  s.programs[0].done=true
   assert.deepEqual([s.frame(),s.uploaded.length],[[],1])
+  assert.equal(s.orders.length,0,'the order would paint and upload all that is missing at once')
   assert.deepEqual([s.frame(),s.uploaded.length],[[],2])
+  s.orders[0].done=true
+  s.frame()
   assert.deepEqual(s.frame(),['sign'])
 })
 
@@ -90,7 +92,7 @@ test('vehicles, shadows and a covered picture are never held',()=>{
   const other=new T.Scene(),box=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
   box.name='baked';other.add(box)
   s.display.render(other,s.camera)
-  assert.equal(s.programs.length,0)
+  assert.equal(s.orders.length,0)
   s.hold.end()
   s.mesh('tower')
   assert.deepEqual(s.frame(),['tram','tower'])
@@ -114,48 +116,57 @@ test('a shape that left before its turn is not compiled',()=>{
   gone.position.x=300
   s.scene.updateMatrixWorld()
   s.frame()
-  assert.equal(s.programs.length,4,'the nearest go first')
+  assert.equal(s.orders.length,4,'the nearest go first')
   gone.removeFromParent()
-  for(const p of s.programs)p.done=true
+  for(const order of s.orders)order.done=true
   s.frame();s.frame()
-  assert.equal(s.programs.length,4)
+  assert.equal(s.orders.length,4)
   s.scene.add(gone)
   s.frame()
-  assert.equal(s.programs.length,5,'it can ask again')
+  assert.equal(s.orders.length,5,'it can ask again')
 })
 
-test('a new part of the city with known shaders shows at once',()=>{
+test('a new part of the city appears once all of it is ready',()=>{
   const s=setup()
   s.hold.begin(0)
-  const strange=s.mesh('tile'),compile=s.display.compile
-  assert.equal(s.hold.ready([strange]),false)
-  s.programs[0].done=true
+  const tile=s.mesh('tile'),roof=s.mesh('roof')
+  assert.equal(s.hold.ready([tile,roof]),false)
+  assert.deepEqual(s.orders.map(o=>o.shapes.length),[2],'one order for all')
+  assert.equal(s.hold.ready([tile,roof]),false)
+  assert.equal(s.orders.length,1,'asked for once')
+  s.orders[0].done=true
   s.frame()
-  assert.equal(s.hold.ready([strange]),true)
-  // The renderer finds the same shader for the next tile's own material.
-  s.display.compile=()=>{}
-  const next=s.mesh('next tile')
-  assert.equal(s.hold.ready([next]),true)
-  assert(s.frame().includes('next tile'))
-  s.display.compile=compile
+  assert.equal(s.hold.ready([tile,roof]),true)
+  assert.deepEqual(s.frame(),['tile','roof'])
 })
 
-test('shaders around the eye are prepared before they are seen, without their pictures',()=>{
+test('the map of the sun and shaders built ahead pass through',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  s.mesh('tower')
+  s.scene.overrideMaterial=new T.MeshBasicMaterial()
+  assert.deepEqual(s.frame(),['tower'])
+  s.scene.overrideMaterial=null
+  s.display.preparing=true
+  assert.deepEqual(s.frame(),['tower'])
+})
+
+test('shaders around the eye are prepared before they are seen, unless a picture is missing',()=>{
   const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
   map.needsUpdate=true
   s.hold.begin(0)
-  const behind=s.mesh('behind',new T.MeshBasicMaterial({map})),far=s.mesh('far')
+  const behind=s.mesh('behind'),sign=s.mesh('sign',new T.MeshBasicMaterial({map})),far=s.mesh('far')
   far.position.x=5000
   // Outside the view a renderer never offers a mesh to be drawn.
   const outside=new T.Group()
-  outside.add(behind,far)
+  outside.add(behind,sign,far)
   outside.traverseVisible=()=>{}
   s.scene.add(outside)
   s.scene.updateMatrixWorld()
   s.frame()
-  assert.equal(s.programs.length,0,'looked around in a quiet frame')
+  assert.equal(s.orders.length,0,'looked around in a quiet frame')
   s.frame()
-  assert.deepEqual([s.programs.length,s.uploaded.length,s.hold.busy],[1,0,false])
+  assert.deepEqual([s.orders.flatMap(o=>o.shapes),s.uploaded.length,s.hold.busy],[[behind],0,false])
 })
 
 test('what waits for its shader is never left out, and is compiled ahead when out of view',()=>{
@@ -163,7 +174,7 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   s.hold.begin(0)
   s.mesh('street');s.mesh('ground')
   assert.deepEqual(s.frame(),['street'])
-  s.programs[0].done=true
+  s.orders[0].done=true
   s.frame()
   assert.deepEqual(s.frame(),['street','ground'])
   const outside=new T.Group()
@@ -173,18 +184,243 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   s.camera.position.x=50
   s.camera.updateMatrixWorld()
   for(let i=0;i<3;i++)assert.deepEqual(s.frame(),['street','ground'])
-  assert.equal(s.programs.length,2)
+  assert.equal(s.orders.length,2)
 })
 
-test('a shader that was deleted while it compiled is not asked about again',()=>{
+test('a mirrored shape, one with other numbers and one that changes its form wait for shaders of their own',()=>{
+  const s=setup(),paint=new T.MeshBasicMaterial()
+  s.hold.begin(1)
+  s.mesh('car',paint)
+  assert.deepEqual(s.frame(),['car'])
+  const mirrored=s.mesh('mirrored',paint),small=s.mesh('small',paint),door=s.mesh('door',paint)
+  mirrored.scale.x=-1
+  mirrored.updateMatrixWorld()
+  small.geometry.setAttribute('normal',new T.BufferAttribute(new Int8Array(small.geometry.attributes.position.count*4),4,true))
+  door.geometry.morphAttributes.position=[door.geometry.attributes.position.clone()]
+  assert.deepEqual(s.frame(),['car'])
+  s.frame()
+  assert.equal(s.orders.length,3)
+  for(const order of s.orders)order.done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['car','mirrored','small','door'])
+})
+
+test('numbers that are packed away stay so until the shader is built, and are not asked for twice',()=>{
   const s=setup()
   s.hold.begin(0)
+  const {geometry}=s.mesh('wall'),list=geometry.attributes.position as T.BufferAttribute,{array}=list
+  let unpacked=0
+  const unpack=()=>{unpacked++;Object.defineProperty(list,'array',{value:array,writable:true,configurable:true});return array}
+  Object.defineProperty(list,'array',{configurable:true,get:unpack})
+  assert.deepEqual(s.frame(),[])
+  assert.equal(unpacked,0)
   s.frame()
-  s.mesh('tile').geometry.computeBoundingSphere()
+  unpack()
+  s.orders[0].done=true
   s.frame()
-  const [gone]=s.programs.splice(0)
-  gone.isReady=gone.getUniforms=()=>assert.fail('the shader is deleted')
+  assert.deepEqual(s.frame(),['wall'])
+  assert.equal(s.orders.length,1)
+})
+
+test('a far tram appears on a phone when all of it can be drawn, and not its hoops first',()=>{
+  const s=setup(o=>o.name==='near'),tram=new T.Group(),paint=new T.MeshBasicMaterial(),rubber=new T.MeshBasicMaterial()
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,o=>o.name==='near',()=>false,s.now,
+    {standIn:()=>undefined,unit:o=>o.parent===tram?tram:undefined})
+  const street=s.mesh('street',new T.MeshBasicMaterial())
+  hold.begin(1)
+  assert.deepEqual(s.frame(),['street'])
+  s.scene.add(tram)
+  // Another tram has shown the shader of the hoops already.
+  const other=s.mesh('other hoops',rubber)
+  s.frame();s.orders.forEach(order=>{order.done=true});s.frame();s.frame()
+  assert.deepEqual(s.frame(),['street','other hoops'])
+  tram.add(s.mesh('hoops',rubber),s.mesh('body',paint))
+  assert.deepEqual(s.frame(),['street','other hoops'],'hoops alone would hang in the air')
+  assert.ok(hold.busy)
+  for(let i=0;i<4;i++){s.orders.forEach(order=>{order.done=true});s.frame()}
+  assert.deepEqual(s.frame(),['street','hoops','body','other hoops'])
+  // What stands close never waits.
+  tram.add(s.mesh('near',new T.MeshBasicMaterial()))
+  assert.ok(s.frame().includes('near'))
+  assert.ok(street)
+})
+
+test('what a phone took off its card comes back a few at a time, the first at once',()=>{
+  const s=setup(o=>o.name==='tram'),{display}=s,card=new Set<T.BufferGeometry>()
+  const idle=new Idle({_geometries:{has:shape=>card.has(shape)}},shape=>card.delete(shape))
+  Object.assign(display,{idle,missed:0})
+  // Each one takes 3 ms to bring back.
+  display.renderObject=(draw=>function(this:unknown,...args:Parameters<typeof draw>){
+    if(!card.has(args[3])){card.add(args[3]);s.wait(3)}
+    draw.apply(this,args)
+  })(display.renderObject)
+  const paint=new T.MeshBasicMaterial(),meshes=['a','b','c','d','e'].map(name=>s.mesh(name,paint)),tram=s.mesh('tram',paint)
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,o=>o===tram,()=>false,s.now)
+  const frame=()=>{
+    Object.assign(display,{missed:0})
+    idle.step(s.now())
+    idle.drawn([...meshes,tram])
+    const names=s.frame().join('')
+    return [names,(display as unknown as {missed:number}).missed]
+  }
+  hold.begin(1)
+  assert.deepEqual(frame(),['abcdetram',0])
+  idle.release()
+  assert.equal(card.size,0)
+  assert.deepEqual(frame(),['abtram',3],'the tram never waits')
+  assert.deepEqual(frame(),['abcdtram',1])
+  assert.deepEqual(frame(),['abcdetram',0])
+  // Another view shows everything at once.
+  idle.release()
+  s.camera.rotation.y=2
+  s.camera.updateMatrixWorld()
+  assert.deepEqual(frame(),['abcdetram',0])
+})
+
+test('what stands near an arriving player is ready behind the cover, and what is far away is not',async()=>{
+  const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
+  map.needsUpdate=true
+  const shelter=s.mesh('shelter',new T.MeshBasicMaterial({map})),tower=s.mesh('tower')
+  shelter.position.z=30
+  tower.position.z=80
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50)
+  assert.deepEqual(s.orders.map(order=>order.shapes),[[shelter]])
+  assert.deepEqual(s.uploaded,[map])
+  s.orders[0].done=true
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),['shelter'])
+})
+
+test('a shader that never comes does not keep the loading cover up',async()=>{
+  const s=setup()
+  s.mesh('shelter')
+  const gathered=s.hold.gather(50)
+  s.wait(5000)
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),[],'left out until its shader is ready')
+})
+
+test('on a phone, ground without its shader is drawn in one colour and never makes a frame wait',()=>{
+  const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'})
+  const s=setup(()=>false,()=>false,o=>o.name==='ground'?plain:undefined),patient:boolean[]=[],draw=s.display.renderObject
+  s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
+  s.hold.begin(0)
+  s.mesh('ground');s.mesh('tower')
+  assert.deepEqual(s.frame(),['ground in plain'])
+  assert.equal(s.display.makeshifts,1,'no recording keeps it')
+  s.wait(5000)
+  assert.deepEqual(s.frame(),['ground in plain'],'also when the shader takes long')
+  s.orders[0].done=true
+  for(let i=0;i<3;i++){s.frame();for(const order of s.orders)order.done=true}
+  assert.deepEqual(s.frame(),['ground','tower'])
+  assert.equal(s.display.patient,false,'only while the city is drawn')
+})
+
+test('all of the ground is ready behind the cover, first of all, and so is its one colour',async()=>{
+  const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'}),ground=(o:T.Object3D)=>o.name==='ground'
+  const s=setup(()=>false,()=>false,o=>ground(o)?plain:undefined)
+  s.mesh('shelter');s.mesh('ground').position.z=900
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50,ground)
+  assert.deepEqual(s.orders[0].shapes.map(o=>[o.name,((o as T.Mesh).material as T.Material).name]),[['','plain'],['ground',''],['shelter','']])
+  s.orders[0].done=true
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),['shelter','ground'])
+})
+
+test('a crowd counts as near, wherever its shape lies',async()=>{
+  const s=setup(),crowd=s.mesh('crowd')
+  crowd.position.z=900
+  crowd.frustumCulled=false
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50)
+  assert.deepEqual(s.orders.map(order=>order.shapes),[[crowd]])
+  s.orders[0].done=true
+  await gathered
+})
+
+test('a phone sends the pictures of a few shapes first and then nothing until their shaders are there',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined)
+  s.hold.begin(0)
+  for(let i=0;i<6;i++){
+    const map=new T.DataTexture(new Uint8Array(4),1,1)
+    map.needsUpdate=true
+    s.mesh('tower '+i,new T.MeshBasicMaterial({map}))
+  }
   s.frame()
+  assert.equal(s.uploaded.length,4)
+  assert.deepEqual(s.orders.map(order=>order.shapes.length),[4],'one order for all four')
+  s.frame();s.frame()
+  assert.equal(s.uploaded.length,4,'nothing goes out while shaders are being built')
+  s.orders[0].done=true
+  s.frame();s.frame()
+  assert.deepEqual([s.uploaded.length,s.orders.length],[6,2])
+  s.orders[1].done=true
   s.frame()
-  assert.equal(s.hold.busy,false)
+  assert.equal(s.frame().length,6)
+})
+
+test('the ground gets its shader before what is nearer',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined)
+  for(let i=0;i<5;i++)s.mesh('clock '+i)
+  s.mesh('ground').position.z=50
+  s.scene.updateMatrixWorld()
+  s.hold.begin(0)
+  s.frame()
+  assert.equal(s.orders[0].shapes[0].name,'ground')
+})
+
+/** Ground with two pictures that take a frame each to send. */
+function groundThatLeaves(s:ReturnType<typeof setup>){
+  const send=s.display.initTexture
+  s.display.initTexture=map=>{
+    s.wait(40)
+    send(map)
+  }
+  const map=()=>{
+    const one=new T.DataTexture(new Uint8Array(4),1,1)
+    one.needsUpdate=true
+    return one
+  }
+  function ground(name:string){
+    const pictures=[map(),map()]
+    return {pictures,o:s.mesh(name,new T.MeshLambertMaterial({map:pictures[0],emissiveMap:pictures[1]}))}
+  }
+  function leave({o,pictures}:ReturnType<typeof ground>){
+    o.removeFromParent()
+    for(const one of pictures)s.versions.delete(one)
+  }
+  return {ground,leave}
+}
+
+test('a shape that leaves while it is made ready is not sent any more',()=>{
+  const s=setup(),{ground,leave}=groundThatLeaves(s)
+  s.hold.begin(0)
+  const field=ground('field')
+  s.frame()
+  assert.equal(s.uploaded.length,1,'halfway')
+  leave(field)
+  s.frame();s.frame()
+  assert.equal(s.uploaded.length,1)
+  assert.equal(s.hold.busy,false,'nothing waits for it')
+})
+
+test('a shape that leaves behind the loading cover is not sent any more',async()=>{
+  const s=setup(),{ground,leave}=groundThatLeaves(s),fields=Array.from({length:6},(_,i)=>ground('field '+i))
+  const ready=s.hold.gather(100)
+  const [last]=fields.filter(field=>!s.uploaded.includes(field.pictures[0]))
+  // The picture went to the card with another shape, and the ground left before its own turn.
+  s.display.initTexture(last.pictures[0])
+  const sent=s.uploaded.length
+  leave(last)
+  for(const order of s.orders)order.done=true
+  await new Promise(resolve=>setTimeout(resolve,20))
+  for(const order of s.orders)order.done=true
+  await ready
+  assert.ok(s.uploaded.length>sent,'the others go on')
+  assert.ok(!s.uploaded.slice(sent).some(map=>last.pictures.some(one=>one===map)))
 })

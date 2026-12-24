@@ -31,6 +31,7 @@ These come from defects that kept returning.
 
 - **One geometry, one floor.** The mesh you see is the surface you walk on. Never add a second invisible path beside it.
 - **No teleports.** A walker crosses a real opening at walking speed. A sign or a button must not move the player to another room.
+- **One even strip.** The red and white strip of a platform is lit like the name panels on it, with no edge where a panel starts. Both use `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light, and `box(…, true)` leaves out the shade of the sides. There are no exceptions: at Itäkeskus photographs show the name in the red half of the strip, too.
 - **Every sign leads somewhere.** An exit that is not modelled looks closed. Do not leave an open doorway with nothing behind it.
 - **Doors live in world coordinates.** Test the actual opening. Being near a marker, or at the wrong height or on the wrong side of the wall, must not let anyone in.
 - **Lift doors are interlocked.** The car and landing doors shut before the car moves, and a landing stays closed until a car is there. Calling an empty car never moves the walker.
@@ -40,6 +41,13 @@ These come from defects that kept returning.
 - **Keep packed entrance IDs.** Saves refer to them. `n1369465775` at (−305, 42) opened as “B” or “I” in older versions. It is the approach from Kaivopiha, not the real B door on Kaivokatu.
 
 A letter on the HSL plan can cover several doors, and one door can serve several letters. Tapiola's F and I share a place on the plan but keep separate lifts. Kalasatama has two A doors, north and south.
+
+### Walls at the street doors
+
+- What a station draws within 14 m of a street door stops people on the street. [door-walls.ts](../src/stations/parts/access/door-walls.ts) reads the finished models once near each door, so write no collision for them by hand.
+- A thing stops people when it stands between their knees and their head, 0.3 to 1.7 m above their feet, and within 0.2 m. [drawn-solids.ts](../src/town/ground/drawn-solids.ts) holds these numbers for all drawn walls, also those of commuter train stations. Escalator steps are left out, because they move.
+- The usable width of every door stays free from 1.05 m inside to 1.3 m outside, whoever drew the leaves in it. List each door of a western room in `thresholds`.
+- After a change at an entrance, run `node qa/metro_walls.mjs STAGED_CITY --only NAME`.
 
 ### Entrances that are really closed
 
@@ -100,8 +108,14 @@ Output is byte-identical for the same inputs. The compiler checks both raw archi
 | --- | --- |
 | Every station room, street door and old save, in a staged regional city | `python -m qa.regional_selector STAGED_CITY --rooms --legacy` |
 | The same without loading a city on this Mac | the `regional` suite in [city checks](city-checks.md) |
+| Whole rides at 15 and 60 Hz on three days, stepping off and on at every stop, and every train door at every platform | `node qa/metro_rides.mjs STAGED_CITY`, with `--only TEXT` for some of them |
+| Every open entrance between the train and the door and back, by stairs and by lift, with the walking keys | `node qa/metro_entrances.mjs STAGED_CITY`, with `--station Hakaniemi,Kamppi` or `--part 1/10`. `--map` draws a plan of each fault |
+| Every street door lets people in and out, and no wall drawn within 8 m lets them through | `node qa/metro_walls.mjs STAGED_CITY`, with `--only Kontula` or `--part 1/2`, and `--high` for the high quality models |
+| Changing between M1 and M2, and walking from a Metro door to the nearest tram stop and back | `node qa/metro_transfers.mjs STAGED_CITY` |
+| The same entrances in the running game, from the pavement through the door onto a train and back, with pictures | `node qa/metro_entrances.mjs STAGED_CITY --routes --out ways.json`, then `python -m qa.metro_walks STAGED_CITY ways.json --minutes 4` as often as needed. It goes on where it stopped |
+| Every lift to each of its floors, and out of the car there | `node qa/metro_entrances.mjs STAGED_CITY --lifts` |
 | Timetable, holding and spacing | `node qa/metro_service.mjs PATH/metro.rc` |
-| Module tests | `METRO_FILE=PATH/metro.rc node --test tests/metro-*.test.mjs` |
+| Module tests | `RATIKKA_GEOMETRY_DIR=PATH node --test tests/metro-*.test.mjs`, with the previous public release that [city checks](city-checks.md) also use |
 | Outside views of a station | `python -m qa.metro_outer_views STAGE Finnoo --out DIR` |
 | Ground and buildings around stations | `python -m qa.metro_neighbourhoods CITY` |
 | Sound and announcements | `python qa/metro_sound.py` and `PYTHONPATH=.:qa python -m qa.metro_speech STAGE` |

@@ -6,12 +6,15 @@ surveyed peers, and only then a guess by floor area.
 from bisect import bisect_right
 from collections import defaultdict
 from math import ceil
-import re
 from statistics import median
 
 import numpy as np
+import shapely as sh
 
 from .perustus import FITTED, SPECIAL
+
+HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
+PARKING = ('parking', 'garage', 'garages')
 
 
 def storeys(feature):
@@ -43,7 +46,11 @@ def building_height(feature):
 
 
 def mapped_heights(source=None):
-    """The height tag of every OpenStreetMap building, by building ID. The common extract omits it."""
+    """The height of every OpenStreetMap building with such a tag, by building ID. The common extract omits it.
+
+    We draw flat roofs. A tall roof that makes up most of the height, such as the arch of a hall or
+    a slope down to the ground, counts by half: Keilaniemen Portti is 56 m high at one end only."""
+    from .canopies import metres
     from .geo import GEODATA
     source = source or GEODATA/'osm/Helsinki.osm.pbf'
     if not source.is_file():
@@ -52,24 +59,26 @@ def mapped_heights(source=None):
     found = {}
     rows = osmium.FileProcessor(source, osmium.osm.WAY | osmium.osm.RELATION)
     for row in rows.with_filter(osmium.filter.KeyFilter('building')):
-        text = re.fullmatch(r'\s*(\d+(?:[.,]\d+)?)\s*m?\s*', row.tags.get('height', ''))
-        if text:
-            found[('bw' if row.is_way() else 'br')+str(row.id)] = float(text[1].replace(',', '.'))
+        height, roof = metres(row.tags.get('height')), metres(row.tags.get('roof:height'))
+        if height:
+            found[('bw' if row.is_way() else 'br')+str(row.id)] = height-roof/2 if height > 10 and height/2 < roof <= height else height
     return found
 
 
 def whole_storeys(floors, area, footprint):
     """Storeys for one flat roof over the whole footprint.
 
-    A register and a map count the highest part. When the registered floor area fills far fewer
-    storeys, as in a mall with one tower, take those and one more."""
-    if floors and area:
+    A register and a map count the highest part. When the registered floor area fills less than
+    two fifths of them, as in a mall with one tower, take those that it fills and one more. A slim tower
+    fills about three quarters, because walls and balconies are no floor area."""
+    if floors and area and area < .4*floors*footprint:
         return min(floors, ceil(area/footprint)+1)
     return floors
 
 
 def record(buildings, register, heights):
     """Give unmeasured buildings the height and storeys that the sources know. Returns counts."""
+    from .canopies import hangs
     from .leikkaus import stations
     from .objects import CUSTOM
     counts = defaultdict(int)
@@ -78,21 +87,37 @@ def record(buildings, register, heights):
             continue
         known = storeys(f)
         floors, area = register.size(f.g)
+        # Parking decks are no floor area in the register. Where only the register has storeys and an area
+        # of more than one of them, they belong to the house below the parking.
+        parking = f.get('building') in PARKING or f.get('amenity') == 'parking'
+        if parking and (known or area and area < f.g.area):
+            area = None
         n = whole_storeys(known or floors, area, f.g.area)
         if n and n != known:
             f.p['floors'] = n
             counts['cappedStoreys' if known else 'registeredStoreys'] += 1
             f.p['register_year'] = register.match(f.g)[0]
         height = heights.get(f.id)
-        # A height below two metres a storey is a slip, such as the height of the roof alone.
-        if height and 1.5 < height < 230 and height >= 2*known:
+        # A height below 2.4 metres a storey is a slip, such as 4 m for a mall with two. The decks of a car park and
+        # a single storey may have two. A home of 2 m is a slip too, and so is one of 23 m with three storeys.
+        home, highest = f.get('building') in HOMES, known or floors
+        least = max((2 if parking or n == 1 else 2.4)*(n or 0), 2.5 if home else 0)
+        most = 5*highest+4+hangs(f) if home and highest else 230
+        if height and 1.5 < height < 230 and least <= height <= most:
             f.p['height_m'] = height
             counts['mappedHeight'] += 1
     return counts
 
 
 ABOVE = 2/3  # Of the height of a house on a slope, over the middle of the ground around it
-BUILT_IN = ('bunker', 'garage', 'garages', 'parking')
+BUILT_IN = ('bunker', *PARKING)
+
+
+def ground_around(land, outline):
+    """The ground under the corners of a house, and every 2 m along its walls.
+
+    Read it before a cutting is dug next to the house, or the house follows the pit."""
+    return land.height(sh.get_coordinates(outline)), land.height(sh.get_coordinates(sh.segmentize(outline, 2)))
 
 
 def hillside(feature, base, height, samples):
@@ -102,7 +127,8 @@ def hillside(feature, base, height, samples):
     low corner, a low house drowns in the hill. Real ones have one more storey on the low side."""
     from .leikkaus import stations
     dry = samples[samples > .31]
-    if (not len(dry) or feature.get('building') in BUILT_IN or feature.get('tyyppi') == 'Autotalli'
+    if (not len(dry) or feature.get('building') in BUILT_IN or feature.get('amenity') == 'parking'
+            or feature.get('tyyppi') == 'Autotalli'
             or feature.get('location') == 'underground' or str(feature.get('layer') or '').startswith('-')
             or feature.get('trimmed') or feature.get('soffit') or feature.id in SPECIAL
             or feature.get('ratu') in FITTED or feature.id in stations()):

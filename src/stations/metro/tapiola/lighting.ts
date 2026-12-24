@@ -1,9 +1,10 @@
 import {Texture,type Group} from 'three'
 import {boardRow} from './boards.js'
 import type {eastPassage} from './public-plan.js'
-import {bankWidth,islandLift,islandLobby} from './layout.js'
+import {islandLobby} from './layout.js'
 import {paint,polished} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type stationFrame} from '../../parts/platforms/frame.js'
+import {concourseGleam,floorGleam,frontGleam,glossGleam,lampPitch,lampSpacing,lobbyGleam,paneGleam,passageGlass,shaftGleam} from './gleam.js'
 
 export function eastGlass(group:Group,labels:Texture,a:Point,b:Point,passage:ReturnType<typeof eastPassage>){
   const {middle,axis,half}=passage
@@ -12,33 +13,10 @@ export function eastGlass(group:Group,labels:Texture,a:Point,b:Point,passage:Ret
   ])
   const up=([x,y,z]:Point):Point=>[x,y+3.47,z]
   screen.quad(a,b,up(b),up(a),0xffffff)
-  const {v,height}=boardRow('toMetro')
-  return polished(screen,group,[...axis],`
-    vec2 p=vMapUv;
-    vec3 r=normalize(eyeRay);
-    float glow=smoothstep(2.94,3.54,p.y);
-    float seam=1.-smoothstep(.003,.012+fwidth(p.x),abs(mod(p.x,1.52)-.76));
-    float low=1.-smoothstep(.12,1.76,p.y);
-    outgoingLight=vec3(.39,.379,.357)+vec3(.36,.43,.59)*glow-.106*low;
-    outgoingLight*=.86+.07*cos(2.224*(p.x-1.42));
-    float t=p.x/max(.001,-r.x);
-    vec2 signFace=vec2(${half.toFixed(5)}-r.z*t,p.y+r.y*t);
-    vec2 uv=vec2((3.35-signFace.x)/6.34,(signFace.y-2.424)/.542);
-    if(r.x<0.&&t>0.&&min(uv.x,uv.y)>0.&&max(uv.x,uv.y)<1.){
-      vec3 reflection=texture2D(map,vec2(uv.x,${v}+uv.y*${height})).rgb;
-      outgoingLight=mix(outgoingLight,reflection,.21+.25*pow(1.-abs(r.z),2.));
-    }
-    float ceiling=(3.4-p.y)/max(r.y,.001);
-    float crossing=p.x+r.x*ceiling;
-    float light=abs(abs(${half.toFixed(5)}-r.z*ceiling)-1.4);
-    float span=abs(mod(crossing-1.42+1.4125,2.825)-1.4125);
-    float inRange=step(.02,r.y)*step(.1,crossing)*step(crossing,${passage.length});
-    outgoingLight+=vec3(.29)*inRange*(1.-smoothstep(.15,.55,light))*(1.-smoothstep(.019,.12,span));
-    outgoingLight*=(1.-seam*.18)*mix(.28,1.,step(.077,p.y));
-  `)
+  return polished(screen,group,[...axis],passageGlass(half,passage.length,boardRow('toMetro')))
 }
 
-const pearl=0xf6f2ec,lampPitch=3.3,lampSpacing=2.79
+const pearl=0xf6f2ec
 export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Texture,[gx,,gz]:Point){
   const speckle=typeof document==='undefined'?new Texture():paint(512,512,c=>{
     const pixels=c.createImageData(512,512)
@@ -70,135 +48,16 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
   const lining=new Batch(world,rock)
   const gloss=new Batch(p=>p,speckle,undefined,([a,y,b])=>[
     (a-x)*axis[0]+(b-z)*axis[1],y-deck])
-  const bowls=`
-      float pitch = ${lampPitch};
-      float spacing = ${lampSpacing};
-      float row = floor(lamp.y/spacing+.5);
-      float phase = .5*mod(row,2.);
-      float bowl = length(vec2((fract((lamp.x-45.)/pitch+phase)-.5)*pitch,lamp.y-row*spacing));
-  `
   function finish(group:Group,labels:Texture){
     const west=boardRow('westArrival'),east=boardRow('eastArrival')
-    const releaseGloss=polished(gloss,group,axis,`
-      vec2 p = vMapUv;
-      vec3 r = normalize(eyeRay);
-      float dir = p.x < 45. ? 1. : -1.;
-      float front = dir>0. ? ${islandLobby.westFoot+islandLobby.depth} : ${islandLobby.eastFoot-islandLobby.depth};
-      float wing = ${bankWidth(3)/2+.065};
-      float t = (front-p.x)*dir/max(.001,r.x*dir);
-      vec2 uv = vec2(.5+dir*(sign(r.z)*wing-r.z*t)/(2.*wing),(p.y+r.y*t-2.692)/.556);
-      float grazing = pow(1.-abs(r.z),2.);
-      outgoingLight = vColor.rgb*vec3(.86,.95,.94);
-      if(r.x*dir>0. && t>0. && min(uv.x,uv.y)>0. && max(uv.x,uv.y)<1.){
-        float row = dir>0. ? ${west.v} : ${east.v};
-        vec3 signLight = texture2D(stationSign,vec2(uv.x,row+uv.y*${west.height})).rgb;
-        outgoingLight = mix(outgoingLight,signLight,.33+.38*grazing);
-      }
-      float high = 10.214-p.y;
-      float hit = abs(wing-abs(r.z)*high/max(.001,r.y));
-      float ribbon = 1.-smoothstep(.028,.16,abs(hit-2.5));
-      float glint = 1.-smoothstep(.03,.27,high);
-      outgoingLight += vec3(.38,.41,.42)*(glint+ribbon*step(.01,r.y)*(.63+.27*grazing));
-    `,1,labels)
+    const releaseGloss=polished(gloss,group,axis,glossGleam(labels,west,east))
     const backing=lining.finish(group)
-    const concourse=polished(hall,group,axis,`
-      vec2 p = vMapUv*1.8;
-      vec2 ray = eyeRay.xz / max(.06,-eyeRay.y);
-      float noise = .09*(texture2D(map,vMapUv*1.73).r-.68)+.021*sin(41.*p.x+sin(25.*p.y));
-      vec2 hit = p+ray*(3.092+noise);
-      float gallery = step(3.,p.x)*step(p.x,115.)*step(abs(p.y),1.762);
-      float pool = .86+.12*cos(6.283*(p.x-1.25)/2.5);
-      float fade = 1.-smoothstep(.71,1.76,abs(p.y))*.41;
-      float lamp = (1.-smoothstep(.05,.52,abs(mod(hit.x,2.5)-1.25)))*
-                   (1.-smoothstep(.19,.62,abs(abs(hit.y)-.95)));
-      outgoingLight *= mix(vec3(.94),vec3(1.,.945,.84)*pool*fade,gallery);
-      outgoingLight += vec3(.12,.115,.104)*lamp*gallery;
-    `)
-    const releaseLobby=polished(lobby,group,axis,`
-      vec2 p = vMapUv*1.8;
-      vec2 ray = eyeRay.xz / max(.06,-eyeRay.y);
-      float noise = .042*(texture2D(map,vMapUv*1.73).r-.68)+.01*sin(51.*p.x+sin(25.*p.y));
-      vec2 hit = p+ray*(3.395+noise);
-      float grazing = pow(1.-abs(normalize(eyeRay).y),2.);
-      bool east = p.x>45.;
-      float start = east?101.64:-20.95;
-      vec2 fixture = abs(mod(hit-vec2(start+.72,east?-6.97:-1.82)+vec2(.72,1.39),vec2(1.44,2.78))-vec2(.72,1.39));
-      float lamps = (1.-smoothstep(.028,.24,fixture.x))*(1.-smoothstep(.23,.52,fixture.y));
-      lamps *= step(start,hit.x)*step(hit.x,east?108.19:-9.13)*step(abs(hit.y),8.56);
-      vec2 down = vec2(-.121,.99265);
-      vec2 right = vec2(down.y,-down.x);
-      vec2 run = p-vec2(104.9,10.38);
-      float extent = dot(run,down);
-      float side = dot(run,right);
-      float tunnel = smoothstep(0.,3.4,extent)*(1.-smoothstep(24.,28.,extent))*(1.-smoothstep(3.28,3.8,abs(side)));
-      float row = dot(hit-vec2(104.9,10.38),down)-4.88;
-      float lamp = abs(abs(dot(hit-vec2(104.9,10.38),right))-1.4);
-      float ribbon = (1.-smoothstep(.19,.62,lamp))*(1.-smoothstep(.03,.24,abs(mod(row+1.4125,2.825)-1.4125)));
-      float lit = (.47+.087*cos(2.224*(extent-4.88)))*(1.-.62*smoothstep(1.23,3.27,abs(side)));
-      vec2 front = p+ray*(2.695+noise);
-      float band = abs(dot(front-vec2(104.9,10.38),down)-3.46);
-      float led = tunnel*(1.-smoothstep(.04,1.08,band))*(1.-smoothstep(2.74,3.44,abs(dot(front-vec2(104.9,10.38),right))));
-      float edge = min(abs(front.x+16.96),abs(front.x+9.28))*step(p.x,45.)+abs(front.x-101.88)*step(45.,p.x);
-      led += (1.-smoothstep(.02,.92,edge))*(1.-smoothstep(2.34,3.05,abs(front.y-.34)));
-      float track = abs(abs(hit.y-.34)-2.51);
-      float line = (1.-smoothstep(.03,.27,track))*step(start,hit.x)*step(hit.x,east?108.: -8.97);
-      float wall = east?abs(p.x-104.9):abs(p.x+16.93);
-      float light = .81-.32*smoothstep(2.44,4.41,wall);
-      outgoingLight *= mix(vec3(1.,.977,.95)*light,vec3(1.,.941,.83)*lit,tunnel);
-      outgoingLight += vec3(.5,.46,.39)*((lamps+line)*(1.-tunnel)+.62*ribbon*tunnel)*(.21+.47*grazing);
-      outgoingLight += vec3(.37,.2,.16)*led*(.15+.39*grazing);
-    `)
-    const releaseFloor=polished(floor,group,axis,`
-      vec2 p = vMapUv*1.8;
-      vec2 dir = eyeRay.xz / max(.06,-eyeRay.y);
-      float noise = .09*(texture2D(map,vMapUv*1.73).r-.68)+.021*sin(41.*p.x+sin(25.*p.y));
-      vec2 hit = p+dir*(3.52+noise);
-      float inside = smoothstep(0.,2.,hit.x)*(1.-smoothstep(88.,90.,hit.x));
-      float dist = abs(hit.y)-9.;
-      vec3 ribbon = mix(vec3(.71,.81,1.),vec3(.98,.06,.02),smoothstep(.2,.8,dist));
-      vec3 sheen = ribbon*(1.-smoothstep(.07,1.12,abs(dist)))*inside;
-      vec2 lamp = p+dir*(8.45+noise);
-      ${bowls}
-      sheen += vec3(.46,.395,.32)*(1.-smoothstep(.32,1.93,bowl))*
-        step(0.,lamp.x)*step(lamp.x,90.)*step(abs(row),2.);
-      vec2 pillar = p+dir*(1.85+noise);
-      float face = abs(mod(pillar.x-.5,15.)-7.5);
-      float panel = (1.-smoothstep(.12,1.,abs(face-1.11)))*(1.-smoothstep(.33,1.37,abs(pillar.y)));
-      sheen += mix(vec3(.8,.19,.09),vec3(.19,.42,.98),smoothstep(0.,1.4,face))*panel*step(19.,pillar.x)*step(pillar.x,72.);
-      float grazing = pow(1.-abs(normalize(eyeRay).y),2.);
-      vec2 front = p+dir*(3.04+noise);
-      float endSign = abs(min(front.x,90.-front.x)-8.8);
-      vec3 endBand = mix(vec3(.86,.06,.02),vec3(.69,.75,.9),smoothstep(.2,.8,endSign));
-      sheen += endBand*(1.-smoothstep(.18,1.08,endSign))*(1.-smoothstep(2.9,3.35,abs(front.y-.34)));
-      outgoingLight += sheen*(.082+.248*grazing);
-    `)
-    const releasePane=polished(mirror,group,axis,`
-      vec2 p = vMapUv*6.;
-      float depth = (8.46-p.y)/max(.001,eyeRay.y);
-      vec2 lamp = vec2(p.x,-8.25)+vec2(eyeRay.x,-eyeRay.z)*depth;
-      ${bowls}
-      float hit = step(0.,depth)*step(0.,lamp.x)*step(lamp.x,90.)*step(abs(row),2.);
-      outgoingLight += vec3(.135,.13,.115)*hit*(1.-smoothstep(1.11,1.31,bowl));
-    `)
-    const releaseFront=polished(entranceGlass,group,axis,`
-      vec2 p = vMapUv*6.;
-      float depth = (8.46-p.y)/max(.001,eyeRay.y);
-      vec2 lamp = vec2(8.735,p.x)+vec2(abs(eyeRay.x),eyeRay.z)*depth;
-      ${bowls}
-      float reflection = (1.-smoothstep(1.05,1.39,bowl))*step(abs(row),2.)*step(0.,depth)*step(lamp.x,81.);
-      float grazing = pow(1.-abs(normalize(eyeRay).x),2.);
-      outgoingLight = vec3(.024,.043,.039)+vec3(.28,.28,.24)*reflection+vec3(.06,.069,.083)*grazing;
-      diffuseColor.a = clamp(.33+reflection*.33+grazing*.35,.27,.87);
-    `,.4)
-    const releaseShaft=polished(shaftGlass,group,axis,`
-      vec2 p = vMapUv*6.;
-      float depth = (8.46-p.y)/max(.001,eyeRay.y);
-      vec2 lamp = vec2(${islandLift.front},p.x)+vec2(abs(eyeRay.x),eyeRay.z)*depth;
-      ${bowls}
-      float reflection = (1.-smoothstep(1.05,1.39,bowl))*step(abs(row),2.);
-      outgoingLight += vec3(.061,.069,.081)+vec3(.195,.183,.16)*reflection;
-      outgoingLight += vec3(.041,.045,.054)*pow(1.-abs(normalize(eyeRay).x),2.);
-    `)
+    const concourse=polished(hall,group,axis,concourseGleam)
+    const releaseLobby=polished(lobby,group,axis,lobbyGleam)
+    const releaseFloor=polished(floor,group,axis,floorGleam)
+    const releasePane=polished(mirror,group,axis,paneGleam)
+    const releaseFront=polished(entranceGlass,group,axis,frontGleam,.4)
+    const releaseShaft=polished(shaftGlass,group,axis,shaftGleam)
     return ()=>{releaseGloss();releaseShaft();releaseFront();concourse();releaseLobby();backing();releaseFloor();releasePane();speckle.dispose()}
   }
   return {floor,mirror,lining,hall,lobby,shaftGlass,entranceGlass,gloss,finish}

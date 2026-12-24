@@ -4,7 +4,7 @@ import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
-import {boneCount,bones,ease,lerp,limb} from './clay.js'
+import {boneCount,bones,drape,ease,lerp,limb} from './clay.js'
 import {ANKLE,FORE,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {headPivot} from './head.js'
@@ -66,6 +66,12 @@ function halve(out:Float32Array,at:number,to:number,a:number,b:number,size:numbe
     const i=p+r*4,j=o+r*4
     out[j+3]=out[i]*x+out[i+1]*y+out[i+2]*z+out[i+3]-out[j]*x-out[j+1]*y-out[j+2]*z
   }
+}
+
+/** Copy the thigh or shin that is furthest forward or back at a height below the hips. */
+function hang(out:Float32Array,at:number,to:number,part:'thigh'|'shin',down:number,way:number){
+  const y=HIP-down,[l,r]=sides.map(s=>at+limb(s,part)*12),z=(o:number)=>out[o+9]*y+out[o+11],from=(z(l)-z(r))*way>0?l:r
+  out.copyWithin(at+to*12,from,from+12)
 }
 
 export const poseSize=boneCount*12
@@ -211,6 +217,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       transform(null,goal[0],goal[1]+.034,goal[2]+.004,-.86,.05,0,1,1,1,phoneAt)
       stance.phone=phoneAt
     }
+  }
+  for(const way of [-1,1]){
+    hang(out,at,way<0?drape.front:drape.back,'thigh',.4,way)
+    hang(out,at,way<0?drape.frontLow:drape.backLow,'shin',.7,way)
   }
   if(look.suit){
     // A tail swings against the hips. Of somebody who sits it lies beside them on the seat.

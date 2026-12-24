@@ -32,6 +32,7 @@ export const koivuhovi:CoastStation={name:'Koivuhovi',sv:'Björkgård',decks:['w
     // The bridge that carries the platform, open around the lift.
     block([5.8,ROW],[38.7,ROW],CEILING+.05,25.1,11.4),
     block([.3,-3.05],[5.8,-3.05],CEILING+.05,25.1,4.6),block([.3,4.15],[5.8,4.15],CEILING+.05,25.1,3.8)],
+  screens:[{room:'w1545260380',side:1,at:3}],
   signs:[
     {at:spot(STREET-1,-1.6,FLOOR+2.75),towards:at(40,-1.6),...tracks,arrow:'up',back:{text:bredanportti[0],sv:bredanportti[1],arrow:'up'}},
     ...letters([['A',-84,-1.2,DECK+2.5,DECK-.2],

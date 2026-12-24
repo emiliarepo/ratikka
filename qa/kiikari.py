@@ -2,41 +2,17 @@
 import argparse
 import json
 from pathlib import Path
-from browser import ROOT, OUT, serve, sync_playwright
+from browser import asked, ROOT, OUT, serve, sync_playwright
+from graphics import COUNT_BYTES, PICTURE
 from memory import COLLECT
 from stage import station
 
-# Count actual GL buffer storage requested and explicitly deleted. Weak keys
-# avoid retaining objects. A GC-only release cannot be distinguished from a leak.
-METER = """()=>{
-  window.documentKey=Math.random()
-  window.loseCount=0
-  addEventListener('webglcontextlost',()=>loseCount++,true)
-  const sizes=new WeakMap(),p=WebGL2RenderingContext.prototype
-  const allocate=p.bufferData,remove=p.deleteBuffer
-  const totals=window.bufferTotals={bytes:0,count:0}
-  p.bufferData=function(target,...args){
-    allocate.call(this,target,...args)
-    if(target!==this.ARRAY_BUFFER&&target!==this.ELEMENT_ARRAY_BUFFER)return
-    const handle=this.getParameter(target===this.ARRAY_BUFFER?this.ARRAY_BUFFER_BINDING:this.ELEMENT_ARRAY_BUFFER_BINDING)
-    const bytes=this.getBufferParameter(target,this.BUFFER_SIZE)
-    totals.bytes+=bytes-(sizes.get(handle)??0)
-    if(!sizes.has(handle))totals.count++
-    sizes.set(handle,bytes)
-  }
-  p.deleteBuffer=function(handle){
-    if(sizes.has(handle)){
-      totals.count--
-      totals.bytes-=sizes.get(handle)
-      sizes.delete(handle)
-    }
-    remove.call(this,handle)
-  }
-}"""
+METER = '()=>{window.documentKey=Math.random()}'
 
 # Only observe resources privately owned by these models. The seven Sm5s
 # share geometry, and some material maps have many users.
-INSPECT = """({watch,weak})=>{
+INSPECT = """async ({watch,weak})=>{
+  const picture=PICTURE
   const {stage:s,game:g}=ratikka,t=s.city.terminus
   const groups=t.group.children.filter(o=>['Elielinaukio · bussiterminaali','Päärautatieaseman laiturikatos',
     'Helsinki Central • Raiteet 1–19','Matkustajat'].includes(o.name))
@@ -47,7 +23,8 @@ INSPECT = """({watch,weak})=>{
     seen.add(o)
     pending[key]++
     if(watch)o.addEventListener('dispose',()=>pending[key]--)
-    if(key==='texture'&&o.image instanceof HTMLCanvasElement)maps.push([o.image.width,o.image.height])
+    const image=key==='texture'&&picture(o)
+    if(image instanceof HTMLCanvasElement)maps.push([image.width,image.height])
   }
   for(const root of [...groups,s.city.university.group])root.traverse(o=>{
     if(o.isInstancedMesh)track(o,'instance')
@@ -61,7 +38,7 @@ INSPECT = """({watch,weak})=>{
       if(!m)continue
       track(m,'material')
       track(m.map,'texture')
-      if(m.map?.image?.height===1262)faces.push(o.rotation.y)
+      if(m.map&&picture(m.map)?.height===1262)faces.push(o.rotation.y)
     }
   })
   if(watch)window.pendingDisposal=pending
@@ -73,11 +50,11 @@ INSPECT = """({watch,weak})=>{
   return {centralBuffers:[...buffers].reduce((n,b)=>n+b.byteLength,0),
     centralPixels:maps.reduce((n,[x,y])=>n+x*y,0),maps,faces,
     trains:t.stock.map(({pad,sm5})=>[pad.track,sm5.group.name]),detail:groups.length,
-    glBuffers:{...bufferTotals},pending:window.pendingDisposal,
+    graphicsBytes:{total:graphicsBytes.log.total,held:graphicsBytes.held.size},pending:window.pendingDisposal,
     stock:s.fleet.player.stock,number:s.fleet.player.fleetNumber,
     fleet:s.fleet.group.children.length,pooled:[...s.fleet.pool.values()].flat().length,
     controlled:g.controlled,documentKey}
-}"""
+}""".replace('PICTURE', PICTURE)
 
 
 def exercise(page,url,out,baseline,engine):
@@ -86,6 +63,7 @@ def exercise(page,url,out,baseline,engine):
     page.on('console',lambda msg: errors.append(msg.text) if msg.type=='error' else None)
     page.on('crash',lambda _: errors.append('crash'))
     page.add_init_script('('+METER+')()')
+    page.add_init_script('('+COUNT_BYTES+')()')
     page.goto(url+'/?qa',wait_until='domcontentloaded')
     page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
     document=page.evaluate('documentKey')
@@ -96,7 +74,7 @@ def exercise(page,url,out,baseline,engine):
         data=page.evaluate(COLLECT)
         data.update(page.evaluate(INSPECT,dict(watch=near,weak=near and collector is not None)),event=label)
         samples.append(data)
-        print(label,data['s'],data['canvasMiB'],data['meshMiB'],data['glBuffers'],data['pending'],flush=True)
+        print(label,data['s'],data['canvasMiB'],data['meshMiB'],data['graphicsBytes'],data['pending'],flush=True)
         assert not errors and not data['failed'] and not data['gl'] and not data['lost'], errors[:3]
         assert data['documentKey']==document
         assert data['fleet']==data['pooled']+2
@@ -249,7 +227,7 @@ if __name__=='__main__':
     args.out.mkdir(parents=True,exist_ok=True)
     with serve(args.web.resolve()) as url,sync_playwright() as pw:
         options=dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {}
-        browser=getattr(pw,args.engine).launch(**options)
+        browser=asked(getattr(pw,args.engine).launch(**options))
         try:
             page=browser.new_page(viewport=dict(width=440,height=956),device_scale_factor=3,is_mobile=True,has_touch=True)
             exercise(page,url,args.out,args.baseline,args.engine)

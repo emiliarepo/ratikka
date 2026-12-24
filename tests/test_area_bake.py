@@ -113,9 +113,49 @@ def test_areas_take_points_and_tile_names():
         ('pasila', (-7, -22, -4, -19)), ('3_-2', (3, -2, 4, -1))]
 
 
+def mesh(*heights):
+    return encode(np.array([[n, y, n] for n, y in enumerate(heights)], '<i2'))
+
+
 def test_a_house_that_a_later_pass_shaped_stays():
-    old = dict(id='b1', tri='AA', base=5, top=9, year=1970)
-    new = old | dict(tri='BB', base=4)
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9, year=1970)
+    new = old | dict(tri=mesh(0, 0, 400), base=4)
     assert area_bake.rebuilt(old | dict(kind='shop'), old, new) == new | dict(kind='shop')
-    fitted = old | dict(top=8, cuts=[[1]])
-    assert area_bake.rebuilt(fitted, old, new) == fitted
+    assert area_bake.rebuilt(old | dict(top=8, cuts=[[1]]), old, new) is None
+    assert area_bake.rebuilt(old | dict(tri=mesh(0, 20, 300)), old, new) is None
+
+
+def test_a_house_on_other_ground_takes_its_new_shape_along():
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9)
+    new = old | dict(tri=mesh(0, 0, 300, -50))
+    house = old | dict(tri=mesh(17, 17, 317), base=5.36, top=9.17)
+    assert area_bake.rebuilt(house, old, new) == house | dict(tri=mesh(17, 17, 317, -33))
+
+
+def test_a_new_height_replaces_another_one():
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=8, floors=1)
+    house = old | dict(tri=mesh(0, 0, 340), top=8.4)
+    new = old | dict(tri=mesh(0, 0, 900), top=14, floors=3)
+    assert area_bake.rebuilt(house, old, new) == new
+    assert area_bake.rebuilt(old | dict(tri=mesh(0, 40, 300)), old, old | dict(tri=mesh(0, 0, 300, 9))) is None
+
+
+def test_a_change_that_finds_no_place_in_the_stage_stops_the_bake(tmp_path, flat):
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9)
+    stage = tmp_path/'stage'
+    (stage/'city/tiles').mkdir(parents=True)
+    (stage/'city/tiles/0_0.rc').write_bytes(area_bake.packed(packed(raw(flat, buildings=[old | dict(tri=mesh(0, 20, 300))]))))
+    (stage/'release.json').write_text(json.dumps(dict(files={})))
+    runs = [((0, 0, 1, 1), *(dict(tiles={(0, 0): raw(flat, buildings=[b])}, decks={}) for b in (old, old | dict(tri=mesh(0, 0, 400)))))]
+    with pytest.raises(SystemExit, match='b1 in tiles/0_0.rc'):
+        area_bake.finish(stage, tmp_path/'bad', runs)
+    assert not (tmp_path/'bad/release.json').exists()
+    assert area_bake.finish(stage, tmp_path/'good', runs, ['b1'])[0][0]['tile'] == '0_0'
+
+
+def test_only_bridges_that_reach_the_area_change():
+    def deck(x0, x1):
+        return dict(outline=[[x0, 10], [x1, 10], [x1, 20], [x0, 20]])
+    old = {'in': deck(10, 30), 'far': deck(300, 330)}
+    new = {'in/0': deck(10, 30), 'edge/0': deck(180, 200), 'edge/1': deck(200, 230), 'far/0': deck(300, 330)}
+    assert area_bake.inside((0, 0, 1, 1), old, new) == {'in', 'in/0', 'edge/0', 'edge/1'}

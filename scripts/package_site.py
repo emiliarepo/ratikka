@@ -8,8 +8,13 @@ import shutil
 import subprocess
 import tempfile
 
+if __package__:
+    from . import city_release_v3 as v3
+else:
+    import city_release_v3 as v3
+
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ('LICENSE','build/three.core.js','build/three.module.js')
+VENDOR = ('LICENSE','build/three.core.js','build/three.tsl.js','build/three.webgpu.js')
 BUNDLES = ('city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp')
 
 MARK_NAME = re.compile(rb'\bloadOperatorMark\b')
@@ -62,6 +67,9 @@ CLOUDFLARE_HEADERS = """/*
 
 /audio/*
   Cache-Control: public, max-age=31536000, immutable
+
+/adverts/*
+  Cache-Control: public, max-age=86400
 
 /app/*
   Cache-Control: public, max-age=31536000, immutable
@@ -218,7 +226,7 @@ def pinned_html(data, commit, city):
 
 # In web/ the game has the address / for local play and checks. Players find the front page there.
 MOVES = {'web/index.html': 'web/play/index.html', 'web/landing/index.html': 'web/index.html'}
-FRONT = re.compile(r'web/landing/[a-z-]+\.(webp|json)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+FRONT = re.compile(r'web/landing/[a-z-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/identity/fonts/(Manrope|Finlandica)\.woff2')
 
 
 def assemble(destination, revision, include_city=True):
@@ -297,7 +305,7 @@ def assemble(destination, revision, include_city=True):
                     from compact_tiles import compact
                 meta['tileHeights'] = 'hPlanes'
             meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
-            if set(meta.get('extras',[])) - {'signals.rc','metro.rc','minimap.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
+            if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} - v3.optional(meta.get('extras',[])) != v3.EXTRAS - {'signals.rc'}:
                 raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
             meta['extras'] = city_extras(meta['extras'], (base / 'scene/metro-client.js').is_file())
             for name in (*BUNDLES, *meta['extras']):

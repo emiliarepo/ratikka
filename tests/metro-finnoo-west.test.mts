@@ -82,7 +82,7 @@ test('Finnoo opens two west bays and keeps the central pier and eastern service 
 for(const hz of [15,60])test('three belts carry walkers across both combs at '+hz+' Hz',t=>{
   const scene=createFinnooWest(station,'high')
   t.after(scene.dispose)
-  const {world,local,low,high,head,foot,lanes}=scene.plan
+  const {world,local,low,high,head,foot,bank}=scene.plan,lanes=bank.lanes.map(l=>bank.v+l)
   scene.group.updateMatrixWorld(true)
   for(const [i,v] of lanes.entries()){
     const down=i===0,start=down?head:foot,finish=down?foot:head
@@ -188,9 +188,9 @@ test('Meritie spans the mapped V–B traces with full headroom on all three lane
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {long,V,B,run,flights}=scene.meritie
-  for(const {axis,start,run:span,low,rise,lanes} of flights){
+  for(const {axis,u:start,v,run:span,low,rise,lanes} of flights){
     const y=low+escalatorHeight(span/2,span,rise)
-    for(const lane of lanes){
+    for(const lane of lanes.map(l=>v+l)){
       const on=axis.world(start+span/2,y,lane)
       const [x,,z]=axis.world(start+span/2,y,lane+.9)
       assert.equal(scene.contact.floor(on,x,z),undefined)

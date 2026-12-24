@@ -1,0 +1,80 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
+import {createRainlight} from '../web/render/rainlight/index.js'
+import {floorBelow,reflectFloor} from '../web/render/rainlight/reflection.js'
+import {mirrorNormal,pane,street} from '../web/render/rainlight/shaders.js'
+import {createSky,type SkyRenderer} from '../web/render/weather.js'
+
+type Weather='rain'|'clear'
+/** One tram at the origin, pointing along z, and a display that only notes what it draws into. */
+function stand(){
+  const drawn:(RenderTarget|null)[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000)
+  let target:RenderTarget|null=null,rebound=0
+  const display={shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},toneMappingExposure:1,
+    getRenderTarget:()=>target,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget(to:RenderTarget|null){target=to},
+    adopt(){},rebind(){rebound++},render(){drawn.push(target)}}
+  const sky=createSky(scene,display as unknown as SkyRenderer)
+  const car=new Group(),glass=new Mesh(undefined,new MeshBasicMaterial({transparent:true}))
+  glass.name='glass'
+  car.add(glass)
+  const empty=new Group(),model={group:new Group()},layers={terrain:empty,buildings:empty,trees:empty,objects:empty,landmarks:empty,bridges:empty}
+  const city={active:new Map<string,never>(),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
+  const tram={group:car,sections:[{group:new Group(),length:20}]}
+  const rainlight=createRainlight(display as unknown as Parameters<typeof createRainlight>[0],scene,camera,city,sky,{player:tram,visible:[]})
+  const frame=(x:number,weather:Weather='clear')=>{
+    camera.position.set(x,4,0)
+    camera.updateMatrixWorld()
+    drawn.length=0
+    rainlight.update({weather,season:'autumn',hour:12},3)
+    return drawn
+  }
+  return {frame,rebound:()=>rebound}
+}
+
+test('the mirror in the panes keeps its side while the eye crosses the middle of the tram',()=>{
+  const {frame}=stand()
+  frame(3)
+  assert.equal(mirrorNormal.value.x,1)
+  for(const x of [.3,-.1,-.3])frame(x)
+  assert.equal(mirrorNormal.value.x,1,'it flips on the middle line')
+  for(let i=0;i<4;i++)frame(-3)
+  assert.equal(mirrorNormal.value.x,-1)
+})
+
+test('only rain draws the street in the ground, and new sizes reach steady materials',()=>{
+  const {frame,rebound}=stand()
+  assert.ok(!frame(3).includes(street.target))
+  assert.equal(street.live.value,0)
+  const before=rebound()
+  assert.ok(frame(3.5,'rain').includes(street.target))
+  assert.equal(street.live.value,1)
+  assert.equal(rebound(),before+1)
+  frame(4,'rain')
+  assert.equal(rebound(),before+1)
+  assert.ok(pane.live.value>0)
+})
+
+test('the wet street mirrors at the deck below the eye, not at a bridge overhead or the ground far below',()=>{
+  // Like the ground, it knows a deck only by a height close to it.
+  const ground=(...decks:number[])=>({surface:(_x:number,_z:number,y:number)=>({y:decks.find(d=>Math.abs(d-y)<=1.65)??0})})
+  assert.equal(floorBelow(ground(),{x:0,y:1.7,z:0}),0)
+  assert.equal(floorBelow(ground(6),{x:0,y:1.7,z:0}),0)
+  assert.equal(floorBelow(ground(6),{x:0,y:7.7,z:0}),6)
+  for(const y of [9,12,16,25])assert.equal(floorBelow(ground(6),{x:0,y,z:0}),6)
+  assert.equal(floorBelow(ground(),{x:0,y:30,z:0}),0)
+})
+
+test('on level ground every point along the mirrored ray shows the same place of the picture',()=>{
+  const camera=new PerspectiveCamera(60,1.6,.1,4000),eye=new PerspectiveCamera(60,1.6,.1,4000)
+  camera.position.set(2,6.7,3)
+  camera.lookAt(30,5.4,9)
+  camera.updateMatrixWorld()
+  reflectFloor(camera,eye,5)
+  eye.updateMatrixWorld()
+  const at=(p:Vector3)=>p.applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix)
+  const foot=new Vector3(16,5,7),ray=foot.clone().sub(camera.position).normalize()
+  ray.y*=-1
+  const here=at(foot.clone()),there=at(foot.clone().addScaledVector(ray,14))
+  assert.ok(Math.hypot(here.x-there.x,here.y-there.y)<1e-6)
+})

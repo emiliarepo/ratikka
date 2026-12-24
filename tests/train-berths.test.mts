@@ -278,7 +278,7 @@ for(const leaves of [true,false])test('a player waits for a late train on their 
   let near=Infinity,held=0
   for(let t=0;t<1200&&game.train.s<3940;t+=1/15){
     game.advance(1/15,{power:game.train.s<3700?1:.2})
-    if(game.train.s>3000&&!game.train.speed)held+=1/15
+    if(game.train.s>3000&&Math.abs(game.train.speed)<.01)held+=1/15
     for(const e of game.traffic)if(e.key!=='R-1')
       for(const p of ends('R-1',game.train.s))for(const q of ends(e.key,e.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
   }
@@ -343,9 +343,13 @@ test('trains keep apart by their own lengths',()=>{
   const track=(line:string)=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,2),speed:Array(count).fill(80)})
   const line={stops:[stop('Helsinki','1',42,1),stop('Pasila','1',3958,1,'H2')]}
   const routes=routesFrom({version:1,routes:{'I-0':{...track('I'),...line},'R-0':{...track('R'),...line},'2-0':{...track('2'),...line,vehicle:undefined}}})
-  const gap=(a:string,b:string)=>Math.round(spacingTo(routes,{key:a,s:0},{key:b,s:0})*10)/10
-  // Two Sm5, one of each, and two Sm7.
-  assert.deepEqual([gap('I-0','I-0'),gap('I-0','R-0'),gap('R-0','I-0'),gap('R-0','R-0'),gap('2-0','2-0')],[80,95.6,95.6,111.2,39])
+  const car=(key:string,stock?:string)=>({key,s:0,...(stock?{run:{stock}}:{})})
+  const gap=(a:ReturnType<typeof car>,b=a)=>Math.round(spacingTo(routes,a,b)*10)/10
+  const sm5=car('I-0'),sm7=car('R-0','sm7'),sm4=car('R-0','sm4')
+  // Two of the same type, then one of each, and two trams.
+  assert.deepEqual([gap(sm5),gap(sm7),gap(sm4)],[80,111.2,59.2])
+  assert.deepEqual([gap(sm5,sm7),gap(sm7,sm5),gap(sm4,sm7),gap(sm7,sm4)],[95.6,95.6,85.2,85.2])
+  assert.equal(gap(car('2-0')),39)
 })
 
 test('signs show every train from their track, with the name and town of a long-distance train',()=>{
@@ -375,6 +379,36 @@ test('signs show every train from their track, with the name and town of a long-
   // A city without long-distance trains keeps its signs.
   assert.deepEqual(signedBerths(paths).map(b=>b.name),['Pasila','Malmi'])
   assert.deepEqual(onwardTowns(table).get('IC 47'),['Vaasa','Vasa'])
+})
+
+test('every coast line platform has a sign with the number of its own track',()=>{
+  const line=(line:string,x:number,step:1|-1,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,speed:Array<number>(count).fill(80),
+    points:straight(0,0,step*2).map(([,y,z]):Point=>[-z,y,x]),...more})
+  const named=(name:string,platform:string,s:number)=>stop(name,platform,s,1)
+  // North to south at Kauklahti: track 1, then 2 and 3, which are both called "2-3".
+  const all={version:1,routes:{
+    'U-0':line('U',0,-1,{destination:'Kirkkonummi',stops:[named('Helsinki','14',42),named('Leppävaara','1',2000),named('Kauklahti','1',3958)]}),
+    'U-0x':line('U',0,-1,{destination:'Kirkkonummi',passing:true,points:straight(0,0,-2).map(([,y,z]):Point=>[3916-z,y,0]),
+      stops:[named('Kauklahti','1',42),{...named('Masala','',3958),edge:true}]}),
+    'U-1':line('U',5,1,{destination:'Helsinki',stops:[named('Kauklahti','2-3',42),named('Leppävaara','2',2000),named('Helsinki','14',3958)]}),
+    'E-1':line('E',16,1,{destination:'Helsinki',stops:[named('Kauklahti','2-3',42),named('Leppävaara','2',2000),named('Helsinki','14',3958)]}),
+    'A-0':line('A',30,-1,{destination:'Leppävaara',stops:[named('Helsinki','17',42),named('Mäkkylä','4',1000),named('Leppävaara','3-4',2000)]}),
+    'A-1':line('A',30,-1,{destination:'Helsinki',stops:[named('Leppävaara','3-4',2000),named('Helsinki','17',3958)]}),
+    'L-0':line('L',30,-1,{destination:'Kirkkonummi',stops:[named('Helsinki','17',42),named('Leppävaara','4',2010),named('Kauklahti','1',3958)]}),
+    // A tram stop is no platform, and a line that only passes needs no sign of its own.
+    '13-0':line('13',50,-1,{vehicle:undefined,stops:[named('Pasilan asema','34',42),named('Leppävaaran asema','21',2000),named('Kulosaari','1',3958)]}),
+    'K-0':line('K',60,-1,{passing:true,stops:[named('Helsinki','2',42),named('Käpylä','3',2000),{...named('Kerava','',3958),edge:true}]})
+  }}
+  const before=structuredClone(all),signs=signedBerths(all),of=(name:string)=>signs.filter(b=>b.name===name).map(b=>[b.track,b.calls.map(c=>c.key+' '+c.to[0]).join(),b.whole]).sort()
+  assert.deepEqual([...new Set(signs.map(b=>b.name))].sort(),['Kauklahti','Leppävaara','Mäkkylä'])
+  // Trains go on from track 1, although the line ends there for riders.
+  assert.deepEqual(of('Kauklahti'),[['1','U-0x Kirkkonummi',true],['2','U-1 Helsinki',true],['3','E-1 Helsinki',true]])
+  assert.deepEqual(of('Mäkkylä'),[['4','A-0 Leppävaara',true]])
+  assert.deepEqual(of('Leppävaara').map(b=>b[0]).sort(),['1','2','2','4'])
+  // Two stopping places on one track each show the trains of both, their own first.
+  const second=signs.filter(b=>b.name==='Leppävaara'&&b.track==='2')
+  assert.deepEqual(second.map(b=>b.calls.map(c=>c.key)),[['U-1','E-1'],['E-1','U-1']])
+  assert.deepEqual(all,before)
 })
 
 test('lines that share a platform share its sign, and the train that stands there is the one to board',()=>{

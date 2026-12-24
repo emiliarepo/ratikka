@@ -5,12 +5,13 @@ import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,Material,Mesh,MeshBasicMaterial,MeshLambertMaterial,Vector3} from 'three'
 import {createMarine,navigation} from '../web/town/water/boats/index.js'
+import type {Weather} from '../web/render/weather.js'
 import {routesFrom} from '../web/core/route.js'
 
 const file=(name:string)=>new URL('../web/city/'+name+'.rc',import.meta.url)
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(file(name))).toString())
 const local=existsSync(file('marine')) && existsSync(file('paths'))
-const ctx={time:0,clock:0,hour:12,season:'summer',weather:'clear',night:0}
+const ctx={time:0,clock:0,hour:12,season:'summer',weather:'clear' as Weather,night:0}
 const eye=new Vector3()
 const circle={id:'test',kind:'sloop',speed:2,segments:[
   [45,-45,-145,-10,0,155,100,0],[45,45,10,-145,-155,0,0,100],

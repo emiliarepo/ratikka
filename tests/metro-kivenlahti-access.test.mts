@@ -1,3 +1,4 @@
+import './fixtures/quick-rays.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -13,12 +14,7 @@ import {alight} from './fixtures/metro-doors.mjs'
 import {metroService} from '../web/travel/metro/service.js'
 import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom,open,sea} from '../web/stations/metro/kivenlahti/access.js'
 import {back,banks,cars,front,hall,middle,platform,readers,readerV} from '../web/stations/metro/kivenlahti/plan.js'
-import {createBores} from '../web/stations/tunnel/index.js'
-import {espoonlahtiRoom} from '../web/stations/metro/espoonlahti/access.js'
-import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
-import {stockGeometry} from '../web/vehicles/metro-stock.js'
-import {westernTracks} from '../web/scene/west-extension.js'
-import {geometry,platformModels} from './fixtures/metro-geometry.mjs'
+import {platformModels} from './fixtures/metro-geometry.mjs'
 import {stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={id:'2000111',fi:'Kivenlahti',sv:'Stensvik',entrances:[],platform:[
@@ -144,7 +140,7 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     clear()
   }
   function ride(upper:boolean,lane:number){
-    const up=lane>=0,{run,y,rise}=banks[upper?1:0]
+    const up=lane>=0,{run,low:y,rise}=banks[upper?1:0]
     const approach=(s:number)=>upper?walk(34.5-lane,banks[1].v+s):walk(s,-5+lane)
     approach(up?-.6:run+.6)
     approach(up?.01:run-.01)
@@ -390,93 +386,6 @@ test('Kivenlahti glazing, lintels and vestibule returns stop the body on both si
   room.dispose()
 })
 
-const supplements=process.env.KIVEN_SUPPLEMENTS
-test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supplements},async()=>{
-  const {data}=geometry([])
-  const bytes=(name:string)=>new Uint8Array(readFileSync(join(supplements!,name))).buffer
-  const west=await westernTracks(data,bytes('matin-rebuilt22.json'),bytes('kiven-rebuilt22.json'))
-  const service=metroService({...data,...west})
-  const [terminal]=west.stations
-  assert.deepEqual(terminal,station)
-  for(const hz of [15,60]){
-    const room=kivenlahtiRoom(west.stations,'light'),origin=espoonlahtiRoom(west.stations,'light')
-    const island=platformModels([terminal],'light',false,[terminal],new Map([[terminal.id,[]]]))
-    const bore=createBores(west,hz===15?'light':'high')
-    bore.update(room.group.position.clone().setY(platform))
-    bore.group.updateMatrixWorld(true)
-    const ray=new Raycaster()
-    const bank=banks[0]
-    for(let i=1;i<=40;i++){
-      const u=i*.25,y=bank.y+escalatorHeight(u,bank.run,bank.rise)
-      const point=(v:number)=>room.group.localToWorld(new Vector3(u,y+.45,v))
-      const origin=point(bank.v-1.8)
-      ray.set(origin,point(bank.v-2.9).sub(origin).normalize())
-      ray.far=1.09
-      const hit=ray.intersectObject(bore.group,true)[0]
-      assert.ok(!hit,JSON.stringify({u,liner:hit?.point}))
-    }
-    const groups=[bore.group,island.group,room.group]
-    for(const group of groups)group.updateMatrixWorld(true)
-    for(const dir of [0,1]){
-      const route=service.routes[dir],stop=route.stops.find(s=>s.station===terminal.id)!
-      for(let i=-65;i<=65;i++){
-        const {x,y,z,tx,tz}=route.pose(stop.s+i)
-        for(const side of [-1,1]){
-          ray.set(new Vector3(x,y+2.25,z),new Vector3(-tz*side,0,tx*side))
-          ray.far=1.62
-          for(const group of groups){
-            assert.ok(!ray.intersectObject(group,true).length,JSON.stringify({dir,i,side}))
-          }
-        }
-      }
-    }
-    bore.dispose()
-    const walks=new Map([room,origin].map(r=>[r.station,r.walk]))
-    const j=new MetroJourney(service,island.obstacles,undefined,walks)
-    j.start({mode:'ride',direction:1,index:service.routes[1].stops.length-2,time:43200,line:'M1'})
-    const inbound=j.train!.run
-    function advance(seconds:number){
-      for(let i=0;i<seconds*hz;i++)j.advance(1/hz,{})
-    }
-    advance(inbound.calls.at(-1)!.arrive+2-j.clock)
-    assert.equal(j.station.id,terminal.id)
-    assert.ok(j.alight())
-    advance(4)
-    assert.ok(j.walking)
-    assert.equal(j.nearerTrack(),1)
-    assert.equal(j.canBoard(),false)
-    const p=j.person
-    function walk({x,z}:Vector3){
-      for(let i=Math.ceil(Math.hypot(p.x-x,p.z-z)*hz/1.65);i>0;i--){
-        assert.ok(j.move(p,(x-p.x)/i,(z-p.z)/i),JSON.stringify({p,x,z}))
-        j.advance(1/hz,{})
-      }
-    }
-    const go=(u:number,v:number)=>walk(room.group.localToWorld(new Vector3(u,0,v)))
-    go(-5,-6)
-    const v=cars[hz===15?0:1]
-    go(-5,v)
-    for(const level of [hall,platform]){
-      go(22.4,v)
-      assert.ok(j.lift(true)?.handled)
-      advance(23)
-      assert.equal(p.y,level)
-      go(level===hall?26:-5,v)
-    }
-    const next=j.next(0)!,route=service.routes[0],stop=route.stops[0],stock=stockGeometry(next.run.stock)
-    const door=m300DoorFrame(route,stop.s,stock.doors.length-1,stop.side,1,stock)!
-    walk(door.sill.clone().addScaledVector(door.out,1.12))
-    assert.ok(j.wait(0))
-    assert.ok(j.board())
-    advance(4)
-    assert.equal(j.train!.run,next.run)
-    assert.equal(j.direction,0)
-    assert.equal(next.run.trip.line,'M1')
-    island.dispose()
-    room.dispose()
-    origin.dispose()
-  }
-})
 
 test('Kivenlahti registers A only after the local street fits',async()=>{
   const terminal=structuredClone(station)

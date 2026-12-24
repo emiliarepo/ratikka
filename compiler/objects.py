@@ -9,7 +9,7 @@ from shapely import Polygon
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from . import canopies
-from .building_heights import hillside, storeys
+from .building_heights import ground_around, hillside, storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register, shared
@@ -129,6 +129,9 @@ def style(f):
     # A chimney or a mast house has no windows. 'station' is the plain cladding.
     if not f.get('mesh_count') and f.get('high')>30 and size<100:
         return 'station'
+    # Nor has a tank that hangs higher than any house on pillars, which is a water tower.
+    if canopies.hangs(f) >= 20:
+        return 'station'
     if f.get('high')<5.4 or size<28:
         return 'small'
     if use in ('Tehdas','Varastorakennus','Autotalli','Vaja','Halli','Talousrakennus'):
@@ -234,21 +237,21 @@ class Buildings:
             base = float(mesh[:,:,1].min())
             top = float(mesh[:,:,1].max())
         else:
-            coords=sh.get_coordinates(g)
-            samples=self.city.land.height(coords)
-            base=footing(samples)
+            corners,rim=getattr(self.city,'footings',{}).get(f.id) or (None,None)
+            dug=corners is not None
+            if not dug:
+                corners,rim=ground_around(self.city.land,g)
+            base=footing(corners)
             height=f.get('extrusion_height', f.get('high'))
             hung = canopies.model(self.city,f,g,base)
             if hung is None:
                 # The rail steps lift a hall over tracks later, from its plain height.
+                taller = height
                 if not canopies.is_open(f):
-                    rim = self.city.land.height(sh.get_coordinates(sh.segmentize(g,2)))
                     taller,floors = hillside(f,base,height,rim)
-                else:
-                    taller = height
                 self.city.counts['hillsideHouses'] += taller > height
                 top = base+taller
-                low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
+                low = base-1.6 if dug else extrusion_foot(self.city,f,g,base,origin[[0,2]])
                 mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
             else:
                 mesh, top, low = hung, float(hung[:,:,1].max()), base-1.8

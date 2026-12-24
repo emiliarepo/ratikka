@@ -78,8 +78,8 @@ function control(action:DeskAction){
   return b.build()
 }
 
-export function cabDesk(sections:CarSection[],back=0){
-  const panel=instruments()
+export function cabDesk(sections:CarSection[],back:number,doors:readonly number[]){
+  const panel=instruments(doors)
   const display=new T.MeshBasicMaterial({map:panel.texture,toneMapped:false})
   const body=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:18})
   const frame=new T.MeshPhongMaterial({color:0x222a30})
@@ -97,7 +97,7 @@ export function cabDesk(sections:CarSection[],back=0){
     ['doors',-.28,1.84,1.59],['bell',-.28,1.84,1.488],['emergency',.757,1.84,1.63]
   ]
   const handles=controls.map(([action])=>control(action))
-  const desks=[0,3].map(i=>{
+  const desks=[0,sections.length-1].map(i=>{
     const {group,length}=sections[i],end=i===0?-1:1
     const desk=new T.Group()
     desk.position.z=end*(length/2-back)
@@ -108,7 +108,7 @@ export function cabDesk(sections:CarSection[],back=0){
       const board=new T.Mesh(cabinet,frame)
       board.rotation.set(-.31,-s*.55,0,'YXZ')
       board.position.set(s*.855,2.012,1.225+Math.abs(s)*.241)
-      const lcd=new T.Mesh(plane,display)
+      const lcd=panel.watch(new T.Mesh(plane,display))
       lcd.position.z=.056
       board.add(lcd)
       desk.add(board)

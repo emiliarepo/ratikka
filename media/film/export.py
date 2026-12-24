@@ -6,6 +6,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT / 'qa'))
 from browser import serve, chromium
+from graphics import IMPORTS
 
 EXPORT="""async()=>{
  const {createTram}=await import('./vehicles/artic/index.js')
@@ -41,8 +42,7 @@ def export():
     out.mkdir(exist_ok=True,parents=True)
     with serve(ROOT/'web') as url, chromium() as c:
         p=c.new_page()
-        imports='{"imports":{"three":"./vendor/build/three.module.js"}}'
-        p.route('**/studio.html', lambda r:r.fulfill(content_type='text/html',body='<script type="importmap">'+imports+'</script>'))
+        p.route('**/studio.html', lambda r:r.fulfill(content_type='text/html',body=IMPORTS))
         p.route('**/exporter.js', lambda r:r.fulfill(content_type='text/javascript',
             path=ROOT/'node_modules/three/examples/jsm/exporters/GLTFExporter.js'))
         p.goto(url+'/studio.html')
