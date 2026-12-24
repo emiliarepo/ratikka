@@ -214,9 +214,16 @@ export function createFleet(glide?:Glide){
       ink.set(front?night>.34?0xfff3cf:0xe3edf1:a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
       // A lamp glares at a distance where its glass alone would be too small to see.
       const size=night>.34?Math.max(1.35,far/50):Math.max(1,far/300)
+      const lit=a.yaw+(front?bend:0)
+      if(close&&type!=='car'){
+        // On a round body they lie in its lamps, which look a little to the side.
+        const [h,w,l,turn,wide,high]=round.lamps[type][front?'front':'back'],glare=night>.34?1.15:1
+        for(const side of [-1,1])light.add(x-s*l*dir+c*w*side,a.y+h+Math.sin(pitch)*l*dir,z-c*l*dir-s*w*side,lit-side*dir*turn,0,wide*glare,high*glare,ink)
+        return
+      }
       const px=x-s*l*dir,pz=z-c*l*dir,py=a.y+y+Math.sin(pitch)*l*dir
-      if(far>420)light.add(px,py,pz,a.yaw+(front?bend:0),0,size*1.5,size*1.2,ink)
-      else for(const side of [-w,w])light.add(px+c*side,py,pz-s*side,a.yaw+(front?bend:0),0,size,size,ink)
+      if(far>420)light.add(px,py,pz,lit,0,size*1.5,size*1.2,ink)
+      else for(const side of [-w,w])light.add(px+c*side,py,pz-s*side,lit,0,size,size,ink)
     },
     flush(){for(const m of all)m.flush();rolled.finish()},
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},

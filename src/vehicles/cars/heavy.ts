@@ -44,11 +44,13 @@ function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,look}:Shell,pa
   if(panes)return
   m.face([...rows[0],...rows[0].slice(1,-1).reverse().map(([x,y,z]):P=>[-x,y,z])].reverse(),white)
 }
+/** The road is darkest under the middle of a vehicle. */
+const dim=(m:Press,w:number,from:number,to:number)=>m.box(0,.03,(from+to)/2,2*w-.4,.01,to-from-.5,0x0b0c0e)
 /** The dark inside of the wheel arches, and the shade on the road. */
 function under(m:Press,w:number,r:number,axles:readonly number[],from:number,to:number,low:number){
   m.box(0,low+.09,(from+to)/2,2*w-.3,.14,to-from-.4,rubber)
   for(const z of axles)m.box(0,r+.16,z,2*w-.5,2*r-.1,2*r+.14,rubber)
-  m.face([[w,.04,from],[-w,.04,from],[-w,.04,to],[w,.04,to]],0x0b0c0e)
+  dim(m,w,from,to)
 }
 const each=(f:(s:number)=>void)=>{f(-1);f(1)}
 function ball(m:Press,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
@@ -250,7 +252,7 @@ export function lorry(){
   m.box(0,.86,1,1,.34,7.2,chassis)
   guards(m,-1.9,1.3,[2.1,3.35])
   m.box(-.95,.75,-2.15,.5,.5,.6,steel)
-  m.face([[1.24,.04,-4.7],[-1.24,.04,-4.7],[-1.24,.04,4.7],[1.24,.04,4.7]],0x0b0c0e)
+  dim(m,1.24,-4.7,4.7)
   return m.geometry()
 }
 export const TRAILER:Wheels={axles:[3.9,5.2,6.5],x:1.22,r:.5,steel:true}
@@ -261,7 +263,7 @@ export function trailer(){
   guards(m,-1.7,3,[3.9,5.2,6.5])
   // The legs it stands on alone.
   each(s=>{m.box(s*.72,.72,-2.6,.12,.72,.12,steel);m.box(s*.72,.37,-2.6,.26,.04,.26,steel)})
-  m.face([[1.24,.04,-5.35],[-1.24,.04,-5.35],[-1.24,.04,8.18],[1.24,.04,8.18]],0x0b0c0e)
+  dim(m,1.24,-5.35,8.18)
   return m.geometry()
 }
 /** `pin` is how far the pin lies ahead of the middle of the whole lorry. The tractor turns about it. */
@@ -276,9 +278,17 @@ export function tractor(pin:number){
     m.box(s*1.06,1.03,pin-4,.34,.03,1.06,rubber)
     m.box(s*.8,.75,1.18,.3,.13,.05,red)
   })
-  m.face([[1.24,.04,nose],[-1.24,.04,nose],[-1.24,.04,1.2],[1.24,.04,1.2]],0x0b0c0e)
+  dim(m,1.24,nose,1.2)
   return m.geometry()
 }
+
+/** Where a pair of lamps shines: height, half the distance between them, metres from the middle, how far they turn to the side, and their size as shares of .3 by .17 m. */
+export type Lamps=readonly [y:number,x:number,z:number,turn:number,wide:number,high:number]
+export const lamps:Readonly<Record<'van'|'bus'|'lorry'|'artic',{front:Lamps;back:Lamps}>>={
+  van:{front:[.85,.72,2.65,.42,1,.5],back:[1.2,.93,2.67,0,.3,2.9]},
+  bus:{front:[.8,.86,6.02,.3,1.15,.55],back:[1.32,1.05,5.95,0,.42,3.6]},
+  lorry:{front:[.77,.93,4.79,.25,1.2,.65],back:[.84,.95,4.665,0,1.15,.8]},
+  artic:{front:[.77,.93,8.29,.25,1.2,.65],back:[.88,.95,8.165,0,1.15,.8]}}
 
 /** One wheel about its own middle, with its outside to the right. */
 export function wheel(r:number,heavy:boolean){
