@@ -140,10 +140,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
     body.seen=round
     body.owner=glide?.slot??-1
-    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0))
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
+    // What is not part of the body cannot fade, and comes when half of its owner is there.
+    if((person.fade??1)<.5)return
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     const {aid}=person
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
