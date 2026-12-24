@@ -5,11 +5,11 @@
 One stretch of three is enough for the café, the update, the skip button, the cookies and the serial.
 """
 import argparse
-from base64 import b64decode
 import json
 from pathlib import Path
 
 from qa.immersion import open_game
+from qa.pictures import save
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 RIDE = """async ({line,time,index})=>{
@@ -29,6 +29,8 @@ RIDE = """async ({line,time,index})=>{
   const take=async name=>{
     for(const [key,view] of Object.entries(views)){
       for(let i=0;i<3;i++){Object.assign(j.rider,view);b.frame(performance.now(),0,{});await sleep(30)}
+      // The browser clears the canvas while the page sleeps.
+      b.frame(performance.now(),0,{})
       shots.push([name+'-'+key,s.display.domElement.toDataURL('image/jpeg',.9)])
     }
   }
@@ -65,7 +67,7 @@ def main():
             page = open_game(browser, url, errors, 1280)
             ride = page.evaluate(RIDE, dict(line=args.line, time=time, index=args.index))
             for name, data in ride.pop('shots'):
-                (args.out/f"{ride['stock']}-{name}.jpg").write_bytes(b64decode(data.split(',')[1]))
+                save(args.out/f"{ride['stock']}-{name}.jpg", data)
             print(json.dumps(ride), flush=True)
             page.close()
     assert not errors, errors[:5]
