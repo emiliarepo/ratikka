@@ -39,6 +39,9 @@ TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
 STOREY = 1.5  # Paths further apart in height than this at one end of a bridge are on two levels
 ASTEP = .5  # Lanes on one slab differ less than this in height
 FLIGHT = 2.5  # Slabs closer in height than this are one level
+DOOR = 40.  # This close to a station door a level path can be part of the station
+GAP = 2.  # A path there is a bridge when the ground falls this far below it
+SCRAP = 6.  # Square metres of a slab that are only a corner
 
 
 LEFT = []
@@ -76,6 +79,13 @@ def prepare(city):
 
 def is_road(f):
     return (f.get('highway') or '').removesuffix('_link') in ROADS
+
+
+def gap(land, line):
+    """Whether the ground falls away below a straight run between the ends of a way."""
+    s = np.linspace(0, 1, max(3, int(line.length/2)))
+    h = land.height(sh.get_coordinates(sh.line_interpolate_point(line, s, normalized=True)))
+    return bool((h[0]+(h[-1]-h[0])*s-h).max() > GAP)
 
 
 def wanted(f):
@@ -134,8 +144,9 @@ def levels(ways, chosen, taken, land):
         joined = [w for w in ways.near(spot, .02)
                   if w.id not in picked and w.get('highway') and not traversable(w) and
                   w.get('tunnel') in (None, 'no') and node in (key(w.g.coords[0]), key(w.g.coords[-1]))]
-        # Stairs lead away from a bridge to another level, so they say little about its own.
-        if all(w.get('highway') == 'steps' for w in joined):
+        # Stairs lead away from a bridge to another level, so they say little about its own. The ground below a bridge
+        # that the client draws says nothing.
+        if any(w.id in DRAWN or w.id in OWNED for w in ways.near(spot, .3)) or all(w.get('highway') == 'steps' for w in joined):
             weak.add(node)
             if len(edges[node]) > 1:
                 continue
@@ -165,11 +176,22 @@ def levels(ways, chosen, taken, land):
             if node in weak and len(edges[node]) == 1 and other in fixed and other not in weak and \
                     abs(fixed[node]-fixed[other]) > STEEP[is_road(f)]*max(f.g.length, 4):
                 fixed[node] = fixed[other]
+    out = relax(land, edges, fixed)
+    # The same for a short bridge that leaves the middle of another one for a stair.
+    loose = [n for f in chosen for n, m in ((stops[f.id][0][1], stops[f.id][-1][1]), (stops[f.id][-1][1], stops[f.id][0][1]))
+             if n in weak and n in fixed and len(edges[n]) == 1 and m not in fixed and
+             abs(out[n]-out[m]) > STEEP[is_road(f)]*max(f.g.length, 4)]
+    if loose:
+        out = relax(land, edges, {n: y for n, y in fixed.items() if n not in loose})
+    return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+
+
+def relax(land, edges, fixed):
+    """Straight grades between banks: each junction is the mean of its neighbours by nearness."""
     out = dict(fixed)
     free = [n for n in edges if n not in fixed]
     for n in free:
         out[n] = float(land.height([n])[0])
-    # Straight grades between banks: each junction is the mean of its neighbours by nearness.
     for _ in range(400):
         move = 0.
         for n in free:
@@ -178,7 +200,7 @@ def levels(ways, chosen, taken, land):
             move, out[n] = max(move, abs(y-out[n])), y
         if move < .002:
             break
-    return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+    return out
 
 
 def groups(ways, chosen, stops):
@@ -325,7 +347,7 @@ def triangles(shape, axis):
     return np.concatenate(out).reshape(-1).tolist() if out else []
 
 
-def beneath(ways, shape, layer, land):
+def beneath(ways, line, shape, layer, land):
     """What passes under a slab: a point on it, its ground height and the room it wants."""
     for w in ways.near(shape):
         train = w.get('railway') in ('rail', 'subway', 'light_rail', 'tram')
@@ -335,10 +357,23 @@ def beneath(ways, shape, layer, land):
             continue
         clear = TRAIN if train else 4.6 if is_road(w) else 2.6
         if w.get('highway') or train:
+            joints = onto(ways, line, w, layer)
             for g in parts(w.g.intersection(shape)):
-                if g.geom_type == 'LineString':
+                if g.geom_type == 'LineString' and all(g.distance(j) > .5 for j in joints):
                     p = g.interpolate(.5, normalized=True)
                     yield p, track_level(land, g, p) if train else land.at(p.x, p.y), clear
+
+
+def onto(ways, line, w, layer):
+    """Where a street or a track goes on along the bridge itself. There the slab holds its last metres on the bank."""
+    kind = 'highway' if w.get('highway') else 'railway'
+
+    def along(g):
+        d = np.subtract(g.coords[-1], g.coords[0])
+        return d/max(np.linalg.norm(d), .01)
+    return [p for p in map(sh.Point, w.g.coords) if line.distance(p) < 14 and any(
+        r.get(kind) and traversable(r) and level(r) == layer and abs(along(r.g)@along(line)) > .94 and
+        key(p.coords[0]) in (key(r.g.coords[0]), key(r.g.coords[-1])) for r in ways.near(p, .02))]
 
 
 def track_level(land, track, p):
@@ -350,9 +385,9 @@ def track_level(land, track, p):
     return float(land.height((p.x, p.y)+u*np.r_[-away, away][:, None]).min())
 
 
-def headroom(ways, shape, layer, height, land):
+def headroom(ways, line, shape, layer, height, land):
     """How far the slab must rise to clear the streets, rails and paths below."""
-    return max((y+clear+.7-height(p) for p, y, clear in beneath(ways, shape, layer, land)), default=0.)
+    return max((y+clear+.7-height(p) for p, y, clear in beneath(ways, line, shape, layer, land)), default=0.)
 
 
 def over_trains(line, s, y, tracks, limit):
@@ -457,7 +492,7 @@ def hollow(land, part, lanes_only, height):
 def apart(slabs):
     """Slabs at one height never overlap. The longer street keeps the shared ground."""
     def height(n, p):
-        _, line, _, s, y = slabs[n]
+        _, line, _, s, y, _ = slabs[n]
         return np.interp(line.project(p), s, y)
 
     def level_with(n, m):
@@ -490,8 +525,7 @@ def build(ways, streets, land, taken, entrances_at=()):
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
     chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and
                      f.g.intersection(built).length < .5*f.g.length and
-                     # Station models bring their own footbridges.
-                     (is_road(f) or doors.is_empty or f.g.distance(doors) > 40)), key=lambda f: f.id)
+                     (is_road(f) or doors.is_empty or f.g.distance(doors) > DOOR or gap(land, f.g))), key=lambda f: f.id)
     if not chosen:
         return []
     stops = levels(ways, chosen, taken, land)
@@ -517,13 +551,13 @@ def build(ways, streets, land, taken, entrances_at=()):
         # What is left beside a bridge that already stands there is only its edge.
         if shape.is_empty or shape.intersection(lanes_only).area < .5*lanes_only.area:
             continue
-        shape = max(parts(shape), key=lambda g: g.area).simplify(.05)
+        shape = shape.simplify(.05)
         # Sea or land outside the city, or a quarry floor, is no bank.
         limit = STEEP[any(map(is_road, members))]
         s, y = even(s, y, limit*.6)
         if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
             layer = max(map(level, members))
-            tracks = [u for u in beneath(ways, lanes_only, layer, land) if u[2] == TRAIN]
+            tracks = [u for u in beneath(ways, line, lanes_only, layer, land) if u[2] == TRAIN]
             cleared = over_trains(line, s, y, tracks, limit)
             if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
                 for end in (0, -1):
@@ -536,7 +570,10 @@ def build(ways, streets, land, taken, entrances_at=()):
         if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
             left_out.append((members, s, y))
             continue
-        slabs.append((members, line, shape, s, y))
+        # Another bridge can lie across and divide the slab. Both sides carry the way.
+        pieces = sorted((g for g in parts(shape) if g.geom_type == 'Polygon'), key=lambda g: -g.area)
+        slabs += [(members, line, g, s, y, shape) for n, g in enumerate(pieces)
+                  if not n or g.intersection(lanes_only).area > max(SCRAP, .5*g.area)]
     LEFT.extend(left_out)
     return list(models(apart(slabs), ways, streets, land))
 
@@ -556,9 +593,10 @@ def above_rails(land, shape, height):
 
 def models(slabs, ways, streets, land):
     whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
-    for n, (members, line, shape, s, y) in enumerate(slabs):
+    names = set()
+    for n, (members, line, shape, s, y, both) in enumerate(slabs):
         layer = max(map(level, members))
-        need = headroom(ways, shape, layer, lambda p: float(np.interp(line.project(p), s, y)), land)
+        need = headroom(ways, line, both, layer, lambda p: float(np.interp(line.project(p), s, y)), land)
         # Gentle crest between banks. A short bridge cannot climb far.
         crest = min(max(need, 0), .018*line.length) if len(s) == 2 else 0.
         over = above_rails(land, shape, lambda p: float(np.interp(line.project(p), s, y)))
@@ -615,6 +653,9 @@ def models(slabs, ways, streets, land):
                     rail &= ~sh.dwithin(sides, gap, .3)
             rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
             name = f'{through.id}/{i}' if len(at) > 2 else through.id
+            while name in names:
+                name += 'b'
+            names.add(name)
             deck = Deck(name, piece, dict(
                 way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
                 depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),

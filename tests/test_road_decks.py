@@ -290,3 +290,57 @@ def test_a_stair_in_the_middle_of_a_footbridge_does_not_pull_it_down():
     ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
     decks = build(*ends, a, b, way('stairs', [(15, 0), (15, 9)], highway='steps'))
     assert np.allclose(road_decks.run(decks, [[1, 0], [15, 0], [29, 0]]), 10, atol=.05)
+
+
+def test_two_carriageways_in_one_outline_both_get_a_slab():
+    # A gap lies between them, so together they are no single shape.
+    far = [way('far', [(0, 16), (30, 16)], highway='primary', bridge='yes', layer='1'),
+           way('w2', [(-40, 16), (0, 16)], highway='primary'), way('e2', [(30, 16), (100, 16)], highway='primary')]
+    middle = way('rail', [(-40, 8), (0, 8), (30, 8), (100, 8)], railway='rail', bridge='yes', layer='1')
+    square = Feature('outline', sh.LinearRing([(0, -5), (30, -5), (30, 21), (0, 21)]), dict(man_made='bridge', layer='1'))
+    decks = build(*APPROACH, BRIDGE, square, middle, *far)
+    assert {m for d in decks for m in d.p['members']} == {'bridge', 'far'}
+    assert len({d.id for d in decks}) == len(decks)
+    assert all(any(d.g.contains(sh.Point(15, z)) for d in decks) for z in (0, 16))
+
+
+def test_a_bridge_goes_on_behind_another_one_that_lies_across():
+    path = way('path', [(0, 0), (30, 0)], highway='cycleway', bridge='yes', layer='1')
+    other = Layer([Feature('other', sh.box(12, -20, 16, 20), {})])
+    ends = [way('west', [(-40, 0), (0, 0)], highway='cycleway'), way('east', [(30, 0), (100, 0)], highway='cycleway')]
+    decks = build(*ends, path, taken=other)
+    assert all(any(d.g.contains(sh.Point(x, 0)) for d in decks) for x in (3, 9, 19, 27))
+
+
+def test_a_path_bridge_beside_a_station_door_stands_over_a_real_gap():
+    path = way('path', [(0, 0), (30, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (100, 0)], highway='footway')]
+    door = [sh.Point(-5, 8)]
+    ways = Layer([*ends, path])
+    assert road_decks.build(ways, NONE, Land(), NONE, door)
+    # A level walkway there is the floor of the station.
+    land = Land()
+    land.h[:] = 10.
+    assert not road_decks.build(ways, NONE, land, NONE, door)
+
+
+def test_the_street_and_the_tram_that_lead_onto_a_bridge_are_not_below_it():
+    streets = [*APPROACH, way('tram-west', [(-40, 1), (.6, 1)], railway='tram'),
+               way('tram', [(.6, 1), (29.4, 1)], railway='tram', bridge='yes', layer='1'),
+               way('tram-east', [(29.4, 1), (100, 1)], railway='tram')]
+    decks = build(*streets, BRIDGE)
+    assert road_decks.run(decks, [[0, 0], [15, 0], [30, 0]]) == pytest.approx(10, abs=.05)
+    # A slanting end of the slab reaches over the last metres of the street.
+    slant = way('slant', [(0, 0), (30, 12)], highway='primary', bridge='yes', layer='1')
+    decks = build(way('w', [(-40, 6), (0, 0)], highway='primary'), slant, way('e', [(30, 12), (90, 12)], highway='primary'))
+    assert road_decks.run(decks, [[15, 6]])[0] == pytest.approx(10, abs=.05)
+
+
+def test_a_short_bridge_from_the_middle_of_another_one_to_a_stair_is_level():
+    a = way('a', [(0, 0), (15, 0)], highway='footway', bridge='yes', layer='1')
+    b = way('b', [(15, 0), (30, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
+    side = way('side', [(15, 0), (15, 6)], highway='footway', bridge='yes', layer='1')
+    decks = build(*ends, a, b, side, way('stairs', [(15, 6), (15, 16)], highway='steps'))
+    assert road_decks.run([d for d in decks if 'side' in d.p['members']], [[15, 5]])[0] == pytest.approx(10, abs=.05)
+    assert road_decks.run([d for d in decks if 'a' in d.p['members']], [[14, 0]])[0] == pytest.approx(10, abs=.05)

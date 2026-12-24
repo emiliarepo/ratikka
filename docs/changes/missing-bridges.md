@@ -1,0 +1,2 @@
+Bridges that were missing over streets and tracks now stand: one carriageway each of Lahdenväylä, Mechelininkatu and Suomenlahdentie, Fredrikinkatu over Baana, and paths at the Metro in Vuosaari and Soukka.
+Many street bridges lost a hump that they do not have in real life.
