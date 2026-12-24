@@ -49,7 +49,7 @@ def test_only_a_new_place_is_new():
 
 
 def test_a_way_that_moved_up_or_down_is_listed_once():
-    places = lambda *heights: np.array([(10*n, 5, y, 0, .2) for n, y in enumerate(heights)], 'f4')
+    places = lambda *heights: np.array([(10*n, 5, y, 0, .2, 10*n, 5) for n, y in enumerate(heights)], 'f4')
     city = lambda way, *heights: dict(ways=[way], places=places(*heights))
     old = city('w1', 2, 2, 2, 2, 2, 2, np.nan)
     assert moved(city('w1', 2, 2.9, 2, 2, 1.1, 2, 9), old) == []
@@ -65,18 +65,22 @@ def test_a_way_that_moved_up_or_down_is_listed_once():
 
 def test_ways_that_were_free_and_are_blocked_come_first_and_from_the_line():
     def city(near, far):
-        rows = [(10*n, 5, 2, 0, step) for n, step in enumerate(near)]+[(10*n, 90, 2, 1, step) for n, step in enumerate(far)]
+        rows = [(10*n, 5, 2, 0, step, 10*n+4, 5) for n, step in enumerate(near)]+[(10*n, 90, 2, 1, step, 10*n+4, 90) for n, step in enumerate(far)]
         return dict(ways=['w1', 'w2'], kinds=['footway', 'steps'], places=np.array(rows, 'f4'), line=np.array([(10*n, 0) for n in range(6)]), stops=np.array([(0, 0)]), names=['Tori'])
     live, middle = city([.2, .2, .2, .2, .2], [.2, 1.8, .2]), city([.2, 3, .2, .2, .2], [.2, 1.9, .2])
     shut, opened = blocked([live, middle, city([.2, .2, .2, .2, 2], [.2, 4, .2])])
     # The stairs had a high step before. What came with the city in between is free again.
-    assert [(f['what'], f['x'], f['line'], f['stop']) for f in shut] == [('w1', 40, 5, ['Tori', 40])]
+    assert [(f['what'], f['x'], f['line'], f['stop']) for f in shut] == [('w1', 44, 6, ['Tori', 44])]
     assert np.allclose(shut[0]['steps'], [.2, .2, 2])
-    assert [(f['what'], f['x']) for f in opened] == [('w1', 10)]
-    assert listed(opened) == '  0.2 > 3.0 > 0.2 m, footway w1 at 10.0, 5.0, 5 m from a line, 11 m from Tori'
+    assert [(f['what'], f['x']) for f in opened] == [('w1', 14)]
+    assert listed(opened) == '  0.2 > 3.0 > 0.2 m, footway w1 at 14.0, 5.0, 6 m from a line, 15 m from Tori'
+    # Where nobody can stand, as in a house, there is no height to look from.
+    lost = city([.2, .2, .2, .2, 2], [.2, .2, .2])
+    lost['places'][3, 2] = np.nan
+    assert blocked([live, lost])[0][0]['eye'] == [40, 3.6, 5]
     # A way with a single place is seen from beside it.
     one = dict(live, places=live['places'][:1])
-    assert blocked([one, dict(one, places=one['places']+np.array([0, 0, 0, 0, 3], 'f4'))])[0][0]['eye'] == [8, 3.6, 5]
+    assert blocked([one, dict(one, places=one['places']+np.array([0, 0, 0, 0, 3, 0, 0], 'f4'))])[0][0]['eye'] == [0, 3.6, 5]
     # A way that the first city does not have, and a step that hardly grew.
     assert blocked([dict(live, ways=['w8', 'w9']), middle]) == ([], [])
     assert blocked([city([.9]*5, [.2]*3), city([1.2]*5, [.2]*3)]) == ([], [])

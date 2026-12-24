@@ -1,6 +1,6 @@
 // Look around from every few metres of the mapped ways: node qa/street_scan/scan.mjs CITY JOB.json LIBRARY [PAUSE FILE...]
 // JOB holds {ways:[id, bridge, [x, z, ...]], step, stands:FILE}. FILE gets where one stands:
-// x, z, height, number of the way, and the largest jump of the ground before the next place.
+// x, z, height, number of the way, the largest step before the next place, and x and z of that step.
 // Prints one JSON row for each place that looks broken, then the cost.
 // With {eyes:[[x, y, z], ...], pictures:FOLDER} it draws those places instead, 512 pixels for each quarter.
 // It waits while one of the PAUSE FILEs exists, so that speed tests have the graphics chip for themselves.
@@ -267,8 +267,12 @@ function foot(world:World,{x,z,y}:{x:number;z:number;y:number|undefined}){
   const tile=world.tile(x,z)
   if(!tile||y===undefined)return y
   const ground=localSurface(tile,x,z)
-  if(y===ground.y&&(ground.id===255||y<.25||tile.walls&&occupied(tile as Tile&{walls:NonNullable<Tile['walls']>},x,z)))return
-  return y
+  return y===ground.y&&(ground.id===255||y<.25)||indoor(world,{x,z,y})?undefined:y
+}
+/** On the ground inside a house. */
+function indoor(world:World,{x,z,y}:{x:number;z:number;y:number|undefined}){
+  const tile=world.tile(x,z)
+  return !!tile?.walls&&y===localSurface(tile,x,z).y&&occupied(tile as Tile&{walls:NonNullable<Tile['walls']>},x,z)
 }
 
 /** A wall of the city's own models can face the wrong way. The game draws both sides, so only the back of a wall seen from within is an opening. */
@@ -302,7 +306,7 @@ for(const [n,[x,y,z]] of (job.eyes??[]).entries()){
   await scanner.done()
   writeFileSync(`${job.pictures}/${n}.bin`,await gpu.picture())
 }
-const {all,order}=clock('open',eyes),stands=new Float32Array(5*order.length),walks=new Walks(world,all)
+const {all,order}=clock('open',eyes),stands=new Float32Array(7*order.length),walks=new Walks(world,all)
 for(const [m,n] of order.entries()){
   const [x,z,u,v,way]=all.subarray(5*n,5*n+5)
   const line=clock('walk',()=>walks.at(n))
@@ -310,8 +314,9 @@ for(const [m,n] of order.entries()){
     const y=foot(world,line[0])
     return y===undefined?undefined:{y,next:foot(world,line[line.length-1]),covered:world.ground.bridge(x,z,NaN)!==undefined}
   })
-  const {size,where}=jump(line)
-  stands.set([x,z,place?.y??NaN,way,size],5*m)
+  // Inside a house nobody meets a step.
+  const {size,where}=clock('stand',()=>jump(line.map(p=>indoor(world,p)?{...p,y:undefined}:p)))
+  stands.set([x,z,place?.y??NaN,way,size,where[0],where[2]],7*m)
   if(size>1)process.stdout.write(JSON.stringify({t:'hit',fault:'step in the way',pixels:0,distance:r(Math.hypot(where[0]-x,where[2]-z)),size:r(size),at:where.map(r),
     eye:[r(x-3*(u-x)/(Math.hypot(u-x,v-z)||1)),r((place?.y??where[1])+EYE),r(z-3*(v-z)/(Math.hypot(u-x,v-z)||1))],way:job.ways[way][0]})+'\n')
   if(!place)continue

@@ -34,8 +34,8 @@ def blocked(cities):
     walked = []
     for city in cities:
         ways, places, own = city['ways'], city['places'], defaultdict(list)
-        for x, z, y, w, step in places[~np.isnan(places[:, 0])].tolist():
-            own[str(ways[int(w)])].append((x, y, z, step))
+        for x, z, y, w, *step in places.tolist():
+            own[str(ways[int(w)])].append((x, y, z, *step))
         walked.append({w: np.array(p) for w, p in own.items()})
     last = cities[-1]
     kinds = dict(zip(map(str, last['ways']), map(str, last['kinds'])))
@@ -43,14 +43,14 @@ def blocked(cities):
 
     def step(rows, way, x, z):
         p = rows.get(way)
-        near = p[np.hypot(p[:, 0]-x, p[:, 2]-z) <= SAME] if p is not None else ()
+        near = p[np.minimum(np.hypot(p[:, 0]-x, p[:, 2]-z), np.hypot(p[:, 4]-x, p[:, 5]-z)) <= SAME] if p is not None else ()
         return float(near[:, 3].max()) if len(near) else None
 
     def shut(now):
         out = []
         for way, p in now.items():
             taken = []
-            for x, y, z, size in p[np.argsort(-p[:, 3])]:
+            for _, h, _, size, x, z in p[np.argsort(-p[:, 3])]:
                 if size <= HIGH:
                     break
                 if any(np.hypot(x-a, z-b) < SAME for a, b in taken):
@@ -59,8 +59,8 @@ def blocked(cities):
                 before = step(walked[0], way, x, z)
                 if before is None or before > HIGH or size-before < WORSE:
                     continue
-                h = 0. if np.isnan(y) else y
-                eye = watch(x, h, z, p[~np.isnan(p[:, 2]), :3])
+                h = 0. if np.isnan(h) else h
+                eye = watch(x, h, z, p[~np.isnan(p[:, 1]), :3])
                 to, at = stop.query((x, z))
                 out.append(dict(kind='way blocked', x=round(x, 2), y=round(h+1, 2), z=round(z, 2), size=round(size, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1),
                                 eye=eye, what=way, views=1, road=kinds.get(way, ''), line=round(float(line.query((x, z))[0])),
@@ -84,7 +84,7 @@ def moved(new, old, source=None, least=1., reach=20.):
     That is a change and no fault. The step says whether the way got better, and the source why it may have moved."""
     def keyed(city):
         ways = city['ways']
-        return {(str(ways[int(w)]), round(float(x), 1), round(float(z), 1)): (float(y), float(step)) for x, z, y, w, step in city['places'] if y == y}
+        return {(str(ways[int(w)]), round(float(x), 1), round(float(z), 1)): (float(y), float(step)) for x, z, y, w, step in city['places'][:, :5] if y == y}
     now, then = keyed(new), keyed(old)
     changes = [(k, y-then[k][0]) for k, (y, _) in now.items() if k in then and abs(y-then[k][0]) > least]
     along, out, taken = defaultdict(list), [], defaultdict(list)

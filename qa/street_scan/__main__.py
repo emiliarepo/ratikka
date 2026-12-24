@@ -52,13 +52,13 @@ def lines(rows, cells):
 
 
 def look(city, job, library, pause):
-    """Rows of the scan, its cost, and x, z, height, number of the way and step for every place."""
+    """Rows of the scan, its cost, and x, z, height, number of the way, step, and where the step is, for every place."""
     with tempfile.TemporaryDirectory() as folder:
         file, stands = Path(folder)/'job.json', Path(folder)/'stands.bin'
         file.write_text(json.dumps(dict(job, stands=None if 'eyes' in job else str(stands))))
         run = subprocess.run(['nice', '-n', '15', 'node', '--max-old-space-size=700', '--single-threaded-gc', str(HERE/'scan.mjs'), str(city), str(file), str(library), *map(str, pause)],
                              stdout=subprocess.PIPE, text=True, check=True)
-        places = np.fromfile(stands, '<f4').reshape(-1, 5) if stands.exists() else None
+        places = np.fromfile(stands, '<f4').reshape(-1, 7) if stands.exists() else None
     rows = [json.loads(line) for line in run.stdout.splitlines()]
     assert rows and rows[-1]['t'] == 'done', 'scan.mjs stopped early'
     return rows[:-1], rows[-1], places
