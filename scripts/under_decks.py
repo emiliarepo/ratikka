@@ -36,7 +36,7 @@ OUT = 10.     # Metres of the way read on both sides of a bridge
 PAST = 3.     # The bank of a bridge reaches this far out from below it
 HUMP = .4     # A smaller rise stops nobody
 ROOM = 1.6    # Headroom above the ground of both sides, or the way does not pass below
-BANK = .25    # Ground that falls more than this in a metre still belongs to the bank
+BANK = .25    # Ground that falls more than this in a metre is a bank
 SIDE = .4     # Beside the way the ground is level with it this far
 RISE = 1.     # and then climbs this much a metre
 RIDGE = 3     # Half the width of what a survey shows of a bridge that is not in its record
@@ -175,10 +175,10 @@ def humps(ground, ways, deck):
             if not np.isfinite(h).all():
                 continue
             at, to = np.flatnonzero(before)[-1], np.flatnonzero(after)[0]
-            while at > 0 and h[at]-h[at-1] > BANK/2:
-                at -= 1
-            while to < len(s)-1 and h[to]-h[to+1] > BANK/2:
-                to += 1
+            # Out to the foot of the last bank.
+            bank = np.diff(h) > BANK/2, np.diff(h) < -BANK/2
+            at = min([at, *np.flatnonzero(bank[0][:at])])
+            to = max([to, *(to+1+np.flatnonzero(bank[1][to:]))])
             first, last, low, high = s[at], s[to], h[at], h[to]
             under = grade(axis, p)-deck.get('depth', .6)
             within = (s >= a) & (s <= b)
@@ -189,14 +189,17 @@ def humps(ground, ways, deck):
                 yield n, line, first, last, low, high, float(rise[(s > first) & (s < last)].max())
 
 
-def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
-    """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
-    stage = Path(stage)
-    *found, drawn = mapped(source)
-    ways, ground, places = Ways(*found), Ground(stage/'city'), []
-    paths = read(stage/'city/paths.rc')
-    rails = beds(paths)
-    for deck in paths['crossings']:
+def off_track(area, rails, top=np.inf):
+    """The part of an area without the beds of the tracks on it. A track above the top is on a bridge."""
+    tree, level = rails
+    near = tree.query(area, predicate='intersects')
+    return area.difference(sh.union_all(tree.geometries[near[level[near] < top]]))
+
+
+def clear(ground, ways, rails, decks):
+    """Clear the ways below some bridges once. Returns the places."""
+    places = []
+    for deck in decks:
         if len(deck.get('outline') or ()) < 3 or not deck.get('axis'):
             continue
         for n, line, first, last, low, high, rise in humps(ground, ways, deck):
@@ -208,11 +211,28 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
                 return s+RISE*np.maximum(0, sh.distance(line, q)-reach)
             part = substring(line, first, last)
             area = part.buffer(reach+3, cap_style='flat')
-            ground.lower(area.difference(sh.union_all(rails.geometries[rails.query(area, predicate='intersects')])), level)
+            ground.lower(off_track(area, rails, max(low, high)+ROOM), level)
             at = part.interpolate(.5, normalized=True)
             places.append((round(at.x), round(at.y), round(rise, 1), ways.ids[n], deck['way']))
+    ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
+    return places
+
+
+def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
+    """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
+    stage = Path(stage)
+    *found, drawn = mapped(source)
+    ways, ground, places = Ways(*found), Ground(stage/'city'), []
+    paths = read(stage/'city/paths.rc')
+    rails = beds(paths)
+    # What one bridge leaves beside the next one shows on another look.
+    for _ in range(3):
+        found = clear(ground, ways, rails, paths['crossings'])
+        places += found
+        if not found:
+            break
     for area in drawn:
-        ground.shave(area.difference(sh.union_all(rails.geometries[rails.query(area, predicate='intersects')])))
+        ground.shave(off_track(area, rails))
     release = json.loads((stage/'release.json').read_bytes())
     for (i, k), h in ground.fresh.items():
         path = stage/f'city/tiles/{i}_{k}.rc'

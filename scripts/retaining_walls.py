@@ -72,6 +72,7 @@ MIDDLE = .6   # Nobody gets past a wall this close to the middle of a way
 MOUTH = 10.   # A tunnel stays open this far in
 LOST = .25    # Nobody meets a smaller change of the ground on a way
 EVEN = .6     # A way that climbs less than this in a metre can be walked
+CLIMB = 2.    # and people get up this much where no wall stands
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
 EAST_PASILA = sh.box(-600, -3640, -80, -2950)  # Handrails in the colour of each block
@@ -113,20 +114,27 @@ class Ways:
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
                 for n in self.tree.query(area, predicate='intersects')]
 
-    def lost(self, i, k, before, after):
-        """The parts of ways that lie on other ground than before, although people could walk along them."""
+    def lost(self, i, k, before, after, walls=()):
+        """The parts of ways that people could walk along before, and that lie on other ground now or behind a wall."""
         x, z = i*T-HALO, k*T-HALO
-        out = []
+        lines, out = sh.MultiLineString([wall[:, :2] for wall in walls]), []
         for n in self.open.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects'):
             way = self.open.geometries[n]
-            p = sh.get_coordinates(sh.line_interpolate_point(way, np.linspace(0, way.length, max(2, int(way.length)+1))))-(x, z)
-            p = p[((p >= 0) & (p <= SIZE-1)).all(axis=1)]
+            s = np.linspace(0, way.length, max(2, int(way.length)+1))
+            p = sh.get_coordinates(sh.line_interpolate_point(way, s))-(x, z)
+            inside = ((p >= 0) & (p <= SIZE-1)).all(axis=1)
+            p, s = p[inside], s[inside]
             if len(p) < 2:
                 continue
             was, now = (map_coordinates(h, p[:, ::-1].T, order=1) for h in (before, after))
-            even = np.abs(np.gradient(was)) < EVEN
-            for q in p[even & (was > WET/100+.1) & (np.abs(now-was) > LOST)]:
-                out.append(way.intersection(sh.Point(q+(x, z)).buffer(REACH/2)).buffer(self.wide[n]+CLEAR, cap_style='flat'))
+            slope, dry = np.abs(np.gradient(was)), was > WET/100+.1
+            even, climbed = (slope < EVEN) & dry, (slope < CLIMB) & dry
+            spots = s[even & (np.abs(now-was) > LOST)].tolist()
+            for at in sh.line_locate_point(way, sh.points(sh.get_coordinates(way.intersection(lines)))):
+                if MIDDLE < at < way.length-MIDDLE and climbed[np.abs(s-at) < 2].all():
+                    spots.append(at)
+            out += [substring(way, max(0, at-REACH/2), min(way.length, at+REACH/2)).buffer(self.wide[n]+CLEAR, cap_style='flat')
+                    for at in spots]
         return out
 
     @classmethod
@@ -464,7 +472,7 @@ def opened(stage, i, k):
         found = build(h, paint, free, known, room)
         gaps = [(stage.ways.through(wall+origin), bool(known) and sh.distance(lines, sh.points(wall[:, :2])).max() < .05)
                 for wall in found[0]]
-        lost = stage.ways.lost(i, k, h, found[3])
+        lost = stage.ways.lost(i, k, h, found[3], [wall+origin for wall in found[0]])
         if not lost and not any(g for g, _ in gaps):
             break
         open_ = [g for rows, _ in gaps for g in rows]
@@ -479,7 +487,8 @@ def opened(stage, i, k):
         # A steep bank keeps bringing the wall back. Then the wall alone opens.
         walls = []
         for wall in found[0]:
-            gaps = [sh.affinity.translate(g, *-origin[:2]) for g in stage.ways.through(wall+origin)]
+            gaps = [*stage.ways.through(wall+origin), *stage.ways.lost(i, k, h, h, [wall+origin])]
+            gaps = [sh.affinity.translate(g, *-origin[:2]) for g in gaps]
             walls += parted(wall, gaps) if gaps else [wall]
         found = walls, *found[1:]
     walls, dx, dz, fresh = found

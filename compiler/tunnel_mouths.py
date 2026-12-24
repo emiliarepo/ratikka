@@ -50,6 +50,7 @@ SHUT = {
     'w28857338',     # Pasila, above the tracks
     'w316889337',    # Kvartsiraitti, where another bridge stands in the mouth
     'w1080848418',   # A driveway beside a slope that hangs over it
+    'w770007393',    # Kivistö, where the ground rises over most of the roof
 }
 
 
