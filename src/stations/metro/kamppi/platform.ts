@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,kamppiWestEnd,type Point} from '../../parts/platforms/frame.js'
 import {liftNose} from './west-lift.js'
 import {paint} from '../../parts/platforms/finishes.js'
@@ -7,7 +8,7 @@ import {contactShadows,polishedFloor} from './materials.js'
 import {adverts,type Adverts} from '../../parts/adverts/index.js'
 import {graphics,terminalWall,type PrintPanel} from './graphics.js'
 
-const iron=0x323135,red=0xd32d1d,steel=0xa9a7a5,white=0xfffaeb
+const iron=0x323135,steel=0xa9a7a5,white=0xfffaeb
 const sides=[-1,1]
 const bell=(n:number)=>Math.exp(-n*n)
 
@@ -74,8 +75,8 @@ function* tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior
   }
   band(-1.6,4.64,0x60595a)
   band(.32,1.98,0x393638,.03)
-  band(2.34,.24,0xf5f1e7,.09,1.16)
-  band(2.58,.24,red,.09)
+  for(const [y,ink] of [[2.34,bandWhite],[2.58,bandRed]])for(const [a,r] of spans)
+    b.quad(p(a,y,.09),p(r,y,.09),p(r,y+.24,.09),p(a,y+.24,.09),ink)
   band(-.65,.125,0xdbad49,.095)
   for(const y of [-.32,-.21,.17,2.29,2.84])band(y,.05,iron,.081)
   const edge=(x:number,y:number):Point=>[x,y,k*half(x)]
@@ -115,7 +116,7 @@ function* tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior
     const face=(w:number,y:number,d=.01):Point=>[x+s*d,y,w*k]
     b.quad(face(inner,0),face(z,0),face(z,4.15),face(inner,4.15),0x71675d,[.44,.27,.54,.79])
     for(let t=inner+.27;t<z-.06;t+=.61)b.box(x+s*.045,0,k*t,.065,2.73,.039,0x4a4745)
-    b.box(x+s*.063,2.39,k*(z+inner)/2,.083,.32,z-inner,red)
+    b.box(x+s*.063,2.39,k*(z+inner)/2,.083,.32,z-inner,bandRed,true)
     b.box(x+s*.087,0,k*(z-.74),.128,2.31,1.26,0x333333)
     b.box(x+s*.155,.11,k*(z-.74),.028,2.08,1.16,0x77736a)
     b.box(x+s*.176,1.67,k*(z-.74),.024,.23,.37,0xf8eede)
@@ -167,8 +168,8 @@ function* casing(room:PlatformInterior,x:number,z:number,dx:number,dz:number,pri
     }
   }
   panel(0,run,2.31,2.34,iron,.082)
-  panel(0,run,2.34,2.58,white,.082,.92,1.08)
-  panel(0,run,2.58,2.82,red,.082,.9,1.18)
+  panel(0,run,2.34,2.58,bandWhite,.082,1,1)
+  panel(0,run,2.58,2.82,bandRed,.082,1,1)
   panel(0,run,2.82,2.87,0xb6b0a7,.058)
   panel(0,run,2.87,3.04,0x635b52,.03,.69,.34)
   b.quad(p(0,2.315),p(run,2.315),p(run,2.315,.081),p(0,2.315,.081),0xfff4da)
@@ -241,10 +242,9 @@ function returnWall({solid:b,rock,high}:PlatformInterior,x:number,s:number,k:num
     b.quad(p(i,.765,0),p(i,.765,.031),p(i,2.32,.031),p(i,2.32,0),0x6a5746)
     b.quad(p(i+.7,.765),p(i+.7,.765,.031),p(i+.7,2.32,.031),p(i+.7,2.32),0x6a5746)
     b.quad(p(i,2.315),p(i+1,2.315),p(i+1,2.315,.082),p(i,2.315,.082),0xfff4da)
-    const glint=bell((i/n-.71)/.093)
     panel(2.31,2.34,.082,iron)
-    panel(2.34,2.58,.082,white,1.14+glint*.49)
-    panel(2.58,2.82,.082,red,1.1+glint*.51)
+    for(const [l,h,ink] of [[2.34,2.58,bandWhite],[2.58,2.82,bandRed]])
+      b.quad(p(i,l,.082),p(i+1,l,.082),p(i+1,h,.082),p(i,h,.082),ink)
     panel(2.82,2.87,.058,steel)
     panel(2.87,wallTop,.03,0x211f20)
     const c:Point=[x-s*bend,wallTop,centre]

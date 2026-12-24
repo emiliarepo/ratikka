@@ -83,9 +83,9 @@ export function finishes(room:PlatformInterior){
   const tile=new Batch(world,ceramic),flute=new Batch(world,metal)
   const signs=new Batch(world,names),post=new Batch(world,map),ads=adverts(world,room.station.id)
   const paving=Batch.platformFloor(world,room.maps.floor,([x,,z])=>[x/2.4,z/2.4])
-  function ribbon(a:Point,b:Point,right:boolean,h=.56,shade=1){
+  function ribbon(a:Point,b:Point,right:boolean,h=.56){
     const top=(p:Point):Point=>[p[0],p[1]+h,p[2]]
-    signs.quad(a,b,top(b),top(a),white,Array(4).fill(shade),1,126/256,(right?1:129)/256)
+    signs.quad(a,b,top(b),top(a),white,undefined,1,126/256,(right?1:129)/256)
   }
   function guideBoard(a:Point,b:Point,h:number){
     post.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],white,undefined,1,254/256,1/256)

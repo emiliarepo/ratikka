@@ -1,3 +1,4 @@
+import {signPaper} from '../../parts/platforms/symbols.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import {exitBanks,exitBoard,fitText,liftPair,metroRed,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
@@ -123,7 +124,7 @@ export function kampinkujaExit(c:CanvasRenderingContext2D){
 export function graphics({group,frame:{world},line,station}:PlatformInterior){
   const [west,east]=exitBanks(station)
   const panels=signPanels<Print>((c,key,h)=>{
-    const white='#fbfbf4',ink='#213245'
+    const white=signPaper,ink='#213245'
     const rect=(x:number,y:number,w:number,r:number,color:string)=>{
       c.fillStyle=color;c.fillRect(x,y,w,r)
     }
@@ -178,7 +179,7 @@ export function graphics({group,frame:{world},line,station}:PlatformInterior){
       liftPair(c,h,station.fi,station.sv)
     }else if(key==='westExit'){
       const cell=h/2
-      rect(0,0,1024,cell,'#d91f20')
+      rect(0,0,1024,cell,metroRed)
       rect(0,cell,1024,cell,white)
       const x=1024-3*cell
       text('Ulos A–C',x-2.61*cell,1.31*cell,.47*cell,ink,2.44*cell)

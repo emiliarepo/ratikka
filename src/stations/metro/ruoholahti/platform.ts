@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {core,galleries} from './harbour-gallery.js'
@@ -6,7 +7,7 @@ import {foot,harbourFlight,harbourHallPoint,harbourTravel} from './street.js'
 import {harbourLiftFlare} from './lifts.js'
 import {square} from './harbour-square.js'
 
-const navy=0x182c50,silver=0xb3b4b1,pale=0xe6e6db,red=0xd91f20
+const navy=0x182c50,silver=0xb3b4b1,pale=0xe6e6db
 type XY=[number,number]
 
 export function* interior(room:PlatformInterior){
@@ -58,8 +59,8 @@ export function* interior(room:PlatformInterior){
         band(y,h,color,.47+.17*y+specular,.48+.17*h+specular)
     }
     band(2.31,2.335,0x7e8184,.82,1.02)
-    band(2.335,2.54,pale,.75,.91)
-    band(2.54,2.77,red,.87,.61)
+    band(2.335,2.54,bandWhite)
+    band(2.54,2.77,bandRed)
     vault.spring(a,b,normal,next)
   }
   function mullion([x,z]:XY){

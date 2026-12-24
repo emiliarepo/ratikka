@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {northBalconySeam,southBalconyB} from './east-north-balcony.js'
 import {Group} from 'three'
 import {hallEdgeOpen,hallSouth,hallSouthCorner,hallSouthCornerBounds,southWell,westHallSupport} from './west-hall.js'
@@ -143,8 +144,8 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
   signs.face([sx,sz],[-tx,-tz],oy+2.357,2.94,.389,'platform')
   const [bx,,bz]=doorWorld([1.37,0,-.165])
   signs.face([bx,bz],[-tx,-tz],oy+2.357,.194,.194,{letter:'B'})
-  door.box(0,2.49,-.109,5.18,.27,.078,0xc41f23)
-  door.box(0,2.37,-.115,5.18,.11,.08,0xebebe3)
+  door.box(0,2.5515,-.112,5.18,.1945,.08,bandRed,true)
+  door.box(0,2.357,-.112,5.18,.1945,.08,bandWhite,true)
   for(const k of [-1,1]){
     for(const d of [1.32,2.59])door.box(k*d,-.04,.04,.083,2.42,.133,trim)
     for(const d of [1.32,2.59]){
