@@ -33,6 +33,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
@@ -663,12 +664,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const eyeAt=new T.Vector3(),there=new T.Vector3()
-  const near=(o:T.Object3D)=>!o.frustumCulled||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
+  // The people aboard are drawn together, in no place of their own.
+  const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!pointer.matches||near(o))||within(o,inMetro?metroNetwork?.root:undefined),
     o=>!pointer.matches&&!city.coveredFor(o),undefined,pointer.matches?{
       first:o=>within(o,city.layers.terrain,sky.water),
+      unit(o){
+        let top:T.Object3D|null=o
+        while(top&&top.parent!==fleet.group)top=top.parent
+        return top??undefined
+      },
       standIn(o,material){
         // Facets of rock lie on the ground and get their places from their own shader.
         if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||(material as {positionNode?:unknown}).positionNode||material.transparent||!base(o)||city.coveredFor(o))return undefined
@@ -688,11 +695,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** The loading picture is up. */
   let covered=true
   screen.trust(hold.drawn)
-  const warm=createWarmup(display,scene,()=>{
+  const again=()=>{
     rainlight.again()
     surroundings.again()
     lastMirror=false
-  },()=>pointer.matches)
+  }
+  const warm=createWarmup(display,scene,again)
+  display.kept={
+    again(){
+      again()
+      optics.again()
+      lastShadowChanged=-1
+    },
+    whole:optics.whole,
+  }
   // A walk started from the Metro must prepare the same surface fleet
   // as a walk started from the title, even without a prior tram trip.
   const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()
@@ -750,7 +766,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
     note('shaders')
-    await warm(gameMode==='menu',()=>frame(0,{}))
+    if(!display.idle)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
+    else if(gameMode!=='menu')await warm(()=>frame(0,{}))
     cadence.forgive()
     // A rehearsed frame draws neither the reflection nor the shadows.
     lastMirror=false

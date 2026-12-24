@@ -9,6 +9,7 @@ A material with GLSL still draws, but plain: its `onBeforeCompile` hook is ignor
 | [display.ts](../src/render/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
 | [nodes.ts](../src/render/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `four`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
 | [lit.ts](../src/render/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
+| [precise.ts](../src/render/gpu/precise.ts) | `nearView` counts each shape from the eye. Single precision is off by 1 mm at 10 km from the origin, and thin details would flicker. |
 | [openings.ts](../src/render/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |
 | [drawn.ts](../src/render/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
 | [warm.ts](../src/scene/warm.ts) | Builds the shaders of what the first picture shows. |
@@ -151,6 +152,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - The fallback asks about a program until it is linked, also after it was deleted. `keepWhileLinking` deletes it afterwards.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
 - Three keeps one node for `map` for all materials and fills it in as it builds. A shader is therefore built without a pause, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
+- A frame that needs a new shader builds it with the blocking call, and Chrome builds those one after the other. The first start of version 2.11 needed about 110. Behind the loading cover draw with `display.together`, which orders all that a picture lacks at once, and wait with `untilWhole`. That gives up when no shader is ordered and none arrives for eight seconds, so one lost shader does not hold every journey up. Maps that are kept from one frame to the next can have holes from such a picture: draw them again in `display.kept`. Phones still build theirs in the frame.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
 - Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
 - `src/render/gpu` replaces and calls private parts of Three, so its version is pinned. `tests/gpu-three.test.mts` names each of them and fails when one is missing or the version changes.

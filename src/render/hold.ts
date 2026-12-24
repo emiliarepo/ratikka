@@ -58,9 +58,10 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * names what must not be missing for even one frame. Those wait for their
  * shader as usual. What `waits` names does too, but is compiled ahead when it can be.
  * On a `phone` no frame builds a shader at all, because one can take a second there. What must not be a
- * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. */
+ * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
+ * once all of it can be drawn. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
@@ -103,6 +104,26 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     }
     last.set(o,material)
     return material
+  }
+  const whole=new WeakSet<T.Object3D>(),lacking=new Set<T.Object3D>()
+  /** Can all of the thing be drawn that this shape belongs to? Asks for what is missing. */
+  function complete(o:T.Object3D,material:T.Material){
+    if(!phone?.unit||!on||after>0||last.get(o)===material||never(o))return true
+    const unit=phone.unit(o)
+    if(!unit||whole.has(unit))return true
+    // One look in each picture.
+    if(lacking.has(unit))return false
+    unit.traverseVisible(part=>{
+      if(!drawable(part)||!part.layers.test(camera.layers)||never(part))return
+      const key=shapeKey(part)
+      for(const m of [part.material].flat())if(m.visible&&!known.get(m)?.has(key)){
+        want(part,m,key,true)
+        lacking.add(unit)
+      }
+    })
+    if(lacking.has(unit))return false
+    whole.add(unit)
+    return true
   }
   // Paint and upload in different frames. Small pictures can share one.
   let painting:{map:T.Texture;steps:Steps}|undefined
@@ -208,6 +229,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const [object,root,,geometry,material]=args
     // The sun's map draws the city in a material of its own.
     if(root!==scene||root.overrideMaterial||display.preparing)return show()
+    if(!complete(object,material))return
     const drawnIn=look(object,material)
     if(!drawnIn)return
     if(drawnIn!==material){
@@ -220,6 +242,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   display.render=function(root,view){
     const own=root===scene&&!scene.overrideMaterial
     if(own){
+      lacking.clear()
       target=display.getRenderTarget()
       if(display.idle)cut=jumped(view)
     }

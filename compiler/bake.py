@@ -21,8 +21,9 @@ from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
+from . import robust
 from .spread import spread
-from .anchors import seat_anchors
+from .anchors import clear_walls, seat_anchors
 from .walls import building_walls
 from .pointwork import local_lines, protect_railheads
 from .terrain import SEA_LEVEL, smooth
@@ -169,6 +170,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     karhupuisto.attach(raw,space.city)
     niemi.detail(space.city,raw)
     meilahti.detail(space.city, raw)
+    clear_walls(i,k,terrain,plants)
     seat_anchors(i,k,terrain,plants,raw["props"])
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand
@@ -219,6 +221,7 @@ def build(limit=None,workers=3):
     def info(*values):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
     OUT.mkdir(parents=True,exist_ok=True)
+    robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
     city=City()
     from .landings import finish
     from .decks import profiles,cut
@@ -274,8 +277,9 @@ def build(limit=None,workers=3):
     from . import bridge_paths
     bridge_paths.prepare(city)
     if JOKERI:
-        from . import road_decks
+        from . import road_decks, tunnel_mouths
         road_decks.prepare(city)
+        tunnel_mouths.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)
@@ -387,12 +391,18 @@ def build(limit=None,workers=3):
         lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
         city.counts['streetLamps']=lamps['placed']
         info('Street lamps',lamps)
+    from . import kerbside
+    if kerbside.SOURCE.is_file():
+        kerbs=kerbside.install(paths,meta['cells'],OUT,city.ways,city.nodes,workers=workers)
+        city.counts['parked_car']+=kerbs.get('parked_car',0)-kerbs.get('guessed car replaced',0)
+        info('Kerbs',kerbs)
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)
     meta['counts']=dict(city.counts)
     write(OUT/'city.json',compact(meta))
-    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],
+    info('Faults',len(robust.faults),*(f"{f['kind']} {f['step']} {f['at']}" for f in robust.faults))
+    write(OUT/'audit.json',compact(dict(version=VERSION,validation=report,counts=meta['counts'],faults=robust.faults,
                                          edits=city.issues,bytes=total)))
     info('Complete',len(meta['cells']),'cells',round(total/1e6,2),'MB',city.counts['plants'],'plantings')
 

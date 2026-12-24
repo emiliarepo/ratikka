@@ -1,8 +1,9 @@
 import {HalfFloatType,NoColorSpace,RGBAFormat,type Data3DTexture,type PerspectiveCamera} from 'three'
 import {Storage3DTexture as Grid,type Node,type TextureNode} from 'three/webgpu'
-import {Fn,If,Loop,clamp,dot,exp,float,floor,fract,globalId,int,ivec2,length,max,min,mix,pow,smoothstep,sqrt,step,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,clamp,dot,exp,float,globalId,int,length,max,min,mix,pow,smoothstep,sqrt,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {matrix,number} from '../gpu/nodes.js'
+import {besides,softSun} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 import type {Cover} from './cover.js'
 import type {Space} from './space.js'
@@ -26,16 +27,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
   const toWorld=matrix(),low=number()
-  const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky,reversed=!!display.reversedDepthBuffer
-  /** The share of the sun that reaches a place. A compute shader has no filter for shadows, so four texels are weighed here. */
-  const sunAt=(map:TextureNode,at:V3)=>{
-    const size=vec2(map.size(int(0) as unknown as Node) as unknown as V2).toVar(),q=vec2(at.x,float(1).sub(at.y)).mul(size).sub(.5).toVar(),base=floor(q).toVar(),f=fract(q).toVar()
-    const lit=(x:number,y:number)=>{
-      const d=map.load(ivec2(clamp(base.add(vec2(x,y)),vec2(0),size.sub(1)))) as unknown as Node<'vec4'>
-      return reversed?step(d.r,at.z):step(at.z,d.r)
-    }
-    return mix(mix(lit(0,0),lit(1,0),f.x),mix(lit(0,1),lit(1,1),f.x),f.y)
-  }
+  const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky
   const inside=(q:V3)=>{const e=min(q,vec3(1).sub(q)).toVar();return min(e.x,min(e.y,e.z))}
   const bank=texture3D(banks) as unknown as {sample(at:V3):{level(l:F):{r:F}}}
 
@@ -56,9 +48,10 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
         // Two places in each cell, so that thin shadows do not come and go.
         for(const k of [.25,.75]){
           const at=t.sub(span.mul(k)).toVar(),q=start.add(along.mul(at)).toVar(),share=float(1).toVar()
-          If(inside(q).greaterThan(0),()=>{share.assign(sunAt(maps.sun,q))}).ElseIf(u.distant.greaterThan(0),()=>{
+          const aside=besides(float(i).add(k).mul(2)).toVar()
+          If(inside(q).greaterThan(0),()=>{share.assign(softSun(maps.sun,q,u.sunMetre,aside))}).ElseIf(u.distant.greaterThan(0),()=>{
             const s=start2.add(along2.mul(at)).toVar()
-            If(inside(s).greaterThan(0),()=>{share.assign(sunAt(maps.distantSun,s))})
+            If(inside(s).greaterThan(0),()=>{share.assign(softSun(maps.distantSun,s,u.distantMetre,aside))})
           })
           lit.addAssign(share.mul(.5))
         }

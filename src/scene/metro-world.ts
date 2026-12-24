@@ -250,7 +250,6 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     approach.follow(eye,true)
     branch?.updateTracks(eye)
     branch?.update(step)
-    for(const west of westRooms)west.update(eye,j.clock)
     const near=[...cars.values()].filter(car=>car.near)
     people.begin()
     for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
@@ -287,8 +286,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
+    const missed=display.missed
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
-    fresh=false
+    fresh=display.missed>missed
     const away=Math.min(...j.route.stops.map(stop=>{
       const p=j.route.pose(stop.s)
       return Math.hypot(p.x-eye.x,p.z-eye.z)
@@ -306,7 +306,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
-    for(const west of westRooms)west.residency(eye,j.clock)
+    for(const west of westRooms){west.residency(eye,j.clock);west.update(eye,j.clock)}
     tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     // By day the open sky does this. By night the lamps of the platform light the train beside it.

@@ -2,11 +2,12 @@
 
     python scripts/regional_bake.py .local/region-next
 
-Fetches the upright walls of the houses first. The first time that is 155 MB.
+Fetches the building register (180 MB) and the upright walls of the houses (155 MB)
+first. Later runs reuse them.
 Uses the regional line profile, low priority and single-threaded BLAS. It
 spreads the work over --workers processes that share the loaded city, with the
 same result for any number. The bake stops itself when the machine runs short of
-disk or memory.
+disk or memory. --disk, --swap and --memory move those limits and change nothing in the city.
 Logs go next to the output folder. --from extras repeats the later steps.
 """
 import argparse
@@ -21,7 +22,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LINES = '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'
-STEPS = ('houses', 'bake', 'extras', 'validate', 'network', 'ajot')
+STEPS = ('register', 'houses', 'bake', 'extras', 'validate', 'network', 'ajot')
 
 
 def room(folder):
@@ -36,10 +37,10 @@ def room(folder):
             ask(r'(\d+)%', 'memory_pressure', '-Q'))
 
 
-def healthy(folder):
+def healthy(folder, limits):
     free, swap, memory = state = room(folder)
     print(time.strftime('%H:%M:%S'), 'disk %.0f GB, swap %.1f GB, memory %.0f%% free' % state, flush=True)
-    return free > 25 and swap < 18 and memory > 10
+    return free > limits.disk and swap < limits.swap and memory > limits.memory
 
 
 def web_folder(output):
@@ -55,7 +56,8 @@ def web_folder(output):
 
 def commands(output, workers):
     python = sys.executable
-    return dict(houses=[python, '-m', 'compiler.leikkaus'],
+    return dict(register=[python, 'compiler/sources/buildings/fetch.py'],
+                houses=[python, '-m', 'compiler.leikkaus'],
                 bake=[python, '-Bu', '-m', 'compiler.bake', '--workers', str(workers)],
                 extras=[python, 'scripts/isolated_extras.py', str(output)],
                 validate=[python, '-m', 'compiler.validate'],
@@ -63,7 +65,7 @@ def commands(output, workers):
                 ajot=['node', 'qa/ajot.mjs', str(output)])
 
 
-def run(step, command, env, output):
+def run(step, command, env, output, limits):
     log = output.with_name(f'{output.name}-{step}.log')
     with log.open('w') as stream:
         child = subprocess.Popen(['nice', '-n', '15', *command], cwd=ROOT, env=env, stdout=stream,
@@ -73,7 +75,7 @@ def run(step, command, env, output):
                 try:
                     child.wait(timeout=30)
                 except subprocess.TimeoutExpired:
-                    if not healthy(output.parent):
+                    if not healthy(output.parent, limits):
                         raise SystemExit(f'Stopped {step}: too little disk or memory')
         finally:
             if child.poll() is None:
@@ -86,15 +88,18 @@ def run(step, command, env, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--from', dest='first', choices=STEPS, default='houses')
+    parser.add_argument('--from', dest='first', choices=STEPS, default='register')
     parser.add_argument('--workers', type=int, default=3)
+    parser.add_argument('--disk', type=float, default=25, help='least free disk in GB')
+    parser.add_argument('--swap', type=float, default=18, help='most used swap in GB')
+    parser.add_argument('--memory', type=float, default=10, help='least free memory in per cent')
     args = parser.parse_args()
     output = args.output.resolve()
-    if args.first in ('houses', 'bake') and output.exists():
+    if args.first in ('register', 'houses', 'bake') and output.exists():
         parser.error('Choose a new folder')
     if not (ROOT/'web/town/ground/spatial.js').is_file() or not (ROOT/'compiler/sources/walkers/routes.mjs').is_file():
         parser.error('Run npm ci first. The extras and checks use the compiled client')
-    if not healthy(output.parent):
+    if not healthy(output.parent, args):
         parser.error('Too little disk or memory')
     env = dict(os.environ, RATIKKA_LINES=LINES, RATIKKA_OUT=str(output), OPENBLAS_NUM_THREADS='1',
                OMP_NUM_THREADS='1', VECLIB_MAXIMUM_THREADS='1', GDAL_CACHEMAX='64', PROJ_NETWORK='OFF',
@@ -102,10 +107,10 @@ def main():
     failed = []
     for step in STEPS[STEPS.index(args.first):]:
         command = commands(output, args.workers)[step]
-        if run(step, command, env, output):
+        if run(step, command, env, output, args):
             failed.append(step)
             # Later checks still say something about a finished city.
-            if step in ('houses', 'bake', 'extras'):
+            if step in ('register', 'houses', 'bake', 'extras'):
                 break
     sys.exit(f'Failed: {", ".join(failed)}' if failed else 0)
 
