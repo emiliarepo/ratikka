@@ -3,6 +3,7 @@ import {MeshBasicNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
 import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionLocal,pow,referenceAttribute,sin,
   smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
+import {dress as dressed} from '../../../render/dress.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
 import {decorateWalls,eaves} from './trim.js'
@@ -183,7 +184,8 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 /** Phones go without gutters and rainwater pipes. The city learns that it is on one after the kits are made, so each tile asks. */
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
-  const finish=new T.MeshLambertMaterial(),night=number(),glass=glazing(night)
+  const night=number(),glass=glazing(night)
+  const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null

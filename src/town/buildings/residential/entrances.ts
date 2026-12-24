@@ -3,10 +3,10 @@ import {gateways,type Mouth} from '../solid/gateways.js'
 import {streetRows} from '../shopfronts/model.js'
 import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 import {inside,type Residence} from './layout.js'
-import {clearance,frame,type Instance} from './place.js'
+import {clearance,frame,LAMP,type Instance} from './place.js'
 
 type House=Building & Pick<Residence,'base'|'top'|'seed'>
-const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51,globe=0xfff0cf
+const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51
 /** What lies in front of a gateway on a street: the asphalt of a pavement, road setts or a square. A driveway in a yard has none of them. */
 const STREET:Readonly<Record<number,number>>={23:2,24:2,22:1,11:1,10:.5,25:1}
 const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
@@ -45,7 +45,7 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
       box(0,top+.2,.5,w+.5,.09,1,sheet)
       box(0,top+.145,.5,w+.4,.03,.9,concrete)
     }
-    box(w/2+.3,top-.35,.1,.14,.24,.16,globe)
+    box(w/2+.3,top-.35,.1,.14,.24,.16,LAMP)
   }
 
   function outside({x,z,dx,dz}:Mouth,d=1.2){return localSurface(tile,cx+x-dz*d,cz+z+dx*d)}
@@ -68,7 +68,7 @@ export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:
     const from=sides.includes(-1)?-post:0,to=sides.includes(1)?post:0
     box((from+to)/2,ceiling+.15,.04,w+to-from,.3,.12,stone)
     // The shader lights the passage as if a lamp hung every 6 m, 3 m from the first end.
-    if(first)for(let s=3;s<Math.min(length,60);s+=6)box(0,ceiling-.05,-s,.34,.1,.34,globe)
+    if(first)for(let s=3;s<Math.min(length,60);s+=6)box(0,ceiling-.05,-s,.34,.1,.34,LAMP)
     if(old)box(0,ceiling+.2,.07,.3,.48,.16,stone)
     if(!gated)return
     // Iron gates stand open against the side walls.
