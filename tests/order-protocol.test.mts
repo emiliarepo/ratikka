@@ -23,7 +23,7 @@ import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {stranded,type Track} from '../web/life/traffic/order.js'
 import {Route} from '../web/core/route.js'
 import {junction} from './fixtures/three-way-wait.mjs'
-import {turning} from './fixtures/turning-round.mjs'
+import {meeting,turning,type Junction} from './fixtures/turning-round.mjs'
 import {rare,roads as circle,scenes} from './fixtures/full-roundabout.mjs'
 
 type Course=readonly number[]
@@ -227,22 +227,29 @@ function even(p:readonly Point[]):Point[]{
   }
   return out
 }
-for(const hz of [10,15,60])test('a car that turns round and one that turns off get away after a tram, '+hz+' Hz',()=>{
-  const here={x:0,z:0},lanes=extended(turning.roads),points=even(turning.track),length=points.length-1
+/** A tram drives along the track at 6 m/s from `s` and is gone at its end. Everybody has to get away within 90 s. */
+function afterTram({roads,drivers,track}:Junction,s:number,hz:number){
+  const here={x:0,z:0},lanes=extended(roads),points=even(track),length=points.length-1
   const line=new Route('line',{length,first:0,last:length,points,speed:Array<number>(length+1).fill(45),stops:[]})
-  // The cars used to stop for good, each across the way of the other.
-  for(const ahead of [-1,0,1,2]){
-    const sim=createTraffic({version:1,modes:{car:lanes}},{surface:(_x,_z,y)=>({y})},{line},turning.drivers.map((d,i)=>i?d:{...d,s:d.s-ahead}))
-    const tram={key:'line',uid:'a',s:75,speed:6}
-    sim.advance(0,[tram],here)
-    for(let i=0;i<60*hz;i++){
+  const sim=createTraffic({version:1,modes:{car:lanes,bus:lanes,cycle:lanes}},{surface:(_x,_z,y)=>({y})},{line},drivers),tram={key:'line',uid:'a',s,speed:6}
+  sim.advance(0,[tram],here)
+  for(let i=0;i<90*hz;i++){
+    const there=tram.s<length-1
+    if(there){
       sim.room.claim(tram,1)
       tram.speed=Math.min(6,tram.speed+1.2/hz,Math.sqrt(2*Math.max(0,sim.room(tram,1)-.5)))
       tram.s=Math.min(length-1,tram.s+tram.speed/hz)
-      sim.advance(1/hz,[tram],here)
     }
-    assert.deepEqual(sim.inspect(here,60).map(a=>a.id+' waits for '+a.blockedBy),[],ahead+' m further back')
+    sim.advance(1/hz,there?[tram]:[],here)
   }
+  assert.deepEqual(sim.inspect(here,60).map(a=>a.id+' waits for '+a.blockedBy),[],JSON.stringify({s,drivers}))
+}
+for(const hz of [10,15,60])test('a car that turns round and one that turns off get away after a tram, '+hz+' Hz',()=>{
+  // The cars used to stop for good, each across the way of the other.
+  for(const ahead of [-1,0,1,2])afterTram({...turning,drivers:turning.drivers.map((d,i)=>i?d:{...d,s:d.s-ahead})},75,hz)
+})
+for(const hz of [10,15,60])test('two cyclists and a bus get out of the way of a tram, '+hz+' Hz',()=>{
+  for(const s of [20,60,90])afterTram(meeting,s,hz)
 })
 type Start=readonly [id:number,edge:number,s:number,kind?:'car'|'bus',speed?:number]
 function empties(hz:number,scene:readonly Start[]){
