@@ -38,6 +38,12 @@ export function openingDistance({secondOffset}:StreetOpening,lateral:number){
   return secondOffset===undefined?Math.abs(lateral):Math.min(Math.abs(lateral),Math.abs(lateral-secondOffset))
 }
 
+/** The middle of each opening of a door in its own line. A second one can be far from the first. */
+export function openingPoints({point,outward,secondOffset}:StreetThreshold):Point[]{
+  const [x,y,z]=point
+  return secondOffset===undefined?[point]:[point,[x+secondOffset*Math.cos(outward),y,z+secondOffset*Math.sin(outward)]]
+}
+
 type InteriorEye={x:number;z:number}
 type Interior={update(clock:number):void;dispose():void}
 
@@ -134,7 +140,16 @@ function doorCoordinates(door:StreetOpening,[x,y,z]:Point){
  */
 export function crossedStreetPortal(door:StreetThreshold,from:Point,to:Point,inbound:boolean){
   if(Math.hypot(to[0]-from[0],to[1]-from[1],to[2]-from[2])>2.05)return false
-  return crosses(door,from,to,inbound)||!!door.corner&&crosses(door.corner,from,to,inbound)
+  return [door,...door.corner?[door.corner]:[]].some(d=>crosses(d,from,to,inbound)||inbound&&fromBeside(d,from,to))
+}
+
+// How far some doors, such as Matinkylä A and D, stand back from their threshold.
+const recess=2.4
+/** Whether this step gets into a doorway from its side or from behind, past the threshold. */
+function fromBeside(door:StreetOpening,from:Point,to:Point){
+  const a=doorCoordinates(door,from),b=doorCoordinates(door,to),usable=door.halfWidth-.22
+  return b.side<0&&b.side>-recess&&Math.abs(b.height)<=.17&&
+    openingDistance(door,b.lateral)<=usable&&(openingDistance(door,a.lateral)>usable||a.side<=-recess)
 }
 
 function crosses(door:StreetOpening,from:Point,to:Point,inbound:boolean){
@@ -147,9 +162,47 @@ function crosses(door:StreetOpening,from:Point,to:Point,inbound:boolean){
   return openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<=.17
 }
 
+/** Whether this step outwards ends in the jamb, beside the width a body can use. */
+function intoJamb(door:StreetOpening,from:Point,to:Point){
+  const a=doorCoordinates(door,from),b=doorCoordinates(door,to)
+  if(a.side>0||b.side<=0)return false
+  const t=a.side/(a.side-b.side)
+  const wide=[openingDistance(door,a.lateral),openingDistance(door,b.lateral)]
+  return Math.max(...wide)>door.halfWidth-.22&&Math.min(...wide)<door.halfWidth+.35&&Math.abs(a.height+(b.height-a.height)*t)<=.17
+}
+
+/** Nobody slips out past the edge of a door, where the game would still count them as inside. */
+export function withJambs(contact:StationContact,doors:readonly StreetThreshold[]):StationContact{
+  if(!doors.length)return contact
+  return {...contact,obstructed:(from,to)=>contact.obstructed(from,to)||
+    doors.some(d=>intoJamb(d,from,to)||!!d.corner&&intoJamb(d.corner,from,to))}
+}
+
 export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
   const at:Point=[pose.x,pose.y,pose.z]
   return near(door,at,8,3,2)||!!door.corner&&near(door.corner,at,8,3,2)
+}
+
+/** Whether a step stays in the usable width of a door, between its leaves or right in front of them. Nobody comes into
+ * it from the side. */
+export function inDoorway(door:StreetThreshold,from:Point,to:Point){
+  return inOpening(door,from,to)||!!door.corner&&inOpening(door.corner,from,to)
+}
+
+function inOpening(door:StreetOpening,from:Point,to:Point){
+  const {side,lateral,height}=doorCoordinates(door,to),wide=door.halfWidth-.22
+  return side>-1.05&&side<1.3&&openingDistance(door,lateral)<=wide&&Math.abs(height)<.4&&
+    openingDistance(door,doorCoordinates(door,from).lateral)<=wide
+}
+
+/** Whether a step goes in just beside the usable width of a door. The frame is there, however the leaves are drawn. */
+export function hitsDoorFrame(door:StreetThreshold,from:Point,to:Point){
+  return hitsFrame(door,from,to)||!!door.corner&&hitsFrame(door.corner,from,to)
+}
+
+function hitsFrame(door:StreetOpening,from:Point,to:Point){
+  const b=doorCoordinates(door,to),beside=openingDistance(door,b.lateral)-door.halfWidth
+  return b.side<0&&beside>-.22&&beside<.6&&Math.abs(b.height)<.4&&doorCoordinates(door,from).side>=0
 }
 
 function near(door:StreetOpening,at:Point,reach:number,extra:number,level:number){
@@ -226,7 +279,7 @@ type DisplayContent=
   | {direction?:0|1;landscape?:true;amber?:never;connections?:never}
   | {direction?:0|1;amber:true;connections?:never}
   | {direction?:never;amber?:never;connections:readonly BusConnection[]}
-export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
+export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&{wall?:true}
 export interface StreetPortal extends StreetGeometry {
   readonly departureScreens?:readonly DepartureScreen[]
   readonly entrance:string
@@ -297,6 +350,7 @@ export class StreetPortals {
   // entrance, using absolute time so a return has no catch-up.
   animateNearby({x,z}:InteriorEye,clock:number){
     for(const {owner,points} of this.animations){
+      if(!owner.group.visible)continue
       for(const point of points)if((point[0]-x)**2+(point[2]-z)**2<800**2){
         owner.update(clock)
         break

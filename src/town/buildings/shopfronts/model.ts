@@ -1,6 +1,7 @@
 import {finite,list,record} from '../../../core/rc.js'
 import type {Building} from '../../ground/spatial.js'
 import type {FrontRow} from '../solid/fronts.js'
+import {window,type ShopLight} from '../../../render/optics/lamps.js'
 
 export interface StreetRow extends FrontRow {
   shops:readonly {x:number;y:number;width:number;kind:string;name:string;id:string}[]
@@ -49,6 +50,37 @@ export function visibleStreetRows(value:unknown,building:Pick<Building,'ownedStr
     }
     return {...row,doors,shops}
   })
+}
+
+export const eatery=(kind:string)=>['pub','cafe','restaurant'].includes(kind)
+/** The light of a shop with a name on the pavement in front, with a lamp for every four metres or so, so that each leaves a patch of its own.
+ * Places to eat stay open late, and the others shut one by one. */
+export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id}:StreetRow['shops'][number]):ShopLight[]{
+  const run=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/run,dz=(z1-z0)/run,number=Number(id.slice(1))
+  const cool=eatery(kind)?.2:kind==='pharmacy'?1:number%5/5,shuts=eatery(kind)?.85:number*37%80/100
+  const count=Math.max(1,Math.round(width/4)),part=width/count
+  return Array.from({length:count},(_,i)=>{
+    const u=x-width/2+part*(i+.5)
+    return [window(x0+dx*u-dz*.15,y+1.5,z0+dz*u+dx*.15,-dz,dx,part,cool),shuts]
+  })
+}
+
+/** The named shops, doors and street signs of a building, from the city's own list or its tile. */
+export function frontsOf(records:unknown,building:Building){
+  if(building.landmark)return []
+  return visibleStreetRows((record(records)?records[building.id]:undefined)||(record(building.sompa)?building.sompa.fronts:undefined),building)
+}
+
+/** Where a street sign hangs on its wall: its middle, its size, and how far its face stands out.
+ * Courses and pilasters stand out up to 11 cm, so the sign is a deeper box in front of them. */
+export function streetSign(row:StreetRow){
+  const {wall:[x,z,u,v],shops,street}=row
+  if(!street)return
+  const {right,fi,sv,y}=street,length=Math.hypot(u-x,v-z)
+  const width=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
+  const middle=right?length-width/2-.24:width/2+.24
+  const shop=shops.some(s=>Math.abs(s.x-middle)<(s.width+width)/2)
+  return {x:middle,y:y+(shop?3.82:3.18),width,height:.55,out:.13}
 }
 
 function panel(value:unknown):value is DisplayPanel {

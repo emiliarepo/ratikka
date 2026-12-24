@@ -1,7 +1,9 @@
 import {stationInterior} from '../../parts/access/street-portal.js'
 import {Group,Mesh,MeshBasicMaterial,MeshPhongMaterial} from 'three'
+import {random} from '../../../core/random.js'
 import {keilaDirectory,mountKeilaDirectory} from './directory.js'
 import {liftReflection,reflectGrille} from './lighting.js'
+import {hallGlass,hallStone} from './gleam.js'
 import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalatorSteps,passageFloor,point,section,sub,unit,
   type Passage,type Plan,type Section} from '../../parts/access/passage.js'
 import {footprint} from '../../parts/access/footprint.js'
@@ -118,8 +120,7 @@ function blueGlass(){
 function columnFinish(){
   return batchArtwork(96,512,c=>{
     c.fillStyle='#ededeb';c.fillRect(0,0,96,512)
-    let seed=68
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(68)
     for(let i=0;i<3200;i++){
       c.fillStyle=i%2?'#ffffff49':'#443d340f'
       c.fillRect(noise()*96,noise()*512,noise()*3,noise()*7)
@@ -681,8 +682,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   const bearing=Math.atan2(m.side[1],m.side[0])
   const departureScreens=[
-    {at:m.world([44.92,hall+2.18,4.36]),bearing,width:1.52,roof:hall+hallHeight},
-    {at:m.world([18.95,high+2.6,22.07]),bearing:bearing-m.sign*.42,width:1.54,roof:high+4.95},
+    {at:m.world([44.92,hall+2.18,4.36]),bearing,width:1.52},
+    {at:m.world([18.95,high+2.6,22.07]),bearing:bearing-m.sign*.42,width:1.54},
   ]
   signs.hanging(m.at(20,20),m.axis,high+.49,4.95,'platform',mainExit,4.49)
   for(const [s,y,d] of [[7,deck,.14],[7,deck,2.89],[39.35,hall,20.68],[39.35,hall,upper.centre]]){
@@ -946,9 +947,10 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const reflection=liftReflection(station)
   const washPlane:Point=[north?hallEnd(mid)-.142:washS+.142,mid,hallEnd(mid+1)-hallEnd(mid)]
   const landings={shaftS,hall,deck,high,reflection,directory,washPlane}
-  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'glass',landings)
+  const map={grille,axis:m.axis,sign:m.sign,origin:m.at(0)}
+  reflectGrille(group,m.axis,hallGlass(map,landings))
   release.push(floor.finish(group))
-  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'stone',landings)
+  reflectGrille(group,m.axis,hallStone(map,landings))
   function surface([,y]:Point,x:number,z:number){
     const p:Plan=[x,z]
     for(const path of paths){

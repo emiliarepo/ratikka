@@ -1,9 +1,11 @@
 import {frustumOf} from '../../../render/depth.js'
 import {
   BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute,
-  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshPhongMaterial, RepeatWrapping,
+  type Camera, Frustum, Group, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, MeshPhongMaterial, RepeatWrapping,
 } from 'three'
+import { complete, type Work } from '../../../core/works.js'
 import { Batch, type Point } from '../platforms/frame.js'
+import { SteelSheets } from './steel.js'
 
 interface Options {
   run: number
@@ -11,7 +13,10 @@ interface Options {
   width: number
   quality: 'light' | 'high'
   lanes?: number
-  skirt?: 'metal' | 'glass' | 'backlit'
+  /** `steel` is brushed and mirrors the lamps above it, as on the Ring Rail Line. */
+  skirt?: 'metal' | 'bronze' | 'glass' | 'backlit' | 'steel'
+  /** Width of the steps. The sides take the rest of each lane. */
+  steps?: number
   singleDirection?: -1|1
 }
 
@@ -69,7 +74,7 @@ export function createEscalatorView(camera: Camera) {
   }
 }
 
-function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean) {
+function conveyor(run: number, rise: number, span: number, laneCentres: readonly number[], laneDirs: readonly number[], high: boolean, room = false) {
   const comb = landing(run) * .63
   const length = run - 2 * comb
   const intervals = Math.ceil(length / Math.min(.395, maxRiser / slope(run, rise), comb))
@@ -100,13 +105,16 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const map = ribbedAluminium(high)
-  const material = new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
+  // The light of an underground room reaches plain paint only.
+  const material = room ? new MeshLambertMaterial({ map, vertexColors: true }) :
+    new MeshPhongMaterial({ map, vertexColors: true, specular: 0x393e42, shininess: 28 })
   const laneCount = laneCentres.length
   const steps = new InstancedMesh(geometry, material, count * laneCount)
   steps.name = 'Escalator treads'
   steps.instanceMatrix.setUsage(DynamicDrawUsage)
   const transform = new Matrix4().makeScale(pitch, 1, 1), speed = escalatorSpeed(run, rise)
   function update(seconds: number) {
+    if (!steps.visible) return
     if (treadView && steps.boundingSphere && steps.frustumCulled && !steps.castShadow) {
       steps.updateWorldMatrix(true, false)
       if (!treadView.intersectsObject(steps)) return
@@ -136,14 +144,23 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   } }
 }
 
-export function createEscalator({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass' }: Options) {
+export function createEscalator(options: Options) {
+  return complete(escalatorSteps(options))
+}
+
+/** The same escalator, made in steps. */
+export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDirection = 1, skirt = 'glass', steps }: Options):
+  Work<{ group: Group, update: (seconds: number) => void, dispose: () => void }> {
   const group = new Group(), high = quality === 'high'
   const frame = new Batch(p => p), panes: number[] = []
   const height = (x: number) => escalatorHeight(x, run, rise)
   const laneCount = Math.max(1, Math.min(4, Math.round(lanes)))
   const lanePitch = width / laneCount
-  const solid = skirt !== 'glass'
-  const span = lanePitch - (solid ? .53 : .32), comb = landing(run) * .63
+  const steel = skirt === 'steel' ? new SteelSheets() : undefined, solid = skirt !== 'glass'
+  const [face, ledge, rail, deck, newel, lid] = skirt === 'bronze'
+    ? [0x57493c, 0x8a6c42, 0xb08a52, 0x2f2822, 0x3d3229, 0xa88350]
+    : [0xaaa9a1, 0xacb0ac, 0xf5f3e8, 0x424443, 0x797875, 0xc3bdb3]
+  const span = steps ?? lanePitch - (solid ? .53 : .32), half = (lanePitch - span) / 2, comb = landing(run) * .63
   const laneCentres: number[] = []
   const laneDirs: number[] = []
   if (laneCount === 1) {
@@ -161,17 +178,20 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
     laneCentres.push(-lanePitch * .5, lanePitch * .5)
     laneDirs.push(-1, 1)
   }
-  const belt = conveyor(run, rise, span, laneCentres, laneDirs, high)
+  const belt = conveyor(run, rise, span, laneCentres, laneDirs, high, !!steel)
+  yield
   group.add(belt.steps)
-  const segments = Math.ceil(run / 1.35)
+  const segments = Math.ceil(run / (steel ? 2.7 : 1.35))
   const nose = .218
   const stations = new Set([0, nose, run - nose, run])
-  for (let i = 1; i < segments; i++) stations.add(run * i / segments)
+  // Even steel needs no more corners where the steps run straight.
+  if (!steel) for (let i = 1; i < segments; i++) stations.add(run * i / segments)
   for (let i = 0; i <= 8; i++) {
     const x = landing(run) + transition(run) * i / 8
     stations.add(x)
     stations.add(run - x)
   }
+  const tilt = Math.hypot(1, slope(run, rise))
   const samples = [...stations].sort((a, b) => a - b)
   for (let idx = 0; idx < laneCount; idx++) {
     const centre = laneCentres[idx]
@@ -185,6 +205,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
       }
     }
     for (const side of [-1, 1]) {
+      yield
       const edge = centre + side * span / 2
       const point = (x: number, h: number, w: number): Point => [x, height(x) + h, edge + side * w]
       for (let i = 1; i < samples.length; i++) {
@@ -192,15 +213,28 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
         function band(h: number, w: number, k: number, v: number, color: number, shade = 1) {
           frame.quad(point(a,h,w), point(b,h,w), point(b,k,v), point(a,k,v), color, [shade,shade,1,1])
         }
-        band(-.28, 0, .145, 0, 0x637079, .16)
-        band(.145, 0, .16, .01, 0xffe6b2)
-        band(.16, .01, .225, .055, 0xa2adb2, .38)
-        band(.225, .055, .225, .16, 0xbec9cb)
+        function sheet(h: number, w: number, k: number, v: number, low: number, high: number) {
+          steel?.sheet([point(a,h,w), point(b,h,w), point(b,k,v), point(a,k,v)], a * tilt, b * tilt, h, k, [low, high])
+        }
+        if (steel) {
+          band(-.28, 0, .13, 0, 0x34383a, .3)
+          band(.13, 0, .145, .012, 0x15181a)
+          sheet(.145, .012, .225, .084, .34, .4)
+        } else {
+          band(-.28, 0, .145, 0, 0x637079, .16)
+          band(.145, 0, .16, .01, 0xffe6b2)
+          band(.16, .01, .225, .055, 0xa2adb2, .38)
+          band(.225, .055, .225, .16, 0xbec9cb)
+        }
         if (side === outside) band(.225, .16, -.28, .16, 0x505962)
         if (a < nose || b > run - nose) continue
         const A = point(a,.225,.084), B = point(b,.225,.084)
         const C = point(b,.91,.084), D = point(a,.91,.084)
-        if (solid) {
+        if (steel) {
+          sheet(.225, .084, .91, .084, .4, .74)
+          sheet(.91, .084, .91, half, .9, .82)
+          if (side > 0 || idx === 0) band(.91, half, -.25, half, 0x4a4e50)
+        } else if (solid) {
           const g = (x: number) => .58 + Math.cos(x * 2.61) * .19 + Math.sin(x * 3.86) * .11
           const reflection = (l: number, k: number, tint: number) => frame.quad(
             point(a,.91,l), point(b,.91,l), point(b,.91,k), point(a,.91,k), tint,
@@ -208,12 +242,12 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
           if (skirt === 'backlit') {
             band(.225, .084, .812, .084, 0xf5f2eb, .3)
             band(.812, .084, .91, .084, 0xfffcf4, 1.53)
-          } else frame.quad(A,B,C,D,0xaaa9a1,[.19,.25,g(b),g(a)])
-          reflection(.084,.153,0xacb0ac)
-          reflection(.153,.258,0xf5f3e8)
+          } else frame.quad(A,B,C,D,face,[.19,.25,g(b),g(a)])
+          reflection(.084,.153,ledge)
+          reflection(.153,.258,rail)
           band(.91,.258,.91,.265,0x363636)
           // Neighbouring lanes meet at .265 m. The divider is double-sided.
-          if (side > 0 || idx === 0) band(.91,.265,-.25,.265,0x424443)
+          if (side > 0 || idx === 0) band(.91,.265,-.25,.265,deck)
         } else panes.push(...A,...B,...C,...C,...D,...A)
         band(.89, .061, .922, .061, 0xffefd0, .83)
         band(.89, .061, .89, .112, 0xe9ffff)
@@ -227,6 +261,12 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
       }
       for (let j = 0; j <= segments; j++) {
         const x = Math.max(nose, Math.min(run - nose, run * j / segments))
+        if (steel) {
+          frame.box(x, height(x) + .223, edge + side * .083, .012, .69, .006, 0xa9aaa6)
+          // Bars across the sides keep people from sliding down.
+          if (j % 2 === 0 && j && j < segments) frame.box(x, height(x) + .895, edge + side * (half + .15) / 2, .085, .055, Math.min(.34, half - .16), 0x83776a)
+          continue
+        }
         if (solid) {
           frame.box(x, height(x) + .223, edge + side * .083, .009, .69, .006, 0x484742)
           if (j % 2 === 0) frame.box(x, height(x) + .879, edge + side * .20, .094, .068, .128, 0x727069)
@@ -240,11 +280,11 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
         frame.box(end + sign * .07, y - .10, z, .14, .32, .14, 0x627179)
         frame.box(end + sign * .044, y + .22, z, .082, .31, .082, 0x839399)
         if (solid) {
-          frame.box(end+sign*.13, y, edge+side*.151, .16, .73, .21, 0x797875)
-          frame.box(end+sign*.13, y+.73, edge+side*.151, .16, .025, .21, 0xc3bdb3)
+          frame.box(end+sign*.13, y, edge+side*(half+.037)/2, .16, .73, half-.055, newel)
+          frame.box(end+sign*.13, y+.73, edge+side*(half+.037)/2, .16, .025, half-.055, lid)
           // Close the hollow deck behind the newel.
           const cap = (h: number, w: number): Point => [end + sign * nose, y + h, edge + side * w]
-          frame.quad(cap(-.25,.061), cap(-.25,.265), cap(.91,.265), cap(.91,.061), 0x797875, [.6,.6,1,1])
+          frame.quad(cap(-.25,.061), cap(-.25,half), cap(.91,half), cap(.91,.061), newel, [.6,.6,1,1])
         }
         // The rubber belt curls back into the newel above the lane indicator.
         const arc = (angle: number, radius: number, w: number): Point => [
@@ -272,7 +312,8 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
       }
     }
   }
-  const releaseFrame = frame.finish(group)
+  const releaseFrame = frame.finish(group), releaseSteel = steel?.hang(group)
+  yield
   const glass = new BufferGeometry()
   glass.setAttribute('position', new Float32BufferAttribute(panes, 3))
   glass.computeVertexNormals()
@@ -284,6 +325,7 @@ export function createEscalator({ run, rise, width, quality, lanes = 2, singleDi
   return { group, update: belt.update, dispose() {
     group.removeFromParent()
     releaseFrame()
+    releaseSteel?.()
     glass.dispose()
     material.dispose()
     belt.dispose()

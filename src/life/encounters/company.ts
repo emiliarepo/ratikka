@@ -1,6 +1,7 @@
 import type {Group,Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import {createPeople} from '../people/crowd.js'
+import type {Shape} from '../../render/gpu/lit.js'
 import type {Spot,StreetPerson} from '../people/index.js'
 import {lookOf} from '../people/body/look.js'
 import {seed,transform,type Part} from '../people/kit.js'
@@ -29,8 +30,8 @@ export const scaled=([x,y,z]:Spot,k:number):Spot=>[x*k,y*k,z*k]
 export type Member=Omit<StreetPerson,'speed'|'y'>&{y:number;speed?:number}
 
 /** The people of all encounters. The cast of the last frame stays readable. */
-export function company(group:Group,part:Part){
-  const people=createPeople(group,part),cast:StreetPerson[]=[]
+export function company(group:Group,part:Part,light?:Shape){
+  const people=createPeople(group,part,undefined,light),cast:StreetPerson[]=[]
   let night=0,season='summer',eye:Position
   people.setShadows(true)
   return {

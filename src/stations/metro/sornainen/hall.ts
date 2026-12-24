@@ -1,6 +1,7 @@
 import {hameentieWindow,pavilion,streetSigns,wellLength} from './pavilion.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import type {Group} from 'three'
+import {bandRed} from '../../parts/platforms/symbols.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
 import type {StreetThreshold,DepartureScreen} from '../../parts/access/street-portal.js'
@@ -14,6 +15,7 @@ import {batchArtwork,finishes,polished} from '../../parts/platforms/finishes.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {bankHalf,lobbyWidth,bankPosts,stationBins,warningStuds} from './north-apron.js'
 import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
+import {hallGleam} from './gleam.js'
 
 function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
   const map=typeof document==='undefined'?undefined:batchArtwork(1024,128,c=>exitBoard(c,0,128,['A-E','',''],'↑',0,1024,128,true))
@@ -57,8 +59,8 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
       art.quad(door(-1.01,2.764),door(1.01,2.764),door(1.01,2.97),door(-1.01,2.97),0x363232,[1,.91,.41,.42])
       if(k>0)signs.face(q,axis,h+2.337,2.02,.22,'lift')
       else{
-        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xf5ebd7)
-        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),0xc42e1e)
+        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xffffff)
+        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),bandRed)
         const hood=(v:number,y:number,x=0)=>p(-.158-x-(y-2.765)*.86,y,d+Math.sign(d)*v)
         art.quad(hood(-1.01,2.765),hood(1.01,2.765),hood(1.01,3.43),hood(-1.01,3.43),0x212125)
         for(let j=0;j<7;j++){
@@ -387,13 +389,16 @@ function lighting(group:Group,main:Passage[],east:Passage[],head:number){
     if(t>=1)continue
     const count=Math.max(1,Math.round((1-t)*s.len/2.82))
     const p=(u:number,v:number,h:number)=>point(sample(s,u,v),s.y+s.rise*u+h)
+    // The ceiling climbs over the stair and stays high over the rooms above it.
+    const raised=(u:number)=>s===main[2]?stairVoid*(u-t)/(1-t):s===main[3]||s===main[4]||s===main[5]?stairVoid:0
     for(let i=0;i<count;i++){
       const m=t+(1-t)*(i+.5)/count,bay=(1-t)/count/2
       const pool=(a:number,b:number,l:number,r:number,h:number,c:number)=>
         pools.quad(p(a,l,h),p(a,r,h),p(b,r,h),p(b,l,h),c)
       const shaft=s.skirt==='metal'&&s.lanes.length===3
       const reach=Math.min(.74/s.len,bay)
-      pool(m-reach,m+reach,.01,.99,head-(shaft?.218:.036),0xfff9df)
+      const a=m-reach,b=m+reach,under=head-(shaft?.218:.036),y=under+raised(a),z=under+raised(b)
+      pools.quad(p(a,.01,y),p(a,.99,y),p(b,.99,z),p(b,.01,z),0xfff9df)
       if(!s.step){
         const floor=s===main[11]?.015:.008
         pool(m-bay,m+bay,.016,.984,floor,0xfffcf4)
@@ -617,17 +622,7 @@ function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
   }
   return {draw,surfaces,stairWall,finish(){
     const release=[walls.finish(group),...[...ceilings.values()].map(roof=>roof.finish(group))]
-    release.push(polished(floor,group,[...tileAxis],`
-      vec2 p = vMapUv*4.8;
-      float grain = texture2D(map,vMapUv).g;
-      vec2 ray = eyeRay.xz/max(-eyeRay.y,.14);
-      float lamp = p.x+ray.x*(2.97+.54*(grain-.85));
-      float dist = abs(mod(lamp,2.56)-1.28);
-      float grazing = 1.-abs(normalize(eyeRay).y);
-      float strip = 1.-smoothstep(.0,.44+.1*abs(ray.x),dist);
-      outgoingLight *= .885+.035*cos((p.x-1.28)*2.454);
-      outgoingLight += vec3(.089,.094,.092)*grain*strip*(.17+.83*grazing*grazing);
-    `))
+    release.push(polished(floor,group,[...tileAxis],hallGleam))
     return ()=>{
       for(const drop of release)drop()
       panel?.dispose();fins?.dispose()

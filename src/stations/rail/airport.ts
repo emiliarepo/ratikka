@@ -1,12 +1,14 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
+import {positionLocal} from 'three/tsl'
+import {cutOpening,openings} from '../../render/gpu/openings.js'
 import {paint,xyz,type Batch,type Point,type LinePose} from '../../render/mesh.js'
-import {islandSigns} from './rail-signs.js'
 import {aviapolis} from './aviapolis.js'
-import {frames,arch,endWall,VAULT} from './vault.js'
+import {lentoasema} from './lentoasema.js'
+import {lentoasemaKit} from './lentoasema-kit.js'
+import {frames,arch} from './vault.js'
 import {airportAccess} from './airport-access.js'
-import {platformBoard} from './platform-boards.js'
-import {glowing,StationBatch} from './station-batch.js'
+import {glowing} from './station-batch.js'
 
 export type AirportTunnel={tubes:Point[][],airport:Point[],aviapolis:Point[]}
 
@@ -35,93 +37,6 @@ function tube(poses:LinePose[],start:number,end:number,m:Batch,width:number){
     }
     if(i%3===0)m.axis(a,width-.2,1.85,0,.13,.14,1.3,glowing)
   }
-}
-
-function information(m:Batch,root:Group,p:LinePose,side:number){
-  const r=side*2.15,blue=0x172b5e
-  m.axis(p,r,1.82,0,1.04,2.54,5.6,blue)
-  m.axis(p,r,3.13,0,1.16,.11,5.76,0xcacbc6)
-  m.axis(p,r,.65,0,1.12,.2,5.7,0x353942)
-  for(const face of [-1,1]){
-    for(const s of [-1.77,-.59,.59,1.77]){
-      m.axis(p,r+face*.54,1.98,s,.05,1.32,1.04,0xe3e6e2)
-      m.axis(p,r+face*.58,2.54,s,.04,.16,1.03,0x3081ac)
-      for(let j=0;j<6;j++){
-        m.axis(p,r+face*.575,2.36-j*.16,s-.07,.023,.047,.73,0x7d8f99)
-        m.axis(p,r+face*.575,2.36-j*.16,s+.38,.023,.08,.08,j%2?0xb83c51:0x4490ac)
-      }
-    }
-    const s=face*4.85
-    for(const h of [.73,.99])m.axis(p,r,h,s,.62,.09,2.94,0x40464b)
-    for(const u of [-1.2,0,1.2])m.axis(p,r,.78,s+u,.45,.46,.085,0x9ca5a6)
-    for(const u of [-.24,0,.24])m.axis(p,r+u,1.05,s,.22,.077,2.96,0xaaa799)
-  }
-  platformBoard(root,m,p,r,3.66,0,'i','Lentoasema','Flygplatsen')
-  return (x:number,z:number)=>{
-    const u=(z-p.z)*p.tx-(x-p.x)*p.tz-r,s=Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)
-    return Math.abs(u)<.79&&s<3.05||Math.abs(u)<.59&&Math.abs(s-4.85)<1.72
-  }
-}
-
-function* hall(points:Point[],root:Group,structures:Batch[],material:ReturnType<typeof paint>,bores:Point[][]){
-  const m=new StationBatch()
-  const poses=frames(points)
-  const sign=islandSigns('Lentoasema','Flygplatsen',root,m)
-  const width=VAULT,rise=10.3
-  endWall(m,poses[0],rise,bores.slice(0,2).map(path=>frames(path).at(-1)!))
-  endWall(m,poses.at(-1)!,rise,bores.slice(2).map(path=>frames(path)[0]))
-  for(let i=1;i<poses.length;i++){
-    yield
-    const a=poses[i-1],b=poses[i]
-    m.stripe(a,b,-width,width,-.47,0x4c4947)
-    for(let j=0;j<24;j++){
-      const pale=j>=9&&j<15
-      const shade=pale?0xd9d9d3:[0x47474c,0x515158,0x5e5e61,0x52545a][(j*j+i)%4]
-      const v=arch(a,j,24,width,rise),w=arch(a,j+1,24,width,rise)
-      m.quad(v,w,arch(b,j+1,24,width,rise),arch(b,j,24,width,rise),shade)
-      m.beam(v,w,.095,.1,pale?0xb7b9b9:0x88898b)
-      if(j%3===0)m.beam(v,arch(b,j,24,width,rise),.07,.08,0xb4b6b5)
-    }
-    for(const side of [-1,1]){
-      const edge=side*width
-      m.quad(xyz(a,edge,-.47),xyz(a,edge,1.2),xyz(b,edge,1.2),xyz(b,edge,-.47),0x595858)
-      m.stripe(a,b,edge,edge-side*1.35,.18,0xa7a6a4)
-      m.beam(xyz(a,edge-side*.42,1.42),xyz(b,edge-side*.42,1.42),.2,.35,0xc0c0bc)
-      m.beam(xyz(a,side*3.7,5.3),xyz(b,side*3.7,5.3),.2,.22,0x414044)
-      m.beam(xyz(a,side*3.7,5.17,.23),xyz(b,side*3.7,5.17,-.23),.24,.09,glowing)
-      m.beam(xyz(a,side*3.7,5.38),xyz(a,side*3.7,rise+.9),.055,.055,0x616163)
-    }
-    const clear=i>=14&&i<=25
-    if(clear&&i%5===3)sign(a,rise+1)
-    if(clear&&i%6===0){
-      for(const side of [-1,1]){
-        platformBoard(root,m,a,side*4.38,3.54,0,side<0?'1':'2',side<0?'P  Tikkurila':'I  Myyrmäki','Helsinki · Helsingfors')
-        m.axis(a,side*4.38,4.59,0,.065,1.42,.065,0x44484a)
-      }
-    }
-    for(const side of [-1,1]){
-      m.beam(xyz(a,side*3.82,5.25),xyz(b,side*3.82,5.25),.055,.084,0x2d99ca)
-      for(let j=0;j<12;j++){
-        const s=i*12+j,theta=.16*s+.62*Math.sin(s*.052)
-        const vein=(p:LinePose,t:number,h:number)=>{
-          const phi=.45+.21*Math.cos(t*.16+.62*Math.sin(t*.052))+h
-          return xyz(p,side*13.32*Math.cos(phi),1.2+10.14*Math.sin(phi))
-        }
-        const u={...a,x:a.x+(b.x-a.x)*j/12,z:a.z+(b.z-a.z)*j/12}
-        const v={...u,x:u.x+(b.x-a.x)/12,z:u.z+(b.z-a.z)/12}
-        for(const h of [-.08,0,.055,.09])m.quad(vein(u,s,h),vein(v,s+1,h),vein(v,s+1,h+.025),vein(u,s,h+.025),
-          Math.cos(theta*.26+h*8)>0?0xc57959:0x89a6b0)
-      }
-    }
-  }
-  const blocked=information(m,root,poses[20],1)
-  yield
-  const mesh=yield* m.meshing(material,'Lentoasema')
-  if(mesh)root.add(mesh)
-  m.clear()
-  // Its light fittings are drawn with the rest of the station.
-  structures.push(m)
-  return blocked
 }
 
 /** The ground gives way where a tunnel opens to the air. The track runs inwards from its first point. */
@@ -175,14 +90,11 @@ export function airportPortals(data:AirportTunnel){
 }
 
 export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],floor:Batch,terminal:boolean){
-  const access=yield* airportAccess(root,structures,terminal),lining=paint()
-  lining.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nstationPosition=position;')
-    shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-      '{vec3 worldPos=stationPosition;'+access.openings+'}')
-  }
-  const blocked=terminal?yield* hall(data.airport,root,structures,lining,data.tubes.slice(2)):
-    yield* aviapolis(data.aviapolis,root,structures,floor,lining,data.tubes.slice(0,4))
-  return {...access,blocked,dispose(){lining.dispose();access.dispose()}}
+  const kit=terminal?yield* lentoasemaKit():undefined,access=yield* airportAccess(root,structures,kit),lining=paint()
+  const keep=openings({worldPos:positionLocal})(access.openings)
+  if(keep)cutOpening(lining,keep)
+  const hall=kit?yield* lentoasema(data.airport,root,structures,floor,lining,data.tubes.slice(2),kit,o=>{if(keep)cutOpening(o,keep)}):
+    {blocked:yield* aviapolis(data.aviapolis,root,structures,floor,lining,data.tubes.slice(0,4)),dispose(){}}
+  if(kit)yield* kit.hang(root)
+  return {...access,blocked:hall.blocked,dispose(){lining.dispose();hall.dispose();kit?.dispose();access.dispose()}}
 }

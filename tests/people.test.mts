@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Mesh,Vector3,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {InstancedMesh,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
@@ -10,6 +10,7 @@ import {suitOf} from '../web/life/people/body/suit.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {rooms} from '../web/life/people/skin.js'
+import {streetLight,usePhoneLamps} from '../web/render/lamplight.js'
 
 const seasons=['spring','summer','autumn','winter']
 const person=(id:number,more:Partial<StreetPerson>={}):StreetPerson=>({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',...more})
@@ -198,4 +199,68 @@ test('a scene decides height and colours, and never the person',()=>{
     assert.ok(asked.age>=18&&asked.height===1&&asked.topInk===0x123456&&asked.bottomInk===0x654321)
     assert.deepEqual([asked.face,asked.skin,asked.hair,asked.hairInk],[free.face,free.skin,free.hair,free.hairInk])
   }
+})
+
+test('street lamps light people on the street of a phone, and nobody in a tram or on a computer',()=>{
+  const dressed=(...args:Parameters<typeof createLife>)=>{
+    const life=createLife(...args)
+    life.update({time:0,people:[person(1)],cars:[{id:5,x:3,y:0,z:0,yaw:0,speed:0}]})
+    const keys=life.group.children.map(m=>((m as Mesh).material as Material).customProgramCacheKey())
+    life.dispose()
+    return new Set(keys)
+  }
+  assert.equal(streetLight(),undefined,'a computer has its own lamps')
+  usePhoneLamps()
+  try{
+    const aboard=dressed(),street=dressed(undefined,streetLight())
+    assert.equal([...street].filter(key=>!aboard.has(key)).length,3,'bodies, cloth and paint')
+  }finally{usePhoneLamps(false)}
+})
+
+test('riders behind the driver keep their place, and are posed in the first picture that looks at them',()=>{
+  const all=createLife(),some=createLife()
+  let back=false,time=100,z=0
+  const riders=()=>Array.from({length:14},(_,i)=>person(4000+i,{x:i%4,y:1,z:z-9+i*2,yaw:i%2*Math.PI,pose:i%5?'sit':'stand',wears:i===8?'headphones':undefined}))
+  let hidden=0
+  const behind=(p:StreetPerson)=>(back?z-p.z:p.z-z)>2.5
+  function frame(){
+    time+=1/30;z-=.3
+    const people=riders(),shared={time,eye:{x:1.5,y:2.4,z},people}
+    all.update(shared)
+    some.update({...shared,unseen:p=>{
+      const out=behind(p)
+      if(out)hidden++
+      return out
+    }})
+    const full=corners(all.group),kept=corners(some.group)
+    assert.equal(kept.length,full.length,'nobody loses a body')
+    for(const [i,p] of kept.entries()){
+      const deep=back?z-p.at.z:p.at.z-z
+      // What differs is behind the picture.
+      if(p.at.distanceTo(full[i].at)>1e-6)assert.ok(deep>0,`${deep} m behind`)
+    }
+  }
+  for(let i=0;i<60;i++)frame()
+  assert.ok(hidden>300)
+  back=true
+  frame()
+  back=false
+  frame()
+  // Without a direction, as when water shows the tram, everybody is right at once.
+  time+=1/30
+  const shared={time,eye:{x:1.5,y:2.4,z},people:riders()}
+  all.update(shared);some.update(shared)
+  assert.deepEqual(corners(some.group),corners(all.group))
+})
+
+test('somebody who comes into view is drawn in part, and is whole afterwards',()=>{
+  const life=createLife(),shares:number[]=[]
+  for(const [i,fade] of [0,.5,undefined].entries()){
+    life.update({time:10+i/30,people:[person(77,{fade})]})
+    life.group.traverse(o=>{
+      const pose:unknown=o.userData.pose
+      if(o instanceof Mesh&&o.visible&&pose)shares.push((pose as {value:{image:{data:Float32Array}}}).value.image.data[7])
+    })
+  }
+  assert.deepEqual(shares.map(v=>Math.min(v,1)),[0,.5,1])
 })

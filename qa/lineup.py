@@ -11,13 +11,13 @@ import sys
 from pathlib import Path
 
 from qa.browser import ROOT, chromium, serve
+from qa.graphics import kit
 
-PAGE = """<!doctype html><meta charset=utf-8><script type=importmap>%s</script><canvas id=c></canvas>"""
 DRAW = """async o=>{
   const T=await import('three'),{createLife}=await import('/life/people/index.js'),{lookOf}=await import('/life/people/body/look.js').catch(()=>({lookOf:()=>({height:1})}))
-  const r=window.shared??=new T.WebGLRenderer({canvas:document.querySelector('#c'),antialias:true,preserveDrawingBuffer:true})
+  const r=window.shared??=await graphics.stand()
   r.setSize(o.width,o.height);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05
-  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.setScissorTest(true)
+  r.setScissorTest(true);r.beginFrame()
   const s=new T.Scene();s.background=new T.Color(0xb9c3c9)
   const sun=new T.DirectionalLight(0xfff0dc,2.6);sun.position.set(-6,9,-10);sun.castShadow=true
   sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-14,right:14,top:8,bottom:-8});sun.shadow.normalBias=.02
@@ -44,10 +44,11 @@ DRAW = """async o=>{
     r.setViewport(i%%cols*w,(lines-1-Math.floor(i/cols))*h,w,h);r.setScissor(i%%cols*w,(lines-1-Math.floor(i/cols))*h,w,h)
     r.render(s,cam)
   }
-  const {calls,triangles}=r.info.render
+  if(r.health.getError())throw Error('Drawing failed: '+r.faults[0])
+  const {draws,triangles}=graphics.counts(r)
   const pixels=r.domElement.toDataURL('image/png').split(',')[1]
   life.dispose()
-  return {calls,triangles,pixels}
+  return {draws,triangles,pixels}
 }""".replace('%%', '%')
 
 
@@ -80,13 +81,11 @@ def main():
         shots.append(parser.parse_args(words[:cut]))
         words = words[cut+1:]
     errors = []
-    maps = json.dumps({'imports': {'three': '/vendor/build/three.module.js'}})
     with serve(shots[0].web) as url, chromium() as browser:
         page = browser.new_page()
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type in ('error', 'warning') else None)
-        page.route('**/lineup.html', lambda route: route.fulfill(body=PAGE % maps, content_type='text/html'))
-        page.goto(url.rstrip('/')+'/lineup.html')
+        kit(page, url.rstrip('/'))
         for args in shots:
             width, height = map(int, args.size.split('x'))
             options = vars(args) | dict(ids=args.only or [args.first+i*37 for i in range(args.ids)], width=width, height=height)

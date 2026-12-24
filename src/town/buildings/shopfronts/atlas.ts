@@ -2,7 +2,7 @@ import * as T from 'three'
 import {drawnPicture} from '../../../render/drawn.js'
 
 export type AtlasUV=[number,number,number,number]
-type Label={uv:AtlasUV;aspect:number;page:number}
+type Label={uv:AtlasUV;blank:AtlasUV;aspect:number;page:number}
 type Paint=string|CanvasGradient|CanvasPattern
 
 function sheet(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
@@ -190,7 +190,9 @@ export function tileLabels(measure:CanvasRenderingContext2D){
     measure.font=font
     const width=Math.min(480,measure.measureText(name).width)
     const uv:AtlasUV=[(248-width/2)/512,row+4/64,(264+width/2)/512,row+60/64]
-    const result={page,uv,aspect:(width+16)/56}
+    // Text never reaches the left edge of its row.
+    const blank:AtlasUV=[2/512,uv[1],10/512,uv[3]]
+    const result={page,uv,blank,aspect:(width+16)/56}
     labels.set(key,result)
     rows.push({name,bg,font})
     return result

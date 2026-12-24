@@ -64,11 +64,14 @@ function play({ways:[mine,arm,to],kinds,at,speeds}:Scene){
   try{sim.advance(0,[],far)}catch{return}
   sim.advance(.2,[],far)
   if(sim.inspect(centre,90).map(a=>a.id).join()!==''+first)return
-  sim.advance(0,[],centre)
+  // Drivers return only at the edge of the view. The player looks on from there, and comes closer once both are awake.
+  let focus={x:q.x-328*(p.z-q.z)/d,z:q.z+328*(p.x-q.x)/d}
+  sim.advance(0,[],focus)
   const woke=sim.inspect(centre,90).length===2
   const gone=new Set<number>()
   for(let i=0;i<400;i++){
-    const rows=sim.update({dt:.1,focus:centre,limit:8,range:200})
+    const rows=sim.update({dt:.1,focus,limit:8,range:600})
+    if(rows.length===2)focus=centre
     const boxes=rows.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:sizes[a.kind][0],w:sizes[a.kind][1]}))
     if(boxes.length===2&&overlaps(boxes[0],boxes[1]))return {woke,fault:'touch'}
     for(const a of rows){

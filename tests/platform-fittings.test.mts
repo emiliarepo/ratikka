@@ -2,7 +2,7 @@ import {Solids} from '../web/town/ground/solids.js'
 import {stepWalker} from '../web/core/stride.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,BoxGeometry,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,Triangle,Vector3} from 'three'
+import {Box3,BoxGeometry,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,Triangle,Vector3,type Object3D} from 'three'
 import type {Berth} from '../web/stations/rail/berths.js'
 import {finish} from '../web/stations/rail/ground-cuts.js'
 import {status,timetabled,timeOf} from '../web/stations/rail/departures.js'
@@ -23,9 +23,10 @@ function box(root:Group,x:number,y:number,z:number,w:number,h:number,d:number){
 }
 const middle=6.3
 const lit=(root:Group)=>finish(furnish([berth],root,deck,[]))
+const blocked=(f:ReturnType<typeof lit>,x:number,z:number)=>f.batch.solid.meets(x,z,.55)
 const filled=(f:ReturnType<typeof lit>)=>{
   let n=0
-  for(let z=-100;z<100;z+=.1)if(f.blocked(middle,z))n++
+  for(let z=-100;z<100;z+=.1)if(blocked(f,middle,z))n++
   return n
 }
 
@@ -33,14 +34,14 @@ test('an open platform gets furniture and lamp posts along its middle, clear of 
   const f=lit(new Group())
   assert(f.batch.lamps.length>=6)
   assert(filled(f)>50)
-  for(let z=-100;z<100;z+=.25)for(const x of [2.2,3.4,9.2,10.4])assert(!f.blocked(x,z))
+  for(let z=-100;z<100;z+=.25)for(const x of [2.2,3.4,9.2,10.4])assert(!blocked(f,x,z))
   f.dispose()
 })
 
 test('a passenger goes round everything on the platform instead of stopping at it',()=>{
   const f=lit(new Group())
   const ground={rata:{standing:()=>f.standing},move(p:{x:number;z:number},dx:number,dz:number){
-    if(f.blocked(p.x+dx,p.z+dz))return false
+    if(blocked(f,p.x+dx,p.z+dz))return false
     p.x+=dx;p.z+=dz
     return true
   }}
@@ -51,7 +52,7 @@ test('a passenger goes round everything on the platform instead of stopping at i
       const from={x:p.x,y:p.y,z:p.z}
       stepWalker(p,velocity,{forward:1},1/hz,ground)
       solids.guide(p,from,1/hz)
-      assert(!f.blocked(p.x,p.z))
+      assert(!blocked(f,p.x,p.z))
     }
     assert(p.z*way>99,`Stopped at ${p.z} from ${x}`)
   }
@@ -64,15 +65,47 @@ test('furniture keeps clear of columns, and a roof replaces the posts',()=>{
   box(root,middle,4.2,0,8,.2,200)
   const f=lit(root)
   assert.equal(f.batch.lamps.length,0)
-  for(let z=-90;z<=90;z+=9)assert(!f.blocked(middle,z),`Blocked at the column at ${z}`)
+  for(let z=-90;z<=90;z+=9)assert(!blocked(f,middle,z),`Blocked at the column at ${z}`)
   assert(filled(f)>50)
   f.dispose()
+})
+
+test('a board hangs where no column hides it from either side, and stays in the middle of an open platform',()=>{
+  /** The middle of every face of a board. */
+  const hung=(root:Group)=>{
+    const f=lit(root),found:Vector3[]=[]
+    f.details.traverse((o:Object3D)=>{
+      if(!(o instanceof Mesh)||o.name!=='Näytöt ja kellot')return
+      const p=o.geometry.getAttribute('position'),at=(i:number)=>new Vector3().fromBufferAttribute(p,i)
+      for(let i=0;i<p.count;i+=4)if(at(i).distanceTo(at(i+1))>1.5)found.push(at(i).add(at(i+2)).multiplyScalar(.5))
+    })
+    f.dispose()
+    return found
+  }
+  const under=(gap:number)=>{
+    const root=new Group()
+    box(root,middle,4.2,0,8,.2,200)
+    if(gap)for(let z=-90;z<=90;z+=gap)box(root,middle,2,z,.4,3,.4)
+    return root
+  }
+  const open=hung(under(0))
+  assert.equal(open.length,8)
+  for(const p of open)assert(Math.abs(p.x-middle)<.5,`A board at ${p.x} without a column`)
+  // Between columns 16 m apart there is room in the middle. Those 6 m apart always stand before a reader.
+  for(const [gap,aside] of [[16,false],[6,true]] as const){
+    const faces=hung(under(gap))
+    assert.equal(faces.length,8,`${gap} m`)
+    for(const p of faces){
+      assert.equal(Math.abs(p.x-middle)>.9,aside,`A board at ${p.x} with columns ${gap} m apart`)
+      for(let z=-90;z<=90;z+=gap)assert(aside||Math.abs(p.z-z)>5,`The board at ${p.z} hangs behind the column at ${z}`)
+    }
+  }
 })
 
 test('nothing stands in the way to the stairs',()=>{
   const stairs=(x:number,z:number)=>Math.abs(x-middle)<1.5&&Math.abs(z)<4?{y:.55,blocked:false,kind:'path'}:deck(x,z)
   const f=finish(furnish([berth],new Group(),stairs,[]))
-  for(let z=-8;z<=8;z+=.1)assert(!f.blocked(middle,z),`Blocked at ${z}`)
+  for(let z=-8;z<=8;z+=.1)assert(!blocked(f,middle,z),`Blocked at ${z}`)
   assert(filled(f)>40)
   f.dispose()
 })
@@ -90,7 +123,7 @@ test('a station that names its own seats keeps the bins and gets no shared bench
   const wide=(own:[number,number,number][])=>{
     const f=finish(furnish([berth],new Group(),deck,[],own)),n=f.standing.length
     let most=0
-    for(let z=-100;z<100;z+=.1)if(f.blocked(middle,z))most++
+    for(let z=-100;z<100;z+=.1)if(blocked(f,middle,z))most++
     f.dispose()
     return [n,most]
   }

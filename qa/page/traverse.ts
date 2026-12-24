@@ -17,8 +17,8 @@ type TraverseCity={
   reader?:{read(key:string):Promise<unknown>}
 }
 type TraverseStage={
-  city:TraverseCity;gl:WebGL2RenderingContext;sky:object;track:object;life:object;fleet:object
-  display:{info:{render:{calls:number;triangles:number};memory:{geometries:number;textures:number};programs?:unknown[]}}
+  city:TraverseCity;gl:{getError():number;isContextLost():boolean;drawingBufferWidth:number;drawingBufferHeight:number};sky:object;track:object;life:object;fleet:object
+  display:{backend:{gl?:object;device?:object};info:{render:{drawCalls:number;triangles:number};memory:{geometries:number;textures:number;programs:number}}}
   lens:{reset():void};layers:{terrain:{visible:boolean}}
   camera:{position:{toArray():number[]};matrixWorld:{elements:readonly number[]}}
 }
@@ -64,6 +64,7 @@ async ({speed,views,distance}:TraverseInput) => {
   }
   const observer = new PerformanceObserver(entries => collect(entries.getEntries()))
   observer.observe({type:'longtask'})
+  const shaderCalls=new Set(['compileShader','linkProgram','createShaderModule','createRenderPipeline','createRenderPipelineAsync'])
   let row:TraverseFrame|null=null,start:number|undefined,prior:TraverseFrame|undefined,nextProbe=first
   function time(obj:unknown,key:string,label:string) {
     if(!record(obj))return
@@ -87,7 +88,7 @@ async ({speed,views,distance}:TraverseInput) => {
         r.ms[label]=(r.ms[label]||0)+ms
         if(tileKey!==undefined)r.tiles.push([tileKey,old??null,level,ms])
         if(key==='render')r.passes++
-        if(key==='compileShader'||key==='linkProgram')r.shaderOps++
+        if(shaderCalls.has(key))r.shaderOps++
       }
     }
   }
@@ -101,14 +102,15 @@ async ({speed,views,distance}:TraverseInput) => {
       return result
     }
   }
-  for (const key of ['getProgramInfoLog','getShaderInfoLog','getProgramParameter'])
-    time(s.gl,key,key)
+  const card=s.display.backend.gl??s.display.backend.device
+  for (const key of ['getProgramInfoLog','getShaderInfoLog','getProgramParameter','createRenderPipeline','createRenderPipelineAsync'])
+    time(card,key,key)
   for (const name of ['update','select','process','make','grow','customTile','evict','ensureZoo'])
     time(c,name,'city.'+name)
   const timed:[obj:unknown,name:string,key?:string][]=[
     [c.terrain,'terrain','create'],[c.buildings,'buildings','build'],[s,'stage','frame'],
     [s.sky,'reflect','reflect'],[s.sky,'sky'],[s.track,'track'],[s.life,'life'],[s.fleet,'fleet'],
-    [s.display,'render','render'],[s.gl,'compile','compileShader'],[s.gl,'link','linkProgram'],
+    [s.display,'render','render'],[card,'compile','compileShader'],[card,'compile','createShaderModule'],[card,'link','linkProgram'],
     [a.hud,'hud'],[g,'advance','advance']
   ]
   for(const [obj,name,key='update'] of timed)time(obj,key,name)
@@ -175,8 +177,8 @@ async ({speed,views,distance}:TraverseInput) => {
         if (!a.playing || g.train !== train || Math.abs(train.s-target)>.01 || s.gl.isContextLost())
           throw Error('Replay interrupted at '+target)
         const info = s.display.info
-        Object.assign(row,{calls:info.render.calls,triangles:info.render.triangles,
-          geometries:info.memory.geometries,textures:info.memory.textures,programs:info.programs?.length,
+        Object.assign(row,{calls:info.render.drawCalls,triangles:info.render.triangles,
+          geometries:info.memory.geometries,textures:info.memory.textures,programs:info.memory.programs,
           active:c.active.size,pending:c.pending?.size,queue:c.renderQueue?.length,
           heap:heapSize()})
         if (target>=nextProbe || target===last) {

@@ -11,6 +11,7 @@ export {bodySections} from '../core/route.js'
 
 import type {Point,Routes} from '../core/route.js'
 import type {Run,ActiveRun} from './service.js'
+import type {Coupled} from '../vehicles/commuter/coupling.js'
 import type {WorkStock} from '../vehicles/stock.js'
 import type {RailSharing} from './sharing/index.js'
 import {record,list,numbers} from '../core/rc.js'
@@ -24,7 +25,7 @@ export interface Turn {
 export type Turns = Record<string,Turn>
 export type DutyRoutes = Record<string,Route & {turn: Turn}>
 
-export interface DutyRun extends Run {
+export interface DutyRun extends Run, Coupled {
   restaurant?: boolean
   work?: {stock:WorkStock,job:'brush'|'grind'|'spray'}
   priorDeparture?: string
@@ -133,7 +134,8 @@ function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolea
   stops[stops.length-1]={...call,s:last,side:sign===outgoing.stops[0].side?1:-1}
   const route=new Route(incoming.key,{...incoming,points,length:n*step,last,stops,speed})
   route.bridgeRanges=incoming.bridgeRanges
-  const pose=route.pose.bind(route)
+  const pose=route.pose.bind(route),beyond=route.beyond.bind(route)
+  route.beyond=(s,x,z,reach)=>s-last<=-26&&beyond(s,x,z,reach)
   route.pose=(s,lateral=0)=>{
     const d=s-last
     if(d<=-26)return pose(s,lateral)

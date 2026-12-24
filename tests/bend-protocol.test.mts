@@ -51,15 +51,20 @@ function play({bend,kinds,at,speed,block,asleep}:Scene){
   const [near,side]=asleep==='front'?[q,-388/d]:[p,388/d],far={x:near.x+side*(p.x-q.x),z:near.z+side*(p.z-q.z)}
   try{sim.advance(0,[],asleep?far:centre)}catch{return}
   if(asleep&&sim.inspect(centre,90).map(a=>a.id).join()!==(asleep==='front'?'29':'19'))return
+  // They return only at the edge of the view. The player looks on from there, and comes closer once all are awake.
+  const late=asleep==='front'?p:q,onlooker={x:late.x-328*(p.z-q.z)/d,z:late.z+328*(p.x-q.x)/d}
+  let focus=asleep?onlooker:centre
   const stopped={...place(path,start+block),h:2.4,w:.97,speed:0},gone=new Set<number>()
   for(let i=0;i<900;i++){
     // Something stands in the way for a while, then it leaves.
     if(block)sim.around(i<200?[stopped]:[])
-    const rows=sim.update({dt:.1,focus:centre,limit:8,range:200})
+    const rows=sim.update({dt:.1,focus,limit:8,range:600})
+    if(rows.length===kinds.length)focus=centre
     const boxes=rows.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:sizes[a.kind][0],w:sizes[a.kind][1]}))
     for(let a=0;a<boxes.length;a++)for(let b=0;b<a;b++)if(overlaps(boxes[a],boxes[b]))return 'touch'
     const end=path[path.length-1]
-    for(const a of rows)if(Math.hypot(a.x-end[0],a.z-end[2])<90)gone.add(a.id)
+    // The road is straight after the bend, and 25 m on even the back of a bus is out of it.
+    for(const a of rows)if(Math.hypot(a.x-end[0],a.z-end[2])<125)gone.add(a.id)
     if(gone.size===kinds.length)return 'clear'
   }
   return 'stuck'

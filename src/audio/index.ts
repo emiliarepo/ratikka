@@ -2,8 +2,9 @@ import type {Rave} from '../life/encounters/popups.js';
 import type {WorkSound} from '../vehicles/workcars/index.js';
 import type {PassingSound} from '../vehicles/long-distance/index.js';
 import {createSpeech} from './speech.js';
+import {createVoices, seeded, unit} from './voices.js';
 
-export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
+export type TramVoice = 'sm4' | 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'warning' | 'loyly' | 'gull' | 'tap' | 'gulp';
 export interface SoundFrame {
@@ -40,7 +41,6 @@ interface Motion {
 
 // All sources live in one gesture-created context. Simulation distance drives
 // impacts, while the audio clock handles sub-frame attacks and ringing tails.
-const unit = (x: number) => Math.max(0, Math.min(1, x));
 const ramp = (x: number, a: number, b: number) => {
   const u = unit((x - a) / (b - a));
   return u * u * (3 - 2 * u);
@@ -52,11 +52,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
   let stock: TramVoice = 'x54', pauseId = 0;
   let previous: Motion | undefined;
   let lastBell = -Infinity, nextBird = 9, joint = 17, axle = 0, stride = 0, side = 1;
-  let seed = 612;
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
+  const random = seeded(612);
 
   function build(c: AudioContext) {
     const master = c.createGain();
@@ -74,76 +70,15 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     voice.connect(guard);
     const speech = createSpeech(c, voice, onCaption);
 
-    function bus(pan = 0, target = master) {
-      const input = c.createGain(), filter = c.createBiquadFilter(), p = c.createStereoPanner();
-      filter.frequency.value = 9000;
-      filter.Q.value = -.5;
-      p.pan.value = pan;
-      input.connect(filter).connect(p).connect(target);
-      return { input, cutoff: filter.frequency, pan: p.pan };
-    }
+    const voices = createVoices(c, random, {seconds: 4.7, slide: .025, rest: 100, attack: .004, bend: .7});
+    const { glide } = voices;
+    const bus = (pan = 0, target: AudioNode = master) => voices.bus(target, pan);
     const car = bus(), street = bus(), entry = bus(.36), ground = bus();
     const birds = bus(), curve = bus(0, car.input);
-    const noise = c.createBuffer(1, Math.ceil(c.sampleRate * 4.7), c.sampleRate);
-    const data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
-
-    function source(q: number, frequency: number, start: number, sink: AudioNode): [AudioScheduledSourceNode, AudioParam] {
-      if (!q) {
-        const osc = c.createOscillator();
-        osc.frequency.value = frequency;
-        osc.connect(sink);
-        osc.start(start);
-        return [osc, osc.frequency];
-      }
-      const src = c.createBufferSource(), band = c.createBiquadFilter();
-      src.buffer = noise;
-      src.loop = true;
-      band.type = 'bandpass';
-      band.Q.value = q;
-      band.frequency.value = frequency;
-      src.connect(band).connect(sink);
-      src.start(start, random() * noise.duration);
-      return [src, band.frequency];
-    }
-
-    // Avoid re-queuing identical automation every frame.
-    const targets = new WeakMap<AudioParam, number>();
-    function glide(param: AudioParam, value: number, tau = .045) {
-      if (targets.get(param) === value) return;
-      targets.set(param, value);
-      param.setTargetAtTime(value, c.currentTime, tau);
-    }
-    function layer(out: ReturnType<typeof bus>, q = 0, pan = 0) {
-      const gain = c.createGain();
-      gain.gain.value = 0;
-      if (pan) {
-        const p = c.createStereoPanner();
-        p.pan.value = pan;
-        gain.connect(p).connect(out.input);
-      } else gain.connect(out.input);
-      const [, pitch] = source(q, 100, c.currentTime, gain);
-      return (hz: number, level: number) => {
-        glide(pitch, hz, .025);
-        glide(gain.gain, level);
-      };
-    }
-    function hit(out: ReturnType<typeof bus>, hz: number, level: number, duration: number, delay = 0, q = 0, end = hz, attack = .004) {
+    const layer = (out: ReturnType<typeof bus>, q = 0, pan = 0) => voices.layer(out.input, q, pan);
+    function hit(out: ReturnType<typeof bus>, hz: number, level: number, duration: number, delay = 0, q = 0, end = hz, attack?: number) {
       if (silent || paused || level < .0001) return;
-      const t = c.currentTime + delay, gain = c.createGain();
-      gain.connect(out.input);
-      const [src, pitch] = source(q, hz, t, gain);
-      pitch.setValueAtTime(hz, t);
-      if (out === birds) {
-        pitch.exponentialRampToValueAtTime(hz * 1.21, t + attack);
-        pitch.exponentialRampToValueAtTime(hz * 1.17, t + attack + .055);
-      }
-      pitch.exponentialRampToValueAtTime(end, t + duration * .7);
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(level, t + attack);
-      gain.gain.exponentialRampToValueAtTime(.00001, t + duration);
-      src.stop(t + duration);
-      src.onended = () => { src.disconnect(); gain.disconnect(); };
+      voices.hit(out.input, hz, level, duration, delay, q, end, attack, out === birds);
     }
     const fan = layer(car, .75), floor = layer(car, 1.7), rail = layer(car, .65);
     const gear = layer(car), motor = layer(car), low = layer(car), high = layer(car);

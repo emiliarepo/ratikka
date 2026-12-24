@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {abs,dot,float,materialEmissive,max,min,mod,positionLocal,vec3} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import { batch, type Point3 } from './frame.js'
 import { glazing } from './glass.js'
 
@@ -14,23 +17,12 @@ export function createLaiturikatos() {
   group.name='Päärautatieaseman laiturikatos'
   group.position.set(-200,0,-100)
   group.rotation.y=.052
-  const dusk={value:0}
+  const dusk=number()
   const enamel=new T.MeshPhongMaterial({vertexColors:true,shininess:27,specular:0x354244})
   // Warm reflected light on the soffit above each suspended fixture.
-  enamel.onBeforeCompile=shader=>{
-    shader.uniforms.dusk=dusk
-    shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\n localPos=position;')
-    shader.fragmentShader='varying vec3 localPos; uniform float dusk;\n'+shader.fragmentShader.replace(
-      '#include <color_fragment>',`
-        #include <color_fragment>
-        float dx=abs(mod(localPos.x+87.6,16.)-8.);
-        float dz=min(abs(mod(localPos.z+81.,16.)-8.),abs(localPos.z+213.65));
-        vec3 delta=vec3((dx-1.52)*.69,(localPos.y-11.82)*.56,max(0.,dz-1.52)*.57);
-        float wash=1./(1.+dot(delta,delta));
-        totalEmissiveRadiance+=dusk*wash*wash*vec3(.69,.46,.214);
-      `)
-  }
+  const {x,y,z}=positionLocal,dx=abs(mod(x.add(87.6),16).sub(8)),dz=min(abs(mod(z.add(81),16).sub(8)),abs(z.add(213.65)))
+  const delta=vec3(dx.sub(1.52).mul(.69),y.sub(11.82).mul(.56),max(0,dz.sub(1.52)).mul(.57)),wash=float(1).div(dot(delta,delta).add(1))
+  steady(dress(enamel,{emissiveNode:materialEmissive.add(vec3(.69,.46,.214).mul(dusk.mul(wash).mul(wash)))}))
   const opal=new T.MeshBasicMaterial()
   const frame=batch(group,enamel), lights=batch(group,opal), glass=batch(group,glazing(dusk))
   // Only substantial silhouettes enter the sun's shadow map.

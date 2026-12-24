@@ -1,5 +1,5 @@
 import {complete,type Steps} from '../../../core/works.js'
-import {exitBoard,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
+import {exitBoard,metroRed,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {paint} from '../../parts/platforms/finishes.js'
 
 type Canvas=CanvasRenderingContext2D
@@ -183,7 +183,7 @@ export const ticketScreen=[.428,.344] as const
 
 export function hallDetails(c:Canvas){
   c.textBaseline='middle'
-  c.fillStyle='#d91f20';c.fillRect(0,0,1024,128)
+  c.fillStyle=metroRed;c.fillRect(0,0,1024,128)
   signSymbol(c,'M',0,0,73,128)
   c.fillStyle='#fff';c.fillRect(73,0,3,128)
   c.fillStyle='#fff';c.font='650 92px Manrope,Arial';c.textAlign='left'

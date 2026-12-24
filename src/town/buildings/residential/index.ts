@@ -1,4 +1,9 @@
 import * as T from 'three'
+import {MeshBasicNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
+import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionLocal,pow,referenceAttribute,sin,
+  smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
+import {number,steady} from '../../../render/gpu/nodes.js'
+import {dress as dressed} from '../../../render/dress.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
 import {decorateWalls,eaves} from './trim.js'
@@ -11,6 +16,8 @@ import {frame,clearance,type Instance} from './place.js'
 import {decorateBlock,decorateHall} from './block.js'
 import {decorateShed,flatEdge} from './shed.js'
 import {ordinary} from '../index.js'
+import {drained,rainPipes,type Tubes} from './pipes.js'
+import {entrances} from './entrances.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
 interface House extends Residence,Building {floors:number;year:number}
@@ -36,36 +43,33 @@ function house(value:Building):value is House {
 
 // View-dependent sky tint over the real wall and its lit windows. Encode panel
 // count, opening and tint as instance data in the plane's RGB attribute.
-function glazing(night:{value:number}){
-  const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+function glazing(night:UniformNode<'float',number>){
+  const mat=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
   mat.forceSinglePass=true
-  mat.onBeforeCompile=s=>{
-    s.uniforms.dusk=night
-    s.vertexShader='varying vec2 pane; varying vec3 viewRay;\n'+s.vertexShader.replace('#include <project_vertex>',`
-      #include <project_vertex>
-      pane=uv;
-      vec3 axis=mat3(instanceMatrix)*vec3(0.,0.,1.);
-      vec3 eye=cameraPosition-(instanceMatrix*vec4(position,1.)).xyz;
-      viewRay=vec3(dot(eye,axis),eye.y,length(eye));
-    `)
-    s.fragmentShader='uniform float dusk; varying vec2 pane; varying vec3 viewRay;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      float u=pane.x*vColor.r;
-      float aa=max(.001,fwidth(u));
-      float joint=1.-smoothstep(.008-aa*.42,.009+aa*.65,abs(fract(u+.5)-.5));
-      float fres=pow(1.-clamp(abs(viewRay.x)/viewRay.z,0.,1.),3.);
-      float horizon=-viewRay.y/viewRay.z;
-      float tower=.055+.068*fract(sin(floor(u*1.6)+vColor.b)*71.4);
-      float sky=smoothstep(tower-.014,tower+.019,horizon);
-      float haze=smoothstep(.03,.54,horizon);
-      float blind=step(.73,vColor.g)*smoothstep(vColor.g-.29,vColor.g-.28,pane.y);
-      vec3 light=mix(vec3(.054,.095,.11),mix(vec3(.63,.74,.78),vec3(.20,.39,.56),haze),sky);
-      light*=.77+.22*vColor.b+.06*mod(floor(u),2.);
-      light=mix(light,vec3(.61,.57,.49),blind);
-      diffuseColor=vec4(mix(light,vec3(.107,.135,.14),joint)*(1.-.86*dusk),
-        min(.91,.30+.36*fres+.18*sky+.34*joint+.39*blind));
-    `)
-  }
-  return mat
+  const code=varyingProperty('vec3','glassCode'),ray=varyingProperty('vec3','glassRay')
+  mat.positionNode=Fn(()=>{
+    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+    const eye=cameraPosition.sub(positionLocal).toVar()
+    ray.assign(vec3(dot(eye,matrix.mul(vec4(0,0,1,0)).xyz),eye.y,length(eye)))
+    // Three would tint the glass with the codes.
+    code.assign(instanceColor)
+    instanceColor.assign(vec3(1))
+    return positionLocal
+  })()
+  mat.colorNode=Fn(()=>{
+    const one=float(1),pane=uv(),u=pane.x.mul(code.r).toVar(),aa=max(.001,fwidth(u)).toVar()
+    const joint=one.sub(smoothstep(float(.008).sub(aa.mul(.42)),aa.mul(.65).add(.009),abs(fract(u.add(.5)).sub(.5)))).toVar()
+    const fres=pow(one.sub(clamp(abs(ray.x).div(ray.z),0,1)),3)
+    const horizon=ray.y.negate().div(ray.z).toVar()
+    const tower=fract(sin(floor(u.mul(1.6)).add(code.b)).mul(71.4)).mul(.068).add(.055).toVar()
+    const sky=smoothstep(tower.sub(.014),tower.add(.019),horizon).toVar(),haze=smoothstep(.03,.54,horizon)
+    const blind=step(.73,code.g).mul(smoothstep(code.g.sub(.29),code.g.sub(.28),pane.y)).toVar()
+    const light=mix(vec3(.054,.095,.11),mix(vec3(.63,.74,.78),vec3(.20,.39,.56),haze),sky)
+      .mul(code.b.mul(.22).add(.77).add(mod(floor(u),2).mul(.06)))
+    return vec4(mix(mix(light,vec3(.61,.57,.49),blind),vec3(.107,.135,.14),joint).mul(one.sub(night.mul(.86))),
+      min(.91,fres.mul(.36).add(.30).add(sky.mul(.18)).add(joint.mul(.34)).add(blind.mul(.39))))
+  })()
+  return steady(mat)
 }
 
 function district(b:House):Area|undefined{
@@ -177,17 +181,19 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
   }
 }
 
-export function createResidential(fronts?:unknown){
-  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
-  const finish=new T.MeshLambertMaterial(),night={value:0},glass=glazing(night)
+/** Phones go without gutters and rainwater pipes. The city learns that it is on one after the kits are made, so each tile asks. */
+export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
+  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
+  const night=number(),glass=glazing(night)
+  const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const solids:Instance[]=[],panes:Instance[]=[]
+    const solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
-      const lo=solids.length,glassLo=panes.length
+      const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length
       const known=house(b),area=known?district(b):undefined
       // Copings and belt courses follow the flat cap, not a pitched one.
       let styled:ReturnType<typeof dress<Building & Extrusion>>
@@ -208,20 +214,25 @@ export function createResidential(fronts?:unknown){
       }else if(b.mesh&&b.kind==='small'&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base<6&&ordinary(b)&&!b.landmark&&ringArea(b.rings[0]?.[0]??[])<75){
         // A surveyed shed keeps its own roof.
         decorateShed({...b,kind:'small',seed:b.seed,base:b.base,top:b.top},tile,level===0,solids,true)
-      }else if(!known||styled?.roof)continue
-      else if(area){
+      }else if(known&&area){
         decorate(b,tile,level===0,solids,panes,area)
-      }else{
+      }else if(known&&!styled?.roof){
         const [x,z]=b.rings[0][0][0]
         const spec=resolveFacadeSpec({
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
         decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,record(fronts)?fronts[b.id]:undefined)
       }
+      if(!city.mobile&&level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
+        entrances({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
+      // Last, so that the pipes keep off the trim of their own house.
+      if(!city.mobile&&level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
+        rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
+          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},record(fronts)?fronts[b.id]:undefined,solids,lo,tubes,pipes)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.
-        for(const [batch,start] of [[solids,lo],[panes,glassLo]] as const)for(let i=batch.length-1;i>=start;i--){
+        for(const [batch,start] of [[solids,lo],[panes,glassLo],[tubes,pipesLo]] as const)for(let i=batch.length-1;i>=start;i--){
           const matrix=batch[i][0],corners: [number,number,number][]=[]
           for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5])
             corners.push(new T.Vector3(x,y,z).applyMatrix4(matrix).toArray())
@@ -229,13 +240,13 @@ export function createResidential(fronts?:unknown){
         }
       }
     }
-    if(!solids.length)return null
+    if(!solids.length&&!tubes.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
-    for(const batch of [solids,panes]){
+    for(const batch of [solids,panes,tubes]){
       if(!batch.length)continue
-      const opaque=batch===solids
-      const mesh=new T.InstancedMesh(opaque?cube:plane,opaque?finish:glass,batch.length)
+      const opaque=batch!==panes
+      const mesh=new T.InstancedMesh(batch===tubes?pipe:opaque?cube:plane,opaque?finish:glass,batch.length)
       batch.forEach(([matrix,tint],i)=>{
         mesh.setMatrixAt(i,matrix)
         mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
@@ -249,6 +260,6 @@ export function createResidential(fronts?:unknown){
     return group
   }
   function update(ctx:{night?:number}){night.value=ctx.night??0}
-  function dispose(){for(const item of [cube,plane,finish,glass])item.dispose()}
+  function dispose(){for(const item of [cube,plane,pipe,finish,glass])item.dispose()}
   return {makeTile,update,dispose}
 }

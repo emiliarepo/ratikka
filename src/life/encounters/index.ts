@@ -1,4 +1,5 @@
 import type {Ground,Platform} from '../../town/ground/spatial.js'
+import {streetLight} from '../../render/lamplight.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
 export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Land
@@ -52,7 +53,8 @@ export const scenes:readonly Scene[]=[
     cast:[['model',.94,-.52],['grandad',.27,.68]]}
 ]
 
-function place(d:Platform,scene:Scene,ground:SurfaceGround){
+/** Where the cast of a scene stands at its stop, or nothing when it has no room there. */
+export function place(d:Platform,scene:Scene,ground:SurfaceGround):Anchor[]|undefined{
   if(d.s===undefined)return
   const cast:Anchor[]=[]
   for(const [i,[role,inset,turn]] of scene.cast.entries()){
@@ -71,6 +73,11 @@ function place(d:Platform,scene:Scene,ground:SurfaceGround){
   return cast
 }
 
+/** The places at a stop that belong to performers. They step aside for anybody who stands there. */
+export function performers(d:Platform,ground:SurfaceGround):Anchor[]{
+  return scenes.flatMap(scene=>scene.code===d.code?place(d,scene,ground)??[]:[])
+}
+
 function overlaps(a:Point,b:Point|null|undefined,r:number){
   return b&&Math.abs(a.y-b.y)<2&&(a.x-b.x)**2+(a.z-b.z)**2<r*r
 }
@@ -83,7 +90,7 @@ function sessionSeed(){
 }
 
 export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[],pieces}:Inputs){
-  const group=new Group(),pool=batches(group),people=company(group,pool.part),draw=figures(pool.part,people)
+  const group=new Group(),light=streetLight(),pool=batches(group,undefined,light),people=company(group,pool.part,light),draw=figures(pool.part,people)
   const {lamps,shine,begin:lampsAt}=sceneLamps()
   group.name='Hetki'
   let rave:Rave|undefined

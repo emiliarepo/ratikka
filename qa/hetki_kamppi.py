@@ -4,6 +4,7 @@ import base64
 
 from browser import ROOT, OUT, chromium, hardware, serve
 from hetki import TAKE
+from graphics import install
 
 SHOTS = {
     'escape-seat': ('5-0', 'saloon', -24, 8, 13),
@@ -34,6 +35,7 @@ def main():
                                    is_mobile=not quality, has_touch=not quality)
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
+            install(page)
             page.goto(url+'/?qa')
             page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
             assert page.evaluate('window.__ratikkaSmoke').startswith('PASS'), errors

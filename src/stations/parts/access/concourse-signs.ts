@@ -1,5 +1,6 @@
 import type {Batch,Point} from '../platforms/frame.js'
 import {signPanels} from '../platforms/finishes.js'
+import {signPaper} from '../platforms/symbols.js'
 import {exitBoard,fitText,hallStrip,liftPair,signSymbol,stationName} from '../platforms/wayfinding.js'
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
@@ -12,11 +13,12 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
     const lateral=normal(axis)
     panels.face(point(add(p,lateral,-w/2),y),point(add(p,lateral,w/2),y),h,plate)
   }
-  function hanging(p:Plan,axis:Plan,y:number,w:number,front:Plate,back:Plate,top=2.95){
+  /** `top` is the ceiling above the floor, or the ceilings over the two rods where it is uneven. */
+  function hanging(p:Plan,axis:Plan,y:number,w:number,front:Plate,back:Plate,top:number|readonly [number,number]=2.95){
     const side=normal(axis),bottom=y+2.28,height=.39
     for(const k of [-1,1]){
       const q=add(p,side,k*w*.36)
-      art.box(q[0],bottom+height,q[1],.026,top-2.67,.026,metal)
+      art.box(q[0],bottom+height,q[1],.026,(typeof top==='number'?top:top[k<0?0:1])-2.67,.026,metal)
       const a=add(p,axis,k*.059),b=add(p,axis,k*.066)
       const u=add(a,side,w/2+.033),v=add(a,side,-w/2-.033)
       art.quad(point(u,bottom-.027),point(v,bottom-.027),point(v,bottom+height+.026),point(u,bottom+height+.026),ink)
@@ -94,7 +96,7 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
     }
     if(typeof plate!=='string')return exitBoard(c,0,h,[plate[0],plate[1],plate[2]],plate[3])
     if(plate==='metro')return signSymbol(c,'M',0,0,1024,h)
-    c.fillStyle='#f9fbff'
+    c.fillStyle=signPaper
     c.fillRect(0,0,1024,h)
     const cell=Math.min(h,254)
     signSymbol(c,'↑',0,(h-cell)/2,cell)

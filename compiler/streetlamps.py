@@ -144,6 +144,8 @@ class Block:
         self.rails = np.array([p[:3] for _, line in tile['rails'] for p in line]).reshape(-1, 3)
         self.walls = [sh.Polygon(rings[0], rings[1:]) for _, rings in tile.get('walls', ())]
         self.lights = [p for p in tile['props'] if p[0] == 'light']
+        self.props = tile['props']
+        self.lanes = [sh.LineString([(p[0], p[2]) for p in line]) for _, line in tile.get('roads', ())]
         self.other = np.array([[p[1], p[3]] for p in tile['props']
                                if p[0] not in ('light', 'zebra')]).reshape(-1, 2)
         self.zebras = [sh.LineString([(x-np.sin(yaw)*t, z+np.cos(yaw)*t) for t in (-size/2-2, size/2+2)])

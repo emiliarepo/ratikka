@@ -56,8 +56,8 @@ export function createTrace(store:Store|undefined,now=()=>performance.now(),date
       write()
     },
     end(how:Report['ended']){
-      // A failure answers itself with a reload, which is no normal goodbye.
-      if(current.ended===how||current.ended==='error'||current.ended==='graphics lost')return
+      // A failure answers itself with a reload, which is no normal goodbye. Lost graphics can first show as an error.
+      if(current.ended===how||current.ended==='graphics lost'||current.ended==='error'&&how!=='graphics lost')return
       // A page that closes is hidden after its goodbye.
       if(current.ended==='closed'&&how==='background')return
       current.ended=how

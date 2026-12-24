@@ -98,9 +98,9 @@ export function createWinter({game,life,ground,sound,half}:Parts){
   }
   // Two sanders on each side, and what they leave on the rail.
   function sand(t:Cab,now:number,step:number){
-    const along=half()-2.6,dir=t.direction,v=t.speed
+    const along=half()-2.6,dir=t.direction,v=t.speed,{s}=game.car
     for(const at of [along*dir,-along*.35*dir])for(const side of [-.5,.5])for(let n=Math.floor(step*42+Math.random());n>0;n--){
-      const p=game.route.pose(t.s+at+.5*dir,side),f=.35+.3*Math.random(),w=()=>(Math.random()-.5)*.35
+      const p=game.route.pose(s+at+.5*dir,side),f=.35+.3*Math.random(),w=()=>(Math.random()-.5)*.35
       puffs.add('grain',now-step*Math.random(),p.x,p.y+.36,p.z,p.tx*v*f+w(),-.6,p.tz*v*f+w(),.26,.03,.06,.95)
       if(n%3===0)puffs.add('dust',now,p.x-p.tz*side*1.7,p.y+.12,p.z+p.tx*side*1.7,p.tx*v*.5-p.tz*side*1.6,.35,p.tz*v*.5+p.tx*side*1.6,1.1,.18,.75,.3)
     }
@@ -108,7 +108,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     if(trail<.7)return
     trail=0
     for(const side of [-.5,.5]){
-      const p=game.route.pose(t.s+along*dir,side)
+      const p=game.route.pose(s+along*dir,side)
       puffs.add('trail',now,p.x,p.y+.035,p.z,p.tx,0,p.tz,14,.26,.32,.85)
     }
   }

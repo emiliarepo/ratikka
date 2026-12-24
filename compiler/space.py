@@ -81,6 +81,24 @@ def tree_height(f):
     return round(min(21.,4.7+diameter*.23) * (.87 + digest(f.id)%29*.01),1)
 
 
+# Free ground between the edge of a mapped path and the middle of an invented plant.
+BESIDE = {'wood': .4, 'bush': .5, 'grass': 0., 'flower': 0.}
+# An invented lamp leaves this much on each side of the middle of a mapped path.
+LAMP_CLEAR = 1.
+
+
+def on_path(ways, bounds, points, margin):
+    """Which points stand on a mapped path. Most paths are narrower than the metre grid that places plants."""
+    out = np.zeros(len(points), dtype=bool)
+    paths = [f for f in ways.near(bounds, 12) if f.get('highway') in PATH_WIDTH and f.get('area') != 'yes'
+             and main_surface(f)]
+    if paths and len(points):
+        reach = np.array([width(f, f.get('highway'))/2+margin for f in paths])
+        hits = sh.STRtree(points).query(np.array([f.g for f in paths]), predicate='dwithin', distance=reach)
+        out[hits[1]] = True
+    return out
+
+
 NO_PLANTS = (ROAD, CAST_ROAD, CYCLE, ASPHALT_CYCLE, ROADSETTS, STOP, TRAM)
 _SLIVER_BARE = (GROUND, GRASS)
 _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
@@ -389,6 +407,7 @@ class Space:
                                  (self.city.platforms,1.)):
                 near = layer.index.query(check,predicate='dwithin',distance=margin)
                 ok[near[0]]=False
+            ok &= ~on_path(self.city.ways, bounds, check, BESIDE[kind])
             size = rng.uniform(.72,1.28,len(h))
             seed = rng.integers(1,2**30,len(h))
             species = rng.choice(['pine','spruce','birch','linden'],len(h),p=[.42,.19,.31,.08])
@@ -483,6 +502,11 @@ class Space:
                 nx, nz = -tz, tx
                 cx, cz = points_at(f.g, [s])[0]
                 side = 1 if (digest(f'{f.id}:{int(s)}') % 2 == 0) else -1
+                # Where the path beside the street takes one side, the lamp stands on the other.
+                side = next((a for a in (side, -side) if not walk.touches(
+                    Point(cx + a * nx * lamp_offset, cz + a * nz * lamp_offset), LAMP_CLEAR)), 0)
+                if not side:
+                    continue
                 lx, lz = cx + side * nx * lamp_offset, cz + side * nz * lamp_offset
                 if not (X0 + 2 <= lx < X1 - 2 and Z0 + 2 <= lz < Z1 - 2):
                     continue
