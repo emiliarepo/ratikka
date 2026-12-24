@@ -1,0 +1,42 @@
+[
+  {
+    "name": "a signal opens across an open one",
+    "file": "travel/signals.js",
+    "from": "q => q.open || unasked(q)",
+    "to": "q => unasked(q)",
+    "check": "tests/signal-protocol.test.mjs",
+    "fails": "conflicting signals"
+  },
+  {
+    "name": "a signal closes on a tram that cannot stop",
+    "file": "travel/signals.js",
+    "from": "clock - p.closing < 2 || call?.committed",
+    "to": "clock - p.closing < 2",
+    "check": "tests/signal-protocol.test.mjs",
+    "fails": "conflicting signals"
+  },
+  {
+    "name": "nobody takes turns",
+    "file": "travel/signals.js",
+    "from": "const turn = inside(p) &&",
+    "to": "const turn = false &&",
+    "check": "tests/signal-protocol.test.mjs",
+    "fails": "gets its turn"
+  },
+  {
+    "name": "a tram that goes on has priority",
+    "file": "travel/signals.js",
+    "from": "(p.due ?? clock)",
+    "to": "(p.call?.eta ?? 0)",
+    "check": "tests/signal-protocol.test.mjs",
+    "fails": "gets its turn"
+  },
+  {
+    "name": "a tram held at the signal counts as past it",
+    "file": "travel/signals.js",
+    "from": "const SHORT = 1;",
+    "to": "const SHORT = 0;",
+    "check": "tests/opastin.test.mjs",
+    "fails": "an hour of trams"
+  }
+]

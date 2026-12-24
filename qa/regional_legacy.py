@@ -1,7 +1,9 @@
 """Generate checkpoints from the pinned V2 timetable and resume them in V3."""
+from qa.story import Story
 
 
 def check_legacy(page, url):
+    story = Story(page)
     page.wait_for_function('window.player?.subway?.cityJourney')
     result = page.evaluate("""async()=>{
       const a=window.player,j=a.subway.cityJourney
@@ -63,9 +65,15 @@ def check_legacy(page, url):
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     assert page.evaluate('player.saved') == result['example']
-    page.click('#menu [data-do=continue]')
-    # The cover stays until the first picture is whole, and nothing is saved before that.
-    page.wait_for_function('player.playing && !player.loading && player.subway.cityJourney.train')
+    # A click waits for a few frames, which can take a software renderer many seconds.
+    story.count_frames()
+    try:
+        page.click('#menu [data-do=continue]')
+        # The cover stays until the first picture is whole, and nothing is saved before that.
+        page.wait_for_function('player.playing && !player.loading && player.subway.cityJourney.train')
+    except Exception:
+        story.tell()
+        raise
     page.evaluate('player.save()')
     saved = page.evaluate("""()=>['trunk','both'].map(key=>
         JSON.parse(localStorage.getItem('ratikka.v1.session-east-'+key)))""")

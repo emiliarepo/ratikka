@@ -497,6 +497,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
+  game.signals=signals.priority
+  game.roadUsers=()=>life.roadUsers??[]
   life.shops={fronts,entrances:[...metro?.stations.flatMap(s=>s.entrances)??[],...halls.flatMap(hall=>hall.streetDoors??[])]}
   let pendingStreet:Promise<void>|undefined
   async function prepareStreet(){
@@ -613,7 +615,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    lens.lastFov=0
   }
   function title(){
     game.mode='menu'
@@ -691,7 +692,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     hold.end()
     // Make room for the next streets behind the loading cover.
     display.idle?.release()
-    signals.reset()
+    signals.priority?.reset()
     calls.reset()
     winter.reset()
     scenes.reset()
@@ -741,7 +742,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
-    signals.reset()
+    signals.priority?.reset()
     calls.reset()
     winter.reset()
     scenes.reset()
@@ -944,7 +945,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else life.guests=[]
     life.update(game,ctx,camera,forward)
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&settings.ultra?undefined:forward)
-    signals.update(ctx,camera.position,game,life.roadUsers)
+    signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){

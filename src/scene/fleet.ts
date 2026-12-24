@@ -1,7 +1,7 @@
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {runningTrain} from '../vehicles/commuter/service.js'
 import {createX34} from '../vehicles/x34/index.js'
-import {saloonCamera} from '../vehicles/saloon/camera.js'
+import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
@@ -39,7 +39,7 @@ export async function loadValmet(){
 }
 
 export {loadOperatorMark}
-const q=new T.Quaternion(),tmp=new T.Vector3()
+const tmp=new T.Vector3()
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
 export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
@@ -101,15 +101,13 @@ export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=fal
   }:cab?tram.driverEye:tram.passengerEye
   const idx=turn&&cab?tram.sections.length-1:view==='aisle'?1:position.section
   const car=tram.sections[idx].group
-  if(view==='aisle')eye.position.set(0,1.941,-.15)
-  else eye.position.copy(position.position)
-  if(cab)eye.position.y+=lift
-  if(turn&&cab)eye.position.z*=-1
-  car.localToWorld(eye.position)
+  if(view==='aisle')tmp.set(0,1.941,-.15)
+  else tmp.copy(position.position)
+  if(cab)tmp.y+=lift
+  if(turn&&cab)tmp.z*=-1
   const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
   const pitch=view==='aisle'?-.09:cab?(isTrain(tram.stock)?-.187:-.087):-.055
-  eye.rotation.set(pitch+look.pitch-lift*1.35,yaw+look.yaw,0,'YXZ')
-  eye.quaternion.premultiply(car.getWorldQuaternion(q))
+  bodyEye(eye,car,tmp,yaw+look.yaw,pitch+look.pitch-lift*1.35)
 }
 
 export class Fleet{

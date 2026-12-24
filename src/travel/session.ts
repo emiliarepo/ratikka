@@ -6,6 +6,7 @@ import {Separation,clearOfSwitches,spacingTo,drive,sameBerth,spacing,turnbackOcc
 import type {StreetSurface,RailSurface} from '../town/ground/spatial.js'
 import {stepWalker} from '../core/stride.js'
 import {Courtesy,type Courteous} from './courtesy.js'
+import type {Priority,RoadUser} from './signals.js'
 import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,type Bystander,type SolidGround} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
@@ -254,6 +255,13 @@ export class Session{
   clock:number
   separation:Separation
   roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
+  /** Tram signals. Timetable trams obey them, and a driver can fail to. */
+  signals?:Priority
+  /** Everybody on the streets nearby, for the signals to see. */
+  roadUsers:()=>readonly RoadUser[]=()=>[]
+  /** The player drove past a signal at stop. */
+  onSignal?:()=>void
+  private signalsPassed=0
   elapsed:number
   fixed:FixedClock
   key:string
@@ -479,9 +487,16 @@ export class Session{
     return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,obstacle(car.s,dir)),
       {claim:room?.claim,yielding:room?.yielding,onStall:room?.onStall})
   }
+  private signalled():RoadRoom|undefined{
+    const {signals}=this,room=this.roads?.room
+    if(!signals)return room
+    return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,signals.room(car,dir)),{
+      claim:(car:Car,dir:number)=>{if((room?.(car,dir)??Infinity)<=2)room?.claim?.(car,dir)},
+      yielding:(car:Car,dir=1)=>signals.room(car,dir)<=2||!!room?.yielding?.(car,dir),onStall:room?.onStall})
+  }
   /** What timetable trams have ahead. A player on the track counts like a road user. */
   private tramRoom():RoadRoom|undefined{
-    const {courtesy}=this,room=this.roads?.room
+    const {courtesy}=this,room=this.signalled()
     if(!this.walking||!this.walker)return room
     return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,courtesy.room(car)),{
       claim:(car:Car,dir:number)=>{
@@ -506,6 +521,7 @@ export class Session{
     this.advanceRoads(dt/steps)
   }
   private advanceRoads(dt:number,metroFocus?:Horizontal){
+    this.signals?.update(this.clock,this,this.roadUsers)
     if(!this.roads)return
     const trams:(Car & {flip?:boolean;doors?:number})[]=[]
     for(const t of this.traffic){
@@ -642,7 +658,7 @@ export class Session{
   drivenCar():DrivenCar|null{
     const t=this.train
     if(this.mode!=='drive'||!(t instanceof Cab))return null
-    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,...handling(t,this.route)}
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,signals:this.signalsPassed,...handling(t,this.route)}
   }
   /** Pass the time at a stop. The city moves on around the standing vehicle. */
   skipTo(time:number){
@@ -888,8 +904,15 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
+          const {key,signals}=this,before={key,s:this.train.s}
           this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
             (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))
+          // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
+          const {s,speed,open,doors,direction}=this.train
+          if(signals&&direction>0){
+            if(!open&&!doors&&signals.room({key,s})<=speed*speed/1.8+speed*1.6+40)this.held=true
+            if(signals.passed(before,{key,s})){this.signalsPassed++;this.onSignal?.()}
+          }
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)

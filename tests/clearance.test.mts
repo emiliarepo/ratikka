@@ -5,7 +5,7 @@ import {Clearance,Lane,posts,wires,type ClearGround,type ClearTile} from '../web
 import {Flight} from '../web/ui/photo/flight.js'
 import {Lens,type CameraGame} from '../web/scene/lens.js'
 import {Avatar} from '../web/life/people/index.js'
-import {metroCamera} from '../web/scene/metro-camera.js'
+import {metroSight} from '../web/scene/metro-world.js'
 import type {MetroJourney} from '../web/travel/metro/journey.js'
 
 type Prop=NonNullable<ClearTile['props']>[number]
@@ -103,12 +103,12 @@ for(const hz of [15,60]){
 }
 for(const hz of [15,60])test(`${hz} Hz: the eye climbs a Metro stair evenly`,()=>{
   const person={x:0,y:0,z:0,bearing:0,pitch:0},eye=new PerspectiveCamera()
-  const rig=metroCamera({walking:true,person} as unknown as MetroJourney,eye,{fov:66,reduced:true})
+  const rig=metroSight({walking:true,person} as unknown as MetroJourney,eye,{} as ClearGround,{fov:66,reduced:true})
   const seen:number[]=[]
   for(let i=0;i<hz*4;i++){
     person.z-=1.2/hz
     person.y=Math.max(0,Math.floor(-person.z/.3))*.17
-    rig.frame(1.6,undefined,1/hz,false)
+    rig.frame(undefined,1/hz,false)
     seen.push(eye.position.y-1.66)
     assert.ok(Math.abs(person.y-seen[i])<.25)
   }
