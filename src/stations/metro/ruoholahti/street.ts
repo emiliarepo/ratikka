@@ -251,7 +251,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   if(lifts){
     signs.face(xy(2.898,3.138),back,upper[1]+2.352,.914,.421,['A-B','','','↑'])
     signs.face(xy(5.35,harbourLiftFront-.147),out,upper[1]+2.566,3.65,.224,'name')
-    signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',[6.64,6.53])
+    signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',[3.9,3.74])
   }
   let dial:ReturnType<typeof suspendedClock>|undefined
   if(skin){

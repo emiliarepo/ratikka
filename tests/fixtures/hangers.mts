@@ -76,6 +76,11 @@ export function hangers(roots:readonly Object3D[]):Hanger[]{
       if(y>bottom+.1&&y<top-.12)through.push(y)
       if(y>=top-.12)above=Math.min(above,y)
     }
+    // Where a rod ends flush with a ceiling, the ceiling is cut out over it. Its edge is right beside the rod.
+    for(const a of [x0-.02,x1+.02])for(const b of [z0-.02,z1+.02])for(const t of cells.get(key(a,b))??[]){
+      const y=over(t,a,b)
+      if(y!==undefined&&Math.abs(y-top)<.03)above=Math.min(above,y)
+    }
     if(bottom-floor<1.8)continue
     found.push({x,z,size:[x1-x0,z1-z0],floor,bottom,top,gap:above-top,through})
   }

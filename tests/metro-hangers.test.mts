@@ -90,7 +90,9 @@ for(const quality of ['light','high'] as const)
         if(!screen&&!sign&&!clock)continue
         const place=station.fi+' '+[u,v,h].map(n=>n.toFixed(1)).join(', ')+' ('+x.toFixed(2)+', '+z.toFixed(2)+')'
         if(gap>.03)wrong.push(place+(sign?' sign':clock?' clock':' screen')+' ends '+gap.toFixed(2)+' m below the ceiling')
-        if(screen&&through.length)wrong.push(place+' goes through something at '+through.map(y=>(y-bottom+h).toFixed(2)))
+        // A sign may end just above a thin ceiling. At Sörnäinen its rods pass a pane of glass on the way up.
+        const past=sign&&(station.fi==='Sörnäinen'||through.every(y=>top-y<.25))
+        if((screen||sign)&&through.length&&!past)wrong.push(place+' goes through something at '+through.map(y=>(y-bottom+h).toFixed(2)))
       }
       assert.ok(signs>=30&&clocks>=1,signs+' sign rods and '+clocks+' clocks')
       assert.equal(wrong.join('\n'),'')
