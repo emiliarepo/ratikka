@@ -11,7 +11,7 @@ import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} 
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
-import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
+import {avoidsWebGPU,askForDevice,buildFew,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import {nearView} from './precise.js'
@@ -142,6 +142,8 @@ export class Display extends WebGPURenderer {
   progress=0
   /** The shapes that this frame built a shader for. On a phone, one can take a second. */
   readonly built:string[]=[]
+  /** Whether `together` orders all shaders at once. A phone may not hold so many, and draws as usual there. */
+  gathers=true
   private gathered:Promise<unknown>[]|undefined
   private gone=false
   private epoch=0
@@ -258,9 +260,9 @@ export class Display extends WebGPURenderer {
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
   /** Draw a picture that nobody sees yet, and order every shader that it lacks at the same time. The usual way builds them one
    * after the other. The picture leaves out what waits, even if it is `urgent`, and `missed` counts it. Says, once all are
-   * there, whether the next picture will show more. A phone may not hold so many at once, so there the picture is drawn as usual. */
+   * there, whether the next picture will show more. */
   async together(draw:()=>void){
-    if(this.idle){draw();return false}
+    if(!this.gathers){draw();return false}
     const links=this.gathered=[] as Promise<unknown>[]
     try{draw()}finally{this.gathered=undefined}
     const holes=links.length>0||this.missed>0
@@ -426,6 +428,13 @@ export class Display extends WebGPURenderer {
   }
 }
 
+/** How many shaders a phone may build at once behind the loading cover, by `?shaders=4` in the address. Without it a
+ * phone builds one after the other. */
+export function shadersAtOnce(asked:URLSearchParams){
+  const most=Number(asked.get('shaders'))
+  return Number.isInteger(most)&&most>0?most:undefined
+}
+
 /** Add `?webgl` to the address to try the WebGL 2 fallback, `?direct` to draw
  * everything anew in every frame, or `?shadowturns` to compare two ways to draw
  * the shadows, which change places with every line of speed in the session log. `note` hears each step before and after the wait. */
@@ -453,6 +462,12 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
   display.adjust(phone)
+  if(phone){
+    const most=display.api==='WebGPU'?shadersAtOnce(asked):undefined
+    display.gathers=!!most
+    if(device&&most)buildFew(device,most)
+    if(most)note(`${most} shaders at a time`)
+  }
   if(asked.has('shadowturns'))display.shadowTurns={one:false}
   if(asked.has('direct')){
     if(display.recorder)display.recorder.on=false

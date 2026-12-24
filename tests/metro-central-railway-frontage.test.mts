@@ -13,6 +13,7 @@ import {createRailwayHallJ,railwayHallFrame,railwayStairDoors} from '../web/stat
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {centralK1AdditionalDoors} from '../web/stations/metro/admission/native-central-area.js'
+import {wholeMapNativeStreetRelease} from '../web/stations/metro/admission/whole-map-native-roster.js'
 import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
 import {railwayForecourtHeight,railwayForecourtStep} from '../web/stations/metro/central/railway-hall-frontage.js'
 
@@ -39,6 +40,17 @@ test('the release list holds the ways down where they are built, or no Metro roo
     const listed=centralK1AdditionalDoors.find(door=>door.entrance===id)?.threshold
     assert.deepEqual([listed?.point,listed?.halfWidth],[threshold.point,threshold.halfWidth])
   }
+})
+
+test('the doors of Asematunneli stand exactly where the release list has them, or the game leaves the whole room out',()=>{
+  const doors=createCentralEastStreetPortals('light',true,true,true)
+  try{
+    for(const {entrance,threshold} of doors){
+      const listed=wholeMapNativeStreetRelease.contract.doors.find(door=>door.entrance===entrance)
+      assert.ok(listed,entrance)
+      assert.deepEqual([threshold.point,threshold.outward,threshold.halfWidth],[listed.threshold.point,listed.threshold.outward,listed.threshold.halfWidth],entrance)
+    }
+  }finally{doors[0].dispose()}
 })
 
 test('open only the two real south arch bays and keep neighboring exterior, roof and opaque center',()=>{
@@ -153,9 +165,9 @@ test('both escalators and the stairs of J keep a walker in the Metro from the fl
   const j=createRailwayHallJ(asemaJRailSocket,'light'),{world}=railwayHallFrame(asemaJRailSocket)
   try{
     for(const d of [-2.76,-1.2,0,1.2,2.76])for(const way of [1,-1]){
-      const from=way>0?.3:20
-      let at=world([from,way>0?0:4.95,d])
-      for(let s=from;s>=.3&&s<=20;s+=way*.05){
+      const from=way>0?9.4:20
+      let at=world([from,way>0?0:3.9,d])
+      for(let s=from;s>=9.4&&s<=20;s+=way*.05){
         const [x,,z]=world([s,0,d]),target=[x,at[1],z] as typeof at,y=j.contact.floor(at,x,z)
         assert.ok(j.contains(target),`${d} ${way} leaves the Metro at ${s.toFixed(2)}`)
         assert.ok(y!==undefined&&!j.contact.obstructed(at,[x,y,z]),`${d} ${way} stops at ${s.toFixed(2)}`)
@@ -164,7 +176,7 @@ test('both escalators and the stairs of J keep a walker in the Metro from the fl
     }
     // No slit in the floor between the last tread and the landing.
     for(let s=19.6;s<20.6;s+=.0005){
-      const [x,y,z]=world([s,4.95,0])
+      const [x,y,z]=world([s,3.9,0])
       assert.ok(j.contact.floor([x,y,z],x,z)!==undefined,`no floor at ${s.toFixed(4)}`)
     }
   }finally{j.dispose()}

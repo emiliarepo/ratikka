@@ -1,3 +1,4 @@
+import {slatSheet} from './asematunneli-mirror.js'
 import {createLiftCar} from '../../parts/access/lift-car.js'
 import {inclinedLift} from '../../parts/access/inclined-lift.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
@@ -115,24 +116,19 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
 // by two opposed belts. The far landing meets the measured K1 perimeter.
 export {eastCompassHalf}
 export const eastCompassStart=20,eastCompassHead=7.6,eastCompassLanding=12.5
-export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top:Section,south=false){
+export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,south=false){
   const group=new Group(),art=new Batch(p=>p)
+  const slats=new Batch(p=>p)
   group.name='Kompassitaso · Asematunneli'
   const at=(s:number)=>add(foot,axis,s)
   const cut=(s:number)=>section(at(s),[-axis[0],-axis[1]],eastCompassHalf)
   const stairs=passage(cut(eastCompassHead),cut(.4),-.8,-4.2,{lanes:[-1,0,0,0,0,1],open:7.2})
-  const gallery=passage(top,cut(eastCompassLanding),-.8,-.8,{walls:[false,true]})
   const upper=passage(cut(eastCompassLanding),cut(eastCompassHead),-.8,-.8,{walls:[false,!south]})
   const landing=passage(cut(.4),cut(0),-4.2,-4.2,{open:.4,kind:'landing'})
   const mall=citycenterArcade(group,art,foot,axis)
-  const sections=[stairs,gallery,landing,upper,...mall.sections]
-  const finish=passageFinish(art,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33)
-  finish.finish(gallery)
+  const sections=[stairs,landing,upper,...mall.sections]
+  const finish=passageFinish(art,{stone:0xe9e5e0,walls:0xb09080,ceiling:0x938a7e,way:0xbeac84},3.33,slats)
   finish.finish(upper)
-  const retail=arcadeWindow()
-  const [a,,,b]=gallery.poly
-  retail.wall(point(b,-.8),point(a,-.8),2.73,art)
-  art.quad(point(a,1.93),point(b,1.93),point(b,2.53),point(a,2.53),0xa29585,[.92,.85,.58,.67])
   finish.finish(stairs)
   finish.finish(landing)
   for(const section of mall.sections)finish.finish(section,undefined,section.len)
@@ -199,14 +195,14 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
   const signs=concourseSigns(art,'Rautatientori','Järnvägstorget')
   signs.face(add(at(4),axis,.36),[-axis[0],-axis[1]],-1.09,.61,.61,'metro')
   signs.face(add(at(4),axis,.36),[-axis[0],-axis[1]],-1.32,.61,.17,'name')
-  signs.hanging(at(gallery.len+eastCompassLanding-1),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
+  signs.hanging(at(eastCompassLanding-1),axis,-.8,4.6,['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
   const dry=footprint(sections.map(s=>s.poly),-.8,2.53)
   const belts=passageEscalators(group,sections,quality)
   for(const k of [-1,1]){
     signs.hanging(add(at(10.47),[-axis[1],axis[0]],k*3.47),axis,-.8,2.29,
       ['J K L','Päärautatieasema','Centralstationen','↑'],'platform',3.33)
   }
-  const dispose=[mall.dispose,retail.finish(group),lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
+  const dispose=[mall.dispose,slatSheet(slats,group,'south'),lit.finish(group),art.finish(group),finish.disposeWith(group),signs.finish(group)]
   const find=(x:number,z:number)=>sections.find(p=>inPassage(p,[x,z]))
   const contact:StationContact={
     floor(from,x,z){
@@ -225,7 +221,11 @@ export function createEastCompass(quality:'light'|'high',foot:Plan,axis:Plan,top
     },
     carry([x,,z]){if(inPassage(stairs,[x,z]))return passageCarry(stairs,[x,z])}
   }
-  return {group,contact,water:dry.water,contains:([x,y,z]:Point)=>y>=-4.42&&y<-.51&&!!find(x,z),update:belts.update,
+  return {group,contact,water:dry.water,contains([x,y,z]:Point){
+      const section=find(x,z)
+      // Asematunneli lies above the way to Citycenter.
+      return !!section&&y>=-4.42&&y<(mall.sections.includes(section)?-1.6:-.51)
+    },update:belts.update,
     dispose(){belts.dispose();dispose.forEach(f=>f());group.removeFromParent();group.clear()}}
 }
 

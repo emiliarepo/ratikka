@@ -4,7 +4,7 @@ import {curve,gateFor,gates,STAIRS,towards,wayIn,wayOut,wayThrough,yieldTo,type 
 import {arrivals} from '../passages/arrivals.js'
 import {seed} from '../people/kit.js'
 import {floorHeight,hallFloor,lobby,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
-import {unitsOf,type Coupled} from '../../vehicles/commuter/coupling.js'
+import {stockOf,unitsOf,type Coupled} from '../../vehicles/commuter/coupling.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 
 export interface Planar {x:number; z:number}
@@ -25,8 +25,9 @@ export interface Stand {
   marks?:Readonly<Record<string,number>>
   /** How many people come here, where 1 is a whole line. */
   part?:number
-  /** The doors of a train of this many units. `doors` are those of the train that stands here now, or stood here last. */
-  doorsOf?(units:number):readonly Spot[]
+  /** The doors of this train. `doors` are those of the train that stands here now, or stood here last. */
+  doorsOf?(train:Running):readonly Spot[]
+  line?:string
   /** The long-distance train that stands here now, or stood here last. */
   far?:string
 }
@@ -126,7 +127,7 @@ export function sitters(){
 /** Everybody who walks between the station hall and the trains. */
 export function createFlow(station:Station,data:StationData|null|undefined,stands:readonly Stand[],share=1){
   const pads=new Map((data?.pads??[]).map(p=>[p.track,p])),people:Traveller[]=[]
-  const placeOf=(stand:Stand)=>({stand,units:1,open:false,board:0,alight:0,spots:undefined as Spot[]|undefined})
+  const placeOf=(stand:Stand)=>({stand,units:1,type:stockOf(stand),open:false,board:0,alight:0,spots:undefined as Spot[]|undefined})
   const places=stands.filter(p=>pads.has(p.track)&&p.doors.length).map(placeOf)
   let serial=0,last=NaN,browse=0,below=false
   /** Nobody appears at the foot of the stairs while the player is there. */
@@ -264,10 +265,11 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     const here=(t:Running)=>t.key in marks&&Math.abs(t.s-marks[t.key])<STOPPED&&(t.doors??0)>.6
     const train=own&&here(own)?own:trains.find(here)
     if(!train)return false
-    const units=unitsOf(train)
-    if(doorsOf&&units!==place.units){
+    const units=unitsOf(train),type=stockOf(stand,train)
+    if(doorsOf&&(units!==place.units||type!==place.type)){
       place.units=units
-      stand.doors=doorsOf(units)
+      place.type=type
+      stand.doors=doorsOf(train)
       moved(place)
     }
     return true
@@ -366,7 +368,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
   return {people,update}
 }
 
-const PLATFORM=4.1,DEPTH=4.95
+const PLATFORM=4.1,DEPTH=3.9
 /** Height of the floor under a traveller, who may be on the stairs to the Metro. */
 export function under(u:number,v:number){
   if(v<lobby.front)return PLATFORM

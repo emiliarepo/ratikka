@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {askForDevice,avoidWebGPU,avoidsWebGPU,noticeDeath} from '../web/render/gpu/device.js'
+import {askForDevice,avoidWebGPU,avoidsWebGPU,buildFew,noticeDeath} from '../web/render/gpu/device.js'
 
 const never=()=>new Promise<never>(()=>{})
 const later=<T,>(value:T,ms:number)=>new Promise<T>(resolve=>setTimeout(resolve,ms,value))
@@ -81,4 +81,28 @@ test('a device that silently takes no more work counts as lost, once',async()=>{
   await later(0,60)
   assert.equal(told.length,1)
   assert.match(told[0],/^takes no work, .*Unable/)
+})
+
+test('a phone builds a few shaders at a time, and all of them in the end',async()=>{
+  const begun:string[]=[],ends:(()=>void)[]=[]
+  const device={createRenderPipelineAsync:(wish:GPURenderPipelineDescriptor)=>new Promise<GPURenderPipeline>((resolve,reject)=>{
+    begun.push(`${wish.label} ${wish.multisample?.count}`)
+    ends.push(()=>{if(wish.label==='b')reject(Error('bad'));else resolve({label:wish.label} as GPURenderPipeline)})
+  })}
+  buildFew(device,2)
+  // Three uses one object for all.
+  const wish={label:'',multisample:{count:0}} as unknown as GPURenderPipelineDescriptor
+  const orders=['a','b','c','d'].map((label,count)=>{
+    Object.assign(wish,{label})
+    Object.assign(wish.multisample!,{count})
+    return device.createRenderPipelineAsync(wish).then(made=>made.label,(fault:unknown)=>String(fault))
+  })
+  assert.deepEqual(begun,['a 0','b 1'])
+  ends[1]()
+  await later(0,5)
+  assert.deepEqual(begun,['a 0','b 1','c 2'],'one that failed makes room too')
+  ends[0]();ends[2]()
+  await later(0,5)
+  ends[3]()
+  assert.deepEqual(await Promise.all(orders),['a','Error: bad','c','d'])
 })
