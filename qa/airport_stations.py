@@ -173,13 +173,14 @@ def check(page, url, output):
           ride(xyz(b,u,0,d+2),xyz(b,u,h-b.y,d-2),xyz(b,u,0,d),xyz(b,u,h-b.y,d))
         }
       }
+      const {escalatorSpeed}=await import('/stations/parts/escalator/index.js')
       let belts=0
       for(const hz of [15,60])for(const e of entrances)for(const f of [e.platform,...e.flights]){
         await near(f)
         for(const side of [-1,1]){
-          const [x,y,z]=xyz(f,side,f.rise/2,f.length/2),p={x,y,z}
+          const [x,y,z]=xyz(f,side*(e.station==='Aviapolis'?1.6:1),f.rise/2,f.length/2),p={x,y,z}
           for(let j=0;j<hz;j++)rail.advanceStreetLifts(p,1/hz)
-          if((p.y-y)*side<.15||Math.abs(Math.hypot(p.x-x,p.z-z)-.62)>.001)
+          if((p.y-y)*side<.15||Math.abs(Math.hypot(p.x-x,p.z-z)-escalatorSpeed(f.length,f.rise))>.001)
             throw Error('Escalator '+JSON.stringify([e.name,hz,p]))
           belts++
         }
