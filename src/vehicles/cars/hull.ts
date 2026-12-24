@@ -12,9 +12,13 @@ export class Hull {
   readonly c:number[]=[]
   private ink=new T.Color()
   face(points:readonly P[],color:number){
-    const [a,b,c]=points
-    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
-    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,d=Math.hypot(x,y,z)||1
+    // From all its corners: the first three can lie almost in one line, and would tilt the whole side.
+    let x=0,y=0,z=0
+    points.forEach((a,i)=>{
+      const b=points[(i+1)%points.length]
+      x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1])
+    })
+    const d=Math.hypot(x,y,z)||1
     this.ink.set(color)
     for(let i=2;i<points.length;i++)for(const q of [points[0],points[i-1],points[i]]){
       this.p.push(...q);this.n.push(x/d,y/d,z/d);this.c.push(this.ink.r,this.ink.g,this.ink.b)

@@ -4,6 +4,7 @@ import * as T from 'three'
 import {coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {riders} from '../web/vehicles/cars/heavy.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
+import {lightCar} from '../web/vehicles/cars/hull.js'
 import {bends} from '../web/life/traffic/flow/rolling.js'
 import {Flow} from '../web/life/traffic/flow/index.js'
 import type {Way} from '../web/life/traffic/flow/map.js'
@@ -188,5 +189,21 @@ test('drivers signal on a tram street, except where it only bends',()=>{
     const {turns}=watch(()=>sim.update({dt:.1,focus:{x:0,z:0},limit:20,range:300}),700)
     assert.ok(turns.length,'nobody turned')
     for(const t of turns)assert.deepEqual(t,{by:side,signal:fork?side:0})
+  }
+})
+test('the sides of far cars and buses face sideways, so their paint is lit like that of near ones',()=>{
+  const bus=createFleet().group.children.find((m):m is T.InstancedMesh=>m instanceof T.InstancedMesh&&m.name==='bus')
+  assert.ok(bus)
+  for(const [name,g] of [['car',lightCar(coachworks[0],true)],['bus',bus.geometry]] as const){
+    const p=g.attributes.position,n=g.attributes.normal,a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
+    let sides=0
+    for(let i=0;i<p.count;i+=3){
+      a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2)
+      const real=b.sub(a).cross(c.sub(a))
+      if(real.length()<1||Math.abs(real.normalize().x)<.95)continue
+      sides++
+      assert.ok(Math.abs(n.getZ(i))<.05,`${name}: a side faces ${n.getX(i).toFixed(2)}, ${n.getY(i).toFixed(2)}, ${n.getZ(i).toFixed(2)}`)
+    }
+    assert.ok(sides>1,name)
   }
 })
