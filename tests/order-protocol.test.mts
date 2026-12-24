@@ -23,7 +23,7 @@ import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {stranded,type Track} from '../web/life/traffic/order.js'
 import {Route} from '../web/core/route.js'
 import {junction} from './fixtures/three-way-wait.mjs'
-import {roads as circle,scenes} from './fixtures/full-roundabout.mjs'
+import {rare,roads as circle,scenes} from './fixtures/full-roundabout.mjs'
 
 type Course=readonly number[]
 const outside=-1
@@ -215,44 +215,68 @@ for(const hz of [15,60])test('drivers at a real junction never wait for each oth
   }
   assert.ok(ran>=30,ran+' scenes ran')
 })
+type Start=readonly [id:number,edge:number,s:number,bus?:'bus']
+function empties(hz:number,scene:readonly Start[]){
+  const here={x:0,z:0},ring=extended(circle)
+  const sim=createTraffic({version:1,modes:{car:ring,bus:ring}},{surface:()=>({y:10})},{},
+    scene.map(([id,edge,s,bus])=>({id,kind:bus??'car' as const,edge,s,speed:0})))
+  sim.advance(1/hz,[],here)
+  assert.equal(sim.inspect(here,150).length,scene.length)
+  for(let i=1;i<180*hz&&(i%hz||sim.inspect(here,50).length);i++)sim.advance(1/hz,[],here)
+  const left=sim.inspect(here,50).filter(a=>a.speed<.05)
+  assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after three minutes')
+}
 for(const hz of [15,60])test('a full roundabout always empties, '+hz+' Hz',()=>{
-  const here={x:0,z:0}
-  for(const scene of hz===15?scenes:scenes.slice(0,3)){
-    const sim=createTraffic({version:1,modes:{car:extended(circle)}},{surface:()=>({y:10})},{},
-      scene.map(([id,edge,s])=>({id,kind:'car',edge,s,speed:0})))
-    sim.advance(1/hz,[],here)
-    assert.equal(sim.inspect(here,150).length,scene.length)
-    for(let i=1;i<180*hz&&(i%hz||sim.inspect(here,50).length);i++)sim.advance(1/hz,[],here)
-    const left=sim.inspect(here,50).filter(a=>a.speed<.05)
-    assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after three minutes')
-  }
+  for(const scene of hz===15?scenes:scenes.slice(0,3))empties(hz,scene)
+})
+test('a roundabout empties from the hardest places found by a random search',()=>{
+  for(const [hz,scene] of rare)empties(hz,scene)
 })
 
 /** A track along z, for trams that drive north or south. */
 const track=(x:number,way:number)=>new Route('track',{length:400,first:0,last:400,
   points:Array.from({length:401},(_,i):Point=>[x,10,way*(i-200)]),speed:Array<number>(401).fill(45),stops:[]})
-for(const hz of [15,60])test('two trams and the cars between them never wait in a circle, '+hz+' Hz',()=>{
-  const across=(from:number,z:number,w:number):Lane=>({p:[[from,10,z],[-from,10,z]],v:8,w,
-    next:[[w,[[-from,10,z],[-from,10,500],[from,10,500],[from,10,z]]]]})
-  // One car stands on the first track and drives over the second one, the other car the other way.
-  for(const gap of hz===15?[5,7,9,12,16]:[5,12])for(const lane of [3.5,5,7,10])for(const shift of [-1.5,0,1.5]){
-    const first=track(0,-1),second=track(gap,1)
-    const sim=createTraffic({version:1,modes:{car:[across(-300,0,0),across(300,-lane,1)]}},{surface:()=>({y:10})},{first,second},
-      [{id:1,kind:'car',edge:0,s:300+shift,speed:0},{id:2,kind:'car',edge:1,s:300-gap+shift,speed:0}])
-    // Each tram stands just short of its car.
-    const trams=[{key:'first',uid:'a',s:181.5,speed:0},{key:'second',uid:'b',s:181.5-lane,speed:0}]
-    const here={x:0,z:0},scene=JSON.stringify({gap,lane,shift})
-    for(let i=0;i<45*hz;i++){
-      for(const t of trams){
-        sim.room.claim(t,1)
-        t.speed=t.s<380?Math.min(6,t.speed+1.2/hz,Math.sqrt(2*Math.max(0,sim.room(t,1)-.5))):0
-        t.s+=t.speed/hz
-      }
-      sim.advance(1/hz,trams,here)
+const across=(from:number,z:number,w:number):Lane=>({p:[[from,10,z],[-from,10,z]],v:8,w,
+  next:[[w,[[-from,10,z],[-from,10,500],[from,10,500],[from,10,z]]]]})
+interface Meeting {hz:number;gap:number;lanes:readonly number[];trams:readonly number[];drivers:readonly (readonly [id:number,edge:number,s:number,speed:number,bus?:'bus'])[]}
+/** Roads cross two tracks, by turns from either side. Everybody and both trams must get away. */
+function crossing({hz,gap,lanes,trams:from,drivers}:Meeting){
+  const lines={first:track(0,-1),second:track(gap,1)},roads=lanes.map((z,i)=>across(i%2?300:-300,z,i))
+  const sim=createTraffic({version:1,modes:{car:roads,bus:roads}},{surface:()=>({y:10})},lines,
+    drivers.map(([id,edge,s,speed,bus])=>({id,kind:bus??'car' as const,edge,s,speed})))
+  const trams=from.map((s,i)=>({key:i?'second':'first',uid:'ab'[i],s,speed:0}))
+  const here={x:0,z:0},scene=JSON.stringify({hz,gap,lanes,from,drivers})
+  for(let i=0;i<60*hz&&(i%hz||sim.inspect(here,30).length||trams.some(t=>t.s<=250));i++){
+    for(const t of trams){
+      sim.room.claim(t,1)
+      t.speed=t.s<380?Math.min(6,t.speed+1.2/hz,Math.sqrt(2*Math.max(0,sim.room(t,1)-.5))):0
+      t.s+=t.speed/hz
     }
-    assert.deepEqual(sim.inspect(here,30).map(a=>a.id),[],scene)
-    assert.ok(trams.every(t=>t.s>250),scene+' trams at '+trams.map(t=>t.s.toFixed(0)))
+    sim.advance(1/hz,trams,here)
   }
+  assert.deepEqual(sim.inspect(here,30).map(a=>a.id),[],scene)
+  assert.ok(trams.every(t=>t.s>250),scene+' trams at '+trams.map(t=>t.s.toFixed(0)))
+}
+for(const hz of [15,60])test('two trams and the cars between them never wait in a circle, '+hz+' Hz',()=>{
+  // One car stands on the first track and drives over the second one, the other car the other way.
+  // Each tram stands just short of its car.
+  for(const gap of hz===15?[5,7,9,12,16]:[5,12])for(const lane of [3.5,5,7,10])for(const shift of [-1.5,0,1.5])
+    crossing({hz,gap,lanes:[0,-lane],trams:[181.5,181.5-lane],drivers:[[1,0,300+shift,0],[2,1,300-gap+shift,0]]})
+})
+test('trams and cars get away from the hardest places found by a random search',()=>{
+  // Each of these gets stuck without a rule that the scenes above do not need.
+  const found:[number,number,number[],number[],Meeting['drivers']][]=[
+    [15,9,[0,5],[168.5,180.3],[[9993420,0,301.96,0],[5632601,0,294.86,0],[2912322,1,288.85,4]]],
+    [60,9,[0,7,10],[167.9,177.6],[[5835570,0,299.02,0],[1843681,1,293.92,0],[6231902,2,300.06,4]]],
+    [10,9,[0,7,14],[161.3,181.3],[[1560830,0,300,0],[9029611,1,289.27,4],[4791052,1,294.84,4],[2085513,2,302.99,4]]],
+    [15,7,[0,7,10],[166.5,185.2],[[16330,0,299.56,4],[8432261,1,294.68,4],[9668992,2,302.83,0],[9833603,2,280.21,0]]],
+    [15,7,[0,5,10],[167.5,167.7],[[605570,0,300.67,0],[9161181,1,299.45,0],[6648922,1,289.28,0],[1229663,2,296.51,0]]],
+    [15,7,[0,3.5,10],[166.3,167.1],[[2144690,0,298.92,0],[5738101,1,289.17,0],[3348282,1,282.16,4],[297563,2,302.69,4]]],
+    [15,9,[0,3.5,10],[161.3,179.6],[[5119640,0,297.8,0],[2633631,1,296.68,0],[1410562,1,288.37,0],[4019193,2,296.19,0]]],
+    [15,9,[0,7,14],[161.2,170.7],[[7470490,0,296.27,0],[1868591,1,290.88,4],[911242,1,298.29,0],[8704833,2,305.01,4],[2558884,2,296.93,0]]],
+    [15,9,[0,3.5,10],[165.4,163],[[4092190,0,297.73,0],[4165391,0,282.1,0],[3914462,1,292.87,0],[1770693,1,277.61,0],[3766374,2,299.78,0]]]
+  ]
+  for(const [hz,gap,lanes,trams,drivers] of found)crossing({hz,gap,lanes,trams,drivers})
 })
 
 test('nobody wakes up where four drivers would wait for each other in a circle',()=>{

@@ -85,7 +85,7 @@
     "from": "const rails = occupancy(actors, tracks, way, standing);",
     "to": "const rails = [];",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "two trams"
+    "fails": "trams and cars get away"
   },
   {
     "name": "a tram that moves up cuts others off",
@@ -93,7 +93,7 @@
     "from": "cornered(actor) ?? cutOff()",
     "to": "cornered(actor)",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "two trams"
+    "fails": "trams and cars get away"
   },
   {
     "name": "the road up to somebody's stop is not theirs",
@@ -133,7 +133,7 @@
     "from": "i += clear - 1;",
     "to": "i += clear;",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
+    "fails": "a roundabout empties"
   },
   {
     "name": "nobody may drive the way out they had accepted",
@@ -141,7 +141,7 @@
     "from": "if (actor.view !== undefined)",
     "to": "if (false)",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
+    "fails": "a roundabout empties"
   },
   {
     "name": "a way out ends after 36 m",
@@ -157,6 +157,6 @@
     "from": "at < a.solidLimit - 1",
     "to": "at <= a.solidLimit - 2",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
+    "fails": "trams and cars get away"
   }
 ]
