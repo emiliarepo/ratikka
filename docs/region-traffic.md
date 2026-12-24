@@ -91,9 +91,12 @@ A bridge without a deck in the city has no height, so its traffic is not drawn o
 
 ## Drawing
 
-The nearest cars use the detailed bodies of `src/life/people/vehicles.ts`. The fleet draws all vans,
-buses and lorries, and the other cars, as instances of eight shapes in two levels, and one mesh holds
-every lamp. Within 60 m they have round bodies from `src/vehicles/cars/`. Vans, buses and lorries
+The fleet draws every car, van, bus and lorry as instances of ten shapes in two levels, and one mesh
+holds every lamp. Only snow ploughs and the snowed-in car have bodies in `src/life/people/vehicles.ts`.
+`rolling.ts` decides who has a round body, how far the wheels rolled and where the front ones point.
+A vehicle keeps its round body for 10% further than where it gets it. Phones and Light start them at 35 m.
+Drivers signal from 30 m before a turn, but not where a road only bends or on the way into a roundabout.
+Within 60 m they have round bodies from `src/vehicles/cars/`. Vans, buses and lorries
 there also have turning wheels and shadows. A lorry with a trailer is two of them. `hitch.ts`
 puts its front axle, the pin and the trailer axles on the lane, so it bends in turns, and gives the
 two bodies that other road users see. On tram streets the controller reserves the smallest box that
