@@ -288,6 +288,9 @@ jobs:
       - name: What the Mac says about lost graphics
         if: ${{ !cancelled() && (steps.missing.outcome == 'failure' || steps.reload.outcome == 'failure') }}
         run: qa/mac_graphics_log.sh 20
+      - name: A phone that loses its graphics without a word
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.lost_graphics
       - name: Inspectors under the loading cover
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.inspectors "${{ steps.city.outputs.stage }}" --cover
