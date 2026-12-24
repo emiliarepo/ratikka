@@ -18,7 +18,7 @@ SLOWER, STOP = .5, 50  # Milliseconds of a usual picture, and of the longest one
 PLACES = [dict(name='tram street', key='1-0', s=1200, hour=17.5, seconds=10),
           dict(name='busy crossing', key='4-0', s=2250, hour=17, seconds=10),
           dict(name='commuter station', key='P-0', s=2700, hour=8.2, seconds=12),
-          # A long-distance train runs past here at up to 170 km/h, some five metres from the edge.
+          # A long-distance train runs past here at up to 170 km/h, some ten metres from the player.
           dict(name='passing train', passes='Koivukylä', hour=12, seconds=16),
           dict(name='Metro ride', hall='Kamppi', hour=8, seconds=40)]
 RUN = """async([places,phone])=>{
@@ -38,13 +38,16 @@ RUN = """async([places,phone])=>{
       draw=dt=>b.frame(performance.now(),dt,{})
     }else if(p.passes){
       const [route,stop]=Object.values(g.routes).filter(r=>!r.far&&r.vehicle==='sm5').flatMap(r=>r.stops.map(q=>[r,q])).find(([,q])=>q.name===p.passes)
-      const at=route.pose(stop.s),far=t=>g.table.at(t).filter(e=>g.routes[e.key].far&&e.speed>25).map(e=>g.routes[e.key].pose(e.s)).find(q=>Math.hypot(q.x-at.x,q.z-at.z)<60)
+      const at=route.pose(stop.s),place=e=>g.routes[e.key].pose(e.s)
+      const far=t=>g.table.at(t).find(e=>{if(!g.routes[e.key].far||e.speed<=25)return;const q=place(e);return Math.hypot(q.x-at.x,q.z-at.z)<60})
       let time=p.hour*3600
       while(!far(time))if((time+=1)>p.hour*3600+36000)throw Error('No train passes '+p.passes)
       const x=at.x-at.tz*2.6*stop.side,z=at.z+at.tx*2.6*stop.side
+      // Look towards the train while it comes.
+      const {uid}=far(time),from=place(g.table.at(time-5).find(e=>e.uid===uid))
       await s.prepareEmergence({x,z,tx:at.tx,tz:at.tz})
-      g.startOnFoot(time-9,{x,y:s.city.ground.surface(x,z,at.y+.6).y,z,bearing:Math.atan2(at.tx,-at.tz),pitch:0})
-      nearest=()=>Math.min(...g.traffic.filter(e=>e.stock==='kauko').map(e=>{const q=g.routes[e.key].pose(e.s);return Math.hypot(q.x-x,q.z-z)}))
+      g.startOnFoot(time-9,{x,y:s.city.ground.surface(x,z,at.y+.6).y,z,bearing:Math.atan2(from.x-x,z-from.z),pitch:0})
+      nearest=()=>Math.min(...g.traffic.filter(e=>e.stock==='kauko').map(e=>{const q=place(e);return Math.hypot(q.x-x,q.z-z)}))
     }else await s.prepare({mode:'drive',key:p.key,time:p.hour*3600,s:p.s,view:'chase'})
     for(let i=0;i<60;i++){await tick();draw(0)}
     const whole=[]
