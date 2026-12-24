@@ -198,6 +198,12 @@ def test_a_place_with_a_model_of_its_own_stays(dig):
     assert decks == [] and (h == was).all()
 
 
+def test_a_tunnel_that_a_station_draws_itself_stays(dig):
+    own = way('w60082977', [(0, 0), (40, 0)], highway='primary', tunnel='yes', layer='-1')
+    was, h, decks, city = dig(HILL, OUT, own)
+    assert decks == [] and not len(city.mouths) and (h == was).all()
+
+
 def test_an_arcade_and_a_tunnel_without_a_street_are_no_mouths(lay):  # noqa: F811
     arcade = way('tunnel', [(0, 0), (40, 0)], highway='footway', tunnel='building_passage')
     for ways in ((OUT, arcade), (LONG,)):

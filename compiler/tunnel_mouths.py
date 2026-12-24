@@ -37,6 +37,13 @@ SIDE = 1.        # The ground beside a roof is level with it this far out
 FALL = 3.        # and from there drops this much a metre
 REACH = 3.       # up to here
 
+# Stations of the game that draw these tunnels themselves, from end to end.
+STATIONS = {
+    'w60082977', 'w1446302872', 'w28857616', 'w649127833',    # Pasila, the northern passage and the ways up from it
+    'w464784091', 'w776058266',    # Leppävaara, Leppävaarankäytävä
+    'w30620090',    # Tikkurila, the southern passage
+}
+
 
 class Mouth(Feature):
     """The open part of a tunnel from its mouth inward, with the street outside from the mouth outward."""
@@ -67,10 +74,10 @@ def leads(ways, f):
 
 
 def find(ways, houses, taken=()):
-    """Every mouth on the map, one for each place. Tunnels in `taken` have an opening of their own."""
+    """Every mouth on the map, one for each place. Tunnels in `taken` and at STATIONS have an opening of their own."""
     rows, used = [], []
     # Where two tunnels start together, the widest and longest one is the entrance.
-    for f in sorted((f for f in ways if tunnel(f) and f.id not in taken and BOUND.contains(f.g)),
+    for f in sorted((f for f in ways if tunnel(f) and f.id not in taken and f.id not in STATIONS and BOUND.contains(f.g)),
                     key=lambda f: (kind(f) not in ROADS, -width(f, f.get('highway')), -f.g.length, f.id)):
         ends = [leads(ways, g) for g in (f.g, sh.reverse(f.g))]
         half = width(f, f.get('highway'))/2
