@@ -126,6 +126,7 @@ def main():
             page.wait_for_function('ratikka.show&&!ratikka.loading', timeout=70000)
         except PlaywrightTimeout:
             print('Stuck:', page.evaluate("()=>JSON.stringify({show:!!ratikka.show,loading:ratikka.loading,shot:ratikka.stage.lens.operator?.shot,metro:ratikka.subway?.cityJourney.train?.run.id,cover:document.body.innerText.slice(0,200)})"))
+            print('Errors:', errors[:8])
             picture(page, args.out/'stuck.jpg')
             raise
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
