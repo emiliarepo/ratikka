@@ -109,3 +109,40 @@ test('streamed pedestrian batches preserve loop order and reject a malformed tai
   await assert.rejects(decodeWalkers(bytes.slice(0,-1).buffer))
   await assert.rejects(decodeWalkers(new TextEncoder().encode(json.slice(0,-2)+',{"points":[null]}]}').buffer))
 })
+
+test('rush hour fills busy places near the eye, and nobody appears close by',()=>{
+  // A block of streets with a stop in the middle.
+  const loops=Array.from({length:9},(_,n)=>{
+    const x=(n%3)*60-90,z=Math.floor(n/3)*60-90
+    return {hot:true,points:[[x,z,n*4+1],[x+58,z,n*4+2],[x+58,z+58,n*4+3],[x,z+58,n*4+4]] as [number,number,number][]}
+  })
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+  const line=()=>({stops:[{s:0,code:'H1'}],pose:()=>({x:0,y:0,z:0,yaw:0})})
+  const town=(lines:readonly string[])=>createWalkers({version:1,loops},ground,
+    Object.fromEntries(lines.map(l=>[l+'-0',line()])) as unknown as Parameters<typeof createWalkers>[2],{platforms:[]})
+  const focus={x:0,y:0,z:0},near=(people:readonly {d:number}[])=>people.filter(p=>p.d<30**2).length
+  const many=['3','6','7','9'],rushAt=17*3600
+  const show=(lines:readonly string[],clock:number,rush:boolean)=>{
+    const walkers=town(lines)
+    try{return walkers.update({clock,focus,limit:50,rush})}finally{walkers.dispose()}
+  }
+  const usual=show(many,rushAt,false),full=show(many,rushAt,true)
+  assert.ok(near(full)>=1.8*near(usual),`${near(usual)} people within 30 m became ${near(full)}`)
+  assert.ok(full.length<=50)
+  assert.deepEqual(show(many,rushAt,true),full,'the same people at the same time')
+  assert.deepEqual(show(many,13*3600,true),show(many,13*3600,false),'only at rush hour')
+  assert.deepEqual(show(['3','6','6T','9'],rushAt,true),show(['3','6','6T','9'],rushAt,false),'only where many lines call')
+  const walkers=town(many)
+  let before=new Map(walkers.update({clock:rushAt,focus,limit:50,rush:true}).map(p=>[p.id,p.d]))
+  for(let i=1;i<=1800;i++){
+    // The rush ends in the middle of it.
+    const now=new Map(walkers.update({clock:rushAt+(i>900?3540:0)+i/30,focus,limit:50,rush:i<=1500}).map(p=>[p.id,p.d]))
+    if(i!==901){
+      for(const [id,d] of now)assert.ok(before.has(id)||d>55**2,`${id} appeared ${Math.sqrt(d).toFixed(1)} m away in step ${i}`)
+      for(const [id,d] of before)assert.ok(now.has(id)||d>55**2,`${id} vanished ${Math.sqrt(d).toFixed(1)} m away in step ${i}`)
+    }
+    before=now
+  }
+  walkers.dispose()
+})

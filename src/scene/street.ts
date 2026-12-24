@@ -313,7 +313,7 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     this.people=this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
-      walker:game.walker,limit:[22,38,50][this.detail]})
+      walker:game.walker,limit:[22,38,50][this.detail],rush:this.detail>0})
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker
