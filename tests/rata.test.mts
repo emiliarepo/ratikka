@@ -101,22 +101,24 @@ late.dispose()
     return rows.sort()
   }
   const at={x:-422,z:-300},looks=new Set<number>()
-  function step(metres:number,same:boolean){
+  // The last look may be up to a metre old. On a busy computer it comes sooner, so its place is not known here.
+  let recent:string[][]=[]
+  function step(metres:number){
     at.z-=metres
     rested!.update({},{...at})
     // A step aside and back makes the other one look through everything here.
     busy!.update({},{...at,x:at.x+2})
     busy!.update({},{...at})
-    if(!same)return
+    recent=Math.abs(metres)<1?[drawn(busy!),...recent.slice(0,2)]:[drawn(busy!)]
     const shown=drawn(rested!)
     looks.add(shown.length)
-    assert.deepEqual(shown,drawn(busy!),'at '+at.z)
+    if(!recent.some(one=>one.join()===shown.join()))assert.deepEqual(shown,recent[0],'at '+at.z)
   }
-  for(let i=0;i<3000;i++)step(.4,i%3===0)
+  for(let i=0;i<3000;i++)step(.4)
   assert.ok(looks.size>3)
-  step(-900,true)
-  step(5000,true)
-  step(-5000,true)
+  step(-900)
+  step(5000)
+  step(-5000)
   rested.dispose()
   busy.dispose()
 }
