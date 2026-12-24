@@ -61,4 +61,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The files of a city are named only in `scripts/city_release_v3.py` | The client and `package_site.py` read the inventory. An unlisted file fails the packaging |
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
 | Every test file runs in CI | CI names no test files, and lists the skipped tests in its summary |
+| A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
