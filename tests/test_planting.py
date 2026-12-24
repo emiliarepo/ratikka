@@ -59,7 +59,7 @@ def lamps(*paths):
     space.greens, space.furniture = Layer([]), Layer([])
     none = Layer([])
     space.city = SimpleNamespace(
-        counts=Counter(), buildings=none, tracks=none, platforms=none, crossings=none,
+        counts=Counter(), buildings=none, tracks=none, platforms=none, crossings=none, ways=Layer([street]),
         roads=SimpleNamespace(of={'w9': 1}, width=lambda _: 5.),
         land=SimpleNamespace(at=lambda x, z: 4., water=np.zeros(GRID, dtype=bool)))
     space.fill_offroute_streetlife(Layer([street]), Layer(paths))
