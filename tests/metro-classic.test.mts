@@ -54,6 +54,25 @@ for(const stock of ['M100','M200'] as const)for(const detail of ['near','far'] a
   })
 }
 
+test('the M100 has a wall beside each door, and its bicycle shows no white dots inside',t=>{
+  const train=createMetroTrain({stock:'M100'})
+  t.after(()=>train.dispose())
+  train.update(straight,0)
+  train.group.updateMatrixWorld()
+  const door=train.door(11,'right').x
+  // From the cab side of the front door, look out at the height of the windows.
+  const through=(offset:number)=>ray(door+offset,2.6,1.2,0,1,.36).intersectObject(train.group)
+  for(const wall of [-1.2,-.8,.8,1.2])assert.ok(through(wall).some(hit=>hit.distance<.32),'wall at '+wall)
+  const colour=new Vector3(),dark:boolean[]=[]
+  for(let u=1.42;u<2.1;u+=.01)for(let y=1.98;y<2.3;y+=.01){
+    const [hit]=ray(door+u,y,1.57,0,1,.04).intersectObject(train.group),mesh=hit?.object
+    if(!hit?.face||!(mesh instanceof Mesh)||!mesh.geometry.attributes.color)continue
+    dark.push(colour.fromBufferAttribute(mesh.geometry.attributes.color,hit.face.a).length()<.2)
+  }
+  assert.ok(dark.length>15)
+  assert.ok(dark.every(Boolean),'a white dot shows through the window')
+})
+
 test('a passenger can walk only to the end of their own connected saloon',()=>{
   for(const stock of ['M100','M200','M300'] as const)for(const sign of [-1,1]){
     const seat={x:0,z:sign*39,bearing:0,pitch:0},layout=saloonFor(stock)
