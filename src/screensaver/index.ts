@@ -36,7 +36,7 @@ export class Screensaver{
   static async open(kind:Kind,host:Host,leave:()=>void){
     const part=await parts[kind](host)
     try{await part.ready}
-    catch(error){part.dispose();throw error}
+    catch(error){await part.dispose();throw error}
     return new Screensaver(part,leave)
   }
   frame(seconds:number){
@@ -49,11 +49,11 @@ export class Screensaver{
     if(said)this.line.textContent=said
     this.line.classList.toggle('on',!!said)
   }
-  dispose(){
+  async dispose(){
     this.listeners.abort()
     this.awake.release()
     this.node.remove()
     document.body.classList.remove('screensaver')
-    this.part.dispose()
+    await this.part.dispose()
   }
 }

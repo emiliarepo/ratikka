@@ -681,7 +681,11 @@ export class Player{
       this.input.clear()
       this.pages.hide()
       hideMenu()
-      this.score.scene(false)
+      if(kind==='ride'){
+        this.score.scene(false)
+        this.stage.sound.resume()?.catch(()=>{})
+        this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
+      }
       this.show=await Screensaver.open(kind,this,()=>void this.endScreensaver())
     })
     this.last=0
@@ -689,7 +693,7 @@ export class Player{
   private async endScreensaver(){
     if(!this.show||this.loading)return
     await this.loadJourney('Helsinki',async()=>{
-      this.show?.dispose()
+      await this.show?.dispose()
       this.show=undefined
       await this.stage.prepare({mode:'menu'})
       this.menu()

@@ -1,0 +1,109 @@
+"""Film the cinematic ride of the screensaver in steps, and lay its pictures out on a sheet.
+
+    .venv/bin/python -m qa.screensaver STAGE --out DIR [--hour 14] [--seed 1] [--film 120]
+
+Each picture is named after its line, its kind of shot and what the planner thought of it.
+The film runs about four times as fast as the clock on the wall, so that the streets can still load.
+`--phone` films an upright phone.
+"""
+import argparse
+import base64
+from io import BytesIO
+import json
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from qa.browser import chromium
+from qa.regional_selector import ROOT, pinned_city
+
+SEED = """seed=>{Math.random=()=>{seed=Math.imul(seed^seed>>>15,1|seed);seed^=seed+Math.imul(seed^seed>>>7,61|seed);return ((seed^seed>>>14)>>>0)/4294967296}}"""
+FILM = """async ([seconds,every])=>{
+  const a=window.ratikka,{stage}=a,out=[],tick=()=>new Promise(requestAnimationFrame)
+  const kept=window.film??={t:0,next:0,since:0,last:'',line:''}
+  a.loading=true
+  for(let end=kept.t+seconds;kept.t<end;){
+    const {operator}=stage.lens,shot=operator?.shot
+    if(!shot)return {out,over:true}
+    if(shot.moving){await tick();a.show.frame(0);continue}
+    const began=performance.now()
+    a.show.frame(1/15)
+    const work=performance.now()-began
+    kept.t+=1/15;kept.since+=1/15
+    const now=operator.shot
+    if(now.moving)continue
+    const name=now.line+' '+now.kind
+    if(name!==kept.last||now.age<.1){kept.last=name;kept.next=kept.t+.4;kept.since=now.age}
+    if(kept.t>=kept.next){
+      kept.next=kept.t+every
+      a.show.frame(0)
+      const {x,y,z}=stage.camera.position
+      out.push({t:+kept.t.toFixed(1),...now,x:+x.toFixed(1),y:+y.toFixed(1),z:+z.toFixed(1),work:+work.toFixed(1),
+        clock:+(stage.game.clock/3600%24).toFixed(2),weather:operator.sky.weather,said:a.show.line.className==='on'?a.show.line.textContent:'',
+        tiles:stage.city.pending.size+stage.city.loadQueue.length,picture:stage.display.domElement.toDataURL('image/jpeg',.85).split(',')[1]})
+    }
+    await tick()
+  }
+  return {out}
+}"""
+
+
+def sheet(rows, path, wide):
+    pictures = []
+    for row in rows:
+        im = Image.open(BytesIO(base64.b64decode(row['picture']))).convert('RGB')
+        im = im.resize((wide, round(im.height*wide/im.width)))
+        pen = ImageDraw.Draw(im)
+        label = f"{row['t']} s  {row['line']} {row['kind']} {row['score']:.2f}  {row['clock']:.1f} h {row['weather']}  {row['said']}"
+        pen.rectangle((0, 0, wide, 15), fill=(0, 0, 0))
+        pen.text((4, 2), label, fill=(255, 220, 90))
+        pictures.append(im)
+    across = max(1, round(1920/wide))
+    high = pictures[0].height
+    whole = Image.new('RGB', (across*wide, -(-len(pictures)//across)*high))
+    for i, im in enumerate(pictures):
+        whole.paste(im, (i % across*wide, i//across*high))
+    whole.save(path, quality=88)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', type=Path)
+    parser.add_argument('--out', type=Path, default=ROOT/'.local/screensaver')
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--hour', type=float, default=14)
+    parser.add_argument('--season', default='summer')
+    parser.add_argument('--weather', default='clouds')
+    parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--film', type=float, default=90, help='Seconds of film')
+    parser.add_argument('--every', type=float, default=3, help='Seconds of film between pictures')
+    parser.add_argument('--phone', action='store_true')
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    errors = []
+    with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
+        page = browser.new_page(**(dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True) if args.phone
+                                   else dict(viewport=dict(width=1280, height=720))))
+        page.set_default_timeout(120000)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else print(m.text[:200]) if m.type == 'warning' else None)
+        page.goto(url+'/?qa', wait_until='commit')
+        page.wait_for_function('window.ratikka?.subway?.cityJourney')
+        page.evaluate(SEED, args.seed)
+        page.evaluate("""async s=>{Object.assign(ratikka.settings,s);await ratikka.screensaver('ride');ratikka.loading=true}""",
+                      dict(time=2*86400+args.hour*3600, season=args.season, weather=args.weather))
+        rows = []
+        while not rows or rows[-1]['t'] < args.film-args.every:
+            got = page.evaluate(FILM, [min(20, args.film), args.every])
+            rows += got['out']
+            if got.get('over') or not got['out']:
+                break
+    sheet(rows, args.out/'sheet.jpg', 240 if args.phone else 480)
+    for row in rows:
+        (args.out/f"{row['t']:06.1f}-{row['line']}-{row['kind']}.jpg").write_bytes(base64.b64decode(row.pop('picture')))
+        print(json.dumps(row))
+    assert not errors, errors[:5]
+
+
+if __name__ == '__main__':
+    main()

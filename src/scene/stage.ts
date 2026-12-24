@@ -920,7 +920,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The menu and pictures show each weather as it is after hours of it.
     if(menu)damp.reset()
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
-    const preview=lens.bird?.sky
+    const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const onTram=!shared&&!metroEye&&!game.walking

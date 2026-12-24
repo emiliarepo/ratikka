@@ -6,3 +6,4 @@
   max-width:80vw;margin:0;font:var(--strong) clamp(var(--text-4),1.6vw,var(--text-6))/1.25 var(--title);
   text-shadow:0 1px 14px var(--shade-deep),0 0 2px var(--shade-deep);opacity:0;transition:opacity 1.6s ease}
 #screensaver>p.on{opacity:1}
+.curtain{position:fixed;inset:0;z-index:5;pointer-events:none;background:black}

@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {createWatch,inside,order,plan,seen,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
+
+interface House {x0:number;x1:number;z0:number;z1:number;top:number}
+interface Options {houses?:House[];speed?:number;tunnel?:boolean;hill?:number;water?:boolean;bridge?:'open'|'stayed';stops?:number[]}
+/** A straight street to the north, with the track at x 0. */
+function street({houses=[],speed=9,tunnel=false,hill,water=false,bridge,stops=[]}:Options={}):Scenery{
+  const within=(p:Place,h:House)=>p.x>h.x0&&p.x<h.x1&&p.z>h.z0&&p.z<h.z1
+  const reach=(a:Place,b:Place)=>{
+    const long=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),n=Math.max(1,Math.ceil(long/.25))
+    for(let i=0;i<=n;i++){
+      const p={x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n,z:a.z+(b.z-a.z)*i/n}
+      if(houses.some(h=>p.y<h.top&&within(p,h)))return long*i/n
+    }
+    return long
+  }
+  return {
+    at:(s,lateral=0)=>({x:lateral,y:0,z:-s,tx:0,tz:-1}),along:time=>time*speed,half:14,stops,
+    bridge:()=>bridge,
+    footing:p=>({y:hill!==undefined&&p.x>hill&&p.x<hill+6?30:0,missing:false,water:water&&Math.abs(p.x)>8,
+      traffic:Math.abs(p.x)<4,blocked:houses.some(h=>within(p,h)),covered:tunnel}),
+    reach,crossed:()=>0,rail:(p,most)=>Math.min(most,Math.abs(p.x)),
+    roof:(x,z)=>Math.max(-Infinity,...houses.filter(h=>within({x,y:0,z},h)).map(h=>h.top)),
+  }
+}
+/** The same numbers every time. */
+function dice(seed:number){return ()=>{seed=Math.imul(seed^seed>>>15,1|seed);seed^=seed+Math.imul(seed^seed>>>7,61|seed);return ((seed^seed>>>14)>>>0)/4294967296}}
+function finish(set:Scenery,start:number,past:Kind[],seed:number){
+  const work=plan(set,start,past,dice(seed))
+  for(let steps=0;;steps++){
+    const next=work.next()
+    if(next.done)return next.value
+    assert.ok(steps<20000,'a plan must come to an end')
+  }
+}
+const canyon=[{x0:-60,x1:-14,z0:-4000,z1:4000,top:22},{x0:14,x1:60,z0:-4000,z1:4000,top:22}]
+
+test('a camera stands in the open, and not in a house, on a road or on a track',()=>{
+  const set=street({houses:canyon})
+  assert.equal(trouble(set,{x:8,y:1.4,z:0}),undefined)
+  assert.equal(trouble(set,{x:20,y:1.4,z:0}),'in a house')
+  assert.equal(trouble(set,{x:20,y:30,z:0}),undefined)
+  assert.equal(trouble(set,{x:3.5,y:1.4,z:0}),'on the road')
+  assert.equal(trouble(set,{x:13.6,y:1.4,z:0}),'at a wall')
+  assert.equal(trouble(set,{x:8,y:.2,z:0}),'in the ground')
+  assert.equal(trouble(street({tunnel:true}),{x:8,y:1.4,z:0}),'under a roof')
+})
+
+test('a vehicle behind a house or a hill is not in the picture',()=>{
+  const eye={x:70,y:3,z:0}
+  assert.equal(seen(street(),eye,0),1)
+  assert.equal(seen(street({houses:canyon}),eye,0),0)
+  assert.equal(seen(street({hill:30}),eye,0),0)
+})
+
+for(const [name,set] of [['an open street',street()],['a street between houses',street({houses:canyon})],
+  ['a stop',street({houses:canyon,speed:0,stops:[0]})],['a bridge',street({water:true,bridge:'stayed'})]] as const)
+  test('every planned picture on '+name+' shows the vehicle from a place where a camera can stand',()=>{
+    const met=new Set<Kind>()
+    for(let seed=1;seed<60;seed++){
+      const start=seed*5,shot=finish(set,start,seed%2?['cab']:['above','pass'],seed)
+      met.add(shot.kind)
+      assert.ok(shot.seconds>=6&&shot.seconds<=15,shot.kind+' '+shot.seconds)
+      if(name==='a bridge')assert.notEqual(shot.kind,'above','there are cables beside the track')
+      if(!shot.look)continue
+      let poor=0
+      for(let t=0;t<=shot.seconds;t+=.1){
+        const s=set.along(start+t),view:View=shot.look(t,s)
+        assert.equal(trouble(set,view.eye),undefined,shot.kind+' at '+t)
+        poor=worth(set,view,s,shot.kind!=='wide')<.5?poor+.1:0
+        assert.ok(poor<1.1,shot.kind+' lost the vehicle at '+t)
+      }
+    }
+    assert.ok(met.size>=(name==='a stop'?2:3),'only '+[...met])
+  })
+
+test('a tunnel leaves the cab, and nothing outside',()=>{
+  const set=street({tunnel:true})
+  for(let seed=1;seed<20;seed++)assert.ok(['cab','chase'].includes(finish(set,0,['above'],seed).kind))
+  assert.equal(finish(set,0,['above'],3).look,undefined)
+})
+
+test('no picture comes twice in a row, and the camera also gets in',()=>{
+  const random=dice(9),past:Kind[]=[]
+  for(let i=0;i<300;i++){
+    const [kind]=order(past,random)
+    assert.notEqual(kind,past.at(-1))
+    past.push(kind)
+  }
+  const aboard=past.filter(inside).length/past.length
+  assert.ok(aboard>.15&&aboard<.55,String(aboard))
+  assert.equal(new Set(past).size,8)
+})
+
+test('a shot is given up when the vehicle stays hidden, but not for a passing van',()=>{
+  const watch=createWatch()
+  for(let i=0;i<10;i++)assert.equal(watch.poor(0,.1),false)
+  for(let i=0;i<4;i++)assert.equal(watch.poor(1,.1),false)
+  let cut=0
+  for(let i=1;i<=30&&!cut;i++)if(watch.poor(0,.1))cut=i
+  assert.ok(cut>=9&&cut<=17,String(cut))
+})

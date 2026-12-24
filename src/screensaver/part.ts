@@ -17,6 +17,7 @@ export interface Part {
   frame(seconds:number):void
   /** A quiet line for the moment, or nothing. */
   caption():string|undefined
-  dispose():void
+  /** Give everything back. Work that still changes the city must end first. */
+  dispose():void|Promise<void>
 }
 export type MakePart=(host:Host)=>Part
