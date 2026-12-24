@@ -12,7 +12,7 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 An extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
 
 1. `height` on the map, unless it leaves less than 2 m for each storey.
-2. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one.
+2. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one. A car park keeps its storeys, because the register counts no floor area for its decks. The extract must keep `amenity=parking` for this, since most are only `building=yes`.
 3. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
 4. A guess by floor area.
 
