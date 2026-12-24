@@ -16,14 +16,15 @@ export function daylight({surface,underpass,corridorSections}:Along,s:number){
   return !!surface&&s>surface[0]&&s<surface[1]&&!(underpass&&s>underpass[0]&&s<underpass[1])
 }
 /** A few departures to choose from. Not all, or the Metro would crowd out the trams. */
-export function metroRides({corridors}:Pick<MetroService,'corridors'>,time:number,random:Random,many=6):MetroRide[]{
+export function metroRides({corridors,forLine}:Pick<MetroService,'corridors'|'forLine'>,time:number,random:Random,many=6):MetroRide[]{
   const out:MetroRide[]=[]
   for(let tries=0;tries<many*3&&out.length<many;tries++){
-    const branch=Math.min(corridors.length-1,Math.floor(random()*corridors.length)),pair=corridors[branch]
+    const pair=corridors[Math.min(corridors.length-1,Math.floor(random()*corridors.length))]
     const direction=random()<.5?0:1 as const,route=pair[direction],index=Math.floor(random()*(route.stops.length-1))
-    const line=branch?'M1':'M2',{run,depart}=route.next(index,time,undefined,line)
+    // Not every line serves every station, so take the train that calls here next.
+    const {run,depart}=route.next(index,time),{line}=run.trip
     // Nothing runs at night.
-    if(depart-time>900||run.last-index<1)continue
+    if(forLine(line)!==pair||depart-time>900||run.last-index<1)continue
     let sky=0
     for(let d=0;d<1800;d+=100)if(daylight(route.direction,route.stops[index].s+d))sky+=1/18
     out.push({id:['metro',line,direction,index].join(' '),line,vehicle:'metro',start:0,seconds:Math.min(LONGEST,(run.last-index)*80),

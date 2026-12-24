@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createCuts,daylight} from '../web/screensaver/ride/metro.js'
+import {createCuts,daylight,metroRides} from '../web/screensaver/ride/metro.js'
 
 test('the Metro runs in the open on its viaduct, but not under a road',()=>{
   const line={surface:[1000,3000] as [number,number],underpass:[2000,2050] as [number,number]}
@@ -29,4 +29,22 @@ test('every stop is seen from its platform, and no shot is a flash',()=>{
   }
   assert.deepEqual([...seen],stops)
   for(const {view,seconds} of shots)assert.ok(seconds>2.4&&seconds<25,view+' '+seconds)
+})
+
+test('a Metro ride takes a train that serves its station, on the tracks of its line',()=>{
+  type Service=Parameters<typeof metroRides>[0]
+  const stops=[0,900,1900,3000,4200].map(s=>({s})),stations=stops.map((_,i)=>({fi:'Asema '+i}))
+  // The M2 only runs from the third station on. The M1 has tracks of its own.
+  const line=(short:string)=>({direction:{surface:[0,4200]},stops,stations,next(index:number,time:number,_?:unknown,asked?:string){
+    const trip={line:index<2?'M1':short}
+    if(asked&&asked!==trip.line)throw Error('Missing metro service '+asked)
+    return {run:{trip,last:4},depart:time+60}
+  }})
+  const trunk=[line('M2'),line('M2')],branch=[line('M1'),line('M1')]
+  const service={corridors:[trunk,branch],forLine:(name?:string)=>name==='M1'?branch:trunk} as unknown as Service
+  let n=.3
+  const rides=metroRides(service,50000,()=>n=(n*9301+.49297)%1,30)
+  assert.ok(rides.length>10)
+  for(const {line:name,metro} of rides)assert.ok(name==='M1'||metro.index>=2,name+' at '+metro.index)
+  assert.deepEqual(new Set(rides.map(r=>r.line)),new Set(['M1','M2']))
 })
