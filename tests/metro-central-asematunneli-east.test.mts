@@ -194,7 +194,7 @@ test('unmounted north seams remain solid and the same-level balcony never claims
 
 test('the K1 north and south galleries reach the glass above the compass and stop at the guard',()=>{
   const north=createEastNorthBalcony(asemaNorthBalconySocket)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   try{
     for(const k of [-1,1]){
@@ -210,7 +210,7 @@ test('the K1 north and south galleries reach the glass above the compass and sto
 
 test('the K1 walk turns around the eastern stair head and cannot cut across either open well',()=>{
   const north=createEastNorthBalcony(asemaNorthBalconySocket)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   try{
     const contact=joinStationContact(north.contact,joinStationContact(east.contact,bank.contact))
@@ -266,7 +266,7 @@ test('exact A→K game seam clears the older upper north wall without opening it
 
 test('both granite lanes and both outer belts join K1 directly to Kompassitaso',()=>{
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const contact=joinStationContact(east.contact,bank.contact)
   try{
     for(const d of [-4.15,-2.84,-.74,.76,2.52,3.84]){
@@ -284,7 +284,7 @@ test('both granite lanes and both outer belts join K1 directly to Kompassitaso',
 
 test('the K2 Citycenter passage returns to the compass under the K1 balcony and ends at the retail threshold',()=>{
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const contact=joinStationContact(east.contact,bank.contact)
   const foot=(s:number,d:number)=>centralBankWorld([centralBankRun+s,17.8,d])
   try{
@@ -433,7 +433,7 @@ test('empty calls stop at the right side of the three-level A shaft and leave wa
 
 test('south balcony runs directly from Kaivotalo B into K1 without crossing the lower hall',()=>{
   const b=createCentralKaivotaloAccess('light',true,true)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const contact=joinStationContact(east.contact,b.contact)
   try{
     for(const d of [-.68,.64]){

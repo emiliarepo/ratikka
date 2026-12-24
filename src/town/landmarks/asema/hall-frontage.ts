@@ -21,18 +21,12 @@ export const railFrontWorld=([x,y,z]:readonly [number,number,number]):[number,nu
 export const railFrontLocal=([x,y,z]:readonly [number,number,number]):[number,number,number]=>
   [(x+200)*c-(z+100)*s,y,(x+200)*s+(z+100)*c]
 
-export function hallBacking({panel}:ReturnType<typeof atelier>,radius:number,base:number,top:number,z:number,colour:number){
-  const {stair,floor,leaves,archCenter,leafHalf}=railFrontage
-  const strip=(left:number,right:number,bottom:number,cap:number)=>
-    panel((left+right)/2,right-left,bottom,cap,z,colour)
-  strip(-radius,stair.left,base,floor)
-  strip(stair.right,radius,base,floor)
-  let at=-radius
-  for(const leaf of leaves){
-    const x=leaf.x-archCenter
-    strip(at,x-leafHalf,floor,top)
-    strip(x-leafHalf,x+leafHalf,7.12,top)
-    at=x+leafHalf
-  }
-  strip(at,radius,floor,top)
+/** The two open leaves of the main doors in the frame of the façade, as openings in its walls. */
+export const frontOpenings=railFrontage.leaves.map(({x})=>[x-railFrontage.archCenter,railFrontage.leafHalf,railFrontage.floor,7.12] as const)
+
+/** The wall behind the main doors, with the way down to the Metro under its floor. */
+export function hallBacking({pierced}:ReturnType<typeof atelier>,radius:number,base:number,top:number,z:number,colour:number){
+  const {stair,floor}=railFrontage
+  pierced(-radius,radius,base,floor,z,colour,[[(stair.left+stair.right)/2,(stair.right-stair.left)/2,base,floor]])
+  pierced(-radius,radius,floor,top,z,colour,frontOpenings)
 }

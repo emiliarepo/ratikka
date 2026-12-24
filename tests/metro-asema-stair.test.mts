@@ -8,7 +8,7 @@ import {railwayHallFrame,railwayHallJWalk} from '../web/stations/metro/central/r
 test('J runs underneath the south façade without intersecting the railway building',()=>{
   const station=createAsema(true)
   const {world}=railwayHallFrame(asemaJRailSocket)
-  const [head,rise]=railwayHallJWalk[5],[foot]=railwayHallJWalk[6]
+  const [head,rise]=railwayHallJWalk[1],[foot]=railwayHallJWalk[2]
   station.group.updateMatrixWorld(true)
   try{
     for(const d of [-3.34,-1.23,.31,1.87,3.55])for(const height of [.09,.91,1.70,1.95]){

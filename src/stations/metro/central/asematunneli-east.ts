@@ -342,7 +342,7 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
   return {update:belt.update,finish,dispose(){belt.dispose();disposers.forEach(f=>f());disposeSign?.();map?.dispose()}}
 }
 
-export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,openBalcony=false,openRailwayFront=false,privateQFit=false){
+export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,openBalcony=false,privateQFit=false){
   const group=new Group(),g=new Batch(p=>p),outer=perimeter(openL,openJ,openBalcony,openBalcony,privateQFit),doors=openL?[K,L]:[K]
   group.name='Rautatientori · one existing K1 Asematunneli and its railway-side approaches'
   const pavilions=doors.map(d=>addPavilion(group,d,quality))
@@ -480,7 +480,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   if(q&&r&&cityP)group.add(q.group,r.group,cityP.group)
   pavilions.forEach(p=>p.finish())
   const disposeFinish=coreFinish(group,list,faces,quality,columns,lights)
-  const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality,openRailwayFront):undefined
+  const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality):undefined
   const jFrame=railway?railwayHallFrame(asemaJRailSocket):undefined
   if(railway)group.add(railway.group)
   const analytical=(start:Point,x:number,z:number)=>{

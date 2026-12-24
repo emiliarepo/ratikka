@@ -4,7 +4,6 @@ import type {Deck} from '../town/ground/spatial.js'
 import type {YardData} from '../town/landmarks/yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
 import {createAsema} from '../town/landmarks/asema/index.js'
-import type {StationParts} from '../town/landmarks/station-parts.js'
 import {createTeatteri} from '../town/landmarks/teatteri/index.js'
 import {createEliel} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
@@ -69,12 +68,13 @@ export function terminusStands(routes:unknown):Stand[]{
     doors:trains[trainStock(line)].doorCentres.map(d=>{const [x,,z]=xyz(pose(d));return local(x,z)})
   }))
 }
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,parts:StationParts=new Set(),trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,trains:CentralTrains|null=null,stands:readonly Stand[]=[]):
   ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{
   let signs:Signs
+  // The railway draws the halls when its trains run. Without them the building stays closed.
   const station=centralStation(mobile,()=>{
     const front=createEliel(data?.supports||[])
-    return {models:[createAsema(parts.has('central-hall')),createTeatteri(),front],
+    return {models:[createAsema(!!data&&!!trains),createTeatteri(),front],
       platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,front,trains,stands,()=>signs)}
   })
   return Object.assign(station,{
@@ -119,7 +119,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   const boards=data&&yard?createRaide(data,stock,central):null
   if(boards&&yard)yard.group.add(boards.group)
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
-  const travellers=yard?createTravellers({surface,blocks},data,stands,share[Math.round(crowd)]):null
+  const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)]):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
   let minute=NaN,source:Signs
   function update(ctx: StationFrame,p: StationPoint){

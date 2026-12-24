@@ -6,7 +6,7 @@ import {Group,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 't
 import {batches,transform,seed} from '../people/kit.js'
 import {cleared} from '../people/clear.js'
 import {createPeople} from '../people/crowd.js'
-import {createFlow,demand,loiterers,sample,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
+import {clear,createFlow,demand,local,loiterers,sample,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
 
 function cases(pool:ReturnType<typeof batches>){
   return pool.part(32,({box,ball})=>{
@@ -70,9 +70,8 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
       if(cleared(a.x,a.y,a.z))return
       if(shadows.count<shadows.instanceMatrix.count)shadows.setMatrixAt(shadows.count++,transform(null,a.x,a.y+.018,a.z,0,a.yaw))
       if(bag&&(eye.x-a.x)**2+(eye.z-a.z)**2<LUGGAGE**2){
-        const x=a.x-.36*Math.cos(a.yaw),z=a.z+.36*Math.sin(a.yaw),q=terminus.surface(x,z)
-        const room=q&&!q.blocked&&q.kind==='platform'&&!terminus.blocks?.(x,z)
-        if(room&&!(ctx.walker&&(ctx.walker.x-x)**2+(ctx.walker.z-z)**2<.65)){
+        const x=a.x-.36*Math.cos(a.yaw),z=a.z+.36*Math.sin(a.yaw),{u,v}=local(x,z)
+        if(clear(terminus,u,v)&&!(ctx.walker&&(ctx.walker.x-x)**2+(ctx.walker.z-z)**2<.65)){
           luggage(transform(null,x,a.y,z,0,a.yaw),colors[seed(a.id)%colors.length])
           a.hands=holding
         }

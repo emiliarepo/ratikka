@@ -9,11 +9,11 @@ import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralCompassNativeOrigin,centralRailwayNativeOrigin} from '../web/stations/metro/central/railway-native-depth.js'
-import {railwayEastLining,railwayHallFrame} from '../web/stations/metro/central/railway-hall-j.js'
+import {railwayStairDoors} from '../web/stations/metro/central/railway-hall-j.js'
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
-import {createRailwayFrontage,railwayForecourtHeight,railwayForecourtStep,railwayStreetDoors} from '../web/stations/metro/central/railway-hall-frontage.js'
+import {railwayForecourtHeight,railwayForecourtStep} from '../web/stations/metro/central/railway-hall-frontage.js'
 
 test('the eastern entrances share one physical K1 component, no production URL opts in',()=>{
   const privateDoors=createCentralEastStreetPortals('light',true,true)
@@ -52,45 +52,32 @@ test('open only the two real south arch bays and keep neighboring exterior, roof
   }finally{original.dispose();open.dispose()}
 })
 
-test('both exterior J crossings support the real stair grade and reject sealed panels and the wrong deck',()=>{
-  const f=createRailwayFrontage()
-  try{
-    const front=(x:number)=>world([x,arch.floor,arch.face+.10])
-    const back=(x:number)=>world([x,arch.floor,arch.face-.10])
-    for(const {x} of arch.leaves){
-      const p=front(x),q=back(x)
-      assert.equal(f.contact.obstructed(p,q),false)
-      assert.equal(f.contact.floor(p,q[0],q[2]),arch.floor)
-      assert.equal(f.contact.floor([q[0],-22,q[2]],q[0],q[2]),undefined)
-    }
-    assert.equal(f.contact.obstructed(front(arch.archCenter),back(arch.archCenter)),true)
-    const step=(z:number,y:number)=>{const [u,,v]=world([arch.archCenter,y,z]);return railwayForecourtHeight(u,v,y)}
-    assert.equal(step(2.3,4.10),4.15)
-    assert.equal(step(3.45,3.98),undefined) // lower decorative tread is under real square
-    assert.equal(step(4.65,4.01),undefined)
-    assert.equal(step(2.3,-22),undefined)
-    // Beside the portico the street lies up to 0.6 m lower. Nobody goes in under the stone from there.
-    const beside=(y:number)=>{const [u,,v]=world([arch.archCenter+6.2,y,2.3]);return railwayForecourtStep(u,v,y)}
-    assert.equal(beside(3.6),false)
-    assert.equal(beside(3.8),4.15)
-    assert.equal(beside(4.1),4.15)
-    assert.equal(beside(-22),undefined)
-    assert.equal(railwayStreetDoors.length,2)
-  }finally{f.dispose()}
+test('people go up to the main doors over the stone and not in under it',()=>{
+  const step=(z:number,y:number)=>{const [u,,v]=world([arch.archCenter,y,z]);return railwayForecourtHeight(u,v,y)}
+  assert.equal(step(2.3,4.10),4.15)
+  assert.equal(step(3.45,3.98),undefined) // lower decorative tread is under real square
+  assert.equal(step(4.65,4.01),undefined)
+  assert.equal(step(2.3,-22),undefined)
+  // Beside the portico the street lies up to 0.6 m lower. Nobody goes in under the stone from there.
+  const beside=(y:number)=>{const [u,,v]=world([arch.archCenter+6.2,y,2.3]);return railwayForecourtStep(u,v,y)}
+  assert.equal(beside(3.6),false)
+  assert.equal(beside(3.8),4.15)
+  assert.equal(beside(4.1),4.15)
+  assert.equal(beside(-22),undefined)
 })
 
-for(const hz of [15,60])test(`the rendered railway front and true staircase join the one existing K1 at ${hz} Hz`,()=>{
+for(const hz of [15,60])test(`the stairs in the railway hall join the one existing K1 at ${hz} Hz`,()=>{
   const east=createCentralEastStreetPortals(hz===60?'high':'light',true,true)
   const contact=east[0].contact,walk=new StationWalkSurface(contact,{x:0,z:0})
   try{
-    for(const door of railwayStreetDoors){
+    for(const door of railwayStairDoors(asemaJRailSocket)){
       const rows=JSON.parse(readFileSync('qa/central-asematunneli-j-'+door.side+'-waypoints.json','utf8')) as
         {name:string;point:[number,number,number]}[]
       const interior=rows.slice(0,rows.findIndex(r=>r.name==='j-k1-retail-island')+1)
       const [x,y,z]=door.threshold.point,u=.032
       const p:WalkPose={x:x-door.threshold.outward[0]*u,y,z:z-door.threshold.outward[1]*u,bearing:0,pitch:.13}
       for(const q of [...interior,...interior.slice(0,-1).reverse(),
-        {point:[p.x,p.y,p.z+u-.008] as const,name:'railway street threshold'}]){
+        {point:[p.x,p.y,p.z+u-.008] as const,name:'head of the stairs'}]){
         const [x,y,z]=q.point,dist=()=>Math.hypot(p.x-x,p.z-z)
         for(let i=0;i<39*hz&&dist()>.065;i++){
           p.bearing=Math.atan2(x-p.x,p.z-z)
@@ -104,25 +91,6 @@ for(const hz of [15,60])test(`the rendered railway front and true staircase join
       }
     }
   }finally{east[0].dispose()}
-})
-
-test('the actual shared J floor and barrier stop at the visible lining before the intact exterior',()=>{
-  const old=createAsema(true),branch=createCentralEastStreetPortals('high',true,true)
-  const {world,local}=railwayHallFrame(asemaJRailSocket)
-  try{
-    const hall=branch[0];old.group.updateMatrixWorld(true);hall.group.updateMatrixWorld(true)
-    for(const along of [10.50,14.80,18.20,24.0,28.25]){
-      const eye=new Vector3(...world([along,6.8,5.4])),target=new Vector3(...world([along,6.8,12.4]))
-      const ray=new Raycaster(eye,target.sub(eye).normalize(),.03,14)
-      const dressed=ray.intersectObject(hall.group,true)[0],outside=ray.intersectObject(old.group,true)[0]
-      assert.ok(dressed&&outside&&dressed.distance+.06<outside.distance,JSON.stringify([along,dressed?.distance,outside?.distance]))
-      assert.ok(local(dressed.point.toArray())[2]<=railwayEastLining+.001)
-    }
-    const from=world([14.8,5.43,9.16]),out=world([14.8,5.43,9.81])
-    assert.equal(hall.contact.obstructed(from,out),true)
-    assert.equal(hall.contact.floor(from,out[0],out[2]),undefined)
-    assert.equal(hall.contains(out),false)
-  }finally{old.dispose();branch[0].dispose()}
 })
 
 test('strict Central J render admission latches only one of the two real shared railway leaves',()=>{

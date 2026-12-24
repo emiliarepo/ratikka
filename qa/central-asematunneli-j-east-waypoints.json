@@ -1,10 +1,6 @@
 [
-  {"name":"j-inside-the-real-south-leaf","point":[-242.5569165170541,4.2700000000000005,-98.8905106754199],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"j-side-of-bronze-well","point":[-240.90784948982983,4.430000000000001,-101.1471106959352],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"j-vault-enclosed-circulation","point":[-241.1421644355116,4.63,-106.34182883133293],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"j-past-north-rail","point":[-241.43215893777065,4.63,-108.11055808948961],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"j-turn-to-fixed-stairs","point":[-244.58894918928158,4.63,-107.96816669942147],"radius":0.22,"heightTolerance":0.24,"capture":true},
-  {"name":"j-fixed-stair-head","point":[-244.54929589078156,4.63,-107.08906055343108],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"j-head-of-the-stairs","point":[-244.86709191235775,4.15,-107.25490894404844],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"j-fixed-stair-head","point":[-244.85672798206798,4.15,-107.02514256498277],"radius":0.19,"heightTolerance":0.24,"capture":true},
   {"name":"j-lower-comb","point":[-243.93241673570785,-0.8,-93.41296607773974],"radius":0.23,"heightTolerance":0.24,"capture":true},
   {"name":"j-k1-railway-mouth","point":[-243.8621222520033,-0.8,-91.85455063712041],"radius":0.23,"heightTolerance":0.24,"capture":false},
   {"name":"j-k1-retail-island","point":[-245.36772160751508,-0.8,-89.0598687982195],"radius":0.24,"heightTolerance":0.24,"capture":true},
@@ -40,11 +36,7 @@
   {"name":"return-j-k1-retail-island","point":[-245.36772160751508,-0.8,-89.0598687982195],"radius":0.24,"heightTolerance":0.24,"capture":true},
   {"name":"return-j-k1-railway-mouth","point":[-243.8621222520033,-0.8,-91.85455063712041],"radius":0.23,"heightTolerance":0.24,"capture":false},
   {"name":"return-j-lower-comb","point":[-243.93241673570785,-0.8,-93.41296607773974],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-fixed-stair-head","point":[-244.54929589078156,4.63,-107.08906055343108],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-turn-to-fixed-stairs","point":[-244.58894918928158,4.63,-107.96816669942147],"radius":0.22,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-past-north-rail","point":[-241.43215893777065,4.63,-108.11055808948961],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-vault-enclosed-circulation","point":[-241.1421644355116,4.63,-106.34182883133293],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-side-of-bronze-well","point":[-240.90784948982983,4.430000000000001,-101.1471106959352],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-inside-the-real-south-leaf","point":[-242.5569165170541,4.2700000000000005,-98.8905106754199],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"j-forecourt","point":[-242.59282884177338,4.15,-96.06084637829413],"radius":0.24,"heightTolerance":0.24,"capture":true}
+  {"name":"return-j-fixed-stair-head","point":[-244.85672798206798,4.15,-107.02514256498277],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"return-j-head-of-the-stairs","point":[-244.86709191235775,4.15,-107.25490894404844],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"j-hall","point":[-245.007,4.15,-110.352],"radius":0.24,"heightTolerance":0.24,"capture":true}
 ]
