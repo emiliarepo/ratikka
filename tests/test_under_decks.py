@@ -16,9 +16,11 @@ AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
 @pytest.fixture
 def clear(tmp_path):
     """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
-    def run(ways, tracks=(), deck=True, crest=15., keep=()):
+    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None):
         z = np.arange(193.)
         h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
+        if notch:
+            h[notch] = 11.
         (tmp_path/'city/tiles').mkdir(parents=True, exist_ok=True)
         files = {}
 
@@ -115,7 +117,7 @@ def test_a_street_that_comes_to_the_bridge_keeps_its_bank(clear):
                                ('w9', {'highway': 'residential', 'bridge': 'yes', 'layer': '1'}, [(90, 60), (110, 60)])])
     assert after[20:100, 93] == pytest.approx(10, abs=.05)
     # The grid has points a metre apart, so the first ones below the bridge carry the street too.
-    assert after[60, 60:91] == pytest.approx(before[60, 60:91], abs=.01)
+    assert (after[60, 60:91] > before[60, 60:91]-.01).all()
     _, before, after = clear([('w1', PATH, [(92.5, 20), (92.5, 100)])])
     assert after[60, 88] < before[60, 88]-1
 
@@ -140,3 +142,24 @@ def test_a_tunnel_that_comes_back_to_its_mouth_cuts_no_trench(clear):
     loop = [(100, 20), (100, 60), (150, 60), (150, 140), (104, 140), (104, 62), (100, 61), (100, 100)]
     _, before, after = clear([('w1', PATH, loop)])
     assert np.array_equal(after[70:, 140:], before[70:, 140:])
+
+
+BEHIND = [('w9', dict(PATH, bridge='yes', layer='1'), [(90, 60), (110, 60)]), ('w1', PATH, [(110, 60), (160, 60)])]
+
+
+def test_a_notch_between_a_bridge_and_the_street_behind_it_closes(clear):
+    notch = np.s_[:, 105:114]
+    _, before, after = clear(BEHIND, crest=16., notch=notch)
+    assert before[60, 109:114].max() == 11 and after[60, 109:130] == pytest.approx(16, abs=.05)
+    assert np.array_equal(after[:, :108], before[:, :108])  # The ground below the bridge
+    # A street that leads down from the bridge, and one that only passes by, keep their ground.
+    _, before, after = clear(BEHIND, crest=16., notch=np.s_[:, 105:])
+    assert np.array_equal(after, before)
+    _, before, after = clear([BEHIND[0], ('w1', PATH, [(112, 20), (112, 100)])], crest=16., notch=notch)
+    assert np.array_equal(after[:, 105:], before[:, 105:])
+
+
+def test_another_way_below_keeps_its_ground_when_a_notch_closes(clear):
+    lower = ('w2', dict(PATH, layer='-1'), [(113, 20), (113, 100)])
+    _, before, after = clear([*BEHIND, lower], crest=16., notch=np.s_[:, 105:116])
+    assert after[60, 113] == before[60, 113]

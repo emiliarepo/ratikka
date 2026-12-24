@@ -24,7 +24,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
-from compiler.road_decks import DRAWN  # noqa: E402
+from compiler.road_decks import DRAWN, SEAT  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
@@ -45,8 +45,11 @@ GAP = 3.      # Two bridges this close to each other, on each side, leave no ban
 RISE = 1.     # and then climbs this much a metre
 EASY = .25    # A way that meets the cleared one climbs this much a metre
 FAR = 20.     # over this length at most
+SEA = -1.     # Water lies below this
 EDGE = .5     # From the edge of a kept tile the ground can fall this much a metre
 RIDGE = 3     # Half the width of what a survey shows of a bridge that is not in its record
+NOTCH = .6    # A bank that lies this far below the end of its bridge is a step
+REST = 16.    # The street behind it is up again within this length, or it leads down
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
 
 
@@ -204,6 +207,22 @@ class Ground:
                 now = h[b[own], a[own]]
                 h[b[own], a[own]] = np.where(now-y[own] > up[own], now, np.fmin(now, np.fmax(y[own], now-EDGE*far[own])))
 
+    def lift(self, area, level, standing):
+        """Bring the points of an area up to a level given by position. The ground of other ways and the water stay."""
+        x0, z0, x1, z1 = area.bounds
+        x, z = np.meshgrid(np.arange(np.ceil(x0), x1+1), np.arange(np.ceil(z0), z1+1))
+        on = sh.contains_xy(area.difference(standing), x, z)
+        x, z = x[on].astype(int), z[on].astype(int)
+        y = level(np.column_stack((x, z)))
+        far = sh.distance(self.kept, sh.points(x, z)) if self.kept else np.full(len(x), np.inf)
+        for i, k in {(int(a//T)-n, int(b//T)-m) for a, b in zip(x, z) for n in (0, 1) for m in (0, 1)}:
+            a, b = x-i*T, z-k*T
+            own = (a >= 0) & (a <= T) & (b >= 0) & (b <= T)
+            if own.any():
+                h = self.fresh.setdefault((i, k), self.tile(i, k).copy())
+                now = h[b[own], a[own]]
+                h[b[own], a[own]] = np.where(now > SEA, np.fmax(now, np.fmin(y[own], now+EDGE*far[own])), now)
+
     def shave(self, area, standing=None):
         """Take narrow ridges in an area away."""
         x0, z0, x1, z1 = (int(v) for v in area.bounds)
@@ -318,12 +337,59 @@ def clear(ground, ways, rails, decks, standing):
     return places
 
 
+def banks(ground, ways, rails, decks, standing, bridges):
+    """Close the notch between the end of a bridge and the street behind it. `bridges` gives the ways on bridges that
+    end at a point. Returns the places."""
+    places = []
+    for deck in decks:
+        if len(deck.get('outline') or ()) < 3 or not deck.get('axis'):
+            continue
+        slab, axis = sh.Polygon(deck['outline']).buffer(0), np.asarray(deck['axis'], float)
+        owners = {str(m).split('-over-')[0] for m in (deck['way'].split('/')[0], *(deck.get('members') or ()))}
+        for n in ways.tree.query(slab, predicate='dwithin', distance=1.):
+            for end in (0, -1):
+                tip = ways.lines[n].coords[end]
+                past = float((np.subtract(tip, axis[:2]))@axis[2:4])
+                if not owners & bridges.get(ways.key(tip), set()) or min(abs(past), abs(past-axis[4])) > 1.5:
+                    continue
+                line = sh.LineString([tip, *(ways.lines[n].coords[1:] if end == 0 else ways.lines[n].coords[-2::-1]), *ways.onward(n, end)])
+                s = np.arange(0, min(REST, line.length)+.01, .5)
+                h, top = ground.at(sh.get_coordinates(sh.line_interpolate_point(line, s))), float(grade(axis, np.array([tip]))[0])-SEAT
+                rest = np.flatnonzero((s >= 1) & (np.abs(h-top) <= np.maximum(GRADE*s, .1)))
+                if not np.isfinite(h).all() or not len(rest) or (top-h)[(s >= .5) & (s <= 2)].max() < NOTCH:
+                    continue
+                last = rest[-1] if h[rest[0]:rest[-1]+1].min() < min(top, h[rest[-1]])-NOTCH else rest[0]
+                deep, reach = float((top-h[:last+1]).max()), ways.half[n]+SIDE
+                # One cell of the ground reaches in below the slab, or its edge hangs down into the gap.
+                back = np.subtract(tip, line.interpolate(1.).coords[0])
+                whole = sh.LineString([np.add(tip, 1.5*back/max(np.linalg.norm(back), .01)), *substring(line, 0, s[last]).coords])
+
+                def level(p):
+                    q = sh.points(p)
+                    along = np.interp(sh.line_locate_point(line, q), [0, s[last]], [top, h[last]])
+                    return along-RISE*np.maximum(0, sh.distance(whole, q)-reach)
+                area = whole.buffer(reach+deep/RISE, cap_style='flat')
+                others = standing.over(area, whole, slab, standing.joined(whole, 1., 1.5+s[last]))
+                # A way that crosses without a common point lies below, whatever its layer says.
+                below = [m for m in ways.tree.query(whole, predicate='crosses')
+                         if m != n and sh.distance(whole, sh.points(ways.lines[m].coords)).min() > .05]
+                others = sh.union_all([others, *(ways.lines[m].buffer(ways.half[m]+SHOULDER) for m in below)])
+                ground.lift(rails.beside(area).difference(slab.buffer(-1.5)), level, others)
+                places.append((round(tip[0]), round(tip[1]), round(deep, 1), ways.ids[n], deck['way']))
+    ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
+    return places
+
+
 def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
     *found, drawn, standing = mapped(source)
     ways, ground, places = Ways(*found), Ground(stage/'city', keep), []
     paths = read(stage/'city/paths.rc')
+    bridges = {}
+    for line, _, _, bridge, ident in standing:
+        for end in (0, -1) if bridge else ():
+            bridges.setdefault(Ways.key(line.coords[end]), set()).add(ident)
     standing = Standing(standing, paths['crossings'])
     rails = Tracks(paths, paths['crossings'])
     # What one bridge leaves beside the next one shows on another look.
@@ -334,6 +400,8 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
             break
     for area in drawn:
         ground.shave(rails.beside(area), standing.climb(area))
+    ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
+    print(len(banks(ground, ways, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
     release = json.loads((stage/'release.json').read_bytes())
     for (i, k), h in ground.fresh.items():
         path = stage/f'city/tiles/{i}_{k}.rc'
