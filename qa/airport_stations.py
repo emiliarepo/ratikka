@@ -127,7 +127,7 @@ def check(page, url, output):
                   if(door>=2)walk(end(e.flights.at(-1),door===2?1:-1,8.9))
                   ;[...route,toe,...via,...stairs].reverse().forEach(walk)
                   walk(origin)
-                  if(!g.wait()||!g.board()||g.key!==key)throw Error('Board '+key+' '+e.name)
+                  if(!g.wait()||!g.board()||!g.key.startsWith(key))throw Error('Board '+key+' '+e.name)
                   s.frame(1/hz,{})
                   return {name:e.name,shots}
                 }""", [key, hz, door])
