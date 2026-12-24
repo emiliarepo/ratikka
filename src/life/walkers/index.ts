@@ -131,7 +131,7 @@ export function pedestrianIndex(){
       })
     }
     let extra:LoopActor[]|undefined
-    return {xy,flags,length,d,actors:people(count,0),rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0))),0x5bd1e995)}
+    return {xy,flags,length,d,actors:people(count,0),rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0)**2)),0x5bd1e995)}
   }
   // Missing one frame resets lag. Keep only loops in the current neighbourhood.
   let active=new Map<Span,Loop>(),previous=NaN
