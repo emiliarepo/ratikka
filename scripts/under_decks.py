@@ -28,7 +28,7 @@ from compiler.road_decks import DRAWN  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
-from scripts.ramp_ground import beds  # noqa: E402
+from scripts.ramp_ground import STEP, beds, rails  # noqa: E402
 from scripts.retaining_walls import packed, read, write  # noqa: E402
 
 T = 192
@@ -40,8 +40,8 @@ BANK = .25    # Ground that falls more than this in a metre is a bank
 SIDE = .4     # Beside the way the ground is level with it this far
 SHOULDER = .8 # A way on the ground needs its bank this far beside it
 STAND = 1.     # and is another level where it lies this much higher
-LAP = 1.      # The ground below a track that a bridge carries can go this far out from below it
-GAP = 2.      # Two bridges this close to each other, or a little more, leave no bank between them
+LAP = 1.      # The bank carries a street or a track this far in below the end of a bridge
+GAP = 3.      # Two bridges this close to each other, on each side, leave no bank between them
 RISE = 1.     # and then climbs this much a metre
 EASY = .25    # A way that meets the cleared one climbs this much a metre
 FAR = 20.     # over this length at most
@@ -255,17 +255,38 @@ def humps(ground, ways, deck):
 
 
 class Tracks:
-    """The beds of trams and trains, which keep their ground unless a bridge carries them."""
+    """The beds of trams and trains. The ground carries them up to a step in below the end of a bridge, and only what
+    lies further in below the bridge can go."""
     def __init__(self, paths, decks):
-        self.beds, self.level = beds(paths)
-        self.decks = sh.STRtree([sh.Polygon(d['outline']).buffer(LAP+GAP) for d in decks if len(d.get('outline') or ()) > 2])
+        self.beds, _ = beds(paths)
+        lines = list(rails(paths))
+        self.owner = np.repeat(np.arange(len(lines)), [len(range(0, len(at)-1, STEP)) for at, _ in lines])
+        slabs = sh.STRtree([sh.Polygon(d['outline']).buffer(GAP) for d in decks if len(d.get('outline') or ()) > 2])
+        spans, self.level, self.track = [], [], []
+        for n, (at, reach) in enumerate(lines):
+            line = sh.LineString(at[:, [0, 2]])
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(at[:, [0, 2]], axis=0).T))]
+            near = slabs.geometries[slabs.query(line, predicate='intersects')]
+            # Closing the gaps leaves the outline of a bridge on its own as it is.
+            for part in sh.get_parts(line.intersection(sh.union_all(near).buffer(-GAP))):
+                a, b = sorted(line.project(sh.Point(part.coords[e])) for e in (0, -1)) if part.length else (0, 0)
+                # A track that starts or ends on a bridge has no bank there.
+                a, b = a+LAP*(a > 0), b-LAP*(b < line.length)
+                if b-a < .1 or b-a > part.length:
+                    continue
+                spans.append(substring(line, a, b).buffer(reach+.1, cap_style='flat'))
+                self.level.append(np.interp([a, b], s, at[:, 1]).min())
+                self.track.append(n)
+        self.spans = sh.STRtree(spans)
 
     def beside(self, area, top=np.inf):
         """An area without the beds on it. A track above the top hangs in the air below the decks."""
+        air = {}
+        for n in self.spans.query(area, predicate='intersects'):
+            if self.level[n] > top:
+                air.setdefault(self.track[n], []).append(self.spans.geometries[n])
         near = self.beds.query(area, predicate='intersects')
-        air = sh.union_all(self.decks.geometries[self.decks.query(area, predicate='intersects')]).buffer(-GAP)
-        kept = [bed.difference(air) if level > top else bed for bed, level in zip(self.beds.geometries[near], self.level[near])]
-        return area.difference(sh.union_all(kept))
+        return area.difference(sh.union_all([self.beds.geometries[n].difference(sh.union_all(air.get(self.owner[n], []))) for n in near]))
 
 
 def clear(ground, ways, rails, decks, standing):

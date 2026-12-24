@@ -78,6 +78,24 @@ def test_a_track_keeps_its_bed_but_not_the_ground_below_its_bridge(clear, height
     assert (after[60, 100] == before[60, 100]) == stays
 
 
+def test_a_track_keeps_its_bank_up_to_the_end_of_its_bridge(clear):
+    # The path is so close to the end of the bridge that its slope would reach the bank under the rails.
+    track = [[float(x), 16., 60., 1, 0] for x in range(60, 141)]
+    path = [('w1', PATH, [(92.5, 20), (92.5, 100)])]
+    _, before, after = clear(path, [track])
+    assert after[58:63, 60:91] == pytest.approx(before[58:63, 60:91], abs=.01)
+    assert after[20:100, 93] == pytest.approx(10, abs=.05)
+    _, _, after = clear(path)
+    assert after[60, 88] < before[60, 88]-1
+
+
+def test_a_track_below_another_one_on_a_bridge_keeps_its_bed(clear):
+    over = [[float(x), 21., 60., 1, 0] for x in range(60, 141)]
+    under = [[96., 11., float(z), 1, 0] for z in range(40, 81)]
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], [over, under])
+    assert after[50:71, 95:98] == pytest.approx(before[50:71, 95:98], abs=.01)
+
+
 def test_a_track_beside_the_bridge_keeps_its_bank(clear):
     track = [[float(x), 21., 69., 1, 0] for x in range(80, 121)]
     _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], [track], crest=20.)
