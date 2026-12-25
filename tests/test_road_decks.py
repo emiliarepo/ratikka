@@ -442,6 +442,22 @@ def test_a_box_that_holds_two_lanes_apart_keeps_both(monkeypatch):
     assert all(place(d.id) for d in decks) and any(place(d.id)[1] for d in decks)
 
 
+def test_a_bridge_that_touches_one_corner_leaves_the_railing_of_the_rest(monkeypatch):
+    fork = [way(name, [(0, z), (size, z)], highway='primary', bridge='yes', layer='1', lanes='1', oneway='yes')
+            for name, z, size in (('left', -5, 30), ('right', 5, 30), ('middle', 0, 10))]
+    monkeypatch.setattr(road_decks, 'hollow', lambda *a: False)
+    flat = SimpleNamespace(routes=[], at=lambda x, z: 10., height=lambda p: np.full(len(np.atleast_2d(p)), 10.))
+    link = way('link', [(28, 30), (28, 7.6)], highway='footway', bridge='yes', layer='2')
+    decks = build(*fork, OUTLINE, link, land=flat)
+    right = [d for d in decks if 'right' in d.get('members')]
+    edge = max(d.g.bounds[3] for d in right)
+    rails = sh.union_all([sh.LineString([a[:3:2], b[:3:2]]) for d in right for a, b in zip(d.get('rim'), d.get('rim')[1:])
+                          if a[3] and max(a[2], b[2]) > edge-.1])
+    beside = sh.LineString([(27, edge), (29, edge)])
+    assert rails.intersection(beside.buffer(.1)).length == 0  # People walk through here
+    assert rails.length > 26
+
+
 def test_slabs_with_the_same_street_get_names_that_later_steps_can_read(monkeypatch):
     road = way('w1', [(0, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
     models = road_decks.models
