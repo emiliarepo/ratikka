@@ -292,9 +292,9 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const place=station.rooms?.find(r=>r.id===room)
       if(place)screens.push(wallScreen(place,side,at,m))
     }
-    for(const {line:[a,b],low,high:top,width,colour=0xa7a39a} of station.walls??[]){
+    for(const {line:[a,b],low,high:top,width,colour=0xa7a39a,rise=0} of station.walls??[]){
       const high=belowPaving(decks,a,b,top,width),y=(low+high)/2
-      m.solid.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
+      m.solid.beam([a[0],y,a[1]],[b[0],y+rise,b[1]],width,high-low,colour)
     }
     for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
     for(const {line:[a,b],...house} of station.stairHouses??[])stairHouse([spot(a),spot(b)],house,m,glass)

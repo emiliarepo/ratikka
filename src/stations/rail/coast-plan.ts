@@ -92,8 +92,9 @@ export interface CoastStation {
   holes?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number}[]
   /** Railings, such as those of a bridge. */
   rails?:readonly (readonly [from:Spot,to:Spot])[]
-  /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
-  walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
+  /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof.
+   * `rise` is how much higher the far end stands. */
+  walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number,rise?:number}[]
   signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
   /** Lists of the next trains on the walls of `rooms`, near the way up: metres along a side from its first corner. */
   screens?:readonly {room:string,side:number,at:number}[]

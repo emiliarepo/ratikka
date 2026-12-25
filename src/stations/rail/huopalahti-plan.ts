@@ -55,7 +55,7 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     {id:'w340001795',line:[k.spot(138.8,-10.53,LOW),k.spot(150.5,-10.53,22.1)],width:2.6,steps:29,dug:3},
     {id:'w25595808',line:[k.spot(134.7,RAMP,LOW),k.spot(134.7,41,19.04)],width:3.15,dug:true},
     // The cycle path turns at the mouth, is level where it bends, and climbs beside the tracks to Angervotie.
-    {id:'w777949077',line:[k.spot(134.7,-10.85,LOW),k.spot(133.1,-10.85,LOW),k.spot(130.09,-12.31,17.8),k.spot(129.5,-12.6,17.8),k.spot(129,-12.64,17.8),k.spot(118,-13.5,19.48)],width:2.4,dug:4.4},
+    {id:'w777949077',line:[k.spot(134.7,-10.85,LOW),k.spot(133.1,-10.85,LOW),k.spot(130.09,-12.31,17.8),k.spot(129.5,-12.6,17.8),k.spot(129,-12.64,17.8),k.spot(118,-13.5,19.48)],width:2.4,dug:3.2},
     // A floor below each bend closes the open corner, and the slope meets the level part without a lip.
     {id:'w777949077',line:[k.spot(132.5,-10.9,17.39),k.spot(133.4,-10.9,17.39)],width:2.3},
     {id:'w777949077',line:[k.spot(130.81,-11.96,17.695),k.spot(130.16,-12.275,17.798)],width:2.4},
@@ -121,9 +121,10 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     // The northern stairs to Angervotie, held down to the floor of the underpass.
     ...[INNER,STREET].flatMap(r=>[k.block([138.8,r],[150.5,r],17,22.64,.28,plain),k.block([N0,r],[150.5,r],22.56,22.72,.38,dark)]),
     // The mouth towards Angervotie, and the walls that hold the bank and the street back beside the cycle path.
-    ...([[132.7,-9.72,129.7,-11.35,20.6],[129.7,-11.35,124,-11.8,20.05],[124,-11.8,118,-12.25,20.3],
-      [132.86,-12.04,129.3,-13.85,19.1],[129.3,-13.85,124,-14.26,19.15],[124,-14.26,118,-14.75,19.6]] as const)
-      .map(([s0,r0,s1,r1,high])=>k.block([s0,r0],[s1,r1],17,high,.2,plain)),
+    k.block([N0,-12.18],[N0,-9.7],CEILING-.02,22.72,.24,plain),
+    ...([[132.7,-9.72,129.7,-11.35,21.7,-.8],[129.7,-11.35,118,-12.25,20.9,-.1],
+      [132.86,-12.04,129.3,-13.85,19.2,-.15],[129.3,-13.85,118,-14.75,19.05,.6]] as const)
+      .map(([s0,r0,s1,r1,high,rise])=>({...k.block([s0,r0],[s1,r1],16.9,high,.2,plain),rise})),
     // The ramp in the north-east.
     ...[-1.5,1.5].flatMap(d=>[k.block([134.7+d,RAMP],[134.7+d,41],17.2,20.02,.18,plain),k.block([134.7+d,RAMP],[134.7+d,41],19.98,20.12,.27,dark)])],
   posters:CASES.flatMap(s=>[-1.12,0,1.12].map(d=>[k.spot(s+d+.5,FACE-.09,LOW+.74),k.spot(s+d-.5,FACE-.09,LOW+.74)] as const)),
