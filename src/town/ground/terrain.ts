@@ -2,6 +2,7 @@ import * as T from 'three'
 import {vec2} from 'three/tsl'
 import {complete,type Work} from '../../core/works.js'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
+import {decodeEdges} from './edges/index.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
 import {openingAt} from '../../render/gpu/openings.js'
@@ -14,7 +15,7 @@ type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
 type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>
 /** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
 type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({sheet:Sheet; sphere:T.Sphere}|undefined)[]}
-type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
+type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']}
 /** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
 type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
@@ -44,9 +45,27 @@ function rockMap(data:Uint8Array<ArrayBuffer>,side:number){
   map.minFilter=map.magFilter=T.LinearFilter
   return map
 }
-function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.PixelFormat=T.RedFormat){
+function arrayTexture(data:Uint8Array<ArrayBuffer>|null,w:number,h:number,format:T.PixelFormat=T.RedFormat){
   const map=new T.DataTexture(data,w,h,format)
   map.needsUpdate=true
+  return map
+}
+
+/** The picture of where materials meet takes 1.3 MB for a tile, and 80 kB as the city has it. It stays open until it
+ * is on the graphics card. When the card needs it again, for example for a new mesh of the tile, it is opened anew. */
+export function edgePicture(tile:SurfaceTile){
+  const {edges}=tile
+  let open=tile.edgePixels??undefined
+  if(!open&&!edges)return null
+  const side=tile.factor*SIZE+2,map=arrayTexture(null,side,side,T.RGBAFormat)
+  Object.defineProperties(map.image,{
+    data:{get:()=>(open??=decodeEdges({factor:tile.factor,edges,ground:tile.ground})!).data},
+    held:{get:()=>open?.data.byteLength??0},
+  })
+  if(edges)map.onUpdate=()=>{
+    open=undefined
+    tile.edgePixels=null
+  }
   return map
 }
 
@@ -268,8 +287,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     material.userData.dispose=()=>material.dispose()
   }
   function surface(tile:SurfaceTile,land:T.Texture,skin:RockSkin,cuts:string,rest:string,relief=false){
-    const pixels=relief?undefined:tile.edgePixels
-    const edges=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
+    const edges=relief?null:edgePicture(tile)
     const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
     material.maskNode=ground.mask(rest)
     if(!relief)dispose(material,land,cuts)
