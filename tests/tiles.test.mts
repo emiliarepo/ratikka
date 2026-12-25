@@ -135,6 +135,25 @@ test('edge decoder rejects truncated runs and trailing bytes',()=>{
   assert.equal(dec1?.data.length,n1*4)
 })
 
+test('the picture of the edges goes once it is uploaded, and opens again when it is read',async()=>{
+  const {edgePicture}=await import('../web/town/ground/terrain.js')
+  const n=194**2,ground=new Uint8Array(n),packed:number[]=[]
+  for(let channel=0;channel<2;channel++)for(let i=0;i<n;i+=256)packed.push(channel+i%7,Math.min(n-i,256)-1)
+  const edges=Uint8Array.from(packed),edgePixels=decodeEdges({factor:1,edges,ground})
+  const tile={x:0,z:0,ground,dim:194,factor:1,edges,edgePixels},map=edgePicture(tile)
+  assert.ok(map&&edgePixels)
+  const image=map.image as unknown as {data:Uint8Array,held:number,width:number}
+  assert.equal(image.data,edgePixels.data)
+  assert.deepEqual([image.width,image.held],[194,n*4])
+  map.onUpdate?.(map)
+  assert.deepEqual([image.held,tile.edgePixels],[0,null])
+  assert.deepEqual(image.data,edgePixels.data)
+  assert.equal(image.data,image.data)
+  const again=edgePicture(tile)
+  assert.deepEqual((again?.image as unknown as {data:Uint8Array}).data,edgePixels.data)
+  assert.equal(edgePicture({...tile,edges:undefined}),null)
+})
+
 test('stacked triangles select the nearest level and retain feature IDs',()=>{
   const face=(y:number):Mesh['faces'][number]=>[6,'way-'+y,[0,y,0,16,y,0,0,y,16]]
   const mesh={faces:[face(2),face(8)]}

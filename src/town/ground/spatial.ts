@@ -55,7 +55,10 @@ export interface Tile extends WallTile, Record<string,unknown> {
   ground:Uint8Array<ArrayBuffer>
   blocked:Uint8Array<ArrayBuffer>
   flights?:Flight[]
+  /** Where the materials meet, as a picture. The terrain lets go of it once the graphics card has it. */
   edgePixels:ReturnType<typeof decodeEdges>
+  /** The same as the city has it, to make the picture again. */
+  edges?:Uint8Array<ArrayBuffer>
   buildings:Building[]
   props:Prop[]
   plants:Plant[]
@@ -187,11 +190,11 @@ export function hydrate(tile:unknown):Tile {
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
-  const edgePixels=decodeEdges({factor,edges,ground})
+  const packed=edges?bytes(edges):undefined,edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
-    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift})
+    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed})
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated)})
 }
 
