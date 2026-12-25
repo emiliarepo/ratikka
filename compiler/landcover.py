@@ -241,18 +241,18 @@ def recover(city):
 
 
 def rocky(land, area):
-    """Whether mapped paving is a rock face: more than half of it is steeper than 42 %.
+    """Whether mapped paving is a rock face: its middle and more than half of it are steeper than 42 %.
 
-    One steep corner, such as the edge of a pit, leaves a yard paved."""
+    One steep corner, such as the edge of a pit, leaves a yard paved. So does a narrow strip along the top of a wall,
+    which would keep the wall from being built."""
     x0, z0, x1, z1 = area.bounds
     step = max(1, np.sqrt(area.area/400))
     p = np.column_stack([q.ravel() for q in np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))])
-    p = p[sh.contains_xy(area, *p.T)]
-    if not len(p):
-        p = sh.get_coordinates(area.representative_point())
+    # The middle comes first, and is all there is when the area is smaller than the spacing.
+    p = np.vstack((sh.get_coordinates(area.representative_point()), p[sh.contains_xy(area, *p.T)]))
     h = land.height(p)
     slope = np.maximum(abs(land.height(p+(2, 0))-h), abs(land.height(p+(0, 2))-h))/2
-    return np.median(slope) > .42
+    return slope[0] > .42 and np.median(slope) > .42
 
 
 def _fit_hsy(city, f, layers, surveyed):

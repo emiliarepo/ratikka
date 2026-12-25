@@ -126,3 +126,14 @@ def test_a_yard_with_one_steep_corner_stays_paved_and_a_rock_face_does_not():
     assert not landcover.rocky(Slope(5), yard)  # Its middle lies on the slope
     assert landcover.rocky(Slope(14), yard)
     assert landcover.rocky(Slope(14), box(5, 5, 5.2, 5.2))  # Smaller than the spacing of the samples
+
+
+
+def test_a_strip_along_the_top_of_a_wall_stays_paved():
+    class Step:
+        """A step of 3 m along x = y, with a level landing in the middle."""
+        def height(self, p):
+            x, y = np.atleast_2d(p).T
+            return np.where((x > y) & (abs(y-17) > 4), -3., 0.)
+
+    assert not landcover.rocky(Step(), LineString([(0, 0), (34, 34)]).buffer(.3))
