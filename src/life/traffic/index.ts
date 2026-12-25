@@ -135,33 +135,14 @@ const sizes:Record<Kind,readonly [number,number,number]>={car:[2.4,.97,140],bus:
 // From the middle to the furthest corner of a lorry with a trailer, also in a tight turn.
 const longest=9.5
 
-// A short circulation lane can fill from both ends of a tram crossing.
-// Most searches stay within two approaches. A compact mapped loop split
-// into several directed edges can be slightly longer: look one more
-// approach ahead only when those edges all belong to the same road way, or
-// when they lie in a circle. A roundabout is often mapped as several ways.
-function circular(roads:readonly Road[],length:number){
-  const {points,end}=roads[roads.length-1]
-  let area=0,x=points[end],z=points[end+2]
-  for(const {points:p,start,end} of roads)for(let i=start;i<=end;i+=4){
-    area+=x*p[i+2]-z*p[i]
-    x=p[i];z=p[i+2]
-  }
-  // A circle gives 1 here and a square city block .79.
-  return 2*Math.PI*Math.abs(area)>.93*length*length
-}
+// A short circulation lane can fill from both ends of a tram crossing. So can
+// a roundabout, which is often mapped as several ways, and a small one-way block.
 function circulation(start:Road){
-  const short=2*lookahead,extended=3*lookahead
-  if(start.ring||start.exits.length<2||start.length>=extended)return
-  interface Link {road:Road;length:number;prev?:Link;sameWay:boolean}
-  const pending:Link[]=[{road:start,length:start.length,sameWay:true}]
-  const chain=(last:Link)=>{
-    const roads:Road[]=[]
-    for(let link:Link|undefined=last;link;link=link.prev)roads.unshift(link.road)
-    return roads
-  }
+  if(start.ring||start.exits.length<2)return
+  interface Link {road:Road;length:number;prev?:Link}
+  const pending:Link[]=[{road:start,length:start.length}]
   const seen=new Set<Road>()
-  let length=extended,last:Link|undefined
+  let length=3*lookahead,last:Link|undefined
   while(pending.length){
     let best=0
     for(let i=1;i<pending.length;i++)if(pending[i].length<pending[best].length)best=i
@@ -170,16 +151,14 @@ function circulation(start:Road){
     seen.add(link.road)
     for(const turn of link.road.exits){
       const road=turn.dest,d=link.length+turn.length
-      if(road===start&&d<length&&(d<short||link.sameWay||circular(chain(link),d))){
+      if(d>=length)continue
+      if(road===start){
         last=link;length=d
-      }else if(!road.ring&&!seen.has(road)&&d+road.length<length){
-        const sameWay=link.sameWay&&road.w===start.w
-        pending.push({road,length:d+road.length,prev:link,sameWay})
-      }
+      }else if(!road.ring&&!seen.has(road))pending.push({road,length:d+road.length,prev:link})
     }
   }
   const ring={length}
-  if(last)for(const road of chain(last))road.ring=ring
+  for(let link=last;link;link=link.prev)link.road.ring=ring
 }
 
 function network(edges:readonly Edge[]){
@@ -1259,22 +1238,26 @@ interface Stop {
   end:number
 }
 /** The road ahead at fixed points, a metre apart. The first is `at` metres ahead, or was just passed. */
-interface Course {
-  at:number;points:RoadSample[]
-  /** More points after each one, for whoever comes close to somebody there. */
-  between:(RoadSample[]|undefined)[]
+interface Course {at:number;points:RoadSample[]}
+/**
+ * Whether a driver touches a body somewhere between two places. A corner or the
+ * tail of a bus can swing past and touch it for a few centimetres only, so this
+ * halves the way until nothing that `slim` leaves room for can hide in it.
+ * `swing` is how far the ends turn sideways for each metre.
+ */
+function grazes(a:Actor,p:RoadSample,margin:number,from:number,to:number,swing:number):boolean{
+  const middle=(from+to)/2,moves=(to-from)/2*(1+swing)
+  if(moves<.008)return false
+  const q=sample(a,middle)
+  return overlaps(q,p,margin)||overlaps(q,p,margin+moves)&&
+    (grazes(a,p,margin,from,middle,swing)||grazes(a,p,margin,middle,to,swing))
 }
 /** Whether a driver touches a body at one of their points or before the next, `from` to `end` metres ahead. */
-function brushes(a:Actor,{at,points,between}:Course,i:number,p:RoadSample,margin:number,from:number,end:number){
-  const d=at+i
-  if(d>=from&&overlaps(points[i],p,margin))return true
-  // The corner of a turning car can swing past between two points. The ends of
-  // a bus can swing by metres there, and touch somebody for a few centimetres.
-  const next=points[i+1],swing=next?a.h*Math.hypot(next.tx-points[i].tx,next.tz-points[i].tz):0,close=margin+.5+swing/2
-  if(!overlaps(points[i],p,close)&&!(next&&overlaps(next,p,close)))return false
-  const parts=Math.max(8,Math.ceil(swing/.05))
-  if(between[i]?.length!==parts-1)between[i]=Array.from({length:parts-1},(_,k)=>sample(a,d+(k+1)/parts))
-  return between[i]!.some((q,k)=>d+(k+1)/parts>=from&&d+(k+1)/parts<=end&&overlaps(q,p,margin))
+function brushes(a:Actor,{at,points}:Course,i:number,p:RoadSample,margin:number,from:number,end:number){
+  const d=at+i,q=points[i],next=points[i+1]
+  if(d>=from&&overlaps(q,p,margin))return true
+  const swing=next?2*a.h*Math.hypot(next.tx-q.tx,next.tz-q.tz):0
+  return grazes(a,p,margin,Math.max(d,from),Math.min(d+1,end),swing)
 }
 /** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
 function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin:number){
@@ -1429,7 +1412,7 @@ function wayOut(a:Actor){
 // The points stay where they are while the driver moves. Points that moved along
 // would see a near miss on one tick and a touch on the next.
 function courseOf(a:Actor,length:number){
-  const course=a.course??={at:0,points:[],between:[]}
+  const course=a.course??={at:0,points:[]}
   if(course.at+course.points.length<=length)plan(a,length+4)
   while(course.at+course.points.length<=length)course.points.push(sample(a,course.at+course.points.length))
   return course
@@ -1961,7 +1944,6 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.course.at-=ds
         while(a.course.at<=-1&&a.course.points.length){
           a.course.points.shift()
-          a.course.between.shift()
           a.course.at++
         }
         if(!a.course.points.length)a.course=undefined
