@@ -225,7 +225,7 @@ export class Neighbours{
   private threats:WildlifeThreat[]=[]
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     private carDensity=cityCars,metro:readonly Line[]=[]){
     this.avatar=new Avatar(city.ground)
@@ -344,7 +344,7 @@ export class Neighbours{
         this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
-      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far})
+      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail],far:ctx.far,next:(key,index)=>game.table.next(key,index,clock,1)[0]})
     this.wheels.update({clock,eye:focus,trams,routes:this.routes,walking:game.mode==='walk',people:this.people})

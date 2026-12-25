@@ -105,9 +105,9 @@ JOURNEY = """async ([key,hz,stop])=>{
       walk(east?[3.58,-316.79]:[-124.79,-276.34])
     }
   }else{
-    const [lane,step,car,north,door]=({
-      '1':[66,63.7,60.35,62.6,45.2],'2':[59.1,63.7,60.35,62.6,45.2],
-      '10':[-16.35,-14,-10.52,-11,1.2],'11':[-30.4,-29.18,-25.55,-25,1.2]
+    const [lane,step,down,car,north,door]=({
+      '1':[66.2,63.7,64.44,60.35,62.6,53.5],'2':[59,63.7,64.44,60.35,62.6,53.5],
+      '10':[-16.7,-14,-13.26,-10.52,-11,-4.4],'11':[-29.7,-25.8,-25.06,-29.35,-25,-4.4]
     })[track]
     const side=({'1':65,'2':60,'10':-13.6,'11':-28})[track]
     const northPath=[[lane,origin[1]],[lane,-202],[side,-211],[north+(side<north?-2:2),-315],
@@ -119,59 +119,63 @@ JOURNEY = """async ([key,hz,stop])=>{
     }
     northPath.reverse().forEach(walk)
     walk(origin)
-    const path=[[lane,origin[1]],[lane,-163],[step,-162]]
+    const path=[[lane,origin[1]],[lane,-166],[down,-165.5],[down,-161]]
     path.forEach(walk)
     await view('stairs',Math.PI,.28)
-    walk([step,-138,31.94])
-    await view('gallery',door>step?Math.PI/2:-Math.PI/2)
-    const hall=[[step,-127],[door,-127],[door,-86],[door,-65],[door,-54,31.94]]
+    walk([down,-138,31.94])
+    walk([step,-137])
+    await view('window',door>step?Math.PI/2:-Math.PI/2)
+    const west=step<0,middle=west?-19.4:64,way=west?14.4:35
+    const hall=[[middle,-137],[middle,-125],[middle,-109],[way,-108.5],[way,-84],[door,-74],[door,-65],[door,-54,31.94]]
     for(const q of hall){
       walk(q)
-      if(q[1]===-86)await view('hall',Math.PI)
+      if(q[1]===-125)await view('corridor',0)
+      if(q[1]===-84)await view('hall',Math.PI)
     }
     await view('square',0)
     hall.reverse().forEach(walk)
     const tick=()=>{for(let j=0;j<hz*15;j++)g.ground.rata.advanceStreetLifts(p,1/hz)}
-    function ride(from,to,x=car){
+    function ride(from,to,x=car,front=-141.2){
       if(g.railLift(true)?.handled)tick()
-      walk([x,-142.44,from])
+      walk([x,front-1.24,from])
       if(!g.railLift(true)?.handled)throw Error('Lift '+JSON.stringify(local(p)))
       tick()
       if(Math.abs(p.y-to)>.12)throw Error('Lift arrival '+JSON.stringify(local(p)))
     }
     if(track==='2'){
+      for(const q of [[64,-137],[64,-109]])walk(q)
       for(const [x,stair] of [[41.7,45.3],[22.98,25.7],[2.6,5.8]]){
-        walk([x,-127])
-        walk([x,-140.44])
-        ride(31.94,24,x)
-        walk([x,-144.44])
-        ride(24,31.94,x)
-        walk([x,-140.44])
-        walk([x,-127])
-        walk([stair,-127])
-        walk([stair,-162,24.04])
-        walk([stair,-127,31.94])
+        walk([x,-109.5])
+        walk([x,-116.44])
+        ride(31.94,24,x,-117.2)
+        walk([x,-120.44])
+        ride(24,31.94,x,-117.2)
+        walk([x,-116.44])
+        walk([x,-109.5])
+        for(const v of [-109.5,-138,-109.5])walk([stair+.74,v,v===-138?24.02:31.94])
       }
-      walk([step,-127])
+      for(const q of [[5.4,-109.5],[5.4,-86,23.82]])walk(q)
+      await view('south',Math.PI)
+      for(const q of [[5.4,-109.5,31.94],[64,-109],[64,-137],[step,-138]])walk(q)
     }
     walk([car,-138])
     await view('lift',0)
     walk([car,-140.44])
     ride(31.94,24)
     walk([car,-144.44])
-    const clear=track==='11'?-30.83:lane
-    const bypass=[[car,-150],[clear,-150],[clear,-163],[lane,-163]]
+    const bypass=[[car,-150],[lane,-150],[lane,-166]]
     bypass.forEach(walk)
     bypass.reverse().forEach(walk)
     walk([car,-144.44])
     ride(24,31.94)
     walk([car,-140.44])
     walk([car,-138])
-    walk([step,-138])
+    walk([down,-138])
     path.reverse().forEach(walk)
     walk(origin)
   }
-  if(!g.wait()||!g.board()||g.key!==outbound)throw Error('Board '+JSON.stringify([key,track,local(p)]))
+  // A train of the same line may run a variant of the route, such as P-0b.
+  if(!g.wait()||!g.board()||!g.key.startsWith(outbound))throw Error('Board '+JSON.stringify([key,track,g.key,local(p)]))
   s.frame(1/hz,{})
   return {track,shots,outbound}
 }"""

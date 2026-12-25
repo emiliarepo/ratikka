@@ -7,7 +7,7 @@ import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
-import {shopRoom,TRADES} from './shopfronts/room.js'
+import {COMMON,shopRoom} from './shopfronts/room.js'
 import {closedLight,type SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
@@ -507,7 +507,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const inShop=vec2(floor(cell.x.div(3)).add(seed),91),stocked=vec3(0).toVar(),roomy=shop.and(carved).and(entry.not()).and(fade.lessThan(1)).toVar()
           if(rooms)If(roomy,()=>{
             const bay=deep?size:baySize(offset).toVar()
-            const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(TRADES.length)),TRADES.length-1).toVar()
+            const sells=min(floor(hash(inShop.add(vec2(0,46))).mul(COMMON)),COMMON-1).toVar()
             stocked.assign(shopRoom({at:vec2(mod(cell.x,3).add(inset.x),inset.y).mul(bay),width:bay.x.mul(3),height:bay.y.mul(lintel.add(.03)),
               slope:ang.negate(),trade:sells,seed:hash(inShop.add(vec2(0,29))).toVar(),pixel:max(dd.x.mul(bay.x),dd.y.mul(bay.y)).mul(1.5).toVar()}))
           })

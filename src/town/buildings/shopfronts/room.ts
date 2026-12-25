@@ -9,13 +9,17 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 
 /** What a shop sells, in the order of the drawings. */
-export const TRADES=['cafe','clothes','food','books','flowers','salon','pub','pharmacy'] as const
+export const TRADES=['cafe','clothes','food','books','flowers','salon','pub','pharmacy','glasses'] as const
 export type Trade=typeof TRADES[number]
+/** Houses without a mapped shop pick from this many of the first trades. */
+export const COMMON=8
+/** The drawings stand in rows of four. */
+const ROWS=Math.ceil(TRADES.length/4)
 const KINDS:Readonly<Record<string,Trade>>={
   cafe:'cafe',bakery:'cafe',restaurant:'pub',pub:'pub',bar:'pub',casino:'pub',
   supermarket:'food',convenience:'food',kitchen:'food',greengrocer:'food',
   florist:'flowers',hairdresser:'salon',beauty:'salon',pet_grooming:'salon',
-  pharmacy:'pharmacy',optician:'pharmacy',nutrition_supplements:'pharmacy',
+  pharmacy:'pharmacy',optician:'glasses',nutrition_supplements:'pharmacy',
   books:'books',music:'books',craft:'books',second_hand:'clothes',clothes:'clothes',shoes:'clothes',party:'clothes'
 }
 /** The trade of a mapped shop. One of an unknown kind sells clothes or books. */
@@ -178,9 +182,45 @@ function paint(c:CanvasRenderingContext2D){
       for(const x of [17,235])rect(x,84,3,168,'#dfe6e4')
       rect(120,34,16,44,'#1f9d68')
       rect(106,48,44,16,'#1f9d68')
+    },
+    ()=>{
+      const pair=(x:number,y:number,ink:string,size=1)=>{
+        c.strokeStyle=ink
+        c.lineWidth=2.4*size
+        for(const s of [-1,1]){
+          disc(x+s*7*size,y,5.4*size,'#dcebf0aa',4.4*size)
+          c.beginPath()
+          c.ellipse(x+s*7*size,y,5.4*size,4.4*size,0,0,Math.PI*2)
+          c.stroke()
+          c.beginPath()
+          c.moveTo(x+s*12*size,y-1)
+          c.lineTo(x+s*14*size,y-4*size)
+          c.stroke()
+        }
+        rect(x-2*size,y-2*size,4*size,2*size,ink)
+      }
+      for(const y of [118,150,182,214]){
+        rect(16,y,146,3,'#f6f3ea')
+        for(let i=0;i<4;i++)pair(35+i*36,y-6,pick('#20242a','#7a3b1f','#254a6b','#9b2f3a','#b08a3c'))
+      }
+      for(const x of [13,162])rect(x,92,3,160,'#c9c4b8')
+      // The chart for testing eyes, over a small table with a mirror.
+      rect(182,56,54,84,'#fbfaf4')
+      const row=['E','F P','T O Z','L P E D']
+      c.fillStyle='#1c1f22'
+      c.textAlign='center'
+      row.forEach((letters,i)=>{
+        c.font=`bold ${[26,17,12,9][i]}px sans-serif`
+        c.fillText(letters,209,[82,102,117,130][i])
+      })
+      rect(182,206,54,5,wood)
+      for(const x of [185,230])rect(x,211,3,41,dark)
+      disc(209,180,15,steel,19)
+      disc(209,180,13,'#cfe0e6',17)
+      rect(207,198,4,8,steel)
     }
   ]
-  c.clearRect(0,0,1024,512)
+  c.clearRect(0,0,1024,ROWS*256)
   goods.forEach((draw,i)=>{
     c.save()
     c.translate(i%4*256,Math.floor(i/4)*256)
@@ -195,7 +235,7 @@ function paint(c:CanvasRenderingContext2D){
 let sheet:TextureNode|undefined
 function goodsSheet(){
   if(sheet)return sheet
-  const map=drawnPicture(1024,512,paint)
+  const map=drawnPicture(1024,ROWS*256,paint)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   return sheet=texture(map)
@@ -230,6 +270,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   const wall=vec3(.52,.43,.32).toVar()
   If(is(1).or(is(5)),()=>{wall.assign(vec3(.66,.60,.53))}).ElseIf(is(2),()=>{wall.assign(vec3(.62,.66,.58))})
     .ElseIf(is(4),()=>{wall.assign(vec3(.38,.47,.36))}).ElseIf(is(6),()=>{wall.assign(vec3(.175,.115,.075))}).ElseIf(is(7),()=>{wall.assign(vec3(.74,.79,.77))})
+    .ElseIf(is(8),()=>{wall.assign(vec3(.27,.36,.40))})
   wall.mulAssign(seed.mul(.35).add(.8))
   const colour=wall.toVar()
   If(z.equal(flat),()=>{
@@ -261,7 +302,8 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
       things.assign(select(hung,mix(wall.mul(.55),tint,fine.mul(.7).add(.3)).mul(folds),wall))
       things.assign(select(abs(hit.y.sub(1.65)).lessThan(max(.014,wide.mul(.5))),vec3(.10),things))
     })
-    colour.assign(things)
+    // The glasses stand before a plain wall.
+    colour.assign(select(is(8),wall,things))
   }).Else(()=>{colour.mulAssign(.86)})
   // Lamps in a row along the window, 1.4 m inside.
   const pool=(p:V2,far:F|number)=>{
@@ -273,9 +315,9 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
       const cell=vec2(fract(p.x.div(DRAWN).add(shift)),p.y.div(DRAWN)).clamp(.006,.994)
-      const uv=vec2(mod(trade,4).add(cell.x).mul(.25),float(1).sub(floor(trade.div(4))).add(cell.y).mul(.5))
+      const uv=vec2(mod(trade,4).add(cell.x).mul(.25),float(ROWS-1).sub(floor(trade.div(4))).add(cell.y).div(ROWS))
       const lod=pixel.mul((far*.35+1)/DRAWN)
-      const thing=(goodsSheet().sample(uv) as unknown as TextureNode).grad(vec2(lod.mul(.25),0),vec2(0,lod.mul(.5))) as unknown as Node<'vec4'>
+      const thing=(goodsSheet().sample(uv) as unknown as TextureNode).grad(vec2(lod.mul(.25),0),vec2(0,lod.div(ROWS))) as unknown as Node<'vec4'>
       const seen=thing.toVar()
       colour.assign(mix(colour,seen.rgb.mul(pool(p,far).mul(light).add(.12)),clamp(seen.a.sub(.25).mul(2),0,1)))
     })

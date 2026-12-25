@@ -231,7 +231,10 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     // Rails and the safety pattern stand 4 mm off the glass, on the side they face.
     // In one plane with it they would flicker.
     function pane(x:number,z:number,X:number,Z:number) {
-      const length=Math.hypot(X-x,Z-z),u=(z-Z)/length*.004,w=(X-x)/length*.004
+      const length=Math.hypot(X-x,Z-z)
+      // A poster case can fill the whole end of a narrow shelter.
+      if(length<.001)return
+      const u=(z-Z)/length*.004,w=(X-x)/length*.004
       function band(target:ReturnType<typeof batch>,a:number,b:number,c:ColorRepresentation) {
         target.quad([x,a,z],[X,a,Z],[X,b,Z],[x,b,z],c)
       }

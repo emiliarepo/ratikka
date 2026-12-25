@@ -92,9 +92,12 @@ def check(browser, base, out, start, station, later):
         tab.page.click('#problem button')
         tab.page.wait_for_function(READY)
         print('never cured, then back:', file, flush=True)
-        if file == start:
-            tab.page.close()
+        tab.page.close()
 
+    # A new tab: a weak Mac loses its graphics after five loads in one tab, and the game then reloads by itself.
+    tab = Visit(browser, base)
+    tab.open(None)
+    tab.page.wait_for_function(READY)
     page = tab.page
     page.evaluate("ratikka.start({key:'12-0',mode:'ride',time:36000,index:0})")
     page.wait_for_function('ratikka.playing&&!ratikka.loading')
