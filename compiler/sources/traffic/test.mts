@@ -5,7 +5,8 @@ import {createTraffic,overlaps} from '../../../web/life/traffic/index.js'
 import {lengths} from '../../../web/vehicles/saloon/layout.js'
 import {bodySections} from '../../../web/travel/duties.js'
 import {Route,ground,paths,out,cityHash} from './city.mjs'
-import type {Graph,GraphEdge,TrafficRecord} from './compile.mjs'
+import type {GraphEdge,TrafficRecord} from './compile.mjs'
+import type {Graph} from './roads.mjs'
 import type {Routes} from '../../../web/core/route.js'
 
 type Bundle = {version: number; osm: string; city: string; modes: Record<string,TrafficRecord[]>}

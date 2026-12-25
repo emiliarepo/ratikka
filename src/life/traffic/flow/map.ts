@@ -127,7 +127,9 @@ export function estimate(main:readonly Row[],street:readonly Row[],bridges:Reado
 
 // Rows packed with a newer city: [rank, flags, forward, back, km/h, daily, x, z, ...]
 // with vertices in decimetres, each a difference from the one before.
-const ONEWAY=1,BRIDGE=2,RING=4
+// Higher flags tell of a tunnel, who may drive each way, the bus lanes and their hours. docs/region-traffic.md lists them.
+const ONEWAY=1,BRIDGE=2,RING=4,CARS=0b1001<<4,RIGHTS=0b111111<<4
+const buses=400       // vehicles a day in a street without cars
 /** One road of the source map: name, class, flags, lanes each way, km/h or 0, and its line in decimetres. */
 export type Road=readonly [string|null,string,number,number,number,number,readonly (readonly [number,number])[]]
 export function packRoads(roads:readonly Road[]):number[][]{
@@ -139,11 +141,13 @@ export function packRoads(roads:readonly Road[]):number[][]{
     // Smaller roads get no extra lanes. Theirs are mostly for parking or turning.
     const most=ring?1:[1,2,2,3,4][rank-1],speed=posted||facts?.[1]||(large?link?60:50:40)
     const row=[rank,flags,Math.min(most,forward),Math.min(most,back),ring?Math.min(30,speed):speed,
-      facts?.[0]??[1400,4500,7000,9000,40000][rank-1]]
-    let x=0,z=0
-    for(const p of line){row.push(p[0]-x,p[1]-z);[x,z]=p}
-    return row
+      flags&RIGHTS&&!(flags&CARS)?buses:facts?.[0]??[1400,4500,7000,9000,40000][rank-1]]
+    return [...row,...packLine(line)]
   })
+}
+/** A line as its first point and the way from each point to the next. */
+export function packLine(line:readonly (readonly [number,number])[]):number[]{
+  return line.flatMap(([x,z],i)=>i?[x-line[i-1][0],z-line[i-1][1]]:[x,z])
 }
 /** The rows of a city behind their lengths, ready to hand to a worker. */
 export function flatWays(traffic:unknown,streets:boolean):Int32Array<ArrayBuffer>|undefined{
