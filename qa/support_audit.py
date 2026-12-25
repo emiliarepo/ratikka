@@ -1,7 +1,9 @@
 """Measure contact under stock walls as rendered, including off-route buildings."""
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 import gzip
 import json
+from multiprocessing import get_context
 
 import numpy as np
 import shapely as sh
@@ -60,29 +62,47 @@ def assess(city, building, origin, tolerance_cm):
                 material='water' if materials[i] == WATER else city.materials[materials[i]])
 
 
-def survey(city, network, tolerance_cm=5):
-    if not np.isfinite(tolerance_cm) or tolerance_cm < 0:
-        raise ValueError('Invalid support tolerance')
-    inventory = {}
-    rows = []
-    counts = Counter()
-    for tile, building, origin in city.buildings(sorted(city.keys)):
+_job = []
+
+
+def _part(keys):
+    """Status of every house in a few tiles, and the findings."""
+    city, network, tolerance_cm = _job
+    status, rows = [], []
+    for tile, building, origin in city.buildings(keys):
         key = building['id']
-        if key in inventory:
-            raise ValueError(f'Duplicate stock building {key}')
         if building.get('landmark') or key in RENDER_EXCLUDED:
-            inventory[key] = 'authored'
-            counts['authored'] += 1
+            status.append((key,'authored'))
             continue
         result = assess(city, building, origin, tolerance_cm)
-        inventory[key] = result['status']
-        counts[result['status']] += 1
+        status.append((key,result['status']))
         if result['status']=='within-tolerance':
             continue
         if 'point' in result:
             route,distance = nearest(network, result['point'])
             result.update(nearestRoute=route, distanceM=distance)
         rows.append(dict(id=key, tile=tile, address=building.get('address'), **result))
+    return status, rows
+
+
+def survey(city, network, tolerance_cm=5, jobs=1):
+    if not np.isfinite(tolerance_cm) or tolerance_cm < 0:
+        raise ValueError('Invalid support tolerance')
+    _job[:] = city, network, tolerance_cm
+    keys = sorted(city.keys)
+    parts = [keys[n:n+100] for n in range(0,len(keys),100)]
+    if jobs > 1:
+        with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
+            done = list(pool.map(_part, parts))
+    else:
+        done = map(_part, parts)
+    inventory, rows = {}, []
+    for status, found in done:
+        for key, value in status:
+            if key in inventory:
+                raise ValueError(f'Duplicate stock building {key}')
+            inventory[key] = value
+        rows += found
     rows.sort(key=lambda row:(row['status'],-row.get('gapCm',0), row['id']))
-    return dict(buildings=len(inventory), counts=dict(counts), toleranceCm=tolerance_cm,
+    return dict(buildings=len(inventory), counts=dict(Counter(inventory.values())), toleranceCm=tolerance_cm,
                 inventory=inventory, findings=rows)
