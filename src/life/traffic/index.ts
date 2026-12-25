@@ -1562,8 +1562,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }
     if(trapped&&leaves())continue
     const stop=held()
-    // Somebody crosses first. The others still leave this driver the road to their stop.
-    if(stop===undefined&&at!==undefined&&at>to&&keeps(at))continue
+    // Somebody drives across first. The others still leave this driver the road to their stop.
+    if(stop===undefined&&at!==undefined&&at>to&&a.reason==='grant'&&a.blocker?.speed&&keeps(at))continue
     if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
     else if(stop>to){
       // The others count on them being there, so the usual distance to the
