@@ -39,10 +39,13 @@ COAST_CITY = '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206'
 # The fourth full bake: streets, tunnels, stairs and passages through houses are open.
 OPEN_WAYS = 'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352'
 
+# The fifth full bake: houses stand on the ground, missing bridges are there, and the far view comes in squares.
+FAR_SQUARES = '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9'
+
 
 def reviewed_cities():
     """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
-    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS
+    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES
 
 
 def reviewed(revision):
