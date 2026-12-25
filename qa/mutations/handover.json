@@ -118,5 +118,13 @@
     "to": "",
     "check": "tests/side-roads.test.mjs",
     "fails": "exactly once"
+  },
+  {
+    "name": "a car waits for the street where a bus comes past at a slant",
+    "file": "life/traffic/index.js",
+    "from": "dot < -.8 || dot > .94",
+    "to": "dot < 2",
+    "check": "tests/side-roads.test.mjs",
+    "fails": "joins a bus lane"
   }
 ]

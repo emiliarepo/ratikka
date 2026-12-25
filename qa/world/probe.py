@@ -8,7 +8,7 @@ import tempfile
 
 import numpy as np
 
-from .ways import T, load, mouths, pieces
+from .ways import T, joints, load, mouths, pieces
 
 HERE = Path(__file__).resolve().parent
 # Ends of a car park or a yard, not places where a street is closed.
@@ -47,6 +47,15 @@ def walked(rows, below):
             kind += ' into an underpass'
         x, y, z = r['at']
         yield finding('get through', f'{kind} closed by {SOLID[why]}', severity, x, z, size, 'm' if why == 'step' else '', r['way'], y,
+                      **({'by': r['by']} if r.get('by') else {}))
+
+
+def joined(rows):
+    """Bridge ends where nobody gets through. Medium, because two cities are compared joint by joint in `report.shut`."""
+    for r in rows:
+        x, y, z = r['at']
+        yield finding('get through', f"end of a bridge closed by {SOLID[r['why']]}", 'medium', x, z, r['size'], 'm' if r['why'] == 'step' else '',
+                      r['way']+(', on the way back' if r['back'] else ''), y, joint=[round(v, 1) for v in r['joint']],
                       **({'by': r['by']} if r.get('by') else {}))
 
 
@@ -108,21 +117,23 @@ def scan(city, source, cells=None, workers=3):
     # The surface over an underpass is walked by the streets that cross it.
     todo = pieces([w for w in rows if w[2] != 'underpass'], area)
     into = mouths(rows, area)
+    ends_of_bridges = joints(rows, area)
     # A stop near the edge of the tiles still needs its street.
     near = area if cells is None else {(i+a, k+b) for i, k in area for a in range(-2, 3) for b in range(-2, 3)}
     roads = [w[4] for w in pieces([w for w in rows if w[1] == 'road' and not w[2]], near)]
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(workers) as pool:
         file = Path(folder)/'job.json'
-        file.write_text(json.dumps(dict(ways=[w[:6] for w in todo], mouths=into, roads=roads,
+        file.write_text(json.dumps(dict(ways=[w[:6] for w in todo], mouths=into, joints=ends_of_bridges, roads=roads,
                                         cells=None if cells is None else [f'{i}_{k}' for i, k in sorted(area)])))
         parts = list(pool.map(lambda n: node(city, file, n, workers), range(workers)))
     ends, sort = [p[-1] for p in parts], defaultdict(list)
     for r in [r for p in parts for r in p[:-1]]:
         sort[r['t']].append(r)
     total = lambda name: {k: sum(e[name].get(k, 0) for e in ends) for k in sorted({k for e in ends for k in e[name]})}
-    totals = {'ways': len({w[0] for w in todo}), 'mouths of underpasses': len(into), 'doors': sum(e['doors'] for e in ends), 'places to get out from': sum(e['places'] for e in ends),
+    totals = {'ways': len({w[0] for w in todo}), 'mouths of underpasses': len(into), 'ends of bridges': len(ends_of_bridges), 'doors': sum(e['doors'] for e in ends), 'places to get out from': sum(e['places'] for e in ends),
               'missing': ends[0]['missing'], 'walked km': {k: round(v, 1) for k, v in total('km').items()},
               'clearance km': {k: round(v*2/1000) for k, v in total('samples').items()}, 'spent': [e['spent'] for e in ends]}
     totals['tiles never opened'] = len({f'{i}_{k}' for i, k in area}-{k for e in ends for k in e['opened']}-{k for e in ends for k, _ in e['broken']})
     out = [*unreadable(ends), *walked(sort['stop'], below), *stepped(sort['door']), *cleared(sort['clear']), *trapped(sort['reach'])]
-    return [f for f in out if (int(f['x']//T), int(f['z']//T)) in area], totals
+    # A joint counts in the tile where it lies, also when the step is a few metres on in the next.
+    return [f for f in out if (int(f['x']//T), int(f['z']//T)) in area]+[*joined(sort['joint'])], totals

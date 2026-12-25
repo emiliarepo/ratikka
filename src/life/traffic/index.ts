@@ -84,6 +84,8 @@ interface Actor extends RouteState {
   course?:Course
   admission?:Ring
   exits?:WeakMap<RoadSample,Bounds>
+  /** A vehicle of the other layer that they wait behind. */
+  outside?:number
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;home?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
 }
 type Grid<T>=Map<number,T[]>
@@ -1817,10 +1819,12 @@ function besides(p:RoadSample,b:Foreign,wait:number){
 }
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
+  a.actor.outside=undefined
   for(const b of others){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
     for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,.35)){
       a.limit=d<=a.exit?0:d
+      a.actor.outside=b.id
       break
     }
   }
@@ -1885,7 +1889,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   work.requests+=requests.length
   work.ticks++
   arbitrate(requests,work,tracksAhead(trams,rail,clearance),clearance)
-  if(others.length)for(const a of requests)yieldTo(a,others)
+  for(const a of requests)yieldTo(a,others)
   for(const guest of guests)letOut(requests,guest)
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
@@ -2037,23 +2041,25 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   interface Scale {length:number;at:number[]}
   interface Entry {scale:Scale;joints:{road:Road;turn:Turn}[]}
   const entries=new Map<number,Entry>(),leaves=new Map<number,{scale:Scale;roads:Road[]}>()
-  let cells:Grid<Road>|undefined,visitors=0,fresh=13000000
+  const cells:Partial<Record<Kind,Grid<Road>>>={}
+  let visitors=0,fresh=13000000
   let drawn=1 // how far into the last step everybody was drawn, which is where cars change layer
   let lately:readonly Tram[]=[]
   const guests=new Map<number,Guest>()
   // The more visitors there are on the streets, the more cars turn off them.
   const turnoff=()=>leaves.size?clamp(.3+.05*visitors,.02,.8):0
-  function streets(x:number,z:number){
-    if(!cells){
-      cells=new Map()
-      for(const road of roads('car')){
+  function streets(x:number,z:number,kind:'car'|'bus'='car'){
+    let grid=cells[kind]
+    if(!grid){
+      grid=cells[kind]=new Map()
+      for(const road of roads(kind)){
         const seen=new Set<number>(),{points:p,start,end}=road
         for(let i=start;i<=end;i+=4)seen.add(bin(p[i],p[i+2]))
-        for(const k of seen)add(cells,k,road)
+        for(const k of seen)add(grid,k,road)
       }
     }
     const found=new Set<Road>(),k=bin(x,z)
-    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const road of cells.get(k+i+65536*j)??[])found.add(road)
+    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const road of grid.get(k+i+65536*j)??[])found.add(road)
     return found
   }
   function scaled({x,z,length}:Lane):Scale{
@@ -2118,6 +2124,16 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       if(!lay(curve))continue
       const turn=Math.abs(ux*best.vx+uz*best.vz)>.84?9:4.2
       joints.push({road,s:best.s,score:best.score,turn:{...strip(curve,Math.min(road.v,turn)),weight:road.demand,dest:road}})
+    }
+    // A bus that comes at a slant would stop behind that car, which waits for the bus, and neither would go.
+    // Only from nearly straight behind does the car drive off first.
+    if(into)for(const road of streets(p[0],p[2],'bus'))for(const {points:q,start,end} of [road,...road.exits])for(let k=start;k<end;k+=4){
+      const dx=q[k+4]-q[k],dz=q[k+6]-q[k+2],l=Math.hypot(dx,dz),dot=(dx*ux+dz*uz)/(l||1)
+      if(!l||dot<-.8||dot>.94)continue
+      for(let s=0;s<l;s+=1){
+        const x=q[k]+dx*s/l-p[0],z=q[k+2]+dz*s/l-p[2],along=x*ux+z*uz
+        if(Math.abs(x*uz-z*ux)<2.6&&along<2&&along>-14&&Math.abs(q[k+1]+(q[k+5]-q[k+1])*s/l-p[1])<1.6)clear=Math.max(clear,2-along)
+      }
     }
     if(!joints.length||clear>length-8)return
     if(into){
@@ -2426,10 +2442,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
-        .map(({id,kind,path,p,wait,blockedBy,reason,speed,lease,grant})=>({
+        .map(({id,kind,path,p,wait,blockedBy,outside,reason,speed,lease,grant})=>({
           id,kind,way:(path[0].dest??path[0]).w,x:p.x,z:p.z,tx:p.tx,tz:p.tz,
           speed,wait,reason,committed:lease>0,grant:grant??0,
-          blockedBy:blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram'),
+          blockedBy:outside??(blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram')),
           blockerTramUid:blockedBy&&!('id' in blockedBy)?blockedBy.uid:undefined}))
     },
     update({dt,clock,focus,trams=[],limit=32,range=215}:TrafficFrame){

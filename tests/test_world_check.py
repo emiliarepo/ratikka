@@ -56,6 +56,22 @@ def test_cellars_are_left_out_and_long_ways_are_cut():
     assert ways.pieces([['w1', 'road', None, 0, 3., '', line]], {(9, 9)}) == []
 
 
+def test_every_end_of_a_bridge_is_a_walk_of_its_own():
+    way = lambda ident, bridge, *p: [ident, 'footway', None, bridge, 1., '', [v for q in p for v in q]]
+    rows = [way('w1', 1, (20., 5.), (40., 5.)), way('w2', 0, (40., 5.), (41., 5.)), way('w3', 0, (0., 5.), (20., 5.)),
+            way('w4', 1, (41., 5.), (60., 5.)), way('w5', 0, (0., 5.), (0., 50.))]
+    found = {j[0]: j[1:] for j in ways.joints(rows, {(0, 0)})}
+    assert set(found) == {'w1 to w3 at 20.0, 5.0', 'w1 to w2 at 40.0, 5.0', 'w4 to w2 at 41.0, 5.0'}
+    assert found['w1 to w3 at 20.0, 5.0'] == [[25., 5., 20., 5., 12., 5.], 0]
+    assert ways.joints(rows, {(1, 0)}) == []
+
+
+def test_a_bridge_end_that_closes_is_named_even_when_another_opens():
+    end = lambda what, x=0: dict(row(x, 'end of a bridge closed by step in the ground', 'medium'), what=what, joint=[x, 0.])
+    old, new = [end('a'), end('b')], [end('a'), end('c'), end('d', 900)]
+    assert [r['what'] for r in report.shut(new, old, {(0, 0)})] == ['c']
+
+
 def flat(level=5., paint=7):
     return np.full((193, 193), level), np.full((192, 192), paint, 'u1')
 

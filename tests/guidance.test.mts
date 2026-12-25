@@ -6,6 +6,7 @@ import {surfaceTrip} from '../web/ui/guidance.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
 import {padButton} from '../web/ui/gamepad/input.js'
 import {Cab} from '../web/travel/drive.js'
+import type {DutyRun} from '../web/travel/duties.js'
 import {tramSession as fixture} from './fixtures/tram-session.mjs'
 
 const prompt=(g:ReturnType<typeof fixture>,served=false,departing=false)=>surfacePrompt(g,{served,departing})
@@ -100,4 +101,25 @@ test('tram and street Continue use the same commands as the Metro commute',()=>{
   for(let i=0;i<200;i++)game.advance(1/60,{})
   assert(command('transfer')?.transition)
   assert(game.walking&&game.parked)
+})
+
+test('a rider reads that the trip ends here, also when the tram goes on as another service',()=>{
+  const g=fixture('ride')
+  assert(g.ride)
+  const {run,offset}=g.ride,onward=g.table.runs['12-0'][0][0] as DutyRun
+  const at=(local:number)=>{g.clock=offset+local;g.train=g.sample();return surfaceTrip(g)}
+  assert.equal(at(170).last,false)
+  assert.match(at(161).status,/^Departs in/)
+  const end=at(run.arrive[2]+10)
+  assert.deepEqual([end.last,end.status],[true,'Last stop'])
+
+  Object.assign(onward,{arrive:[240,360,420],depart:[290,374,458],start:290})
+  g.table.current=(now,local)=>now===run&&local>=240?onward:now
+  const turned=at(250)
+  assert.equal(g.key,'12-0')
+  assert.deepEqual([turned.last,turned.status],[true,'Last stop'])
+  assert.equal(at(300).last,false)
+
+  const boarded=fixture('ride')
+  assert.equal(surfaceTrip(boarded).last,false,'somebody who boards at the first stop')
 })
