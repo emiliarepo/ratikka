@@ -6,6 +6,7 @@ import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,invers
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {besides,look,passes,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
+import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
 import {speckle,type Space} from './space.js'
@@ -232,10 +233,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     c.mulAssign(adaptation.mul(.18).mul(smoothstep(2,6,reach)).mul(shadow).mul(one.sub(smoothstep(16,40,reach))).add(1))
     If(z.lessThanEqual(2600).and(reach.greaterThanEqual(5)),()=>{
       const rise=dot(v,u.vertical),height=max(vec2(0),u.height.add(rise.mul(vec2(.211325,.788675))))
-      const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer)
+      // Clear air leaves the nearest streets their full contrast. Only mist starts at the eye.
+      const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(80,800,reach),min(1,sky.mist.mul(4))))
       const amount=one.sub(exp(optical.negate())).mul(one.sub(smoothstep(1200,2600,z)))
       const forward=max(0,dot(v.div(reach),u.sunEye)).toVar()
-      const haze=mix(airTint,sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
+      const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
       // Subtle Baltic aerial perspective lifts distant shadow troughs slightly more than sunlit peaks.
       c.assign(mix(c,haze,clamp(amount.mul(shadow.mul(.22).mul(one.sub(night)).add(1)),0,.92)))
     })

@@ -56,6 +56,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     eye.updateMatrixWorld()
     clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     pass.fog=scene.fog
+    pass.fogNode=scene.fogNode
     const list=pass.children
     list.push(sun,fill,sky.sky)
     const p=eye.position
@@ -98,7 +99,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
 
   function update(ctx:Frame,quality=1,enabled=true,defer=false){
     tick++
-    for(const [name,tone] of Object.entries(tones))tone.value.copy(sky.u[name as keyof typeof tones].value)
+    for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}
     let distance=75**2,inside=false

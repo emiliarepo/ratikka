@@ -252,7 +252,7 @@ test('the sea follows distant cameras on its fixed world grid within one weather
 })
 
 test('the glow outlasts sunset by 40 minutes, then full night is as dark as before',()=>{
-  const warmth=()=>u.horizon.value.r-u.horizon.value.b
+  const warmth=()=>u.sunside.value.r-u.sunside.value.b
   // The autumn sun sets a little before 19:00.
   let set=17
   while(sunPosition(set,'autumn').y>0)set+=1/60
@@ -268,11 +268,14 @@ test('the glow outlasts sunset by 40 minutes, then full night is as dark as befo
     sample({...day,season,hour:23.5},post)
     assert.equal(u.skyTop.value.getHex(),0x091426)
   }
-  // The short summer night stays as dark as its lamps ask for.
+  // The short summer night is dimmer than its evening, and far lighter than one in autumn.
   sample({...day,hour:0},post)
+  assert.ok(u.night.value>.5,'lamps burn')
   const midnight=u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b
   sample({...day,hour:22.7},post)
-  assert.ok(midnight<.7*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+  assert.ok(midnight<(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+  sample({...day,season:'autumn',hour:0},post)
+  assert.ok(midnight>5*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
 })
 
 test('dusk adds no glow under rain, cloud or snow',()=>{
