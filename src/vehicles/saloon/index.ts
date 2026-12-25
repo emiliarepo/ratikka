@@ -215,17 +215,28 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
     // People at the door push a walker aside. Whoever still stands in the opening slips past its edge.
     return walkingThroughDoor(out-entry.reach+1.6,along,d.width/2+.17,outward)
   }
-  function landing(route:Route,t:Train,ground:PlatformGround,z:number){
+  /**
+   * Where one steps out. Somebody who leaves the seat takes the next door if a wall of the station or a lift
+   * stands right before the nearest one. The edge of a narrow platform and a fence are no such walls.
+   */
+  function landing(route:Route,t:Train,ground:PlatformGround,z:number,through=false){
     if(!openAtRest(t))return null
     const own=spec.ownDoorOnly?beside({z}):undefined
     const ordered=portals(route,t).sort((a,b)=>Math.abs(a.z-z)-Math.abs(b.z-z))
+    let narrow:Position&Rider|null=null
     for(const d of ordered)if(!own||own.z===d.z)for(const out of [1.73,2.1,2.5,2.9]){
-      const {x,z}=d.point(out,d.entryOffset)
-      const p=ground.surface(x,z,d.y+(d.sill??spec.sill??0))
-      if(p.kind==='platform'&&!p.blocked&&Math.abs(p.y-d.y)<.65)
-        return {x,y:p.y,z,bearing:d.side*Math.PI/2-d.yaw,pitch:-.061}
+      const level=d.y+(d.sill??spec.sill??0),at=(out:number)=>{
+        const {x,z}=d.point(out,d.entryOffset)
+        return {x,z,p:ground.surface(x,z,level)}
+      }
+      const {x,z,p}=at(out)
+      if(p.kind!=='platform'||p.blocked||Math.abs(p.y-d.y)>=.65)continue
+      const spot={x,y:p.y,z,bearing:d.side*Math.PI/2-d.yaw,pitch:-.061}
+      if(through||![.4,.8,1.2,1.6].some(room=>{const {blocked,kind}=at(out+room).p;return blocked&&(kind==='lift'||kind==='passage')}))return spot
+      narrow??=spot
+      break
     }
-    return null
+    return narrow
   }
 
   // Keep a pedestrian outside the body, moving or not, until an open doorway
