@@ -48,6 +48,19 @@ def test_a_result_is_kept_until_something_it_depends_on_changes():
     assert checks.key('ways', dict(files=files), cells=['0_0']) != checks.key('ways', dict(files=files))
 
 
+def test_a_newly_published_city_keeps_every_result():
+    for name, old, new in (
+            ('src/stations/metro/admission/release.ts', "reviewedRegional:readonly string[]=[", "reviewedRegional:readonly string[]=['"+'f'*64+"',\n  "),
+            ('scripts/city_release_v3.py', 'def reviewed_cities():', "# Two lines\n# about it.\nNEXT = '"+'f'*64+"'\n\n\ndef reviewed_cities():")):
+        text = (checks.ROOT/name).read_text()
+        assert text.count(old) == 1
+        assert checks.content(name, text.replace(old, new)) == checks.content(name, text)
+        assert checks.content(name, text+'\nother = 1\n') != checks.content(name, text)
+    used = {p.relative_to(checks.ROOT).as_posix(): p.read_text() for rule in checks.CHECKS.values() for p in checks.closure(rule.entry)}
+    for name, text in used.items():
+        assert name in checks.PINS or not any(word in text for word in ('reviewedRegional', 'reviewed_cities', 'cityFiles', 'verify_v3')), name
+
+
 def test_the_code_of_a_check_is_found_through_python_the_client_and_named_scripts():
     found = {str(path.relative_to(checks.ROOT)) for path in checks.closure(checks.CHECKS['ways'].entry)}
     assert {'qa/world/__main__.py', 'qa/world/probe.py', 'qa/world/measure.mts', 'qa/world/ground.mts', 'qa/world/report.py',

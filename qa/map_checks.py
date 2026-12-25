@@ -128,11 +128,24 @@ def closure(entry):
     return sorted(found)
 
 
+# The lists of published cities, which every release makes longer. They decide what players may load, never what a check finds.
+PINS = {
+    'src/stations/metro/admission/release.ts': re.compile(r'(?<=reviewedRegional:readonly string\[\]=\[)[^\]]*'),
+    'scripts/city_release_v3.py': re.compile(r"(?m)(?:^#.*\n)*^[A-Z_]+ = '[0-9a-f]{64}'\n+|(?<=^    return )CANDIDATE, .*"),
+}
+
+
+def content(name, text):
+    """The part of a source file that can change a result."""
+    return PINS[name].sub('', text) if name in PINS else text
+
+
 def key(check, release, sources='', cells=()):
     """Changes when a file of the city that the check opens changes, or the check itself."""
     rule = CHECKS[check]
     files = {name: digest for name, digest in release['files'].items() if opened(rule, name)}
-    code = {str(p.relative_to(ROOT)): sha(p.read_bytes()) for p in closure(rule.entry)}
+    names = [p.relative_to(ROOT).as_posix() for p in closure(rule.entry)]
+    code = {name: sha(content(name, (ROOT/name).read_text()).encode()) for name in names}
     parts = [check, rule.command, files, code, sha((ROOT/'requirements.txt').read_bytes()), sha((ROOT/'package-lock.json').read_bytes()),
              sources if rule.sources else '', sorted(cells) if rule.cells else []]
     return f'map-{check}-'+sha(json.dumps(parts, sort_keys=True).encode())[:32]

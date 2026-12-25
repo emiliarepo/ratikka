@@ -29,11 +29,13 @@ gh workflow run map-checks.yml -f city=REVISION -f accept='bw1 bw2'   # houses t
 | `quality` | `qa.city_quality` | its `--strict` fails |
 | `streets` | [`qa.street_scan`](street-scan.md), on a Mac with Metal | something is new, other than a changed height |
 
+GitHub sometimes has no Mac free and then cancels `streets` after a quarter of an hour. The report calls that "No result". Start it again with `gh run rerun RUN --failed`, which keeps all other results.
+
 Client tests, Metro walks and everything in a browser stay in [City checks](city-checks.md). Pictures stay with you.
 
 ## Kept results
 
-A result is kept in the Actions cache under everything that it depends on: the files of the city that the check opens, its own code with all that it imports, the map data and the packages. So a published city is measured again only when one of these changed. Results from a run on `main` are there for every branch. GitHub deletes what nobody used for a week.
+A result is kept in the Actions cache under everything that it depends on: the files of the city that the check opens, its own code with all that it imports, the map data and the packages. So a published city is measured again only when one of these changed. Results from a run on `main` are there for every branch. GitHub deletes what nobody used for a week. The lists of published cities do not count, because every release makes them longer.
 
 - `CHECKS` in [`qa/map_checks.py`](../qa/map_checks.py) names what a check never opens. The check runs without those files, so a wrong name there shows at once.
 - A check that stops early has no result, and the report says so. It never counts as good.
