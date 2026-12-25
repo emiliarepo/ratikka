@@ -58,14 +58,13 @@ import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
-import type {FarGround} from '../render/optics/far-streets.js'
 import {streetLights} from './street.js'
 import {freezeStaticSubtree} from './nearby.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
-type Horizon=Parameters<typeof terrainKit>[1] & Parameters<typeof makeHorizon>[0]
+type Horizon=Parameters<typeof makeHorizon>[0] & {land:Parameters<typeof terrainKit>[1]}
 type Meta=GroundMeta & Parameters<typeof terrainKit>[0] & {extras?:readonly string[]}
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
@@ -234,7 +233,6 @@ export class CityView {
   origin:Position
   changed:number
   readonly palette=groundColours
-  roads?:FarGround
   /** Every street lamp of the region, and those on the poles of the wires. */
   places?:LampPlaces
   poles?:readonly Lamp[]
@@ -416,14 +414,12 @@ export class CityView {
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
     const near=[fit.near,this.east?.near,...this.scenery.map(station=>station.near)].flatMap(cut=>cut??[])
     const railCut=this.rata?.terrainCut
-    this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
+    this.terrain=terrainKit(meta,horizon.land,weather,approach||stationCut||railCut?
       (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size,!!tile&&!!railCut)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
-    if(typeof horizon.h!=='string'&&typeof horizon.ground!=='string')
-      this.roads={x:meta.bounds[0],z:meta.bounds[1],dim:(meta.bounds[2]-meta.bounds[0])/horizon.step+1,step:horizon.step,h:horizon.h,ground:horizon.ground}
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed)
@@ -554,7 +550,11 @@ export class CityView {
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
     this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget,this.fast)
-    this.terrain.cull(x,z,coarse)
+    this.layLand(true)
+  }
+  /** Shows the distant ground around the eye. In a hurry it lays now what should have been there already. */
+  private layLand(hurry:boolean){
+    this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
   }
@@ -780,6 +780,7 @@ export class CityView {
       if((tile&&(this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
     }
     if(this.loadQueue.length)this.pump()
+    if(this.terrain.arrived())this.layLand(false)
     if(this.terrain.prepare(Math.max(.25,timeBudget-(performance.now()-start))))this.busy=true
     if(this.changed!==previous){
       this.busy=true
@@ -819,6 +820,9 @@ export class CityView {
     }}finally{this.preparing=false}
     await this.rata?.prepareTracks(p,pause)
     if(this.generation!==generation)return
+    await this.terrain.ready()
+    if(this.generation!==generation)return
+    this.layLand(true)
     await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
+from compiler import far_view
 from compiler.facades import conflicts, redundant, RENDER_EXCLUDED, shells
 from qa import metro_hertsi_portals as hertsi
 
@@ -25,9 +26,7 @@ def packed(city):
         if f"{tile['i']}_{tile['k']}" != key:
             raise ValueError(f'Tile identity mismatch in {key}')
         tiles[tile['i'],tile['k']] = tile['buildings']
-    with gzip.open(city/'horizon.rc') as source:
-        sky = json.load(source)['skyline']
-    return dict(tiles=len(tiles), **measure(tiles,sky))
+    return dict(tiles=len(tiles), **measure(tiles,far_view.whole(city)['skyline']))
 
 
 def measure(tiles,sky):

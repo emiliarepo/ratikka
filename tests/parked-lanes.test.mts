@@ -11,7 +11,7 @@ test('traffic does not count the road under parked cars as free',()=>{
   const dim=194,tile={x:0,z:0,factor:1,dim,ground:new Uint8Array(dim*dim).fill(7),
     props:[['parked_car',50,5,100,0,1,'bay:1.0:0'],['parked_car',150,5,60,0,1,'bay:3.0:2'],['parked_car',137.6,5,60,0,1,'bay:3.0:0'],['parked_car',150,5,64,0,1,'bay:4.0:0'],['parked_car',90,5,100,Math.PI/2,1,'bay:2.0:0'],['bin',70,5,100,0,1,'b'],['parked_car',120,5,100,0,1,'offroute-car:w1:12']]}
   const ground={tiles:new Map([['0_0',tile]])} as unknown as Ground
-  const site=createSite(ground,{step:1000,h:[0,0,0,0]},[0,0,1000])
+  const site=createSite(ground,{relief:()=>0})
   const free=(x:number,z:number)=>site.paving(x,z)===7
   assert.ok(!free(50,100)&&!free(52.5,100.5),'under a car and in front of it')
   assert.ok(free(50,101.5)&&free(54,100),'beside it and beyond')
@@ -64,7 +64,7 @@ function sameAsEveryCar(tile:Lot){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     return Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side
   })
-  const site=createSite({tiles:new Map([[tile.x/192+'_'+tile.z/192,tile]])} as unknown as Ground,{step:1000,h:[0,0,0,0]},[0,0,1000])
+  const site=createSite({tiles:new Map([[tile.x/192+'_'+tile.z/192,tile]])} as unknown as Ground,{relief:()=>0})
   let taken=0
   const ask=(x:number,z:number)=>{
     if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192)return

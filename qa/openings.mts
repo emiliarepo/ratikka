@@ -5,20 +5,19 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {Color,Mesh} from 'three'
-import {readSceneData} from '../web/scene/scene-data.js'
+import {openFarView} from './far-land.mjs'
+import {fileURLToPath} from 'node:url'
 import {buildingKit,makeHorizon} from '../web/town/buildings/index.js'
 import {replacements} from '../web/town/landmarks/replacements.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
 
 if(process.argv[2]==='cost'){
-  const file=(name:string):unknown=>{
-    const data=readFileSync(new URL('../web/city/'+name,import.meta.url))
-    return JSON.parse((name.endsWith('.rc')?gunzipSync(data):data).toString())
-  }
-  const {horizon}=readSceneData(file('city.json'),file('paths.rc'),file('horizon.rc'),file('traffic.rc'),file('walkers.rc'))
-  const sky=makeHorizon({skyline:horizon.skyline},{u:{skyMid:colour(),night:number(),snow:number()}},
+  const {squares}=await openFarView(fileURLToPath(new URL('../web/city',import.meta.url)))
+  const sky=makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number()}},
     {makeTile(){throw Error('No trees in this audit')}},true,replacements)
   sky.update(-50,-169,new Set(),1450,true)
+  await sky.ready()
+  sky.pump(Infinity,Infinity)
   let fields=0,textures=0
   for(const mesh of sky.root.children){
     assert.ok(mesh instanceof Mesh)

@@ -2,7 +2,6 @@ import {part} from '../core/part.js'
 import {localSupplement} from './west-extension.js'
 import type {MetroData,MetroDirection,MetroTrip} from '../travel/metro/data.js'
 import {decodeEastAsset} from '../stations/metro/admission/contract.js'
-import {horizonData} from './scene-data.js'
 import {releaseHash} from '../stations/metro/admission/release.js'
 import type {GroundMeta} from '../town/ground/spatial.js'
 import {mellunmakiSurroundings} from '../stations/metro/mellunmaki/surroundings.js'
@@ -100,7 +99,5 @@ export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Bran
   await Promise.all(ground.meta.cells.slice(meta.cells.length).map(async key=>{
     tiles.set(key,await load('ground/tiles/'+key+'.rc'))
   }))
-  const horizon=await decodeEastAsset(await load('ground/horizon.rc'))
-  if(!horizonData(horizon))throw Error('Invalid Mellunmäki horizon')
-  return {tracks,scenery,ground,horizon}
+  return {tracks,scenery,ground}
 }

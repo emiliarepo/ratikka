@@ -13,7 +13,6 @@ import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
 import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {createDistantLamps} from './distant-lamps.js'
-import type {FarGround} from './far-streets.js'
 import type {LampPlaces} from './lamp-places.js'
 
 export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
@@ -50,8 +49,6 @@ export interface LightCity {
   places?:LampPlaces
   /** Counts the tiles that came, went or changed. */
   changed?:number
-  /** The ground out to the horizon. */
-  roads?:FarGround
 }
 /** What the lamps read of the picture and its time. */
 interface Inputs {

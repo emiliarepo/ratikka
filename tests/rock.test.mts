@@ -4,6 +4,7 @@ import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
 import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
 import {sweep} from '../web/town/buildings/walls.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {noLand} from './far-land.mjs'
 import {calm} from './calm-sky.mjs'
 
 const GRASS=1,WOOD=2,ROCK=4,ROAD=7
@@ -67,7 +68,7 @@ test('every boulder blocks its own metre and keeps clear of paving',()=>{
 })
 
 test('near rock adds one instanced mesh and releases it with the ground',()=>{
-  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+  const kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm())
   const source=tile(x=>x>88&&x<101?ROCK:GRASS),bed=fitBedrock(source)
   const facet=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh&&o.geometry instanceof InstancedBufferGeometry)
   const near=kit.create({...source,bedrock:bed},0),mesh=facet(near)
@@ -81,7 +82,7 @@ test('near rock adds one instanced mesh and releases it with the ground',()=>{
 })
 
 test('rocks keep their material at every level of a tile, or their shader would be built again',()=>{
-  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+  const kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm())
   const source=tile(x=>x<70?ROAD:x>88&&x<101?ROCK:GRASS),here={...source,bedrock:fitBedrock(source)}
   const rocks=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh)
   let field=kit.create(here,1),gone=0

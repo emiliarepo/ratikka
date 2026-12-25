@@ -10,6 +10,7 @@ from rasterio.warp import reproject, Resampling, transform_bounds
 import shapely as sh
 
 from compiler.sources.ring_ground import BASE, NORTH, HASHES, acquire
+from . import far_view
 from .geo import T, ORIGIN, pack, write, compact
 from .objects import centimetres, encode
 
@@ -79,8 +80,7 @@ def extend_horizon(output, old_north):
     """Align the 8 m fallback grid with the expanded local cell index."""
     meta = json.loads((output/'city.json').read_text())
     west, north, east, south = meta['bounds']
-    with gzip.open(output/'horizon.rc') as stream:
-        horizon = json.load(stream)
+    horizon = far_view.whole(output)
     step = horizon['step']
     cols = (east-west)//step+1
     old_rows = (south-old_north)//step+1
