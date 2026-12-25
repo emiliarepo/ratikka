@@ -108,7 +108,7 @@ SCENES = {
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
+  Object.assign(a.settings,{live:false,quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
   s.resize()
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
@@ -154,7 +154,7 @@ COST = """async count=>{
 MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
   const a=window.player,s=a.stage,g=a.game,{gl}=s
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  Object.assign(a.settings,{live:false,quality:Math.min(quality,2),ultra:quality===3,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
   s.resize()
   await s.prepare({mode:'drive',key,time:hour*3600,s:at,view})
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,old=[]
