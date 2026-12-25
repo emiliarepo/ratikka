@@ -245,6 +245,10 @@ def compile_area(area, store, paths, info):
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
     wrote('protect_railheads', 'track')
+    if find_spec('compiler.house_ground'):
+        from compiler import house_ground
+        house_ground.passages(city)
+        wrote('passages', 'street')
     surface_cover.repair(city)
     wrote('surface_cover', 'street')
     landcover.complete(city)

@@ -340,7 +340,9 @@ def build(limit=None,workers=3):
         wrote('luode',AUTHORED)
         nelonen.approaches(city)
         wrote('nelonen.approaches',AUTHORED)
-    from . import surface_cover
+    from . import house_ground,surface_cover
+    house_ground.passages(city)
+    wrote('passages',STREET)
     repaired=surface_cover.repair(city)
     wrote('surface_cover',STREET)
     city.land.heights.close()
