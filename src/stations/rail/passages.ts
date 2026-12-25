@@ -122,6 +122,33 @@ export class Clad {
   }
 }
 
+/** Tiles on walls and floors that belong to no room. Each kind of tile has one picture and one draw. */
+export class TileSheets {
+  private readonly laid=new Map<Tiles,{clad:Clad,map:ReturnType<typeof tilePicture>['map'],top?:number}>()
+  private readonly materials:Material[]=[]
+  /** `uv` is where each corner lies in metres of the pattern. Under `top` lamps light the tiles evenly. */
+  quad(tiles:Tiles,corners:readonly Point[],uv:readonly (readonly number[])[],top?:number){
+    let known=this.laid.get(tiles)
+    if(!known){
+      const {map,wide,high}=tilePicture(tiles)
+      this.laid.set(tiles,known={clad:new Clad(wide,high,'Laatoitus'),map,...top!==undefined&&{top}})
+    }
+    const {clad}=known,[a,b,c,d]=corners.map((p,i)=>clad.corner(p,uv[i][0],uv[i][1]))
+    clad.face(a,b,c);clad.face(a,c,d)
+  }
+  add(root:Group){
+    for(const {clad,map,top} of this.laid.values()){
+      const plain=paint({vertexColors:false,map}),material=top===undefined?plain:roomLight(plain,top,.5,.4)
+      this.materials.push(material)
+      clad.add(root,material,clad.name)
+    }
+  }
+  dispose(){
+    for(const material of this.materials)material.dispose()
+    for(const {map} of this.laid.values())map.dispose()
+  }
+}
+
 /** The direction of the side that the tiles follow. */
 export function roomPose({rim,along}:Pick<Room,'rim'|'along'>):LinePose{
   let best:LinePose={x:0,y:0,z:0,tx:1,tz:0},length=0

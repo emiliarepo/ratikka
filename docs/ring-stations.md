@@ -588,6 +588,15 @@ The [exit check](#can-passengers-get-out) covers all four stations.
   to the street in the east. The northern underpass w25595808 leads to
   Angervotie by stairs (w340001795) and by a cycle path that climbs beside the
   tracks (w777949077). The heights of the underpasses are estimates.
+  Colours and shapes follow photographs: the
+  [tram stop](https://commons.wikimedia.org/wiki/File:Tram_stop_at_Huopalahti_railway_station_with_tram_on_line_15_on_an_afternoon_in_December_2025.jpg)
+  with red and yellow tiles under warm lamps, the
+  [platforms](https://commons.wikimedia.org/wiki/File:Huopalahti_station_platforms_(2021-09-11).jpg) with grey bricks
+  by the tracks and red ones in the middle, and the
+  [wooden house of 1903](https://commons.wikimedia.org/wiki/File:Huopalahti_station_building_(2021-09-11).jpg).
+  The house stands on its mapped outline, b754608. The heights of its roofs,
+  its north side and the walls that hold the banks at the ends of the tram stop
+  are estimates.
   Boarding tram 15 remains unverified.
 - **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
   The two door pairs in OSM represent two cars. The west path ends

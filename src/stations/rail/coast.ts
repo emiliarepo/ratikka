@@ -10,14 +10,16 @@ import {coastSigns,type Sign} from './coast-signs.js'
 import {LIST,WIDTH} from './departures.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {BELT,SLOT,moving,type Walker} from './moving-stair.js'
-import {passages,railing,windows,type Room} from './passages.js'
+import {woodenHouse} from './huopalahti-house.js'
+import {passages,railing,TileSheets,windows,type Room} from './passages.js'
+import {layBricks,type Opening} from './platform-bricks.js'
 import {platformBoard} from './platform-boards.js'
 import {edgeBands,trackFence} from './platform-edge.js'
 import {heightOn} from './platform-ground.js'
 import {wellPose,type Well} from './stairwell.js'
 import {latticeTower,truss} from './steel-bridge.js'
 import {stairVault,type Clock} from './stair-vault.js'
-import type {StationBatch} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
 import {carries,openSides,type Strip} from './walk-rails.js'
 
@@ -128,10 +130,11 @@ export function coastIslands<T extends Deck>(islands:readonly T[]):T[]{
   })
   const served=new Set<Deck>(present(islands).flatMap(s=>s.decks))
   const bare=new Set<Deck>(present(islands).flatMap(s=>s.station.ownRoofs?s.decks:[]))
-  const paved=new Set<Deck>(present(islands).flatMap(s=>s.station.edges?s.decks:[]))
+  const bricks=new Set(present(islands).flatMap(s=>(s.station.bricks??[]).flatMap(b=>b.decks)))
+  const paved=new Set<Deck>([...present(islands).flatMap(s=>s.station.edges?s.decks:[]),...islands.filter(i=>i.ids.some(id=>bricks.has(id)))])
   return islands.map(plain=>{
     const row=more.get(plain),wells=footed(plain),island={...plain,...paved.has(plain)&&{paved:true as const},...wells&&{wells}}
-    if(!row)return served.has(plain)?{...island,coast:true}:plain
+    if(!row)return served.has(plain)?{...island,coast:true}:paved.has(plain)?island:plain
     const own=bare.has(plain)
     return {...island,coast:true,...own&&{canopy:undefined},shafts:row.shafts,...row.wells.length&&{wells:[...island.wells??[],...row.wells]},
       ...(own||row.roofs.length)&&{roofs:[...own?[]:island.roofs??[],...row.roofs]}}
@@ -221,6 +224,7 @@ const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
   const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],posters:(readonly [Point,Point])[]=[],belts:ReturnType<typeof moving>[]=[]
+  const sheets=new TileSheets()
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
@@ -312,10 +316,46 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     for(const {line:[a,b],width} of station.trusses??[])truss([spot(a),spot(b)],width,m,glass)
     for(const {line:[a,b],doors,...tower} of station.towers??[])
       latticeTower({...tower,line:[[a[0],0,a[1]],[b[0],0,b[1]]],doors:doors.map(([x,z,y]):Point=>[x,y,z])},m,glass)
-    for(const line of station.fences??[])for(const piece of onFloor(decks,line))trackFence(piece,m,glass)
+    for(const line of station.fences??[])for(const piece of onFloor(decks,line))trackFence(piece,m,glass,station.fenceColour)
+    for(const {line:[a,b],low,high,tiles,top} of station.tiled??[]){
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1])
+      sheets.quad(tiles,[[a[0],low,a[1]],[b[0],low,b[1]],[b[0],high,b[1]],[a[0],high,a[1]]],[[0,0],[length,0],[length,high-low],[0,high-low]],top)
+    }
+    // Warmer and farther than the lamps of other stations.
+    const shine=([x,y,z]:Point)=>{m.lamps.push([x,y,z,13,105,1,.74,.42])}
+    for(const at of station.cityLamps??[])shine(spot(at))
+    for(const [a,b] of station.lights??[]){
+      const from=spot(a),to=spot(b),length=Math.hypot(to[0]-from[0],to[2]-from[2]),n=Math.max(1,Math.round(length/5)),half=.7/length
+      for(let i=0;i<n;i++){
+        const u=(i+.5)/n
+        // Batches keep the first lamp of a place, so this one comes before the beam.
+        const [x,y,z]=lerp3(from,to,u)
+        if(i%2===0||i===n-1)shine([x,y-.12,z])
+        m.beam(lerp3(from,to,u-half),lerp3(from,to,u+half),.2,.07,glowing)
+      }
+      m.beam([from[0],from[1]+.07,from[2]],[to[0],to[1]+.07,to[2]],.26,.08,0x4a4c4d)
+    }
+    if(station.oldHouse)woodenHouse(station.oldHouse,m)
+    for(const plan of station.bricks??[]){
+      const laid=islands.filter(i=>i.ids.some(id=>plan.decks.includes(id))),openings=[
+        ...(station.ways??[]).map(({top,foot,width}):Opening=>{
+          const {pose,length}=wellPose({points:[spot(top),spot(foot)]})
+          return {x:pose.x,z:pose.z,tx:pose.tx,tz:pose.tz,s:[0,length+.3],r:width/2+.12}
+        }),
+        ...(station.shafts??[]).map((shaft):Opening=>{const {x,z,tx,tz}=shaftPose(shaft);return {x,z,tx,tz,s:[-1.3,1.3],r:1.2}}),
+        ...(station.holes??[]).map(({line:[a,b],width}):Opening=>{
+          const {pose,length}=wellPose({points:[spot(a),spot(b)]})
+          return {x:pose.x,z:pose.z,tx:pose.tx,tz:pose.tz,s:[0,length],r:width/2}
+        })]
+      layBricks(plan,laid.map(i=>i.points),(x,z)=>{
+        for(const deck of laid){const y=paving(deck,x,z);if(y!==undefined)return y}
+        return undefined
+      },openings,m,sheets)
+    }
     coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
+  sheets.add(root)
   let clock=0
   return {links,lifts,cuts:cuts.map(joined),clocks,screens,posters,
     surface(x:number,z:number,y:number){
@@ -336,5 +376,5 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
         ride(w,dt)
       }
     },
-    dispose(){for(const part of [...rooms,...belts.map(b=>b.bank)])part.dispose()}}
+    dispose(){for(const part of [sheets,...rooms,...belts.map(b=>b.bank)])part.dispose()}}
 }
