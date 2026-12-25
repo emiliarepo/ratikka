@@ -33,6 +33,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
 from compiler import lamp_places, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
+from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
@@ -155,6 +156,8 @@ def sills(tile, known, fresh, doors):
 
 def same_shell(old, new, doors):
     """Whether a building keeps its published record. Station doors and shop fronts were fitted to the exact walls."""
+    if old['id'] in RESIZED:
+        return False
     if old['id'] in house_feet.named() or 'sompa' in old:
         return True
     a, b = shell(old), shell(new)
