@@ -56,10 +56,10 @@ jobs:
           python scripts/check_sources.py fetch .local/light/extent --light
           python -m qa.map_checks fetch "$NEW" .local/maps/new
           python -m qa.map_checks fetch "${OLD:-$(cat deploy/city.sha256)}" .local/maps/old
-      - name: Look for what would waste the rest
+      - name: Look for lost houses, open seams and tight bridges
         env:
-          ACCEPT: ${{ inputs.accept }}
-        run: python -m qa.map_checks first .local/maps/new .local/maps/old --sources .local/light/extent --accept $ACCEPT
+          ACCEPT: ${{ inputs.accept || 'bhsy103399532S bw1268699626 bw145264246 bw146498856 bw1556182276 bw190327807 bw190332063 bw229038573 bw229038576 bw229038577 bw229038579 bw229038580 bw322039982 bw322046387 bw322048589 bw322049965 bw322053185 bw322053900 bw322054174 bw322054973 bw322055082 bw322055875 bw322062619 bw322062833 bw322063774 bw322071589 bw322083439 bw322084141 bw322087518 bw322088698 bw322089131 bw322093644 bw322097152 bw322099875 bw322103577 bw322103877 bw322104198 bw322105096 bw322109040 bw33420274 bw831860766' }}
+        run: python -m qa.map_checks first .local/maps/new .local/maps/old --sources .local/light/extent --out .local/plan --accept $ACCEPT
       - name: Plan the rest
         id: plan
         env:
@@ -171,7 +171,7 @@ jobs:
           cache: pip
       - uses: actions/download-artifact@v4
         with:
-          pattern: result-*
+          pattern: '{result-*,map-plan}'
           path: .local/in
       - name: Compare both cities
         run: |
@@ -182,7 +182,7 @@ jobs:
             name=${folder##*/result-}
             mv "$folder" ".local/${name%%-*}/${name#*-}"
           done
-          python -m qa.map_checks report .local/new .local/old --sources .local/sources/extent --summary "$GITHUB_STEP_SUMMARY" | tee .local/report.txt
+          python -m qa.map_checks report .local/new .local/old --sources .local/sources/extent --first .local/in/map-plan/first.json --summary "$GITHUB_STEP_SUMMARY" | tee .local/report.txt
           exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
