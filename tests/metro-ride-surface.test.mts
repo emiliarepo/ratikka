@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
 import type {Direction} from '../web/stations/tunnel/alignment.js'
-import {metroRideSurface} from '../web/scene/metro-world.js'
+import {metroRideSurface,nearDaylight} from '../web/scene/metro-world.js'
 import {drawEnclosedMetro,drawSealed} from '../web/scene/stage.js'
 
 const pose=(s:number)=>({x:s,y:-24,z:0,tx:1,tz:0})
@@ -26,6 +26,16 @@ test('the street streams before the cab reaches an island or daylight in either 
   assert.equal(view(1549,1592,west),'full')
   assert.equal(view(1610,1653,west),'warm')
   assert.equal(view(1800,1843,west),'hidden')
+})
+
+test('the city stays in sight from short covers and near the ends of long ones',()=>{
+  const span=(fromS:number,toS:number,kind:'open'|'bridge'|'covered')=>({fromS,toS,kind})
+  // A glass station, then a long tunnel in two parts that ends the line.
+  const line=[span(0,1000,'open'),span(1000,1320,'covered'),span(1320,2000,'bridge'),span(2000,2100,'covered'),span(2100,3000,'covered')]
+  assert.deepEqual([500,1010,1160,1310,1500].map(s=>nearDaylight(line,s)),[true,true,true,true,true])
+  assert.deepEqual([2010,2150,2249,2300,2990].map(s=>nearDaylight(line,s)),[true,true,true,false,false])
+  assert.equal(nearDaylight(line,3500),undefined)
+  assert.equal(nearDaylight(undefined,10),undefined)
 })
 
 test('an unproven bore or an eye off the train keeps the whole city',()=>{
