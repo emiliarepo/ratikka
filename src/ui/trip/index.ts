@@ -62,6 +62,8 @@ export interface TripPages {
     readonly today:{label:string;season:Season}
     readonly bests:Record<string,unknown>
     readonly playing:boolean
+    /** Whether the player may ask for a shift with trouble. */
+    readonly troubles?:boolean
     start(options:StartOptions):Promise<unknown>
     setting(name:string,value:number|string|boolean|null):void
   }
@@ -117,6 +119,7 @@ export class Trip{
     this.stock=new RollingStock(routes,table.turns)
   }
   private get g(){return this.pages.stage.game}
+  private get troubled(){return !!this.pages.app.troubles&&this.direction.line===TROUBLED}
   private get running(){return this.g.mode!=='menu'||!!this.pages.app.metro}
   private get person():Pick<Pose,'x'|'z'|'tx'|'tz'>|null{
     return !this.running?null:this.pages.app.metro?this.pages.transit?.pose??null:this.g.pose
@@ -252,7 +255,7 @@ export class Trip{
     const [first,last]=boarding(d)
     const shifts=this.shifts()
     if(!shifts.some(([n])=>n===f.trips))f.trips=0
-    if(!f.trips||this.direction.line!==TROUBLED)f.trouble=false
+    if(!f.trips||!this.troubled)f.trouble=false
     // A shift begins where the vehicle's trip does.
     f.index=f.trips?first:clamp(f.index,first,last)
     screen.className='mapped trip'
@@ -345,7 +348,7 @@ export class Trip{
       ([[0,'Off, drive freely'],...shifts] as const).map(([n,label])=>{
         const [name,time='']=label.split(' · ')
         return choice(`data-do="trips" data-value="${n}"`,n===f.trips,icon('clock'),name,time)
-      }).join('')+(d.line===TROUBLED?`<label class="switch"><span>Something goes wrong<small>One trouble on the way. The control centre calls you.</small></span>
+      }).join('')+(this.troubled?`<label class="switch"><span>Something goes wrong<small>One trouble on the way. The control centre calls you.</small></span>
         <input aria-label="Something goes wrong" type="checkbox" id="trouble" ${f.trouble?'checked':''}><i></i></label>`:'')+'</div>'
     const {time,sky,now}=this
     return this.head('When','')+'<div class="scroll">'+

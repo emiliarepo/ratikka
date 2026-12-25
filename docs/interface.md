@@ -64,7 +64,7 @@ New trips start at the time, season and weather in Helsinki. The line under the 
 
 The result opens when the doors open at the last stop. The best score is kept for each line on the device. A passenger comments on whatever went worst. Stepping out keeps the shift while the vehicle waits. Boarding another vehicle or changing the clock ends it.
 
-**Something goes wrong** in the same list, on line 12 only, puts one trouble on the shift: a dead wire, a closed stop, a passenger who holds a door, a fragile load or a signal stuck at stop. The rules are plain data and a small state machine in `src/travel/trouble`, the texts are in `src/ui/trouble.ts`, and `src/scene/trouble.ts` does it to the tram and the street. Keep these when adding one:
+Players do not get shifts with trouble yet, because these still need refinement. Only a page opened with `?qa` on a local server or in the desktop app offers them. There **Something goes wrong** in the same list, on line 12 only, puts one trouble on the shift: a dead wire, a closed stop, a passenger who holds a door, a fragile load or a signal stuck at stop. The rules are plain data and a small state machine in `src/travel/trouble`, the texts are in `src/ui/trouble.ts`, and `src/scene/trouble.ts` does it to the tram and the street. Keep these when adding one:
 
 - It always ends by itself, whatever the driver does.
 - The time that the trouble costs never costs **On time** points. Being late for other reasons does.
