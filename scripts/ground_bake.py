@@ -65,7 +65,7 @@ def main():
     shutil.copytree(bake, out, copy_function=os.link)
     cells = about['cells']
     city = City()
-    *_, steps, _ = level(city)
+    steps = level(city)[2]
     safety(city)
     refit(city, paving(bake, cells), args.workers)
     land = city.land
