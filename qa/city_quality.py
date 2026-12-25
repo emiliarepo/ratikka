@@ -1,6 +1,7 @@
 """Check a whole packed city and compare it with a previous local report."""
 import argparse
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -42,26 +43,30 @@ def signature(path, cells):
     return digest.hexdigest()
 
 
-def inspect(path):
+def inspect(path, jobs=1):
     city = PackedCity(path)
     cells = sorted(city.keys)
     if not cells or len(city.cells)!=len(cells):
         raise ValueError('Expected a non-empty inventory of unique tiles')
     identity = signature(path,cells)
     checked, broken = city.seams(cells)
-    foundations = survey(city,routes(path))
-    paths = path_audit(City(lambda name:(path/name).read_bytes()))
-    meshes = geometry(path)
-    anchors = client_probe('anchors',path.resolve())
-    if not anchors['samples']:
-        raise ValueError('No landmark samples')
-    opaque = overlaps()
+    foundations = survey(city,routes(path),jobs=jobs)
+    paths = path_audit(City(lambda name:(path/name).read_bytes()),jobs=jobs)
+    with ProcessPoolExecutor(jobs) as pool:
+        # The houses of the whole city need several GB, which their own process gives back.
+        meshes = pool.submit(geometry,path)
+        anchors = client_probe('anchors',path.resolve())
+        if not anchors['samples']:
+            raise ValueError('No landmark samples')
+        opaque = overlaps()
+        meshes = meshes.result()
+        sanity = surface_audit(path,cells,pool.map)
     if signature(path,cells)!=identity:
         raise ValueError('City changed during inspection')
     return dict(version=1, geometrySHA256=identity, tiles=cells,
                 seams=dict(checked=checked, differences=broken),
                 foundations=foundations, pavements=paths, shells=meshes,
-                landmarks=anchors, opaque=opaque, sanity=surface_audit(path,cells))
+                landmarks=anchors, opaque=opaque, sanity=sanity)
 
 
 def street_keys(report):
@@ -136,6 +141,7 @@ def main():
     parser.add_argument('--json',type=Path,required=True,help='Output file for the complete report')
     parser.add_argument('--baseline',type=Path,help='An earlier report from the same probe version')
     parser.add_argument('--strict',action='store_true',help='Also block newly flagged areas pending review')
+    parser.add_argument('--jobs',type=int,default=1,help='Processes that share the work')
     args = parser.parse_args()
     if args.strict and not args.baseline:
         parser.error('--strict requires --baseline')
@@ -143,7 +149,7 @@ def main():
         parser.error('Write the candidate report separately from the baseline')
     if args.json.suffix!='.json' or args.json.resolve().is_relative_to(args.city.resolve()):
         parser.error('Choose a JSON file outside the city directory')
-    result = inspect(args.city)
+    result = inspect(args.city,args.jobs)
     delta = compare(json.loads(args.baseline.read_bytes()),result) if args.baseline else None
     blocked = failures(result,delta,args.strict)
     report = dict(result, delta=delta, failed=blocked)
