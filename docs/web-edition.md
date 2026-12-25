@@ -111,6 +111,9 @@ adds the coast railway to Kauklahti, long-distance trains and level streets. Che
 Its successor `cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352`
 opens streets, tunnels, stairs and passages through houses. Check it the same way.
 
+The 2.14.0 city `7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9`
+adds missing bridges, opens path tunnels and holds the far view in squares. Check it the same way.
+
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths
 relative to `city/` to SHA-256 digests. Serve these paths and the marker
