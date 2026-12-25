@@ -143,3 +143,29 @@ def test_a_repainted_tile_can_still_be_read():
     h, v, shade, kerb = _unpack(out, np.frombuffer(b64decode(tile['edges']), 'u1'))
     assert (h[:, 4] == 20).all() and h[2, 0] == h[3, 2] == v[1, 1] == v[3, 2] == 17
     assert (shade == ao).all() and kerb[2, 1] == 0 and kerb[0, 0] == 9
+
+
+def test_trunk_bridges_only_fill_gaps_between_existing_decks(tmp_path):
+    city = tmp_path/'city'
+    (city/'trunk').mkdir(parents=True)
+    rows = [[float(x), float(x), 9+x/100, 0.] for x in range(101)]
+    sections = [dict(kind='bridge', fromS=x, toS=x+20, way=i+1) for i, x in enumerate((0, 40, 80))]
+    trunk = dict(points=rows, bridge=[0, 20], corridorSections=sections)
+    (city/'trunk/metro.rc').write_bytes(gzip.compress(json.dumps(dict(directions=[trunk])).encode()))
+    # Branch bridges and the first trunk bridge have their own client meshes.
+    (city/'mellunmaki.json').write_text(json.dumps(dict(directions=[dict(points=rows, corridorSections=[
+        dict(kind='bridge', fromS=20, toS=40, way=4)])])))
+    existing = [deck(9., members=['w2'])]
+    (city/'paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=existing)).encode()))
+    (tmp_path/'release.json').write_bytes(marker({}))
+    source = tmp_path/'features.jsonl'
+    source.write_text('')
+    assert apply(tmp_path, source=source) == ({}, [], ['metro-w3'])
+    packed = (city/'paths.rc').read_bytes()
+    old, slab = json.loads(gzip.decompress(packed))['crossings']
+    assert old == existing[0] and slab['members'] == ['w3']
+    assert sh.Polygon(slab['outline']).contains(sh.Point(90., 1.57))
+    xyz = np.asarray(slab['faces'][0][2]).reshape(-1, 3)
+    np.testing.assert_allclose(xyz[:, 1], 9+xyz[:, 0]/100-DECK, atol=.001)
+    assert apply(tmp_path, source=source) == ({}, [], [])
+    assert (city/'paths.rc').read_bytes() == packed
