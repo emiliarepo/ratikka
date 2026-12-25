@@ -169,7 +169,7 @@ SOAK = """async seconds=>{
   const {stage}=ratikka,tick=()=>new Promise(requestAnimationFrame),end=performance.now()+seconds*1000
   window.soaked??=0;ratikka.loading=true
   while(performance.now()<end&&stage.lens.operator){
-    if(!stage.lens.operator.shot.moving){ratikka.show.frame(.3);soaked+=.3}else ratikka.show.frame(0)
+    if(!stage.lens.operator.shot.moving){for(let n=0;n<3;n++)ratikka.show.frame(.25);soaked+=.75}else ratikka.show.frame(0)
     await tick()
   }
   const {memory}=stage.display.info
@@ -211,6 +211,8 @@ def soak(page, seconds):
         row = page.evaluate(SOAK, 15)
         cdp.send('HeapProfiler.collectGarbage')
         row['MB'] = round(cdp.send('Runtime.getHeapUsage')['usedSize']/1e6)
+        if turn > 3:
+            row.update({where: sum(by.values()) for where, by in page.evaluate(HOLDERS).items()})
         print(json.dumps(row), flush=True)
         if turn == 3:
             page.evaluate(WATCH)
