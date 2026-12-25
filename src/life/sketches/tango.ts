@@ -6,7 +6,7 @@ const HANG:readonly [Spot,Spot]=[[-.26,.8,0],[.26,.8,0]]
 
 /** Two strangers in headphones dance a tango and go back to waiting. */
 export const tango:Scene={
-  id:'tango',station:'Pukinmäki',x:2662,y:10.4,z:-8144,yaw:.4,room:5.2,length:48,
+  id:'tango',station:'Pukinmäki',x:2636,y:10.59,z:-8108,yaw:.4,room:5.2,length:48,
   gate:{fromHour:15,toHour:23},
   build(part){
     const bag=part(2,({box,tube})=>{
