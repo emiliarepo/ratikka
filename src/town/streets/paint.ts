@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraViewMatrix,dFdx,dFdy,float,luminance,mix,normalWorldGeometry,normalize,positionWorld,property,smoothstep,vec3} from 'three/tsl'
+import {Fn,If,attribute,cameraViewMatrix,dFdx,dFdy,float,luminance,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
 import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanned,setts,snowCover} from '../../render/materials.js'
 import {steady} from '../../render/gpu/nodes.js'
@@ -40,7 +40,11 @@ const worn=Fn(()=>{
   })
   return paint
 })()
-const leaning=Fn(()=>normalize(cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(leans.x,0,leans.y)))) as Node<'vec3'>)()
+// Paint is seen from above, whichever way round its corners go.
+const leaning=Fn(()=>{
+  const up=normalWorldGeometry.mul(select(normalWorldGeometry.y.lessThan(0),-1,1))
+  return normalize(cameraViewMatrix.transformDirection(up.add(vec3(leans.x,0,leans.y)))) as Node<'vec3'>
+})()
 
 /** Lines, zebras and arrows on the ground. */
 export function roadPaint(){
