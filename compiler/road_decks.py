@@ -700,9 +700,13 @@ def models(slabs, ways, streets, land):
                     if not gap.is_empty:
                         rail &= ~sh.dwithin(sides, gap, .3)
                 rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
-                name = (f'{through.id}/{i}' if len(at) > 2 else through.id)+(f'+{k}' if k else '')
+                # A second slab in the same box is w1/3+1. The part before the slash is always the street.
+                name, half = f'{through.id}/{i}' if len(at) > 2 or k else through.id, k
+                if k:
+                    name += f'+{k}'
                 while name in names:
-                    name += 'b'
+                    half += 1
+                    name = f'{through.id}/{i}+{half}'
                 names.add(name)
                 deck = Deck(name, piece, dict(
                     way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,

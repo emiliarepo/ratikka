@@ -8,6 +8,7 @@ import shapely as sh
 from compiler import road_decks
 from compiler.crossings import grade
 from compiler.geo import Feature, Layer
+from scripts.train_room import place
 
 
 class Land:
@@ -394,6 +395,17 @@ def test_a_box_that_holds_two_lanes_apart_keeps_both(monkeypatch):
     assert [carried(decks, f) > .95 for f in fork] == [True]*3
     assert len({d.id for d in decks}) == len(decks)
     assert overlap(decks) < 1
+    # Later steps read the place along the bridge from the name.
+    assert all(place(d.id) for d in decks) and any(place(d.id)[1] for d in decks)
+
+
+def test_slabs_with_the_same_street_get_names_that_later_steps_can_read(monkeypatch):
+    road = way('w1', [(0, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
+    models = road_decks.models
+    monkeypatch.setattr(road_decks, 'models', lambda slabs, *a: models([*slabs, *slabs], *a))
+    names = [d.id for d in build(road, OUTLINE)]
+    assert len(set(names)) == len(names) and {n.split('/')[0] for n in names} == {'w1'}
+    assert sorted(half for _, half in map(place, names)) == [0]*(len(names)//2)+[1]*(len(names)//2)
 
 
 def test_a_ramp_that_parts_from_its_road_does_not_fold_the_centre_line():
