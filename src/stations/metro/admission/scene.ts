@@ -29,11 +29,11 @@ export interface EastPoseProof extends StationContact {
   lift?(state:ReturnType<EastLift['state']>):void
 }
 
-export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false){
+export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false,itisStreets=false){
   const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality,undefined,trial?.siili),halls=buildItisHalls(itis,quality)
   const disposeDeck=buildItisPlatforms(itis,quality,trial?.itis)
-  const disposeStreet=buildItisStreetProof(itis)
-  const disposeInterchange=buildItisInterchange(itis,quality==='high',false)
+  const disposeStreet=buildItisStreetProof(itis,itisStreets)
+  const disposeInterchange=buildItisInterchange(itis,quality==='high',false,itisStreets)
   group.add(itis,siili.group)
   const hertsi=withHertsi?createHerttoniemiStudy(quality,'all',trial?.hertsi,hasCorridorRails):undefined
   if(hertsi)group.add(hertsi.group)

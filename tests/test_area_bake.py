@@ -94,6 +94,21 @@ def test_the_rim_keeps_the_neighbours_ground():
     assert inner.min() == 1
 
 
+def test_a_trial_keeps_the_tiles_that_the_full_bake_keeps(tmp_path, flat, monkeypatch):
+    """The client did not open a trial city whose ground had changed below the open trench at Itäkeskus."""
+    from scripts import stage_region
+    monkeypatch.setattr(stage_region, 'FROZEN', {(0, 0)})
+    fade = area_bake.rim((0, 0, 2, 1), (1, 0), stage_region.FROZEN)
+    assert not fade[:, 0].any() and fade[96, 96] == 1
+    stage = tmp_path/'stage'
+    (stage/'city/tiles').mkdir(parents=True)
+    (stage/'city/tiles/0_0.rc').write_bytes(area_bake.packed(packed(raw(flat))))
+    (stage/'release.json').write_text(json.dumps(dict(files={})))
+    runs = [((0, 0, 1, 1), dict(tiles={(0, 0): raw(flat)}, decks={}), dict(tiles={(0, 0): raw(flat+50)}, decks={}))]
+    assert area_bake.finish(stage, tmp_path/'new', runs)[0] == []
+    assert (tmp_path/'new/city/tiles/0_0.rc').samefile(stage/'city/tiles/0_0.rc')
+
+
 def test_finish_changes_only_its_own_files(tmp_path, flat):
     stage = tmp_path/'stage'
     (stage/'city/tiles').mkdir(parents=True)

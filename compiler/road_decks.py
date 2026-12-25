@@ -18,6 +18,7 @@ from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, w
 from .geo import BOUND, Feature, Layer, area_only, parts
 from .graded_streets import shave
 from .layout import PAVE, ROAD
+from .street_slabs import SOURCE as SLAB
 from .terrain import smooth
 
 DECKS = json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())
@@ -177,7 +178,7 @@ def levels(ways, chosen, taken, land):
         if node in sunk:
             continue
         spot = sh.Point(node)
-        deck = next((d for d in taken.near(spot, .5) if d.get('axis') and not d.get('meshLevels')), None)
+        deck = next((d for d in taken.near(spot, .5) if d.get('axis') and (not d.get('meshLevels') or d.get('source') == SLAB)), None)
         if deck is not None:
             fixed[node] = float(grade(deck.get('axis'), np.array([node]))[0])
             continue
