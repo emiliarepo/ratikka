@@ -3,7 +3,7 @@ import type {Line} from './lanes.js'
 /** One direction of a tram line at street level, with points a few metres apart. */
 export interface Track {key:string;x:ArrayLike<number>;y:ArrayLike<number>;z:ArrayLike<number>;s:ArrayLike<number>}
 /** A tram on a track, by the middle of its body, with the most it may drive from here on. */
-export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean;stop?:number}     // stop: where somebody stands in front of it
+export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean;stop?:readonly [at:number,by:number]}     // stop: where somebody stands in front of it, and who
 /** A stretch of a track that a car on a lane would be in the way of, where on the lane that is, and whether both go the same way. */
 export interface Hit {key:string;from:number;to:number;same:boolean;in:number;out:number}
 /** The part of a lane or turn that lies on tracks, by the front of a car. */
@@ -29,7 +29,7 @@ export class Tracks {
     }
   }
   /** Where a point lies on tracks, as the metres along each of them. */
-  private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean]>){
+  private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean]>,reach:number){
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const [t,k] of this.cells.get(bin(x+i*reach,z+j*reach))??[]){
       const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
       if((t.x[k-1]+dx*u-x)**2+(t.z[k-1]+dz*u-z)**2<reach**2&&Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)<3)out.set(t.key,[t.s[k-1]+(t.s[k]-t.s[k-1])*u,dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)])
@@ -88,7 +88,7 @@ export class Tracks {
     let open:Zone|undefined
     for(let k=0;k<=m;k++){
       const f=k*n/m,j=Math.min(n-1,Math.floor(f)),t=f-j,mix=(a:readonly number[])=>a[j]+(a[j+1]-a[j])*t
-      const found=this.at(mix(line.x),mix(line.y),mix(line.z),line.x[j+1]-line.x[j],line.z[j+1]-line.z[j],new Map()),s=k*line.length/m
+      const found=this.at(mix(line.x),mix(line.y),mix(line.z),line.x[j+1]-line.x[j],line.z[j+1]-line.z[j],new Map(),reach+Math.min(.9,3.6*bend(line,j))),s=k*line.length/m
       if(!found.size){open=undefined;continue}
       if(!open)zones.push(open={id:++last,from:s,to:s,hits:[],along:false})
       open.to=s
@@ -101,6 +101,11 @@ export class Tracks {
     return shared(zones)
   }
 }
+// How sharply a line bends, as one over its radius. The nose of a car swings out there.
+function bend({x,z}:Path,j:number){
+  const a=Math.max(0,j-1),b=Math.min(x.length-1,j+2),ux=x[j]-x[a],uz=z[j]-z[a],vx=x[b]-x[j],vz=z[b]-z[j],d=Math.hypot(ux,uz)+Math.hypot(vx,vz)
+  return j===a||!d?0:Math.abs(Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz))*2/d
+}
 const shared=(zones:Zone[])=>{
   for(const z of zones)z.along=z.hits.some(h=>h.same&&h.to-h.from>15)
   return zones
@@ -110,11 +115,12 @@ export function arrival(d:number,v:number,limit:number,doors=false){
   const top=Math.max(v,limit),pull=1.3,run=(top*top-v*v)/2/pull
   return (doors?3:0)+(d<run?(Math.sqrt(v*v+2*pull*d)-v)/pull:(top-v)/pull+(d-run)/top)
 }
-/** Whether no tram can be at a stretch of its track within so many seconds, nor is on it now. With follow, a tram that is past the start may still be on it. */
-export function clears(h:Hit,trams:readonly TrackTram[],seconds:number,follow=false){
+/** Whether no tram can be at a stretch of its track within so many seconds, nor is on it now. With follow, a tram that is past the start may still be on it.
+ * A tram behind somebody who stays where they are does not come either. */
+export function clears(h:Hit,trams:readonly TrackTram[],seconds:number,follow=false,stays:(by:number)=>boolean=()=>false){
   return trams.every(t=>{
-    if(h.key!==t.key||t.stop!==undefined&&h.from>t.stop||t.s-t.half>(follow?h.from+.5:h.to)+1.5)return true
+    if(h.key!==t.key||t.s-t.half>(follow?h.from+.5:h.to)+1.5)return true
     const d=h.from-1.5-t.s-t.half
-    return d>0&&arrival(d,t.speed,t.top,t.doors)>seconds
+    return d>0&&(arrival(d,t.speed,t.top,t.doors)>seconds||t.stop!==undefined&&h.from>t.stop[0]&&stays(t.stop[1]))
   })
 }
