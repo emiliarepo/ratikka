@@ -9,12 +9,12 @@ export const releases:readonly [Release,...Release[]]=[
     version:'2.12.0',
     date:'2026-12-25',
     notes:[
-      'Pasila station is as large as the real one: a high hall with a departure board, kiosks, lit shops and a balcony all round, two street doors, and stairs, lifts and covered ways to every platform.',
-      'More stations look like the real ones. Lentoasema and Aviapolis have rock behind steel arches, wall art and long mirrored escalators, and Kivistö has its coloured glass halls. Asematunneli at Rautatientori has its two floor levels and bronze walls, and Finnoo’s tall glass is see-through.',
+      'Watch Helsinki without driving. Screensaver, in the main menu, has two films that never end. In Cinematic ride the game rides through the city and films itself, and a touch puts you in the picture. City of lights drifts over the city at night, with every tram, train and Metro as a small light.',
+      'Stations look like the real ones. Pasila has its high hall with a departure board, lit shops and a balcony all round, and covered ways to every platform. Lentoasema and Aviapolis have rock behind steel arches, Kivistö has its coloured glass halls, and Asematunneli at Rautatientori has two floor levels and bronze walls.',
       'More trains run as in the real timetable. The green and white Sm4 is back, the old Sm2 runs in the weekday rush, and commuter trains are two or more units long at busy hours. You can board, ride and drive any unit.',
       'Lorries, vans, buses and moving cars near you have round bodies and turning wheels, and the cars have drivers. Lorries with a trailer bend in junctions, and buses are lit inside after dark.',
       'Houses have proper front doors with steps and a lamp that burns at night, window frames in several colours, and here and there old balconies and cellar windows. Spikes of ground no longer stick through the walls of underpasses.',
-      'The game stops for a moment less often when trams, trains and parked cars come near. Phones use less memory, rain falls thickly there, and you can see into the trams. People stay clear of trams that come round a bend.'
+      'The game stops for a moment less often when trams, trains and parked cars come near, and long trips no longer use more and more memory. On phones, rain falls thickly and you can see into the trams. People stay clear of trams that come round a bend.'
     ]
   },
   {
