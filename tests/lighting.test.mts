@@ -28,7 +28,7 @@ test('High follows live settings and never probes the city for the poster or low
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
   const settings:{quality:number;optics?:boolean}={quality:0}
   const light=createLighting(roofs,settings,true)
-  for(const [quality,poster] of [[0,false],[1,false],[2,true]] as const){
+  for(const [quality,poster] of [[0,false],[2,true]] as const){
     settings.quality=quality
     assert.equal(light(driver,.02,poster),undefined)
   }
@@ -40,6 +40,19 @@ test('High follows live settings and never probes the city for the poster or low
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
   assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
+})
+
+test('Balanced gets the same sun and shade without the High passes or roof probes',()=>{
+  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},{quality:1},true)
+  for(const time of [day,{...day,hour:.8},{...day,season:'autumn' as const,hour:19.4}]){
+    sample(time,post)
+    const balance=()=>[sun.intensity,fill.intensity,...fill.color.toArray(),...fill.groundColor.toArray()]
+    const high=balance()
+    sample(time,light(driver,.02))
+    assert.deepEqual(balance(),high)
+    assert.equal(u.high.value,0)
+    assert.equal(u.film.value,0)
+  }
 })
 
 test('a phone gets the light balance at every tier, without the pass below High',()=>{

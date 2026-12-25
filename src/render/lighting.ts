@@ -8,6 +8,7 @@ type Roofs = Pick<Ground,'junatie'> & {
 }
 type Settings = Readonly<{quality:number, optics?:boolean}>
 export interface Lighting {
+  balanced?:boolean
   post:boolean
   cover:number
   adaptation:number
@@ -33,12 +34,17 @@ export function roofAt(ground:Roofs,x:number,y:number,z:number){
 // screen-average metering that would turn a sunlit exit into a white flash.
 export function createLighting(ground:Roofs,settings:Settings,supported:boolean,phone=()=>false){
   const last=new Vector3()
+  const balanced:Lighting={balanced:true,post:false,cover:0,adaptation:0}
   const profile:Lighting={post:false,cover:0,adaptation:0}
   let active=false,roof=0
   return function lighting(eye:Vector3,dt:number,poster=false):Lighting|undefined{
-    if(settings.quality!==2&&!phone()||poster){
+    if(poster||settings.quality===0&&!phone()){
       active=false
       return
+    }
+    if(settings.quality===1&&!phone()){
+      active=false
+      return balanced
     }
     const distance=last.distanceToSquared(eye)
     const cut=!active||distance>12**2
