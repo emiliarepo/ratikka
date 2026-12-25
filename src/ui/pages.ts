@@ -28,7 +28,7 @@ import type {MetroClient} from '../scene/metro-client.js'
 import type {MapMeta,Location} from './map/data.js'
 import type {CityMap,StopSelection} from './map/index.js'
 
-type Page='trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
+type Page='screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
@@ -147,7 +147,7 @@ export class Pages{
       this.trip.render(this.trip.begin(mode))
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.transit,nested)
+        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
     }
     this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
@@ -376,6 +376,16 @@ function help(swap:boolean,metro:boolean,back:boolean){
     ${metro?'<h3>Metro</h3><p>Follow the signs from the street. Press E to call a lift, then press E inside to ride. Stand by the track you want and press T to wait. Walk through an open door or press E beside it.</p><p>To drive, board the front car and press Q near the cab while the doors are open. Some trains have no passage between cars. Press Space to close them. Wait for departure and brake at the next platform marker. Open the doors and press E to step out.</p><p>On an M2 terminating at Tapiola, close the doors after the stop. Press R to enter the siding. At the change ends prompt, press R again. Walk through the train to the opposite cab and press Q.</p>':''}
     <h3>At the stop</h3><p>Bring the tram to rest within ${DOOR_DOCKING_METRES} m of the platform marker. Open the doors to let people board. Close them fully before applying power.</p>
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
+}
+
+/** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
+function screensaverPage(){
+  const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
+    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
+  ]
+  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
+    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
+    '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
 }
 
 function historyPage(){

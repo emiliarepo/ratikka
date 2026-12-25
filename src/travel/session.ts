@@ -260,7 +260,7 @@ export class Session{
   private brake=Infinity
   clock:number
   separation:Separation
-  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
+  roads?:{begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
   /** Tram signals. Timetable trams obey them, and a driver can fail to. */
   signals?:Priority
   /** Everybody on the streets nearby, for the signals to see. */
@@ -963,6 +963,13 @@ export class Session{
     const {rate,most}=this,from=Math.min(this.brake,rate),to=Math.min(most,rate)
     const next=from+(to-from)*(1-Math.exp(-real/(to<from?.2:.8)))
     this.brake=most>=rate&&next>rate*.98?Infinity:next
+  }
+  /** Let time pass at once, behind a cut of a film. The cars are left out, and settle again around the new moment. */
+  leap(seconds:number){
+    const {roads}=this
+    this.roads=undefined
+    try{for(;seconds>0;seconds-=.25)this.advance(Math.min(.25,seconds))}
+    finally{this.roads=roads}
   }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return

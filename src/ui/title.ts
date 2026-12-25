@@ -99,7 +99,7 @@ export class Title{
   selected=0
   constructor(private readonly app:TitlePlayer){
     if(app.hasMetro)write('menu-title','Helsinki’s trams, Metro and trains')
-    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
+    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+button('screensaver','Screensaver','screen','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
   show(){
