@@ -191,6 +191,21 @@ test('no gap stays open between a wall and the frame of a lift behind it',()=>{
   }
   assert.equal(seen,2)
 })
+test('a room opens before a lift no wider than the lift, so that no ground shows beside it',()=>{
+  let seen=0
+  for(const {name,shafts=[],rooms=[]} of stationPlans)for(const {id,at:[x,z],door} of shafts){
+    const l=Math.hypot(door[0]-x,door[1]-z),u=(door[0]-x)/l,v=(door[1]-z)/l
+    const local=([a,,b]:readonly number[])=>[(a-x)*u+(b-z)*v,(b-z)*u-(a-x)*v]
+    for(const {rim,open={}} of rooms)for(const [i,a] of rim.entries()){
+      const [p,q]=[local(a),local(rim[(i+1)%rim.length])]
+      // The side of the room along the front or the back of the frame, with the lift in it.
+      if(open[i]!==true||Math.abs(p[0]-q[0])>.3||Math.abs(p[0])>1.6||p[1]*q[1]>0)continue
+      seen++
+      for(const [,side] of [p,q])assert(Math.abs(side)<1.25,`${name} ${id}: open ${Math.abs(side).toFixed(2)} m to one side`)
+    }
+  }
+  assert(seen>1)
+})
 test('every opening of a room leads to another room, to stairs or to the street',()=>{
   // Streets lie at the end of a room without a ceiling.
   for(const {name} of coastPlan)for(const {room,stairs,a,b} of mouths(name))
