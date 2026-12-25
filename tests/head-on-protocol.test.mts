@@ -156,8 +156,8 @@ for(const hz of [10,15,60])test('a car does not turn into the way of a tram that
     meet('turning in',turnIn,'car',{s,speed},{s:halt-(hz===60?40:60),speed:6,halt,rest},hz)
 })
 for(const hz of [10,15,60])test('a bus beside an oncoming track gets past a tram that waits for it, '+hz+' Hz',()=>{
-  for(const s of hz===60?[40,80]:[30,50,70,90,110])for(const speed of [0,8])for(const from of hz===60?[20]:[20,60,90])
-    meet('beside the track',besideIt,'bus',{s,speed},{s:from,speed:0,halt:from,rest:5},hz)
+  for(const s of hz===60?[30,80]:[30,50,70,90,110])for(const speed of [0,8])for(const from of hz===60?[20]:[20,60,90])for(const rest of [5,15])
+    meet('beside the track',besideIt,'bus',{s,speed},{s:from,speed:0,halt:from,rest},hz)
 })
 // Lanes that lie on the track for 70 to 90 m. The driver can only leave it at the end, so the tram has to stop before that.
 // No scene here needs the rule for who may drive onto the track. Only the model does.
