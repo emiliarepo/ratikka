@@ -21,6 +21,7 @@ BARE = 12.       # So much of a ramp lies open in front of its roof, where the s
 LONG = 110.      # A longer tunnel keeps its dark end
 STEEP = .2       # No floor climbs more than this
 SLOPE = 2.9      # The ground beside a wall rises to its full height within this distance
+DROP = 1.        # A fall like this within SLOPE is the edge of lower ground
 SILL = 1.5       # A slope of the metre lattice is no longer than this
 STAIR = 1.       # and no stair
 STEP = .6        # Nobody needs a stair for less
@@ -206,6 +207,24 @@ def surface(land, line, *shifted):
     return height
 
 
+def drops(height, line, wall):
+    """The area beside a tunnel from where the ground falls away, such as to a lower road. A roof ends before it."""
+    s = np.linspace(.1, line.length-.1, max(2, int(line.length/.5)))
+    p, q = (sh.get_coordinates(sh.line_interpolate_point(line, s+d)) for d in (.05, -.05))
+    u = (p-q)/np.linalg.norm(p-q, axis=1)[:, None]
+    out = []
+    for side in (1, -1):
+        def at(d, side=side):
+            return height((p+q)/2+np.column_stack((-u[:, 1], u[:, 0]))*side*(wall+d))
+        for d in np.arange(0, SLOPE+.3, .1):
+            if (at(d) < height((p+q)/2)-DROP).any():
+                # Shapely counts the left of a line as positive.
+                beside = line.buffer(side*(wall+SLOPE+1), cap_style='flat', join_style='mitre', single_sided=True)
+                out.append(beside.difference(line.buffer(max(wall, wall+d-.2), cap_style='flat', join_style='mitre')))
+                break
+    return out
+
+
 def headroom(e, floor, soffit):
     """How far up a stair the roof of the tunnel can reach."""
     s = np.arange(0, e.line.length, .25)
@@ -251,7 +270,10 @@ def dig(city, piece, name):
         # A strip of slab beside the well covers the slope of the ground, also where it ends at the head of the stair.
         sky = mouths.strip(e.line, headroom(e, floor, soffit), e.line.length, wide_stair)
         whole = whole.union(shaft.buffer(SLOPE, join_style='mitre')).difference(sh.union_all([sky, past(e, SILL), past(e, 0, wide_stair), *houses]))
-    area = max(parts(whole.difference(sh.union_all(roofs)) if roofs else whole), key=lambda g: g.area, default=None)
+    whole = whole.difference(sh.union_all([*roofs, *drops(height, m.g, half+mouths.SHOULDER)]))
+    # Slivers between two roofs are no roof.
+    whole = whole.buffer(-.05, join_style='mitre').buffer(.05, join_style='mitre')
+    area = max(parts(whole), key=lambda g: g.area, default=None)
     deck = None
     if area is not None and area.area > .5:
         deck = mouths.roof(city, m, height, round(max(mouths.SLAB, piece.room-mouths.HIGH[False]), 2), wide,

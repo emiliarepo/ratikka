@@ -139,3 +139,15 @@ def test_the_slab_beside_a_stair_is_level_with_the_pavement(dig):  # noqa: F811
     p = tops(decks[-1])
     p = p[(p[:, 2] > 5) & (p[:, 0] > 27)]
     assert len(p) and np.abs(p[:, 1]-(11-.05*p[:, 2]-.05*(p[:, 0]-10))).max() < .05
+
+
+def test_the_roof_ends_where_the_ground_beside_it_drops(dig):  # noqa: F811
+    # A lower road runs beside the tunnel, below a wall three metres from its middle.
+    ground = np.broadcast_to(HILL, (len(AXIS), len(AXIS))).copy()
+    ground[AXIS < -3] = 4.2
+    _, _, decks, _ = dig(ground, IN, MAIN, STAIR)
+    assert len(decks) == 2
+    p, half = tops(decks[-1]), 2.65/2+tunnel_mouths.SHOULDER
+    # The slab stays level over the whole passage, and does not hang over the road.
+    assert p[:, 1].min() > 10 and -3.6 < decks[-1].g.bounds[1] <= -half
+    assert decks[-1].g.bounds[3] > half+2.5
