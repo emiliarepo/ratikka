@@ -321,13 +321,16 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const length=Math.hypot(b[0]-a[0],b[1]-a[1])
       sheets.quad(tiles,[[a[0],low,a[1]],[b[0],low,b[1]],[b[0],high,b[1]],[a[0],high,a[1]]],[[0,0],[length,0],[length,high-low],[0,high-low]],top)
     }
+    // Warmer and farther than the lamps of other stations.
+    const shine=([x,y,z]:Point)=>{m.lamps.push([x,y,z,13,105,1,.74,.42])}
+    for(const at of station.cityLamps??[])shine(spot(at))
     for(const [a,b] of station.lights??[]){
       const from=spot(a),to=spot(b),length=Math.hypot(to[0]-from[0],to[2]-from[2]),n=Math.max(1,Math.round(length/5)),half=.7/length
       for(let i=0;i<n;i++){
         const u=(i+.5)/n
-        // The lamps shine warmer and farther than those of other stations. Batches keep the first lamp of a place.
+        // Batches keep the first lamp of a place, so this one comes before the beam.
         const [x,y,z]=lerp3(from,to,u)
-        if(i%2===0||i===n-1)m.lamps.push([x,y-.12,z,13,105,1,.74,.42])
+        if(i%2===0||i===n-1)shine([x,y-.12,z])
         m.beam(lerp3(from,to,u-half),lerp3(from,to,u+half),.2,.07,glowing)
       }
       m.beam([from[0],from[1]+.07,from[2]],[to[0],to[1]+.07,to[2]],.26,.08,0x4a4c4d)

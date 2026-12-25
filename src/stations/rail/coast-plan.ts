@@ -129,6 +129,8 @@ export interface CoastStation {
   tiled?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,tiles:Tiles,top?:number}[]
   /** Rows of warm lamps under a ceiling. */
   lights?:readonly (readonly [from:Spot,to:Spot])[]
+  /** Lamps that the city draws, which give no light of their own. These light the floor below them. */
+  cityLamps?:readonly Spot[]
   bricks?:readonly Bricks[]
   /** The wooden station house of 1903, from a point on the ground along the railway. */
   oldHouse?:LinePose

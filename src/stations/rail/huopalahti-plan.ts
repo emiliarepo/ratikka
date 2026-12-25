@@ -159,6 +159,7 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     ...YELLOW.flatMap(([a,b])=>[{line:[k.at(PIER-.145,a),k.at(PIER-.145,b)] as const,low:16.85,high:20.6,tiles:yellows,top:22},
       ...[a-.012,b+.012].map(r=>({line:[k.at(PIER-.145,r),k.at(PIER+.13,r)] as const,low:16.85,high:20.6,tiles:yellows,top:22}))])],
   lights:[[k.spot(-1.1,-8.6,20.85),k.spot(-1.1,29,20.85)],[k.spot(-11.3,-8.6,20.85),k.spot(-11.3,29,20.85)]],
+  cityLamps:[-1.1,-11.3].flatMap(s=>[-21,-14.5,34.5,41].map(r=>k.spot(s,r,20.75))),
   bricks:[{decks:['w852607670','w852607669'],axis:[k.at(-156,.35),k.at(156,.35)],out:3.4,rows},{decks:['w852607662'],axis:[k.at(-156,19),k.at(156,19)],out:4.6,rows}],
   fences:[[-112,9.33],[-80,9.06],[-40,8.93],[-15.5,8.75]].flatMap(([s,r],i,all)=>i?[[k.spot(all[i-1][0],all[i-1][1],22.05),k.spot(s,r,22.05)] as const]:[])
     .concat([[7.5,8.72],[40,8.91],[80,9.26],[112,9.51]].flatMap(([s,r],i,all)=>i?[[k.spot(all[i-1][0],all[i-1][1],22.05),k.spot(s,r,22.05)] as const]:[])),
