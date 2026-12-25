@@ -1,4 +1,4 @@
-import {EARLY,LATE,type DriverShift,type ShiftResult} from '../travel/driver-shift.js'
+import {EARLY,LATE,type DriverShift,type ShiftResult,type Wait} from '../travel/driver-shift.js'
 import {clock} from '../core/route.js'
 import {icon} from './art.js'
 import {head} from './head.js'
@@ -10,10 +10,14 @@ export function tripsLabel(trips:number,seconds:number){
   return trips+(trips===1?' trip · ':' trips · ')+(hours?hours+' h ':'')+minutes%60+' min'
 }
 
+export const waits:Readonly<Record<Wait,string>>={
+  platform:'Waiting for a free platform',signal:'Waiting for the signal',traffic:'Waiting for traffic'
+}
+
 /** One short line for the driver: when to leave, or how the timetable is going. */
-export function shiftStatus(shift:DriverShift,now:number,held:boolean){
+export function shiftStatus(shift:DriverShift,now:number,wait?:Wait){
   const {departure,lateness,legs,trip}=shift
-  const state=departure!==undefined&&now<departure?'Leave '+clock(departure):held?'Waiting for traffic':
+  const state=departure!==undefined&&now<departure?'Leave '+clock(departure):wait?waits[wait]:
     lateness>LATE?Math.round(lateness/60)+' min late':lateness<-EARLY?'Early':'On time'
   return (legs.length>1?'Trip '+(trip+1)+'/'+legs.length+' · ':'')+state
 }

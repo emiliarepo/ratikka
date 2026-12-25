@@ -110,10 +110,11 @@ test('duties of the asked length are found, and follow the vehicle to its next l
 test('the driver reads one short line',()=>{
   const shift=new DriverShift([leg('a',52320),leg('b',52800)])
   shift.observe(1,52300,car({stop:0,doorsOpen:true}))
-  assert.equal(shiftStatus(shift,52300,false),'Trip 1/2 · Leave 14:32')
+  assert.equal(shiftStatus(shift,52300),'Trip 1/2 · Leave 14:32')
   shift.observe(1,52560,running())
-  assert.equal(shiftStatus(shift,52560,false),'Trip 1/2 · 4 min late')
-  assert.equal(shiftStatus(shift,52560,true),'Trip 1/2 · Waiting for traffic')
+  assert.equal(shiftStatus(shift,52560),'Trip 1/2 · 4 min late')
+  assert.equal(shiftStatus(shift,52560,'traffic'),'Trip 1/2 · Waiting for traffic')
+  assert.equal(shiftStatus(shift,52560,'platform'),'Trip 1/2 · Waiting for a free platform')
   assert.equal(tripsLabel(1,2460)+'|'+tripsLabel(4,6000),'1 trip · 41 min|4 trips · 1 h 40 min')
 })
 

@@ -325,6 +325,11 @@ export class RunningChart {
     return {id:trip.trip_id,start,arrive,depart,trip}
   }
 
+  /** Whether the timetable keeps a run standing on its last leg until the platform ahead is free. */
+  waitsForPlatform(run: BoundRun,t: number){
+    const steps=run.layover,i=steps?.findLastIndex(step=>step.start<=t)??-1
+    return !!steps&&i>=0&&i+1<steps.length&&t>=steps[i].start+steps[i].leg.minimum
+  }
   sample(run: BoundRun,t: number): Sample{
     if(run.through){
       const {leg,duration}=run.through,elapsed=t-run.start
