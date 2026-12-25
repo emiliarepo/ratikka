@@ -83,7 +83,7 @@ Some things need a full bake: the far horizon, lamps, traffic and walking routes
 
 ## The regional city
 
-The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
+The published city covers the whole Metro, the Ring Rail loop, the coast line to Kauklahti, the main line north and long-distance trains. It starts from the central list followed by `,15`.
 
 1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
 2. Fetch the [land cover](sources.md) and run `.venv/bin/python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.

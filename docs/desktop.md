@@ -1,6 +1,6 @@
 # Desktop previews
 
-The macOS, Windows and Linux downloads run the web game from local files in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, need a WebGL 2 GPU and do not update themselves, but the menu offers a newer release.
+The macOS, Windows and Linux downloads run the web game from local files in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, draw with WebGPU (with a WebGL 2 fallback) and do not update themselves, but the menu offers a newer release.
 
 [The release workflow](../.github/workflows/release.yml) builds and publishes them. The [release skill](../.agents/skills/release/SKILL.md) covers the whole process. [INSTALL.md](../desktop/INSTALL.md) holds the steps shown to players.
 
@@ -15,7 +15,7 @@ python3 scripts/fetch_city.py .local/desktop/city
 python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --smoke
 ```
 
-`fetch_city.py` downloads the city named in `deploy/city.sha256` from the public site, about 18,000 files and 814 MB, and checks each file against the signed-off inventory. Repeating it fetches only what is missing. The packager checks the inventory again. ZIPs go to `.local/desktop/out`. Use `--target` to build one platform.
+`fetch_city.py` downloads the city named in `deploy/city.sha256` from the public site, about 20,100 files and 1.1 GB, and checks each file against the signed-off inventory. Repeating it fetches only what is missing. The packager checks the inventory again. ZIPs go to `.local/desktop/out`. Use `--target` to build one platform.
 
 `--smoke` needs Apple silicon. It plays the staged files in an invisible, muted window with a temporary profile: title, line 12 cab in both directions at 60 and 15 Hz, pause, credits and blocked network access. Captures are saved as `.local/desktop/cab-*.png`.
 
