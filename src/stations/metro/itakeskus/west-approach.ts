@@ -1,4 +1,4 @@
-import {Group,Plane,Vector3,type MeshLambertMaterial,type PerspectiveCamera} from 'three'
+import {Group,type MeshLambertMaterial} from 'three'
 import {Batch} from '../../../render/mesh.js'
 import {alignment,type Direction} from '../../tunnel/alignment.js'
 import {itisFineLip,itisFormationMask} from './formation-mask.js'
@@ -141,25 +141,12 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
   const [a0,b0]=[tail.west.crown,tail.east.crown]
   const top=(p:Point):Point=>[p[0],formationView?10.69:p[1]+roofDepth,p[2]]
   ceiling.quad(a0,b0,top(b0),top(a0),0x7d7771)
-  // Eye sees the real city only on the open side of this skew portal.
-  // This plane renders no geometry and does not change train admission.
-  const gate=new Plane().setFromCoplanarPoints(
-    new Vector3(...a0),new Vector3(...b0),new Vector3(...top(a0)))
-  const inner=new Vector3(...rows[0].west.crown)
-  if(gate.distanceToPoint(inner)>0)gate.negate()
-  const gateCentre=new Vector3(...centre(a0,b0,.5)),look=new Vector3()
-  const clip=[gate]
   const children=[
     ceiling.add(cover,mat,'Itis west deck underside'),walls.add(cover,mat,'Itis west concrete sides'),
     bed.add(cover,mat,'Itis west rail formation'),details.add(cover,mat,'Itis west surface joints'),
     wing.add(cover,mat,'Itis west measured shoulder returns'),
   ]
-  return {group:cover,ground,sightline(camera:PerspectiveCamera){
-    const p=camera.position
-    if(!cover.parent||Math.abs(p.y-7.7)>5||Math.hypot(p.x-gateCentre.x,p.z-gateCentre.z)>133||
-       gate.distanceToPoint(p)>5||camera.getWorldDirection(look).dot(gate.normal)<.27)return
-    return clip
-  },update({x,y,z}:{x:number;y:number;z:number}){
+  return {group:cover,ground,update({x,y,z}:{x:number;y:number;z:number}){
     cover.visible=Math.abs(y-6)<31&&Math.hypot(x-7222,z+4447)<315
   },dispose(){
     cover.removeFromParent()

@@ -7,7 +7,7 @@ const track=(d:number)=>{const a=d/R;return {x:R*Math.cos(a),z:-R*Math.sin(a),ya
 
 /** Somebody has hung an orienteering control on a commuter. The runners keep finding it. */
 export const rasti:Scene={
-  id:'rasti',station:'Malminkartano',x:-4577,y:22.79,z:-8754,yaw:0,room:6.4,length:50,
+  id:'rasti',station:'Malminkartano',x:-4578,y:22.77,z:-8755,yaw:0,room:6.4,length:50,
   gate:{fromHour:7,toHour:18},
   build(part){
     const flag=part(1,({rod})=>{

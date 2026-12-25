@@ -34,6 +34,13 @@ def test_faults_of_a_new_line_are_kept_apart():
     assert report.blocking(added) == [train]
 
 
+def test_something_on_the_tracks_counts_whatever_the_other_city_has():
+    lies = lambda kind, **more: row(5, kind, group='vehicle clearance', **more)
+    ground, house, bridge = (lies(f'{what} in the way of a {mode}') for what, mode in (('ground', 'metro'), ('house', 'train'), ('bridge', 'tram')))
+    others = [lies('ground in the way of a lorry'), lies('station in the way of a train'), lies('light in the way of a metro', severity='medium'), row(5)]
+    assert report.covered([ground, *others, house, bridge]) == [ground, house, bridge]
+
+
 def test_one_obstacle_along_a_track_is_one_finding():
     rows = [dict(mode='tram', line='13', what='wall 0_0/1', size=.1*n, at=[2.*n, 0., 0.]) for n in range(8)]
     found = list(probe.cleared([*rows, dict(rows[0], what='zebra n1')]))

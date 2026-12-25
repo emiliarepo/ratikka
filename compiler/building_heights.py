@@ -18,6 +18,7 @@ HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'resi
 PARKING = ('parking', 'garage', 'garages')
 OUTBUILDINGS = ('shed', 'service', 'garage', 'garages', 'hut', 'kiosk', 'toilets')
 SMALL = 60  # Square metres
+LOWEST = 1.6  # Metres of the lowest house that the city draws
 
 
 def storeys(feature):
@@ -128,7 +129,7 @@ def record(buildings, register, heights, roofs=None):
         if measured and borrowed(f, measured, heights.get(f.id) or fallback(f)):
             measured = None
             counts['borrowedRoof'] += 1
-        if measured and max(1.5, 1.4*n if n and n > 1 else 0) < measured[0] < 230:
+        if measured and max(LOWEST, 1.4*n if n and n > 1 else 0) < measured[0] < 230:
             f.p['height_m'] = whole_roof(measured, heights.get(f.id) or n and fallback(f))
             counts['measuredRoof'] += 1
             continue
@@ -138,7 +139,7 @@ def record(buildings, register, heights, roofs=None):
         home, highest = f.get('building') in HOMES, known or floors
         least = max((2 if parking or n == 1 else 2.4)*(n or 0), 2.5 if home else 0)
         most = 5*highest+4+hangs(f) if home and highest else 230
-        if height and 1.5 < height < 230 and least <= height <= most:
+        if height and LOWEST < height < 230 and least <= height <= most:
             f.p['height_m'] = height
             counts['mappedHeight'] += 1
     return counts

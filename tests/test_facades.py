@@ -288,6 +288,7 @@ def test_hertsi_doorways_are_detail_only_and_exact():
     import json
     import os
     import pytest
+    from compiler import far_view
     from qa.mesh_audit import measure
     from qa.metro_hertsi_portals import SHELL, TILE
 
@@ -299,8 +300,7 @@ def test_hertsi_doorways_are_detail_only_and_exact():
         shell, = [b for b in json.load(source)['buildings'] if b['id']==SHELL]
     if 'cuts' not in shell:
         pytest.skip('City predates the Herttoniemi doorways')
-    with gzip.open(city/'horizon.rc') as source:
-        row, = [r for r in json.load(source)['skyline'][TILE] if r[4]==SHELL]
+    row, = [r for r in far_view.whole(city)['skyline'][TILE] if r[4]==SHELL]
     tiles = {(24,-15):[shell]}
     sky = {TILE:[row]}
     report = measure(tiles,sky)

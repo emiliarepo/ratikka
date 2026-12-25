@@ -6,9 +6,19 @@
       [-15375, 3078, 16, "the bridge of Soukanraitti ended at a step"],
       [-9014, -4285, 10, "a way ended at a wall or a step, Turveradantie"],
       [1589, 2357, 25, "a closed service tunnel on Suomenlinna cut the street above it"],
-      [-2931, -5451, 15, "the track bank at Huopalahti stood over the paths beside it"]
+      [-2931, -5451, 15, "the track bank at Huopalahti stood over the paths beside it"],
+      [-1343, 577, 24, "the old height of the bridge of Porkkalankatu lay below it as a mound"],
+      [-7947, -4, 9, "a tunnel mouth cut the cycle way beside Länsiväylä"],
+      [-15112, 3670, 34, "a passage through a house cut the yard on its roof"],
+      [403, -1292, 24, "a ramp to a garage cut the paths beside it"],
+      [-812, 988, 17, "a ramp to a garage ended at a step"],
+      [-36, -8202, 14, "a mound stood below the fork of a footbridge"]
     ],
-    "drop": ["w24428545-mouth-1"],
+    "drop": ["w24428545-mouth-1", "w35900872-mouth-0"],
+    "level": [["w574788732", 17.63, 17.0]],
+    "raise": [
+      [-4815, 775, -4808, 780, 13.0, 17.6, "the footbridge of Katajaharjuntie ended below the street"]
+    ],
     "deck": ["w462145076/0", "w462145076/1", "w29852448/3", "w17263493/0", "w17263493/1",
              "w27245259/0", "w27245259/1", "w27245259/2", "w27245259/3", "w27245259/4", "w27245259/5",
              "w27245259/6", "w27245259/7", "w27245259/8", "w27245256/0", "w27245256/1", "w27245256/2",
@@ -38,7 +48,17 @@
       [-15391, 3051, 12, "a block of ground closed the bridge of Soukanraitti at the stairs"],
       [2263, -6215, 7, "a railing closed the end of Ristiretkeläistenkatu, whose covered bridge is not built"],
       [-11618, 598, 9, "a footbridge ended 3 m above a yard road"],
-      [4811, -2827, 11, "the landing of the stairs at a footbridge over Itäväylä was dug away"]
+      [4811, -2827, 11, "the landing of the stairs at a footbridge over Itäväylä was dug away"],
+      [-1108, -4134, 9, "a mound stood below the end of a bridge"],
+      [-1018, 126, 9, "a wall or a step closed a path"],
+      [6302, -1514, 10, "a wall or a step closed a path"],
+      [612, 1312, 8, "a wall or a step closed a path"],
+      [-11209, 1050, 8, "a wall or a step closed a path"],
+      [-2611, -4287, 9, "a wall or a step closed a path"],
+      [-7202, -4088, 10, "a wall stood across a cycle way into an underpass"],
+      [7193, -6202, 9, "a path ended at a step where a bridge ends"],
+      [635, -1097, 26, "a bank below Näkinsilta stood in the cycle ways"],
+      [-1282, -4118, 22, "a mound stood between the tracks at the south bridge of Ilmala"]
     ],
     "raise": [
       [-1260, 568, -1256, 573, 9.5, 10.3, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],

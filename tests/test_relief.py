@@ -433,3 +433,22 @@ def test_a_door_point_caught_on_a_roof_or_hillside_does_not_lift_the_hall():
     h[40:] = 7
     out = relief.thresholds(h, [(40, 40)], solid, (np.where(solid, 1, 0), [1]), 0, 0)
     assert out[50:78, 25:55].max() < 4
+
+
+@pytest.mark.parametrize('factor', [1, 3])
+def test_a_house_keeps_a_whole_strip_of_earth_between_its_floor_and_a_paved_yard(factor):
+    from compiler.layout import GROUND, PAVE
+    from compiler.space import Space
+    empty = Layer([])
+    space = object.__new__(Space)
+    space.trackbeds = empty
+    house = sh.affinity.rotate(sh.box(40, 40, 70, 60), 20)
+    yard = Feature('y', sh.box(-9, -9, 210, 210).difference(house.buffer(1.3)), dict(material=PAVE, priority=1))
+    space.city = SimpleNamespace(surfaces=Layer([yard]), buildings=empty)
+    bare = space.textures(0, 0, factor) == GROUND
+    space.city.buildings = Layer([Feature('h', house, {})])
+    ground = space.textures(0, 0, factor)
+    xz = (np.arange(len(ground))-.5)/factor
+    inside = sh.contains_xy(house, *np.meshgrid(xz, xz))
+    assert (ground[inside] == PAVE).all()
+    assert np.array_equal(ground == GROUND, bare & ~inside)

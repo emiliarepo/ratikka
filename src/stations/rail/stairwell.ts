@@ -43,7 +43,8 @@ export interface Tiled {wall:number,row:number,frame:number,dots?:true}
 const plain:Tiled={wall:tile,row:band,frame}
 /** Stair houses with tiles of their own. */
 export const tiled:Partial<Record<string,Tiled>>={
-  Rekola:{wall:0xe6e5dd,row:0x17191d,frame:0x86aabd,dots:true},Koivukylä:{wall:0xd9d5cc,row:0xa2614f,frame:0xe4e2dc}}
+  Rekola:{wall:0xe6e5dd,row:0x17191d,frame:0x86aabd,dots:true},Koivukylä:{wall:0xd9d5cc,row:0xa2614f,frame:0xe4e2dc},
+  Huopalahti:{wall:0x3b2b22,row:0x232d52,frame:0xa9b0b3}}
 
 /** Draw a stair house with tiled walls and glass sides. Under a platform canopy it has no roof of its own. */
 export function stairwell(well:Well,m:StationBatch,glass:Batch,roofed:boolean,look=plain){
@@ -51,7 +52,7 @@ export function stairwell(well:Well,m:StationBatch,glass:Batch,roofed:boolean,lo
   const {id,points:[a,b],width,steps,open,vault}=well,{pose:p,length,at}=wellPose(well)
   const top=a[1],fall=b[1]-a[1],floor=(s:number)=>top+fall*Math.min(1,Math.max(0,s/length))
   const deck=accessDeck({id,points:[b,a],width,steps,covered:false},m)
-  const side=width/2+WALL/2,wall=vault?0xaaa69d:tile
+  const side=width/2+WALL/2,wall=vault&&look===plain?0xaaa69d:tile
   // The paving can dip a little past the house, so the walls and the ceiling there stay well under it.
   const spans=[[0,open,top-.02],[open,length,top-.4]].flatMap(([from,to,high])=>{
     const n=Math.ceil((to-from)/1.8)

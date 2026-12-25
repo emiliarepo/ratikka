@@ -12,8 +12,39 @@ points where roads meet. Lines that cross without such a point pass above or bel
 medians described below, or estimates by class. The region has 42,110 roads, which add 0.78 MB.
 
 Each row is `[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in
-decimetres. Flags are 1 one way, 2 bridge, 4 roundabout. Phones and Light use only the main roads.
-`extract.py` writes the facts and `packRoads` in `map.ts` turns them into rows.
+decimetres. Phones and Light use only the main roads. `extract.py` writes the facts and `packRoads`
+in `map.ts` turns them into rows. The flags are bits:
+
+| Bits | Meaning |
+| --- | --- |
+| 0 to 3 | one way, bridge, roundabout, tunnel |
+| 4 to 6 | who may drive along the line: 1 cars, 2 buses, 4 taxis |
+| 7 to 9 | the same against the line |
+| 10 and 11, 12 and 13 | bus lanes along the line and against it |
+| from 14 | the hours of those bus lanes, as a place in `hours` counted from 1. 0 is always |
+
+`hours` lists days (Monday 1, Tuesday 2, Wednesday 4 and so on) with the first and last minute.
+
+`access` holds rows of the same form for the roads that `ways` leaves out: streets for public
+transport, such as Eliel Saarisen tie below Huopalahti station, tunnels, and streets with a condition.
+The game does not read them yet. Only times count as conditions. Studded tyres, permits and the
+dates of building works do not close a street. Service roads count when they are for buses only and have a name.
+
+The step that makes `modes` keeps only lanes that lead round in a loop. It refuses about 2 km of bus
+lanes for their surface, and that cuts off 27 km more. `ways` and `access` have no such rule.
+
+`kerbs` holds the lines of the tram tracks that a kerb or a strip keeps apart from cars, so that no
+lane is laid over them. [Track evidence](track-evidence.md#cars-on-and-beside-the-track) lists three corrections.
+
+These four keys can be made again for a finished city in about a minute. `modes` stays as it is:
+
+```sh
+.venv/bin/python compiler/sources/traffic/extract.py web
+node compiler/sources/traffic/roads.mjs web
+```
+
+The result is `.local/traffic/traffic.rc`. Do not use `compile.mjs` for this. On a finished city it also
+finds lanes in the outer districts, and `modes` grows from 26,000 to 37,000 car sections.
 
 ### Cities without packed roads
 

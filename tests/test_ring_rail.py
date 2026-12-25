@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
+from compiler import far_view
 from compiler.ring_rail import join
 
 
@@ -218,8 +219,7 @@ def test_local_ground_strip_has_continuous_edges_and_no_unsurveyed_paths():
     meta = json.loads((root/'city.json').read_text())
     if not meta['partial'] or meta['bounds'][1] >= -7488:
         pytest.skip('No local northern terrain strip')
-    with gzip.open(root/'horizon.rc') as stream:
-        horizon = json.load(stream)
+    horizon = far_view.whole(root)
     west, north, east, south = meta['bounds']
     step = horizon['step']
     count = ((east-west)//step+1)*((south-north)//step+1)

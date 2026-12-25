@@ -1,4 +1,5 @@
 import {asset} from '../../../core/city-url.js'
+import type {FarIndex} from '../../../town/ground/far-ground.js'
 import type {Ground} from '../../../town/ground/spatial.js'
 import {Flow,type Body,type Door,type FlowCar,type Offer,type Reach} from './index.js'
 import {flatWays} from './map.js'
@@ -33,19 +34,19 @@ interface Frame {
   actors:readonly Mover[];trams:readonly Rail[];people:readonly Mover[];walker?:{x:number;y:number;z:number}|null
 }
 interface City {
-  ground:Ground;horizon:{step:number;h:ArrayLike<number>};bounds:readonly [number,number,number,number]
+  ground:Ground;far:Parameters<typeof createSite>[1];bounds:readonly [number,number,number,number]
   routes:Readonly<Record<string,{points:readonly (readonly number[])[]}>>
+  /** Where each tram line runs high above the ground, in fours of its points. */
+  raised:FarIndex['raised']
 }
 type Loose=Body & {id:number}
 
 /** What the road worker needs of one city. Phones and Light keep to the main roads. */
-export function roadRequest(traffic:unknown,{ground,horizon,bounds,routes}:City,streets:boolean):RoadRequest{
-  const site=createSite(ground,horizon,bounds),rails:number[]=[]
+export function roadRequest(traffic:unknown,{bounds,routes,raised}:Pick<City,'bounds'|'routes'|'raised'>,streets:boolean):RoadRequest{
+  const rails:number[]=[]
   // Trams on a viaduct leave the road below them free.
-  for(const [key,{points}] of Object.entries(routes))if(/^\d/.test(key))for(let i=0;i<points.length;i+=4){
-    const [x,y,z]=points[i],low=site.relief(x,z)
-    if(low===undefined||Math.abs(y-low)<3.5)rails.push(x,z)
-  }
+  for(const [key,{points}] of Object.entries(routes))if(/^\d/.test(key))for(let i=0;i<points.length;i+=4)
+    if(!raised[key]?.some(([first,end])=>i/4>=first&&i/4<end))rails.push(points[i][0],points[i][2])
   const ways=flatWays(traffic,streets)
   return {url:asset('kartta.rc').href,ways,known:surveyed(ways?null:traffic),
     rails:new Float32Array(rails),lanes:drivenLanes(traffic,rails),bounds,streets}
@@ -67,9 +68,9 @@ export class RegionTraffic {
   private offers:Offer[]=[]
 
   /** `seen` says that the player already looks at these roads, so that all cars have to drive in. */
-  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,seen=false){
+  constructor(net:Net,city:Pick<City,'ground'|'far'>,seen=false){
     reserveMotorway(net,city.ground)
-    this.flow=new Flow(net,createSite(city.ground,city.horizon,city.bounds))
+    this.flow=new Flow(net,createSite(city.ground,city.far))
     this.flow.seen=seen
   }
   private scale(detail:number,mobile:boolean){

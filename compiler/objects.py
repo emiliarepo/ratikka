@@ -9,7 +9,7 @@ from shapely import Polygon
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from . import canopies
-from .building_heights import ground_around, hillside, storeys
+from .building_heights import LOWEST, ground_around, hillside, storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register, shared
@@ -256,7 +256,7 @@ class Buildings:
             else:
                 mesh, top, low = hung, float(hung[:,:,1].max()), base-1.8
                 self.city.counts['openBuildings'] += 1
-        if top-base<1.6 or top<.4:
+        if top-base<LOWEST or top<.4:
             self.city.issue(f,'noVolume','Mesh below grade or non-volumetric feature')
             return
         edges=[ [ring.round(2).tolist() for ring in rings(p)] for p in polygons(g)]

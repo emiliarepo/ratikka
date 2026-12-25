@@ -17,6 +17,7 @@ export interface EastAccessProof {
   readonly routes:readonly AccessRoute[]
   readonly scene:typeof easternAccessScene
   readonly lining:()=>ReturnType<typeof createBranchLining>
+  readonly directions?:MetroData['directions']
   readonly westTrench?:ReturnType<typeof readItisTrench>
   readonly westFormation?:true
 }
@@ -119,7 +120,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
     if(trench.has(key))correctItisTrench(tile,trench)
   }))
   issued.set(data,{production:true,pack:releasedEast.metro,routes,scene:quality=>easternAccessScene(quality,fit,true,true),
-    lining:()=>createBranchLining(lining),westTrench:trench,westFormation:formation})
+    lining:()=>createBranchLining(lining),directions:data.directions,westTrench:trench,westFormation:formation})
   const bytes=new Map<string,ArrayBuffer>(guards.map((name,i)=>[name,tiles[i]]))
   bytes.set('city.json',files.cityBytes)
   payloadsFor.set(data,bytes)

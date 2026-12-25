@@ -33,7 +33,7 @@ jobs:
     if: "inputs.suite == 'all' || inputs.suite == 'regional'"
     # Ubuntu draws with SwiftShader, too slowly for the 100 cold starts in ring.
     runs-on: ${{ matrix.check == 'ring' && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
