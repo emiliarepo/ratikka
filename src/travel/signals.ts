@@ -43,8 +43,8 @@ function occupied(m:Movement,roads:readonly RoadUser[]){
 }
 
 type Call={move:Movement,gap:number,eta:number,committed:boolean,boarding:boolean}
-// From the middle of a tram to a little ahead of its nose.
-const NOSE=17
+/** From the middle of a tram to a little ahead of its nose. */
+export const NOSE=17
 /** How far before the head a tram asks for the signal, in metres. */
 const REACH=140
 // A tram waits a metre short of the point where it counts as past the signal.

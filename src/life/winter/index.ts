@@ -50,6 +50,8 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     random:Math.random as ()=>number,
     /** For checks: leave a car at the next place that fits. */
     summoned:false,
+    /** Something else goes wrong on this trip, so nobody parks badly now. */
+    quiet:false,
     get car(){return car},
     /** A new journey. About one winter drive in four meets a car. */
     reset(){
@@ -141,7 +143,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
   }
   function park(cold:boolean,step:number,now:number){
     if(!car){
-      if(step&&cold&&game.mode==='drive'&&!isTrain(game.stock)&&(winter.summoned||driven>due)&&(look-=step)<=0){look=1;place()}
+      if(step&&cold&&!winter.quiet&&game.mode==='drive'&&!isTrain(game.stock)&&(winter.summoned||driven>due)&&(look-=step)<=0){look=1;place()}
       return
     }
     if(game.key!==route)return drop()
