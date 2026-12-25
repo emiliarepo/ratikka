@@ -31,7 +31,7 @@
   "after": {
     "at": [
       [-15375, 3078, 10, "the bridge of Soukanraitti ended at a step"],
-      [1011, -2188, 23, "the bank under the tram tracks at Lautatarhankatu was dug away"],
+      [1009, -2188, 25, "the bank under the tram tracks at Lautatarhankatu was dug away"],
       [-4512, -5506, 27, "the bank under the tram tracks at Talin siirtolapuutarha was dug away"],
       [-5258, -16326, 12, "Kvartsiraitti ended at a step"],
       [10806, -4165, 11, "the stairs at the platform of Vuosaari ended at a bank"],
@@ -56,8 +56,8 @@
       [-1511, 883, 9, "a wall or a step closed a path"],
       [-2611, -4287, 9, "a wall or a step closed a path"],
       [815, -1158, 9, "the ground below a small bridge is dug away past its end, beside stairs"],
-      [-1258, 573, 10, "the ground beside a cycle bridge is dug away where a path joins it"],
-      [-11394, 1080, 14, "the ground beside a cycle bridge at Suomenlahdentie is dug away where another joins it"],
+      [-1262, 573, 14, "the ground beside a cycle bridge is dug away where a path joins it"],
+      [-11396, 1080, 16, "the ground beside a cycle bridge at Suomenlahdentie is dug away where another joins it"],
       [-15391, 3051, 12, "a block of ground closed the bridge of Soukanraitti at the stairs"],
       [2263, -6215, 7, "a railing closed the end of Ristiretkeläistenkatu, whose covered bridge is not built"],
       [-11618, 598, 9, "a footbridge ended 3 m above a yard road"],
