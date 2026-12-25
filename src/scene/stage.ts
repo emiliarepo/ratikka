@@ -85,6 +85,7 @@ import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import {cityCars} from '../life/traffic/index.js'
 import {decorate} from '../town/buildings/decoration.js'
+import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
 import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
 
@@ -136,8 +137,6 @@ function nearCar(route:Pick<Session['route'],'pose'>,s:number,eye:T.Vector3){
   return {...route.pose(s+along),along}
 }
 
-type RideSurface='full'|'warm'|'hidden'
-
 export function drawEnclosedMetro(scene:T.Scene,root:T.Group,sky:Pick<Sky,'sun'|'fill'>,
   layers:Pick<CityView['layers'],'objects'|'landmarks'>,shadow:Pick<Display['shadowMap'],'autoUpdate'|'needsUpdate'>,draw:()=>void){
   const children=scene.children,{autoUpdate,needsUpdate}=shadow
@@ -158,11 +157,16 @@ export function drawEnclosedMetro(scene:T.Scene,root:T.Group,sky:Pick<Sky,'sun'|
 }
 
 /** Draw without the outdoors, which would show through any gap in a deep station. */
-export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:()=>void){
-  const seen=outdoors.filter(o=>o.visible)
+export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:()=>void,
+  shadow?:Pick<Display['shadowMap'],'autoUpdate'|'needsUpdate'>){
+  const seen=outdoors.filter(o=>o.visible),before=shadow&&{autoUpdate:shadow.autoUpdate,needsUpdate:shadow.needsUpdate}
   for(const o of seen)o.visible=false
+  if(shadow)shadow.autoUpdate=shadow.needsUpdate=false
   try{draw()}
-  finally{for(const o of seen)o.visible=true}
+  finally{
+    for(const o of seen)o.visible=true
+    if(shadow)Object.assign(shadow,before)
+  }
 }
 
 // The Metro needs these before the menu opens, but only after the tracks are read. Asked for at once, they arrive meanwhile.
@@ -905,6 +909,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // A phone can end the page while its first pictures are drawn, and says nothing
   // about it. The trace names the parts of those frames, each before it begins.
   let told=0
+  /** The last whole update was so deep down that nothing of the weather was left in the picture. */
+  let rested=false
   function draw(paint:()=>void){
     if(!story||told>4)return paint()
     const {render}=display
@@ -998,12 +1004,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
-    if(metroNetwork&&onBoard&&onBoard!=='full'){
+    // This far down the sun, the rain, the lamps and the wet ground have all faded out. One whole
+    // update has to say so before the street may rest, or the last of each would stay on.
+    const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
+    if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
       // Submit streamed geometry throughout the bore so the first street
       // frame doesn't upload the entire view. The enclosed pass clears it.
-      const upload=tick%12===0
-      if(upload||onBoard==='warm')city.update(camera,forward,ctx,heavyAdvance)
-      if(onBoard==='warm'&&!heavyAdvance)life.region?.approach(game.clock,p)
+      const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
+      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
+      if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
       if(upload){
         stationsNear(p,()=>optics.warmStreet(quality),true)
       }
@@ -1011,10 +1020,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowChanged=-1
       sound.speaking(0)
       updateSound(step,wet,false)
-      drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,quality),true))
+      if(atStation){
+        // Whoever just came aboard may have left a cloud of breath on the platform.
+        winter.update(step,ctx,camera)
+        stationsNear(p,()=>withEscalatorView(updatePortals),true)
+        // No sun gets here, so nothing asks for its shadows.
+        const {shadow}=sky.sun,{intensity}=shadow
+        shadow.intensity=0
+        try{drawSealed(outdoors(),()=>stationsNear(p,()=>optics.render(ctx,quality),true),display.shadowMap)}
+        finally{shadow.intensity=intensity}
+      }else drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,quality),true))
       tick++
       return
     }
+    rested=deep
     part('city')
     const cityBegan=performance.now()
     const reflective=settings.reflections&&!relief.out.has('reflections')
@@ -1093,7 +1112,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Phones wait longest, which pays for what they now draw every frame.
     const shadowStride=coarse?12:shadowSamePos?6:settings.quality===0?5:4,shadowReach=coarse?12:5
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    const shaded=!relief.out.has('shadows')
+    const shaded=!relief.out.has('shadows')&&!((sealed||atStation)&&deep)
     sky.sun.shadow.intensity=shaded?1:0
     if(!shaded)lastShadowChanged=-1
     const stillSkip=!shaded||shadowStatic||shadowDefer||settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
@@ -1137,7 +1156,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawBegan=performance.now()
     draw(()=>{
       stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
-      drawSealed(sealed?outdoors():[],()=>
+      drawSealed(sealed||atStation?outdoors():[],()=>
         stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram))
     })
     spent.picture=performance.now()-drawBegan
