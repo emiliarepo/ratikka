@@ -25,15 +25,21 @@ PASSAGE = 'w1302561872'
 
 
 def paving(folder, cells):
-    """The material at each point of the ground."""
+    """The material at each point of the ground. An older bake shows it only in its tiles, up to half a metre off."""
     from compiler.geo import GRID, T, X0, Z0
-    out = np.zeros(GRID, 'u1')
+    from compiler.height_owners import FILE, Saved
+    out, saved = np.zeros(GRID, 'u1'), Saved(folder/FILE)
     for name in cells:
         i, k = map(int, name.split('_'))
+        z, x = k*T-Z0, i*T-X0
+        kept = saved.paving(name)
+        if kept is not None:
+            out[z:z+T+1, x:x+T+1] = kept
+            continue
         tile = json.loads(gzip.decompress((folder/f'tiles/{name}.rc').read_bytes()))
-        f, z, x = tile['factor'], k*T-Z0, i*T-X0
+        f = tile['factor']
         grid = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(T*f+2, T*f+2)
-        out[z:z+T, x:x+T] = grid[1+f//2:-1:f, 1+f//2:-1:f]
+        out[z:z+T, x:x+T] = grid[1:-1:f, 1:-1:f]
     return out
 
 

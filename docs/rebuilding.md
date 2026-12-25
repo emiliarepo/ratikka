@@ -88,7 +88,7 @@ A trial shows the places that you chose. A new rule for the ground can still clo
 .venv/bin/python scripts/ground_bake.py LAST_BAKE .local/ground --workers 5
 ```
 
-It runs every pass that writes heights, and takes houses, paving and plants from `LAST_BAKE`. The result is a bake of its own. Give it to `stage_region.py`, then compare the stage with the published city with [`qa.world`](world-check.md). Without a compiler change it returns the heights of `LAST_BAKE`. It cannot show new paving, new houses or moved rails.
+It runs every pass that writes heights, and takes houses, paving and plants from `LAST_BAKE`. The result is a bake of its own. Give it to `stage_region.py`, then compare the stage with the published city with [`qa.world`](world-check.md). Without a compiler change it returns the heights of `LAST_BAKE`, except that a bake from before 26 December 2026 did not save the paving that the smoothing of soil reads. On top of such a bake, compare two runs of this script with each other. It cannot show new paving, new houses or moved rails.
 
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 

@@ -1,14 +1,16 @@
 """The ground of the whole region on top of a finished bake."""
 import json
 import subprocess
-import sys
 from pathlib import Path
+import sys
+import zipfile
 
 import numpy as np
 import pytest
 
 from compiler import geo
 from compiler.geo import T, pack
+from compiler.height_owners import FILE
 from compiler.objects import encode
 from scripts.ground_bake import paving
 
@@ -16,10 +18,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize('factor', [1, 2, 4])
-def test_the_paving_comes_back_from_the_tiles(tmp_path, monkeypatch, factor):
+def test_the_paving_comes_back_from_the_tiles_of_an_older_bake(tmp_path, monkeypatch, factor):
     for name, value in dict(X0=-T, Z0=0, GRID=(T+1, 2*T+1)).items():
         monkeypatch.setattr(geo, name, value)
     want = np.random.default_rng(1).integers(0, 9, (T, 2*T), 'u1')
+    with zipfile.ZipFile(tmp_path/FILE, 'w') as out:
+        out.writestr('passes.json', '{}')
+        for name in ('-1_0', '0_0'):
+            out.writestr(name, bytes(32+2*(T+1)**2))
     for i in (-1, 0):
         part = np.pad(want[:, (i+1)*T:(i+2)*T].repeat(factor, 0).repeat(factor, 1), 1)
         pack(tmp_path/f'tiles/{i}_0.rc', dict(factor=factor, ground=encode(part)))
