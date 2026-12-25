@@ -17,9 +17,9 @@ class Turns(unittest.TestCase):
         self.folder = Path(temporary.name)
         self.order = []
 
-    def join(self, name, leave, urgent=False, kind='browser', room=lambda: False):
+    def join(self, name, leave, urgent=False, kind='browser', room=lambda: False, alone=False):
         def go():
-            with turn.turn(self.folder, kind, urgent, room, .01):
+            with turn.turn(self.folder, kind, urgent, room, .01, alone):
                 self.order.append(name)
                 leave.wait(5)
         thread = Thread(target=go)
@@ -32,8 +32,8 @@ class Turns(unittest.TestCase):
     def test_first_come_first_served_and_urgent_goes_ahead(self):
         first, rest = Event(), Event()
         rest.set()
-        self.join('first', first)
-        waiting = [self.join('second', rest), self.join('third', rest), self.join('urgent', rest, urgent=True)]
+        self.join('first', first, alone=True)
+        waiting = [self.join('second', rest, alone=True), self.join('third', rest, alone=True), self.join('urgent', rest, urgent=True, alone=True)]
         self.assertEqual(self.order, ['first'])
         first.set()
         for thread in waiting:
@@ -46,13 +46,26 @@ class Turns(unittest.TestCase):
         for name in 'abc':
             self.join(name, leave, kind='heavy')
         self.assertEqual(self.order, ['a', 'b'])
-        # Browsers have a line of their own, with one place and two more while there is room.
-        self.join('d', leave, room=lambda: True)
-        self.join('e', leave, room=lambda: True)
+        # Browsers have a line of their own, with two places and one more while there is room.
+        for name in 'def':
+            self.join(name, leave)
         self.assertEqual(self.order, ['a', 'b', 'd', 'e'])
-        (self.folder / 'alone').touch()
-        self.join('f', leave, room=lambda: True)
-        self.assertEqual(self.order, ['a', 'b', 'd', 'e'])
+        self.join('g', leave, urgent=True, room=lambda: True)
+        self.assertEqual(self.order, ['a', 'b', 'd', 'e', 'g'])
+
+    def test_who_measures_time_runs_alone(self):
+        first, measure, rest = Event(), Event(), Event()
+        self.join('first', first)
+        self.join('measure', measure, alone=True)
+        # Nobody passes the one who waits to be alone.
+        self.join('last', rest, room=lambda: True)
+        self.assertEqual(self.order, ['first'])
+        first.set()
+        sleep(.1)
+        self.assertEqual(self.order, ['first', 'measure'])
+        measure.set()
+        sleep(.1)
+        self.assertEqual(self.order, ['first', 'measure', 'last'])
 
     def test_a_killed_job_does_not_block_the_line(self):
         hold = ('import sys,time;from pathlib import Path;from qa.turn import turn\n'
@@ -62,7 +75,7 @@ class Turns(unittest.TestCase):
         self.assertEqual(child.stdout.readline(), 'in\n')
         done = Event()
         done.set()
-        after = self.join('after', done)
+        after = self.join('after', done, alone=True)
         self.assertEqual(self.order, [])
         child.kill()
         child.wait()
