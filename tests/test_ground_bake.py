@@ -3,6 +3,7 @@ import json
 import subprocess
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import zipfile
 
 import numpy as np
@@ -10,8 +11,9 @@ import pytest
 
 from compiler import geo
 from compiler.geo import T, pack
-from compiler.height_owners import FILE
+from compiler.height_owners import FILE, Ground
 from compiler.objects import encode
+from scripts import ground_bake
 from scripts.ground_bake import paving
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,3 +39,14 @@ def test_a_bake_of_another_area_is_refused(tmp_path):
     run = subprocess.run([sys.executable, str(ROOT/'scripts/ground_bake.py'), str(tmp_path), str(tmp_path/'out')],
                          capture_output=True, text=True, cwd=ROOT)
     assert run.returncode and 'The bake covers' in run.stderr and not (tmp_path/'out').exists()
+
+
+def test_a_kept_city_goes_on_only_with_the_same_compiler(tmp_path, monkeypatch):
+    land = Ground(h=np.full((5, 5), 3., 'f4'))
+    land.h.flags.writeable = False
+    ground_bake.keep(tmp_path/'streets.bin', SimpleNamespace(land=land, routes=['12-0']))
+    city = ground_bake.kept(tmp_path/'streets.bin')
+    assert city.routes == ['12-0'] and (city.land.h == 3).all() and not city.land.h.flags.writeable
+    monkeypatch.setattr(ground_bake, 'compiler_hash', lambda: 'other')
+    with pytest.raises(SystemExit, match='another compiler'):
+        ground_bake.kept(tmp_path/'streets.bin')

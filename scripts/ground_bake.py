@@ -6,13 +6,18 @@ Runs every pass that writes heights, and takes all else from BAKE: houses, pavin
 quarter of the time of a bake. OUT is a bake like BAKE, so the stage and every check work on it, and faults
 outside the trial areas show before the long bake starts. The paving must be the same in both. A change
 of rails or paving needs a full bake. The tile of the stairs at Huopalahti stays as in BAKE.
+
+With `--streets FILE` the work comes in two parts. The first run solves the streets, saves the city and stops. The
+second goes on from there, as often as needed, while the compiler stays the same.
 """
 import argparse
 from base64 import b64decode
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
+import pickle
 import shutil
 import sys
 
@@ -43,11 +48,37 @@ def paving(folder, cells):
     return out
 
 
+def compiler_hash():
+    found = hashlib.sha256(repr([os.environ.get(k) for k in ('RATIKKA_LINES', 'RATIKKA_GEODATA')]).encode())
+    for path in sorted((ROOT/'compiler').rglob('*.py')):
+        found.update(path.read_bytes())
+    return found.hexdigest()
+
+
+def keep(path, city):
+    """Save a city whose streets are solved. Half a file never gets the name."""
+    part = path.with_suffix('.part')
+    with part.open('wb') as out:
+        pickle.dump(compiler_hash(), out)
+        pickle.dump(city, out, protocol=5)
+    part.replace(path)
+
+
+def kept(path):
+    with path.open('rb') as file:
+        if pickle.load(file) != compiler_hash():
+            raise SystemExit(f'{path} comes from another compiler. Remove it to solve the streets again')
+        city = pickle.load(file)
+    city.land.h.flags.writeable = False
+    return city
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('bake', type=Path)
     parser.add_argument('out', type=Path)
     parser.add_argument('--workers', type=int, default=3)
+    parser.add_argument('--streets', type=Path, help='keep the city with its solved streets in this file')
     args = parser.parse_args()
     bake, out = args.bake.resolve(), args.out.resolve()
     os.environ['RATIKKA_OUT'] = str(out)
@@ -61,10 +92,14 @@ def main():
     about = json.loads((bake/'city.json').read_text())
     if about['bounds'] != [X0, Z0, X1, Z1]:
         raise SystemExit(f'The bake covers {about["bounds"]}, but the sources here {[X0, Z0, X1, Z1]}. Use its sources and lines')
+    if args.streets and not args.streets.exists():
+        keep(args.streets, City())
+        print('The streets are solved. Run the same command again to go on', flush=True)
+        return
     # Both share the unchanged files. `pack` replaces a file and never writes into one.
     shutil.copytree(bake, out, copy_function=os.link)
     cells = about['cells']
-    city = City()
+    city = kept(args.streets) if args.streets else City()
     steps = level(city)[2]
     safety(city)
     refit(city, paving(bake, cells), args.workers)
