@@ -69,6 +69,7 @@ Open work and defects are [GitHub issues](https://github.com/emiliarepo/ratikka/
 | [Look at every street](street-scan.md) | You want to find floating houses, spikes of paving and blocked ways without a browser. |
 | [Testing a city](testing.md) | You compare two built cities or look into a geometry finding. |
 | [Test rides on a real iPhone](phone-check.md) | You want to know whether the game holds on a phone, or a phone is on the cable. |
+| [Check a finished map on GitHub](map-checks.md) | You have a new city and want every check of it that needs no browser. |
 | [City checks](city-checks.md) | You run the full-city tests on GitHub. |
 
 ## Publishing

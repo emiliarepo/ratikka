@@ -22,15 +22,17 @@ function house(x:number,z:number,foot:number,turned=false){
   return data
 }
 
-const gpu=await Gpu.open(1,pathToFileURL(library).href)
+const gpu=await Gpu.open(2,pathToFileURL(library).href)
 const look=async(solid:ArrayBuffer,spike=0,ahead=.3)=>{
   const points=new Uint32Array(LATTICE)
   // The house stands on flat ground, and 6 m east of the eye one point can stand up.
   points[96*193+102]=spike*100
-  gpu.setGround(0,0,0,points)
-  gpu.setSlots(new Int32Array([0,0,1,0]))
+  // Another tile, 30 m higher, lies in the first slot. It must not be drawn.
+  gpu.setGround(0,0,0,new Uint32Array(LATTICE).fill(3000))
+  gpu.setGround(1,0,0,points)
+  gpu.setSlots(new Int32Array([0,0,1,1]))
   const buffer=gpu.triangles(solid),runs:Run[]=[]
-  for(let slice=0;slice<FACES;slice++)runs.push({slice,from:0,count:192*192*6,slot:0},{slice,from:0,count:24,slot:0,buffer})
+  for(let slice=0;slice<FACES;slice++)runs.push({slice,from:0,count:192*192*6,slot:1},{slice,from:0,count:24,slot:0,buffer})
   const [found]=await gpu.scan([{x:96,y:1.6,z:96,ahead,tx:0,tz:-1,rise:0,foot:1.6}],runs)
   return Object.fromEntries(found.flatMap((f,n)=>f?[[FAULTS[n],f]]:[]))
 }

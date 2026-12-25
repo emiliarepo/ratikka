@@ -4,6 +4,7 @@ import {If,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,f
   reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {underLamps} from '../gpu/lamplight.js'
+import {rimmed} from '../sky.js'
 import {pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -24,11 +25,11 @@ const probe=():Probe=>{
 // belong to the page and not to a stage.
 export const street=probe(),pane=probe()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
-export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour()}
+export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
-export const skyAt=({horizon,skyMid,skyTop}:Tones,ray:V3)=>
-  mix(mix(horizon,skyMid,smoothstep(-.05,.32,ray.y)),skyTop,smoothstep(.22,.96,ray.y))
+export const skyAt=(sky:Tones,ray:V3)=>
+  rimmed(sky as Record<keyof Tones,V3>,ray,mix(mix(sky.horizon,sky.skyMid,smoothstep(-.05,.32,ray.y)),sky.skyTop,smoothstep(.22,.96,ray.y)) as V3)
 const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
 
 /** What a probe shows at a point of the world. Its outer edge fades into the

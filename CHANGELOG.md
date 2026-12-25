@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 2.15.1 · 2026-12-26
+
+- Metro rides through deep stations ask much less of your phone or computer. The street above rests until you come near daylight.
+- You hear your own steps in Metro stations.
+- Turning with the arrow keys starts and stops softly.
+- Your figure runs upright and no longer dips at the first step.
+
 ## 2.15.0 · 2026-12-26
 
 - Walking feels natural: the view stays even, stairs and kerbs no longer jolt it, and a stop no longer creeps.

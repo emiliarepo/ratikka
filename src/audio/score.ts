@@ -1,3 +1,5 @@
+import {PiecedSource,type CueGain,type CueSource,type GainControl,type PlayerContext,type Sound} from './pieces.js'
+
 // The score runs on audio time. Changing the timetable, simulation speed or
 // passenger seat cannot skip a phrase. Fetch on demand and allow the previous cue to fade.
 // Title, length and loudness in LUFS. Browsers keep these files for a year, so
@@ -44,34 +46,12 @@ interface ScoreOptions {
   read?: ReadTrack
   random?: () => number
 }
-type GainControl=Pick<AudioParam,'value'> & {
-  cancelScheduledValues(time:number):unknown
-  setTargetAtTime(value:number,time:number,constant:number):unknown
-}
-interface Sound {readonly duration:number}
-interface CueGain<Node> {
-  gain:GainControl
-  connect(destination:Node):Node
-  disconnect():void
-}
-interface CueSource<Buffer,Node> {
-  buffer:Buffer|null
-  connect(destination:Node):{connect(destination:Node):unknown}
-  onended:((event:Event)=>void)|null
-  start():void
-  stop(when:number):void
-  disconnect():void
-}
-export interface ScoreContext<Buffer extends Sound=AudioBuffer,Node=AudioNode> {
-  readonly currentTime:number
+export interface ScoreContext<Buffer extends Sound=AudioBuffer,Node=AudioNode> extends PlayerContext<Buffer,Node> {
   readonly state:AudioContextState
   destination:Node
-  decodeAudioData(bytes:ArrayBuffer):Promise<Buffer>
-  createGain():Node & CueGain<Node>
-  createBufferSource():CueSource<Buffer,Node>
 }
 interface Cue<Buffer extends Sound,Node> {
-  source:ReturnType<ScoreContext<Buffer,Node>['createBufferSource']>
+  source:CueSource<Buffer,Node>
   gain:Node & CueGain<Node>
   ends:number
 }
@@ -247,15 +227,16 @@ export class Score<Buffer extends Sound=AudioBuffer,Node=AudioNode> {
       if(!data.ok)throw Error('Music HTTP '+data.status)
       const bytes=await data.arrayBuffer()
       if(this.request!==controller)return
-      const buffer=await c.decodeAudioData(bytes)
+      const pieces=await PiecedSource.open<Buffer,Node>(c,bytes)
+      const whole=pieces??await c.decodeAudioData(bytes)
       if(this.request!==controller)return
-      const source=c.createBufferSource(),gain=c.createGain()
-      source.buffer=buffer
+      const source=pieces??c.createBufferSource(),gain=c.createGain()
+      if(!(whole instanceof PiecedSource))source.buffer=whole
       gain.gain.value=0
       const level=this.menu?1:10**((JOURNEY-tracks[id][2])/20)
       gain.gain.setTargetAtTime(level,c.currentTime,this.menu?.21:1.04)
       source.connect(gain).connect(output)
-      const cue={source,gain,ends:c.currentTime+buffer.duration}
+      const cue={source,gain,ends:c.currentTime+whole.duration}
       source.onended=()=>{
         source.disconnect()
         gain.disconnect()

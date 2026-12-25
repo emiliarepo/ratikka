@@ -1,6 +1,6 @@
 """Bake the whole region into a new folder, then build and check its extras.
 
-    python scripts/regional_bake.py .local/region-next
+    python scripts/regional_bake.py .local/region-next --against LIVE/city
 
 Fetches the building register (180 MB), the roof heights of Espoo (18 MB, about five minutes) and
 the upright walls of the houses (155 MB) first. Later runs reuse them.
@@ -8,7 +8,8 @@ Uses the regional line profile, low priority and single-threaded BLAS. It
 spreads the work over --workers processes that share the loaded city, with the
 same result for any number. The bake stops itself when the machine runs short of
 disk or memory. --disk, --swap and --memory move those limits and change nothing in the city.
-Logs go next to the output folder. --from extras repeats the later steps.
+It also stops when a tile or a house of the published city is gone. Logs go next to the output
+folder. --from extras repeats the later steps, also after houses that may be gone.
 """
 import argparse
 import os
@@ -22,7 +23,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LINES = '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'
-STEPS = ('register', 'roofs', 'houses', 'bake', 'extras', 'validate', 'network', 'ajot')
+STEPS = ('register', 'roofs', 'houses', 'bake', 'lost', 'extras', 'validate', 'network', 'ajot')
 
 
 def room(folder):
@@ -54,12 +55,13 @@ def web_folder(output):
     return web
 
 
-def commands(output, workers):
+def commands(output, workers, against):
     python = sys.executable
     return dict(register=[python, 'compiler/sources/buildings/fetch.py'],
                 roofs=[python, 'compiler/sources/roofs/fetch.py'],
                 houses=[python, '-m', 'compiler.leikkaus'],
                 bake=[python, '-Bu', '-m', 'compiler.bake', '--workers', str(workers)],
+                lost=[python, '-m', 'qa.map_checks', 'lost', str(output), str(against)],
                 extras=[python, 'scripts/isolated_extras.py', str(output)],
                 validate=[python, '-m', 'compiler.validate'],
                 network=['node', 'qa/network.mjs', str(web_folder(output)/'city')],
@@ -89,6 +91,7 @@ def run(step, command, env, output, limits):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--against', type=Path, required=True, help='folder city/ of the published city, whose tiles and houses must all be there')
     parser.add_argument('--from', dest='first', choices=STEPS, default='register')
     parser.add_argument('--workers', type=int, default=3)
     parser.add_argument('--disk', type=float, default=25, help='least free disk in GB')
@@ -107,11 +110,11 @@ def main():
                NODE_OPTIONS='--max-old-space-size=12288')
     failed = []
     for step in STEPS[STEPS.index(args.first):]:
-        command = commands(output, args.workers)[step]
+        command = commands(output, args.workers, args.against.resolve())[step]
         if run(step, command, env, output, args):
             failed.append(step)
             # Later checks still say something about a finished city.
-            if step in ('register', 'roofs', 'houses', 'bake', 'extras'):
+            if step in ('register', 'roofs', 'houses', 'bake', 'lost', 'extras'):
                 break
     sys.exit(f'Failed: {", ".join(failed)}' if failed else 0)
 

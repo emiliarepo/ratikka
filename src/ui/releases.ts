@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.15.1',
+    date:'2026-12-26',
+    notes:[
+      'Metro rides through deep stations ask much less of your phone or computer. The street above rests until you come near daylight.',
+      'You hear your own steps in Metro stations.',
+      'Turning with the arrow keys starts and stops softly.',
+      'Your figure runs upright and no longer dips at the first step.'
+    ]
+  },
+  {
     version:'2.15.0',
     date:'2026-12-26',
     notes:[

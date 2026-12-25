@@ -27,7 +27,7 @@ test('no shop window gets a curtain or a blind, open or closed',()=>{
 })
 
 test('homes and offices keep their curtains, blinds and lit rooms',()=>{
-  for(const [office,threshold] of [[false,.54],[true,.65]] as const){
+  for(const [office,threshold] of [[false,.69],[true,.84]] as const){
     const all=cells({shop:false,office},1)
     assert.ok(all.some(c=>c.curtain>.5)&&all.some(c=>c.curtain===0))
     assert.ok(all.some(c=>c.blind>.5)&&all.some(c=>c.blind===0))

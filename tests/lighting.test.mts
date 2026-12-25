@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
+import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
@@ -28,7 +29,7 @@ test('High follows live settings and never probes the city for the poster or low
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
   const settings:{quality:number;optics?:boolean}={quality:0}
   const light=createLighting(roofs,settings,true)
-  for(const [quality,poster] of [[0,false],[1,false],[2,true]] as const){
+  for(const [quality,poster] of [[0,false],[2,true]] as const){
     settings.quality=quality
     assert.equal(light(driver,.02,poster),undefined)
   }
@@ -40,6 +41,19 @@ test('High follows live settings and never probes the city for the poster or low
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
   assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
+})
+
+test('Balanced gets the same sun and shade without the High passes or roof probes',()=>{
+  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},{quality:1},true)
+  for(const time of [day,{...day,hour:.8},{...day,season:'autumn' as const,hour:19.4}]){
+    sample(time,post)
+    const balance=()=>[sun.intensity,fill.intensity,...fill.color.toArray(),...fill.groundColor.toArray()]
+    const high=balance()
+    sample(time,light(driver,.02))
+    assert.deepEqual(balance(),high)
+    assert.equal(u.high.value,0)
+    assert.equal(u.film.value,0)
+  }
 })
 
 test('a phone gets the light balance at every tier, without the pass below High',()=>{
@@ -252,7 +266,7 @@ test('the sea follows distant cameras on its fixed world grid within one weather
 })
 
 test('the glow outlasts sunset by 40 minutes, then full night is as dark as before',()=>{
-  const warmth=()=>u.horizon.value.r-u.horizon.value.b
+  const warmth=()=>u.sunside.value.r-u.sunside.value.b
   // The autumn sun sets a little before 19:00.
   let set=17
   while(sunPosition(set,'autumn').y>0)set+=1/60
@@ -268,11 +282,14 @@ test('the glow outlasts sunset by 40 minutes, then full night is as dark as befo
     sample({...day,season,hour:23.5},post)
     assert.equal(u.skyTop.value.getHex(),0x091426)
   }
-  // The short summer night stays as dark as its lamps ask for.
+  // The short summer night is dimmer than its evening, and far lighter than one in autumn.
   sample({...day,hour:0},post)
+  assert.ok(u.night.value>.5,'lamps burn')
   const midnight=u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b
   sample({...day,hour:22.7},post)
-  assert.ok(midnight<.7*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+  assert.ok(midnight<(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+  sample({...day,season:'autumn',hour:0},post)
+  assert.ok(midnight>5*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
 })
 
 test('dusk adds no glow under rain, cloud or snow',()=>{
@@ -289,4 +306,26 @@ test('only what falls from the sky closes the clouds',()=>{
   assert.equal(deck({weather:'rain'}),1)
   // The street is still wet after the rain, under an open sky.
   assert.equal(deck({weather:'clouds',wet:1}),0)
+})
+
+test('glare fades over the same time at both cadences and starts fresh after a cut',()=>{
+  sample(day,post)
+  const run=(hz:number)=>{
+    const eye=new PerspectiveCamera(),glass=cinemaUniforms(),cinema=createCinema(sky,glass)
+    eye.lookAt(u.sunDir.value)
+    eye.updateMatrixWorld()
+    const frame=(tick:number)=>{
+      cinema.update({time:tick/hz,night:0,weather:'clear'},eye,true,false)
+      return glass.sunLens.value.w
+    }
+    assert.equal(frame(0),1)
+    let held=1
+    for(let i=1;i<=hz/15;i++)held*=1-frame(i)
+    assert.ok(held>0&&held<1)
+    eye.position.x+=10
+    eye.updateMatrixWorld()
+    assert.equal(frame(hz/15+1),1)
+    return held
+  }
+  assert.ok(Math.abs(run(15)-run(60))<1e-8)
 })

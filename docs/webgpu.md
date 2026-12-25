@@ -99,7 +99,7 @@ Every check that opens Chromium with `chromium()` of `qa/browser.py` fails at th
 
 The sheet in `.local/webgpu` shows main, this build and the difference, brightened four times. Black means equal. Add your own view to `VIEWS` when your material is not in one. `--unported` prints the list and `--shader NAME` writes the shader that Three made for a named object. `faults` counts what the graphics driver complained about, and `late` the shaders built while the picture stood still. Both must stay at zero.
 
-Work and look at pictures with WebGPU only. The WebGL 2 fallback is a rescue for browsers without WebGPU: it has to run, not to match. Do not take its pictures for each change or tune a look for it. City checks walk the Metro doors on it, and one drive with `--webgl` before a release is enough. If a new effect fails there, leave the effect out on the fallback.
+Work and look at pictures with WebGPU only. The WebGL 2 fallback is a rescue for browsers without WebGPU: it has to run, not to match. Do not take its pictures for each change or tune a look for it. City checks walk the Metro doors on it. If a new effect fails there, leave the effect out on the fallback.
 
 A mean difference of about 2 of 255 is normal. Blending now happens in linear light and tone mapping at the end, so edges, haze and glass differ a little.
 

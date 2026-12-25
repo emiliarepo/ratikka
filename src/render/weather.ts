@@ -10,7 +10,8 @@ import {falling,rainfall,wetness} from './wetness.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
-import {createDome} from './sky.js'
+import {createDome,hazeTowards} from './sky.js'
+import {airAt,beamAt,blankAir,blankBeam} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -18,6 +19,8 @@ export interface SkyTime {
   time:number
   hour:number
   season:Season
+  /** Today, when the game follows the real season. */
+  date?:Date
   weather:Weather
   /** How wet the ground is, from 0 to 1. Left out, it is wet while it rains. */
   wet?:number
@@ -29,7 +32,6 @@ export interface SkyTime {
   /** How much the eye is used to the bright lamps of a platform, from 0 to 1. Counts after dark. */
   platform?:number
 }
-type Colour='skyTop'|'skyMid'|'horizon'|'cloudLight'|'cloudShade'
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const pi=Math.PI
@@ -62,10 +64,25 @@ export function closedShops(hour:number){
 
 // The apparent sun is evaluated at 60.17°N, 24.94°E with the regional time
 // zone and four representative solar declinations. Clock and season are free.
-export function sunPosition(hour:number,season:Season,out=v3(0,0,0)){
-  const decl={spring:.151,summer:.39,autumn:-.062,winter:-.395}[season]
-  const phi=60.17*pi/180
-  const h=(hour-(season==='winter'?12.34:13.34))*pi/12
+const LATITUDE=60.17,DEGREES=180/pi
+const helsinki=new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',timeZoneName:'longOffset'})
+type SunDay=Readonly<{declination:number;noon:number}>
+const TYPICAL:Readonly<Record<Season,SunDay>>={spring:{declination:.151,noon:13.34},summer:{declination:.39,noon:13.34},autumn:{declination:-.062,noon:13.34},winter:{declination:-.395,noon:12.34}}
+let hourOf=NaN,real=TYPICAL.summer
+/** How high the sun climbs and when it stands in the south. Without a real date, each season has a typical day. */
+function sunDay(season:Season,date?:Date):SunDay{
+  if(!date)return TYPICAL[season]
+  const hour=Math.floor(date.getTime()/36e5)
+  if(hour!==hourOf){
+    const day=(date.getTime()-Date.UTC(date.getUTCFullYear(),0,1))/864e5
+    real={declination:-.4091*Math.cos(2*pi*(day+10)/365.25),noon:helsinki.format(date).includes('+03')?13.34:12.34}
+    hourOf=hour
+  }
+  return real
+}
+export function sunPosition(hour:number,season:Season,out=v3(0,0,0),date?:Date){
+  const {declination:decl,noon}=sunDay(season,date),phi=LATITUDE/DEGREES
+  const h=(hour-noon)*pi/12
   const east=-Math.cos(decl)*Math.sin(h)
   const south=Math.sin(phi)*Math.cos(decl)*Math.cos(h)-Math.cos(phi)*Math.sin(decl)
   const up=Math.sin(phi)*Math.sin(decl)+Math.cos(phi)*Math.cos(decl)*Math.cos(h)
@@ -149,8 +166,10 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
 export const skyUniforms=()=>({
   sunDir:triple(0,1,0),
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
+  /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
+  sunside:colour(),belt:colour(),rim:triple(0,3,5),
   t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
-  sunBright:number(),haze:number(),showMirror:number(),amber:number(),
+  sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
   high:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
@@ -178,7 +197,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.radius=2.6
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
-  const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
+  const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051),air=blankAir(),light=blankBeam()
+  // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
+  scene.fogNode=hazeTowards(u)
   const banks=cloudTexture(),clouds=bodied(renderer)?createClouds(renderer,u,banks):undefined,sky=createDome(u,u.grains.value,banks,clouds)
   const land=createLand(SEA)
   const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
@@ -235,7 +256,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,weather,wet,turning,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
@@ -251,7 +272,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -259,7 +280,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       u.mist.value=mist
       u.snow.value=season==='winter'?1:0
       u.closed.value=closedShops(hour)
-      const sunVec=sunPosition(hour,season)
+      const sunVec=sunPosition(hour,season,undefined,date)
       u.sunDir.value.copy(sunVec)
       const h=sunVec.y
       const day=smooth((h+.145)/.33)
@@ -272,23 +293,19 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const sundown=smooth((-sunVec.x-.35)/.3)
       const dusk=(1-smooth((h-.18)/.26))*mix(smooth((h+.105)/.14),smooth((h+.15)/.125),sundown)*mix(.22,1,west)
       const night=u.night.value=1-smooth((h+.16)/.27)
-      // After sunset the sky darkens later than the lamps come on, overhead
-      // first and last at the horizon. Lamps and windows follow night alone.
-      const dark=mix(night,smooth((-h-.03)/.11),sundown),lastLight=dark*(1-.75*dusk)
       const grey=smooth((cloud-.44)/.56)
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
-      const blend=(key:Colour,daylight:number,evening:number,nightfall:number,shade=dark,storm=0x9caab1)=>{
-        const c=u[key].value.setHex(daylight)
-        c.lerp(color(evening),dusk)
-        c.lerp(color(storm),grey*.92)
-        c.lerp(color(nightfall),shade*.91+(1-day)*.09)
-      }
-      blend('skyTop',0x236ba7,0x243f65,0x091426,dark,0x647587)
-      blend('skyMid',0x68a9d8,0x485e80,0x1d304a,dark,0x9eabb2)
-      blend('horizon',0xdde8ee,0xffa768,0x344c65,lastLight,0xc3c9c8)
-      blend('cloudLight',0xf6f7f6,0xffaf75,0x2d3953,lastLight,0xc6ced1)
-      blend('cloudShade',0x819bb9,0x58596b,0x131e37,lastLight,0x627588)
+      const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
+      airAt(degrees,skyState,air)
+      u.skyTop.value.copy(air.top)
+      u.skyMid.value.copy(air.mid)
+      u.horizon.value.copy(air.away)
+      u.sunside.value.copy(air.near)
+      u.belt.value.copy(air.belt)
+      u.cloudLight.value.copy(air.cloudLight)
+      u.cloudShade.value.copy(air.cloudShade)
+      u.rim.value.set(air.band*(1-mist),air.reach,air.climb)
       u.sunlight.value.setHex(0xfff2d8).lerp(color(0xffa353),Math.max(low*.75,amber))
       sun.color.copy(u.sunlight.value).lerp(color(0x9abbee),night)
       sun.intensity=bright*mix(3.26,2.27,low)+.085*night
@@ -298,11 +315,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       fill.intensity=mix(2.22+grey*.27,1.39+grey*.7,low)*(1-night)+.68*night
       const high=smooth((h-.215)/.27)
       sun.shadow.radius=mix(2.0,2.4,high)+grey*1.1
-      // Preserve the approved western summer sky, including its sea and
-      // building reflections. Ease out on both sides of the golden hour.
+      // The western summer sun keeps the plain light, which holds more contrast against the glow. Ease out on both sides of the golden hour.
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
-      const strength=u.high.value=lighting?1-sunset:0
+      const strength=lighting?1-sunset:0
+      // Balanced gets the light balance without the extra shader work on walls and in the last pass.
+      u.high.value=lighting?.balanced?0:strength
       const daylight=look.fair*strength*smooth((h-.44)/.19)
       // Broad daylight only. Retain the low sun profile at either edge.
       const clearDay=season==='winter'?0:look.open*strength*smooth((h-.34)/.22)
@@ -312,7 +330,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const coarse=Math.max(1,2048/sun.shadow.mapSize.x)
       sun.shadow.normalBias=(.042-.016*clearDay)*coarse
       clearSea.value=clearDay
-      const noon=smooth((h-.48)/.31)
       u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
       u.canopyLight.value.set(1.34-.06*clearDay,1.36-.04*clearDay,1.38-.46*clearDay)
       const grazing=u.lowSun.value=strength*bright*(1-high)*(1-mist)
@@ -323,29 +340,22 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // Leave the storm sky diffuse and keep a little winter snow bounce.
         const tilt=.9*daylight+.53*grazing
         fill.position.set(-sunVec.x*tilt,1,-sunVec.z*tilt)
-        fill.color.lerp(color(0xb5d8ff),daylight).lerp(color(0xa6c8ef),grazing*.74)
-        fill.groundColor.lerp(color(0xd0c3ba),daylight)
-        sun.color.lerp(color(0xffebcd),daylight).lerp(color(0xffb363),grazing*.61)
-        sun.intensity*=1+.065*daylight+.24*grazing
+        const share=strength*(1-night)
+        beamAt(degrees,skyState,light)
+        sun.color.lerp(light.sun,share)
+        // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
+        u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing)
+        sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
+        fill.color.lerp(light.sky,strength)
+        fill.groundColor.lerp(season==='winter'?color(0xc6d0e2).lerp(light.ground,night):light.ground,strength)
+        // Snow throws much of the light back into the shade.
+        fill.intensity=mix(fill.intensity,light.skyPower*(season==='winter'?1.25:1),strength)
         sun.shadow.radius+=.35*daylight+.27*grazing
 
         if(clearDay>0){
-          // Separate skylight from pavement bounce. Stronger direct light
-          // replaces part of the lost fill on sun-facing surfaces only.
-          fill.intensity*=1-.19*clearDay
-          fill.color.lerp(color(0xbcdcff),clearDay)
-          fill.groundColor.lerp(color(0xcbb39c),clearDay)
-          sun.intensity*=1+.105*clearDay
           // A tighter solar disc reduces screen-space PCF noise on
           // moving railings. Reduce separation from the caster accordingly.
           sun.shadow.radius-=(coarse>1?.3:1.52)*clearDay
-          const beam=color(0xffd69f).lerp(color(0xfff4e3),noon)
-          sun.color.lerp(beam,clearDay)
-          u.sunlight.value.lerp(beam,clearDay)
-          // Both the planar mirror and analytic sea read this gradient.
-          u.skyTop.value.lerp(color(0x19588f),clearDay)
-          u.skyMid.value.lerp(color(0x529dd3),clearDay)
-          u.horizon.value.lerp(color(0xffdfc4).lerp(color(0xd0e3ed),noon),clearDay)
         }
 
         // No pass darkens corners on a phone. Shade there is deeper instead.
@@ -356,32 +366,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(2.7,2.8,3.05),bright*(1-grey)))
         }
 
-        // Rose light in the east, blue ambient in the shadows. Reflections
-        // read these same colours from the sky instead of a separate grade.
         const dawn=grazing*(1-west)
-        u.horizon.value.lerp(color(0xffb892),.76*dawn)
-        u.skyMid.value.lerp(color(0x8586af),.62*dawn)
-        u.cloudLight.value.lerp(color(0xffbe94),.81*dawn)
-        u.cloudShade.value.lerp(color(0x736e8d),.63*dawn)
-        u.sunlight.value.lerp(color(0xffb566),.74*grazing)
         u.amber.value+=dawn*.37
-        const storm=strength*grey*(1-night)
-        fill.color.lerp(color(0xb8cedd),storm*.81)
-        fill.groundColor.lerp(color(0xacafb5),storm*.63)
-        u.horizon.value.lerp(color(0xa4b9cc),storm*.84)
-        u.cloudShade.value.lerp(color(0x41536d),storm*.67)
 
-        // City light on low cloud. Preserve the time signal driving the
-        // trams, shopfronts and lamps and lift only their surroundings.
-        const blue=strength*night
-        fill.color.lerp(color(0x89a6df),blue)
-        fill.groundColor.lerp(color(0xb29087),blue*.78)
-        fill.intensity+=blue*(.25+.095*grey)
-        u.horizon.value.lerp(color(0x566689),strength*lastLight*.77)
-        u.cloudShade.value.lerp(color(0x433c4d),blue*grey*.78)
-        u.cloudLight.value.lerp(color(0x8c7161),blue*grey*.36)
         if(lighting?.post){
-          u.air.value=strength*(.00032+.00058*grazing+.0058*mist+.00052*night)
+          u.air.value=strength*(.00032+.0003*grazing+.0058*mist+.00052*night)
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
@@ -391,7 +380,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           const l=value.r*.3+value.g*.55+value.b*.15
           value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night*u.falling.value)
         }
-      fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
+      u.hazeTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.13)
+      fog.color.copy(u.hazeTint.value)
       let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
       density*=1-.15*daylight-.16*clearDay
       // In HDR a near-ground layer takes over some of the distance fog.
@@ -410,7 +400,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.position.lerp(UP,below)
       }
       // Exposure of the High film curve. Zero keeps the neutral transform.
-      const develop=mix(mix(1.3-.3*amber,1.12,night),ROOM.develop,indoors)
+      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film,strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.
       renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
@@ -422,7 +412,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     aim.y=clamp(camera.position.y-2,1.7,32)
     if(u.high.value>0){
       // Update the direction between whole-second palette samples.
-      sunPosition(hour,season,d)
+      sunPosition(hour,season,d,date)
     }
     if(renderer.shadowMap.enabled){
       // Match the orthographic light camera's lookAt basis. Quantising
