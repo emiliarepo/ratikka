@@ -29,7 +29,14 @@ gh workflow run map-checks.yml -f city=REVISION -f accept='bw1 bw2'   # houses t
 | `quality` | `qa.city_quality` | its `--strict` fails |
 | `streets` | [`qa.street_scan`](street-scan.md), on a Mac with Metal | something is new, other than a changed height |
 
-GitHub sometimes has no Mac free and then cancels `streets` after a quarter of an hour. The report calls that "No result". Start it again with `gh run rerun RUN --failed`, which keeps all other results.
+GitHub sometimes has no Mac free and gives up after a quarter of an hour. The report then says "not run" for `streets`, and all other rows count as usual. Finish such a round on a Mac:
+
+```sh
+npm install --prefix .local/dawn webgpu@0.6.2   # once
+PYTHONPATH=. python3 qa/turn.py heavy python -m qa.map_checks finish RUN
+```
+
+It takes the results of the run, measures here only what is missing and prints the whole report. `gh run rerun RUN --failed` asks GitHub for a Mac again.
 
 Client tests, Metro walks and everything in a browser stay in [City checks](city-checks.md). Pictures stay with you.
 

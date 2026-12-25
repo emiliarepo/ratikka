@@ -30,7 +30,7 @@ def test_only_lost_houses_stop_the_round(tmp_path, monkeypatch, accepted, good):
     monkeypatch.setattr(checks, 'FIRST', {'bridge-room': (sys.executable, '-c', 'print("tight");raise SystemExit(1)')})
     assert checks.first(tmp_path/'new', tmp_path/'old', tmp_path/'plan', accepted, jobs=1) is good
     # What a script finds waits for the report.
-    assert checks.report(tmp_path/'new', tmp_path/'old', quick=tmp_path/'plan/first.json')[0] == 'bridge-room'
+    assert checks.report(tmp_path/'new', tmp_path/'old', quick=tmp_path/'plan/first.json')[0] == ['bridge-room']
 
 
 def test_a_result_is_kept_until_something_it_depends_on_changes():
@@ -97,9 +97,26 @@ def test_only_what_the_other_city_does_not_have_is_worse(tmp_path, code, new, lo
 def test_a_check_without_a_result_is_never_good(tmp_path, capsys):
     result(tmp_path/'new', 'service', 'Traceback', 1, done=False)
     result(tmp_path/'old', 'service', 'fine')
-    bad = checks.report(tmp_path/'new', tmp_path/'old')
-    assert bad == list(checks.CHECKS)
+    # The job of this one had a computer, and broke before it measured.
+    (tmp_path/'new/land').mkdir()
+    (tmp_path/'old/land').mkdir()
+    bad, missing = checks.report(tmp_path/'new', tmp_path/'old')
+    assert bad == ['service', 'land']
+    assert missing == [name for name in checks.CHECKS if name not in bad]
     assert 'It did not finish' in capsys.readouterr().out
+
+
+def test_a_check_that_no_computer_took_is_neither_good_nor_bad(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(checks, 'CHECKS', {name: checks.CHECKS[name] for name in ('service', 'streets')})
+    for side in ('new', 'old'):
+        result(tmp_path/'in', f'result-{side}-service', 'fine')
+    new, old, _ = checks.collect(tmp_path/'in', tmp_path)
+    bad, missing = checks.report(new, old, run='17')
+    assert (bad, missing) == ([], ['streets'])
+    assert checks.verdict(bad, missing) == 0
+    out = capsys.readouterr().out
+    assert '| service | good |' in out and '| streets | not run |' in out and 'finish 17' in out
+    assert 'not complete' in out and 'Nothing got worse' not in out
 
 
 def test_a_check_sees_only_the_files_that_it_names(tmp_path, monkeypatch):

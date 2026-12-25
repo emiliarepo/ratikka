@@ -6,6 +6,7 @@
     python -m qa.map_checks first NEW OLD                               # lost houses, seams and bridges, about a minute
     python -m qa.map_checks run quality NEW .local/checks/new           # one check on one city
     python -m qa.map_checks report .local/checks/new .local/checks/old  # what got worse
+    python -m qa.map_checks finish RUN                                  # what GitHub had no Mac for, and then the report
 
 NEW and OLD are folders with release.json beside city/.
 """
@@ -235,7 +236,7 @@ def environment(sources=None):
 
 def run(check, stage, results, *, cells=(), jobs=None, sources=None):
     rule, out = CHECKS[check], results/check
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
     env = environment(sources)
     command = rule.command
     if rule.cells and rule.sources:
@@ -256,6 +257,9 @@ def run(check, stage, results, *, cells=(), jobs=None, sources=None):
 
 def worse(check, new, old, sources=None):
     """What the check says about the new city beside the old one, and whether somebody has to look."""
+    for folder in (new, old):
+        if not (folder/check/'result.json').is_file():
+            return True, 'It broke before it measured anything. The log of its job says why.'
     a, b = (json.loads((folder/check/'result.json').read_text()) for folder in (new, old))
     if not (a['done'] and b['done']):
         folder = old if a['done'] else new
@@ -276,27 +280,70 @@ def tail(text, most=6000):
     return text if len(text) <= most else '...\n'+text[-most:]
 
 
-def report(new, old, summary=None, sources=None, quick=None):
-    rows, bad = [], []
+def report(new, old, summary=None, sources=None, quick=None, run=None):
+    """Print what got worse. Returns the checks to look at, and those that no computer took."""
+    rows, bad, missing = [], [], []
     for check, found in (json.loads(quick.read_text()) if quick else {}).items():
         bad += [check] if found['look'] else []
-        rows.append((check, found['look'], ['-', '-'], found['text']))
+        rows.append((check, '**look at it**' if found['look'] else 'good', ['-', '-'], found['text']))
     for check in CHECKS:
-        if not (new/check/'result.json').is_file() or not (old/check/'result.json').is_file():
-            look, text, seconds = True, 'No result.', ['-', '-']
-        else:
-            look, text = worse(check, new, old, sources)
-            seconds = [json.loads((folder/check/'result.json').read_text())['seconds'] for folder in (new, old)]
+        # A job makes this folder as soon as it has a computer.
+        absent = [side for side, folder in (('new', new), ('old', old)) if not (folder/check).is_dir()]
+        seconds = [json.loads(p.read_text())['seconds'] if p.is_file() else '-' for p in (folder/check/'result.json' for folder in (new, old))]
+        if absent:
+            missing.append(check)
+            rows.append((check, 'not run', seconds, f'Not run for the {" and the ".join(absent)} city, so this says nothing about it. Finish the round on a Mac with\n'
+                         f'python3 qa/turn.py heavy python -m qa.map_checks finish {run or "RUN"}'))
+            continue
+        look, text = worse(check, new, old, sources)
         bad += [check] if look else []
-        rows.append((check, look, seconds, text))
+        rows.append((check, '**look at it**' if look else 'good', seconds, text))
     head = ['| Check | Result | New city, s | Old city, s |', '| --- | --- | ---: | ---: |']
-    head += [f'| {check} | {"**look at it**" if look else "good"} | {a} | {b} |' for check, look, (a, b), _ in rows]
+    head += [f'| {check} | {result} | {a} | {b} |' for check, result, (a, b), _ in rows]
     body = [f'\n## {check}\n\n```\n{text.strip()}\n```' for check, _, _, text in rows]
     print('\n'.join(head+body))
     if summary:
         with summary.open('a') as stream:
             stream.write('\n'.join(head+[f'\n## {check}\n\n```\n{tail(text).strip()}\n```' for check, _, _, text in rows])+'\n')
-    return bad
+    return bad, missing
+
+
+def verdict(bad, missing):
+    print('\nLook at: '+', '.join(bad) if bad else '\nNothing that was measured got worse.' if missing else '\nNothing got worse.')
+    if missing:
+        print('Not run, so this round is not complete: '+', '.join(missing))
+        if os.environ.get('GITHUB_ACTIONS'):
+            print('::warning title=Not complete::Nothing measured '+', '.join(missing)+'. The report has the command that finishes this round.')
+    return int(bool(bad))
+
+
+def collect(artifacts, folder):
+    """Sort the results of a run into new/ and old/."""
+    for path in sorted(artifacts.glob('result-*')):
+        side, check = path.name.removeprefix('result-').split('-', 1)
+        (folder/side).mkdir(parents=True, exist_ok=True)
+        path.rename(folder/side/check)
+    return folder/'new', folder/'old', artifacts/'map-plan'
+
+
+def finish(number, folder, sources):
+    """Measure here what no computer of GitHub took, and give the whole report."""
+    if folder.exists():
+        raise SystemExit(f'{folder} is there from an earlier time. Remove it first')
+    subprocess.run(['gh', 'run', 'download', number, '--dir', str(folder/'in'), '--pattern', 'result-*', '--pattern', 'map-plan'], cwd=ROOT, check=True)
+    new, old, planned = collect(folder/'in', folder)
+    cities, cells = json.loads((planned/'cities.json').read_text()), (planned/'cells.txt').read_text().split()
+    if not sources.is_dir():
+        subprocess.run([sys.executable, 'scripts/check_sources.py', 'fetch', str(sources)], cwd=ROOT, check=True)
+    for side, results in (('new', new), ('old', old)):
+        absent = [check for check in CHECKS if not (results/check).is_dir()]
+        stage = folder/'maps'/side
+        if absent:
+            fetch(cities[side], stage)
+        for check in absent:
+            print(f'{check}, {side} city', flush=True)
+            run(check, stage, results, cells=cells, sources=sources)
+    return report(new, old, sources=sources, quick=planned/'first.json')
 
 
 def changed(new, old):
@@ -322,6 +369,7 @@ def plan(new, old, small, folder):
     cells = changed(*(r['files'] for r in releases)) if small else []
     folder.mkdir(parents=True, exist_ok=True)
     (folder/'cells.txt').write_text(' '.join(cells))
+    (folder/'cities.json').write_text(json.dumps({side: sha((stage/'release.json').read_bytes()) for side, stage in (('new', new), ('old', old))}))
     from scripts.check_sources import SET
     return [dict(check=name, side=side, key=key(name, release, SET, cells), sources=rule.sources, graphics=rule.graphics)
             for name, rule in CHECKS.items() for side, release in zip(('new', 'old'), releases)]
@@ -353,6 +401,14 @@ def main():
     both.add_argument('--summary', type=Path)
     both.add_argument('--sources', type=Path)
     both.add_argument('--first', type=Path, help='first.json of the first look')
+    both.add_argument('--run', help='number of the run, for the command that finishes it')
+    sort = sub.add_parser('collect', help='the results of a run, from its artifacts')
+    sort.add_argument('artifacts', type=Path)
+    sort.add_argument('folder', type=Path)
+    rest = sub.add_parser('finish', help='measure here what GitHub had no computer for, then the report')
+    rest.add_argument('run')
+    rest.add_argument('--folder', type=Path, help='.local/map-checks/RUN when empty')
+    rest.add_argument('--sources', type=Path, default=ROOT/'.local/sources/extent')
     get = sub.add_parser('fetch', help='a city from storage')
     get.add_argument('revision')
     get.add_argument('stage', type=Path)
@@ -379,9 +435,12 @@ def main():
     if args.what == 'plan':
         print(json.dumps(dict(include=plan(args.new, args.old, args.small, args.folder))))
         return 0
-    bad = report(args.new, args.old, args.summary, args.sources, args.first)
-    print('\nLook at: '+', '.join(bad) if bad else '\nNothing got worse.')
-    return int(bool(bad))
+    if args.what == 'collect':
+        collect(args.artifacts, args.folder)
+        return 0
+    if args.what == 'finish':
+        return verdict(*finish(args.run, args.folder or ROOT/'.local/map-checks'/args.run, args.sources))
+    return verdict(*report(args.new, args.old, args.summary, args.sources, args.first, args.run))
 
 
 if __name__ == '__main__':

@@ -84,7 +84,7 @@ jobs:
         with:
           name: map-plan
           path: .local/plan
-          retention-days: 1
+          retention-days: 7
 
   measure:
     name: ${{ matrix.check }}, ${{ matrix.side }} city
@@ -151,12 +151,18 @@ jobs:
           path: .local/result
           key: ${{ matrix.key }}
           enableCrossOsArchive: true
+      # The report tells a job that broke from one that never got a computer.
+      - name: Say that it ran
+        if: always()
+        env:
+          CHECK: ${{ matrix.check }}
+        run: mkdir -p ".local/result/$CHECK" && touch ".local/result/$CHECK/ran"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: result-${{ matrix.side }}-${{ matrix.check }}
           path: .local/result/${{ matrix.check }}
-          if-no-files-found: warn
+          retention-days: 7
 
   report:
     name: What got worse
@@ -180,12 +186,8 @@ jobs:
         run: |
           pip install --quiet -r requirements.txt
           python scripts/check_sources.py fetch .local/sources/extent
-          mkdir -p .local/new .local/old
-          for folder in .local/in/result-*; do
-            name=${folder##*/result-}
-            mv "$folder" ".local/${name%%-*}/${name#*-}"
-          done
-          python -m qa.map_checks report .local/new .local/old --sources .local/sources/extent --first .local/in/map-plan/first.json --summary "$GITHUB_STEP_SUMMARY" | tee .local/report.txt
+          python -m qa.map_checks collect .local/in .local
+          python -m qa.map_checks report .local/new .local/old --sources .local/sources/extent --first .local/in/map-plan/first.json --run "$GITHUB_RUN_ID" --summary "$GITHUB_STEP_SUMMARY" | tee .local/report.txt
           exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -193,4 +195,4 @@ jobs:
           name: report
           path: |
             .local/report.txt
-            .local/new
+            .local/new/*/compared.json
