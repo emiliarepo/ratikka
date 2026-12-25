@@ -553,7 +553,7 @@ export class CityView {
     if(this.hurried)this.renderQueue.sort((a,b)=>Number(this.active.has(a.key))-Number(this.active.has(b.key)))
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
-    this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
+    this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget,this.fast)
     this.terrain.cull(x,z,coarse)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
@@ -785,8 +785,8 @@ export class CityView {
       this.busy=true
       this.horizon.flush(this.mobile)
       this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
-    }else if(this.stepCount%(this.mobile?8:4)===0&&(unfinished||performance.now()-start<timeBudget)){
-      if(this.horizon.pump(Math.min(this.mobile?.4:.65,Math.max(.25,timeBudget-(performance.now()-start))),1))this.busy=true
+    }else if((this.horizon.begun||this.stepCount%(this.mobile?8:4)===0)&&(unfinished||performance.now()-start<timeBudget)){
+      if(this.horizon.pump(Math.min(this.mobile?.4:.65,Math.max(.25,timeBudget-(performance.now()-start))),1,this.fast))this.busy=true
     }
     this.ensureZoo()
   }
