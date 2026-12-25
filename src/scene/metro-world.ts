@@ -57,18 +57,21 @@ export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:numbe
   return clearance<=0?'full':clearance<120?'warm':'hidden'
 }
 
-// Metres into a covered stretch from where its open end is no longer in sight. Tunnels are drawn just as far.
-const DEEP=190
-/** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls, and
- * most of their covers are short. Undefined where the map does not tell what is covered. */
-export function nearDaylight(sections:Direction['corridorSections'],s:number){
+// Metres into a covered stretch from where its open end is no longer in sight, and how close to that end a station is.
+const DEEP=190,HALL=250
+/** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls. A tunnel
+ * with no station near its mouth stays closed: houses above it reach down into it. Undefined where the map does not
+ * tell what is covered. */
+export function nearDaylight({corridorSections:sections,stops}:Pick<Direction,'corridorSections'>&{stops:readonly {s:number}[]},s:number){
   const at=sections?.findIndex(c=>c.fromS<=s&&s<=c.toS)??-1
   if(!sections||at<0)return
   if(sections[at].kind!=='covered')return true
   let from=at,to=at
   while(sections[from-1]?.kind==='covered')from--
   while(sections[to+1]?.kind==='covered')to++
-  return from>0&&s-sections[from].fromS<DEEP||to<sections.length-1&&sections[to].toS-s<DEEP
+  const {fromS}=sections[from],{toS}=sections[to]
+  const seen=(end:number)=>Math.abs(end-s)<DEEP&&stops.some(stop=>Math.abs(end-stop.s)<HALL)
+  return from>0&&seen(fromS)||to<sections.length-1&&seen(toS)
 }
 
 export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
@@ -226,14 +229,14 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const outside=doors.some(d=>d.aboveGround||d.contains(position)&&(d.streetSight?.(position)??true))||
         westRooms.some(west=>j.station.id===west.station&&west.streetSight(position))
       return outside?{daylight:30,cover:0}:
-        {daylight:-165,cover:1,sight:nearDaylight(j.route.direction.corridorSections,j.route.stops[j.index()].s)}
+        {daylight:-165,cover:1,sight:nearDaylight(j.route.direction,j.route.stops[j.index()].s)}
     }
     const {surface,underpass,corridorSections}=j.route.direction
     const s=j.train?.s??j.route.stops[j.index()].s
     if(corridorSections){
       const pose=j.route.pose(s),along=s+clamp((eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz,-90,90)
       const span=corridorSections.find(p=>p.fromS<=along&&along<=p.toS)
-      if(span)return span.kind==='covered'?{daylight:-165,cover:1,sight:nearDaylight(corridorSections,along)}:{daylight:170,cover:0}
+      if(span)return span.kind==='covered'?{daylight:-165,cover:1,sight:nearDaylight(j.route.direction,along)}:{daylight:170,cover:0}
     }
     let daylight=-Infinity,cover=0
     if(surface){

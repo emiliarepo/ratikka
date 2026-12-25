@@ -28,14 +28,17 @@ test('the street streams before the cab reaches an island or daylight in either 
   assert.equal(view(1800,1843,west),'hidden')
 })
 
-test('the city stays in sight from short covers and near the ends of long ones',()=>{
+test('the city stays in sight from stations with an open end, and not from other tunnel mouths',()=>{
   const span=(fromS:number,toS:number,kind:'open'|'bridge'|'covered')=>({fromS,toS,kind})
-  // A glass station, then a long tunnel in two parts that ends the line.
-  const line=[span(0,1000,'open'),span(1000,1320,'covered'),span(1320,2000,'bridge'),span(2000,2100,'covered'),span(2100,3000,'covered')]
-  assert.deepEqual([500,1010,1160,1310,1500].map(s=>nearDaylight(line,s)),[true,true,true,true,true])
-  assert.deepEqual([2010,2150,2189,2200,2990].map(s=>nearDaylight(line,s)),[true,true,true,false,false])
-  assert.equal(nearDaylight(line,3500),undefined)
-  assert.equal(nearDaylight(undefined,10),undefined)
+  // A short station open at both ends, a tunnel with a station deep inside it, and a station that ends the line.
+  const line={stops:[1200,2600,4115].map(s=>({s})),corridorSections:[span(0,1000,'open'),span(1000,1320,'covered'),
+    span(1320,2000,'bridge'),span(2000,2100,'covered'),span(2100,3200,'covered'),span(3200,4000,'open'),span(4000,4300,'covered')]}
+  const seen=(...at:number[])=>at.map(s=>nearDaylight(line,s))
+  assert.deepEqual(seen(500,1010,1160,1310,1500),[true,true,true,true,true])
+  assert.deepEqual(seen(2010,2150,2600,3190),[false,false,false,false])
+  assert.deepEqual(seen(4010,4115,4189,4200,4290),[true,true,true,false,false])
+  assert.equal(nearDaylight(line,4500),undefined)
+  assert.equal(nearDaylight({stops:[]},10),undefined)
 })
 
 test('an unproven bore or an eye off the train keeps the whole city',()=>{
