@@ -20,7 +20,8 @@ from .graded_streets import shave
 from .layout import PAVE, ROAD
 from .terrain import smooth
 
-DRAWN = frozenset(json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())['ways'])
+DECKS = json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())
+DRAWN, LEFT_OUT = frozenset(DECKS['ways']), frozenset(DECKS['left_out'])
 ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
          'service', 'busway')
 PATHS = ('footway', 'cycleway', 'path', 'pedestrian', 'track', 'bridleway')
@@ -42,6 +43,7 @@ FLIGHT = 2.5  # Slabs closer in height than this are one level
 DOOR = 40.  # This close to a station door a level path can be part of the station
 GAP = 2.  # A path there is a bridge when the ground falls this far below it
 SQUARE = 4.  # A way that crosses a slab is on a square when the ground is level this far to both sides
+SLIT = 2.  # Metres. A narrower hole in a slab is a gap between two mapped shapes
 SCRAP = 6.  # Square metres of a slab that are only a corner
 
 
@@ -349,6 +351,10 @@ def spine(members):
 def profile(line, members, stops):
     """Chainage and height along the spine, from every member's ends and junctions."""
     rows = sorted((line.project(f.g.interpolate(s)), y) for f in members for s, y in stops[f.id])
+    # A path of the group can dip to another level beside the street. Only the street tells how high its slab is there.
+    street = sorted((line.project(f.g.interpolate(s)), y) for f in members if is_road(f) for s, y in stops[f.id])
+    if street:
+        rows = [(at, h) for at, h in rows if abs(h-np.interp(at, *zip(*street))) < ASTEP]
     s, y = [], []
     for at, h in rows:
         if s and at-s[-1][0] < 5:
@@ -599,6 +605,22 @@ def hollow(land, part, lanes_only, height):
     return not len(p) or np.median(height(p)-land.height(sh.get_coordinates(p))) > 1
 
 
+def whole(piece):
+    """A slab without the narrow slits that lie inside it. The outline that people stand on has no holes."""
+    return sh.Polygon(piece.exterior, [r for r in piece.interiors if not sh.Polygon(r).buffer(-SLIT/2).is_empty])
+
+
+def beside_built(taken, line, piece, s, y):
+    """Whether a piece of a run lies along a finished bridge that is a little higher. Its street goes on over that bridge, and
+    the piece would only end in a step."""
+    for d in taken.near(piece, 1):
+        if d.get('axis'):
+            p = sh.shortest_line(piece, d.g).coords[0]
+            if ASTEP < float(grade(d.get('axis'), np.array([p]))[0])-float(np.interp(line.project(sh.Point(p)), s, y)) < FLIGHT:
+                return True
+    return False
+
+
 def apart(slabs):
     """Slabs at one height never overlap. The longer street keeps the shared ground."""
     def height(n, p):
@@ -638,7 +660,7 @@ def build(ways, streets, land, taken, entrances_at=()):
     sh.prepare(built)
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
     streets_over = street_bridges(ways)
-    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and
+    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and f.id not in LEFT_OUT and
                      f.g.intersection(built).length < .5*f.g.length and
                      (is_road(f) or doors.is_empty or f.g.distance(doors) > DOOR or gap(land, f.g) or
                       carried(f, streets_over) and not on_station(ways, f))), key=lambda f: f.id)
@@ -697,7 +719,10 @@ def build(ways, streets, land, taken, entrances_at=()):
             if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
                 left_out.append((members, s, y))
                 continue
-            slabs += [(members, line, g, s, y, sh.MultiPolygon(pieces)) for g in pieces]
+            if not any(map(is_road, members)):
+                main = max(pieces, key=lambda g: g.area)
+                pieces = [g for g in pieces if g is main or not beside_built(taken, line, g, s, y)]
+            slabs += [(members, line, whole(g), s, y, sh.MultiPolygon(pieces)) for g in pieces]
     LEFT.extend(left_out)
     return unfenced(continued(list(models(apart(slabs), ways, streets, land, ground)), chosen), chosen, ways, land)
 
