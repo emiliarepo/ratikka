@@ -41,7 +41,7 @@ Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/ind
 
 ## Music
 
-[The track list](../src/audio/score.ts) has eleven original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play.
+[The track list](../src/audio/score.ts) has eleven original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play. It decodes 15 seconds at a time and holds two such pieces, because a whole decoded track takes 50 MB. [The player](../src/audio/pieces.ts) finds the exact sample where the next piece goes on by comparing the part that both share. A new track must be an MP3 at 32, 44.1 or 48 kHz. Another file still plays, but decoded as a whole.
 
 | File | Title | Length | Loudness | True peak | Range |
 | --- | --- | ---: | ---: | ---: | ---: |
