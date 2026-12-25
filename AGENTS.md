@@ -1,6 +1,6 @@
 # Working on RATIKKA
 
-RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js and WebGL 2 client simulates and renders it.
+RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js client simulates it and renders it with WebGPU.
 
 ## Start here
 
@@ -39,7 +39,7 @@ Read the matching skill before you start.
 
 ## Build and test
 
-Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 browser. Choose the smallest check that exercises the change, then cover affected integrations.
+Run commands from the repository root with Node 20+, Python 3.11+ and a browser with WebGPU. Choose the smallest check that exercises the change, then cover affected integrations.
 
 | Task | Command |
 | --- | --- |
