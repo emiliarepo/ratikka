@@ -1,9 +1,10 @@
-"""Take turns with work that fills the computer: python3 qa/turn.py browser|heavy [--urgent] COMMAND...
+"""Take turns with work that fills the computer: python3 qa/turn.py browser|heavy [--urgent] [--alone] COMMAND...
 
 First come, first served, for all worktrees of this repository together. `browser` is for anything that opens one,
 `heavy` for builds, long tests and films. Keep a turn to a few minutes, and never put one kind inside the other.
 `python3 qa/turn.py report` sums up how long everybody waited and worked.
-A file named `pause` in .local/turns lets nobody new start. A file named `alone` lets one browser run at a time.
+Two browsers run side by side. Whoever measures time takes `--alone`: nobody else in that line runs meanwhile.
+A file named `pause` in .local/turns lets nobody new start.
 """
 from argparse import REMAINDER, ArgumentParser
 from collections import defaultdict
@@ -20,7 +21,7 @@ import sys
 from time import sleep, time, time_ns
 
 # How many run at once, always and while the computer has room.
-SLOTS = {'browser': (1, 3), 'heavy': (2, 3)}
+SLOTS = {'browser': (2, 3), 'heavy': (2, 3)}
 
 
 def home():
@@ -61,13 +62,13 @@ def door(folder):
 
 
 @contextmanager
-def turn(folder, kind, urgent=False, has_room=room, step=1):
+def turn(folder, kind, urgent=False, has_room=room, step=1, alone=False):
     """Wait for a turn and keep it. Gives the seconds waited."""
     line = folder / kind
     line.mkdir(parents=True, exist_ok=True)
     began, looked, extra = time(), 0, False
     with door(folder):
-        name = f'{0 if urgent else 1}-{time_ns()}-{os.getpid()}'
+        name = f'{0 if urgent else 1}-{time_ns()}-{os.getpid()}{"-alone" if alone else ""}'
         ticket = line / name
         file = ticket.open('w')
         fcntl.flock(file, fcntl.LOCK_EX)
@@ -76,14 +77,14 @@ def turn(folder, kind, urgent=False, has_room=room, step=1):
             with door(folder):
                 others = [p for p in line.iterdir() if p != ticket and held(p)]
                 running = sum(p.name.startswith('run-') for p in others)
-                ahead = running + sum(p.name < name for p in others if not p.name.startswith('run-'))
-                few, most = SLOTS[kind]
-                alone = kind == 'browser' and (folder / 'alone').exists()
-                if not (folder / 'pause').exists() and (ahead < few or extra and ahead < most and not alone):
+                before = [p.name for p in others if p.name.startswith('run-') or p.name < name]
+                ahead = len(before)
+                few, most = (1, 1) if alone or any(n.endswith('-alone') for n in before) else SLOTS[kind]
+                if not (folder / 'pause').exists() and (ahead < few or extra and ahead < most):
                     ticket = ticket.rename(line / f'run-{name}')
                     break
             # Only who is next in line looks for room, and not all the time.
-            extra = ahead == running < most and not alone and time() - looked > 15 and has_room()
+            extra = ahead == running < most and time() - looked > 15 and has_room()
             if ahead == running and time() - looked > 15:
                 looked = time()
             if not extra:
@@ -94,13 +95,13 @@ def turn(folder, kind, urgent=False, has_room=room, step=1):
         file.close()
 
 
-def work(folder, kind, command, urgent=False):
+def work(folder, kind, command, urgent=False, alone=False):
     inside = os.environ.get('RATIKKA_TURN')
     if inside == kind:
         return subprocess.call(command)
     if inside:
         raise SystemExit(f'This runs inside a {inside} turn. Take a {kind} turn after it, or the two wait for each other.')
-    with turn(folder, kind, urgent) as waited:
+    with turn(folder, kind, urgent, alone=alone) as waited:
         began = time()
         child = subprocess.Popen(['nice', '-n', '15', *command], env={**os.environ, 'RATIKKA_TURN': kind})
         for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -125,18 +126,24 @@ def report(folder):
               f"{sum(row['code'] != 0 for row in group)} failed")
 
 
-def main():
+def main(argv):
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('kind', choices=[*SLOTS, 'report'])
     parser.add_argument('--urgent', action='store_true', help='Go ahead of those who wait. Only when the lead asks for it')
+    parser.add_argument('--alone', action='store_true', help='Nobody else in this line runs meanwhile. For measuring time')
     parser.add_argument('command', nargs=REMAINDER)
-    args = parser.parse_args()
+    # argparse would take a flag behind the kind for the command.
+    words = argv[:]
+    flags = []
+    while len(words) > 1 and words[1] in ('--urgent', '--alone'):
+        flags.append(words.pop(1))
+    args = parser.parse_args(flags + words)
     if args.kind == 'report':
         return report(home())
     if not args.command:
         parser.error('Give a command')
-    raise SystemExit(work(home(), args.kind, args.command, args.urgent))
+    raise SystemExit(work(home(), args.kind, args.command, args.urgent, args.alone))
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1:])
