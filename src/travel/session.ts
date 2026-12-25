@@ -270,6 +270,8 @@ export class Session{
   /** The player drove past a signal at stop. */
   onSignal?:()=>void
   private signalsPassed=0
+  /** The player drove past a signal at stop, one of the city or a temporary one. */
+  passSignal(){this.signalsPassed++;this.onSignal?.()}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -311,6 +313,8 @@ export class Session{
   parked:Parked<Cab>|null
   /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
   onward?:string
+  /** There is no current in the overhead wire, so the motors do nothing. The brakes still work. */
+  powerless=false
   /** Other traffic keeps the driven vehicle from going faster. */
   /** Whether the rider came to the first stop of this run on the run before. */
   private arrived=false
@@ -1039,14 +1043,14 @@ export class Session{
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           const {key,signals}=this,before={key,s:this.train.s}
-          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
+          this.held=drive(this.train,step,this.powerless?{...input,power:0}:input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
             (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))?'traffic':undefined
           // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){
             const room=signals.room({key,s})
             if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
-            if(signals.passed(before,{key,s})){this.signalsPassed++;this.onSignal?.()}
+            if(signals.passed(before,{key,s}))this.passSignal()
           }
           this.shift.sample(step,this.train,this.route)
         }else{

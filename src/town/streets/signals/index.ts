@@ -70,10 +70,13 @@ function mask(name:Aspect){
   return map
 }
 
+/** Where a temporary signal stands, always at stop, and the way the trams go there. */
+export interface TemporarySignal {readonly x:number;readonly y:number;readonly z:number;readonly tx:number;readonly tz:number}
+
 export function createSignals(data:unknown){
   const group=new T.Group()
   group.name='Opastimet'
-  if(data==null)return {group,priority:undefined,update(){},dispose(){}}
+  if(data==null)return {group,priority:undefined,temporary:undefined as TemporarySignal|undefined,update(){},dispose(){}}
   if(!validData(data))throw Error('Invalid Hopealaakso signals')
   const priority=new Priority(data.movements)
   const shell=housing(),metal=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
@@ -94,7 +97,19 @@ export function createSignals(data:unknown){
     group.add(body)
     return {head,body,light}
   })
+  const spare={body:new T.Mesh(shell,metal),light:new T.Mesh(disc,lamps.stop.material)}
+  spare.body.visible=false
+  spare.body.add(spare.light)
+  spare.light.position.set(0,lamps.stop.y,.289)
+  group.add(spare.body)
   function update({night}:{night:number},eye:T.Vector3){
+    const {temporary:at}=signals
+    spare.body.visible=!!at&&Math.hypot(at.x-eye.x,at.z-eye.z)<260
+    if(at){
+      spare.body.position.set(at.x,at.y,at.z)
+      spare.body.rotation.y=Math.atan2(-at.tx,-at.tz)
+      spare.light.material.color.setScalar(2.8-1.6*night)
+    }
     for(const {head,body,light} of units){
       body.visible=eye.distanceToSquared(body.position)<260*260
       if(!body.visible)continue
@@ -115,5 +130,6 @@ export function createSignals(data:unknown){
       material.dispose()
     }
   }
-  return {group,priority,update,dispose}
+  const signals={group,priority,temporary:undefined as TemporarySignal|undefined,update,dispose}
+  return signals
 }
