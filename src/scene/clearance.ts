@@ -252,10 +252,14 @@ export class Lane{
 }
 
 const NODE=3,SPAN=12
+/** So many places are looked at again in one frame, the near ones first. The rest wait with what they knew. */
+const AGAIN=4
 interface Gauge {free:number;roof:number;posts:readonly number[]}
 /** The free space beside a track. Each three metres are measured once and kept while the view stays the same. */
 export class Corridor{
+  private track=''
   private key=''
+  private stale=new Set<number>()
   private nodes=new Map<number,Gauge>()
   views:View[]=[]
   roof=Infinity
@@ -263,9 +267,14 @@ export class Corridor{
   width=Infinity
   /** Slim things in each lane, the near ones first. */
   posts:number[]=[]
-  look(at:number,key:string,measure:(s:number)=>Gauge){
-    if(key!==this.key){this.key=key;this.nodes.clear()}
+  /** The key tells how the camera looks along this track. When it changes, the places are measured again over a few frames, or all at once after a cut. */
+  look(at:number,track:string,key:string,cut:boolean,measure:(s:number)=>Gauge){
+    if(track!==this.track||cut){this.track=track;this.nodes.clear();this.stale.clear()}
+    else if(key!==this.key)this.stale=new Set(this.nodes.keys())
+    this.key=key
     const mid=Math.round(at/NODE)
+    for(let d=0,left=AGAIN;d<=SPAN&&left&&this.stale.size;d++)for(const i of d?[mid-d,mid+d]:[mid])
+      if(left&&this.stale.delete(i)){this.nodes.set(i,measure(i*NODE));left--}
     this.views=[];this.posts=[];this.roof=this.width=Infinity
     for(let i=mid-SPAN;i<=mid+SPAN;i++){
       let g=this.nodes.get(i)
@@ -276,6 +285,6 @@ export class Corridor{
       this.width=Math.min(this.width,g.free+.15*lead)
       for(const [n,count] of g.posts.entries())this.posts[n]=(this.posts[n]??0)+count/(1+lead/20)
     }
-    if(this.nodes.size>4*SPAN)for(const i of this.nodes.keys())if(Math.abs(i-mid)>SPAN)this.nodes.delete(i)
+    if(this.nodes.size>4*SPAN)for(const i of this.nodes.keys())if(Math.abs(i-mid)>SPAN){this.nodes.delete(i);this.stale.delete(i)}
   }
 }

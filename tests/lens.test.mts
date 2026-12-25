@@ -30,8 +30,8 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     t.after(()=>Reflect.deleteProperty(globalThis,key))
   }
   const eye=new PerspectiveCamera()
-  let blocked=false
-  const lens=new Lens(eye,{surface:(x,z)=>({x,y:0,z,blocked,kind:'street',tile:'0_0'})})
+  let blocked=false,wall=(_x:number,_z:number)=>false,height=(_x:number,_level?:number)=>0
+  const lens=new Lens(eye,{surface:(x,z,level)=>({x,y:height(x,level),z,blocked:blocked||wall(x,z),kind:'street',tile:'0_0'})})
   const point={section:0,position:new Vector3(0,1.8,-3),yaw:0,pitch:0}
   const route=new Route('test',{length:100,first:0,last:100,points:[[0,0,0],[0,0,-100]],speed:[10,10],
     stops:[{s:0,side:1},{s:100,side:1}]})
@@ -61,6 +61,41 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     update()
     assert.equal(eye.position.z,offset)
   }
+  // Banks 4 m high stand 4 m from the track, below a deck and then in the open.
+  const banks=(x:number)=>Math.abs(x)<4?0:4
+  for(const covered of [true,false]){
+    height=(x,level)=>covered&&level===undefined?8:banks(x)
+    g.train.s=covered?0:300
+    lens.choose(g,'exterior')
+    update()
+    if(covered)assert.ok(Math.abs(eye.position.x)<4&&eye.position.y<4.5,'in the tunnel with the train')
+    else assert.ok(Math.abs(eye.position.x)>4&&eye.position.y>5,'above the bank')
+  }
+  // A thin wall stands before the bank, and further on only a pillar.
+  wall=(x,z)=>Math.abs(Math.abs(x)-3)<.2&&(z>-700||Math.abs(z+930)<.4)
+  height=(x,level)=>level===undefined?8:0
+  for(const s of [600,900]){
+    g.train.s=s
+    lens.choose(g,'exterior')
+    update()
+    assert.equal(Math.abs(eye.position.x)<3,s===600)
+  }
+  wall=()=>false
+  // Turned all the way round, it goes past the tram and never through it: below a deck, between close banks and in the open.
+  g.stock='x54'
+  for(const [bank,covered] of [[6,true],[2.4,true],[50,false]] as const){
+    height=(x,level)=>covered&&level===undefined?8:Math.abs(x)<bank?0:4
+    g.train.s=1200
+    lens.choose(g,'exterior')
+    for(let i=0;i<200;i++){
+      lens.look(g,.04,0)
+      lens.update(g,fleet,1/60,{fov:66,reduced:false,touch:false},{})
+      const {x,y,z}=eye.position
+      assert.ok(Math.abs(x)>1.4||Math.abs(-z-g.train.s)>16||y>3.7,`frame ${i} at ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`)
+    }
+    lens.choose(g,'chase')
+  }
+  height=()=>0
   g.mode='ride';g.rider=x54.aisle();g.view='aisle'
   lens.look(g,.2,0)
   update()
