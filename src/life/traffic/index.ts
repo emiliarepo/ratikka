@@ -138,12 +138,28 @@ const longest=9.5
 // A short circulation lane can fill from both ends of a tram crossing.
 // Most searches stay within two approaches. A compact mapped loop split
 // into several directed edges can be slightly longer: look one more
-// approach ahead only when those edges all belong to the same road way.
+// approach ahead only when those edges all belong to the same road way, or
+// when they lie in a circle. A roundabout is often mapped as several ways.
+function circular(roads:readonly Road[],length:number){
+  const {points,end}=roads[roads.length-1]
+  let area=0,x=points[end],z=points[end+2]
+  for(const {points:p,start,end} of roads)for(let i=start;i<=end;i+=4){
+    area+=x*p[i+2]-z*p[i]
+    x=p[i];z=p[i+2]
+  }
+  // A circle gives 1 here and a square city block .79.
+  return 2*Math.PI*Math.abs(area)>.93*length*length
+}
 function circulation(start:Road){
   const short=2*lookahead,extended=3*lookahead
   if(start.ring||start.exits.length<2||start.length>=extended)return
   interface Link {road:Road;length:number;prev?:Link;sameWay:boolean}
   const pending:Link[]=[{road:start,length:start.length,sameWay:true}]
+  const chain=(last:Link)=>{
+    const roads:Road[]=[]
+    for(let link:Link|undefined=last;link;link=link.prev)roads.unshift(link.road)
+    return roads
+  }
   const seen=new Set<Road>()
   let length=extended,last:Link|undefined
   while(pending.length){
@@ -154,16 +170,16 @@ function circulation(start:Road){
     seen.add(link.road)
     for(const turn of link.road.exits){
       const road=turn.dest,d=link.length+turn.length
-      if(road===start&&d<length&&(d<short||link.sameWay)){
+      if(road===start&&d<length&&(d<short||link.sameWay||circular(chain(link),d))){
         last=link;length=d
       }else if(!road.ring&&!seen.has(road)&&d+road.length<length){
         const sameWay=link.sameWay&&road.w===start.w
-        if(d+road.length<short||sameWay)pending.push({road,length:d+road.length,prev:link,sameWay})
+        pending.push({road,length:d+road.length,prev:link,sameWay})
       }
     }
   }
   const ring={length}
-  for(let link=last;link;link=link.prev)link.road.ring=ring
+  if(last)for(const road of chain(last))road.ring=ring
 }
 
 function network(edges:readonly Edge[]){
@@ -674,6 +690,8 @@ function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint,pairExi
   if(reason!=='exit'&&reason!=='order'&&reason!=='capacity')a.solidLimit=Math.min(a.solidLimit,d)
   if(d>a.limit)return
   if(a.actor.kind==='cycle')a.pairExit=pairExit
+  // Courtesy at the same place does not hide what really holds them.
+  if(d===a.limit&&d===a.solidLimit&&(reason==='exit'||reason==='order'))return
   a.limit=d
   a.reason=reason
   a.blocker=blocker
@@ -1243,17 +1261,20 @@ interface Stop {
 /** The road ahead at fixed points, a metre apart. The first is `at` metres ahead, or was just passed. */
 interface Course {
   at:number;points:RoadSample[]
-  /** Seven more points after each one, for whoever comes close to somebody there. */
+  /** More points after each one, for whoever comes close to somebody there. */
   between:(RoadSample[]|undefined)[]
 }
 /** Whether a driver touches a body at one of their points or before the next, `from` to `end` metres ahead. */
 function brushes(a:Actor,{at,points,between}:Course,i:number,p:RoadSample,margin:number,from:number,end:number){
   const d=at+i
   if(d>=from&&overlaps(points[i],p,margin))return true
-  // The corner of a turning car can swing past between two points.
-  if(!overlaps(points[i],p,margin+.5)&&!(points[i+1]&&overlaps(points[i+1],p,margin+.5)))return false
-  between[i]??=[1,2,3,4,5,6,7].map(k=>sample(a,d+k/8))
-  return between[i].some((q,k)=>d+(k+1)/8>=from&&d+(k+1)/8<=end&&overlaps(q,p,margin))
+  // The corner of a turning car can swing past between two points. The ends of
+  // a bus can swing by metres there, and touch somebody for a few centimetres.
+  const next=points[i+1],swing=next?a.h*Math.hypot(next.tx-points[i].tx,next.tz-points[i].tz):0,close=margin+.5+swing/2
+  if(!overlaps(points[i],p,close)&&!(next&&overlaps(next,p,close)))return false
+  const parts=Math.max(8,Math.ceil(swing/.05))
+  if(between[i]?.length!==parts-1)between[i]=Array.from({length:parts-1},(_,k)=>sample(a,d+(k+1)/parts))
+  return between[i]!.some((q,k)=>d+(k+1)/parts>=from&&d+(k+1)/parts<=end&&overlaps(q,p,margin))
 }
 /** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
 function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin:number){
@@ -1537,8 +1558,12 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }
     // The way out that they looked at before is still theirs to drive, also
     // when somebody waits just beyond it. Behind that they may be stuck, so
-    // this is only for those who would otherwise wait for good.
+    // this is only for those who would otherwise wait for good, and only if they
+    // already stand in the way of one of them or of a tram. Whoever just wants
+    // to join would take the last room that the others have left to move up.
     const leaves=()=>{
+      move(actor,old)
+      if(!shields.length&&![...stuck??[]].some(b=>b!==actor&&blockers(b).includes(actor)))return false
       if(actor.view!==undefined)for(let d=need;d<=Math.min(free,actor.view);d++)if(keeps(d,actor.view))return true
       return false
     }
@@ -1627,11 +1652,14 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
 }
 // Keeping the order can hold a driver for somebody who waits for them out of
 // courtesy, so that neither would ever go. The one who is only held by
-// courtesy goes, if the order allows it.
+// courtesy goes, if the order allows it. So does somebody outside the circle
+// who lets one of them go first, because that one cannot go.
 function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks){
   for(const cycle of waitCircles(requests,approaches)){
     const members=requests.filter(a=>cycle.includes(a)),polite=members.filter(a=>a.reason==='exit')
     if(polite.some(a=>frees(a)))continue
+    const behind=requests.filter(a=>a.reason==='exit'&&a.limit<=2&&!cycle.includes(a)&&cycle.some(b=>b.actor===a.blocker))
+    if(behind.some(a=>frees(a)))continue
     // With only the order left, somebody sees a driver just beyond their way out.
     members.some(a=>frees(a,true))
   }
