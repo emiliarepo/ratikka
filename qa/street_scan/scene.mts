@@ -72,7 +72,7 @@ export class Scene{
   private readonly decks=new Map<string,number[]>()
   constructor(readonly world:World){
     // The shell of a Metro hall gives way to a model of its own.
-    this.houses=buildingKit({u:{}} as Parameters<typeof buildingKit>[0],new Set([...world.own,...eastShells]))
+    this.houses=buildingKit({},new Set([...world.own,...eastShells]))
     this.houses.fronts=world.read('fronts.json')
     const rows=world.paths.crossings
     for(const d of list(rows)?rows:[])if(record(d))this.deck(d)
