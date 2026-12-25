@@ -115,7 +115,10 @@ def test_a_house_with_a_corner_over_the_opening_stays_on_the_hill(dig):
     house, far = Feature('house', sh.box(6, side-.1, 14, side+8), {}), Feature('far', sh.box(6, side+9, 14, side+20), {})
     _, _, decks, city = dig(HILL, OUT, LONG, houses=[house, far])
     assert len(decks) == 1 and list(city.footings) == ['house']
-    assert footing(city.footings['house']) == pytest.approx(11, abs=.1)
+    corners, rim = city.footings['house']
+    assert footing(corners) == pytest.approx(11, abs=.1)
+    # The height of a house on a slope is judged against that ground too, not against the pit.
+    assert rim.min() == pytest.approx(11, abs=.1) and len(rim) > len(corners)
     assert footing(city.land.height(sh.get_coordinates(house.g))) < 10
 
 

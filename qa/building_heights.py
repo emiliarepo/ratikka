@@ -34,8 +34,8 @@ def check_top(building, estimate):
         raise ValueError(f'{ident} is no longer an inferred prism')
     expected = building['base'] + estimate
     top = building['top']
-    # Base and top were rounded independently to centimetres.
-    if abs(top - expected) > .010001:
+    # Base and top were rounded independently to centimetres. A house on a slope may be taller.
+    if expected - top > .010001:
         raise ValueError(f'{ident} has packed top {top}, expected {expected:.3f}')
     coords = np.frombuffer(b64decode(building['tri'], validate=True), '<i4' if building.get('wide') else '<i2')
     mesh_top = int(coords.reshape(-1,3,3)[:,:,1].max())

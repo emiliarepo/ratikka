@@ -12,8 +12,9 @@ import numpy as np
 import shapely as sh
 from shapely.ops import substring
 
-from .height_owners import OPENING, OWNERS
+from .building_heights import ground_around
 from .geo import BOUND, Feature, Layer, area_only
+from .height_owners import OPENING, OWNERS
 from .layout import GRASS, STONE, main_surface, municipal, osm_surface, width
 from . import terrain
 from .underpasses import PATHS, ROADS, kind
@@ -366,16 +367,16 @@ def prepare(city):
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
     houses = getattr(city, 'buildings', None)
-    corners = {f.id: sh.get_coordinates(f.g.simplify(.105)) for floor in floors if houses is not None
-               for f in houses.near(floor.g, 1.5)}
-    above = {n: land.height(p) for n, p in corners.items()}
+    outlines = {f.id: f.g.simplify(.105) for floor in floors if houses is not None
+                for f in houses.near(floor.g, 1.5)}
+    above = {n: ground_around(land, g) for n, g in outlines.items()}
     # Only now, because a roof reads the ground above its neighbour too.
     for k, i, y in banks:
         land.h[k, i] = np.maximum(land.h[k, i], y)
     for k, i, y in cuts:
         land.h[k, i] = np.minimum(land.h[k, i], y)
     # A house with a corner over an opening stays on the ground that was there.
-    city.footings = {n: y for n, y in above.items() if (y-land.height(corners[n])).max() > .5}
+    city.footings = {n: y for n, y in above.items() if (y[0]-ground_around(land, outlines[n])[0]).max() > .5}
     city.crossings = Layer([*city.crossings, *decks])
     city.surfaces = Layer([*city.surfaces, *floors])
     for deck in decks:

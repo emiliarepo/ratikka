@@ -6,7 +6,7 @@ import pytest
 from shapely import box
 
 from compiler import layout
-from compiler.building_heights import building_height, estimates, mapped_heights, record, whole_storeys
+from compiler.building_heights import building_height, estimates, hillside, mapped_heights, record, whole_storeys
 from compiler.geo import Feature, Layer
 from compiler.objects import Buildings, style
 from compiler.register import Register
@@ -377,3 +377,25 @@ def test_a_house_that_a_station_names_by_number_keeps_its_height():
     entrance = unmeasured('bw320317131', floors=1)
     record([entrance], registered((9, 1800)), dict(bw320317131=10.8))
     assert entrance.get('floors') == 1 and entrance.get('height_m') is None
+
+
+SLOPE = np.array([10., 10., 14., 14.])
+
+
+def test_a_low_house_on_a_steep_slope_gets_a_storey_on_the_low_side():
+    # Counted from the low corner, 1.35 m of it would stand over the middle of the slope.
+    height, floors = hillside(unmeasured(floors=1), 10., 3.35, np.array([10., 12., 12., 14.]))
+    assert 10+height == pytest.approx(12+3.35*2/3)
+    height, floors = hillside(unmeasured(floors=1), 10., 4.73, np.array([10., 14., 14., 15.]))
+    assert height == pytest.approx(4+4.73*2/3) and floors == 2
+
+
+@pytest.mark.parametrize('house_,height,ground', [
+    (unmeasured(floors=5), 17.05, SLOPE),                                 # Tall enough already
+    (unmeasured(floors=1), 4.73, np.array([10., 10.4, 10.6, 11.])),       # A gentle slope
+    (unmeasured(floors=1, building='garage'), 3.8, np.array([10., 14., 14., 14.])),
+    (unmeasured(floors=1, layer='-1'), 3.8, np.array([10., 14., 14., 14.])),
+    (unmeasured('bw320317131', floors=1), 4.73, np.array([10., 14., 14., 14.])),  # A station names it
+])
+def test_other_houses_on_a_slope_keep_their_height(house_, height, ground):
+    assert hillside(house_, 10., height, ground) == (height, house_.get('floors'))

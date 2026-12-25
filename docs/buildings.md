@@ -16,6 +16,8 @@ An extrusion takes the first height that is known ([`building_heights.py`](../co
 3. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
 4. A guess by floor area.
 
+The height counts from the low side of a slope. Where that leaves less than two thirds of the house above the middle of the ground around it, `hillside` makes it taller and adds the storey that a hillside house has on its low side. Garages, car parks, underground buildings and houses that a station names keep their height. The base and this rule read the same ground, `ground_around`. A house with a corner over a tunnel opening that the compiler digs keeps the ground from before, so it neither sinks nor grows.
+
 Tested on 9,178 surveyed houses that the register knows, against the average height of the roof. The guess is 6.8 m off in the middle case, and the storeys of the register 1.4 m. For the 382 houses where the floor area fills far fewer storeys, the middle error falls from 4.6 to 2.6 m with the limit. Houses that the client names by ID keep their old height, because station doors were cut to their walls.
 
 [Building colours](surveys.md#building-colours) from the textured city model are estimates from sunlit photos. Do not infer a wall material from colour alone.

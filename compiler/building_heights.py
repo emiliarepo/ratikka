@@ -8,6 +8,9 @@ from collections import defaultdict
 from math import ceil
 from statistics import median
 
+import numpy as np
+import shapely as sh
+
 from .perustus import FITTED, SPECIAL
 
 HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
@@ -104,6 +107,37 @@ def record(buildings, register, heights):
             f.p['height_m'] = height
             counts['mappedHeight'] += 1
     return counts
+
+
+ABOVE = 2/3  # Of the height of a house on a slope, over the middle of the ground around it
+BUILT_IN = ('bunker', *PARKING)
+
+
+def ground_around(land, outline):
+    """The ground under the corners of a house, and every 2 m along its walls.
+
+    Read it before a cutting is dug next to the house, or the house follows the pit."""
+    return land.height(sh.get_coordinates(outline)), land.height(sh.get_coordinates(sh.segmentize(outline, 2)))
+
+
+def hillside(feature, base, height, samples):
+    """Height above the low side of a slope, and the storeys that come with it.
+
+    The height on a map or in a register does not say where on the slope it starts. Counted from the
+    low corner, a low house drowns in the hill. Real ones have one more storey on the low side."""
+    from .leikkaus import stations
+    dry = samples[samples > .31]
+    if (not len(dry) or feature.get('building') in BUILT_IN or feature.get('amenity') == 'parking'
+            or feature.get('tyyppi') == 'Autotalli'
+            or feature.get('location') == 'underground' or str(feature.get('layer') or '').startswith('-')
+            or feature.get('trimmed') or feature.get('soffit') or feature.id in SPECIAL
+            or feature.get('ratu') in FITTED or feature.id in stations()):
+        return height, feature.get('floors')
+    lift = float(np.median(dry))-base+ABOVE*height-height
+    if lift <= 0:
+        return height, feature.get('floors')
+    floors = storeys(feature)
+    return height+lift, floors+round(lift/3.08) if floors else feature.get('floors')
 
 
 def supported(use, floors):
