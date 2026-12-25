@@ -305,9 +305,9 @@ def test_doors_reach_the_whole_mapped_platform():
     axis = sh.LineString([(0, 0), (600, 0)])
     # Two pieces of one platform whose mapped edge lies up to 3.6 m from the middle of the track.
     pieces = [sh.Polygon([(130, 3.6), (300, 3), (300, 9), (130, 9)]), sh.Polygon([(300, 3), (480, 3), (480, 9), (300, 9)])]
-    platforms = dict(zip(ring_north.PLATFORMS['Louhela', '1'], pieces, strict=True))
+    platforms = dict(zip(ring_north.PLATFORMS['Tapanila', '3'], pieces, strict=True))
     railway = dict(islands=[])
-    end = dict(name='Louhela', platform='1', s=300, side=1)
+    end = dict(name='Tapanila', platform='3', s=300, side=1)
     ring_north.fit_platform(end, platforms, railway, axis, np.array([0, 600]), np.array([10., 16.]))
     island, = railway['islands']
     deck = sh.Polygon([(x, z) for x, _, z in island['points']])
