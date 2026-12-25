@@ -137,12 +137,12 @@ const longest=9.5
 
 // A short circulation lane can fill from both ends of a tram crossing. So can
 // a roundabout, which is often mapped as several ways, and a small one-way block.
-function circulation(start:Road){
+function circulation(start:Road,longest:number){
   if(start.ring||start.exits.length<2)return
   interface Link {road:Road;length:number;prev?:Link}
   const pending:Link[]=[{road:start,length:start.length}]
   const seen=new Set<Road>()
-  let length=3*lookahead,last:Link|undefined
+  let length=longest,last:Link|undefined
   while(pending.length){
     let best=0
     for(let i=1;i<pending.length;i++)if(pending[i].length<pending[best].length)best=i
@@ -196,7 +196,9 @@ function network(edges:readonly Edge[]){
         weight:(straight?3:1)*roads[j].demand}
     })
   })
-  for(const road of roads)circulation(road)
+  // Short loops first. Otherwise a lane towards a roundabout claims half of it
+  // for a longer loop, and nobody counts who is in the roundabout.
+  for(const d of [2,2.5,3])for(const road of roads)circulation(road,d*lookahead)
   // Small recurrent street systems funnel most long journeys through
   // the same junctions. Scale initial demand to the available choices.
   for(const start of roads){
