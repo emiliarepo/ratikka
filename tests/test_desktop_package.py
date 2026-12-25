@@ -83,7 +83,7 @@ def test_app_serves_the_site_and_exactly_its_pinned_city(staged):
     assert manifest['commit'] == 'a' * 40 and "default-src 'none'" in manifest['policy']
     # The page has one plain script of its own, and nothing else may run beside the files.
     script = hashlib.sha256(b' guard() ').digest()
-    assert f"script-src 'self' 'sha256-{base64.b64encode(script).decode()}'; script-src-attr" in manifest['policy']
+    assert f"script-src 'self' 'wasm-unsafe-eval' 'sha256-{base64.b64encode(script).decode()}'; script-src-attr" in manifest['policy']
     assert json.loads((app / 'package.json').read_text())['version'] == '2.3.0'
 
 
