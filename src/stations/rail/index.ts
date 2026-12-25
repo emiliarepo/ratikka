@@ -606,6 +606,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       windows?.dispose()
       slabbed?.()
       west.dispose()
+      concourse?.dispose()
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
@@ -618,7 +619,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       const deck=surface(x,z,from[1])
       if(deck?.kind==='platform'&&!deck.blocked)return deck.y
     },
-    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt);bole?.ride(p,dt)},
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt);concourse?.advance(p,dt);bole?.ride(p,dt)},
     /** Somebody walks here, and automatic doors open for them. */
     approach:bole?.approach,
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}

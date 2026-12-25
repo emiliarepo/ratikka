@@ -196,13 +196,13 @@ def tikkurila(page):
         const index=g.routes[key].stops.findIndex(s=>s.name==='Tikkurila')
         await a.start({key,index,mode:'walk',time:28800})
         const p=g.walker,heights=[]
-        const points=[[5473.57,-13678.912],[5478.039,-13698.897],[5479.73,-13706.23],
-                      [5498.42,-13705.32],[5503.543,-13727.627],[5507.981,-13747.702],
-                      [5508.59,-13750.856],[5504.1,-13751.89]]
+        const points=[[5473.639,-13676.166],[5479.912,-13703.454],[5481.48,-13710.276],
+                      [5497.58,-13705.549],[5502.397,-13726.502],[5507.661,-13749.405],
+                      [5508.02,-13750.964],[5503.829,-13751.928]]
         for(const [x,z] of [...points,...points.slice(0,-1).reverse()]){
             if(!g.ground.move(p,x-p.x,z-p.z))throw Error('Dixi path blocked '+JSON.stringify({p,x,z}))
             heights.push(p.y)
-            if(x===5504.1&&g.ground.surface(x,z,p.y).id!=='w479885609')throw Error('Missing platform 6')
+            if(x===5503.829&&g.ground.surface(x,z,p.y).id!=='w479885609')throw Error('Missing platform 6')
         }
         return heights
     }""")

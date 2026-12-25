@@ -27,9 +27,11 @@ const south=[
   {id:'w91325252',r:-36.4,start:-118.1,end:-128.8,top:19.89},
   {id:'w666290383',r:-20,start:-119,end:-129.4,top:19.89},
   {id:'w666290382',r:-2.55,start:-118.18,end:-129.7,top:19.89},
-  {id:'w666290755',r:13.6,start:-116.1,end:-129.33,top:19.47}
+  {id:'w666290755',r:13.6,start:-116.1,end:-129.33,top:19.77}
 ]
 const north=[{id:'w91325250',r:-21.88},{id:'w91325242',r:-3.65}]
+/** The stair south of track 1, from the underpass up to the path beside the railway. */
+const pit={r:-36.3,start:-143.1,end:-133.4,top:18.97}
 const southCars=[-19.93,-2.61]
 const wells=[
   ...south.map(({r,start,end})=>({r,s:(start+end)/2,w:2.6,l:start-end})),
@@ -301,6 +303,10 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       path(tik,id,2.6,0,[r,15.15,end],[r,15.15,-130.8])
       stairWalls(tik,r,start,end,top,15.15,2.7)
     }
+    path(tik,'w666290387',2.4,23,[pit.r,pit.top,pit.start],[pit.r,15.15,pit.end])
+    path(tik,'w666290385',2.4,0,[pit.r,15.15,pit.end],[pit.r,15.15,-130.8])
+    stairWalls(tik,pit.r,pit.start,pit.end,pit.top,15.15,2.6)
+    cuts.push(cutAround(tik,pit.r,(pit.start+pit.end)/2,2.5,pit.end-pit.start))
     for(const r of southCars){
       lift(tik,'Tikkurila '+(r< -10?'2–3':'4–5'),r,-133.65,19.84,15.15,-1)
       path(tik,'Eteläinen alikulku',2.4,0,[r,15.15,-132.41],[r,15.15,-130.8])
@@ -390,6 +396,8 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     }
     if(hasPark&&y>16.4&&parkPits.some(o=>Math.abs(across(park,x,z)-o.r)<1.4&&along(park,x,z)>o.s[0]&&along(park,x,z)<o.s[1]))
       return {x,z,y,blocked:true,kind:'steps',id:'Puistola'}
+    if(hasDixi&&y>17.6&&Math.abs(across(tik,x,z)-pit.r)<1.3&&along(tik,x,z)>pit.start&&along(tik,x,z)<pit.end)
+      return {x,z,y,blocked:true,kind:'steps',id:'Tikkurila'}
     if(hasDixi&&y>19&&wells.some(o=>Math.abs(across(tik,x,z)-o.r)<o.w/2&&Math.abs(along(tik,x,z)-o.s)<o.l/2))
       return {x,z,y,blocked:true,kind:'steps',id:'Tikkurila'}
     if(hasSand&&y>24&&openings.some(o=>Math.abs(across(sand,x,z)-o.r)<o.w/2&&Math.abs(along(sand,x,z)-o.s)<o.l/2))
