@@ -243,3 +243,14 @@ test('the search for free spots finds what looking at every triangle finds',()=>
   for(const is of [(s:Spot)=>s.blocked,(s:Spot)=>s.crowded,(s:Spot)=>s.roof<Infinity])
     assert(quick.some(is)&&!quick.every(is))
 })
+
+test('places are looked for a strip of platform at a time, so that no picture waits',()=>{
+  let asked=0,most=0
+  const work=furnish([berth],new Group(),(x,z)=>{asked++;return deck(x,z)},[])
+  for(let done=false;!done;){
+    asked=0
+    done=!!work.next().done
+    most=Math.max(most,asked)
+  }
+  assert(most>0&&most<130,most+' looks in one step')
+})
