@@ -112,6 +112,16 @@ def on_path(ways, bounds, points, margin):
     return out
 
 
+def on_track(ways, bounds, points, margin):
+    """Which points stand beside a mapped railway. The list of tracks leaves many of them out, and some bridges."""
+    out = np.zeros(len(points), dtype=bool)
+    rails = [f.g for f in ways.near(bounds, 12) if f.get('railway') in ('rail', 'subway', 'light_rail', 'tram') and
+             f.get('tunnel') in (None, 'no')]
+    if rails and len(points):
+        out[sh.STRtree(points).query(np.array(rails), predicate='dwithin', distance=margin)[1]] = True
+    return out
+
+
 NO_PLANTS = (ROAD, CAST_ROAD, CYCLE, ASPHALT_CYCLE, ROADSETTS, STOP, TRAM)
 _SLIVER_BARE = (GROUND, GRASS)
 _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
@@ -346,6 +356,7 @@ class Space:
         return ground[radius:-radius,radius:-radius].astype(np.uint8)
 
     def generate_trees(self):
+        rails = Layer(f for f in self.city.ways if f.get('railway') in ('rail','subway','light_rail','tram') and f.get('tunnel') in (None,'no'))
         candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
         recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2))
         extra = [f for f in self.city.nodes if f.get('natural')=='tree' and f.g.within(BOUND)]
@@ -361,7 +372,7 @@ class Space:
         keep = []
         for f,(x,z),y,valid in zip(candidates,coords,heights,ok&~wet):
             if (not valid or y<.39 or self.city.corridor.blocks_way((x,z)) or self.city.buildings.touches(f.g,.6) or
-                    self.city.tracks.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
+                    self.city.tracks.touches(f.g,3.05) or rails.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
                 self.city.counts['removed_tree']+=1
                 continue
             # A surveyed street tree may sit in a grating in a pedestrian zone.
@@ -420,7 +431,7 @@ class Space:
                                  (self.city.platforms,1.)):
                 near = layer.index.query(check,predicate='dwithin',distance=margin)
                 ok[near[0]]=False
-            ok &= ~on_path(self.city.ways, bounds, check, BESIDE[kind])
+            ok &= ~on_path(self.city.ways, bounds, check, BESIDE[kind]) & ~on_track(self.city.ways, bounds, check, 3.25)
             size = rng.uniform(.72,1.28,len(h))
             seed = rng.integers(1,2**30,len(h))
             species = rng.choice(['pine','spruce','birch','linden'],len(h),p=[.42,.19,.31,.08])
