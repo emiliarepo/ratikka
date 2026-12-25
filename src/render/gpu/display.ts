@@ -286,21 +286,31 @@ export class Display extends WebGPURenderer {
    * target of `scene`. They may be out of view, and what hangs below them is left
    * out. Frames go on in between, and one order is filled at a time. */
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
-    // A street can be left while its order waits or is under way. Three would put it back on the
-    // graphics card then, and nobody would take it off again.
+    // A street can be left while its order waits.
     const left=watchLeaving(shapes),order={done:false,dropped:left.dropped}
     void this.alone(async()=>{
       // Three keeps `target` set over several steps of a promise. In a turn of its own,
       // nobody who waits for something else can draw a frame into it in between.
       await new Promise(turn=>setTimeout(turn))
-      const wanted=shapes.filter(o=>!order.dropped(o)),before=new Set(left.parts)
+      const wanted=shapes.filter(o=>!order.dropped(o))
       try{if(!this.gone&&wanted.length)await this.offer(scene,view,wanted,target)}
       catch(fault){this.onError(String(fault))}
       left.stop()
-      for(const part of left.parts)if(!before.has(part))this.forgetShape?.(part)
       order.done=true
     })
     return order
+  }
+  /** A street can be left while its shaders are built. Three would put it back on the graphics card then, and nobody would
+   * take it off again. */
+  override async compileAsync(...args:Parameters<WebGPURenderer['compileAsync']>){
+    const shapes:Object3D[]=[]
+    args[0].traverseVisible(o=>{if('geometry' in o)shapes.push(o)})
+    const left=watchLeaving(shapes)
+    try{await super.compileAsync(...args)}
+    finally{
+      left.stop()
+      for(const part of left.parts)this.forgetShape?.(part)
+    }
   }
   /** Three collects the shapes before it first waits. Until then they look visible, childless and in view. */
   private offer(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null){
