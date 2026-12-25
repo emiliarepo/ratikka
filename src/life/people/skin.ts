@@ -174,14 +174,15 @@ export class Skins {
     this.poses.value.needsUpdate=true
     return true
   }
-  private get pages(){return this.shelves.flatMap(s=>s.pages)}
-  finish(here:ReadonlySet<number>){for(const page of this.pages)page.finish(here)}
+  finish(here:ReadonlySet<number>){
+    for(const shelf of this.shelves)for(const page of shelf.pages)page.finish(here)
+  }
   setShadows(on:boolean){
     this.shadows=on
-    for(const {mesh} of this.pages)mesh.castShadow=on
+    for(const shelf of this.shelves)for(const {mesh} of shelf.pages)mesh.castShadow=on
   }
   dispose(){
-    for(const {mesh} of this.pages){mesh.geometry.dispose();mesh.removeFromParent()}
+    for(const shelf of this.shelves)for(const {mesh} of shelf.pages){mesh.geometry.dispose();mesh.removeFromParent()}
     this.material.dispose()
     this.poses.value.dispose()
   }
