@@ -69,6 +69,7 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 
 `src/render/optics/cinema.ts` owns glare, rain beads and motion blur.
 
+- Glare reads the visible part of the solar disc into one pixel. It fades with a 55 ms time constant and resets on camera cuts or fast turns.
 - Motion blur uses a fixed 1/80 s shutter, so 15 and 60 Hz look the same. It is off on foot, in follow cameras and with reduced motion.
 - Rain beads are placed in metres on the glass and stay put when you turn your head. Each wiper clears what its own mesh sweeps. A new wiper needs its kind in both `unwiped()` and `follow()`.
 - Weathering on walls is noise in metres along the wall, so it needs no texture, and each octave fades before it reaches pixel size.
