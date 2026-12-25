@@ -5,6 +5,9 @@ import type {DutyRun} from './duties.js'
 /** One trip of a duty. Times are clock seconds at each passenger stop. */
 export interface ShiftLeg {readonly key:string;readonly line:string;readonly arrive:readonly number[];readonly depart:readonly number[]}
 
+/** What keeps a vehicle from going on. */
+export type Wait='platform'|'signal'|'traffic'
+
 /** What any driven vehicle reports. */
 export interface DrivenCar {
   /** The stop whose platform the vehicle is at, or -1 between stops. */

@@ -163,5 +163,6 @@ body:has(#hud:not([hidden]) #minimap) :is(#speech-caption,#notice){max-width:min
 #shift[hidden]{display:none}
 #hud-station:not([hidden])~#shift{margin-top:var(--space-4)}
 @media(max-width:595px){
-  #hud:has(#hud-station:not([hidden])~#shift:not([hidden])) #context{top:calc(var(--roof) + 104px)}
+  #hud-station:not([hidden])~#shift{max-width:none;white-space:nowrap}
+  #hud[data-mode=drive]:has(#hud-station:not([hidden])~#shift:not([hidden])) #context{top:calc(var(--roof) + 104px)}
 }
