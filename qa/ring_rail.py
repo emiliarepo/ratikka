@@ -50,6 +50,16 @@ def remaining_calls(page, key):
             await a.start({key, index, mode:'walk', time:28790})
             const near = g.nearby(11), {code} = g.routes[key].stops[index]
             if (near?.key !== key || near.index !== index || !g.wait()) return false
+            // The middle of a train of two units has no door. Walk up to 10 m along the edge to one.
+            const start = g.walker, line = g.routes[key], at = line.nearest(start.x, start.z), middle = line.pose(at.s)
+            for (let step = 1; step <= 10 && !g.boardable(); step++) for (const way of [step, -step]) {
+                const to = line.pose(at.s+way), x = start.x+to.x-middle.x, z = start.z+to.z-middle.z
+                const floor = g.ground.surface(x, z, start.y)
+                if (floor.kind !== 'platform' || floor.blocked) continue
+                g.walker = {...start, x, z, y: floor.y}
+                if (g.boardable()) break
+                g.walker = start
+            }
             // The next train may be one of the other lines of this platform, or stand at its other edge.
             if (!g.boardable()) for (const entry of g.traffic) {
                 const route = g.routes[entry.key], stop = route.stops[entry.stop]
