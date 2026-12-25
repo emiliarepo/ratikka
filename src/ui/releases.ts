@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.15.0',
+    date:'2026-12-26',
+    notes:[
+      'Walking feels natural: the view stays even, stairs and kerbs no longer jolt it, and a stop no longer creeps.',
+      'Seen from behind, your figure plants its feet, turns and leans, and steps on the treads of a stair. The sound of your steps matches.',
+      'The camera behind you is calmer at walls and doors, and glides when you change to first person and back.',
+      'You no longer get stuck when you walk straight into a bench.',
+      'East of Itäkeskus, where the two Metro lines part, no walls stand across the tracks any more, and the rails stay in sight.',
+      'Grass no longer hangs down across the railway tunnel near Huopalahti.'
+    ]
+  },
+  {
     version:'2.14.1',
     date:'2026-12-25',
     notes:[
