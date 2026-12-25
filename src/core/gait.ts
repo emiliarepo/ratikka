@@ -57,7 +57,7 @@ class Spring{
 
 /** Metres from one footfall to the next. */
 export const stepLength=(speed:number)=>speed<walkSpeed?.8*Math.sqrt(Math.max(speed,.12)/walkSpeed):
-  mix(.8,1.8,Math.min(1,(speed-walkSpeed)/(runSpeed-walkSpeed)))
+  mix(.8,1.7,Math.min(1,(speed-walkSpeed)/(runSpeed-walkSpeed)))
 
 /**
  * How the player's body follows the walk. The head movement, the figure, its feet and
@@ -169,7 +169,7 @@ export class Gait{
 
     // Shorter steps up and down, so that each shoe finds a tread.
     const grade=clamp(this.climb.speed/Math.max(speed,.5),-.7,.7)
-    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.52,.2,this.run)
+    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.52,.26,this.run)
     const swinging=this.feet.some(f=>f.swinging)
     if(!swinging){
       if(walking&&was<=.25)this.begin(this.behind(),stance)
