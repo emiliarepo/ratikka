@@ -1,4 +1,5 @@
 import type {Approach} from '../../parts/access/approach.js'
+import {footprint} from '../../parts/access/footprint.js'
 import {stationFrame,type Station,type Point} from '../../parts/platforms/frame.js'
 
 export const myllypuro='1000112',kontula='1000113',mellunmaki='1000114'
@@ -40,6 +41,15 @@ export function stationPlan(station:Station){
 }
 export type Plan=ReturnType<typeof stationPlan>
 export type Bank=Plan['banks'][number]
+/** The room of a station from below its tracks to its ceiling. The game takes the ground out of it. */
+export function stationRoom({world,half,start,finish,banks,oy}:Plan){
+  const width=half+3.76,l=Math.min(start,...banks.map(b=>b.l)),r=Math.max(finish,...banks.map(b=>b.r))
+  const corners=([[l,-width],[r,-width],[r,width],[l,width]] as const).map(([u,v]):[number,number]=>{
+    const [x,,z]=world([u,0,v])
+    return [x,z]
+  })
+  return footprint([corners],oy-1.42,oy+4.4)
+}
 export const inHall=(b:Bank,x:number,z:number)=>x>=b.l&&x<=b.r&&z>=b.back&&z<=b.front
 export const inLift=(b:Bank,x:number,z:number)=>Math.abs(x-b.lift)<=1&&Math.abs(z+1.35)<=.88
 export const onSteps=(b:Bank,x:number,z:number)=>x>=Math.min(b.x,b.end)&&x<=Math.max(b.x,b.end)&&z>=(b.lanes===3?-1.86:-.23)&&z<=(b.lanes===3?1.86:2.26)

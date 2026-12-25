@@ -6,6 +6,7 @@ banks at its ends. So the trains drove through earth and paving. This pass takes
 the ballast, with a bank up to the ground beside it, lifts a house of guessed height above the trains, puts a bridge
 that carries only the Metro under its rails, and clears lamps and guard rails out of their way.
 `train_room.py` lifts the bridges over the tracks, and the client opens the mouths of the tunnels.
+`patch_metro.py` runs both on a copy of a finished city.
 
     python scripts/metro_room.py STAGE [TILE ...]
 """

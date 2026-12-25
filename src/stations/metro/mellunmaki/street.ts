@@ -4,7 +4,7 @@ import type {StreetPortal} from '../../parts/access/street-portal.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import {approachCuts,approachFloor} from '../../parts/access/approach.js'
-import {apron,glazed,myllypuro,kontula,mellunmaki,type Plan} from './plan.js'
+import {apron,glazed,myllypuro,kontula,mellunmaki,stationRoom,type Plan} from './plan.js'
 
 /** Houses of the open data that a station model stands for. */
 export const stationShells=new Map([
@@ -35,11 +35,7 @@ export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfac
   const cuts=banks.map(b=>footprint([[
     corner(b.l,b.back),corner(b.r,b.back),corner(b.r,b.front),corner(b.l,b.front),
   ]],oy+Math.min(0,b.h)-.1,oy+Math.max(0,b.h)+2.5).terrain)
-  const width=plan.half+3.76
-  const start=Math.min(plan.start,...banks.map(b=>b.l)),finish=Math.max(plan.finish,...banks.map(b=>b.r))
-  cuts.push(footprint([[
-    corner(start,-width),corner(finish,-width),corner(finish,width),corner(start,width),
-  ]],oy-1.42,oy+4.4).terrain)
+  cuts.push(stationRoom(plan).terrain)
   cuts.push(...approachCuts(approach,world))
   const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c(x,z,size)).join('')
   return doors.map(d=>{

@@ -6,6 +6,7 @@ import {World,triangles,type Point} from './ground.mjs'
 import {list,numbers,record} from '../waychecks/paths.mjs'
 import {createRata} from '../../web/stations/rail/index.js'
 import {tunnelMouths} from '../../web/stations/metro/mellunmaki/clearance.js'
+import {kontula,mellunmaki,myllypuro,stationPlan,stationRoom} from '../../web/stations/metro/mellunmaki/plan.js'
 
 export type Mode='tram'|'train'|'metro'|'lorry'
 // Half width, and from which height to which above the rails or the road. Kerbs and platforms may come up to the side.
@@ -101,7 +102,7 @@ export function decks(paths:Record<string,unknown>){
   return out
 }
 
-/** `opens` tells where the game takes the ground out of a tunnel mouth. */
+/** `opens` tells where the game takes the ground out of a tunnel mouth or a station. */
 interface Sample {mode:Mode;line:string;at:Point;tx:number;tz:number;opens?:(at:Point)=>boolean}
 /** Every two metres of track and street that a vehicle uses, once. */
 function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
@@ -128,8 +129,9 @@ function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
     // Beyond the last served stop a line may run on out of the map.
     if(key.indexOf('-')>0)yield* along(r.vehicle==='sm5'?'train':'tram',r.line??key,r.points as unknown as number[][])
   for(const file of METRO.filter(f=>existsSync(join(world.city,f)))){
-    const {directions}=world.read(file) as Pick<MetroData,'directions'>,mouths=tunnelMouths(directions)
-    const opens=(at:Point)=>mouths.some(mouth=>mouth.contains(at))
+    const {directions,stations}=world.read(file) as MetroData
+    const rooms=file==='mellunmaki.json'?stations.filter(s=>[myllypuro,kontula,mellunmaki].includes(s.id)).map(s=>stationRoom(stationPlan(s))):[]
+    const cuts=[...tunnelMouths(directions),...rooms],opens=(at:Point)=>cuts.some(cut=>cut.contains(at))
     for(const {points,corridorSections=[]} of directions)for(const [n,{kind,fromS,toS}] of corridorSections.entries()){
       const between=(from:number,to:number)=>points.filter(([s])=>s>=from&&s<=to).map(p=>p.slice(1))
       if(kind!=='covered')yield* along('metro','M',between(fromS,toS),opens)
