@@ -2,22 +2,27 @@
 
 Run .venv/bin/python -m qa.release_speed STAGE --before LIVE_WEB [--web WEB] [--rounds 3] [--out FILE].
 Each round opens both builds, and every other round goes backwards. The last round uses a phone page.
-FILE keeps finished rounds, so a run that was cut short goes on where it stopped. Three rounds take about ten
-minutes on a quiet Mac. Prints only what got slower in every round of a kind, and new stops.
+FILE keeps each build of a round, so a run that was cut short goes on where it stopped. Three rounds take
+about fifteen minutes on a quiet Mac. --one stops after one round, for a Mac that others use too.
+Prints only what got slower in every round of a kind, and new stops.
 """
 import argparse
 import json
 import os
+import re
 import statistics
+import subprocess
 from pathlib import Path
 
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 SLOWER, STOP = .5, 50  # Milliseconds of a usual picture, and of the longest one.
-PLACES = [dict(name='tram street', key='1-0', s=1200, hour=17.5, seconds=10),
+# The tram street is fast and long enough to load new streets on the way.
+PLACES = [dict(name='tram street', key='1-0', s=1200, hour=17.5, seconds=20, speed=14),
           dict(name='busy crossing', key='4-0', s=2250, hour=17, seconds=10),
-          dict(name='commuter station', key='P-0', s=2700, hour=8.2, seconds=12),
+          dict(name='underpass at Kumpula', key='11-0', s=7440, hour=12, seconds=12),
+          dict(name='train through Pasila', key='P-0', s=2860, hour=8.2, seconds=14),
           # A long-distance train runs past here at up to 170 km/h, some ten metres from the player.
           dict(name='passing train', passes='Koivukylä', hour=12, seconds=16),
           dict(name='Metro ride', hall='Kamppi', hour=8, seconds=40)]
@@ -57,7 +62,7 @@ RUN = """async([places,phone])=>{
     while(performance.now()-began<p.seconds*1000){
       await tick()
       const t=performance.now(),dt=Math.min(.1,(t-then)/1000)
-      if(p.key)Object.assign(g.train,{speed:8,holding:false})
+      if(p.key)Object.assign(g.train,{speed:p.speed??8,holding:false})
       draw(dt);then=t
       script.push(performance.now()-t)
       if(nearest){const d=nearest();if(d<closest){closest=d;passed=script.length}}
@@ -69,7 +74,14 @@ RUN = """async([places,phone])=>{
 }"""
 
 
+def idle():
+    """How many percent of the processor nobody uses, before a build is opened. macOS only."""
+    shares = re.findall(r'([\d.]+)% idle', subprocess.run(['top', '-l', '2', '-s', '4', '-n', '0'], capture_output=True, text=True).stdout)
+    return round(float(shares[-1])) if shares else None
+
+
 def ride(stage, web, phone):
+    free = idle()
     shape = dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True) if phone \
         else dict(viewport=dict(width=1200, height=750))
     with pinned_city(stage, web) as url, chromium() as browser:
@@ -78,7 +90,7 @@ def ride(stage, web, phone):
         expose_player(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
-        return dict(places=page.evaluate(RUN, [PLACES, phone]), load=os.getloadavg()[0])
+        return dict(places=page.evaluate(RUN, [PLACES, phone]), load=os.getloadavg()[0], idle=free)
 
 
 def report(rounds):
@@ -109,16 +121,26 @@ if __name__ == '__main__':
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--out', type=Path, default=ROOT / '.local/release-speed.json')
+    parser.add_argument('--one', action='store_true', help='stop after one more round')
     args = parser.parse_args()
     rounds = json.loads(args.out.read_text()) if args.out.exists() else []
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    for i in range(len(rounds), args.rounds):
+    for i in range(args.rounds):
         phone, order = i == args.rounds - 1, [('before', args.before), ('after', args.web)]
-        row = {name: ride(args.stage, web, phone) for name, web in (order if i % 2 == 0 else order[::-1])}
-        rounds.append(row | dict(phone=phone))
-        args.out.write_text(json.dumps(rounds))
+        if i == len(rounds):
+            rounds.append(dict(phone=phone))
+        row = rounds[i]
+        if 'before' in row and 'after' in row:
+            continue
+        for name, web in order if i % 2 == 0 else order[::-1]:
+            if name not in row:
+                row[name] = ride(args.stage, web, phone)
+                args.out.write_text(json.dumps(rounds))
         for name in ('before', 'after'):
-            print(i + 1, 'phone' if phone else 'High', name, f"load {row[name]['load']:.0f}", '; '.join(
+            print(i + 1, 'phone' if phone else 'High', name, f"idle {row[name]['idle']} %, load {row[name]['load']:.0f}", '; '.join(
                 f"{p['name']} {p['script']:.1f}/{p['whole']:.1f} ms, stops {p['stops'][:3]}"
                 + (f", {p['closest']} m at {p['passed']} %, worst beside it {p['beside']} ms" if 'closest' in p else '') for p in row[name]['places']), flush=True)
-    print('\n'.join(report(rounds)) or 'Nothing got slower.')
+        if args.one:
+            break
+    if len(rounds) == args.rounds:
+        print('\n'.join(report(rounds)) or 'Nothing got slower.')
