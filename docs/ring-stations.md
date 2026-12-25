@@ -583,7 +583,9 @@ The [exit check](#can-passengers-get-out) covers all four stations.
   The lift n4548292513 stands 4.5 m towards Helsinki from its mapped place, to
   keep its lower doors inside the tram stop. The one for tracks 1 and 2 stands
   at its mapped place, and a passage behind the wall leads to platform 11 and
-  to the street in the east. The heights of the underpasses are estimates.
+  to the street in the east. The northern underpass w25595808 leads to
+  Angervotie by stairs (w340001795) and by a cycle path that climbs beside the
+  tracks (w777949077). The heights of the underpasses are estimates.
   Boarding tram 15 remains unverified.
 - **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
   The two door pairs in OSM represent two cars. The west path ends
