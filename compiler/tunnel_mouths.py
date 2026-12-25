@@ -14,7 +14,7 @@ from shapely.ops import substring
 
 from .crossings import grade
 from .height_owners import OPENING, OWNERS
-from .geo import BOUND, Feature, Layer, area_only
+from .geo import BOUND, Feature, Layer, area_only, points_at
 from .layout import GRASS, STONE, main_surface, municipal, osm_surface, width
 from . import terrain
 from .underpasses import PATHS, ROADS, kind
@@ -41,6 +41,12 @@ DRY = terrain.SEA_LEVEL+.14    # Lower ground counts as water, so streets are he
 SIDE = 1.        # The ground beside a roof is level with it this far out
 FALL = 3.        # and from there drops this much a metre
 REACH = 3.       # up to here
+
+TRACKS = ('rail', 'subway', 'light_rail', 'tram')
+ALONG = 45.      # A railway shows its own level this far to both sides of a trench below it
+MISSING = 1.5    # Ground this far below a track does not carry it, so a bridge does
+BARE = 3         # A floor with this priority covers lawn and rock only, not what the city paved
+BESIDE = 6.      # Half the widest strip between two ways through one trench
 
 # These have a model of their own from end to end, most of them in a station.
 MODELLED = {
@@ -185,14 +191,84 @@ def strip(line, a, b, half):
     return area_only(substring(line, a, b).buffer(half, cap_style='flat', join_style='mitre'))
 
 
+def aloft(city, w, m):
+    """Whether a slab carries a street over a tunnel."""
+    return any(d.g.intersects(w.g.intersection(m.g)) for d in city.crossings.near(m.g))
+
+
+def crossed(city, m):
+    """Whether a street on the ground crosses a tunnel. What a slab carries is not on the ground."""
+    return any(f.get('highway') and main_surface(f) and f.g.crosses(m.g) and not aloft(city, f, m) for f in city.ways.near(m.g))
+
+
+def bridged(land, track, m):
+    """How far the ground beside a tunnel lets a track run above it. Zero where the track lies on the ground.
+
+    The survey leaves a railway bridge out, so the track there hangs over the trench. A tunnel under a bank keeps its
+    earth, and the track lies on it."""
+    room = np.inf
+    for p in sh.get_coordinates(track.g.intersection(m.g)):
+        at = track.g.project(sh.Point(p))
+        u = np.subtract(*points_at(track.g, [at+2, at-2]))
+        u /= np.linalg.norm(u)
+        # Straight on, because the map often cuts the track at both ends of the bridge.
+        level = min(land.height(p+u*side*np.arange(4, ALONG, 2)[:, None]).max() for side in (-1, 1))
+        if level-land.height(p+u*np.arange(-1, 1.1, .5)[:, None]).max() < MISSING:
+            return 0.
+        room = min(room, level-float(floor(land, m)(m.g.project(sh.Point(p)))))
+    return room if np.isfinite(room) else 0.
+
+
+def cutting(city, m):
+    """The floor of a tunnel that is a trench below railway bridges, as a function of the distance. None for any other.
+
+    The survey shows the trench, with heaps where it caught an edge of a bridge."""
+    land = city.land
+    if m.far is None or crossed(city, m):
+        return None
+    tracks = [w for w in city.ways.near(m.g) if w.get('railway') in TRACKS and w.get('tunnel') in (None, 'no') and
+              w.g.geom_type == 'LineString' and w.g.crosses(m.g)]
+    trench = strip(m.g, 0, m.g.length, m.get('half')+SHOULDER+.2)
+    if (not tracks or any(r.line.dwithin(trench, 3) for r in land.routes) or
+            getattr(city, 'buildings', None) is not None and city.buildings.touches(trench) or
+            land.water[cells(land, trench)[:2]].any()):
+        return None
+    base = floor(land, m)
+    need = ROOM if kind(m) in ROADS and kind(m) != 'service' else LOW
+    s = np.arange(0, m.g.length+.01, .5)
+    heap = (land.height(points_at(m.g, s))-base(s)).max()
+    room = min(bridged(land, w, m) for w in tracks)
+    return base if base(s).min() > DRY and room >= need+SLAB and room-heap >= MISSING else None
+
+
+def between(city, trenches):
+    """The narrow strips between tunnels that share one trench, as shape, lattice rows, columns and heights."""
+    shapes = [strip(m.g, 0, m.g.length, m.get('half')+SHOULDER+.2) for m, _ in trenches]
+    joined = sh.union_all(shapes)
+    near = joined.buffer(BESIDE/2, join_style='mitre').buffer(-BESIDE/2, join_style='mitre').difference(joined.buffer(.01))
+    index = sh.STRtree(shapes)
+    for shape in sh.get_parts(near):
+        beside = index.query(shape, predicate='dwithin', distance=.1)
+        if shape.area < 1 or len(beside) < 2:
+            continue
+        # Another way in the strip keeps its ground.
+        shape = area_only(shape.difference(sh.union_all([
+            f.g.buffer(width(f, f.get('highway'))/2+.3) for f in city.ways.near(shape)
+            if f.get('highway') and main_surface(f) and f.g.geom_type == 'LineString'])))
+        k, i, p = cells(city.land, shape)
+        p = sh.points(p)
+        near = np.array([1/np.maximum(sh.distance(shapes[n], p), .1) for n in beside])
+        level = np.array([trenches[n][1](sh.line_locate_point(trenches[n][0].g, p)) for n in beside])
+        yield shape, k, i, (near*level).sum(axis=0)/near.sum(axis=0)
+
+
 def lies_open(city, m):
     """Whether the survey shows a short tunnel as an open cutting, because it leaves out the bridge or railway above."""
     if m.far is None:
         return False
     s = np.arange(0, m.g.length+.01, .5)
     p = sh.get_coordinates(sh.line_interpolate_point(m.g, s))
-    return (np.abs(city.land.height(p)-floor(city.land, m)(s)).max() < COVER and
-            not any(f.get('highway') and main_surface(f) and f.g.crosses(m.g) for f in city.ways.near(m.g)))
+    return np.abs(city.land.height(p)-floor(city.land, m)(s)).max() < COVER and not crossed(city, m)
 
 
 def paved(m, shape, name):
@@ -425,11 +501,25 @@ def dug(city, f, decks):
     return (lambda at: np.interp(at, s, base)), roofs
 
 
+def whole_way(city, f):
+    """A tunnel as one opening from end to end. None without a street in the open at both ends."""
+    m = Mouth(f.id, f.g, dict(f.p, half=width(f, f.get('highway'))/2, way=f.id))
+    m.outside, m.far = (leads(city.ways, g) for g in (f.g, sh.reverse(f.g)))
+    return None if m.outside is None or m.far is None else m
+
+
 def prepare(city):
     """Open the mouths that the ground above leaves room for."""
-    land, decks, floors, cuts, banks, shut = city.land, [], [], [], [], 0
+    land, decks, floors, cuts, banks, trenches, shut = city.land, [], [], [], [], [], 0
+    for f in city.ways:
+        # `find` keeps one of several tunnels side by side. A trench below a railway holds them all.
+        if tunnel(f) and f.g.length <= THROUGH and f.id not in MODELLED | SHUT and BOUND.contains(f.g):
+            m = whole_way(city, f)
+            if m is not None and (base := cutting(city, m)):
+                trenches.append((m, base))
+    open_ways = {m.get('way') for m, _ in trenches}
     for whole in city.mouths:
-        if whole.id.endswith(THROUGHOUT):
+        if whole.id.endswith(THROUGHOUT) or whole.get('way') in open_ways:
             continue
         fit = fitted(land, whole)
         if fit is None:
@@ -457,7 +547,13 @@ def prepare(city):
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
     for f in below(city):
+        if f.id in open_ways:
+            continue
         if not (found := dug(city, f, city.crossings)):
+            m = whole_way(city, f)
+            if m is not None and lies_open(city, m):
+                floors += paved(m, strip(f.g, 0, f.g.length, m.get('half')+SHOULDER), f.id+'-way')
+                open_ways.add(f.id)
             continue
         base, roofs = found
         half = width(f, f.get('highway'))/2
@@ -473,6 +569,18 @@ def prepare(city):
             decks.append(deck)
         floors.append(Feature(f.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(Mouth(f.id, f.g, dict(f.p, way=f.id)), trench, f.id+'-way')
+    for m, base in trenches:
+        trench = strip(m.g, 0, m.g.length, m.get('half')+SHOULDER+.2)
+        k, i, p = cells(land, trench)
+        cuts.append((k, i, base(sh.line_locate_point(m.g, sh.points(p)))))
+        # What the city paved beside the way stays.
+        floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=BARE)))
+        floors += paved(m, trench, m.id+'-way')
+        if heights := getattr(land, 'heights', None):
+            heights.claim([(trench, OPENING)])
+    for n, (shape, k, i, y) in enumerate(between(city, trenches) if trenches else ()):
+        cuts.append((k, i, y))
+        floors.append(Feature(f'trench-{n}', shape, dict(material=STONE, priority=BARE)))
     houses = getattr(city, 'buildings', None)
     corners = {f.id: sh.get_coordinates(f.g.simplify(.105)) for floor in floors if houses is not None
                for f in houses.near(floor.g, 1.5)}
@@ -483,6 +591,7 @@ def prepare(city):
     for k, i, y in cuts:
         land.h[k, i] = np.minimum(land.h[k, i], y)
     # A house with a corner over an opening stays on the ground that was there.
+    city.open_ways = open_ways  # `roads.Painter` draws their lines like those of any street
     city.footings = {n: y for n, y in above.items() if (y-land.height(corners[n])).max() > .5}
     city.crossings = Layer([*city.crossings, *decks])
     city.surfaces = Layer([*city.surfaces, *floors])

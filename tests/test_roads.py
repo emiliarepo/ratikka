@@ -115,6 +115,19 @@ def test_records_are_split_at_tiles_and_follow_the_street():
         assert start == pytest.approx(max(0, i*T+100)*10, abs=15)
 
 
+def test_lines_run_on_through_a_tunnel_that_lies_open():
+    ways = [way('w1', [(0, 50), (60, 50)], lanes='2'), way('w2', [(60, 50), (90, 50)], lanes='2', tunnel='yes', layer='-1'),
+            way('w3', [(90, 50), (180, 50)], lanes='2')]
+
+    def drawn(**more):
+        c = city(ways)
+        vars(c).update(more)
+        rows = roads(*ways).tiles(c, {})[0, 0]['streets']
+        return sum(np.ptp(np.cumsum(np.reshape(r[6], (-1, 4)), axis=0)[:, 0]) for r in rows)/100
+    assert drawn() == pytest.approx(150, abs=.1)
+    assert drawn(open_ways={'w2'}) == pytest.approx(180, abs=.1)
+
+
 def test_lane_lines_break_at_junctions_but_not_at_driveways():
     main = way('w1', [(0, 50), (90, 50), (180, 50)], lanes='2')
     side = way('w2', [(90, 50), (90, 150)], name='Sivu', lanes='2')

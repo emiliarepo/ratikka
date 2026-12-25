@@ -196,6 +196,48 @@ def test_a_cutting_below_a_railway_is_paved_like_the_street(dig):
     assert not dig(flat, OUT, SHORT, BACK, cross)[3].surfaces.features
 
 
+RAIL = way('rail', [(12, -46), (12, 46)], railway='rail')
+
+
+def below_a_railway(z=6., heap=0., bank=11.):
+    """A trench on 4 m through a bank, with a heap that the survey left where the bridge was."""
+    x, across = np.meshgrid(AXIS, AXIS)
+    floor = 4+heap*np.interp(x, [6, 9, 15, 18], [0, 1, 1, 0])
+    return np.where((abs(x-12) < 14) & (abs(across) > z), bank, np.where(abs(across) > z, 4., floor))
+
+
+@pytest.mark.parametrize('heap', [0., 2.])
+def test_a_heap_in_a_trench_below_a_railway_goes_and_the_street_runs_on(dig, heap):
+    was, h, decks, city = dig(below_a_railway(heap=heap), OUT, SHORT, BACK, RAIL)
+    assert not decks and h[R, 5:-5] == pytest.approx(4, abs=.1)
+    road, = [f for f in city.surfaces if f.id == 'tunnel-way']
+    assert road.get('road') and road.g.covers(sh.LineString([(1, 0), (23, 0)]))
+    assert (h[abs(AXIS) > 8] == was[abs(AXIS) > 8]).all()
+
+
+def test_a_bank_that_carries_its_railway_stays(dig):
+    # The survey shows no trench, and no train could run over two metres of air.
+    was, h, decks, city = dig(below_a_railway(bank=6.2, heap=2.2), OUT, SHORT, BACK, RAIL)
+    assert not decks and (h == was).all() and not city.surfaces.features
+
+
+def test_a_path_right_beside_the_road_runs_through_the_trench_too(dig):
+    path = [way('path-out', [(-46, 6), (0, 6)], highway='cycleway'), way('path-back', [(24, 6), (46, 6)], highway='cycleway'),
+            way('path', [(0, 6), (24, 6)], highway='cycleway', tunnel='yes', layer='-1')]
+    _, h, _, city = dig(below_a_railway(z=9, heap=1.5), OUT, SHORT, BACK, RAIL, *path)
+    assert {'tunnel-way', 'path-way'} <= {f.id for f in city.surfaces}
+    assert h[R+6, R:R+24] == pytest.approx(4, abs=.1)
+
+
+def test_the_strip_between_two_ways_in_one_trench_has_a_floor(dig):
+    path = [way('path-out', [(-46, 9), (0, 9)], highway='cycleway'), way('path-back', [(24, 9), (46, 9)], highway='cycleway'),
+            way('path', [(0, 9), (24, 9)], highway='cycleway', tunnel='yes', layer='-1')]
+    _, h, _, city = dig(below_a_railway(z=12, heap=1.5), OUT, SHORT, BACK, RAIL, *path)
+    floor = sh.union_all([f.g for f in city.surfaces])
+    assert floor.buffer(.02).covers(sh.box(1, 0, 23, 9))
+    assert h[R:R+10, R+1:R+23] == pytest.approx(4, abs=.1)
+
+
 def test_the_map_can_start_a_tunnel_a_few_metres_before_the_hill(dig):
     late = np.interp(AXIS, [2.5, 5.5], [4., 11.])
     _, h, (deck,), _ = dig(late, OUT, LONG)
