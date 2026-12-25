@@ -38,6 +38,7 @@ FALL = {True: .03, False: .025}
 SAME = .6     # Streets closer in height than this are one surface
 LANES = 4.2   # Two streets whose middles are closer than this have no room for a wall between them
 STOREY = 4.   # and at this difference one runs over the other
+KEEP = .05    # Holds the streets around such lanes. Their slope to the new level is about 20 m long
 VERGE = 3.    # Soil beside a street follows a bank at least this far out
 BANK = 6.     # and at most this far
 WALL = .5     # A cut or a drop starts this far outside the street
@@ -310,12 +311,15 @@ class Sections:
         meet = (np.hypot(*off.T) < STEP/2+.1) & (np.isin(low, lanes) | np.isin(high, lanes)) & (apart < STOREY+1)
         return a[joined | meet], b[joined | meet]
 
-    def level_out(self, smooth, push, col, n):
-        """Heights of all sections, near the survey as far as the smooth terms allow."""
+    def level_out(self, smooth, push, col, n, trust=None):
+        """Heights of all sections, near the survey as far as the smooth terms allow, and how far each reading counts.
+
+        With the `trust` of an earlier result, only what the smooth terms add can move a street."""
         # Read an old cutting only where it agrees with the street on both sides.
-        w = np.where(self.dug, 0, self.weight)
-        lift, floor = np.zeros(len(col)), np.maximum(self.floor, -1e3)
-        for _ in range(3):
+        w, lift = trust or (np.where(self.dug, 0, self.weight), np.zeros(len(col)))
+        floor = np.maximum(self.floor, -1e3)
+        for _ in range(1 if trust else 3):
+            used = w, lift
             gram = smooth+sparse.diags(np.bincount(col, w+lift, n))
             h = splu(gram.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True)).solve(
                 np.bincount(col, w*self.level+lift*floor, n)+push)
@@ -323,7 +327,7 @@ class Sections:
             # Bridge remnants and walls pull less each time. A long clean stretch is ground, whatever the profile says.
             off = np.where(self.steady() & (np.abs(h[col]-self.level) > SAME), 0, h[col]-self.level)
             w = self.weight/(1+(off/.35)**2)*~(self.dug & (self.level < h[col]-2.5))
-        return h[col]
+        return h[col], used
 
     def solve(self):
         """Least squares over the network of the block: near the survey, never abrupt along a street."""
@@ -368,13 +372,17 @@ class Sections:
                                                                 np.concatenate((col[a], col[b])))), shape=(len(a), n))
         smooth = bend.T@bend+hold.T@hold+beside.T@beside+sparse.eye(n)*1e-6
         push = beside.T@(tie*rise)
-        self.h = self.level_out(smooth, push, col, n)
+        self.h, trust = self.level_out(smooth, push, col, n)
         a, b = self.twins()
         if len(a):
             tie = np.full(len(a), 3.)
             twin = sparse.csr_matrix((np.concatenate((tie, -tie)), (np.tile(np.arange(len(a)), 2),
                                                                   np.concatenate((col[a], col[b])))), shape=(len(a), n))
-            self.h = self.level_out(smooth+twin.T@twin, push, col, n)
+            # Everything else keeps its height. A street with a poor survey would swing up behind its lanes.
+            keep = np.bincount(col, np.where(np.isin(col, col[np.r_[a, b]]), 0, KEEP), n)
+            old = np.zeros(n)
+            old[col] = self.h
+            self.h, _ = self.level_out(smooth+twin.T@twin+sparse.diags(keep), push+keep*old, col, n, trust)
         cap = np.where(self.road, FALL[True], FALL[False])
         fall = np.clip(np.nan_to_num(self.fall), -cap, cap)
         total = np.cumsum(np.r_[0, fall])

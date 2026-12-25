@@ -72,6 +72,16 @@ def test_a_link_across_such_lanes_cuts_no_slot_into_them(lay):
     assert np.abs(np.diff(h[R+3, R-20:R+20])).max() < .2
 
 
+def test_such_a_lane_returns_to_its_height_where_it_goes_on_alone(lay):
+    # The lower lane turns away at x = 0. Beyond it the survey of the upper one is rough.
+    ground = 6+np.interp(AXIS, [1, 2], [0, 2.5])[:, None]*np.ones(len(AXIS))
+    ground[R-1:R+8, R:] = 8.5+np.where(np.arange(9) % 2, 1.5, -1.5)[:, None]
+    h, _ = lay(ground, way('low', [(-46, 0), (0, 0), (20, -40)], highway='unclassified'),
+               way('high', [(-46, 3), (46, 3)], highway='unclassified'))
+    assert abs(at(h, -25, 3)-at(h, -25, 0)) < .3
+    assert at(h, 25, 3) == pytest.approx(8.5, abs=.4)
+
+
 def test_a_street_a_storey_above_its_neighbour_stays_there(lay):
     face = np.interp(AXIS, [1, 2], [0, 6])[:, None]
     h, _ = lay(6+face, way('low', [(-46, 0), (46, 0)], highway='unclassified'), way('high', [(-46, 3), (46, 3)], highway='unclassified'))
