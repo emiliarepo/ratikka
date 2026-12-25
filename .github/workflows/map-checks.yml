@@ -133,7 +133,10 @@ jobs:
           pip install --quiet -r requirements.txt
           python scripts/check_sources.py fetch .local/sources/extent $LIGHT
           mkdir -p .local/map && tar -xf ".local/in/map-$SIDE/$SIDE.tar" -C .local/map
-          [ "$GRAPHICS" != true ] || npm install --prefix .local/dawn webgpu@0.6.2
+          if [ "$GRAPHICS" = true ]; then
+            npm install --prefix .local/dawn webgpu@0.6.2
+            node qa/street_scan/check.mjs
+          fi
       - name: Measure
         if: steps.kept.outputs.cache-hit != 'true'
         env:
