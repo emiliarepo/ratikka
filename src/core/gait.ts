@@ -33,8 +33,8 @@ const BALL=.12,ANKLE=.083
 const HIP=.092,REACH=.66
 /** Length of the leg above the ankle and height of the hips of the player's figure. */
 const LEG=.812,HIPS=.887
-/** How much lower the hips are on the way than when standing. */
-const DROP=.045,RUN_DROP=.01
+/** How much lower the hips are on the way than when standing. A run carries them a little higher. */
+const DROP=.045,RUN_DROP=-.015
 /** Rates of the springs, per second. */
 const TURN=11,CLIMB=22
 const SAMPLES=9
@@ -169,7 +169,7 @@ export class Gait{
 
     // Shorter steps up and down, so that each shoe finds a tread.
     const grade=clamp(this.climb.speed/Math.max(speed,.5),-.7,.7)
-    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.52,.26,this.run)
+    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.52,.22,this.run)
     const swinging=this.feet.some(f=>f.swinging)
     if(!swinging){
       if(walking&&was<=.25)this.begin(this.behind(),stance)
@@ -185,7 +185,7 @@ export class Gait{
       const at=(this.cycle+i/2)%1
       if(f.swinging&&at<f.start)this.land(i,f,y,floor)
       else if(!f.swinging&&at>=stance&&at<.94&&walking)this.lift(f,at)
-      if(f.swinging)this.swing(i,f,(at-f.start)/(1-f.start),(1-at)*stride+stance*stride/2-mix(.09,.06,this.run)+.15*grade,y,dt,floor)
+      if(f.swinging)this.swing(i,f,(at-f.start)/(1-f.start),(1-at)*stride+Math.min(.42,stance*stride/2)-mix(.09,.1,this.run)+.15*grade,y,dt,floor)
       else this.stand(i,f,at/stance,dt)
     }
   }

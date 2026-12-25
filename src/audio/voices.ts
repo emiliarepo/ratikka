@@ -104,6 +104,13 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
     hits.add(src);
     src.stop(t + duration);
   }
+  /** One footstep: a dull heel and the sole on a floor that rings at `sole` Hz. */
+  function step(out: ReturnType<typeof bus>, foot: -1 | 1, run: number, sole: number) {
+    const force = 1 + .35 * run;
+    glide(out.pan, foot * .21);
+    hit(out.input, 119 + random() * 19, .046 * force, .16, 0, 0, 69);
+    hit(out.input, sole, .15 * force, .24, .029, .8);
+  }
   /** Cut off every hit that still sounds. */
   function hush() {
     for (const src of hits) src.stop();
@@ -113,5 +120,5 @@ export function createVoices(c: AudioContext, random: () => number, { seconds, s
     for (const src of sources) src.stop();
     sources.clear();
   }
-  return { glide, bus, layer, hit, hush, dispose };
+  return { glide, bus, layer, hit, step, hush, dispose };
 }

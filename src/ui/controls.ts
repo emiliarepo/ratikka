@@ -33,6 +33,8 @@ const commands:Partial<Record<string,ControlCommand>>={
   KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',KeyL:'ticket',F2:'inspect',
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
+/** How fast a turn by keys follows them, per second. It has nine tenths of its speed after 0.1 s. */
+const turnResponse=24
 const move=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','ShiftLeft','ShiftRight']
 // Keys follow the player's layout where the browser can tell us about it.
 let layout:{get(code:string):string|undefined}|undefined
@@ -55,6 +57,8 @@ export class Controls{
   readonly holds=new Map<number,HTMLElement>()
   mx=0
   my=0
+  /** Turn by keys, from -1 to 1. It eases in and out, so the view neither starts nor stops with a jerk. */
+  private turning=0
   readonly axes:ControlAxes={power:0,brake:0,emergency:false,forward:0,right:0,run:false,slow:undefined,lift:0,turn:0}
   last=''
   stickId:number|null=null
@@ -123,7 +127,7 @@ export class Controls{
     this.keys={}
     this.holds.clear()
     this.pointers.clear()
-    this.mx=this.my=0
+    this.mx=this.my=this.turning=0
     this.stickId=null
     const lever=el('lever')
     if(lever)lever.style.transform=''
@@ -279,6 +283,9 @@ export class Controls{
     x.run=k.ShiftLeft||k.ShiftRight||radius>(blend?.8:.89)
     x.slow=k.AltLeft||k.AltRight
     x.lift=Number(!!k.KeyR)-Number(!!k.KeyF)
+    const goal=arrows+(!onFoot&&!a.stage.lens.free&&!a.stage.lens.bird?x.right:0)
+    this.turning=goal+(this.turning-goal)*Math.exp(-turnResponse*dt)
+    if(!goal&&Math.abs(this.turning)<.01)this.turning=0
     if(a.stage.lens.bird||onFoot){
       x.forward=clamp(x.forward+pad.forward,-1,1)
       x.right=clamp(x.right+pad.right,-1,1)
@@ -288,11 +295,10 @@ export class Controls{
       x.lift=clamp(x.lift+pad.lift,-1,1)
       for(const b of this.holds.values())x.lift+=Number(b.dataset.hold==='up')-Number(b.dataset.hold==='down')
       x.run=k.ShiftLeft||k.ShiftRight||pad.run
-      x.turn=pad.turn+arrows*1.72*a.settings.sensitivity
+      x.turn=pad.turn+this.turning*1.72*a.settings.sensitivity
       return x
     }
-    const horizontal=arrows+(!onFoot&&!a.stage.lens.free?x.right:0)
-    const turn=horizontal*(onFoot?2:1.72)*a.settings.sensitivity
+    const turn=this.turning*(onFoot?2:1.72)*a.settings.sensitivity
     x.turn=onFoot&&!a.stage.lens.free?turn:0
     if(turn&&!x.turn){
       if(a.metro)a.metro.look(turn*dt,0)

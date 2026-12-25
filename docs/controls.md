@@ -28,7 +28,7 @@ Press **H** to hide or restore instruments. Open the map with **M** or a click o
 
 ### Walking and looking around
 
-Use **W A S D** to move, **Shift** to run and the left and right arrows to turn. Press **1** for first person, **2** to follow or **C** to switch. On touchscreens, move with the left pad and drag elsewhere to look.
+Use **W A S D** to move, **Shift** to run and the left and right arrows to turn. A turn by keys eases in and out within 0.1 s; the mouse and a gamepad turn at once. Press **1** for first person, **2** to follow or **C** to switch. On touchscreens, move with the left pad and drag elsewhere to look.
 
 Click the scene to capture the mouse or drag to look without capture. Switching cameras releases the mouse. If the browser releases it, the game pauses. The browser may use the first **Esc** to dismiss its mouse capture banner. Press **P** to pause directly.
 

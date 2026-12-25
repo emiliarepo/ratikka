@@ -347,12 +347,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         hit(car, 1370, .23 * roll, .115, 0, 1.3);
         joint += axle++ % 2 ? 31 + random() * 48 : short ? 1.7 : 1.85;
       }
-      if (view === 'walk' && footfall) {
-        const force = 1 + .35 * running;
-        glide(ground.pan, footfall * .21);
-        hit(ground, 119 + random() * 19, .046 * force, .16, 0, 0, 69);
-        hit(ground, weather === 'snow' ? 2200 : 940, .15 * force, .24, .029, .8);
-      }
+      if (view === 'walk' && footfall) voices.step(ground, footfall, running, weather === 'snow' ? 2200 : 940);
       if (wet && random() < step * 6) {
         hit(street, 1800 + random() * 3500, .018 + random() * .028, .077, 0, 3.2);
       }

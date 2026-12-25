@@ -116,6 +116,8 @@ export function metroSight(journey:MetroJourney,camera:T.PerspectiveCamera,groun
     frame:(own:Car|undefined,dt:number,paused:boolean)=>lens.metro(game,own,dt,paused,{fov:settings.fov,reduced:!!settings.reduced}),
     stepOff:()=>journey.alight(-lens.yaw,lens.pitch-.12),
     reverse:()=>journey.reverse(-lens.yaw,lens.pitch-.12),
+    /** The steps of somebody who walks through a station. */
+    gait:lens.gait,
     get view(){return journey.walking?'platform':journey.changingEnds?'saloon':game.view},
   }
 }
@@ -292,6 +294,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       return false
     }
     if(mix){
+      const {landed,run}=eyes.gait
+      if(landed&&audible)mix.sound.step(landed,run)
       const car=own??nearest
       if(car&&!paused){
         const {direction,frame:f}=car
