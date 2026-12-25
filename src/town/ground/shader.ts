@@ -14,7 +14,7 @@ import {WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
-import {ASPHALT,MEAN,METRES,SLAB,SNOW,askew,scan,scanSlope,scanned,setts,snowCover} from '../../render/materials.js'
+import {ASPHALT,COVERED,MEAN,METRES,SLAB,SNOW,askew,scan,scanSlope,scanned,setts,snowCover} from '../../render/materials.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -359,8 +359,12 @@ export function createGround(u:GroundUniforms){
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
       const trodden=high.and(scanned.greaterThan(0)).and(slab.or(sett).or(asphalt)).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
-        const pavement=select(among(id,7,8,13,22,24,25),0,1)
-        const cover=mix(mix(.75,.9,pavement),snowCover(p,across,down,{pavement}),near).mul(snow).toVar()
+        // All setts count as carriageway. Those of a track and those beside it often meet in square steps.
+        const pavement=select(sett.or(among(id,7,8,24,25)),0,1)
+        const lain=snowCover(p,across,down,{pavement}).toVar()
+        // Wheels sweep the tops of the setts, not their joints.
+        If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
+        const cover=mix(mix(...COVERED,pavement),lain,near).mul(snow).toVar()
         albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
         // Snow fills the joints and lies nearly flat.
         look.lean.mulAssign(cover.mul(.9).oneMinus())

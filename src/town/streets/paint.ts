@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {Fn,If,attribute,cameraViewMatrix,dFdx,dFdy,float,luminance,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
+import {Fn,If,attribute,cameraViewMatrix,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
 import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanned,setts,snowCover} from '../../render/materials.js'
 import {steady} from '../../render/gpu/nodes.js'
@@ -21,19 +21,20 @@ const worn=Fn(()=>{
   leans.assign(vec3(0).xy)
   const place=positionWorld.xz,p=askew(place).toVar(),x=dFdx(p).toVar(),y=dFdy(p).toVar(),px=dFdx(place).toVar(),py=dFdy(place).toVar()
   If(scanned.greaterThan(0),()=>{
-    const rub=scan(float(PLASTER),p.yx.div(3.3),x.yx.div(3.3),y.yx.div(3.3)).w.mul(.7).toVar(),kept=float(1).toVar(),bare=vec3(.15).toVar()
+    const rub=scan(float(PLASTER),p.yx.div(3.3),x.yx.div(3.3),y.yx.div(3.3)).w.mul(.7).toVar(),kept=float(1).toVar(),joint=float(0).toVar(),bare=vec3(.15).toVar()
     const grit=scan(float(ASPHALT),p.div(METRES[ASPHALT]),x.div(METRES[ASPHALT]),y.div(METRES[ASPHALT])).toVar()
     rub.addAssign(grit.w.mul(.3))
     If(stony,()=>{
       // Paint does not reach the joints, and wheels rub it off the highest stones first.
       const {seen,slope}=setts(p,x,y),deep=smoothstep(.12,.5,seen.w).oneMinus()
       leans.assign(slope)
+      joint.assign(deep)
       bare.assign(seen.rgb.mul(.20/MEAN).mul(mix(1.12,.36,deep)))
       kept.assign(deep.mul(.9).oneMinus().mul(smoothstep(.62,.82,rub.add(seen.w.mul(.12))).mul(.55).oneMinus()))
     }).Else(()=>{kept.assign(smoothstep(.60,.80,rub.add(grit.w.sub(.5).mul(.3))).mul(.5).oneMinus())})
     paint.assign(mix(bare,paint.mul(luminance(grit.rgb).div(MEAN).mul(.12).add(.86)),kept))
     If(lying.greaterThan(0),()=>{
-      const cover=snowCover(place,px,py,{pavement:float(0)}).mul(lying).toVar()
+      const cover=max(snowCover(place,px,py,{pavement:float(0)}),joint.mul(.7)).mul(lying).toVar()
       paint.assign(mix(paint,vec3(...SNOW).mul(grit.w.mul(.12).add(.86)),cover))
       leans.mulAssign(cover.mul(.9).oneMinus())
     })

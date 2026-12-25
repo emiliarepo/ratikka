@@ -100,7 +100,7 @@ On High and Ultra with a mouse, paved ground takes its grain and relief from [sc
 - **Repeats.** `setts` blends two shifted samples by height along a slow pattern. Slabs pick one of the 36 scanned slabs for each slab of the city. Every scan lies slightly askew to the tiles.
 - **Gradients.** Take `dFdx` and `dFdy` before any branch and pass them to `scan`. Inside a branch they are undefined and the edges of tiles show.
 - **Paint.** `markSetts` marks paint that lies on setts by setting its blue to 0, and `src/town/streets/paint.ts` puts the blue back. Such paint wears off high stones and skips the joints.
-- **Snow.** Ground and paint share `snowCover`, so a line never lies on top of the snow. It leaves about 90% of pavements white and 75% of carriageways, and rails stay clear.
+- **Snow.** Ground and paint share `snowCover`, so a line never lies on top of the snow. Pavements are a trodden sheet, about 90% white. Carriageways are ploughed: a soft, broken film that covers a third, and more in the joints of setts. The ground does not know which way a street runs, so there are no wheel tracks.
 
 ## Flicker
 
