@@ -325,9 +325,11 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
     // A lintel, or a roof that ends at the cut, leads nowhere.
     const roofed=(cell:number)=>open[cell]===1&&high[cell]-low[cell]>PASSAGE
     const whole=(cell:number)=>roofed(cell)&&share[cell]===FINE*FINE
+    // Where sloping ground dips below the roof of a room, its floor still runs on.
+    const floored=(cell:number)=>open[cell]===1&&share[cell]===FINE*FINE
     const wide=(cell:number,step:number)=>{
       let n=whole(cell)?1:0
-      if(n)for(const d of [-step,step])for(let k=cell+d;whole(k);k+=d)n++
+      if(n)for(const d of [-step,step])for(let k=cell+d;floored(k);k+=d)n++
       return n*(step===1?dr:ds)>1.4
     }
     // Its walls may stand part of the way across the cells at its edges.
@@ -367,36 +369,44 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
         if(!inside&&removed(x+di*ds*p.tx-dj*dr*p.tz,z+di*ds*p.tz+dj*dr*p.tx))continue
         // A passage or a tunnel can run on under ground that stays.
         const step=e*C+f,runs=!inside&&passage(next,step)
-        const foot=over[next]?cut.below??base:runs?high[next]:base
+        const sill=over[next]?cut.below??base:runs?high[next]:base
         // Stand back under the ground, behind any wall the station has here.
         const back=inside?.2:.35,x1=back*(di*p.tx-dj*p.tz),z1=back*(di*p.tz+dj*p.tx)
         // Meet the next side round an outer corner.
         const first=gone(i-e,j-f)?0:back,last=gone(i+e,j+f)?0:back,tx=e*p.tx-f*p.tz,tz=e*p.tz+f*p.tx
-        let ux=ax-first*tx,uz=az-first*tz,vx=bx+last*tx,vz=bz+last*tz
-        if(!inside){
-          // Another cut can begin beside this edge. Nothing stands in the room there.
-          const lx=vx-ux,lz=vz-uz,inRoom=(t:number)=>removed(ux+lx*t+x1,uz+lz*t+z1)
-          let from=0,to=1
-          while(from<1&&inRoom(from))from+=.05
-          while(to>from&&inRoom(to))to-=.05
-          if(to-from<.05)continue
-          vx=ux+lx*to;vz=uz+lz*to;ux+=lx*from;uz+=lz*from
+        // Beside a corner where a room runs on, the strip begins at the roof of that room.
+        const roof=(corner:number,turn:number)=>turn&&!inside&&(passage(corner,step)||passage(corner,Math.abs(di*C+dj)))?high[corner]:sill
+        const head=roof(next-step,first),tail=roof(next+step,last)
+        const start=head>sill?0:first,stop=tail>sill?0:last
+        const strips=[{foot:sill,ux:ax-start*tx,uz:az-start*tz,vx:bx+stop*tx,vz:bz+stop*tz}]
+        if(head>sill)strips.push({foot:head,ux:ax-first*tx,uz:az-first*tz,vx:ax,vz:az})
+        if(tail>sill)strips.push({foot:tail,ux:bx,uz:bz,vx:bx+last*tx,vz:bz+last*tz})
+        for(let {foot,ux,uz,vx,vz} of strips){
+          if(!inside){
+            // Another cut can begin beside this edge. Nothing stands in the room there.
+            const lx=vx-ux,lz=vz-uz,inRoom=(t:number)=>removed(ux+lx*t+x1,uz+lz*t+z1)
+            let from=0,to=1
+            while(from<1&&inRoom(from))from+=.05
+            while(to>from&&inRoom(to))to-=.05
+            if(to-from<.05)continue
+            vx=ux+lx*to;vz=uz+lz*to;ux+=lx*from;uz+=lz*from
+          }
+          // Over a tunnel, stay above its roof however steeply the ground falls.
+          const least=over[next]?foot:-Infinity
+          const left=Math.max(least,ground(ux,uz)),right=Math.max(least,ground(vx,vz))
+          if(Math.max(left,right)<=foot+.01)continue
+          const above=Math.max(least,ground(ux+x1,uz+z1))-.02,beyond=Math.max(least,ground(vx+x1,vz+z1))-.02
+          m.quad(ux+x1,Math.min(foot,above),uz+z1,vx+x1,Math.min(foot,beyond),vz+z1,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
+          m.quad(ux,left-.02,uz,vx,right-.02,vz,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
+          if(foot!==base)continue
+          m.quad(ux,base,uz,vx,base,vz,vx+x1,base,vz+z1,ux+x1,base,uz+z1,false)
+          // The floor climbs in steps. Close the end of this strip up to the next one.
+          const before=low[cell-step]-TOUCH,after=low[cell+step]-TOUCH
+          if(!first&&open[cell-step]&&before>base+.001)
+            m.quad(ux,base,uz,ux+x1,base,uz+z1,ux+x1,before,uz+z1,ux,before,uz,true)
+          if(!last&&open[cell+step]&&after>base+.001)
+            m.quad(vx,base,vz,vx+x1,base,vz+z1,vx+x1,after,vz+z1,vx,after,vz,true)
         }
-        // Over a tunnel, stay above its roof however steeply the ground falls.
-        const least=over[next]?foot:-Infinity
-        const left=Math.max(least,ground(ux,uz)),right=Math.max(least,ground(vx,vz))
-        if(Math.max(left,right)<=foot+.01)continue
-        const above=Math.max(least,ground(ux+x1,uz+z1))-.02,beyond=Math.max(least,ground(vx+x1,vz+z1))-.02
-        m.quad(ux+x1,Math.min(foot,above),uz+z1,vx+x1,Math.min(foot,beyond),vz+z1,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
-        m.quad(ux,left-.02,uz,vx,right-.02,vz,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
-        if(foot!==base)continue
-        m.quad(ux,base,uz,vx,base,vz,vx+x1,base,vz+z1,ux+x1,base,uz+z1,false)
-        // The floor climbs in steps. Close the end of this strip up to the next one.
-        const before=low[cell-step]-TOUCH,after=low[cell+step]-TOUCH
-        if(!first&&open[cell-step]&&before>base+.001)
-          m.quad(ux,base,uz,ux+x1,base,uz+z1,ux+x1,before,uz+z1,ux,before,uz,true)
-        if(!last&&open[cell+step]&&after>base+.001)
-          m.quad(vx,base,vz,vx+x1,base,vz+z1,vx+x1,after,vz+z1,vx,after,vz,true)
       }
     }
     for(const {i,j,end,y} of tops){

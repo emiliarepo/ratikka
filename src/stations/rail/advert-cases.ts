@@ -25,10 +25,12 @@ const stands=[[2,-1],[4,1]] as const
 interface Roof {roof:Canopy,posts:readonly number[],wells?:readonly Well[],shafts?:readonly {pose:LinePose}[]}
 
 /** Hang posters on the platforms of a station that has room for them. */
-export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number,z:number,y:number)=>number){
-  const kind=kinds[roofs[0]?.roof.name??'']
+export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number,z:number,y:number)=>number,
+  walls:readonly (readonly [Point,Point])[]=[]){
+  const kind=walls.length?{number:'3',body:0,posters:undefined}:kinds[roofs[0]?.roof.name??'']
   if(!kind)return
   const ads=adverts(p=>p,kind.number,kind.posters)
+  for(const [a,b] of walls)ads.frame(a,b,1.4)
   for(const {roof:{axis:[a,b]},posts,wells=[],shafts=[]} of roofs){
     const {pose,length}=wellPose({points:[a,b]}),busy=doorways(wells,shafts)
     const floor=(x:number,z:number,s:number)=>level(x,z,a[1]+(b[1]-a[1])*s/length)

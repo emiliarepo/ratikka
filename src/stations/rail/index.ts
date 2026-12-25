@@ -2,7 +2,7 @@ import {NEED,works} from '../../core/works.js'
 import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,pasilaPlatforms,insidePasilaRamp} from './pasila.js'
-import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
+import {haaga,haagaRoofs} from './haaga.js'
 import {atVehkala,northIsland,northOpenings,northVantaa,stations,vehkalaBands} from './north-vantaa.js'
 import {helsinki} from './helsinki.js'
 import {depot} from './depot.js'
@@ -358,7 +358,7 @@ function platform({points,ids,seams,wells,shafts,paved,plain,faces:packed}:Islan
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const north=northPlatform(ids,points)
   const slab=paved?0xc6c0b4:0xb4afa4,stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
-  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??haagaOpenings(ids)??
+  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??
     (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:slab})
   if(openings){
     for(const [a,b,c] of faces)islandPaving(deck,[rim[a],rim[c],rim[b]],openings)
@@ -497,7 +497,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
   if(bole){barriers.push(...bole.barriers);stands.push(...bole.roofs)}
-  const papers=advertCases(stands,station,level)
+  const papers=advertCases(stands,station,level,west.posters)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...hill?.lifts??[],...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[]),...west.lifts],data.lift&&railLift(data.lift))
   yield

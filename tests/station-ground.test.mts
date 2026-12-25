@@ -18,6 +18,18 @@ const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
   return .01*(s+t<=1?h[a]+s*(h[a+1]-h[a])+t*(h[a+193]-h[a]):h[a+194]+(1-s)*(h[a+193]-h[a+194])+(1-t)*(h[a+1]-h[a+194]))
 }
 
+/** How far inside an outline a point lies, or 0 outside it. */
+function depth(rim:readonly (readonly [number,number,number])[],x:number,z:number){
+  let inside=false,near=Infinity
+  rim.forEach(([ax,,az],i)=>{
+    const [bx,,bz]=rim[(i+1)%rim.length],dx=bx-ax,dz=bz-az
+    if((az>z)!==(bz>z)&&x<dx*(z-az)/dz+ax)inside=!inside
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)))
+    near=Math.min(near,Math.hypot(ax+t*dx-x,az+t*dz-z))
+  })
+  return inside?near:0
+}
+
 /** Points of every cut where a look straight down meets neither ground, station nor floor. */
 function holes(tile:HeightTile,cuts:readonly Cut[],faces:readonly Float32Array[],
   removed:(x:number,z:number)=>boolean,floor?:BufferGeometry){
@@ -231,6 +243,9 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   // Trains of other lines stop at some of these stations.
   for(const [x,z] of [...floors.flatMap(f=>f.outline),...slopes.flatMap(({foot,head})=>[foot,head])])tiles.add(Math.floor(x/192)+'_'+Math.floor(z/192))
   const buried=new Map<string,number>()
+  // The walls of a cut stay behind the walls of the rooms. In a room they would stand as columns.
+  const rooms=stationPlans.flatMap(({name,rooms=[]})=>rooms.map(({id,rim})=>({id:name+' '+id,rim})))
+  const columns:string[]=[]
   let cut=0,sunk=0,quads=0,slowest=0
   const bad:string[]=[]
   for(const key of tiles){
@@ -262,6 +277,16 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     if(!cuts.length)continue
     cut++
     quads+=floor.count
+    const corners=floor.geometry().attributes.position.array
+    for(let i=0;i<corners.length;i+=12){
+      const [ax,ay,az,bx,,bz,,cy]=corners.slice(i,i+8),low=Math.min(ay,cy),high=Math.max(ay,cy)
+      if(high-low<1)continue
+      for(const {id,rim} of rooms){
+        const y=rim[0][1]
+        if(high<y+1||low>y+1)continue
+        for(let t=0;t<=1;t+=.1)if(depth(rim,ax+(bx-ax)*t,az+(bz-az)*t)>.1){columns.push(`${id} at ${ax.toFixed(1)},${az.toFixed(1)}`);break}
+      }
+    }
     const found=holes(tile,cuts,faces,removed,floor.geometry())
     const [first]=found
     if(first)bad.push(key+': '+found.length+' from '+first.map(v=>v.toFixed(1)).join()+' near '+
@@ -270,6 +295,7 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${sunk} with platforms above ground, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
   assert.ok(cut>=24&&sunk>10)
   assert.deepEqual(bad,[])
+  assert.deepEqual(columns,[])
   // A bank covers more than a point or two, half a metre apart. Today's city has one such point at Tuomarila.
   assert.deepEqual([...buried].filter(([,n])=>n>2),[])
 })

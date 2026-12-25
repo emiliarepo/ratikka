@@ -15,6 +15,7 @@ import {makkyla} from './makkyla-plan.js'
 import type {Room} from './passages.js'
 import {pitajanmaki} from './pitajanmaki-plan.js'
 import type {Side} from './platform-edge.js'
+import {huopalahti} from './huopalahti-plan.js'
 import {rekola} from './rekola-plan.js'
 import {tuomarila} from './tuomarila-plan.js'
 import {valimo} from './valimo-plan.js'
@@ -30,6 +31,8 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
   house?:string
   /** One of `vaults` covers it. */
   vault?:true
+  /** Among `signs`, instead of a board that hangs over its upper end. */
+  ownSign?:true
   to:readonly [name:string,sv:string]}
 
 /** A walk outside the platforms. One with steps can wind around corners. */
@@ -54,6 +57,14 @@ export interface Escalator {id:string,foot:Spot,head:Spot,up:boolean
   /** Metres of the paving that are open, from the upper end on a platform. */
   open?:number}
 
+export interface StairHouse {
+  /** Along the middle of its floor, away from the end where people come in. */
+  line:readonly [from:Spot,to:Spot],width:number,colour:number
+  /** Openings, in metres along the line, or across it in the first end. Left and right are those of someone who walks in. */
+  front?:readonly [from:number,to:number],left?:readonly [from:number,to:number],right?:readonly [from:number,to:number]
+  /** From here on along the line, the walls have no glass. */
+  closed?:number}
+
 export interface CoastStation {
   name:string,sv:string
   /** One way or relation of each platform in use. */
@@ -73,6 +84,12 @@ export interface CoastStation {
   rooms?:readonly Room[]
   /** Glass walls that belong to no room, such as one beside stairs. */
   windows?:readonly {line:readonly [from:Spot,to:Spot],height:number}[]
+  /** Glazed houses with flat roofs around stairs and lifts, such as those at the ends of a platform. */
+  stairHouses?:readonly StairHouse[]
+  /** Double doors that stand open, with glass above them. */
+  doors?:readonly {line:readonly [from:Spot,to:Spot],height:number,colour:number,inwards:readonly [x:number,z:number]}[]
+  /** Openings in the paving of a platform over stairs that belong to the city. */
+  holes?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number}[]
   /** Railings, such as those of a bridge. */
   rails?:readonly (readonly [from:Spot,to:Spot])[]
   /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
@@ -80,6 +97,8 @@ export interface CoastStation {
   signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
   /** Lists of the next trains on the walls of `rooms`, near the way up: metres along a side from its first corner. */
   screens?:readonly {room:string,side:number,at:number}[]
+  /** Lower edges of lit posters on a wall, from left to right for someone who looks at them. */
+  posters?:readonly (readonly [from:Spot,to:Spot])[]
   /** Lit shop fronts on a wall, seen from the side of `towards`. */
   fronts?:readonly {line:readonly [from:Spot,to:Spot],towards:readonly [x:number,z:number],height:number}[]
   /** Blue frames over the tracks, each from one platform to the next. */
@@ -121,5 +140,5 @@ export const coastPlan:readonly CoastStation[]=[
 ]
 
 /** Stations of the main line whose ways in are missing on the map or end in the wrong place. */
-export const mainPlan:readonly CoastStation[]=[koivukyla,rekola]
+export const mainPlan:readonly CoastStation[]=[koivukyla,rekola,huopalahti]
 export const stationPlans:readonly CoastStation[]=[...coastPlan,...mainPlan]

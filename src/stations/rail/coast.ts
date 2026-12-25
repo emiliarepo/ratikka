@@ -5,7 +5,7 @@ import type {Canopy} from './canopy.js'
 import {clearance,strip,walked} from './coast-clearance.js'
 import {rampFloors} from './ramps.js'
 import {stationPlans,type Escalator,type Shaft,type Spot} from './coast-plan.js'
-import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
+import {glassStairs,openDoors,rampRoof,shopFront,stairHouse,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
 import {LIST,WIDTH} from './departures.js'
 import {cutAround,type Cut} from './ground-cuts.js'
@@ -113,6 +113,10 @@ export function coastIslands<T extends Deck>(islands:readonly T[]):T[]{
     }
     for(const shaft of station.shafts??[])if(shaft.upper===undefined||shaft.through)
       parts(beside(...shaft.at)).shafts.push({pose:shaftPose(shaft),r:0,s:0,w:2.2,l:2.6})
+    for(const {line:[a,b],width} of station.holes??[]){
+      const {pose,length}=wellPose({points:[[a[0],0,a[1]],[b[0],0,b[1]]]})
+      parts(beside(...a)).shafts.push({pose,r:0,s:length/2,w:width,l:length})
+    }
     for(const {id,width,from,to,glass,wood} of station.roofs??[])
       parts(beside(from[0],from[1])).roofs.push({id,name:station.name,width,...glass&&{glass},...wood&&{wood},
         axis:[[from[0],level(decks,from),from[1]],[to[0],level(decks,to),to[1]]]})
@@ -216,7 +220,7 @@ const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]
 
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],posters:(readonly [Point,Point])[]=[],belts:ReturnType<typeof moving>[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
@@ -271,12 +275,14 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
         cuts.push(cutAround(pose,0,mid,2.2,reach+1.3))
       }
     }
-    for(const {top,foot:[x,z,y],to:[name,sv]} of station.ways??[]){
+    for(const {top,foot:[x,z,y],to:[name,sv],ownSign} of station.ways??[]){
+      if(ownSign)continue
       const {pose}=wellPose({points:[[top[0],level(decks,top),top[1]],[x,y,z]]})
       // The roof of the stairs reaches almost half a metre out.
       platformBoard(root,m,pose,0,level(decks,top)+2.75,-.55,'↓',name,sv)
     }
     const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
+    for(const [a,b] of station.posters??[])posters.push([spot(a),spot(b)])
     if(station.rooms){
       const own=passages(station.rooms,m,root,glass,(a,b,high)=>belowPaving(decks,[a[0],a[2]],[b[0],b[2]],high))
       rooms.push(own)
@@ -291,6 +297,8 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       m.solid.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
     }
     for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
+    for(const {line:[a,b],...house} of station.stairHouses??[])stairHouse([spot(a),spot(b)],house,m,glass)
+    for(const {line:[a,b],height,colour,inwards} of station.doors??[])openDoors([spot(a),spot(b)],inwards,height,colour,m,glass)
     for(const [a,b] of station.rails??[])railing(spot(a),spot(b),m,glass)
     for(const [a,b] of station.frames??[])trackFrame(spot(a),spot(b),m)
     for(const {from,to,width,top} of station.covers??[]){
@@ -309,7 +317,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
   let clock=0
-  return {links,lifts,cuts:cuts.map(joined),clocks,screens,
+  return {links,lifts,cuts:cuts.map(joined),clocks,screens,posters,
     surface(x:number,z:number,y:number){
       for(const room of rooms){
         const hit=room.surface(x,z,y)

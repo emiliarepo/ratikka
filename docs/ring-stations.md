@@ -568,14 +568,23 @@ and the three surveys above. The photos predate the current works.
 
 The [exit check](#can-passengers-get-out) covers all four stations.
 
-- **Huopalahti** uses the existing w84722929 stairs and a new lift to
-  the two tram platforms. The packed tram wall rises above the railway.
-  Upper contact uses the rail platform over this wall. The car sits
-  4.5 m towards Helsinki from OSM n4548292513 to
-  keep its lower doors inside the lining. The southern crossing has
-  stairs w84948353 and lift n3522511513. The north uses w85547462.
-  Both outer underpass floors are estimates. The walks cover both exits of each
-  outer underpass. Boarding tram 15 remains unverified.
+- **Huopalahti** has six ways between the trains and the street, all in
+  `huopalahti-plan.ts`. Each island has stairs at both ends (w84948353 and
+  w84948357 in the south, w85547462 and w85547461 in the north), a lift in the
+  south (n3522511513, n3522511533) and a lift to tram 15 (n4548292513,
+  n3522511350). The middle stairs w84722929 and w84722930 belong to the city.
+  The stairs of tracks 1 and 2 begin beyond the end of their platform. The map,
+  the building register and the 2026 aerial picture agree on that: a flat-roofed
+  house goes on where the platform ends.
+  The southern stairs meet in an entrance hall. Its size comes from the
+  perspective of [a photograph of the hall](https://commons.wikimedia.org/wiki/File:Huopalahti_station_entrance_hall_(2021-09-11).jpg),
+  held against the mapped ticket machine, stairs and lift: glazed doors stand
+  14 m south of the stairs and open to the cycle tunnel w21056011.
+  The lift n4548292513 stands 4.5 m towards Helsinki from its mapped place, to
+  keep its lower doors inside the tram stop. The one for tracks 1 and 2 stands
+  at its mapped place, and a passage behind the wall leads to platform 11 and
+  to the street in the east. The heights of the underpasses are estimates.
+  Boarding tram 15 remains unverified.
 - **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
   The two door pairs in OSM represent two cars. The west path ends
   before the office at w38579281. The WC is an exterior detail.
