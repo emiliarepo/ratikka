@@ -23,6 +23,8 @@ interface Foot extends Shoe {
   goal:{x:number;y:number;z:number}
   /** How far a tread or kerb moves the goal along the way. */
   shift:number
+  /** How far the shoe is lifted over the edge it passes. */
+  clear:number
 }
 
 /** From the ankle to the ball of the foot, forward and down. */
@@ -117,7 +119,7 @@ export class Gait{
       this.move(carried?0:mx,carried?0:mz,h,p.y,floor,look?-p.bearing:undefined)
     }
     this.x=x;this.z=z
-    this.climb.step(this.under(floor),dt)
+    this.climb.step(this.ramp(floor),dt)
     this.floor=this.climb.value
     this.crouch.step(this.low(),dt)
   }
@@ -125,7 +127,7 @@ export class Gait{
   private place(x:number,z:number,p:Place,floor?:Floor){
     Object.assign(this,{x,z,y:p.y,speed:0,cycle:0,effort:0,run:0,push:0,side:0,vx:0,vz:0,facing:-p.bearing,dx:Math.sin(p.bearing),dz:-Math.cos(p.bearing),fresh:false})
     this.turn.set(this.aim=this.facing)
-    this.climb.set(this.under(floor))
+    this.climb.set(this.ramp(floor))
     this.floor=this.climb.value
     this.crouch.set(0)
     for(const [i,f] of this.feet.entries()){
@@ -181,7 +183,7 @@ export class Gait{
       const at=(this.cycle+i/2)%1
       if(f.swinging&&at<f.start)this.land(i,f,y,floor)
       else if(!f.swinging&&at>=stance&&at<.94&&walking)this.lift(f,at)
-      if(f.swinging)this.swing(i,f,(at-f.start)/(1-f.start),(1-at)*stride+stance*stride/2-mix(.09,.06,this.run)+.15*grade,y,floor)
+      if(f.swinging)this.swing(i,f,(at-f.start)/(1-f.start),(1-at)*stride+stance*stride/2-mix(.09,.06,this.run)+.15*grade,y,dt,floor)
       else this.stand(i,f,at/stance,dt)
     }
   }
@@ -196,6 +198,7 @@ export class Gait{
     f.swinging=true
     f.start=start
     f.shift=0
+    f.clear=0
     f.goal.y=NaN
   }
   /** The foot that has fallen behind starts a walk. */
@@ -214,13 +217,22 @@ export class Gait{
   }
   private land(i:number,f:Foot,y:number,floor?:Floor){
     f.x=f.goal.x;f.z=f.goal.z
-    f.y=floor?.(f.x,f.z,y)??y
+    f.y=floor?this.under(f,floor(f.x,f.z,y)??y,floor):y
     f.yaw=this.facing
     Object.assign(f.from,{x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:0})
     f.swinging=false
     this.landed=sides[i]
   }
-  private swing(i:number,f:Foot,u:number,far:number,y:number,floor?:Floor){
+  /** A shoe rests on the highest tread below its heel or toe. */
+  private under(f:Foot,y:number,floor:Floor,early=0){
+    let top=y
+    for(const k of [BALL+.04+early,-.05]){
+      const h=floor(f.x-Math.sin(this.facing)*k,f.z-Math.cos(this.facing)*k,y)
+      if(h!==undefined&&h>top&&h-y<.2)top=h
+    }
+    return top
+  }
+  private swing(i:number,f:Foot,u:number,far:number,y:number,dt:number,floor?:Floor){
     const {goal,from}=f,rest=this.rest(i),way=smooth(this.speed/.8)*far
     const x=rest.x+this.dx*way,z=rest.z+this.dz*way
     // Treads: the whole sole wants one height.
@@ -239,8 +251,12 @@ export class Gait{
     const e=mix(smooth(u),u,mix(.4,.85,this.run))
     f.x=mix(from.x,goal.x,e);f.z=mix(from.z,goal.z,e)
     // Up first and then over, or over and then down.
-    const climb=goal.y>from.y?smooth(u*1.7):smooth(u*1.7-.7)
+    const climb=goal.y>from.y?smooth(u*1.7):smooth(u*2.2-1.2)
     f.y=mix(from.y,goal.y,climb)+mix(.045,mix(.075,.24,this.run),this.effort)*Math.sin(Math.PI*Math.min(1,u)**.75)
+    // The edge of a tread between the two is in the way of the heel or the toe, which rise before they reach it.
+    if(floor&&Math.abs(goal.y-from.y)>.05)f.clear=damp(f.clear,this.under(f,f.y,floor,.16)-f.y,24,dt)
+    else f.clear=damp(f.clear,0,24,dt)
+    f.y+=f.clear
     f.yaw=from.yaw+wrap(this.facing-from.yaw)*e
     f.pitch=from.pitch*(1-smooth(u*2))+.24*this.effort*(1-this.run)*smooth(u*2-1)
   }
@@ -275,7 +291,7 @@ export class Gait{
   }
 
   /** The floor around the body and a little ahead, so that a stair feels like a ramp and a kerb begins before it is there. */
-  private under(floor?:Floor){
+  private ramp(floor?:Floor){
     if(!floor)return this.y
     const half=.32*(1+clamp((this.speed-walkSpeed)/(runSpeed-walkSpeed),0,1)),lead=this.speed*2/CLIMB
     const at=(k:number,y:number)=>{
@@ -289,5 +305,5 @@ export class Gait{
   }
 }
 function foot():Foot{
-  return {x:0,y:0,z:0,yaw:0,pitch:0,swinging:false,start:0,shift:0,from:{x:0,y:0,z:0,yaw:0,pitch:0},goal:{x:0,y:0,z:0}}
+  return {x:0,y:0,z:0,yaw:0,pitch:0,swinging:false,start:0,shift:0,clear:0,from:{x:0,y:0,z:0,yaw:0,pitch:0},goal:{x:0,y:0,z:0}}
 }
