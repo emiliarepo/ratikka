@@ -262,15 +262,15 @@ def test_nobody_falls_between_the_roof_and_the_hill(dig):
     assert at(h, 0, 10) < 6.5
 
 
-def carriageways(lay, monkeypatch, far, *more):  # noqa: F811
+def carriageways(lay, monkeypatch, far, *more, slant=0):  # noqa: F811
     """A path below two streets at z -8 and `far`. The survey shows the trench below the first one only."""
     monkeypatch.setattr(tunnel_mouths, 'BOUND', sh.box(-200, -200, 200, 200))
     x, z = np.meshgrid(AXIS, AXIS)
     ground = np.where((abs(z) < 15) | (abs(x) > 9), 10., np.interp(abs(x), [4, 9], [6.5, 10]))
-    ground = np.where(abs(z+8) < 6, np.interp(abs(x), [2, 6], [7., 10.]), ground)
+    ground = np.where(abs(z+8-x*slant/46) < 4 if slant else abs(z+8) < 6, np.interp(abs(x), [2, 6], [7., 10.]), ground)
     path = [way('north', [(0, -46), (0, -15)], highway='cycleway'), way('south', [(0, 15), (0, 46)], highway='cycleway'),
             way('tunnel', [(0, -15), (0, 15)], highway='cycleway', tunnel='yes', layer='-1')]
-    streets = [way('near', [(-46, -8), (46, -8)], highway='secondary'), way('far', [(-46, far), (46, far)], highway='secondary')]
+    streets = [way('near', [(-46, -8-slant), (46, -8+slant)], highway='secondary'), way('far', [(-46, far), (46, far)], highway='secondary')]
     h, city = lay(ground, *path, *streets, *more)
     city.surfaces, city.shore = Layer([]), SimpleNamespace(by_way={})
     city.crossings = Layer(road_decks.build(city.bridge_ways, Layer([]), city.land, Layer([])))
@@ -300,6 +300,18 @@ def test_the_hill_between_a_slab_and_the_mouth_becomes_a_roof(lay, monkeypatch):
     assert not decks and at(h, 0, 8) > 9
 
 
+def test_a_roof_meets_a_street_that_crosses_the_tunnel_at_a_slant(lay, monkeypatch):  # noqa: F811
+    city, decks, _ = carriageways(lay, monkeypatch, 40, slant=20)
+    slabs = sh.union_all([d.g for d in city.crossings if d.id.startswith('near')])
+    roof = max(decks, key=lambda d: d.g.area)
+    # From the slab to the middle of the roof nobody finds a gap or a railing.
+    strip = sh.box(-1.5, -8, 1.5, 8)
+    assert strip.difference(sh.union_all([slabs, roof.g]).buffer(.05)).area < .1
+    rim = roof.p['rim']
+    assert not [p for p in rim if p[3] and slabs.distance(sh.Point(p[0], p[2])) < .5]
+    assert tops(roof)[:, 1] == pytest.approx(10, abs=.2)
+
+
 def test_the_head_of_a_mouth_stands_a_little_above_a_low_hill(dig):
     # A lorry needs 4.05 m with the roof, and the hill has 3.7 m at the mouth.
     low = np.interp(AXIS, [-2.5, .5, 12], [4., 7.7, 9.])
@@ -308,3 +320,12 @@ def test_the_head_of_a_mouth_stands_a_little_above_a_low_hill(dig):
     y = tops(deck)
     assert y[y[:, 0] < 3, 1] == pytest.approx(8.05, abs=.15)
     assert y[:, 1].min()-deck.get('depth')-4 >= tunnel_mouths.ROOM-.1
+
+
+def test_the_way_between_two_tunnels_is_read_before_the_hill_of_the_next_one():
+    between = way('between', [(0, 0), (12, 0)], highway='cycleway')
+    here = way('here', [(-20, 0), (0, 0)], highway='cycleway', tunnel='yes')
+    there = way('there', [(12, 0), (40, 0)], highway='cycleway', tunnel='yes')
+    lead = tunnel_mouths.leads(Layer([between, here, there]), sh.reverse(here.g))
+    assert lead.length == pytest.approx(12-tunnel_mouths.BLUR)
+    assert tunnel_mouths.leads(Layer([between, here]), sh.reverse(here.g)).length == pytest.approx(12)

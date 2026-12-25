@@ -126,7 +126,7 @@ class Standing:
         decks = [d for d in decks if len(d.get('outline') or ()) > 2]
         slabs = sh.STRtree([sh.Polygon(d['outline']).buffer(-LAP) for d in decks])
         owners = [{str(m).split('-over-')[0] for m in (d['way'], *(d.get('members') or ()))} for d in decks]
-        self.lines, self.half, self.stairs = [], [], []
+        self.lines, self.half, self.stairs, self.bridge = [], [], [], []
         for line, half, stairs, bridge, ident in rows:
             on = [n for n in slabs.query(line, predicate='intersects') if bridge or ident in owners[n]]
             line = line.difference(sh.union_all(slabs.geometries[on]))
@@ -134,6 +134,7 @@ class Standing:
                 self.lines.append(part)
                 self.half.append(half)
                 self.stairs.append(stairs)
+                self.bridge.append(bridge)
         self.tree = sh.STRtree(self.lines)
 
     def climb(self, area):
@@ -160,7 +161,9 @@ class Standing:
         for n in self.tree.query(area, predicate='intersects'):
             part = self.lines[n].intersection(area.buffer(1)).difference(deck.buffer(-LAP))
             if part.length and n not in joined and not below.covers(part):
-                rows.append(part.buffer(self.half[n], cap_style='flat'))
+                part = part.buffer(self.half[n], cap_style='flat')
+                # Beside its middle line too, a deck carries what is on a bridge.
+                rows.append(part.difference(deck.buffer(-LAP)) if self.bridge[n] else part)
         return sh.union_all(rows)
 
 
@@ -361,7 +364,7 @@ def banks(ground, ways, rails, decks, standing, bridges):
                 if not owners & bridges.get(ways.key(tip), set()) or min(abs(past), abs(past-axis[4])) > 1.5:
                     continue
                 points = [tip, *(ways.lines[n].coords[1:] if end == 0 else ways.lines[n].coords[-2::-1])]
-                on = ways.onward(n, end)
+                on = ways.onward(n, -1-end)
                 if not on:
                     # The top of a stair or a square is as wide as the way that ends there.
                     u = np.subtract(points[-1], points[-2])
