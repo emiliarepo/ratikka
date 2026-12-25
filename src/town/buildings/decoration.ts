@@ -5,7 +5,7 @@ import {genericParts,replacements} from '../landmarks/replacements.js'
 import {createKivitalo} from './stone/index.js'
 import type {Node} from 'three/webgpu'
 import {group} from '../../render/mesh.js'
-import {streetScene} from '../../scene/street.js'
+import {streetSteps} from '../../scene/street.js'
 import {createFronts} from './shopfronts/index.js'
 import {createResidential} from './residential/index.js'
 import {createRoofs} from './roofs/index.js'
@@ -18,17 +18,20 @@ import type {Object3D} from 'three'
 import type {Tile} from '../ground/spatial.js'
 import type {Season} from '../../render/weather.js'
 import type {buildingKit} from './index.js'
+import type {Work} from '../../core/works.js'
 
 export interface DecorationCity {
   replacements?:Set<string>
   mobile?:boolean
   quality?:number
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
-  customTile?:((tile:Tile,level:0|1|2)=>Object3D|null)|null
+  customTile?:((tile:Tile,level:0|1|2)=>Work<Object3D|null>)|null
 }
 type Appearance={season:Season;night?:number;hour?:number}
 interface TileDetail {
   makeTile(tile:Tile,level:number):Object3D|null|undefined
+  /** The same in steps, where it can take long. */
+  steps?(tile:Tile,level:number):Work<Object3D|null>
   update(ctx:Appearance):void
   dispose?():void
 }
@@ -40,11 +43,12 @@ export function decorate(city:DecorationCity,fronts:unknown,rich?:Node<'float'>)
   city.buildings.fronts=fronts
   const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,rich),createResidential(fronts,city),createRoofs(city),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,excluded)]
-  city.customTile=(tile,l)=>{
-    let base=streetScene(tile,l)
+  city.customTile=function*(tile,l){
+    let base=yield* streetSteps(tile,l)
     const parts=genericParts(tile,excluded)
     for(const kit of kits){
-      const detail=kit.makeTile(parts,l)
+      yield
+      const detail=kit.steps?yield* kit.steps(parts,l):kit.makeTile(parts,l)
       if(!detail)continue
       if(!base)base=group('Ranta '+tile.key)
       base.add(detail)

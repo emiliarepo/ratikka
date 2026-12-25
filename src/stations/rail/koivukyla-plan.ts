@@ -24,6 +24,8 @@ export const koivukyla:CoastStation={name:'Koivukylä',sv:'Björkby',decks:['w47
     {id:'w27063626',line:[k.spot(BRIDGE,WEST,HIGH),k.spot(BRIDGE,HOUSE,HIGH)],width:3.7},
     {id:'w27063624',line:[k.spot(BRIDGE,HOUSE,HIGH),k.spot(BRIDGE,END,HILL)],width:3.2,rail:true},
     {id:'w1458098791',line:[k.spot(19.6,LIFT.r,HIGH),k.spot(20.15,LIFT.r,HIGH)],width:2.2},
+    // The floor of the underpass goes on to the door of the lift. A slab is drawn 12 cm past its line, up to the bricks.
+    {id:'w27063623',line:[k.spot(22.75,LIFT.r,LOW),k.spot(SOUTH-.12,LIFT.r,LOW)],width:1.94},
     {id:'w462338568',line:[k.spot(19.6,UP.r,HIGH),k.spot(UP.top,UP.r,HIGH)],width:2.2}],
   escalators:[
     {id:'w27063627',foot:k.at(START,UP.r),head:k.spot(UP.top,UP.r,HIGH),up:true},

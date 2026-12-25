@@ -110,3 +110,23 @@ test('the same holds for tiles of the built city',{skip:!existsSync(tiles)&&'nee
   }
   assert.ok(seen>5&&cars>200,`only ${seen} tiles with ${cars} parked cars`)
 })
+
+test('cars cross an underpass on its slab, and a road below a bridge stays below',()=>{
+  const road=(p:number[])=>build([{p,rank:3,speed:13,daily:5000,oneway:true,forward:2,back:0,bridge:false,ring:false}],[],[0,0,200,200])
+  // A trench 3.6 m deep with sloping banks and a paved floor, below a slab that reaches 3 m past it.
+  const trench=(half:number)=>(x:number)=>10-3.6*Math.max(0,Math.min(1,(half-Math.abs(x-100))/6))
+  const site=(slab:number,half:number,ground:(x:number)=>number,floor=10):Site=>{
+    const over=(x:number)=>Math.abs(x-100)<half+3
+    return {relief:ground,paving:x=>Math.abs(x-100)<half?floor:7,deck:x=>over(x)?slab:undefined,
+      surface:(x,z,y)=>({y:over(x)&&Math.abs(slab-y)<Math.abs(ground(x)-y)?slab:ground(x),kind:'asphalt'})}
+  }
+  const level=(p:number[],half:number)=>{
+    const c=course(road(p),0,site(10.1,half,trench(half)))
+    assert.ok(c.y.length>9&&c.open&&c.y.every(y=>Math.abs(y-10)<.2),`${c.open} ${[...c.y].map(y=>y.toFixed(1)).join(' ')}`)
+  }
+  level([0,100,200,100],12)
+  // Most of this road lies on the slab, and it starts in the middle of it.
+  level([100,100,200,100],60)
+  const under=course(road([0,100,200,100]),0,site(14.8,12,()=>10,7))
+  assert.ok(under.open&&under.y.length>9&&under.y.every(y=>y===10))
+})

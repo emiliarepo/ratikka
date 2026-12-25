@@ -35,6 +35,19 @@ def paint(layers, shape, transform):
     return burned([(f.g,f.get('material')) for f in layers],shape,transform)
 
 
+# What needs the open sky. A park, a wood or a garden on the map often goes on under the houses in it.
+OPEN_AIR = (GROUND, GRASS, WOOD, SHRUB, FLOWERS, SOIL)
+
+
+def floored(ground, houses, transform):
+    """Pave the open ground that lies under a house. People see it through glass fronts and in covered passages."""
+    houses = [(f.g, 1) for f in houses if f.get('location') != 'underground' and not str(f.get('layer') or '').startswith('-')]
+    if not houses:
+        return ground
+    under = burned(houses, ground.shape, transform) > 0
+    return np.where(under & np.isin(ground, OPEN_AIR), np.uint8(PAVE), ground)
+
+
 def near_water(sea, points):
     """Keep the few long shorelines on the prepared side of the distance test."""
     candidates = np.zeros(len(points), dtype=bool)
@@ -96,6 +109,16 @@ def on_path(ways, bounds, points, margin):
         reach = np.array([width(f, f.get('highway'))/2+margin for f in paths])
         hits = sh.STRtree(points).query(np.array([f.g for f in paths]), predicate='dwithin', distance=reach)
         out[hits[1]] = True
+    return out
+
+
+def on_track(ways, bounds, points, margin):
+    """Which points stand beside a mapped railway. The list of tracks leaves many of them out, and some bridges."""
+    out = np.zeros(len(points), dtype=bool)
+    rails = [f.g for f in ways.near(bounds, 12) if f.get('railway') in ('rail', 'subway', 'light_rail', 'tram') and
+             f.get('tunnel') in (None, 'no')]
+    if rails and len(points):
+        out[sh.STRtree(points).query(np.array(rails), predicate='dwithin', distance=margin)[1]] = True
     return out
 
 
@@ -325,7 +348,7 @@ class Space:
         # Ground textures are cell-centred at both resolutions. The placement
         # grid (self.ground) samples vertices and would shift coarse materials.
         features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
-        ground=paint(features,(n,n),transform)
+        ground = floored(paint(features,(n,n),transform), self.city.buildings.near(area), transform)
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         ground = heal_slivers(ground)
@@ -333,6 +356,7 @@ class Space:
         return ground[radius:-radius,radius:-radius].astype(np.uint8)
 
     def generate_trees(self):
+        rails = Layer(f for f in self.city.ways if f.get('railway') in ('rail','subway','light_rail','tram') and f.get('tunnel') in (None,'no'))
         candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
         recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2))
         extra = [f for f in self.city.nodes if f.get('natural')=='tree' and f.g.within(BOUND)]
@@ -348,7 +372,7 @@ class Space:
         keep = []
         for f,(x,z),y,valid in zip(candidates,coords,heights,ok&~wet):
             if (not valid or y<.39 or self.city.corridor.blocks_way((x,z)) or self.city.buildings.touches(f.g,.6) or
-                    self.city.tracks.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
+                    self.city.tracks.touches(f.g,3.05) or rails.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
                 self.city.counts['removed_tree']+=1
                 continue
             # A surveyed street tree may sit in a grating in a pedestrian zone.
@@ -407,7 +431,7 @@ class Space:
                                  (self.city.platforms,1.)):
                 near = layer.index.query(check,predicate='dwithin',distance=margin)
                 ok[near[0]]=False
-            ok &= ~on_path(self.city.ways, bounds, check, BESIDE[kind])
+            ok &= ~on_path(self.city.ways, bounds, check, BESIDE[kind]) & ~on_track(self.city.ways, bounds, check, 3.25)
             size = rng.uniform(.72,1.28,len(h))
             seed = rng.integers(1,2**30,len(h))
             species = rng.choice(['pine','spruce','birch','linden'],len(h),p=[.42,.19,.31,.08])

@@ -1,6 +1,6 @@
 """Heights of buildings that have no surveyed shell.
 
-First the height on the map, then the storeys of the map or the register, then nearby
+First the city's own measured roof, then the height on the map, then the storeys of the map or the register, then nearby
 surveyed peers, and only then a guess by floor area.
 """
 from bisect import bisect_right
@@ -8,10 +8,16 @@ from collections import defaultdict
 from math import ceil
 from statistics import median
 
+import numpy as np
+import shapely as sh
+
 from .perustus import FITTED, SPECIAL
+from .roofs import LEVEL
 
 HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
 PARKING = ('parking', 'garage', 'garages')
+OUTBUILDINGS = ('shed', 'service', 'garage', 'garages', 'hut', 'kiosk', 'toilets')
+SMALL = 60  # Square metres
 
 
 def storeys(feature):
@@ -73,8 +79,29 @@ def whole_storeys(floors, area, footprint):
     return floors
 
 
-def record(buildings, register, heights):
-    """Give unmeasured buildings the height and storeys that the sources know. Returns counts."""
+def whole_roof(measured, expected):
+    """One flat roof for a measured (mean, highest part). `expected` is the height by the map or the storeys.
+
+    A tower on a wide base keeps its expected height, up to its top. The top never raises a house, because the whole
+    footprint is one block."""
+    mean, high, _ = measured
+    if not expected or expected <= mean or high <= mean+LEVEL:
+        return mean
+    return min(high, expected)
+
+
+def borrowed(f, measured, expected):
+    """True for a small house that would take the roof of the larger building around it, such as a shed inside a block.
+
+    A home in a row is about as tall as its storeys, and a larger part of a split house keeps the measured roof."""
+    mean, _, part = measured
+    return part and (f.get('building') in OUTBUILDINGS or f.g.area < SMALL and mean > expected+LEVEL)
+
+
+def record(buildings, register, heights, roofs=None):
+    """Give unmeasured buildings the height and storeys that the sources know. Returns counts.
+
+    `register` holds storeys, `heights` those on the map by ID and `roofs` the measured ones (roofs.py)."""
     from .canopies import hangs
     from .leikkaus import stations
     from .objects import CUSTOM
@@ -94,6 +121,17 @@ def record(buildings, register, heights):
             f.p['floors'] = n
             counts['cappedStoreys' if known else 'registeredStoreys'] += 1
             f.p['register_year'] = register.match(f.g)[0]
+        # A house on posts or on a deck starts above the ground, and the model may hold only a part of it.
+        raised = f.get('min_height') or f.get('building:min_level') or f.get('building') in ('roof', 'canopy', 'carport')
+        measured = roofs.heights(f.g) if roofs and not raised else None
+        # A roof far below its storeys belongs to a house that was not finished when the model was made.
+        if measured and borrowed(f, measured, heights.get(f.id) or fallback(f)):
+            measured = None
+            counts['borrowedRoof'] += 1
+        if measured and max(1.5, 1.4*n if n and n > 1 else 0) < measured[0] < 230:
+            f.p['height_m'] = whole_roof(measured, heights.get(f.id) or n and fallback(f))
+            counts['measuredRoof'] += 1
+            continue
         height = heights.get(f.id)
         # A height below 2.4 metres a storey is a slip, such as 4 m for a mall with two. The decks of a car park and
         # a single storey may have two. A home of 2 m is a slip too, and so is one of 23 m with three storeys.
@@ -104,6 +142,37 @@ def record(buildings, register, heights):
             f.p['height_m'] = height
             counts['mappedHeight'] += 1
     return counts
+
+
+ABOVE = 2/3  # Of the height of a house on a slope, over the middle of the ground around it
+BUILT_IN = ('bunker', *PARKING)
+
+
+def ground_around(land, outline):
+    """The ground under the corners of a house, and every 2 m along its walls.
+
+    Read it before a cutting is dug next to the house, or the house follows the pit."""
+    return land.height(sh.get_coordinates(outline)), land.height(sh.get_coordinates(sh.segmentize(outline, 2)))
+
+
+def hillside(feature, base, height, samples):
+    """Height above the low side of a slope, and the storeys that come with it.
+
+    The height on a map or in a register does not say where on the slope it starts. Counted from the
+    low corner, a low house drowns in the hill. Real ones have one more storey on the low side."""
+    from .leikkaus import stations
+    dry = samples[samples > .31]
+    if (not len(dry) or feature.get('building') in BUILT_IN or feature.get('amenity') == 'parking'
+            or feature.get('tyyppi') == 'Autotalli'
+            or feature.get('location') == 'underground' or str(feature.get('layer') or '').startswith('-')
+            or feature.get('trimmed') or feature.get('soffit') or feature.id in SPECIAL
+            or feature.get('ratu') in FITTED or feature.id in stations()):
+        return height, feature.get('floors')
+    lift = float(np.median(dry))-base+ABOVE*height-height
+    if lift <= 0:
+        return height, feature.get('floors')
+    floors = storeys(feature)
+    return height+lift, floors+round(lift/3.08) if floors else feature.get('floors')
 
 
 def supported(use, floors):

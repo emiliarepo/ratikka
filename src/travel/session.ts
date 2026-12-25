@@ -12,7 +12,7 @@ import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,type Bystander,type SolidGround} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
-import type {DrivenCar} from './driver-shift.js'
+import type {DrivenCar,Wait} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod} from '../core/route.js'
 
@@ -245,6 +245,8 @@ const still=():Train=>({s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,tr
 const zero=()=>({x:0,z:0})
 /** Seconds of a step of the roads, and the most that the trams take at once. */
 const TICK=.1,SLICE=.4
+/** How close to a signal, and to a taken platform, a tram counts as waiting for it, in metres. */
+const AT_SIGNAL=25,NEAR_PLATFORM=150
 /** Seconds of the city that one frame of a fast ride makes up for at most. */
 const MOST=.8
 export class Session{
@@ -268,6 +270,8 @@ export class Session{
   /** The player drove past a signal at stop. */
   onSignal?:()=>void
   private signalsPassed=0
+  /** The player drove past a signal at stop, one of the city or a temporary one. */
+  passSignal(){this.signalsPassed++;this.onSignal?.()}
   elapsed:number
   fixed:FixedClock
   key:string
@@ -309,8 +313,12 @@ export class Session{
   parked:Parked<Cab>|null
   /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
   onward?:string
+  /** There is no current in the overhead wire, so the motors do nothing. The brakes still work. */
+  powerless=false
   /** Other traffic keeps the driven vehicle from going faster. */
-  private held=false
+  /** Whether the rider came to the first stop of this run on the run before. */
+  private arrived=false
+  private held?:'signal'|'traffic'
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
     this.table=table
@@ -419,6 +427,12 @@ export class Session{
     const t=this.train
     const here=this.stop
     return here>=0&&Math.abs(t.speed)<.11&&t.doors>.001?here:this.route.next(t.s,t.direction)
+  }
+  /** Whether the rider's trip ends at this stop. The tram can go on from here as another service. */
+  get lastStop(){
+    const {ride,route,stop}=this
+    if(this.mode!=='ride'||!ride||stop<0||route.stops[stop].edge)return false
+    return this.arrived&&!stop||stop===(ride.run.part?.[1]??route.serviceCount-1)
   }
   get atEnd(){
     const s=this.train.s
@@ -605,6 +619,7 @@ export class Session{
     this.key=entry.key
     this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
     this.controlled=entry.uid
+    this.arrived=false
     this.displaced=null
     if(this.route.vehicle==='sm5'){
       const type=stockOf(this.route,entry)
@@ -631,6 +646,8 @@ export class Session{
     const local=held?.local??this.clock-offset
     const run=this.ride.run.ends?this.ride.run:this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
+      // A tram that turned round without passengers had its last stop before.
+      this.arrived=this.route.serviceCount===this.route.stops.length
       this.key=run.key
       this.ride={key:run.key,uid:run.uid,run,offset}
     }
@@ -643,6 +660,7 @@ export class Session{
       state.until=0
       this.finished=true
     }
+    if(state.stop!==0)this.arrived=false
     // Units can leave a train at Helsinki.
     this.enterUnit(Math.min(this.unit,unitsOf(run)-1))
     this.lookAhead(run)
@@ -728,7 +746,34 @@ export class Session{
   drivenCar():DrivenCar|null{
     const t=this.train
     if(this.mode!=='drive'||!(t instanceof Cab))return null
-    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,signals:this.signalsPassed,...handling(t,this.route)}
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:!!this.held,signals:this.signalsPassed,...handling(t,this.route)}
+  }
+  /** What keeps the tram from going on between stops, for the people on it to read. */
+  get waiting():Wait|undefined{
+    const {key,train:t,controlled,ride}=this
+    if(this.walking)return
+    let planned=false
+    if(this.mode==='drive'){
+      if(!this.held||this.atEnd)return
+      if(this.held==='signal')return 'signal'
+    }else{
+      if(!ride||controlled===null||this.finished||(t.stop??-1)>=0||t.speed>.05)return
+      const held=this.separation.held.get(controlled)
+      planned=this.table.charts[ride.key].waitsForPlatform(ride.run,held?.local??this.clock-ride.offset)
+      if(!held&&!planned)return
+      if((this.signals?.room({key,s:t.s})??Infinity)<AT_SIGNAL)return 'signal'
+    }
+    return planned||this.platformTaken()?'platform':'traffic'
+  }
+  /** Whether another vehicle stands at the platform just ahead. */
+  private platformTaken(){
+    const {route,train:t,controlled}=this,stop=route.stops[route.next(t.s,t.direction)]
+    if(!stop||Math.abs(stop.s-t.s)>NEAR_PLATFORM)return false
+    const code=berth(route,stop)
+    return !!code&&this.traffic.some(o=>{
+      const at=o.uid===controlled||o.speed>.05?undefined:this.routes[o.key].stops[this.routes[o.key].atStop(o.s,6.5)]
+      return !!at&&berth(this.routes[o.key],at)===code
+    })
   }
   /** Pass the time at a stop. The city moves on around the standing vehicle. */
   skipTo(time:number){
@@ -870,7 +915,7 @@ export class Session{
     if(this.walking||index<0||!this.ground||!canExit(this.train))return false
     const driverZ=cabEnd(this.train)<0?this.interior.minZ:this.interior.maxZ
     const z=this.mode==='drive'?driverZ:this.standing&&this.rider?this.rider.z:this.interior.seats[this.seat].z
-    const {car}=this,p=canExit(car)?this.interior.landing(this.route,car,this.ground,z):null
+    const {car}=this,p=canExit(car)?this.interior.landing(this.route,car,this.ground,z,through):null
     if(!p)return false
     if(through&&this.rider){
       p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
@@ -998,13 +1043,14 @@ export class Session{
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           const {key,signals}=this,before={key,s:this.train.s}
-          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
-            (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))
+          this.held=drive(this.train,step,this.powerless?{...input,power:0}:input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
+            (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))?'traffic':undefined
           // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){
-            if(!open&&!doors&&signals.room({key,s})<=speed*speed/1.8+speed*1.6+40)this.held=true
-            if(signals.passed(before,{key,s})){this.signalsPassed++;this.onSignal?.()}
+            const room=signals.room({key,s})
+            if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
+            if(signals.passed(before,{key,s}))this.passSignal()
           }
           this.shift.sample(step,this.train,this.route)
         }else{

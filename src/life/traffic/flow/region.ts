@@ -85,8 +85,9 @@ export class RegionTraffic {
   /** Opens the side roads into these streets, once for each new set of streets. */
   join(streets:Streets){if(this.flow.door!==streets)this.exchange(streets)}
   exchange(streets:Streets){exchange(this.flow,streets,this.offers)}
-  private body(x:number,y:number,z:number,tx:number,tz:number,h:number,w:number,speed:number){
+  private body(x:number,y:number,z:number,tx:number,tz:number,h:number,w:number,speed:number,id?:number){
     const n=this.bodies.length,b=this.pool[n]??={x,y,z,tx,tz,h,w,speed}
+    b.id=id
     b.x=x;b.y=y;b.z=z;b.tx=tx;b.tz=tz;b.h=h;b.w=w;b.speed=speed
     this.bodies.push(b)
   }
@@ -97,11 +98,11 @@ export class RegionTraffic {
     this.bodies.length=0
     for(const a of actors){
       if(a.type==='artic'){
-        for(const b of halves(a))this.body(b.x,a.y,b.z,b.tx,b.tz,b.h,1.28,a.speed)
+        for(const b of halves(a))this.body(b.x,a.y,b.z,b.tx,b.tz,b.h,1.28,a.speed,a.id)
         continue
       }
       const h=lengths[a.type??'']??lengths[a.kind??'']??.4
-      this.body(a.x,a.y,a.z,-Math.sin(a.yaw),-Math.cos(a.yaw),h,h>5?1.28:h>1?.95:.4,a.speed)
+      this.body(a.x,a.y,a.z,-Math.sin(a.yaw),-Math.cos(a.yaw),h,h>5?1.28:h>1?.95:.4,a.speed,a.id)
     }
     for(const t of trams)this.body(t.x,t.y,t.z,t.tx,t.tz,15,1.35,t.speed)
     for(const p of people)if(!p.aboard&&p.kind!=='cycle')this.body(p.x,p.y,p.z,-Math.sin(p.yaw),-Math.cos(p.yaw),.4,.4,p.speed)

@@ -351,7 +351,7 @@ def deck_shapes(paths):
         rows = np.asarray(rows)
         out.append(sh.Polygon(pasilansilta.world(np.vstack((rows[:, [0, 1]], rows[::-1][:, [0, 13]])))).buffer(.5))
     if model := paths.get('junatie'):
-        out += [junatie.shape(np.asarray(model[k])).buffer(.5) for k in ('road', 'ramp')]
+        out += [junatie.shape(np.asarray(model[k])).buffer(.5) for k in ('road', 'ramp', 'spur') if k in model]
     return out
 
 

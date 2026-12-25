@@ -105,10 +105,10 @@ async ({speed,views,distance}:TraverseInput) => {
   const card=s.display.backend.gl??s.display.backend.device
   for (const key of ['getProgramInfoLog','getShaderInfoLog','getProgramParameter','createRenderPipeline','createRenderPipelineAsync'])
     time(card,key,key)
-  for (const name of ['update','select','process','make','grow','customTile','evict','ensureZoo'])
+  for (const name of ['update','select','process','raise','grow','evict','ensureZoo'])
     time(c,name,'city.'+name)
   const timed:[obj:unknown,name:string,key?:string][]=[
-    [c.terrain,'terrain','create'],[c.buildings,'buildings','build'],[s,'stage','frame'],
+    [c.terrain,'terrain','create'],[s,'stage','frame'],
     [s.sky,'reflect','reflect'],[s.sky,'sky'],[s.track,'track'],[s.life,'life'],[s.fleet,'fleet'],
     [s.display,'render','render'],[card,'compile','compileShader'],[card,'compile','createShaderModule'],[card,'link','linkProgram'],
     [a.hud,'hud'],[g,'advance','advance']

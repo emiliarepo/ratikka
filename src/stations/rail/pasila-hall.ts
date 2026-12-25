@@ -524,7 +524,10 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   release.push(shops.solid(art,details),art.finish(details))
   yield
   const rooms=details.children.length
-  release.push(shops.finish(details))
+  const lit=shops.finishing(details)
+  let behind=lit.next()
+  for(;!behind.done;behind=lit.next())yield
+  release.push(behind.value)
   evening.follow([plain,tiled],details.children.slice(rooms).flatMap(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial?[o.material]:[]))
   evening.finish(details)
   guide.finish(details)

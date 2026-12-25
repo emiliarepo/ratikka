@@ -2,8 +2,11 @@
 import argparse
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from compiler import short_paths  # noqa: E402
 if __package__:
     from . import city_release_v2 as v2
 else:
@@ -18,7 +21,7 @@ ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
 # Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
-OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc'}
+OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', short_paths.NAME}
 MAP_SQUARE = v2.re.compile(r'map--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
@@ -138,6 +141,10 @@ def verify_v3(read, revision, *, deep=False, expected_app=None):
 
     paths, timetable, network, service = (v2.body(exact(n + '.rc')) for n in
                                            ('paths', 'timetable', 'network', 'service'))
+    if short_paths.NAME in files:
+        short = v2.body(exact(short_paths.NAME))
+        v2.require(short['of'] == files['paths.rc'] and short_paths.same(short_paths.restore(short['paths']), paths),
+                   'The short paths differ from paths.rc')
     v2.require(metro['week'] == '2026-12-14', 'Mixed regional service')
     check_service(meta, paths, timetable, network, service)
     for name in sorted(files.keys() - seen):

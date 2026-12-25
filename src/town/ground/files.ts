@@ -117,6 +117,7 @@ function readTiles(hydrateTile:typeof hydrate){
       const transfer=[tile.h.buffer,tile.ground.buffer,tile.blocked.buffer]
       if(tile.bedrock)transfer.push(tile.bedrock.map.buffer)
       if(tile.edgePixels)transfer.push(tile.edgePixels.data.buffer)
+      if(tile.edges)transfer.push(tile.edges.buffer)
       for(const b of tile.buildings){
         transfer.push(b.tri.buffer)
         if(b.renderTri&&b.renderSource)transfer.push(b.renderTri.buffer,b.renderSource.buffer)

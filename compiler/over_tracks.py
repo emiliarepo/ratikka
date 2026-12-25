@@ -117,8 +117,10 @@ def raise_to(deck, ends):
 def drop_lost(rows, rails):
     """Leave out slabs that a train would hit whatever they are, and close the railings beside them."""
     lost = []
+    # A slab in one piece has no slash in its name, and its other half is w1/0+1.
+    whole = {deck['way'] for deck in rows if '/' not in deck['way']}
     for deck in rows:
-        if deck.get('source') == 'road' and '/' not in deck['way']:
+        if deck.get('source') == 'road' and (deck['way'] in whole or '+' in deck['way'] and base(deck) in whole):
             shape = sh.Polygon(deck['outline']).buffer(0)
             p = under(deck, shape, rails)
             if len(p) and (grade(np.asarray(deck['axis']), p[:, ::2])-p[:, 1]-deck['depth']).min() < LOST:

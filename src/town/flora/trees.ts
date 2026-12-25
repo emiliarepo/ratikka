@@ -9,10 +9,12 @@ const radial=(a:number,d:number,y:number)=>V(Math.sin(a)*d,y,Math.cos(a)*d)
 const up=V(0,1,0)
 
 export const species=['birch','linden','pine','spruce','bush','grass','flower',
-  'maple','oak','rowan','willow','cherry'] as const
+  'maple','oak','rowan','willow','cherry',
+  // Pruned for the traffic below: the crown starts higher and is slimmer.
+  'street birch','street linden','street maple','street oak'] as const
 // Atlas cell and card layout shared by each plant. New broadleaf species reuse
 // the birch or linden spray and differ in silhouette and seasonal tint.
-export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1]
+export const crown:readonly number[]=[0,1,2,3,4,5,6,1,1,0,0,1,0,1,1,1]
 interface Profile {width:number;base:number;trunk:number;droop:number;reach:number}
 const plain:Profile={width:1,base:0,trunk:1,droop:0,reach:1}
 // Width, crown start (fraction of height), trunk girth, branch droop and leaf size.
@@ -21,7 +23,11 @@ const profiles:Record<number,Profile>={
   8:{width:1.3,base:.17,trunk:1.7,droop:.01,reach:1.05},
   9:{width:.8,base:.3,trunk:.8,droop:.02,reach:.85},
   10:{width:1.18,base:.1,trunk:1.1,droop:-.05,reach:.9},
-  11:{width:.9,base:.26,trunk:.9,droop:0,reach:.95}
+  11:{width:.9,base:.26,trunk:.9,droop:0,reach:.95},
+  12:{width:.65,base:.48,trunk:1,droop:0,reach:1},
+  13:{width:.65,base:.48,trunk:1,droop:0,reach:1},
+  14:{width:.68,base:.48,trunk:1.15,droop:0,reach:1.12},
+  15:{width:.85,base:.48,trunk:1.4,droop:.01,reach:1.05}
 }
 
 export function model(species:number):TreeModel {
