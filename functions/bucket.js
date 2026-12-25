@@ -42,7 +42,7 @@ export async function serveObject(context, key, cacheControl, headOnly) {
 
   const cache = caches.default
   const cacheReq = new Request(context.request.url, {method: 'GET'})
-  // The game reads the terrain at the start of horizon.rc first, and Safari asks for films in parts.
+  // Safari asks for films in parts.
   const range = headOnly ? null : simpleRange(context.request.headers.get('Range'))
   if (!headOnly) {
     // The cache cuts a stored file to the requested range by itself.

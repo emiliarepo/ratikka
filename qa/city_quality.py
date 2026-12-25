@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 
+from compiler import far_view
 from compiler.geo import ROOT, compact, write
 from .mesh_audit import packed as geometry
 from .packed_lanes import City
@@ -36,7 +37,7 @@ def overlaps():
 
 def signature(path, cells):
     digest = hashlib.sha256()
-    for name in ['city.json','paths.rc','horizon.rc',*(f'tiles/{k}.rc' for k in cells)]:
+    for name in ['city.json','paths.rc','horizon.rc',*far_view.squares(path),*(f'tiles/{k}.rc' for k in cells)]:
         digest.update(name.encode()+b'\0'+hashlib.sha256((path/name).read_bytes()).digest())
     return digest.hexdigest()
 

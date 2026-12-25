@@ -19,7 +19,7 @@ EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
 # Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
 OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc'}
-MAP_SQUARE = v2.re.compile(r'map--?\d+--?\d+\.rc')
+SQUARE = v2.re.compile(r'(map|land|skyline)--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
 CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
@@ -47,8 +47,8 @@ def reviewed(revision):
 
 
 def optional(extras):
-    """The files among these that a city may lack, with every square of the full map."""
-    return {name for name in extras if name in OPTIONAL or MAP_SQUARE.fullmatch(name)}
+    """The files among these that a city may lack, with every square of the full map and of the far view."""
+    return {name for name in extras if name in OPTIONAL or SQUARE.fullmatch(name)}
 
 
 def names(meta):

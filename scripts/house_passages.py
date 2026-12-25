@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler import far_view  # noqa: E402
 from compiler.crossings import grade  # noqa: E402
 from compiler.facades import RENDER_EXCLUDED, redivide  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
@@ -207,8 +208,7 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
             opened.update(found)
             before.update((name, old[name]) for name in found)
             changed[i, k] = tile
-    sky = stage/'city/horizon.rc'
-    data = read(sky) if sky.exists() else {'skyline': {}}
+    data = far_view.whole(stage/'city') if (stage/'city/horizon.rc').exists() else {'skyline': {}}
     around = dict(changed)
     for i, k in sorted({(i+a, k+b) for i, k in changed for a in (-1, 0, 1) for b in (-1, 0, 1)}-set(changed)):
         if path(i, k).exists():
@@ -229,9 +229,9 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
         if tile and outline(tile, opened):
             changed[i, k] = tile
     files = {f'tiles/{i}_{k}.rc': tile for (i, k), tile in changed.items()}
-    if mirror(data['skyline'], (b for tile in changed.values() for b in tile['buildings'] if b['id'] in other or b['id'] in opened)):
-        files['horizon.rc'] = data
     release = json.loads((stage/'release.json').read_bytes())
+    if mirror(data['skyline'], (b for tile in changed.values() for b in tile['buildings'] if b['id'] in other or b['id'] in opened)):
+        far_view.save(stage/'city', data, release['files'])
     for name, content in files.items():
         data = gzip.compress(json.dumps(content, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
                              compresslevel=7, mtime=0)

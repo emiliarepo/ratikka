@@ -80,7 +80,7 @@ def test_cached_build_skips_acquisition(monkeypatch):
     monkeypatch.setattr(build.shutil, 'which', lambda _: None)
     build.main()
     assert ('npm','run','build') in calls
-    assert [task[-1] for task in calls[2:]] == ['compiler.bake','extras','compiler.validate','scripts/receipt.py']
+    assert [task[-1] for task in calls[2:]] == ['compiler.bake','extras','web/city','compiler.validate','scripts/receipt.py']
 
 
 def test_optional_mark_preserves_local_file(tmp_path, monkeypatch):

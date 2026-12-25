@@ -153,7 +153,7 @@ The BBBike extract ends at x −20047, so the outer four columns come from a [se
 A train is drawn up to 520 m from the camera. To let it leave out of sight, the regional extent has three more rows in the north and three more columns in the west, 576 m each. Players can't get there.
 
 - **The strip** is the 10 tiles the open tracks cross, 5 in the north and 5 in the west. They are baked in full, with one wall round each so that nobody walks there. The `blocked` mask alone does not stop a player. A tile near the present edge is 36–49 kB, so expect about 0.4 MB.
-- **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in `horizon.rc`, at most about 2 MB of 57 MB.
+- **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in the far view, at most about 2 MB of 57 MB.
 
 `REGIONAL_INNER` and `REGIONAL_STRIP` in `compiler/sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
 

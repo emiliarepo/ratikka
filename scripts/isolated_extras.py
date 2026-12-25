@@ -30,10 +30,15 @@ def stage(root, city, work):
             (cache/entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
     staged = work/'web/city'
     staged.mkdir()
-    for name in ('paths.rc', 'timetable.rc', 'horizon.rc', 'tiles'):
+    for name in ('paths.rc', 'timetable.rc', 'horizon.rc', 'tiles', *squares(city)):
         (staged/name).symlink_to(city/name, target_is_directory=name == 'tiles')
     shutil.copyfile(city/'city.json', staged/'city.json')
     return staged
+
+
+def squares(city):
+    """The squares of the far view, if the city has them."""
+    return sorted(path.name for kind in ('land', 'skyline') for path in city.glob(kind+'-*.rc'))
 
 
 def refresh(root, city):
@@ -67,7 +72,11 @@ if read(CITY/'city.json')['bounds'] != [X0, Z0, X1, Z1]:
     raise ValueError('Use the same RATIKKA_LINES and geodata as the bake')
 extras()
 '''], cwd=work, env=env, check=True)
-        files = ['kartta.rc', 'fronts.json', *json.loads((staged/'city.json').read_bytes())['extras']]
+        meta = json.loads((staged/'city.json').read_bytes())
+        files = ['kartta.rc', 'fronts.json', *meta['extras']]
+        # The far view does not change here.
+        meta['extras'] += squares(city)
+        (staged/'city.json').write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
         if not (city/'vehicle-mark.json').exists():
             files.append('vehicle-mark.json')
         for name in files:

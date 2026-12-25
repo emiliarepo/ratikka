@@ -1,12 +1,12 @@
 """Replay the expanded city perimeter and tram controls on the installed client."""
 import base64
-import gzip
 import json
 import math
 import sys
 
 from PIL import Image, ImageChops, ImageStat
 
+from compiler import far_view
 from browser import ROOT, OUT, chromium, serve
 from jokeri_gallery import OUTER, TAKE
 from graphics import install
@@ -24,8 +24,7 @@ VIEWS = {
 def audit():
     root = ROOT/'web/city'
     meta = json.loads((root/'city.json').read_text())
-    with gzip.open(root/'horizon.rc') as source:
-        skyline = json.load(source)['skyline']
+    skyline = far_view.whole(root)['skyline']
     cells = set(meta['cells'])
     assert not skyline.keys()-cells, 'Skyline owner outside the detailed city'
     left, top, right, bottom = meta['bounds']

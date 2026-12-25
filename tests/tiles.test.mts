@@ -8,6 +8,7 @@ import {indexMesh,type Mesh} from '../web/core/triangles.js'
 import {list} from '../web/core/rc.js'
 import {decodeEdges} from '../web/town/ground/edges/index.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {noLand} from './far-land.mjs'
 
 const zeros=(n:number)=>Buffer.alloc(n).toString('base64')
 const plain={
@@ -82,7 +83,7 @@ test('ground beside a slanting wall is walked where it is drawn',()=>{
   const encoded=(rows:number[])=>Buffer.from(rows).toString('base64')
   const wall=hydrate({...plain,i:0,k:0,plants:[],h:Buffer.from(h.buffer).toString('base64'),shift:encoded(moved)})
   assert.equal(wall.shift?.points.size,moved.length/4)
-  const mesh=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm()).create(wall,0)
+  const mesh=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm()).create(wall,0)
   mesh.updateMatrixWorld()
   const ray=new Raycaster(),down=new Vector3(0,-1,0)
   for(let i=0;i<400;i++){
@@ -92,7 +93,7 @@ test('ground beside a slanting wall is walked where it is drawn',()=>{
     assert.ok(Math.abs(localSurface(wall,x,z).y-drawn)<1e-3,`${x} ${z}`)
   }
   for(const level of [1,2] as const){
-    const far=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm()).create(wall,level)
+    const far=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm()).create(wall,level)
     far.updateMatrixWorld()
     // Nothing of the high ground stands in front of the wall, nor is there a gap.
     for(let i=0;i<600;i++){
@@ -178,7 +179,7 @@ function streamingCity(mobile:boolean){
     layers:{terrain:new Group()},buildings:{build(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
     horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
-    terrain:{mark(){},cull(){},prepare(){},create(tile:Tile){
+    terrain:{mark(){},cull(){},prepare(){},arrived:()=>false,async ready(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
       return field

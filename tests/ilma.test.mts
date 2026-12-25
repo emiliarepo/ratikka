@@ -4,6 +4,7 @@ import {DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeometry,Float3
 import {storeStationPanels,packStationLighting,packSurface} from '../web/render/packed.js'
 import {canSharpen,createCadence} from '../web/render/cadence.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {landOf,noLand} from './far-land.mjs'
 import {calm} from './calm-sky.mjs'
 
 test('only the small high-density coarse Light preset adapts',()=>{
@@ -35,7 +36,7 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
   assert.deepEqual(run(250,1/100),[1.05])
 })
 
-const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+const kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm())
 const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
   factor:1,dim:194,ground:new Uint8Array(194**2)}
 for(const level of [0,1,2] as const)test('rebuilt ground '+level+' keeps its material, faces, normals, skirt and winding',()=>{
@@ -109,10 +110,10 @@ test('HDR tints do not get clipped',()=>{
   assert.equal(c,geometry.attributes.color)
 })
 
-test('far land keeps its visibility boundary and rebuilds after a distant jump',()=>{
+test('far land keeps its visibility boundary and rebuilds after a distant jump',async()=>{
   const h=new Int16Array(145*73)
   h.fill(123)
-  const ground=terrainKit({bounds:[0,0,1152,576]},{step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
+  const ground=terrainKit({bounds:[0,0,1152,576]},await landOf([0,0,1152,576],h),calm())
   const {children}=ground.distant
   assert.equal(children.length,0)
   ground.cull(288,288,100)
@@ -136,11 +137,11 @@ test('far land keeps its visibility boundary and rebuilds after a distant jump',
   assert.deepEqual(restored.geometry.index.array,first.geometry.index.array)
 })
 
-test('coarse terrain supports overhanging walls at every edge and keeps offshore gaps submerged',()=>{
+test('coarse terrain supports overhanging walls at every edge and keeps offshore gaps submerged',async()=>{
   const h=new Int16Array(49*25).fill(320)
   for(let col=18;col<=30;col++)h[col]=-160
   const kit=terrainKit({bounds:[-192,-192,192,0]},
-    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
+    await landOf([-192,-192,192,0],h),calm())
   kit.cull(0,0,100)
   const [mesh]=kit.distant.children
   assert.ok(mesh instanceof Mesh)
@@ -157,9 +158,8 @@ test('coarse terrain supports overhanging walls at every edge and keeps offshore
 })
 
 test('a missing neighbour joins the coarse profile without lowering the detail surface',()=>{
-  const h=new Int16Array(49*49).fill(400)
   const kit=terrainKit({bounds:[-192,-192,192,192],cells:['-1_-1','0_-1','0_0']},
-    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
+    noLand([-192,-192,192,192]),calm())
   const heights=new Int16Array(193*193).fill(400)
   heights[192*193+4]=270
   const tile={key:'-1_-1',x:-192,z:-192,h:heights,ground:new Uint8Array(193*193),dim:193,factor:1}
