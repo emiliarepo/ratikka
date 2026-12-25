@@ -195,4 +195,4 @@ jobs:
           name: report
           path: |
             .local/report.txt
-            .local/new/*/compared.json
+            .local/new/*/compared*.json

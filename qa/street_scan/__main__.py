@@ -197,6 +197,7 @@ def main():
     else:
         report, here = scanned(args, source)
     print(json.dumps(report['cost']))
+    found = report['findings']
     if args.against:
         old = [np.load(p.with_suffix('.npz')) for p in args.against]
         shut, opened = blocked([*old, here])

@@ -247,7 +247,7 @@ def run(check, stage, results, *, cells=(), jobs=None, sources=None):
         code = subprocess.run(filled(command, city=city, out=out.resolve(), jobs=jobs or os.cpu_count(), cells=cells if rule.cells else ()),
                               cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
     # A check that stops early has no result to compare, and must never look like a good one.
-    done = (out/'report.json').is_file() if rule.compare else code in (0, 1) and not CRASH.search((out/'log.txt').read_text())
+    done = code in (0, 1) and not CRASH.search((out/'log.txt').read_text()) and (not rule.compare or (out/'report.json').is_file())
     (out/'result.json').write_text(json.dumps(dict(check=check, exit=code, done=done, seconds=round(time.monotonic()-start),
                                                    cells=sorted(cells) if rule.cells else []))+'\n')
     return done

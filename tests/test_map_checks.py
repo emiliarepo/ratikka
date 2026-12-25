@@ -131,3 +131,7 @@ def test_a_check_sees_only_the_files_that_it_names(tmp_path, monkeypatch):
     assert (tmp_path/'out/service/log.txt').read_text() == "['paths.rc']\n"
     monkeypatch.setitem(checks.CHECKS, 'service', checks.Check((sys.executable, '-c', 'raise ValueError'), ()))
     assert not checks.run('service', stage, tmp_path/'crash')
+    # Its report was written before it broke.
+    broken = checks.Check((sys.executable, '-c', 'import sys;open(sys.argv[1]+"/report.json","w");raise ValueError', '{out}'), (), compare=('true',))
+    monkeypatch.setitem(checks.CHECKS, 'service', broken)
+    assert not checks.run('service', stage, tmp_path/'late')
