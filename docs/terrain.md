@@ -37,6 +37,8 @@ The compiler does not know the rails of the Metro, so the survey can leave a roa
 
 Special places have their own module, for example `kaisa.py`, `kansi.py`, `sompa.py` and `luode.py`. Their evidence is in [landmark evidence](landmark-evidence.md).
 
+[`tunnel_rest.py`](../compiler/tunnel_rest.py) goes on where `tunnel_mouths.py` stops, with path tunnels up to 110 m: to the other end, into side passages and up an open stair at the end. It also goes on from the passage of a station, at the floor in its list `PASSAGES`. A piece stays closed if a house, a tram, a bridge or another slab stands in the way.
+
 ## Find bad ground
 
 ```sh

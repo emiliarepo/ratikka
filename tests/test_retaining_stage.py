@@ -324,6 +324,9 @@ def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path
     ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
     gap, = ways.through(across)
     assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
+    # A tunnel that opens to its other end has no wall across it anywhere.
+    whole = ways.entered([dict(way='w1-mouth-0'), dict(way='w1-mouth-2')])
+    assert whole.through(far) and not whole.through(beside)
 
 
 def test_a_wall_close_to_a_track_is_found(stage):
