@@ -227,6 +227,30 @@ test('the player can board any unit, ride and drive it, and find it again',{skip
   }
 })
 
+test('whoever steps off at any door can wait for the next train there',{skip:!full},t=>{
+  const {routes,table}=city(),session=new Session(routes,table),lost=new Set<string>()
+  let doors=0
+  session.startOnFoot(43200,{x:0,y:4,z:0,bearing:0,pitch:0})
+  for(const [key,route] of Object.entries(routes)){
+    if(route.vehicle!=='sm5'||route.passing)continue
+    const trains=new Map((table.runs[key]??[]).flat().map(run=>[stockOf(route,run)+' '+unitsOf(run),run]))
+    for(const run of trains.values())for(let index=0;index<route.serviceCount-1;index++){
+      const stop=route.stops[index]
+      if(!stop.deck)continue
+      const along=doorsAlong(route,index,unitsOf(run),stockOf(route,run))
+      for(const d of [Math.min(...along),Math.max(...along)]){
+        const p=route.pose(stop.s+d,stop.side*2.9)
+        Object.assign(session.walker!,{x:p.x,y:p.y+.55,z:p.z})
+        doors++
+        if(session.nearby(11)?.stop.name!==stop.name)lost.add(route.line+' '+stop.name+', '+unitsOf(run)+' units, '+d.toFixed(0)+' m')
+      }
+    }
+  }
+  t.diagnostic(doors+' doors')
+  assert.ok(doors>200,doors+' doors')
+  assert.deepEqual([...lost],[])
+})
+
 test('Drive always gives the leading cab, on every line both ways and after each turn',{skip:!full},t=>{
   const {routes,table}=city(),session=new Session(routes,table)
   const seen=new Set<string>()
