@@ -57,6 +57,23 @@ export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:numbe
   return clearance<=0?'full':clearance<120?'warm':'hidden'
 }
 
+// Metres into a covered stretch from where its open end is no longer in sight, and how close to that end a station is.
+const DEEP=190,HALL=300
+/** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls. A tunnel
+ * with no station near its mouth stays closed: houses above it reach down into it. Undefined where the map does not
+ * tell what is covered. */
+export function nearDaylight({corridorSections:sections,stops}:Pick<Direction,'corridorSections'>&{stops:readonly {s:number}[]},s:number){
+  const at=sections?.findIndex(c=>c.fromS<=s&&s<=c.toS)??-1
+  if(!sections||at<0)return
+  if(sections[at].kind!=='covered')return true
+  let from=at,to=at
+  while(sections[from-1]?.kind==='covered')from--
+  while(sections[to+1]?.kind==='covered')to++
+  const {fromS}=sections[from],{toS}=sections[to]
+  const seen=(end:number)=>Math.abs(end-s)<DEEP&&stops.some(stop=>Math.abs(end-stop.s)<HALL)
+  return from>0&&seen(fromS)||to<sections.length-1&&seen(toS)
+}
+
 export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
   fov:number
   quality:number
@@ -203,21 +220,23 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     return !street?.portals.componentsAt(station)?.some(d=>d.skylit?.(at)||d.contains(at)&&d.streetSight?.(at))&&
       !westRooms.some(west=>west.station===station&&(west.streetSight(at)||west.skylit(at)))
   }
-  /** Metres of open sky ahead of the eye (negative inside a tunnel), and how much a roof covers it. */
+  /** Metres of open sky ahead of the eye (negative inside a tunnel), how much a roof covers it, and whether daylight
+   * is in sight from under it. */
   function openSky(eye:T.Vector3){
     const j=journey,p=j.person
     if(j.mappedWalk&&j.walking){
       const position:Point=[p.x,p.y,p.z],doors=street?.portals.componentsAt(j.station.id)??[]
       const outside=doors.some(d=>d.aboveGround||d.contains(position)&&(d.streetSight?.(position)??true))||
         westRooms.some(west=>j.station.id===west.station&&west.streetSight(position))
-      return outside?{daylight:30,cover:0}:{daylight:-165,cover:1}
+      return outside?{daylight:30,cover:0}:
+        {daylight:-165,cover:1,sight:nearDaylight(j.route.direction,j.route.stops[j.index()].s)}
     }
     const {surface,underpass,corridorSections}=j.route.direction
     const s=j.train?.s??j.route.stops[j.index()].s
     if(corridorSections){
       const pose=j.route.pose(s),along=s+clamp((eye.x-pose.x)*pose.tx+(eye.z-pose.z)*pose.tz,-90,90)
       const span=corridorSections.find(p=>p.fromS<=along&&along<=p.toS)
-      if(span)return span.kind==='covered'?{daylight:-165,cover:1,covered:true}:{daylight:170,cover:0}
+      if(span)return span.kind==='covered'?{daylight:-165,cover:1,sight:nearDaylight(j.route.direction,along)}:{daylight:170,cover:0}
     }
     let daylight=-Infinity,cover=0
     if(surface){
@@ -256,7 +275,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     exchange.update(j.clock,eye,near,settings.season)
     wheels.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed):1
-    const {daylight,cover,covered}=openSky(eye)
+    const {daylight,cover,sight}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     for(const car of near)car.model.saloonLight(
@@ -294,7 +313,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       return Math.hypot(p.x-eye.x,p.z-eye.z)
     }))
     network.platform=clamp((150-away)/70,0,1)
-    const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
+    const enclosed=daylight<-150&&!sight
     approach.hide(enclosed&&!works.settling?eye:undefined)
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
       ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
