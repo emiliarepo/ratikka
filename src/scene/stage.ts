@@ -870,7 +870,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!game.shareWalk(clock,point,velocity))return false
     if(doorEye){
       if(camera!==doorEye)camera.copy(doorEye,false)
-      lens.adoptSharedWalkFloor(point)
+      // Another lens has carried the eye here, so begin afresh from this floor.
+      lens.gait.reset()
     }
     frame(dt,{},true,!!doorEye,undefined,sealed)
     return true
@@ -1035,7 +1036,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
     }else life.guests=[]
     // Whoever is in the present picture stays there.
-    if(!foreseeing)life.update(game,ctx,camera,forward)
+    if(!foreseeing)life.update(game,ctx,camera,forward,lens.gait)
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&settings.ultra?undefined:forward)
     signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -1163,7 +1164,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.update({...ctx,...indoors&&{weather:'clouds' as const,wind:0},rave,work:streetFleet?yard.sound(camera):undefined,passing:streetFleet?farTrains.sound(camera):undefined,stock:game.walking?close?.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
       game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
       brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
-      bridge:!!(t&&route.bridgeAt(t.s)),walking:game.pace,distance,
+      bridge:!!(t&&route.bridgeAt(t.s)),footfall:game.walking&&step>0?lens.gait.landed:0,running:lens.gait.run,distance,
       volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:indoors?.2:p.x<670?.93:p.x>4100?.48:.23})
   }
   resize()

@@ -280,6 +280,8 @@ export class Session{
   unit=0
   number:number
   velocity:Horizontal
+  /** What the last tick on foot covered, on the street or in the aisle. */
+  private pacing=zero()
   lastEvent:string
   record:null
   finished:boolean
@@ -410,6 +412,11 @@ export class Session{
       if(index>=0)return index
     }
     return !this.walking&&canExit(this.train)&&this.stop>=0?'exit':null
+  }
+  /** How far the player on foot has come since the last tick. Pictures come between the ticks. */
+  get ahead():Horizontal{
+    const part=this.fixed.left/STEP
+    return {x:this.pacing.x*part,z:this.pacing.z*part}
   }
   get pace(){return Math.hypot(this.velocity.x,this.velocity.z)}
   get pose(){
@@ -948,6 +955,7 @@ export class Session{
   // against the shared clock, without stepping footsteps a second time.
   shareWalk(clock:number,point?:Pedestrian,velocity?:Horizontal,focus?:Horizontal){
     if(!this.walking||!this.walker||!Number.isFinite(clock)||clock<this.clock)return false
+    this.pacing=zero()
     if(point)Object.assign(this.walker,point)
     if(velocity)Object.assign(this.velocity,velocity)
     const span=clock-this.clock
@@ -975,11 +983,12 @@ export class Session{
     if(!this.walker||!this.ground)throw Error('Missing walking surface')
     this.ground.passageSurface?.advanceStreetLifts?.(this.walker,dt)
     this.ground.rata?.advanceStreetLifts?.(this.walker,dt)
-    if(this.aside.active){this.velocity=zero();return}
+    if(this.aside.active){this.velocity=zero();this.pacing=zero();return}
     const {x,y,z}=this.walker
     stepWalker(this.walker,this.velocity,input,dt,this.ground)
     this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
-    this.meters+=Math.hypot(this.walker.x-x,this.walker.z-z)
+    this.pacing={x:this.walker.x-x,z:this.walker.z-z}
+    this.meters+=Math.hypot(this.pacing.x,this.pacing.z)
   }
   private readonly tracks=()=>Object.values(this.routes).map(r=>r.points)
   private readonly vacant=(p:Position)=>this.solids?.free(p,this.bystanders)??true
@@ -1076,7 +1085,11 @@ export class Session{
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.
       const rider=this.rider
-      this.fixed.add(real,step=>this.interior.stride(rider,this.velocity,input,step))
+      this.fixed.add(real,step=>{
+        const {x,z}=rider
+        this.interior.stride(rider,this.velocity,input,step)
+        this.pacing={x:rider.x-x,z:rider.z-z}
+      })
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
     }else if(this.walking&&this.walker&&previous){

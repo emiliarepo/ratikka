@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {FixedClock,STEP} from '../web/travel/drive.js'
+import {Gait,type Floor,type GaitOptions} from '../web/core/gait.js'
+import {runSpeed,stepWalker,walkSpeed,type Walker,type WalkInput} from '../web/core/stride.js'
+import {headBob} from '../web/scene/bob.js'
+
+type Seen=ReturnType<typeof record>
+const record=(g:Gait,p:Walker&{y:number},dt:number)=>({x:g.x,z:g.z,floor:g.floor,speed:g.speed,facing:g.facing,effort:g.effort,landed:g.landed,rise:g.rise,dt,y:p.y,
+  feet:g.feet.map(f=>({x:f.x,y:f.y,z:f.z,pitch:f.pitch,swinging:f.swinging}))})
+/** Walk as the session does: whole ticks, and pictures in between. */
+function walk(hz:number,plan:readonly (readonly [seconds:number,input:WalkInput])[],{floor=()=>0,uneven=0,...rest}:Omit<GaitOptions,'floor'>&{floor?:Floor;uneven?:number}={}){
+  const clock=new FixedClock(),p={x:0,y:0,z:0,bearing:0},velocity={x:0,z:0},gait=new Gait(),seen:Seen[]=[]
+  const ground={move(q:typeof p,x:number,z:number){q.x+=x;q.z+=z;q.y=floor(q.x,q.z,q.y)??q.y;return true}}
+  let last={x:0,z:0}
+  for(const [seconds,input] of plan)for(let i=0;i<seconds*hz;i++){
+    const dt=(1+(i%2?uneven:-uneven))/hz
+    clock.add(dt,step=>{
+      const {x,z}=p
+      stepWalker(p,velocity,input,step,ground)
+      last={x:p.x-x,z:p.z-z}
+    })
+    const part=clock.left/STEP
+    gait.advance(p,dt,{velocity,floor,ahead:{x:last.x*part,z:last.z*part},...rest})
+    seen.push(record(gait,p,dt))
+  }
+  return {gait,seen}
+}
+const forward={forward:1},run={forward:1,run:true}
+const between=(seen:readonly Seen[],value:(s:Seen)=>number)=>seen.slice(1).map((s,i)=>(value(s)-value(seen[i]))/s.dt)
+
+for(const hz of [30,60,120]){
+  test(`${hz} Hz: uneven frames still show an even walk`,()=>{
+    const speeds=between(walk(hz,[[2,forward]],{uneven:.12}).seen.slice(hz),s=>-s.z)
+    assert.ok(Math.max(...speeds)-Math.min(...speeds)<.02,`${Math.min(...speeds)} to ${Math.max(...speeds)}`)
+  })
+  test(`${hz} Hz: a shoe on the ground stays where it is, and a stop ends on both feet`,()=>{
+    const {seen,gait}=walk(hz,[[2,forward],[1,{right:1}],[2,run],[1.5,{}]])
+    for(let i=1;i<seen.length;i++)for(const k of [0,1]){
+      const a=seen[i-1].feet[k],b=seen[i].feet[k]
+      // Only the ankle moves, over the ball of the foot.
+      if(!a.swinging&&!b.swinging&&Math.abs(a.pitch)+Math.abs(b.pitch)<.02)assert.ok(Math.hypot(b.x-a.x,b.z-a.z)<.006)
+    }
+    for(const [k,f] of gait.feet.entries()){
+      assert.equal(f.swinging,false)
+      assert.ok(Math.abs(f.pitch)<.01&&Math.hypot(f.x-gait.x,f.z-gait.z)<.2)
+      assert.ok(((f.x-gait.x)*Math.cos(gait.facing)-(f.z-gait.z)*Math.sin(gait.facing))*(k?1:-1)>0,'on its own side')
+    }
+  })
+  test(`${hz} Hz: steps come at the pace of a person, one foot after the other`,()=>{
+    for(const [input,least,most] of [[forward,2.4,3],[run,2.8,3.4]] as const){
+      const steps=walk(hz,[[1,input],[4,input]]).seen.slice(hz).map(s=>s.landed).filter(Boolean)
+      assert.ok(steps.length/4>=least&&steps.length/4<=most,`${steps.length/4} steps a second`)
+      for(let i=1;i<steps.length;i++)assert.equal(steps[i],-steps[i-1])
+    }
+  })
+  test(`${hz} Hz: the body turns round without a snap`,()=>{
+    const {seen,gait}=walk(hz,[[1,forward],[1,{forward:-1}]])
+    assert.ok(Math.max(...between(seen,s=>s.facing).map(Math.abs))<14)
+    assert.ok(Math.abs(Math.abs(gait.facing)-Math.PI)<.01)
+  })
+  test(`${hz} Hz: a stair is a ramp for the eye and treads for the feet`,()=>{
+    for(const way of [1,-1]){
+      const floor:Floor=(_x,z)=>z>-3?0:way*.16*(Math.floor((-3-z)/.32)+1)
+      const {seen}=walk(hz,[[4,forward]],{floor}),climb=between(seen,s=>s.floor*way)
+      assert.ok(Math.min(...climb)>-1e-9&&Math.max(...climb)<1.5,`${Math.max(...climb)}`)
+      for(const s of seen.slice(hz*2)){
+        assert.ok(Math.abs(s.floor-s.y)<.2)
+        for(const f of s.feet)if(!f.swinging&&Math.abs(f.pitch)<.05)assert.ok(Math.abs(f.y-Math.round(f.y/.16)*.16)<.01,`${f.y}`)
+      }
+    }
+  })
+}
+test('an escalator or lift carries a person who stands, and shows no steps',()=>{
+  const gait=new Gait(),p={x:0,y:0,z:0,bearing:0}
+  gait.advance(p,0)
+  for(let i=0;i<120;i++){
+    p.z-=.5/60;p.y+=.3/60
+    gait.advance(p,1/60,{velocity:{x:0,z:0}})
+    assert.equal(gait.landed,0)
+    assert.ok(Math.abs(gait.floor-p.y)<1e-9)
+    for(const f of gait.feet)assert.ok(Math.abs(f.z-p.z)<1e-9&&Math.abs(f.y-p.y)<1e-9)
+  }
+  assert.ok(gait.effort<1e-9)
+})
+test('a jump to another place starts afresh, and somebody who stands turns with their eyes',()=>{
+  const {gait}=walk(60,[[1,run]])
+  gait.advance({x:90,y:3,z:0,bearing:1},1/60)
+  assert.deepEqual([gait.x,gait.floor,gait.facing,gait.effort],[90,3,-1,0])
+  for(let i=0;i<90;i++)gait.advance({x:90,y:3,z:0,bearing:-.6},1/60,{look:true})
+  assert.ok(Math.abs(gait.facing-.6)<.01)
+  for(const f of gait.feet)assert.ok(Math.abs(f.yaw-.6)<.6)
+})
+test('the head follows the steps: gently in a walk, a little more in a run, and not at all with reduced motion',()=>{
+  const swing=(speed:number)=>{
+    const gait=new Gait(),p={x:0,y:0,z:0,bearing:0},y:number[]=[]
+    for(let i=0;i<180;i++){
+      p.z-=speed/60
+      gait.advance(p,1/60)
+      if(i>90)y.push(headBob(gait,0,false).y)
+    }
+    assert.deepEqual(headBob(gait,0,true),{y:0,side:0,pitch:0,roll:0,fov:0})
+    return Math.max(...y)-Math.min(...y)
+  }
+  const calm=swing(walkSpeed),quick=swing(runSpeed)
+  assert.ok(calm>.025&&calm<.05,`${calm}`)
+  assert.ok(quick>calm&&quick<.08,`${quick}`)
+})

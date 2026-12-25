@@ -1,5 +1,4 @@
-import {clamp} from '../../core/route.js'
-import {walkSpeed,runSpeed,type Walker} from '../../core/stride.js'
+import type {Shoe} from '../../core/gait.js'
 import type {Matrix4} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Aid} from './aid.js'
@@ -135,55 +134,6 @@ export interface Footing {
   run?:number
   /** The floor under each shoe. Without it the floor is flat. */
   rise?:(x:number,z:number)=>number
-}
-
-// Sample after wall sliding and tram clearance. The camera keeps its own aim.
-export class Avatar {
-  private subject?:Walker
-  private x=0
-  private z=0
-  private yaw=0
-  private phase=0
-  private effort=0
-  private run=0
-  private y=0
-  private feet=[0,0]
-
-  constructor(private ground:{surface(x:number,z:number,y:number):{blocked:boolean,y:number}}){}
-
-  sample(p:Walker&Position,dt:number){
-    const dx=p.x-this.x,dz=p.z-this.z
-    const distance=Math.hypot(dx,dz)
-    const fresh=this.subject!==p||!(dt>=0&&dt<=.4)||distance>Math.max(8,runSpeed*1.6)*dt+.01
-    if(fresh){
-      this.subject=p
-      this.yaw=-p.bearing
-      this.y=p.y
-      this.phase=this.effort=this.run=0
-    }else if(dt>0){
-      const speed=distance/dt
-      const run=Math.min(1,Math.max(0,(speed-walkSpeed)/(runSpeed-walkSpeed)))
-      this.phase+=distance*(4.48-1.82*run)
-      this.effort+=(Math.min(1,speed/1.45)-this.effort)*-Math.expm1(-14*dt)
-      this.run+=(run-this.run)*-Math.expm1(-12*dt)
-      this.y+=(p.y-this.y)*-Math.expm1(-15*dt)
-      if(speed>.025){
-        const delta=Math.atan2(-dx,-dz)-this.yaw
-        this.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*-Math.expm1(-12*dt)
-      }
-    }
-    this.x=p.x
-    this.z=p.z
-    const yaw=this.yaw,y=this.y,c=Math.cos(yaw),s=Math.sin(yaw)
-    // A shoe climbs or drops to the next tread at a walking pace, not at once.
-    const last=[...this.feet],most=Math.max(2*dt,distance)
-    const rise=(x:number,z:number)=>{
-      const q=this.ground.surface(p.x+c*x+s*z,p.z-s*x+c*z,p.y)
-      const floor=!q.blocked&&Math.abs(q.y-p.y)<=.23?q.y:p.y,side=x<0?0:1
-      const step=floor-last[side]
-      this.feet[side]=fresh||Math.abs(step)>.5?floor:last[side]+clamp(step,-most,most)
-      return this.feet[side]-y
-    }
-    return {yaw,y,footing:{phase:this.phase,effort:this.effort,run:this.run,rise}}
-  }
+  /** Where both shoes are in the world, for somebody who plants each step. It replaces the usual gait of the legs. */
+  feet?:readonly [Shoe,Shoe]
 }

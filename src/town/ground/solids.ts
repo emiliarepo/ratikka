@@ -107,7 +107,10 @@ export class Solids{
         // Walking straight at a pole would end there, so step to a side.
         const along=wx*-nz+wz*nx
         if(!turned&&Math.abs(along)<.6*want){
-          const extra=Math.sign(along||1)*(.6*want-Math.abs(along))
+          // Met head on, a bench has a nearer end. Rounding must not choose, or the walker turns back and forth.
+          const nearer=(p.x-s.x)*-nz+(p.z-s.z)*nx
+          const side=Math.abs(along)>1e-6*want?along:Math.abs(nearer)>1e-6?nearer:1
+          const extra=Math.sign(side)*(.6*want-Math.abs(along))
           x+=-nz*extra;z+=nx*extra
           turned=true
         }

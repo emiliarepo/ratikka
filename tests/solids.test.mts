@@ -31,9 +31,11 @@ for(const hz of [15,60,120]){
       for(const {moved} of path)assert.ok(moved<=2.2/hz*1.35)
     })
   test(`${hz} Hz: goes round a bench met head on, and never through the seat`,()=>{
-    const path=walk(hz,5,prop('seat',0,-3))
-    for(const p of path)if(Math.abs(p.x)<.6)assert.ok(p.z>-3+.49||p.z<-3-.49,`${p.x} ${p.z}`)
-    assert.ok(path.at(-1)!.z<-5)
+    for(const x of [0,.01,.1,-.05,.3]){
+      const path=walk(hz,5,prop('seat',0,-3),{x})
+      for(const p of path)if(Math.abs(p.x)<.6)assert.ok(p.z>-3+.49||p.z<-3-.49,`${p.x} ${p.z}`)
+      assert.ok(path.at(-1)!.z<-5,`stuck from ${x} m`)
+    }
   })
   test(`${hz} Hz: goes round somebody who comes the other way`,()=>{
     const other={id:7,x:.05,y:0,z:-6}

@@ -271,7 +271,8 @@ export class Passenger{
       to=this.door?platformEye(g,car,this.door,camera.position,p.bearing,p.pitch):{...p,drop:0}
     }else if(view==='aisle'){
       if(!g.rider)throw Error('Missing aisle rider')
-      to={...g.rider,drop:0}
+      const {x,z}=g.ahead
+      to={...g.rider,x:g.rider.x+x,z:g.rider.z+z,drop:0}
     }else to=seatEye(g,yaw,pitch,touch)
     if(changed&&from&&!reduced){
       const room=g.interior

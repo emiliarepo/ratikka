@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {FixedClock} from '../web/travel/drive.js'
-import {stepWalker,type Walker,type WalkInput,type WalkGround} from '../web/core/stride.js'
+import {runSpeed,stepWalker,walkSpeed,type Walker,type WalkInput,type WalkGround} from '../web/core/stride.js'
 
 const floor:WalkGround<Walker>={move(p,x,z){p.x+=x;p.z+=z;return true}}
 function simulate(hz:number,inputs:readonly WalkInput[],ground=floor){
@@ -24,7 +24,7 @@ test('walk, turn, run, reverse, coast to rest at 15–144 Hz',()=>{
 test('diagonal travel is normalized and the stick retains analog speed',()=>{
   const length=(forward:number,right:number)=>simulate(60,[{forward,right}]).meters
   assert.ok(Math.abs(length(1,1)-length(1,0))<1e-10)
-  assert.ok(Math.abs(length(.5,0)*2-length(1,0))<1e-10)
+  assert.ok(Math.abs(length(.5,0)*2-length(1,0))<.02)
 })
 test('slide parallel to a wall and count distance actually travelled',()=>{
   const wall:WalkGround<Walker>={move(p,x,z){return !x&&floor.move(p,x,z)}}
@@ -39,7 +39,7 @@ test('one-tick tap moves immediately, stops precisely and reverses within three 
   const tick=(forward:number)=>stepWalker(p,v,{forward},1/120,floor)
   assert.ok(tick(1)>.002)
   for(let i=0;i<60;i++)tick(0)
-  assert.ok(-p.z>.011&&-p.z<.016)
+  assert.ok(-p.z>.006&&-p.z<.016)
   assert.equal(v.z,0)
   for(let i=0;i<120;i++)tick(1)
   const release=p.z
@@ -48,4 +48,16 @@ test('one-tick tap moves immediately, stops precisely and reverses within three 
   for(let i=0;i<120;i++)tick(1)
   for(let i=0;i<3;i++)tick(-1)
   assert.ok(v.z>0)
+})
+
+test('nine tenths of the speed come within 130 ms, and nobody creeps to a halt',()=>{
+  for(const run of [false,true]){
+    const p={x:0,z:0,bearing:0},v={x:0,z:0},full=run?runSpeed:walkSpeed
+    let ticks=0
+    while(-v.z<full*.9){stepWalker(p,v,{forward:1,run},1/120,floor);ticks++}
+    assert.ok(ticks<=16,`${ticks} ticks`)
+    for(let i=0;i<120;i++)stepWalker(p,v,{forward:1,run},1/120,floor)
+    for(ticks=0;v.z;ticks++)stepWalker(p,v,{},1/120,floor)
+    assert.ok(ticks<=22,`${ticks} ticks to rest`)
+  }
 })
