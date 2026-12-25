@@ -26,7 +26,7 @@ def fixture(shift=1, name='Quay', kind='Niityt', paved=False, order=False, gap=0
         surfaces.reverse()
     space=Space.__new__(Space)
     space.city=SimpleNamespace(tracks=Layer([rail]),grass_beds=Layer([bed]),
-                              streets=Layer(surfaces),surfaces=Layer(surfaces))
+                              streets=Layer(surfaces),surfaces=Layer(surfaces),buildings=Layer([]))
     space.trackbeds=space.make_beds()
     return space
 

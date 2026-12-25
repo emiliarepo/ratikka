@@ -1,12 +1,12 @@
 import json
 from types import SimpleNamespace
 import numpy as np
-from shapely import box
+from shapely import LineString, box, points
 
 from compiler.geo import GRID, ORIGIN, X0, Z0, Feature, Layer
 from compiler.landcover import HSY_CANOPY_HEIGHT, hsy_canopy_height, hsy_cover, hsy_features
 from compiler.layout import GRASS, WOOD
-from compiler.space import Space
+from compiler.space import Space, on_track
 from compiler.sources.hri.fetch import fetch_hri_bundle, normalize_hsy_collection, write_normalized
 
 
@@ -115,3 +115,12 @@ def test_understory_scales_tree_height_from_hsy_canopy_without_changing_baseline
     assert np.mean(tall_trees) > np.mean(mid_trees) * 1.6
     assert np.mean(tall_trees) > 19.0
     assert 10.0 < np.mean(mid_trees) < 14.0
+
+
+def test_nothing_grows_beside_a_mapped_railway_and_a_tunnel_leaves_the_wood_above_it():
+    def rail(key, x, **tags):
+        return Feature(key, LineString([(x, -50), (x, 50)]), dict(railway='rail', **tags))
+    ways = Layer([rail('bridge', 10, bridge='yes', layer='1'), rail('tunnel', 40, tunnel='yes'), rail('old', 60)])
+    ways.by_id['old'].p['railway'] = 'abandoned'
+    spots = points([(12, 0), (15, 0), (40, 0), (60, 0)])
+    assert on_track(ways, box(0, 0, 70, 10), spots, 3.25).tolist() == [True, False, False, False]

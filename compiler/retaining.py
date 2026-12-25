@@ -11,11 +11,11 @@ it decides how high it is, and whether there is a wall at all.
 """
 import numpy as np
 from scipy.ndimage import (binary_closing, binary_opening, distance_transform_edt, gaussian_filter, gaussian_filter1d,
-                           grey_opening, label, map_coordinates, maximum, maximum_filter, minimum_filter)
+                           grey_closing, grey_opening, label, map_coordinates, maximum, maximum_filter, minimum_filter)
 from scipy.spatial import cKDTree
 
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS,
-                     SETT, STONE, STOP, TRAM)
+                     ROCK, SETT, STONE, STOP, TRAM)
 
 PAVED = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE,
          STOP, TRAM)
@@ -202,6 +202,24 @@ def flatten_specks(h, paint):
     alone = maximum(ring-h, spots, index) < -STEP
     gone = np.r_[False, small & tall & alone][spots] & paved
     return np.where(gone, level, h)
+
+
+def pull_teeth(before, h, paint, low, high):
+    """Join single points to the ground beside them, where a wall or a cut left a row of teeth or pits.
+
+    Ground is at least two points wide each way, so a tooth is a point in no square of four at its height. An edge, a
+    corner and a bank keep theirs. A tooth that stood there before goes only beside paving, and never from rock.
+    `low` and `high` mark the points that may go down and up."""
+    paved = (maximum_filter(np.isin(paint, PAVED).astype('u1'), 5) > 0) & ~maximum_filter(paint == ROCK, 5)
+    wet = maximum_filter(h <= WET, 3)
+    for side, free in ((1, low), (-1, high)):
+        # Upside down, a pit is a tooth.
+        level = grey_opening(h*side, size=(2, 2))
+        over = h*side-level
+        old = before*side-grey_opening(before*side, size=(2, 2))
+        gone = free & ~wet & ((over > old+STEP) | paved & (over > FIN))
+        h = np.where(gone, level*side, h)
+    return h
 
 
 def clear_houses(h, floor):

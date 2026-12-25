@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 import shapely as sh
 import shapely.affinity
 
@@ -138,6 +139,38 @@ def test_a_stage_gets_the_opening_in_every_tile_that_knows_the_house(tmp_path):
         assert walls and not any(sh.Polygon(r[1][0]).intersects(sh.Point(190.8, 55)) for r in walls)
     assert json.loads((tmp_path/'release.json').read_bytes())['files']['tiles/5_5.rc'] == 'a'
     assert house_passages.apply(tmp_path, names, (), source) == (0, 0)
+
+
+def stage(folder, plan, heights):
+    """One tile with a house in it."""
+    tiles = folder/'city/tiles'
+    tiles.mkdir(parents=True)
+    body = dict(i=0, k=0, hPlanes=fold(np.rint(heights*100).astype('<i2')), walls=[['bw1', [sh.get_coordinates(plan)[:-1].tolist()]]],
+                buildings=[dict(id='bw1', tri=encode(house(plan=sh.affinity.translate(plan, -96, -96)).astype('<i2')), base=0., top=12., mesh=False)])
+    (tiles/'0_0.rc').write_bytes(gzip.compress(json.dumps(body).encode()))
+    (folder/'release.json').write_text(json.dumps(dict(files={'tiles/0_0.rc': 'a'})))
+
+
+@pytest.mark.parametrize('opened, tags, line, beyond, hill', [
+    (1, {}, (50, 60), 'footway', 0),
+    (1, dict(layer='-1'), (50, 60), 'footway', 0),
+    (0, dict(layer='-2'), (50, 60), 'footway', 0),
+    (0, dict(indoor='yes'), (50, 60), 'footway', 0),
+    (0, {}, (50, 60), 'steps', 0),       # The way goes on in a cellar
+    (0, {}, (50, 60), 'footway', 1.),    # The house stands on a hill above the path
+    (0, {}, (44, 66), 'footway', 0),     # The path starts in front of the house, so it dives below it
+])
+def test_a_tunnel_at_street_level_opens_the_house(tmp_path, opened, tags, line, beyond, hill):
+    heights = np.full((193, 193), 5.)
+    heights[53:58] += hill
+    stage(tmp_path, sh.box(90, 50, 102, 60), heights)
+    rows = [('w1', dict(highway='footway', tunnel='yes', **tags), line), ('w2', dict(highway='cycleway'), (30, line[0])),
+            ('w3', dict(highway=beyond), (line[1], 80))]
+    source = tmp_path/'map'
+    source.write_text('\n'.join(json.dumps([name, tag, [[25497096, 6673000-z] for z in ends]], separators=(',', ':')) for name, tag, ends in rows))
+    assert house_passages.apply(tmp_path, ['0_0'], (), source) == (opened, opened)
+    # A second run finds the way open.
+    assert house_passages.apply(tmp_path, ['0_0'], (), source) == (0, 0)
 
 
 def test_a_passage_from_a_high_bridge_is_a_floor_of_the_house(tmp_path):

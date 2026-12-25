@@ -157,3 +157,14 @@ def test_a_canopy_that_hangs_on_a_house_gets_no_posts():
     house = Feature('bw2', box(0, 2, 10, 12), dict(building='house', mesh_count=0))
     path = way([(-20, 1), (24, 1)], width='3')
     assert not feet(box(0, 0, 10, 2), dict(building='roof'), [path], [house])
+
+
+def test_a_plain_house_on_a_slope_gains_height_and_a_hall_over_tracks_does_not():
+    slope = lambda p: np.where(np.asarray(p)[:, 0] < 5, 5., 9.)  # noqa: E731
+    shape = Polygon([(0, 0), (20, 0), (40, 0), (40, 20), (20, 20), (0, 20)])
+    house, _, model = bake(shape, dict(building='shed', floors=1), ground=slope)
+    assert house['base'] == 5 and house['top'] == pytest.approx(9+3.8*2/3, abs=.01) and house['floors'] == 2
+    assert model.city.counts['hillsideHouses'] == 1
+    hall, _, _ = bake(shape, dict(building='roof'), [Feature('w2', LineString([(20, -5), (20, 25)]), dict(railway='rail'))],
+                      ground=slope)
+    assert hall['top'] == pytest.approx(hall['base']+3.8)

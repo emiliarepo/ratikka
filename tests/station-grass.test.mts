@@ -45,7 +45,12 @@ function world(){
     const key=Math.floor(x/192)+'_'+Math.floor(z/192),known=ground.tiles.get(key)
     if(known||!existsSync(`${city}/tiles/${key}.rc`))return known
     const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
-    if(rata)cuts.set(tile,rata.fitGround(tile).removed)
+    // Houses that the map draws over platforms give way, as in the game.
+    if(rata){
+      rata.inTheWay(tile)
+      tile.walls=rata.openWalls(tile.walls)
+      cuts.set(tile,rata.fitGround(tile).removed)
+    }
     ground.tiles.set(key,tile)
     return tile
   }

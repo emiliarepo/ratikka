@@ -20,7 +20,9 @@ from .graded_streets import shave
 from .layout import PAVE, ROAD
 from .terrain import smooth
 
-DRAWN = frozenset(json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())['ways'])
+DECKS = json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())
+DRAWN, LEFT_OUT = frozenset(DECKS['ways']), frozenset(DECKS['left_out'])
+SURVEYED = {way: end['height'] for way, end in DECKS['last_node'].items()}
 ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
          'service', 'busway')
 PATHS = ('footway', 'cycleway', 'path', 'pedestrian', 'track', 'bridleway')
@@ -30,7 +32,9 @@ BEND = np.radians(11)
 STEEP = {True: .12, False: .17}  # Beyond this for streets and paths, a bank was read wrongly
 JOIN = .8  # Overlap with the bank
 SEAT = .03  # Ground below the slab at a bank
-CROWN = 1.2  # A survey that shows a deck instead of the ground stands this close below its top, or higher
+# A survey that shows a deck instead of the ground stands this close below its top, or higher. Some bridges get
+# a better height than that survey, so a second look goes deeper.
+CROWN = 1.2, 3.5
 VERGE = 5.  # What such a survey shows beside the slab
 TRAIN = 5.6  # Room over a track, wire included
 RAMP = 2.5  # A survey can miss an approach on stilts or between walls, at most this high
@@ -39,6 +43,12 @@ TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
 STOREY = 1.5  # Paths further apart in height than this at one end of a bridge are on two levels
 ASTEP = .5  # Lanes on one slab differ less than this in height
 FLIGHT = 2.5  # Slabs closer in height than this are one level
+DOOR = 40.  # This close to a station door a level path can be part of the station
+GAP = 2.  # A path there is a bridge when the ground falls this far below it
+SQUARE = 4.  # A way that crosses a slab is on a square when the ground is level this far to both sides
+SLIT = 2.  # Metres. A narrower hole in a slab is a gap between two mapped shapes
+SCRAP = 6.  # Square metres of a slab that are only a corner
+COVERED = .2  # A slab over a path tunnel stays out where another cover holds this much of its street
 
 
 LEFT = []
@@ -76,6 +86,42 @@ def prepare(city):
 
 def is_road(f):
     return (f.get('highway') or '').removesuffix('_link') in ROADS
+
+
+def gap(land, line):
+    """Whether the ground falls away below a straight run between the ends of a way."""
+    s = np.linspace(0, 1, max(3, int(line.length/2)))
+    h = land.height(sh.get_coordinates(sh.line_interpolate_point(line, s, normalized=True)))
+    return bool((h[0]+(h[-1]-h[0])*s-h).max() > GAP)
+
+
+def street_bridges(ways):
+    """The mapped outlines of bridges that carry a street."""
+    out = []
+    for o in ways:
+        if o.get('man_made') == 'bridge' and o.g.is_ring:
+            shape = area_only(sh.Polygon(o.g)).buffer(1)
+            if any(is_road(w) and wanted(w) and carried(w, [shape]) for w in ways.near(shape)):
+                out.append(shape)
+    return out
+
+
+def carried(f, outlines):
+    """Whether a mapped bridge carries a way."""
+    return any(f.g.intersection(shape).length > .6*f.g.length for shape in outlines)
+
+
+def on_station(ways, f):
+    """Whether a path leads into a station: to its stairs, or to a way indoors."""
+    return any(w.get('highway') in ('steps', 'corridor', 'elevator') or w.get('covered') not in (None, 'no') or
+               w.get('indoor') not in (None, 'no') for p in (f.g.coords[0], f.g.coords[-1]) for w in ways.near(sh.Point(p), .02) if w.id != f.id)
+
+
+def shown(land, f, stops):
+    """Whether the survey shows the path itself all along, and no gap below it."""
+    s = np.arange(0, f.g.length+.01, 1.)
+    deep = np.interp(s, *zip(*stops))-land.height(sh.get_coordinates(sh.line_interpolate_point(f.g, s)))
+    return deep.max() < GAP and (deep > 1).mean() < .1
 
 
 def wanted(f):
@@ -125,7 +171,11 @@ def levels(ways, chosen, taken, land):
                 edges[key(pts[a])].append((key(pts[b]), (s[j]-s[i])/rank/through))
                 lengths[key(pts[a])].append((key(pts[b]), s[j]-s[i]))
     picked, weak = {f.id for f in chosen}, set()
+    # Streets can part over a trench that `underpasses` found. The ground at the fork is the floor of the trench.
+    sunk = {key(p) for f in chosen if f.get('over') for p in f.g.coords[1:-1]}
     for node in edges:
+        if node in sunk:
+            continue
         spot = sh.Point(node)
         deck = next((d for d in taken.near(spot, .5) if d.get('axis') and not d.get('meshLevels')), None)
         if deck is not None:
@@ -134,8 +184,9 @@ def levels(ways, chosen, taken, land):
         joined = [w for w in ways.near(spot, .02)
                   if w.id not in picked and w.get('highway') and not traversable(w) and
                   w.get('tunnel') in (None, 'no') and node in (key(w.g.coords[0]), key(w.g.coords[-1]))]
-        # Stairs lead away from a bridge to another level, so they say little about its own.
-        if all(w.get('highway') == 'steps' for w in joined):
+        # Stairs lead away from a bridge to another level, so they say little about its own. The ground below a bridge
+        # that the client draws says nothing.
+        if any(w.id in DRAWN or w.id in OWNED for w in ways.near(spot, .3)) or all(w.get('highway') == 'steps' for w in joined):
             weak.add(node)
             if len(edges[node]) > 1:
                 continue
@@ -148,6 +199,9 @@ def levels(ways, chosen, taken, land):
         for s, node in (stops[f.id][0], stops[f.id][-1]):
             if node in fixed or len(edges[node]) > 1:
                 continue
+            if beside := passing(ways, node):
+                fixed[node] = float(np.median([alongside(land, w.g, node) for w in beside]))
+                continue
             # A mapper stopped here. Read the ground straight ahead.
             other = f.g.interpolate(min(5, f.g.length) if s == 0 else max(0, f.g.length-5))
             u = np.array(node)-(other.x, other.y)
@@ -158,6 +212,7 @@ def levels(ways, chosen, taken, land):
                  for a in found if abs(a-b) < STOREY]
         if pairs:
             fixed[node] = max(pairs, key=lambda q: (q[1], q[0]))[0]
+    fixed.update({stops[f.id][-1][1]: SURVEYED[f.id] for f in chosen if f.id in SURVEYED})
     # A bridge to a door or to the top of a stair is level when the ground there is too far below or above.
     for f in chosen:
         ends = stops[f.id][0][1], stops[f.id][-1][1]
@@ -165,11 +220,55 @@ def levels(ways, chosen, taken, land):
             if node in weak and len(edges[node]) == 1 and other in fixed and other not in weak and \
                     abs(fixed[node]-fixed[other]) > STEEP[is_road(f)]*max(f.g.length, 4):
                 fixed[node] = fixed[other]
+    out = relax(land, edges, fixed)
+    # The same for a short bridge that leaves the middle of another one for a stair.
+    loose = [n for f in chosen for n, m in ((stops[f.id][0][1], stops[f.id][-1][1]), (stops[f.id][-1][1], stops[f.id][0][1]))
+             if n in weak and n in fixed and len(edges[n]) == 1 and m not in fixed and
+             abs(out[n]-out[m]) > STEEP[is_road(f)]*max(f.g.length, 4)]
+    if loose:
+        out = relax(land, edges, {n: y for n, y in fixed.items() if n not in loose})
+    return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+
+
+def passing(ways, node):
+    """The streets and paths on the ground that a bridge meets at their side."""
+    return [w for w in ways.near(sh.Point(node), .02) if w.get('highway') and w.get('highway') != 'steps' and
+            not traversable(w) and w.get('tunnel') in (None, 'no') and node in map(key, w.g.coords[1:-1])]
+
+
+def alongside(land, g, node):
+    """The level of a street where a bridge meets its side, past the hole that the survey can show there."""
+    at = g.project(sh.Point(node))
+
+    def level(d):
+        return float(np.median(land.height(sh.get_coordinates(sh.line_interpolate_point(g, np.clip(at+d, 0, g.length))))))
+    near, *sides = level(np.arange(-3, 4)), level(np.linspace(-9, -4, 6)), level(np.linspace(4, 9, 6))
+    return near if min(sides)-near < STOREY else float(np.mean(sides))
+
+
+def hangs(ways, land, members, line, end, y):
+    """Whether a slab ends in the air: only stairs or other bridges go on from there, and the ground ahead is far below."""
+    node = key(line.coords[end])
+    # A path beside the street can end a little before or after it.
+    tips = [node, *(key(p) for f in members for p in (f.g.coords[0], f.g.coords[-1])
+                    if abs(line.project(sh.Point(p))-(line.length if end else 0)) < PIERS/2)]
+    for tip in tips:
+        for w in ways.near(sh.Point(tip), .02):
+            if (w.get('highway') not in (None, 'steps') and not traversable(w) and w.get('tunnel') in (None, 'no') and
+                    tip in map(key, w.g.coords)):
+                return False
+    other = line.interpolate(min(5, line.length) if end == 0 else max(0, line.length-5))
+    u = np.array(node)-(other.x, other.y)
+    ahead = land.height(np.array(node)+u/max(np.linalg.norm(u), .01)*np.arange(2, 9)[:, None])
+    return float(np.median(ahead)) < y-RAMP
+
+
+def relax(land, edges, fixed):
+    """Straight grades between banks: each junction is the mean of its neighbours by nearness."""
     out = dict(fixed)
     free = [n for n in edges if n not in fixed]
     for n in free:
         out[n] = float(land.height([n])[0])
-    # Straight grades between banks: each junction is the mean of its neighbours by nearness.
     for _ in range(400):
         move = 0.
         for n in free:
@@ -178,7 +277,7 @@ def levels(ways, chosen, taken, land):
             move, out[n] = max(move, abs(y-out[n])), y
         if move < .002:
             break
-    return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+    return out
 
 
 def groups(ways, chosen, stops):
@@ -237,16 +336,30 @@ def groups(ways, chosen, stops):
             for m in out.values()]
 
 
+def hairpin(line):
+    """Whether a line turns back on itself at a point. A ramp and a street that part there are no single run."""
+    d = np.diff(sh.get_coordinates(line), axis=0)
+    d /= np.maximum(np.linalg.norm(d, axis=1), .01)[:, None]
+    return bool(((d[:-1]*d[1:]).sum(axis=1) < -.5).any())
+
+
 def spine(members):
     """The longest run through a group, streets first."""
+    if (line := forked(members)) is not None:
+        return line
     roads = [f for f in members if is_road(f)] or members
     merged = sh.line_merge(sh.union_all([f.g for f in roads]))
-    return max((g for g in parts(merged) if g.geom_type == 'LineString'), key=lambda g: g.length)
+    runs = [g for g in parts(merged) if g.geom_type == 'LineString' and not hairpin(g)] or [f.g for f in roads]
+    return max(runs, key=lambda g: g.length)
 
 
 def profile(line, members, stops):
     """Chainage and height along the spine, from every member's ends and junctions."""
     rows = sorted((line.project(f.g.interpolate(s)), y) for f in members for s, y in stops[f.id])
+    # A path of the group can dip to another level beside the street. Only the street tells how high its slab is there.
+    street = sorted((line.project(f.g.interpolate(s)), y) for f in members if is_road(f) for s, y in stops[f.id])
+    if street:
+        rows = [(at, h) for at, h in rows if abs(h-np.interp(at, *zip(*street))) < ASTEP]
     s, y = [], []
     for at, h in rows:
         if s and at-s[-1][0] < 5:
@@ -312,6 +425,13 @@ def slices(line, at, reach):
         yield sh.Polygon([a+n[i]*reach, a-n[i]*reach, b-n[i+1]*reach, b+n[i+1]*reach]), q[i], q[i+1], u
 
 
+def forked(members):
+    """The longest street over a trench where two of them part above it. Merged lines would end at the fork."""
+    spans = [f.g for f in members if f.get('over') and is_road(f)]
+    if any(a.intersection(b).length > 1 for n, a in enumerate(spans) for b in spans[:n]):
+        return max(spans, key=lambda g: g.length)
+
+
 def triangles(shape, axis):
     out = []
     for g in parts(shape):
@@ -325,7 +445,7 @@ def triangles(shape, axis):
     return np.concatenate(out).reshape(-1).tolist() if out else []
 
 
-def beneath(ways, shape, layer, land):
+def beneath(ways, line, shape, layer, land):
     """What passes under a slab: a point on it, its ground height and the room it wants."""
     for w in ways.near(shape):
         train = w.get('railway') in ('rail', 'subway', 'light_rail', 'tram')
@@ -335,10 +455,24 @@ def beneath(ways, shape, layer, land):
             continue
         clear = TRAIN if train else 4.6 if is_road(w) else 2.6
         if w.get('highway') or train:
+            joints = onto(ways, line, w, layer)
             for g in parts(w.g.intersection(shape)):
-                if g.geom_type == 'LineString':
+                if g.geom_type == 'LineString' and all(g.distance(j) > .5 for j in joints):
                     p = g.interpolate(.5, normalized=True)
                     yield p, track_level(land, g, p) if train else land.at(p.x, p.y), clear
+
+
+def onto(ways, line, w, layer):
+    """Where a street or a track goes on along the bridge itself, or the bridge ends at its side. The slab lies on it there."""
+    kind = 'highway' if w.get('highway') else 'railway'
+
+    def along(g):
+        d = np.subtract(g.coords[-1], g.coords[0])
+        return d/max(np.linalg.norm(d), .01)
+    ends = [sh.Point(p) for p in (line.coords[0], line.coords[-1]) if w in passing(ways, key(p))]
+    return ends+[p for p in map(sh.Point, w.g.coords) if line.distance(p) < 14 and any(
+        r.get(kind) and traversable(r) and level(r) == layer and abs(along(r.g)@along(line)) > .94 and
+        key(p.coords[0]) in (key(r.g.coords[0]), key(r.g.coords[-1])) for r in ways.near(p, .02))]
 
 
 def track_level(land, track, p):
@@ -350,9 +484,9 @@ def track_level(land, track, p):
     return float(land.height((p.x, p.y)+u*np.r_[-away, away][:, None]).min())
 
 
-def headroom(ways, shape, layer, height, land):
+def headroom(ways, line, shape, layer, height, land):
     """How far the slab must rise to clear the streets, rails and paths below."""
-    return max((y+clear+.7-height(p) for p, y, clear in beneath(ways, shape, layer, land)), default=0.)
+    return max((y+clear+.7-height(p) for p, y, clear in beneath(ways, line, shape, layer, land)), default=0.)
 
 
 def over_trains(line, s, y, tracks, limit):
@@ -444,6 +578,28 @@ def carries_trains(ways, outline):
                w.g.intersection(outline).length > 10 for w in ways.near(outline))
 
 
+def driven(members):
+    """The ground that the streets of a bridge take, without the shoulders of its slab."""
+    return sh.union_all([f.g.buffer(walkway_width(f)/2+.3, cap_style='flat', join_style='mitre', mitre_limit=2)
+                         for f in members])
+
+
+def roadways(shape, members):
+    """The separate slabs of one bridge, each with its own streets. The halves of a wide road often lie apart.
+
+    Another bridge that lies across can divide a slab. Then both sides carry the same streets."""
+    pieces = sorted((g for g in parts(shape) if g.geom_type == 'Polygon'), key=lambda g: -g.area)
+    own = [[] for _ in pieces]
+    for f in members:
+        own[int(np.argmax([f.g.intersection(g).length for g in pieces]))].append(f)
+    out = [([g], m) for g, m in zip(pieces, own) if m]
+    for g in (g for g, m in zip(pieces, own) if not m):
+        held = [g.intersection(driven(m)).area for _, m in out]
+        if max(held) > max(SCRAP, .5*g.area):
+            out[int(np.argmax(held))][0].append(g)
+    return out
+
+
 def hollow(land, part, lanes_only, height):
     """Whether the ground beside the lanes lies below the deck. A survey that shows a plaza's own surface needs none."""
     x0, z0, x1, z1 = part.bounds if not part.is_empty else (0, 0, 0, 0)
@@ -454,10 +610,26 @@ def hollow(land, part, lanes_only, height):
     return not len(p) or np.median(height(p)-land.height(sh.get_coordinates(p))) > 1
 
 
+def whole(piece):
+    """A slab without the narrow slits that lie inside it. The outline that people stand on has no holes."""
+    return sh.Polygon(piece.exterior, [r for r in piece.interiors if not sh.Polygon(r).buffer(-SLIT/2).is_empty])
+
+
+def beside_built(taken, line, piece, s, y):
+    """Whether a piece of a run lies along a finished bridge that is a little higher. Its street goes on over that bridge, and
+    the piece would only end in a step."""
+    for d in taken.near(piece, 1):
+        if d.get('axis'):
+            p = sh.shortest_line(piece, d.g).coords[0]
+            if ASTEP < float(grade(d.get('axis'), np.array([p]))[0])-float(np.interp(line.project(sh.Point(p)), s, y)) < FLIGHT:
+                return True
+    return False
+
+
 def apart(slabs):
     """Slabs at one height never overlap. The longer street keeps the shared ground."""
     def height(n, p):
-        _, line, _, s, y = slabs[n]
+        _, line, _, s, y, _ = slabs[n]
         return np.interp(line.project(p), s, y)
 
     def level_with(n, m):
@@ -473,7 +645,11 @@ def apart(slabs):
             shape = area_only(shape.difference(sh.union_all(first)).buffer(-.05).buffer(.05))
             if shape.is_empty:
                 continue
-            shape = max(parts(shape), key=lambda g: g.area)
+            # A path that crosses a street at its level cuts it in two, and the street goes on past it.
+            main, *others = sorted(parts(shape), key=lambda g: -g.area)
+            lanes_only = driven(members)
+            out += [(members, line, g, *rest) for g in (main, *(g for g in others if g.intersection(lanes_only).area > SCRAP))]
+            continue
         out.append((members, line, shape, *rest))
     return out
 
@@ -488,13 +664,18 @@ def build(ways, streets, land, taken, entrances_at=()):
     built = sh.union_all([f.g for f in taken]).buffer(.5)
     sh.prepare(built)
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
-    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and
-                     f.g.intersection(built).length < .5*f.g.length and
-                     # Station models bring their own footbridges.
-                     (is_road(f) or doors.is_empty or f.g.distance(doors) > 40)), key=lambda f: f.id)
+    streets_over = street_bridges(ways)
+    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and f.id not in LEFT_OUT and
+                     f.g.intersection(built).length < (COVERED if '-over-' in f.id else .5)*f.g.length and
+                     (is_road(f) or doors.is_empty or f.g.distance(doors) > DOOR or gap(land, f.g) or
+                      carried(f, streets_over) and not on_station(ways, f))), key=lambda f: f.id)
     if not chosen:
         return []
     stops = levels(ways, chosen, taken, land)
+    # A pavement on a wide bridge lies on the ground where the survey shows the bridge from above. A slab of its own
+    # would stand in the way of people who cross it.
+    ground = {f.id for f in chosen if not is_road(f) and carried(f, streets_over) and shown(land, f, stops[f.id])}
+    chosen = [f for f in chosen if f.id not in ground]
     slabs, left_out = [], []
     found = [(members, shapes, spine(members)) for members, shapes in groups(ways, chosen, stops)]
     # One mapped outline can carry several streets that cross or meet on it.
@@ -508,8 +689,7 @@ def build(ways, streets, land, taken, entrances_at=()):
             share[n, key] = part
     for n, (members, shapes, line) in enumerate(found):
         s, y = profile(line, members, stops)
-        lanes_only = sh.union_all([f.g.buffer(walkway_width(f)/2+.3, cap_style='flat', join_style='mitre', mitre_limit=2)
-                                   for f in members])
+        lanes_only = driven(members)
         shape = sh.union_all([lanes_only]+[g for key, outline in shapes.items() if not carries_trains(ways, outline) and hollow(
             land, g := share[n, key], lanes_only, lambda p, line=line, s=s, y=y: np.interp(line.project(p), s, y))])
         # Close the seams between lanes that touch.
@@ -517,28 +697,77 @@ def build(ways, streets, land, taken, entrances_at=()):
         # What is left beside a bridge that already stands there is only its edge.
         if shape.is_empty or shape.intersection(lanes_only).area < .5*lanes_only.area:
             continue
-        shape = max(parts(shape), key=lambda g: g.area).simplify(.05)
-        # Sea or land outside the city, or a quarry floor, is no bank.
-        limit = STEEP[any(map(is_road, members))]
-        s, y = even(s, y, limit*.6)
-        if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
-            layer = max(map(level, members))
-            tracks = [u for u in beneath(ways, lanes_only, layer, land) if u[2] == TRAIN]
-            cleared = over_trains(line, s, y, tracks, limit)
-            if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
-                for end in (0, -1):
-                    if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
-                        RAMPS.append((*way, cleared[1][end]))
-            if cleared is None:
+        for pieces, members in roadways(shape.simplify(.05), members):
+            line = spine(members)
+            s, y = profile(line, members, stops)
+            # Sea or land outside the city, or a quarry floor, is no bank.
+            limit = STEEP[any(map(is_road, members))]
+            s, y = even(s, y, limit*.6)
+            below = [h-np.interp(line.project(p), s, y) for p, h, _ in
+                     beneath(ways, line, driven(members), max(map(level, members)), land)]
+            if min(below, default=-1) > -ASTEP:
+                # Nothing passes below, so only the square decides the height. A square never lowers a slab: that would
+                # pull whole bridges down to whatever the survey shows below them.
+                s, y = meet(line, s, y, level_crossings(ways, driven(members), land, ground), limit*.6)
+            if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
+                layer = max(map(level, members))
+                tracks = [u for u in beneath(ways, line, driven(members), layer, land) if u[2] == TRAIN]
+                cleared = over_trains(line, s, y, tracks, limit)
+                if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
+                    for end in (0, -1):
+                        if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
+                            RAMPS.append((*way, cleared[1][end]))
+                if cleared is None:
+                    left_out.append((members, s, y))
+                    continue
+                s, y = cleared
+            if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
                 left_out.append((members, s, y))
                 continue
-            s, y = cleared
-        if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
-            left_out.append((members, s, y))
-            continue
-        slabs.append((members, line, shape, s, y))
+            if not any(map(is_road, members)):
+                main = max(pieces, key=lambda g: g.area)
+                pieces = [g for g in pieces if g is main or not beside_built(taken, line, g, s, y)]
+            slabs += [(members, line, whole(g), s, y, sh.MultiPolygon(pieces)) for g in pieces]
     LEFT.extend(left_out)
-    return list(models(apart(slabs), ways, streets, land))
+    return unfenced(continued(list(models(apart(slabs), ways, streets, land, ground)), chosen), chosen, ways, land)
+
+
+def level_crossings(ways, shape, land, ground=()):
+    """Paths and streets on the ground that cross a slab on a square, which the survey shows on both sides of it: a point
+    on the slab, the height there, and the ground of the way."""
+    for w in ways.near(shape):
+        if (not w.get('highway') or w.get('tunnel') not in (None, 'no') or not w.g.crosses(shape) or
+                w.id not in ground and (traversable(w) or level(w))):
+            continue
+        for g in parts(w.g.intersection(shape)):
+            if g.geom_type != 'LineString' or g.length < 1:
+                continue
+            a, b = sorted(w.g.project(sh.Point(p)) for p in (g.coords[0], g.coords[-1]))
+            h = land.height(sh.get_coordinates(sh.line_interpolate_point(w.g, [a-SQUARE, (a+b)/2, b+SQUARE])))
+            if a > SQUARE and b < w.g.length-SQUARE and np.ptp(h) < ASTEP:
+                yield w.g.interpolate((a+b)/2), float(h[1]), g.buffer(walkway_width(w)/2)
+
+
+def meet(line, s, y, crossings, limit):
+    """The run of a slab level with the ways that cross it on a square a little higher."""
+    for p, ground, _ in crossings:
+        at = line.project(p)
+        if .2 < ground-np.interp(at, s, y) < STOREY and np.abs(s-at).min() > 5:
+            n = int(np.searchsorted(s, at))
+            up = np.insert(s, n, at), np.insert(y, n, ground)
+            if 0 < n < len(s) and slope(*up).max() <= limit:
+                s, y = up
+    return s, y
+
+
+def with_cuts(ring, areas):
+    """A ring with a point wherever it enters or leaves one of the areas."""
+    if not areas:
+        return np.asarray(ring.coords)
+    cuts = [p for a in areas for p in parts(ring.intersection(a.boundary)) if p.geom_type == 'Point']
+    rows = [(ring.project(sh.Point(c)), c) for c in ring.coords[1:-1]]+[(ring.project(p), p.coords[0]) for p in cuts]
+    rows = [c for _, c in sorted(rows)]
+    return np.asarray([ring.coords[0], *rows, ring.coords[0]])
 
 
 def above_rails(land, shape, height):
@@ -554,11 +783,12 @@ def above_rails(land, shape, height):
     return out
 
 
-def models(slabs, ways, streets, land):
+def models(slabs, ways, streets, land, ground=()):
     whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
-    for n, (members, line, shape, s, y) in enumerate(slabs):
+    names = set()
+    for n, (members, line, shape, s, y, both) in enumerate(slabs):
         layer = max(map(level, members))
-        need = headroom(ways, shape, layer, lambda p: float(np.interp(line.project(p), s, y)), land)
+        need = headroom(ways, line, both, layer, lambda p: float(np.interp(line.project(p), s, y)), land)
         # Gentle crest between banks. A short bridge cannot climb far.
         crest = min(max(need, 0), .018*line.length) if len(s) == 2 else 0.
         over = above_rails(land, shape, lambda p: float(np.interp(line.project(p), s, y)))
@@ -571,9 +801,14 @@ def models(slabs, ways, streets, land):
             return np.interp(at, s, y)+4*t*(1-t)*crest
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
         open_ends = entrances(members, ways)
+        # Nor does a railing stand across a path that crosses the slab at its level.
+        paths = [area for p, y0, area in level_crossings(ways, shape, land, ground) if abs(y0-height(line.project(p))) < ASTEP]
         at = cuts(line, s[1:-1], crest)
-        corners = sh.get_coordinates(shape)
-        reach = float(sh.distance(sh.points(corners), line).max())+1
+        # A bank below an end in the air would be a mound on whatever passes there.
+        banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
+        # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
+        chords = sh.LineString(sh.line_interpolate_point(line, at))
+        reach = float(sh.distance(sh.points(sh.get_coordinates(shape)), chords).max())+1
         through = max(members, key=lambda f: f.g.length)
         laid = []
         for i, (box, a, b, u) in enumerate(slices(line, at, reach)):
@@ -587,42 +822,58 @@ def models(slabs, ways, streets, land):
                                   .buffer(.02, join_style='mitre'))
                 if piece.is_empty:
                     continue
-            piece = max(parts(piece), key=lambda g: g.area)
-            laid.append((piece, mid))
-            first, last = i == 0, i == len(at)-2
-            slab = [piece]
-            if first:
-                slab.append(area_only(sh.affinity.translate(piece, *(-u*JOIN)).difference(neighbours)))
-            if last:
-                slab.append(area_only(sh.affinity.translate(piece, *(u*JOIN)).difference(neighbours)))
-            piece = max(parts(area_only(sh.union_all(slab))), key=lambda g: g.area)
-            if piece.geom_type != 'Polygon' or piece.area < 2:
-                continue
-            axis = [*a.round(2), *u.round(6), round(float(np.linalg.norm(b-a)), 3),
-                    round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), 0.]
-            on = [f for f in members if f.g.intersects(piece)] or [through]
-            # What no lane covers is shoulder on a street bridge.
-            rest = ROAD if any(map(is_road, on)) else PAVE
-            faces = [[rest if src == 'infill' else kind, src, tri]
-                     for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
-            ring = np.asarray(piece.exterior.coords).round(2)
-            sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
-            d = np.diff(ring, axis=0)
-            rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
-            rail &= sh.distance(sh.line_interpolate_point(sides, .5, normalized=True), shape.boundary) < .1
-            for gap in (neighbours, open_ends):
-                if not gap.is_empty:
-                    rail &= ~sh.dwithin(sides, gap, .3)
-            rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
-            name = f'{through.id}/{i}' if len(at) > 2 else through.id
-            deck = Deck(name, piece, dict(
-                way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
-                depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),
-                rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
-                kinds=sorted({roadclass(f) for f in on})))
-            deck.ends = first, last
-            deck.p['supports'] = piers(ways, axis, piece, layer, first)
-            yield deck
+            main, *others = sorted(parts(piece), key=lambda g: -g.area)
+            # A box can hold both halves of a wide road, with a gap between them.
+            split = [main, *(g for g in others if any(f.g.intersection(g).length > 2 for f in members))]
+            laid += [(g, mid) for g in split]
+            for k, piece in enumerate(split):
+                first, last = i == 0, i == len(at)-2
+                slab = [piece]
+                if first:
+                    slab.append(area_only(sh.affinity.translate(piece, *(-u*JOIN)).difference(neighbours)))
+                if last:
+                    slab.append(area_only(sh.affinity.translate(piece, *(u*JOIN)).difference(neighbours)))
+                piece = max(parts(area_only(sh.union_all(slab))), key=lambda g: g.area)
+                if piece.geom_type != 'Polygon' or piece.area < 2:
+                    continue
+                axis = [*a.round(2), *u.round(6), round(float(np.linalg.norm(b-a)), 3),
+                        round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), 0.]
+                on = [f for f in members if f.g.intersects(piece)] or [through]
+                # What no lane covers is shoulder on a street bridge.
+                rest = ROAD if any(map(is_road, on)) else PAVE
+                faces = [[rest if src == 'infill' else kind, src, tri]
+                         for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
+                # Beside the gap in a wide road another bridge often only touches the corner of a long side.
+                touching = [neighbours.buffer(.3)] if len(split) > 1 and not neighbours.is_empty else []
+                ring = with_cuts(piece.exterior, paths+touching).round(2)
+                sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
+                middles = sh.line_interpolate_point(sides, .5, normalized=True)
+                d = np.diff(ring, axis=0)
+                rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
+                rail &= sh.distance(middles, shape.boundary) < .1
+                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, sides)):
+                    if not gap.is_empty:
+                        rail &= ~sh.dwithin(at_side, gap, .3)
+                for area in paths:
+                    rail &= ~sh.intersects(area, middles)
+                rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
+                # A second slab in the same box is w1/3+1. The part before the slash is always the street.
+                name, half = f'{through.id}/{i}' if len(at) > 2 or k else through.id, k
+                if k:
+                    name += f'+{k}'
+                while name in names:
+                    half += 1
+                    name = f'{through.id}/{i}+{half}'
+                names.add(name)
+                deck = Deck(name, piece, dict(
+                    way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
+                    depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),
+                    rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
+                    kinds=sorted({roadclass(f) for f in on})))
+                deck.ends = first and banked[0], last and banked[1]
+                deck.p['supports'] = [q for q in piers(ways, axis, piece, layer, first)
+                                      if not k or piece.contains(sh.Point(q[0], q[2]))]
+                yield deck
 
 
 def piers(ways, axis, piece, layer, first):
@@ -657,6 +908,84 @@ def run(decks, points):
     return np.stack([grade(d.get('axis'), points) for d in decks])[best, np.arange(len(points))]
 
 
+def continued(decks, chosen):
+    """A street over a trench can go on in a way of its own. The slab carries that way too."""
+    spans = {f.id: f for f in chosen if f.get('along')}
+    for d in decks:
+        names = d.p['members']
+        known = {n.split('-over-')[0] for n in names}
+        on = [spans[n] for n in names if n in spans]
+        d.p['members'] = names+sorted({f'{w}-over-{f.get("over")}' for f in on for w in f.get('along') if w not in known})
+    return decks
+
+
+STEP = 6.  # Streets on one slab over a trench end at most this far apart
+APART = 4.  # A median between them is no wider
+WIDEST = 8.  # Half of the widest opening for a street
+FALL = .8  # A railing guards at least this much
+
+
+def unfenced(decks, chosen, ways, land):
+    """Open the railing of a slab over a trench where people or cars go through it on the level.
+
+    A street can join another one on the slab. Streets on one slab also end at different places, so its end has
+    steps, and no railing stands between two streets where one of them has reached its bank already."""
+    ends, tunnel = defaultdict(list), {f.id: f.get('over') for f in chosen if f.get('over')}
+    for f in chosen:
+        if f.get('over'):
+            for line in (f.g, sh.reverse(f.g)):
+                p, q = (np.array(line.interpolate(s).coords[0]) for s in (0, min(2, line.length)))
+                ends[f.get('over')].append((p, (p-q)/max(np.linalg.norm(p-q), .01), walkway_width(f)/2))
+    for d in decks:
+        near = [e for t in {tunnel[n] for n in d.p['members'] if n in tunnel} for e in ends[t]]
+        if near:
+            rim = d.p['rim']
+            d.p['rim'] = [q for a, b in zip(rim, rim[1:]) for q in opened(d, a, b, near, ways, land)]+rim[-1:]
+    return decks
+
+
+def opened(deck, a, b, ends, ways, land):
+    """One side of a slab from corner a to corner b, split where its railing has a gap."""
+    p, q = np.array([a[0], a[2]]), np.array([b[0], b[2]])
+    length = np.linalg.norm(q-p)
+    if not a[3] or length < .01:
+        return [a]
+    along = (q-p)/length
+    out = np.array([along[1], -along[0]])
+    if deck.g.contains(sh.Point((p+q)/2+out*.05)):
+        out = -out
+
+    def level(at):
+        """Whether the ground outside is about as high as the slab."""
+        spot = p+along*at
+        return a[1]+(b[1]-a[1])*at/length-land.height(np.array([spot+out*.6, spot+out*1.2])).min() < FALL
+    if any(abs(along@u) > .8 and -STEP < (v := e-(p+q)/2)@u < .6 and 0 < v@out < half+APART for e, u, half in ends) and all(
+            map(level, np.linspace(0, length, max(2, int(length/.5)+1)))):
+        return [[*a[:3], 0.]]
+    # A street beside a corner or a joint takes a part of both sides there.
+    side, gaps = sh.LineString([p-along*WIDEST, q+along*WIDEST]), []
+    for w in ways.near(side):
+        if not w.get('highway') or w.get('over') or w.get('tunnel', 'no') not in ('no', 'building_passage') or w.get('bridge', 'no') != 'no' or w.get('area') == 'yes':
+            continue
+        for x in parts(w.g.intersection(side)):
+            if x.geom_type == 'Point' and level(at := side.project(x)-WIDEST):
+                s = w.g.project(x)
+                c, e = (np.array(w.g.interpolate(max(s+o, 0)).coords[0]) for o in (-1, 1))
+                across = abs((e-c)@out)/max(np.linalg.norm(e-c), .01)
+                half = (walkway_width(w)/2+.5)/max(across, .5)
+                # The railing stays where the ground beside the street falls away.
+                lo, hi = (max((o for o in np.arange(0, half, .25) if all(level(at+way*k) for k in np.arange(0, o+.1, .25))), default=0)
+                          for way in (-1, 1))
+                if at+hi+.25 > 0 and at-lo-.25 < length:
+                    gaps.append((max(at-lo-.25, 0), min(at+hi+.25, length)))
+    if not gaps:
+        return [a]
+    cuts = sorted({0., length, *(s for g in gaps for s in g)})
+    row = lambda s, rail: [round(float(v), 2) for v in np.array(a[:3])+(np.array(b[:3])-a[:3])*s/length]+[float(rail)]
+    # A post's width of railing beside a gap is no railing.
+    return [row(s, e-s > .5 and not any(g <= (s+e)/2 <= h for g, h in gaps)) for s, e in zip(cuts, cuts[1:]) if e-s > .01]
+
+
 def by_way(decks):
     """The slabs that carry each way, in order."""
     out = defaultdict(list)
@@ -683,25 +1012,26 @@ def empty(land, decks):
         points = np.column_stack((xx[near], zz[near]))
         top = np.full(h.shape, np.inf)
         top[near] = run(on, points)
-        high = near & (h > top-CROWN)
-        spots, count = label(high)
         # Raised ground at an end of the bridge or well past its sides is a bank or another street.
         ends = np.zeros(h.shape, bool)
         for q in on:
             axis = q.get('axis')
             along = (points-axis[:2])@np.array(axis[2:4])
             ends[near] |= (q.ends[0] & (along < 2) | q.ends[1] & (along > axis[4]-2)) & (sh.distance(q.g, sh.points(points)) < 2)
-        size = np.bincount(spots[high & (d > VERGE-1.5)], minlength=count+1)
-        banks = np.union1d(np.unique(spots[high & ends]), np.nonzero(size >= 8)[0])
-        left = high & ~np.isin(spots, banks)
-        if not left.any():
-            continue
-        left = binary_dilation(left, iterations=3) & near & ~(high & ~left) & ~wet
-        nearest = distance_transform_edt(left, return_distances=False, return_indices=True)
-        fill = h[tuple(nearest)]
-        was = h.copy()
-        h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
-        shave(h, was, near & ~wet & ~(high & ~left))
+        for crown in CROWN:
+            high = near & (h > top-crown)
+            spots, count = label(high)
+            size = np.bincount(spots[high & (d > VERGE-1.5)], minlength=count+1)
+            banks = np.union1d(np.unique(spots[high & ends]), np.nonzero(size >= 8)[0])
+            left = high & ~np.isin(spots, banks)
+            if not left.any():
+                continue
+            left = binary_dilation(left, iterations=3) & near & ~(high & ~left) & ~wet
+            nearest = distance_transform_edt(left, return_distances=False, return_indices=True)
+            fill = h[tuple(nearest)]
+            was = h.copy()
+            h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
+            shave(h, was, near & ~wet & ~(high & ~left))
 
 
 def settle(land, deck, dry=None):
