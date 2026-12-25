@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import type {Color} from 'three'
-import {airAt,blankAir,type Air} from '../web/render/daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,type Air} from '../web/render/daylight.js'
+import {sunPosition} from '../web/render/weather.js'
 
 const autumn=-33.4,midsummer=-7.5
 const at=(degrees:number,midnight=autumn,grey=0)=>airAt(degrees,{midnight,grey},blankAir())
@@ -39,4 +40,22 @@ test('cloud takes the warm side and the rose band away',()=>{
   const {near,band}=at(2,autumn,1)
   assert.ok(band<.05)
   assert.ok(near.r-near.b<.12)
+})
+
+test('by day the sun is about three times as strong as the shade, and cloud evens them out',()=>{
+  for(const degrees of [6,10,20,35,52]){
+    const {sun,sky,sunPower,skyPower}=beamAt(degrees,0,blankBeam())
+    assert.ok(sunPower>3*skyPower&&sunPower<4.5*skyPower,`${degrees}`)
+    assert.ok(sun.r>sun.b&&sky.b>sky.r,'warm sun, cool shade')
+    const dull=beamAt(degrees,1,blankBeam())
+    assert.ok(dull.sunPower<2*dull.skyPower)
+  }
+})
+
+test('the sun follows a real date, and each season has a typical day without one',()=>{
+  const height=(hour:number,date?:string)=>Math.asin(sunPosition(hour,'autumn',undefined,date?new Date(date):undefined).y)*180/Math.PI
+  const typical=height(13.34)
+  assert.ok(Math.abs(height(12.34,'2026-11-20T10:00:00Z')-10.1)<.8,'winter time')
+  assert.ok(Math.abs(height(13.34,'2026-06-21T10:00:00Z')-53.3)<.5,'summer time')
+  assert.equal(height(13.34),typical)
 })
