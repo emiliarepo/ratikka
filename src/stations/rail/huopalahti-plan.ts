@@ -16,15 +16,24 @@ const tiles=(colours:readonly string[],joint:string):Tiles=>({size:[.15,.15],joi
 const chocolate=tiles(['#33241c','#38281f'],'#8d8379'),navy=tiles(['#1c2440','#202947'],'#8f949c'),white=tiles(['#d8d6cd','#dedcd4'],'#a9a69d')
 const stone:Tiles={size:[.6,.6],joint:'#8a7d6b',rows:['#9a8c78'],grain:14}
 const hall:Finish={floor:stone,wall:chocolate,frame:green,lamp:'line',ceiling:{size:[.12,.12],joint:'#77736b',rows:['#24231f'],grain:4}}
+const reds=tiles(['#9e3022','#a63727','#952b1e'],'#74392e'),yellows=tiles(['#d3a63c','#dab04a'],'#9c8240')
+/** Bricks of the platforms: grey beside the tracks, red in the middle. */
+const brick=(rows:readonly string[],joint:string):Tiles=>({size:[.21,.105],joint,rows,grain:22})
+const grey=brick(['#a39e96','#99948c','#a8a39b'],'#837e77'),rust=brick(['#7c5a51','#75544b','#836157'],'#64504a')
 const underpass:Finish={floor:{size:[1.2,1.2],joint:'#66635d',rows:['#6d6a64'],grain:10},ceiling:0xc4c1b9,lamp:'line',
   wall:{size:[2.4,1.4],joint:'#827d74',rows:['#aaa499'],grain:8}}
+const asphalt:Tiles={size:[2.4,2.4],joint:'#5f6061',rows:['#626364'],grain:6}
 const setts:Tiles={size:[.3,.3],joint:'#5d564e',rows:['#7c7267','#766c62'],grain:12}
 
 /** The hall lies between the stairs to tracks 3 and 4 and those to tracks 1 and 2. Doors in the south lead to the cycle path. */
 const NORTH=-131.3,BAY=-129,DOORS=-145,LIFT=-135.5,FRONT=LIFT+1.35,GLASS=-136.9
 const STAIR34=[-1.2,1.6] as const,STAIR12=[15.5,17.9] as const,FACE=14.95,WEST=6.2
 const SOUTH34=.2,SOUTH12=16.1
+/** The near wall of the cycle tunnel south of the hall. */
+const CYCLE=-147.48,FAR=-150.5
 const corner=(s:number,r:number,y=LOW)=>k.corner(s,r,y)
+/** On the cycle path, which climbs towards the north-east. */
+const path=(s:number,r:number)=>corner(s,r,17.505+.0155*r)
 /** The northern underpass, and where its stairs from the street end. */
 const N0=132.84,N1=136.56,STREET=-12.04,INNER=-9.03,RAMP=29
 const N34=[-.95,1.95] as const,N12=[16.2,19] as const
@@ -40,6 +49,11 @@ const CASES=[-137.9,-142.1]
 /** The name of the station on the eaves, towards the trains on both sides. */
 const eaves=(s:number,r:number,half:number,y:number)=>[-1,1].map(side=>({at:k.spot(s,r+side*(half+.47),y+2.86),towards:k.at(s,r+side*20),
   width:2.2,text:'Huopalahti   Hoplax',flat:true as const}))
+/** Tiled walls of the tram stop, from one end to the other: red ones with the line they stand on, and yellow ones. */
+const RED=[[2.1,7.8,-14.1],[20.7,31.6,-11.95],[-9.4,-1.2,-13.95]] as const,YELLOW=[[4.4,13.4],[17,25.6]] as const
+const PIER=1.42,STOP_CASES=[8.4,21.3]
+/** White edge stones, a grooved strip, grey bricks and red ones. */
+const rows=[[0,.62,0xd2cec4],[.62,.95,0x6e6c69],[.95,2.9,grey],[2.9,7,rust]] as const
 
 export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852607669','w852607662'],tracks:['3–4','1–2'],
   ways:[
@@ -68,10 +82,10 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
   // The stairs between the platforms and the tram stop.
   holes:[{line:[k.at(-36.7,.35),k.at(-24.3,.35)],width:2.93}],
   stairHouses:[
-    {line:[k.at(-114.7,.25),k.at(-141.4,.25)],width:6.1,colour:green,closed:19.6,front:[-1.4,1.5],left:[16,18.6]},
-    {line:[k.spot(-114.7,17.25,EAST),k.spot(-141.8,17.25,EAST)],width:4.7,colour:green,closed:19.6,front:[-.8,2]},
-    {line:[k.at(115.2,.4),k.at(137.5,.4)],width:4.4,colour:green,closed:17.7,front:[-1.4,1.6]},
-    {line:[k.at(115.5,17.7),k.at(137.6,17.7)],width:3.7,colour:green,closed:17.4,front:[-1.5,1.3]},
+    {line:[k.at(-114.7,.25),k.at(-141.4,.25)],width:6.1,colour:green,closed:19.6,foot:1.45,front:[-1.4,1.5],left:[16,18.6]},
+    {line:[k.spot(-114.7,17.25,EAST),k.spot(-141.8,17.25,EAST)],width:4.7,colour:green,closed:19.6,foot:1.45,front:[-.8,2]},
+    {line:[k.at(115.2,.4),k.at(137.5,.4)],width:4.4,colour:green,closed:17.7,foot:1.45,front:[-1.4,1.6]},
+    {line:[k.at(115.5,17.7),k.at(137.6,17.7)],width:3.7,colour:green,closed:17.4,foot:1.45,front:[-1.5,1.3]},
     {line:[k.at(1.4,1.6),k.at(-1.6,1.6)],width:2.5,colour:green,closed:3,front:[-.8,.8]},
     {line:[k.at(2.9,19.2),k.at(6.3,19.2)],width:2.7,colour:green,closed:0,right:[.7,2.5]}],
   rooms:[
@@ -86,9 +100,13 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
       lamps:[-132.6,-135.2].map(s=>[k.at(s,-.6),k.at(s,17.4)] as const).concat([-138.4,-140.8,-143.4].map(s=>[k.at(s,7),k.at(s,14.4)] as const))},
     // The space between the doors and the cycle path, under the same tracks.
     {id:'w345608046',height:TALL,finish:{...hall,floor:setts,ceiling:0xc9c8c2,wall:navy},
-      rim:[corner(DOORS,WEST),corner(DOORS,FACE),corner(-147.7,FACE,17.66),corner(-147.7,WEST,17.58)],open:{0:true,2:true},
+      rim:[corner(DOORS,WEST),corner(DOORS,FACE),path(CYCLE,FACE),path(CYCLE,WEST)],open:{0:true,2:true},
       pillars:[7.4,11.15,14.3].map(r=>({at:k.at(DOORS-.75,r),size:[.72],colour:0xdedcd4,tiles:white})),
       lamps:[[k.at(-146.6,6.8),k.at(-146.6,14.4)]]},
+    // The cycle tunnel under all the tracks. The city's own walls stand behind these.
+    {id:'w21056011',height:2.75,finish:{...underpass,floor:asphalt},
+      rim:[path(CYCLE,-9.4),path(CYCLE,WEST),path(CYCLE,FACE),path(CYCLE,27.85),path(FAR,27.85),path(FAR,-9.4)],
+      open:{1:true,3:true,5:true},lamps:[[k.at(-149,-8),k.at(-149,26.5)]]},
     {id:'w25595808',height:TALL,finish:underpass,along:4,
       rim:[corner(N0,INNER),corner(N0,N34[0]),corner(N0,N34[1]),corner(N0,N12[0]),corner(N0,N12[1]),corner(N0,RAMP),corner(N1,RAMP),corner(N1,INNER)],
       open:{1:true,3:true,5:true,7:true},lamps:[[k.at(133.5,INNER),k.at(133.5,RAMP)],[k.at(135.9,INNER),k.at(135.9,RAMP)]]},
@@ -125,9 +143,27 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     ...([[132.7,-9.72,129.7,-11.35,21.7,-.8],[129.7,-11.35,118,-12.25,20.9,-.1],
       [132.86,-12.04,129.3,-13.85,19.2,-.15],[129.3,-13.85,118,-14.75,19.05,.6]] as const)
       .map(([s0,r0,s1,r1,high,rise])=>({...k.block([s0,r0],[s1,r1],16.9,high,.2,plain),rise})),
+    // Walls that hold the banks at the ends of the tram stop, each with the height at its other end.
+    ...([[3.15,-9.6,3.15,-13.2,21.1,-1.5],[3.15,-13.2,5.9,-16.4,19.6,-1.6],[-15.55,-9.6,-15.55,-13.1,21.1,-.6],[-15.55,-13.1,-18.6,-13.7,20.5,-.2],
+      [5.95,34.9,4.5,34.95,20.3,0],[4.5,34.95,4.75,38,20.3,-1],[4.75,38,5.3,42.2,19.3,-1.3]] as const)
+      .map(([s0,r0,s1,r1,high,rise])=>({...k.block([s0,r0],[s1,r1],16.6,high,.24,plain),rise})),
+    // Piers and walls that carry the tiles of the tram stop.
+    ...RED.map(([a,b,s])=>k.block([s,a],[s,b],16.8,20.6,.2,0xa83422)),...YELLOW.map(([a,b])=>k.block([PIER,a],[PIER,b],16.8,20.6,.26,0xcda23e)),
+    ...STOP_CASES.map(r=>k.block([PIER-.17,r-1.8],[PIER-.17,r+1.8],17.85,19.35,.08,0x1f2a3d)),
     // The ramp in the north-east.
     ...[-1.5,1.5].flatMap(d=>[k.block([134.7+d,RAMP],[134.7+d,41],17.2,20.02,.18,plain),k.block([134.7+d,RAMP],[134.7+d,41],19.98,20.12,.27,dark)])],
-  posters:CASES.flatMap(s=>[-1.12,0,1.12].map(d=>[k.spot(s+d+.5,FACE-.09,LOW+.74),k.spot(s+d-.5,FACE-.09,LOW+.74)] as const)),
+  posters:[...CASES.flatMap(s=>[-1.12,0,1.12].map(d=>[k.spot(s+d+.5,FACE-.09,LOW+.74),k.spot(s+d-.5,FACE-.09,LOW+.74)] as const)),
+    ...STOP_CASES.flatMap(r=>[-1.12,0,1.12].map(d=>[k.spot(PIER-.22,r+d-.5,17.9),k.spot(PIER-.22,r+d+.5,17.9)] as const))],
+  // The tram stop: red tiles across the tracks, yellow ones behind the platform, under warm lamps.
+  tiled:[...RED.map(([a,b,s])=>({line:[k.at(s+.115,b),k.at(s+.115,a)] as const,low:16.85,high:20.6,tiles:reds,top:22})),
+    ...YELLOW.flatMap(([a,b])=>[{line:[k.at(PIER-.145,a),k.at(PIER-.145,b)] as const,low:16.85,high:20.6,tiles:yellows,top:22},
+      ...[a-.012,b+.012].map(r=>({line:[k.at(PIER-.145,r),k.at(PIER+.13,r)] as const,low:16.85,high:20.6,tiles:yellows,top:22}))])],
+  lights:[[k.spot(-1.1,-8.6,20.85),k.spot(-1.1,29,20.85)],[k.spot(-11.3,-8.6,20.85),k.spot(-11.3,29,20.85)]],
+  bricks:[{decks:['w852607670','w852607669'],axis:[k.at(-156,.35),k.at(156,.35)],out:3.4,rows},{decks:['w852607662'],axis:[k.at(-156,19),k.at(156,19)],out:4.6,rows}],
+  fences:[[-112,9.33],[-80,9.06],[-40,8.93],[-15.5,8.75]].flatMap(([s,r],i,all)=>i?[[k.spot(all[i-1][0],all[i-1][1],22.05),k.spot(s,r,22.05)] as const]:[])
+    .concat([[7.5,8.72],[40,8.91],[80,9.26],[112,9.51]].flatMap(([s,r],i,all)=>i?[[k.spot(all[i-1][0],all[i-1][1],22.05),k.spot(s,r,22.05)] as const]:[])),
+  fenceColour:0x8d9496,
+  oldHouse:{x:-2965.52,y:21.7,z:-5436.17,tx:-.812,tz:-Math.sqrt(1-.812**2)},
   screens:[{room:'w345608065',side:1,at:4.1}],
   signs:[
     ...[12.7,9.6].map(r=>({at:k.spot(DOORS-.16,r,LOW+2.52),towards:k.at(-160,r),width:1.95,text:'Huopalahti',sv:'Hoplax',flat:true as const})),
@@ -135,6 +171,10 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     {at:k.spot(-133.2,13.6,LOW+2.45),towards:k.at(-133.2,0),width:1.8,text:'Raiteet 1–2',sv:'Spår 1–2',arrow:'up',back:{text:'Raiteet 3–4',sv:'Spår 3–4',arrow:'up'}},
     {at:k.spot(-139.6,9.6,LOW+2.45),towards:k.at(-150,9.6),width:1.8,text:'Raiteet 3–4',sv:'Spår 3–4',arrow:'left',back:{text:'Haaga',sv:'Haga',arrow:'up'}},
     {at:k.spot(-139.6,12.4,LOW+2.45),towards:k.at(-150,12.4),width:1.8,text:'Raiteet 1–2',sv:'Spår 1–2',arrow:'right',back:{text:'Haaga',sv:'Haga',arrow:'up'}},
+    // Over the tram platform.
+    ...([[14.6,'Huopalahti','Hoplax'],[-4.5,'Huopalahti','Hoplax']] as const).map(([r,text,sv])=>({at:k.spot(-.35,r,20.05),towards:k.at(-.35,r-20),width:2.4,text,sv})),
+    {at:k.spot(-.35,27,20.05),towards:k.at(-.35,10),width:2.2,text:'Raiteet 1–2',sv:'Spår 1–2',arrow:'up',back:{text:'Raiteet 3–4',sv:'Spår 3–4',arrow:'up'}},
+    {at:k.spot(-.35,3.9,20.05),towards:k.at(-.35,20),width:2.2,text:'Raiteet 3–4',sv:'Spår 3–4',arrow:'up',back:{text:'Raiteet 1–2',sv:'Spår 1–2',arrow:'up'}},
     {at:k.spot(NORTH-.62,8.5,LOW+1.48),towards:k.at(-140,8.5),width:.6,text:'Liput',sv:'Biljetter',flat:true},
     ...([[-114.6,.2,TOP],[-114.6,16.7,EAST],[115.1,.5,TOP],[115.4,17.6,22.62]] as const).map(([s,r,y])=>
       ({at:k.spot(s,r,y+2.29),towards:k.at(0,r),width:1.7,text:'Haaga',sv:'Haga',arrow:'down' as const,flat:true as const})),
@@ -143,4 +183,4 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
       text:`Raiteet ${tracks}`,sv:`Spår ${tracks}`,arrow:'up' as const,flat:true as const})),
     {at:k.spot(4.4,30.4,TRAM+2.45),towards:k.at(4.4,40),width:1.8,text:'Raiteet 1–2',sv:'Spår 1–2',arrow:'up',back:{text:'Pikaraitiolinja 15',sv:'Snabbspårväg 15',arrow:'up'}}],
   // The solid houses that the map has over the stairs and lifts.
-  houses:['838904','771527','781798','838934','838915','838903','838876','838921']}
+  houses:['754608','838904','771527','781798','838934','838915','838903','838876','838921']}

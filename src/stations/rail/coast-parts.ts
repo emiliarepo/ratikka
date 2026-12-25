@@ -81,7 +81,7 @@ export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationB
 /** The low wall of a stair house, the top of its glass, and how far its roof reaches out. */
 const PANEL=.62,HEAD=2.5,EAVE=.4
 /** A flat roof on glass walls around stairs and lifts. The low wall is what stops people. */
-export function stairHouse([a,b]:readonly [Point,Point],{width,colour,front,left,right,closed=Infinity}:Omit<StairHouse,'line'>,m:StationBatch,glass:Batch){
+export function stairHouse([a,b]:readonly [Point,Point],{width,colour,front,left,right,closed=Infinity,foot=.45}:Omit<StairHouse,'line'>,m:StationBatch,glass:Batch){
   const {pose,length}=wellPose({points:[a,b]}),half=width/2,p={...pose,y:a[1]}
   const wall=(at:(t:number)=>readonly [r:number,s:number],to:number,open?:readonly [number,number],from=0)=>{
     for(const [t0,t1] of open?[[from,open[0]],[open[1],to]]:[[from,to]]){
@@ -90,7 +90,7 @@ export function stairHouse([a,b]:readonly [Point,Point],{width,colour,front,left
       const mid=at((t0+t1)/2),along=Math.abs(at(t1)[1]-at(t0)[1])>.01,solid=mid[1]>closed||!along&&mid[1]>length-.1&&closed<length
       const size=(thick:number)=>along?[thick,l] as const:[l,thick] as const
       const high=solid?HEAD:PANEL,[w,d]=size(.12)
-      m.solid.axis(p,mid[0],(high-.45)/2,mid[1],w,high+.45,d,solid?0xb9bbb4:colour)
+      m.solid.axis(p,mid[0],(high-foot)/2,mid[1],w,high+foot,d,solid?0xb9bbb4:colour)
       if(!solid){
         const [u,v]=size(.02)
         glass.axis(p,mid[0],(PANEL+HEAD)/2,mid[1],u,HEAD-PANEL,v,pane)

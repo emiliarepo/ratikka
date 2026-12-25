@@ -1,6 +1,7 @@
 /** The ways in and out of the coast line stations, from OpenStreetMap, the height survey and HSL's station maps.
  * docs/coast-line.md tells what each part rests on, and what is still missing. */
 
+import type {LinePose} from '../../render/mesh.js'
 import type {Wood} from './canopy.js'
 import type {Sign} from './coast-signs.js'
 import {espoo} from './espoo-plan.js'
@@ -12,8 +13,9 @@ import {koivukyla} from './koivukyla-plan.js'
 import {koivuhovi} from './koivuhovi-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import {makkyla} from './makkyla-plan.js'
-import type {Room} from './passages.js'
+import type {Room,Tiles} from './passages.js'
 import {pitajanmaki} from './pitajanmaki-plan.js'
+import type {Bricks} from './platform-bricks.js'
 import type {Side} from './platform-edge.js'
 import {huopalahti} from './huopalahti-plan.js'
 import {rekola} from './rekola-plan.js'
@@ -63,7 +65,9 @@ export interface StairHouse {
   /** Openings, in metres along the line, or across it in the first end. Left and right are those of someone who walks in. */
   front?:readonly [from:number,to:number],left?:readonly [from:number,to:number],right?:readonly [from:number,to:number]
   /** From here on along the line, the walls have no glass. */
-  closed?:number}
+  closed?:number
+  /** How far its walls reach down below its floor, where the ground beside the platform lies lower. */
+  foot?:number}
 
 export interface CoastStation {
   name:string,sv:string
@@ -120,6 +124,14 @@ export interface CoastStation {
     open?:true}[]
   /** Black fences between the tracks, and where a platform ends above the ground. Those stand on the platform and need no height. */
   fences?:readonly (readonly [from:Spot,to:Spot])[]
+  fenceColour?:number
+  /** Tiles on a wall that belongs to no room, from left to right for someone who looks at them. Lamps light them from below `top`. */
+  tiled?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,tiles:Tiles,top?:number}[]
+  /** Rows of warm lamps under a ceiling. */
+  lights?:readonly (readonly [from:Spot,to:Spot])[]
+  bricks?:readonly Bricks[]
+  /** The wooden station house of 1903, from a point on the ground along the railway. */
+  oldHouse?:LinePose
   /** Other solid houses that stand where these parts are. */
   houses?:readonly string[]
   /** Bridges of the city that reach over a way of the station. They keep the part to the right of the line. */
