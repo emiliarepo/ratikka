@@ -1,7 +1,7 @@
 """Stage the pinned regional bake for offline Metro QA."""
 import argparse
 import gzip
-from base64 import b64decode, b64encode
+from base64 import b64decode
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +10,7 @@ import numpy as np
 
 from . import city_release_v2 as v2
 from . import stage_matinkyla as west
-from .compact_tiles import planes, unpack_heights
+from .compact_tiles import put_heights, unpack_heights
 
 TERRAIN = '4fdd13868edcbc90baa9e0528b56fef17e0e81a1e570c75b10155990160e2cf2'
 KIVENLAHTI = '0e815b3299828e669fc951d47a3b9a68880efefd3c028d84b6d54dbd61dfaf2b'
@@ -73,7 +73,7 @@ def restore_trench(tile, rows):
                        'Unexpected trench drift or seam')
             h[y, x] = old
             changed += 1
-    tile['hPlanes'] = planes(b64encode(h.tobytes()).decode())
+    put_heights(tile, h)
     v2.require(np.array_equal(h, unpack_heights(tile['hPlanes'])), 'Trench encoding changed')
     return changed
 

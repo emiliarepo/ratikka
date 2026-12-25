@@ -30,7 +30,7 @@ def protect_railheads(land):
         d,_,grade = project_rail(route,xy)
         x,z = xy.T
         mask = (d<2.1) & (land.h[z-Z0,x-X0] > grade-.024)
-        land.h[z[mask]-Z0,x[mask]-X0] = grade[mask]-.035
+        land.put((z[mask]-Z0,x[mask]-X0),grade[mask]-.035)
 
 
 def clear_chords(land, xy, y, corridor=None):
@@ -73,7 +73,10 @@ def clear_chords(land, xy, y, corridor=None):
             index = ((j[hit]+dz)*step,(i[hit]+dx)*step)
             edits.append((index,land.h[index]-w[hit]*cut))
         for index,value in edits:
-            np.minimum.at(land.h,index,value)
+            # Several probes can cut one vertex. The deepest cut counts.
+            order = np.argsort(-value,kind='stable')
+            rows,cols = (q[order] for q in index)
+            land.put((rows,cols),np.minimum(land.h[rows,cols],value[order]))
 
 
 def occupation(routes, network, walks):

@@ -126,12 +126,8 @@ class Block:
     """The parts of one packed tile that lamps have to respect."""
     def __init__(self, tile):
         self.key = tile['i'], tile['k']
-        if 'h' in tile:
-            h = np.frombuffer(b64decode(tile['h']), '<i2').reshape(T+1, T+1)
-        else:
-            from scripts.compact_tiles import unpack_heights
-            h = unpack_heights(tile['hPlanes'])
-        self.h = h*.01
+        from scripts.compact_tiles import heights
+        self.h = heights(tile)*.01
         self.factor = tile['factor']
         self.ground = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(T*self.factor+2, -1)
         self.blocked = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), 'u1'), bitorder='little',

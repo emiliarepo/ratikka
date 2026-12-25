@@ -25,9 +25,9 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.ramps import REACH, ramps  # noqa: E402
-from compiler.regional_ground import reseat  # noqa: E402
+from compiler.regional_ground import move  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
-from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
 from scripts.retaining_walls import WET, packed, read, seams, write  # noqa: E402
 
@@ -131,8 +131,7 @@ def convert(job):
         tile = read(city/f'tiles/{name}.rc')
         before = unpack_heights(tile['hPlanes'])
         ground = np.where(np.abs(fresh[part]-h[part]) < .005, before, np.rint(fresh[part]*100)).astype('<i2')
-        reseat(i, k, before/100, ground/100, tile['plants'], tile['props'])
-        tile['hPlanes'] = fold(ground)
+        move(tile, ground)
         out[name] = packed(tile)
     own = set(cells)
     return out, [(round(a+x), round(b+z), round(rise, 1), slope, long, ids[found[n]], bool(road[found[n]]))

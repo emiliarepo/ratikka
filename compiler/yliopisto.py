@@ -12,7 +12,8 @@ def axes(x, z):
 def grade(land):
     """Fit the single-valued DEM below the two flights and the recessed lobby."""
     x, z = np.meshgrid(np.arange(76, 105), np.arange(-180, -143))
-    h = land.h[-180-Z0:-143-Z0, 76-X0:105-X0]
+    area = np.s_[-180-Z0:-143-Z0, 76-X0:105-X0]
+    h = land.h[area]
     u, v = axes(x, z)
     clip = lambda a: np.clip(a, 0, 1)
     w = clip((u+10)/3)*clip((15-u)/3)*clip((v+20)/3)*clip((15-v)/4)
@@ -23,4 +24,4 @@ def grade(land):
     # Leave room for terrain interpolation under the cheeks of both stairs.
     well = clip(4.05-abs(u))*clip((9.0-v)/2.0)
     target -= well*(target-6.28)
-    h += (target-h)*w
+    land.put(area, h+(target-h)*w)

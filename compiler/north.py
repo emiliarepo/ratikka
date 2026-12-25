@@ -345,7 +345,7 @@ def condition(land):
     if getattr(land,'sunken',None):
         down=stencil(land.sunken)[z,x].astype(bool)&(dist>2.4)
         cover[down]*=1-blend((y-h-.3)/.9)[down]
-    land.h[z,x]=h+(y-.035-h)*cover
+    land.put((z,x),h+(y-.035-h)*cover)
 
 
 def canals(city):
@@ -376,7 +376,7 @@ def canals(city):
         local=np.s_[b-Z0:d-Z0+1,a-X0:c-X0+1]
         h=land.h[local]
         ratio[land.water[local]]=0
-        h+=(grade(f.get('axis'),p)-h)*ratio
+        land.put(local,h+(grade(f.get('axis'),p)-h)*ratio)
 
 
 def supported(land,r):

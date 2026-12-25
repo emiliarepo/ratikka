@@ -11,6 +11,7 @@ import shapely as sh
 
 from compiler import landings, olympiaranta as quay
 from compiler.geo import CACHE, ORIGIN, Feature, Layer, xz
+from compiler.height_owners import Ground
 from compiler.kansi import index_walls
 from test_korkeus import circuit  # noqa: F401
 
@@ -43,7 +44,7 @@ def test_court(circuit, monkeypatch):
     # A sentinel water cell inside the window tests the exclusion separately.
     water = h < .34
     water[105,120] = True
-    land = SimpleNamespace(h=h, water=water, routes=routes)
+    land = Ground(h=h, water=water, routes=routes)
     city = SimpleNamespace(land=land, routes=routes, ways=ways, crossings=Layer([]),
                            surfaces=Layer([]), kansi_blocks=[], counts={})
     initial = h.copy()

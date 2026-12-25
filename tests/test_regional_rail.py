@@ -43,7 +43,8 @@ def test_scenic_bed_matches_across_compact_boundary_and_leaves_running_line(tmp_
     import base64
     import gzip
     import json
-    from compiler.regional_rail import T, fit_beds, pack, planes, unpack_heights
+    from compiler.regional_rail import T, fit_beds, pack
+    from scripts.compact_tiles import planes, unpack_heights
 
     out = tmp_path / 'overlay'
     cells = ['0_0', '1_0']

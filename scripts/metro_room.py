@@ -10,7 +10,7 @@ that carries only the Metro under its rails, and clears lamps and guard rails ou
 
     python scripts/metro_room.py STAGE [TILE ...]
 """
-from base64 import b64decode, b64encode
+from base64 import b64decode
 from collections import defaultdict
 import hashlib
 from itertools import groupby
@@ -32,10 +32,10 @@ from compiler.crossings import grade  # noqa: E402
 from compiler.edges import repaint  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PAVE, SETT, SOIL, STONE  # noqa: E402
-from compiler.regional_ground import reseat  # noqa: E402
+from compiler.regional_ground import move  # noqa: E402
 from compiler.regional_rail import above  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
-from scripts.compact_tiles import planes, unpack_heights  # noqa: E402
+from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.ramp_ground import mapped  # noqa: E402
 from scripts.retaining_walls import packed, read, write  # noqa: E402
 
@@ -251,14 +251,13 @@ def apply(stage, names=None, keep=(), source=GEODATA/'osm/features.jsonl'):
         soil = painted(i, k, paint, tile['factor'], before, after, paved, rail, tree)
         houses = above(tile, i, k, rails, STATIONS, HALL)
         raised += houses
-        reseat(i, k, before/100., after/100., tile['plants'], tile['props'])
+        move(tile, after)
         lamps = aside(tile['props'], rail, tree)
         fenced = apart(i, k, after/100., tile.get('barriers', []), tree, rail)
         if (np.array_equal(before, after) and np.array_equal(paint, soil.ravel()) and not houses and not lamps and
                 fenced == tile.get('barriers', [])):
             continue
         lowered[f'{i}_{k}'] = int((before != after).sum())
-        tile['hPlanes'] = planes(b64encode(after.tobytes()).decode())
         if not np.array_equal(paint, soil.ravel()):
             repaint(tile, soil)
         if fenced:

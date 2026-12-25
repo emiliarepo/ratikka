@@ -1,6 +1,7 @@
 """Protect the walkable court at the restored Hakaniemi Market Hall."""
 import numpy as np
 from compiler import market
+from compiler.height_owners import Ground
 
 
 def test_court_does_not_drag_down_the_edges(monkeypatch):
@@ -9,7 +10,7 @@ def test_court_does_not_drag_down_the_edges(monkeypatch):
     h = np.full((126, 103), 2.85, np.float32)
     h[47:69, 33:53] = .34
     roof = h.copy()
-    market.restore(h)
+    market.restore(Ground(h=h))
     assert h.min() > 2.48
     assert h.max() <= 2.85
     assert np.all(h >= roof)
@@ -24,5 +25,5 @@ def test_excavation_continues_beyond_the_south_wall(monkeypatch):
     sites = [(283, -1116), (283, -1087), (322, -1099), (286, -1076)]
     for x, z in sites:
         h[z+1178, x-247] = .34
-    market.restore(h)
+    market.restore(Ground(h=h))
     assert h.min() > 2.5

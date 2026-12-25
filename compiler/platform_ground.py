@@ -6,7 +6,6 @@ lowers ground, on the platform and just beside it. The higher ground behind
 stays, and scripts/retaining_walls.py gives the step a wall. Bushes and trees
 of the old bank go from the paving too.
 """
-from base64 import b64decode, b64encode
 from functools import lru_cache
 import gzip
 import json
@@ -15,7 +14,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from scripts.compact_tiles import planes, unpack_heights
+from scripts.compact_tiles import heights, put_heights
 from .geo import T, pack
 from .regional_ground import reseat
 from .regional_rail import paving
@@ -31,12 +30,6 @@ def dense(points):
     """Points along a line, a metre apart at most."""
     return np.vstack([a+(b-a)*np.linspace(0, 1, int(np.ceil(np.hypot(*(b-a)[::2])))+2)[:, None]
                       for a, b in zip(points, points[1:])])
-
-
-def heights(tile):
-    if 'hPlanes' in tile:
-        return unpack_heights(tile['hPlanes'])
-    return np.frombuffer(b64decode(tile['h']), '<i2').reshape(T+1, T+1)
 
 
 def surface(island, at, level):
@@ -145,11 +138,7 @@ def clear(city, output, rata):
         new[at] = np.minimum(old[at], np.floor(y*100+1e-6))
         if moved := int((old != new).sum()):
             lowered += moved
-            raw = b64encode(new.astype('<i2').tobytes()).decode()
-            if 'hPlanes' in tile:
-                tile['hPlanes'] = planes(raw)
-            else:
-                tile['h'] = raw
+            put_heights(tile, new)
             reseat(i, k, old*.01, new*.01, tile['plants'], tile['props'])
         if not weed(tile, decks.get((i, k), ())) and not moved:
             continue
