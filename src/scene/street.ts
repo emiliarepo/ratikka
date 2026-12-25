@@ -129,8 +129,8 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
 const isClassic=(x:number,z:number,size:number)=>size===1&&x<490&&z> -520
-const poleLight=(p:LinePose,size:number):Lamp=>isClassic(p.x,p.z,size)?[p.x,p.y+5.04,p.z,9.7,64,1,.65,.34]:
-  [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68]
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(p.x,p.z,size)?[p.x,p.y+5.04,p.z,9.7,64,1,.46,.13]:
+  [...xyz(p,1.035,7.89*size),15*size,123*size*size,.95,.92,.88]
 const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
 export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>

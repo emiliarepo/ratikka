@@ -36,6 +36,14 @@ test('a white night stays light where an autumn evening with the same sun is dar
   assert.deepEqual(at(12,midsummer),at(12))
 })
 
+test('the clear northern sky lights the ground at midsummer while autumn shade turns blue',()=>{
+  const fill=(midnight:number,grey=0)=>beamAt(-7,{midnight,grey},blankBeam())
+  const summer=fill(midsummer),fall=fill(autumn)
+  assert.ok(bright(summer.sky)*summer.skyPower>2*bright(fall.sky)*fall.skyPower)
+  assert.ok(fall.sky.b>4*fall.sky.r)
+  assert.deepEqual(fill(midsummer,1),fill(autumn,1))
+})
+
 test('cloud takes the warm side and the rose band away',()=>{
   const {near,band}=at(2,autumn,1)
   assert.ok(band<.05)
@@ -44,10 +52,10 @@ test('cloud takes the warm side and the rose band away',()=>{
 
 test('by day the sun is about three times as strong as the shade, and cloud evens them out',()=>{
   for(const degrees of [6,10,20,35,52]){
-    const {sun,sky,sunPower,skyPower}=beamAt(degrees,0,blankBeam())
+    const {sun,sky,sunPower,skyPower}=beamAt(degrees,{midnight:autumn,grey:0},blankBeam())
     assert.ok(sunPower>3*skyPower&&sunPower<4.5*skyPower,`${degrees}`)
     assert.ok(sun.r>sun.b&&sky.b>sky.r,'warm sun, cool shade')
-    const dull=beamAt(degrees,1,blankBeam())
+    const dull=beamAt(degrees,{midnight:autumn,grey:1},blankBeam())
     assert.ok(dull.sunPower<2*dull.skyPower)
   }
 })

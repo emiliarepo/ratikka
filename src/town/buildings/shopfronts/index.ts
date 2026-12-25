@@ -284,7 +284,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
       shut.value=closedShops(hour)
       intensity=.31+.55*night
       shining.value=night
-      print.emissiveIntensity=.31+3*night
+      print.emissiveIntensity=.31+1.55*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){
