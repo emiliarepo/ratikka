@@ -14,7 +14,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
     preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
-    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes};orders.push(order);return order},
+    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes,dropped:()=>false};orders.push(order);return order},
     initTexture(map:T.Texture){uploaded.push(map);versions.set(map,map.version)},
     renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,material:T.Material){drawn.push(o.name+(material.name&&' in '+material.name))},
     render(root:T.Scene,view:T.Camera){
