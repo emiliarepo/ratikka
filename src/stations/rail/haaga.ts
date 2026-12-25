@@ -11,11 +11,6 @@ function frame(x:number,z:number,y:number,tx:number){
   return {x,z,y,tx,tz:-Math.sqrt(1-tx*tx)}
 }
 const hoplax=frame(-2965.52,-5436.17,22.71,-.812)
-const hoplaxHoles=[{r:1.6,s:0,w:2.2,l:2.54},{r:.35,s:-30.5,w:2.93,l:12.4}]
-export function haagaOpenings(ids:string[]){
-  if(ids.includes('w852607670')||ids.includes('w852607669'))
-    return {pose:hoplax,holes:hoplaxHoles,colour:0xb4afa4}
-}
 const north=frame(-3453.93,-6747.62,28.81,.393)
 const gamlas=frame(-3800.71,-7764.3,24.56,-.841)
 const rock=frame(-4689.79,-8878.56,23.91,-.432)
@@ -27,7 +22,6 @@ export function haagaRoofs(ids:Set<string>){
   if(ids.has('w22889182'))roofs.push('bw147139003')
   if(ids.has('w22889185'))roofs.push('bw154572972')
   if(ids.has('w22889182')&&ids.has('w22889185'))roofs.push('bw439866570')
-  if(ids.has('w852607670')&&ids.has('w852607669'))roofs.push('b838904','b771527','b781798','b838934')
   return roofs
 }
 
@@ -197,69 +191,6 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   if(junction){
     const p=hoplax
     const at=(r:number,s:number,y=22.71)=>xyz(p,r,y-p.y,s)
-    for(const end of [-1,1]){
-      const r=end<0?.2:.55,s=end<0?-133:134.7
-      const start=end<0?-114.7:115.2,finish=end<0?-131.3:134.7
-      path(end<0?'w84948353':'w85547462',2.8,32,at(r,start),at(r,finish,17.4))
-      path(end<0?'w852607647':'w852607660',3,0,at(r,start),at(r,112*end))
-      path(end<0?'w345608065':'w25595808',3.6,0,at(end<0?-1.4:-11.8,s,17.4),at(end<0?11.4:29,s,17.4))
-      const middle=(start+finish)/2,len=Math.abs(start-finish)
-      m.axis(p,r,3.55,middle,3.55,.24,len+1,0x897f71)
-      const rooms=end<0?[[2,11.5]]:[[-9,-1.45],[2,29]]
-      for(const [a,b] of rooms)m.axis(p,(a+b)/2,-1,s,b-a,.25,3.8,steel)
-      for(const side of [-1,1]){
-        m.axis(p,r+side*1.52,-2,middle,.18,6,len,0xb6aca1)
-        for(let i=0;i<=4;i++)m.axis(p,r+side*1.52,2.18,start+(finish-start)*i/4,.14,2.65,.14,green)
-        sign(p,r+side*1.68,2.25,middle,-side,'↓  Alikulku · Undergång')
-        // The way to the cycle tunnel leaves through the southern wall.
-        for(const [a,b] of end<0&&side<0?[[2,8]]:rooms){
-          m.axis(p,(a+b)/2,-3.15,s+side*1.86,b-a,4.4,.15,0xbdb7a5)
-          m.axis(p,(a+b)/2,-1.18,s+side*1.35,b-a,.08,.13,glowing)
-        }
-      }
-    }
-    // Keep the street end of the northern stair cut lined down to the underpass.
-    {
-      const r=-10.6,s=134.7,inner=-9.03,outer=-12.04,finish=150.5,top=22.64
-      m.axis(p,(inner+outer)/2,17.21-p.y,s,inner-outer,.35,3.82,0xb2aaa0)
-      m.axis(p,-9.4,(top+17.1)/2-p.y,s-1.83,.74,.18+top-17.1,.24,0x969185)
-      for(const edge of [inner,outer]){
-        const start=edge===inner?s+1.78:s-1.84
-        const len=finish-start
-        m.axis(p,edge,(top+17)/2-p.y,(finish+start)/2,.28,top-17,len,0xaaa79c)
-        m.axis(p,edge,top-p.y,(finish+start)/2,.38,.16,len,steel)
-      }
-      m.axis(p,(r-9)/2,17.21-p.y,s,-9-r,.35,3.7,0xb2aaa0)
-      // The cycle path turns at the mouth, is level where it bends, and climbs beside the tracks to Angervotie.
-      path('w777949077',2.4,0,at(-10.85,s,17.4),at(-10.85,133.1,17.4),at(-12.31,130.09,17.8),at(-12.6,129.5,17.8),at(-12.64,129,17.8),at(-13.5,118,19.48))
-      // A floor below each bend closes the open corner between the two pieces.
-      m.axis(p,-10.9,17.24-p.y,132.95,2.3,.3,.9,0xb2aaa0)
-      m.beam(at(-12.48,129.94,17.648),at(-12.72,129.06,17.648),2.36,.3,0xb2aaa0)
-      // The slope meets the level part without a lip.
-      m.beam(at(-11.96,130.81,17.545),at(-12.275,130.16,17.652),2.4,.3,0xb2aaa0)
-      for(const [a,b,tall] of [[at(-9.72,132.7,18.9),at(-11.35,129.7,18.9),3.4],[at(-11.35,129.7,18.85),at(-12.25,118,19.15),2.3],
-        [at(-12.04,132.86,18.2),at(-13.85,129.3,18.05),2],[at(-13.85,129.3,18),at(-14.75,118,18.9),1.5]] as const)m.beam(a,b,.2,tall,0xaaa79c)
-    }
-    // The southern underpass ends at both sides, and a passage leads on to the cycle tunnel south of it.
-    for(const r of [-1.45,11.5])m.axis(p,r,-3.15,-133,.15,4.4,3.72,0xbdb7a5)
-    path('w345608046',3,0,at(9.6,-134.6,17.4),at(9.6,-147.7,17.62))
-    m.axis(p,9.6,-1,-140.2,3.35,.25,10.6,steel)
-    for(const side of [-1,1]){
-      m.axis(p,9.6+side*1.6,-3.15,-141,.15,4.4,12.3,0xbdb7a5)
-      m.axis(p,9.6+side*1.3,-1.18,-140.2,.13,.08,10.6,glowing)
-    }
-    // The paving goes on to the wall of the southern stair.
-    path('w852607669',1.36,0,at(2.47,-114.7),at(2.47,-134))
-    lift(p,'n3522511513',.2,-135.5,17.4,'Raiteet 3–4','Alikulku',-1)
-    path('w345608056',2.6,0,at(.2,-136.7),at(.2,-139),at(3.9,-139))
-    path('w25423680',2.6,0,at(-10.6,134.7,17.4),at(-10.5,138.8,17.4))
-    path('w340001795',2.6,29,at(-10.5,138.8,17.4),at(-10.3,150.5,22.1))
-    for(const side of [-1,1]){
-      m.axis(p,35,18.6-p.y,134.7+side*1.5,12,2.85,.18,0xaba598)
-      m.axis(p,35,20.05-p.y,134.7+side*1.5,12,.14,.27,steel)
-    }
-    path('w25595808',3.15,0,at(29,134.7,17.4),at(41,134.7,19.04))
-    lift(p,'n4548292513',1.6,0,17.27,'Raiteet 3–4','Pikaraitiolinja 15',1)
     path('w458899750',2.4,0,at(1.6,-1.2,17.27),at(1.6,-1.8,17.27),at(-11.7,-1.8,17.23))
     path('w25423951',2.8,0,at(.4,-18.3,16.96),at(.4,-12,16.96),at(-11.7,-12,16.96))
     for(const side of [-1,1]){
@@ -281,9 +212,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   if(ids.has('w30727334')&&ids.has('w30727336'))
     for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
   if(junction){
-    for(const [r0,r1,s0,s1] of [[28.8,41,133.18,136.22],[-1.45,11.5,-134.86,-131.14],[8.1,11.1,-147.4,-134.86],[-12,29,132.84,136.56],[-14.9,-9.6,117.8,133.2],
-      [-1.34,1.74,-136.8,-114.7],[-.99,2.09,115.2,134.7],[-12.05,-9.01,134.7,150.5],
-      [.43,2.77,-1.36,1.36],[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
+    for(const [r0,r1,s0,s1] of [[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
       cuts.push({p:hoplax,s:[s0,s1],r:[r0,r1]})
   }
   function surface(x:number,z:number,y:number){

@@ -2,7 +2,6 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import type {Display} from '../gpu/display.js'
 import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
-import {farStreets} from './far-streets.js'
 import {createLampDots} from './lamp-dots.js'
 import type {Lamp,LightCity} from './lamps.js'
 
@@ -12,7 +11,7 @@ const EACH=200
 
 /** The lamps beyond those that light the street one by one: their pools in two maps, and their heads as dots out to `sight` metres. */
 export function createDistantLamps(display:Display,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
-  const guess=city.roads&&farStreets(city.roads),dots=createLampDots(sight>1500?24576:8192,haze,tint)
+  const dots=createLampDots(sight>1500?24576:8192,haze,tint)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
   /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
@@ -20,7 +19,7 @@ export function createDistantLamps(display:Display,city:LightCity,far:FarLamps,h
     for(let k=Math.floor((z-reach)/TILE);k<=(z+reach)/TILE;k++)for(let i=Math.floor((x-reach)/TILE);i<=(x+reach)/TILE;i++){
       const key=i+'_'+k,row=city.active.get(key)
       if(row?.lights)seen.set(key,row.lights)
-      for(const lamp of city.places?.(key)??seen.get(key)??guess?.(key)??[])yield [lamp,!row||(row.level??0)>1]
+      for(const lamp of city.places?.(key)??seen.get(key)??[])yield [lamp,!row||(row.level??0)>1]
     }
     // The heads on the poles of the wires are drawn this far.
     for(const lamp of city.poles??[])yield [lamp,Math.hypot(lamp[0]-x,lamp[2]-z)>550]

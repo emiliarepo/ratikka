@@ -17,6 +17,7 @@ import shapely as sh
 from shapely.geometry.polygon import orient
 from shapely.ops import polygonize
 
+from . import far_view
 from .geo import CACHE, OUT, ORIGIN, pack, parts, X0, X1, Z0, Z1
 
 SOURCE = CACHE/'osm/Helsinki.osm.pbf'
@@ -140,7 +141,7 @@ def uncovered(shapes, ways):
 
 def relief():
     """Shade the compiler's 8 m terrain and feather the edge of the survey."""
-    horizon = json.loads(gzip.decompress((OUT/'horizon.rc').read_bytes()))
+    horizon = far_view.whole(OUT)
     step = horizon['step']
     height = np.frombuffer(base64.b64decode(horizon['h']), '<i2').reshape(
         (Z1-Z0)//step+1, (X1-X0)//step+1)

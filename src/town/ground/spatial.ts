@@ -306,6 +306,8 @@ export interface Crossing extends Mesh {
   way:string; meshLevels?:boolean; axis:number[]; outline:[number,number][]
   rim:number[][]; flanks?:number[][][]
 }
+/** A crossing and the box around it. */
+interface Bounded {d:Crossing; x0:number; x1:number; z0:number; z1:number}
 export interface LevelPaths {bridges:Bridge[]; platforms:Platform[]; crossings?:Crossing[]}
 type Segment = {a:Sample; b:Sample; j:number; n:number; ds:number} &
   ({platform:true; obj:Platform; profile:ReturnType<typeof platformProfile>}|{platform:false; obj:Bridge})
@@ -390,17 +392,18 @@ function append<T>(map:Map<number,T[]>,key:number,item:T){
 
 export class Levels{
   lookup=new Map<number,Segment[]>()
-  crossings=new Map<number,Crossing[]>()
+  crossings=new Map<number,Bounded[]>()
   meshLevels=new Map<Crossing,ReturnType<typeof indexMesh>>()
   section?:Section
   constructor(paths:unknown,section?:Section){
     if(!levelPaths(paths))throw Error('Bad RC walking geometry')
     this.section=section
     for(const d of paths.crossings||[]){
-      const xs=d.outline.map(p=>Math.floor(p[0]/32)),zs=d.outline.map(p=>Math.floor(p[1]/32))
-      for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let k=Math.min(...zs);k<=Math.max(...zs);k++){
+      const xs=d.outline.map(p=>p[0]),zs=d.outline.map(p=>p[1])
+      const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),row={d,x0,x1,z0,z1}
+      for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let k=Math.floor(z0/32);k<=Math.floor(z1/32);k++){
         const key=i+4096*k
-        append(this.crossings,key,d)
+        append(this.crossings,key,row)
       }
     }
     for(const obj of [...paths.bridges,...paths.platforms]){
@@ -440,8 +443,9 @@ export class Levels{
   secondary(x:number,z:number,near=NaN){
     const list=this.crossings.get(bin(x,z))
     if(!list)return null
-    for(const d of list){
-      if(!contains(x,z,d.outline))continue
+    for(const {d,x0,x1,z0,z1} of list){
+      // An outline can have hundreds of corners, and most walkers and cars near it are outside its box.
+      if(x<x0||x>x1||z<z0||z>z1||!contains(x,z,d.outline))continue
       const deck=d.meshLevels?this.deck(d)(x,z,near):null
       if(d.meshLevels&&!deck)continue
       const y=deck?deck.y:bridgeLevel(d.axis,x,z)

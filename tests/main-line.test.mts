@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import {HALL,switchback,switchbacks} from '../web/stations/rail/dixi-ways.js'
 import {test} from 'node:test'
 import {Group} from 'three'
 import {finish} from '../web/stations/rail/ground-cuts.js'
 import {stationLifts} from '../web/stations/rail/station-lifts.js'
 import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
+import {accessDeck} from '../web/stations/rail/access.js'
 import {Batch,xyz} from '../web/render/mesh.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 
@@ -103,7 +105,7 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
   const p={x:5485.475,y:0,z:-13714.488,tx:.2240284,tz:-.9745826}
   for(const [r,start,end,top,bottom] of [
     [-36.4,-118.1,-130.8,19.89,15.15],[-20,-119,-130.8,19.89,15.15],
-    [-2.55,-118.18,-130.8,19.89,15.15],[13.6,-116.1,-130.8,19.47,15.15],
+    [-2.55,-118.18,-130.8,19.89,15.15],[13.6,-116.1,-130.8,19.77,15.15],
     [-21.88,130.5,191.55,20.4,15.1],[-3.65,130.5,191.55,20.4,15.1]
   ]){
     let y=top
@@ -123,6 +125,29 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
   assert.deepEqual(mainLine([],new StationBatch(),new Group(),false).cuts,[])
 })
 
+test('the stair towers of Tikkurila have headroom and even steps from the hall to the ground',()=>{
+  for(const tower of switchbacks){
+    const {flights,landings}=switchback(tower)
+    const [first,...rest]=flights.map(({points:[foot,head],steps})=>({foot,head,steps}))
+    assert.equal(first.head[1],HALL)
+    assert.ok(Math.abs(rest[rest.length-1].foot[1]-tower.foot)<1e-9)
+    for(const {foot,head,steps} of [first,...rest]){
+      const rise=(head[1]-foot[1])/steps,tread=Math.abs(head[2]-foot[2])/steps
+      assert.ok(rise>.15&&rise<.19&&tread>.26&&tread<.34,JSON.stringify({id:tower.id,rise,tread}))
+    }
+    // Where two floors lie over each other, people fit between them.
+    const parts=[...flights,...landings].map(({points:[a,b],width})=>({a,b,width}))
+    const over=(p:typeof parts[number],r:number,s:number)=>{
+      const {a,b,width}=p,l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=((r-a[0])*(b[0]-a[0])+(s-a[2])*(b[2]-a[2]))/l
+      return u>=.05&&u<=l-.05&&Math.abs((r-a[0])*(b[2]-a[2])-(s-a[2])*(b[0]-a[0]))/l<width/2-.05?a[1]+(b[1]-a[1])*u/l:undefined
+    }
+    for(let r=-26;r<37;r+=.25)for(let s=-29;s<29;s+=.25){
+      const floors=parts.flatMap(p=>over(p,r,s)??[]).sort((a,b)=>a-b)
+      for(let i=1;i<floors.length;i++)assert.ok(floors[i]-floors[i-1]<.4||floors[i]-floors[i-1]>2.5,JSON.stringify({id:tower.id,r,s,floors}))
+    }
+  }
+})
+
 test('Puistola selects the occupied car when both lift call zones overlap',()=>{
   const bank=finish(stationLifts(new Group(),[-1.17,1.17].map(x=>({
     center:[x,0],direction:[0,1],levels:[18.98,13.65],id:String(x),
@@ -133,4 +158,16 @@ test('Puistola selects the occupied car when both lift call zones overlap',()=>{
   for(let i=0;i<600;i++)bank.advanceStreetLifts(walker,1/60)
   assert.equal(walker.y,13.65)
   assert.equal(bank.surface(-1.17,0,18.98)?.y,18.98)
+})
+
+test('a level walkway is paved like the platforms, and stairs are not',()=>{
+  const m=new StationBatch(),way=(steps:number)=>accessDeck({id:'w1',points:[[0,5,0],[0,5-steps*.15,-10]],width:3,steps,covered:false},m)
+  way(20)
+  assert.equal(m.floor.p.length,0)
+  way(0)
+  assert.deepEqual([...new Set(m.floor.p.filter((_,i)=>i%3===1))],[5])
+  // The concrete stays below the paving.
+  const plain=new StationBatch()
+  accessDeck({id:'w1',points:[[0,5,0],[0,5,-10]],width:3,steps:0,covered:false},plain)
+  assert.ok(Math.max(...plain.p.filter((_,i)=>i%3===1))<5)
 })

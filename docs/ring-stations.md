@@ -258,11 +258,29 @@ Compare [YIT’s north view](https://news.cision.com/yit-oyj/r/major-part-of-the
 The coloured rooftop lettering, recessed green panel and façade
 bands follow those views. The [bridge hall](https://moodi.fi/kiinteistomme/liike-ja-lahipalvelut/kauppakeskus-dixi-ratatie-11-vantaa/)
 has roof ribs, skylights, suspended panels and signs for 2–3, 4–5
-and 6. The [escalator approaches](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html)
-use fixed steps with a shared walking surface per pair. The stair
-towers use through lifts. The west stairs turn at the intermediate
-landing inside Dixi. The east stairs descend towards Jokiniemi.
-Retail interiors remain closed. Tracks 1–4 provide station context only.
+and 6. [`dixi-ways.ts`](../src/stations/rail/dixi-ways.ts) lists every
+way between the hall, the platforms and the streets, in metres from
+the middle of the hall. Positions and turns follow the indoor paths of
+OpenStreetMap. Three covered pairs of escalators run to the platforms,
+and people ride on the right. The four glass towers hold switchback
+stairs. Four lifts go through the floor of the hall, and Dixi's lift
+serves track 1 and Ratatie. West of the hall a stair and escalators
+reach the first floor of Dixi, and two more go down to Ratatie in the
+north and southwest. The east stairs descend towards Jokiniemi. The
+first floor at 25.65 m, the slope of each flight and the sides of the
+lift doors on the platforms are estimates.
+[`dixi-hall.ts`](../src/stations/rail/dixi-hall.ts) furnishes the hall
+from photographs: [the hall in January 2025](https://commons.wikimedia.org/wiki/File:Tikkurila_railway_station_in_Vantaa,_Finland,_2025_January_–_01.jpg),
+[the interior in March 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Tikkurila_railway_station_on_an_afternoon_in_March_2026.jpg),
+[the information wall](https://commons.wikimedia.org/wiki/File:Train_schedule_displays_at_Tikkurila_railway_station.jpg)
+and [an escalator to a platform](https://commons.wikimedia.org/wiki/File:Escalators_at_Tikkurila_railway_station_in_Vantaa,_Finland,_2017.jpg).
+They show dark ribbed ceilings, yellow track
+numbers, a black information wall with the next trains and maps, ticket
+machines and benches. Two rows of shops stand south of the lifts. Their
+names are invented, and nobody enters them. The place of each row and of
+the machines is an estimate. The towers have yellow and orange glass.
+The platforms have grey bricks at the tracks and red ones behind them.
+Tracks 1–4 provide station context only.
 
 The northern crossing is an underpass. HSL labels the symbol
 `Alikulkutunneli`. OSM ways 30619677, 91325242 and 91325250 run
@@ -498,7 +516,10 @@ the hashes above. Compare the Dixi hall, aerial view and entrance
 photographs from Moodi with the two platform surveys linked above.
 
 The [exit check](#can-passengers-get-out) covers the listed ways out and nine lifts.
-The western ends of the Tikkurila tunnels and the approaches beyond
+At the north end of Tikkurila the station builds the underpass as far
+as Dixi, 52 m west of the middle of the hall. The map digs the rest.
+On older maps earth fills it ([#712](https://github.com/emiliarepo/ratikka/issues/712)),
+and the station leaves out the stair w30619579 there. The approaches beyond
 the Hiekkaharju street stairs still need a street-level survey.
 
 ### Puistola access on the regional build
@@ -570,14 +591,34 @@ and the three surveys above. The photos predate the current works.
 
 The [exit check](#can-passengers-get-out) covers all four stations.
 
-- **Huopalahti** uses the existing w84722929 stairs and a new lift to
-  the two tram platforms. The packed tram wall rises above the railway.
-  Upper contact uses the rail platform over this wall. The car sits
-  4.5 m towards Helsinki from OSM n4548292513 to
-  keep its lower doors inside the lining. The southern crossing has
-  stairs w84948353 and lift n3522511513. The north uses w85547462.
-  Both outer underpass floors are estimates. The walks cover both exits of each
-  outer underpass. Boarding tram 15 remains unverified.
+- **Huopalahti** has six ways between the trains and the street, all in
+  `huopalahti-plan.ts`. Each island has stairs at both ends (w84948353 and
+  w84948357 in the south, w85547462 and w85547461 in the north), a lift in the
+  south (n3522511513, n3522511533) and a lift to tram 15 (n4548292513,
+  n3522511350). The middle stairs w84722929 and w84722930 belong to the city.
+  The stairs of tracks 1 and 2 begin beyond the end of their platform. The map,
+  the building register and the 2026 aerial picture agree on that: a flat-roofed
+  house goes on where the platform ends.
+  The southern stairs meet in an entrance hall. Its size comes from the
+  perspective of [a photograph of the hall](https://commons.wikimedia.org/wiki/File:Huopalahti_station_entrance_hall_(2021-09-11).jpg),
+  held against the mapped ticket machine, stairs and lift: glazed doors stand
+  14 m south of the stairs and open to the cycle tunnel w21056011.
+  The lift n4548292513 stands 4.5 m towards Helsinki from its mapped place, to
+  keep its lower doors inside the tram stop. The one for tracks 1 and 2 stands
+  at its mapped place, and a passage behind the wall leads to platform 11 and
+  to the street in the east. The northern underpass w25595808 leads to
+  Angervotie by stairs (w340001795) and by a cycle path that climbs beside the
+  tracks (w777949077). The heights of the underpasses are estimates.
+  Colours and shapes follow photographs: the
+  [tram stop](https://commons.wikimedia.org/wiki/File:Tram_stop_at_Huopalahti_railway_station_with_tram_on_line_15_on_an_afternoon_in_December_2025.jpg)
+  with red and yellow tiles under warm lamps, the
+  [platforms](https://commons.wikimedia.org/wiki/File:Huopalahti_station_platforms_(2021-09-11).jpg) with grey bricks
+  by the tracks and red ones in the middle, and the
+  [wooden house of 1903](https://commons.wikimedia.org/wiki/File:Huopalahti_station_building_(2021-09-11).jpg).
+  The house stands on its mapped outline, b754608. The heights of its roofs,
+  its north side and the walls that hold the banks at the ends of the tram stop
+  are estimates.
+  Boarding tram 15 remains unverified.
 - **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
   The two door pairs in OSM represent two cars. The west path ends
   before the office at w38579281. The WC is an exterior detail.
@@ -596,7 +637,7 @@ The [exit check](#can-passengers-get-out) covers all four stations.
 
 The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 20 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and four at Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
 
-The path w462166782 on the east side of Tikkurila ends 0.8 m below the platform. It has no ramp, because the head of the stair w666290755 stands in its line. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
+At the south end of platform 6 the ramp w462166782, the stair w666290755 and the platform share a landing. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
 
 ## Helsinki and Pasila
 

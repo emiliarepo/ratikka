@@ -80,12 +80,12 @@ import {canScreen,createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
 import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
-import {loadHorizon} from '../town/ground/horizon-stream.js'
+import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
 import {cityCars} from '../life/traffic/index.js'
 import {decorate} from '../town/buildings/decoration.js'
 import {createTrack} from '../town/track/index.js'
-import {readWorld,readHorizon,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
+import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
 
 export interface StageSettings {
   quality:0|1|2
@@ -193,8 +193,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   })
   progress(.08)
   // Only count the bundles in the initial download phase.
-  const totalWeight=mobileBoot?19.5:24.5
-  // Stations are prepared while the terrain is still on its way, so both move the bar.
+  const totalWeight=mobileBoot?9:14
+  // Stations are prepared while files are still on their way, so both move the bar.
   let loadedWeight=0,prepared=0
   const showLoad=()=>progress(.08+.16*Math.min(1,loadedWeight/totalWeight)+prepared)
   const advance=(share:number)=>{prepared=share;showLoad()}
@@ -220,6 +220,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }):Promise.resolve(undefined)
   const releaseP=inventoryP.then(r=>r?.legacy)
   const activeP=inventoryP.then(r=>r?.legacy??r?.regional)
+  const stored=(name:string)=>activeP.then(r=>r?r.checked(name):getBytes(name))
   const read=(name:string)=>activeP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
   const bulkLoad=queueMobileStartup(mobileBoot,nextPaint)
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
@@ -250,8 +251,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
     return walkers
   }
-  let showSkyline=()=>{}
-  const titled=new Promise<void>(resolve=>{showSkyline=resolve})
   // A city with the short form of its paths loads a third of the bytes.
   const loadPaths=async()=>{
     const region=(await inventoryP)?.regional
@@ -263,15 +262,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return read('paths.rc')
   }
   const pathsP=trackLoad(bulkLoad(loadPaths),4)
-  // The terrain is the largest file and only the city view needs it. Inflating
-  // off-thread keeps it out of the main heap, so it need not wait its turn on a phone.
-  const horizonP=trackLoad(report=>inventoryP.then(r=>{
-    const region=r?.regional
-    return region?loadHorizon({url:asset('horizon.rc').href,sha256:region.hashMap['horizon.rc']},
-      ()=>region.checked('horizon.rc'),report,titled):bulkLoad(()=>read('horizon.rc'))
-  }),11).then(readHorizon)
-  // A failure counts where the terrain is needed, below.
-  horizonP.catch(()=>{})
+  const farP=trackLoad(read('horizon.rc'),.5)
   // The title needs street life, but station construction and WebGL setup do not.
   const [cityRaw,pathsRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
@@ -378,7 +369,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     nativeRoomFailures.set(id,String(error))
     console.warn('Held the hall of station '+id,error)
   }
-  if(mobileBoot)await horizonP
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
   if(mobileBoot)installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
@@ -398,7 +388,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const eastPrep=preparedStreet&&trunkFiles&&metro?await prepareSourceEastAccess(trunkFiles,metro,scene,installed).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
   advance(.16)
-  const horizon=await horizonP
+  const far=farView(meta,await farP,stored)
   await nextPaint()
   const doorStreets:StreetFit={
     cut:(x,z,size,fitted)=>components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join(''),
@@ -413,7 +403,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
   }
   const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
-  const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,screen,
+  const city=new CityView({scene,meta,paths,horizon:far,weather:sky,quality:settings.quality,mobile:mobileBoot,screen,
     metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])})
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
@@ -484,7 +474,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
   if(meta.extras?.includes('lamps.rc'))void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
-    // Without it the streets far off get lamps by guess.
+    // Without it only the streets of loaded tiles are lit.
     .catch(error=>console.warn('Lamp places unavailable',error))
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
@@ -550,8 +540,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     regionStarted=true
     try{
       const {regionRoads}=await fetched(import('../life/traffic/flow/region.js'))
-      const {step,h}=eastern?.horizon??horizon
-      const place={ground:city.ground,horizon:{step,h:typeof h==='string'?bytes(h,Int16Array):h},bounds:meta.bounds,routes:paths.routes}
+      const place={ground:city.ground,far:far.land,bounds:meta.bounds,routes:paths.routes,raised:far.raised}
       life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
     }catch(error){console.warn('Region traffic unavailable',error)}
   }
@@ -1181,8 +1170,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.65)
   await nextPaint()
   await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
-  story?.step('skyline')
-  showSkyline()
   // A desktop has room to fetch the street ahead of the first journey.
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)

@@ -132,6 +132,18 @@ export function unitsThatFit(route:Pick<Route,'line'|'stops'>,units:number,stock
 export const longestReach=(route:Pick<Route,'line'|'stops'>)=>
   Math.max(...lineStocks(route.line).map(stock=>trains[stock].half*unitsThatFit(route,MOST,stock)))
 
+/** From where to where a train of this line, however long, can stand at a stop. */
+export function standsAt(route:Pick<Route,'line'|'stops'>,index:number):[from:number,to:number]{
+  let from=0,to=0
+  for(const stock of lineStocks(route.line))for(let units=unitsThatFit(route,MOST,stock);units;units--){
+    const half=trains[stock].half*units,shift=docking(route,units,stock)?.[index]??0
+    from=Math.min(from,shift-half)
+    to=Math.max(to,shift+half)
+  }
+  const {s}=route.stops[index]
+  return [s+from,s+to]
+}
+
 /** How far the middle of the train is ahead of its place in the timetable. It changes slowly between two stops. */
 export function shiftAt(route:Pick<Route,'line'|'stops'>,units:number,stock:TrainStock,s:number){
   if(units<2)return 0
