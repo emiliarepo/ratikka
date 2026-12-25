@@ -13,7 +13,7 @@ import {createStop,type StopOptions,type SignRow} from '../stops/index.js'
 import type {Timetable} from '../../travel/service.js'
 import type {Turn} from '../../travel/duties.js'
 import type {Camera,Group} from 'three'
-import {freezeStaticSubtree,markNoShadowSubtree} from '../../scene/nearby.js'
+import {freezeStaticSubtree,markNoShadowSubtree} from '../../render/gpu/still.js'
 
 type XZ=Pick<Pose,'x'|'z'>
 type TrackPlatform=Platform & {code:string; s:number; name:string}

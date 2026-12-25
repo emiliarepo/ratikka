@@ -5,7 +5,7 @@ import {sidingBore} from './siding.js'
 import type {TapiolaPocket} from '../../travel/metro/tapiola-service.js'
 import {HALL,facesMouth,inBore,type Eye,type Mouth} from '../../core/tunnel-sight.js'
 import {alignment,type Direction} from './alignment.js'
-import {freezeStaticSubtree} from '../../scene/nearby.js'
+import {freezeStaticSubtree} from '../../render/gpu/still.js'
 
 type Track=ReturnType<typeof alignment>
 type Portal=Track['halls'][number]['entry']

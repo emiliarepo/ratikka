@@ -16,7 +16,7 @@ import {avoidsWebGPU,askForDevice,buildFew,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import {nearView} from './precise.js'
-import {staticBoundsOf} from '../../scene/nearby.js'
+import {staticBoundsOf} from './still.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */

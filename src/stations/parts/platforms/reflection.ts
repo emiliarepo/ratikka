@@ -12,7 +12,7 @@ import {tiltNear} from '../../../render/weather.js'
 import {stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
 import {tapiolaId} from '../../metro/tapiola/layout.js'
-import {updateVisibleOnly} from '../../../scene/nearby.js'
+import {updateVisibleOnly} from '../../../render/gpu/still.js'
 
 type Paint=Node<'vec3'>
 

@@ -26,7 +26,7 @@ import {
   markNoShadowSubtree,
   staticBoundsOf,
   updateVisibleOnly,
-} from '../web/scene/nearby.js'
+} from '../web/render/gpu/still.js'
 
 bePage()
 

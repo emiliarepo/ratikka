@@ -59,7 +59,7 @@ import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {streetLights} from './street.js'
-import {freezeStaticSubtree,markNoShadowSubtree} from './nearby.js'
+import {freezeStaticSubtree,markNoShadowSubtree} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
