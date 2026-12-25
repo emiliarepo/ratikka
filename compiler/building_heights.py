@@ -9,6 +9,7 @@ from math import ceil
 from statistics import median
 
 from .perustus import FITTED, SPECIAL
+from .roofs import LEVEL
 
 HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
 PARKING = ('parking', 'garage', 'garages')
@@ -73,6 +74,17 @@ def whole_storeys(floors, area, footprint):
     return floors
 
 
+def whole_roof(measured, expected):
+    """One flat roof for a measured (mean, highest part). `expected` is the height by the map or the storeys.
+
+    A tower on a wide base keeps its top when that fits best, and the expected height when neither does. So no tower
+    gets lower than both its top and its storeys."""
+    mean, high = measured
+    if not expected or expected <= mean or high <= mean+LEVEL:
+        return mean
+    return high if high-expected < expected-mean else expected
+
+
 def record(buildings, register, heights, roofs=None):
     """Give unmeasured buildings the height and storeys that the sources know. Returns counts.
 
@@ -98,10 +110,10 @@ def record(buildings, register, heights, roofs=None):
             f.p['register_year'] = register.match(f.g)[0]
         # A house on posts or on a deck starts above the ground, and the model may hold only a part of it.
         raised = f.get('min_height') or f.get('building:min_level') or f.get('building') in ('roof', 'canopy', 'carport')
-        height = roofs.height(f.g) if roofs and not raised else None
+        measured = roofs.heights(f.g) if roofs and not raised else None
         # A roof far below its storeys belongs to a house that was not finished when the model was made.
-        if height and max(1.5, 1.4*n if n and n > 1 else 0) < height < 230:
-            f.p['height_m'] = height
+        if measured and max(1.5, 1.4*n if n and n > 1 else 0) < measured[0] < 230:
+            f.p['height_m'] = whole_roof(measured, heights.get(f.id) or n and fallback(f))
             counts['measuredRoof'] += 1
             continue
         height = heights.get(f.id)

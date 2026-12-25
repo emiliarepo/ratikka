@@ -31,8 +31,8 @@ def house(i, x=200, **props):
     return Feature(str(i), box(x, 0, x+20, 10), p)
 
 
-def measured_roof(height):
-    return SimpleNamespace(height=lambda outline: height)
+def measured_roof(mean, high=None):
+    return SimpleNamespace(heights=lambda outline: mean and (mean, high or mean))
 
 
 def measured(heights, x=800, **props):
@@ -366,10 +366,44 @@ def test_surveyed_and_client_fitted_buildings_keep_their_height():
 
 
 def test_a_measured_roof_comes_before_the_map_and_the_storeys():
-    # Iso Omena has eight mapped levels, half of them parking.
+    block = unmeasured('bw1', floors=8)
+    counts = record([block], registered((8, None)), dict(bw1=26.), measured_roof(18.4))
+    assert building_height(block) == 18.4 and counts['measuredRoof'] == 1
+
+
+def test_a_tower_on_a_wide_base_keeps_its_top():
+    # bw8057416 in Keilaniemi has 20 registered storeys.
+    tower = unmeasured('bw8057416')
+    record([tower], registered((20, None)), {}, measured_roof(36.8, 62.))
+    assert building_height(tower) == 62.
+    mapped = unmeasured('bw1')
+    record([mapped], registered((None, None)), dict(bw1=60.), measured_roof(36.8, 62.))
+    assert building_height(mapped) == 62.
+
+
+def test_a_tower_between_the_mean_and_the_top_keeps_its_storeys():
+    tower = unmeasured('bw1', floors=16)
+    record([tower], registered((None, None)), {}, measured_roof(34.1, 75.))
+    assert building_height(tower) == pytest.approx(50.93)
+
+
+def test_a_model_of_the_foundations_does_not_lend_its_top():
+    hall = unmeasured('bw1', floors=2)
+    record([hall], registered((None, None)), dict(bw1=19.5), measured_roof(2.4, 7.6))
+    assert building_height(hall) == 19.5
+
+
+def test_a_mall_with_parking_levels_takes_the_mean_of_its_roofs():
+    # Iso Omena has eight mapped levels, but floor area for two.
     mall = unmeasured('bw8034765', floors=8)
-    counts = record([mall], registered((4, None)), dict(bw8034765=26.), measured_roof(18.4))
-    assert building_height(mall) == 18.4 and counts['measuredRoof'] == 1
+    record([mall], registered((4, 380)), {}, measured_roof(19.7, 27.))
+    assert mall.get('floors') == 3 and building_height(mall) == 19.7
+
+
+def test_a_level_roof_or_unknown_storeys_give_the_mean():
+    for f, roofs in ((unmeasured('bw1', floors=9), measured_roof(24., 27.)), (unmeasured('bw2'), measured_roof(20., 40.))):
+        record([f], registered((None, None)), {}, roofs)
+        assert building_height(f) in (24., 20.)
 
 
 @pytest.mark.parametrize('props', [dict(min_height='5'), {'building:min_level': '2'}, dict(building='roof')])

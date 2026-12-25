@@ -29,7 +29,8 @@ SAMPLES = 400
 def roof(faces):
     """One row for a building from its faces as arrays of (east, north, height), or None.
 
-    A flat roof stands for the real one, so its height is the mean over the plan of the highest face at each place."""
+    A flat roof stands for the real one, so `roof` is the mean over the plan of the highest face at each place.
+    `high` is the top of the highest part, such as a tower on a wide base."""
     shapes, planes = [], []
     for p in faces:
         n = np.cross(p[1:-1]-p[0], p[2:]-p[0]).sum(axis=0)
@@ -55,8 +56,10 @@ def roof(faces):
     np.maximum.at(top, at, z)
     top = top[np.isfinite(top)]
     low = min(p[:, 2].min() for p in faces)
+    # A mast or a lift house on less than a twentieth of the plan is no part of the building's height.
+    high = np.percentile(top, 95)
     outline = sh.set_precision(plan.simplify(.2), .1)
-    return dict(low=round(float(low), 2), roof=round(float(top.mean()), 2),
+    return dict(low=round(float(low), 2), roof=round(float(top.mean()), 2), high=round(float(high), 2),
                 spread=round(float(np.percentile(top, 90)-np.percentile(top, 10)), 2), outline=sh.to_wkt(outline, rounding_precision=1))
 
 

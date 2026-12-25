@@ -102,7 +102,7 @@ The compiler reads storeys, floor area, construction year and cladding. See [bui
 
 ## Roof heights in Espoo
 
-[`compiler/sources/roofs/fetch.py`](../compiler/sources/roofs/fetch.py) reads the buildings of the [City of Espoo's 3D city model](https://kartat.espoo.fi/) from its open WFS, `https://kartat.espoo.fi/teklaogcweb/wfs.ashx`, layer `bldg:building_lod2`, in EPSG:3879 and N2000 heights. The licence is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Espoo. It asks for 1,683 squares of 500 m and keeps the lowest wall, the mean height of the roof, its spread and the outline of each building. The model itself is not kept. The copy of 25 December 2026 has 59,926 buildings, 18 MB, and SHA-256 `2796448fdf90eecba2e2131620ff4a16b1a2520c77d87b6f47cb18295c2281c3`. Delete the file to fetch a newer one.
+[`compiler/sources/roofs/fetch.py`](../compiler/sources/roofs/fetch.py) reads the buildings of the [City of Espoo's 3D city model](https://kartat.espoo.fi/) from its open WFS, `https://kartat.espoo.fi/teklaogcweb/wfs.ashx`, layer `bldg:building_lod2`, in EPSG:3879 and N2000 heights. The licence is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Espoo. It asks for 1,683 squares of 500 m and keeps the lowest wall, the mean and the highest part of the roof, its spread and the outline of each building. The model itself is not kept. The copy of 25 December 2026 has 59,926 buildings, 18 MB, and SHA-256 `3735b6d6837075b77fd4083697e5cf7b8572eac0bf3fdb4ee631d99c159e93fb`. Delete the file to fetch a newer one.
 
 ## Kerbs
 

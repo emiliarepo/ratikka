@@ -70,3 +70,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, fails on a new check written by hand. Its list may only shrink |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | Stairs arrive on the level that the plan shows. A step on a plan is never left out as flat floor | `tests/metro-central-asematunneli-east.test.mts` walks J, K and L to the higher floor and over the steps |
+| A measured average never makes a tower lower than both its top and its storeys | `whole_roof` in `compiler/building_heights.py` chooses. `tests/test_building_heights.py` holds a tower that fits its top and one between the two |

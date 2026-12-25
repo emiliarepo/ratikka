@@ -21,7 +21,8 @@ class Roofs:
     def __init__(self, rows=()):
         # A wall that starts at 0.00 m has no measured ground.
         rows = [r for r in rows if abs(r['low']) > .05]
-        self.low, self.roof, self.spread = np.array([[r['low'], r['roof'], r['spread']] for r in rows], float).reshape(-1, 3).T
+        self.low, self.roof, self.high, self.spread = np.array(
+            [[r['low'], r['roof'], r['high'], r['spread']] for r in rows], float).reshape(-1, 4).T
         self.outlines = np.array([sh.make_valid(sh.transform(sh.from_wkt(r['outline']), lambda c: (c-ORIGIN)*[1, -1]))
                                   for r in rows], dtype=object)
         self.areas, self.index = sh.area(self.outlines), sh.STRtree(self.outlines)
@@ -30,8 +31,9 @@ class Roofs:
     def read(cls, path=ROOFS):
         return cls(json.loads(path.read_bytes()) if path.is_file() else ())
 
-    def height(self, geometry):
-        """Mean height of the roof above the lowest wall, or None where the model has no such building."""
+    def heights(self, geometry):
+        """Mean height of the roof and height of its highest part above the lowest wall, or None where the model has no
+        such building."""
         outline = sh.make_valid(geometry)
         hits = self.index.query(outline)
         if not len(hits):
@@ -42,8 +44,11 @@ class Roofs:
         hits, shared = hits[known], shared[known]
         if shared.sum() < COVERED*outline.area:
             return None
-        low = self.low[hits[shared >= PART*outline.area]]
-        return round(float(np.average(self.roof[hits], weights=shared)-low.min()), 2) if len(low) else None
+        large = hits[shared >= PART*outline.area]
+        if not len(large):
+            return None
+        low = self.low[large].min()
+        return tuple(round(float(v-low), 2) for v in (np.average(self.roof[hits], weights=shared), self.high[large].max()))
 
 
 @lru_cache(maxsize=1)
