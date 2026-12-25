@@ -301,7 +301,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       })
     })
     const fx=vec3(0).toVar()
-    If(fieldBeams?z.lessThanEqual(112).or(u.scattering.greaterThan(.001)):z.lessThanEqual(112),()=>{
+    // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
+    If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
         const q=base.add(vec2(x,y)).toVar(),s=look(lighting,q.add(.5).div(size)).toVar()

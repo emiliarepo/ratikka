@@ -87,10 +87,8 @@ test('composite and extract branch around spill sampling, wet beads, and field b
 
   const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
   const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
-  assert.ok(withBeams.includes('<= 112.0')&&withBeams.includes('> 0.001'),
-    'WebGL/Balanced composite keeps scattering in the 112 m bilateral guard')
-  assert.ok(withoutBeams.includes('<= 112.0')&&!withoutBeams.includes('<= 112.0 ) ||'),
-    'WebGPU High composite skips 9-tap lighting upsample past 112 m when mist owns sunbeams')
+  // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
+  for(const text of [withBeams,withoutBeams])assert.ok(text.includes('<= 112.0')&&text.includes('> 0.001'),'both keep the shade beyond 112 m')
   assert.ok(withoutBeams.length<withBeams.length,'omitting dead beam path shrinks composite WGSL')
 })
 
