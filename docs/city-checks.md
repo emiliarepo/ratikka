@@ -32,6 +32,23 @@ Each browser job draws with WebGPU, like the game of a player, and records the g
 
 When `qa.missing_part` or the Continue step of `--legacy` waits in vain, [`qa/story.py`](../qa/story.py) prints what the page shows, its last errors and the steps of its sessions. The Continue step also counts the frames drawn meanwhile. When the missing file or reload check fails, `qa/mac_graphics_log.sh` prints what macOS wrote about the graphics chip, as a virtual Mac sometimes resets it.
 
+## Client tests with the city on your computer
+
+Many client tests skip themselves until a variable names the city. The workflow and your computer set all of them with the same script:
+
+```sh
+sh qa/with_city.sh node --test tests/streaming.test.mjs tests/metro-transfer.test.mjs
+```
+
+It needs the pinned city as `web/city` and the previous release as `.local/geometry20`, or wherever `RATIKKA_GEOMETRY_DIR` points. It stops when one is missing. In a worktree, link both to a copy that you have, or download them:
+
+```sh
+python3 scripts/fetch_city.py .local/desktop/city
+python3 -m qa.ci_city .local/desktop/city .local/ci/stage --trunk .local/geometry20
+```
+
+Run every test file that names a function you changed, and look at the number of skipped tests. A test that needs a new variable gets it in `qa/with_city.sh`.
+
 ## Recorded behaviour
 
 Two client tests compare the build with recorded results in `tests/baselines/`. They are for clean-ups that must not change the game.

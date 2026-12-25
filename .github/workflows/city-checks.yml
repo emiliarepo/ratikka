@@ -210,23 +210,8 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}/4
           RATIKKA_GEOMETRY_DIR: ${{ steps.city.outputs.trunk }}
-          HAKANIEMI_PACK: ${{ steps.city.outputs.trunk }}/metro.rc
-          KIVEN_CITY: web/city
-          KIVENLAHTI_CITY: web/city
-          MATINKYLA_CITY: web/city
-          UPHILL_CITY: web/city
-          RATIKKA_WALKER_CITY: web/city
-          RATIKKA_MESSUKESKUS_CITY: web/city
-          RATIKKA_JAAHALLI_CITY: web/city
-          RATIKKA_CITY: web/city
-          RATIKKA_JUNONKATU_WEB: web
-          FLEET_CITY: web/city
-          METRO_WEST_FILE: web/city/matinkyla.json
-          METRO_KIVENLAHTI_FILE: web/city/kivenlahti.json
-          METRO_KIVEN_FILE: web/city/kivenlahti.json
-          VUOSAARI_FILE: web/city/vuosaari.json
         run: |
-          node --expose-gc --test --test-shard="$SHARD" \
+          sh qa/with_city.sh node --expose-gc --test --test-shard="$SHARD" \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./qa/test_summary.mjs --test-reporter-destination=.local/ci/summary.md \
             --test-reporter=./qa/city_skips.mjs --test-reporter-destination=.local/ci/skips.txt \
