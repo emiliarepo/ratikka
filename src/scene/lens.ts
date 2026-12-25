@@ -39,7 +39,7 @@ const streetLimits:Limits={foot:[-1.48,1.45],seat:[-1.42,1.38],wheel:[-1,.87]}
 const metroLimits:Limits={foot:[-1.34,1.34],seat:[-1.24,1.24],wheel:[-Math.log(2),Math.log(4/3)]}
 /** Whoever turns the camera: the person on foot, else the rider in the aisle, else the eye of the seat or cab. */
 interface Subject {walking:boolean;standing:boolean;walker?:Rider|null;rider?:Rider|null}
-type Parked={t:Session['others'][number];route:Session['route'];body:ReturnType<typeof interior>}
+type Polygon=readonly (readonly [number,number])[]
 type Way=readonly [from:T.Vector3,to:T.Vector3]
 export type MetroView='cab'|'saloon'|'exterior'
 /** The Metro as its lens sees it. */
@@ -350,10 +350,15 @@ export class Lens{
       })
       // Trackside, drift clear of the masts and trees along the next stretch.
       target.set(b.x,b.y+1.41,b.z)
-      let parked:Parked[]|undefined
+      let parked:Polygon[]|undefined
+      // Whether a standing vehicle is between the eye and the front of the own one, now or a little later.
+      const hidden=(l:number)=>(parked??=this.parked(g,beside(0,0))).some(ring=>[0,12,24].some(ahead=>[0,.2,.4,.6].some(t=>[l-.5,l+.5].some(r=>{
+        const {x,z}=beside(ahead*dir+t*(train.s+7*dir-at),r*(1-t))
+        return contains(x,z,ring)
+      }))))
       const verge=side?this.lane.step(verges,l=>Math.abs(l-side)*.12+Math.max(0,l-this.corridor.width+.7)*.6+(this.corridor.posts[verges.indexOf(l)]??0)+
         .6*this.clearance.crossed(target,beside(0,l),0)+
-        (this.inside(parked??=this.parked(g,beside(0,l)),[l-.5,l,l+.5].flatMap(r=>[beside(0,r).clone(),beside(12*dir,r).clone()]))?3:0)+
+        (hidden(l)?3:0)+
         .8*this.clearance.crossed(beside(0,this.lane.value??side).clone(),beside(14*dir,l),.4),dt,1.8,cut):0
       const long=beside(0,verge).distanceTo(over(0))
       const arm=long>.1?this.boom.step(long,this.corridor.views,.35,dt,cut,.6):0
@@ -392,16 +397,14 @@ export class Lens{
   }
   private ease(dt:number){return 1-Math.exp(-18*dt)}
   /** Trams and trains that stand near the outside eye. Those that pass by are gone too soon to make way for. */
-  private parked(g:Session,p:Position):Parked[]{
+  private parked(g:Session,p:Position):Polygon[]{
     return g.others.flatMap(t=>{
       const route=g.routes[t.key]
-      if(isScenery(t.stock)||Math.abs(t.speed??0)>.5||!route)return []
+      if(t.uid===g.controlled||isScenery(t.stock)||Math.abs(t.speed??0)>.5||!route)return []
       const {x,y,z}=route.pose(t.s)
-      return Math.abs(y-p.y)<8&&Math.hypot(x-p.x,z-p.z)<80?[{t,route,body:interior(t.stock)}]:[]
+      if(Math.abs(y-p.y)>8||Math.hypot(x-p.x,z-p.z)>100)return []
+      return interior(t.stock).outline(route,t,{x,z},1).map(({ring})=>ring)
     })
-  }
-  private inside(parked:readonly Parked[],eyes:readonly Position[]){
-    return parked.some(({t,route,body})=>eyes.some(eye=>body.outline(route,t,eye,1).some(({ring})=>contains(eye.x,eye.z,ring))))
   }
   /** Trams near the walker, where they are now or a moment later. */
   private trams(g:Session,p:Position,after=0):Box[]{

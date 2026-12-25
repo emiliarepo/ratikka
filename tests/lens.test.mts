@@ -105,7 +105,8 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     g.train.s=1500
     lens.choose(g,'exterior')
     update()
-    assert.equal(Math.abs(Math.abs(eye.position.x)-6.7)>1.8,!speed)
+    // Beyond it one would not see the own tram, so the eye stays on this side.
+    assert.equal(Math.abs(eye.position.x)<5,!speed)
   }
   g.traffic=[]
   g.mode='ride';g.rider=x54.aisle();g.view='aisle'
