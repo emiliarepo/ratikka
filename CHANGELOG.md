@@ -2,7 +2,7 @@
 
 ## 2.12.0 · 2026-12-25
 
-- Watch Helsinki without driving. Screensaver, in the main menu, has two films that never end. In Cinematic ride the game rides through the city and films itself, and a touch puts you in the picture. City of lights drifts over the city at night, with every tram, train and Metro as a small light.
+- Watch Helsinki without driving. Screensaver, in the main menu, has two films that never end. In Cinematic ride the game rides through the city and films itself, and you can take over the tram or train you see. City of lights drifts over the city at night, with every tram, train and Metro as a small light.
 - Stations look like the real ones. Pasila has its high hall with a departure board, lit shops and a balcony all round, and covered ways to every platform. Lentoasema and Aviapolis have rock behind steel arches, Kivistö has its coloured glass halls, and Asematunneli at Rautatientori has two floor levels and bronze walls.
 - More trains run as in the real timetable. The green and white Sm4 is back, the old Sm2 runs in the weekday rush, and commuter trains are two or more units long at busy hours. You can board, ride and drive any unit.
 - Lorries, vans, buses and moving cars near you have round bodies and turning wheels, and the cars have drivers. Lorries with a trailer bend in junctions, and buses are lit inside after dark.
