@@ -7,5 +7,8 @@
   "left_out": {
     "w732141801": "Malmi: the landing of a stair from Kirkonkyläntie. Its joint cuts the west footway of the bridge in two.",
     "w1553295861": "Malmi: a path to a square on a bridge that is not modelled. It would hang in the way of the trains."
+  },
+  "last_node": {
+    "w24429294": {"height": 33.9, "why": "Ring I at Tuusulanväylä: two bridges of one footpath meet here in the air. Laser scan of Helsinki, 2021."}
   }
 }

@@ -22,7 +22,10 @@
       [-2931, -5451, 15, "the track bank at Huopalahti stood over the paths beside it"]
     ],
     "drop": ["w753384651-mouth-0", "w1304733511-mouth-0", "w24428545-mouth-1"],
-    "deck": ["w462145076/0", "w462145076/1", "w29852448/3", "w17263493/0", "w17263493/1"]
+    "deck": ["w462145076/0", "w462145076/1", "w29852448/3", "w17263493/0", "w17263493/1",
+             "w27245259/0", "w27245259/1", "w27245259/2", "w27245259/3", "w27245259/4", "w27245259/5",
+             "w27245259/6", "w27245259/7", "w27245259/8", "w27245256/0", "w27245256/1", "w27245256/2",
+             "w27245256/3", "w27245256/4", "w27245256/5", "w27245256/6", "w27245256/7", "w27245256/8"]
   },
   "after": {
     "at": [
@@ -58,7 +61,7 @@
       [-11618, 598, 9, "a footbridge ended 3 m above a yard road"]
     ],
     "raise": [
-      [-1260, 568, -1256, 573, 9.5, 10.05, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],
+      [-1260, 568, -1256, 573, 9.5, 10.3, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],
       [2893, -6733, 2902, -6724, 20.0, 22.75, "Harjannetie met the street over the light rail with a lip"],
       [6469, -17107, 6476, -17100, 31.5, 32.35, "a cycle path crosses a bridge that lies 66 cm above it"],
       [-1321, -4203, -1313, -4196, 23.0, 23.9, "the cycle bridge at Ilmala ended 61 cm above the path"]
