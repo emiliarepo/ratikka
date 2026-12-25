@@ -1,1 +1,1 @@
-The Metro tracks east of Kulosaari now cross three streets on bridge decks.
+The Metro tracks east of Kulosaari now cross two streets on bridge decks.

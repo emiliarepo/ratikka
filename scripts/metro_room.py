@@ -219,7 +219,9 @@ def missing_decks(city, crossings):
     trunk = city/'trunk/metro.rc'
     if not trunk.exists():
         return
-    carried = {way for deck in crossings for way in deck.get('members') or ()}
+    # entranceDeck in the Siilitie station model carries these two ways over its doors.
+    carried = {'w6268482', 'w35696427'}
+    carried.update(way for deck in crossings for way in deck.get('members') or ())
     for row in read(trunk)['directions']:
         p = np.asarray(row['points'], float)
         for part in row['corridorSections']:

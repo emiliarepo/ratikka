@@ -150,6 +150,7 @@ def test_trunk_bridges_only_fill_gaps_between_existing_decks(tmp_path):
     (city/'trunk').mkdir(parents=True)
     rows = [[float(x), float(x), 9+x/100, 0.] for x in range(101)]
     sections = [dict(kind='bridge', fromS=x, toS=x+20, way=i+1) for i, x in enumerate((0, 40, 80))]
+    sections.insert(1, dict(kind='bridge', fromS=20, toS=40, way=6268482))  # Siilitie entrance deck
     trunk = dict(points=rows, bridge=[0, 20], corridorSections=sections)
     (city/'trunk/metro.rc').write_bytes(gzip.compress(json.dumps(dict(directions=[trunk])).encode()))
     # Branch bridges and the first trunk bridge have their own client meshes.
