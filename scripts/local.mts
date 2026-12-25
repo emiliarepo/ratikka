@@ -10,7 +10,7 @@ const root=resolve(process.argv[3]??fileURLToPath(new URL('../web',import.meta.u
 const port=Number(process.argv[2]??8123)
 const mime:ReadOnlyMimes={
   '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
-  '.html':'text/html; charset=utf-8','.json':'application/json','.webp':'image/webp',
+  '.html':'text/html; charset=utf-8','.json':'application/json','.webp':'image/webp','.ktx2':'image/ktx2',
   '.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg','.svg':'image/svg+xml',
   '.ttf':'font/ttf','.woff2':'font/woff2','.glb':'model/gltf-binary','.rc':'application/octet-stream',
   '.mp3':'audio/mpeg','.wasm':'application/wasm','.txt':'text/plain; charset=utf-8'

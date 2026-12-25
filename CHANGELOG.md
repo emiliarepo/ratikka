@@ -1,5 +1,21 @@
 # RATIKKA changelog
 
+## 2.15.0 · 2026-12-26
+
+- Walking feels natural: the view stays even, stairs and kerbs no longer jolt it, and a stop no longer creeps.
+- Seen from behind, your figure plants its feet, turns and leans, and steps on the treads of a stair. The sound of your steps matches.
+- The camera behind you is calmer at walls and doors, and glides when you change to first person and back.
+- You no longer get stuck when you walk straight into a bench.
+- East of Itäkeskus, where the two Metro lines part, no walls stand across the tracks any more, and the rails stay in sight.
+- Grass no longer hangs down across the railway tunnel near Huopalahti.
+
+## 2.14.1 · 2026-12-25
+
+- The Metro no longer drives through earth and paving between Kulosaari, Vuosaari and Mellunmäki. Its tracks and tunnel mouths are open, and the bridge west of Herttoniemi shows its rails.
+- The Metro no longer drives through a glass wall at Itäkeskus or two walls at Kontula.
+- The streets no longer vanish for a moment when the Metro runs into or out of a covered station in the east.
+- The walls beside the stairs and lifts at Huopalahti and Tikkurila reach all the way, so no bare rock shows.
+
 ## 2.14.0 · 2026-12-25
 
 - The game opens faster and needs less memory, because the distant ground, houses and trees now load around you instead of for the whole region. The nearest houses appear first after a jump and on fast trains.

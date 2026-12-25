@@ -1,6 +1,6 @@
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type ArrayCamera,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -16,6 +16,7 @@ import {avoidsWebGPU,askForDevice,buildFew,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import {nearView} from './precise.js'
+import {staticBoundsOf} from './still.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */
@@ -97,10 +98,21 @@ export interface Order {
 const shadowMasks=new WeakMap<Node,Node>()
 
 /** Leaves out objects that a depth pass cannot draw before Three tests them
- * against the camera frustum or adds them to the render list. Still lets
- * `project` walk into their children, which may cast shadows on their own. */
+ * against the camera frustum or adds them to the render list, and skips whole
+ * frozen static containers whose combined sphere lies outside the frustum or
+ * whose branch is known to hold no matching casters. */
 class FilteringPipeline extends StandardDrawingPipeline {
   keep:((object:Object3D)=>boolean)|null=null
+  skipBranch:((object:Object3D)=>boolean)|null=null
+  override project(object:Object3D,camera:Camera,groupOrder:number,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4]){
+    if(!object.visible)return
+    if(this.skipBranch?.(object))return
+    if(this._bundleDepth===0&&object.frustumCulled&&!(camera as ArrayCamera).isArrayCamera){
+      const sphere=staticBoundsOf(object)
+      if(sphere&&!this._frustum.intersectsSphere(sphere))return
+    }
+    super.project(object,camera,groupOrder,renderList,clippingContext)
+  }
   override isCulled(object:Object3D,camera:Camera){
     if(this.keep&&!this.keep(object))return true
     return super.isCulled(object,camera)
@@ -194,12 +206,16 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
-  /** Skip objects that fail `keep` before Three's frustum test during `draw`. */
-  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T){
-    const previous=this.culling.keep
+  /** Skip objects that fail `keep` before Three's frustum test during `draw`, and skip whole subtrees where `skipBranch` holds. */
+  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T,skipBranch?:(object:Object3D)=>boolean){
+    const previous=this.culling.keep,previousSkip=this.culling.skipBranch
     this.culling.keep=keep
+    this.culling.skipBranch=skipBranch??null
     try{return draw()}
-    finally{this.culling.keep=previous}
+    finally{
+      this.culling.keep=previous
+      this.culling.skipBranch=previousSkip
+    }
   }
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */

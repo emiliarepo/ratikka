@@ -83,16 +83,24 @@ const ROCK=4
 const SURVEY=480
 // Start to cut its openings this much before, a little at a time.
 const AHEAD=180
-/** How far detail steps can part along a tile edge. A deeper skirt hangs into rooms below. */
+/**
+ * How far detail steps can part at each metre of a tile edge, counted along x or z. A deeper skirt hangs into rooms and
+ * tunnels below, so a bank at one end of the edge says nothing about the rest of it.
+ */
 export function skirtDrop(h:ArrayLike<number>,edge:number){
   const at=(i:number)=>h[[i,192+i*193,i+192*193,i*193][edge]]
-  let worst=0
-  for(const step of [2,4])for(let i=0;i<=192;i++){
-    const a=i-i%step
-    if(i>a)worst=Math.max(worst,Math.abs(at(i)-T.MathUtils.lerp(at(a),at(a+step),(i-a)/step)))
+  const drop=new Float32Array(193).fill(.05)
+  // The steps are 1, 2 and 4 m, so all of them meet every 4 m.
+  for(let from=0;from<192;from+=4){
+    let worst=0
+    for(const step of [2,4])for(let i=from+1;i<from+4;i++){
+      const a=i-i%step
+      if(i>a)worst=Math.max(worst,Math.abs(at(i)-T.MathUtils.lerp(at(a),at(a+step),(i-a)/step)))
+    }
+    // Either side of the edge may err by this much.
+    for(let i=from;i<=from+4;i++)drop[i]=Math.max(drop[i],worst*.02+.05)
   }
-  // Either side of the edge may err by this much.
-  return worst*.02+.05
+  return drop
 }
 
 const CLIFF=200
@@ -229,12 +237,12 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
       if(!edges[e])continue
       const start=count+skirt++*width
       const reach=boundary?.[e],drop=skirtDrop(h,e)
-      skirtDepth=Math.max(skirtDepth,drop)
       let prev=0
       for(let i=0;i<=nx;i++){
         const j=[i,nx+i*width,count-i-1,(nx-i)*width][e]
-        const a=start+i
-        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-drop;pos[3*a+2]=pos[3*j+2]
+        const a=start+i,down=drop[(e<2?i:nx-i)*step]
+        skirtDepth=Math.max(skirtDepth,down)
+        pos[3*a]=pos[3*j];pos[3*a+1]=pos[3*j+1]-down;pos[3*a+2]=pos[3*j+2]
         // Join the 1/2/4 m edge to the actual coarse profile. A downward
         // skirt alone leaves a slit when that profile is above the detail.
         if(reach!=null){

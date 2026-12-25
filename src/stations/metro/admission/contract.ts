@@ -15,7 +15,7 @@ export interface EastAccessProof {
   readonly pack:string
   readonly production:true
   readonly routes:readonly AccessRoute[]
-  readonly scene:typeof easternAccessScene
+  readonly scene:(quality:'high'|'light',itisStreets?:boolean)=>ReturnType<typeof easternAccessScene>
   readonly lining:()=>ReturnType<typeof createBranchLining>
   readonly directions?:MetroData['directions']
   readonly westTrench?:ReturnType<typeof readItisTrench>
@@ -101,7 +101,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
         throw Error('Rail drift from the reviewed art witness at '+e.stationId)
     }
   }
-  const lining=readReleasedLining(sections.lining,releasedEast.branchFit)
+  const lining=readReleasedLining(sections.lining,releasedEast.branchFit,data.directions)
   const trench=readReleasedTrench(sections.trench,files.hashMap)
   const formation=readReleasedFormation(sections.formation,String(sectionSha256.trench))
   // Check real compact old-height rows before granting any access. Keep the
@@ -119,7 +119,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
     }
     if(trench.has(key))correctItisTrench(tile,trench)
   }))
-  issued.set(data,{production:true,pack:releasedEast.metro,routes,scene:quality=>easternAccessScene(quality,fit,true,true),
+  issued.set(data,{production:true,pack:releasedEast.metro,routes,scene:(quality,itisStreets)=>easternAccessScene(quality,fit,true,true,itisStreets),
     lining:()=>createBranchLining(lining),directions:data.directions,westTrench:trench,westFormation:formation})
   const bytes=new Map<string,ArrayBuffer>(guards.map((name,i)=>[name,tiles[i]]))
   bytes.set('city.json',files.cityBytes)

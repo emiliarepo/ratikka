@@ -15,5 +15,5 @@ Waiting for:
 
 ## Verification
 
-<!-- One line for each issue this solves completely. Use "Part of #" for a step. -->
+<!-- One line for each issue this solves. For a step, write "Part of #N. Left: ..." with what is left for a player to notice. -->
 Fixes #

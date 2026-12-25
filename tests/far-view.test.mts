@@ -235,20 +235,31 @@ test('a city lists its squares, and one of an older form says what to do',async(
 test('terrain skirts close every gap between detail steps without hanging into rooms below',()=>{
   const field=(height:(x:number,z:number)=>number)=>Int16Array.from({length:193*193},(_,i)=>Math.round(height(i%193,Math.floor(i/193))*100))
   const flat=field(()=>12),slope=field((x,z)=>12+x*.1+z*.05)
+  const deepest=(h:Int16Array,edge:number)=>Math.max(...skirtDrop(h,edge))
   for(const edge of [0,1,2,3]){
-    assert.equal(skirtDrop(flat,edge),.05)
-    assert.ok(skirtDrop(slope,edge)<.1)
+    assert.ok(deepest(flat,edge)<.0501)
+    assert.ok(deepest(slope,edge)<.1)
   }
-  const rough=field(x=>12+(x%7)*.4)
+  const rough=field(x=>12+(x%7)*.4),drop=skirtDrop(rough,0)
   const line=(step:number,x:number)=>{
     const a=x-x%step
     return x===a?rough[x]:rough[a]+(rough[a+step]-rough[a])*(x-a)/step
   }
-  let gap=0
+  let widest=0
   for(let x=0;x<=192;x++){
-    const levels=[1,2,4].map(step=>line(step,x)/100)
-    gap=Math.max(gap,Math.max(...levels)-Math.min(...levels))
+    const levels=[1,2,4].map(step=>line(step,x)/100),gap=Math.max(...levels)-Math.min(...levels)
+    widest=Math.max(widest,gap)
+    // A coarse skirt has points only every 4 m, and is straight between them.
+    const a=x-x%4,b=Math.min(192,a+4)
+    assert.ok(drop[x]>=gap&&drop[a]+(drop[b]-drop[a])*(x-a)/4>=gap)
   }
-  assert.ok(gap>.5&&skirtDrop(rough,0)>=gap)
-  assert.equal(skirtDrop(rough,1),.05)
+  assert.ok(widest>.5)
+  assert.ok(deepest(rough,1)<.0501)
+  // The cutting at the end of an edge, and the hill over a tunnel beside it.
+  const bank=field((_x,z)=>z<40?12:z<43?16+z*.1:24)
+  for(const edge of [1,3]){
+    const drop=skirtDrop(bank,edge)
+    assert.ok(drop[41]>2)
+    assert.ok(drop[60]<.0501)
+  }
 })

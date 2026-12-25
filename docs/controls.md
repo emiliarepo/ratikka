@@ -28,7 +28,7 @@ Press **H** to hide or restore instruments. Open the map with **M** or a click o
 
 ### Walking and looking around
 
-Use **W A S D** to move, **Shift** to run and the left and right arrows to turn. Press **1** for first person, **2** to follow or **C** to switch. On touchscreens, move with the left pad and drag elsewhere to look.
+Use **W A S D** to move, **Shift** to run and the left and right arrows to turn. A turn by keys eases in and out within 0.1 s; the mouse and a gamepad turn at once. Press **1** for first person, **2** to follow or **C** to switch. On touchscreens, move with the left pad and drag elsewhere to look.
 
 Click the scene to capture the mouse or drag to look without capture. Switching cameras releases the mouse. If the browser releases it, the game pauses. The browser may use the first **Esc** to dismiss its mouse capture banner. Press **P** to pause directly.
 
@@ -112,7 +112,7 @@ All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs an
 
 The canvas requests pointer lock on primary mouse release after a click within four CSS pixels. Only a fresh gesture can capture the mouse. Relative movement applies directly to the lens at 0.0024 radians per reported unit at default sensitivity. The browser and OS can affect the units. Keep the eligibility predicate in Controls and the camera mapping in Lens when extending this to another walking mode. Keep release and key clearing on each role transition.
 
-Keyboard turns and travel use the same 120 Hz clock. The velocity response takes about 56 ms to cover 63% of a speed change and 38 ms on release. Travel counts actual displacement after collision checks. Reduced motion disables footsteps in the camera and the follow camera's delayed extension. A camera behind a walker, beside a tram or in orbit eases in before a wall arrives and shortens at once only when the wall is already in the way.
+Keyboard turns and travel use the same 120 Hz clock. Nine tenths of the speed come within 130 ms, walking or running, and a stop takes about 130 ms without a creep at the end. Pictures come between two ticks, so the eye and the figure add the part of the next step that has passed. Travel counts actual displacement after collision checks. Reduced motion disables footsteps in the camera, the follow camera's delay and the glide between the two views. A camera behind a walker, beside a tram or in orbit eases in before a wall arrives and shortens at once only when the wall is already in the way.
 
 A turn uses the midpoint heading for travel. Forward and sideways input share one speed limit. The touch stick blends in over the outer fifth of its radius.
 
@@ -124,7 +124,9 @@ A turn uses the midpoint heading for travel. Forward and sideways input share on
 
 **On the track.** [`StepAside`](../src/travel/step-aside.ts) keeps the player out of trams, commuter trains and the Metro outdoors. Up to a second before contact the player stumbles to the nearest free, walkable place, for preference off the rails and off the road. Nobody can step in front of a vehicle that arrives within a second. The search avoids everything the vehicles sweep in the next seconds, walls, furniture, water and drops. Only a vehicle that appears on top of the player moves them at once. Trams ring, brake and wait first, see [street traffic](traffic.md). The city adds a dry [remark](../src/core/remarks.ts), at most every 12 seconds and never the same twice in a row. Reduced motion keeps the camera level.
 
-**Follow camera.** The figure moves by the distance left after collision, so turning in place keeps the feet planted. On stairs each shoe samples its own ground and takes a moment to reach the next tread.
+**The walk of the player.** [`Gait`](../src/core/gait.ts) follows the walk and never steers it. The head movement, the figure, its shoes and the sound of each step read this one state, so change a rhythm there and nowhere else. It has the shown place, the phase of the steps, the way the body faces, and the floor averaged over two treads, which makes a stair a ramp for the eye. A shoe stays in its place in the world until its next step, chooses a whole tread, and one last step ends a stop. Whoever moves without asking to is carried by a lift or an escalator and takes no steps. Steps are 0.8 m in a walk and 1.75 m in a run, or about three a second. Everybody else on the street uses the simpler gait in `life/people/body/pose.ts`.
+
+**Follow camera.** It stays back a little while the player sets off, turns or stops, and looks ahead along the walk for corners. Changing between the eyes and the camera behind takes 0.4 seconds, and the walk goes on.
 
 **Bird mode.** The session, cab and timetable stay in memory. The save remains a journey.
 

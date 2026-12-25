@@ -12,7 +12,7 @@ export function createMetroSound(
   const cues = metroCues();
   const mix = c.createGain(), random = seeded(300);
   const voices = createVoices(c, random, { seconds: 5, slide: 0.035, attack: 0.006, bend: 0.75 });
-  const { glide } = voices, car = voices.bus(mix, 0, 350, -1);
+  const { glide } = voices, car = voices.bus(mix, 0, 350, -1), ground = voices.bus(effects);
   mix.gain.value = 0;
   mix.connect(effects);
 
@@ -42,10 +42,11 @@ export function createMetroSound(
     send.gain.value = 0;
     echo.buffer = impulse;
     car.output.connect(send).connect(wall).connect(echo).connect(mix);
-    return send.gain;
+    return send;
   }
   const tunnel = room(0.56, 680),
     hall = room(2.35, 3900);
+  ground.output.connect(hall);
   const layer = (q = 0) => voices.layer(car.input, q);
   const hit = (hz: number, volume: number, duration: number, q = 0, delay = 0, end = hz) =>
     voices.hit(car.input, hz, volume, duration, delay, q, end);
@@ -84,8 +85,8 @@ export function createMetroSound(
     glide(car.input.gain, near * (cab ? 0.72 : inside ? 0.91 : 1));
     glide(car.pan, inside ? 0 : f.pan);
     glide(car.cutoff, inside ? (cab ? 1950 : 3100) + doors * 2600 : 850 + near * 10500);
-    glide(tunnel, (1 - station) * 1.5, 0.18);
-    glide(hall, station * (inside ? 0.65 + doors * 0.8 : 1.55), 0.18);
+    glide(tunnel.gain, (1 - station) * 1.5, 0.18);
+    glide(hall.gain, station * (inside ? 0.65 + doors * 0.8 : 1.55), 0.18);
     const outside = station * (inside ? (cab ? 0.08 : 0.18) + doors * 0.56 : 1);
     vent(145, 0.17 * outside);
     crowd(530, 0.057 * outside * (1 + 0.18 * Math.sin(t * 1.4) + 0.09 * Math.sin(t * 3.1)));
@@ -131,6 +132,10 @@ export function createMetroSound(
       hit(890, 0.094 * roll, 0.15, 1.5, 0.016);
     }
   }
+  /** The player's own step. It sounds with no train near, and rings in the hall while one is. */
+  function step(foot: -1 | 1, run: number) {
+    if (!disposed) voices.step(ground, foot, run, 1250);
+  }
   function silence() {
     quiet = true;
     voice.silence();
@@ -151,5 +156,5 @@ export function createMetroSound(
     voices.dispose();
     mix.disconnect();
   }
-  return { update, silence, reset, dispose };
+  return { update, step, silence, reset, dispose };
 }

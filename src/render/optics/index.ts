@@ -67,9 +67,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
-      const g=GRADES[tier-1]
-      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,mist&&tier>=2?0:g.steps,g.windows,g.far)),
-        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear))})
+      const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2)
+      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far)),
+        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear,fieldBeams))})
     }
     return own
   }
@@ -191,8 +191,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       cinema.update(ctx,camera,film,smear)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
-      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5?1:0
-      if(u.misty.value)mist?.update(camera)
+      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       measure.draw(display,range)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)

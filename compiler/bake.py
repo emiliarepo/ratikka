@@ -314,8 +314,11 @@ def build(limit=None,workers=3):
     bridge_paths.prepare(city)
     wrote('bridge_paths',STREET)
     if JOKERI:
-        from . import road_decks, tunnel_mouths
+        from . import bridge_stairs, road_decks, street_slabs, tunnel_mouths
+        street_slabs.prepare(city)
+        wrote('street_slabs',STREET)
         road_decks.prepare(city)
+        bridge_stairs.prepare(city)
         wrote('road_decks',STREET)
         tunnel_mouths.prepare(city)
         wrote('tunnel_mouths',OPENING)

@@ -1,0 +1,94 @@
+import {CompressedArrayTexture,DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {float,max,mix,smoothstep,texture,vec2,vec4} from 'three/tsl'
+import {number} from './gpu/nodes.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V4=Node<'vec4'>
+
+/** The layers, as scripts/materials.py packs them, and the metres along a side that each one shows. */
+export const SETT=0,SLAB=1,ASPHALT=2,PLASTER=3,BRICK=4
+export const METRES=[1.5,1.8,4.04,4,1.9] as const
+/** Linear brightness of every layer on average. */
+export const MEAN=.3
+
+// Three wants the kind of a texture before the real one is here. A layer of its own is needed, or the shader would see a plain picture.
+function blank(srgb:boolean){
+  const map=new DataArrayTexture(new Uint8Array(METRES.length*4).fill(128),1,1,METRES.length)
+  return dressed(map,srgb)
+}
+function dressed<M extends Texture>(map:M,srgb:boolean){
+  Object.assign(map,{colorSpace:srgb?SRGBColorSpace:NoColorSpace,wrapS:RepeatWrapping,wrapT:RepeatWrapping,magFilter:LinearFilter,
+    minFilter:LinearMipmapLinearFilter,anisotropy:8,needsUpdate:true})
+  return map
+}
+const colours=texture(blank(true)) as TextureNode,slopes=texture(blank(false)) as TextureNode
+/** 0 until the scans are on the graphics card. Give it to `steady` with every material that reads them. */
+export const scanned=number(0)
+/** Snow on the ground, for what lies on a street and has no sky of its own. */
+export const lying=number(0)
+
+type Layered={sample(at:V2):{depth(layer:F):{grad(x:V2,y:V2):V4}}}
+const read=(map:TextureNode,layer:F,at:V2,x:V2,y:V2)=>(map as unknown as Layered).sample(at).depth(layer).grad(x,y)
+/** Colour with height above the joints in W. `x` and `y` say how far `at` moves in a pixel. Take them before any branch. */
+export const scan=(layer:F,at:V2,x:V2,y:V2)=>vec4(read(colours,layer,at,x,y))
+/** How a surface leans to the right and down the picture. */
+export const scanSlope=(layer:F,at:V2,x:V2,y:V2)=>{
+  const raw=read(slopes,layer,at,x,y)
+  return vec2(raw.x,raw.w.oneMinus()).mul(2).sub(1)
+}
+
+/** The scans lie a little askew, so that no row runs along the edges of the tiles. */
+export const askew=(p:V2)=>vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998)))
+/** Where trodden snow lies, with crisp edges: on this share of the ground. Ground and road paint must agree on it. */
+export function snowCover(p:V2,x:V2,y:V2,share:{pavement:F}){
+  // The scans are read half a metre and a fifth of a metre wide: islands of snow, not grains.
+  const part=(layer:number,at:(v:V2)=>V2,wide:number)=>scan(float(layer),at(p),at(x.add(vec2(wide,0))),at(y.add(vec2(0,wide)))).w
+  const field=part(PLASTER,v=>v.div(17),.5).mul(.62).add(part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(5.3),.2).mul(.32))
+    .add(part(ASPHALT,v=>v.div(2.6),0).mul(.06))
+  // These two thresholds leave 90 and 75 % of the ground white with this set of scans.
+  const edge=mix(.529,.507,share.pavement)
+  // Far off, where the islands are smaller than a pixel, only the share is left.
+  const soft=max(x.length(),y.length()).mul(.12).clamp(.012,.06)
+  return smoothstep(edge.sub(soft),edge.add(soft),field)
+}
+/** Linear colour of trodden snow. */
+export const SNOW=[.80,.835,.89] as const
+
+/** What a renderer can unpack. */
+export interface Unpacks {isWebGPURenderer?:boolean;hasFeature(name:string):boolean}
+let asked:Promise<boolean>|undefined
+const WAIT=120_000
+/** Fetch the scans once. Until they are here, and for good if they never come, streets and walls look as they do without. */
+export function loadScans(display:Unpacks,note:(step:string)=>void=()=>{}){
+  // A worker that breaks says nothing. Do not wait for it for good.
+  const late=new Promise<never>((_,fail)=>setTimeout(()=>{fail(Error('they took too long'))},WAIT))
+  return asked??=Promise.race([fetchScans(display),late]).then(()=>{note('street scans ready');return true},(fault:unknown)=>{
+    note('no street scans, '+String(fault).slice(0,120))
+    return false
+  })
+}
+async function fetchScans(display:Unpacks){
+  const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js')
+  const loader=new KTX2Loader().setTranscoderPath(new URL('../vendor/basis/',import.meta.url).href).setWorkerLimit(1)
+  try{
+    loader.detectSupport(display as unknown as Parameters<typeof loader.detectSupport>[0])
+    const [colour,slope]=await Promise.all(['colour','slope'].map(name=>loader.loadAsync(new URL(`../materials/${name}.ktx2`,import.meta.url).href)))
+    for(const map of [colour,slope])if(!(map instanceof CompressedArrayTexture)||map.image.depth!==METRES.length)throw Error('Not the scans of this version')
+    for(const [node,map,srgb] of [[colours,colour,true],[slopes,slope,false]] as const){
+      // The blank one stays. It is five pixels, and a frame on its way to the graphics card may still name it.
+      node.value=dressed(map,srgb)
+    }
+    scanned.value=1
+  }finally{loader.dispose()}
+}
+
+/** The stones of a street at `p`, in metres. Two shifted pieces of the scan meet along the stones that stand higher, so that no stone comes back every few metres. */
+export function setts(p:V2,x:V2,y:V2){
+  const size=METRES[SETT],layer=float(SETT),at=p.div(size).toVar(),ux=x.div(size).toVar(),uy=y.div(size).toVar(),other=at.add(vec2(.37,.5)).toVar()
+  const large=(metres:number)=>scan(float(PLASTER),p.div(metres),x.div(metres),y.div(metres)).w
+  const one=scan(layer,at,ux,uy).toVar(),two=scan(layer,other,ux,uy).toVar()
+  const share=smoothstep(.5,.6,large(9.7).mul(.55).add(large(4.3).mul(.45)).add(two.w.sub(one.w).mul(.2))).toVar()
+  return {seen:mix(one,two,share).toVar(),slope:mix(scanSlope(layer,at,ux,uy),scanSlope(layer,other,ux,uy),share).toVar()}
+}

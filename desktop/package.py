@@ -23,10 +23,10 @@ SHA = {
 }
 LABEL = {'darwin-arm64': 'macos-arm64', 'linux-x64': 'linux-x64', 'win32-x64': 'windows-x64'}
 NOTICES = ('data.html', 'identity/fonts/finlandica-LICENSE.txt',
-           'identity/fonts/manrope-LICENSE.txt', 'vendor/LICENSE')
+           'identity/fonts/manrope-LICENSE.txt', 'materials/LICENSE.txt', 'vendor/LICENSE')
 # The front page is for finding the game, which a download has already done.
 WEB_ONLY = re.compile(r'_headers|index\.html|news\.html|landing/(?!page\.css).*')
-COMPRESSED = {'.rc', '.mp3', '.webp', '.png', '.ogg', '.opus'}
+COMPRESSED = {'.rc', '.mp3', '.webp', '.ktx2', '.png', '.ogg', '.opus'}
 # GitHub refuses larger release assets.
 LIMIT = 2_000_000_000
 
@@ -65,7 +65,7 @@ def policy(html):
     return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
             "connect-src 'self' blob: https://opendata.fmi.fi https://rata.digitraffic.fi; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; "
-            f"script-src 'self'{inline}; "
+            f"script-src 'self' 'wasm-unsafe-eval'{inline}; "
             f"script-src-attr 'unsafe-hashes' 'sha256-{retry}'")
 
 

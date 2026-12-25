@@ -74,6 +74,7 @@ FIRST = {
     'tile-edges': ('python', 'qa/tile_edges.py', '{new}'),
     'bridge-room': ('python', 'qa/bridge_room.py', '{new}', '{old}'),
     'walls-beside-tracks': ('python', 'qa/walls_beside_tracks.py', '{new}', '{old}'),
+    'streets-on-rails': ('python', 'qa/streets_on_rails.py', '{new}', '{old}'),
 }
 
 

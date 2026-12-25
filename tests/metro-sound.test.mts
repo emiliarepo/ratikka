@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { createSoundscape } from '../web/audio/index.js';
+import { createMetroSound } from '../web/audio/metro/index.js';
 import { metroCues, type MetroSoundFrame } from '../web/audio/metro/cues.js';
 import { readMetro } from '../web/travel/metro/data.js';
 import { metroService, week } from '../web/travel/metro/service.js';
@@ -38,6 +39,47 @@ test('Metro entry and market frames can keep running after audio startup fails',
   await assert.rejects(sound.start());
   assert.equal(attempts, 2);
   await sound.dispose();
+});
+
+test('steps in a station sound with no train near, one side after the other', () => {
+  const param = () => ({ value: 0, peak: 0,
+    setTargetAtTime(v: number) { this.value = v; },
+    setValueAtTime() {},
+    linearRampToValueAtTime(v: number) { this.peak = v; },
+    exponentialRampToValueAtTime() {} });
+  class Node {
+    to: Node[] = [];
+    gain = param(); pan = param(); frequency = param(); Q = param();
+    buffer: unknown; loop = false; until = Infinity; onended: unknown;
+    connect(node: Node) { this.to.push(node); return node; }
+    disconnect() { this.to = []; }
+    start() {}
+    stop(at = 0) { this.until = at; }
+  }
+  const made: Node[] = [], node = () => { const n = new Node(); made.push(n); return n; };
+  const context = { sampleRate: 100, currentTime: 0, createGain: node, createBiquadFilter: node, createStereoPanner: node,
+    createConvolver: node, createOscillator: node, createBufferSource: node,
+    createBuffer: (_: number, length: number) => ({ duration: 1, getChannelData: () => new Float32Array(length) }) };
+  const effects = new Node(), speech = new Node();
+  const sound = createMetroSound(context as unknown as AudioContext, effects as unknown as AudioNode, speech as unknown as AudioNode, () => {});
+  sound.silence();
+  const loud: number[] = [], sides: number[] = [];
+  for (const [foot, run] of [[-1, 0], [1, 1]] as const) {
+    const before = made.length;
+    sound.step(foot, run);
+    const hits = made.slice(before);
+    loud.push(Math.max(...hits.map(n => n.gain.peak)));
+    // The way out does not pass the mix that a silent hall turns down.
+    const out = hits.find(n => n.gain.peak)!.to[0].to[0].to[0];
+    assert.ok(out.to.includes(effects));
+    sides.push(Math.sign(out.pan.value));
+  }
+  assert.deepEqual(sides, [-1, 1]);
+  assert.ok(loud[0] > 0 && loud[1] > loud[0]);
+  sound.dispose();
+  const count = made.length;
+  sound.step(1, 0);
+  assert.equal(made.length, count);
 });
 
 const base: MetroSoundFrame = {
