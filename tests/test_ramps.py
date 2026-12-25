@@ -99,10 +99,10 @@ def test_a_wide_trench_and_a_street_in_a_slot_stay():
 
 
 def test_only_the_ground_right_beside_a_train_track_stays():
-    """A ramp may start 2.6 m from the middle of a track, and 2.2 m from that of a tram."""
+    """A ramp may start 4 m from the middle of a train track, and 2.2 m from that of a tram."""
     def line(x):
         return dict(points=[[x, 5, 0], [x, 5, 100]])
     tree, _ = beds(dict(routes={'12': line(0)}, rata=dict(lines=[line(50)])))
-    for x, reach in ((0, 2.2), (50, 2.6)):
+    for x, reach in ((0, 2.2), (50, 4)):
         assert len(tree.query(sh.Point(x+reach-.1, 50), predicate='intersects'))
         assert not len(tree.query(sh.Point(x+reach+.1, 50), predicate='intersects'))
