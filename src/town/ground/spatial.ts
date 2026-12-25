@@ -322,6 +322,8 @@ export interface StreetSurface extends SurfaceProvider {
 }
 export interface RailSurface extends StreetSurface {
   contact?(from:[number,number,number],x:number,z:number):number|false|undefined
+  /** Whether a place lies within the walls of a lift. The floor below them looks free to surface(). */
+  shaft?(x:number,z:number,y:number):boolean
   lift?(p:Position,apply?:boolean):{label:string}|undefined
   standing?(x:number,z:number):readonly Solid[]
 }
@@ -546,6 +548,7 @@ export class Ground{
     const street=teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
     return ilmalaSurface(eduskuntaSurface(kallioSurface(tuomiokirkkoSurface(street))))
   }
+  shaft(x:number,z:number,y:number){return this.rata?.shaft?.(x,z,y)??false}
   // Map probes require an exact move. Only steering may slide on contact.
   move(p:Position,dx:number,dz:number,slide=false){
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/maxStep))

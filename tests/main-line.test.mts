@@ -44,10 +44,10 @@ test('Nobody looks into the walls of a lift from outside, and open doors stay op
   assert.equal(bank.contact([0,y,1.4],0,1.2),y)
   assert.notEqual(bank.contact([0,20,-1.7],0,-1.5),false)
   assert.equal(bank.contact([0,20,-1.5],0,-1.35),false)
-  // Whoever steps off a train looks for free floor, and finds none in the shaft under the car.
-  assert.equal(bank.surface(0,0,20)?.blocked,true)
-  assert.equal(bank.surface(0,0,31)?.blocked,false)
-  assert.equal(bank.surface(1.2,0,20),undefined)
+  // Whoever steps off a train asks for the shaft. The floor below it stays as it was for the building of the station.
+  assert.equal(bank.shaft(0,0,20),true)
+  assert.equal(bank.shaft(1.2,0,20),false)
+  assert.equal(bank.surface(0,0,20),undefined)
   bank.dispose()
 })
 
