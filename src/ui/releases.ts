@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.13.0',
+    date:'2026-12-25',
+    notes:[
+      'A driver’s shift on line 12 can have one trouble on the way. Turn on Something goes wrong under Shift, and the control centre calls you when it does.',
+      'Riders and drivers can read why their tram waits between stops: for a free platform, for the signal or for traffic. Riders on every line also read when they have reached the last stop.',
+      'The outside view stays inside tunnels and underpasses and out of trains and trams beside you, and it no longer passes through your own vehicle when you turn it.',
+      'A bus no longer blocks the tram tracks for good behind a van in a side road. Early weekend trams to Länsiterminaali 2 wait for their platform at the stop before, with the doors open.',
+      'The game needs about 35 MB less memory, and the road under distant buses and lorries no longer has a faint orange edge at night.'
+    ]
+  },
+  {
     version:'2.12.0',
     date:'2026-12-25',
     notes:[

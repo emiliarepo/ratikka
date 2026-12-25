@@ -167,6 +167,7 @@ def main():
                 python('compiler/sources/colours/'+task+'.py')
             python('-m', 'compiler.bake')
     extras(args.metro)
+    python('-m', 'compiler.short_paths', 'web/city')
     python('-m', 'compiler.validate')
     python('scripts/receipt.py')
 
