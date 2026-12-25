@@ -1,7 +1,7 @@
 """Fetch the roof heights of the City of Espoo's open 3D model.
 
 Run .venv/bin/python compiler/sources/roofs/fetch.py. It asks for squares of 500 m and keeps a small row for each
-building in .local/sources/roofs/espoo.json, with a manifest. A file that is there stays. The model itself, about 1 GB of CityGML, is not kept.
+building in .local/sources/roofs/espoo.json, with a manifest. A file that is there stays, unless it has the rows of an older version. The model itself, about 1 GB of CityGML, is not kept.
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -24,6 +24,7 @@ WEST, SOUTH, EAST, NORTH = 25475500, 6667500, 25492000, 6693000
 SIDE = 500
 COORDINATES = re.compile(rb'<gml:(?:posList|coordinates)[^>]*>([^<]*)<')
 SAMPLES = 400
+FIELDS = {'low', 'roof', 'high', 'spread', 'outline'}
 
 
 def roof(faces):
@@ -82,8 +83,16 @@ def square(at):
     return [row for faces in buildings(data) if (row := roof(faces))], len(data)
 
 
+def current(path):
+    """True for a file with all that the compiler reads from a row."""
+    if not path.is_file():
+        return False
+    rows = json.loads(path.read_bytes())
+    return bool(rows) and FIELDS <= rows[0].keys()
+
+
 def main():
-    if (OUT/'espoo.json').is_file():
+    if current(OUT/'espoo.json'):
         return
     OUT.mkdir(parents=True, exist_ok=True)
     squares = [(x, y) for x in range(WEST, EAST, SIDE) for y in range(SOUTH, NORTH, SIDE)]

@@ -77,12 +77,12 @@ def whole_storeys(floors, area, footprint):
 def whole_roof(measured, expected):
     """One flat roof for a measured (mean, highest part). `expected` is the height by the map or the storeys.
 
-    A tower on a wide base keeps its top when that fits best, and the expected height when neither does. So no tower
-    gets lower than both its top and its storeys."""
+    A tower on a wide base keeps its expected height, up to its top. The top never raises a house, because the whole
+    footprint is one block."""
     mean, high = measured
     if not expected or expected <= mean or high <= mean+LEVEL:
         return mean
-    return high if high-expected < expected-mean else expected
+    return min(high, expected)
 
 
 def record(buildings, register, heights, roofs=None):

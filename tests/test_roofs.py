@@ -1,11 +1,13 @@
 """Measured roofs reach only the building that the model describes."""
+import json
+
 import numpy as np
 import pytest
 import shapely as sh
 
 from compiler.geo import ORIGIN
 from compiler.roofs import Roofs
-from compiler.sources.roofs.fetch import buildings, roof
+from compiler.sources.roofs.fetch import buildings, current, roof
 
 
 def row(x, z, width, depth, low, top, spread=0., high=None):
@@ -63,3 +65,12 @@ def test_a_reply_is_read_building_by_building():
     face = '<gml:posList>0 0 1 9 0 1 9 9 1 0 0 1</gml:posList>'
     data = f'<x><gml:featureMember>{face}{face}</gml:featureMember><gml:featureMember>{face}</gml:featureMember></x>'
     assert [len(faces) for faces in buildings(data.encode())] == [2, 1]
+
+
+def test_a_file_of_an_older_version_is_fetched_again(tmp_path):
+    path, new = tmp_path/'espoo.json', roof(box_faces(0, 0, 30, 20, 5., 15.))
+    assert not current(path)
+    path.write_text(json.dumps([new]))
+    assert current(path)
+    path.write_text(json.dumps([{k: v for k, v in new.items() if k != 'high'}]))
+    assert not current(path)

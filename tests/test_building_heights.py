@@ -376,9 +376,13 @@ def test_a_tower_on_a_wide_base_keeps_its_top():
     tower = unmeasured('bw8057416')
     record([tower], registered((20, None)), {}, measured_roof(36.8, 62.))
     assert building_height(tower) == 62.
+    # A higher top does not raise the wide base with it.
+    base = unmeasured('bw8057416')
+    record([base], registered((20, None)), {}, measured_roof(36.8, 88.9))
+    assert building_height(base) == pytest.approx(63.25)
     mapped = unmeasured('bw1')
-    record([mapped], registered((None, None)), dict(bw1=60.), measured_roof(36.8, 62.))
-    assert building_height(mapped) == 62.
+    record([mapped], registered((None, None)), dict(bw1=66.), measured_roof(52., 60.3))
+    assert building_height(mapped) == 60.3
 
 
 def test_a_tower_between_the_mean_and_the_top_keeps_its_storeys():
