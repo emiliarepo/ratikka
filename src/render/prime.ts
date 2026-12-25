@@ -1,6 +1,6 @@
 import {InstancedMesh,Line,Mesh,Points,Sphere,Texture,
   type BufferGeometry,type Camera,type Material,type Object3D,type RenderTarget,type Scene} from 'three'
-import type {Display} from './gpu/display.js'
+import type {Display,Order} from './gpu/display.js'
 import {canvasOf,paintAhead} from './drawn.js'
 import type {Steps} from '../core/works.js'
 
@@ -93,9 +93,10 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       if(value instanceof Texture&&!value.isRenderTargetTexture)yield value
   }
   /** Have these built and uploaded the way one pass draws them. */
-  function* send(shapes:readonly Drawn[],{view,target}:Pass):Steps{
+  function* send(shapes:readonly Drawn[],{view,target}:Pass):Generator<'wait'|undefined,Order>{
     const order=display.ahead(scene,view,shapes,target)
     while(!order.done)yield 'wait'
+    return order
   }
   /** Compile what these shapes need in every pass of late, and wait for it. Their pictures go up with them. */
   function* shade(shapes:readonly Drawn[]):Steps{
@@ -107,8 +108,10 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     // Water reflections are not drawn every frame.
     passes=passes.filter(p=>turn-p.seen<30)
     const rows=[...kinds.values()],versions=new Map(rows.map(o=>[o,version(o)]))
-    for(const pass of [...passes])yield* send(rows,pass)
+    const orders:Order[]=[]
+    for(const pass of [...passes])orders.push(yield* send(rows,pass))
     for(const o of rows){
+      if(orders.some(order=>order.dropped(o)))continue
       let kinds=ready.get(o.material)
       if(!kinds)ready.set(o.material,kinds=new Map())
       kinds.set(kind(o),versions.get(o)!)

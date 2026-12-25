@@ -72,7 +72,7 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     }
     return record
   }
-  return (shape:BufferGeometry)=>{
+  return (shape:BufferGeometry|Object3D)=>{
     // Its `dispose` would also tell the city, which then drops pictures and materials.
     const {_listeners}=shape as {_listeners?:{dispose?:(()=>void)[]}}
     for(const listener of [..._listeners?.dispose??[]])if(ours.has(listener))listener()

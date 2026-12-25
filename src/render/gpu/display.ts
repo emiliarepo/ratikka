@@ -1,6 +1,6 @@
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,BufferGeometry,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -87,7 +87,12 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
 const POWER='high-performance'
 
 /** Shapes on their way to the graphics card. */
-export interface Order {readonly done:boolean}
+type Part=Object3D|BufferGeometry
+export interface Order {
+  readonly done:boolean
+  /** This shape was given up before the order was done, so its shader may not be there. */
+  dropped(shape:Object3D):boolean
+}
 
 const shadowMasks=new WeakMap<Node,Node>()
 
@@ -148,6 +153,7 @@ export class Display extends WebGPURenderer {
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
+  private forgetShape:((shape:Part)=>void)|undefined
   private before:[RenderTarget|null,number,number]|undefined
   private readonly culling=new FilteringPipeline()
 
@@ -280,13 +286,25 @@ export class Display extends WebGPURenderer {
    * target of `scene`. They may be out of view, and what hangs below them is left
    * out. Frames go on in between, and one order is filled at a time. */
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
-    const order={done:false}
+    // A street can be left while its order waits or is under way. Three would put it back on the
+    // graphics card then, and nobody would take it off again.
+    const left=new Set<Part>(),geometry=(o:Object3D)=>'geometry' in o&&o.geometry instanceof BufferGeometry?o.geometry:undefined
+    const order={done:false,dropped:(o:Object3D)=>{const g=geometry(o);return left.has(o)||!!g&&left.has(g)}}
+    const watched=[...new Set<Part>(shapes.flatMap(o=>[o,geometry(o)??o]))].map(part=>{
+      const note=()=>{left.add(part)}
+      // Three's types know this event of repeated shapes only.
+      ;(part as BufferGeometry).addEventListener('dispose',note)
+      return {part,note}
+    })
     void this.alone(async()=>{
       // Three keeps `target` set over several steps of a promise. In a turn of its own,
       // nobody who waits for something else can draw a frame into it in between.
       await new Promise(turn=>setTimeout(turn))
-      try{if(!this.gone)await this.offer(scene,view,shapes,target)}
+      const wanted=shapes.filter(o=>!order.dropped(o)),before=new Set(left)
+      try{if(!this.gone&&wanted.length)await this.offer(scene,view,wanted,target)}
       catch(fault){this.onError(String(fault))}
+      for(const {part,note} of watched)(part as BufferGeometry).removeEventListener('dispose',note)
+      for(const part of left)if(!before.has(part))this.forgetShape?.(part)
       order.done=true
     })
     return order
@@ -386,6 +404,7 @@ export class Display extends WebGPURenderer {
       }
     }
     const letGo=forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
+    this.forgetShape=letGo
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)

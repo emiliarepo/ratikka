@@ -170,7 +170,12 @@ export function streetScene(tile:Tile,level:number){
     }
   }
   const parked=level===0?parkedCars(tile):null
-  if(parked){root.add(parked);Object.assign(root.userData,{approach:parked.approach,dispose:parked.dispose})}
+  if(parked){
+    // The street lets go of its parts itself, and asks each of them.
+    parked.userData.dispose=parked.dispose
+    root.add(parked)
+    root.userData.approach=parked.approach
+  }
   hangingLamps(tile.lamps,level,props,lanterns,lamps)
   leonkatu(tile,level,root,props,paint)
   if(hasCrosswalks(tile))crosswalks(tile,level,paint)

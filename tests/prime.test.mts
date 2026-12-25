@@ -6,7 +6,7 @@ import {createPrimer} from '../web/render/prime.js'
 function setup(){
   const scene=new T.Scene(),layer=new T.Group(),view=new T.PerspectiveCamera()
   scene.add(layer)
-  const renderer:Parameters<typeof createPrimer>[0]={ahead:()=>({done:false}),holds:()=>false,getRenderTarget:()=>null}
+  const renderer:Parameters<typeof createPrimer>[0]={ahead:()=>({done:false,dropped:()=>false}),holds:()=>false,getRenderTarget:()=>null}
   const mesh=(parent:T.Object3D,x=0)=>{
     const o=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
     o.position.x=x
