@@ -263,3 +263,31 @@ test('sightline and localLights.light produce identical Lamplight data while ski
   assert.equal(mirrors(0,40,Math.PI),true)
   ref.dispose()
 })
+
+test('temporal edges read the last frame and discard it on reset or resize',async()=>{
+  const {createHistory}=await import('../web/render/optics/history.js')
+  const {display,shaders}=await makeDisplay()
+  const raw=passPicture(),range=passPicture(),space=createSpace(raw.texture,range.texture)
+  const history=createHistory(raw.texture,space,cinemaUniforms())
+  history.resize(64,64)
+  const frame=()=>{
+    display.beginFrame()
+    history.draw(display,true)
+    return space.image.value
+  }
+  const first=frame(),second=frame()
+  assert.notEqual(first,raw.texture)
+  assert.notEqual(first,second)
+  assert.equal(first,frame())
+  assert.ok(shaders.some(text=>text.includes('clamp(')&&text.includes('0.025')))
+  history.reset()
+  assert.equal(space.image.value,raw.texture)
+  frame()
+  history.resize(32,32)
+  assert.equal(space.image.value,raw.texture)
+  display.setRenderTarget(null)
+  history.dispose()
+  raw.dispose()
+  range.dispose()
+  display.dispose()
+})
