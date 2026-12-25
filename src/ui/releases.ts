@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.13.1',
+    date:'2026-12-25',
+    notes:[
+      'The game needs about 12 MB less memory for the ground around you.',
+      'The game starts a little sooner on a slow connection.'
+    ]
+  },
+  {
     version:'2.13.0',
     date:'2026-12-25',
     notes:[

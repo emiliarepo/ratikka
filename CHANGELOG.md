@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 2.13.1 · 2026-12-25
+
+- The game needs about 12 MB less memory for the ground around you.
+- The game starts a little sooner on a slow connection.
+
 ## 2.13.0 · 2026-12-25
 
 - Riders and drivers can read why their tram waits between stops: for a free platform, for the signal or for traffic. Riders on every line also read when they have reached the last stop.
