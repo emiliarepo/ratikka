@@ -62,7 +62,7 @@ To add a type, write those four, add it to `trains`, `lineStocks` and `trainType
 
 A train is only as long as every platform on its way. `measureDecks` in `src/core/decks.ts` measures the platforms on the map when the game starts, which takes about 40 ms, and gives each stop its `deck`: metres of platform behind the stopping place and ahead of it. A coupled train may draw up or stop short so that all its doors have a platform. `shiftAt` says how far. At Helsinki the first unit stands where a single one does.
 
-A, E, H, L, U and Y have room for two units everywhere, and R, Z and D for four Sm4 units. I, K, P and T do not, because the city data has only about 40 m of platform on each side of the stopping place at Kannelmäki, Vantaankoski, Malmi and Pukinmäki. They stay single until a new map has the full length there.
+A, E, H, L, U and Y have room for two units everywhere, and R, Z and D for four Sm4 units. I, K, P and T do not in the map of version 2.12, which has only about 40 m of platform on each side of the stopping place at Kannelmäki, Vantaankoski, Malmi and Pukinmäki. `compiler/ring_north.py` now moves the edge to the track along the whole mapped platform, so they get two units with the next map. Many platforms are mapped in several pieces: list every piece in `PLATFORMS`.
 
 `s` is always the place of the whole train in the timetable. `unitsAt(route, train)` gives each unit a place, a number and lamps of its own, and everything that is drawn or bumped into uses that. `Session.car` is the unit that the player is in. Each unit is a separate vehicle, so it costs what a single train did.
 

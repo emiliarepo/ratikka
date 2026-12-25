@@ -79,7 +79,7 @@ REACH = 7  # The ballast bed fades out this far from the track
 ILMALA_ROOF = 1555932130
 PLATFORMS = {
     ('Ilmala', '4'): [479861045], ('Ilmala', '3'): [724036616],
-    ('Käpylä', '3'): [26504264], ('Käpylä', '4'): [479891318],
+    ('Käpylä', '3'): [26504264, 643438394], ('Käpylä', '4'): [479891318],
     ('Lentoasema', '1'): [461307443, 479879332, 479879334, 479879336, 479879338],
     ('Lentoasema', '2'): [388159322, 479879333, 479879335, 479879337, 479879339],
     ('Aviapolis', '1'): [462109862, 479877733, 479877735, 479877737, 479877744],
@@ -90,23 +90,25 @@ PLATFORMS = {
     ('Vehkala', '2'): [311774580, 311774581, 311774583, 479873188, 479873190],
     ('Leinelä', '1'): [462399265, 479880933, 479880935, 715286947],
     ('Leinelä', '2'): [322325718, 479880932, 479880934, 715286949],
-    ('Vantaankoski', '1'): [479872576], ('Vantaankoski', '2'): [89890674],
+    ('Vantaankoski', '1'): [479872576, 462391383, 479872577, 479872572, 479872570],
+    ('Vantaankoski', '2'): [89890674, 479872575, 479872574, 479872573, 479872571],
     ('Hiekkaharju', '3'): [462493915], ('Hiekkaharju', '4'): [30744222],
     ('Martinlaakso', '1'): [462307756, 479870593, 479870595],
     ('Martinlaakso', '2'): [479870594, 92483966, 479870596],
     ('Tikkurila', '5'): [479885611, 91325244, 479885613, 479885615, 479885617, 479885619, 479885621],
     ('Tikkurila', '6'): [479885609, 479885608, 479885607, 43118352, 479885606],
-    ('Louhela', '1'): [462175908], ('Louhela', '2'): [383310868],
+    ('Louhela', '1'): [462175908, 462176362], ('Louhela', '2'): [383310868, 92504454],
     ('Puistola', '3'): [166810743], ('Puistola', '4'): [462170320],
     ('Myyrmäki', '1'): [92714796, 479869505, 479869506, 479869507, 479869508, 479869509],
     ('Myyrmäki', '2'): [92714792, 479869503, 479869504],
-    ('Tapanila', '3'): [167646258], ('Tapanila', '4'): [462148768],
+    ('Tapanila', '3'): [167646258, 479887517], ('Tapanila', '4'): [462148768, 479887518],
     ('Malminkartano', '1'): [30727334], ('Malminkartano', '2'): [30727336],
-    ('Malmi', '3'): [479888077], ('Malmi', '4'): [479888078],
+    ('Malmi', '3'): [479888077, 479888075, 462327253, 479888080, 479888082],
+    ('Malmi', '4'): [479888078, 383484943, 479888076, 479888081, 479888079],
     ('Kannelmäki', '1'): [22889182, 479868251, 479868252, 479868253],
     ('Kannelmäki', '2'): [22889185, 479868247, 479868248, 479868249, 479868250],
-    ('Pukinmäki', '3'): [25701834, 479888651],
-    ('Pukinmäki', '4'): [465425217, 479888652],
+    ('Pukinmäki', '3'): [25701834, 479888651, 465425218],
+    ('Pukinmäki', '4'): [465425217, 479888652, 25701833],
     ('Pohjois-Haaga', '1'): [479867388, 88221987, 479867389],
     ('Pohjois-Haaga', '2'): [479867390, 88221984, 479867391],
     ('Huopalahti', '4'): [852607670], ('Huopalahti', '3'): [852607669],
@@ -192,16 +194,19 @@ def fit_platform(end, platforms, railway, axis, s, y):
         # Complete their rear apron up to the two pavilion façades.
         roof = platforms[333912004 if end['platform'] == '1' else 333912002]
         island = island.union(roof.difference(axis.buffer(1.8)))
-    reach = 5.35 if end['name'] == 'Pukinmäki' else 4.2
+    reach = 6 if end['name'] == 'Pukinmäki' else 4.2
     if island.distance(axis.interpolate(end['s'])) > reach:
         raise ValueError(f'Platform {refs} misses its berth')
-    # Limit the fit to the mapped extent. Preserve the opposite edge.
-    berth = substring(axis, end['s']-40, end['s']+40).simplify(.015)
+    # Doors open along the whole platform. Keep to its mapped extent and preserve the opposite edge.
+    ends = [axis.project(sh.Point(p)) for p in island.exterior.coords]
+    berth = substring(axis, min(*ends, end['s']-40), max(*ends, end['s']+40)).simplify(.015)
     side = end['side']
     edge, back = (berth.offset_curve(side*w) for w in (1.8, reach))
     strip = sh.Polygon([*edge.coords, *reversed(back.coords)])
     fitted = island.union(strip).difference(berth.buffer(1.799, cap_style='flat'))
-    if not isinstance(fitted, sh.Polygon):
+    # The cut can leave slivers on the far side of the track.
+    fitted, *rest = sorted(sh.get_parts(sh.set_precision(fitted, .001)), key=lambda g: -g.area)
+    if sum(g.area for g in rest) > 5:
         raise ValueError(f'Platform {refs} split at its fitted edge')
     # Long straight edges still cross vertical curves. Carry deck elevations
     # at short intervals so the triangulated island follows the railheads.
