@@ -57,7 +57,8 @@
       [815, -1158, 9, "the ground below a small bridge is dug away past its end, beside stairs"],
       [-1258, 573, 10, "the ground beside a cycle bridge is dug away where a path joins it"],
       [-11394, 1080, 14, "the ground beside a cycle bridge at Suomenlahdentie is dug away where another joins it"],
-      [-15391, 3051, 12, "a block of ground closed the bridge of Soukanraitti at the stairs"]
+      [-15391, 3051, 12, "a block of ground closed the bridge of Soukanraitti at the stairs"],
+      [2263, -6215, 7, "a railing closed the end of Ristiretkeläistenkatu, whose covered bridge is not built"]
     ],
     "raise": [
       [-1260, 568, -1256, 573, 9.5, 10.3, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],
