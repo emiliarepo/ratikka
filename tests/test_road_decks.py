@@ -187,6 +187,18 @@ def test_crossing_bridges_overlap_only_at_different_heights():
                                                 layer='2'), land=land)) > 40
 
 
+def test_a_street_over_a_path_tunnel_gets_no_slab_beside_the_roof_of_a_tram_tunnel():
+    over = way('street-over-tunnel-0', [(0, 0), (30, 0)], highway='cycleway', bridge='yes', layer='1')
+
+    def roof(x):
+        return Layer([Feature('roof', sh.box(x, -30, 60, 30), {})])
+    assert build(*APPROACH, over)
+    assert build(*APPROACH, over, taken=roof(27))
+    assert not build(*APPROACH, over, taken=roof(18))
+    # A mapped bridge that reaches as far in under the roof stands on its own.
+    assert build(*APPROACH, BRIDGE, LOWER, taken=roof(18))
+
+
 def test_a_deck_that_carries_trams_does_not_rise_over_them():
     land = Land()
     land.h[:, 62:89] = 9.

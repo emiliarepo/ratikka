@@ -39,6 +39,7 @@ TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
 STOREY = 1.5  # Paths further apart in height than this at one end of a bridge are on two levels
 ASTEP = .5  # Lanes on one slab differ less than this in height
 FLIGHT = 2.5  # Slabs closer in height than this are one level
+COVERED = .2  # A slab over a path tunnel stays out where another cover holds this much of its street
 
 
 LEFT = []
@@ -489,7 +490,7 @@ def build(ways, streets, land, taken, entrances_at=()):
     sh.prepare(built)
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
     chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and
-                     f.g.intersection(built).length < .5*f.g.length and
+                     f.g.intersection(built).length < (COVERED if '-over-' in f.id else .5)*f.g.length and
                      # Station models bring their own footbridges.
                      (is_road(f) or doors.is_empty or f.g.distance(doors) > 40)), key=lambda f: f.id)
     if not chosen:
