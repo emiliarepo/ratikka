@@ -114,6 +114,9 @@ opens streets, tunnels, stairs and passages through houses. Check it the same wa
 The 2.14.0 city `7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9`
 adds missing bridges, opens path tunnels and holds the far view in squares. Check it the same way.
 
+The 2.14.1 city `628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530`
+is that city with `scripts/patch_metro.py`, which takes ground, houses and bridges off the open Metro tracks. Check it the same way.
+
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths
 relative to `city/` to SHA-256 digests. Serve these paths and the marker
