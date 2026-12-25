@@ -58,7 +58,7 @@ export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:numbe
 }
 
 // Metres into a covered stretch from where its open end is no longer in sight, and how close to that end a station is.
-const DEEP=190,HALL=250
+const DEEP=190,HALL=300
 /** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls. A tunnel
  * with no station near its mouth stays closed: houses above it reach down into it. Undefined where the map does not
  * tell what is covered. */

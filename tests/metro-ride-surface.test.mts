@@ -37,6 +37,9 @@ test('the city stays in sight from stations with an open end, and not from other
   assert.deepEqual(seen(500,1010,1160,1310,1500),[true,true,true,true,true])
   assert.deepEqual(seen(2010,2150,2600,3190),[false,false,false,false])
   assert.deepEqual(seen(4010,4115,4189,4200,4290),[true,true,true,false,false])
+  // Myllypuro: the trains stop 67 m from one end and 256 m from the other.
+  const long={stops:[{s:3125}],corridorSections:[span(1742,3058,'open'),span(3058,3381,'covered'),span(3381,4093,'open')]}
+  assert.deepEqual([3060,3220,3370].map(s=>nearDaylight(long,s)),[true,true,true])
   assert.equal(nearDaylight(line,4500),undefined)
   assert.equal(nearDaylight({stops:[]},10),undefined)
 })
