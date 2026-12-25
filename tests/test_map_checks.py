@@ -23,6 +23,16 @@ def test_lost_tiles_and_houses_are_named(tmp_path):
     assert checks.lost(new, old, jobs=1) == dict(tiles=['1_1'], buildings=['b'])
 
 
+@pytest.mark.parametrize('accepted, good', [((), False), (('b',), True)])
+def test_only_lost_houses_stop_the_round(tmp_path, monkeypatch, accepted, good):
+    city(tmp_path/'old/city', {'0_0': ['a', 'b']})
+    city(tmp_path/'new/city', {'0_0': ['a']})
+    monkeypatch.setattr(checks, 'FIRST', {'bridge-room': (sys.executable, '-c', 'print("tight");raise SystemExit(1)')})
+    assert checks.first(tmp_path/'new', tmp_path/'old', tmp_path/'plan', accepted, jobs=1) is good
+    # What a script finds waits for the report.
+    assert checks.report(tmp_path/'new', tmp_path/'old', quick=tmp_path/'plan/first.json')[0] == 'bridge-room'
+
+
 def test_a_result_is_kept_until_something_it_depends_on_changes():
     files = {'tiles/0_0.rc': '1', 'horizon.rc': '2', 'paths.rc': '3'}
     before = checks.key('service', dict(files=files))

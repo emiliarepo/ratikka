@@ -68,6 +68,14 @@ CHECKS = {
 }
 
 
+# Quick ones that read both cities at once
+FIRST = {
+    'tile-edges': ('python', 'qa/tile_edges.py', '{new}'),
+    'bridge-room': ('python', 'qa/bridge_room.py', '{new}', '{old}'),
+    'walls-beside-tracks': ('python', 'qa/walls_beside_tracks.py', '{new}', '{old}'),
+}
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -155,16 +163,21 @@ def lost(new, old, jobs=4):
     return dict(tiles=sorted(had-tiles), buildings=sorted(stood-buildings))
 
 
-def first(new, old, accepted=(), jobs=4, sources=None):
-    """Faults that need no long measurement. False when the rest would be a waste of time."""
+def first(new, old, folder, accepted=(), jobs=4, sources=None):
+    """Faults that need no long measurement. False when something is lost, because the rest would then run twice.
+    What the scripts find goes into the report."""
+    folder.mkdir(parents=True, exist_ok=True)
     missing = {what: [name for name in names if name not in accepted] for what, names in lost(new/'city', old/'city', jobs).items()}
     for what, names in missing.items():
-        print(f'Lost {what}: {len(names)}', *names[:60], flush=True)
-    good = not any(missing.values())
-    for script in (['qa/tile_edges.py', new/'city'], ['qa/bridge_room.py', new/'city', old/'city'], ['qa/walls_beside_tracks.py', new/'city', old/'city']):
-        print(f'\n{script[0]}', flush=True)
-        good &= subprocess.run([sys.executable, *(str(a.resolve() if isinstance(a, Path) else a) for a in script)], cwd=ROOT, env=environment(sources)).returncode == 0
-    return good
+        print(f'Lost {what}: {len(names)}', *names, flush=True)
+    found = {}
+    for name, command in FIRST.items():
+        done = subprocess.run(filled(command, new=(new/'city').resolve(), old=(old/'city').resolve()), cwd=ROOT, env=environment(sources),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(f'\n{name}\n{done.stdout}', flush=True)
+        found[name] = dict(look=done.returncode != 0, text=done.stdout)
+    (folder/'first.json').write_text(json.dumps(found)+'\n')
+    return not any(missing.values())
 
 
 # --- Measuring
@@ -250,8 +263,11 @@ def tail(text, most=6000):
     return text if len(text) <= most else '...\n'+text[-most:]
 
 
-def report(new, old, summary=None, sources=None):
+def report(new, old, summary=None, sources=None, quick=None):
     rows, bad = [], []
+    for check, found in (json.loads(quick.read_text()) if quick else {}).items():
+        bad += [check] if found['look'] else []
+        rows.append((check, found['look'], ['-', '-'], found['text']))
     for check in CHECKS:
         if not (new/check/'result.json').is_file() or not (old/check/'result.json').is_file():
             look, text, seconds = True, 'No result.', ['-', '-']
@@ -306,6 +322,7 @@ def main():
     look.add_argument('old', type=Path)
     look.add_argument('--accept', nargs='*', default=[], help='houses that may be gone')
     look.add_argument('--sources', type=Path)
+    look.add_argument('--out', type=Path, default=ROOT/'.local/checks', help='folder for first.json, which the report takes')
     gone = sub.add_parser('lost', help='only lost tiles and houses, also of a city without release.json')
     gone.add_argument('new', type=Path)
     gone.add_argument('old', type=Path)
@@ -322,6 +339,7 @@ def main():
     both.add_argument('old', type=Path)
     both.add_argument('--summary', type=Path)
     both.add_argument('--sources', type=Path)
+    both.add_argument('--first', type=Path, help='first.json of the first look')
     get = sub.add_parser('fetch', help='a city from storage')
     get.add_argument('revision')
     get.add_argument('stage', type=Path)
@@ -332,7 +350,7 @@ def main():
     jobs.add_argument('--small', action='store_true', help='only the changed tiles, where a check can do that')
     args = parser.parse_args()
     if args.what == 'first':
-        return int(not first(args.new, args.old, args.accept, sources=args.sources))
+        return int(not first(args.new, args.old, args.out, args.accept, sources=args.sources))
     if args.what == 'lost':
         missing = {k: [n for n in v if n not in args.accept] for k, v in lost(args.new, args.old).items()}
         print(json.dumps(missing))
@@ -348,7 +366,7 @@ def main():
     if args.what == 'plan':
         print(json.dumps(dict(include=plan(args.new, args.old, args.small, args.folder))))
         return 0
-    bad = report(args.new, args.old, args.summary, args.sources)
+    bad = report(args.new, args.old, args.summary, args.sources, args.first)
     print('\nLook at: '+', '.join(bad) if bad else '\nNothing got worse.')
     return int(bool(bad))
 

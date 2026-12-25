@@ -1,6 +1,6 @@
 """Bake the whole region into a new folder, then build and check its extras.
 
-    python scripts/regional_bake.py .local/region-next
+    python scripts/regional_bake.py .local/region-next --against LIVE/city
 
 Fetches the building register (180 MB), the roof heights of Espoo (18 MB, about five minutes) and
 the upright walls of the houses (155 MB) first. Later runs reuse them.
@@ -8,7 +8,8 @@ Uses the regional line profile, low priority and single-threaded BLAS. It
 spreads the work over --workers processes that share the loaded city, with the
 same result for any number. The bake stops itself when the machine runs short of
 disk or memory. --disk, --swap and --memory move those limits and change nothing in the city.
-Logs go next to the output folder. --from extras repeats the later steps.
+It also stops when a tile or a house of the published city is gone. Logs go next to the output
+folder. --from extras repeats the later steps, also after houses that may be gone.
 """
 import argparse
 import os
