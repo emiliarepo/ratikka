@@ -314,6 +314,10 @@ test('source roads pack to the rows the client reads',()=>{
   assert.deepEqual(ways.map(w=>[w.oneway,w.bridge,w.ring]),[[true,false,false],[true,true,false],[true,false,false],[false,false,false],[true,false,true]])
   for(const w of ways)assert.deepEqual(w.p,[0,0,100,.5,150,2.5])
   assert.equal(packedWays(flatWays({ways:rows},false)!).length,3,'phones keep to the main roads')
+  // The bits for who may drive: everybody, and buses with taxis alone.
+  const [open,shut]=packRoads([['Tie','tertiary',0b111111<<4,1,1,0,line],['Alikulku','tertiary',0b110110<<4|8,1,1,0,line]])
+  assert.deepEqual([open[1],shut[1]],[0b111111<<4,0b110110<<4|8],'the rows keep who may drive')
+  assert.ok(shut[5]<open[5]/5,'a street without cars is quiet')
 })
 
 test('a busy roundabout runs anticlockwise and never locks up',()=>{
