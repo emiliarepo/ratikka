@@ -14,10 +14,10 @@ from shapely.ops import substring
 
 from .crossings import grade
 from .height_owners import OPENING, OWNERS
-from .geo import BOUND, Feature, Layer, area_only, points_at
+from .geo import BOUND, Feature, Layer, area_only, parts, points_at
 from .layout import GRASS, STONE, main_surface, municipal, osm_surface, width
 from . import terrain
-from .underpasses import PATHS, ROADS, kind
+from .underpasses import PATHS, ROADS, kind, zebra
 from .vallila import paths, span
 
 DEEP = 18.       # A long tunnel opens this far
@@ -34,6 +34,7 @@ SLACK = 8.       # The map can put a mouth this far in front of the hill
 SHOULDER = .5    # From the edge of the street to the side wall
 SEAL = 1.9       # The roof reaches past the wall, over the slope of the metre lattice
 GRADE = .08      # A street keeps its grade under the hill, up to this
+MEET = 4.        # A street can cross a tunnel at a slant, so a roof reaches this far to meet its slab
 THROUGHOUT = '-through'    # Ends the name of a tunnel that opens below a slab
 STEP = .6        # A smaller rise in a tunnel stops nobody
 HOUSE = 1.5      # A tunnel stays closed this far in front of a house
@@ -76,7 +77,7 @@ def tunnel(f):
             f.g.geom_type == 'LineString' and not f.g.is_ring and f.g.length >= LEAST)
 
 
-def leads(ways, f):
+def onward(ways, f):
     """The street in the open that a tunnel continues at its first point, from there outward."""
     tip, u = np.array(f.coords[0]), np.subtract(f.coords[1], f.coords[0])
     best, found = .5, None
@@ -91,6 +92,18 @@ def leads(ways, f):
             if np.hypot(*np.subtract(g.coords[0], tip)) < .02 and turn > best:
                 best, found = turn, g
     return found
+
+
+def leads(ways, f):
+    """The part of that street before the hill of the next tunnel."""
+    lead = onward(ways, f)
+    return lead if lead is None or not near_tunnel(ways, lead) else substring(lead, 0, lead.length-BLUR)
+
+
+def near_tunnel(ways, lead):
+    """Whether a lead that is long enough to read ends at another tunnel."""
+    end = sh.Point(lead.coords[-1])
+    return lead.length > 2*BLUR and any(tunnel(w) and w.g.distance(end) < .02 for w in ways.near(end, .02))
 
 
 def find(ways, houses, taken=()):
@@ -132,7 +145,10 @@ def extend(city):
     for f in below(city):
         if dug(city, f, slabs):
             m = Mouth(f.id+THROUGHOUT, f.g, dict(f.p, half=width(f, f.get('highway'))/2, way=f.id))
-            m.outside, m.far, m.opens = *(leads(city.ways, g) for g in (f.g, sh.reverse(f.g))), True
+            # A short way between two tunnels keeps all its survey, or the hill above the next one would pull it up.
+            m.outside, m.far = (None if lead is None or near_tunnel(city.ways, lead) else lead
+                                for lead in (onward(city.ways, g) for g in (f.g, sh.reverse(f.g))))
+            m.opens = True
             city.mouths = Layer([*city.mouths, m])
 
 
@@ -329,6 +345,31 @@ def level(land, m):
     return height
 
 
+def beside(land, line, half):
+    """Height of a roof over a trench that the streets have cut already, from the ground at both sides of it."""
+    out = half+SEAL+.5
+
+    def height(points):
+        points = np.atleast_2d(points)
+        s = np.clip(sh.line_locate_point(line, sh.points(points)), .05, line.length-.05)
+        at = sh.get_coordinates(sh.line_interpolate_point(line, s))
+        u = sh.get_coordinates(sh.line_interpolate_point(line, s+.05))-sh.get_coordinates(sh.line_interpolate_point(line, s-.05))
+        n = np.column_stack((-u[:, 1], u[:, 0]))/np.linalg.norm(u, axis=1)[:, None]
+        t = np.clip(((points-at)*n).sum(axis=1)/out, -1, 1)
+        return (land.height(at-n*out)*(1-t)+land.height(at+n*out)*(1+t))/2
+    return height
+
+
+def reaching(city, f, m, start, half, meets):
+    """The area of a roof that reaches the slabs at its ends, whatever their slant. None where it stands alone."""
+    if not any(meets):
+        return None
+    line = substring(f.g, max(0, start-MEET*meets[0]), min(f.g.length, start+m.g.length+MEET*meets[1]))
+    slabs = sh.union_all([d.g for d in city.crossings.near(line, 2*half)])
+    whole = area_only(line.buffer(half, cap_style='flat', join_style='mitre').difference(slabs).buffer(-.02).buffer(.02, join_style='mitre'))
+    return max(parts(whole), key=lambda g: g.intersection(m.g).length, default=None)
+
+
 def upstairs(land, f, shape, height):
     """Whether a street runs over the opening at the level of the roof, not into it."""
     part = f.g.intersection(shape)
@@ -338,13 +379,16 @@ def upstairs(land, f, shape, height):
     return float(np.median(np.abs(land.height(p)-height(p)))) < .5
 
 
-def roof(city, m, height, depth, wide, base=None):
-    """The slab over an opening as a crossing record, with the walls of the trench below it."""
+def roof(city, m, height, depth, wide, base=None, area=None, meets=(False, False)):
+    """The slab over an opening as a crossing record, with the walls of the trench below it.
+
+    `meets` tells at which ends another slab goes on, so that nothing stands between the two."""
     line, half = m.g, m.get('half')+SHOULDER
     # Behind the end wall the ground slopes up over a metre, like beside the walls.
     a, b = np.array(line.coords[-2]), np.array(line.coords[-1])
     past = [b+(b-a)/np.linalg.norm(b-a)*(SEAL-SHOULDER)] if m.far is None else []
     shape = strip(sh.LineString([*line.coords, *past]), 0, line.length+9, half+SEAL-SHOULDER+.5)
+    shape = area or shape
     over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and main_surface(f) and
             f.g.geom_type == 'LineString' and not f.g.is_ring and upstairs(city.land, f, shape, height)]
     # The register has no finish for the surface of a bridge.
@@ -361,8 +405,8 @@ def roof(city, m, height, depth, wide, base=None):
     # Only the head above an open end needs a rail.
     head = line.interpolate(0), line.interpolate(line.length)
     for p in deck.p['rim']:
-        p[3] = float(p[3] and (sh.dwithin(head[0], sh.Point(p[0], p[2]), wide) or
-                               m.far is not None and sh.dwithin(head[1], sh.Point(p[0], p[2]), wide)))
+        p[3] = float(p[3] and (not meets[0] and sh.dwithin(head[0], sh.Point(p[0], p[2]), wide) or
+                               m.far is not None and not meets[1] and sh.dwithin(head[1], sh.Point(p[0], p[2]), wide)))
     base = base or floor(city.land, m)
 
     def panel(a, b, s):
@@ -481,6 +525,10 @@ def dug(city, f, decks):
     over = np.zeros(len(s), bool)
     for w in above:
         if w.get('highway'):
+            # A roof cannot carry the stripes and islands of a crossing. See `underpasses.find`.
+            at = np.argmin(sh.distance(w.g, spots))
+            if not slab[at] and zebra(getattr(city, 'nodes', Layer([])), spots[at].buffer(width(w, w.get('highway'))/2)):
+                return None
             over |= sh.dwithin(w.g, spots, width(w, w.get('highway'))/2) & ~slab
     need[over] = np.maximum(need[over], LOW+SLAB-(high-base)[over])
     dip = np.maximum(0, (need[:, None]-GRADE*np.abs(s[:, None]-s)).max(axis=0))
@@ -495,7 +543,9 @@ def dug(city, f, decks):
             part = Mouth(f'{f.id}-mouth-{len(roofs)}', substring(f.g, s[a], s[b]), m.p)
             part.outside = sh.LineString([*substring(f.g, 0, s[a]).coords[::-1], *ends[0].coords[1:]]) if a else ends[0]
             part.far = sh.LineString([*substring(f.g, s[b], f.g.length).coords, *ends[1].coords[1:]]) if s[b] < f.g.length else ends[1]
-            roofs.append((part, s[a], room))
+            # The grading of the path opens a slit beside a slab. The roof closes it.
+            near = int(MEET/.5)
+            roofs.append((part, s[a], room, (bool(slab[max(0, a-near):a].any()), bool(slab[b+1:b+1+near].any()))))
         elif crossed:
             return None
     return (lambda at: np.interp(at, s, base)), roofs
@@ -562,9 +612,10 @@ def prepare(city):
         if not len(k) or land.water[k, i].any():
             continue
         cuts.append((k, i, base(sh.line_locate_point(f.g, sh.points(p)))))
-        for m, start, room in roofs:
-            height = level(land, m)
-            deck = roof(city, m, height, round(max(SLAB, room-HIGH[kind(m) in ROADS]), 2), half+SEAL+.5, lambda s, start=start: base(s+start))
+        for m, start, room, meets in roofs:
+            height = beside(land, m.g, half)
+            deck = roof(city, m, height, round(max(SLAB, room-HIGH[kind(m) in ROADS]), 2), half+SEAL+.5, lambda s, start=start: base(s+start),
+                        reaching(city, f, m, start, half+SEAL+.5, meets), meets)
             banks.append(bank(city, m, deck.g, height))
             decks.append(deck)
         floors.append(Feature(f.id+'-floor', trench, dict(material=STONE, priority=19)))

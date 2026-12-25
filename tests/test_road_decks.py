@@ -8,6 +8,7 @@ import shapely as sh
 from compiler import road_decks
 from compiler.crossings import grade
 from compiler.geo import Feature, Layer
+from scripts.train_room import place
 
 
 class Land:
@@ -394,6 +395,17 @@ def test_a_box_that_holds_two_lanes_apart_keeps_both(monkeypatch):
     assert [carried(decks, f) > .95 for f in fork] == [True]*3
     assert len({d.id for d in decks}) == len(decks)
     assert overlap(decks) < 1
+    # Later steps read the place along the bridge from the name.
+    assert all(place(d.id) for d in decks) and any(place(d.id)[1] for d in decks)
+
+
+def test_slabs_with_the_same_street_get_names_that_later_steps_can_read(monkeypatch):
+    road = way('w1', [(0, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
+    models = road_decks.models
+    monkeypatch.setattr(road_decks, 'models', lambda slabs, *a: models([*slabs, *slabs], *a))
+    names = [d.id for d in build(road, OUTLINE)]
+    assert len(set(names)) == len(names) and {n.split('/')[0] for n in names} == {'w1'}
+    assert sorted(half for _, half in map(place, names)) == [0]*(len(names)//2)+[1]*(len(names)//2)
 
 
 def test_a_ramp_that_parts_from_its_road_does_not_fold_the_centre_line():
@@ -417,3 +429,88 @@ def test_a_boardwalk_that_leaves_the_side_of_a_street_starts_on_the_street():
     on = way('on', [(0, 30), (0, 60)], highway='path')
     decks = build(street, walk, on, land=land)
     assert np.allclose(road_decks.run(decks, [[0, 1], [0, 15], [0, 29]]), 6, atol=.1)
+
+
+def test_a_street_that_a_path_bridge_cuts_in_two_keeps_both_ends():
+    # The longer path lies across the street at its level, a little before the end of the street.
+    street = way('street', [(0, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
+    path = way('path', [(22, -20), (22, 20)], highway='cycleway', bridge='yes', layer='1')
+    flat = SimpleNamespace(routes=[], at=lambda x, z: 10., height=lambda p: np.full(len(np.atleast_2d(p)), 10.))
+    decks = build(*APPROACH, street, path, land=flat)
+    whole = sh.union_all([d.g for d in decks]).buffer(.1)
+    assert street.g.difference(whole).length < .1 and path.g.difference(whole).length < .1
+    assert overlap(decks) < 1
+
+
+def test_a_street_meets_the_path_that_crosses_it_on_a_square():
+    street = way('street', [(0, 0), (60, 0)], highway='primary', bridge='yes', layer='1')
+    banks = [way('west', [(-40, 0), (0, 0)], highway='primary'), way('east', [(60, 0), (100, 0)], highway='primary')]
+    path = way('path', [(30, -30), (30, 30)], highway='footway')
+    outline = Feature('outline', sh.LinearRing([(0, -7), (60, -7), (60, 7), (0, 7)]), dict(man_made='bridge', layer='1'))
+
+    def ground(p, square):
+        p = np.atleast_2d(p)
+        on = np.abs(p[:, 0]-30) < 12
+        return np.where(on, np.where(np.abs(p[:, 1]) < (99 if square else 8), 10.6, 6.), np.where(np.abs(p[:, 1]) < 5, 10., 6.))
+
+    def at_path(square):
+        land = SimpleNamespace(routes=[], height=lambda p: ground(p, square), at=lambda x, z: float(ground([(x, z)], square)[0]))
+        decks = build(street, *banks, path, outline, land=land)
+        rails = [sh.LineString([a[:3:2], b[:3:2]]) for d in decks for a, b in zip(d.get('rim'), d.get('rim')[1:]) if a[3]]
+        deck = min(decks, key=lambda d: d.g.distance(sh.Point(30, 0)))
+        return float(grade(deck.get('axis'), np.array([[30., 0.]]))[0]), sh.union_all(rails).distance(path.g), sum(r.length for r in rails)
+    y, rail, size = at_path(True)
+    assert y == pytest.approx(10.6, abs=.1) and rail > .5 and size > 90
+    # Where the survey shows only the bridge itself over the path, its railing stays.
+    _, rail, _ = at_path(False)
+    assert rail == 0
+
+
+def test_a_path_beside_a_street_on_one_mapped_bridge_gets_a_deck_near_a_door():
+    outline = Feature('outline', sh.LinearRing([(0, -6), (30, -6), (30, 12), (0, 12)]), dict(man_made='bridge', layer='1'))
+    street = way('street', [(0, 0), (20, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
+    # The path turns to the street over the gap, so the ground between its two ends falls evenly.
+    path = way('path', [(27, 9), (20, 9)], highway='cycleway', bridge='yes', layer='1')
+    link = way('link', [(20, 9), (20, 0)], highway='cycleway', bridge='yes', layer='1')
+    door = [sh.Point(15, 25)]
+    made = lambda *f: {m for d in road_decks.build(Layer([*APPROACH, *f]), NONE, Land(), NONE, door) for m in d.p['members']}
+    assert {'street', 'link', 'path'} <= made(outline, street, path, link)
+    assert made(street, path, link) == {'street'}
+    # A path that leads to the stair of the station belongs to it.
+    assert made(outline, street, path, link, way('stair', [(27, 9), (27, 20)], highway='steps')) == {'street', 'link'}
+
+
+def test_a_pavement_that_the_survey_shows_gets_no_slab_of_its_own():
+    outline = Feature('outline', sh.LinearRing([(0, -9), (60, -9), (60, 9), (0, 9)]), dict(man_made='bridge', layer='1'))
+    street = way('street', [(0, 0), (60, 0)], highway='primary', bridge='yes', layer='1')
+    path = way('path', [(0, 7), (60, 7)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='primary'), way('foot', [(-40, 7), (0, 7)], highway='footway')]
+
+    def made(low):
+        height = lambda p: np.where((np.atleast_2d(p)[:, 0] > 2) & (np.atleast_2d(p)[:, 0] < 58), low, 10.)
+        land = SimpleNamespace(routes=[], height=height, at=lambda x, z: float(height([(x, z)])[0]))
+        return {m for d in build(outline, street, path, *ends, land=land) for m in d.p['members']}
+    assert made(10.) == {'street'} and made(5.) == {'street', 'path'}
+
+
+def test_a_bridge_meets_a_path_past_the_hole_that_the_survey_shows_there():
+    path = sh.LineString([(-30, 0), (0, 0), (30, 0)])
+    hole = lambda p: np.where(abs(np.atleast_2d(p)[:, 0]) < 3.5, 6., 10.)  # noqa: E731
+    slope = lambda p: 10+.1*np.atleast_2d(p)[:, 0]  # noqa: E731
+    assert road_decks.alongside(SimpleNamespace(height=hole), path, (0., 0.)) == pytest.approx(10)
+    assert road_decks.alongside(SimpleNamespace(height=slope), path, (0., 0.)) == pytest.approx(10)
+
+
+def test_a_slab_that_ends_in_the_air_gets_no_bank():
+    """A path runs below the end, where only a stair goes on."""
+    bridge = way('bridge', [(0, 0), (20, 0)], highway='footway', bridge='yes', layer='1')
+    stair = way('stair', [(20, 0), (20, 12)], highway='steps')
+    land = SimpleNamespace(height=lambda p: np.full(len(np.atleast_2d(p)), 4.))
+    assert road_decks.hangs(Layer([bridge, stair]), land, [bridge], bridge.g, -1, 11.)
+    assert not road_decks.hangs(Layer([bridge, stair]), land, [bridge], bridge.g, -1, 5.)
+    # A path that goes on there needs its bank.
+    assert not road_decks.hangs(Layer([bridge, stair, way('on', [(20, 0), (40, 0)], highway='footway')]), land, [bridge], bridge.g, -1, 11.)
+    # So does a path beside the street that shares the slab.
+    beside = way('beside', [(0, 3), (18, 3)], highway='cycleway', bridge='yes', layer='1')
+    on = way('on', [(18, 3), (40, 3)], highway='cycleway')
+    assert not road_decks.hangs(Layer([bridge, stair, beside, on]), land, [bridge, beside], bridge.g, -1, 11.)

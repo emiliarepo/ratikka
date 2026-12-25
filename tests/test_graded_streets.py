@@ -25,14 +25,14 @@ def lay(monkeypatch):
     monkeypatch.setattr(terrain, 'VERTICES', terrain.Affine.translation(-R-.5, -R-.5))
     monkeypatch.setattr(underpasses, 'BOUND', sh.box(-R, -R, R, R))
 
-    def run(height, *ways, water=None, streets=(), routes=()):
+    def run(height, *ways, water=None, streets=(), routes=(), nodes=()):
         land = terrain.Land.__new__(terrain.Land)
         land.routes = list(routes)
         land.h = np.broadcast_to(np.asarray(height, np.float32), terrain.GRID).copy()
         land.water = np.zeros(terrain.GRID, bool) if water is None else water
         ways = Layer(ways)
         tracks = Layer(f for f in ways if f.get('railway') and not f.get('tunnel'))
-        city = SimpleNamespace(land=land, ways=ways, streets=Layer(streets), tracks=tracks, counts={})
+        city = SimpleNamespace(land=land, ways=ways, streets=Layer(streets), tracks=tracks, nodes=Layer(nodes), counts={})
         graded_streets.apply(city)
         return land.h, city
     return run

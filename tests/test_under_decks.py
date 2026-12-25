@@ -176,3 +176,19 @@ def test_a_short_landing_between_a_bridge_and_a_stair_comes_up_to_both(clear):
     stair = ('w2', {'highway': 'steps'}, [(111.4, 60), (111.4, 80)])
     _, before, after = clear([BEHIND[0], landing, stair], crest=16., notch=np.s_[:, 105:112])
     assert before[60, 111] == 11 and after[60, 109:114] == pytest.approx(16, abs=.05)
+
+
+def test_a_landing_leaves_the_stair_below_it_free(clear):
+    # The stair goes on straight ahead and leads down to the ground. Another path leaves the same end the other way.
+    landing = ('w1', {'highway': 'footway', 'layer': '1'}, [(110, 60), (112, 60)])
+    stair = ('w2', {'highway': 'steps', 'bridge': 'yes', 'layer': '1'}, [(112, 60), (116, 60)])
+    path = ('w3', {'highway': 'footway', 'layer': '1'}, [(110, 60), (95, 57)])
+    _, before, after = clear([BEHIND[0], landing, stair, path], crest=16., notch=np.s_[:, 111:])
+    assert np.array_equal(after[:, 113:], before[:, 113:])
+
+
+def test_a_footbridge_along_the_edge_of_a_deck_leaves_the_path_below_open(clear):
+    # Its middle line runs just inside the edge, and half its width reaches over the path.
+    edge = ('w2', {'highway': 'footway', 'bridge': 'yes', 'layer': '1'}, [(109.5, 50), (109.5, 70)])
+    _, _, after = clear([('w1', PATH, [(107.5, 20), (107.5, 100)]), edge])
+    assert after[57:64, 107:109] == pytest.approx(10, abs=.05)

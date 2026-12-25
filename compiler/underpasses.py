@@ -17,6 +17,7 @@ from shapely.ops import substring
 
 from .geo import BOUND, Feature, Layer, area_only, parts
 from .layout import STONE, main_surface, osm_surface, width
+from .suojatie import marked, veto
 
 ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
          'busway', 'service')
@@ -139,7 +140,12 @@ def beside(ways, land, t, f, half, p, slant):
     return f, half, substring(line, at-wide, at+wide), float(street.min()-max(mouths))
 
 
-def find(ways, land):
+def zebra(nodes, shape):
+    """Whether people cross the street on a marked crossing here."""
+    return any(n.get('highway') == 'crossing' and marked(n) and not veto(n) for n in nodes.near(shape))
+
+
+def find(ways, land, nodes=Layer([])):
     """Bridge ways for every gap and the outlines that hold those over one tunnel together."""
     spans, outlines = [], []
     for t in ways:
@@ -168,7 +174,11 @@ def find(ways, land):
         if not rows:
             continue
         # The survey smears a trench, and only one of two carriageways may sag enough to show it. Both lie over it.
-        rows += [row for f, half, p, slant in rest if (row := beside(ways, land, t, f, half, p, slant))]
+        more = [row for f, half, p, slant in rest if (row := beside(ways, land, t, f, half, p, slant))]
+        # A slab is a plain strip as wide as the lanes, and at a crossing the street has islands, corners and stripes.
+        # Without a gap in the survey it stays on the ground there, and `tunnel_mouths` leaves the tunnel shut.
+        if not any(zebra(nodes, g.buffer(half+.4, cap_style='flat')) for _, half, g, _ in more):
+            rows += more
         made = []
         for f, half, g, _ in rows:
             tags = {k: v for k, v in f.p.items() if k in ('highway', 'name', 'lanes', 'oneway', 'surface', 'width')}
@@ -306,7 +316,7 @@ def floors(city):
 
 def extend(city):
     """Keep the gaps of a city. `road_decks` lays the slabs and `graded_streets` carries the streets across."""
-    spans, outlines = find(city.ways, city.land)
+    spans, outlines = find(city.ways, city.land, getattr(city, 'nodes', Layer([])))
     covered, tops = lids(city.ways, city.land)
     city.covered = Layer(covered)
     paths = {f.get('tunnel') for f in outlines}
