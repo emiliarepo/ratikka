@@ -3,7 +3,8 @@
 Run .venv/bin/python -m qa.release_speed STAGE --before LIVE_WEB [--web WEB] [--rounds 3] [--out FILE].
 Each round opens both builds, and every other round goes backwards. The last round uses a phone page.
 FILE keeps each build of a round, so a run that was cut short goes on where it stopped. Three rounds take
-about fifteen minutes on a quiet Mac. --one stops after one round, for a Mac that others use too. Prints only what got slower in every round of a kind, and new stops.
+about fifteen minutes on a quiet Mac. --one stops after one round, for a Mac that others use too.
+Prints only what got slower in every round of a kind, and new stops.
 """
 import argparse
 import json
