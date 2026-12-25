@@ -123,18 +123,6 @@ const fronts:Record<keyof typeof sites,Front>={
     }
     if(i===34)entrance(box,-7.1,7.7,ink)
   },
-  metro(box,i,w,y,h,detail){
-    box(0,y+h/2,.04,w,h,.09,0x405563,0,true)
-    grille(box,w,y,h,2.36,red,detail)
-    box(0,y+h-.42,.21,w,.84,.44,red)
-    box(0,y+3.23,.16,w,.15,.29,red)
-    if(i===2||i===9)entrance(box,0,y,red)
-    if(i===12){
-      for(const x of [-3,0,3]){
-        for(const sign of [-1,1])box(x+sign*.71,y+3.55,.29,1.56,.085,.12,red,sign*.39)
-      }
-    }
-  },
 }
 
 export function createJokeriNeighbours(expanded:boolean,quality:number,stream=false){

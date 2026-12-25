@@ -11,24 +11,6 @@ test('smaller networks never build line 15 neighbours',()=>{
   kit.dispose()
 })
 
-test('the wall at Itäkeskus leaves room for the eastbound Metro',()=>{
-  const kit=createJokeriNeighbours(true,2),{id,edges:[[,x,z]]}=sites.metro
-  kit.update({night:0},{x,z})
-  // The track where it passes under the station building.
-  const [a,b,c,d]=[7236.86,-4436.16,7257.81,-4447.7],length=Math.hypot(c-a,d-b)
-  let nearest=Infinity
-  for(const mesh of kit.group.getObjectByName(id)!.children){
-    assert.ok(mesh instanceof Mesh)
-    const p=mesh.geometry.getAttribute('position')
-    for(let i=0;i<p.count;i++){
-      const u=p.getX(i)-a,v=p.getZ(i)-b,along=(u*(c-a)+v*(d-b))/length
-      if(along>0&&along<length)nearest=Math.min(nearest,Math.abs(u*(d-b)-v*(c-a))/length)
-    }
-  }
-  assert.ok(nearest>1.9,`${nearest} m`)
-  kit.dispose()
-})
-
 for(const quality of [0,2])test(`neighbour façades stay on measured walls at quality ${quality}`,()=>{
   const kit=createJokeriNeighbours(true,quality)
   const disposed=new Set<string>()
