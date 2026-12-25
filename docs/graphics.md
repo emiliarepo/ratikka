@@ -89,6 +89,19 @@ Trees near the camera are full models, middle ones are three slices that face th
 
 On Ultra `flora.detail` paints the same picture again with single leaves and forked twigs, so it takes no more memory or triangles. Leaves in the shade take green light from the leaves around them, most towards the sun. Their edges fill a share of the four samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it. The other levels have a shader without any of this, because it took about a millisecond a frame among trees.
 
+
+## Scanned ground
+
+On High and Ultra with a mouse, paved ground takes its grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.
+
+- **Loading.** `loadScans` fetches 3.3 MB after the first picture, so the start is no slower. Until then, and wherever the fetch fails, the `scanned` uniform is 0 and the drawn ground shows. Materials that use the scans go through `steady(material, scanned)`, or parked ones keep the old look.
+- **Packing.** `colour.ktx2` holds colour and height, `slope.ktx2` the slope in two channels. ETC1S ruins fine slopes, so those use UASTC at half the size.
+- **Colour.** A scan gives only grain: every layer averages .30 linear, and the city's own swatch sets the tone.
+- **Repeats.** `setts` blends two shifted samples by height along a slow pattern. Slabs pick one of the 36 scanned slabs for each slab of the city. Every scan lies slightly askew to the tiles.
+- **Gradients.** Take `dFdx` and `dFdy` before any branch and pass them to `scan`. Inside a branch they are undefined and the edges of tiles show.
+- **Paint.** `markSetts` marks paint that lies on setts by setting its blue to 0, and `src/town/streets/paint.ts` puts the blue back. Such paint wears off high stones and skips the joints.
+- **Snow.** Ground and paint share `snowCover`, so a line never lies on top of the snow. It leaves about 90% of pavements white and 75% of carriageways, and rails stay clear.
+
 ## Flicker
 
 Two faces in the same place fight for the same pixels, and which one wins changes as the camera moves. Fix the geometry. Do not hide it with a depth offset or a draw order.
