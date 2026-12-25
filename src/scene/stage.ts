@@ -841,7 +841,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // metro owns the clock and eye. Leave the suspended street trip alone.
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
     eastScenery?.updateTracks(eye.position)
-    const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
+    const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,date:settings.live?new Date:undefined,
       contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0,
       wet:damp.step(0,settings)}
     eye.getWorldDirection(forward)
@@ -958,14 +958,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const {season}=settings
     if(menu)passing.reset()
     const turning=menu?undefined:passing.step(elapsed,settings),weather=turning?.weather??settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
     // The menu and pictures show each weather as it is after hours of it.
     if(menu)damp.reset()
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
-    if(preview)Object.assign(ctx,preview,{wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
+    if(preview)Object.assign(ctx,preview,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const onTram=!shared&&!metroEye&&!game.walking
     // Place the eye before the environment, then submit actors with current light.
