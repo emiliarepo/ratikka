@@ -44,7 +44,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
   let clock=0
   function lift(center:Point,p:{tx:number,tz:number},bottom:number,name:string,tracks:string,exit:string,sameSide=false){
     const car=orientedLift({cx:0,cz:0,width:.91,depth:1,door:.62,levels:[center[1],bottom],
-      upperSide:1,travel:5,glazed:true,name,cab:'Hissi',destinations:[tracks,exit],sameSide},
+      upperSide:1,travel:5,room:.3,glazed:true,name,cab:'Hissi',destinations:[tracks,exit],sameSide},
       [center[0],center[2]],[p.tx,p.tz])
     cars.push(car)
     root.add(car.group)

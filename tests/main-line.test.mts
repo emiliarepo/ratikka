@@ -28,6 +28,29 @@ for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
   assert.equal(root.children.length,0)
 })
 
+test('Nobody looks into the walls of a lift from outside, and open doors stay open to them',()=>{
+  const bank=finish(stationLifts(new Group(),[{center:[0,0],direction:[0,1],levels:[31,20],id:'a',destinations:['Hall','Platform']}]))
+  const y=31
+  // Beside the shaft: stopped before the wall, free to walk along it and away from it.
+  assert.equal(bank.contact([1.5,y,0],1.2,0),false)
+  assert.notEqual(bank.contact([1.5,y,0],1.3,0),false)
+  assert.notEqual(bank.contact([1.2,y,0],1.2,.5),false)
+  assert.notEqual(bank.contact([1.1,y,0],1.2,0),false)
+  // The back of the shaft on this floor, and above it.
+  assert.equal(bank.contact([0,y,-1.7],0,-1.4),false)
+  assert.notEqual(bank.contact([1.5,40,0],1.2,0),false)
+  // The car stands here with its doors open. Downstairs the same doors are closed.
+  assert.notEqual(bank.contact([0,y,1.7],0,1.4),false)
+  assert.equal(bank.contact([0,y,1.4],0,1.2),y)
+  assert.notEqual(bank.contact([0,20,-1.7],0,-1.5),false)
+  assert.equal(bank.contact([0,20,-1.5],0,-1.35),false)
+  // Whoever steps off a train asks for the shaft. The floor below it stays as it was for the building of the station.
+  assert.equal(bank.shaft(0,0,20),true)
+  assert.equal(bank.shaft(1.2,0,20),false)
+  assert.equal(bank.surface(0,0,20),undefined)
+  bank.dispose()
+})
+
 test('Hiekkaharju keeps paving on both sides of the south openings',()=>{
   const m=new Batch(),p={x:5742,z:-14905,y:26,tx:.224,tz:-Math.sqrt(1-.224**2)}
   const a=xyz(p,-5,0,-140),b=xyz(p,5,0,-140),c=xyz(p,5,0,-90),d=xyz(p,-5,0,-90)

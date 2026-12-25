@@ -870,7 +870,7 @@ export class Session{
     if(this.walking||index<0||!this.ground||!canExit(this.train))return false
     const driverZ=cabEnd(this.train)<0?this.interior.minZ:this.interior.maxZ
     const z=this.mode==='drive'?driverZ:this.standing&&this.rider?this.rider.z:this.interior.seats[this.seat].z
-    const {car}=this,p=canExit(car)?this.interior.landing(this.route,car,this.ground,z):null
+    const {car}=this,p=canExit(car)?this.interior.landing(this.route,car,this.ground,z,through):null
     if(!p)return false
     if(through&&this.rider){
       p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
