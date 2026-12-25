@@ -80,6 +80,7 @@ NARROW = 2.   # Half the width of a way that is a path
 LAND = 1.5    # The end of a bridge has its wall this far below the deck, so that the way reaches it on the ground
 CARS = 2.6    # A wall stands this far from the middle of a street, for a lorry that keeps to one side
 CLIMB = 2.    # and people get up this much where no wall stands
+ALOFT = .6    # Share of a mapped stair that its flight covers, see compiler/bridge_stairs.py
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
 EAST_PASILA = sh.box(-600, -3640, -80, -2950)  # Handrails in the colour of each block
@@ -323,7 +324,8 @@ class Ways:
         return cls(lines, half)
 
     def entered(self, decks):
-        """The same ways, with the entrances of the tunnels that have a roof among the decks."""
+        """The same ways, with the entrances of the tunnels that have a roof among the decks, and without the stairs that
+        climb through the air on a flight of their own. The walls below those stay whole."""
         mouths, tunnels = [], {name: row for name, *row in self.tunnels}
         for deck in decks:
             name, _, end = str(deck.get('way')).partition('-mouth-')
@@ -337,6 +339,16 @@ class Ways:
                 mouths.append(tuple(tunnels[name]))
         out = copy(self)
         out.mouths = mouths
+        flights = sh.union_all([sh.Polygon(deck['outline']) for deck in decks if deck.get('source') == 'stair'])
+        lines = self.tree.geometries
+        gone = np.zeros(len(lines), bool)
+        for n in self.tree.query(flights, predicate='intersects') if not flights.is_empty else ():
+            gone[n] = self.stairs[n] and lines[n].intersection(flights).length > ALOFT*lines[n].length
+        if gone.any():
+            # The tunnels follow the lines in `open`.
+            kept = np.r_[~gone, np.ones(len(self.open.geometries)-len(gone), bool)]
+            out.tree, out.half, out.stairs = sh.STRtree(lines[~gone]), self.half[~gone], self.stairs[~gone]
+            out.open, out.wide, out.modelled = sh.STRtree(self.open.geometries[kept]), self.wide[kept], self.modelled[kept]
         return out
 
     def through(self, wall, high=HIGH):
@@ -384,6 +396,12 @@ def ahead(wall):
     out = wall.copy()
     out[:, :2] += np.column_stack((-u[:, 1], u[:, 0]))/np.maximum(np.hypot(*u.T), 1e-6)[:, None]
     return out
+
+
+def surfaces(paths):
+    """The decks of a city as pieces that slope one way, each with its outline and axis."""
+    return [(sh.Polygon(c['outline']), c['axis']) for c in paths['crossings']
+            if len(c.get('outline') or ()) > 2 and not c.get('meshLevels')]+modelled(paths)
 
 
 def modelled(paths):
@@ -445,12 +463,12 @@ class Stage:
         self.rails = sh.STRtree(rails)
         # No wall comes between a platform and its track, nor beside a track that the lines leave out.
         self.berths = sh.STRtree([*zones(paths, *railway), *(line.buffer(TRACKSIDE) for line in (*terminal(paths), *railway[0]))])
-        decks = [(sh.Polygon(c['outline']), c['axis']) for c in paths['crossings']
-                 if len(c.get('outline') or ()) > 2 and not c.get('meshLevels')]
-        decks += modelled(paths)
+        decks = surfaces(paths)
         self.decks = sh.STRtree([shape for shape, _ in decks])
         self.axes = [np.asarray(axis, float) for _, axis in decks]
-        self.landings = sh.STRtree(self.ways.landings(self.decks))
+        # The lowest step of a flight already lies on the ground.
+        ends = surfaces({**paths, 'crossings': [c for c in paths['crossings'] if c.get('source') != 'stair']})
+        self.landings = sh.STRtree(self.ways.landings(sh.STRtree([shape for shape, _ in ends])))
 
     def around(self):
         """What counts for the tiles near it, and all else that this knows, which counts for every tile."""

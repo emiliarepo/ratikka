@@ -250,6 +250,9 @@ def compile_area(area, store, paths, info):
         covers = tunnel_covers(paths, near)
         city.crossings = Layer([*city.crossings, *covers])
         road_decks.prepare(city)
+        if find_spec('compiler.bridge_stairs'):
+            from compiler import bridge_stairs
+            bridge_stairs.prepare(city)
         known = {f.id for f in covers}
         city.crossings = Layer(f for f in city.crossings if f.id not in known)
         wrote('road_decks', 'street')

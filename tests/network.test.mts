@@ -117,3 +117,15 @@ test('stream validates seams, wet material, negative cells and cross-cell footpr
   assert.throws(()=>stream(meta,name=>name.includes('-1')?read(name):
     {...read(name),h:Buffer.from(heights.buffer).toString('base64')},contains,i=>i>0),/seam/)
 })
+
+test('where a stair starts above a low deck, people stand on the one they can step onto',()=>{
+  const square=(way:string,x0:number,x1:number,y:number)=>({way,axis:[x0,0,1,0,x1-x0,y,y,0],outline:[[x0,-1],[x1,-1],[x1,1],[x0,1]],
+    rim:[[x0,y,-1,0],[x1,y,-1,0]],faces:[]})
+  const levels=new Levels({bridges:[],platforms:[],crossings:[square('path',0,10,5),square('step',2,3,5.3),square('landing',2,3,6.2)]})
+  const under=(x:number,near:number)=>levels.secondary(x,0,near)?.source
+  assert.equal(under(1,5),'path')
+  assert.equal(under(2.5,5),'step')
+  assert.equal(under(2.5,6),'landing')
+  // Too far above and below.
+  assert.equal(under(2.5,9),undefined)
+})

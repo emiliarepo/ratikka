@@ -14,6 +14,7 @@ import numpy as np
 from scipy.ndimage import binary_dilation, distance_transform_edt, label, uniform_filter
 import shapely as sh
 
+from . import bridge_stairs
 from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, walkway_width
 from .geo import BOUND, Feature, Layer, area_only, parts
 from .graded_streets import shave
@@ -220,6 +221,7 @@ def levels(ways, chosen, taken, land):
             if node in weak and len(edges[node]) == 1 and other in fixed and other not in weak and \
                     abs(fixed[node]-fixed[other]) > STEEP[is_road(f)]*max(f.g.length, 4):
                 fixed[node] = fixed[other]
+    fixed.update(floating(ways, chosen, stops, fixed, land))
     out = relax(land, edges, fixed)
     # The same for a short bridge that leaves the middle of another one for a stair.
     loose = [n for f in chosen for n, m in ((stops[f.id][0][1], stops[f.id][-1][1]), (stops[f.id][-1][1], stops[f.id][0][1]))
@@ -228,6 +230,33 @@ def levels(ways, chosen, taken, land):
     if loose:
         out = relax(land, edges, {n: y for n, y in fixed.items() if n not in loose})
     return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+
+
+def floating(ways, chosen, stops, fixed, land):
+    """Heights for a bridge with no end on the ground: only stairs and upper floors of houses go on from it.
+
+    The ground below its ends is another level. The stairs tell how high it is. A long one can have landings, so the lowest answer counts."""
+    out, rest, users = {}, {f.id: f for f in chosen}, defaultdict(set)
+    for f in chosen:
+        for _, n in stops[f.id]:
+            users[n].add(f.id)
+    while rest:
+        names, todo = set(), [next(iter(rest))]
+        while todo:
+            if (name := todo.pop()) in names:
+                continue
+            names.add(name)
+            rest.pop(name)
+            todo += [m for _, n in stops[name] for m in users[n] if m not in names]
+        ends = {n for name in names for _, n in stops[name] if n in fixed}
+        met = {n: [w for w in ways.near(sh.Point(n), .02) if w.get('highway') and not traversable(w) and n in map(key, w.g.coords)]
+               for n in ends}
+        if not ends or any(not on or any(w.get('highway') != 'steps' and not bridge_stairs.upstairs(w) for w in on) for on in met.values()):
+            continue
+        tops = [y for n in ends if (y := bridge_stairs.top(land, ways, n)) is not None]
+        if tops and min(tops)-max(fixed[n] for n in ends) > bridge_stairs.SURE:
+            out.update(dict.fromkeys(ends, min(tops)))
+    return out
 
 
 def passing(ways, node):
@@ -247,7 +276,7 @@ def alongside(land, g, node):
 
 
 def hangs(ways, land, members, line, end, y):
-    """Whether a slab ends in the air: only stairs or other bridges go on from there, and the ground ahead is far below."""
+    """Whether a slab ends in the air: only stairs, upper floors or other bridges go on from there, and the ground ahead is far below."""
     node = key(line.coords[end])
     # A path beside the street can end a little before or after it.
     tips = [node, *(key(p) for f in members for p in (f.g.coords[0], f.g.coords[-1])
@@ -255,7 +284,7 @@ def hangs(ways, land, members, line, end, y):
     for tip in tips:
         for w in ways.near(sh.Point(tip), .02):
             if (w.get('highway') not in (None, 'steps') and not traversable(w) and w.get('tunnel') in (None, 'no') and
-                    tip in map(key, w.g.coords)):
+                    not bridge_stairs.upstairs(w) and tip in map(key, w.g.coords)):
                 return False
     other = line.interpolate(min(5, line.length) if end == 0 else max(0, line.length-5))
     u = np.array(node)-(other.x, other.y)
