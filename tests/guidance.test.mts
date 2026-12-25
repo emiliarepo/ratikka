@@ -40,6 +40,7 @@ test('warnings have one priority and never instruct a stopped driver to brake',(
   const g=fixture()
   Object.assign(g.train,{s:211,speed:7})
   assert.equal(surfaceTrip(g).warning,'Brake for stop')
+  assert.equal(surfaceTrip(g,g.next).warning,'','a closed stop')
   g.train.speed=10
   assert.equal(surfaceTrip(g).warning,'Slow to 30 km/h')
   g.train.emergency=true
