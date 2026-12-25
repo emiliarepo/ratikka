@@ -11,11 +11,21 @@ The published city is immutable and players depend on it. The owner has approved
 
 Prove a compiler change on a handful of tiles before a full bake. [Bake a few tiles](../../../docs/rebuilding.md#bake-a-few-tiles) shows how to do it in minutes on top of a finished stage. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
 
+**When several compiler changes ship together, try them together.** Changes that are good alone can close a path when they meet.
+
+1. Merge all of them into one branch and bake about 50 places with it: the places each change should fix, the worst places of the last city, stations, bridges, and ordinary streets.
+2. Run the checks from step 3 below on the same tiles of the trial and of the published city, and compare only those.
+3. Walk every way that was open and is now closed or narrower. A closed way at a station, a stop, a railway, a main road or a named cycle route stops the map. Look at pictures of lost walls near paths.
+4. Fix the rule. If that cannot wait, [keep the place as it is](../../../docs/rebuilding.md#bake-a-few-tiles) in `restored_places.json`, and list it with its cause in [#794](https://github.com/emiliarepo/ratikka/issues/794).
+5. Bake the whole city only when nothing in the trial is worse than live.
+
+**A clean trial does not prove the whole city.** In December 2026 eight places outside the trial were worse than live. Look over the first finished city for closed ways, for ways that became steep and for mounds that stand alone, before the long checks. Also check each kept place again. In that bake 24 of 52 were no longer needed.
+
 ## 2. Bake everything
 
 1. Merge every compiler change that should ship. A second full bake costs more than waiting for one.
 2. Refresh sources only when needed. Check for silently cut downloads and record hashes in [the source inventory](../../../docs/sources.md).
-3. Follow [the rebuilding guide](../../../docs/rebuilding.md) with the regional line profile, which ends in `,15`. Use the same profile for every step. Run it with `nice -n 15`, single-threaded BLAS and one bake at a time. Watch memory.
+3. Follow [the rebuilding guide](../../../docs/rebuilding.md) with the regional line profile, which ends in `,15`. Use the same profile for every step. Run it with `nice -n 15`, `--workers 5`, single-threaded BLAS and one bake at a time. Three workers took at most 12.4 GB on a Mac with 34 GB. Watch memory with five.
 4. Run `scripts/regional_bake.py` from a second checkout with a finished `npm run build`. It bakes, builds the extras and runs `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`. Repeat the later steps with `--from extras`. Check that the log has a "Street lamps" line.
 5. Run `scripts/stage_region.py` with the published stage. It adds the railways, keeps the tiles that Metro rooms were fitted to and writes `release.json`. Then run both QA scripts on the new `city` folder too, because the railway steps change the ground and lift bridges.
 6. Before the long steps, run `qa/tile_edges.py STAGE/city --most 2` and `qa/bridge_room.py STAGE/city LIVE/city`. They take a minute. The first finds ground that differs between two neighbouring tiles. The second finds bridges that leave a track less room than the live city does. Repeat both on the finished city, then without `--most`.
