@@ -219,13 +219,11 @@ def pack_tiles(space,blocks,rails,candidates,workers=1):
     return spread(one,candidates,workers,chunk=8)
 
 
-def build(limit=None,workers=3):
-    start=time.monotonic()
-    def info(*values):
-        print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
-    OUT.mkdir(parents=True,exist_ok=True)
-    robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
-    city=City()
+def level(city):
+    """Every pass that writes the ground after the streets, except the relief, which needs the paving.
+
+    Returns the platforms of the central station, the Metro bridge, the steps of Vanha kauppahalli and the ground
+    that was cut below crossings."""
     from .landings import finish
     from .decks import profiles,cut
     def lay(name,rank,work,*args):
@@ -304,6 +302,29 @@ def build(limit=None,workers=3):
     from . import house_ground,surface_cover
     lay('passages',STREET,house_ground.passages,city)
     repaired=lay('surface_cover',STREET,surface_cover.repair,city)
+    return station,metro,quay_steps if SOUTH else None,repaired
+
+
+def fit_decks(city,paths,cells,folder):
+    """Open the walls of the passages under line 15, and join all decks to the packed ground around them."""
+    if JOKERI:
+        from .jokeri_exits import open_walls
+        for deck in paths['crossings']:
+            if 'lining' in deck:
+                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height,paths['platforms'],city.tracks)
+    from .road_joins import repair
+    repair(paths,cells,folder,city.ways,city.streets,city.land.sea)
+
+
+def build(limit=None,workers=3):
+    start=time.monotonic()
+    def info(*values):
+        print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
+    OUT.mkdir(parents=True,exist_ok=True)
+    robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
+    city=City()
+    from . import kaisa,kansi,metrosilta,north,sharing,sompa,vanhahalli
+    station,metro,quay_steps,repaired=level(city)
     info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
     report=safety(city)
     info('Grade and platform checks',report)
@@ -393,12 +414,7 @@ def build(limit=None,workers=3):
         before=station_file.stat().st_size
         fit_tile(paths,station_file)
         total+=station_file.stat().st_size-before
-        from .jokeri_exits import open_walls
-        for deck in paths['crossings']:
-            if 'lining' in deck:
-                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height,paths['platforms'],city.tracks)
-    from .road_joins import repair as road_joins
-    road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
+    fit_decks(city,paths,meta['cells'],OUT)
     from . import streetlamps
     if streetlamps.SOURCE.is_file():
         lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
