@@ -12,6 +12,7 @@ import {tiltNear} from '../../../render/weather.js'
 import {stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
 import {tapiolaId} from '../../metro/tapiola/layout.js'
+import {updateVisibleOnly} from '../../../render/gpu/still.js'
 
 type Paint=Node<'vec3'>
 
@@ -40,6 +41,8 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   const target=new RenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
   const {clip,gloss,height,polish}=mirror(pictureNode(target.texture))
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
+  pass.matrixAutoUpdate=false
+  updateVisibleOnly(pass)
   pass.background=new Color(0x413b39)
   // Shaders depend on the lights of their scene, so its light stays there between two pictures.
   pass.children=[ambient]

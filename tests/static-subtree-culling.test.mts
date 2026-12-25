@@ -1,0 +1,414 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  BoxGeometry,
+  DirectionalLight,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PointLight,
+  Scene,
+  VSMShadowMap,
+  type Object3D,
+} from 'three'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {Display} from '../web/render/gpu/display.js'
+import {lightMap} from '../web/render/gpu/passes.js'
+import {createCasters} from '../web/render/optics/distance.js'
+import {createShadows} from '../web/render/shadows.js'
+import {
+  freezeStaticSubtree,
+  isNoShadowSubtree,
+  markNoShadowSubtree,
+  staticBoundsOf,
+  updateVisibleOnly,
+} from '../web/render/gpu/still.js'
+
+bePage()
+
+async function makeDisplay(){
+  const card=createCard()
+  card.plug()
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
+  await display.init()
+  display.adjust(false)
+  display.setSize(320,180,false)
+  display.shadowMap.enabled=true
+  return display
+}
+
+function recordDraws(display:Display){
+  const main:string[]=[],shadow:string[]=[]
+  const orig=display.renderObject.bind(display)
+  display.renderObject=((object:Object3D,scene:Scene,...rest:unknown[])=>{
+    if(object.name&&object.name!=='Output Color Transform')(scene.overrideMaterial?shadow:main).push(object.name)
+    return (orig as (...args:unknown[])=>unknown)(object,scene,...rest)
+  }) as typeof display.renderObject
+  return {
+    main,
+    shadow,
+    clear(){main.length=0;shadow.length=0},
+    restore(){display.renderObject=orig},
+  }
+}
+
+function buildCityScene(freeze:boolean){
+  const scene=new Scene()
+  const mat=new MeshLambertMaterial()
+  const box=new BoxGeometry(2,2,2)
+
+  // Four frozen static blocks placed in the four cardinal directions.
+  const blocks:Group[]=[]
+  const offsets:readonly [string,number,number,boolean][]=[
+    ['north',0,-40,true],
+    ['south',0,40,false],
+    ['east',40,0,true],
+    ['west',-40,0,false],
+  ]
+  for(const [label,x,z,casts] of offsets){
+    const block=new Group()
+    block.name='block-'+label
+    block.position.set(x,0,z)
+    const nested=new Group()
+    nested.position.set(0,1,0)
+    const a=new Mesh(box,mat)
+    a.name=label+'-a'
+    a.position.set(-2,0,0)
+    a.castShadow=casts
+    a.receiveShadow=true
+    const b=new Mesh(box,mat)
+    b.name=label+'-b'
+    b.position.set(2,2,1)
+    b.castShadow=false
+    b.receiveShadow=true
+    const inst=new InstancedMesh(box,mat,2)
+    inst.name=label+'-inst'
+    inst.setMatrixAt(0,new Matrix4().makeTranslation(0,0,-3))
+    inst.setMatrixAt(1,new Matrix4().makeTranslation(0,3,3))
+    inst.instanceMatrix.needsUpdate=true
+    inst.castShadow=casts
+    inst.receiveShadow=true
+    nested.add(a,b)
+    block.add(nested,inst)
+    scene.add(block)
+    if(freeze)freezeStaticSubtree(block)
+    blocks.push(block)
+  }
+
+  // Frozen group with a frustumCulled=false descendant must never be culled as a unit.
+  const unculledGroup=new Group()
+  unculledGroup.name='unculled-group'
+  unculledGroup.position.set(0,0,120)
+  const alwaysDrawn=new Mesh(box,mat)
+  alwaysDrawn.name='always-drawn'
+  alwaysDrawn.frustumCulled=false
+  const companion=new Mesh(box,mat)
+  companion.name='unculled-companion'
+  unculledGroup.add(alwaysDrawn,companion)
+  scene.add(unculledGroup)
+  if(freeze)freezeStaticSubtree(unculledGroup)
+
+  // Frozen group containing a light must not get a culling sphere or no-shadow mark.
+  const lampGroup=new Group()
+  lampGroup.name='lamp-group'
+  lampGroup.position.set(0,0,90)
+  const lampMesh=new Mesh(box,mat)
+  lampMesh.name='lamp-mesh'
+  const light=new PointLight(0xffffff,1,20)
+  lampGroup.add(lampMesh,light)
+  scene.add(lampGroup)
+  if(freeze)freezeStaticSubtree(lampGroup)
+
+  // Single leaf mesh (no children) relies on Three's own mesh culling.
+  const leaf=new Mesh(box,mat)
+  leaf.name='solo-leaf'
+  leaf.position.set(0,0,-25)
+  leaf.castShadow=true
+  scene.add(leaf)
+  if(freeze)freezeStaticSubtree(leaf)
+
+  return {scene,blocks,unculledGroup,lampGroup,leaf}
+}
+
+test('frozen static subtree frustum culling draws the exact same meshes as an unfrozen scene while skipping off-screen children',async()=>{
+  const display=await makeDisplay()
+  const frozen=buildCityScene(true)
+  const stock=buildCityScene(false)
+
+  assert.ok(staticBoundsOf(frozen.blocks[0]),'multi-child frozen group caches a world bounding sphere')
+  assert.equal(staticBoundsOf(frozen.unculledGroup),undefined,'group with frustumCulled=false child is not sphere-culled')
+  assert.equal(staticBoundsOf(frozen.lampGroup),undefined,'group containing a Light is not sphere-culled')
+  assert.equal(isNoShadowSubtree(frozen.lampGroup),false,'group containing a Light is not marked no-shadow')
+  assert.equal(staticBoundsOf(frozen.leaf),undefined,'single leaf mesh skips container sphere cache')
+  assert.equal(isNoShadowSubtree(frozen.blocks[0]),false,'block with casting child is not marked no-shadow')
+  assert.equal(isNoShadowSubtree(frozen.blocks[1]),true,'block with no casting children is marked no-shadow')
+
+  // Spy on frustum checks for children of the south block (+z = 40, behind camera when looking -z).
+  let southChildTests=0
+  frozen.blocks[1].traverse(o=>{
+    if(o instanceof Mesh){
+      const check=o.intersectsFrustum.bind(o)
+      o.intersectsFrustum=frustum=>{
+        southChildTests++
+        return check(frustum)
+      }
+    }
+  })
+
+  const cam=new PerspectiveCamera(55,16/9,.5,200)
+  const draws=recordDraws(display)
+  const targets:readonly [number,number,number][]=[
+    [0,0,-40],
+    [40,0,0],
+    [0,0,40],
+    [-40,0,0],
+    [25,5,-25],
+    [-25,-3,25],
+  ]
+
+  try{
+    for(const [tx,ty,tz] of targets){
+      cam.position.set(0,2,0)
+      cam.lookAt(tx,ty,tz)
+      cam.updateMatrixWorld(true)
+
+      draws.clear()
+      display.beginFrame()
+      display.render(frozen.scene,cam)
+      const frozenMain=[...draws.main]
+
+      draws.clear()
+      display.beginFrame()
+      display.render(stock.scene,cam)
+      const stockMain=[...draws.main]
+
+      assert.deepEqual(frozenMain,stockMain,`identical draw list looking at (${tx},${ty},${tz})`)
+    }
+
+    // Looking strictly north (-z): the south block at +z=40 is fully behind the camera and must not test its children.
+    southChildTests=0
+    cam.position.set(0,2,0)
+    cam.lookAt(0,0,-40)
+    cam.updateMatrixWorld(true)
+    display.beginFrame()
+    display.render(frozen.scene,cam)
+    assert.equal(southChildTests,0,'off-screen frozen block skips child frustum tests completely')
+
+    // Setting frustumCulled=false on the container itself (as shader precompile does) bypasses container culling.
+    frozen.blocks[1].frustumCulled=false
+    display.beginFrame()
+    display.render(frozen.scene,cam)
+    frozen.blocks[1].frustumCulled=true
+    assert.ok(southChildTests>0,'container with frustumCulled=false descends into its children')
+  }finally{
+    draws.restore()
+  }
+})
+
+test('PCF shadow pass skips no-shadow static branches with zero child visits while keeping mixed casters and VSM receivers',async()=>{
+  const display=await makeDisplay()
+  const cam=new PerspectiveCamera(55,16/9,.5,200)
+  cam.position.set(0,6,20)
+  cam.lookAt(0,0,0)
+
+  const makeShadowScene=(freeze:boolean)=>{
+    const scene=new Scene()
+    const sun=new DirectionalLight(0xffffff,2)
+    sun.position.set(10,20,10)
+    sun.castShadow=true
+    sun.shadow.mapSize.set(256,256)
+    const mat=new MeshLambertMaterial()
+    const box=new BoxGeometry(2,2,2)
+
+    // Marked no-shadow container (like terrain, railLayer, horizon.root).
+    const terrain=new Group()
+    terrain.name='terrain'
+    const fieldA=new Mesh(box,mat)
+    fieldA.name='field-a'
+    fieldA.receiveShadow=true
+    const fieldB=new Mesh(box,mat)
+    fieldB.name='field-b'
+    fieldB.position.x=3
+    fieldB.receiveShadow=true
+    terrain.add(fieldA,fieldB)
+    if(freeze){
+      freezeStaticSubtree(terrain)
+      markNoShadowSubtree(terrain)
+    }
+
+    // Frozen non-casting static group (like level-1 flora tile).
+    const flora=new Group()
+    flora.name='flora-mid'
+    const canopyA=new Mesh(box,mat)
+    canopyA.name='canopy-a'
+    canopyA.position.x=-3
+    const canopyB=new Mesh(box,mat)
+    canopyB.name='canopy-b'
+    canopyB.position.x=-6
+    flora.add(canopyA,canopyB)
+    if(freeze)freezeStaticSubtree(flora)
+
+    // Mixed container (like wireLayer: non-casting wires + shadow-casting traction poles).
+    const overhead=new Group()
+    overhead.name='overhead'
+    const wire=new Mesh(box,mat)
+    wire.name='contact-wire'
+    wire.castShadow=false
+    wire.position.set(0,4,0)
+    const pole=new Mesh(box,mat)
+    pole.name='traction-pole'
+    pole.castShadow=true
+    pole.receiveShadow=true
+    pole.position.set(2,2,0)
+    overhead.add(wire,pole)
+    if(freeze)freezeStaticSubtree(overhead)
+
+    scene.add(sun,terrain,flora,overhead)
+    return {scene,sun,terrain,flora,overhead,fieldA,fieldB,canopyA,canopyB,wire,pole}
+  }
+
+  const frozen=makeShadowScene(true)
+  const stock=makeShadowScene(false)
+  const shadowsFrozen=createShadows(display,frozen.sun)
+  const shadowsStock=createShadows(display,stock.sun)
+
+  let skippedBranchTests=0
+  for(const mesh of [frozen.fieldA,frozen.fieldB,frozen.canopyA,frozen.canopyB]){
+    const check=mesh.intersectsFrustum.bind(mesh)
+    mesh.intersectsFrustum=frustum=>{
+      skippedBranchTests++
+      return check(frustum)
+    }
+  }
+
+  const draws=recordDraws(display)
+  try{
+    draws.clear()
+    display.beginFrame()
+    display.render(frozen.scene,cam)
+    const frozenMain=[...draws.main],frozenShadow=[...draws.shadow]
+
+    // Each of the 4 non-casting meshes should be frustum-tested once (main pass), never in the PCF shadow pass.
+    assert.equal(skippedBranchTests,4,'PCF shadow pass skips terrain and non-casting frozen branches before testing children')
+
+    draws.clear()
+    display.beginFrame()
+    display.render(stock.scene,cam)
+    assert.deepEqual(frozenMain,draws.main,'main pass draw list matches unfrozen baseline')
+    assert.deepEqual(frozenShadow,draws.shadow,'PCF shadow pass draw list matches unfrozen baseline (poles still cast)')
+    assert.ok(frozenShadow.includes('traction-pole'),'traction pole inside mixed container still casts shadow')
+    assert.ok(!frozenShadow.includes('contact-wire'),'non-casting wire is still omitted from PCF shadow pass')
+
+    // VSM shadow pass must still draw non-casting receiveShadow meshes even inside markNoShadowSubtree containers.
+    display.shadowMap.type=VSMShadowMap
+    shadowsFrozen.refresh()
+    shadowsStock.refresh()
+    draws.clear()
+    display.beginFrame()
+    display.render(frozen.scene,cam)
+    const frozenVsm=[...draws.shadow]
+
+    draws.clear()
+    display.beginFrame()
+    display.render(stock.scene,cam)
+    assert.deepEqual(frozenVsm,draws.shadow,'VSM shadow pass matches unfrozen baseline')
+    assert.ok(frozenVsm.includes('field-a'),'VSM shadow pass keeps receiveShadow mesh inside marked no-shadow terrain')
+  }finally{
+    draws.restore()
+  }
+})
+
+test('createCasters keeps non-casting houses and roofs inside frozen subtrees',async()=>{
+  const display=await makeDisplay()
+  const eye=new OrthographicCamera(-20,20,20,-20,1,100)
+  eye.position.set(0,30,0)
+  eye.lookAt(0,0,0)
+  eye.updateMatrixWorld(true)
+
+  const buildings=new Group(),bridges=new Group(),landmarks=new Group()
+  const mat=new MeshLambertMaterial(),box=new BoxGeometry()
+  const house=new Mesh(box,mat)
+  house.name='tile-house'
+  house.castShadow=false
+  const roofGroup=new Group()
+  const roof=new Mesh(box,mat)
+  roof.name='station-roof'
+  roof.castShadow=false
+  roof.userData.roof=true
+  roof.position.x=3
+  const trim=new Mesh(box,mat)
+  trim.name='station-trim'
+  trim.castShadow=false
+  trim.position.x=5
+  roofGroup.add(roof,trim)
+  buildings.add(house)
+  landmarks.add(roofGroup)
+  freezeStaticSubtree(roofGroup)
+  assert.equal(isNoShadowSubtree(roofGroup),true,'non-casting roof group is marked no-shadow for PCF sun pass')
+
+  const casters=createCasters(display,{
+    layers:{buildings,bridges,landmarks},
+    active:new Map([['0_0',{house}]]),
+    palette:[],
+  })
+  const map=lightMap(display)
+  map.setSize(64,64)
+  const draws=recordDraws(display)
+  try{
+    display.beginFrame()
+    casters.draw(map,eye,casters.all(),[])
+    assert.ok(draws.shadow.includes('tile-house'),'non-casting tile house draws in rain cover pass')
+    assert.ok(draws.shadow.includes('station-roof'),'userData.roof inside frozen no-shadow group draws in cover pass')
+    assert.ok(!draws.shadow.includes('station-trim'),'unrelated non-caster stays excluded')
+  }finally{
+    draws.restore()
+    casters.dispose()
+    map.dispose()
+  }
+})
+
+test('moving an ancestor of a frozen static subtree invalidates its cached bounds so it is never culled at its old place',async()=>{
+  const display=await makeDisplay()
+  const scene=new Scene(),carrier=new Group(),block=new Group()
+  const mat=new MeshLambertMaterial(),box=new BoxGeometry(2,2,2)
+  const a=new Mesh(box,mat),b=new Mesh(box,mat)
+  a.name='moved-a';b.name='moved-b'
+  b.position.x=2
+  block.add(a,b)
+  carrier.position.set(0,0,40)
+  carrier.add(block)
+  scene.matrixAutoUpdate=false
+  updateVisibleOnly(scene)
+  scene.add(carrier)
+  freezeStaticSubtree(block)
+  assert.ok(staticBoundsOf(block),'bounds are cached at initial position')
+
+  const cam=new PerspectiveCamera(55,16/9,.5,200)
+  cam.position.set(0,2,0)
+  cam.lookAt(0,0,-40)
+  cam.updateMatrixWorld(true)
+
+  const draws=recordDraws(display)
+  try{
+    display.beginFrame()
+    display.render(scene,cam)
+    assert.deepEqual(draws.main,[],'block behind camera at +z=40 is culled')
+
+    // Move ancestor into view at -z=20 without re-calling freezeStaticSubtree.
+    carrier.position.set(0,0,-20)
+    scene.updateMatrixWorld()
+    assert.equal(staticBoundsOf(block),undefined,'moving an ancestor clears stale cached bounds')
+
+    draws.clear()
+    display.beginFrame()
+    display.render(scene,cam)
+    assert.deepEqual(draws.main,['moved-a','moved-b'],'moved block draws in its new position')
+  }finally{
+    draws.restore()
+  }
+})
