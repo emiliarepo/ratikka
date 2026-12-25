@@ -129,6 +129,6 @@ Drawing calls inside Three.js take 34–39% of our work in a frame, simulation 1
 
 ## Known gaps
 
-- Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [#639](https://github.com/emiliarepo/ratikka/issues/639), the crash during a ride in [#636](https://github.com/emiliarepo/ratikka/issues/636).
+- Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [#719](https://github.com/emiliarepo/ratikka/issues/719), the crash during a ride in [#636](https://github.com/emiliarepo/ratikka/issues/636).
 - The browser may omit GPU timers. Leave those frames out of GPU figures only.
 - Comparing the Three.js renderer with Godot and Rust is in [renderers](renderers.md).
