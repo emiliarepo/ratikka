@@ -29,11 +29,12 @@ from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
-from scripts.retaining_walls import TRACKSIDE, WET, packed, read, seams, write  # noqa: E402
+from scripts.retaining_walls import WET, packed, read, seams, write  # noqa: E402
 
 T = 192
 SIDE = 4      # Tiles worked on together, each way, with one more around them
 TRAM = 2.2    # The ground under a tram stays
+TRAIN = 4.    # and that beside a train, with the foot of the slope next to it
 NEAR = 1.     # The ground of a stair, a tunnel and a covered way stays, this far beside it
 DECK = .7     # and so does what a bridge or a slab covers, this far around
 WALL = .8     # The foot of a retaining wall and of a house stay, this far around
@@ -68,7 +69,7 @@ def mapped(source):
 def beds(paths):
     """The ground of trams and trains, which keeps its height, and the lowest level of the track on each piece."""
     out, low = [], []
-    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (TRACKSIDE, paths.get('rata', {}).get('lines', []))):
+    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (TRAIN, paths.get('rata', {}).get('lines', []))):
         for q in lines:
             at = np.asarray(q['points'])[:, :3]
             # Short pieces keep the search near a block small.
