@@ -205,6 +205,9 @@ def test_lines_lie_on_a_slab_over_an_underpass():
     r = roads(w)
     before, = r.tiles(city([w]), {})[0, 0]['streets']
     assert r.tiles(city([w], crossings=[other]), {})[0, 0]['streets'] == [before]
+    # A slab that only touches the street leaves its lines whole.
+    corner = Feature(slab.id, sh.box(a, 40, a+.4, 60), slab.p)
+    assert r.tiles(city([w], crossings=[corner]), {})[0, 0]['streets'] == [before]
     rows = r.tiles(city([w], crossings=[slab]), {})[0, 0]['streets']
     assert [bool(q[1] & DECK) for q in rows] == [False, True, False]
     assert [q[5]/10 for q in rows] == pytest.approx([0, a, b], abs=.6)

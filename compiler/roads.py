@@ -743,6 +743,12 @@ class Painter:
             return [(a, b, None)]
         s = np.linspace(a, b, max(2, math.ceil((b-a)/.5)+1))
         on = sh.dwithin(sh.union_all([d.g for d in slabs]), sh.points(street.at(s)[0]), .05)
+        # Nothing shorter than a metre gets lines of its own, so a slab that only touches the street does not cut them.
+        least = math.ceil(1/(s[1]-s[0]))
+        for beside in (False, True):
+            for u, v in list(intervals(on == beside)):
+                if v-u <= least:
+                    on[u:v] = not beside
         edge = [0, *(np.flatnonzero(np.diff(on))+1), len(s)-1]
         return [(s[u], s[v], slabs if on[u] else None) for u, v in zip(edge, edge[1:]) if v > u]
 
