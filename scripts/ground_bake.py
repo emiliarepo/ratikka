@@ -82,7 +82,7 @@ def main():
     args = parser.parse_args()
     bake, out = args.bake.resolve(), args.out.resolve()
     os.environ['RATIKKA_OUT'] = str(out)
-    from compiler.bake import City, fit_decks, level, safety
+    from compiler.bake import City, fit_decks, level
     from compiler.geo import T, X0, X1, Z0, Z1, pack
     from compiler.height_owners import FILE, report
     from compiler.regional_ground import move
@@ -101,7 +101,6 @@ def main():
     cells = about['cells']
     city = kept(args.streets) if args.streets else City()
     steps = level(city)[2]
-    safety(city)
     refit(city, paving(bake, cells), args.workers)
     land = city.land
     land.heights.close()

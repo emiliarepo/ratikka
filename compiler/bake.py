@@ -223,7 +223,7 @@ def level(city):
     """Every pass that writes the ground after the streets, except the relief, which needs the paving.
 
     Returns the platforms of the central station, the Metro bridge, the steps of Vanha kauppahalli, the ground that
-    was cut below crossings, the shared spans of the tracks and the rails."""
+    was cut below crossings, the report of the safety check, the shared spans of the tracks and the rails."""
     from .landings import finish
     from .decks import profiles,cut
     def lay(name,rank,work,*args):
@@ -302,8 +302,10 @@ def level(city):
     from . import house_ground,surface_cover
     lay('passages',STREET,house_ground.passages,city)
     repaired=lay('surface_cover',STREET,surface_cover.repair,city)
+    # The cut below crossing rails goes deeper than the check allows, so the check comes first.
+    report=safety(city)
     shared=sharing.compile_routes(city.routes)
-    return station,metro,quay_steps if SOUTH else None,repaired,shared,local_lines(city,shared)
+    return station,metro,quay_steps if SOUTH else None,repaired,report,shared,local_lines(city,shared)
 
 
 def fit_decks(city,paths,cells,folder):
@@ -325,9 +327,8 @@ def build(limit=None,workers=3):
     robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
     city=City()
     from . import kaisa,kansi,metrosilta,north,sompa,vanhahalli
-    station,metro,quay_steps,repaired,shared,rails=level(city)
+    station,metro,quay_steps,repaired,report,shared,rails=level(city)
     info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
-    report=safety(city)
     info('Grade and platform checks',report)
     service=hsl(city)
     city.counts['runs']=service['runs']
