@@ -53,6 +53,31 @@ def test_a_short_bump_goes_and_the_street_keeps_its_level(lay, kind, bump):
     assert at(h, 30, 0) == pytest.approx(6, abs=.02)
 
 
+@pytest.mark.parametrize('apart, together', [(3, True), (9, False)])
+def test_lanes_of_one_street_lie_on_one_level_and_a_terrace_keeps_its_wall(lay, apart, together):
+    # The survey shows a face between the two streets, and they meet beyond it.
+    face = np.interp(AXIS, [apart/2-.5, apart/2+.5], [0, 2.5])[:, None]*np.interp(AXIS, [-30, -20], [0, 1])
+    lanes = [way(n, [(-46, z), (46, z)], highway='unclassified', oneway='yes') for n, z in (('low', 0), ('high', apart))]
+    h, _ = lay(6+face, *lanes)
+    step = at(h, 10, apart)-at(h, 10, 0)
+    assert abs(step) < .3 if together else step == pytest.approx(2.5, abs=.2)
+    assert at(h, -40, 0) == pytest.approx(6, abs=.15)
+
+
+def test_a_link_across_such_lanes_cuts_no_slot_into_them(lay):
+    face = np.interp(AXIS, [1, 2], [0, 2.5])[:, None]*np.ones(len(AXIS))
+    face[:, R-2:R+3] = 0
+    lanes = [way(n, [(-46, z), (0, z), (46, z)], highway='unclassified') for n, z in (('low', 0), ('high', 3))]
+    h, _ = lay(6+face, *lanes, way('link', [(0, 0), (0, 3)], highway='unclassified'))
+    assert np.abs(np.diff(h[R+3, R-20:R+20])).max() < .2
+
+
+def test_a_street_a_storey_above_its_neighbour_stays_there(lay):
+    face = np.interp(AXIS, [1, 2], [0, 6])[:, None]
+    h, _ = lay(6+face, way('low', [(-46, 0), (46, 0)], highway='unclassified'), way('high', [(-46, 3), (46, 3)], highway='unclassified'))
+    assert at(h, 10, 4)-at(h, 10, -1) > 5
+
+
 def test_the_ground_under_a_model_of_the_game_stays(lay, monkeypatch):
     bump = 6+.65*np.maximum(0, 1-abs(AXIS)/4)
     monkeypatch.setattr(graded_streets, 'MODELLED', [sh.box(-6, -48, 6, 48)])

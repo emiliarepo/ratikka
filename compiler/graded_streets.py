@@ -36,6 +36,8 @@ SAMPLES = np.array([-.8, -.55, -.3, 0, .3, .55, .8])
 STIFF = {True: 260., False: 60.}  # How far a profile bridges survey noise: about 9 m for streets, 6 m for paths
 FALL = {True: .03, False: .025}
 SAME = .6     # Streets closer in height than this are one surface
+LANES = 4.2   # Two streets whose middles are closer than this have no room for a wall between them
+STOREY = 4.   # and at this difference one runs over the other
 VERGE = 3.    # Soil beside a street follows a bank at least this far out
 BANK = 6.     # and at most this far
 WALL = .5     # A cut or a drop starts this far outside the street
@@ -283,6 +285,46 @@ class Sections:
         size = np.bincount(run, clean)
         return clean & (size[run]*STEP >= STEADY)
 
+    def twins(self):
+        """Pairs of sections of two streets too close beside each other for a wall, where the survey puts them on two
+        levels, and of the streets that meet them. Every pair of such streets counts, so that they stay together all
+        the way. About a storey apart, one of them runs over the other."""
+        none = np.empty(0, int), np.empty(0, int)
+        k = np.flatnonzero(self.road & self.known & ~self.deck & ~self.tunnel & ~self.raised)
+        if len(k) < 2:
+            return none
+        a, b = k[cKDTree(self.p[k]).query_pairs(LANES+STEP, output_type='ndarray')].T
+        a, b = (q[self.chain[a] != self.chain[b]] for q in (a, b))
+        off = self.p[a]-self.p[b]
+        aside, ahead = np.abs((off*self.normal[b]).sum(axis=1)), np.abs((off*self.u[b]).sum(axis=1))
+        beside = ((np.abs((self.u[a]*self.u[b]).sum(axis=1)) > .95) & (ahead < STEP/2+.1) &
+                  (aside < np.minimum(LANES, self.half[a]+self.half[b]-.5)))
+        apart = np.abs(self.h[a]-self.h[b])
+        low, high = np.minimum(self.chain[a], self.chain[b]), np.maximum(self.chain[a], self.chain[b])
+        pair = low*(self.chain.max()+1)+high
+        two = [q for q in np.unique(pair[beside & (apart > SAME)]) if np.median(apart[beside & (pair == q)]) < STOREY]
+        joined = beside & np.isin(pair, two)
+        if not joined.any():
+            return none
+        lanes = np.union1d(low[joined], high[joined])
+        meet = (np.hypot(*off.T) < STEP/2+.1) & (np.isin(low, lanes) | np.isin(high, lanes)) & (apart < STOREY+1)
+        return a[joined | meet], b[joined | meet]
+
+    def level_out(self, smooth, push, col, n):
+        """Heights of all sections, near the survey as far as the smooth terms allow."""
+        # Read an old cutting only where it agrees with the street on both sides.
+        w = np.where(self.dug, 0, self.weight)
+        lift, floor = np.zeros(len(col)), np.maximum(self.floor, -1e3)
+        for _ in range(3):
+            gram = smooth+sparse.diags(np.bincount(col, w+lift, n))
+            h = splu(gram.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True)).solve(
+                np.bincount(col, w*self.level+lift*floor, n)+push)
+            lift = np.where(h[col] < self.floor-.2, .5, lift)
+            # Bridge remnants and walls pull less each time. A long clean stretch is ground, whatever the profile says.
+            off = np.where(self.steady() & (np.abs(h[col]-self.level) > SAME), 0, h[col]-self.level)
+            w = self.weight/(1+(off/.35)**2)*~(self.dug & (self.level < h[col]-2.5))
+        return h[col]
+
     def solve(self):
         """Least squares over the network of the block: near the survey, never abrupt along a street."""
         _, col = np.unique(self.id, return_inverse=True)
@@ -326,18 +368,13 @@ class Sections:
                                                                 np.concatenate((col[a], col[b])))), shape=(len(a), n))
         smooth = bend.T@bend+hold.T@hold+beside.T@beside+sparse.eye(n)*1e-6
         push = beside.T@(tie*rise)
-        # Read an old cutting only where it agrees with the street on both sides.
-        w = np.where(self.dug, 0, self.weight)
-        lift, floor = np.zeros(m), np.maximum(self.floor, -1e3)
-        for _ in range(3):
-            gram = smooth+sparse.diags(np.bincount(col, w+lift, n))
-            h = splu(gram.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True)).solve(
-                np.bincount(col, w*self.level+lift*floor, n)+push)
-            lift = np.where(h[col] < self.floor-.2, .5, lift)
-            # Bridge remnants and walls pull less each time. A long clean stretch is ground, whatever the profile says.
-            off = np.where(self.steady() & (np.abs(h[col]-self.level) > SAME), 0, h[col]-self.level)
-            w = self.weight/(1+(off/.35)**2)*~(self.dug & (self.level < h[col]-2.5))
-        self.h = h[col]
+        self.h = self.level_out(smooth, push, col, n)
+        a, b = self.twins()
+        if len(a):
+            tie = np.full(len(a), 3.)
+            twin = sparse.csr_matrix((np.concatenate((tie, -tie)), (np.tile(np.arange(len(a)), 2),
+                                                                  np.concatenate((col[a], col[b])))), shape=(len(a), n))
+            self.h = self.level_out(smooth+twin.T@twin, push, col, n)
         cap = np.where(self.road, FALL[True], FALL[False])
         fall = np.clip(np.nan_to_num(self.fall), -cap, cap)
         total = np.cumsum(np.r_[0, fall])
