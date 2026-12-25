@@ -33,6 +33,8 @@ const BALL=.12,ANKLE=.083
 const HIP=.092,REACH=.66
 /** Length of the leg above the ankle and height of the hips of the player's figure. */
 const LEG=.812,HIPS=.887
+/** How much lower the hips are on the way than when standing. */
+const DROP=.045
 /** Rates of the springs, per second. */
 const TURN=11,CLIMB=22
 const SAMPLES=9
@@ -99,7 +101,7 @@ export class Gait{
   private readonly crouch=new Spring(24)
 
   /** Height of the hips against standing upright. */
-  get rise(){return this.bounce-this.effort*mix(.049,.07,this.run)-this.crouch.value}
+  get rise(){return this.bounce-this.effort*DROP-this.crouch.value}
   /** How far the steps lift the body. It is lowest when a foot lands in a walk, and in the middle of a step in a run. */
   get bounce(){return -Math.cos(4*Math.PI*(this.cycle-.15*this.run))*this.effort*mix(.02,.032,this.run)}
 
@@ -167,7 +169,7 @@ export class Gait{
 
     // Shorter steps up and down, so that each shoe finds a tread.
     const grade=clamp(this.climb.speed/Math.max(speed,.5),-.7,.7)
-    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.54,.2,this.run)
+    const stride=2*stepLength(speed)/(1+.5*Math.abs(grade)),stance=mix(.52,.2,this.run)
     const swinging=this.feet.some(f=>f.swinging)
     if(!swinging){
       if(walking&&was<=.25)this.begin(this.behind(),stance)
@@ -177,7 +179,7 @@ export class Gait{
       }
     }
     // Nobody stops with a foot in the air.
-    const least=!walking&&this.feet.some(f=>f.swinging)?(1-stance)*dt/.27:0
+    const last=walking?undefined:this.feet.find(f=>f.swinging),least=last?(1-last.start)*dt/.27:0
     this.cycle+=Math.max(walking?moved/stride:0,least)
     for(const [i,f] of this.feet.entries()){
       const at=(this.cycle+i/2)%1
@@ -188,10 +190,11 @@ export class Gait{
     }
   }
 
-  /** Put the cycle where this foot leaves the ground. */
+  /** Lift this foot with the body over the other one, in the middle of its step. */
   private begin(i:number,stance:number){
-    this.cycle=Math.ceil(this.cycle)+stance-i/2+1e-6
-    this.lift(this.feet[i],stance)
+    const start=(1+stance)/2
+    this.cycle=Math.ceil(this.cycle)+start-i/2+1e-6
+    this.lift(this.feet[i],start)
   }
   private lift(f:Foot,start:number){
     Object.assign(f.from,{x:f.x,y:f.y,z:f.z,yaw:f.yaw,pitch:f.pitch})
@@ -280,7 +283,7 @@ export class Gait{
   }
 
   private low(){
-    const hips=this.floor+HIPS+this.bounce-this.effort*mix(.049,.07,this.run)
+    const hips=this.floor+HIPS+this.bounce-this.effort*DROP
     let low=0
     for(const [i,f] of this.feet.entries()){
       if(f.swinging&&(this.cycle+i/2)%1<.85)continue

@@ -7,8 +7,8 @@ export function playerPose(gait:Gait,{bearing,pitch}:{bearing:number;pitch:numbe
   Pick<StreetPerson,'x'|'y'|'z'|'yaw'|'pose'|'speed'|'look'|'bow'|'lean'|'rise'|'footing'>{
   const {x,z,floor,facing,speed,effort,run,cycle,push,side,feet}=gait
   const turn=Math.atan2(Math.sin(-bearing-facing),Math.cos(-bearing-facing))
-  // Nobody turns the head right round. Seen from the front, the figure looks ahead.
-  const share=clamp((2.5-Math.abs(turn))/.9,0,1)
+  // Nobody turns the head right round. Seen from the front, the figure looks ahead. On the way it mostly watches the way.
+  const share=clamp((2.5-Math.abs(turn))/.9,0,1)*(1-.6*effort)
   return {x,y:floor,z,yaw:facing,pose:'walk',speed,
     look:[clamp(turn,-1,1)*share,clamp(pitch,-.5,.4)*share],
     // Into the start and back at the stop, and into a turn.
