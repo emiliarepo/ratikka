@@ -1,4 +1,7 @@
 import {platformBoard} from './platform-boards.js'
+import type {Berth} from './berths.js'
+import type {Departures} from './departures.js'
+import {dixiHall} from './dixi-hall.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
 import {record} from '../../core/rc.js'
@@ -17,9 +20,9 @@ export function dixiData(data:unknown):data is Dixi{
 const northeast=(p:LinePose):Access=>({id:'w460795983',width:2.6,steps:64,covered:false,
   points:[xyz(p,32.6,19.72-p.y,35.6),xyz(p,32.6,HALL-p.y,16.6)]})
 
-export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
+export function* dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group,berths:readonly Berth[]=[]){
   const silver=0xcad3d6,iron=0x354151,glass=0x48657a,warm=glowing
-  const glazing=new Batch(),windows=group('Dixi · lasikate')
+  const glazing=new Batch(),stained=new Batch(),windows=group('Dixi · lasikate')
   root.add(windows)
   const blocks:((x:number,z:number)=>boolean)[]=[]
   function barrier(f:Footprint,r:number,s:number,w:number,l:number){
@@ -45,7 +48,7 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
       const from=Math.max(lo,-a),to=hi.edge
       if(!hi.open&&to-from>.01){
         m.axis(p,(from+to)/2,hall.bottom+.42,s,to-from,.84,end-start,iron)
-        m.axis(p,(from+to)/2,floor+.006,s,to-from,.012,end-start,0xc4bfb7)
+        m.axis(p,(from+to)/2,floor+.006,s,to-from,.012,end-start,0x6d6964)
       }
       lo=to
     }
@@ -82,6 +85,7 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
     panel.userData.dispose=()=>{panel.geometry.dispose();panel.material.dispose();map.dispose()}
     root.add(panel)
   }
+  yield
   const ways=dixiWays(p,flights,m,glazing,root)
   // The stair to Jokiniemi in the northeast stands under the same roof as the escalators.
   const covered=[...flights.filter(f=>f.steps),northeast(p)],outside=accessDeck(northeast(p),m)
@@ -125,6 +129,10 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
       for(let j=0;j<=4;j++)m.axis(p,edge,(top+low)/2,s+f.length*(j/4-.5),.17,top-low,.14,silver)
       for(let h=low+3;h<top;h+=3.3)m.axis(p,edge,h,s,.19,.15,f.length,iron)
       barrier(hall,edge,s,.17,f.length)
+      // Panes of yellow and orange glass reach up beside the stairs.
+      const shade=i<2?[0xe8851c,0xf0a51e]:[0xd9d21c,0xe8a51c]
+      for(const [k,[from,to,lo,hi]] of [[-.5,-.02,low+2.9,floor-1.2],[.02,.5,low+5.4,floor+2.4]].entries())
+        stained.axis(p,edge-side*.07,(lo+hi)/2,s+end*f.length*(from+to)/2,.03,hi-lo,f.length*(to-from)-.1,shade[k])
     }
     // The near wall has two doors, one to the platform and one to the hall. The far wall has none.
     const wall=(at:number,from:number,to:number,lo:number,hi:number)=>{
@@ -142,6 +150,7 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
     wall(near,left,right,door,top)
     for(const at of [near,far])for(let h=low+2.7;h<top;h+=3.3)if(at===far||h<floor-.4||h>door)m.axis(p,mid,h,at,f.width,.15,.19,iron)
     barrier(hall,mid,far,f.width,.17)
+    stained.axis(p,mid-w*.42,(low+3+floor+1)/2,far-end*.08,w*1.05,floor-low-2,.03,i<2?0xe0701a:0xe3dc22)
     // Barriers stop people on the platforms only. The landings above end at railings.
     for(const [from,to] of [[left,out-1],[out+1,right]])barrier(hall,(from+to)/2,near,to-from-.4,.17)
     m.axis(p,mid,top,s,f.width+.3,.31,f.length+.3,silver)
@@ -181,17 +190,13 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
       glazing.axis(p,(from+to)/2,floor+.53,s,to-from,1.06,.04,glass)
       m.axis(p,(from+to)/2,floor+1.09,s,to-from,.07,.12,silver)
     }
-    m.axis(p,0,floor+.012,side*4,2*a,.02,.22,0x97918b)
-    m.axis(p,0,16.3,side*5,2*a,.23,4.7,0x777e84)
+    m.axis(p,0,floor+.012,side*4,2*a,.02,.05,0x4b4845)
+    m.axis(p,0,16.35,side*5,2*a,.14,4.7,0x2a2826)
     m.axis(p,0,16.16,side*7.28,2*a,.07,.17,warm)
   }
 
-  for(const [r,face,name,sv] of [[-18,1,'Ratatie · Dixi','Banvägen'],[29,-1,'Jokiniemi','Ånäs']] as const){
-    const q={...p,tx:-face*p.tz,tz:face*p.tx}
-    const [x,y,z]=xyz(p,r,floor,8.6)
-    platformBoard(root,m,{...q,x,y,z},0,3.15,0,'↑',name,sv)
-    for(const s of [7.6,9.6])m.axis(p,r,15.03,s,.05,1.98,.05,iron)
-  }
+  yield
+  const interior=yield* dixiHall(p,floor,a,m,root,berths)
   for(let i=0;i<=16;i++){
     const r=a*(i/8-1)
     for(let j=0;j<16;j++){
@@ -290,8 +295,10 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
   }
   const tint=paint({transparent:true,opacity:.37,depthWrite:false})
   glazing.add(windows,tint,'Asemasilta')
+  const strong=paint({transparent:true,opacity:.78,depthWrite:false})
+  stained.add(windows,strong,'Porrastornien värilasit')
   const release=windows.userData.dispose
-  windows.userData.dispose=()=>{tint.dispose();release()}
+  windows.userData.dispose=()=>{tint.dispose();strong.dispose();release()}
   const openings=[...stairs,...towers]
   const shops=frame(d.shops),deep=d.shops.width-9
   function surface(x:number,z:number,y:number){
@@ -310,5 +317,5 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
     return {x,z,y:p.y+floor,blocked:!inside&&!opening,kind:'passage',id:hall.id,object:p}
   }
   const blocked=(x:number,z:number)=>Math.abs(x-p.x)<120&&Math.abs(z-p.z)<180&&blocks.some(block=>block(x,z))
-  return {surface,blocked,lifts:ways.lifts,advance:ways.advance,dispose:ways.dispose}
+  return {surface,blocked,lifts:ways.lifts,advance:ways.advance,update:interior.update,dispose(){ways.dispose();interior.dispose()}}
 }

@@ -122,7 +122,9 @@ export function dixiWays(p:LinePose,flights:readonly Access[],m:StationBatch,gla
   const strips:Strip[]=[...steps,...floors,...banks.map(({foot,head})=>({points:[foot,head],width:3.2})),
     ...[...hallLifts,dixiLift].flatMap(({at:[r,s],up:[u,v],foot})=>[HALL,foot].map((y):Strip=>({width:2*SHAFT.side,points:[at([r-2*u,y,s-2*v]),at([r+2*u,y,s+2*v])]})))]
   const on=strips.map(carries)
-  const joins=(x:number,z:number,y:number)=>y<21||on.some(floor=>floor(x,z,y))||
+  const joins=(x:number,z:number,y:number)=>y<21||
+    // The landing ends at a wall of the house.
+    Math.abs(y-FIRST)<.3&&(z-p.z)*p.tx-(x-p.x)*p.tz< -47.2||on.some(floor=>floor(x,z,y))||
     y>HALL-.3&&Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<13.5&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<39.6
   for(const floor of floors)for(const [a,b] of openSides(floor,joins,floor.points.length===2))railing(a,b,m,glass)
   const decks=[...steps,...floors].map(way=>accessDeck(way,m))
