@@ -34,6 +34,7 @@ from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 from scripts.retaining_walls import encode as encode_shift, layers, packed, read  # noqa: E402
+from scripts.train_room import place  # noqa: E402
 
 PLACES = ROOT/'compiler/overrides/restored_places.json'
 T = 192
@@ -153,11 +154,16 @@ def rough(i, k, new, old, after, places):
 
 def levelled(decks, first, last):
     """Lay the slabs of one bridge, in their order along it, on a line between two heights."""
-    decks = sorted(decks, key=lambda d: int(d['way'].rpartition('/')[2]) if '/' in d['way'] else 0)
-    at = np.r_[0, np.cumsum([d['axis'][4] for d in decks])]
+    boxes = {}
+    for deck in decks:
+        # Both halves of a wide road lie in one box and move together.
+        boxes.setdefault(place(deck['way'])[0], []).append(deck)
+    boxes = [boxes[n] for n in sorted(boxes)]
+    at = np.r_[0, np.cumsum([box[0]['axis'][4] for box in boxes])]
     y = np.interp(at, at[[0, -1]], (first, last))
-    for deck, ends in zip(decks, zip(y, y[1:])):
-        raise_to(deck, ends)
+    for box, ends in zip(boxes, zip(y, y[1:])):
+        for deck in box:
+            raise_to(deck, ends)
 
 
 def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=()):

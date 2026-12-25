@@ -91,6 +91,12 @@ def test_a_bridge_comes_from_the_older_city_or_lies_level(tmp_path):
     assert taken['depth'] == .3
 
 
+def test_both_halves_of_a_wide_road_lie_level_together():
+    decks = [slab('w1/1', 30, 10, 13, 12), slab('w1/0+1', 0, 30, 15, 13), slab('w1/0', 0, 30, 15, 13)]
+    restore_ground.levelled(decks, 15, 16)
+    assert [d['axis'][5:7] for d in decks] == [[15.75, 16], [15, 15.75], [15, 15.75]]
+
+
 def test_a_circle_gets_the_older_walls(tmp_path):
     stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
     for folder, z in ((stage, 60), (old, 62)):
