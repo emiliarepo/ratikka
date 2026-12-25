@@ -106,3 +106,10 @@ test('the head follows the steps: gently in a walk, a little more in a run, and 
   assert.ok(calm>.025&&calm<.05,`${calm}`)
   assert.ok(quick>calm&&quick<.08,`${quick}`)
 })
+test('a run carries the body as high as standing, and does not begin with a squat',()=>{
+  for(const hz of [30,60,120]){
+    const rise=walk(hz,[[4,run]]).seen.map(s=>s.rise),steady=rise.slice(hz*2)
+    assert.ok(Math.abs(steady.reduce((a,b)=>a+b)/steady.length)<.015)
+    assert.ok(Math.min(...rise)>-.06,`${Math.min(...rise)}`)
+  }
+})

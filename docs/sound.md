@@ -19,7 +19,7 @@ sound.update({
 });
 ```
 
-Use simulation seconds, signed speed in m/s, the foot that lands in this frame (−1 left, 1 right, 0 none), signed curvature in rad/m, signed traction in [−1, 1], horizontal tram distance in metres and local hour in [0, 24]. Brake, door progress, wind, volume, waterfront exposure and city density range from zero to one. Bridge and mute are booleans. Views are cab, saloon, exterior and walk. Rain adds a stereo bed and scattered drops. Snow softens street noise and changes shoe contact. Overcast and clear share dry acoustics.
+Use simulation seconds, signed speed in m/s, the foot that lands in this frame (−1 left, 1 right, 0 none), signed curvature in rad/m, signed traction in [−1, 1], horizontal tram distance in metres and local hour in [0, 24]. Brake, door progress, wind, volume, waterfront exposure and city density range from zero to one. Bridge and mute are booleans. Views are cab, saloon, exterior and walk. Metro stations have a mix of their own in `src/audio/metro/`; its `step` plays the same footsteps on a hard floor, with the echo of the hall. Rain adds a stereo bed and scattered drops. Snow softens street noise and changes shoe contact. Overcast and clear share dry acoustics.
 
 ## Sound design and provenance
 
