@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {Display} from '../web/render/gpu/display.js'
+import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
+import {colour,four,number,pair,triple} from '../web/render/gpu/nodes.js'
+import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
+import {cinemaUniforms} from '../web/render/optics/cinema.js'
+import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {createMist} from '../web/render/optics/mist.js'
+import {createSpace} from '../web/render/optics/space.js'
+import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
+import type {SkyUniforms} from '../web/render/weather.js'
+
+bePage()
+
+async function makeDisplay(){
+  const card=createCard()
+  card.plug()
+  const shaders:string[]=[]
+  const ask=navigator.gpu.requestAdapter
+  navigator.gpu.requestAdapter=async()=>{
+    const adapter=await ask.call(navigator.gpu)
+    if(!adapter)return null
+    const make=adapter.requestDevice.bind(adapter)
+    adapter.requestDevice=async()=>{
+      const dev=await make()
+      const pipe=dev.createRenderPipeline.bind(dev)
+      dev.createRenderPipeline=((desc:GPURenderPipelineDescriptor)=>{
+        const frag=(desc.fragment as {module?:{code?:string}}|undefined)?.module?.code
+        if(frag)shaders.push(frag)
+        return pipe(desc)
+      }) as typeof dev.createRenderPipeline
+      return dev
+    }
+    return adapter
+  }
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
+  await display.init()
+  display.adjust(false)
+  display.setSize(320,180,false)
+  let computes=0
+  display.compute=(()=>{computes++}) as typeof display.compute
+  return {display,shaders,computes:()=>computes,reset(){shaders.length=0;computes=0}}
+}
+
+function fakeSky(){
+  const grains=new T.DataTexture(new Uint8Array(16),2,2)
+  grains.needsUpdate=true
+  const sky={
+    t:number(),rain:number(),falling:number(),deck:number(),cloudPhase:number(),cloud:number(),
+    mist:number(),snow:number(),closed:number(),night:number(),dusk:number(),amber:number(),
+    sunBright:number(),high:number(1),lowSun:number(),air:number(),haze:number(),film:number(1),
+    wind:number(),cover:number(),adaptation:number(),
+    sunDir:triple(0,1,0),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),
+    cloudShade:colour(),sunlight:colour(),airTint:colour(),wallGrain:pair(),canopyLight:triple(1,1,1),
+  } as unknown as SkyUniforms
+  return {sky,grains}
+}
+
+test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
+  const {display,shaders,reset}=await makeDisplay()
+  const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
+  const maps=Object.fromEntries(['raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill']
+    .map(k=>[k,passPicture().texture])) as Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',T.Texture>
+  const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
+  const space=createSpace(hdr.texture,range.texture)
+  const sunDepth=lightMap(display).depthTexture
+  const steps=createSteps(space,sky,u,glass,sizes,undefined,{...maps,
+    sun:pictureNode(sunDepth),distantSun:pictureNode(sunDepth),sunDepth:pictureNode(sunDepth)},grains)
+  const target=passPicture()
+  target.setSize(64,64)
+
+  const compile=(pass:Pass)=>{
+    reset()
+    display.beginFrame()
+    pass.draw(display,target)
+    return shaders[shaders.length-1]??''
+  }
+
+  const extractCode=compile(new Pass('Extract',steps.extract))
+  // Four calls to lampLight must each sit inside an `if (...)` branch, never unconditional `select(...)`.
+  assert.ok(extractCode.includes('if ('), 'extract should guard spill samples with an if branch')
+  assert.equal((extractCode.match(/if \(/g)??[]).length>=4,true,'every extract tap guards spill sampling')
+
+  const withBeams=compile(new Pass('Composite with beams',steps.composite(6,true)))
+  const withoutBeams=compile(new Pass('Composite without beams',steps.composite(6,false)))
+  // The shade upsample past 112 m darkens edges beside nearer surfaces, whoever draws the beams.
+  for(const text of [withBeams,withoutBeams])assert.ok(text.includes('<= 112.0')&&text.includes('> 0.001'),'both keep the shade beyond 112 m')
+  assert.ok(withoutBeams.length<withBeams.length,'omitting dead beam path shrinks composite WGSL')
+})
+
+test('mist skips its 3D compute dispatch when scattering and low mist are both zero',async()=>{
+  const {display,computes,reset}=await makeDisplay()
+  const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
+  const space=createSpace(hdr.texture,range.texture),{sky}=fakeSky(),u=opticsUniforms()
+  const banks=new T.Data3DTexture(new Uint8Array(64),4,4,4)
+  banks.needsUpdate=true
+  const depth=lightMap(display).depthTexture
+  const loaded={sun:{value:depth} as never,distantSun:{value:depth} as never}
+  const mist=createMist(display,space,sky,u,banks,loaded)
+  const camera=new T.PerspectiveCamera(50,16/9,.1,1000)
+
+  // Clear noon looking away from the sun (scattering=0, mist=0, lowSun=0): no work needed.
+  reset()
+  u.scattering.value=0;sky.mist.value=0;sky.lowSun.value=0;sky.night.value=0
+  assert.equal(mist.update(camera),false)
+  assert.equal(computes(),0)
+
+  // Night with no mist (scattering=0, mist=0, lowSun=1, night=1): early=0, still no work.
+  sky.lowSun.value=1;sky.night.value=1
+  assert.equal(mist.update(camera),false)
+  assert.equal(computes(),0)
+
+  // Misty night rain (scattering=0, mist=0.49): must run compute.
+  sky.mist.value=.49
+  assert.equal(mist.update(camera),true)
+  assert.equal(computes(),1)
+
+  // Clear day with visible sun scattering (scattering>0, mist=0): must run compute.
+  reset()
+  sky.mist.value=0;sky.lowSun.value=0;sky.night.value=0;u.scattering.value=.2
+  assert.equal(mist.update(camera),true)
+  assert.equal(computes(),1)
+
+  mist.dispose()
+})
+
+test('WebGPU lamp air glow skips Balanced night and uses a single-load shader on High night',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:false})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+
+  const {display,shaders,reset}=await makeDisplay()
+  display.lamps=new Lamplight()
+  display.lamps.lit.value=true
+
+  const city:LightCity={layers:{landmarks:{visible:false},objects:{visible:false},buildings:{visible:false}},square:[],active:new Map()}
+  const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
+  const space=createSpace(hdr.texture,range.texture)
+  const spill={value:0},film=number(0)
+  const lights=localLights(display,new T.PerspectiveCamera(),city,{
+    space,spill,high:number(1),film,skyFill:triple(),haze:number(),
+    car:{carSide:four(),carAhead:four(),pane:four()},
+  })
+
+  // Balanced night on WebGPU (plain=true, film=0 => air=0): skips draw and leaves spill off.
+  reset()
+  display.beginFrame()
+  lights.draw({night:1,hour:23,weather:'rain',dynamicLamps:[[0,4,-12,15,100,1,1,1]]},320,180)
+  assert.equal(spill.value,0)
+  assert.equal(shaders.length,0,'no shader compiled or drawn when air glow is zero on WebGPU')
+
+  // High night rain on WebGPU (plain=true, film=1 => air>0): compiles airDepth + lean airMaterial.
+  film.value=1
+  reset()
+  display.beginFrame()
+  lights.draw({night:1,hour:23,weather:'rain',dynamicLamps:[[0,4,-12,15,100,1,1,1]]},320,180)
+  assert.equal(spill.value,1)
+  assert.equal(shaders.length,2,'compiles airDepth pass and dedicated airMaterial')
+  const [depthFrag,glowFrag]=shaders
+  assert.equal((depthFrag.match(/textureLoad/g)??[]).length,7,'airDepth resolves the 7-tap wire skip once per half-res pixel')
+  assert.equal((glowFrag.match(/textureLoad/g)??[]).length,1,'airMaterial does a single half-res depth load per overlapping lamp quad')
+  assert.ok(!glowFrag.includes('16383'),'airMaterial omits surface octahedral unpack')
+
+  lights.dispose()
+})
+
+test('sightline and localLights.light produce identical Lamplight data while skipping unmirrored raymarches',()=>{
+  // Build a 3x3 grid of tiles with a tall wall occluding the -x side.
+  const active=new Map<string,{tile:{x:number;z:number};lights:Lamp[];house:{userData:{skyline:Float32Array;shops:[Lamp,number][]}}}>()
+  const wallRoof=new Float32Array(48*48).fill(-99)
+  // Wall at x in [-16, -8], z in [0, 192] inside tile -1_0 (tile.x=-192, tile.z=0): local x in [176, 184] => cell 44..45.
+  for(let k=0;k<48;k++)for(const i of [44,45])wallRoof[k*48+i]=25
+  for(let k=-1;k<=1;k++)for(let i=-1;i<=1;i++){
+    const key=i+'_'+k
+    const lights:Lamp[]=[
+      [i*192+20,8,k*192+20,15,120,1,.9,.7],
+      [i*192+150,8,k*192+30,15,120,1,.9,.7],
+    ]
+    const shops:[Lamp,number][]=i===0&&k===0?[
+      [[10,3,30,6.5,20,1,.8,.6,Math.atan2(0,-1)+WINDOW],.9], // faces eye (+z towards 0)
+      [[10,3,30,6.5,20,1,.8,.6,Math.atan2(0,1)+WINDOW],.9],  // faces away from eye
+    ]:[]
+    active.set(key,{tile:{x:i*192,z:k*192},lights,house:{userData:{skyline:i===-1&&k===0?wallRoof:new Float32Array(48*48).fill(-99),shops}}})
+  }
+  const city:LightCity={layers:{landmarks:{visible:true},objects:{visible:true},buildings:{visible:true}},square:[],active}
+  const eye=new T.Vector3(0,2,0)
+  const open=sightline(city)
+
+  // Verify O(1) tile lookup matches exact occlusion on both sides of the wall.
+  assert.equal(open(eye,-40,8,20),0,'wall blocks 3 of the 3 m steps')
+  assert.equal(open(eye,40,8,20),1,'open street has full sightline')
+
+  // Compare Lamplight data built with mirrors() pre-filter vs unconditional sightline().
+  const camera=new T.PerspectiveCamera()
+  camera.position.copy(eye)
+  const dynamicLamps:Lamp[]=[
+    [0,1,40,45,400,1,.96,.84,Math.PI], // headlight facing eye
+    [0,1,40,45,400,1,.96,.84,0],       // headlight facing away
+    [0,8,160,15,120,1,1,1],            // beyond 130 m mirror range
+    [-40,8,20,15,120,1,1,1],           // behind wall
+  ]
+  const refLamps=new Lamplight()
+  const refDisplay={lamps:refLamps,api:'WebGPU',hasFeature:()=>true,initTexture(){}} as unknown as Display
+  const ref=localLights(refDisplay,camera,city,{
+    space:createSpace(new T.Texture(),new T.Texture()),spill:{value:0},high:number(1),film:number(1),skyFill:triple(),haze:number(),
+    car:{carSide:four(),carAhead:four(),pane:four()},
+  })
+  const ctx={time:0,night:1,hour:22,weather:'rain' as const,dynamicLamps}
+  ref.light(ctx)
+
+  // Build expected buffer using brute-force unconditional sightline for every lamp.
+  const expected=new Lamplight()
+  expected.wet.value=refLamps.wet.value
+  expected.begin(eye)
+  for(const [u,y,w,reach,watt,r,g,b,ahead] of dynamicLamps){
+    const far=1-T.MathUtils.smoothstep(Math.hypot(u-eye.x,w-eye.z),120,180)
+    if(watt*far>.004)expected.add(u,y,w,reach,watt*far,r,g,b,open(eye,u,y,w),ahead)
+  }
+  for(const row of active.values()){
+    if(Math.abs(eye.x-row.tile.x-96)>276||Math.abs(eye.z-row.tile.z-96)>276)continue
+    for(const [u,y,w,reach,watt,r,g,b,ahead] of row.lights){
+      const far=1-T.MathUtils.smoothstep(Math.hypot(u-eye.x,w-eye.z),120,180)
+      if(watt*far>.004)expected.add(u,y,w,reach,watt*far,r,g,b,open(eye,u,y,w),ahead)
+    }
+  }
+  for(const row of active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of row.house.userData.shops){
+    const far=1-T.MathUtils.smoothstep(Math.hypot(u-eye.x,w-eye.z),60,95)
+    if(far>0)expected.add(u,y,w,reach,watt*far*(shuts+.004>.75?1:.15),r,g,b,open(eye,u,y,w),ahead)
+  }
+  expected.end()
+
+  // Cell grid + reflection direction table (`ways`) must be bit-for-bit identical!
+  const gridAndWays=48*48*2*4+256*4
+  assert.deepEqual(
+    Array.from(refLamps.picture.image.data!.slice(0,gridAndWays)),
+    Array.from(expected.picture.image.data!.slice(0,gridAndWays)),
+    'cell grid and wet reflection ways are bit-for-bit identical',
+  )
+  // Every mirrored lamp keeps identical reach + mirrored weight; unmirrored lamps keep identical floor(reach*16).
+  const first=48*48*2+1
+  const ways=refLamps.picture.image.data!.slice(48*48*2*4,gridAndWays)
+  const mirroredIds=new Set<number>()
+  for(const packed of ways){
+    const a=packed%1024,b=Math.floor(packed/1024)
+    if(a<1023)mirroredIds.add(a)
+    if(b<1023)mirroredIds.add(b)
+  }
+  assert.ok(mirroredIds.size>0)
+  for(const id of mirroredIds){
+    const o=(first*256+id*2)*4
+    assert.deepEqual(
+      Array.from(refLamps.picture.image.data!.slice(o,o+8)),
+      Array.from(expected.picture.image.data!.slice(o,o+8)),
+      'mirrored lamp '+id+' matches bit-for-bit',
+    )
+  }
+  assert.equal(mirrors(0,160),false)
+  assert.equal(mirrors(0,40,0),false)
+  assert.equal(mirrors(0,40,Math.PI),true)
+  ref.dispose()
+})

@@ -199,7 +199,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return out
   })()
-  const lampLight=(at:V2)=>select(u.spill.greaterThan(.5),look(spill,at).rgb,vec3(0))
+  const lampLight=(at:V2)=>{
+    const light=vec3(0).toVar()
+    If(u.spill.greaterThan(.5),()=>{light.assign(look(spill,at).rgb)})
+    return light
+  }
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
       const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).toVar()
@@ -282,7 +286,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return share
   })
-  const composite=(smear:number)=>Fn(()=>{
+  const composite=(smear:number,fieldBeams=true)=>Fn(()=>{
     const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec3(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
     If(film.greaterThan(0).and(aboard),()=>{
@@ -297,6 +301,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       })
     })
     const fx=vec3(0).toVar()
+    // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
     If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
@@ -335,11 +340,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
-    c.addAssign(sunlight.mul(fx.y).add(look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))))
+    const bloom=look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))
+    c.addAssign(fieldBeams?sunlight.mul(fx.y).add(bloom):bloom)
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
       c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
-      c.assign(beaded(c,drop))
+      If(cinema.wetGlass.greaterThan(0),()=>{c.assign(beaded(c,drop))})
       c.addAssign(glare(place,glass))
     })
     If(high.greaterThan(0),()=>{

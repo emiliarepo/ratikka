@@ -78,11 +78,13 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   /** Light that the air adds, and in W the share of the view that is left, up to `z` metres into the picture. */
   const through=(uv:V2,z:F)=>read.sample(vec3(uv,sqrt(min(z,MISTY).div(MISTY)))).level(float(0))
   function update(camera:PerspectiveCamera){
-    toWorld.value.copy(camera.matrixWorld)
     const early=lowSun.value*(1-night.value)
     low.value=.05*mist.value+.012*early*(.35+.65*sky.snow.value)
     if(low.value<.0004)low.value=0
+    if(u.scattering.value<=0&&low.value<=0)return false
+    toWorld.value.copy(camera.matrixWorld)
     display.compute(walk)
+    return true
   }
   return {update,through,dispose(){grid.dispose();walk.dispose()}}
 }
