@@ -249,6 +249,10 @@ def compile_area(area, store, paths, info):
         # The covers of tram tunnels come from the stage. No bridge is built into one.
         covers = tunnel_covers(paths, near)
         city.crossings = Layer([*city.crossings, *covers])
+        if find_spec('compiler.street_slabs'):
+            from compiler import street_slabs
+            street_slabs.prepare(city)
+            wrote('street_slabs', 'street')
         road_decks.prepare(city)
         if find_spec('compiler.bridge_stairs'):
             from compiler import bridge_stairs
@@ -493,11 +497,14 @@ def packed(data):
                          compresslevel=7, mtime=0)
 
 
-def rim(area, key):
-    """1 inside the area, easing to 0 over 24 m at its outer edge, where the neighbours keep their ground."""
+def rim(area, key, kept=()):
+    """1 inside the area, easing to 0 over 24 m at its outer edge and at the tiles in `kept`, where the neighbours keep their ground."""
     i0, k0, i1, k1 = area
     x, z = np.arange(T+1)+(key[0]-i0)*T, np.arange(T+1)+(key[1]-k0)*T
     d = np.minimum(np.minimum(x, (i1-i0)*T-x)[None], np.minimum(z, (k1-k0)*T-z)[:, None])
+    x, z = np.arange(T+1), np.arange(T+1)
+    for a, b in ((a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if (key[0]+a, key[1]+b) in kept):
+        d = np.minimum(d, np.hypot({-1: x, 0: 0*x, 1: T-x}[a][None], {-1: z, 0: 0*z, 1: T-z}[b][:, None]))
     t = np.clip(d/24, 0, 1)
     return t*t*(3-2*t)
 
@@ -571,21 +578,22 @@ def finish(stage, output, results, leave=()):
     Stops without a release.json when a house, a tile or a deck of the new run finds no place in the stage. `leave`
     names those that may stay as they are."""
     # The key of a kept result names the code on disk, so load all rules at once, before an edit can part them.
-    import scripts.stage_region  # noqa: F401
+    from scripts.stage_region import FROZEN
     trial = Trial(stage, output)
     rows, deck_changes, missed, changed = [], [], [], set()
     trial.fresh = fresh = set()
     for area, old, new in results:
         for key in sorted(new['tiles']):
             name = f'tiles/{key[0]}_{key[1]}.rc'
-            if old['tiles'].get(key) == new['tiles'][key]:
+            # The full bake keeps these tiles as they were published, and the client checks some of them.
+            if old['tiles'].get(key) == new['tiles'][key] or key in FROZEN:
                 continue
             if not (stage/'city'/name).exists() or key not in old['tiles']:
                 missed.append(name)
                 continue
             data = trial.source(name).read_bytes()
             staged = json.loads(gzip.decompress(data))
-            report = merge(staged, old['tiles'][key], new['tiles'][key], rim(area, key))
+            report = merge(staged, old['tiles'][key], new['tiles'][key], rim(area, key, FROZEN))
             missed += [f'{n} in {name}' for n in report.get('missed', ()) if n not in leave]
             before, data = len(data), packed(staged)
             trial.put(name, data)

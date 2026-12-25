@@ -37,7 +37,7 @@ from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, track_trees, train_room, under_decks  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -269,6 +269,7 @@ def last_steps(output, cells, doors, jobs=3):
     print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
     houses, _ = house_feet.apply(output, cells, jobs, FROZEN)
     print(houses, 'houses brought down to the ground', flush=True)
+    print(slab_things.apply(output), 'things stand on street slabs', flush=True)
     print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
     print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
     print('Walls made whole:', house_cuts.mend(output), flush=True)
