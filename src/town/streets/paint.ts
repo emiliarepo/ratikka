@@ -1,4 +1,4 @@
-import {ruts} from '../ground/ruts.js'
+import {ruts} from '../../render/ruts.js'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraViewMatrix,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'

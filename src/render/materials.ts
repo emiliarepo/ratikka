@@ -1,4 +1,4 @@
-import {rutCentre,rutSpan,wheelMarks} from '../town/ground/ruts.js'
+import {rutCentre,rutSpan,wheelMarks} from './ruts.js'
 import {CompressedArrayTexture,DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {cameraPosition,float,max,mix,smoothstep,texture,vec2,vec4} from 'three/tsl'

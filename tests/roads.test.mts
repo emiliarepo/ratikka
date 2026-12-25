@@ -1,4 +1,5 @@
-import {wheelTracks,ruts} from '../web/town/ground/ruts.js'
+import {ruts} from '../web/render/ruts.js'
+import {wheelTracks} from '../web/town/ground/ruts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Mesh} from 'three'
@@ -114,19 +115,24 @@ test('a noise wall on a slope has upright ends with a post, and a level one keep
   }
 })
 
+function finishTracks(tiles:Map<string,Tile>,at:{x:number;z:number}){
+  for(let i=0;i<100;i++)if(wheelTracks(tiles,at))return
+  assert.fail('tracks did not finish')
+}
+
 test('tyres compress two paths per lane, leaving a ridge and no marks under a deck',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   const depth=(x:number)=>ruts.image.data![256*512+Math.floor(256+4*(x-at.x))]
-  wheelTracks(tiles,at)
+  finishTracks(tiles,at)
   tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
-  wheelTracks(tiles,at)
+  finishTracks(tiles,at)
   for(const centre of [88.4,91.6]){
     assert.equal(depth(centre),0)
     for(const x of [centre-.78,centre+.78])assert.ok(depth(x)>100&&depth(x)<245)
   }
   assert.equal(depth(90),0)
   tiles.set('0_0',tile({streets:[row(4,32,2,1,50,320,320)]}))
-  wheelTracks(tiles,at)
+  finishTracks(tiles,at)
   assert.ok(ruts.image.data!.every(v=>v===0))
 })
 
@@ -137,7 +143,7 @@ test('turns fade at a crossing while the main tyre paths pass through',()=>{
   const across=[6,0,2,1,50,0,[4000,7000,320,320,10000,0,0,0]]
   const mark=(...streets:unknown[])=>{
     tiles.set('0_0',tile({streets}))
-    wheelTracks(tiles,at)
+    finishTracks(tiles,at)
   }
   mark(along)
   const straight=depth(87.62,70)

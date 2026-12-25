@@ -1,17 +1,10 @@
-import {DataTexture,LinearFilter,RedFormat} from 'three'
-import {texture} from 'three/tsl'
-import {pair} from '../../render/gpu/nodes.js'
+import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
 import {SIZE,type Tile} from './spatial.js'
 
-// Four samples a metre, centred in whole metres so the wheel paths never slide.
-const SIDE=512,SCALE=4,RADIUS=SIDE/SCALE/2
+const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*SIDE)
-export const ruts=new DataTexture(data,SIDE,SIDE,RedFormat)
-ruts.magFilter=ruts.minFilter=LinearFilter
-ruts.needsUpdate=true
-export const wheelMarks=texture(ruts),rutCentre=pair(),rutSpan=2*RADIUS
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
 function tyre(x:number,z:number,width:number,pressure:number){
@@ -28,7 +21,7 @@ const fade=(d:number)=>Math.min(1,Math.max(0,d))
 
 // Let a through street keep its wheel marks. Where other traffic crosses it,
 // several turns share the snow and leave only a shallow trace.
-function draw(roads:Road[]){
+function* draw(roads:Road[]){
   const busy=new Map<number,Path[]>()
   const cell=(x:number,z:number)=>Math.floor(x/16)+32*Math.floor(z/16)
   const priority=({street:s}:Road)=>100*s.rank+10*s.lanes+Math.min(s.length,100)/100
@@ -61,6 +54,7 @@ function draw(roads:Road[]){
     }
     let from=1,to=influence(0)
     for(let s=0;s<street.length;s+=.125){
+      if(s%8===0)yield
       if(Number.isInteger(s)){from=to;to=influence(s+1)}
       const p=street.at(s),a=x+p.x,b=z+p.z
       if(a< -p.left-p.right||b< -p.left-p.right||a>rutSpan+p.left+p.right||b>rutSpan+p.left+p.right)continue
@@ -89,17 +83,9 @@ function draw(roads:Road[]){
 }
 
 const loaded=new Map<string,unknown>()
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number}){
-  const centre=rutCentre.value
-  if(Math.abs(x-centre.x)>16||Math.abs(z-centre.y)>16||!loaded.size){
-    centre.set(Math.round(x),Math.round(z))
-    loaded.clear()
-  }else{
-    let changed=false
-    for(const [key,streets] of loaded)if(tiles.get(key)?.streets!==streets)changed=true
-    if(!changed)return
-  }
-  const west=centre.x-RADIUS,north=centre.y-RADIUS
+function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number){
+  const west=x-RADIUS,north=z-RADIUS
+  loaded.clear()
   data.fill(0)
   const roads:Road[]=[]
   for(let i=Math.floor(west/SIZE);i<=Math.floor((west+rutSpan)/SIZE);i++)
@@ -111,6 +97,30 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:num
         if(!(street.flags&DECK))roads.push({street,x:tile.x-west,z:tile.z-north})
       }
     }
-  draw(roads)
+  yield* draw(roads)
+  rutCentre.value.set(x,z)
+  ruts.image.data!.set(data)
   ruts.needsUpdate=true
+}
+
+// Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
+let pending:Generator<void>|undefined
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number}){
+  if(!pending){
+    const centre=rutCentre.value
+    if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size){
+      let changed=false
+      for(const [key,streets] of loaded)if(tiles.get(key)?.streets!==streets)changed=true
+      if(!changed)return true
+    }
+    pending=redraw(tiles,Math.round(x),Math.round(z))
+  }
+  const until=performance.now()+.85
+  do{
+    if(pending.next().done){
+      pending=undefined
+      return true
+    }
+  }while(performance.now()<until)
+  return false
 }
