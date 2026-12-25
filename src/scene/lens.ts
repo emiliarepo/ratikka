@@ -325,7 +325,7 @@ export class Lens{
         const p=route.pose(at+lead,lateral*c+turn)
         return probe.set(p.x,p.y+high,p.z)
       }
-      this.corridor.look(at,[route.key,mode,dir,this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),s=>{
+      this.corridor.look(at,[route.key,mode,dir].join(),[this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),this.cut,s=>{
         const p=route.pose(s),above=this.ground.surface(p.x,p.z)
         const roof=above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity
         let free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
