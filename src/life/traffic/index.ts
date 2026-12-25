@@ -1041,7 +1041,7 @@ function occupiedArc(ring:Ring,request:Request){
 }
 interface Occupancy {used:number;clear:number;head?:Actor}
 function fits(ring:Ring,queue:Occupancy,actor:Actor){
-  // Keep a receiving slot in the longer same-way loops. Counting only
+  // Keep a receiving slot in the longer loops. Counting only
   // stopped bodies and the local forecast can fill the returning approach
   // before the head has enough space to move around the next bend.
   const receiving=ring.length>2*lookahead?footprint(actor):0

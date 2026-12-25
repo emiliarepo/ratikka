@@ -1,0 +1,42 @@
+[
+  {
+    "name": "a small loop is only seen when it is very short",
+    "file": "life/traffic/index.js",
+    "from": "[2, 2.5, 3]",
+    "to": "[2]",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "does not fill up"
+  },
+  {
+    "name": "a corner is looked for at eight places a metre",
+    "file": "life/traffic/index.js",
+    "from": "if (moves < .008)",
+    "to": "if (to - from < .13)",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "graze"
+  },
+  {
+    "name": "whoever is stuck takes the last room of the others",
+    "file": "life/traffic/index.js",
+    "from": "if (!shields.length && ![...stuck ?? []].some(b => b !== actor && blockers(b).includes(actor)))\n                return false;",
+    "to": "",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "out of its way"
+  },
+  {
+    "name": "somebody outside a circle keeps waiting for it",
+    "file": "life/traffic/index.js",
+    "from": "if (behind.some(a => frees(a)))",
+    "to": "if (false)",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "free way"
+  },
+  {
+    "name": "courtesy hides that a tram holds them",
+    "file": "life/traffic/index.js",
+    "from": "d === a.limit && d === a.solidLimit && ",
+    "to": "false && ",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "say so"
+  }
+]

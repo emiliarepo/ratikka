@@ -50,8 +50,8 @@
   {
     "name": "the corner of a turning car is not seen between two points",
     "file": "life/traffic/index.js",
-    "from": "between[i] ??= [1, 2, 3, 4, 5, 6, 7].map(k => sample(a, d + k / 8));",
-    "to": "between[i] ??= [];",
+    "from": "if (moves < .008)",
+    "to": "if (true)",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
   },
