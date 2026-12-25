@@ -36,8 +36,8 @@ test('ground leaves an open track in a tile of the Metro rooms, but not a tunnel
   const line=[{...track(10,-4366,[part('open',0,100),part('covered',100,200)]),
     points:[[0,6912,10,-4366],[100,7012,10,-4366],[200,7112,10,-4366]]} as unknown as MetroDirection]
   const at=({h}:Tile,x:number,z:number)=>h[z*193+x],out=openBed(tile('36_-23',6912),line)
-  assert.equal(at(out,50,50),980)
-  assert.ok(at(out,50,53)>980&&at(out,50,53)<1100)
+  assert.equal(at(out,50,50),965)
+  assert.ok(at(out,50,53)>965&&at(out,50,53)<1100)
   assert.equal(at(out,50,60),1100)
   assert.equal(at(out,150,50),1100)
   const other=tile('34_-23',6528)

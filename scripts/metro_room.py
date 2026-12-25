@@ -9,7 +9,7 @@ that carries only the Metro under its rails, and clears lamps and guard rails ou
 
     python scripts/metro_room.py STAGE [TILE ...]
 """
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from collections import defaultdict
 import hashlib
 from itertools import groupby
@@ -18,7 +18,9 @@ import os
 from pathlib import Path
 import sys
 
+from affine import Affine
 import numpy as np
+from rasterio.features import rasterize
 from scipy.spatial import cKDTree
 import shapely as sh
 
@@ -26,22 +28,29 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from compiler.crossings import grade  # noqa: E402
+from compiler.edges import repaint  # noqa: E402
+from compiler.geo import GEODATA  # noqa: E402
+from compiler.layout import PAVE, SETT, SOIL, STONE  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.regional_rail import above  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import planes, unpack_heights  # noqa: E402
+from scripts.ramp_ground import mapped  # noqa: E402
 from scripts.retaining_walls import packed, read, write  # noqa: E402
 
 T = 192
 FILES = 'trunk/metro.rc', 'vuosaari.json', 'mellunmaki.json'
 STEP = .5     # Metres between two points of a track
-BALLAST = .2  # The ground lies this far below the rails, just under the top of the ballast
+BALLAST = .2  # Ground higher than this far below the rails covers the top of the ballast
+BED = .35     # and goes down to here
 HALF = 2.4    # Half the width of the bed
 BANK = .8     # A cutting climbs this much a metre
-DEEP = 6.     # Higher ground above an open track is a bridge or a roof that the map knows better
+DEEP = 4.2    # Higher ground above an open track is the roof of a station
 DECK = .3     # The deck of a Metro bridge lies this far below the rails, under the ballast that the client draws
 LEVEL = 3.    # A deck this near the rails carries them. Any other one passes above or below
 WET = -160
+SUNK = 1.     # Ground deeper than this below the rails is not their bed
+LAND = 1.5    # The ground of a bridge end reaches this far around the deck
 SIDE, BESIDE = 1.9, 2.4  # A lamp nearer than this to the middle of a track moves this far from it
 HIGH = 3.6    # Metres from the rails to the roof of a train
 HALL = 4.4    # Metres from the rails to a house that stands over them
@@ -77,21 +86,36 @@ def tracks(city, kinds=('open', 'bridge')):
     return np.concatenate([np.zeros((0, 3)), *pieces(city, kinds)])
 
 
-def cut(i, k, before, rail, tree, roofed, held=None):
+def cut(i, k, before, rail, tree, roofed, held=None, paved=None):
     """The heights of a tile in centimetres with the track open.
 
-    `roofed` has the points of the tunnels, whose hill stays. `held` marks points that a neighbour shares and keeps."""
+    `roofed` has the points of the tunnels, whose hill stays. `held` marks points that a neighbour shares and keeps,
+    and `paved` those that people and cars need. Only the bed itself opens there, without a bank."""
     z, x = np.mgrid[k*T:k*T+T+1, i*T:i*T+T+1]
     distance, near = tree.query(np.stack((x, z), axis=-1), distance_upper_bound=HALF+DEEP/BANK)
     found = np.isfinite(distance) & (before != WET)
     found[found] = distance[found] <= roofed.query(np.column_stack((x[found], z[found])))[0]
     if held is not None:
         found &= ~held
+    if paved is not None:
+        found &= ~paved | (distance <= HALF)
     level = np.full(before.shape, np.inf)
     y = rail[near[found], 1]-BALLAST
-    level[found] = np.where(before[found]/100-y < DEEP, y+np.maximum(distance[found]-HALF, 0)*BANK, np.inf)
     # The side of a track lies as low as the nearest track, which can be the higher one of two.
-    return np.where(level*100 < before, np.rint(np.where(np.isfinite(level), level, 0)*100), before).astype('<i2')
+    level[found] = np.where(before[found]/100-y < DEEP, y+np.maximum(distance[found]-HALF, 0)*BANK, np.inf)
+    dug = np.where(np.isfinite(level), level-(BED-BALLAST), 0)
+    return np.where(level*100 < before, np.rint(dug*100), before).astype('<i2')
+
+
+def kept(i, k, ways, half, decks):
+    """Points of a tile that lie on a street or a path on the ground, or at the end of a bridge."""
+    area = sh.box(i*T, k*T, i*T+T, k*T+T)
+    shapes = [ways.geometries[n].buffer(half[n]+1, cap_style='flat') for n in ways.query(area.buffer(half.max(initial=0)+1))]
+    shapes += [decks.geometries[n] for n in decks.query(area)]
+    shapes = [s for s in shapes if not s.is_empty]
+    if not shapes:
+        return np.zeros((T+1, T+1), bool)
+    return rasterize(shapes, out_shape=(T+1, T+1), transform=Affine.translation(i*T-.5, k*T-.5), fill=0, default_value=1, dtype='u1') > 0
 
 
 def aside(props, rail, tree):
@@ -140,6 +164,21 @@ def bilinear(heights, points):
     return heights[b, a]*(1-u)*(1-v)+heights[b, a+1]*u*(1-v)+heights[b+1, a]*(1-u)*v+heights[b+1, a+1]*u*v
 
 
+def painted(i, k, ground, factor, before, after, paved, rail, tree):
+    """The surfaces of a tile with the soil of a railway on the bed and its banks, where the city's register has paving."""
+    n = int(round(len(ground)**.5))
+    out = ground.reshape(n, n).copy()
+    at = np.clip((np.arange(n)-.5)/factor, 0, T)
+    spots = np.stack(np.meshgrid(at, at), axis=-1).reshape(-1, 2)
+    distance, near = tree.query(spots+(i*T, k*T), distance_upper_bound=HALF+.5)
+    bed = np.isfinite(distance)
+    # A square below a viaduct keeps its paving.
+    bed[bed] = bilinear(after/100., spots[bed]) > rail[near[bed], 1]-SUNK
+    dug = bilinear((before != after) & ~paved, spots) > .5
+    out[(bed | dug).reshape(n, n) & np.isin(out, (PAVE, STONE, SETT))] = SOIL
+    return out
+
+
 def borders(i, k, keep):
     """Points of a tile that also belong to a tile in `keep`."""
     held = np.zeros((T+1, T+1), bool)
@@ -173,7 +212,7 @@ def under(deck, rail):
     return out
 
 
-def apply(stage, names=None, keep=()):
+def apply(stage, names=None, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Write the changed tiles and decks into a stage.
 
     Returns the lowered points of each tile, the houses that went up and the decks that went down."""
@@ -193,6 +232,11 @@ def apply(stage, names=None, keep=()):
     if names is not None:
         found &= {tuple(map(int, n.split('_'))) for n in names}
     lowered, raised = defaultdict(int), []
+    paths = read(city/'paths.rc')
+    own = {f"w{part['way']}" for row in lines(city) for part in row['corridorSections'] if part.get('way')}
+    (ways, half, _, _), _ = mapped(source)
+    mine = [d for d in paths['crossings'] if set(d.get('members') or ('',)) <= own]
+    decks = sh.STRtree([sh.Polygon(d['outline']).buffer(LAND) for d in paths['crossings'] if len(d.get('outline') or ()) > 2 and d not in mine])
     rails = pieces(city)
     for i, k in sorted(found):
         name = f'tiles/{i}_{k}.rc'
@@ -200,33 +244,35 @@ def apply(stage, names=None, keep=()):
             continue
         tile = read(city/name)
         before = unpack_heights(tile['hPlanes'])
-        after = cut(i, k, before, rail, tree, roofed, borders(i, k, keep))
+        paved = kept(i, k, ways, half, decks)
+        after = cut(i, k, before, rail, tree, roofed, borders(i, k, keep), paved)
+        paint = np.frombuffer(b64decode(tile['ground']), 'u1')
+        soil = painted(i, k, paint, tile['factor'], before, after, paved, rail, tree)
         houses = above(tile, i, k, rails, STATIONS, HALL)
         raised += houses
         reseat(i, k, before/100., after/100., tile['plants'], tile['props'])
         lamps = aside(tile['props'], rail, tree)
         fenced = apart(i, k, after/100., tile.get('barriers', []), tree, rail)
-        if np.array_equal(before, after) and not houses and not lamps and fenced == tile.get('barriers', []):
+        if (np.array_equal(before, after) and np.array_equal(paint, soil.ravel()) and not houses and not lamps and
+                fenced == tile.get('barriers', [])):
             continue
         lowered[f'{i}_{k}'] = int((before != after).sum())
         tile['hPlanes'] = planes(b64encode(after.tobytes()).decode())
+        if not np.array_equal(paint, soil.ravel()):
+            repaint(tile, soil)
         if fenced:
             tile['barriers'] = fenced
         else:
             tile.pop('barriers', None)
         put(name, packed(tile))
-    paths = read(city/'paths.rc')
-    own, decks = {f"w{part['way']}" for row in lines(city) for part in row['corridorSections'] if part.get('way')}, {}
-    for deck in paths['crossings']:
-        if set(deck.get('members') or ('',)) <= own and (new := under(deck, rail)):
-            decks[deck['way']] = new
-    if decks:
-        paths['crossings'] = [decks.get(d['way'], d) for d in paths['crossings']]
+    lower = {deck['way']: new for deck in mine if (new := under(deck, rail))}
+    if lower:
+        paths['crossings'] = [lower.get(d['way'], d) for d in paths['crossings']]
         put('paths.rc', packed(paths))
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
     os.replace(part, stage/'release.json')
-    return dict(lowered), sorted(raised), sorted(decks)
+    return dict(lowered), sorted(raised), sorted(lower)
 
 
 if __name__ == '__main__':

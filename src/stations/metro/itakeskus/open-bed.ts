@@ -3,7 +3,7 @@ import type {MetroDirection} from '../../../travel/metro/data.js'
 
 const side=193
 // The same bed and bank as scripts/metro_room.py, which must leave the ground of these tiles as it was reviewed.
-const BALLAST=.2,HALF=2.4,BANK=.8,DEEP=6
+const BALLAST=.2,BED=.35,HALF=2.4,BANK=.8,DEEP=4.2
 const kept=new Set(['35_-23','36_-23','37_-23','37_-24'])
 type Way=Pick<MetroDirection,'points'|'corridorSections'>
 
@@ -32,6 +32,6 @@ export function openBed(tile:Tile,directions:readonly Way[]|undefined):Tile{
     }
   }
   const h=new Int16Array(tile.h)
-  for(let n=0;n<h.length;n++)if(h[n]>level[n]*100&&h[n]<level[n]*100+DEEP*100)h[n]=Math.round(level[n]*100)
+  for(let n=0;n<h.length;n++)if(h[n]>level[n]*100&&h[n]<level[n]*100+DEEP*100)h[n]=Math.round((level[n]-BED+BALLAST)*100)
   return {...tile,h,fineTerrain:true}
 }

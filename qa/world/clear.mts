@@ -189,7 +189,7 @@ export function clearance(world:World,cells:ReadonlySet<string>,all:boolean,repo
       }
       const over=Math.max(...[-half*.9,0,half*.9].map(r=>{
         const a=x-tz*r,b=z+tx*r,ground=world.bare(a,b)
-        return opens&&(ground>y+high||opens([a,ground,b]))?-Infinity:ground-y
+        return mode==='metro'&&(ground>y+high||opens?.([a,ground,b]))?-Infinity:ground-y
       }))
       // A street in a tunnel keeps the hill above it, and a deck carries what it carries.
       const roofed=over>3.5&&(mode==='train'?under(x,z):!!world.ground.levels.secondary(x,z,y)||mode==='lorry')

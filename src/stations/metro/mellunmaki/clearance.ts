@@ -13,7 +13,8 @@ const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
 // The ground beside a mouth reaches this far into the tunnel before it is above the roof.
 const MOUTH=30
 // and the first of it leans out this far.
-const LEAN=1.5
+// No wider than the ballast, or the hole beside it would show.
+const LEAN=1.5,NARROW=1.6
 // Inside the lining of a tunnel, from below the sleepers to its roof.
 const BORE=2.27
 
@@ -27,9 +28,9 @@ export function tunnelMouths(directions:readonly Way[]){
     return sections.flatMap(({kind,fromS,toS},i)=>{
       if(kind!=='covered')return []
       const reach=Math.min(MOUTH,toS-fromS),open=(at:number)=>sections[at]&&sections[at].kind!=='covered'
-      return [...open(i-1)?[[fromS-LEAN,fromS+reach]]:[],...open(i+1)?[[toS-reach,toS+LEAN]]:[]].flatMap(([from,to])=>
+      return [...open(i-1)?[[fromS,fromS+reach,fromS-LEAN,fromS]]:[],...open(i+1)?[[toS-reach,toS,toS,toS+LEAN]]:[]].flatMap(([from,to,a,b])=>
         // A bend stays inside the lining with short pieces.
-        [0,1,2,3].map(n=>slab(world,from+n*(to-from)/4,from+(n+1)*(to-from)/4,BORE)))
+        [slab(world,a,b,NARROW),...[0,1,2,3].map(n=>slab(world,from+n*(to-from)/4,from+(n+1)*(to-from)/4,BORE))])
     })
   }).map(({vertices,y})=>footprint([vertices],...y))
 }

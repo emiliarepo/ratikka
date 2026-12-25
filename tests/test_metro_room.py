@@ -1,15 +1,19 @@
 """The open Metro keeps its own ground, and its bridges lie under its rails."""
+from base64 import b64decode
 import gzip
 import json
 
 import numpy as np
 import pytest
+import shapely as sh
 from scipy.spatial import cKDTree
 
 from compiler.crossings import grade
+from compiler.layout import PAVE, SOIL
+from compiler.objects import encode
 from scripts.city_release_v3 import marker
 from scripts.compact_tiles import fold, unpack_heights
-from scripts.metro_room import BALLAST, BESIDE, DECK, HALL, T, apart, apply, aside, cut, under
+from scripts.metro_room import BED, BESIDE, DECK, HALL, T, apart, apply, aside, cut, kept, under
 from scripts.train_room import ROOM, WIRES, fitted
 
 
@@ -25,7 +29,7 @@ def opened(height, rail, roof=None, **more):
 
 def test_ground_over_a_track_opens_with_a_bank_beside_it():
     h = opened(450, line())
-    assert h[96, 50] == h[98, 50] == round((2-BALLAST)*100)
+    assert h[96, 50] == h[98, 50] == round((2-BED)*100)
     assert h[96, 50] < h[99, 50] < h[101, 50] < 450 == h[104, 50]
 
 
@@ -37,14 +41,20 @@ def test_ground_below_the_ballast_stays_and_water_too():
 def test_a_bridge_high_above_stays_and_so_does_the_hill_over_a_tunnel():
     assert (opened(900, line()) == 900).all()
     h = opened(500, line(b=50), line(a=50))
-    assert h[96, 49] == 180 and (h[:, 51:] == 500).all()
+    assert h[96, 49] == 165 and (h[:, 51:] == 500).all()
 
 
 def test_a_shared_edge_can_keep_its_height():
     held = np.zeros((T+1, T+1), bool)
     held[:, 0] = True
     h = opened(450, line(), held=held)
-    assert (h[:, 0] == 450).all() and h[96, 1] == 180
+    assert (h[:, 0] == 450).all() and h[96, 1] == 165
+
+
+def test_a_street_beside_the_track_keeps_its_ground():
+    paved = kept(0, 0, sh.STRtree([sh.LineString([(0, 101), (100, 101)])]), np.array([1.5]), sh.STRtree([]))
+    h = opened(450, line(), paved=paved)
+    assert h[98, 50] == 165 and (h[99:, 50] == 450).all() and h[93, 50] < 450
 
 
 def deck(y, rise=1., members=('w1', 'w2')):
@@ -94,17 +104,21 @@ def test_a_stage_changes_only_where_the_metro_runs(tmp_path):
     rows = [[float(s), *p] for s, p in zip(np.arange(0, 100.1, .5), line().tolist())]
     put('trunk/metro.rc', dict(directions=[dict(points=rows, corridorSections=[dict(kind='open', fromS=0, toS=100, way=1)])]))
     for i in (0, 3):
-        put(f'tiles/{i}_0.rc', dict(i=i, k=0, hPlanes=fold(np.full((T+1, T+1), 400, '<i2')), plants=[], props=[], walls=[], buildings=[] if i else [house()]))
+        put(f'tiles/{i}_0.rc', dict(i=i, k=0, factor=1, ground=encode(np.full(194*194, PAVE, 'u1')), hPlanes=fold(np.full((T+1, T+1), 400, '<i2')), plants=[], props=[], walls=[], buildings=[] if i else [house()]))
     put('paths.rc', dict(crossings=[deck(2., members=['w1']), dict(deck(2.), way='w8', members=['w1', 'w5'])]))
     (tmp_path/'release.json').write_bytes(marker({}))
+    source = tmp_path/'features.jsonl'
+    source.write_text('')
     far = (city/'tiles/3_0.rc').read_bytes()
-    lowered, houses, decks = apply(tmp_path)
+    lowered, houses, decks = apply(tmp_path, source=source)
     assert list(lowered) == ['0_0'] and houses == ['b1'] and decks == ['w9'] and (city/'tiles/3_0.rc').read_bytes() == far
     tile = json.loads(gzip.decompress((city/'tiles/0_0.rc').read_bytes()))
     assert tile['buildings'][0]['base'] == 2+HALL
     h = unpack_heights(tile['hPlanes'])
-    assert h[96, 50] == 180 and h[96, 50+T//2] == 400
-    assert apply(tmp_path) == ({}, [], [])
+    assert h[96, 50] == 165 and h[96, 50+T//2] == 400
+    paint = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(194, 194)
+    assert paint[97, 91] == paint[100, 91] == SOIL and paint[120, 91] == paint[97, 150] == PAVE
+    assert apply(tmp_path, source=source) == ({}, [], [])
 
 
 def test_a_bridge_needs_less_room_over_the_metro_than_over_a_railway():
@@ -114,3 +128,18 @@ def test_a_bridge_needs_less_room_over_the_metro_than_over_a_railway():
     assert fitted(paths) == ({}, {})
     fresh, moved = fitted(paths, track)
     assert not moved and fresh['w1/1']['depth'] == pytest.approx(5-ROOM+WIRES)
+
+
+def test_a_repainted_tile_can_still_be_read():
+    from compiler.edges import _runs, _unpack, repaint
+    ground = np.full((8, 8), PAVE, 'u1')
+    ground[:, 5:] = 1
+    ao, bevel = np.arange(64, dtype='u1').reshape(8, 8), np.full((8, 8), 9, 'u1')
+    tile = dict(ground=encode(ground), edges=encode(np.concatenate([np.full(8, 20, 'u1'), _runs(ao), _runs(bevel)])))
+    out = ground.copy()
+    out[2:4, 1:3] = SOIL
+    repaint(tile, out)
+    assert (np.frombuffer(b64decode(tile['ground']), 'u1').reshape(8, 8) == out).all()
+    h, v, shade, kerb = _unpack(out, np.frombuffer(b64decode(tile['edges']), 'u1'))
+    assert (h[:, 4] == 20).all() and h[2, 0] == h[3, 2] == v[1, 1] == v[3, 2] == 17
+    assert (shade == ao).all() and kerb[2, 1] == 0 and kerb[0, 0] == 9
