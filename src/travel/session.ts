@@ -12,7 +12,7 @@ import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,type Bystander,type SolidGround} from '../town/ground/solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
-import type {DrivenCar} from './driver-shift.js'
+import type {DrivenCar,Wait} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
 import {berth,clamp,mod} from '../core/route.js'
 
@@ -245,6 +245,8 @@ const still=():Train=>({s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,tr
 const zero=()=>({x:0,z:0})
 /** Seconds of a step of the roads, and the most that the trams take at once. */
 const TICK=.1,SLICE=.4
+/** How close to a signal, and to a taken platform, a tram counts as waiting for it, in metres. */
+const AT_SIGNAL=25,NEAR_PLATFORM=150
 /** Seconds of the city that one frame of a fast ride makes up for at most. */
 const MOST=.8
 export class Session{
@@ -310,7 +312,7 @@ export class Session{
   /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
   onward?:string
   /** Other traffic keeps the driven vehicle from going faster. */
-  private held=false
+  private held?:'signal'|'traffic'
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
     this.table=table
@@ -728,7 +730,34 @@ export class Session{
   drivenCar():DrivenCar|null{
     const t=this.train
     if(this.mode!=='drive'||!(t instanceof Cab))return null
-    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:this.held,signals:this.signalsPassed,...handling(t,this.route)}
+    return {stop:t.dockingStop(),speed:Math.abs(t.speed),doorsOpen:t.doors>.78,held:!!this.held,signals:this.signalsPassed,...handling(t,this.route)}
+  }
+  /** What keeps the tram from going on between stops, for the people on it to read. */
+  get waiting():Wait|undefined{
+    const {key,train:t,controlled,ride}=this
+    if(this.walking)return
+    let planned=false
+    if(this.mode==='drive'){
+      if(!this.held||this.atEnd)return
+      if(this.held==='signal')return 'signal'
+    }else{
+      if(!ride||controlled===null||this.finished||(t.stop??-1)>=0||t.speed>.05)return
+      const held=this.separation.held.get(controlled)
+      planned=this.table.charts[ride.key].waitsForPlatform(ride.run,held?.local??this.clock-ride.offset)
+      if(!held&&!planned)return
+      if((this.signals?.room({key,s:t.s})??Infinity)<AT_SIGNAL)return 'signal'
+    }
+    return planned||this.platformTaken()?'platform':'traffic'
+  }
+  /** Whether another vehicle stands at the platform just ahead. */
+  private platformTaken(){
+    const {route,train:t,controlled}=this,stop=route.stops[route.next(t.s,t.direction)]
+    if(!stop||Math.abs(stop.s-t.s)>NEAR_PLATFORM)return false
+    const code=berth(route,stop)
+    return !!code&&this.traffic.some(o=>{
+      const at=o.uid===controlled||o.speed>.05?undefined:this.routes[o.key].stops[this.routes[o.key].atStop(o.s,6.5)]
+      return !!at&&berth(this.routes[o.key],at)===code
+    })
   }
   /** Pass the time at a stop. The city moves on around the standing vehicle. */
   skipTo(time:number){
@@ -999,11 +1028,12 @@ export class Session{
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           const {key,signals}=this,before={key,s:this.train.s}
           this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
-            (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))
+            (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))?'traffic':undefined
           // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){
-            if(!open&&!doors&&signals.room({key,s})<=speed*speed/1.8+speed*1.6+40)this.held=true
+            const room=signals.room({key,s})
+            if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
             if(signals.passed(before,{key,s})){this.signalsPassed++;this.onSignal?.()}
           }
           this.shift.sample(step,this.train,this.route)

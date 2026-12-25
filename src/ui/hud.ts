@@ -1,6 +1,6 @@
 import {button,badge,requireNode as get,write,present} from './art.js'
-import type {DriverShift} from '../travel/driver-shift.js'
-import {shiftStatus} from './shift-page.js'
+import type {DriverShift,Wait} from '../travel/driver-shift.js'
+import {shiftStatus,waits} from './shift-page.js'
 import type {Session} from '../travel/session.js'
 import {surfaceTrip,metroTrip,type Trip} from './guidance.js'
 import {surfacePrompt,metroPrompt,type DoorDuty,type Prompt} from './prompt.js'
@@ -119,6 +119,14 @@ export class HUD{
     write('prompt-label',p.label)
   }
 
+  private waitsSince=0
+  /** Why the tram stands. A stop of a second or two needs no explanation. */
+  private explain(wait:Wait|undefined){
+    const {clock,train}=this.g
+    if(!wait||Math.abs(train.speed)>.05||clock<this.waitsSince)this.waitsSince=clock
+    return wait&&clock-this.waitsSince>=3?waits[wait]:''
+  }
+
   update(dt:number){
     if(this.node.hidden)return
     this.performance(dt)
@@ -153,7 +161,8 @@ export class HUD{
     present(get('gauge'),outside&&drive)
     const shift=this.app.shift
     this.scorecard(shift?null:trip?.card??null)
-    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,!!(m??g).drivenCar()?.held):''
+    const wait=m?m.drivenCar()?.held?'traffic':undefined:g.waiting
+    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait):m?'':this.explain(wait)
     present(get('shift'),!!status)
     if(status)write('shift',status)
     const rate=m?.rate??g.rate,button=get('rate')
