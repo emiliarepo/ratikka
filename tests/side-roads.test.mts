@@ -115,3 +115,20 @@ test('a car that arrives fast at an empty tram street can turn in',()=>{
   assert.notEqual(traffic.open(2,lane,true),undefined)
   assert.ok(traffic.enter(2,{key:2,id:3,type:'car',half:2.25,s:40,v:17}))
 })
+test('a side road that joins a bus lane at a slant keeps its first car out of the way of the bus',()=>{
+  // As at Viikin tiedepuisto: only buses use this lane, and the way out for cars lies beyond it.
+  const heading=[.8,.6] as const,at=(d:number):Point=>[d*heading[0],10,d*heading[1]]
+  const lane={x:[-40,-20,-10,0].map(d=>at(d)[0]),y:[10,10,10,10],z:[-40,-20,-10,0].map(d=>at(d)[2]),length:40}
+  const buses=[{p:line(-300,300,-1.5),v:8,w:2,next:[[0,[[300,10,-1.5],[301,10,-1.5]]]] as [number,Point[]][]}]
+  const cars=[{p:Array.from({length:60},(_,i)=>at(12+5*i)),v:8,w:1,next:[[0,[at(307),at(308)]]] as [number,Point[]][]}]
+  const traffic=createTraffic({version:1,modes:{car:cars,bus:buses}},{surface:()=>({y:10})},{},[{id:1,kind:'bus',edge:0,s:200,speed:5}])
+  traffic.advance(0,[],{x:0,z:0})
+  const back=traffic.open(2,lane,true)
+  assert.ok(back!==undefined)
+  const [x,y,z]=at(-back-.8-2.66),van={id:7,x,y,z,tx:heading[0],tz:heading[1],h:2.66,w:1,speed:0}
+  traffic.around([van])
+  const look=()=>traffic.inspect({x:0,z:0},900)[0]
+  for(let i=0;i<600&&look().x<20;i++)traffic.advance(.1,[],{x:0,z:0})
+  const bus=look()
+  assert.ok(bus.x>=20,`the bus still stands at ${bus.x.toFixed(1)} behind a van that waits ${back.toFixed(1)} m back, held by ${bus.blockedBy}`)
+})
