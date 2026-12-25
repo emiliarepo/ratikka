@@ -22,4 +22,15 @@ for(const source of modules){
     modules.add(name)
   }
 }
+// Three's own loader for compressed textures, and what unpacks them. Its folders stay, since it finds its parts by them.
+const addons=new Set(['loaders/KTX2Loader.js'])
+for(const name of addons){
+  const from=path.join(base,'examples/jsm',name),to=path.join(destination,'addons',name)
+  await mkdir(path.dirname(to),{recursive:true})
+  await copyFile(from,to)
+  for(const match of (await readFile(from,'utf8')).matchAll(/from\s+['"](\.[^'"]+\.js)['"]/g))addons.add(path.normalize(path.join(path.dirname(name),match[1])))
+}
+await mkdir(path.join(destination,'basis'),{recursive:true})
+for(const name of ['basis_transcoder.js','basis_transcoder.wasm'])
+  await copyFile(path.join(base,'examples/jsm/libs/basis',name),path.join(destination,'basis',name))
 console.log('Prepared',modules.size,'offline Three.js files')

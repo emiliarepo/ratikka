@@ -16,7 +16,8 @@ const local=(name:string)=>posix(path.relative(site,path.resolve(site,name)))
 const pages=new Map<string,string>()
 const files=(await readdir(site,{recursive:true})).map(posix).sort()
 for(const name of files)if(name.endsWith('.html'))pages.set(name,await readFile(path.join(site,name),'utf8'))
-const scripts=files.filter(name=>name.endsWith('.js'))
+// What unpacks textures is read as text for a worker of its own, by its name.
+const scripts=files.filter(name=>name.endsWith('.js')&&!name.startsWith('vendor/basis/'))
 
 const importMap=/\s*<script type="importmap">(.*?)<\/script>/s
 const entry=/<script type="module" src="([^"]+)"><\/script>/g
@@ -33,7 +34,7 @@ for(const [page,html] of pages){
   const map=importMap.exec(html)?.[1]
   if(map===undefined)continue
   const {imports}=JSON.parse(map) as {imports:Record<string,string>}
-  for(const [name,file] of Object.entries(imports))alias[name]=path.join(site,named(page,file))
+  for(const [name,file] of Object.entries(imports))alias[name.replace(/\/$/,'')]=path.join(site,named(page,file))
 }
 const workers=new Set<string>(),sources=new Map<string,string>(),all=createHash('sha256')
 for(const name of scripts){

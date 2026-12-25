@@ -24,8 +24,10 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | Sm4 commuter train | Length, layout, colours and interior | [Facts and what is unconfirmed](commuter-rail.md#sm4). Wikipedia, and photographs CC BY-SA that were only looked at. None is stored here or copied into a texture. |
 | Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
+| Scanned materials | [Setts, slabs, asphalt, plaster and brick](#scanned-materials) | ambientCG and Poly Haven, both CC0 1.0. Packed into two textures in `web/materials`. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
 | Poster typography | Outlines in the pictures of `web/adverts` | Google Fonts [Schibsted Grotesk, Onest, Unbounded, Newsreader, Space Grotesk, Hanken Grotesk, Archivo, Sora, Fraunces, Source Serif 4, Figtree, Public Sans, Bricolage Grotesque, Caprasimo, Outfit, Red Hat Display, Jost, Cinzel, Gabarito, Big Shoulders, Syne, Libre Franklin, Familjen Grotesk, Instrument Serif, Lexend, Anton, Josefin Sans, IBM Plex Mono, Overpass, Playfair Display, Barlow Condensed, League Gothic, Rubik, Manrope, Epilogue, Bitter, Limelight and Lora](https://github.com/google/fonts/tree/main/ofl), SIL OFL 1.1. [`media/adverts/fonts.py`](../media/adverts/fonts.py) fetches them with their notices. No font file ships. |
+| Texture unpackers | Basis Universal, ktx-parse and zstddec, as Three.js distributes them | Apache 2.0, MIT and BSD. Their notices are in `web/materials/LICENSE.txt` and in both packages. |
 | Three.js | WebGPU and WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
 
 The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.
@@ -93,6 +95,20 @@ The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
 - Bollards, floodlights and lights set in the ground are skipped.
 
 To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.streetlamps` with the line profile and geodata of that bake.
+
+## Scanned materials
+
+[`scripts/materials.py`](../scripts/materials.py) fetches five scans, checks them against the SHA-256 hashes in [`materials.json`](../scripts/materials.json) and packs them into `web/materials`. The raw pictures stay in `.local/materials`. Licences were read on 25 December 2026: [ambientCG](https://docs.ambientcg.com/license/) and [Poly Haven](https://polyhaven.com/license) both give their assets away under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Layer | Scan | Width in the game |
+| --- | --- | --- |
+| Setts | [PavingStones070](https://ambientcg.com/view?id=PavingStones070), ambientCG | 1.5 m |
+| Slabs | [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), Poly Haven | 1.8 m |
+| Asphalt | [Asphalt 04](https://polyhaven.com/a/asphalt_04), Poly Haven | 4.04 m |
+| Plaster | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall), Poly Haven | 4 m |
+| Brick | [Brick Wall 10](https://polyhaven.com/a/brick_wall_10), Poly Haven | 1.9 m |
+
+The script evens out stains, turns green joints to sand and gives every layer the same average brightness. The city's own colours then set the tone of each street, so a scan can be changed without repainting the city.
 
 ## Building register
 
