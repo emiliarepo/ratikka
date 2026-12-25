@@ -254,7 +254,7 @@ def floating(ways, chosen, stops, fixed, land):
                for n in ends}
         if not ends or any(not on or any(w.get('highway') != 'steps' and not bridge_stairs.upstairs(w) for w in on) for on in met.values()):
             continue
-        tops = [y for n in ends if (y := bridge_stairs.top(land, ways, n)) is not None]
+        tops = [y for n in ends if (y := bridge_stairs.stair_top(land, ways, n)) is not None]
         if tops and min(tops)-max(fixed[n] for n in ends) > bridge_stairs.SURE:
             out.update(dict.fromkeys(ends, min(tops)))
     return out

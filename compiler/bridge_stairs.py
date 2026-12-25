@@ -57,7 +57,7 @@ def foot(land, line):
     return float(np.median(land.height(p+u*np.linspace(0, 1.5, 4)[:, None])))
 
 
-def top(land, ways, node):
+def stair_top(land, ways, node):
     """How high the longest stair up to a bridge end leads, or None."""
     lines = [line for w in ways.near(sh.Point(node), .02) if is_stair(w) and node in map(key, (w.g.coords[0], w.g.coords[-1]))
              for line, up in [upward(w, node)] if up and line.length >= LONG]
