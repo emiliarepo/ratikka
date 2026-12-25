@@ -6,7 +6,7 @@ import shapely as sh
 from compiler import tunnel_mouths, tunnel_rest
 from compiler.geo import Feature
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
-from test_tunnel_mouths import HILL, OUT, dig  # noqa: F401 (fixture)
+from test_tunnel_mouths import HILL, OUT, dig, tops  # noqa: F401 (fixture)
 
 PATH = dict(highway='cycleway', tunnel='yes', layer='-1')
 IN = way('in', [(-46, 0), (0, 0)], highway='cycleway')
@@ -109,3 +109,33 @@ def test_no_ground_sticks_through_the_walls_of_a_slanting_tunnel(dig):  # noqa: 
     middle = sh.LineString(np.array([[20, 0], [27, 0]])@turn.T)
     low = low[(sh.distance(middle, low) < 6) & (np.abs(sh.line_locate_point(middle, low)-3.5) < 3.4)]
     assert len(low) and sh.covers(sh.union_all([d.g for d in decks]).buffer(.01), low).all()
+
+
+def test_a_stairwell_beside_a_house_is_free_from_wall_to_wall(dig):  # noqa: F811
+    # The house stands 1.2 m from the middle of the stair, as at Tikkurila.
+    house = Feature('house', sh.box(31.2, -20, 45, 20), {})
+    _, h, decks, _ = dig(HILL, IN, MAIN, STAIR, houses=[house])
+    half, size = tunnel_rest.WELL, STAIR.g.length
+    for z in np.arange(2.2, size, .25):
+        slope = 4+7*max(0, z-2.025)/(size-2.025)
+        cell = [at(h, x, k) for x in (28, 29, 30, 31, 32) for k in (int(z), int(z)+1)]
+        # A cell reaches half a step up the slope beyond the point.
+        assert max(cell) < slope+7/(size-2.025)
+    # Walls on both sides, none across the foot of the stair, and nothing overhead further up.
+    assert wall_at(decks, 30-half, 7) and wall_at(decks, 30+half, 7)
+    assert not any(sh.LineString([a[::2], b[::2]]).intersects(sh.box(30-half+.1, .1, 30+half-.1, size+1)) for d in decks for a, b, _ in d.get('walls'))
+    slabs = sh.union_all([d.g for d in decks])
+    assert not slabs.intersects(sh.box(30-half+.1, 7, 30+half-.1, size-.1)) and not slabs.intersects(house.g.buffer(-.01))
+    assert not any('stair' in d.get('members') for d in decks)
+    # The slab beside the well covers the ditch between its wall and the ground.
+    assert slabs.contains(sh.Point(30-half-1, 7))
+
+
+def test_the_slab_beside_a_stair_is_level_with_the_pavement(dig):  # noqa: F811
+    # The street above falls along the stair and along the tunnel.
+    x, z = np.meshgrid(AXIS, AXIS)
+    ground = np.minimum(HILL, 11-.05*z-.05*(x-10))
+    was, _, decks, _ = dig(ground, IN, MAIN, STAIR)
+    p = tops(decks[-1])
+    p = p[(p[:, 2] > 5) & (p[:, 0] > 27)]
+    assert len(p) and np.abs(p[:, 1]-(11-.05*p[:, 2]-.05*(p[:, 0]-10))).max() < .05

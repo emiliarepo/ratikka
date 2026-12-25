@@ -24,6 +24,8 @@ SLOPE = 2.9      # The ground beside a wall rises to its full height within this
 SILL = 1.5       # A slope of the metre lattice is no longer than this
 STAIR = 1.       # and no stair
 STEP = .6        # Nobody needs a stair for less
+WELL = 1.3       # Half the least width of a stairwell
+BELOW = .1       # The ground lies this far below the steps
 SHORT = 1.       # Nothing shorter than this is left to open
 
 
@@ -156,14 +158,14 @@ class Piece:
                 floor = climb(land, e, level, self.half+mouths.SHOULDER+.2)
                 if floor is None:
                     return
-                half, tall = width(e.stair, 'steps')/2+.2, e.line.length
+                half, tall = max(WELL, width(e.stair, 'steps')/2+.2), e.line.length
                 well = mouths.strip(e.line, 0, tall, half)
                 # A stair can climb close along a house, which keeps its ground.
                 houses = [h.g for h in houses_near(city, well) if h.g.distance(e.line) > .5]
-                self.wells.append((e, well.difference(sh.union_all(houses).buffer(.1)) if houses else well, floor))
+                self.wells.append((e, well.difference(sh.union_all(houses).buffer(.1)) if houses else well, floor, half))
                 # At its head it meets the street.
                 bare.append(mouths.strip(e.line, 0, max(tall-1, tall/2), half))
-        whole = sh.union_all([self.trench, *(area for _, area, _ in self.wells)])
+        whole = sh.union_all([self.trench, *(area for _, area, *_ in self.wells)])
         self.fits = not blocked(city, whole, near, sh.union_all(bare), {f.id, *(e.stair.id for e, *_ in self.wells)})
 
 
@@ -191,6 +193,44 @@ def door(deck, area):
     deck.p['walls'] = walls
 
 
+def surface(land, line, *shifted):
+    """Height of the ground over a tunnel, read past the slope at its ends. At a stair the ground is whole to the end."""
+    size = line.length
+    low, high = (min(mouths.BLUR, size/2) if on else 0 for on in shifted)
+
+    def height(points):
+        points = np.atleast_2d(points)
+        s = sh.line_locate_point(line, sh.points(points))
+        at = np.clip(s, low, size-high)
+        return land.height(points+sh.get_coordinates(sh.line_interpolate_point(line, at))-sh.get_coordinates(sh.line_interpolate_point(line, s)))
+    return height
+
+
+def headroom(e, floor, soffit):
+    """How far up a stair the roof of the tunnel can reach."""
+    s = np.arange(0, e.line.length, .25)
+    low = floor(s) > soffit-mouths.LOW
+    return float(s[np.argmax(low)]) if low.any() else e.line.length
+
+
+def past(e, start=0., half=9.):
+    """The area beyond the head of a stair."""
+    a, b = np.array(e.line.coords[-2]), np.array(e.line.coords[-1])
+    return mouths.strip(sh.LineString([b, b+9*(b-a)/np.linalg.norm(b-a)]), start, 9, half)
+
+
+def line_walls(deck, hollow, open_at, height, foot):
+    """Walls around a stairwell and the foot of its stair, where the tunnel has none yet."""
+    have = [sh.LineString([a[::2], b[::2]]).buffer(.005) for a, b, _ in deck.get('walls') if a[::2] != b[::2]]
+    rest = hollow.exterior.difference(sh.union_all([*have, *open_at]))
+    for part in sh.get_parts(sh.line_merge(rest) if rest.geom_type == 'MultiLineString' else rest):
+        p = sh.get_coordinates(part.segmentize(3.))
+        for a, b in zip(p, p[1:]):
+            if np.hypot(*(b-a)) > .05:
+                deck.p['walls'].append([[round(float(q), 3) for q in (c[0], y, c[1])] for c, y in zip((a, b), height(np.array([a, b])))]+
+                                       [round(float(foot)-.3, 3)])
+
+
 def dig(city, piece, name):
     """Open a piece: the ground, the roof with its walls, and the paving."""
     land, f, line, half = city.land, piece.f, piece.line, piece.half
@@ -198,15 +238,28 @@ def dig(city, piece, name):
     a, b = piece.ends
     m = mouths.Mouth(name, substring(line, start, stop), dict(f.p, half=half, way=f.id))
     m.outside, m.far = a.line, b.line
-    height, wide = mouths.level(land, m), half+mouths.SHOULDER+SLOPE
+    height, wide = surface(land, m.g, a.stair is None, b.stair is None), half+mouths.SHOULDER+SLOPE
     roofs = [o.deck.g for o in piece.near if o.deck is not None]
     # Beside a passage the roof fills the corner up to its slab.
     whole = sh.union_all([mouths.strip(m.g, 0, m.g.length, wide), *(mouths.strip(e.line, 0, SILL, wide) for e in (a, b) if e.modelled)])
+    passage = mouths.strip(m.g, 0, m.g.length, half+mouths.SHOULDER)
+    soffit = float(height(np.array(m.g.coords[-1:]))[0])-max(mouths.SLAB, piece.room-mouths.HIGH[False])
+    hollows, houses = [], [h.g for e, well, *_ in piece.wells for h in houses_near(city, well.buffer(SLOPE))]
+    for e, _, floor, wide_stair in piece.wells:
+        shaft = mouths.strip(e.line, 0, e.line.length, wide_stair)
+        hollows.append(sh.union_all([passage, shaft]))
+        # A strip of slab beside the well covers the slope of the ground, also where it ends at the head of the stair.
+        sky = mouths.strip(e.line, headroom(e, floor, soffit), e.line.length, wide_stair)
+        whole = whole.union(shaft.buffer(SLOPE, join_style='mitre')).difference(sh.union_all([sky, past(e, SILL), past(e, 0, wide_stair), *houses]))
     area = max(parts(whole.difference(sh.union_all(roofs)) if roofs else whole), key=lambda g: g.area, default=None)
     deck = None
     if area is not None and area.area > .5:
         deck = mouths.roof(city, m, height, round(max(mouths.SLAB, piece.room-mouths.HIGH[False]), 2), wide,
-                           lambda s: piece.base(np.asarray(s)+start), area, (a.joins, b.joins))
+                           lambda s: piece.base(np.asarray(s)+start), area, (a.joins, b.joins), [e.stair.id for e, *_ in piece.wells])
+        for (e, _, floor, wide_stair), hollow in zip(piece.wells, hollows):
+            door(deck, hollow.buffer(-.02))
+            start_line = m.g.interpolate(0 if e is b else m.g.length).buffer(half+mouths.SHOULDER+.02)
+            line_walls(deck, hollow, [start_line, past(e).buffer(.03)], height, floor(0.))
         k, i, y = mouths.bank(city, m, area, height)
         p = sh.points(i+mouths.terrain.X0, k+mouths.terrain.Z0)
         free = ~sh.intersects(sh.union_all([o.area.buffer(1.5) for o in piece.near]), p) if len(k) else np.zeros(0, bool)
@@ -217,11 +270,15 @@ def dig(city, piece, name):
     k, i, p = (np.concatenate(q) for q in zip(*rows))
     land.h[k, i] = np.minimum(land.h[k, i], piece.base(sh.line_locate_point(line, sh.points(p))))
     mouths.record(land, m, piece.trench, lambda s: piece.base(np.asarray(s)+start), piece.room, half+mouths.SHOULDER+.2)
-    for e, well, floor in piece.wells:
-        k, i, p = mouths.cells(land, well)
-        land.h[k, i] = np.minimum(land.h[k, i], floor(sh.line_locate_point(e.line, sh.points(p))))
+    corners = {h.id: sh.get_coordinates(h.g.simplify(.105)) for _, well, *_ in piece.wells for h in houses_near(city, well.buffer(SLOPE))}
+    above = {n: land.height(p) for n, p in corners.items()}
+    for (e, well, floor, _), hollow in zip(piece.wells, hollows):
+        k, i, p = cleared(land, hollow.difference(passage.buffer(.05)))
+        land.h[k, i] = np.minimum(land.h[k, i], floor(sh.line_locate_point(e.line, sh.points(p)))-BELOW)
         if getattr(land, 'heights', None):
             land.heights.claim([(well, mouths.OPENING)])
+    # A house beside a stairwell stays on the ground that was there.
+    city.footings = {**{n: y for n, y in above.items() if (y-land.height(corners[n])).max() > .5}, **getattr(city, 'footings', {})}
     way = mouths.Mouth(name, line, m.p)
     floors = [Feature(name+'-floor', piece.trench, dict(material=STONE, priority=19)), *mouths.paved(way, piece.trench, name+'-way')]
     for o in piece.near:

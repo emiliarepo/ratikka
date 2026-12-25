@@ -238,17 +238,18 @@ def upstairs(land, f, shape, height):
     return float(np.median(np.abs(land.height(p)-height(p)))) < .5
 
 
-def roof(city, m, height, depth, wide, base=None, area=None, meets=(False, False)):
+def roof(city, m, height, depth, wide, base=None, area=None, meets=(False, False), apart=()):
     """The slab over an opening as a crossing record, with the walls of the trench below it.
 
-    `meets` tells at which ends another slab goes on, so that nothing stands between the two."""
+    `meets` tells at which ends another slab goes on, so that nothing stands between the two.
+    The ways in `apart` lead down beside the slab, not over it."""
     line, half = m.g, m.get('half')+SHOULDER
     # Behind the end wall the ground slopes up over a metre, like beside the walls.
     a, b = np.array(line.coords[-2]), np.array(line.coords[-1])
     past = [b+(b-a)/np.linalg.norm(b-a)*(SEAL-SHOULDER)] if m.far is None else []
     shape = strip(sh.LineString([*line.coords, *past]), 0, line.length+9, half+SEAL-SHOULDER+.5)
     shape = area or shape
-    over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and main_surface(f) and
+    over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and f.id not in apart and main_surface(f) and
             f.g.geom_type == 'LineString' and not f.g.is_ring and upstairs(city.land, f, shape, height)]
     # The register has no finish for the surface of a bridge.
     paving = [f.id[1:] for f in city.streets.near(shape) if municipal(f) is not None]
