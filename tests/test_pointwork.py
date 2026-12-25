@@ -13,7 +13,7 @@ import shapely as sh
 from scipy.spatial import cKDTree
 
 from compiler.geo import Feature, GRID, LINES, Layer, ORIGIN, T, X0, Z0, read
-from compiler.height_owners import Ground
+from compiler.height_owners import Ground, Heights
 from compiler.pointwork import (Joint, branches, clear_chords, crossings, free_intervals,
                                 occupation, protect_railheads, sample, shared_tangent, unit)
 
@@ -88,6 +88,18 @@ def test_wings_on_both_heads_only_at_grade():
     crossings([route],[(None,road),(None,over)])
     assert np.all(road[:,8:].max(axis=0)==1)
     assert not over[:,8:].any()
+
+
+def test_the_cut_below_crossing_rails_is_booked_as_a_pass_of_its_own():
+    # It runs after all other ground passes, and an unnamed write stops the bake.
+    xy = np.array([[X0+2.,Z0+4.],[X0+7.,Z0+4.]])
+    route = SimpleNamespace(xy=xy,h=np.full(2,4.7))
+    land = Ground(h=np.full((T+1,T+1),4.,'f4'),x0=X0,z0=Z0)
+    land.h[4,4] = 5.
+    land.heights = Heights(land)
+    crossings([route],[],SimpleNamespace(land=land,mainline=sh.LineString(xy)))
+    row = land.heights.passes[-1]
+    assert row['name'] == 'rail_crossings' and row['points'] and land.h[4,4] < 5
 
 
 def terrain_gap(grid, xy, y, step):

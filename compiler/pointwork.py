@@ -9,6 +9,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import BOUND, CACHE, LINES, T, X0, Z0, parts, read, xz
+from .height_owners import TRACK
 from .space import tile_key
 from .terrain import project_rail, smooth
 
@@ -326,11 +327,12 @@ def crossings(routes, spans, city=None):
     if city is not None:
         from scipy.spatial import cKDTree
         corridor = cKDTree(np.concatenate([r.xy for r in routes]))
-        for index,(g,y) in enumerate(heads):
-            if index < 2*len(routes):
-                clear_chords(city.land,np.asarray(g.coords),y)
-            elif sh.dwithin(g,city.mainline,14):
-                clear_chords(city.land,np.asarray(g.coords),y,corridor)
+        with city.land.writing('rail_crossings',TRACK):
+            for index,(g,y) in enumerate(heads):
+                if index < 2*len(routes):
+                    clear_chords(city.land,np.asarray(g.coords),y)
+                elif sh.dwithin(g,city.mainline,14):
+                    clear_chords(city.land,np.asarray(g.coords),y,corridor)
     tree = sh.STRtree([g for g,_ in heads])
     stations = [np.r_[0,np.cumsum(np.linalg.norm(np.diff(g.coords,axis=0),axis=1))]
                 for g,_ in heads]
