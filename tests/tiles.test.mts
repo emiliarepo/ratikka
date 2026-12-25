@@ -1,5 +1,5 @@
 import {calm} from './calm-sky.mjs'
-import test from 'node:test'
+import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Vector3} from 'three'
 import {CityView} from '../web/scene/city.js'
@@ -194,7 +194,7 @@ function streamingCity(mobile:boolean){
       const [i,k]=key.split('_').map(Number)
       return hydrate({...plain,i,k,plants:[]})
     }},
-    layers:{terrain:new Group()},buildings:{build(){return null}},
+    layers:{terrain:new Group()},buildings:{*steps(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
     horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
     terrain:{mark(){},cull(){},prepare(){},create(tile:Tile){
@@ -291,6 +291,101 @@ test('ground near the player is there at once, and the distant houses wait for t
   view.process()
   assert.deepEqual(hidden,[...view.active.keys()])
   assert.equal(marked.length,2,'each ground is laid once')
+})
+
+/** One tile that takes ten steps of 2 ms, on a clock that only building moves. */
+async function slowTile(t:TestContext,distance:number,mobile:boolean){
+  const {view,ground,disposed}=streamingCity(mobile),clock={now:0,steps:0},dropped:string[]=[]
+  t.mock.method(performance,'now',()=>clock.now)
+  Object.assign(view,{pump(){},loadQueue:[],landmarks:[],origin:{x:0,z:0}})
+  view.customTile=function*(tile){
+    for(let i=0;i<10;i++){clock.now+=2;clock.steps++;yield}
+    const props=new Group()
+    props.userData.dispose=()=>dropped.push(tile.key)
+    return props
+  }
+  view.layers.objects=new Group()
+  const key='3_0',tile=hydrate({...plain,i:3,k:0,plants:[]})
+  const ask=(level:0|1|2,of=key,at=distance)=>{view.renderQueue=[{key:of,distance:at,level,score:at}]}
+  view.loaded.set(key,tile)
+  ask(1)
+  /** Pictures until the tile stands at this level, and the longest of them. */
+  const pictures=(level:number)=>{
+    let n=0,longest=0
+    while(view.active.get(key)?.level!==level&&n<50){
+      const start=clock.now
+      view.process()
+      n++
+      longest=Math.max(longest,clock.now-start)
+    }
+    return {n,longest}
+  }
+  return {view,ground,disposed,clock,dropped,key,tile,ask,pictures}
+}
+
+for(const mobile of [true,false])test('a tile far away is built over several pictures'+(mobile?' on a phone':''),async t=>{
+  const {view,ground,disposed,clock,key,ask,pictures}=await slowTile(t,150,mobile)
+  view.process()
+  assert.equal(ground.tiles.size,0)
+  assert.equal(view.busy,false,'shadows and mirrors go on meanwhile')
+  assert.equal(view.renderQueue.length,1)
+  const {n,longest}=pictures(1)
+  assert.ok(n>=3&&longest<=4,`${n} pictures, ${longest} ms`)
+  assert.equal(clock.steps,10,'nothing is built twice')
+  assert.ok(view.busy&&ground.tiles.has(key)&&!view.loaded.size&&!view.renderQueue.length)
+  const old=view.active.get(key)
+  ask(0)
+  view.process()
+  assert.equal(view.active.get(key),old,'the old tile stays')
+  assert.ok(old?.field.parent&&old.props?.parent&&!disposed.length)
+  pictures(0)
+  assert.ok(!old?.field.parent&&!old?.props?.parent)
+  assert.deepEqual(disposed,[key])
+})
+
+test('missing ground beside the player does not wait',async t=>{
+  const {view,ground}=await slowTile(t,20,true)
+  view.process()
+  assert.equal(ground.tiles.size,1)
+})
+
+test('a tile that nobody wants any more is dropped, and one that is begun goes first',async t=>{
+  const {view,clock,key,dropped}=await slowTile(t,150,true)
+  view.process()
+  const begun=clock.steps
+  // A new selection puts another tile before it.
+  view.loaded.set('4_0',hydrate({...plain,i:4,k:0,plants:[]}))
+  view.renderQueue=[{key:'4_0',distance:140,level:1,score:140},...view.renderQueue]
+  view.process()
+  assert.equal(view.renderQueue[0].key,key)
+  assert.ok(clock.steps>begun)
+  view.renderQueue=[]
+  view.process()
+  assert.equal(view.active.size,0)
+  assert.deepEqual(dropped,[])
+})
+
+test('a tile that fails is let go, and the next try starts from the beginning',async t=>{
+  const {view,clock,key,dropped,pictures}=await slowTile(t,150,true),{create}=view.terrain
+  view.terrain.create=()=>{throw Error('no ground')}
+  assert.throws(()=>{for(let i=0;i<20;i++)view.process()},/no ground/)
+  assert.deepEqual(dropped,[key],'what was made is let go')
+  assert.equal(view.active.size,0)
+  assert.equal(view.renderQueue.length,1,'it is still wanted')
+  view.terrain.create=create
+  const before=clock.steps
+  assert.ok(pictures(1).n>=3)
+  assert.equal(clock.steps-before,10,'all steps again')
+  assert.equal(view.active.size,1)
+})
+
+test('without a limit the whole queue is built',async t=>{
+  const {view}=await slowTile(t,150,true)
+  view.mobile=false
+  view.loaded.set('4_0',hydrate({...plain,i:4,k:0,plants:[]}))
+  view.renderQueue=[...view.renderQueue,{key:'4_0',distance:340,level:1,score:340}]
+  view.process(Infinity)
+  assert.equal(view.active.size,2)
 })
 
 test('crossing collision indexes follow the walker and rebuild on return',()=>{

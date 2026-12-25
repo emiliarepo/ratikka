@@ -47,6 +47,7 @@ import {buildingKit,makeHorizon} from '../town/buildings/index.js'
 import {otherBridges} from '../town/bridges/raised/index.js'
 import {abutments} from '../town/bridges/abutments.js'
 import {list} from '../core/rc.js'
+import {complete,type Work} from '../core/works.js'
 import {createBridges,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {createSkyline} from '../town/landmarks/skyline/index.js'
@@ -144,6 +145,8 @@ const NEAR=96
 const EARLY=2.5,FARTHEST=384
 /** Milliseconds after which tiles that could not be read are asked for again, as when the network was away. */
 const RETRY=10000
+/** Milliseconds of a picture that go to building a tile, and the most when several wait. */
+const TURN=3,MOST=8
 /** Metres a second. A train at 4x and more. Its tiles skip the finest detail, which would be gone at once. */
 const FAST=45
 /** Metres. New ground closer than this never waits for its shader. */
@@ -248,10 +251,12 @@ export class CityView {
   private readonly travel={x:0,z:0}
   private seen?:{x:number;z:number;at:number}
   private fast=false
+  /** The tile that is being built, a few milliseconds in each picture. */
+  private job?:{tile:Tile;level:Quality;row:Active|undefined;deep:boolean;steps:Work}
   /** Frames in a row that built nothing because they were busy. */
   private skipped=0
   private readonly unready=new Map<string,{parts:readonly T.Object3D[];laid:boolean}>()
-  customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
+  customTile:((tile:Tile,level:Quality)=>Work<T.Object3D|null>)|null
 
   private readonly screen?:CityParts['screen']
   private readonly weather:Sky
@@ -629,24 +634,50 @@ export class CityView {
     this.active.delete(key)
     this.changed++
   }
-  make(tile:Tile,level:Quality){
-    const row=this.active.get(tile.key)
-    const retained=row?.field.material
-    const field=this.terrain.create(tile,level,retained)
+  make(tile:Tile,level:Quality){complete(this.making(tile,level))}
+  /** The same in steps. The old tile stays until the last of them, which puts the new one in its place at once. */
+  private *making(tile:Tile,level:Quality):Work{
+    const row=this.active.get(tile.key),made:T.Object3D[]=[]
+    let done=false
+    try{
+      yield* this.assemble(tile,level,row,made)
+      done=true
+    }finally{
+      if(!done)for(const obj of made)remove(obj)
+    }
+  }
+  private *assemble(tile:Tile,level:Quality,row:Active|undefined,made:T.Object3D[]):Work{
     let hidden:Active['hidden']=row?.hidden??this.suppressed
     const extra=row?.extra??this.scenery.flatMap(station=>{
       const {group,replaced}=station.furnish?.(tile)??{}
       if(!group||!replaced)return []
-      this.layers.buildings.add(group)
-      freezeTree(group)
+      made.push(group)
       hidden=new Set([...hidden,...replaced])
       return [group]
     })
-    const {deep}=this,old=row&&row.deep===deep?row.house:undefined,house=old!==undefined?old:this.buildings.build(tile,hidden,deep)
+    const {deep}=this,old=row&&row.deep===deep?row.house:undefined,house=old!==undefined?old:yield* this.buildings.steps(tile,hidden,deep)
+    if(house&&house!==old){
+      made.push(house)
+      yield
+      shareVertices(house.geometry)
+      yield
+      packSurface(house.geometry)
+    }
+    yield
+    const trees=row?.level===level?row.trees:this.grow(tile,level)
+    if(trees!==row?.trees)made.push(...trees)
+    yield
+    const props=this.customTile?yield* this.customTile(tile,level):undefined
+    if(props)made.push(props)
+    yield
+    // From here on everything happens in one picture.
+    const retained=row?.field.material,field=this.terrain.create(tile,level,retained)
+    if(!row)for(const group of extra){
+      this.layers.buildings.add(group)
+      freezeTree(group)
+    }
     if(house){
       if(house!==old){
-        shareVertices(house.geometry)
-        packSurface(house.geometry)
         this.layers.buildings.add(house)
         freezeTree(house)
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
@@ -654,8 +685,6 @@ export class CityView {
       house.castShadow=level===0
       house.receiveShadow=level<2
     }
-    const trees=row?.level===level?row.trees:this.grow(tile,level)
-    const props=this.customTile?.(tile,level)
     if(props){
       this.layers.objects.add(props)
       freezeTree(props)
@@ -704,17 +733,47 @@ export class CityView {
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2
     return groups
   }
+  /** Carry on with a tile until `end`. A tile that has changed its mind meanwhile starts again. */
+  private raise(tile:Tile,level:Quality,end:number){
+    const row=this.active.get(tile.key),{deep}=this
+    let job=this.job
+    if(!job||job.tile!==tile||job.level!==level||job.row!==row||job.deep!==deep){
+      this.drop()
+      job={tile,level,row,deep,steps:this.making(tile,level)}
+    }
+    // A tile that fails is not carried on with.
+    this.job=undefined
+    do if(job.steps.next().done)return true
+    while(performance.now()<end)
+    this.job=job
+    return false
+  }
+  private drop(){
+    this.job?.steps.return()
+    this.job=undefined
+  }
   process(timeBudget=this.mobile?.9:1.5){
     const start=performance.now()
     const previous=this.changed
+    // A tile that the eye would miss at once is not made to wait, and neither is anything behind a loading screen.
+    const waiting=this.renderQueue.reduce((n,{key})=>n+Number(this.loaded.has(key)||this.active.has(key)),0)
+    const urgent=this.preparing||this.hole,end=urgent?Infinity:start+Math.max(timeBudget,Math.min(MOST,TURN+waiting*.5))
+    let unfinished=false
+    if(this.job){
+      const {tile,level}=this.job,at=this.renderQueue.findIndex(r=>r.key===tile.key&&r.level===level)
+      if(at<0)this.drop()
+      // What is begun goes on, unless something else is urgent.
+      else if(at&&!urgent)this.renderQueue.unshift(...this.renderQueue.splice(at,1))
+    }
     this.busy=false
     for(let i=0;i<this.renderQueue.length;){
       const {key,level}=this.renderQueue[i]
       const tile=this.loaded.get(key)||this.active.get(key)?.tile
       if(!tile){
         if(!this.failed.has(key)){i++;continue}
-      }else{
-        this.make(tile,level)
+      }else if(!this.raise(tile,level,end)){
+        unfinished=true
+        break
       }
       this.renderQueue.splice(i,1)
       if((tile&&(this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
@@ -725,7 +784,7 @@ export class CityView {
       this.busy=true
       this.horizon.flush(this.mobile)
       this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
-    }else if(this.stepCount%(this.mobile?8:4)===0&&performance.now()-start<timeBudget){
+    }else if(this.stepCount%(this.mobile?8:4)===0&&(unfinished||performance.now()-start<timeBudget)){
       if(this.horizon.pump(Math.min(this.mobile?.4:.65,Math.max(.25,timeBudget-(performance.now()-start))),1))this.busy=true
     }
     this.ensureZoo()

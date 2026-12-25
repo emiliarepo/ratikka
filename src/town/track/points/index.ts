@@ -1,5 +1,7 @@
 import {Batch,porcelain,xyz,type Ink,type LinePose} from '../../../render/mesh.js'
 import {finite,list} from '../../../core/rc.js'
+import {complete,type Work} from '../../../core/works.js'
+import type {BufferGeometry,Mesh,MeshPhongMaterial} from 'three'
 
 type RailSample=readonly [x:number,y:number,z:number,tx?:number|null,tz?:number|null,
   minus?:number|null,plus?:number|null,blade?:number,left?:number,right?:number]
@@ -67,7 +69,9 @@ function head(m:Batch,a:RailFrame,b:RailFrame,side:number,near:boolean){
   }
 }
 
-export function sideRails(tile:{rails:unknown},level:number){
+export const sideRails=(tile:{rails:unknown},level:number)=>complete(railSteps(tile,level))
+/** The same in steps. */
+export function* railSteps(tile:{rails:unknown},level:number):Work<Mesh<BufferGeometry,MeshPhongMaterial>|null>{
   if(level>1)return null
   const {rails}=tile
   if(!list(rails))throw new Error('Bad RC tile rails')
@@ -84,6 +88,7 @@ export function sideRails(tile:{rails:unknown},level:number){
         a=b
       }
     }
+    yield
   }
-  return mesh.mesh(finish,'junctions')
+  return yield* mesh.meshing(finish,'junctions')
 }

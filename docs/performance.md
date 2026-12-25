@@ -25,6 +25,7 @@ A speed-up that shows no gain in its one round is closed.
 The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so hidden ground can be skipped. Workers decode tiles. The nearest tiles get full detail, and a new request replaces the old wish list.
 
 - **Changing detail keeps the material.** `CityView.make` hands the tile's material to its new mesh. Making a new one uploaded both ground textures again. In one test this removed 215 MB of repeated uploads.
+- **A tile is built over several pictures.** `CityView.process` gives 3 to 8 ms of a picture to the steps of one tile, more when several wait. The old tile stays until the last step swaps it. Only missing ground closer than 96 m is finished at once. On 95 tiles of the released city (Node on a Mac, 25 December 2026) the longest stretch without a pause fell from 30 to 5.5 ms with phone settings and from 43 to 7 ms on High. In a phone page with the processor slowed four times, the longest city step of a ride fell from 97 to 21 ms on a tram and from 59 to 21 ms on a train. New work on a tile belongs in a step: `yield` after each house.
 - **Decode once.** Hydration changes the tile payload in place, so do not run it twice.
 - **Workers stand alone.** The worker source in `src/town/ground/files.ts` must not refer to anything outside its own function.
 - **`Batch` merges geometry.** It keeps positions in double precision until the last step. Whoever creates a batch disposes it.
