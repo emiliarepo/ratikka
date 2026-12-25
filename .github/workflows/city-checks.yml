@@ -248,8 +248,8 @@ jobs:
         run: |
           read -ra lines <<< "$LINES"
           for time in 08:00 12:00 16:30; do
-            echo "At $time" | tee -a "$GITHUB_STEP_SUMMARY"
-            node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
+            echo "At $time"
+            node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" || failed=1
           done
           [ -z "$failed" ]
       - name: Look for vehicles that appear or vanish in view
