@@ -105,9 +105,8 @@ export class Route {
   step: number
   serviceCount: number
   bridgeRanges: (Bridge & {a: number, b: number})[]
-  bearings: Float64Array
-  grades: Float64Array
-  curves: Float64Array
+  /** Bearing, grade and curve at every point. Most of the routes never see a vehicle, so they wait for the first pose. */
+  #shape?: {bearings: Float64Array, grades: Float64Array, curves: Float64Array}
 
   constructor(key: string, data: RouteData, bridges: Bridge[] = []){
     Object.assign(this,data)
@@ -118,31 +117,46 @@ export class Route {
       const [a,b]=bridge.ranges?.[key]??(key==='12-0'?[bridge.s0,bridge.s1]:key==='12-1'?[bridge.r0,bridge.r1]:[])
       return finite(a)&&finite(b)?[{...bridge,a,b}]:[]
     }).sort((a,b)=>a.a-b.a)
-    this.bearings=new Float64Array(this.points.length)
-    this.grades=new Float64Array(this.points.length)
-    this.curves=new Float64Array(this.points.length)
-    for(let i=0;i<this.points.length;i++){
-      const lo=Math.max(0,i-2),hi=Math.min(this.points.length-1,i+2),a=this.points[lo],b=this.points[hi]
-      this.bearings[i]=Math.atan2(b[0]-a[0],-(b[2]-a[2]))
-      this.grades[i]=(b[1]-a[1])/((hi-lo)*this.step)
+  }
+
+  private bearing(i: number){
+    const a=this.points[Math.max(0,i-2)],b=this.points[Math.min(this.points.length-1,i+2)]
+    return Math.atan2(b[0]-a[0],-(b[2]-a[2]))
+  }
+
+  /** How much the track turns at a point, in radians for each metre. */
+  curve(i: number){
+    if(this.#shape)return this.#shape.curves[i]
+    const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
+    return angle(this.bearing(lo),this.bearing(hi))/((hi-lo)*this.step)
+  }
+
+  private measure(){
+    const {points,step}=this,n=points.length
+    const bearings=new Float64Array(n),grades=new Float64Array(n),curves=new Float64Array(n)
+    for(let i=0;i<n;i++){
+      const lo=Math.max(0,i-2),hi=Math.min(n-1,i+2)
+      bearings[i]=this.bearing(i)
+      grades[i]=(points[hi][1]-points[lo][1])/((hi-lo)*step)
     }
-    for(let i=0;i<this.points.length;i++){
-      const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
-      this.curves[i]=angle(this.bearings[lo],this.bearings[hi])/((hi-lo)*this.step)
+    for(let i=0;i<n;i++){
+      const lo=Math.max(0,i-3),hi=Math.min(n-1,i+3)
+      curves[i]=angle(bearings[lo],bearings[hi])/((hi-lo)*step)
     }
+    return {bearings,grades,curves}
   }
 
   pose(s: number,lateral=0): Pose {
     const t=clamp(s/this.step,0,this.points.length-1)
     const i=Math.min(Math.floor(t),this.points.length-2),j=i+1,u=t-i
-    const a=this.points[i],b=this.points[j]
-    const bearing=this.bearings[i]+angle(this.bearings[i],this.bearings[j])*u
+    const a=this.points[i],b=this.points[j],{bearings,grades,curves}=this.#shape??=this.measure()
+    const bearing=bearings[i]+angle(bearings[i],bearings[j])*u
     const tx=Math.sin(bearing),tz=-Math.cos(bearing)
     const over=s-t*this.step
-    const grade=mix(this.grades[i],this.grades[j],u)
+    const grade=mix(grades[i],grades[j],u)
     return {
       x:mix(a[0],b[0],u)-tz*lateral+tx*over,y:mix(a[1],b[1],u)+over*grade,z:mix(a[2],b[2],u)+tx*lateral+tz*over,
-      tx,tz,bearing,grade,curvature:mix(this.curves[i],this.curves[j],u),limit:this.speed[Math.round(t)]
+      tx,tz,bearing,grade,curvature:mix(curves[i],curves[j],u),limit:this.speed[Math.round(t)]
     }
   }
 
