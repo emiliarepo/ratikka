@@ -21,6 +21,7 @@ import shapely as sh
 
 ROOT = Path(__file__).resolve().parents[1]
 T = 192
+UNREAD = 'restored_places.json'  # The one hand-made file that no step here reads. What it restores is in the tiles
 KEEP = 3 << 30  # Bytes of results on disk. The oldest go first
 CHECKED = 12    # Reused units that every step computes again
 
@@ -147,7 +148,7 @@ def code(path, *names):
     import rasterio
     import scipy
     texts = reachable(path, names)
-    data = [p for p in (ROOT/'compiler/overrides').rglob('*') if p.is_file()]
+    data = [p for p in (ROOT/'compiler/overrides').rglob('*') if p.is_file() and p.name != UNREAD]
     return digest(sys.version, np.__version__, sh.__version__, sh.geos_version, scipy.__version__, rasterio.__version__,
                   rasterio.__gdal_version__, os.environ.get('RATIKKA_LINES'),
                   sorted((str(p.relative_to(ROOT)), str(name), text) for (p, name), text in texts.items()),
