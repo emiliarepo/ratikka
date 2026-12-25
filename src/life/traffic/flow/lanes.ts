@@ -232,11 +232,25 @@ function line(net:Net,e:number):Axis{
   return {x,z,nx,nz,step:ds}
 }
 
+// A street over an underpass runs on a slab that the map does not know. The relief below it lies in the trench,
+// so a lane that reaches the slab on its level stays on it. Either end can lie on the slab itself.
+function carried(at:readonly (readonly [number,number])[],y:Float64Array,site:Site,step:number){
+  const on=new Uint8Array(y.length)
+  for(const way of [1,-1])for(let i=way>0?1:y.length-2;i>=0&&i<y.length;i+=way){
+    const from=y[i-way]
+    if(!Number.isFinite(from))continue
+    const deck=site.deck(...at[i],from)
+    if(deck!==undefined&&deck-y[i]>.5&&Math.abs(deck-from)<.3+step*.1){y[i]=deck;on[i]=1}
+  }
+  return on
+}
+
 export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course{
   const own=survey(net,e,site,known),{x,z,nx,nz,step:ds,share}=own,{shift,width}=level(net,e,site,known,own)
   const n=x.length,m=n-1,y=new Float64Array(n)
   part(net,e,x,z,nx,nz,shift,ds)
-  let rough=false,blocked=0
+  let rough=false,blocked=0,paved=share
+  const at=Array.from(x,(_,i)=>[x[i]+nx[i]*shift[i],z[i]+nz[i]*shift[i]] as const)
   const ground=(i:number)=>{
     const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
     if(site.paving(u,v)===undefined){rough=true;return site.relief(u,v)??NaN}
@@ -256,14 +270,23 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
       y[i]=under.y<guess-1.2||under.kind==='water'||!known&&under.y<.6?NaN:guess
     }
     if(!Number.isFinite(y0+y1))return {x,y,z,nx,nz,shift,width,step:ds,rough,open:false}
-  }else for(let i=0;i<n;i++){
-    const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i],base=site.relief(u,v)
-    if(site.paving(u,v)===undefined){rough=true;y[i]=base??NaN;continue}
-    const q=site.surface(u,v,base??NaN)
-    y[i]=q.y
-    if(q.blocked||q.kind==='water'||q.kind==='platform')blocked++
+  }else{
+    const stop=new Uint8Array(n)
+    for(let i=0;i<n;i++){
+      const [u,v]=at[i],base=site.relief(u,v)
+      if(site.paving(u,v)===undefined){rough=true;y[i]=base??NaN;continue}
+      const q=site.surface(u,v,base??NaN)
+      y[i]=q.y
+      if(q.blocked||q.kind==='water'||q.kind==='platform')stop[i]=1
+    }
+    const on=rough?undefined:carried(at,y,site,ds)
+    for(let i=0;i<n;i++){
+      if(stop[i]&&!on?.[i])blocked++
+      // The slab is the road here, whatever the floor of the trench is made of.
+      if(on?.[i]&&!surely.has(site.paving(...at[i])??-1))paved+=1/n
+    }
   }
-  let open=share>.62&&blocked*ds<7
+  let open=paved>.62&&blocked*ds<7
   if(!(net.flags[e]&BRIDGE))for(let i=0;i<n;i++)
     if(!Number.isFinite(y[i])||i&&!rough&&Math.abs(y[i]-y[i-1])>(net.rank[e]>2?3:1.1)+ds*.16)open=false
   if(!(net.flags[e]&BRIDGE)&&rough)for(let i=1;i<m;i++)y[i]=(y[i-1]+2*y[i]+y[i+1])/4

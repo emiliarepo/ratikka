@@ -182,7 +182,9 @@ def find(ways, land, nodes=Layer([])):
         made = []
         for f, half, g, _ in rows:
             tags = {k: v for k, v in f.p.items() if k in ('highway', 'name', 'lanes', 'oneway', 'surface', 'width')}
-            made.append(Feature(f'{f.id}-over-{t.id}-{len(made)}', g, dict(tags, bridge='yes', layer='1')))
+            # A gap can reach into the next way of the same street.
+            along = [w.id for w in ways.near(g) if w.id != f.id and crossing(w) and w.g.intersection(g.buffer(.05)).length > 1]
+            made.append(Feature(f'{f.id}-over-{t.id}-{len(made)}', g, dict(tags, bridge='yes', layer='1', over=t.id, along=along)))
         spans += made
         area = sh.union_all([m.g.buffer(r[1]+.4, cap_style='flat', join_style='mitre') for m, r in zip(made, rows)])
         # Strips between a street and its pavements lie on the same slab.

@@ -611,6 +611,24 @@ def intervals(mask):
     return zip(np.flatnonzero(edge == 1), np.flatnonzero(edge == -1))
 
 
+def on_top(decks, p):
+    """Height of the surface of some slabs at points on them, or at the nearest corner beside them."""
+    mesh = np.concatenate([np.reshape(f[2], (-1, 3, 3)) for d in decks for f in d.get('faces')])
+    a, b, c = mesh[:, 0], mesh[:, 1], mesh[:, 2]
+    size = (b[:, 0]-a[:, 0])*(c[:, 2]-a[:, 2])-(b[:, 2]-a[:, 2])*(c[:, 0]-a[:, 0])
+    mesh, a, b, c, size = (v[np.abs(size) > 1e-6] for v in (mesh, a, b, c, size))
+    out = []
+    for x, z in p:
+        v = ((x-a[:, 0])*(c[:, 2]-a[:, 2])-(z-a[:, 2])*(c[:, 0]-a[:, 0]))/size
+        w = ((b[:, 0]-a[:, 0])*(z-a[:, 2])-(b[:, 2]-a[:, 2])*(x-a[:, 0]))/size
+        inside = np.minimum(np.minimum(v, w), 1-v-w)
+        n = int(inside.argmax())
+        corners = mesh.reshape(-1, 3)
+        out.append(a[n, 1]+v[n]*(b[n, 1]-a[n, 1])+w[n]*(c[n, 1]-a[n, 1]) if inside[n] > -1e-3 else
+                   corners[np.hypot(corners[:, 0]-x, corners[:, 2]-z).argmin(), 1])
+    return np.array(out)
+
+
 class Painter:
     """Where each street's lines stop, start and turn, split into tiles."""
     PITCH = 1.5
@@ -719,6 +737,26 @@ class Painter:
             return grade(d.get('axis'), p)
         return None
 
+    def carried(self, street, i):
+        """A mapped way at ground level, split where a slab carries it: from, to and the slabs or None.
+
+        `underpasses` and `tunnel_mouths` lay slabs that the map does not have, and the ground below them is dug away."""
+        w, a, b = street.ways[i], *street.cuts[i:i+2]
+        slabs = [d for d in self.city.crossings.near(w.g)
+                 if any(str(m).split('-over-')[0] == w.id for m in d.get('members') or ())]
+        if not slabs or b-a < 1:
+            return [(a, b, None)]
+        s = np.linspace(a, b, max(2, math.ceil((b-a)/.5)+1))
+        on = sh.dwithin(sh.union_all([d.g for d in slabs]), sh.points(street.at(s)[0]), .05)
+        # Nothing shorter than a metre gets lines of its own, so a slab that only touches the street does not cut them.
+        least = math.ceil(1/(s[1]-s[0]))
+        for beside in (False, True):
+            for u, v in list(intervals(on == beside)):
+                if v-u <= least:
+                    on[u:v] = not beside
+        edge = [0, *(np.flatnonzero(np.diff(on))+1), len(s)-1]
+        return [(s[u], s[v], slabs if on[u] else None) for u, v in zip(edge, edge[1:]) if v > u]
+
     def records(self, street):
         """One (tile, record) per run of constant lanes inside one tile."""
         s, bits = self.overlaps(street)
@@ -732,11 +770,12 @@ class Painter:
             flags = (LINK*street.link | ONEWAY*street.oneway | FAST*(speed >= 70) | LIT*(w.get('lit') == 'yes') |
                      UNMARKED*street.unmarked[i] | DECK*(up > 0))
             row = (flags, int(street.lanes[i]), int(street.forward[i]), speed)
-            deck = w if up > 0 else None
-            if runs and runs[-1][0] == row and not deck and abs(runs[-1][2]-street.cuts[i]) < .01:
-                runs[-1][2] = street.cuts[i+1]
-            else:
-                runs.append([row, street.cuts[i], street.cuts[i+1], deck])
+            for a, b, slabs in [(*street.cuts[i:i+2], None)] if up > 0 else self.carried(street, i):
+                deck = w if up > 0 else slabs
+                if runs and runs[-1][0] == row and not deck and not runs[-1][3] and abs(runs[-1][2]-a) < .01:
+                    runs[-1][2] = b
+                else:
+                    runs.append([row, a, b, deck])
         turns = [(street.cuts[i+1], street.cuts[i+1]-street.cuts[i], t) for i, t in enumerate(street.turns) if any(t)]
         for row, a, b, deck in runs:
             if b-a < 1:
@@ -744,7 +783,10 @@ class Painter:
             at = self.corners(street, a, b)
             p, _, left, right = street.at(at)
             y = None
-            if deck is not None:
+            if isinstance(deck, list):
+                y = on_top(deck, p)
+                row = (row[0] | DECK, *row[1:])
+            elif deck is not None:
                 y = self.deck(deck, p)
                 if y is None:
                     # A raised layer without a bridge is drawn on the ground.

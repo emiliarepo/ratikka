@@ -2,6 +2,7 @@
 import numpy as np
 import shapely as sh
 
+from . import house_tunnels
 from .geo import Feature
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, GRAVEL, PATH_WIDTH, ROAD, ROADSETTS, ROAD_WIDTH, SETT,
                      main_surface, osm_surface)
@@ -47,9 +48,11 @@ def grounded(city, way):
 
 def floors(city):
     """One surface for each passage. Its own mapped surface comes first, then the hardest that it meets."""
-    out = []
+    houses, out = getattr(city, 'buildings', None), []
+    tunnels = {way.id for _, line, way in house_tunnels.joined((way, way.g, way) for way in city.ways)
+               if houses is not None and house_tunnels.within(line, [b.g for b in houses.near(line, 0)])}
     for way in city.ways:
-        if way.id in city.land.obsolete or not passage(way) or not grounded(city, way):
+        if way.id in city.land.obsolete or way.id not in tunnels and not (passage(way) and grounded(city, way)):
             continue
         floor = osm_surface(Feature(way.id, way.g, {k: v for k, v in way.p.items() if k not in ('tunnel', 'layer', 'bridge')}))
         if floor is None:

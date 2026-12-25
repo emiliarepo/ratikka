@@ -163,3 +163,14 @@ def test_no_base_stands_beside_a_track_below_a_house(tmp_path):
     assert lowest(feet.build(house(*BOX, 1050), h, np.zeros(2), PLAN)) < 100
     faces = feet.build(house(*BOX, 1050), h, np.zeros(2), PLAN, [near])
     assert faces is None or not ((faces[:, :, 2] == 1000).all(axis=1)).any()
+
+
+def test_a_house_stays_open_over_a_short_tunnel(tmp_path):
+    def row(name, x0, x1, **tags):
+        return json.dumps([name, dict(highway='footway', **tags), [[25497000+x0, 6673000], [25497000+x1, 6673000]]])+'\n'
+    source = tmp_path/'features.jsonl'
+    ends = row('w2', -9, 0)+row('w3', 12, 30)
+    source.write_text(row('w1', 0, 12, tunnel='yes', layer='-1')+ends)
+    assert len(paths_below(source)[0].geometries) == 3
+    source.write_text(row('w1', 0, 12, tunnel='yes', layer='-2')+ends)
+    assert len(paths_below(source)[0].geometries) == 2

@@ -26,6 +26,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.facades import RENDER_EXCLUDED  # noqa: E402
 from compiler.feet import ROOM, build  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
+from compiler.house_tunnels import joined  # noqa: E402
 from compiler.layout import ROAD_WIDTH, width  # noqa: E402
 from compiler.perustus import SPECIAL  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
@@ -38,25 +39,37 @@ KERB = .5    # Metres that a wall keeps from the side of a street
 WAYS, ROOMS = None, None
 
 
+def room(tags):
+    """Metres that stay open on each side of the middle of a way."""
+    kind = tags.get('highway', '').removesuffix('_link')
+    return max(ROOM, width(tags, kind)/2+KERB) if kind in ROAD_WIDTH else ROOM
+
+
 def paths_below(source):
-    """Everything people or trains use at or near the ground, with the passages through houses
+    """Everything people or trains use at or near the ground, with the passages and short tunnels through houses
     but without the corridors inside them.
 
     Returns a tree of the shapes, and the metres that stay open on each side of each of them."""
-    out, rooms = [], []
+    out, rooms, ways = [], [], []
     with source.open() as rows:
         for row in rows:
             if row[2] != 'w' or '"highway"' not in row and '"railway"' not in row:
                 continue
             _, tags, points = json.loads(row)
             tunnel = tags.get('tunnel', 'no')
-            if len(points) > 1 and tunnel in ('no', 'building_passage') and tags.get('area') != 'yes' and \
+            if len(points) < 2:
+                continue
+            line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+            if 'highway' in tags:
+                ways.append((tags, line))
+            if tunnel in ('no', 'building_passage') and tags.get('area') != 'yes' and \
                     tags.get('indoor', 'no') == 'no' and \
                     tags.get('railway') not in ('platform', 'station', 'abandoned', 'razed', 'proposed'):
-                line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
                 out.append(line.buffer(TRACK) if tags.get('railway') in ('rail', 'subway', 'light_rail') else line)
-                kind = tags.get('highway', '').removesuffix('_link')
-                rooms.append(max(ROOM, width(tags, kind)/2+KERB) if kind in ROAD_WIDTH else ROOM)
+                rooms.append(room(tags))
+    for tags, line in joined(ways):
+        out.append(line)
+        rooms.append(room(tags))
     return sh.STRtree(out), np.array(rooms)
 
 
