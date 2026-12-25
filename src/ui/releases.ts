@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.14.1',
+    date:'2026-12-25',
+    notes:[
+      'The Metro no longer drives through earth and paving between Kulosaari, Vuosaari and Mellunmäki. Its tracks and tunnel mouths are open, and the bridge west of Herttoniemi shows its rails.',
+      'The Metro no longer drives through a glass wall at Itäkeskus or two walls at Kontula.',
+      'The streets no longer vanish for a moment when the Metro runs into or out of a covered station in the east.',
+      'The walls beside the stairs and lifts at Huopalahti and Tikkurila reach all the way, so no bare rock shows.'
+    ]
+  },
+  {
     version:'2.14.0',
     date:'2026-12-25',
     notes:[
