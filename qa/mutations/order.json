@@ -108,8 +108,8 @@
     "file": "life/traffic/index.js",
     "from": "(theirs.d > 0 ? [theirs.p, b.p] : [b.p])",
     "to": "[theirs.p]",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "a roundabout empties"
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "not driven into a corner"
   },
   {
     "name": "points are skipped that could touch in between",

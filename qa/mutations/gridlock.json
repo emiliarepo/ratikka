@@ -38,5 +38,29 @@
     "to": "false && ",
     "check": "tests/gridlock-protocol.test.mjs",
     "fails": "say so"
+  },
+  {
+    "name": "somebody who lets others cross loses their stop",
+    "file": "life/traffic/index.js",
+    "from": "a.reason === 'grant' || a.reason === 'rail'",
+    "to": "a.reason === 'rail'",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "drive across first"
+  },
+  {
+    "name": "drivers roll past their stop",
+    "file": "life/traffic/index.js",
+    "from": "if (a.stop !== undefined && a.speed <= brakePerTick)",
+    "to": "if (false)",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "rolls past"
+  },
+  {
+    "name": "a passing tram takes the stop of a driver away",
+    "file": "life/traffic/index.js",
+    "from": "a.reason === 'grant' || a.reason === 'rail'",
+    "to": "a.reason === 'grant'",
+    "check": "tests/gridlock-protocol.test.mjs",
+    "fails": "a passing tram"
   }
 ]
