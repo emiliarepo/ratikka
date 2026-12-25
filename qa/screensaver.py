@@ -197,15 +197,17 @@ WATCH = """()=>{
 }"""
 # Shapes since then that are still on the graphics card: still in the scene, kept outside it, or dropped so that only the counter knows them.
 HOLDERS = """()=>{
-  const seen=new Set(),out={scene:{},kept:{},dropped:{}}
+  const seen=new Set(),out={scene:{},kept:{},dropped:{}},{display}=ratikka.stage
   ratikka.stage.scene.traverse(o=>o.geometry&&seen.add(o.geometry))
   for(const {ref,path,gone} of shapes){
     if(gone)continue
     const geometry=ref.deref(),card=ratikka.stage.display._geometries
-    if(geometry&&!card.has(geometry))continue
-    const to=out[geometry?seen.has(geometry)?'scene':'kept':'dropped']
+    if(!geometry||!card.has(geometry))continue
+    const to=out[seen.has(geometry)?'scene':'kept']
     to[path]=(to[path]??0)+1
   }
+  // Only the counter still knows of these.
+  out.dropped.all=display.info.memory.geometries-display._geometries._tracked.size
   return out
 }"""
 
