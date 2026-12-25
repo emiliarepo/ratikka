@@ -1,8 +1,11 @@
+import json
+import sys
+
 import numpy as np
 import pytest
 
 pytest.importorskip('scipy')
-from qa.street_scan.__main__ import Doors, Source, gathered, lines, robbed
+from qa.street_scan.__main__ import Doors, Source, gathered, lines, main, robbed
 from qa.street_scan.compare import blocked, compared, listed, moved
 
 
@@ -106,3 +109,23 @@ def test_a_house_without_its_walls_comes_with_the_area():
 def test_the_highest_step_of_a_place_comes_first():
     step = lambda x, size: dict(t='hit', fault='step in the way', pixels=0, distance=5, size=size, at=[x, 2, 0], eye=[0, 1.6, 0], way='w1')
     assert [(f['x'], f['size'], f['views']) for f in gathered([step(0, 1.2), step(3, 4), step(50, 2)])] == [(3, 4, 2), (50, 2, 1)]
+
+
+def test_a_saved_report_stands_in_for_its_city(tmp_path, monkeypatch, capsys):
+    def saved(name, findings):
+        file = tmp_path/f'{name}.json'
+        file.write_text(json.dumps(dict(cost={}, cells=[[0, 0]], findings=findings)))
+        np.savez_compressed(file.with_suffix('.npz'), ways=np.array(['w1']), kinds=np.array(['footway']), places=np.zeros((0, 7), 'f4'),
+                            line=np.zeros((1, 2)), stops=np.zeros((1, 2)), names=np.array(['A']))
+        return str(file)
+    spike = dict(kind='spike of ground', x=1., y=0., z=1., size=1., pixels=90, distance=3., eye=[0, 0, 0], what='w1', views=1)
+    (tmp_path/'map.jsonl').write_text('')
+    new, old = saved('new', [spike]), saved('old', [])
+
+    def scan(*args):
+        monkeypatch.setattr(sys, 'argv', ['qa.street_scan', *args, '--map', str(tmp_path/'map.jsonl')])
+        return main()
+    assert scan(new) == 0
+    assert 'spike of ground: 1' in capsys.readouterr().out
+    assert scan(new, '--against', old, '--strict') == 1
+    assert scan(old, '--against', new, '--strict') == 0

@@ -32,9 +32,9 @@ fn project(world:vec3f,kind:u32,n:u32)->Out{
 }
 fn small(v:u32)->f32{return f32(i32(v<<24)>>24)*.01;}
 @vertex fn ground(@builtin(vertex_index) v:u32,@builtin(instance_index) n:u32)->Out{
-  let i=v%${LATTICE}u;let q=points[v];let c=corners[v/${LATTICE}u];
+  let slot=n/${VIEWS*FACES}u;let q=points[slot*${LATTICE}u+v];let c=corners[slot];
   let y=f32(i32(q<<16)>>16)*.01;
-  return project(vec3f(c.x+f32(i%193)+small(q>>16),y,c.y+f32(i/193)+small(q>>24)),${Kind.ground},n);
+  return project(vec3f(c.x+f32(v%193)+small(q>>16),y,c.y+f32(v/193)+small(q>>24)),${Kind.ground},n%${VIEWS*FACES}u);
 }
 @vertex fn rest(@location(0) p:vec3f,@location(1) kind:u32,@builtin(instance_index) n:u32)->Out{return project(p,kind,n);}
 @fragment fn land(o:Out,@builtin(front_facing) front:bool)->@location(0) u32{return mark(o,front);}
@@ -285,7 +285,8 @@ export class Gpu{
         pass.setViewport(slice%COLS*face,Math.floor(slice/COLS)*face,face,face,0,1)
       }
       if(run.buffer)pass.draw(run.count,1,run.from,slice)
-      else pass.drawIndexed(run.count,1,run.from,run.slot*LATTICE,slice)
+      // The slot goes into the instance number. Virtual Macs, such as those of GitHub, leave a base vertex out of vertex_index.
+      else pass.drawIndexed(run.count,1,run.from,0,slice+run.slot*VIEWS*FACES)
     }
     pass.end()
     const look=coder.beginComputePass(stamp(2))

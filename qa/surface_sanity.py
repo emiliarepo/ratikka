@@ -44,19 +44,25 @@ def slope(h):
     return np.hypot(dx, dz)
 
 
-def steep_surfaces(tile, limit=STEEP):
-    """Return walkable ground cells whose terrain slope exceeds the limit."""
+def steep_mask(tile, limit=STEEP):
     h, factor = heights(tile), tile['factor']
     dim = T*factor+2
     ground = np.frombuffer(b64decode(tile['ground']), np.uint8).reshape(dim, dim)[1:-1, 1:-1]
     cells = np.minimum(np.rint((np.arange(T*factor)+.5)/factor).astype(int), T)
     steep = slope(h)[np.ix_(cells, cells)]
-    mask = np.isin(ground, WALKABLE) & (steep > limit)
-    rows = []
-    for r, c in zip(*np.nonzero(mask)):
-        rows.append(dict(material=int(ground[r, c]), slope=round(float(steep[r, c]), 3),
-                         x=round(tile['i']*T+(c+.5)/factor, 1), z=round(tile['k']*T+(r+.5)/factor, 1)))
-    return rows
+    return ground, steep, np.isin(ground, WALKABLE) & (steep > limit)
+
+
+def steep_surfaces(tile, limit=STEEP, most=None):
+    """Return walkable ground cells whose terrain slope exceeds the limit, or only the `most` steepest of them."""
+    ground, steep, mask = steep_mask(tile, limit)
+    factor, (rows, cols) = tile['factor'], np.nonzero(mask)
+    if most is not None:
+        # Equal slopes keep the order of the grid, as in a full list that is sorted.
+        first = np.argsort(-np.round(steep[rows, cols].astype(float), 3), kind='stable')[:most]
+        rows, cols = rows[first], cols[first]
+    return [dict(material=int(ground[r, c]), slope=round(float(steep[r, c]), 3),
+                 x=round(tile['i']*T+(c+.5)/factor, 1), z=round(tile['k']*T+(r+.5)/factor, 1)) for r, c in zip(rows, cols)]
 
 
 def orphan_speck_findings(tile):
@@ -73,16 +79,9 @@ def orphan_speck_findings(tile):
     return rows
 
 
-def surfaces(path, keys):
-    count, worst, tiles = 0, [], {}
-    for key in keys:
-        rows = steep_surfaces(raw_tile(path, key))
-        if rows:
-            tiles[key] = len(rows)
-            count += len(rows)
-            worst.extend(rows)
-    worst.sort(key=lambda r: -r['slope'])
-    return dict(limit=STEEP, count=count, tiles=tiles, worst=worst[:WORST])
+def merged(rows):
+    """One list of the steepest from those of each tile, given in the order of the tiles."""
+    return sorted(rows, key=lambda r: -r['slope'])[:WORST]
 
 
 def terrain_at(h, i, k, x, z):
@@ -95,7 +94,7 @@ def terrain_at(h, i, k, x, z):
 def prop_findings(tile, footprints=None, tolerance=GROUND_TOLERANCE):
     """Flag props over water, inside a building or off the tile heightfield."""
     h, i, k = heights(tile), tile['i'], tile['k']
-    tree = STRtree(footprints) if footprints else None
+    tree = footprints if isinstance(footprints, STRtree) else STRtree(footprints) if footprints else None
     result = []
     for prop in tile['props']:
         kind, x, y, z = prop[:4]
@@ -112,18 +111,6 @@ def prop_findings(tile, footprints=None, tolerance=GROUND_TOLERANCE):
         if reasons:
             result.append(dict(kind=kind, x=x, z=z, offset=round(y-ground, 2), reasons=reasons))
     return result
-
-
-def props(path, keys):
-    tiles = {k: raw_tile(path, k) for k in keys}
-    footprints = [Polygon(shell, holes) for t in tiles.values() for b in t['buildings']
-                  for shell, *holes in b['rings']]
-    findings = []
-    for key, tile in tiles.items():
-        findings.extend(dict(row, tile=key) for row in prop_findings(tile, footprints))
-    findings.sort(key=lambda r: -abs(r['offset']))
-    return dict(checked=sum(1 for t in tiles.values() for p in t['props'] if p[0] in PROPS),
-                count=len(findings), worst=findings[:WORST])
 
 
 def building_findings(tile):
@@ -217,19 +204,53 @@ def sliver_findings(tile):
     return int(trapped.sum())
 
 
-def summary(rows, _=None):
+def summary(rows):
     rows = sorted(rows, key=lambda r: -abs(r.get('offset', r.get('gap', r.get('count', 0)))))
     return dict(count=len(rows), worst=rows[:WORST])
 
 
-def audit(path, keys):
-    tiles = {key: raw_tile(path, key) for key in keys}
-    built = [dict(r, tile=k) for k, t in tiles.items() for r in building_findings(t)]
-    plants = [dict(r, tile=k) for k, t in tiles.items() for r in plant_findings(t)]
-    slivers = [dict(tile=k, count=n) for k, t in tiles.items() if (n := sliver_findings(t))]
-    sliver_total = sum(r['count'] for r in slivers)
-    slivers.sort(key=lambda r: -r['count'])
-    return dict(steepSurfaces=surfaces(path, keys), propGrounding=props(path, keys),
-                buildings=summary(built, tiles), plants=summary(plants, tiles),
-                seams=summary(seam_findings(tiles, keys), tiles),
-                slivers=dict(count=sliver_total, tiles=len(slivers), worst=slivers[:WORST]))
+def part(path, keys, near):
+    """What `audit` needs from a few tiles. Houses reach over the edge of their tile, so `near` has the tiles around too."""
+    tiles = {key: raw_tile(path, key) for key in near}
+    # Heights and houses are all that the tiles around are for.
+    footprints = STRtree([Polygon(shell, holes) for t in tiles.values() for b in t['buildings'] for shell, *holes in b['rings']])
+    out = dict(steep={}, worst=[], props=[], checked=0, built=[], plants=[], slivers=[], seams=[])
+    for key in keys:
+        t = tiles[key]
+        # Each border counts once, with the tile west or north of it.
+        i, k = t['i'], t['k']
+        for other in (f'{i+1}_{k}', f'{i}_{k+1}'):
+            if other in tiles:
+                out['seams'] += [r for r in seam_findings({key: t, other: tiles[other]}, None) if tuple(r['a']) == (i, k)]
+        if count := int(steep_mask(t)[2].sum()):
+            out['steep'][key] = count
+            out['worst'] += steep_surfaces(t, most=WORST)
+        out['props'] += [dict(r, tile=key) for r in prop_findings(t, footprints)]
+        out['checked'] += sum(p[0] in PROPS for p in t['props'])
+        out['built'] += [dict(r, tile=key) for r in building_findings(t)]
+        out['plants'] += [dict(r, tile=key) for r in plant_findings(t)]
+        if n := sliver_findings(t):
+            out['slivers'].append(dict(tile=key, count=n))
+    return out
+
+
+def around(keys, known):
+    """These tiles and those that touch them."""
+    cells = [tuple(map(int, k.split('_'))) for k in keys]
+    return [k for k in dict.fromkeys(f'{i+a}_{j+b}' for i, j in cells for a in (0, -1, 1) for b in (0, -1, 1)) if k in known]
+
+
+def audit(path, keys, pool=map):
+    """`pool` is map, or that of an executor. Blocks of tiles keep the memory small."""
+    keys, known = list(keys), set(keys)
+    parts = [keys[n:n+100] for n in range(0, len(keys), 100)]
+    done = list(pool(part, [path]*len(parts), parts, [around(p, known) for p in parts]))
+    every = {name: [r for d in done for r in d[name]] for name in ('worst', 'props', 'built', 'plants', 'slivers', 'seams')}
+    steep = {k: n for d in done for k, n in d['steep'].items()}
+    every['props'].sort(key=lambda r: -abs(r['offset']))
+    every['slivers'].sort(key=lambda r: -r['count'])
+    return dict(steepSurfaces=dict(limit=STEEP, count=sum(steep.values()), tiles=steep, worst=merged(every['worst'])),
+                propGrounding=dict(checked=sum(d['checked'] for d in done), count=len(every['props']), worst=every['props'][:WORST]),
+                buildings=summary(every['built']), plants=summary(every['plants']),
+                seams=summary(every['seams']),
+                slivers=dict(count=sum(r['count'] for r in every['slivers']), tiles=len(every['slivers']), worst=every['slivers'][:WORST]))

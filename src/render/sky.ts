@@ -1,11 +1,29 @@
 import {BackSide,Mesh,SphereGeometry,type Data3DTexture,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Loop,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
+import {Fn,If,Loop,densityFogFactor,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
   positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
 
 export const moonPos=vec3(-.64,.53,-.44).normalize()
+
+type Rim=Record<'sunside'|'belt'|'rim'|'sunDir',Node<'vec3'>>
+const facing=({sunDir}:Pick<Rim,'sunDir'>,d:Node<'vec3'>)=>{
+  const flat=d.xz.add(vec2(.0001,0)),sun=sunDir.xz.add(vec2(0,.0001))
+  return clamp(dot(flat,sun).mul(inverseSqrt(dot(flat,flat).mul(dot(sun,sun)))).mul(.5).add(.5),0,1)
+}
+/** The sky keeps its colour all around only at noon. Warm the side of the sun near the edge, and lay a rose band over
+ * the shadow of the earth opposite it. */
+export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
+  const y=clamp(d.y,0,1),side=facing(rim,d).toVar(),{x:band,y:reach,z:climb}=rim.rim
+  const lift=y.sub(.17).div(.1),rose=exp(lift.mul(lift).negate()).mul(float(1).sub(smoothstep(.2,.75,side))).mul(band)
+  return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())))
+}
+/** The haze in front of everything that is far away. Cheap, because each material mixes it in. */
+export const hazeTowards=(u:Rim&Record<'hazeTint',Node<'vec3'>>&Record<'haze',Node<'float'>>)=>{
+  const side=facing(u,positionWorld.sub(cameraPosition))
+  return fog(mix(u.hazeTint,u.sunside,side.mul(side).mul(side).mul(.85)),densityFogFactor(u.haze))
+}
 
 /** The parts of the air that the sky, the sea and wet ground all look up. */
 export function createAir(u:SkyUniforms,grains:Texture){
@@ -16,11 +34,11 @@ export function createAir(u:SkyUniforms,grains:Texture){
     // Interpolate radiance more gently through the blue / amber transition.
     const air=float(1).sub(exp(y.negate().mul(u.amber.mul(1.6).add(5.7))))
     const a=mix(sqrt(u.horizon),sqrt(u.skyMid),air)
-    return mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y))
+    return rimmed(u,d,mix(a.mul(a),u.skyTop,smoothstep(.04,.77,y)).toVar())
   })
   const glow=Fn(([v]:[Node<'float'>])=>{
     const {amber,sunBright}=u
-    const gold=mix(u.sunlight,vec3(1,.67,.24),amber)
+    const gold=mix(u.sunlight,vec3(1,.71,.33),amber)
     return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
   })
@@ -37,7 +55,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
     If(night.greaterThan(.25),()=>{
-      const dark=smoothstep(.25,.94,night).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
+      const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)
       const star=texture(grains,floor(uv).add(.5).div(256)).level(float(0)).b
       col.addAssign(vec3(.69,.85,1).mul(smoothstep(.997,1,star).mul(.57).mul(exp(dot(point,point).mul(-18)))
@@ -94,12 +112,13 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       veil.assign(mix(1,veil,aerial))
     })
     const through=mix(veil,1,amber.mul(.76)).toVar()
-    col.addAssign(vec3(1,.89,.36).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
+    col.addAssign(vec3(1,.88,.46).mul(amber.mul(through).mul(sunBright).mul(2.55).mul(exp(distSun.mul(-244)))))
     col.addAssign(glow(distSun).mul(mix(.53,1,through)))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
-    col.assign(mix(col,horizon,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
-    return vec4(mix(horizon,col,smoothstep(-.034,.022,d.y)),1)
+    const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
+    col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
+    return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)
   })
   const material=new NodeMaterial()
   material.name='Sky'

@@ -286,6 +286,8 @@ export function project(x:number,z:number,a:readonly number[],b:readonly number[
   const t=(u*dx+v*dz)/(dx*dx+dz*dz)
   return {t,lateral:(v*dx-u*dz)/Math.hypot(dx,dz)}
 }
+// Metres that a walker can step up.
+const stepUp=.41
 const bin=(x:number,z:number)=>Math.floor(x/32)+4096*Math.floor(z/32)
 export function bridgeLevel([a,b,u,v,L,ya,yb,rise]:readonly number[],x:number,z:number){
   const t=clamp(((x-a)*u+(z-b)*v)/L,0,1)
@@ -443,25 +445,33 @@ export class Levels{
   secondary(x:number,z:number,near=NaN){
     const list=this.crossings.get(bin(x,z))
     if(!list)return null
+    // Where a stair starts above a low deck, both hold the place. People stand on the highest one they can step onto.
+    let best:Crossing|undefined,face:ReturnType<ReturnType<typeof indexMesh>>|undefined,top=0,miss=Infinity
     for(const {d,x0,x1,z0,z1} of list){
       // An outline can have hundreds of corners, and most walkers and cars near it are outside its box.
       if(x<x0||x>x1||z<z0||z>z1||!contains(x,z,d.outline))continue
       const deck=d.meshLevels?this.deck(d)(x,z,near):null
       if(d.meshLevels&&!deck)continue
       const y=deck?deck.y:bridgeLevel(d.axis,x,z)
-      if(Number.isFinite(near)&&Math.abs(y-near)>1.65)continue
-      let blocked=false
-      for(const rim of [d.rim,...d.flanks||[]])for(let i=1;i<rim.length;i++){
-        const a=rim[i-1],b=rim[i]
-        if(Math.abs(y-a[1])>1.25)continue
-        if(!a[3]||Math.abs(x-a[0])>3||Math.abs(z-a[2])>3)continue
-        const u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
-        const t=(u*dx+v*dz)/(dx*dx+dz*dz),lateral=(v*dx-u*dz)/Math.hypot(dx,dz)
-        if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
-      }
-      return {x,z,y,blocked,id:deck?.material??19,featureId:deck?.featureId,kind:'bridge',object:d,source:d.way}
+      const above=y-near-stepUp,off=Number.isFinite(near)?above>0?2+above:-above:0
+      if(Math.abs(y-near)>1.65||off>=miss)continue
+      best=d
+      top=y
+      face=deck
+      miss=off
+      if(!Number.isFinite(near))break
     }
-    return null
+    if(!best)return null
+    let blocked=false
+    for(const rim of [best.rim,...best.flanks||[]])for(let i=1;i<rim.length;i++){
+      const a=rim[i-1],b=rim[i]
+      if(Math.abs(top-a[1])>1.25)continue
+      if(!a[3]||Math.abs(x-a[0])>3||Math.abs(z-a[2])>3)continue
+      const u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
+      const t=(u*dx+v*dz)/(dx*dx+dz*dz),lateral=(v*dx-u*dz)/Math.hypot(dx,dz)
+      if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
+    }
+    return {x,z,y:top,blocked,id:face?.material??19,featureId:face?.featureId,kind:'bridge',object:best,source:best.way}
   }
   at(x:number,z:number,near=NaN){
     const segs=this.lookup.get(bin(x,z))

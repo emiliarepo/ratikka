@@ -26,12 +26,20 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 1. Merge every compiler change that should ship. A second full bake costs more than waiting for one.
 2. Refresh sources only when needed. Check for silently cut downloads and record hashes in [the source inventory](../../../docs/sources.md).
 3. Follow [the rebuilding guide](../../../docs/rebuilding.md) with the regional line profile, which ends in `,15`. Use the same profile for every step. Run it with `nice -n 15`, `--workers 5`, single-threaded BLAS and one bake at a time. Three workers took at most 12.4 GB on a Mac with 34 GB. Watch memory with five.
-4. Run `scripts/regional_bake.py` from a second checkout with a finished `npm run build`. It bakes, builds the extras and runs `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`. Repeat the later steps with `--from extras`. Check that the log has a "Street lamps" line.
+4. Run `scripts/regional_bake.py` from a second checkout with a finished `npm run build`. It bakes, builds the extras and runs `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`. Repeat the later steps with `--from extras`. It stops when the bake lost a tile or a house of the city given with `--against`. Check that the log has a "Street lamps" line.
 5. Run `scripts/stage_region.py` with the published stage. It adds the railways, keeps the tiles that Metro rooms were fitted to and writes `release.json`. Then run both QA scripts on the new `city` folder too, because the railway steps change the ground and lift bridges.
 6. Before the long steps, run `qa/tile_edges.py STAGE/city --most 2` and `qa/bridge_room.py STAGE/city LIVE/city`. They take a minute. The first finds ground that differs between two neighbouring tiles. The second finds bridges that leave a track less room than the live city does. Repeat both on the finished city, then without `--most`.
 7. Take every `network.mjs` failure seriously. In December 2026 it was the only check that saw an earth bank across the line 15 tracks.
 
 ## 3. Compare
+
+Upload the city, then run all of the following checks on GitHub with one command. It compares with the live city, reports in one place and stops early when houses are lost:
+
+```sh
+gh workflow run map-checks.yml -f city=REVISION
+```
+
+[The guide](../../../docs/map-checks.md) says what each job means. The list below says what to explain in each result. Client tests, sizes and pictures are not part of the command.
 
 - Run [`qa.world`](../../../docs/world-check.md) on the new city `--against` the published one. Explain every severe kind that grew and every end of a bridge that closed, and look at the worst places in the game.
 - Run [`qa.street_scan`](../../../docs/street-scan.md) on both cities, the new one `--against` the published one. No house may have a `wall not drawn`. No `earth on a track` may be new. Read the first list, ways that were free and have a step now, and look at each near a line. Then look at the largest new finds of each kind. `way raised` and `way lowered` are only changes: check the map source, a mapped tunnel or bridge, before you call one a fault.

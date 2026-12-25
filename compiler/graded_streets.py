@@ -22,7 +22,7 @@ from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from . import tunnel_mouths, underpasses
+from . import bridge_stairs, tunnel_mouths, underpasses
 from .geo import GRID, X0, X1, Z0, Z1, points_at
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE, main_surface,
                      municipal, width)
@@ -407,7 +407,8 @@ class Sections:
         for f in block.ways:
             if (f.get('highway') != 'steps' or f.get('layer', '0') != '0' or f.get('level', '0') not in ('0', '0.0') or
                     f.get('area') == 'yes' or f.g.geom_type != 'LineString' or f.g.is_ring or f.g.length < 1 or
-                    any(f.get(k) not in (None, 'no') for k in ('bridge', 'tunnel', 'indoor', 'covered', 'conveying'))):
+                    any(f.get(k) not in (None, 'no') for k in ('bridge', 'tunnel', 'indoor', 'covered', 'conveying')) or
+                    bridge_stairs.aloft(block.city.ways, block.city.land, f)):
                 continue
             # The streets at its ends, and those that share a mapped point with it at a landing.
             nodes = sh.get_coordinates(f.g)
