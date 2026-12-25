@@ -20,6 +20,9 @@ import {stationLifts} from './station-lifts.js'
 import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
+import {dixiPaving} from './dixi-hall.js'
+import {TileSheets} from './passages.js'
+import {frame} from './station-frame.js'
 import {fitTerminal} from './airport-halls.js'
 import type {Tile} from '../../town/ground/spatial.js'
 import {heightOn,openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
@@ -477,8 +480,17 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const north=northMain(platformIds,station,root)
   barriers.push(...north.barriers)
   yield
-  const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
+  const concourse=data.dixi&&data.dixiFlights&&(yield* dixi(data.dixi,data.dixiFlights,station,root,data.berths))
   if(concourse)barriers.push(concourse.blocked)
+  const bricks=data.dixi&&new TileSheets()
+  if(data.dixi&&bricks){
+    // Stairs and shafts stay free.
+    yield* dixiPaving(frame(data.dixi.hall),data.islands,(x,z)=>{
+      const y=islands.map(sample=>sample(x,z,20.2)).find(Boolean)?.y,way=y===undefined?undefined:eastern.surface(x,z,y)
+      return way&&(way.blocked||Math.abs(way.y-y!)>.04)?undefined:y
+    },station,bricks)
+    bricks.add(root)
+  }
   yield
   const hill=ilmala(data.islands,station,panes,paving,root)
   yield
@@ -589,6 +601,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       // From the platforms of Pasila nobody sees into the hall above.
       bole?.show(distance<FURNITURE&&height>26.6)
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
+      if(clock!==undefined)concourse?.update(distance<FURNITURE,clock,departures)
       if(posters)posters.visible=distance<FURNITURE
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
@@ -609,6 +622,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       slabbed?.()
       west.dispose()
       concourse?.dispose()
+      bricks?.dispose()
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},

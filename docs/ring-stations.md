@@ -267,7 +267,18 @@ reach the first floor of Dixi, and two more go down to Ratatie in the
 north and southwest. The east stairs descend towards Jokiniemi. The
 first floor at 25.65 m, the slope of each flight and the sides of the
 lift doors on the platforms are estimates.
-Retail interiors remain closed. Tracks 1–4 provide station context only.
+[`dixi-hall.ts`](../src/stations/rail/dixi-hall.ts) furnishes the hall
+from photographs: [the hall in January 2025](https://commons.wikimedia.org/wiki/File:Tikkurila_railway_station_in_Vantaa,_Finland,_2025_January_–_01.jpg),
+[the interior in March 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Tikkurila_railway_station_on_an_afternoon_in_March_2026.jpg),
+[the information wall](https://commons.wikimedia.org/wiki/File:Train_schedule_displays_at_Tikkurila_railway_station.jpg)
+and [an escalator to a platform](https://commons.wikimedia.org/wiki/File:Escalators_at_Tikkurila_railway_station_in_Vantaa,_Finland,_2017.jpg).
+They show dark ribbed ceilings, yellow track
+numbers, a black information wall with the next trains and maps, ticket
+machines and benches. Two rows of shops stand south of the lifts. Their
+names are invented, and nobody enters them. The place of each row and of
+the machines is an estimate. The towers have yellow and orange glass.
+The platforms have grey bricks at the tracks and red ones behind them.
+Tracks 1–4 provide station context only.
 
 The northern crossing is an underpass. HSL labels the symbol
 `Alikulkutunneli`. OSM ways 30619677, 91325242 and 91325250 run
