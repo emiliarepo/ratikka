@@ -1,12 +1,14 @@
 import {Group} from 'three'
 import {alignment} from '../../tunnel/alignment.js'
+import type {TrainSpace} from '../../tunnel/train-space.js'
 import type {MetroDirection} from '../../../travel/metro/data.js'
 import {Batch} from '../../parts/platforms/frame.js'
 
 type TrackDirection=Pick<MetroDirection,'id'|'points'|'stops'|'corridorSections'>
 type Eye={x:number;z:number}
 
-export function branchTracks(directions:TrackDirection[],layer:Group,structures=true,stream=false){
+/** `taken` is where trains run. Neither walls nor track beds are built there. */
+export function branchTracks(directions:TrackDirection[],layer:Group,structures=true,stream=false,taken:TrainSpace=()=>false){
   const spans:{x:number;z:number;build:()=>()=>void;release?:()=>void}[]=[]
   for(const d of directions){
     const path=alignment({id:d.id,points:d.points,stops:[]},[])
@@ -30,19 +32,24 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
         for(let i=first;i<end;i++){
           const s=section.fromS+(i+.5)*step
           const atStation=d.stops.some(t=>Math.abs(t.s-s)<(t.station==='1000117'?117:86))
-          box(s,-.5,0,step,.26,4.2,0x574e49)
+          if(![-2,-1,0,1,2].some(r=>taken(path.world([s,-.24,r]))))
+            box(s,-.5,0,step,.26,section.kind==='covered'?4.7:4.2,0x574e49)
           for(let j=-2;j<=2;j++)box(s+step*j/5,-.24,0,.2,.1,2.52,0x908781)
           for(const side of [-1,1]){
             box(s,-.14,side*.762,step,.14,.085,0xc0bdbc)
             if(!structures)continue
             if(section.kind==='covered'&&!atStation){
-              box(s,-.4,side*2.35,step,5.45,.16,0x403f43)
+              // Where two lines part or cross, a wall of one tunnel would stand in the way of the other.
+              const cuts=Array.from({length:6},(_,j)=>s+step*((j+.5)/6-.5))
+              const open=cuts.filter(at=>![0,1,2,3,4].some(h=>taken(path.world([at,h,side*2.35]))))
+              if(open.length===cuts.length)box(s,-.4,side*2.35,step,5.45,.16,0x403f43)
+              else for(const at of open)box(at,-.4,side*2.35,step/6,5.45,.16,0x403f43)
               // Rastila's covered approach stands clear of the packed cutting.
               if(d.stops.some(t=>t.station==='1000116'&&Math.abs(t.s-s)<170)){
                 box(s,-.4,side*2.49,step,5.56,.1,0x9b9a94)
                 box(s,5.17,side*1.27,step,.06,2.54,0xa3a29b)
               }
-              if(i%4===0)box(s,3.54,side*2.21,.95,.1,.16,0xffe6bb)
+              if(i%4===0&&!taken(path.world([s,3.6,side*2.21])))box(s,3.54,side*2.21,.95,.1,.16,0xffe6bb)
             }
           }
           if(structures&&section.kind==='bridge'){

@@ -4,7 +4,7 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {Clearance,Corridor,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
 import {Flight} from '../web/ui/photo/flight.js'
 import {Lens,type CameraGame} from '../web/scene/lens.js'
-import {Avatar} from '../web/life/people/index.js'
+import {Gait} from '../web/core/gait.js'
 import {metroSight} from '../web/scene/metro-world.js'
 import type {MetroJourney} from '../web/travel/metro/journey.js'
 
@@ -89,16 +89,36 @@ for(const hz of [15,60]){
     assert.ok(b.z<-5&&b.y<7,'passed under the deck')
     assert.ok(pole>.6&&wire>.4,`${pole} ${wire}`)
   })
+  test(`${hz} Hz: changing between the eyes and the camera behind goes on with the walk`,()=>{
+    Object.assign(globalThis,{innerWidth:1440,innerHeight:900})
+    const eye=new PerspectiveCamera(),lens=new Lens(eye,city({buildings:[]})),p={x:50,y:0,z:80,bearing:.4,pitch:-.1}
+    const velocity={x:Math.sin(.4)*2.2,z:-Math.cos(.4)*2.2}
+    const game={mode:'walk',walking:true,view:'walk',walker:p,velocity} as unknown as CameraGame
+    let last:Vector3|undefined
+    for(let i=0;i<hz*4;i++){
+      if(i===hz||i===hz*3)lens.next(game)
+      p.x+=velocity.x/hz;p.z+=velocity.z/hz
+      lens.update(game,{player:null},1/hz,settings,{})
+      assert.equal(eye.rotation.y,-.4)
+      assert.equal(velocity.x,Math.sin(.4)*2.2)
+      if(last)assert.ok(eye.position.distanceTo(last)*hz<20,`${eye.position.distanceTo(last)*hz} m/s`)
+      last=eye.position.clone()
+      if(i===hz*2)assert.ok(game.showAvatar&&Math.hypot(eye.position.x-p.x,eye.position.z-p.z)>3)
+    }
+    assert.equal(game.showAvatar,false)
+    assert.ok(Math.hypot(eye.position.x-p.x,eye.position.z-p.z)<.05)
+  })
   test(`${hz} Hz: shoes and body take a kerb without a jump`,()=>{
-    const rig=new Avatar({surface:(_x,z)=>({blocked:false,y:z<0?.17:0})}),p={x:0,y:0,z:1,bearing:0}
+    const gait=new Gait(),floor=(_x:number,z:number)=>z<0?.17:0,p={x:0,y:0,z:1,bearing:0}
     const heights:number[][]=[]
     for(let i=0;i<hz*2;i++){
       p.z-=1.4/hz;p.y=p.z<0?.17:0
-      const {y,footing}=rig.sample(p,1/hz)
-      heights.push([y,y+footing.rise(-.09,-.2),y+footing.rise(.09,.2)])
+      gait.advance(p,1/hz,{floor})
+      heights.push([gait.floor,...gait.feet.map(f=>f.y)])
     }
-    for(let i=1;i<heights.length;i++)for(let k=0;k<3;k++)assert.ok(Math.abs(heights[i][k]-heights[i-1][k])<=Math.max(.17*-Math.expm1(-15/hz),2/hz)+1e-9)
-    for(const y of heights.at(-1)??[])assert.ok(Math.abs(y-.17)<.001)
+    for(let i=1;i<heights.length;i++)for(let k=0;k<3;k++)assert.ok(Math.abs(heights[i][k]-heights[i-1][k])<=(k?2.4:.8)/hz+.01)
+    assert.ok(Math.abs(gait.floor-.17)<.001)
+    for(const f of gait.feet)if(!f.swinging)assert.ok(f.y>.169)
   })
 }
 for(const hz of [15,60])test(`${hz} Hz: the eye climbs a Metro stair evenly`,()=>{

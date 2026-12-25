@@ -38,7 +38,7 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
   }
   const itis=createItisWestApproach(directions,stations,material,formationView)
   group.add(itis.group)
-  const result={group,westSightline:itis.sightline,westFormation:itis.ground,update({x,y,z}:{x:number;y:number;z:number}){
+  const result={group,westFormation:itis.ground,update({x,y,z}:{x:number;y:number;z:number}){
     itis.update({x,y,z})
     for(const {bed,ties,centre,radius} of chunks){
       const d=Math.hypot(x-centre.x,z-centre.z)

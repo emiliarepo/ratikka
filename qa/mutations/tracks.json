@@ -1,0 +1,42 @@
+[
+  {
+    "name": "cars cross the tracks without looking for a tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (clears(hit, this.trams, seconds, follow, stays))",
+    "to": "if (true)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "trams and cars share a street without a touch"
+  },
+  {
+    "name": "trams are drawn a lane further than drivers see them",
+    "file": "life/traffic/flow/index.js",
+    "from": "(this.reach.street + beyond) ** 2)",
+    "to": "0)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "trams and cars share a street without a touch"
+  },
+  {
+    "name": "a lane stays between the tracks",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "by[i] = Math.sign(own) * Math.min(Math.abs(own), need - Math.abs(other));",
+    "to": "by[i] = 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a lane that scrapes the other track"
+  },
+  {
+    "name": "the other track counts as shared",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "if (!z.hits.some(h => h.same && h.to - h.from > 15))",
+    "to": "if (true)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "that part is a crossing"
+  },
+  {
+    "name": "a road does not say who may use it",
+    "file": "life/traffic/flow/map.js",
+    "from": "open: r & 1 | r >> 2 & 2 | r << 1 & 4 | r >> 1 & 8",
+    "to": "open: 15",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a street for buses alone"
+  }
+]

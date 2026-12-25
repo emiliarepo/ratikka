@@ -6,6 +6,40 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.15.0',
+    date:'2026-12-26',
+    notes:[
+      'Walking feels natural: the view stays even, stairs and kerbs no longer jolt it, and a stop no longer creeps.',
+      'Seen from behind, your figure plants its feet, turns and leans, and steps on the treads of a stair. The sound of your steps matches.',
+      'The camera behind you is calmer at walls and doors, and glides when you change to first person and back.',
+      'You no longer get stuck when you walk straight into a bench.',
+      'East of Itäkeskus, where the two Metro lines part, no walls stand across the tracks any more, and the rails stay in sight.',
+      'Grass no longer hangs down across the railway tunnel near Huopalahti.'
+    ]
+  },
+  {
+    version:'2.14.1',
+    date:'2026-12-25',
+    notes:[
+      'The Metro no longer drives through earth and paving between Kulosaari, Vuosaari and Mellunmäki. Its tracks and tunnel mouths are open, and the bridge west of Herttoniemi shows its rails.',
+      'The Metro no longer drives through a glass wall at Itäkeskus or two walls at Kontula.',
+      'The streets no longer vanish for a moment when the Metro runs into or out of a covered station in the east.',
+      'The walls beside the stairs and lifts at Huopalahti and Tikkurila reach all the way, so no bare rock shows.'
+    ]
+  },
+  {
+    version:'2.14.0',
+    date:'2026-12-25',
+    notes:[
+      'The game opens faster and needs less memory, because the distant ground, houses and trees now load around you instead of for the whole region. The nearest houses appear first after a jump and on fast trains.',
+      'The map is new. Bridges that were missing now stand, such as one carriageway each of Lahdenväylä and Mechelininkatu and Fredrikinkatu over Baana. About thirty path tunnels that were filled with earth are open, and about thirty paths through houses no longer end at a wall.',
+      'Huopalahti and Tikkurila look like the real stations, with their tiled underpasses, bright halls, shops, signs and lifts. The cycle tunnel at Huopalahti is open to Angervotie, and lifts at Malmi, Koivukylä and Kauklahti let you in at every floor.',
+      'Platforms at Kannelmäki, Vantaankoski, Malmi, Pukinmäki and other stations are longer, so I, K, P and T trains can have two units in the rush. You can wait for the next train wherever you step off, also at the far end.',
+      'Streets look tidier. Houses reach the ground all round, pavements reach the walls, seventeen car parks have all their decks again, and spikes of ground at tunnels and beside walls are gone or much lower.',
+      'Cars and buses get stuck behind each other less often at roundabouts and junctions, and trams wait less for cars that stand on their track. People walk straight across open squares such as Hakaniementori and Narinkka.'
+    ]
+  },
+  {
     version:'2.13.2',
     date:'2026-12-25',
     notes:[

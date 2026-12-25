@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler import far_view  # noqa: E402
 from compiler.layout import FLOWERS, GRASS, GROUND, SHRUB, SOIL, WOOD  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
@@ -239,7 +240,7 @@ def apply(stage, jobs=2):
     """Write the plants that change into a stage. Returns how many moved, got smaller and went."""
     stage = Path(stage)
     release, counts = json.loads((stage/'release.json').read_bytes()), Counter()
-    horizon = read(stage/'city/horizon.rc')
+    horizon = far_view.whole(stage/'city')
 
     def put(name, data):
         write(stage/f'city/{name}', data)
@@ -251,7 +252,7 @@ def apply(stage, jobs=2):
         if far:
             horizon['crowns'][name] = far
     if counts:
-        put('horizon.rc', packed(horizon))
+        far_view.save(stage/'city', horizon, release['files'])
     write(stage/'release.json', marker(release['files']))
     return counts
 

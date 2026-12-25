@@ -1,7 +1,7 @@
 import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
-import {MOST as MOST_UNITS,endUnit,longestReach,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
+import {MOST as MOST_UNITS,endUnit,longestReach,standsAt,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,clearOfSwitches,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from '../town/ground/spatial.js'
@@ -280,6 +280,8 @@ export class Session{
   unit=0
   number:number
   velocity:Horizontal
+  /** What the last tick on foot covered, on the street or in the aisle. */
+  private pacing=zero()
   lastEvent:string
   record:null
   finished:boolean
@@ -410,6 +412,11 @@ export class Session{
       if(index>=0)return index
     }
     return !this.walking&&canExit(this.train)&&this.stop>=0?'exit':null
+  }
+  /** How far the player on foot has come since the last tick. Pictures come between the ticks. */
+  get ahead():Horizontal{
+    const part=this.fixed.left/STEP
+    return {x:this.pacing.x*part,z:this.pacing.z*part}
   }
   get pace(){return Math.hypot(this.velocity.x,this.velocity.z)}
   get pose(){
@@ -842,6 +849,8 @@ export class Session{
     })
     return found.length?found.reduce((a,b)=>b.portal.distance<a.portal.distance?b:a):null
   }
+  /** Where the edge of the platform is at each stop. */
+  private readonly edges=new Map<Stop,{x:number,y:number,z:number}>()
   nearby(max=36){
     const p=this.pose
     let closest:Nearby|null=null
@@ -849,11 +858,14 @@ export class Session{
       if(route.passing)continue
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
-        const mid=route.pose(stop.s,stop.side*2.41)
+        let mid=this.edges.get(stop)
+        if(!mid)this.edges.set(stop,mid=route.pose(stop.s,stop.side*2.41))
         const half=route.vehicle==='sm5'?longestReach(route):16
-        if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+half+9)continue
-        const hit=route.nearest(p.x,p.z,stop.s-half-2,stop.s+half+2)
-        const edge=route.vehicle==='sm5'?route.pose(clamp(hit.s,stop.s-half,stop.s+half),stop.side*2.41):null
+        // A long train can stand off its stopping place by up to half its length.
+        if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+(route.vehicle==='sm5'?2*half:half)+9)continue
+        const [from,to]=route.vehicle==='sm5'?standsAt(route,index):[stop.s-half,stop.s+half]
+        const hit=route.nearest(p.x,p.z,from-2,to+2)
+        const edge=route.vehicle==='sm5'?route.pose(clamp(hit.s,from,to),stop.side*2.41):null
         const dist=edge?Math.hypot(edge.x-p.x,edge.z-p.z):
           Math.hypot(hit.lateral-stop.side*2.41,Math.max(0,Math.abs(hit.s-stop.s)-half))
         const cost=Math.min(Math.hypot(mid.x-p.x,mid.z-p.z),dist)+.009*Math.abs(hit.s-stop.s)
@@ -943,6 +955,7 @@ export class Session{
   // against the shared clock, without stepping footsteps a second time.
   shareWalk(clock:number,point?:Pedestrian,velocity?:Horizontal,focus?:Horizontal){
     if(!this.walking||!this.walker||!Number.isFinite(clock)||clock<this.clock)return false
+    this.pacing=zero()
     if(point)Object.assign(this.walker,point)
     if(velocity)Object.assign(this.velocity,velocity)
     const span=clock-this.clock
@@ -970,11 +983,12 @@ export class Session{
     if(!this.walker||!this.ground)throw Error('Missing walking surface')
     this.ground.passageSurface?.advanceStreetLifts?.(this.walker,dt)
     this.ground.rata?.advanceStreetLifts?.(this.walker,dt)
-    if(this.aside.active){this.velocity=zero();return}
+    if(this.aside.active){this.velocity=zero();this.pacing=zero();return}
     const {x,y,z}=this.walker
     stepWalker(this.walker,this.velocity,input,dt,this.ground)
     this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
-    this.meters+=Math.hypot(this.walker.x-x,this.walker.z-z)
+    this.pacing={x:this.walker.x-x,z:this.walker.z-z}
+    this.meters+=Math.hypot(this.pacing.x,this.pacing.z)
   }
   private readonly tracks=()=>Object.values(this.routes).map(r=>r.points)
   private readonly vacant=(p:Position)=>this.solids?.free(p,this.bystanders)??true
@@ -1071,7 +1085,11 @@ export class Session{
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.
       const rider=this.rider
-      this.fixed.add(real,step=>this.interior.stride(rider,this.velocity,input,step))
+      this.fixed.add(real,step=>{
+        const {x,z}=rider
+        this.interior.stride(rider,this.velocity,input,step)
+        this.pacing={x:rider.x-x,z:rider.z-z}
+      })
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
     }else if(this.walking&&this.walker&&previous){

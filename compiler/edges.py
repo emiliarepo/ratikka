@@ -174,6 +174,19 @@ def _unpack(ground, data):
     return h, v, ao, bevel
 
 
+def repaint(tile, out):
+    """Give a finished tile other surfaces. A new boundary runs halfway between two samples, all others keep their place."""
+    ground = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(out.shape)
+    if 'edges' in tile:
+        h, v, ao, bevel = _unpack(ground, np.frombuffer(b64decode(tile['edges']), 'u1'))
+        across, down = (cuts[:n, :m][a != b] for cuts, a, b, n, m in (
+            (h, out[:, :-1], out[:, 1:], None, -1), (v, out[:-1], out[1:], -1, None)))
+        across, down = (np.where(cuts > 0, cuts, (_STEPS+1)//2).astype('u1') for cuts in (across, down))
+        # The kerb line of a street that is no longer there goes too.
+        tile['edges'] = encode(np.concatenate([across, down, _runs(ao), _runs(np.where(ground != out, 0, bevel).astype('u1'))]))
+    tile['ground'] = encode(out)
+
+
 def flood(tile, water):
     """Lay mapped water over a finished texture. Every other boundary keeps its code."""
     i, k, factor = tile['i'], tile['k'], tile['factor']

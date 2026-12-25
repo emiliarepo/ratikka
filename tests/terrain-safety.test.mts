@@ -7,6 +7,7 @@ import {vec2,vec4} from 'three/tsl'
 import {diagonal} from '../web/town/ground/edges/shader.js'
 import {calm} from './calm-sky.mjs'
 import {valueOf} from './tsl-value.mjs'
+import {landOf} from './far-land.mjs'
 
 const root=fileURLToPath(new URL('..',import.meta.url))
 
@@ -35,8 +36,11 @@ test('far terrain preserves shared strip edges and the last partial row after ev
   const {Mesh}=await import('three')
   const heights=Int16Array.from({length:97*97},(_,i)=>100+i)
   const kit=terrainKit({bounds:[0,0,768,768]},
-    {step:8,h:Buffer.from(heights.buffer).toString('base64'),ground:''},calm())
+    await landOf([0,0,768,768],heights),calm())
   for(let visit=0;visit<2;visit++){
+    kit.cull(384,384,1000)
+    // The square went away with the first visit.
+    await kit.ready()
     kit.cull(384,384,1000)
     assert.equal(kit.distant.children.length,4)
     for(const [x,z,count] of [[72,72,4],[95,95,1]] as const){
@@ -61,7 +65,7 @@ test('distant ground is drawn anew when a tile loads over it or goes',async()=>{
   const {editionOf}=await import('../web/render/gpu/nodes.js')
   const {Material,Mesh}=await import('three')
   const heights=new Int16Array(97*97).fill(500)
-  const kit=terrainKit({bounds:[0,0,768,768]},{step:8,h:Buffer.from(heights.buffer).toString('base64'),ground:''},calm())
+  const kit=terrainKit({bounds:[0,0,768,768]},await landOf([0,0,768,768],heights),calm())
   kit.cull(384,384,1000)
   const [mesh]=kit.distant.children
   assert.ok(mesh instanceof Mesh&&mesh.material instanceof Material)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,abs,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
+import {Fn,If,abs,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
   screenCoordinate,select,smoothstep,sqrt,step,uint,uvec2,uvec4,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {number,triple} from '../gpu/nodes.js'
@@ -11,9 +11,8 @@ import {closedLight,closedShops,type SkyTime} from '../weather.js'
 import {LOOKS} from '../passing.js'
 import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
-import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {headGlare,mirrors,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {createDistantLamps} from './distant-lamps.js'
-import type {FarGround} from './far-streets.js'
 import type {LampPlaces} from './lamp-places.js'
 
 export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
@@ -50,8 +49,6 @@ export interface LightCity {
   places?:LampPlaces
   /** Counts the tiles that came, went or changed. */
   changed?:number
-  /** The ground out to the horizon. */
-  roads?:FarGround
 }
 /** What the lamps read of the picture and its time. */
 interface Inputs {
@@ -127,18 +124,22 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
  * so seen from less than 10 m, it looks as it does from there. */
 export const glowPush=(lamp:V3)=>max(1,float(10).div(max(length(lamp),.1)))
 
-// One instanced quad per visible pool. Recover local surface position from the
-// resolved scene depth. These lights neither add shadow passes nor introduce a
-// new shader variant every time the number of nearby lamps changes.
-function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up:V3;wet:N;air:N;cabin:N;plain:N}){
-  const {frustum,pixel,size,ray,rangeAt,image}=space,{up,wet,air,cabin,plain}=own,surface=pictureNode(map)
-  const centre=attribute<'vec4'>('centerView','vec4'),source=varying(centre).setInterpolation('flat','first') as unknown as V4
-  const emission=varying(attribute<'vec4'>('colour','vec4')).setInterpolation('flat','first') as unknown as V4
-  const material=new NodeMaterial()
-  material.name='Lamp pools'
-  // The small picture of a phone has no alpha, so WebGPU refuses a blend that reads it. It is always 1 here.
-  Object.assign(material,{blending:T.AdditiveBlending,premultipliedAlpha:true,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
-  material.vertexNode=Fn(()=>{
+/** Resolve wire-skipped distance once at half resolution so overlapping lamp glow quads each do one load instead of seven full-res taps. */
+function airMetresNode({pixel,size,rangeAt}:Space){
+  return Fn(()=>{
+    const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2).toVar()
+    const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar(),metres=z.toVar()
+    // The air glows evenly past a wire, as `surfaceNode` does it for light.
+    for(const [x,y] of [[2,0],[0,2],[0,4]]){
+      const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
+      If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
+    }
+    return vec4(metres,0,0,1)
+  })()
+}
+
+function poolVertex(frustum:V4,centre:V4){
+  return Fn(()=>{
     const z=centre.z.negate().toVar(),p=centre.xy.div(max(z,.1)).toVar()
     // Project the sphere conservatively from tangent bounds. The near
     // hemisphere may intersect the eye when standing below a street lamp.
@@ -146,6 +147,41 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     const edge=(q:V2)=>clamp(q.div(frustum.xy).sub(frustum.zw),vec2(-1),vec2(1))
     return vec4(mix(edge(p.sub(h)),edge(p.add(h)),positionGeometry.xy),0,1)
   })()
+}
+
+/** Atmospheric lamp glow alone, for WebGPU where lit materials already light every surface. */
+function airMaterial({frustum,pixel,size,ray}:Space,metresMap:T.Texture,air:N){
+  const depths=pictureNode(metresMap)
+  const centre=attribute<'vec4'>('centerView','vec4'),source=varying(centre).setInterpolation('flat','first') as unknown as V4
+  const emission=varying(attribute<'vec4'>('colour','vec4')).setInterpolation('flat','first') as unknown as V4
+  const material=new NodeMaterial()
+  material.name='Lamp glow'
+  Object.assign(material,{blending:T.AdditiveBlending,premultipliedAlpha:true,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
+  material.vertexNode=poolVertex(frustum,centre)
+  material.fragmentNode=Fn(()=>{
+    const uv=vec2(screenCoordinate.x,size.y.mul(.5).sub(screenCoordinate.y)).mul(pixel).mul(2)
+    const metres=(depths.load(ivec2(screenCoordinate.xy)) as unknown as V4).r
+    const p=ray(uv).mul(metres).toVar(),reach=source.w.mul(source.w)
+    const range=length(p).toVar(),push=glowPush(source.xyz).toVar(),lamp=source.xyz.mul(push).toVar()
+    const far=range.mul(push).toVar(),along=dot(lamp,p.div(range)).toVar()
+    const h2=max(.03,dot(lamp,lamp).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
+    return vec4(emission.rgb.mul(emission.w.mul(air).mul(edge).mul(edge).mul(atan(far.sub(along).div(h)).add(atan(along.div(h)))).div(h)),1)
+  })()
+  return material
+}
+
+// One instanced quad per visible pool. Recover local surface position from the
+// resolved scene depth. These lights neither add shadow passes nor introduce a
+// new shader variant every time the number of nearby lamps changes.
+function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up:V3;wet:N;air:N;cabin:N}){
+  const {frustum,pixel,size,ray,image}=space,{up,wet,air,cabin}=own,surface=pictureNode(map)
+  const centre=attribute<'vec4'>('centerView','vec4'),source=varying(centre).setInterpolation('flat','first') as unknown as V4
+  const emission=varying(attribute<'vec4'>('colour','vec4')).setInterpolation('flat','first') as unknown as V4
+  const material=new NodeMaterial()
+  material.name='Lamp pools'
+  // The small picture of a phone has no alpha, so WebGPU refuses a blend that reads it. It is always 1 here.
+  Object.assign(material,{blending:T.AdditiveBlending,premultipliedAlpha:true,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
+  material.vertexNode=poolVertex(frustum,centre)
   // Average a crown's own colour over the pattern. Four linear taps cover it.
   const crown=(uv:V2)=>{
     const sum=vec4(0).toVar()
@@ -156,20 +192,11 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     return sum.rgb.div(sum.a)
   }
   material.fragmentNode=Fn(()=>{
-    const scale=plain.add(1),uv=vec2(screenCoordinate.x,size.y.div(scale).sub(screenCoordinate.y)).mul(pixel).mul(scale).toVar()
+    const uv=vec2(screenCoordinate.x,size.y.sub(screenCoordinate.y)).mul(pixel).toVar()
     const b=uvec4(pick(surface,uv,size).mul(255).add(.5)).toVar()
     const packed=b.x.shiftLeft(uint(24)).bitOr(b.y.shiftLeft(uint(16))).bitOr(b.z.shiftLeft(uint(8))).bitOr(b.w).toVar()
     const east=packed.shiftRight(uint(9)).bitAnd(uint(511)).toVar(),leaves=east.equal(uint(511)).toVar()
     const metres=exp2(float(packed.shiftRight(uint(18))).mul(12/16383)).sub(1).toVar()
-    If(plain.greaterThan(.5),()=>{
-      const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar()
-      metres.assign(z)
-      // The air glows evenly past a wire, as `surfaceNode` does it for light.
-      for(const [x,y] of [[2,0],[0,2],[0,4]]){
-        const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
-        If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
-      }
-    })
     const p=ray(uv).mul(metres).toVar()
     const delta=source.xyz.sub(p).toVar(),o=vec2(float(east),float(packed.bitAnd(uint(511)))).div(255).sub(1).toVar()
     const normal=vec3(o,one.sub(abs(o.x)).sub(abs(o.y))).toVar()
@@ -182,8 +209,8 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     // Light scattered by damp air between the eye and the surface. Closed
     // form along the view ray, so near lamps have a round, soft glow.
     If(air.greaterThan(0),()=>{
-      const range=length(p).toVar(),lamp=source.xyz.mul(glowPush(source.xyz)).toVar()
-      const far=range.mul(glowPush(source.xyz)).toVar(),along=dot(lamp,p.div(range)).toVar()
+      const range=length(p).toVar(),push=glowPush(source.xyz).toVar(),lamp=source.xyz.mul(push).toVar()
+      const far=range.mul(push).toVar(),along=dot(lamp,p.div(range)).toVar()
       const h2=max(.03,dot(lamp,lamp).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
       out.assign(emission.rgb.mul(emission.w.mul(air).mul(edge).mul(edge).mul(atan(far.sub(along).div(h)).add(atan(along.div(h)))).div(h)))
     })
@@ -191,7 +218,7 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     const height=dot(p,up).add(car.pane.w).toVar()
     const roofed=cabin.greaterThan(0).and(abs(dot(p,car.carSide.xyz).add(car.carSide.w)).lessThan(1.5)).and(height.greaterThan(.25)).and(height.lessThan(3.9))
       .and(abs(dot(p,car.carAhead.xyz)).lessThan(cabin))
-    If(plain.lessThan(.5).and(d.lessThan(reach)).and(roofed.not()),()=>{
+    If(d.lessThan(reach).and(roofed.not()),()=>{
       const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),cone=smoothstep(-.2,.52,dot(l,up)).toVar()
       const cosine=select(leaves,.5,max(dot(l,normal),0)).toVar(),a=one.sub(d.div(reach)).toVar()
       const base=vec3(0).toVar()
@@ -259,6 +286,8 @@ export function sightline(city:LightCity|undefined){
   function tileAt(x:number,z:number){
     const within=({tile}:LightTile)=>x>=tile.x&&z>=tile.z&&x<tile.x+192&&z<tile.z+192
     if(last&&within(last))return last
+    const direct=city?.active.get(Math.floor(x/192)+'_'+Math.floor(z/192))
+    if(direct&&within(direct))return last=direct
     for(const row of city?.active.values()??[])if(within(row))return last=row
   }
   return (eye:T.Vector3,x:number,y:number,z:number)=>{
@@ -279,6 +308,7 @@ const COUNT=160,POOL=1024,REST=20_000
 export function localLights(display:Display,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
   const map=lampPicture(display),surface=numberPicture({type:T.UnsignedByteType})
+  const airMetres=numberPicture({type:T.FloatType,format:T.RedFormat})
   // Both take memory from the first lit lamp until lamps have been off for a while.
   // A timer also covers a pause or a setting that skips this pass.
   let used=0,timer:ReturnType<typeof setTimeout>|undefined
@@ -288,8 +318,10 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     if(timer)return
     map.dispose()
     surface.dispose()
+    airMetres.dispose()
   }
   const settle=new Pass('Lit surface',surfaceNode(shared.space))
+  const airDepth=new Pass('Air metres',airMetresNode(shared.space))
   const g=new T.InstancedBufferGeometry()
   const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
   const colours=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
@@ -298,10 +330,9 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   g.setAttribute('colour',colours)
   g.setIndex([0,1,2,2,1,3])
   const up=new T.Vector3(),v=new T.Vector3()
-  const params={up:triple(),wet:number(),air:number(),cabin:number(),
-    /** The materials take care of the light, and only the glow in the air is left. */
-    plain:number()}
+  const params={up:triple(),wet:number(),air:number(),cabin:number()}
   const shader=poolMaterial(shared,surface.texture,params)
+  const airShader=airMaterial(shared.space,airMetres.texture,params.air)
   const mesh=new T.Mesh(g,shader),screen=new T.OrthographicCamera()
   mesh.frustumCulled=false
   let count=0,limit=80,sight=82
@@ -348,17 +379,17 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
     const open=sightline(city)
-    const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(camera.position,u,y,w):0
+    const mirrored=(u:number,y:number,w:number,ahead?:number)=>lamps.wet.value&&mirrors(u-x,w-z,ahead)?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
-      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w),ahead)
+      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w,ahead),ahead)
     })
     if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
       const closed=closedShops(ctx.hour)
       for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of shops??[]){
         const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
-        if(far>0)lamps.add(u,y,w,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,mirrored(u,y,w),ahead)
+        if(far>0)lamps.add(u,y,w,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,mirrored(u,y,w,ahead),ahead)
       }
     }
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
@@ -372,10 +403,14 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const wet=wetness(ctx)
     count=found=0
     shared.spill.value=0
+    const air=shared.film.value>0?ctx.night*(ctx.turning??LOOKS[ctx.weather]).air:0
+    // Without light on surfaces, the soft glow in the air is left. When the air is dry or dark, nothing draws at all.
+    const plain=!!display.lamps?.lit.value
+    if(plain&&air<=0)return
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    const give=pooled(send),[,green,blue]=display.lamps?.lit.value?WARM:[1,1,1]
+    const give=pooled(send),[,green,blue]=plain?WARM:[1,1,1]
     if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,(x,y,z,reach,watt,r,g,b,ahead)=>
       ahead===undefined?give(x,y,z,reach,watt,r,g*green,b*blue):give(x,y,z,reach,watt,r,g,b,ahead))
     choose()
@@ -383,21 +418,26 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     if(!count)return
     used=performance.now()
     timer??=setTimeout(rest,REST)
-    // Without light on surfaces, the soft glow in the air is left. Half the size is enough for it.
-    const plain=!!display.lamps?.lit.value
-    params.plain.value=plain?1:0
-    map.setSize(plain?w>>1:w,plain?h>>1:h)
-    if(!plain){
+    const width=plain?Math.max(1,w>>1):w,height=plain?Math.max(1,h>>1):h
+    map.setSize(width,height)
+    if(plain){
+      airMetres.setSize(width,height)
+      airDepth.draw(display,airMetres)
+      mesh.material=airShader
+    }else{
       surface.setSize(w,h)
       settle.draw(display,surface)
+      mesh.material=shader
     }
     centres.needsUpdate=colours.needsUpdate=true
     g.instanceCount=count
-    params.up.value.copy(up.set(0,1,0).transformDirection(camera.matrixWorldInverse))
-    params.wet.value=wet
-    // Metres of car beside the eye. The road starts just past the windscreen.
-    params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
-    params.air.value=shared.film.value>0?ctx.night*(ctx.turning??LOOKS[ctx.weather]).air:0
+    params.air.value=air
+    if(!plain){
+      params.up.value.copy(up.set(0,1,0).transformDirection(camera.matrixWorldInverse))
+      params.wet.value=wet
+      // Metres of car beside the eye. The road starts just past the windscreen.
+      params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
+    }
     display.setRenderTarget(map)
     const alpha=display.getClearAlpha()
     display.getClearColor(vColor)
@@ -416,10 +456,11 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     timer=undefined
     map.dispose()
     surface.dispose()
+    airMetres.dispose()
   }
   function dispose(){
     clearTimeout(timer)
-    for(const resource of [g,shader,map,surface,settle])resource.dispose()
+    for(const resource of [g,shader,airShader,map,surface,airMetres,settle,airDepth])resource.dispose()
     distant?.dispose()
   }
   return {map,light,draw,dispose,release,dots:distant?.dots}

@@ -1,12 +1,13 @@
 # Working on RATIKKA
 
-RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js and WebGL 2 client simulates and renders it.
+RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js client simulates it and renders it with WebGPU.
 
 ## Start here
 
 - Look at the [open issues](https://github.com/emiliarepo/ratikka/issues) first. `gh issue list --label priority` shows what comes next, and milestones group larger work.
-- Record owner requests, defects you won't fix now and corrections as issues. Issues are only for things a player would notice or work the owner asked for, and compatibility with old saves is not a goal. Search first, so nothing is listed twice. Say what a player sees, how to reproduce it and when it is done. Issues are public: no names, private notes or local paths.
-- Put `Fixes #N` at the end of a pull request that solves an issue completely, so that merging closes it. Use `Part of #N` for a step. Keep no task lists or logs in `docs/`.
+- An issue is one result that a player would notice or the owner asked for. It says what a player sees, how to reproduce it and when it is done. Compatibility with old saves is not a goal. Issues are public: no names, private notes or local paths.
+- Do not open an issue for a leftover. Fix it now, or add a line to the issue it belongs to. Faults in the map are lines in [#794](https://github.com/emiliarepo/ratikka/issues/794), and one gets its own issue when somebody starts on it. Agents working for a lead report new faults to the lead, who files them.
+- End a pull request with `Fixes #N` if nothing is left that a player would notice, so that merging closes the issue. Otherwise write `Part of #N. Left: ...` with what is left. Whoever merges it updates the issue in the same step. Keep no task lists or logs in `docs/`.
 - Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
 - Aim to merge every pull request you open. Land small ones early and a stack from the bottom, before you start more. A draft says what it waits for. See [check-changes](.agents/skills/check-changes/SKILL.md).
 - Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort.
@@ -38,7 +39,7 @@ Read the matching skill before you start.
 
 ## Build and test
 
-Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 browser. Choose the smallest check that exercises the change, then cover affected integrations.
+Run commands from the repository root with Node 20+, Python 3.11+ and a browser with WebGPU. Choose the smallest check that exercises the change, then cover affected integrations.
 
 | Task | Command |
 | --- | --- |

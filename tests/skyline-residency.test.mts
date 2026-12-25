@@ -97,6 +97,18 @@ test('far houses are built a house at a time, before their place comes into view
   assert.equal(fast.begun,false)
 })
 
+test('the nearest far houses that show are built first, and hidden ones last',()=>{
+  const places=['9_0','2_0','-6_0','0_0','4_0'],skyline=Object.fromEntries(places.map(key=>[key,[block(key)]]))
+  const h=build({skyline},{makeTile:()=>new Group()},true),active=new Map([['0_0',{}]]) as unknown as Parameters<typeof h.update>[2]
+  h.update(96,96,active,2600,true,0)
+  const order:string[]=[]
+  for(let i=0;i<100&&order.length<places.length;i++){
+    for(const [key,row] of h.byKey)if(row.resident&&!order.includes(key))order.push(key)
+    h.pump(0,1)
+  }
+  assert.deepEqual(order,['2_0','4_0','-6_0','9_0','0_0'])
+})
+
 test('landmark fallbacks follow the active model after repeated releases',()=>{
   const data={skyline:{'0_0':[block('b881279'),block('b831889'),block('home')]}}
   const h=build(data,{makeTile(){throw Error('No canopy is expected in this fixture')}},true),city={active:new Map()}

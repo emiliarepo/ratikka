@@ -22,7 +22,7 @@ EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
 # Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
 OPTIONAL = {'minimap.rc', 'map-index.rc', 'lamps.rc', short_paths.NAME}
-MAP_SQUARE = v2.re.compile(r'map--?\d+--?\d+\.rc')
+SQUARE = v2.re.compile(r'(map|land|skyline)--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
 CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
@@ -39,10 +39,16 @@ COAST_CITY = '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206'
 # The fourth full bake: streets, tunnels, stairs and passages through houses are open.
 OPEN_WAYS = 'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352'
 
+# The fifth full bake: houses stand on the ground, missing bridges are there, and the far view comes in squares.
+FAR_SQUARES = '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9'
+
+# The same city with open Metro tracks: the ground, bridges and a house no longer lie on the rails.
+OPEN_METRO = '628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530'
+
 
 def reviewed_cities():
     """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
-    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS
+    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES, OPEN_METRO
 
 
 def reviewed(revision):
@@ -50,8 +56,8 @@ def reviewed(revision):
 
 
 def optional(extras):
-    """The files among these that a city may lack, with every square of the full map."""
-    return {name for name in extras if name in OPTIONAL or MAP_SQUARE.fullmatch(name)}
+    """The files among these that a city may lack, with every square of the full map and of the far view."""
+    return {name for name in extras if name in OPTIONAL or SQUARE.fullmatch(name)}
 
 
 def names(meta):

@@ -27,7 +27,7 @@ in `map.ts` turns them into rows. The flags are bits:
 
 `access` holds rows of the same form for the roads that `ways` leaves out: streets for public
 transport, such as Eliel Saarisen tie below Huopalahti station, tunnels, and streets with a condition.
-The game does not read them yet. Only times count as conditions. Studded tyres, permits and the
+Every road of the net gets its rights from here as `open`, one value that route choice, new cars and waking up all read. Taxi bits, bus lanes and hours are kept, but nothing uses them yet. Only times count as conditions. Studded tyres, permits and the
 dates of building works do not close a street. Service roads count when they are for buses only and have a name.
 
 The step that makes `modes` keeps only lanes that lead round in a loop. It refuses about 2 km of bus
@@ -86,6 +86,25 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
   first car that stands on it.
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
   when there is still room for one more after it, or the circle would lock up.
+
+## Cars on tram tracks
+
+`flow/tracks.ts` and `flow/streets.ts` let the flow layer drive on tram streets too. The game still
+closes those to it, as the next section says. `qa/one_ride.mjs` rides with the flow layer alone.
+
+Every lane and turn knows where it lies on tracks, for cars and for long vehicles. Such a zone runs along
+a track in the direction of the trams, or it is a crossing. Where a lane leaves too little room beside the
+opposite track, it moves towards its own.
+
+- Before a zone a driver needs a permit, which holds all zones up to the first place off the tracks where the
+  whole vehicle can stand. It is given only if they are out before the next tram could be there, and if that place is free.
+- Drivers may follow the trams along a track, but only with room for everyone on it at the first place beyond.
+  Whoever drives there already needs the way to the next junction at a time.
+- A tram waits only for somebody who leaves its track and comes back onto it, and only if it need not brake hard.
+  A tram in front of a driver never waits for them.
+- After 45 seconds a driver may ask a tram to stay at its stop until they are across. A track has such a
+  wait at most once in 85 seconds, for 12 seconds at the most.
+- Trams count from as far away as they could matter, section by section.
 
 ## Between the layers
 

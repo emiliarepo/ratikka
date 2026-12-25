@@ -111,6 +111,12 @@ adds the coast railway to Kauklahti, long-distance trains and level streets. Che
 Its successor `cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352`
 opens streets, tunnels, stairs and passages through houses. Check it the same way.
 
+The 2.14.0 city `7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9`
+adds missing bridges, opens path tunnels and holds the far view in squares. Check it the same way.
+
+The 2.14.1 city `628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530`
+is that city with `scripts/patch_metro.py`, which takes ground, houses and bridges off the open Metro tracks. Check it the same way.
+
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths
 relative to `city/` to SHA-256 digests. Serve these paths and the marker
@@ -138,7 +144,29 @@ AWS_SECRET_ACCESS_KEY="$(security find-generic-password -s ratikka-city-r2 -a AW
 .venv/bin/python scripts/sync_city_r2.py --upload "$REV"
 ```
 
-Each PUT uses `If-None-Match: *` and every object is read back and compared. The uploader creates the completion marker `city/r/<digest>/release.json` last. On interruption, rerun with the same digest. A different existing object fails closed. Never overwrite or purge old keys. Staged data can be read publicly by its content URL but is not selected by any app until promotion.
+Each PUT uses `If-None-Match: *` and every object is read back and compared. The uploader creates the completion marker `city/r/<digest>/release.json` last. On interruption, rerun with the same digest. A different existing object fails closed. Keys are never overwritten. Staged data can be read publicly by its content URL but is not selected by any app until promotion.
+
+### What storage keeps
+
+Storage is free up to 10 GB, and a map takes about 1.1 GB. These stay:
+
+- the live map, the one before it for a rollback and open tabs, and the next one that is staged
+- the trunk, `TRUNK` in [`city_release_v3.py`](../scripts/city_release_v3.py), which many tests load
+- the `city/*` keys without a revision, for clients from before revisions
+- the newest data of the map checks under `checks/`, which `functions/checks` serves. Players never load it
+
+Older maps may be deleted with the owner's OK. A tab that still runs a version with such a map then loses its tiles, and that version cannot be deployed again. Nothing else is ever deleted, and never `city/r/` as a whole.
+
+To see which maps are unused, list the folders under `city/r/` in the Cloudflare dashboard and compare them with the pins of the versions, the newest first:
+
+```sh
+git fetch --tags origin
+git show origin/main:deploy/city.sha256
+for tag in $(git tag -l 'v*' --sort=-v:refname); do echo "$tag $(git show "$tag:deploy/city.sha256" 2>/dev/null)"; done
+grep '^TRUNK' scripts/city_release_v3.py
+```
+
+The first two different digests of that list of versions stay, with the pin on `main` and those of open pull requests that switch the map.
 
 ## Promote and roll back
 
@@ -147,7 +175,7 @@ For a new V2 city, use the reviewed producer checkout. Run `python3 scripts/sync
 1. Commit both pins together. Write the lowercase inventory digest to `deploy/city.sha256`. Write `<inventory digest> <producer digest>` on one line in `deploy/metro-release.sha256`. Use one space. Get the producer digest with `python3 -c 'from scripts.package_site import metro_source_digest; print(metro_source_digest("HEAD"))'`. Keep generated files out of Git. Packaging reads only committed pins.
 2. Run the exact client packaging and production-route preflight below from that commit. They do not publish. CI repeats these checks before invoking Wrangler. A missing completion marker, wrong digest, missing western tile, eight-stop metro, mixed service week or missing HRI layer blocks the deploy.
 3. Merge only the reviewed pair, then release a version. Players get the new city with that version. CI checks the exact HTML app and city IDs, client loaders, OG card, pinned bundles and legacy tile access after deployment. Independently smoke-test cold and already-open clients, Drive/Ride in both directions and a late tile load on the canonical domain.
-4. To roll back, deploy the previous version tag or revert the **entire paired release**, then verify both HTML revision IDs and the old game. Keep both data revisions and the original `city/*` keys indefinitely for existing tabs. Do not roll back by changing R2 contents.
+4. To roll back, deploy the previous version tag or revert the **entire paired release**, then verify both HTML revision IDs and the old game. Do not roll back by changing R2 contents.
 
 ```sh
 python3 scripts/package_site.py --no-city --out .local/cloudflare

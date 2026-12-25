@@ -86,13 +86,13 @@ export function fitEdges(points:readonly Point[],tracks:readonly (readonly Point
 }
 
 const POST=2.5,HIGH=1.25,black=0x1f2326
-/** A black mesh fence between two tracks, or where a platform ends above the ground. */
-export function trackFence([a,b]:readonly [Point,Point],m:StationBatch,glass:Batch){
+/** A mesh fence between two tracks, or where a platform ends above the ground. */
+export function trackFence([a,b]:readonly [Point,Point],m:StationBatch,glass:Batch,colour=black){
   const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/POST)),up=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
   for(let i=0;i<=n;i++){
     const p=lerp3(a,b,i/n)
-    m.beam(up(p,-.3),up(p,HIGH),.06,.06,black)
+    m.beam(up(p,-.3),up(p,HIGH),.06,.06,colour)
   }
-  for(const h of [.15,HIGH-.05])m.solid.beam(up(a,h),up(b,h),.04,.05,black)
-  glass.quad(up(a,.15),up(b,.15),up(b,HIGH-.05),up(a,HIGH-.05),0x11151a)
+  for(const h of [.15,HIGH-.05])m.solid.beam(up(a,h),up(b,h),.04,.05,colour)
+  glass.quad(up(a,.15),up(b,.15),up(b,HIGH-.05),up(a,HIGH-.05),colour===black?0x11151a:colour)
 }

@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
 import {MeshLambertNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
+import {Gait} from '../web/core/gait.js'
 import {streetScene,Neighbours} from '../web/scene/street.js'
 
 function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
@@ -49,22 +50,22 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   const camera=new PerspectiveCamera()
   camera.position.set(45,4.7,31)
   const direction=new Vector3(1,0,0)
-  const rows=[]
+  const rows=[],gait=new Gait()
   for(let i=0;i<36;i++){
     const walker={x:22+i*.45,y:3.2,z:33,bearing:.6,pitch:0}
+    gait.advance(walker,1/30,{cut:true})
     const train={s:0,speed:0,doors:0,doorSide:1 as const,traction:0,brake:0}
     crowd.update({clock:28800+i/30,traffic:[],others:[],unit:0,car:train,table:{} as Session['table'],mode:'walk',view:'follow',pace:1.6,walker,walking:true,
         controlled:null,displaced:null,key:'fixture',stock:'x54',number:638,
         train},
-      {night:0,season:'summer'},camera,direction)
+      {night:0,season:'summer'},camera,direction,gait)
     rows.push(crowd.people.map(person=>{
       if(person.id!==98231)return person
-      const {footing,...base}=person
-      assert.ok(footing)
-      assert.equal(footing.phase,0)
+      const {id,x,y,z,yaw,pose,speed,d,footing,look,bow,lean,rise}=person
+      assert.ok(footing?.feet&&look)
       assert.equal(footing.effort,0)
-      assert.equal(footing.rise?.(.1,.12),0)
-      return base
+      assert.deepEqual([speed,bow,lean,rise].map(v=>Math.abs(v??1)),[0,0,0,0])
+      return {id,x,y,z,yaw,pose,speed:1.6,d}
     }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))

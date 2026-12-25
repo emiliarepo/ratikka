@@ -16,18 +16,21 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
   }
   try{
     await put('package.json','{"type":"module"}')
-    await put('index.html','<head><script type="importmap">{"imports":{"three":"./vendor/three.js","three/tsl":"./vendor/tsl.js"}}</script></head>'+
+    await put('index.html','<head><script type="importmap">{"imports":{"three":"./vendor/three.js","three/tsl":"./vendor/tsl.js","three/addons/":"./vendor/addons/"}}</script></head>'+
       '<script type="module" src="./main.js"></script>')
     await put('play/index.html','<script type="module" src="../main.js"></script>')
     await put('data.html','<script type="module" src="/ui/data.js"></script>')
     await put('404.html','<p>Missing</p>')
     await put('vendor/three.js','export const depth=3')
     await put('vendor/tsl.js','export const nodes=5')
+    await put('vendor/addons/loaders/pack.js',"import {depth} from 'three'\nexport const unpack=depth*2")
+    await put('vendor/basis/basis_transcoder.js','var BASIS=1')
     await put('vendor/LICENSE','kept')
     await put('main.js',`import {depth} from 'three'
       import {nodes} from 'three/tsl'
       import {city} from './core/address.js'
       export {depth,nodes,city}
+      export const packed=()=>import('three/addons/loaders/pack.js')
       export {track,worker} from './audio/score.js'
       export const station=()=>import('./metro/hall.js')`)
     await put('ui/data.js',`export {city} from '../core/address.js'`)
@@ -41,7 +44,8 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
     assert.equal(run.status,0,run.stderr)
 
     const files=(await readdir(site,{recursive:true})).map(name=>name.split(path.sep).join('/'))
-    const scripts=files.filter(name=>name.endsWith('.js'))
+    const scripts=files.filter(name=>name.endsWith('.js')&&!name.startsWith('vendor/basis/'))
+    assert.ok(files.includes('vendor/basis/basis_transcoder.js'),'a worker reads this as text')
     assert.ok(scripts.every(name=>/^app\/[\w-]+-[\w]{8}\.js$/.test(name)),scripts.join(' '))
     assert.ok(files.includes('vendor/LICENSE'))
 
@@ -53,9 +57,10 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
     const play=await readFile(path.join(site,'play/index.html'),'utf8')
     assert.deepEqual([...play.matchAll(/="\.\.\/(app\/[^"]+)"/g)].map(match=>match[1]),named,'a page in a folder gets the same scripts')
     assert.match(await readFile(path.join(site,'data.html'),'utf8'),/src="\/app\/data-\w+\.js"/)
-    const main=await import(root+named.at(-1)) as Record<string,unknown>&{station:()=>Promise<{name:string}>}
+    const main=await import(root+named.at(-1)) as Record<string,unknown>&{packed:()=>Promise<{unpack:number}>;station:()=>Promise<{name:string}>}
     assert.equal(main.depth,3)
     assert.equal(main.nodes,5)
+    assert.equal((await main.packed()).unpack,6)
     assert.equal(main.city,root+'city/')
     assert.equal(main.track,root+'audio/tracks/menu.mp3')
     assert.equal((await main.station()).name,'Kaitaa')

@@ -95,7 +95,8 @@ function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:num
   }
   return false
 }
-function sample(loop:Loop,s:number,dir=0){
+interface Sample {x:number;z:number;cross:number}
+function sampleInto(loop:Loop,s:number,dir:number,out:Sample){
   const {xy,flags,d,length}=loop
   s=mod(s,length)
   let lo=0,hi=flags.length
@@ -107,7 +108,10 @@ function sample(loop:Loop,s:number,dir=0){
   const a=2*lo,b=2*(hi%flags.length),t=(s-d[lo])/(d[hi]-d[lo])
   const r=flags[lo]&offsetLane?dir*.42*Math.min(1,(s-d[lo])/2,(d[hi]-s)/2)/(d[hi]-d[lo]):0
   const dx=xy[b]-xy[a],dz=xy[b+1]-xy[a+1]
-  return {x:xy[a]+dx*t-dz*r,z:xy[a+1]+dz*t+dx*r,cross:flags[lo]&crossing}
+  out.x=xy[a]+dx*t-dz*r
+  out.z=xy[a+1]+dz*t+dx*r
+  out.cross=flags[lo]&crossing
+  return out
 }
 export function pedestrianIndex(){
   interface Span {coords:Float64Array;bits:Uint8Array;start:number;end:number;seed:number;hot?:boolean;busy?:number}
@@ -211,7 +215,15 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     return served
   }
   const exchange=createExchange(routes,paths.platforms,ground,rand)
-  let previous=NaN,hadWalker=false,crowded=false,frame=0,left=new Set<number>(),last=new Map<number,Visible>()
+  let previous=NaN,hadWalker=false,crowded=false,frame=0
+  let left=new Set<number>(),outBuf=new Set<number>()
+  let last=new Map<number,Visible>(),nextBuf=new Map<number,Visible>()
+  // Reusable frame scratch buffers (never exposed outside update).
+  const bodies:Body[]=[],rails:Body[]=[],people:Visible[]=[]
+  const occupied=new Map<number,Visible[]>(),bucketPool:Visible[][]=[]
+  interface Candidate {loop:Loop;a:LoopActor;s:number;sign:number;origin:Sample;rank:number}
+  const chosen:Candidate[]=[],chosenPool:Candidate[]=[]
+  const aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
   function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
@@ -222,7 +234,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     frame++;previous=clock
     const hour=mod(clock/3600,24)
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
-    const bodies:Body[]=[],rails:Body[]=[],people:Visible[]=[]
+    bodies.length=rails.length=people.length=chosen.length=0
     const player=trams.find(t=>t.player)
     const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
       !routes[t.key].beyond(t.s,focus.x,focus.z,100)&&dist(routes[t.key].pose(t.s),focus)<100**2)
@@ -291,13 +303,17 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     exchange.platform(submit,dt)
     // Reserve last frame's space while taking short steps. A following
     // walker can pause behind a slower one without losing their identity.
-    const occupied=new Map<number,Visible[]>()
+    for(const group of occupied.values()){group.length=0;bucketPool.push(group)}
+    occupied.clear()
     const bucket=(p:Planar)=>Math.floor(p.x/2)+16384*Math.floor(p.z/2)
     for(const p of last.values()){
       const key=bucket(p)
-      const group=occupied.get(key)
-      if(group)group.push(p)
-      else occupied.set(key,[p])
+      let group=occupied.get(key)
+      if(!group){
+        group=bucketPool.pop()??[]
+        occupied.set(key,group)
+      }
+      group.push(p)
     }
     function following(id:number,p:Point,dx:number,dz:number,gap:number){
       const k=bucket(p)
@@ -312,37 +328,55 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     }
     const busy=rush&&density===1&&busyAt(focus),thick=busy||crowded
     // Whoever is in view when the rush ends walks on until they are out of sight.
-    const loops=[...nearby?.(focus)??[]].flatMap(loop=>[{loop,actors:loop.actors,extra:false},...thick?[{loop,actors:loop.rush(),extra:true}]:[]])
     let extras=0
-    const out=new Set<number>()
+    const out=outBuf
+    out.clear()
     /** Whoever finds no room in the picture does not turn up close by later. Beside the picture nobody would see it. */
     const turnAway=(id:number,p:Planar)=>{if(!beside||framed(p,dist(focus,p)))out.add(id)}
     const opening=busy&&!crowded&&!reset
-    const chosen:{loop:Loop;a:LoopActor;s:number;sign:number;origin:ReturnType<typeof sample>;rank:number}[]=[]
-    for(const {loop,actors,extra} of loops)for(const a of actors){
-      const {id,speed}=a,known=last.has(id)
-      if(known&&extra)extras++
-      if(!known&&(extra&&!busy||rand(id+6)>density))continue
-      if(a.stamp!==frame-1)a.lag=0
-      const s=a.phase+speed*(clock-a.lag-dt)
-      const sign=Math.sign(speed),origin=sample(loop,s,sign)
-      const away=dist(origin,focus)
-      if(away>145**2||busy&&extra&&!known&&away>reach(id)**2)continue
-      // Who rides into a busy place meets the crowd ahead. It does not appear around them.
-      if(opening&&extra&&!known&&away<NEAR**2)left.add(id)
-      a.stamp=frame
-      // Far enough out of view that no step or detour brings them into it. They need no ground and give way to nobody.
-      if(onward(origin)<-.16*Math.sqrt(away)-11)continue
-      chosen.push({loop,a,s,sign,origin,rank:rank(id,origin,away)})
+    const consider=(loop:Loop,actors:readonly LoopActor[],extra:boolean)=>{
+      for(let i=0;i<actors.length;i++){
+        const a=actors[i],{id,speed}=a,known=last.has(id)
+        if(known&&extra)extras++
+        if(!known&&(extra&&!busy||rand(id+6)>density))continue
+        if(a.stamp!==frame-1)a.lag=0
+        const s=a.phase+speed*(clock-a.lag-dt)
+        const sign=Math.sign(speed)
+        sampleInto(loop,s,sign,originProbe)
+        const away=dist(originProbe,focus)
+        if(away>145**2||busy&&extra&&!known&&away>reach(id)**2)continue
+        // Who rides into a busy place meets the crowd ahead. It does not appear around them.
+        if(opening&&extra&&!known&&away<NEAR**2)left.add(id)
+        a.stamp=frame
+        // Far enough out of view that no step or detour brings them into it. They need no ground and give way to nobody.
+        if(onward(originProbe)<-.16*Math.sqrt(away)-11)continue
+        const slot=chosen.length
+        let entry=chosenPool[slot]
+        if(!entry){
+          entry=chosenPool[slot]={loop,a,s,sign,origin:{x:originProbe.x,z:originProbe.z,cross:originProbe.cross},rank:0}
+        }else{
+          entry.loop=loop;entry.a=a;entry.s=s;entry.sign=sign
+          entry.origin.x=originProbe.x;entry.origin.z=originProbe.z;entry.origin.cross=originProbe.cross
+        }
+        entry.rank=rank(id,entry.origin,away)
+        chosen.push(entry)
+      }
+    }
+    if(nearby)for(const loop of nearby(focus)){
+      consider(loop,loop.actors,false)
+      if(thick)consider(loop,loop.rush(),true)
     }
     // The ground and the furniture around each person cost the most, so only those with a chance of being drawn get them.
-    if(chosen.length>2*limit){
+    let take=chosen.length
+    if(take>2*limit){
       chosen.sort((p,q)=>p.rank-q.rank||p.a.id-q.a.id)
-      for(const {a,origin} of chosen.splice(2*limit))turnAway(a.id,origin)
+      for(let i=2*limit;i<take;i++)turnAway(chosen[i].a.id,chosen[i].origin)
+      take=2*limit
     }
-    for(const {loop,a,s,sign,origin} of chosen){
+    for(let idx=0;idx<take;idx++){
+      const {loop,a,s,sign,origin}=chosen[idx]
       const {id,speed}=a
-      const ahead=sample(loop,s+sign*.82,sign),behind=sample(loop,s-sign*.42,sign)
+      const ahead=sampleInto(loop,s+sign*.82,sign,aheadSample),behind=sampleInto(loop,s-sign*.42,sign,behindSample)
       const yaw=facing(ahead.x-behind.x,ahead.z-behind.z)
       const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
       const base=ground.surface(origin.x,origin.z)
@@ -355,13 +389,15 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
-      const p=halt?origin:sample(loop,s+speed*dt,sign)
+      const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)
       const round=aside?.(p,base.y,dx,dz)??p
       // Nobody out of view is drawn, so they need no ground to stand on.
       if(!inView(p,dist(focus,p))&&(round===p||!inView(round,dist(focus,round))))continue
-      let groundPoint=ground.surface(round.x,round.z)
+      // Reuse `base` when the walker stayed at `origin` with no lateral detour.
+      let groundPoint=round===origin?base:ground.surface(round.x,round.z)
       // Keep to the path where a wall leaves no room beside it.
-      if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
+      if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))
+        groundPoint=p===origin?base:ground.surface(p.x,p.z)
       if(groundPoint.blocked||groundPoint.kind==='platform'||conflict(groundPoint,0,0,bodies,0))continue
       // Whoever cannot get clear of a tram any more is gone before it comes.
       if(conflict(groundPoint,halt?0:vx,halt?0:vz,rails,1.2))continue
@@ -384,7 +420,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(people.length>count)people[count].look=look
     }
     people.sort((a,b)=>a.rank-b.rank||a.id-b.id)
-    const visible:Visible[]=[],next=new Map<number,Visible>()
+    const visible:Visible[]=[],next=nextBuf
+    next.clear()
     for(const p of people){
       // Whoever found no room far away does not turn up close by either.
       if(thick&&(visible.length>=limit||left.has(p.id)&&p.d<NEAR**2)){turnAway(p.id,p);continue}
@@ -394,11 +431,13 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       visible.push(p);next.set(p.id,p)
     }
     hadWalker=!!walker
+    nextBuf=last
     last=next
+    outBuf=left
     left=out
     // After the rush, whoever found no room still does not turn up close by.
     crowded=busy||extras>0||crowded&&out.size>0
     return visible
   }
-  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();exchange.reset()}}
+  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();nextBuf.clear();left.clear();outBuf.clear();occupied.clear();bucketPool.length=0;chosen.length=0;chosenPool.length=0;people.length=0;bodies.length=0;rails.length=0;exchange.reset()}}
 }

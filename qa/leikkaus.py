@@ -10,6 +10,7 @@ import numpy as np
 from shapely import Point
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from compiler import far_view
 from compiler.geo import OUT, T, registry
 from compiler.layout import ASPHALT_WALK
 from compiler.leikkaus import collapsed, coverage
@@ -25,7 +26,7 @@ def check(city):
     ids = {e['id'] for e in audit['edits'] if e['action'] == 'refinedShell'}
     assert 'b794758' in ids and not audit['counts'].get('collapsedFallback'), ids
     buildings = registry('buildings')
-    horizon = unpack(city, 'horizon.rc')['skyline']
+    horizon = far_view.whole(city)['skyline']
     for key in sorted(ids):
         f = buildings.by_id[key]
         i, k = np.floor(np.asarray(f.g.centroid.coords[0])/T).astype(int)

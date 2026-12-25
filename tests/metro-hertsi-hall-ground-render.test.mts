@@ -9,6 +9,7 @@ import {Ground,hydrate,localSurface,SIZE} from '../web/town/ground/spatial.js'
 import {geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {easternAccessScene} from '../web/stations/metro/admission/scene.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {noLand} from './far-land.mjs'
 import {hertsiArtworkVisible,hertsiCHallGroundPrism as cPrism,hertsiHallGroundPrism as prism,hertsiHallTerrainFragment as fragment,
   hertsiHallTerrainHidden as hidden} from '../web/stations/metro/hertsi/hall-ground-render.js'
 import {HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_PORTALS,hertsiLocal,hertsiWorld} from '../web/stations/metro/hertsi/survey.js'
@@ -70,10 +71,10 @@ test('C1/C2 pavilion clips only the terrain burying its original tile and upper 
   const f=(p:string)=>readFileSync(join(geometryDir!,p))
   const index=JSON.parse(String(f('release.json')))
   const tiles=['tiles/24_-15.rc','tiles/24_-14.rc','tiles/23_-15.rc']
-  for(const p of ['city.json','paths.rc','horizon.rc',...tiles])assert.equal(sha(f(p)),index[p],p)
+  for(const p of ['city.json','paths.rc',...tiles])assert.equal(sha(f(p)),index[p],p)
   assert.equal(index[tiles[0]],'fe618f568839479b8b34b690fa8551ed8136bf0d4e2a6b0f6ac407ffc477bd4f')
   const read=(p:string)=>{const b=f(p);return JSON.parse(String(b[0]===31?gunzipSync(b):b))}
-  const meta=read('city.json'),paths=read('paths.rc'),horizon=read('horizon.rc')
+  const meta=read('city.json'),paths=read('paths.rc')
   const [tile,...adjacent]=tiles.map(p=>hydrate(read(p))),ground=new Ground(meta,paths)
   for(const entry of [tile,...adjacent])ground.tiles.set(entry.key,entry)
   const eye={x:4639.0462069347295,z:-2712.320083336529}
@@ -107,7 +108,7 @@ test('C1/C2 pavilion clips only the terrain burying its original tile and upper 
     tested++
   }
   assert(tested>18500&&coveredGrass>16500&&coveredStairs>4300)
-  const unchanged=terrainKit(meta,horizon,calm()),trimmed=terrainKit(meta,horizon,calm(),undefined,'',fragment)
+  const unchanged=terrainKit(meta,noLand(meta.bounds),calm()),trimmed=terrainKit(meta,noLand(meta.bounds),calm(),undefined,'',fragment)
   const atlas=withStationCanvas(()=>easternAccessScene('high',undefined,true,true))
   try{
     const art=atlas.hertsiArtwork

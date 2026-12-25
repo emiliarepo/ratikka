@@ -35,7 +35,7 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 
 ## How the game starts
 
-- **Stations are prepared while the terrain downloads.** Only the city view needs `horizon.rc`, the largest file before the menu. Do not add an earlier wait for it. Phones still create the graphics context after it has arrived.
+- **The far view loads around the player** in [squares](city.md) of 1,536 m (`town/ground/far-ground.ts`, `town/ground/skyline-squares.ts`). The squares within sight and one more on every side are here, four load at a time, nearest first. The title waits for the ground in sight, but not for the houses. The ground shader reads a picture of 8 × 8 squares that repeats, so its size does not grow with the city. A square that arrives late is laid a little at a time. A new reader of the far ground must cope with a place that has not loaded.
 - **The terrain has low priority**, so the smaller files that station building needs pass it.
 - **WebKit can keep the page before a reload.** After a ride the closed page often stays in the same process, even after forced collections: 0.6 to 1.8 GB on a Mac on 23 December 2026, and never after the menu alone. Unfinished tile loading, sound, the minimap, speech, the skyline and the stack are not what holds it. `releasePage` leaves about 236 MB of arrays and 76 MB of canvases in such a page. Quick reloads on a phone can therefore still end while loading.
 - **Do not preload city files from the HTML.** WebKit ignores the preloaded copy and downloads them again.
@@ -129,6 +129,6 @@ Drawing calls inside Three.js take 34–39% of our work in a frame, simulation 1
 
 ## Known gaps
 
-- Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [#639](https://github.com/emiliarepo/ratikka/issues/639), the crash during a ride in [#636](https://github.com/emiliarepo/ratikka/issues/636).
+- Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [#719](https://github.com/emiliarepo/ratikka/issues/719), the crash during a ride in [#636](https://github.com/emiliarepo/ratikka/issues/636).
 - The browser may omit GPU timers. Leave those frames out of GPU figures only.
 - Comparing the Three.js renderer with Godot and Rust is in [renderers](renderers.md).

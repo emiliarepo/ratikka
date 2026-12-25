@@ -324,6 +324,9 @@ def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path
     ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
     gap, = ways.through(across)
     assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
+    # A tunnel that opens to its other end has no wall across it anywhere.
+    whole = ways.entered([dict(way='w1-mouth-0'), dict(way='w1-mouth-2')])
+    assert whole.through(far) and not whole.through(beside)
 
 
 def test_a_wall_close_to_a_track_is_found(stage):
@@ -388,3 +391,32 @@ def test_no_row_of_teeth_stays_beside_a_wall(stage):
     rw.apply(stage, ['0_0'], jobs=1)
     ground = unpack_heights(tiles(stage)[0]['hPlanes'])
     assert (ground[:, 102:] == 600).all() and (ground[:, :100] == 1000).all()
+
+
+def test_a_stair_with_a_flight_of_its_own_opens_no_wall():
+    stair, path = sh.LineString([(0, 10), (0, -10)]), sh.LineString([(20, 10), (20, -10)])
+    ways = rw.Ways([stair, path], [1.1, 1.1], stairs=[0], tunnels={'w9': (sh.LineString([(40, 0), (60, 0)]), 2.)})
+    wall = np.array([[x, 0., 5., 8.] for x in range(-10, 31)])
+    flight = dict(way='stair-w1', source='stair', outline=[[-1.1, 9], [1.1, 9], [1.1, -10], [-1.1, -10]])
+    assert len(ways.entered([]).through(wall)) == 2
+    found = ways.entered([flight])
+    assert [round(g.centroid.x, 3) for g in found.through(wall)] == [20]
+    assert len(found.open.geometries) == len(found.wide) == len(found.modelled) == 2 and not found.stairs.any()
+    # A flight for something else changes nothing.
+    assert len(ways.entered([{**flight, 'source': 'road'}]).through(wall)) == 2
+
+
+def test_only_a_bridge_needs_level_ground_at_its_end(stage):
+    """The foot of a stair is on the ground already, and once took the wall beside it away."""
+    path, was = stage/'city/paths.rc', rw.read(stage/'city/paths.rc')
+    way = rw.Ways([sh.LineString([(60, 52), (90, 52)])], [1.])
+
+    def ends(source):
+        flat = [90, 10, 51, 99, 10, 53, 99, 10, 51, 90, 10, 51, 90, 10, 53, 99, 10, 53]
+        deck = dict(way='d', source=source, meshLevels=True, axis=[90., 52., 1., 0., 9., 10., 10., 0.],
+                    outline=[[90, 51], [99, 51], [99, 53], [90, 53]], faces=[[6, 'd', flat]])
+        path.write_bytes(rw.packed(dict(was, crossings=[deck])))
+        found = rw.Stage(stage/'city', ways=way)
+        assert len(found.decks.geometries) == 2
+        return len(found.landings.geometries)
+    assert ends('road') == 1 and ends('stair') == 0

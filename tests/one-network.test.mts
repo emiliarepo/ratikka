@@ -1,0 +1,125 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Route,type Point} from '../web/core/route.js'
+import {trainBody} from '../web/life/traffic/clearance.js'
+import {Flow} from '../web/life/traffic/flow/index.js'
+import type {Site} from '../web/life/traffic/flow/lanes.js'
+import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
+import {build,exits,pass} from '../web/life/traffic/flow/net.js'
+import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
+import {clears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {overlaps} from '../web/life/traffic/index.js'
+
+const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+const bounds=[-1000,-1000,1000,1000] as const,at=16.5*3600
+const [CARS,BUSES]=[0b1001<<4,0b10010<<4]
+const road=(name:string,kind:string,flags:number,line:[number,number][]):Road=>[name,kind,flags,1,1,40,line.map(([x,z])=>[x*10,z*10])]
+/** A line through these corners, with a point every two metres. */
+function line(key:string,corners:readonly [number,number][],stops:readonly number[]){
+  const points:Point[]=[]
+  let length=0
+  for(let i=1;i<corners.length;i++){
+    const [x,z]=corners[i-1],[u,v]=corners[i],d=Math.hypot(u-x,v-z),n=Math.round(d/2)
+    for(let j=i>1?1:0;j<=n;j++)points.push([x+(u-x)*j/n,10,z+(v-z)*j/n])
+    length+=d
+  }
+  return new Route(key,{length,first:0,last:length,points,speed:points.map(()=>30),stops:stops.map(s=>({s,side:1 as const})),serviceCount:stops.length})
+}
+// Trams share a street with the cars. In the middle of it the track bends off into a street of its own.
+const bend=Array.from({length:9},(_,i):[number,number]=>{const a=i*Math.PI/16;return [100+25*Math.sin(a),1.75-25+25*Math.cos(a)]})
+const routes={
+  '1-0':line('1-0',[[-400,1.75],...bend,[125,-400]],[20,430,880]),
+  '1-1':line('1-1',[[128.5,-400],...bend.map(([x,z]):[number,number]=>[100+(x-100)*28.5/25,1.75-25+(z-1.75+25)*28.5/25-3.5]).reverse(),[-400,-1.75]],[20,560,880])
+}
+const town=[road('Main','secondary',CARS|BUSES,[[-900,0],[0,0],[100,0],[300,0],[900,0]]),road('Side','tertiary',CARS|BUSES,[[0,-900],[0,0],[0,900]]),
+  road('Back','tertiary',CARS|BUSES,[[300,900],[300,0],[300,-300],[125,-300],[0,-300]]),road('Lane','tertiary',CARS|BUSES,[[-200,0],[-200,900]])]
+const net=(roads:readonly Road[])=>build(packedWays(flatWays({ways:packRoads(roads)},true)!),[],bounds)
+
+interface Tram {key:'1-0'|'1-1';uid:string;s:number;speed:number;doors:number;stock:'x54';born:number;next:number;wait:number}
+function drive(hz:number,seconds:number,every:number){
+  const flow=new Flow(net(town),flat),streets=new Streets(flow,routes),trams:Tram[]=[],drivers=new Set<number>()
+  let touches=0,deepest='',latest=0,through=0
+  for(let i=0;i<seconds*hz;i++){
+    const t=i/hz
+    for(const [n,key] of (['1-0','1-1'] as const).entries())if(i%(every*hz)===Math.round((5+n*every/2)*hz))
+      trams.push({key,uid:key+i,s:20,speed:0,doors:0,stock:'x54',born:t,next:1,wait:0})
+    streets.advance(1/hz,trams,{x:20,z:0},at+t)
+    for(const a of trams){
+      const stop=routes[a.key].stops[a.next].s,room=Math.min(streets.room(a),stop-a.s+1,...trams.filter(b=>b!==a&&b.key===a.key&&b.s>a.s).map(b=>b.s-a.s-40))
+      a.doors=stop-a.s<.6&&a.speed<.3&&a.wait<20?1:0
+      if(a.doors){a.wait+=1/hz;a.speed=0;continue}
+      if(a.wait>=20){a.wait=0;a.next++;continue}
+      a.speed=Math.max(0,Math.min(a.speed+1.1/hz,8,Math.sqrt(2*Math.max(0,room-1))))
+      a.s+=a.speed/hz
+    }
+    for(const a of trams.filter(a=>a.next>2)){latest=Math.max(latest,t-a.born);through++;trams.splice(trams.indexOf(a),1)}
+    const cars=flow.visible(at+t,20,0)
+    for(const car of cars)drivers.add(car.id)
+    for(const a of trams){
+      const {parts,spec}=trainBody(routes[a.key],a.s,a.stock)
+      for(const car of cars)for(const box of covers(car))for(const [j,b] of parts.entries())
+        if(overlaps(box,{x:b.x,y:b.y,z:b.z,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),h:spec.lengths[j]/2,w:spec.width/2},0)){touches++;deepest||=`${a.key} and ${car.type} at ${car.x.toFixed()},${car.z.toFixed()} after ${t.toFixed(1)} s`}
+    }
+  }
+  return {touches,deepest,latest,through,drivers:drivers.size}
+}
+
+for(const hz of [15,60])test(`trams and cars share a street without a touch at ${hz} Hz`,()=>{
+  const {touches,deepest,latest,through,drivers}=drive(hz,600,90)
+  assert.equal(touches,0,deepest)
+  assert.ok(through>=8,`${through} trams`)
+  // It takes 164 s with nobody else on the road.
+  assert.ok(latest<200,`a tram took ${latest.toFixed()} s`)
+  assert.ok(drivers>70,`${drivers} drivers`)
+})
+
+test('a lane that scrapes the other track moves over to its own, and lies on that one alone',()=>{
+  const tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-100,1.7],[100,1.7]],[0,200]),'1-1':line('1-1',[[100,-1.7],[-100,-1.7]],[0,200])}))
+  const path=(z:number)=>{const x=Array.from({length:41},(_,i)=>-100+5*i);return {x,y:x.map(()=>10),z:x.map(()=>z),length:200}}
+  const lane=path(.4)
+  assert.equal(new Set(tracks.zones(path(.4)).flatMap(z=>z.hits.map(h=>h.key))).size,2)
+  assert.ok(tracks.settle(lane))
+  assert.ok(lane.z.every(z=>z>.95&&z<1.75))
+  assert.deepEqual([...new Set(tracks.zones(lane).flatMap(z=>z.hits.map(h=>h.key)))],['1-0'])
+  assert.ok(!tracks.settle(path(1.7))&&!tracks.settle(path(4.6)))
+})
+
+test('where a lane shares its track and lies on the other one too, that part is a crossing',()=>{
+  const tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-100,0],[100,0]],[0,200]),'1-1':line('1-1',[[100,-20],[40,-1.5],[0,-1.5],[-100,-60]],[0,200])}))
+  const x=Array.from({length:41},(_,i)=>-100+5*i),zones=tracks.zones({x,y:x.map(()=>10),z:x.map(()=>0),length:200})
+  const along=zones.filter(z=>z.along),across=zones.filter(z=>!z.along)
+  assert.deepEqual(along.flatMap(z=>z.hits.map(h=>h.key)),['1-0'])
+  assert.ok(across.length>0&&across.every(z=>z.hits.every(h=>h.key==='1-1')&&z.from>85&&z.to<160))
+})
+
+test('a stretch of track is clear only of trams that cannot come in time',()=>{
+  const hit={key:'1-0',from:100,to:106,same:false,in:0,out:6},tram=(s:number,more={})=>[{key:'1-0',s,speed:10,top:14,half:14,...more}]
+  assert.ok(clears(hit,tram(-60),6)&&!clears(hit,tram(40),6))
+  assert.ok(clears(hit,tram(122),6),'it has passed')
+  assert.ok(!clears(hit,tram(110),6),'it is still on it')
+  assert.ok(clears(hit,tram(40,{halt:70}),12),'it stops before it')
+  assert.ok(clears(hit,[{...tram(40)[0],key:'1-1'}],60),'it is on another track')
+})
+
+test('a street for buses alone has no cars, and everybody else goes round it',()=>{
+  const roads=[road('Main','secondary',CARS|BUSES,[[-900,0],[-100,0]]),road('Main','secondary',CARS|BUSES,[[100,0],[900,0]]),
+    road('Gate','secondary',BUSES,[[-100,0],[100,0]]),road('Round','tertiary',CARS|BUSES,[[-100,0],[-100,200],[100,200],[100,0]])]
+  const n=net(roads),flow=new Flow(n,flat),there=new Map<string,number>()
+  for(let e=0;e<n.from.length;e++)for(const bus of [false,true])for(const back of [false,true])if(n.open[e]&pass(back,bus)){
+    const next=exits(n,e,back,bus)
+    assert.ok(next.length||n.rim[back?n.from[e]:n.to[e]]===1,'no way on')
+    for(let i=0;i<next.length;i+=2)assert.ok(n.open[next[i]]&pass(!!next[i+1],bus))
+  }
+  for(let i=0;i<9000;i++){
+    flow.advance(at+i/10,0,0)
+    assert.deepEqual([...flow.astray()],[])
+    if(i%10===0)for(const car of flow.visible(at+i/10,0,0))if(Math.abs(car.x)<80&&Math.abs(car.z)<8)there.set(car.kind,(there.get(car.kind)??0)+1)
+  }
+  assert.deepEqual([...there.keys()],['bus'])
+})
+
+test('rows without rights are open to everybody, the way they run',()=>{
+  const [both,one,buses]=packedWays(flatWays({ways:packRoads([road('A','tertiary',0,[[0,0],[9,0]]),road('B','tertiary',1,[[0,0],[9,0]])]),access:packRoads([road('C','tertiary',0b10000<<4,[[0,0],[9,0]])])},true)!)
+  assert.deepEqual([both.open,one.open,buses.open],[15,15,8])
+  assert.ok(one.oneway)
+})

@@ -1231,7 +1231,6 @@ async function boot(){
   // A screen on a wall can start with it.
   const asked=new URLSearchParams(location.search).get('screensaver')
   if(asked==='lights'||asked==='ride')void back.then(()=>player.screensaver(asked))
-  void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
