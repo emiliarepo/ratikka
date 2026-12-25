@@ -125,7 +125,7 @@ export class Gait{
   }
 
   private place(x:number,z:number,p:Place,floor?:Floor){
-    Object.assign(this,{x,z,y:p.y,speed:0,cycle:0,effort:0,run:0,push:0,side:0,vx:0,vz:0,facing:-p.bearing,dx:Math.sin(p.bearing),dz:-Math.cos(p.bearing),fresh:false})
+    Object.assign(this,{x,z,y:p.y,time:0,speed:0,cycle:0,effort:0,run:0,push:0,side:0,vx:0,vz:0,facing:-p.bearing,dx:Math.sin(p.bearing),dz:-Math.cos(p.bearing),fresh:false})
     this.turn.set(this.aim=this.facing)
     this.climb.set(this.ramp(floor))
     this.floor=this.climb.value

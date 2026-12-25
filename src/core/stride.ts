@@ -32,8 +32,8 @@ export function stepWalker<P extends Walker>(p:P,velocity:Horizontal,input:WalkI
   const vx=(sin*u+cos*v)*mag,vz=(-cos*u+sin*v)*mag
   // Brake more firmly across a reversal than on a normal start.
   const opposing=vx*velocity.x+vz*velocity.z<0
-  // The last part of a change goes at a steady rate, so that nobody creeps to a halt.
-  const [response,steady]=!u&&!v?[20,4]:opposing?[38,0]:[16,3]
+  // The last part of a stop goes at a steady rate, so that nobody creeps to a halt.
+  const [response,steady]=!u&&!v?[20,4]:[opposing?38:18,0]
   const ex=velocity.x-vx,ez=velocity.z-vz,off=Math.hypot(ex,ez),rest=steady/response
   const left=off?Math.max(0,(off+rest)*Math.exp(-dt*response)-rest)/off:0
   velocity.x=vx+ex*left
