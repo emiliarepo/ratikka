@@ -1,1 +1,0 @@
-- A bus no longer stands on the tram tracks for good behind a van that waits to drive out of a side road.

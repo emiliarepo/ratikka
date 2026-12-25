@@ -31,7 +31,8 @@ function approach(from:number|undefined,to:number|undefined,distance:number){
   return from===undefined||to===undefined?0:clamp(1-distance/Math.max(1,Math.abs(to-from)),0,1)
 }
 
-export function surfaceTrip(g:Session):Trip{
+/** Nobody asks the driver to brake for the stop `closed`. */
+export function surfaceTrip(g:Session,closed?:number):Trip{
   const t=g.train,drive=g.mode==='drive',speed=Math.abs(t.speed),rest=speed<.1
   const at=g.stop,here=at>=0&&rest,next=here?at:g.next
   const route=g.route,shown=displayService(route,g.mode==='ride'?g.ride?.run:undefined,t)
@@ -51,6 +52,7 @@ export function surfaceTrip(g:Session):Trip{
     else if('slip' in t&&t.slip>.35)warning='Wheel slip'
     else if('sand' in t&&t.sand>0)warning='Sanding'
     else if(over)warning='Slow to '+readout.limit+' km/h'
+    else if(next===closed)warning=''
     else if(!rest&&at>=0&&speed<2.1)warning='Stop here'
     else if(!rest&&speed>1&&distance<speed*speed/2.34+speed*1.35+6)warning='Brake for stop'
   }

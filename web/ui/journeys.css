@@ -152,6 +152,8 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
 .shift-result dl>div{position:relative;display:flex;justify-content:space-between;padding:var(--space-5) 0 var(--space-6);font:var(--strong) var(--text-4)/1.2 var(--title)}
 .shift-result dd{margin:0;font-variant-numeric:tabular-nums}
 .shift-result dl i{position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(var(--jade),var(--jade)) 0/calc(var(--share)*100%) 100% no-repeat var(--faint)}
+#page .shift-result .trouble{margin:var(--space-6) 0 0;font:var(--regular) var(--text-3)/1.4 var(--title)}
+.shift-result .trouble b{display:block;margin-bottom:var(--space-1);font-weight:var(--heavy)}
 #page .shift-result blockquote{margin:clamp(var(--space-6),4.4vh,46px) 0 0;font:var(--strong) var(--text-4)/1.3 var(--title)}
 .shift-result blockquote small{display:block;margin-top:var(--space-2);font-size:var(--text-3);color:var(--grey)}
 @media(max-height:530px){

@@ -57,6 +57,7 @@ import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
+import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {part as fetched} from '../core/part.js'
 import {patiently} from '../core/patient.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
@@ -246,7 +247,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
     return walkers
   }
-  const pathsP=trackLoad(bulkLoad(()=>read('paths.rc')),4)
+  // A city with the short form of its paths loads a third of the bytes.
+  const loadPaths=async()=>{
+    const region=(await inventoryP)?.regional
+    if(region?.roles.includes(SHORT_PATHS)){
+      const paths=fromShort(await read(SHORT_PATHS),region.hashMap['paths.rc'])
+      if(paths)return paths
+      console.warn('The short paths belong to other paths')
+    }
+    return read('paths.rc')
+  }
+  const pathsP=trackLoad(bulkLoad(loadPaths),4)
   const farP=trackLoad(read('horizon.rc'),.5)
   // The title needs street life, but station construction and WebGL setup do not.
   const [cityRaw,pathsRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([

@@ -2,6 +2,7 @@ import {H_BEARING,H_DECK_START,tapiolaH} from '../../stations/metro/tapiola/h-ro
 import {RollingStock,labels,portrait} from '../rolling.js'
 import {reverse,runningDays,wayLabel} from './lines.js'
 import {DriverShift,dutyLegs,nextDuty,shiftLengths} from '../../travel/driver-shift.js'
+import {planTrouble,TroubleCase,TROUBLED} from '../../travel/trouble/index.js'
 import {tripsLabel,type FinishedShift} from '../shift-page.js'
 import {head} from '../head.js'
 import {icon,write,fields,requireNode,type IconName} from '../art.js'
@@ -40,6 +41,8 @@ export interface Spot {name:string; note:string; point:Location|null; lines:Map<
 }
 export interface Form {
   mode:JourneyMode; key:string; index:number; spot:Spot|null; time?:number; real:boolean; trips:number
+  /** One thing goes wrong on the shift. */
+  trouble:boolean
 }
 interface Sky {season:Season;weather:Weather;live:boolean}
 export interface TripPages {
@@ -110,7 +113,7 @@ export class Trip{
   constructor(private readonly pages:TripPages){
     const {game,routes,table}=pages.stage
     this.initialKey=Object.hasOwn(routes,game.key)?lineKey(routes,game.key):Object.keys(routes)[0]
-    this.form={mode:'drive',key:this.initialKey,index:0,spot:null,real:true,trips:0}
+    this.form={mode:'drive',key:this.initialKey,index:0,spot:null,real:true,trips:0,trouble:false}
     this.stock=new RollingStock(routes,table.turns)
   }
   private get g(){return this.pages.stage.game}
@@ -249,6 +252,7 @@ export class Trip{
     const [first,last]=boarding(d)
     const shifts=this.shifts()
     if(!shifts.some(([n])=>n===f.trips))f.trips=0
+    if(!f.trips||this.direction.line!==TROUBLED)f.trouble=false
     // A shift begins where the vehicle's trip does.
     f.index=f.trips?first:clamp(f.index,first,last)
     screen.className='mapped trip'
@@ -300,7 +304,7 @@ export class Trip{
       (spot?'':row('from','pin','From',clean(d.stops[f.index].name)))+
       row('when','clock','When',this.when())+
       (d.metro?'':row('vehicle','drive','Vehicle',model(labels[stock])+' '+number))+
-      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]:'Off'):'')+plan+left+
+      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+
       `</div><p id="trip-next" class="hint">${this.next=this.departures()}</p>`
   }
   private vehicle(car:VehicleRow){
@@ -341,7 +345,8 @@ export class Trip{
       ([[0,'Off, drive freely'],...shifts] as const).map(([n,label])=>{
         const [name,time='']=label.split(' · ')
         return choice(`data-do="trips" data-value="${n}"`,n===f.trips,icon('clock'),name,time)
-      }).join('')+'</div>'
+      }).join('')+(d.line===TROUBLED?`<label class="switch"><span>Something goes wrong<small>One trouble on the way. The control centre calls you.</small></span>
+        <input aria-label="Something goes wrong" type="checkbox" id="trouble" ${f.trouble?'checked':''}><i></i></label>`:'')+'</div>'
     const {time,sky,now}=this
     return this.head('When','')+'<div class="scroll">'+
       `<label class="switch"><span>Now in Helsinki<small ${now?'id="conditions"':''}>${now?this.conditions:'Real time, season and weather'}</small></span>
@@ -565,6 +570,9 @@ export class Trip{
       else if(this.form.real)this.form.time=this.time
       this.setSky({live:n.checked})
       this.rememberClock()
+    }else if(n.id==='trouble'&&n instanceof HTMLInputElement){
+      this.form.trouble=n.checked
+      this.form.trips||=shiftLengths[0]
     }else if(n.id==='number')this.stock.number(this.form.key,Number(n.value))
     else if(n.id==='time'){
       if(!n.checkValidity()){
@@ -686,10 +694,12 @@ export class Trip{
     else if(mode!=='walk')Object.assign(def,this.stock.options(f.key))
     const duty=mode==='drive'&&f.trips&&!metro?this.duty(time,f.trips):undefined
     if(duty){
-      const {run,offset,legs}=duty
+      const {run,offset,legs}=duty,shift=new DriverShift(legs),lines=legs.map(leg=>leg.line===TROUBLED?this.pages.stage.routes[leg.key]:undefined)
+      const trouble=f.trouble?planTrouble(lines):undefined
+      if(trouble)shift.trouble=new TroubleCase(trouble,lines[trouble.leg]!)
       // The player takes the scheduled vehicle's place for the whole duty.
       Object.assign(def,{index:0,time:Math.max(legs[0].depart[0]-40,run.arrive[0]+offset),
-        displaced:run.vehicle,shift:new DriverShift(legs).save()})
+        displaced:run.vehicle,shift:shift.save()})
     }
     if(mode==='walk'&&this.live)def.meters=g.meters
     if(mode==='walk'&&this.running&&g.parked){
