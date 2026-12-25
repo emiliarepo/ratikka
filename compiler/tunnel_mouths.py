@@ -284,7 +284,7 @@ def beside(land, line, half):
     return height
 
 
-def between(city, f, m, start, half, meets):
+def reaching(city, f, m, start, half, meets):
     """The area of a roof that reaches the slabs at its ends, whatever their slant. None where it stands alone."""
     if not any(meets):
         return None
@@ -515,7 +515,7 @@ def prepare(city):
         for m, start, room, meets in roofs:
             height = beside(land, m.g, half)
             deck = roof(city, m, height, round(max(SLAB, room-HIGH[kind(m) in ROADS]), 2), half+SEAL+.5, lambda s, start=start: base(s+start),
-                        between(city, f, m, start, half+SEAL+.5, meets), meets)
+                        reaching(city, f, m, start, half+SEAL+.5, meets), meets)
             banks.append(bank(city, m, deck.g, height))
             decks.append(deck)
         floors.append(Feature(f.id+'-floor', trench, dict(material=STONE, priority=19)))

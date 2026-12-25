@@ -717,7 +717,7 @@ def meet(line, s, y, crossings, limit):
     return s, y
 
 
-def opened(ring, areas):
+def with_cuts(ring, areas):
     """A ring with a point wherever it enters or leaves one of the areas."""
     if not areas:
         return np.asarray(ring.coords)
@@ -800,7 +800,7 @@ def models(slabs, ways, streets, land, ground=()):
                 rest = ROAD if any(map(is_road, on)) else PAVE
                 faces = [[rest if src == 'infill' else kind, src, tri]
                          for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
-                ring = opened(piece.exterior, paths).round(2)
+                ring = with_cuts(piece.exterior, paths).round(2)
                 sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
                 d = np.diff(ring, axis=0)
                 rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
