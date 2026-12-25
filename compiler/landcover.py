@@ -261,17 +261,28 @@ def _to_walls(f, town, soft):
     return Feature(f.id, area_only(sh.union_all([f.g, strip])), f.p)
 
 
+def rocky(land, area):
+    """Whether mapped paving is a rock face: its middle and more than half of it are steeper than 42 %.
+
+    One steep corner, such as the edge of a pit, leaves a yard paved. So does a narrow strip along the top of a wall,
+    which would keep the wall from being built."""
+    x0, z0, x1, z1 = area.bounds
+    step = max(1, np.sqrt(area.area/400))
+    p = np.column_stack([q.ravel() for q in np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))])
+    # The middle comes first, and is all there is when the area is smaller than the spacing.
+    p = np.vstack((sh.get_coordinates(area.representative_point()), p[sh.contains_xy(area, *p.T)]))
+    h = land.height(p)
+    slope = np.maximum(abs(land.height(p+(2, 0))-h), abs(land.height(p+(0, 2))-h))/2
+    return slope[0] > .42 and np.median(slope) > .42
+
+
 def _fit_hsy(city, f, layers, surveyed, walls=None):
     if walls is not None and f.get('material') == PAVE:
         town, soft, layers = walls
         f = _to_walls(f, town, soft)
     kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
-    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'at'):
-        cx, cz = kept.g.representative_point().coords[0]
-        h0 = city.land.at(cx, cz)
-        slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
-        if slope > 0.42:
-            kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
+    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'height') and rocky(city.land, kept.g):
+        kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
     return kept
 
 
