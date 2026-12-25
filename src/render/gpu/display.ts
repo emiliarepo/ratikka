@@ -1,9 +1,10 @@
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,BufferGeometry,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
+import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,type Shapes} from './idle.js'
@@ -87,7 +88,6 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
 const POWER='high-performance'
 
 /** Shapes on their way to the graphics card. */
-type Part=Object3D|BufferGeometry
 export interface Order {
   readonly done:boolean
   /** This shape was given up before the order was done, so its shader may not be there. */
@@ -288,23 +288,16 @@ export class Display extends WebGPURenderer {
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
     // A street can be left while its order waits or is under way. Three would put it back on the
     // graphics card then, and nobody would take it off again.
-    const left=new Set<Part>(),geometry=(o:Object3D)=>'geometry' in o&&o.geometry instanceof BufferGeometry?o.geometry:undefined
-    const order={done:false,dropped:(o:Object3D)=>{const g=geometry(o);return left.has(o)||!!g&&left.has(g)}}
-    const watched=[...new Set<Part>(shapes.flatMap(o=>[o,geometry(o)??o]))].map(part=>{
-      const note=()=>{left.add(part)}
-      // Three's types know this event of repeated shapes only.
-      ;(part as BufferGeometry).addEventListener('dispose',note)
-      return {part,note}
-    })
+    const left=watchLeaving(shapes),order={done:false,dropped:left.dropped}
     void this.alone(async()=>{
       // Three keeps `target` set over several steps of a promise. In a turn of its own,
       // nobody who waits for something else can draw a frame into it in between.
       await new Promise(turn=>setTimeout(turn))
-      const wanted=shapes.filter(o=>!order.dropped(o)),before=new Set(left)
+      const wanted=shapes.filter(o=>!order.dropped(o)),before=new Set(left.parts)
       try{if(!this.gone&&wanted.length)await this.offer(scene,view,wanted,target)}
       catch(fault){this.onError(String(fault))}
-      for(const {part,note} of watched)(part as BufferGeometry).removeEventListener('dispose',note)
-      for(const part of left)if(!before.has(part))this.forgetShape?.(part)
+      left.stop()
+      for(const part of left.parts)if(!before.has(part))this.forgetShape?.(part)
       order.done=true
     })
     return order
