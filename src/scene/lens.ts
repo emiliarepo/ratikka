@@ -30,6 +30,7 @@ const streetLimits:Limits={foot:[-1.48,1.45],seat:[-1.42,1.38],wheel:[-1,.87]}
 const metroLimits:Limits={foot:[-1.34,1.34],seat:[-1.24,1.24],wheel:[-Math.log(2),Math.log(4/3)]}
 /** Whoever turns the camera: the person on foot, else the rider in the aisle, else the eye of the seat or cab. */
 interface Subject {walking:boolean;standing:boolean;walker?:Rider|null;rider?:Rider|null}
+type Way=readonly [from:T.Vector3,to:T.Vector3]
 export type MetroView='cab'|'saloon'|'exterior'
 /** The Metro as its lens sees it. */
 export interface MetroGame extends Subject {journey:MetroJourney;view:MetroView}
@@ -311,8 +312,14 @@ export class Lens{
       }
       this.corridor.look(at,[route.key,mode,dir,this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),s=>{
         const p=route.pose(s),above=this.ground.surface(p.x,p.z)
-        const free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
-        return {free,roof:above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity,
+        const roof=above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity
+        let free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
+        // Below a roof the eye cannot rise over a wall or a bank, so it stays in front of them.
+        if((side||turn)&&roof<Infinity){
+          const [near,here,far]=[-1,0,1].map(l=>[over(s-at+l).clone(),beside(s-at+l,side?widest:0).clone()] as const)
+          free=Math.min(free,this.between(here,[near,far],p.y,p.y+Math.min(high,roof)))
+        }
+        return {free,roof,
           posts:side?verges.map(l=>{
             // A wall draws the eye in, so look where it really stands.
             const lateral=Math.max(0,Math.min(l,free-.6))
@@ -357,6 +364,16 @@ export class Lens{
       else if(++wall===3||i===n)return (i-wall)*long/n
     }
     return long
+  }
+  /** Length of the way out before a bank as high as the eye or a wall. The lining of a tunnel is thin, but unlike a pillar it goes on. */
+  private between([a,b]:Way,beside:readonly Way[],floor:number,eye:number){
+    const long=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(long/.3)
+    const at=([a,b]:Way,i:number)=>this.ground.surface(mix(a.x,b.x,i/n),mix(a.z,b.z,i/n),floor)
+    for(let i=1;i<=n;i++){
+      const q=at([a,b],i)
+      if(q.y>eye-.2||q.blocked&&beside.every(way=>[i,i-1,i+1].some(k=>at(way,k).blocked)))return (i-1)*long/n
+    }
+    return Infinity
   }
   /** How far the eye must move up from rising ground or down from a bridge or tunnel over the track. */
   private headroom(rail:number,eye:T.Vector3,high:number,dt:number,cut:boolean){
