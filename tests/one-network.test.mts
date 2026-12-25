@@ -7,7 +7,7 @@ import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {clears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
@@ -122,4 +122,95 @@ test('rows without rights are open to everybody, the way they run',()=>{
   const [both,one,buses]=packedWays(flatWays({ways:packRoads([road('A','tertiary',0,[[0,0],[9,0]]),road('B','tertiary',1,[[0,0],[9,0]])]),access:packRoads([road('C','tertiary',0b10000<<4,[[0,0],[9,0]])])},true)!)
   assert.deepEqual([both.open,one.open,buses.open],[15,15,8])
   assert.ok(one.oneway)
+})
+
+test('a car waits outside the next 14 m of a moving tram and crosses after its tail',()=>{
+  const side=road('Side','secondary',CARS,[[0,-900],[0,900]])
+  const route=line('1-0',[[-300,0],[300,0]],[0,600])
+  const flow=new Flow(net([side]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const tram={uid:'one',key:'1-0',s:249,speed:8,stock:'x54' as const}
+  const focus={x:0,z:0}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(flow.accept(0,123,'car',855,8))
+  let passed=false
+  for(let i=1;i<=180;i++){
+    tram.s+=.8
+    streets.advance(.1,[tram],focus,at+i/10)
+    const [car]=flow.visible(at+i/10,0,0)
+    if(car.z>10)passed=true
+    for(let d=0;d<=14;d+=.5){
+      const {parts,spec}=trainBody(route,tram.s+d,tram.stock)
+      for(const [j,b] of parts.entries()){
+        const box={x:b.x,y:b.y,z:b.z,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),h:spec.lengths[j]/2,w:spec.width/2}
+        assert.ok(!overlaps(covers(car)[0],box),`car in the tram's way at ${i/10} s, ${d} m ahead`)
+      }
+    }
+  }
+  assert.ok(passed)
+})
+
+test('the rear of a tram limits the space after a crossing until the tram leaves',()=>{
+  const hit={key:'1-0',from:100,to:150,same:true,in:4,out:54}
+  const zone={id:1,from:4,to:54,along:true,hits:[hit]}
+  const tram={key:'1-0',s:116,speed:0,top:14,half:14,halt:140}
+  assert.equal(rears([zone],[tram]),6)
+  assert.equal(rears([zone],[{...tram,speed:6}]),30)
+  assert.equal(rears([zone],[{...tram,s:165}]),Infinity)
+  assert.equal(rears([zone],[tram],25),Infinity)
+  assert.equal(rears([{...zone,along:false}],[tram]),Infinity)
+})
+
+test('a tram gives a car room to cross back and goes as soon as the rear is clear',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const route=line('1-0',[[-300,1.675],[-1,1.675],[4,9],[10,1.675],[20,-10],[100,-10]],[0,390])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const tram={uid:'one',key:'1-0',s:235,speed:5,stock:'x54' as const}
+  const focus={x:0,z:0}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(flow.accept(0,2,'car',866,5))
+  for(let i=1;i<=70;i++){
+    streets.advance(.1,[tram],focus,at+i/10)
+    const [car]=flow.visible(at+i/10,0,0)
+    if(i===40){
+      assert.ok(car.x>0&&car.x<10)
+      assert.ok(Number.isFinite(flow.limit(tram.key,tram.s)))
+    }
+    if(i===70){
+      assert.ok(car.x>25)
+      assert.equal(flow.limit(tram.key,tram.s),Infinity)
+    }
+  }
+})
+
+test('a driver counts the standing gap when deciding whether to wait between two tracks',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const crossing=(key:string,x:number)=>line(key,[[x,-300],[x,300]],[0,600])
+  for(const x of [-15,-18]){
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':crossing('1-0',x),'2-0':crossing('2-0',0)})
+    const tram={uid:'one',key:'2-0',s:300,speed:0,stock:'x54' as const,doors:1}
+    const focus={x:0,z:0}
+    streets.advance(.1,[tram],focus,at)
+    assert.ok(flow.accept(0,2,'car',830,5))
+    for(let i=1;i<=180;i++)streets.advance(.1,[tram],focus,at+i/10)
+    const [car]=flow.visible(at+18,0,0)
+    assert.ok(car.speed<.1)
+    const clearance=covers(car)[0].h+1.35
+    assert.ok(x===-15?car.x<x-clearance:car.x>x+clearance,`car at ${car.x} beside track at ${x}`)
+  }
+})
+
+test('a car following a stopped tram waits behind its rear and moves when it leaves',()=>{
+  const main=road('Main','secondary',CARS,[[-900,0],[900,0]])
+  const route=line('1-0',[[-300,1.675],[300,1.675]],[0,600])
+  const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const tram={uid:'one',key:'1-0',s:300,speed:0,stock:'x54' as const,doors:1}
+  const focus={x:0,z:0}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(flow.accept(0,123,'car',840,8))
+  for(let i=1;i<=200;i++){
+    streets.advance(.1,i<=100?[tram]:[],focus,at+i/10)
+    const [car]=flow.visible(at+i/10,0,0)
+    if(i===100)assert.ok(car.x < -16 && car.speed<.1)
+    if(i===200)assert.ok(car.x>10)
+  }
 })

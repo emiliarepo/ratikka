@@ -97,14 +97,18 @@ a track in the direction of the trams, or it is a crossing. Where a lane leaves 
 opposite track, it moves towards its own.
 
 - Before a zone a driver needs a permit, which holds all zones up to the first place off the tracks where the
-  whole vehicle can stand. It is given only if they are out before the next tram could be there, and if that place is free.
+  whole vehicle can stand. The driver counts the gap they leave at rest and the distance from the stop
+  line to the junction. They must be clear before the next tram could arrive.
 - Drivers may follow the trams along a track, but only with room for everyone on it at the first place beyond.
   Whoever drives there already needs the way to the next junction at a time.
 - A tram waits only for somebody who leaves its track and comes back onto it, and only if it need not brake hard.
   A tram in front of a driver never waits for them.
-- After 45 seconds a driver may ask a tram to stay at its stop until they are across. A track has such a
-  wait at most once in 85 seconds, for 12 seconds at the most.
 - Trams count from as far away as they could matter, section by section.
+
+For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
+and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers
+all trams within 330 m, including the ridden tram and the time after arrival. A nearby blocker can still
+be some distance ahead. These counts alone do not show what caused a delay.
 
 ## Between the layers
 

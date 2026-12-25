@@ -212,3 +212,13 @@ export function kerbed(rows:unknown){
     return false
   }
 }
+
+// How far down a lane the first tram on it stands with its rear, or will at its next stop.
+export function rears(zones:readonly Zone[],trams:readonly TrackTram[],past=-Infinity){
+  let least=Infinity
+  for(const z of zones)if(z.along)for(const h of z.hits)for(const t of trams)if(t.key===h.key&&t.s+t.half>h.from){
+    const rear=(t.doors||t.speed<3||t.halt===undefined?t.s:t.halt)-t.half
+    if(rear<h.to&&h.in+t.s-h.from>past)least=Math.min(least,h.in+rear-h.from)
+  }
+  return least
+}

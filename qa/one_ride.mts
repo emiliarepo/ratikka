@@ -2,7 +2,7 @@
 // Lists every touch between a tram and a car, by the exact boxes of both, who stands for a minute or more, and how
 // late the tram got.
 //
-//   node qa/one_ride.mjs <city> <line-direction…> [--time=16:30] [--hz=10] [--from=0] [--to=9]
+//   node qa/one_ride.mjs <city> <line-direction…> [--time=16:30] [--hz=10] [--limit=seconds]
 import {join} from 'node:path'
 import {parseArgs} from 'node:util'
 import {readRC} from './ajot.mjs'
@@ -41,7 +41,7 @@ function ride(key:string){
   const uid=game.controlled,limit=Number(values.limit)?run.depart[0]+Number(values.limit):run.arrive[last]+900
   const touches=new Map<string,Row>(),stands=new Map<number,Row>(),holds=new Map<string,Row>(),all={touches:[] as Row[],stands:[] as Row[],holds:[] as Row[]}
   const astray=new Set<number>()
-  let stop=0,late=0,total=0,arrived:number|undefined,metres=0,standing=0,cars=0,samples=0
+  let ownHeld=0,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,metres=0,standing=0,cars=0,samples=0
   for(let i=0;game.clock<limit&&game.ride;i++){
     if(!(i%hz))loadTiles(city,ground,game.pose.x,game.pose.z)
     game.advance(1/hz)
@@ -79,8 +79,13 @@ function ride(key:string){
       const by=t.speed<.05&&!t.doors?streets.blocker(t):undefined
       if(by===undefined&&!(t.speed<.05&&!t.doors&&streets.room(t)<1))holds.delete(t.uid)
       else{
+        // Match wait_circles' one-second samples on the ridden tram up to arrival.
+        if(!(i%hz)){
+          nearbyHeld++
+          if(arrived===undefined&&t.uid===uid)ownHeld++
+        }
         let row=holds.get(t.uid)
-        if(!row){holds.set(t.uid,row={seconds:0,x:p.x,z:p.z,clock:game.clock,who:'tram '+t.key+' '+(by===undefined?'by a permit':'by '+(by>>1))});all.holds.push(row)}
+        if(!row){holds.set(t.uid,row={seconds:0,x:p.x,z:p.z,clock:game.clock,who:'tram '+t.key+' '+(by===undefined?'by a permit':'by '+Math.floor(by/2))});all.holds.push(row)}
         row.seconds+=1/hz
       }
     }
@@ -98,6 +103,7 @@ function ride(key:string){
   const sum=(rows:readonly Row[])=>rows.reduce((s,r)=>s+r.seconds,0).toFixed(0)
   console.log(key,values.time,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
     's | cars within 215 m',(cars/samples).toFixed(1),'of them standing',(standing/samples).toFixed(2),'driving',(metres*60/samples).toFixed(0),'m a minute | trams held for',sum(all.holds),'s | touches',all.touches.length,'| on a road they may not use',astray.size)
+  console.log('  HELD at one-second samples',ownHeld,'s on the ride,',nearbyHeld,'s nearby including the turnaround')
   for(const row of all.touches)console.log('  TOUCH',at(row))
   for(const row of all.holds)if(row.seconds>=15)console.log('  HELD',at(row))
   for(const row of all.stands)if(row.seconds>=90)console.log('  STANDS',at(row))

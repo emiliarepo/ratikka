@@ -1,9 +1,9 @@
 import {peak,share} from './day.js'
-import {drive,pose,term,type Cars,type Links} from './kernel.js'
+import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {heading,joins,kerbed,pass,prune,turn,RING,type Net} from './net.js'
 import type {Lane} from '../gates.js'
-import {clears,reaches,type Hit,type Tracks,type TrackTram,type Zone} from './tracks.js'
+import {clears,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
 import {complete,type Work} from '../../../core/works.js'
 import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
@@ -43,11 +43,11 @@ const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
 const margin=2         // seconds between the rear of a car and a tram
 export const beyond=80         // metres past the last car in sight that trams are known
-const spare=1.2      // drivers stop a little before the line, and their rear is to be off the tracks
+const setback=.6      // distance from the junction to the stop line
+const spare=standing+setback      // the driver leaves the standing gap before that line
 const wide=2.7        // two paths closer than this cannot be driven side by side
 interface Exit {f:number;back:boolean;angle:number;weight:number}
 
-interface Need {hit:Hit;seconds:number;follow:boolean}     // a stretch of track, and how long no tram may come there
 export class Flow{
   readonly links:Links
   readonly cars:Cars
@@ -127,10 +127,9 @@ export class Flow{
   private zones:Zone[][]=[]          // where a lane or a turn lies on tracks
   // Who may drive over tracks now: the zones, the turns kept free as far as the first place to stop beyond them,
   // who has to stay in front of a tram until then, and where the tram behind the car itself has to wait.
-  private plans=new Map<number,{start:number;zones:Set<number>;turns:number[];behind:Set<number>;holds:readonly [key:string,at:number][];patient:boolean;round:number;firm:Set<number>}>()   // firm: the zones that are no longer asked about
+  private plans=new Map<number,{start:number;zones:Set<number>;turns:number[];behind:Set<number>;holds:readonly [key:string,at:number][];round:number;firm:Set<number>}>()   // firm: the zones that are no longer asked about
   private swings:Zone[][]=[]         // the same for the ends of a long vehicle, which cut across a bend
   private wanted=new Map<number,{i:number;at:number;by:number[]}>()   // who has long waited for a turn on such a way
-  private asks=new Map<string,{at:number;since:number;last:number}>()   // tracks on which a tram stays at its stop for somebody
   private pressed=new Set<number>()   // first at a junction with a tram close behind
   private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
   private shut=new Set<number>()   // roads that lead only to a tram street the player can see
@@ -894,7 +893,7 @@ export class Flow{
     const pass=(k:number,all:boolean)=>{
       for(const zone of over(k))if(!seen.has(zone)&&begin+zone.from>-1&&(all||begin+zone.from<Math.max(row.length?end:begin,along)+2*h+1.5)){
         seen.add(zone)
-        if(zone.along){run=true;if(!zone.hits.some(h=>h.same&&mine?.has(h.key)))along=begin+zone.to;joins.push({zone,to:begin+zone.from})}
+        if(zone.along){run=true;along=Math.max(along,begin+zone.to);joins.push({zone,to:begin+zone.from})}
         else{row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)}
       }
     }
@@ -933,17 +932,17 @@ export class Flow{
       if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i)}
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
+      if(!mine)end=Math.max(end,along)
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
           const u=c.ahead[i]
-          if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||this.rears(a,at)-at-end<2*h+1.5)return this.deny(i)
+          if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||rears(this.zones[a],this.trams,at)-at-end<2*h+1.5)return this.deny(i)
         }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i)}
-        if(run&&!this.shares(i)&&!this.runs(i,b,arcs))return this.deny(i)
         break
       }
       if(n===5)return this.deny(i)
     }
-    const behind=new Set<number>(),holds:[string,number][]=[],needs:Need[]=[],patient=this.wait[i]>45||!!had?.patient
+    const behind=new Set<number>(),holds:[string,number][]=[]
     // One after the other could keep somebody there for good. Whoever could go by now is next, unless this one has waited longer.
     const stays=(by:number)=>by!==i&&this.held[by]<0&&(this.wait[by]<6||this.barred[by]>0||had?.behind.has(by)||this.wait[i]>this.wait[by])&&!!behind.add(by)
     // Whoever stays on a track that they share with the trams stays in front of the next one.
@@ -959,18 +958,13 @@ export class Flow{
       if(until!==undefined&&hit.same&&enter<until+2.5){covered.set(hit.key,Math.max(until,out));return true}
       const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,top)+2*margin:this.takes(i,rest+out+2*h,top)+margin
       const follow=zone.along&&hit.same
-      if(patient)needs.push({hit,seconds,follow})
       if(clears(hit,this.trams,seconds,follow,stays))return true
       // Off the track and back onto it: the tram behind waits, if it can without braking hard.
       if(until===undefined||!this.trams.every(t=>t.key!==hit.key||t.s-t.half>hit.to+1.5||hit.from-1.5-t.s-t.half>t.speed*t.speed/1.6+.5))return false
       holds.push([hit.key,hit.from-1.5])
       return true
     }
-    if(all.filter(free).length<all.length){
-      const asked=needs.length&&this.ask(needs)
-      if(!asked){this.barred[i]=2;return false}
-      holds.push(...asked)
-    }
+    if(!all.every(free)){this.barred[i]=2;return false}
     const zones=new Set([...row,...joins].map(r=>r.zone.id)),firm=new Set(t>=0?zones:[])
     // What is left of the way they are on already stays theirs.
     if(had?.firm.size&&(t<0||had.start!==t)&&!this.over(i,had)){
@@ -980,27 +974,9 @@ export class Flow{
       turns.unshift(...had.turns.filter(u=>!turns.includes(u)))
     }
     this.drop(i)
-    this.plans.set(i,{start:t,zones,turns,behind,holds,patient,round:went,firm})
+    this.plans.set(i,{start:t,zones,turns,behind,holds,round:went,firm})
     for(const u of turns){this.claims.set(u,i);this.users[u]++}
     return true
-  }
-  // Somebody who has waited long asks a tram to stay at its stop until they are across. They ask only when that will do:
-  // all others are gone within 8 seconds, and no more come before then. A track has such a wait once in a minute.
-  private ask(needs:readonly Need[]){
-    const at=new Map<string,number>()
-    let later=0
-    for(let n=0;n<2;n++)for(const {hit,seconds,follow} of needs)for(const t of this.trams)if(!clears(hit,[t],seconds+later,follow)){
-      const gone=(hit.to+1.5-t.s+t.half)/Math.max(4,t.speed),was=this.asks.get(t.key),since=was?this.now-was.since:Infinity
-      if(t.speed<.1&&hit.from-1.5>t.s+t.half&&(since<120&&this.now-was!.last<10||t.doors&&since>=850))at.set(t.key,t.s+t.half)
-      else if(n?gone>later:gone>8)return
-      else later=Math.max(later,gone)
-    }
-    for(const [key,s] of at){
-      const was=this.asks.get(key)
-      if(was&&this.now-was.since<120)was.last=this.now
-      else this.asks.set(key,{at:s,since:this.now,last:this.now})
-    }
-    return later?undefined:at
   }
   // Whether somebody still needs a car to stay in front of a tram.
   private keeps(i:number){
@@ -1014,8 +990,6 @@ export class Flow{
   limit(key:string,from:number){
     let least=Infinity
     for(const [i,plan] of this.plans)if(plan.holds.length&&!this.over(i,plan))for(const [k,at] of plan.holds)if(k===key&&at>from-1)least=Math.min(least,at)
-    const asked=this.asks.get(key)
-    if(asked&&asked.at>from-1&&this.now-asked.since<120&&this.now-asked.last<10)least=Math.min(least,asked.at)
     return least
   }
   // Whether a car has done what its permit was for: it is off the tracks, or in front of the trams on them.
@@ -1202,7 +1176,7 @@ export class Flow{
   // Whether the queue on a lane, with everyone who is on the way there, leaves too little room for one more.
   private full(i:number,b:number,beyond=0,strict=false){
     const c=this.cars
-    if(this.rears(b)-beyond<2*c.half[i]+1.5)return true
+    if(rears(this.zones[b],this.trams)-beyond<2*c.half[i]+1.5)return true
     let need=2*c.half[i]+3.5+beyond,j=this.tail[b]
     const behind=(j:number)=>{need+=2*c.half[j]+2.5}
     if(j<0&&!strict)return false
@@ -1216,15 +1190,6 @@ export class Flow{
     // Whoever has just left it can still have their rear on it.
     const l=this.links,length=l.length[b],out=this.left[b],k=out<0?-1:c.link[out],past=k<0?-1:this.source[k]===b?c.s[out]:this.source[this.before[out]]===b?c.s[out]+l.length[this.before[out]]:-1
     return Math.min(length-this.ends(b,c.half[i]),past<0?Infinity:length+past-c.half[out]-2.5)<need-4.3
-  }
-  // How far down a lane the first tram on it stands with its rear, or will at its next stop.
-  private rears(k:number,past=-Infinity){
-    let least=Infinity
-    for(const z of this.zones[k])if(z.along)for(const h of z.hits)for(const t of this.trams)if(t.key===h.key&&t.s+t.half>h.from){
-      const rear=(t.doors||t.speed<3||t.halt===undefined?t.s:t.halt)-t.half
-      if(rear<h.to&&h.in+t.s-h.from>past)least=Math.min(least,h.in+rear-h.from)
-    }
-    return least
   }
   private circle(k:number){return !!(this.net.flags[this.owner[k]>>3]&RING)}
   // A full roundabout locks up, since everyone in it waits for the car ahead.
@@ -1323,7 +1288,7 @@ export class Flow{
         return
       }
       if(this.merge[cur])press=this.zip(i,cur,rem)
-      const rest=rem-half-.6-lap
+      const rest=rem-half-setback-lap
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
       if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&this.held[i]!==cur&&this.claims.get(cur)!==i){
@@ -1344,7 +1309,7 @@ export class Flow{
     let cap=Infinity
     while(cur>=0&&dist<horizon){
       if(dist>rem&&this.kind[cur]===TURN&&dist>v*v/4.5+half&&this.wait[i]<12&&this.clash[cur].length&&this.claims.get(cur)!==i&&this.red(cur))
-        press=Math.max(press,term(v,dist-half-.6-this.ends(this.source[cur],half),0))
+        press=Math.max(press,term(v,dist-half-setback-this.ends(this.source[cur],half),0))
       if(dist>rem&&this.merge[cur]&&this.wait[i]<12)press=Math.max(press,this.zip(i,cur,dist))
       const at=l.v[l.first[cur]]*c.top[i],allowed=Math.sqrt(at*at+3.2*dist)
       if(allowed<cap)cap=allowed
