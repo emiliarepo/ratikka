@@ -4,6 +4,7 @@ import {approachCuts,approachFloor} from '../stations/parts/access/approach.js'
 import {footprint} from '../stations/parts/access/footprint.js'
 import {stationInterior,type StreetPortal} from '../stations/parts/access/street-portal.js'
 import type {Point} from '../stations/parts/platforms/frame.js'
+import {trainSpace} from '../stations/tunnel/train-space.js'
 import type {MetroData,MetroDirection} from '../travel/metro/data.js'
 import {createMellunmakiStations,createMellunmakiStructures} from '../stations/metro/mellunmaki/index.js'
 import {vuosaariWalks} from '../stations/metro/vuosaari/game.js'
@@ -12,16 +13,18 @@ import {room} from '../stations/metro/vuosaari/room.js'
 import {branchTracks} from '../stations/metro/vuosaari/scene.js'
 
 export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{surroundings?:Surroundings},
-                              joined:MetroDirection[],base:MetroDirection[],defer=false){
+                              joined:MetroDirection[],base:MetroDirection[],defer=false,
+                              tracks:readonly MetroDirection[]=joined){
   const group=new Group()
   const directions=joined.map(d=>{
     const count=base[d.id].corridorSections!.length
     return {...d,corridorSections:d.id?d.corridorSections!.slice(0,-count):d.corridorSections!.slice(count)}
   })
-  const updateTracks=branchTracks(directions,group,name==='vuosaari',defer)
+  const taken=trainSpace(tracks)
+  const updateTracks=branchTracks(directions,group,name==='vuosaari',defer,taken)
   if(name==='mellunmaki'){
     const stations=createMellunmakiStations(branch.stations,'15-0',directions,defer)
-    group.add(createMellunmakiStructures(directions).group)
+    group.add(createMellunmakiStructures(directions,taken).group)
     return {group,updateTracks,doors:stations.doors,walks:stations.walks,obstacles:stations.obstacles,update:stations.update}
   }
   const {layouts,mapped,obstacles}=vuosaariWalks(branch.stations.slice(1))

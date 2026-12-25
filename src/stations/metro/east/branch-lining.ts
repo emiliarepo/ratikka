@@ -1,15 +1,26 @@
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshLambertMaterial} from 'three'
 import {finite,list,record} from '../../../core/rc.js'
+import type {Direction} from '../../tunnel/alignment.js'
 
 const layers=['roof','bed','walls'] as const
 const tints={roof:0x85827b,bed:0x55514f,walls:0x726c67}
 type Layer=typeof layers[number]
 type Piece=Record<Layer,number[]>
 
-export function readReleasedLining(v:unknown,fitSha:string):Piece[]{
+/** The structure was measured for the old end of the line and runs on past it. There the tunnels of the branches
+ * follow the real tracks, which soon lie lower. */
+export function readReleasedLining(v:unknown,fitSha:string,directions:readonly Pick<Direction,'id'|'points'>[]):Piece[]{
   if(!record(v)||v.fitSha256!==fitSha||!list(v.parts)||v.parts.length!==2)
     throw Error('Wrong released Itäkeskus branches')
-  return readLiningParts(v.parts)
+  return readLiningParts(v.parts).map((piece,id)=>{
+    const {points}=directions.find(d=>d.id===id)!,[[,x,,z],[,u,,w]]=id?points:[points.at(-1)!,points.at(-2)!]
+    const inside=(t:readonly number[])=>((t[0]+t[3]+t[6])/3-x)*(u-x)+((t[2]+t[5]+t[8])/3-z)*(w-z)>0
+    const cut=(rows:readonly number[])=>rows.flatMap((_,i)=>{
+      const t=i%9?[]:rows.slice(i,i+9)
+      return t.length&&inside(t)?t:[]
+    })
+    return {roof:cut(piece.roof),bed:cut(piece.bed),walls:cut(piece.walls)}
+  })
 }
 
 function readLiningParts(parts:unknown[]):Piece[]{

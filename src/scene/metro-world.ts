@@ -59,9 +59,11 @@ export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:numbe
 
 // Metres into a covered stretch from where its open end is no longer in sight, and how close to that end a station is.
 const DEEP=190,HALL=300
+// Every tunnel shows the way out this close to its end.
+const EXIT=50
 /** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls. A tunnel
- * with no station near its mouth stays closed: houses above it reach down into it. Undefined where the map does not
- * tell what is covered. */
+ * with no station near its mouth opens only just before the train leaves it: houses above it reach down into it.
+ * Undefined where the map does not tell what is covered. */
 export function nearDaylight({corridorSections:sections,stops}:Pick<Direction,'corridorSections'>&{stops:readonly {s:number}[]},s:number){
   const at=sections?.findIndex(c=>c.fromS<=s&&s<=c.toS)??-1
   if(!sections||at<0)return
@@ -71,7 +73,7 @@ export function nearDaylight({corridorSections:sections,stops}:Pick<Direction,'c
   while(sections[to+1]?.kind==='covered')to++
   const {fromS}=sections[from],{toS}=sections[to]
   const seen=(end:number)=>Math.abs(end-s)<DEEP&&stops.some(stop=>Math.abs(end-stop.s)<HALL)
-  return from>0&&seen(fromS)||to<sections.length-1&&seen(toS)
+  return from>0&&seen(fromS)||to<sections.length-1&&(seen(toS)||toS-s<EXIT)
 }
 
 export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
@@ -193,7 +195,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,interiors,data.stations)
+  // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
+  const approach=createApproach(stage.display,stage.scene,layer,
+    [...interiors,stage.city.eastTrack?.group,stage.city.eastLining?.group],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
