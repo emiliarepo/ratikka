@@ -181,7 +181,7 @@ Give `regional_rail` the tiles from before `ring_city` with `--ground`. The pass
 | Tightest vertical curve on a main track | 139 m | 1,726 m |
 | Decks under the rails | 0 | 37 |
 
-In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except at Angervotie and Mätäjoki. Mätäjoki is a river in a pipe under the bank, so it needs no deck. At Angervotie a cycleway tunnel (`w25595808`) runs under the tracks, but the height survey has a closed bank there. The ground must be cut to about 18 m before a deck can follow.
+In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except at Angervotie and Mätäjoki. Mätäjoki is a river in a pipe under the bank, so it needs no deck. At Angervotie a cycleway tunnel (`w25595808`) runs under the tracks, but the height survey has a closed bank there. The station Huopalahti draws the tunnel, its slab under the tracks and the ramp up to Angervotie, and opens the ground for them. So the bake leaves this tunnel alone (`MODELLED` in `tunnel_mouths.py`).
 
 ### Tunnels
 

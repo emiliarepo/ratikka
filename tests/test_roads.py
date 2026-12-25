@@ -192,3 +192,26 @@ def test_workers_give_the_same_lines():
     ways += [way('x', [(200, -20), (200, 3700)], lanes='2')]
     one, many = (roads(*ways).tiles(city(ways), {}, workers) for workers in (1, 2))
     assert len(one) > 40 and list(one.items()) == list(many.items())
+
+
+def test_lines_lie_on_a_slab_over_an_underpass():
+    """The map has no bridge there, so the lines used to lie at the bottom of the trench below."""
+    w = way('w1', [(0, 50), (100, 50)], lanes='2')
+    a, b, y = 40., 52., 7.
+    top = [a, y, 40., a, y, 60., b, y+.6, 60., a, y, 40., b, y+.6, 60., b, y+.6, 40.]
+    slab = Feature('w1-over-w9-0/0', sh.box(a, 40, b, 60), dict(
+        source='road', members=['w1-over-w9-0'], axis=[a, 50, 1, 0, b-a, y, y+.6, 0], faces=[[ROAD, 'w1-over-w9-0', top]]))
+    other = Feature('w2-over-w9-0/0', slab.g, {**slab.p, 'members': ['w2-over-w9-0']})
+    r = roads(w)
+    before, = r.tiles(city([w]), {})[0, 0]['streets']
+    assert r.tiles(city([w], crossings=[other]), {})[0, 0]['streets'] == [before]
+    # A slab that only touches the street leaves its lines whole.
+    corner = Feature(slab.id, sh.box(a, 40, a+.4, 60), slab.p)
+    assert r.tiles(city([w], crossings=[corner]), {})[0, 0]['streets'] == [before]
+    rows = r.tiles(city([w], crossings=[slab]), {})[0, 0]['streets']
+    assert [bool(q[1] & DECK) for q in rows] == [False, True, False]
+    assert [q[5]/10 for q in rows] == pytest.approx([0, a, b], abs=.6)
+    levels = np.array(rows[1][10])/100
+    assert (levels[0], levels[-1]) == pytest.approx((y, y+.6), abs=.05)
+    # The lines run on without a gap.
+    assert [q[5]/10+q[6][-4]/100 for q in rows[:1]] == pytest.approx([rows[1][5]/10], abs=.1)

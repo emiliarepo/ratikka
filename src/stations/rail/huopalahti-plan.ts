@@ -53,7 +53,13 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     floor('w345608044',-114.85,-119.7,14.9,19.6,EAST),floor('w345608060',-119.7,BAY,18.1,19.6,EAST),floor('w345608041',BAY,FRONT,14.9,19.6,EAST),
     // The street ends of the northern underpass.
     {id:'w340001795',line:[k.spot(138.8,-10.53,LOW),k.spot(150.5,-10.53,22.1)],width:2.6,steps:29,dug:3},
-    {id:'w25595808',line:[k.spot(134.7,RAMP,LOW),k.spot(134.7,41,19.04)],width:3.15,dug:true}],
+    {id:'w25595808',line:[k.spot(134.7,RAMP,LOW),k.spot(134.7,41,19.04)],width:3.15,dug:true},
+    // The cycle path turns at the mouth, is level where it bends, and climbs beside the tracks to Angervotie.
+    {id:'w777949077',line:[k.spot(134.7,-10.85,LOW),k.spot(133.1,-10.85,LOW),k.spot(130.09,-12.31,17.8),k.spot(129.5,-12.6,17.8),k.spot(129,-12.64,17.8),k.spot(118,-13.5,19.48)],width:2.4,dug:4.4},
+    // A floor below each bend closes the open corner, and the slope meets the level part without a lip.
+    {id:'w777949077',line:[k.spot(132.5,-10.9,17.39),k.spot(133.4,-10.9,17.39)],width:2.3},
+    {id:'w777949077',line:[k.spot(130.81,-11.96,17.695),k.spot(130.16,-12.275,17.798)],width:2.4},
+    {id:'w777949077',line:[k.spot(129.94,-12.48,17.798),k.spot(129.06,-12.72,17.798)],width:2.36}],
   shafts:[
     {id:'n3522511513',at:k.at(LIFT,SOUTH34),lower:LOW,door:k.at(LIFT+1.3,SOUTH34),sameSide:true,to:['Raiteet 3–4','Alikulku']},
     {id:'n3522511533',at:k.at(LIFT,SOUTH12),upper:EAST,lower:LOW,door:k.at(LIFT+1.3,SOUTH12),sameSide:true,to:['Raiteet 1–2','Alikulku']},
@@ -87,7 +93,7 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
       rim:[corner(N0,INNER),corner(N0,N34[0]),corner(N0,N34[1]),corner(N0,N12[0]),corner(N0,N12[1]),corner(N0,RAMP),corner(N1,RAMP),corner(N1,INNER)],
       open:{1:true,3:true,5:true,7:true},lamps:[[k.at(133.5,INNER),k.at(133.5,RAMP)],[k.at(135.9,INNER),k.at(135.9,RAMP)]]},
     {id:'w25423680',height:{walls:22.64},finish:underpass,
-      rim:[corner(N0,STREET),corner(N0,INNER),corner(N1,INNER),corner(138.8,INNER),corner(138.8,STREET)],open:{1:true,3:true}},
+      rim:[corner(N0,STREET),corner(N0,-9.77),corner(N0,INNER),corner(N1,INNER),corner(138.8,INNER),corner(138.8,STREET)],open:{0:true,2:true,4:true}},
     // From the lift at tracks 1 and 2, behind the wall of the tram stop, to its opening beside platform 11.
     {id:'w1433101663',height:2.7,finish:{...underpass,wall:white,floor:setts},
       rim:[corner(3,20.5,TRAM),corner(3,30.65,TRAM),corner(5.8,30.65,TRAM),corner(5.8,20.5,TRAM),corner(5.6,20.5,TRAM),corner(3.4,20.5,TRAM)],
@@ -114,6 +120,10 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     k.block([1.95,34.75],[6,34.75],20.35,20.75,.3,plain),
     // The northern stairs to Angervotie, held down to the floor of the underpass.
     ...[INNER,STREET].flatMap(r=>[k.block([138.8,r],[150.5,r],17,22.64,.28,plain),k.block([N0,r],[150.5,r],22.56,22.72,.38,dark)]),
+    // The mouth towards Angervotie, and the walls that hold the bank and the street back beside the cycle path.
+    ...([[132.7,-9.72,129.7,-11.35,20.6],[129.7,-11.35,124,-11.8,20.05],[124,-11.8,118,-12.25,20.3],
+      [132.86,-12.04,129.3,-13.85,19.1],[129.3,-13.85,124,-14.26,19.15],[124,-14.26,118,-14.75,19.6]] as const)
+      .map(([s0,r0,s1,r1,high])=>k.block([s0,r0],[s1,r1],17,high,.2,plain)),
     // The ramp in the north-east.
     ...[-1.5,1.5].flatMap(d=>[k.block([134.7+d,RAMP],[134.7+d,41],17.2,20.02,.18,plain),k.block([134.7+d,RAMP],[134.7+d,41],19.98,20.12,.27,dark)])],
   posters:CASES.flatMap(s=>[-1.12,0,1.12].map(d=>[k.spot(s+d+.5,FACE-.09,LOW+.74),k.spot(s+d-.5,FACE-.09,LOW+.74)] as const)),

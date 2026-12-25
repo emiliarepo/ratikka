@@ -125,7 +125,11 @@ def levels(ways, chosen, taken, land):
                 edges[key(pts[a])].append((key(pts[b]), (s[j]-s[i])/rank/through))
                 lengths[key(pts[a])].append((key(pts[b]), s[j]-s[i]))
     picked, weak = {f.id for f in chosen}, set()
+    # Streets can part over a trench that `underpasses` found. The ground at the fork is the floor of the trench.
+    sunk = {key(p) for f in chosen if f.get('over') for p in f.g.coords[1:-1]}
     for node in edges:
+        if node in sunk:
+            continue
         spot = sh.Point(node)
         deck = next((d for d in taken.near(spot, .5) if d.get('axis') and not d.get('meshLevels')), None)
         if deck is not None:
@@ -239,6 +243,8 @@ def groups(ways, chosen, stops):
 
 def spine(members):
     """The longest run through a group, streets first."""
+    if (line := forked(members)) is not None:
+        return line
     roads = [f for f in members if is_road(f)] or members
     merged = sh.line_merge(sh.union_all([f.g for f in roads]))
     return max((g for g in parts(merged) if g.geom_type == 'LineString'), key=lambda g: g.length)
@@ -310,6 +316,13 @@ def slices(line, at, reach):
     for i, u in enumerate(chord):
         a, b = q[i]-(u*reach if i == 0 else 0), q[i+1]+(u*reach if i == len(chord)-1 else 0)
         yield sh.Polygon([a+n[i]*reach, a-n[i]*reach, b-n[i+1]*reach, b+n[i+1]*reach]), q[i], q[i+1], u
+
+
+def forked(members):
+    """The longest street over a trench where two of them part above it. Merged lines would end at the fork."""
+    spans = [f.g for f in members if f.get('over') and is_road(f)]
+    if any(a.intersection(b).length > 1 for n, a in enumerate(spans) for b in spans[:n]):
+        return max(spans, key=lambda g: g.length)
 
 
 def triangles(shape, axis):
@@ -538,7 +551,7 @@ def build(ways, streets, land, taken, entrances_at=()):
             continue
         slabs.append((members, line, shape, s, y))
     LEFT.extend(left_out)
-    return list(models(apart(slabs), ways, streets, land))
+    return continued(list(models(apart(slabs), ways, streets, land)), chosen)
 
 
 def above_rails(land, shape, height):
@@ -655,6 +668,17 @@ def run(decks, points):
         past.append(np.maximum(0, np.maximum(-along, along-axis[4])))
     best = np.argmin(past, axis=0)
     return np.stack([grade(d.get('axis'), points) for d in decks])[best, np.arange(len(points))]
+
+
+def continued(decks, chosen):
+    """A street over a trench can go on in a way of its own. The slab carries that way too."""
+    spans = {f.id: f for f in chosen if f.get('along')}
+    for d in decks:
+        names = d.p['members']
+        known = {n.split('-over-')[0] for n in names}
+        on = [spans[n] for n in names if n in spans]
+        d.p['members'] = names+sorted({f'{w}-over-{f.get("over")}' for f in on for w in f.get('along') if w not in known})
+    return decks
 
 
 def by_way(decks):

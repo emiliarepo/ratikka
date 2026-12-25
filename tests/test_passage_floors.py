@@ -55,6 +55,18 @@ def test_only_passages_at_street_level_get_a_floor():
     assert floor(way('a', THROUGH, highway='footway', tunnel='building_passage', railway='platform')) is None
 
 
+def test_a_short_tunnel_from_wall_to_wall_gets_a_floor():
+    ways = [way('a', THROUGH, highway='footway', tunnel='yes', layer='-1'), way('b', [(-9, 0), (0, 0)], highway='footway'),
+            way('c', [(12, 0), (30, 0)], highway='footway')]
+    world = city(*ways)
+    assert not floors(world)
+    world.buildings = Layer([Feature('house', sh.box(0, -9, 12, 9), {})])
+    assert [f.id for f in floors(world)] == ['floor-a']
+    # Below a street the house is missing.
+    world.buildings = Layer([Feature('house', sh.box(6, -9, 12, 9), {})])
+    assert not floors(world)
+
+
 def test_the_floor_lies_on_the_grass_and_the_yard_beside_it_stays():
     lawn = Feature('lawn', sh.box(-20, -20, 40, 20), dict(material=GRASS, priority=2))
     world = city(way('a', THROUGH, highway='footway', tunnel='building_passage'))
