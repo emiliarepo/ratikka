@@ -53,6 +53,11 @@ def platform_roofs(islands, roofs):
             deck, poly = max(available, key=lambda pair: pair[1].intersection(roof).area)
             if not poly.intersects(roof):
                 continue
+            # A straight roof on a curved platform would hang over the trains. It ends at the edge.
+            middle, room = sh.LineString([start, end]), platform.buffer(.1)
+            width = 2*next((w for w in np.arange(width/2, .85, -.05) if room.covers(middle.buffer(w, cap_style='flat'))), .85)
+            if width < 3:
+                continue
             y = float(np.median([v[1] for v in deck['points']]))
             deck['canopy'] = dict(id=f'w{ref}', name=name, width=round(width, 3),
                                   axis=[[round(x, 3), y, round(z, 3)] for x, z in (start, end)])
