@@ -16,6 +16,7 @@ CLEAR = 7.1
 DEPTH = .65
 ROOM = 4.6  # Under a bridge the wire hangs lower
 HUMP = .02  # Rise of a bridge to its length. It starts to climb at four times this
+WING = 4.5  # A mouth has a front wall this wide on both sides
 BANK = np.arange(2., 7.1, .5)  # Metres past the end. Nearer, the survey smears the cut
 
 
@@ -66,6 +67,23 @@ def floor(land, pair, area):
     return Feature('bed-'+pair[0][1]['ways'][0], area, dict(material=TRAM, priority=20))
 
 
+def front(land, sides):
+    """Take the hillside away that comes through the front wall where a tunnel starts.
+
+    One lattice cell behind the wall goes too, under the roof, or its slope would still end in front of it."""
+    (left, right), inner = (side[0, ::2] for side in sides), sum(side[1, ::2] for side in sides)/2
+    middle, reach = (left+right)/2, np.linalg.norm(left-right)/2+WING
+    across = (left-right)/np.linalg.norm(left-right)
+    out = np.array([across[1], -across[0]])
+    out *= np.sign(out @ (middle-inner))
+    patch = Patch(land, sh.Point(middle).buffer(reach+4).bounds)
+    off = patch.pts-middle
+    ahead, aside = off @ out, np.abs(off @ across)
+    level = (sides[0][0, 1]+sides[1][0, 1])/2-.035+np.maximum(0, ahead-1.5)
+    near = (ahead > -1.5) & (ahead < 5) & (aside < reach-.3)
+    patch.blend(np.minimum(patch.h, level.reshape(patch.h.shape)), near.reshape(patch.h.shape))
+
+
 def tunnel(city, pair, sides, area):
     from .jokeri_grade import terrain
     land = city.land
@@ -82,7 +100,7 @@ def tunnel(city, pair, sides, area):
     # A transverse apron would project a floating slab beyond each mouth.
     left, right = (side[:, ::2] for side in sides)
     spread = left-right
-    margin = 4.5*spread/np.linalg.norm(spread, axis=1)[:, None]
+    margin = WING*spread/np.linalg.norm(spread, axis=1)[:, None]
     cap = sh.Polygon(np.vstack((left+margin, (right-margin)[::-1])))
     if not cap.is_valid or not cap.covers(area.buffer(-.05)):
         raise ValueError(f'Invalid cover over {key}')
@@ -115,6 +133,8 @@ def tunnel(city, pair, sides, area):
             y = height(np.array([edge, outer]))
             model.p['walls'].append([[edge[0], y[0], edge[1]], [outer[0], y[1], outer[1]],
                                      float(sides[0][i, 1]-1)])
+    front(land, sides)
+    front(land, [side[::-1] for side in sides])
     model.p['lining'] = [np.column_stack((a[:,0], a[:,1]+CLEAR, a[:,2])).round(3).tolist()
                          for a in sides]
     return model

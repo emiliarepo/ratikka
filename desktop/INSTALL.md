@@ -1,6 +1,6 @@
 ## Desktop previews
 
-You can also [play in the browser](https://ratikka.emiliarepo.dev). These downloads contain the whole city, about 1 GB, and run offline. They are unsigned. The menu tells you when a new version is ready to download.
+You can also [play in the browser](https://ratikka.emiliarepo.dev). These downloads contain the whole city, about 1.3 GB, and run offline. They are unsigned. The menu tells you when a new version is ready to download.
 
 - **macOS (Apple silicon):** open RATIKKA once and dismiss the warning. Then choose **Open Anyway** in System Settings → Privacy & Security.
 - **Windows (x64):** extract the whole ZIP and run `RATIKKA.exe`. If SmartScreen appears, choose **More info → Run anyway**.

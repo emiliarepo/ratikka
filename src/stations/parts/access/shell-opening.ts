@@ -11,8 +11,10 @@ interface ExactMesh {
   owner:string
   tile:string
   sourceFaces:number
-  sourceSha256:string
+  sourceSha256?:string
   regionalSha256?:string
+  /** The hash with every height at zero, for a shell that the compiler may make lower or taller. */
+  planSha256?:string
   boxes?:readonly Box[]
   prisms?:readonly Prism[]
   faceIds?:readonly number[]
@@ -117,9 +119,10 @@ export async function cutStreetShell(tile:Tile,opening:ExactMesh):Promise<Tile>{
   if(tile.key!==opening.tile)return tile
   const source=tile.buildings.find(b=>b.id===opening.owner)
   if(!source||source.tri.length!==opening.sourceFaces*9)throw Error('Unexpected public door shell: '+opening.owner)
-  const digest=await globalThis.crypto.subtle.digest('SHA-256',new Uint8Array(source.tri.buffer,source.tri.byteOffset,source.tri.byteLength))
+  const corners=opening.planSha256?source.tri.map((n,i)=>i%3===1?0:n):source.tri
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',new Uint8Array(corners.buffer,corners.byteOffset,corners.byteLength))
   const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-  if(hash!==opening.sourceSha256&&hash!==opening.regionalSha256)throw Error('Public door shell revision changed: '+opening.owner)
+  if(hash!==opening.sourceSha256&&hash!==opening.regionalSha256&&hash!==opening.planSha256)throw Error('Public door shell revision changed: '+opening.owner)
   const cut=subtractShellVolumes(source,opening.boxes??[],tile.x+96,tile.z+96,opening.prisms,opening.faceIds,opening.screens)
   return {...tile,buildings:tile.buildings.map(b=>b===source?cut:b)}
 }

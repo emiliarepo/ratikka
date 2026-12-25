@@ -23,7 +23,9 @@ export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;destinations:readonly[string,string];
   atBottom?:boolean;streetFront?:boolean;customHeader?:boolean;glazed?:boolean;sameSide?:boolean;
-  intermediate?:MiddleStop&{upperSide?:boolean}}
+  intermediate?:MiddleStop&{upperSide?:boolean}
+  /** Metres that somebody outside stays away from the walls of the shaft, so that nobody looks into them. */
+  room?:number}
 export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
   const car=createLiftCar(spec),c=car.contact
   car.group.position.set(x,0,z)
@@ -36,7 +38,7 @@ export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:
     interaction:(p,a)=>c.interaction!(local(p),a),
     ownsFloor:p=>c.ownsFloor!(local(p)),canSave:p=>c.canSave!(local(p)),
   }
-  return {...car,contact,contains:(p:Point)=>car.contains(local(p))}
+  return {...car,contact,contains:(p:Point)=>car.contains(local(p)),shaft:(p:Point)=>car.shaft(local(p))}
 }
 
 export function createLiftCar(spec:CarSpec){
@@ -173,6 +175,16 @@ export function createLiftCar(spec:CarSpec){
   }
   const onCar=(at:Point)=>inPlan(at,.006)&&Math.abs(at[1]-motion.state().y)<.14
   const cmp=(p:Point,g:LiftFloor)=>(p[2]-cz-plane(g))*side(g)
+  const beside=(y:number)=>y>=levels[1]-.3&&y<=levels[0]+2.4
+  /** Metres from the plan of the car, less than nothing inside it. */
+  const gap=([x,,z]:Point)=>Math.max(Math.abs(x-cx)-width,Math.abs(z-cz)-depth)
+  /** Somebody outside walks into the shaft. They may walk up to the doors, and in when these are open. Whoever stands too near may still walk away. */
+  function intoWall(from:Point,to:Point,f:LiftFloor|undefined){
+    const next=gap(to),{room}=spec
+    if(!room||next>=room||next>=gap(from)||!beside(to[1]))return false
+    const atDoors=f!==undefined&&cmp(to,f)>=0&&Math.abs(to[0]-cx)<=door-body+.08
+    return !atDoors||state().doors[f]<.96&&next<.15
+  }
   const contact:StationContact={
     floor(from,x,z){
       const p:Point=[x,from[1],z],r=motion.state(),f=levelAt(from[1])
@@ -181,7 +193,7 @@ export function createLiftCar(spec:CarSpec){
     },
     obstructed(from,to){
       const a=inPlan(from),b=inPlan(to),f=levelAt(from[1]),r=state()
-      if(!a&&!b)return false
+      if(!a&&!b)return intoWall(from,to,f)
       if(Math.abs(r.y-from[1])>.145)return true
       if(a&&b){
         if(Math.abs(to[0]-cx)>width-body)return true
@@ -215,5 +227,7 @@ export function createLiftCar(spec:CarSpec){
     ownsFloor:at=>onCar(at),
   }
   return {group,contact,contains:(at:Point)=>onCar(at),state,update:follow,
+    /** Whether a place lies within the walls of the shaft. */
+    shaft:(at:Point)=>inPlan(at)&&beside(at[1]),
     dispose(){group.removeFromParent();release.forEach(f=>f());group.clear()}}
 }

@@ -148,6 +148,17 @@ def upper_level(city):
     return east
 
 
+def tunnel_covers(paths, near):
+    """The covers of tram tunnels that touch an area. A later step cuts a cover into parts named way/part."""
+    import shapely as sh
+    from compiler.geo import Feature
+    rows = paths.get('crossings', ())
+    lined = {c['way'] for c in rows if c.get('lining')}
+    covers = [Feature(c['way'], sh.make_valid(sh.Polygon(c['outline'])), c) for c in rows
+              if c['way'].split('/')[0] in lined and len(c.get('outline') or ()) > 2]
+    return [f for f in covers if f.g.intersects(near)]
+
+
 def compile_area(area, store, paths, info):
     """Every general rule of compiler.bake over one area, in the bake's order."""
     narrow(area)
@@ -235,7 +246,12 @@ def compile_area(area, store, paths, info):
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
+        # The covers of tram tunnels come from the stage. No bridge is built into one.
+        covers = tunnel_covers(paths, near)
+        city.crossings = Layer([*city.crossings, *covers])
         road_decks.prepare(city)
+        known = {f.id for f in covers}
+        city.crossings = Layer(f for f in city.crossings if f.id not in known)
         wrote('road_decks', 'street')
         if find_spec('compiler.tunnel_mouths'):
             from compiler import tunnel_mouths
@@ -245,6 +261,10 @@ def compile_area(area, store, paths, info):
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
     wrote('protect_railheads', 'track')
+    if find_spec('compiler.house_ground'):
+        from compiler import house_ground
+        house_ground.passages(city)
+        wrote('passages', 'street')
     surface_cover.repair(city)
     wrote('surface_cover', 'street')
     landcover.complete(city)

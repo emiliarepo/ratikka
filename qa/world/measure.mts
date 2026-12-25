@@ -1,15 +1,15 @@
 // Everything that needs the game's own ground: node qa/world/measure.mjs CITY JOB.json PART PARTS
-// JOB holds {ways, mouths, roads, cells}. Prints one JSON row for each finding. The parts take turns, chunk by chunk.
+// JOB holds {ways, mouths, joints, roads, cells}. Prints one JSON row for each finding. The parts take turns, chunk by chunk.
 // One process does all of it, because the models of the railway stations take half a minute to build.
 import {readFileSync} from 'node:fs'
 import {World} from './ground.mjs'
-import {walk,type Way} from './walk.mjs'
+import {joint,walk,type Joint,type Way} from './walk.mjs'
 import {metroDoors,surfaceDoors} from './doors.mjs'
 import {Streets,trapped} from './reach.mjs'
 import {clearance} from './clear.mjs'
 
 const [,,city,file,part,parts]=process.argv,CHUNKS=16
-const job=JSON.parse(readFileSync(file,'utf8')) as {ways:Way[];mouths:Way[];roads:number[][];cells:string[]|null}
+const job=JSON.parse(readFileSync(file,'utf8')) as {ways:Way[];mouths:Way[];joints:Joint[];roads:number[][];cells:string[]|null}
 const world=new World(city),cells=new Set(job.cells),mine=(n:number)=>n%Number(parts)===Number(part)
 const say=(row:object)=>void process.stdout.write(JSON.stringify(row)+'\n')
 const chunks=<R,>(rows:readonly R[])=>{
@@ -30,6 +30,7 @@ clock('walk',()=>{
   for(const way of chunks(job.ways))km[way[1]]=(km[way[1]]??0)+walk(world,way,say)/1000
   for(const way of job.mouths)if(band(way[4][0]))walk(world,way,say)
 })
+clock('joints',()=>{for(const row of chunks(job.joints))joint(world,row,say)})
 const near=(x:number,z:number,out:number)=>!job.cells||job.cells.some(c=>{const [i,k]=c.split('_').map(Number);return Math.abs(x/192-i-.5)<out&&Math.abs(z/192-k-.5)<out})
 let doors=0,places=0
 clock('doors',()=>{

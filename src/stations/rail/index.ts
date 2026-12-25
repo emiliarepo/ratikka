@@ -612,6 +612,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
+    shaft:original.shaft,
     contact(from:Point,x:number,z:number){
       if(drawn.some(s=>s.stops(from,x,z)))return false
       const room=entrance?.contact(from,x,z)
@@ -1175,6 +1176,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(hit!==undefined)return hit
       }
     },
+    shaft:(x:number,z:number,y:number)=>nearby(x,z).some(station=>station.shaft(x,z,y)),
     contact(from:Point,x:number,z:number){
       for(const station of nearby(x,z)){
         const hit=station.contact(from,x,z)

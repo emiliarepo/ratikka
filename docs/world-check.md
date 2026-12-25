@@ -19,7 +19,7 @@ Keep the report of the released city as the baseline: `--against REPORT.json` sa
 
 | Group | Checks |
 | --- | --- |
-| `get through` | Opens the tiles with the code of the game and names those it cannot open. Walks every footway, cycle path, stair and passage and drives every street, with the ground and collision code of the game. Walls, railings and guard rails count even where the game lets people walk through them. A path is closed only when nobody gets past within 2.4 m. Steps from the platform to every open door of every tram, train and Metro stop, and walks from platforms and Metro entrances to a street |
+| `get through` | Opens the tiles with the code of the game and names those it cannot open. Walks every footway, cycle path, stair and passage and drives every street, with the ground and collision code of the game. Walls, railings and guard rails count even where the game lets people walk through them. A path is closed only when nobody gets past within 2.4 m. Steps from the platform to every open door of every tram, train and Metro stop, and walks from platforms and Metro entrances to a street. Walks every end of a bridge both ways, from 5 m on the bridge to 8 m past it, with room to step 1.2 m aside |
 | `vehicle clearance` | Room for trams, commuter trains, the Metro and lorries, every two metres |
 | `height` | Ground against the survey at its own resolution, without bridges, tunnels, cuttings and houses. The totals give the whole distribution, not only outliers. Streets that tilt or climb too much, and rails that run up a bank |
 | `structure` | Bridges without a deck, with a step at the end or too low, filled underpasses, ground over tracks, steps at the edge of a path, and water on a slope or above its shore |
@@ -50,6 +50,7 @@ Use only severe findings of the first two groups as a bar for publishing. They w
 - The table never adds groups together. Look at WORSE before BETTER.
 - `--strict` ends with 1 when players would meet more of any severe kind than in the other city.
 - A finding is a lead. Draw a sample with `qa.world.sheet`, then look in the game before you change anything.
+- `ENDS OF BRIDGES THAT CLOSED` names each end that is open in the other city and closed in this one. `--strict` fails on a single one, because ten ends that open do not help somebody at the one that closed. An end counts as `medium` in the table: about 7% of the walks were closed in each of the first two cities measured, and nobody has sorted the real faults from the rest. So compare, do not count. A kept report from before December 25, 2026 has no ends, so measure that city again.
 - Places that both cities have come first and decide `--strict`. Faults along lines that only the new city has follow in a list of their own.
 
 ## What it leaves out

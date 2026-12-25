@@ -25,6 +25,8 @@ A speed-up that shows no gain in its one round is closed.
 The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so hidden ground can be skipped. Workers decode tiles. The nearest tiles get full detail, and a new request replaces the old wish list.
 
 - **Changing detail keeps the material.** `CityView.make` hands the tile's material to its new mesh. Making a new one uploaded both ground textures again. In one test this removed 215 MB of repeated uploads.
+- **A tile is built over several pictures.** `CityView.process` gives 3 to 8 ms of a picture to the steps of one tile, more when several wait. The old tile stays until the last step swaps it. Only missing ground closer than 96 m is finished at once. On 95 tiles of the released city (Node on a Mac, 25 December 2026) the longest stretch without a pause fell from 30 to 5.5 ms with phone settings and from 43 to 7 ms on High. In a phone page with the processor slowed four times, the longest city step of a ride fell from 97 to 21 ms on a tram and from 59 to 21 ms on a train. New work on a tile belongs in a step: `yield` after each house.
+- **Far houses are built a house at a time.** `distantCity` begins a place 64 m before it comes into view and goes on with it every picture. A place that is less than 24 m from coming into view, and any place at 45 m/s and more, is finished at once. In Node, 6 km through the released city had 151 calls over 3 ms with phone settings before and 7 to 30 after, more when the Mac was busier. The longest fell from 13 to 5 ms on the quieter runs (25 December 2026). The last ones are single large buildings.
 - **Decode once.** Hydration changes the tile payload in place, so do not run it twice.
 - **Workers stand alone.** The worker source in `src/town/ground/files.ts` must not refer to anything outside its own function.
 - **`Batch` merges geometry.** It keeps positions in double precision until the last step. Whoever creates a batch disposes it.
@@ -80,6 +82,8 @@ During a ride a touch device leaves a new shape out of the picture until its sha
 
 Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. No warm-up can cover them all. Metal gets lost in long chains of `&&`, which are branches inside branches: with the outline of a station, one shader took 34 s on a busy Mac and 1 s without it. `gpu/openings.ts` therefore joins long lists of tests without branches, and the same shader takes 1.3 s (23 December 2026).
 
+A Metro ride does not see the streets until the train leaves the tunnel. `prepareStreets` therefore readies houses, streets and trees behind the loading cover and starts holding, as a tram trip does. Without it the first picture outside built the shader of the houses. The walls of all tiles are packed alike, because small tiles in another format needed a shader of their own.
+
 Three drops a shader with its last material. So what a tile draws anew at another level keeps its material: the ground, and the rocks beside a station, whose shader would otherwise be built again at every change, for 30 ms of script on a fast Mac (24 December 2026).
 
 ## When the graphics context is lost
@@ -109,7 +113,7 @@ One run each on the regional city on 21 December 2026 ([#529](https://github.com
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
 | What does road traffic cost on the CPU? | `node qa/road-ride.mjs web/city 12-0` |
 | Where does a frame go, by system, picture and garbage? | `.venv/bin/python -m qa.frame_budget STAGE cab`. Scenes: `cab`, `rush`, `rain`, `metro`, `train`. Add `--phone` for touch |
-| Did the coming version get slower than the live one? | `.venv/bin/python -m qa.release_speed STAGE --before LIVE_WEB`, once for each release on a quiet Mac. It takes about ten minutes |
+| Did the coming version get slower than the live one? | `.venv/bin/python -m qa.release_speed STAGE --before LIVE_WEB`, once for each release on a quiet Mac. It takes about fifteen minutes |
 | Is a whole frame faster than in an older build? | `.venv/bin/python -m qa.frame_budget STAGE rain --against OLD_WEB` |
 | Did a lighting change get slower? | `.venv/bin/python -m qa.immersion STAGE --against OLD_WEB` |
 

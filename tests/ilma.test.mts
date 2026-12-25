@@ -97,6 +97,18 @@ test('packed static normals and colours retain signed values within half a step'
   assert.equal(n,geometry.attributes.normal)
 })
 
+test('a small shape is packed only where all are',()=>{
+  const small=()=>{
+    const geometry=new BufferGeometry()
+    for(const name of ['normal','color'])geometry.setAttribute(name,new Float32BufferAttribute(new Float32Array(36).fill(.5),3))
+    return geometry
+  }
+  const alone=small(),house=small()
+  packSurface(alone)
+  packSurface(house,0)
+  assert.ok(!alone.attributes.color.normalized&&house.attributes.color.normalized)
+})
+
 test('HDR tints do not get clipped',()=>{
   const geometry=new BufferGeometry()
   const a=new Float32BufferAttribute(new Float32Array(3072),3)

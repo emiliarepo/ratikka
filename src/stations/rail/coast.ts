@@ -271,7 +271,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const platform=upper===undefined||lower===undefined?level(decks,at):beside
       lifts.push({id,center:[at[0],at[1]],direction:[pose.tx,pose.tz],levels:[upper??platform,lower??platform],
         destinations:[to[0],to[1]],...sameSide&&{sameSide},
-        ...middle&&{intermediate:{y:middle.y,names:[to[0],to[1],middle.name]}}})
+        ...middle&&{intermediate:{y:middle.y,upperSide:!shaft.through,names:[to[0],to[1],middle.name]}}})
       m.axis(pose,0,(upper??platform)+2.7,0,2.6,.2,3,0x455158)
       if(lower!==undefined){
         // No ground stays between the shaft and the room before its lower door.

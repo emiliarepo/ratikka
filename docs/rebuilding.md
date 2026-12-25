@@ -83,11 +83,11 @@ Some things need a full bake: the far horizon, lamps, traffic and walking routes
 
 ## The regional city
 
-The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
+The published city covers the whole Metro, the Ring Rail loop, the coast line to Kauklahti, the main line north and long-distance trains. It starts from the central list followed by `,15`.
 
 1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
 2. Fetch the [land cover](sources.md) and run `.venv/bin/python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
-3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the building register and the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python compiler/sources/buildings/fetch.py` and `python -m compiler.leikkaus` first. Without them about 11,000 houses get a guessed height and 8,000 lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. A shape that cannot be joined no longer ends the bake: the log and `audit.json` list it as a fault, and `python qa/bake_holes.py RAW CITY` refuses a city that has a hole beside a line. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the building register, the roof heights of Espoo and the upright walls of the houses, bakes, builds the extras and runs the checks. A file of roof heights from an older version of the script is fetched again, which takes about five minutes. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python compiler/sources/buildings/fetch.py`, `python compiler/sources/roofs/fetch.py` and `python -m compiler.leikkaus` first. Without them about 11,000 houses get a guessed height and 8,000 lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. A shape that cannot be joined no longer ends the bake: the log and `audit.json` list it as a fault, and `python qa/bake_holes.py RAW CITY` refuses a city that has a hole beside a line. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
 4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `.venv/bin/python -m compiler.ring_rail`.
 
 ```sh
@@ -117,7 +117,7 @@ Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, w
 | – tiles | 16 min | Street lines first, in one process, then three |
 | – road joins and lamps | 8 min | |
 | Large map | 16 min | 82% reads the land cover. This part now has three processes |
-| Traffic and walking routes | 21 min | One process each. They now run beside the large map |
+| Traffic and walking routes | 21 min | One process each. They run beside each other after the large map, whose squares go into the list of files that they hash |
 | Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
 | Release check, network and duties | 4 min | |
 

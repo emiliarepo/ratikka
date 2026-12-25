@@ -50,7 +50,7 @@ test('people and vehicles in view are the same over a ride as when every pose is
   const g=new Session(routes,table,ground)
   const make=()=>createWalkers(read('walkers.rc') as Parameters<typeof createWalkers>[0],ground,routes,paths as unknown as Parameters<typeof createWalkers>[3])
   // The second set of people sees routes that never leave a vehicle out, as before.
-  const full:typeof routes=Object.fromEntries(Object.entries(routes).map(([key,route])=>[key,Object.assign(Object.create(route) as Route,{beyond:()=>false})]))
+  const full:typeof routes=Object.fromEntries(Object.entries(routes).map(([key,route])=>[key,Object.assign(new Route(key,route),route,{beyond:()=>false})]))
   const now=make(),before=createWalkers(read('walkers.rc') as Parameters<typeof createWalkers>[0],ground,full,paths as unknown as Parameters<typeof createWalkers>[3])
   let people=0,left=0
   for(const [key,index] of [['12-0',6],['12-1',9],['12-0',routes['12-0'].serviceCount-2]] as const){
