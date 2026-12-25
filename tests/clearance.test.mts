@@ -89,6 +89,25 @@ for(const hz of [15,60]){
     assert.ok(b.z<-5&&b.y<7,'passed under the deck')
     assert.ok(pole>.6&&wire>.4,`${pole} ${wire}`)
   })
+  test(`${hz} Hz: changing between the eyes and the camera behind goes on with the walk`,()=>{
+    Object.assign(globalThis,{innerWidth:1440,innerHeight:900})
+    const eye=new PerspectiveCamera(),lens=new Lens(eye,city({buildings:[]})),p={x:50,y:0,z:80,bearing:.4,pitch:-.1}
+    const velocity={x:Math.sin(.4)*2.2,z:-Math.cos(.4)*2.2}
+    const game={mode:'walk',walking:true,view:'walk',walker:p,velocity} as unknown as CameraGame
+    let last:Vector3|undefined
+    for(let i=0;i<hz*4;i++){
+      if(i===hz||i===hz*3)lens.next(game)
+      p.x+=velocity.x/hz;p.z+=velocity.z/hz
+      lens.update(game,{player:null},1/hz,settings,{})
+      assert.equal(eye.rotation.y,-.4)
+      assert.equal(velocity.x,Math.sin(.4)*2.2)
+      if(last)assert.ok(eye.position.distanceTo(last)*hz<20,`${eye.position.distanceTo(last)*hz} m/s`)
+      last=eye.position.clone()
+      if(i===hz*2)assert.ok(game.showAvatar&&Math.hypot(eye.position.x-p.x,eye.position.z-p.z)>3)
+    }
+    assert.equal(game.showAvatar,false)
+    assert.ok(Math.hypot(eye.position.x-p.x,eye.position.z-p.z)<.05)
+  })
   test(`${hz} Hz: shoes and body take a kerb without a jump`,()=>{
     const gait=new Gait(),floor=(_x:number,z:number)=>z<0?.17:0,p={x:0,y:0,z:1,bearing:0}
     const heights:number[][]=[]

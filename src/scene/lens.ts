@@ -141,9 +141,8 @@ export class Lens{
     if(this.free)this.free=null
     if(game.walking){
       game.view=v==='follow'?'follow':'walk'
-      this.wheel=0
       // The camera glides between the eyes and the place behind them, and the walk goes on.
-      if(this.back!==undefined)return
+      if(this.back!==undefined&&!this.cut)return
     }else if(game.seated&&v==='aisle')game.stand()
     else if(cameras.some(mode=>mode===v)){
       game.view=v
@@ -241,6 +240,7 @@ export class Lens{
     gait.advance(p,dt,{ahead:g.ahead,velocity:g.aside?.active?undefined:g.velocity,floor:this.floor,look:!third,cut:this.cut})
     const height=gait.floor+1.657,bob=headBob(gait,p.bearing,opts.reduced)
     this.back=this.cut||opts.reduced||this.back===undefined?Number(third):clamp(this.back+(third?dt:-dt)/(glide*.6),0,1)
+    if(this.back!==Number(third))this.wheel=damp(this.wheel,0,12,dt)
     this.stride(p,1.657,bob)
     if(!this.back){
       g.showAvatar=false
