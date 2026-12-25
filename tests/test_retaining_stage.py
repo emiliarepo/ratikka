@@ -425,7 +425,7 @@ def test_only_a_bridge_needs_level_ground_at_its_end(stage):
 @pytest.mark.parametrize('factor', (1, 3))
 def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor):
     from base64 import b64decode
-    from compiler.layout import CONCRETE, ROCK
+    from compiler.layout import CONCRETE, GRASS
 
     ways(('w1', {'highway': 'footway', 'incline': 'up'}, [(20, 40), (60, 40)]),
          ('w2', {'barrier': 'retaining_wall'}, [(35, 100), (35, 120)]))
@@ -433,7 +433,7 @@ def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor
     tile = rw.read(path)
     tile['steps'] = [dict(axis=[25., 70., 45., 70., 3., 6., 10., 24.])]
     x = np.arange(193)
-    h = np.broadcast_to(3000 - 5*x - 90*np.clip(x-30, 0, 10), (193, 193))
+    h = np.broadcast_to(3000 - 5*x - 40*np.clip(x-30, 0, 10), (193, 193))
     n = 192*factor+2
     paint = np.full((n, n), PAVE, 'u1')
     paint[130*factor:] = CONCRETE
@@ -443,6 +443,6 @@ def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor
     rw.apply(stage, ['0_0'], jobs=1)
     result = rw.read(path)
     ground = np.frombuffer(b64decode(result['ground']), 'u1').reshape(n, n)[1:-1:factor, 1:-1:factor]
-    assert ground[20, 35] == ground[140, 35] == ROCK
+    assert ground[20, 35] == ground[140, 35] == GRASS
     assert ground[20, 20] == ground[40, 35] == ground[70, 35] == ground[110, 35] == PAVE
     assert ground[160, 35] == ROAD

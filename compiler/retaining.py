@@ -14,7 +14,7 @@ from scipy.ndimage import (binary_closing, binary_opening, distance_transform_ed
                            grey_closing, grey_opening, label, map_coordinates, maximum, maximum_filter, minimum_filter)
 from scipy.spatial import cKDTree
 
-from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS,
+from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, GRASS, PAVE, ROAD, ROADSETTS,
                      ROCK, SETT, STONE, STOP, TRAM)
 
 PAVED = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE,
@@ -507,3 +507,46 @@ def settle(survey, h, field, free, line, levels):
             cross[0][p] |= over
             cross[1][q] |= over
     return h, cross[0], cross[1]
+
+
+def bank_cover(tile, heights, ways, walls, limit):
+    """Grass on steep paving outside mapped ways and walls. Heights include two metres around the tile for its guard texels."""
+    from base64 import b64decode
+    import shapely as sh
+    from .geo import T
+
+    a, b = heights[:-1, :-1], heights[:-1, 1:]
+    c, d = heights[1:, :-1], heights[1:, 1:]
+    # Mean gradient of the two triangles of each metre square.
+    steep = np.hypot(b-a+d-c, c-a+d-b) > 2*limit
+    steep &= np.minimum(np.minimum(a, b), np.minimum(c, d)) > WET
+    # A single row can be the face of a step or the end of a wall.
+    steep = binary_opening(steep, np.ones((2, 2), bool))[1:-1, 1:-1]
+    if not steep.any():
+        return None
+    f = tile['factor']
+    n = T*f+2
+    old = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n, n)
+    at = (np.arange(n)-1)//f+1
+    bank = steep[np.ix_(at, at)] & np.isin(old, (PAVE, STONE, SETT, CONCRETE))
+    z, x = np.nonzero(bank)
+    if not len(x):
+        return None
+    points = sh.points(tile['i']*T+(x-.5)/f, tile['k']*T+(z-.5)/f)
+    # A mapped path may be the ramp up the bank. Keep its full width.
+    p, line = ways.tree.query(points, predicate='dwithin', distance=ways.widest)
+    on = sh.distance(points[p], ways.tree.geometries[line]) <= ways.half[line]
+    bank[z[p[on]], x[p[on]]] = False
+    wall = ways.walls.query(points, predicate='dwithin', distance=ASIDE)[0]
+    bank[z[wall], x[wall]] = False
+    if walls:
+        faces = sh.STRtree([sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]) for w in walls])
+        face = faces.query(points, predicate='dwithin', distance=ASIDE)[0]
+        bank[z[face], x[face]] = False
+    for stair in tile.get('steps') or ():
+        axis = stair['axis']
+        flight = sh.LineString([axis[:2], axis[2:4]])
+        on = sh.dwithin(points, flight, axis[4]/2)
+        bank[z[on], x[on]] = False
+    if bank.any():
+        return np.where(bank, np.uint8(GRASS), old)
