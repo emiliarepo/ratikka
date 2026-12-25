@@ -60,7 +60,7 @@ interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;tra
 export function dressing({shop,office,room,glassID,x,y,halfW,night,trading}:Room){
   const curtain=select(shop,0,one.sub(smoothstep(.07,.14,abs(abs(x.sub(.5)).sub(halfW).add(.03)))).mul(step(.32,room))).toVar()
   const hem=glassID.mul(.44),blind=select(shop,0,step(.72,room).mul(smoothstep(hem.add(.3),hem.add(.33),y))).toVar()
-  const lamp=select(shop,1,step(select(office,.65,.54),glassID)).toVar()
+  const lamp=select(shop,1,step(select(office,.84,.69),glassID)).toVar()
   const open=step(.12,glassID).mul(.24).add(night).mul(trading)
   const lit=lamp.mul(select(shop,open,night)).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
   return {curtain,blind,lamp,lit}
@@ -166,7 +166,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const shelf=noise(vec2(floor(uv.x.mul(8)).add(cell.x.mul(8)),floor(uv.y.mul(9))).add(seed))
           const glass=select(shop,vec3(.13,.12,.10),vec3(.05,.06,.065)).mul(shelf.mul(.8).add(.6))
           const pane=inner.mul(one.sub(mullion)).toVar()
-          const lit=select(shop,trading(vec2(seed,91)).mul(.75),step(.5,hash(cell.add(seed))).mul(.25))
+          const lit=select(shop,trading(vec2(seed,91)).mul(.75),step(.69,hash(cell.add(seed))).mul(.25))
           glow.assign(reflected.mul(fresnel).add(vec3(1,.82,.55).mul(night).mul(lit)).mul(pane))
           wall.assign(mix(mix(wall,vec3(.10,.105,.11),inner),glass,pane))
         })
@@ -186,7 +186,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         // Temperature and intensity are fixed to the room. A few cooler
         // offices and shop interiors break up the warm residential rows.
         const cool=smoothstep(select(w.office,.55,.87),1,w.tint)
-        const bulb=mix(mix(vec3(1,.35,.105),vec3(1,.73,.40),w.room),vec3(.69,.86,1),cool)
+        const bulb=mix(mix(vec3(1,.27,.055),vec3(1,.62,.27),w.room),vec3(.69,.86,1),cool)
         warmth.assign(mix(warmth,bulb,strength))
         const st=w.inset.sub(vec2(.5,w.sill)).div(vec2(w.halfW.mul(2),max(.14,w.lintel.sub(w.sill))))
         const back=st.sub(clamp(w.ang.mul(vec2(.081,.073)),vec2(-.26),vec2(.26))).toVar()

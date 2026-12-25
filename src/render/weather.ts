@@ -296,7 +296,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const grey=smooth((cloud-.44)/.56)
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
-      airAt(Math.asin(h)*DEGREES,{midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey},air)
+      const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
+      airAt(degrees,skyState,air)
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)
@@ -338,15 +339,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const tilt=.9*daylight+.53*grazing
         fill.position.set(-sunVec.x*tilt,1,-sunVec.z*tilt)
         const share=strength*(1-night)
-        beamAt(Math.asin(h)*DEGREES,grey,light)
+        beamAt(degrees,skyState,light)
         sun.color.lerp(light.sun,share)
         // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
         u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing)
         sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
-        fill.color.lerp(light.sky,share)
-        fill.groundColor.lerp(season==='winter'?color(0xc6d0e2):light.ground,share)
+        fill.color.lerp(light.sky,strength)
+        fill.groundColor.lerp(season==='winter'?color(0xc6d0e2).lerp(light.ground,night):light.ground,strength)
         // Snow throws much of the light back into the shade.
-        fill.intensity=mix(fill.intensity,light.skyPower*(season==='winter'?1.25:1),share)
+        fill.intensity=mix(fill.intensity,light.skyPower*(season==='winter'?1.25:1),strength)
         sun.shadow.radius+=.35*daylight+.27*grazing
 
         if(clearDay>0){
@@ -366,12 +367,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const dawn=grazing*(1-west)
         u.amber.value+=dawn*.37
 
-        // City light on low cloud. Preserve the time signal driving the
-        // trams, shopfronts and lamps and lift only their surroundings.
-        const blue=strength*night
-        fill.color.lerp(color(0x89a6df),blue)
-        fill.groundColor.lerp(color(0xb29087),blue*.78)
-        fill.intensity+=blue*(.25+.095*grey)
         if(lighting?.post){
           u.air.value=strength*(.00032+.0003*grazing+.0058*mist+.00052*night)
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
@@ -403,7 +398,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.position.lerp(UP,below)
       }
       // Exposure of the High film curve. Zero keeps the neutral transform.
-      const develop=mix(mix(mix(1.3-.3*amber,light.film,strength),1.12,night),ROOM.develop,indoors)
+      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film,strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.
       renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
