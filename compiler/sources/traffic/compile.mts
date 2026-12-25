@@ -1,7 +1,7 @@
-import {readFileSync,writeFileSync} from 'node:fs'
+import {writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
-import {meta,ground,cityHash,out,packRoads,paths} from './city.mjs'
-import type {Road} from '../../../web/life/traffic/flow/map.js'
+import {meta,ground,cityHash,out,paths} from './city.mjs'
+import {readGraph,roadKeys} from './roads.mjs'
 
 type Vec2 = [number,number]
 type Vec3 = [number,number,number]
@@ -9,10 +9,8 @@ export interface GraphEdge {w: number; a: number; b: number; p: Vec2[]; offset: 
 interface Survey {xyz: Vec3[]; length: number}
 interface Edge extends GraphEdge {line: Vec2[]; road: Survey|null; links: (Survey & {to: number})[]}
 export interface TrafficRecord {w: number; a: number; b: number; v: number; d?: number; p: Vec3[]; next: [number,Vec3[]][]}
-export type Graph = {origin: Vec2; osm: string; modes: Record<string,GraphEdge[]>; roads: Road[]}
 
-const graph: Graph=JSON.parse(readFileSync(out+'graph.json','utf8'))
-if(String(graph.origin)!==String(meta.origin))throw Error('OSM origin mismatch')
+const graph=readGraph(meta.origin)
 const distance=(a: Vec2,b: Vec2)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const mix=(a: Vec2,b: Vec2,t: number): Vec2=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 const unit=(a: Vec2,b: Vec2): Vec2=>[(b[0]-a[0])/distance(a,b),(b[1]-a[1])/distance(a,b)]
@@ -171,6 +169,6 @@ function compile(kind: string,input: GraphEdge[]){
   }
   return result
 }
-const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{} as Record<string,TrafficRecord[]>,ways:packRoads(graph.roads)}
+const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{} as Record<string,TrafficRecord[]>,...roadKeys(graph)}
 for(const [kind,edges] of Object.entries(graph.modes))data.modes[kind]=compile(kind,edges)
 writeFileSync(out+'traffic.rc',gzipSync(JSON.stringify(data),{level:9}))
