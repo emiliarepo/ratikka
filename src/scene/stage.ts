@@ -705,6 +705,28 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
   }
   const warm=createWarmup(display,scene,again)
+  let foreseeing=false
+  /** Build what a camera will show before the picture cuts to it, while the present picture goes on.
+   * `look` takes the camera there and returns the way back. Nothing is drawn. */
+  function foresee(look:()=>()=>void){
+    return display.alone(async()=>{
+      await new Promise(turn=>setTimeout(turn))
+      const {render}=display,target=display.getRenderTarget()
+      let ready:Promise<void>|undefined
+      display.render=(root,eye)=>{if(root===scene&&eye===camera)ready??=display.compileAsync(root,eye)}
+      const back=look()
+      foreseeing=true
+      try{frame(0,{})}
+      finally{
+        foreseeing=false
+        display.render=render
+        back()
+        // Shadows and mirrors believe that they were drawn.
+        display.kept?.again()
+      }
+      try{await ready}finally{display.setRenderTarget(target)}
+    })
+  }
   display.kept={
     again(){
       again()
@@ -930,7 +952,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The menu and pictures show each weather as it is after hours of it.
     if(menu)damp.reset()
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
-    const preview=lens.bird?.sky
+    const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const onTram=!shared&&!metroEye&&!game.walking
@@ -1001,7 +1023,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
     }else life.guests=[]
-    life.update(game,ctx,camera,forward)
+    // Whoever is in the present picture stays there.
+    if(!foreseeing)life.update(game,ctx,camera,forward)
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&settings.ultra?undefined:forward)
     signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -1145,7 +1168,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {act,relief,costly,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,talk,surroundings,rainlight,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>

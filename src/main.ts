@@ -47,6 +47,8 @@ import {Tickets} from './scene/inspectors/index.js'
 import {lines as winterLines} from './life/winter/index.js'
 import {captions as workCaptions} from './vehicles/workcars/index.js'
 import {caption} from './ui/caption.js'
+import type {Kind,Screensaver} from './screensaver/index.js'
+import type {Take} from './screensaver/part.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -59,7 +61,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
+  return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -222,6 +224,7 @@ export class Player{
   /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
   shift:DriverShift|null=null
   private antics?:Antics
+  private show?:Screensaver
   /** Counts journeys, so that a word typed in one does not start in the next. */
   private journeys=0
   get shiftSkip(){
@@ -353,6 +356,7 @@ export class Player{
       if(e.detail&&b.isConnected)b.blur()
     })
     document.addEventListener('visibilitychange',()=>{
+      if(this.show)(document.hidden?stage.sound.suspend():stage.sound.resume())?.catch(()=>{})
       if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
       if(!document.hidden&&!this.score.ctx&&!settings.muted)this.unlockAudio()
       if(this.game.mode==='menu'&&this.score.ctx){
@@ -440,7 +444,8 @@ export class Player{
     return [label,at.name,clock(save.time)].join(' · ')
   }
   save(){
-    if(this.loading)return
+    // The journey that a screensaver films is not the player's.
+    if(this.loading||this.show)return
     if(this.metro){
       const snap=this.subway?.save()
       if(!snap)return
@@ -470,7 +475,7 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
-      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})},this.stage.display.gathers?COMPUTER:undefined)
+      await untilWhole(this.stage.display,()=>{if(this.show)this.show.frame(0);else if(this.metro)this.subway?.still();else this.stage.frame(0,{})},this.stage.display.gathers?COMPUTER:undefined)
       reveal()
       return true
     }catch(error){fatal(error)}
@@ -639,7 +644,7 @@ export class Player{
     this.mapNote(type)
     // Before the page, so that the map finds the room.
     this.resting=type==='trip'&&this.stage.rest()
-    const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
+    const overlay=this.game.mode==='menu'&&['settings','help','about','changes','screensaver'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
@@ -668,6 +673,82 @@ export class Player{
       return
     }
     this.play()
+  }
+  /** The game runs by itself until the player touches anything. Only from the title, where no journey is under way. */
+  async screensaver(kind:Kind){
+    if(this.show||this.game.mode!=='menu')return
+    this.calm()
+    await this.loadJourney(kind==='ride'?'Finding a tram':'Lighting the city',async()=>{
+      const {Screensaver}=await part(import('./screensaver/index.js'))
+      this.input.clear()
+      this.pages.hide()
+      hideMenu()
+      if(kind==='ride'){
+        this.score.scene(false)
+        this.stage.sound.resume()?.catch(()=>{})
+        this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
+      }
+      try{
+        this.show=await Screensaver.open(kind,{stage:this.stage,settings,subway:this.subway},take=>void this.endScreensaver(take))
+      }catch(error){
+        console.warn('The screensaver could not start',error)
+        await this.stage.prepare({mode:'menu'})
+        this.menu()
+        tell('The screensaver could not start. Try again in a moment.')
+      }
+    })
+    this.last=0
+  }
+  private async endScreensaver(take?:Take){
+    if(!this.show||this.loading)return
+    const metro=this.subway?.cityJourney
+    if(take&&metro?.train){
+      const below=metro.checkpoint(this.game)
+      await this.closeShow()
+      if(below)await this.continueMetro(below)
+      if(take==='drive'&&this.playing)this.action('take')
+      return
+    }
+    if(take&&this.game.mode==='ride'){
+      // The street, the vehicle and its passengers are all here. Only the player gets in.
+      await this.closeShow()
+      const here=this.game.save()
+      if(here)metro?.loadStreet(here)
+      this.shift=null
+      this.game.onward=undefined
+      this.stage.lens.cutTo(this.game,'saloon')
+      this.play()
+      this.underWay()
+      if(take==='drive')this.action('take')
+      this.save()
+      return
+    }
+    await this.loadJourney('Helsinki',async()=>{
+      await this.closeShow()
+      await this.stage.prepare({mode:'menu'})
+      this.menu()
+    })
+  }
+  /** Begin to measure a journey that has just started. */
+  private underWay(){
+    this.note('under way')
+    this.steady?.choose(picture(),getItem('steady'))
+    this.riding=0
+    this.nextPace=15
+    this.pace.reset()
+    this.stage.display.tally?.read()
+    this.marks=[2,5,10,15,20,30,60,180,600]
+    this.weighing=undefined
+    this.rate=1
+    this.ratedAt=-Infinity
+    this.nextSeen=0
+  }
+  private async closeShow(){
+    const {loading}=this
+    this.loading=true
+    await this.show?.dispose()
+    this.show=undefined
+    this.loading=loading
   }
   private leaveTrip(){
     this.menu()
@@ -721,7 +802,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.stage.display.tally?.read();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.underWay()}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -822,6 +903,8 @@ export class Player{
     if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
+    if(a==='film-ride')return this.screensaver('ride')
+    if(a==='film-lights')return this.screensaver('lights')
     if(a==='continue'){
       const saved=this.saved
       if(!saved)return
@@ -1014,6 +1097,10 @@ export class Player{
     const g=this.game
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now
+    if(this.show){
+      if(!this.loading)this.show.frame(dt)
+      return
+    }
     this.input.pad.poll(this,now,dt)
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
       const ctx=this.stage.ctx
@@ -1124,6 +1211,9 @@ async function boot(){
   trace.step('counting')
   player.note('menu')
   const back=player.comeBack(comeback.arrive())
+  // A screen on a wall can start with it.
+  const asked=new URLSearchParams(location.search).get('screensaver')
+  if(asked==='lights'||asked==='ride')void back.then(()=>player.screensaver(asked))
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))

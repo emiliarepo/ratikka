@@ -1,7 +1,8 @@
 import {InstancedMesh,Line,Mesh,Points,Sphere,Texture,
   type BufferGeometry,type Camera,type Material,type Object3D,type RenderTarget,type Scene} from 'three'
-import type {Display} from './gpu/display.js'
+import type {Display,Order} from './gpu/display.js'
 import {canvasOf,paintAhead} from './drawn.js'
+import {watchLeaving,type Leaving} from './gpu/leaving.js'
 import type {Steps} from '../core/works.js'
 
 type Drawn=Mesh|Line|Points
@@ -93,9 +94,10 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       if(value instanceof Texture&&!value.isRenderTargetTexture)yield value
   }
   /** Have these built and uploaded the way one pass draws them. */
-  function* send(shapes:readonly Drawn[],{view,target}:Pass):Steps{
+  function* send(shapes:readonly Drawn[],{view,target}:Pass):Generator<'wait'|undefined,Order>{
     const order=display.ahead(scene,view,shapes,target)
     while(!order.done)yield 'wait'
+    return order
   }
   /** Compile what these shapes need in every pass of late, and wait for it. Their pictures go up with them. */
   function* shade(shapes:readonly Drawn[]):Steps{
@@ -103,12 +105,18 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     for(const o of shapes)if(!compiled(o))
       kinds.set([kind(o),...[o.material].flat().map(m=>m.uuid)].join(),o)
     if(!kinds.size)return
+    const left=watchLeaving([...kinds.values()])
+    try{yield* build(kinds,left)}finally{left.stop()}
+  }
+  function* build(kinds:ReadonlyMap<string,Drawn>,left:Leaving):Steps{
     yield
     // Water reflections are not drawn every frame.
     passes=passes.filter(p=>turn-p.seen<30)
     const rows=[...kinds.values()],versions=new Map(rows.map(o=>[o,version(o)]))
-    for(const pass of [...passes])yield* send(rows,pass)
+    const orders:Order[]=[]
+    for(const pass of [...passes])orders.push(yield* send(rows.filter(o=>!left.dropped(o)),pass))
     for(const o of rows){
+      if(left.dropped(o)||orders.some(order=>order.dropped(o)))continue
       let kinds=ready.get(o.material)
       if(!kinds)ready.set(o.material,kinds=new Map())
       kinds.set(kind(o),versions.get(o)!)
@@ -117,11 +125,16 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   function* prepare(shapes:readonly Drawn[]):Steps{
     const fresh=shapes.filter(o=>known.get(o.geometry)!==o.material)
     if(!fresh.length)return
+    // Painting takes many frames, and a street can be left meanwhile.
+    const left=watchLeaving(fresh)
+    try{yield* paint(fresh,left)}finally{left.stop()}
+  }
+  function* paint(fresh:readonly Drawn[],left:Leaving):Steps{
     // Paint and upload a few shapes at a time, so few finished pictures are held.
     const seen=new Set<Texture>(),next:Drawn[]=[]
     let load=0
     for(const o of fresh){
-      for(const map of pictures(o))if(!seen.has(map)&&!display.holds(map)){
+      if(!left.dropped(o))for(const map of pictures(o))if(!seen.has(map)&&!display.holds(map)){
         seen.add(map)
         // The browser draws a canvas later than it is told to, and an upload would have to wait for it.
         let painting=false
@@ -135,10 +148,12 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       load+=bytes(o.geometry)
       if(load<700_000&&o!==fresh.at(-1))continue
       load=0
-      yield* shade(next)
-      const pass=passes.at(-1)
-      if(pass)yield* send(next,pass)
-      for(const o of next.splice(0))known.set(o.geometry,o.material)
+      const here=()=>next.filter(o=>!left.dropped(o))
+      yield* shade(here())
+      const pass=passes.at(-1),last=here()
+      if(pass&&last.length)yield* send(last,pass)
+      next.length=0
+      for(const o of last)if(!left.dropped(o))known.set(o.geometry,o.material)
     }
   }
   function* all(group:Object3D):Steps{
@@ -158,7 +173,7 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       const ball=o.geometry.boundingSphere?.clone().applyMatrix4(o.matrixWorld)
       if(ball&&holds(ball.center.x,ball.center.y,ball.center.z,ball.radius))shapes.push(o)
     }
-    yield* prepare(shapes)
+    yield* prepare(shapes.filter(attached))
   }
   return {prepare:all,inside,
     turn(){turn++},
