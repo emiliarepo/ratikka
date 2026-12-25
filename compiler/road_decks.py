@@ -22,6 +22,7 @@ from .terrain import smooth
 
 DECKS = json.loads(Path(__file__).with_name('overrides').joinpath('drawn_decks.json').read_bytes())
 DRAWN, LEFT_OUT = frozenset(DECKS['ways']), frozenset(DECKS['left_out'])
+SURVEYED = {way: end['height'] for way, end in DECKS['last_node'].items()}
 ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
          'service', 'busway')
 PATHS = ('footway', 'cycleway', 'path', 'pedestrian', 'track', 'bridleway')
@@ -204,6 +205,7 @@ def levels(ways, chosen, taken, land):
                  for a in found if abs(a-b) < STOREY]
         if pairs:
             fixed[node] = max(pairs, key=lambda q: (q[1], q[0]))[0]
+    fixed.update({stops[f.id][-1][1]: SURVEYED[f.id] for f in chosen if f.id in SURVEYED})
     # A bridge to a door or to the top of a stair is level when the ground there is too far below or above.
     for f in chosen:
         ends = stops[f.id][0][1], stops[f.id][-1][1]

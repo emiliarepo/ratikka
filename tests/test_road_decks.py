@@ -347,6 +347,14 @@ def test_a_short_bridge_from_the_middle_of_another_one_to_a_stair_is_level():
     assert road_decks.run([d for d in decks if 'a' in d.p['members']], [[14, 0]])[0] == pytest.approx(10, abs=.05)
 
 
+def test_two_bridges_meet_at_the_surveyed_height(monkeypatch):
+    monkeypatch.setattr(road_decks, 'SURVEYED', {'a': 11.5})
+    a = way('a', [(0, 0), (15, 0)], highway='footway', bridge='yes', layer='1')
+    b = way('b', [(15, 0), (30, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
+    assert np.allclose(road_decks.run(build(*ends, a, b), [[0, 0], [14.9, 0], [15.1, 0], [30, 0]]), [10, 11.5, 11.5, 10], atol=.1)
+
+
 def test_a_path_that_dips_beside_a_street_leaves_the_slab_of_the_street_straight():
     street = way('street', [(0, 0), (30, 0)], highway='trunk', bridge='yes', layer='1')
     path = way('path', [(0, 5), (12, 5), (30, 5)], highway='footway', bridge='yes', layer='1')
