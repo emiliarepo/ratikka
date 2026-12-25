@@ -32,7 +32,9 @@ BEND = np.radians(11)
 STEEP = {True: .12, False: .17}  # Beyond this for streets and paths, a bank was read wrongly
 JOIN = .8  # Overlap with the bank
 SEAT = .03  # Ground below the slab at a bank
-CROWN = 1.2  # A survey that shows a deck instead of the ground stands this close below its top, or higher
+# A survey that shows a deck instead of the ground stands this close below its top, or higher. Some bridges get
+# a better height than that survey, so a second look goes deeper.
+CROWN = 1.2, 3.5
 VERGE = 5.  # What such a survey shows beside the slab
 TRAIN = 5.6  # Room over a track, wire included
 RAMP = 2.5  # A survey can miss an approach on stilts or between walls, at most this high
@@ -1010,25 +1012,26 @@ def empty(land, decks):
         points = np.column_stack((xx[near], zz[near]))
         top = np.full(h.shape, np.inf)
         top[near] = run(on, points)
-        high = near & (h > top-CROWN)
-        spots, count = label(high)
         # Raised ground at an end of the bridge or well past its sides is a bank or another street.
         ends = np.zeros(h.shape, bool)
         for q in on:
             axis = q.get('axis')
             along = (points-axis[:2])@np.array(axis[2:4])
             ends[near] |= (q.ends[0] & (along < 2) | q.ends[1] & (along > axis[4]-2)) & (sh.distance(q.g, sh.points(points)) < 2)
-        size = np.bincount(spots[high & (d > VERGE-1.5)], minlength=count+1)
-        banks = np.union1d(np.unique(spots[high & ends]), np.nonzero(size >= 8)[0])
-        left = high & ~np.isin(spots, banks)
-        if not left.any():
-            continue
-        left = binary_dilation(left, iterations=3) & near & ~(high & ~left) & ~wet
-        nearest = distance_transform_edt(left, return_distances=False, return_indices=True)
-        fill = h[tuple(nearest)]
-        was = h.copy()
-        h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
-        shave(h, was, near & ~wet & ~(high & ~left))
+        for crown in CROWN:
+            high = near & (h > top-crown)
+            spots, count = label(high)
+            size = np.bincount(spots[high & (d > VERGE-1.5)], minlength=count+1)
+            banks = np.union1d(np.unique(spots[high & ends]), np.nonzero(size >= 8)[0])
+            left = high & ~np.isin(spots, banks)
+            if not left.any():
+                continue
+            left = binary_dilation(left, iterations=3) & near & ~(high & ~left) & ~wet
+            nearest = distance_transform_edt(left, return_distances=False, return_indices=True)
+            fill = h[tuple(nearest)]
+            was = h.copy()
+            h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
+            shave(h, was, near & ~wet & ~(high & ~left))
 
 
 def settle(land, deck, dry=None):

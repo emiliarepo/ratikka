@@ -78,6 +78,21 @@ def test_what_a_survey_left_of_a_deck_between_two_streets_goes_and_banks_stay():
     assert np.array_equal(ridge.h, before)
 
 
+@pytest.mark.parametrize('height', [9.7, 7.5])
+def test_a_deck_in_the_survey_goes_also_when_the_slab_got_a_better_height(height):
+    decks = build(*APPROACH, BRIDGE, land=Land())
+    land = Land()
+    land.h[60-6:60+7, 60+12:60+19] = height
+    road_decks.empty(land, decks)
+    assert land.h[60-2:60+3, 60+9:60+22].max() < 4.6
+    # A bank between two streets that goes on past the bridge is real ground.
+    ridge = Land()
+    ridge.h[:, 60+12:60+19] = height
+    before = ridge.h.copy()
+    road_decks.empty(ridge, decks)
+    assert np.array_equal(ridge.h, before)
+
+
 def test_slab_rises_when_the_street_below_needs_headroom():
     land = Land()
     land.h[:, 62:89] = 9.
