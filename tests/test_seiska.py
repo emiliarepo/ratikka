@@ -10,6 +10,7 @@ from scipy.ndimage import map_coordinates
 
 from compiler import korkeus, landings, rail, seiska, vitoset
 from compiler.geo import CACHE, ORIGIN, SOUTH, Feature, Layer, read, xz
+from compiler.height_owners import Ground
 from compiler.terrain import project_rail
 
 ROOT = CACHE/'etela'
@@ -52,7 +53,7 @@ def _city(rails, monkeypatch):
         return p
 
     monkeypatch.setattr(seiska, 'Patch', patch)
-    city = SimpleNamespace(land=SimpleNamespace(canals=[]), routes=rails, ways=ways,
+    city = SimpleNamespace(land=Ground(canals=[]), routes=rails, ways=ways,
                            streets=Layer(streets), shore=SimpleNamespace(by_way={}),
                            crossings=Layer([ways.by_id['w696192175']]), kansi_blocks=[])
     seiska.prepare(city)

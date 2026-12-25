@@ -243,7 +243,7 @@ def build(limit=None,workers=3):
     lay('kaisa',AUTHORED,kaisa.prepare,city)
     from . import yard
     station=lay('yard',AUTHORED,yard.prepare,city)
-    lay('yard.forecourts',AUTHORED,yard.forecourts,city)
+    yard.forecourts(city)
     from . import north,koirasaaret,vallila,kansi,pasilansilta,sornainen,sharing,esteri
     lay('koirasaaret',AUTHORED,koirasaaret.grade,city)
     lay('niemi',AUTHORED,niemi.prepare,city)
@@ -260,7 +260,7 @@ def build(limit=None,workers=3):
     lay('kansi',AUTHORED,kansi.prepare,city)
     lay('pasilansilta',AUTHORED,pasilansilta.prepare,city)
     from . import toivo
-    lay('toivo',AUTHORED,toivo.prepare,city)
+    toivo.prepare(city)
     lay('esteri',AUTHORED,esteri.prepare,city)
     from . import rata
     lay('rata',AUTHORED,rata.prepare,city)
@@ -281,14 +281,14 @@ def build(limit=None,workers=3):
         lay('jokeri_bridges',STREET,jokeri_bridges.prepare,city)
         lay('jokeri_passages',STREET,jokeri_passages.prepare,city)
     from . import bridge_paths
-    lay('bridge_paths',STREET,bridge_paths.prepare,city)
+    bridge_paths.prepare(city)
     if JOKERI:
         from . import bridge_stairs, road_decks, street_slabs, tunnel_mouths
         street_slabs.prepare(city)
         lay('road_decks',STREET,road_decks.prepare,city)
         bridge_stairs.prepare(city)
         lay('tunnel_mouths',OPENING,tunnel_mouths.prepare,city)
-    lay('decks.profiles',AUTHORED,profiles,city.land)
+    profiles(city.land)
     lay('decks.cut',AUTHORED,cut,city.land)
     lay('protect_railheads',TRACK,protect_railheads,city.land)
     if SOUTH:
