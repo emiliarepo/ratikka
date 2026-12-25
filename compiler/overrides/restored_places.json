@@ -31,7 +31,8 @@
   "after": {
     "at": [
       [-15375, 3078, 10, "the bridge of Soukanraitti ended at a step"],
-      [1009, -2188, 25, "the bank under the tram tracks at Lautatarhankatu was dug away"],
+      [1011, -2188, 23, "the bank under the tram tracks at Lautatarhankatu was dug away"],
+      [1031, -2180, 8, "the bank under the tram tracks at Lautatarhankatu was dug away"],
       [-4512, -5506, 27, "the bank under the tram tracks at Talin siirtolapuutarha was dug away"],
       [-5258, -16326, 12, "Kvartsiraitti ended at a step"],
       [10806, -4165, 11, "the stairs at the platform of Vuosaari ended at a bank"],
