@@ -84,8 +84,9 @@ function terminalDetails(b:Batch,g:ReturnType<typeof windowBatch>,base:number,hi
   }
 }
 
-export function buildItisInterchange(group:Group,high:boolean,paintPavement=true){
-  const y=streetY,base=paintPavement?y:y-.35,red=0xb32c27,night=0x472321
+// With onStreets, the map has the square and its bus lanes on the roof of the hall, and only what stands there is built.
+export function buildItisInterchange(group:Group,high:boolean,paintPavement=true,onStreets=false){
+  const y=streetY,base=paintPavement||onStreets?y:y-.35,red=0xb32c27,night=0x472321
   const b=new Batch(itisWorld),g=windowBatch()
   const brick=paintPavement?null:streetPavers()
   const deck=brick?new Batch(itisWorld,brick,undefined,([x,,z])=>[x*.41,z*.41]):b
@@ -163,7 +164,7 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
       if(n===0||n===3)for(const z of [a,e])b.box(u,base,z,.083,h-base,.099,red)
     }
   }
-  if(!paintPavement){
+  if(!paintPavement&&!onStreets){
     const sill=(x:number,z:number):Point=>[x,base,z]
     for(const [a,e] of [[sill(105.39,-2.4),sill(105.39,4.96)],
       [sill(71.21,4.96),sill(105.39,4.96)],[sill(71.21,-2.4),sill(105.39,-2.4)]]){
@@ -175,7 +176,7 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
     [105.07,128.8,-12.34,15.186],[105.07,114.45,15.186,16.42],
     [110.21,114.45,16.42,23.55],[-107.32,-104,-9.6,26],
   ]
-  for(const [a,e,l,r] of [[-104,-68,-9.6,26],[-68,-29.68,-9.6,.64],[-68,-29.68,20.16,26],
+  if(!onStreets)for(const [a,e,l,r] of [[-104,-68,-9.6,26],[-68,-29.68,-9.6,.64],[-68,-29.68,20.16,26],
     [-38.8,-29.63,.65,5.32],[-38.8,-29.7,14.943,20.16],[-29.68,4.43,-9.6,.422],
     [-29.68,4.43,20.11,26],[4.43,29,-9.6,26],...plaza,[106.49,110.21,16.42,23.55],[-30.1,12.82,26,27.61]]){
     if(paintPavement)paving(b,y,a,e,l,r,0x97766a,high?.35:.7)
@@ -193,7 +194,7 @@ export function buildItisInterchange(group:Group,high:boolean,paintPavement=true
       }
     }
   }
-  if(!paintPavement){
+  if(!paintPavement&&!onStreets){
     const road=base-.147
     for(const [a,e,l,r] of [[-107.32,29,-23.9,-9.6],[-107.32,29,26,34],[29,50.7,-23.9,34]]){
       b.box((a+e)/2,road-.16,(l+r)/2,e-a,.16,r-l,0x645f5c)

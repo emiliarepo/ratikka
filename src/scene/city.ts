@@ -289,7 +289,7 @@ export class CityView {
     const atlas=eastAccess(metro)
     if(atlas){
       this.eastAtlas=metro
-      this.east=atlas.scene(fine?'high':'light')
+      this.east=atlas.scene(fine?'high':'light',paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-')))
       this.eastTrack=createEastTracks(metro!.directions,metro!.stations,fine,atlas.westFormation===true)
       this.eastLining=atlas.lining()
       this.ground.eastAccess=this.east.street

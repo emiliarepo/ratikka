@@ -54,6 +54,17 @@ The [National Museum](landmark-evidence.md#national-museum-of-finland-from-manne
 
 Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) are with the vehicles. Photographs from [Suomen Raitiotieseura](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/tyovaunut/hkl-2010-2012/), Flickr and the press were only looked at. None is stored in the repository or copied into a texture, and the models carry no maker's or operator's marks.
 
+## Streets on a hall
+
+`compiler/sources/slabs/build.py FOLDER CITY STORE` measures `compiler/overrides/street_slabs.json`. It needs `laspy` and `lazrs`, and downloads two sheets of the city's laser scan of June 2021 by City of Helsinki, CC BY 4.0. [The specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) lists the classes. The script reads ground (2) and bridge decks (17).
+
+| Sheet | SHA-256 |
+| --- | --- |
+| [677504a](https://ptp.hel.fi/DataHandlers/Lidar_kaikki/Default.ashx?q=677504a&y=2021) | `1234ccd12e5aeeabb6941f3e6170f9188af631c1546f72336273d5dae14c9708` |
+| [677504b](https://ptp.hel.fi/DataHandlers/Lidar_kaikki/Default.ashx?q=677504b&y=2021) | `a52895346f0b2c39a80b6f02d9740101c21037c09f97d0dd5a18af9bcc8d84a6` |
+
+The slab is where the scan stands more than 1.5 m above the ground that the compiler blends, up to the houses beside it and down each street until it is level with the ground. Its heights are a 6 m grid. Half of the scan lies within 3 cm of it and 95% within 36 cm, most of the rest along the edge, where the slab bends down to the ground of the game.
+
 ## Launch film
 
 [Yli veden](../media/film/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.

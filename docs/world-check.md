@@ -44,6 +44,14 @@ Random findings were drawn and looked at in December 2026, each time at places n
 
 Use only severe findings of the first two groups as a bar for publishing. They were judged from drawings and measurements, not from pictures of the game. Compare two cities in `height` rather than count it. `has a step at its edge` also counts a retaining wall that stands beside a path where it should, so more of them is not worse by itself. Leaning walls and steep banks are never more than `minor`.
 
+## Streets on the rails
+
+```sh
+python qa/streets_on_rails.py STAGE/city LIVE/city
+```
+
+It takes half a minute and names each street or path that crosses a track of the Metro or the trains at the level of the rails, where cars and trains would drive through each other. The ground can be the floor of a hall while the street is on its roof. It fails on a place that the second city does not have. Ways that nobody may use are left out, because the rescue roads of the railway end on the track. In December 2026 the only such place with a covered track was Itäkeskus.
+
 ## Read the result
 
 - A run stops when the city changes while it is measured. `release` in the totals names the version that was measured.

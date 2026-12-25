@@ -29,6 +29,7 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 - Run `node qa/rail-clearance.mjs NEW/city` and the same on the published city. It lists every bridge, wall, building, platform and bank of earth that reaches into an I or P train. Explain every new place.
 - Run `qa/wall_openings.py NEW/city`. It lists every street, path and stair that a retaining wall blocks, and fails if there is one.
 - Run `qa/walls_beside_tracks.py NEW/city LIVE/city`. It fails when retaining walls beside tracks have gone.
+- Run `python qa/streets_on_rails.py NEW/city LIVE/city`. It fails when a street lies on the rails of the Metro or a train where the live city has none.
 - Run `scripts/house_cuts.py NEW/city`. It fails if a house names the wrong triangle for a wall that it shares with its neighbour, which takes walls away.
 - Run every client test with the new city linked as `web/city`. GitHub has no city, so it skips the tests that walk through station doors and over bridges.
 - Compare file count, total size and the largest tiles. A bigger city slows phones.
