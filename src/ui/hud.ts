@@ -162,7 +162,8 @@ export class HUD{
     const shift=this.app.shift
     this.scorecard(shift?null:trip?.card??null)
     const wait=m?m.drivenCar()?.held?'traffic':undefined:g.waiting
-    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait):m?'':this.explain(wait)
+    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait):
+      !outside&&trip?.last?'Last stop':m?'':this.explain(wait)
     present(get('shift'),!!status)
     if(status)write('shift',status)
     const rate=m?.rate??g.rate,button=get('rate')

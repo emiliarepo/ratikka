@@ -312,6 +312,8 @@ export class Session{
   /** Where this vehicle's duty goes next, when a shared loop leads to several lines. */
   onward?:string
   /** Other traffic keeps the driven vehicle from going faster. */
+  /** Whether the rider came to the first stop of this run on the run before. */
+  private arrived=false
   private held?:'signal'|'traffic'
   constructor(routes:Routes,table:JourneyTable,ground?:JourneyGround){
     this.routes=routes
@@ -421,6 +423,12 @@ export class Session{
     const t=this.train
     const here=this.stop
     return here>=0&&Math.abs(t.speed)<.11&&t.doors>.001?here:this.route.next(t.s,t.direction)
+  }
+  /** Whether the rider's trip ends at this stop. The tram can go on from here as another service. */
+  get lastStop(){
+    const {ride,route,stop}=this
+    if(this.mode!=='ride'||!ride||stop<0||route.stops[stop].edge)return false
+    return this.arrived&&!stop||stop===(ride.run.part?.[1]??route.serviceCount-1)
   }
   get atEnd(){
     const s=this.train.s
@@ -607,6 +615,7 @@ export class Session{
     this.key=entry.key
     this.ride={key:entry.key,uid:entry.run.uid,offset:entry.offset,run:entry.run}
     this.controlled=entry.uid
+    this.arrived=false
     this.displaced=null
     if(this.route.vehicle==='sm5'){
       const type=stockOf(this.route,entry)
@@ -633,6 +642,8 @@ export class Session{
     const local=held?.local??this.clock-offset
     const run=this.ride.run.ends?this.ride.run:this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
+      // A tram that turned round without passengers had its last stop before.
+      this.arrived=this.route.serviceCount===this.route.stops.length
       this.key=run.key
       this.ride={key:run.key,uid:run.uid,run,offset}
     }
@@ -645,6 +656,7 @@ export class Session{
       state.until=0
       this.finished=true
     }
+    if(state.stop!==0)this.arrived=false
     // Units can leave a train at Helsinki.
     this.enterUnit(Math.min(this.unit,unitsOf(run)-1))
     this.lookAhead(run)
