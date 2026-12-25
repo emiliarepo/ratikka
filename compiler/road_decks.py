@@ -45,6 +45,7 @@ GAP = 2.  # A path there is a bridge when the ground falls this far below it
 SQUARE = 4.  # A way that crosses a slab is on a square when the ground is level this far to both sides
 SLIT = 2.  # Metres. A narrower hole in a slab is a gap between two mapped shapes
 SCRAP = 6.  # Square metres of a slab that are only a corner
+COVERED = .2  # A slab over a path tunnel stays out where another cover holds this much of its street
 
 
 LEFT = []
@@ -661,7 +662,7 @@ def build(ways, streets, land, taken, entrances_at=()):
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
     streets_over = street_bridges(ways)
     chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and f.id not in LEFT_OUT and
-                     f.g.intersection(built).length < .5*f.g.length and
+                     f.g.intersection(built).length < (COVERED if '-over-' in f.id else .5)*f.g.length and
                      (is_road(f) or doors.is_empty or f.g.distance(doors) > DOOR or gap(land, f.g) or
                       carried(f, streets_over) and not on_station(ways, f))), key=lambda f: f.id)
     if not chosen:
