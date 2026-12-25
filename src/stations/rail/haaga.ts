@@ -230,10 +230,13 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
         m.axis(p,edge,top-p.y,(finish+start)/2,.38,.16,len,steel)
       }
       m.axis(p,(r-9)/2,17.21-p.y,s,-9-r,.35,3.7,0xb2aaa0)
-      // The cycle path turns at the mouth and climbs beside the tracks to Angervotie.
-      path('w777949077',2.4,0,at(-10.85,s,17.4),at(-10.85,133.1,17.4),at(-12.6,129.5,17.85),at(-13.5,118,19.48))
-      // The floor below the bend closes the open corner between its two pieces.
+      // The cycle path turns at the mouth, is level where it bends, and climbs beside the tracks to Angervotie.
+      path('w777949077',2.4,0,at(-10.85,s,17.4),at(-10.85,133.1,17.4),at(-12.31,130.09,17.8),at(-12.6,129.5,17.8),at(-12.64,129,17.8),at(-13.5,118,19.48))
+      // A floor below each bend closes the open corner between the two pieces.
       m.axis(p,-10.9,17.24-p.y,132.95,2.3,.3,.9,0xb2aaa0)
+      m.beam(at(-12.48,129.94,17.648),at(-12.72,129.06,17.648),2.36,.3,0xb2aaa0)
+      // The slope meets the level part without a lip.
+      m.beam(at(-11.96,130.81,17.545),at(-12.275,130.16,17.652),2.4,.3,0xb2aaa0)
       for(const [a,b,tall] of [[at(-9.72,132.7,18.9),at(-11.35,129.7,18.9),3.4],[at(-11.35,129.7,18.85),at(-12.25,118,19.15),2.3],
         [at(-12.04,132.86,18.2),at(-13.85,129.3,18.05),2],[at(-13.85,129.3,18),at(-14.75,118,18.9),1.5]] as const)m.beam(a,b,.2,tall,0xaaa79c)
     }
