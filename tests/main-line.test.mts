@@ -125,6 +125,32 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
   assert.deepEqual(mainLine([],new StationBatch(),new Group(),false).cuts,[])
 })
 
+test('the walls of both underpasses at Tikkurila reach the stairs and lifts, so that no ground shows beside them',()=>{
+  const boxes:{r:number,y:number,s:number,w:number,h:number,l:number}[]=[]
+  class Boxes extends StationBatch {
+    override axis(...[p,r,y,s,w,h,l,ink]:Parameters<StationBatch['axis']>){
+      boxes.push({r,y,s,w,h,l})
+      super.axis(p,r,y,s,w,h,l,ink)
+    }
+  }
+  mainLine([],new Boxes(),new Group(),true)
+  // The line of each wall, the floor, its ends, and the middle and width of every way out.
+  for(const [s,floor,from,to,ways] of [
+    [-133.4,15.15,-51,17,[[-36.3,2.6],[-19.93,2.22],[-2.61,2.22]]],
+    [-128.2,15.15,-51,17,[[-36.4,2.7],[-20,2.7],[-2.55,2.7],[13.6,2.7]]],
+    [188.95,15.1,-51,12,[[-46.45,3.3],[-21.88,3.2],[-3.65,3.2]]],
+    [194.15,15.1,-49,12,[]]
+  ] as const){
+    const tall=boxes.filter(b=>Math.abs(b.s-s)<b.l/2+.02&&b.y-b.h/2<floor+.1&&b.y+b.h/2>floor+2.6)
+    for(let r=from;r<to;r+=.02){
+      const closed=tall.some(b=>Math.abs(b.r-r)<=b.w/2+.001)
+      assert.ok(closed||ways.some(([middle,width])=>Math.abs(middle-r)<=width/2),`open beside the way out, ${r.toFixed(2)} across at ${s}`)
+    }
+    // A person fits through every way out.
+    for(const [middle] of ways)assert.ok(!tall.some(b=>Math.abs(b.r-middle)<b.w/2+.8),`${middle} at ${s}`)
+  }
+})
+
 test('the stair towers of Tikkurila have headroom and even steps from the hall to the ground',()=>{
   for(const tower of switchbacks){
     const {flights,landings}=switchback(tower)

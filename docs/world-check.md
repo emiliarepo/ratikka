@@ -49,13 +49,14 @@ Use only severe findings of the first two groups as a bar for publishing. They w
 - A run stops when the city changes while it is measured. `release` in the totals names the version that was measured.
 - The table never adds groups together. Look at WORSE before BETTER.
 - `--strict` ends with 1 when players would meet more of any severe kind than in the other city.
+- `ON THE TRACKS` lists the ground, houses, bridges, walls, guard rails and lamps that a tram, a commuter train or the Metro drives into. `--strict` fails on a single severe one, with or without another city, because a fault that both cities have is no better. Until December 25, 2026 the Metro drove through earth in about forty places, and no comparison said so. The client's own models of the Metro beyond Itäkeskus count, because its trains must fit through them. Other station models are left out of this rule.
 - A finding is a lead. Draw a sample with `qa.world.sheet`, then look in the game before you change anything.
 - `ENDS OF BRIDGES THAT CLOSED` names each end that is open in the other city and closed in this one. `--strict` fails on a single one, because ten ends that open do not help somebody at the one that closed. An end counts as `medium` in the table: about 7% of the walks were closed in each of the first two cities measured, and nobody has sorted the real faults from the rest. So compare, do not count. A kept report from before December 25, 2026 has no ends, so measure that city again.
 - Places that both cities have come first and decide `--strict`. Faults along lines that only the new city has follow in a list of their own.
 
 ## What it leaves out
 
-- Stations and tunnels below ground, and the open Metro beyond Itäkeskus, where the client clears the way itself.
+- Stations and tunnels below ground. The open Metro is measured from end to end, and the first 30 m of every tunnel, with the ground that the client takes away there. Beyond Itäkeskus the models of the stations and tunnels are measured all the way. Ground up to 50 cm above the rails is not reported.
 - Overlapping faces, gaps between faces and anything that only the renderer draws. [Look at every street](street-scan.md) finds some of it. For the rest use the [picture checks](../.agents/skills/visual-check/SKILL.md).
 - Underpasses are measured for ground that fills them, but nobody walks through them. Only the first 6 m from an open way are walked, to find a mouth that is closed. A mouth filled with a slope that people can climb is found by `structure`.
 - Where the survey itself holds part of a bridge as ground, as at Ilmala, the bank under the bridge counts as the right height.

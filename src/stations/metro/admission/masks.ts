@@ -4,6 +4,7 @@ import {fitItisWestCover} from '../itakeskus/ballast-view.js'
 import {dStudyCut,fitItisMallPlatform} from '../itakeskus/d-study-cut.js'
 import {siiliTerrainTile} from '../siilitie/surface.js'
 import {eastAccess} from './contract.js'
+import {openBed} from '../itakeskus/open-bed.js'
 import {correctItisTrench} from '../itakeskus/trench-receipt.js'
 
 export const eastShells=['b743328','bw15802301','bw52084398','b755883','bw1362626478','bw1362626479'] as const
@@ -13,7 +14,7 @@ export function fitEastTile(tile:Tile,data:object|undefined):Tile{
   if(!access)return tile
   if(overlaps.has(tile.key))return siiliTerrainTile(tile)
   if(tile.key===dStudyCut.tile)return fitItisMallPlatform(cutExactItisShell(tile))
-  return fitItisWestCover(correctItisTrench(tile,access.westTrench),access.pack)
+  return openBed(fitItisWestCover(correctItisTrench(tile,access.westTrench),access.pack),access.directions)
 }
 
 /** Caller must have checked the exact pinned tile and source triangle SHA. */
