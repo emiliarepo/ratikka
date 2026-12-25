@@ -18,6 +18,8 @@ export interface Room {
   /** From the floor to the ceiling, or how high the walls of a room without a ceiling reach (N2000). */
   height:number|{walls:number}
   finish:Finish
+  /** Walls with tiles of their own, each by its first corner. */
+  clad?:Readonly<Record<number,Tiles>>
   /** The side that the tiles follow, by its first corner. Without it, the longest one. */
   along?:number
   /** Rows of lamps in the ceiling. */
@@ -34,6 +36,8 @@ export interface Pillar {
   /** The way it points. */
   towards?:Flat
   colour:number
+  /** Tiles around a round one. */
+  tiles?:Tiles
   /** Round pictures on the side that faces this point. */
   disc?:{colour:number,towards:Flat,r:number}
 }
@@ -50,7 +54,11 @@ export interface Tiles {
   /** How much single tiles differ, of 255. */
   grain?:number
 }
-export interface Finish {floor:Tiles,wall:Tiles,ceiling:number,lamp?:'pair'|'line'}
+export interface Finish {floor:Tiles,wall:Tiles,lamp?:'pair'|'line'
+  /** A colour, or a grid of slats. */
+  ceiling:number|Tiles
+  /** The steel around its windows. */
+  frame?:number}
 
 /** A person needs this much room beside a wall. */
 const CLEAR=.28
@@ -92,7 +100,7 @@ export class Clad {
   private p:number[]=[]
   private uv:number[]=[]
   private i:number[]=[]
-  constructor(private readonly wide:number,private readonly high:number){}
+  constructor(private readonly wide:number,private readonly high:number,readonly name=''){}
   corner([x,y,z]:Point,u:number,v:number){
     this.p.push(x,y,z)
     this.uv.push(u/this.wide,v/this.high)
@@ -133,13 +141,13 @@ function aside(a:Point,b:Point,x:number,z:number){
 }
 
 /** A glass wall between posts, over a low wall. The heights at both ends are those of the floor. */
-export function windows(a:Point,b:Point,height:number,m:Batch,glass:Batch){
+export function windows(a:Point,b:Point,height:number,m:Batch,glass:Batch,frame=0x4a5257){
   const length=Math.hypot(b[0]-a[0],b[2]-a[2]),n=Math.max(1,Math.round(length/2.4))
   const at=(t:number,h:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+h,a[2]+(b[2]-a[2])*t]
   m.quad(at(0,-.02),at(1,-.02),at(1,SILL),at(0,SILL),0xd8d9d5)
   glass.quad(at(0,SILL),at(1,SILL),at(1,height),at(0,height),0xa9c3c6)
-  for(const h of [SILL,height-.05])m.beam(at(0,h),at(1,h),.12,.1,0x4a5257)
-  for(let i=0;i<=n;i++)m.beam(at(i/n,0),at(i/n,height),.1,.1,0x4a5257)
+  for(const h of [SILL,height-.05])m.beam(at(0,h),at(1,h),.12,.1,frame)
+  for(let i=0;i<=n;i++)m.beam(at(i/n,0),at(i/n,height),.1,.1,frame)
 }
 export function railing(a:Point,b:Point,m:Batch,glass:Batch){
   const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/1.6)),up=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
@@ -155,7 +163,7 @@ export function railing(a:Point,b:Point,m:Batch,glass:Batch){
 export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:Batch,
   under:(a:Point,b:Point,high:number)=>number=(_a,_b,high)=>high){
   const cuts:Cut[]=[],own:Material[]=[]
-  type Look={floor:Clad,wall:Clad,rest:Batch,finish:Finish,top?:number}
+  type Look={clad:Map<Tiles,Clad>,rest:Batch,top?:number}
   // Lamps light a closed room, the sky an open one, so they never share a material.
   const closed=new Map<Finish,Look>(),outdoor=new Map<Finish,Look>()
   const pictures=new Map<Tiles,ReturnType<typeof tilePicture>>()
@@ -164,32 +172,39 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:B
     if(!known)pictures.set(tiles,known=tilePicture(tiles))
     return known
   }
+  const covering=({clad}:Look,tiles:Tiles,name:string)=>{
+    let known=clad.get(tiles)
+    if(!known){
+      const {wide,high}=picture(tiles)
+      clad.set(tiles,known=new Clad(wide,high,name))
+    }
+    return known
+  }
   const parts=rooms.map(room=>{
-    const {rim,open={},height,finish,lamps=[],pillars=[],lanes=[]}=room,pose=roomPose(room)
+    const {rim,open={},height,finish,clad={},lamps=[],pillars=[],lanes=[]}=room,pose=roomPose(room)
     const tall=typeof height==='number'?height:undefined,walls=typeof height==='number'?0:height.walls
     const looks=tall?closed:outdoor
     let look=looks.get(finish)
-    if(!look){
-      const a=picture(finish.floor),b=picture(finish.wall)
-      looks.set(finish,look={floor:new Clad(a.wide,a.high),wall:new Clad(b.wide,b.high),rest:new Batch(),finish})
-    }
+    if(!look)looks.set(finish,look={clad:new Map(),rest:new Batch()})
+    const paved=covering(look,finish.floor,'Käytävän lattia')
     const faces=ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[]),floor=heightOn([...rim],faces)
     const at=(x:number,z:number,h=0):Point=>[x,(floor(x,z)??rim[0][1])+h,z]
-    const corners=rim.map(p=>{const {s,r}=frame(pose,p);return look.floor.corner(p,r,s)})
-    for(const [a,b,c] of faces)look.floor.face(corners[a],corners[c],corners[b])
+    const corners=rim.map(p=>{const {s,r}=frame(pose,p);return paved.corner(p,r,s)})
+    for(const [a,b,c] of faces)paved.face(corners[a],corners[c],corners[b])
     let run=0
     for(const [i,a] of rim.entries()){
       const b=rim[(i+1)%rim.length],length=Math.hypot(b[0]-a[0],b[2]-a[2])
       const side=open[i]
       if(side==='rail')railing(a,b,m,glass)
-      if(side==='window')windows(a,b,tall??1.8,m,glass)
+      if(side==='window')windows(a,b,tall??1.8,m,glass,finish.frame)
       const gap=side==='rail'||side==='window'?true:side,over=([,y]:Point)=>tall?y+tall:walls
       const from=gap?over:([,y]:Point)=>y-.02,top=gap?()=>typeof gap==='number'?gap:0:over
       const to=(p:Point)=>under(a,b,top(p))
       if(gap!==true){
-        const corner=([x,y,z]:Point,h:number,u:number)=>look.wall.corner([x,h,z],u,h-y)
+        const wall=covering(look,clad[i]??finish.wall,'Käytävän seinät')
+        const corner=([x,y,z]:Point,h:number,u:number)=>wall.corner([x,h,z],u,h-y)
         const [p,q,r,s]=[corner(a,from(a),run),corner(b,from(b),run+length),corner(b,to(b),run+length),corner(a,to(a),run)]
-        look.wall.face(p,q,r);look.wall.face(p,r,s)
+        wall.face(p,q,r);wall.face(p,r,s)
         // Handrails follow the walls of ramps.
         if(!gap&&Math.abs(a[1]-b[1])>.3){
           const mid=rim.reduce((m,[x,,z])=>[m[0]+x/rim.length,m[1]+z/rim.length],[0,0])
@@ -202,7 +217,11 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:B
     }
     if(tall){
       const over=rim.map(([x,y,z]):Point=>[x,y+tall,z])
-      for(const [a,b,c] of faces)look.rest.quad(over[a],over[b],over[c],over[c],finish.ceiling)
+      if(typeof finish.ceiling==='number')for(const [a,b,c] of faces)look.rest.quad(over[a],over[b],over[c],over[c],finish.ceiling)
+      else{
+        const grid=covering(look,finish.ceiling,'Käytävän katto'),high=over.map(p=>{const {s,r}=frame(pose,p);return grid.corner(p,r,s)})
+        for(const [a,b,c] of faces)grid.face(high[a],high[b],high[c])
+      }
       look.top=Math.max(look.top??-Infinity,...rim.map(p=>p[1]+tall))
       for(const [from,to] of lamps){
         const p={...pose,x:from[0],z:from[1],y:0},dx=to[0]-from[0],dz=to[1]-from[1],length=Math.hypot(dx,dz)
@@ -225,11 +244,16 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:B
       look.rest.stripe(p,{...p,x:b[0],y:b[1],z:b[2]},-width/2,width/2,0,colour)
       if(width>1)look.rest.stripe(p,{...p,x:b[0],y:b[1],z:b[2]},-width/2-.12,-width/2,.002,0xe4e2d8)
     }
-    const posts=pillars.map(({at:[x,z],size:[along,across],towards,colour,disc})=>{
+    const posts=pillars.map(({at:[x,z],size:[along,across],towards,colour,tiles,disc})=>{
       const y=at(x,z)[1],h=tall??walls-y,d=towards?Math.hypot(towards[0]-x,towards[1]-z):1
       const p={x,y,z,tx:towards?(towards[0]-x)/d:pose.tx,tz:towards?(towards[1]-z)/d:pose.tz}
       if(across)look.rest.axis(p,0,h/2,0,across,h,along,colour)
-      else look.rest.post([x,y,z],along/2,h,colour,along/2,14)
+      else if(tiles){
+        const skin=covering(look,tiles,'Käytävän pilarit'),n=20,row=(up:number)=>Array.from({length:n+1},(_,i)=>
+          skin.corner(xyz(p,along/2*Math.cos(i*2*Math.PI/n),up,along/2*Math.sin(i*2*Math.PI/n)),i/n*Math.PI*along,up))
+        const low=row(0),top=row(h)
+        for(let i=0;i<n;i++){skin.face(low[i],top[i],top[i+1]);skin.face(low[i],top[i+1],low[i+1])}
+      }else look.rest.post([x,y,z],along/2,h,colour,along/2,14)
       if(disc){
         const {r}=frame({...p,y:0},flat(disc.towards)),e=Math.sign(r)*((across??along)/2+.015),c=xyz(p,e,h*.5)
         const edge=(i:number)=>xyz(p,e,h*.5+disc.r*Math.sin(i*Math.PI/14),disc.r*Math.cos(i*Math.PI/14))
@@ -250,10 +274,9 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:B
     const xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])
     return {id:room.id,pose,floor,walls:solid,posts,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
   })
-  for(const {floor,wall,rest,finish,top} of [...closed.values(),...outdoor.values()]){
+  for(const {clad,rest,top} of [...closed.values(),...outdoor.values()]){
     const light=(material:ReturnType<typeof paint>)=>{own.push(material);return top===undefined?material:roomLight(material,top+.6,.55,.6)}
-    floor.add(root,light(paint({vertexColors:false,map:picture(finish.floor).map})),'Käytävän lattia')
-    wall.add(root,light(paint({vertexColors:false,map:picture(finish.wall).map})),'Käytävän seinät')
+    for(const [tiles,skin] of clad)skin.add(root,light(paint({vertexColors:false,map:picture(tiles).map})),skin.name)
     if(rest.i.length)rest.add(root,light(paint()),'Käytävän katto')
   }
   function surface(x:number,z:number,y:number){
