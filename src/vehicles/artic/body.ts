@@ -1,3 +1,4 @@
+import type { Work } from '../../core/works.js';
 import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
 import type { Palette } from './livery.js';
@@ -53,10 +54,11 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
     box(metal, s * 1.174, 0.382, z, 0.074, 0.035, w);
   }
 }
-export function body(
+/** Builds one section in steps. */
+export function* bodySteps(
   section: BodySection, i: number, last: number, finishes: Materials,
   low: boolean, classic: boolean, doors: DoorMotion[], collectors: ReturnType<typeof collector>[], palette: Palette,
-) {
+): Work {
   const rear = i === last,
     end = i === 0 || rear;
   const root = new THREE.Group();
@@ -73,6 +75,7 @@ export function body(
   const openings: Record<number, Opening[]> = {},
     rows: Record<number, Row[]> = {};
   if (end) cab(b, tip, white, low, rear, classic);
+  yield;
   box(0x343f49, 0, 0.286, mid, 2.278, 0.135, d);
   box(dark, 0, 2.831, mid, 2.315, 0.25, d);
   equipment(b, a, h, low);
@@ -252,5 +255,5 @@ export function body(
     }
     saloon(b, a, h, rows, openings, classic);
   }
-  b.finish();
+  yield* b.finishing();
 }

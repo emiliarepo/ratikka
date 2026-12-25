@@ -45,8 +45,10 @@ the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
 and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
 vanishes in view.
 
-`fit_edges` in `compiler/regional_rail.py` keeps every platform on I and P 1.8 m
-from the middle of the track along its whole length. Station compilers and
+`fit_edges` in `compiler/regional_rail.py` keeps every platform with a passenger train
+1.8 m from the middle of the track along its whole length. This includes the
+platforms of the bridge model at Pasila (`compiler/pasilansilta.py`), which are
+fitted to the tracks of that model. Station compilers and
 overrides need not correct edges. Check the packed city, roofs and signs
 included, with `node qa/rail-clearance.mjs CITY`. It must list nothing.
 
@@ -353,18 +355,27 @@ Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
 The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
-side of the box. On 22 December 2026 I rebuilt the station from the architect's
-photographs. They show panels of about two by one metres in cool greys
-with a few beige ones, pairs of round columns, a pale glass ceiling with
-round lights between them, board-marked concrete above the tracks,
-small pale paving, blue track signs beside the columns and spotlights
-on arms. The entrance halls follow the outlines of OSM buildings
-320317131, 320317134 and 452947236, 40 m by 6.6 m, and replace them.
-Their coloured blades, concrete base, side doors with pale canopies and
-grille ceiling come from the photographs. The 8.4 m height, the column
-spacing, the door positions and which hall has which colour are
-estimates. Each entrance has two through lifts, a fixed stair and two
-moving escalators.
+side of the box. On 24 December 2026 I rebuilt the station from the
+architect's photographs and those on [Wikimedia
+Commons](https://commons.wikimedia.org/wiki/Category:Kivist%C3%B6_railway_station)
+of 2015 to 2025. They give the cast panels of two metres by one, the columns
+with two lamps on an arm, the milky glass ceiling with its round lamps, the
+brown wood wool and pale concrete beside it, the blocks and the dark guide
+band of the platform, and the back-to-back steel seats. Each way up has a
+glass lobby, bare concrete beside the escalators, posts with a red or a green
+lamp, and dark glass along the platform.
+The sides of the escalators are glass there, not steel as at the airport. The
+paving mirrors the lamps softly.
+
+The entrance halls follow the outlines of OSM buildings 320317131, 320317134
+and 452947236, 40 m by 6.6 m, and replace them. OSM also has their doors and
+lifts: people come up the stairs, reach the doors after 4 to 6 m, and have the
+two lifts behind them. The lifts open to the stairs in the street and to the
+open platform below. The hall height of 8.4 m, the low ceiling around the
+lobbies, the letters of the platform sectors, the places of the maps and
+benches, and which hall has which colour are estimates. The two eastern stairs
+are 11 m long in OSM. They take 13 m here, so that the escalators are not
+steeper than 30 degrees.
 
 ### Northern station replay
 
@@ -421,13 +432,46 @@ two upper flights follow 1006424517 and 1006424516. Tietotie has four
 switchback flights within the entrance of building 355761291. The short,
 overlapping OSM step lines there do not give credible runs for the rise, so
 the landing spacing is estimated. The fitted levels
-remain provisional. The model uses two moving lanes per bank and one vertical
-car per lift bank. It does not reproduce every parallel machine.
+remain provisional. The model uses two moving lanes per bank at Lentoasema, three at
+Aviapolis, and one car per lift bank. It does not reproduce every parallel
+machine.
 
 The terminal link follows way 1006424521 through the travel centre to door
 9310842905. Two bounded openings in shell `br18943528` preserve the terminal
 above the passage. Recheck the shell hash on tile `5_-86` after refreshing
 the regional source.
+
+On 24 December 2026 Lentoasema was rebuilt from the PES photographs and from
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Helsinki-Vantaa_Airport_railway_station)
+photographs of 2015 to 2026. They give the rock behind steel arches, the band
+with names and line maps, the ceiling lamps, the floor, the gate and the signs.
+The HSL diagram gives the order of the furniture. The wall art of the real
+station is an artist's work, so the game has a design of its own there. Heights
+of the ceiling, arches and signs are judged from the photographs. The high halls
+before the long escalators and the depth of the rock beside the Tietotie passage
+are estimates.
+
+Light down there does not change with the hour. It is painted into the colours
+of the rock, walls and ceiling, brightest at the lamps. `ring-kit.ts` holds what
+the hall and the ways out share, and Aviapolis uses it too.
+
+Aviapolis followed on the same day, from the PES photographs and
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Aviapolis_railway_station)
+photographs of 2014 to 2022. They give the arches, the ceiling and its rods, the
+gate, the red wells, the concrete and rock on either side of the passages, the
+slanted steel beside the lifts and the balloon lamps. The floor mirrors the light
+boxes along a circle that keeps within 0.7 m of the middle of the platform.
+The red walls stand level, 1.8 m above the upper landing, with glass over them.
+
+The escalators are the shared ones with steel sides (`skirt: 'steel'`). Their
+bright bands move with the eye, as on brushed metal, and cost no reflection
+pass. The moving steps do not hold the ground back, because
+[`ground-cuts.ts`](../src/stations/rail/ground-cuts.ts) counts only faces that stand
+still. A closed frame below the steps does, so leave it in place.
+
+The photographs show the blue stained concrete at the platform only. The same stain
+beside the long escalators, and the places of the machine, benches and lamps in the
+glass hall at Tietotie, are guesses.
 
 Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
 directory containing `city` and `release.json`. The check
@@ -577,13 +621,27 @@ At **Pasila**, compare the [VR station view](https://www.vr.fi/en/railway-statio
 [Tripla stair bank](https://d360a826i0u3o3.cloudfront.net/o/hyperin-portal/imageserver/tenants/2091/Tripla%20laituri%203%201000px.jpg)
 and [platform and roof photographs](https://www.tohology.com/en/travel-stories/events/the-mall-of-tripla-the-largest-in-northern-europe-is-now-open-in-helsinki/).
 The northern ramps follow w28477046, w28476984, w28476983, w28476986,
-w28857616 and w649127833 to the crossing at w60082977. The southern
-gallery groups the stairs and lifts near w730142816 and w1134256267,
-north of the packed bridge and podium. This shortens some transfers and
-moves some lift doors about 40 m from their mapped positions. Two bays
-lead to the bridge frontage. Escalators, other retail doors and onward
-boarding at individual street stops remain unverified. Check dimensions
-before a public release.
+w28857616 and w649127833 to the crossing at w60082977. Boarding at the
+street stops outside the hall remains unverified.
+
+The outline of the station building, its stairs and its walking lines are those of OpenStreetMap's
+indoor map, which agrees with HSL's diagram of 7 November 2026. Two arms reach north over the
+tracks, and a glass front stands back between them. So the covered ways of tracks 11, 9–10 and 1–2 begin
+at v −141 and those of tracks 3–8 at v −117, in metres along the tracks. `src/stations/rail/pasila-plan.ts`
+holds all rooms and what stands in them, and is the one source for the drawing, the player's floor and the
+people of the hall. The two street doors are nodes
+6817208063 and 6817208065, at u −4.4 and 53.5. `PASILA_DOORS` in `src/town/landmarks/tripla/stairs.ts` is their one source, and the packed bridge does not hold them.
+
+The HSL diagram marks an escalator and a lift at each of the six platforms.
+`src/stations/rail/pasila-stairs.ts` builds the covered ways after
+[platform 11 in February 2024](https://commons.wikimedia.org/wiki/File:Platform_11_at_Pasila_railway_station_facing_the_entrance_in_February_2024.jpg)
+and other views in the same Commons category: sides of pressed metal panels,
+a green glass roof, a white belly over the platform, and a steel front with
+two doors, a blue sign and two screens. The gap in w688162493 gives the place
+and the outer width of the one at track 11, 4.2 m, with the lift west of it.
+The others are 3.6 m wide so that people can pass on both sides.
+The escalator on the right behind the doors is in the photograph and runs up here.
+The fixed stairs beside it and the direction are our choice.
 
 The hall follows these Wikimedia Commons photographs:
 [June 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_in_June_2026.jpg),
@@ -591,17 +649,22 @@ The hall follows these Wikimedia Commons photographs:
 [departure board, December 2025](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Pasila_railway_station_on_an_afternoon_in_December_2025.jpg),
 [corridor, July 2025](https://commons.wikimedia.org/wiki/File:Corridor_at_Pasila_railway_station_empty_of_people_on_a_morning_in_July_2025.jpg)
 and [towards track 11, November 2022](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_going_to_platform_11.jpg).
-They show the banded grey floor, black ceiling with scattered light lines, white dish,
-ribbed pale columns, long dark benches, round kiosk and hanging departure board.
-Shop names, goods and exact positions are ours. The upper floors, the escalators and the
-glazed way into the shopping centre are not built.
+The hall is 13 m high under a dark grey metal grid with scattered light lines and a skylight. The balcony, floor 4½, goes round
+the hall, 4.5 m over its floor, and has two pairs of escalators. The way to the trains passes under it, between shops of
+glass. A row of seven shops stands between the hall and the street, with a lobby at each end behind the street doors. Its line is that of
+the inner doors in OpenStreetMap, and the photographs of June 2026 and January 2026 show its fronts. HSL's inset map shows the balcony, the escalators and the two dishes over the round kiosks. Heights and the sizes of rooms are
+estimates from the photographs. Shop names, goods and the pictures on the screens are ours. Floor 5 is only seen from below. The ways to the
+shopping centre and to Opastinsilta end at closed doors.
 
-People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, by
-the board, in the queue of the kiosk, on the benches and at the shop windows. Their number
+`src/stations/rail/pasila-south.ts` adds the five stairs to the southern ends of the platforms, which lie under the hall.
+Their places are from OpenStreetMap. The stairs for tracks 9–10 and 1–2 stand behind the long walls of the hall.
+Track 11 has none. The shops, the balcony and its people are left out of the picture while the player is down on a platform.
+
+People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, also the southern ones,
+from door to door past a shop window, by the board, in the queue of a kiosk, in the cafés, on the benches, at the shop windows and at the rail of the balcony. Their number
 follows the hour, and more come up when an I, P or long-distance train opens its doors. People at Helsinki come
 from `src/life/central-passengers/flow.ts` and use the doors of the hall and of the trains. In
-both, somebody new starts only where the player cannot see it. On a phone the full hall costs
-18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
+both, somebody new starts only where the player cannot see it.
 
 Nobody is simulated out on the street while the walls hide it, so more of the same number of people walk
 in the hall, most of them through the west door. Those who come down ask `join` in `waiting.ts` for a place

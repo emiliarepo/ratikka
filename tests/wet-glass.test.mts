@@ -12,10 +12,10 @@ test('the panes with drops ride with the car, and are only there in rain',()=>{
   car.add(wipers)
   scene.add(car,glass.group)
   const [front,sides,cab]=glass.group.children
-  const drive=(z:number,weather:Weather,view:boolean|undefined)=>{
+  const drive=(z:number,weather:Weather,view:boolean|undefined,outside=false)=>{
     car.position.set(100,5,z)
     camera.position.set(100.2,7,z+.5)
-    const cabin=view===undefined?null:{x:100,y:5,z:z+.5,tx:0,tz:1,along:.5,front:view,car}
+    const cabin=view===undefined?null:{x:100,y:5,z:z+.5,tx:0,tz:1,along:.5,front:view,car,outside}
     glass.update({time:z,weather,night:0,cabin},camera)
     scene.updateMatrixWorld()
     return [front,sides,cab].map(pane=>pane.visible)
@@ -37,5 +37,10 @@ test('the panes with drops ride with the car, and are only there in rain',()=>{
   assert.ok(Math.abs(Math.abs(x-100)-1.6)<1e-3,'a train is wider')
   assert.deepEqual(drive(40,'rain',false),[false,true,false],'in the saloon')
   assert.deepEqual(drive(50,'clear',true),[false,false,false])
+  assert.deepEqual(drive(55,'rain',true,true),[false,false,false],'before the windscreen')
   assert.deepEqual(drive(60,'rain',undefined),[false,false,false],'outside the car')
+  u.film.value=1
+  assert.deepEqual(drive(70,'rain',false),[false,false,false],'High draws the drops in its final pass')
+  u.film.value=0
+  assert.deepEqual(drive(80,'rain',false),[false,true,false],'after a change from High to Medium')
 })

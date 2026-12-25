@@ -35,11 +35,11 @@ export function createAsema(openPublicHall=false){
   if(openPublicHall){
     // The hall inside stands in the station model. Only the shell round it belongs here.
     const l=-10.94,r=10.94,y=1.39,h=12.76,a=-1.62,b=-37.33
-    const {left,right,back}=railFrontage.stair
+    const {left,right,back}=railFrontage.stair,under=railFrontage.lobby.roof
     hallBacking(g,r,y,h,a,stone)
     pierced(l,r,y,h,b,stone,[arch])
-    for(const [x0,x1,end] of [[l,left,a],[left,right,back],[right,r,a]] as const)
-      face(stone,[x0,y,b,.58],[x1,y,b,.58],[x1,y,end,.82],[x0,y,end,.82])
+    for(const [x0,x1,end,y0] of [[l,left,a,under],[left,right,back,y],[right,r,a,under]] as const)
+      face(stone,[x0,y0,b,.58],[x1,y0,b,.58],[x1,y0,end,.82],[x0,y0,end,.82])
   }else block(0,21.88,1.39,12.76,-1.62,-37.33,stone,true)
   for(const s of [-1,1])block(s*11.54,1.22,1.48,15.92,.17,-15,shade,true)
   wall(-47.5,-37.32,PI)
@@ -53,7 +53,7 @@ export function createAsema(openPublicHall=false){
   // Narrow slots and engaged pilasters in the returns of the main pavilions.
   for(const s of [-1,1]){
     wall(-47.5+s*18.49,-4.87,-s*PI/2)
-    block(0,14.61,1.44,4.68,.116,-.14,plinth)
+    block(0,14.61,railFrontage.lobby.roof,4.68,.116,-.14,plinth)
     for(let i=-4;i<=4;i++){
       const x=i*1.58
       block(x,.31,4.62,16.35,.124,-.086,stone)

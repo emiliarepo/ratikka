@@ -1,7 +1,7 @@
 import {CylinderGeometry,Group,Mesh,MeshBasicMaterial,ShapeUtils,Vector2} from 'three'
 import {floorGuide} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
-import {reedGlass} from './glazing.js'
+import {reedGlass,smoke,type Clear} from './glazing.js'
 import type {Finnoonsilta} from './finnoonsilta.js'
 import {finnooRooms,guideBands,hallClock,spans} from './meritie-view.js'
 import {rockFinish,rockWall} from './rock.js'
@@ -215,8 +215,8 @@ function* finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void
     box(s*2.35,C,-1,.1,2.52,recessDepth,steel)
     box(s*2.12,C,0,.36,2.52,.12,dark)
     // Fixed side lights and the parked leaves of the inner doors.
-    box(s*2.35,C,1.1,.07,2.52,2.2,0x89a1aa)
-    box(s*2.12,C,screenEnd,.36,2.52,.08,0x76909b)
+    room.panes.box(s*2.35,C,1.1,.07,2.52,2.2,smoke)
+    room.panes.box(s*2.12,C,screenEnd,.36,2.52,.08,smoke)
     for(const x of [1.96,2.3])box(s*x,C,screenEnd,.04,2.52,.1,dark)
     for(const h of [.12,1.1,2.45])box(s*2.35,C+h,1.1,.09,.05,2.2,dark)
     for(const x of [2.1,3.4])box(s*x,C,reader,.07,1.05,.07,steel)
@@ -246,24 +246,27 @@ function* finishHall(group:Group,{roof}:West,plan:Finnoonsilta,release:(()=>void
   hallClock(group,release,silta.world(9.2,C+2.9,9.57),Math.atan2(-silta.dz,silta.dx)+Math.PI)
   board(-5.1,C+2.42,8,1,'WC',1.8)
   box(-5.15,C,8,.1,2.25,1.4,steel)
-  exterior(room,C)
+  exterior(room,C,roof,street.plan[sides-2][1])
   yield* room.finishing()
 }
 
 // Mapped shell bw988405304 in the hall frame. Reeded glass runs the full
 // height of the street front (ARK 1/2023, site plan and frame 065).
 const shell:Pair[]=[[-5.4,0],[28.2,0],[28.2,13.8],[11.76,23.2],[4.6,27],[.8,28.3],[-5.3,29.3]]
-function exterior({mesh,pylon}:Room,C:number){
-  const top=C+8,foot=C-1.2,out=.08
+function exterior({mesh,panes,pylon}:Room,C:number,roof:number,depth:number){
+  const top=C+8,foot=C-1.2,out=.08,clear:Clear={panes,from:C,to:C+roof}
   shell.forEach(([x,z],i)=>{
     const [u,v]=shell[(i+1)%shell.length],len=Math.hypot(u-x,v-z)
     const nx=out*(v-z)/len,nz=-out*(u-x)/len
     if(i){
-      reedGlass(mesh,[x+nx,z+nz],[u+nx,v+nz],foot,top,0x3a444a)
+      // Only the eastern side has the hall behind it, as far as the lifts. Rock and stone fill the others.
+      const part=i===1?depth/len:0,m:Pair=[x+(u-x)*part+nx,z+(v-z)*part+nz]
+      reedGlass(mesh,[x+nx,z+nz],m,foot,top,smoke,undefined,clear)
+      reedGlass(mesh,m,[u+nx,v+nz],foot,top,smoke)
       return
     }
     for(const [a,b,low] of [[x,-2.45,foot],[2.45,u,foot],[-2.45,2.45,C+3.2]])
-      reedGlass(mesh,[a,-out],[b,-out],low,top,0x3a444a)
+      reedGlass(mesh,[a,-out],[b,-out],low,top,smoke,undefined,clear)
   })
   const points=shell.map(([x,z])=>new Vector2(x,z)),p=(i:number):Point=>[shell[i][0],top,shell[i][1]]
   for(const [a,b,c] of ShapeUtils.triangulateShape(points,[]))mesh.quad(p(a),p(b),p(c),p(c),0x5b5f61)

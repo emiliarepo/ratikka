@@ -79,10 +79,9 @@ export function end(b: Batch, front: boolean, low: boolean) {
       for (const [i, color] of [0xe8ecdd, 0xd81929, 0xff9827].entries())
         b.box(color, s * 0.736, 1.08 + i * 0.129, 4.906, 0.072, 0.118, 0.033, i === 1 ? 'tail' : 'glow');
     }
-    if (!low) {
-      b.rod(dark, [s * 0.686, 0.625, t * 4.8], [s * 0.686, 0.135, t * 4.977], 0.013);
-      b.box(0xf7921a, s * 0.99, 1.286, t * 4.525, 0.066, 0.094, 0.086, 'glow');
-    }
+    // Without its holders the guard bar would float before the nose.
+    b.rod(dark, [s * 0.686, 0.625, t * 4.8], [s * 0.686, 0.135, t * 4.977], low ? 0.02 : 0.013, 'paint', low ? 4 : undefined);
+    if (!low) b.box(0xf7921a, s * 0.99, 1.286, t * 4.525, 0.066, 0.094, 0.086, 'glow');
   }
   b.box(green, 0, 0.138, t * 4.977, 1.405, 0.076, 0.087);
   if (!front) {

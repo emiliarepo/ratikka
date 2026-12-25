@@ -36,7 +36,7 @@ export interface Stretch {
   start:number;seconds:number
   beauty:number;place:string}
 const GOOD=.5,GAP=25,LEAD=14
-export const SHORTEST=40,LONGEST=170
+export const SHORTEST=40,LONGEST=150
 /** The best part of the way ahead. It begins a little before the sight, with the vehicle on the move. */
 export function stretch(way:readonly Step[]):Stretch|undefined{
   let best:Stretch|undefined

@@ -173,6 +173,12 @@ def completed_water(ways):
 
 class Land:
     x0,z0 = X0,Z0
+    heights = None  # height_owners.Heights during a bake
+
+    def wrote(self,name,owner):
+        """Book what changed in the ground since the last call. Changes no height."""
+        if self.heights:
+            self.heights.wrote(name,owner)
 
     def __init__(self,ways):
         self.sea,self.skerries,self.obsolete = completed_water(ways)
@@ -210,6 +216,7 @@ class Land:
             jokeri_speeds.apply(self.jokeri)
             self.routes = (*self.routes,*self.jokeri.routes.values())
         self.approaches = north.approaches(ways,self.routes)
+        self.sunken = north.sunken(ways,self.routes)
         self.adjust()
 
     def height(self,xy):

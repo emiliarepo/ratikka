@@ -1,1 +1,1 @@
-On phones the game takes less graphics memory, above all after you change trips.
+The game uses less memory on phones, so a long trip is less likely to be cut off.

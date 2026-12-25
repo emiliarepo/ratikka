@@ -21,6 +21,8 @@ export function trainBody(route:Route,s:number,stock:Stock|SceneryStock,flip?:bo
   // They never cross a street, so one carriage is enough here.
   if(stock==='kauko')return {parts:route.sections(s,[26.4]),spec:{lengths:[26.4],width:3.2}}
   switch(stock){
+    case 'sm2':
+    case 'sm4':
     case 'sm5':
     case 'sm7':{
       const {lengths}=trains[stock]

@@ -30,12 +30,17 @@ export interface TrainType {
   nose: NoseShape;
   /** Distances of the bogies from the middle, on both halves. A shared bogie stands under a joint. */
   bogies: { motor: readonly number[]; trailing: readonly number[]; shared: readonly number[] };
-  /** The bellows, and half the gap between the car bodies. */
-  gap: { half: number; depth: number; fold: number; ink: number };
-  /** Height of the wall over a door. */
-  lintel: number;
-  /** The doors. `pane` is the part of the printed saloon that shows through their glass. */
-  leaf: { ink: number; inside: number; frame: number; glass: number; pane: Rect };
+  /** The bellows, and half the gap between the car bodies. They reach up to `top`, or as high as on the Sm5. */
+  gap: { half: number; depth: number; fold: number; ink: number; top?: number };
+  /** Height of the wall over a door, where the roof starts that high. */
+  lintel?: number;
+  /** The doors. `pane` is the part of the printed saloon that shows through their glass. An oval spans both leaves, and `slots` are
+   *  two narrow windows in each. `bands` are painted across the outside. */
+  leaf: {
+    ink: number; inside: number; frame: number; glass: number; pane: Rect; oval?: true;
+    slots?: { apart: number; y: number; h: number };
+    bands?: readonly { y: number; h: number; ink: number }[];
+  };
   print: Print;
   trim: Trim;
   face(batch: Batch, shell: Shell, end: number, high: boolean): void;

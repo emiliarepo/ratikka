@@ -91,6 +91,18 @@ test('ground beside a slanting wall is walked where it is drawn',()=>{
     const drawn=ray.intersectObject(mesh)[0].point.y
     assert.ok(Math.abs(localSurface(wall,x,z).y-drawn)<1e-3,`${x} ${z}`)
   }
+  for(const level of [1,2] as const){
+    const far=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm()).create(wall,level)
+    far.updateMatrixWorld()
+    // Nothing of the high ground stands in front of the wall, nor is there a gap.
+    for(let i=0;i<600;i++){
+      const x=5+i*.4517%180,off=(i*.6180339%1-.5)*16,z=line(x)+off
+      ray.set(new Vector3(x,20,z),down)
+      const drawn=ray.intersectObject(far)[0].point.y,height=localSurface(wall,x,z).y
+      if(Math.abs(off)>.1)assert.ok(Math.abs(drawn-height)<.02,`level ${level}: ${x} ${z} is ${drawn}, not ${height}`)
+    }
+    assert.ok(far.geometry.index!.count<[0,1.2,2.2][level]*6*(192/[1,2,4][level])**2)
+  }
   for(const shift of ['',5,encoded([1,2,3]),encoded([255,255,0,0]),encoded([0,0,101,0])])
     assert.throws(()=>hydrate({...plain,shift}),/shift/)
 })

@@ -6,7 +6,8 @@ rules use only local windows, so a full bake and a pass over finished tiles
 give the same vertices on both sides of a tile edge.
 """
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, maximum_filter, minimum_filter
+from scipy.ndimage import (distance_transform_edt, gaussian_filter, grey_closing, maximum_filter, minimum_filter,
+                           uniform_filter)
 from scipy.spatial import cKDTree
 import shapely as sh
 
@@ -25,8 +26,10 @@ LEVEL_HALO = 16
 BLOCK = 768
 LID = 43
 HALL = 60
-# Authored tram streets keep their reviewed ground.
+# Authored tram streets keep their reviewed ground. Line 15 has none: its cuts and
+# brooks lie as the survey left them, and only its own structures stay fixed.
 CORRIDOR = 200
+MEASURED = ('15-',)
 
 
 def smooth(t):
@@ -154,11 +157,13 @@ def banks(h, wet, signed, soft):
     return out
 
 
-def batters(h, free, solid=None, rising=None):
+def batters(h, free, solid=None, rising=None, paved=None):
     """Relax one-cell cliffs in soft ground into even slopes between fixed edges.
 
     Ground under a building does not pull on the soil outside it. Beside a
-    building the soil may only rise, so no wall loses its footing."""
+    building the soil may only rise, so no wall loses its footing. Paving is
+    drawn up to the next vertex. That one may only come nearer to its height, so
+    no edge tilts and no cliff stays right beside it."""
     solid = np.zeros(h.shape, bool) if solid is None else solid
     step = np.zeros(h.shape, bool)
     for axis in (0, 1):
@@ -181,11 +186,19 @@ def batters(h, free, solid=None, rising=None):
     total = sum(weight)
     held = total == 0
     total[held] = 1
-    floor = np.where(rising[z, x], h[z, x], -np.inf) if rising is not None else -np.inf
+    floor = np.where(rising[z, x], h[z, x], -np.inf) if rising is not None else np.full(len(z), -np.inf)
+    top = np.full(len(z), np.inf)
+    if paved is not None:
+        share = uniform_filter(paved.astype('float64'), 3)[z, x]
+        edge = share > .05
+        level = uniform_filter(np.where(paved, h, 0.), 3)[z, x][edge]/share[edge]
+        here = h[z, x][edge]
+        floor[edge] = np.maximum(floor[edge], np.minimum(here, level))
+        top[edge] = np.maximum(here, level)
     out = h.astype('float64')
     for _ in range(STEPS):
         y = sum(out[n]*w for n, w in zip(around, weight))/total
-        out[z, x] = np.maximum(np.where(held, out[z, x], y), floor)
+        out[z, x] = np.clip(np.where(held, out[z, x], y), floor, top)
     return out
 
 
@@ -201,14 +214,15 @@ def footings(h, solid):
     return np.where(rim & np.isfinite(cap), np.minimum(h, cap+.2), h)
 
 
-def lids(h, covered):
+def lids(h, covered, measured=None):
     """Carry the street over covered track. The survey sees through to the rails.
 
     A closing takes the level of the lower rim. Its square is wider than a
-    double-track station, and local, so windows agree."""
+    double-track station, and local, so windows agree. `measured` is the ground
+    without the banks of stairs, which are no rim."""
     if not covered.any():
         return h
-    rim = grey_closing(h, size=(LID, LID), mode='nearest')
+    rim = grey_closing(h if measured is None else measured, size=(LID, LID), mode='nearest')
     rim = np.maximum(gaussian_filter(rim, 2, truncate=3, mode='nearest'), h)
     return np.where(covered, h+(rim-h)*smooth((rim-h-.4)/.6), h)
 
@@ -264,12 +278,13 @@ class Relief:
     def __init__(self, city, doors=()):
         self.city = city
         self.shore = Shore(city.land.sea)
-        from .geo import parts, points_at
+        from .geo import points_at
         self.points = [tuple(p) for p in doors]
         self.doors = [sh.Point(p).buffer(6) for p in doors]
         self.index = sh.STRtree(self.doors)
-        self.trams = cKDTree(np.concatenate([
-            points_at(g, np.arange(0, g.length+5, 5)) for g in parts(city.mainline)]))
+        self.trams = cKDTree(np.concatenate([np.empty((0, 2)), *(
+            points_at(r.line, np.arange(0, r.line.length+5, 5)) for r in city.routes
+            if not r.key.startswith(MEASURED))]))
 
     def covered(self, x0, z0, shape):
         """Rail just under a roof or street, open at its portals.
@@ -292,6 +307,19 @@ class Relief:
                       if f.get('railway') in ('subway', 'rail') and f.get('tunnel') in (None, 'no')
                       and f.get('covered') in (None, 'no')]
         return out & ~burned([(g, 1) for g in open_track], shape, lattice).astype(bool) if open_track else out
+
+    def measured(self, h, x0, z0):
+        """The ground of a window without the banks that stairs climb on."""
+        from .geo import GRID, X0, Z0
+        cells, level = getattr(self.city.land, 'stair_banks', ((), ()))
+        if not len(cells):
+            return h
+        z, x = np.divmod(cells, GRID[1])
+        z, x = z+Z0-z0, x+X0-x0
+        here = (z >= 0) & (z < h.shape[0]) & (x >= 0) & (x < h.shape[1])
+        out = h.copy()
+        out[z[here], x[here]] = np.minimum(h[z[here], x[here]], level[here])
+        return out
 
     def halls(self, doors, x0, z0, shape):
         """Number the closed buildings that station doors open into."""
@@ -339,7 +367,7 @@ class Relief:
         """h in metres with final water levels. Returns a new array."""
         from .layout import FLOWERS, GRASS, GROUND, ROCK, SAND, SHRUB, SOIL, WOOD
         source = h
-        h = lids(h, self.covered(x0, z0, h.shape) & ~wet)
+        h = lids(h, self.covered(x0, z0, h.shape) & ~wet, self.measured(h, x0, z0))
         doors = [self.points[i] for i in self.index.query(sh.box(x0, z0, x0+h.shape[1], z0+h.shape[0]))]
         if doors:
             kept, solid, _ = self.fixed(x0, z0, h.shape, doors=False)
@@ -352,12 +380,13 @@ class Relief:
         fixed, solid, beside = self.fixed(x0, z0, h.shape)
         soil = np.isin(ground, (GROUND, GRASS, WOOD, SHRUB, SOIL, FLOWERS))
         shoreline = soil | np.isin(ground, (ROCK, SAND))
-        soft = clearance((~shoreline & ~wet) | fixed | beside)
+        paved = ~shoreline & ~wet
+        soft = clearance(paved | fixed | beside)
         # Doors hold their sills here too: a sill is never above all ground around it.
         held = kept if doors else fixed
         h = np.where(held | wet, h, footings(h, solid))
         out = banks(h, wet, signed, soft)
-        out = batters(out, soil & ~wet & ~fixed & (signed > 2), solid, beside)
+        out = batters(out, soil & ~wet & ~fixed & (signed > 2), solid, beside, paved)
         changed = np.abs(out-source) > 1e-6
         if not changed.any():
             return source
@@ -390,6 +419,7 @@ def refit(city, ground, workers=1):
         if out is not h:
             core = np.s_[z-b:w-b, x-a:u-a]
             return np.s_[z-Z0:w-Z0, x-X0:u-X0], out[core].astype('float32')
-    done = [d for d in spread(one, blocks(X0, Z0, X1, Z1), workers) if d]
+    done = [d for d in spread(one, blocks(X0, Z0, X1, Z1), workers,
+                               lost=None, at=list) if d]
     for area, core in done:
         land.h[area] = core

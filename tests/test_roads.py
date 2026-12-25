@@ -7,7 +7,7 @@ import pytest
 import shapely as sh
 
 from compiler.geo import T, Feature, Layer
-from compiler.layout import ROAD, carriageway, width
+from compiler.layout import ROAD, carriageway, municipal, width
 from compiler.roads import (CLASSES, CUT_LANES, DECK, FAST, ONEWAY, RANK, Roads, chains, normals, placement, smooth)
 
 
@@ -147,3 +147,48 @@ def test_normals_point_right_of_travel():
     assert np.allclose(normals(np.array([(0., 0.), (5., 0.), (10., 0.)])), (0, 1))
     assert RANK['motorway'] > RANK['primary'] > RANK['residential']
     assert ROAD == 7
+
+
+def part(ident, shape, main, kind):
+    return Feature(ident, shape, dict(paatyyppi=main, alatyyppi=kind))
+
+
+def painted(*features):
+    """Area by material, with the paint order of the compiler."""
+    out, seen = defaultdict(lambda: sh.Polygon()), sh.Polygon()
+    for f in sorted(features, key=lambda f: -f.get('priority')):
+        out[f.get('material')] = out[f.get('material')].union(f.g.difference(seen))
+        seen = seen.union(f.g)
+    return out
+
+
+def test_a_street_newer_than_the_survey_runs_on_over_its_woods():
+    # Surveyed asphalt at the start, then the wood that stood there before.
+    wood = part('s1', sh.box(20, -40, 160, 40), 'Metsät', 'Metsä')
+    start = part('s2', sh.box(0, -4, 20, 4), 'Ajorata', 'Ajorata')
+    r = roads(way('w1', [(0, 0), (160, 0)]))
+    survey = [Feature(f.id, f.g, dict(material=municipal(f), priority=14 if f is start else 12)) for f in (wood, start)]
+    line = sh.LineString([(1, 0), (159, 0)])
+    assert painted(*survey, *r.surfaces())[ROAD].intersection(line).length < 20
+    assert painted(*survey, *r.surfaces(), *r.newer([wood, start]))[ROAD].covers(line)
+
+
+@pytest.mark.parametrize('tags', [{}, dict(tunnel='yes'), dict(covered='yes'), dict(bridge='yes')])
+def test_the_survey_stays_where_it_knows_the_street(tags):
+    lawn = part('s1', sh.box(0, 2, 160, 40), 'Nurmikot ja niityt', 'Nurmikko')
+    # The map draws the street a metre and a half beside the survey, or on another level.
+    survey = [lawn] if tags else [lawn, part('s2', sh.box(0, -6, 160, 2), 'Ajorata', 'Ajorata')]
+    r = roads(way('w1', [(0, 3.5), (160, 3.5)], **tags))
+    assert not list(r.newer(survey))
+
+
+def test_a_driveway_across_a_narrow_verge_leaves_the_verge():
+    verge = part('s1', sh.box(20, -40, 30, 40), 'Nurmikot ja niityt', 'Nurmikko')
+    assert not list(roads(way('w1', [(0, 0), (60, 0)], highway='service')).newer([verge]))
+
+
+def test_workers_give_the_same_lines():
+    ways = [way(f'w{n}', [(0, n*40), (90, n*40+9), (400, n*40)], lanes='2') for n in range(90)]
+    ways += [way('x', [(200, -20), (200, 3700)], lanes='2')]
+    one, many = (roads(*ways).tiles(city(ways), {}, workers) for workers in (1, 2))
+    assert len(one) > 40 and list(one.items()) == list(many.items())

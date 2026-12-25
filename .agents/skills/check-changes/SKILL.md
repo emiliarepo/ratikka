@@ -43,7 +43,7 @@ nice -n 15 env PYTHONPATH=.:qa .venv/bin/python -m qa.regional_selector "$STAGE"
 It must end with `failed []` and list all stations, gates, western rooms and `12-0`, `12-1`. It checks that routes and doors work. It does not check how anything looks.
 
 4. Run the focused tests of every changed area at the same time. Compiler changes also need their pytest files, since this city does not contain them yet.
-5. Look at the before and after pictures, and take your own if the views miss the risky part.
+5. Look at the before and after pictures, and take your own if the views miss the risky part. Do not ask for frame times, except where [performance](../../../docs/performance.md#when-to-time) does.
 6. Merge with `gh pr merge N --merge`, or add `--auto` while checks are pending. `--auto` fails with "clean status" once checks are green, so drop it then. For a stack, merge the base, run `gh pr edit N --base main`, then merge the next.
 7. Confirm that each pull request reports `MERGED` and that `git diff HEAD origin/main` is empty. If it is not, `main` differs from what you tested. Check that the solved issues closed, and open one for each defect that remains.
 
@@ -61,9 +61,12 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The files of a city are named only in `scripts/city_release_v3.py` | The client and `package_site.py` read the inventory. An unlisted file fails the packaging |
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
 | Every test file runs in CI | CI names no test files, and lists the skipped tests in its summary |
+| A step that changes the triangles of a house also changes its `cuts`, which name them by number | `qa.street_scan` lists every house with a `wall not drawn`. The published city has none |
 | A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
 | Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
 | Windows and the rooms behind them take the size of a bay from the table, never from neighbouring pixels | `facade.ts` keeps the size from the pixels inside the branch for walls without windows. `tests/openings.test.mts` checks the table for every wall |
 | The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |
 | What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, fails on a new check written by hand. Its list may only shrink |
+| A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
+| Stairs arrive on the level that the plan shows. A step on a plan is never left out as flat floor | `tests/metro-central-asematunneli-east.test.mts` walks J, K and L to the higher floor and over the steps |

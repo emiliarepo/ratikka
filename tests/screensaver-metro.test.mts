@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createCuts,daylight,metroRides} from '../web/screensaver/ride/metro.js'
+import {coming,createCuts,daylight,dull,metroRides} from '../web/screensaver/ride/metro.js'
 
 test('the Metro runs in the open on its viaduct, but not under a road',()=>{
   const line={surface:[1000,3000] as [number,number],underpass:[2000,2050] as [number,number]}
   assert.deepEqual([500,1500,2020,2500,3500].map(s=>daylight(line,s)),[false,true,false,true,false])
   assert.equal(daylight({},10),false)
+})
+
+test('the film leaves out waits and the dark, but not the platform coming closer',()=>{
+  const at=(s:number,speed:number,light=false)=>dull({s,speed,stop:1000,daylight:light})
+  assert.deepEqual([at(500,18),at(850,18),at(1000,0),at(1010,4),at(500,18,true)],[true,false,true,false,false])
+  assert.deepEqual([-900,-400,-20,20].map(d=>coming({s:1000+d,speed:15,stop:1000,daylight:true})),[false,true,true,false])
 })
 
 test('every stop is seen from its platform, and no shot is a flash',()=>{
@@ -24,11 +30,25 @@ test('every stop is seen from its platform, and no shot is a flash',()=>{
     since+=.1
     const to=cuts.next({s,speed,stop,daylight:true},.1)
     if(view==='exterior')assert.ok(Math.abs(s-stop)<45,'the platform camera looks at an empty track')
-    if(to){shots.push({view,seconds:since});view=to;since=0}
+    if(to){
+      // The film leaves out the middle of a long way.
+      if(to!=='exterior'&&view!=='exterior')s=Math.max(s,target-420)
+      shots.push({view,seconds:since});view=to;since=0
+    }
     if(view==='exterior')seen.add(stop)
   }
   assert.deepEqual([...seen],stops)
-  for(const {view,seconds} of shots)assert.ok(seconds>2.4&&seconds<25,view+' '+seconds)
+  for(const {view,seconds} of shots)assert.ok(seconds>(view==='exterior'?2.4:15)&&seconds<45,view+' '+seconds)
+  // Between two platforms the camera moves once at most.
+  assert.ok(shots.map(({view})=>view==='exterior'?'|':'.').join('').split('|').every(way=>way.length<3),shots.map(({view})=>view).join(' '))
+})
+
+test('a tunnel is left after a few seconds',()=>{
+  const cuts=createCuts(()=>.5)
+  cuts.next({s:50,speed:9,stop:0,daylight:false},.1)
+  let t=0
+  while(!cuts.next({s:200+t*15,speed:15,stop:0,daylight:false},.1)&&t<60)t+=.1
+  assert.ok(t>5&&t<7,t+' s')
 })
 
 test('a Metro ride takes a train that serves its station, on the tracks of its line',()=>{

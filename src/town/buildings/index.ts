@@ -4,7 +4,8 @@ import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
-import {roofFinish,sheet,setback,soffit,type WallExtent} from './roof.js'
+import {roofFinish,sheet,setback,soffit,vault,type WallExtent} from './roof.js'
+import {gateways,type Gateway} from './solid/gateways.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
@@ -43,6 +44,8 @@ interface Plane extends WallExtent,BayPlane {
   grounded:0|1|2
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
+  /** The passage that this wall lines. It has no windows. */
+  lane?:Gateway
 }
 interface Face {q:number;nx:number;ny:number;nz:number;plane:Plane|undefined}
 interface Attributes {
@@ -415,6 +418,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       p.triangles.push([point(q),point(q+3),point(q+6)])
     }
   }
+  // Only houses close by have the ground of their tile, and nobody sees into a passage from afar.
+  const lanes=h?gateways(b.renderTri??a,base):[]
   // Estimate the occupied envelope from the dominant lengths of vertical faces.
   let highest=base+estimated,longest=0
   for(const p of planes){
@@ -423,6 +428,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     if(p.finish<0)continue
     if(p.finish!==setback&&(width>longest||width===longest&&p.top>highest)&&p.top>base+estimated*.63){longest=width;highest=p.top}
     p.spans=width<1.36?0:Math.max(1,Math.round(width/bay))
+    p.lane=p.finish===0?lanes.find(l=>Math.abs(p.top-l.ceiling)<.02&&p.bottom<l.ceiling-1.5):undefined
+    if(p.lane)p.spans=0
     p.occupied=occupiedBays(p,rows,cx,cz)
   }
   const storeys=clamp((highest-base)/num,stories*.9,stories*1.11)
@@ -457,6 +464,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     for(let i=0;i<p.spans;i++)for(let k=0;k<4;k++)
       atlas.push(Math.round(clamp((line(p.lo+(i+k/3)*(p.hi-p.lo)/p.spans)-base)/storey/2.5+.5,0,1)*255))
   }
+  const spare=doors||fitted||b.landmark||b.sompa||b.type==='row'?undefined:spareDoors(planes,base,storey)
   for(const p of planes){
     if(!p.spans||!typ||unglazed(use))continue
     const line=soil?.get(p)
@@ -489,7 +497,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const historic=typ===5||typ===6,office=typ===11
       const shop=ground&&p.spans>1&&(historic||typ===7||office||typ===9)
       const entranceBay=i===Math.floor(p.spans*.51)
-      const entry=ground&&(doors?!!doors.get(p)?.has(i):entranceBay)
+      const spared=ground&&entranceBay&&!!spare?.has(p),entry=ground&&(doors?!!doors.get(p)?.has(i):entranceBay&&!spared)
       // Homes leave part of each wall blank instead of repeating every bay.
       if(b.bay&&!entry&&p.spans>1&&hash(b.seed+i*37+j*101+Math.round(p.lo*7))%4===0){
         atlas.push(0,0,0,0)
@@ -499,7 +507,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       let width=shop?.417:b.type==='pavilion'?.43:office?.441:typ===1?.348:historic?.244:typ===7?.301:typ>=9?.319:typ===4?.242:typ===3?.258:.284
       let sill=shop?.103:balcony?.13:typ===1?.40:office?.205:.225
       let head=shop?.85:b.type==='pavilion'?.8:typ===3?.812:typ===6?.824:historic?.777:office?.871:.766
-      let rhythm=0
+      let rhythm=spared?WINDOW:0
       if(pitch<2.06){width*=.8;sill+=.057}
       if(entry){sill=.012;width=shop?.32:.284}
       // Near fitted frames retain their measured dimensions. The skyline
@@ -521,6 +529,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           if(top&&levels>2){width*=.91;sill=.294;head=.71}
           else if(phase===2){width=.328;rhythm=255}
         }
+      }
+      if(!line&&!fitted&&!rows?.length&&pitch>=2.4&&p.finish===0&&Math.abs(p.ny)<.02&&balconied(b,typ,p,longest,levels,i,j)){
+        // The door of a balcony. Without room for one the bay gets a small window below.
+        width=.2;sill=.03;head+=.045;rhythm=BALCONY
       }
       const center=p.lo+(i+.5)*pitch,y=datum+j*step
       if(line){
@@ -586,14 +598,79 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       // plain pane in this bay without changing the balcony phase next door.
       if(balcony&&sill<=plainSill+.005&&
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
+      // Under a window of the street floor most old and postwar houses have one of the cellar, where the pavement leaves room.
+      if(ground&&!shop&&!entry&&!rhythm&&grade&&p.finish===0&&Math.abs(p.ny)<.02&&[3,7,8].includes(typ)&&b.seed%6&&sill>.2&&sill<.3&&hash(b.seed+i*53)%7&&
+         fits(center-.16*pitch,center+.16*pitch,y+.03*step,y+.17*step)&&pavement(grade,p,center,.3*pitch)<y+.035*step)rhythm=CELLAR
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
+    if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
+      streetDoor(b,h,p,levels,step,datum,fits,atlas)
     describe(p)
   }
-  return {faces,levels,storey,typ:surface||typ}
+  return {faces,levels,storey,typ:surface||typ,lanes}
 }
 
-export interface Opening {left:number;right:number;bottom:number;top:number}
+/** The last byte of a cell with a street door above the lowest floor, and of a window in the bay that would have the door of its wall. */
+const DOOR=12,WINDOW=5
+/** The last byte of a window on the street floor with a window of the cellar below it. */
+const CELLAR=8
+/** The last byte of the glazed door to a balcony that hangs outside the wall. */
+const BALCONY=20
+/** Whether an old house has a balcony in this bay: one or two stacks on a long wall of a stone house, and more on one of the thirties.
+ * The map does not say what a house is used for, so very long and low ones, which are mostly offices and halls, have none. */
+function balconied(b:Building,typ:number,p:Plane,longest:number,levels:number,i:number,j:number){
+  if(typ<5||typ>7||b.landmark||b.sompa||!((b.floors??0)>=4)||longest>45||j<2||j>levels-2||p.spans<5||p.hi-p.lo<Math.max(12,longest*.4))return false
+  const lot=Math.floor(b.seed/7)%5,form=Math.floor(b.seed/35)%6,middle=Math.floor(p.spans*.51),last=p.spans-1
+  // Not every stack starts on the same floor or reaches the one below the eaves.
+  if(j<2+(form%3===1&&levels>5?1:0)||form>3&&levels>6&&j===levels-2)return false
+  if(typ===7)return lot<3&&i>0&&i<last&&i!==middle&&i%(3+form%3)===1+b.seed%3
+  if(lot>=(typ===5?2:3)||typ===5&&j>3)return false
+  const side=1+Math.floor((p.spans-4)*(.1+.05*(b.seed%4)))
+  if(p.spans<9||form===0)return i===middle
+  return form<4?i===side||i===last-side:i===(form===4?side:last-side)
+}
+/** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
+function spareDoors(planes:readonly Plane[],base:number,storey:number){
+  const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
+  for(const p of planes.filter(p=>p.spans&&p.finish===0&&p.bottom<base+storey).sort((a,b)=>b.hi-b.lo-a.hi+a.lo)){
+    const u=p.lo+(Math.floor(p.spans*.51)+.5)*(p.hi-p.lo)/p.spans,d=p.distance*.01-base*p.ny,det=p.dx*p.nz-p.dz*p.nx
+    const x=(u*p.nz-d*p.dz)/det,z=(d*p.dx-u*p.nx)/det
+    if(p.hi-p.lo<8&&kept.some(k=>k.p.nx*p.nx+k.p.nz*p.nz>.5&&Math.hypot(k.x-x,k.z-z)<14))spare.add(p)
+    else kept.push({x,z,p})
+  }
+  return spare
+}
+/** A long wall without a door gets one in the bay closest to its middle where the pavement meets a floor.
+ * On a slope that is often one storey above the floor that the survey counts from. */
+function streetDoor(b:Building,h:Int16Array,p:Plane,levels:number,step:number,datum:number,fits:ReturnType<typeof wallCoverage>,atlas:number[]){
+  const line=groundLine(h,p),pitch=(p.hi-p.lo)/p.spans,middle=Math.floor(p.spans*.51),cell=(i:number,j:number)=>(p.offset+i*levels+j)*4
+  if(!line||pitch<2)return
+  const near=(sill:number,j:number,i:number)=>Math.abs(datum+(j+sill/255)*step-line(p.lo+(i+.5)*pitch))<.6
+  if(atlas[cell(middle,0)]&&atlas[cell(middle,0)+1]<51&&near(atlas[cell(middle,0)+1],0,middle))return
+  const half=clamp(.92/pitch,.2,.32)
+  for(let k=0;k<p.spans*2;k++){
+    const i=middle+(k%2?1:-1)*Math.ceil(k/2)
+    if(i<0||i>=p.spans)continue
+    const center=p.lo+(i+.5)*pitch,reach=half*pitch,soil=[center-reach,center,center+reach].map(line)
+    if(Math.max(...soil)-Math.min(...soil)>.35)continue
+    const j=Math.floor((Math.max(...soil)+.5-datum)/step),y=datum+j*step
+    if(j<0||j>=levels)continue
+    const sill=Math.max(.012,(Math.max(...soil)+.03-y)/step),head=Math.min(.94,sill+2.45/step)
+    if((head-sill)*step<2.05||!fits(center-reach-.12,center+reach+.12,y+sill*step+.02,y+(head+.03)*step))continue
+    atlas.splice(cell(i,j),4,Math.round(half*255),Math.round(sill*255),Math.round(head*255),DOOR)
+    return
+  }
+}
+
+export interface Opening {
+  left:number;right:number;bottom:number;top:number
+  /** A street door. It reaches down to the floor. */
+  door?:boolean
+  /** The door of a balcony outside the wall. */
+  balcony?:boolean
+  /** A low window of the cellar, under one of the street floor. */
+  cellar?:boolean
+}
 export interface PaintedWall {
   lo:number;hi:number;bottom:number;pitch:number;spans:number
   // Outward direction of the frame that puts trim on this wall.
@@ -621,10 +698,14 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
     for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
       const cell=(p.offset+i*levels+j)*4,width=atlas[cell]/255,sill=atlas[cell+1]/255,head=atlas[cell+2]/255
       if(!width)continue
-      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85
+      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85&&atlas[cell+3]!==DOOR
       const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
       openings.push({left:middle-half,right:middle+half,
+        balcony:atlas[cell+3]===BALCONY,
+        door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+      // The plinth of the house and the pipes keep off the window of the cellar too.
+      if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
     const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
@@ -665,7 +746,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const shape=layout(b,cx,cz,atlas,rows,h,undefined,deep),{faces,levels,storey,typ}=shape
+  const shape=layout(b,cx,cz,atlas,rows,h,undefined,deep),{faces,levels,storey,typ,lanes}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
@@ -676,12 +757,13 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const old=deep&&!!b.year&&b.year<1940
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
-    const p=plane&&plane.finish>=0?plane:undefined
+    const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined
+    const p=plane&&plane.finish>=0&&!lane?plane:undefined
     // A flat face that looks down is a ceiling, not the back of a roof.
-    const under=!plane&&ny<-.95
+    const under=!plane&&ny<-.95||!!lane
     if(under)color.setHex(facade).lerp(ceilingPaint,.6)
     else color.setHex(p?facade:cap)
-    const finish=under?soffit:plane?.finish||sheet
+    const finish=lane?vault:under?soffit:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.
     const ribbed=!p&&Math.abs(ny)<.993
@@ -704,6 +786,9 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=p.spans
         // Preserve the signed narrow and fitted flags in the low two bits.
         dst.type[it+3]=(p.offset*4+sash)*(width/(p.spans||1)<2.06?-1:1)
+      }else if(lane){
+        // Metres from the first end and below the ceiling, and how long the passage is.
+        dst.field[it]=lane.along(x,z);dst.field[it+1]=lane.ceiling-y;dst.field[it+2]=lane.length
       }else{
         dst.field[it]=(x*acrossX+z*acrossZ)*1.83
         dst.field[it+1]=plane?y-plane.bottom:0

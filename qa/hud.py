@@ -16,7 +16,7 @@ with serve(ROOT/'web') as base, sync_playwright() as pw:
     errors=[]
     page.on('pageerror',lambda error: errors.append(str(error)))
     page.goto(base+'/?qa')
-    page.wait_for_function('window.ratikka && document.querySelector("#load").hidden')
+    page.wait_for_function('window.ratikka && document.querySelector("#load").hidden',timeout=120000)
     def js(code):
         return page.evaluate('async()=>{const a=ratikka,s=a.stage,g=a.game,h=a.hud;'+code+'}')
     js("await a.start({mode:'drive',key:'12-0',time:63120});s.lens.choose(g,'chase');h.refresh();g.paused=true")

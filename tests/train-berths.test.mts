@@ -278,7 +278,7 @@ for(const leaves of [true,false])test('a player waits for a late train on their 
   let near=Infinity,held=0
   for(let t=0;t<1200&&game.train.s<3940;t+=1/15){
     game.advance(1/15,{power:game.train.s<3700?1:.2})
-    if(game.train.s>3000&&!game.train.speed)held+=1/15
+    if(game.train.s>3000&&Math.abs(game.train.speed)<.01)held+=1/15
     for(const e of game.traffic)if(e.key!=='R-1')
       for(const p of ends('R-1',game.train.s))for(const q of ends(e.key,e.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
   }
@@ -343,9 +343,13 @@ test('trains keep apart by their own lengths',()=>{
   const track=(line:string)=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,2),speed:Array(count).fill(80)})
   const line={stops:[stop('Helsinki','1',42,1),stop('Pasila','1',3958,1,'H2')]}
   const routes=routesFrom({version:1,routes:{'I-0':{...track('I'),...line},'R-0':{...track('R'),...line},'2-0':{...track('2'),...line,vehicle:undefined}}})
-  const gap=(a:string,b:string)=>Math.round(spacingTo(routes,{key:a,s:0},{key:b,s:0})*10)/10
-  // Two Sm5, one of each, and two Sm7.
-  assert.deepEqual([gap('I-0','I-0'),gap('I-0','R-0'),gap('R-0','I-0'),gap('R-0','R-0'),gap('2-0','2-0')],[80,95.6,95.6,111.2,39])
+  const car=(key:string,stock?:string)=>({key,s:0,...(stock?{run:{stock}}:{})})
+  const gap=(a:ReturnType<typeof car>,b=a)=>Math.round(spacingTo(routes,a,b)*10)/10
+  const sm5=car('I-0'),sm7=car('R-0','sm7'),sm4=car('R-0','sm4')
+  // Two of the same type, then one of each, and two trams.
+  assert.deepEqual([gap(sm5),gap(sm7),gap(sm4)],[80,111.2,59.2])
+  assert.deepEqual([gap(sm5,sm7),gap(sm7,sm5),gap(sm4,sm7),gap(sm7,sm4)],[95.6,95.6,85.2,85.2])
+  assert.equal(gap(car('2-0')),39)
 })
 
 test('signs show every train from their track, with the name and town of a long-distance train',()=>{

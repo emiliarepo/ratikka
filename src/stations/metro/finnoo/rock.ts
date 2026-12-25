@@ -9,7 +9,7 @@ function hash(x:number,y:number){
 }
 const wrap=(n:number,p:number)=>p?(n%p+p)%p:n
 /** Smooth value noise in 0–1. A positive period makes x wrap. */
-function noise(x:number,y:number,px=0,py=0){
+export function noise(x:number,y:number,px=0,py=0){
   const i=Math.floor(x),j=Math.floor(y),a=fade(x-i),b=fade(y-j)
   const l=wrap(i,px),r=wrap(i+1,px),t=wrap(j,py),u=wrap(j+1,py)
   return (hash(l,t)*(1-a)+hash(r,t)*a)*(1-b)+(hash(l,u)*(1-a)+hash(r,u)*a)*b

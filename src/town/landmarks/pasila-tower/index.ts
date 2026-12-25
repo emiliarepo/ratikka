@@ -1,3 +1,4 @@
+import {PASILA_DOORS} from '../tripla/stairs.js'
 // Pasilansilta station coordinates in metres, N2000. All parts go into the
 // existing Tripla batches. No external models, fonts or texture requests.
 interface Atelier {
@@ -12,13 +13,15 @@ const steel=0x343b43, bronze=0x533d33, copper=0x956650, cement=0xaaa79f
 const orange=0xe57429, zinc=0xb6b8b2, safety=0xb53f31, dark=0x202935
 const pi=Math.PI
 
-function glazing(g:Atelier,width:number,count:number,base:number,rows:number){
-  const step=width/count
-  g.panel(0,width,base,base+rows*7.8,0,bronze)
+function glazing(g:Atelier,width:number,count:number,base:number,rows:number,lap=0){
+  // Panels cut away what they cover only along the axes. A turned wall ends its band
+  // a little under the floor above, and its posts a little under the band.
+  const step=width/count,head=base+rows*7.8-lap
+  g.panel(0,width,base,head-lap,0,bronze)
   for(let i=0;i<count;i++){
     const x=(i+.5)*step-width/2
-    g.block(x-step*.36,step*.28,base,base+rows*7.8,.22,.01,i%4===0?0x694839:bronze)
-    g.panel(x-step*.23,.045,base,base+rows*7.8,.24,copper)
+    g.block(x-step*.36,step*.28,base,head-lap,.22,.01,i%4===0?0x694839:bronze)
+    g.panel(x-step*.23,.045,base,head-lap,.24,copper)
     for(let j=0;j<rows;j++){
       const y=base+j*7.8
       const shade=[0x65818e,0x82949c,0x597282,0x73919b][(i*7+j*3+Math.floor(i/4))%4]
@@ -26,7 +29,7 @@ function glazing(g:Atelier,width:number,count:number,base:number,rows:number){
       g.panel(x+.14*step,step*.69,y+3.83,y+3.94,.09,steel)
     }
   }
-  for(let j=1;j<=rows;j++)g.block(0,width,base+7.8*j-.18,base+7.8*j,.26,0,0x43332f)
+  for(let j=1;j<=rows;j++)g.block(0,width,base+7.8*j-.18,Math.min(head,base+7.8*j),.26,0,0x43332f)
 }
 
 function tower(g:Atelier){
@@ -55,10 +58,10 @@ function tower(g:Atelier){
       g.panel(u,2.1,21.78,21.91,.12,0xffd989,'lamp')
       g.panel(u,4.64,17.42,17.65,.18,0xdf9942)
     }
-    glazing(g,37.9,13,23,9)
+    glazing(g,37.9,13,23,9,.02)
     for(let i=-3;i<=3;i++){
       g.block(i*5.7,.58,93.15,121,-.98,-1.55,0xb38a70,true)
-      g.block(i*5.7,.14,104.9,120.6,.24,.05,0xbb9266,true)
+      g.block(i*5.7,.14,104.88,120.6,.24,.05,0xbb9266,true)
       g.panel(i*5.7,.09,120.42,128.05,.38,0x151d27)
     }
     for(let i=0;i<7;i++){
@@ -71,7 +74,7 @@ function tower(g:Atelier){
     }
     for(let j=-3;j<=3;j++)g.panel(j*5.4,5.29,120.49,127.93,.36,j%2?0x35343c:0x413d41)
     g.block(9,4,119.78,120.3,3.8,-.4,0xb88d58,true)
-    for(const u of [7.1,10.9])g.block(u,.09,120.3,121.35,3.8,-.1,orange,true)
+    for(const u of [7.1,10.9])g.block(u,.09,120.28,121.35,3.79,-.1,orange,true)
     g.panel(9,4,121.23,121.35,3.82,orange)
     if(k===1){
       // Exterior twin material lift and ties to the slab edges.
@@ -174,7 +177,7 @@ function crane(g:Atelier,x:number,z:number,top:number,angle:number){
   g.wall(x,z,angle)
   g.block(0,4,top-1,top+.5,1.8,-1.8,safety,true)
   g.block(-15,5,top-1.6,top+2.3,1.3,-1.3,cement,true)
-  g.block(2,2,top-2,top+.5,2,-.4,zinc,true)
+  g.block(2,2,top-2,top+.54,2,-.4,zinc,true)
   g.panel(2,1.72,top-1.42,top+.31,2.04,0x23506a)
   for(const v of [-.88,.88]){
     for(const y of [top+.3,top+2.45])g.block(13,62,y,y+.23,v+.09,v-.09,safety,true)
@@ -261,7 +264,7 @@ export function forecourtDetails(g:Plaza,rows:Rows){
     const p=(u:number,v:number):Pt=>[u,y(u,v)+.023,v]
     g.face(c,p(x,z),p(x,z+d),p(x+w,z+d),p(x+w,z))
   }
-  for(const u of [1.2,45.2]){
+  for(const u of PASILA_DOORS){
     // Clear approach from the cycleway to each door, inset granite runners.
     for(let j=0;j<19;j++){
       const v=-56+j*2

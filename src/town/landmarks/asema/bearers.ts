@@ -1,11 +1,12 @@
 import {PI,cos,sin,shade,plinth,bronze,seam,light,type atelier,type Point3} from './atelier.js'
+import {railFrontage} from './hall-frontage.js'
 
 // Wikström's figures turn into fluted columns below the belt. The hand,
 // cheek and brow planes are exaggerated a little for the view across Kaivokatu.
 export function bearers({loft,block,face,panel,bar}: Pick<ReturnType<typeof atelier>,'loft'|'block'|'face'|'panel'|'bar'>,x: number){
   const granite=0xc79c88,lit=0xd8ae99,hair=0xa87e6d
   const body=(rows: readonly (readonly [number,number,number,number?])[],c: number=granite,n=12)=>loft(rows.map(([y,z,r,d])=>[x,y,z,r,d]),c,n)
-  block(x,2.52,2,5.51,4.31,2.8,plinth,true)
+  block(x,2.52,railFrontage.lobby.roof,5.51,4.31,2.8,plinth,true)
   block(x,2.57,5.49,5.77,4.45,3,granite,true)
   body([[5.7,3.54,.87,.79],[9.78,3.54,.82,.77],[10.49,3.56,.86,.75],[11.27,3.57,1.08,.88],
     [11.77,3.56,1.14,.77],[12.15,3.55,.55,.49],[12.65,3.58,.44,.47]])

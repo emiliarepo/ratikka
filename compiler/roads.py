@@ -15,8 +15,9 @@ from scipy.linalg import solveh_banded
 import shapely as sh
 
 from .geo import GEODATA, T, Feature, Layer, area_only, parts, read, xz
-from .layout import (CAST_ROAD, ROAD, ROAD_WIDTH, ROADSETTS, STONE, carriageway, main_surface, metres,
-                     road_finish, width)
+from .layout import (CAST_ROAD, CURB, FLOWERS, GRASS, QUAY, ROAD, ROAD_WIDTH, ROADSETTS, ROCK, SHRUB, STONE, WOOD,
+                     carriageway, main_surface, metres, municipal, road_finish, width)
+from .spread import spread
 
 # Packed class codes. Append only: clients index them.
 CLASSES = ('service', 'living_street', 'residential', 'unclassified', 'tertiary',
@@ -26,6 +27,9 @@ LINK, ONEWAY, FAST, LIT, UNMARKED, DECK = (1 << n for n in range(6))
 CUT_LEFT, CUT_RIGHT, CUT_LANES = 1, 2, 4
 SIGNAL, STOP, GIVE_WAY = range(3)
 STEP = 3.
+GREEN = (GRASS, WOOD, SHRUB, FLOWERS, ROCK)
+ASTRAY = 2.   # A car this far from all surveyed paving has no wheel on it
+NEW = 12.     # Metres that a street runs astray before the survey counts as older than the street
 TURNS = {'left': 1, 'slight_left': 1, 'sharp_left': 1, 'through': 2, 'right': 4, 'slight_right': 4,
          'sharp_right': 4, 'merge_to_left': 8, 'merge_to_right': 16}
 
@@ -476,6 +480,36 @@ class Roads:
         yield from self.corners(obsolete)
         yield from self.medians(obsolete)
 
+    def newer(self, registry, obsolete=()):
+        """Streets built or moved after the city survey, which still has woods and lawns in their place.
+
+        The survey is painted over the map, so these stretches need to lie above its greenery. They stay below its
+        paving, kerbs and paths."""
+        kinds = [municipal(f) for f in registry]
+        green = sh.STRtree([f.g for f, k in zip(registry, kinds) if k in GREEN])
+        paved = sh.STRtree([f.g for f, k in zip(registry, kinds) if k is not None and k not in (*GREEN, CURB, QUAY)])
+        for street in self.streets:
+            if not len(green.query(street.line, predicate='intersects')):
+                continue
+            for i, w in enumerate(street.ways):
+                a, b = street.cuts[i], street.cuts[i+1]
+                if w.id in obsolete or not main_surface(w) or w.get('covered', 'no') != 'no' or b-a < NEW:
+                    continue
+                s = np.linspace(a, b, max(2, math.ceil(b-a)+1))
+                points = sh.points(street.at(s)[0])
+                bare, astray = np.zeros(len(s), bool), np.ones(len(s), bool)
+                bare[green.query(points, predicate='intersects')[0]] = True
+                bare[paved.query(points, predicate='intersects')[0]] = False
+                astray[paved.query(points, predicate='dwithin', distance=ASTRAY)[0]] = False
+                for m, n in np.flatnonzero(np.diff(np.r_[0, bare, 0])).reshape(-1, 2):
+                    ends = np.flatnonzero(np.diff(np.r_[0, astray[m:n], 0])).reshape(-1, 2)
+                    if not len(ends) or np.diff(ends, axis=1).max() < NEW:
+                        continue
+                    # One step more at each end, to reach the paving there.
+                    g = street.area(s[max(m-1, 0)], s[min(n, len(s)-1)])
+                    yield Feature(f'newer:{w.id}:{m}', g, dict(material=road_finish(w), priority=12.5, road=True,
+                                                               path=False, source=w.id))
+
     def corners(self, obsolete=()):
         """Round the kerbs where two streets meet."""
         nodes = defaultdict(list)
@@ -542,17 +576,14 @@ class Roads:
                     yield Feature(f'median:{s.id}:{other.id}', sh.union_all(islands).buffer(.25, quad_segs=2),
                                   dict(material=STONE, priority=7.5, road=False, path=False))
 
-    def tiles(self, city, props):
+    def tiles(self, city, props, workers=1):
         """Optional tile fields: lane data, guard rails and noise walls."""
         out = defaultdict(dict)
-        painter = Painter(self, city)
-        fast = []
-        for street in self.streets:
-            if street.rank < RANK['residential'] or street.kind == 'busway':
-                continue
-            if street.rank >= RANK['trunk']:
-                fast.append(street.line)
-            for key, record in painter.records(street):
+        painter = Painter(self, city, workers)
+        lined = [street for street in self.streets if street.rank >= RANK['residential'] and street.kind != 'busway']
+        fast = [street.line for street in lined if street.rank >= RANK['trunk']]
+        for records in spread(lambda street: list(painter.records(street)), lined, workers, chunk=32):
+            for key, record in records:
                 out[key].setdefault('streets', []).append(record)
         for key, row in barrier_rows(city, self.walls):
             out[key].setdefault('barriers', []).append(row)
@@ -584,15 +615,12 @@ class Painter:
     """Where each street's lines stop, start and turn, split into tiles."""
     PITCH = 1.5
 
-    def __init__(self, roads, city):
+    def __init__(self, roads, city, workers=1):
         self.roads, self.city = roads, city
-        self.owners, shapes = [], []
-        for street in roads.streets:
-            for i, w in enumerate(street.ways):
-                if level(w) >= 0 and w.id not in city.land.obsolete:
-                    self.owners.append((street, i))
-                    shapes.append(street.area(street.cuts[i], street.cuts[i+1]))
-        self.tree = sh.STRtree(shapes)
+        self.owners = [(street, i) for street in roads.streets for i, w in enumerate(street.ways)
+                       if level(w) >= 0 and w.id not in city.land.obsolete]
+        self.tree = sh.STRtree(list(spread(lambda owner: owner[0].area(*owner[0].cuts[owner[1]:owner[1]+2]),
+                                           self.owners, workers, chunk=256)))
         self.crossings = Layer(n for n in city.nodes if n.get('highway') == 'crossing')
         self.signs = Layer(n for n in city.nodes if n.get('highway') in ('traffic_signals', 'stop', 'give_way'))
 

@@ -83,7 +83,7 @@ test('the light pub tram shows its lamps too',async()=>{
   car.dispose()
 })
 
-for(const stock of ['sm5','sm7'] as const)for(const detail of [0,1])test(`the door windows of the ${stock} are lit like those beside them, detail ${detail}`,()=>{
+for(const stock of ['sm2','sm4','sm5','sm7'] as const)for(const detail of [0,1])test(`the door windows of the ${stock} are lit like those beside them, detail ${detail}`,()=>{
   const train=createTrain({stock,detail})
   const glazed=meshes(train.group).filter(m=>Array.from(m.geometry.attributes.finishId?.array??[]).includes(SALOON))
   // The body has the windows of the saloon, and the leaves of the doors those of the doors.

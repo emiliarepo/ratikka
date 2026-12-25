@@ -33,7 +33,7 @@ CABS = {
 }
 FLEET = {
     f'{stock}-{view}': [stock, view]
-    for stock in ('M100', 'M200', 'M300', 'sm5', 'sm7', 'x34', 'x54', 'artic', 'valmet', 'sparakoff')
+    for stock in ('M100', 'M200', 'M300', 'sm2', 'sm4', 'sm5', 'sm7', 'x34', 'x54', 'artic', 'valmet', 'sparakoff')
     for view in ('left', 'right', 'front', 'aisle')
 }
 CITY = {
@@ -75,7 +75,7 @@ PROBE = """async ([name, view, look, vehicle]) => {
       if (stock.startsWith('M')) {
         car = (await import('./vehicles/m300/index.js')).createMetroTrain({stock})
         car.update({pose:s=>({x:0,y:0,z:-s,tx:0,tz:-1})},0)
-      } else if (stock === 'sm5' || stock === 'sm7') {
+      } else if (stock.startsWith('sm')) {
         const {centres} = (await import('./vehicles/train-type.js')).trains[stock]
         car = (await import('./vehicles/commuter/service.js')).runningTrain({
           number:36,line:'I',destination:'Lentoasema',detail:'high'

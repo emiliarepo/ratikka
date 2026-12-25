@@ -17,7 +17,7 @@ interface VisibleRoadUser extends Planar {
 }
 type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
-  {kind:'car'|'bus';type:Look;pose?:undefined}
+  {kind:'car'|'bus';type:Look;pitch?:number;bend?:number;signal?:-1|0|1;pose?:undefined}
 )
 /** A car on a lane between the two layers, where it was last drawn. */
 export interface Visitor {key:number;id:number;type:Look;half:number;s:number;v:number;wait?:number}
@@ -69,12 +69,14 @@ interface Ring {length:number}
 interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined;leaves?:Leave[];whole?:Road;door?:number;origin?:{road:Road;s:number}}
 // A turn into a side road from partway along a street.
 interface Leave {key:number;s:number;turn:Turn}
-interface Turn extends Profile {dest:Road;weight:number;door?:undefined}
+interface Turn extends Profile {dest:Road;weight:number;door?:undefined;veer?:-1|0|1}
 interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
 }
 interface Actor extends RouteState {
   look?:Look;visitor?:boolean
+  /** The road just behind an articulated lorry, which its trailer is still on. */
+  gone?:(Road|Turn)[]
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
   /** Metres to the stop they are committed to, and to the end of the road they looked at when they chose it. */
@@ -90,12 +92,24 @@ type Contact=(p:Box,margin:number)=>boolean
 type Reservation=(p:Box,committed?:boolean)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
 const timed=(t:TramInput):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
+/** The way a driver signals: from thirty metres before a turn until its end. */
+function signalled({path,s}:Actor):-1|0|1{
+  const [now,next]=path,turn=now.dest?now:now.length-s<30&&next?.dest?next:undefined
+  if(!turn)return 0
+  if(turn.veer===undefined){
+    const p=turn.points,a=turn.start,b=turn.end
+    turn.veer=bends(p[a+4]-p[a],p[a+6]-p[a+2],p[b]-p[b-4],p[b+2]-p[b-2])
+  }
+  return turn.veer
+}
 function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
   const row=grid.get(key)
   if(row)row.push(value)
   else grid.set(key,[value])
 }
+import {bends} from './flow/rolling.js'
 import {arc,joint,type Lane} from './gates.js'
+import {cover,FRONT,hitch,PIN,REAR} from './hitch.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
 import {headOn,stranded,type Track as Ahead} from './order.js'
@@ -116,6 +130,8 @@ const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(x,hi))
 const kinds:readonly Kind[]=['bus','car','cycle']
 const sizes:Record<Kind,readonly [number,number,number]>={car:[2.4,.97,140],bus:[6,1.28,1300],cycle:[1,.38,390]}
+// From the middle to the furthest corner of a lorry with a trailer, also in a tight turn.
+const longest=9.5
 
 // A short circulation lane can fill from both ends of a tram crossing.
 // Most searches stay within two approaches. A compact mapped loop split
@@ -178,7 +194,8 @@ function network(edges:readonly Edge[]){
       const line=edges[i].p,a=line[line.length-2],b=line[line.length-1],c=edges[j].p[0],d=edges[j].p[1]
       const angle=Math.atan2(b[2]-a[2],b[0]-a[0])-Math.atan2(d[2]-c[2],d[0]-c[0])
       const straight=Math.cos(angle)>.84
-      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],
+      // Nobody signals where the street only bends.
+      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],...(next.length<2&&{veer:0 as const}),
         weight:(straight?3:1)*roads[j].demand}
     })
   })
@@ -221,6 +238,7 @@ function strip(rows:readonly XYZ[],v:number):Profile{
   return {points,start:0,end:points.length-4,length,v}
 }
 function plan(a:RouteState,distance=40,leave=0){
+  if('look' in a&&a.look==='artic')distance+=8
   while(a.remaining<distance){
     const road=a.path[a.path.length-1]
     if(road.dest)throw Error('Traffic route must end on a road')
@@ -264,7 +282,21 @@ function sample(a:RouteState,offset:number){
   const p=point(a,offset),q=point(a,offset+(a.kind==='cycle'?.8:a.kind==='bus'?3:1.75))
   const d=Math.hypot(q.x-p.x,q.z-p.z)
   if(d>.1){p.tx=(q.x-p.x)/d;p.tz=(q.z-p.z)/d}
-  return p
+  return 'look' in a&&a.look==='artic'?cover(p,hitched(a as Actor,offset)):p
+}
+
+// A trailer reaches back over the roads its tractor has left.
+function behind(a:Actor,offset:number){
+  let s=a.s+offset
+  if(s<0)for(const road of a.gone??[]){
+    s+=road.length
+    if(s>=0)return point({...a,path:[road],s},0)
+  }
+  return point(a,offset)
+}
+
+function hitched(a:Actor,offset:number){
+  return hitch(behind(a,offset+FRONT),behind(a,offset+PIN),behind(a,offset+REAR))
 }
 
 // Separating axes of two oriented footprints. Unlike centre distance this lets
@@ -281,7 +313,9 @@ export function overlaps(a:Box,b:Box,margin=0){
 // Path samples are at most a metre apart. Two that are far from touching
 // rule out the next few along the same path, whatever their headings.
 function reach(a:Box,b:Box,margin:number){
-  return Math.hypot(a.h,a.w)+Math.hypot(b.h,b.w)+Math.SQRT2*margin+1e-6
+  // A lorry with a trailer takes up more room further round a bend.
+  const size=(p:Box)=>p.h>sizes.bus[0]?longest+1.5:Math.hypot(p.h,p.w)
+  return size(a)+size(b)+Math.SQRT2*margin+1e-6
 }
 function spare(a:Box,b:Box,range:number){
   const x=a.x-b.x,z=a.z-b.z,d=x*x+z*z
@@ -466,7 +500,7 @@ function railIndex(routes:Routes){
   // track can miss them all at once. The exact boxes still decide a hit.
   interface Block {box:Box;low:number;high:number;tracks:Track[]}
   const cells=new Map<number,Block[]>()
-  const radius=Math.hypot(sizes.bus[0],sizes.bus[1])+Math.hypot(2,2)
+  const radius=longest+Math.hypot(2,2)
   function enclose(tracks:readonly Track[]){
     const blocks:Block[]=[]
     for(const q of tracks){
@@ -1902,7 +1936,8 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       }
       while(a.s>a.path[0].length){
         a.s-=a.path[0].length
-        a.path.shift()
+        const [road]=a.path.splice(0,1)
+        if(a.look==='artic')a.gone=[road,...a.gone??[]].slice(0,4)
       }
       // Choose here whether to leave the street, before the order looks this far ahead.
       plan(a,furthest+4,leave)
@@ -2401,15 +2436,21 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       if(!actors||dt)advance(dt,trams,focus,clock)
       const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
       drawn=Math.min(u,1)
-      for(const {id,kind,look,prev,p,speed,braking} of active??[]){
-        const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
+      for(const a of active??[]){
+        const {id,kind,look,prev,p,speed,braking}=a,x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>range**2)continue
         const s=shown({x,y:lerp(prev.y,p.y,u),z})
         if(!s)continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
+        const signal=d<70**2?signalled(a):0
+        if(look==='artic'){
+          const bent=hitched(a,-(1-u)*speed*step)
+          visible.push({id,kind:'bus',type:look,...bent,y:bent.y+s.y-lerp(prev.y,p.y,u),speed,braking,signal,d})
+          continue
+        }
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
-        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:look??kind})
+        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,signal,type:look??kind})
       }
       return visible.sort((a,b)=>a.d-b.d||a.id-b.id).slice(0,limit)
     }

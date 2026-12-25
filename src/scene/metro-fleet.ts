@@ -31,9 +31,10 @@ interface Making {
 // Trains are on screen within SHOWN metres, and are made from SOON metres. A train this side of ABRUPT that has
 // no model at all is made on the spot, and so is the detail of one that has come within CLOSE.
 const SHOWN=310,SOON=450,ABRUPT=200,CLOSE=25
+// No train in a tunnel is in sight from BELOW metres above it.
 // Detailed within DETAIL metres until DETAIL_END. The making starts LEAD metres before, or as far off as the train
 // comes in FRAMES frames when time runs fast.
-const DETAIL=86,DETAIL_END=96,LEAD=44,FRAMES=25
+const BELOW=9,DETAIL=86,DETAIL_END=96,LEAD=44,FRAMES=25
 
 /** `pace` is how many milliseconds of a frame may go to making trains that are still on their way. */
 export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number,pace=3){
@@ -98,6 +99,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const bore=route.direction.bore
         if(surfaceEye&&!player&&!row.path&&bore&&surfaceEye.y-p.y>15&&
            row.s>bore[0]+310&&row.s<bore[1]-310)continue
+        // Whoever comes in from the street stands far above the platform, and sees no train until the way down.
+        const below=!player&&!row.path&&!!bore&&row.s>bore[0]&&row.s<bore[1]&&viewpoint.y-p.y>BELOW
         const {trip}=row.run
         const nonRevenue=outOfService(row)
         const id=service.tapiola?.id(row.run)??row.run.id
@@ -117,7 +120,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
           making.span=span
           coming.add(id)
           const same=prior?.model.geometry.stock===stock
-          if(!right&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT)))making.made??=complete(making.steps)
+          if(!right&&!below&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT)))making.made??=complete(making.steps)
           if(!right&&making.made&&span<=SHOWN){
             discard(prior)
             car=making.made

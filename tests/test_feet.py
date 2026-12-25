@@ -50,9 +50,27 @@ def test_the_size_of_the_gap(gap, found):
 def test_a_passage_stays_open_and_a_doorstep_does_not():
     path = sh.LineString([(15, 0), (15, 40)])
     assert feet.build(house(*BOX, 1300), H, np.zeros(2), PLAN, [path]) is None
-    # Too low to walk below: only the two walls that the path meets stay as they are.
-    assert len(feet.build(house(*BOX, 1100), H, np.zeros(2), PLAN, [path])) == 4
+    # Too low to walk below: the two walls that the path meets keep an opening of its width.
+    faces = feet.build(house(*BOX, 1100), H, np.zeros(2), PLAN, [path])
+    assert len(faces) == 4+8 and lowest(faces) == 992
+    crossed = faces[(faces[:, :, 2] == 1000).all(axis=1)][:, :, 0]
+    assert sorted(set(crossed.ravel())) == [1000, 1500-125, 1500+125, 2000]
     assert len(feet.build(house(*BOX, 1040), H, np.zeros(2), PLAN, [path])) == 8
+
+
+def test_a_path_along_a_wall_keeps_it_open():
+    path = sh.LineString([(5, 9.9), (25, 9.9)])
+    faces = feet.build(house(*BOX, 1100), H, np.zeros(2), PLAN, [path])
+    assert not (faces[:, :, 2] == 1000).all(axis=1).any() and (faces[:, :, 2] == 2400).all(axis=1).any()
+
+
+def test_a_wall_beside_a_path_follows_its_own_ground():
+    # The dip lies at the path itself, so the pieces on both sides end higher.
+    h = H.copy()
+    h[:, 14:17] = 900
+    faces = feet.build(house(*BOX, 1100), h, np.zeros(2), PLAN, [sh.LineString([(15, 0), (15, 10.1)])])
+    assert lowest(faces[(faces[:, :, 2] == 1000).all(axis=1)]) > 900
+    assert lowest(faces[(faces[:, :, 2] == 2400).all(axis=1)]) == 892
 
 
 def test_an_arch_in_a_wall_stays_open():
@@ -75,6 +93,19 @@ def test_a_deep_cellar_does_not_hide_the_floor_beside_it():
 def test_storeys_do_not_hang():
     tri = np.concatenate((house(*BOX, 1000, 1500), house(*BOX, 1500, 2000)))
     assert (feet.hanging(tri)[1] == 1000).all()
+
+
+def test_the_diagonal_of_a_wall_with_a_sloping_top_is_no_lower_edge():
+    wall = np.array([[(1000, 1100, 1000), (2000, 1600, 1000), (1000, 1800, 1000)],
+                     [(1000, 1100, 1000), (2000, 1100, 1000), (2000, 1600, 1000)]])
+    assert feet.hanging(wall)[1].tolist() == [[1100, 1100]]
+    assert len(feet.build(wall, H, np.zeros(2), PLAN)) == 2
+
+
+def test_the_steep_side_of_a_wall_gets_no_base():
+    wall = np.array([[(1000, 1100, 1000), (1300, 2300, 1000), (1000, 2400, 1000)]])
+    assert len(feet.hanging(wall)[0]) == 1
+    assert feet.build(wall, H, np.zeros(2), PLAN) is None
 
 
 def test_a_base_faces_the_same_way_as_its_wall():

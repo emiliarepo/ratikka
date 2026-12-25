@@ -29,6 +29,8 @@ const marketShell=(tile:Tile)=>cutStreetShell(tile,{
     [[194.10,2.16,-1061.25],[200.12,2.22,-1051.9]],
     [[200.12,2.16,-1054.24],[202.27,2.22,-1051.9]],
   ],
+  // The dark panels on both sides of door E.
+  screens:[[[202.6,2.88,-1051.95],[203.45,5.9,-1049.24]],[[202.6,2.88,-1045.32],[203.45,5.9,-1044.65]]],
 })
 
 type Footprint=readonly [number,number,number,number]

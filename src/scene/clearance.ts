@@ -40,7 +40,8 @@ function slims(tile:ClearTile){
   for(const [x,y,z,height,kind] of tile.plants??[]){
     if(low.has(kind)||height<2.5)continue
     add(cells,{x,y,z,top:y+height*.4,r:.2})
-    add(cells,{x,y:y+height*.3,z,top:y+height,r:Math.min(5.5,height*(crowns[kind]??.34))})
+    // The branches of a spruce begin near the ground.
+    add(cells,{x,y:y+height*(kind==='spruce'?.08:.3),z,top:y+height,r:Math.min(5.5,height*(crowns[kind]??.34))})
   }
   return cells
 }
@@ -151,8 +152,14 @@ export class Clearance{
     const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
     let t=1
     for(const r of this.walls(a,b,bodies)){
-      if(contains(a.x,a.z,r.outer)&&a.y<r.top)continue
-      const {outer,top}=r
+      const {top}=r
+      let outer=r.outer
+      if(a.y<top&&contains(a.x,a.z,outer)){
+        // From a courtyard the walls around it hide the street.
+        const yard=r.holes.find(h=>contains(a.x,a.z,h))
+        if(!yard)continue
+        outer=yard
+      }
       for(let i=0,j=outer.length-1;i<outer.length;j=i++){
         const [x,z]=outer[j],ex=outer[i][0]-x,ez=outer[i][1]-z,cross=dx*ez-dz*ex
         if(!cross)continue

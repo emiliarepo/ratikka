@@ -154,9 +154,11 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
 
   for(const s of [-1,1]){
     const x=s*(main?15.06:11.05),width=main?6.86:4.96,t=main?2.54:1.75,h=main?16.42:15.32
+    // The passage to exit L of the Metro runs under the main front, so its foundations end above it.
+    const base=main?railFrontage.lobby.roof:1.48
     // Behind the open west doors the shopping passage turns where this tower would end.
-    block(x,width,1.48,h,t,Array.isArray(open)?-10:-14,stone,true)
-    block(x,width+.17,1.52,5.33,t+.09,-.5,plinth)
+    block(x,width,base,h,t,Array.isArray(open)?-10:-14,stone,true)
+    block(x,width+.17,base+.04,5.33,t+.09,-.5,plinth)
     for(let j=-4;j<=4;j++){
       const a=x+j*width/10
       block(a,.23,5.3,h,t+.18,t-.06,shade)

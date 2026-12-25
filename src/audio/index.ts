@@ -4,7 +4,7 @@ import type {PassingSound} from '../vehicles/long-distance/index.js';
 import {createSpeech} from './speech.js';
 import {createVoices, seeded, unit} from './voices.js';
 
-export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
+export type TramVoice = 'sm2' | 'sm4' | 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'warning' | 'loyly' | 'gull' | 'tap' | 'gulp';
 export interface SoundFrame {

@@ -32,7 +32,7 @@ test('people in Asematunneli keep clear of walls, shops and columns and never ju
       const old=before.get(p.id)
       if(old)assert.ok(Math.hypot(p.x-old.x,p.y-old.y,p.z-old.z)<.35,'a jump at '+[p.x,p.y,p.z])
       const [x,,z]=asemaPlanLocal([p.x,p.y,p.z])
-      if(Math.abs(p.y+.8)>.02||x<300||z<164||z>698||within.has(p.x+','+p.z))continue
+      if(p.y>.27||x<300||z<164||z>698||within.has(p.x+','+p.z))continue
       seen++
       if(!onAsemaFloor(p.x,p.z))off++
       for(const [a,b] of discColumns)assert.ok(Math.hypot(a-x,b-z)*.096>.6,'through the column at '+[a,b])
@@ -73,7 +73,7 @@ test('nobody comes or goes in front of the camera',()=>{
   },camera)
 })
 test('somebody who comes down from the railway hall walks on through the passage',()=>{
-  const walk=watch(asematunneli,13,1,()=>{}),{x,y,z}={x:-247.2,y:-.8,z:-90.6}
+  const walk=watch(asematunneli,13,1,()=>{}),{x,y,z}={x:-247.8,y:.25,z:-101.6}
   arrivals.add(30_000_123,[x,y,z])
   walk.update({clock:1,hour:13,eye,walker:null},{draw(){}})
   const p=walk.people.find(p=>p.id===30_000_123)

@@ -475,7 +475,7 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
-      await untilWhole(this.stage.display,()=>{if(this.show)this.show.frame(0);else if(this.metro)this.subway?.still();else this.stage.frame(0,{})},this.stage.display.idle?undefined:COMPUTER)
+      await untilWhole(this.stage.display,()=>{if(this.show)this.show.frame(0);else if(this.metro)this.subway?.still();else this.stage.frame(0,{})},this.stage.display.gathers?COMPUTER:undefined)
       reveal()
       return true
     }catch(error){fatal(error)}

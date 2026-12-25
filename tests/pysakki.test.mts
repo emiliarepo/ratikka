@@ -57,6 +57,21 @@ test('nothing solid lies in one plane with the glass of a shelter',t=>{
   }
 })
 
+test('every part of a stop has a place, whatever the width of its platform',t=>{
+  const pen:unknown=new Proxy(()=>pen,{get:(_,key)=>key==='width'?1:key===Symbol.toPrimitive?()=>1:pen,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({width:1,height:1,getContext:()=>pen})}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  // The poster case fills the end of a shelter from 3.23 to 3.44 m.
+  for(let cm=300;cm<=360;cm++)for(const side of [1,-1] as const)for(const code of ['H0629','H0872']){
+    const width=cm/100,{group,dispose}=createStop({width,side,code})
+    group.traverse(o=>{
+      const place=(o as Mesh).geometry?.getAttribute('position').array
+      if(place)assert.ok(Array.from(place).every(Number.isFinite),`${o.name} of ${code} at ${width} m`)
+    })
+    dispose()
+  }
+})
+
 test('short kerb queues follow Valmet openings',()=>{
   const walkers=createWalkers({version:1,loops:[]},ground,{[d.track]:route},paths)
   const people=walkers.update({clock:8*3600,focus:route.pose(10)})

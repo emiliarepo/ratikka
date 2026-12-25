@@ -9,6 +9,10 @@ working tree. The difference goes on top of the finished STAGE, so everything
 that a small area cannot know stays as it was: authored places, railway beds and
 the fitted ground of the Metro. All other files are links to STAGE.
 
+If STAGE has the folder `before`, the difference goes on the tiles as they were
+before ramps, walls, house feet and guard rails. Those steps then run again
+around the changed tiles, so the trial looks like a finished stage.
+
 --base is the revision that baked STAGE. Its results are kept, so a second try
 runs only the changed compiler.
 """
@@ -41,6 +45,7 @@ REACH = 420
 COVER = 120
 # Centimetres between a stage and a fresh compile that tell of a later pass, such as a railway cut.
 LATER = 50
+SIDE = 4  # The ramps work on blocks of this many tiles each way
 
 
 # --- One compiler run over one area ------------------------------------------
@@ -195,13 +200,27 @@ def compile_area(area, store, paths, info):
         from compiler.graded_streets import apply as road_bed
     except ImportError:  # Revisions before the graded streets
         from compiler.streets import road_bed
+    # An older revision to compare with may not book its writes.
+    booked = find_spec('compiler.height_owners')
+
+    def wrote(name, owner):
+        if booked:
+            land.wrote(name, OWNERS.index(owner))
+    if booked:
+        from compiler.height_owners import OWNERS, Heights, mapped
+        land.heights = Heights(land)
+        land.heights.claim(mapped(city))
     road_bed(city)
+    wrote('graded_streets', 'street')
     land.adjust()
+    wrote('tram_bed', 'track')
     raised_streets.apply(land.h, geo.X0, geo.Z0, ways, land.water)
+    wrote('raised_streets', 'authored')
     info('streets on the ground')
     city.shore = crossings.ShoreBridges(city, city.streets)
     decks = list(dry_bridges.models(land.dry_bridges, city.streets))
     dry_bridges.landings(land, decks)
+    wrote('dry_bridges', 'street')
     city.crossings = Layer([*city.shore.layer, *decks])
     for deck in decks:
         city.shore.by_way.update(dict.fromkeys(deck.get('members'), deck))
@@ -212,14 +231,22 @@ def compile_area(area, store, paths, info):
     doors = {n: p for n, p in store.get('doors').items() if a <= p[0] <= c and b <= p[1] <= d}
     city.corridor = corridor.Corridor(city, doors)
     pasila = upper_level(city)
+    wrote('pasila', 'authored')
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
         road_decks.prepare(city)
+        wrote('road_decks', 'street')
+        if find_spec('compiler.tunnel_mouths'):
+            from compiler import tunnel_mouths
+            tunnel_mouths.prepare(city)
+            wrote('tunnel_mouths', 'opening')
     info(len(city.crossings), 'decks')
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
+    wrote('protect_railheads', 'track')
     surface_cover.repair(city)
+    wrote('surface_cover', 'street')
     landcover.complete(city)
     info(len(city.surfaces), 'surfaces')
     path_gaps.complete(city)
@@ -254,7 +281,10 @@ def compile_area(area, store, paths, info):
             bounds = sh.box(i*T, k*T, i*T+T, k*T+T)
             bake.tile(space, blocks, defaultdict(list), i, k, bounds, bounds.distance(city.mainline), {})
     info(len(tiles), 'tiles')
-    return dict(tiles=tiles, decks={f.id: f.p for f in city.crossings})
+    found = dict(tiles=tiles, decks={f.id: f.p for f in city.crossings})
+    if booked:
+        found['passes'] = land.heights.passes
+    return found
 
 
 class SimpleLand:
@@ -316,12 +346,48 @@ def untouched(before, h0):
     return np.minimum(distance_transform_edt(~later)/4, 1) if later.any() else np.ones(later.shape)
 
 
+def corners(house):
+    """The mesh of a house in centimetres."""
+    return np.frombuffer(b64decode(house['tri']), '<i4' if house.get('wide') else '<i2').reshape(-1, 3).astype(int)
+
+
 def rebuilt(house, old, new):
-    """A house with what changed in it, unless a later pass of the full bake gave it a shape of its own."""
-    if any(house.get(f) != old.get(f) for f in ('tri', 'base', 'top', 'cuts')):
-        return house
-    return {**{f: v for f, v in house.items() if f in new or f not in old},
-            **{f: v for f, v in new.items() if v != old.get(f)}}
+    """A house with what changed in it. None where a later pass of the full bake gave it a shape of its own."""
+    from compiler.objects import encode
+    shape = 'tri', 'wide', 'base', 'top', 'cuts'
+    out = {**{f: v for f, v in house.items() if f in new or f not in old},
+           **{f: v for f, v in new.items() if f not in shape and v != old.get(f)}}
+    if all(old.get(f) == new.get(f) for f in shape):
+        return out
+    if house.get('cuts') != old.get('cuts'):
+        return None
+    up = 0
+    if (house['tri'], house.get('wide')) != (old['tri'], old.get('wide')):
+        was, now = corners(old), corners(house)
+        if was.shape != now.shape:
+            return None
+        # The ground of the whole city can lift a house a little.
+        moves = np.unique(now-was, axis=0)
+        if moves[:, [0, 2]].any():
+            return None
+        if len(moves) > 1:
+            # The same walls with another height. A new height goes on them, any other change does not.
+            low = was[:, 1] == was[:, 1].min()
+            if new['top'] == old['top'] or new['base'] != old['base'] or (now-was)[low].any():
+                return None
+            return {**out, **{f: new[f] for f in shape if f in new}, 'base': house['base']}
+        up = int(moves[0, 1])
+    for f in ('tri', 'wide', 'cuts'):
+        out.pop(f, None)
+        if f in new:
+            out[f] = new[f]
+    if up:
+        tri = corners(new)+(0, up, 0)
+        out['tri'] = encode(tri.astype('<i4' if new.get('wide') else '<i2'))
+        assert np.array_equal(corners(out), tri)
+    for f in ('base', 'top'):
+        out[f] = house[f] if new[f] == old[f] else round(new[f]+house[f]-old[f], 2)
+    return out
 
 
 def merge(staged, old, new, fade):
@@ -375,8 +441,18 @@ def merge(staged, old, new, fade):
     staged['blocked'] = encode(g ^ (a ^ b))
     known = {b['id']: b for b in old['buildings']}
     fresh = {b['id']: b for b in new['buildings']}
-    staged['buildings'] = [rebuilt(b, known[b['id']], fresh[b['id']]) if b['id'] in known and b['id'] in fresh else b
-                           for b in staged['buildings']]
+    houses, missed = [], sorted({n for n in {*known, *fresh} if (n in known) != (n in fresh)})
+    for b in staged['buildings']:
+        n = b['id']
+        if n in known and n in fresh and known[n] != fresh[n] and (out := rebuilt(b, known[n], fresh[n])) != b:
+            missed += [n] if out is None else []
+            b = out or b
+        houses.append(b)
+    there = {b['id'] for b in houses}
+    missed += sorted(n for n in {*known, *fresh}-there if n in known and n in fresh and known[n] != fresh[n])
+    staged['buildings'] = houses
+    if missed:
+        report['missed'] = missed
     for field in ('walls', 'paths', 'roads'):
         gone, come = changed(old[field], new[field])
         if gone or come:
@@ -403,45 +479,118 @@ def rim(area, key):
     return t*t*(3-2*t)
 
 
-def finish(stage, output, results):
-    """Link the stage and write the tiles and decks that changed."""
-    if output.exists():
-        raise SystemExit(f'{output} exists')
-    link(stage/'city', output/'city')
-    files = json.loads((stage/'release.json').read_text())
-    rows, deck_changes = [], []
+def around(tiles, steps, side=1):
+    """The tiles of all blocks up to some steps from these."""
+    blocks = {(i//side+a, k//side+b) for i, k in tiles for a in range(-steps, steps+1) for b in range(-steps, steps+1)}
+    return {(i*side+a, k*side+b) for i, k in blocks for a in range(side) for b in range(side)}
 
-    def put(name, data):
-        path = output/'city'/name
+
+def inside(area, *runs):
+    """Names of the bridges that reach into an area, with all their slabs. A run knows too little about those further out."""
+    import shapely as sh
+    i0, k0, i1, k1 = area
+    core = sh.box(i0*T, k0*T, i1*T, k1*T)
+    here = {n.split('/')[0] for run in runs for n, d in run.items()
+            if len(d.get('outline') or ()) > 2 and core.intersects(sh.Polygon(d['outline']))}
+    return {n for run in runs for n in run if n.split('/')[0] in here}
+
+
+class Trial:
+    """A stage of links in which files can change."""
+    def __init__(self, stage, output):
+        if output.exists():
+            raise SystemExit(f'{output} exists')
+        self.stage, self.output, self.before = stage, output, stage/'before'
+        link(stage/'city', output/'city')
+        self.files = json.loads((stage/'release.json').read_text())
+
+    def source(self, name):
+        """A file as it was before the last steps, if the stage has kept it."""
+        kept = self.before/name
+        return kept if kept.exists() else self.stage/'city'/name
+
+    def put(self, name, data):
+        path = self.output/'city'/name
         path.unlink(missing_ok=True)
         path.write_bytes(data)
-        files['files'][name] = hashlib.sha256(data).hexdigest()
+        self.files['files'][name] = hashlib.sha256(data).hexdigest()
+
+    def seal(self):
+        (self.output/'release.json').write_bytes(json.dumps(self.files, sort_keys=True, separators=(',', ':')).encode())
+
+    def last_steps(self, changed):
+        """Finish the changed tiles and those that a change can reach. All others stay as they are in the stage."""
+        from scripts.stage_region import last_steps
+        # A ramp reads its whole block, and a wall the tiles beside it.
+        shown = around(changed, 1)
+        worked = around(shown, 0, SIDE)
+        cells = [f'{i}_{k}' for i, k in sorted(worked) if (self.stage/f'city/tiles/{i}_{k}.rc').exists()]
+        # What lies around them has to be as unfinished as they are.
+        loose = [n for n in ['paths.rc', 'traffic.rc', *(f'tiles/{i}_{k}.rc' for i, k in around(worked, 2))]
+                 if (self.before/n).exists() and n not in self.fresh]
+        for name in loose:
+            self.put(name, (self.before/name).read_bytes())
+        self.seal()
+        last_steps(self.output, cells, json.loads((self.before/'doors.json').read_text()))
+        self.files = json.loads((self.output/'release.json').read_text())
+        old = json.loads((self.stage/'release.json').read_text())['files']
+        stay = {f'tiles/{i}_{k}.rc' for i, k in shown} | {'paths.rc', 'traffic.rc'}
+        for name in [n for n, digest in self.files['files'].items() if n not in stay and digest != old[n]]:
+            (self.output/'city'/name).unlink()
+            os.link(self.stage/'city'/name, self.output/'city'/name)
+            self.files['files'][name] = old[name]
+        self.seal()
+
+
+def finish(stage, output, results, leave=()):
+    """Link the stage and write the tiles and decks that changed.
+
+    Stops without a release.json when a house, a tile or a deck of the new run finds no place in the stage. `leave`
+    names those that may stay as they are."""
+    # The key of a kept result names the code on disk, so load all rules at once, before an edit can part them.
+    import scripts.stage_region  # noqa: F401
+    trial = Trial(stage, output)
+    rows, deck_changes, missed, changed = [], [], [], set()
+    trial.fresh = fresh = set()
     for area, old, new in results:
         for key in sorted(new['tiles']):
             name = f'tiles/{key[0]}_{key[1]}.rc'
+            if old['tiles'].get(key) == new['tiles'][key]:
+                continue
             if not (stage/'city'/name).exists() or key not in old['tiles']:
+                missed.append(name)
                 continue
-            if old['tiles'][key] == new['tiles'][key]:
-                continue
-            staged = json.loads(gzip.decompress((stage/'city'/name).read_bytes()))
-            size = (stage/'city'/name).stat().st_size
+            data = trial.source(name).read_bytes()
+            staged = json.loads(gzip.decompress(data))
             report = merge(staged, old['tiles'][key], new['tiles'][key], rim(area, key))
-            data = packed(staged)
-            put(name, data)
-            rows.append(dict(report, before=size, after=len(data)))
-        ids = {n for n in {*old['decks'], *new['decks']} if old['decks'].get(n) != new['decks'].get(n)}
+            missed += [f'{n} in {name}' for n in report.get('missed', ()) if n not in leave]
+            before, data = len(data), packed(staged)
+            trial.put(name, data)
+            fresh.add(name)
+            changed.add(key)
+            rows.append(dict(report, before=before, after=len(data)))
+        ids = inside(area, old['decks'], new['decks'])
+        ids = {n for n in ids if old['decks'].get(n) != new['decks'].get(n)}
         deck_changes.append({n: new['decks'].get(n) for n in ids})
     if any(deck_changes):
-        paths = json.loads(gzip.decompress((stage/'city/paths.rc').read_bytes()))
+        paths = json.loads(gzip.decompress(trial.source('paths.rc').read_bytes()))
         standing = {c.get('way') for c in paths['crossings']}
         for change, (_, old, _) in zip(deck_changes, results):
             # A later pass of the full bake drew this one by itself.
             for n in [n for n in change if n in old['decks'] and n not in standing]:
+                missed += [f'deck {n}'] if n not in leave else []
                 del change[n]
+            for deck in (d for n in change for d in (old['decks'].get(n), change[n]) if d and d.get('outline')):
+                changed |= {(math.floor(x/T), math.floor(z/T)) for x, z in deck['outline']}
             paths['crossings'] = [c for c in paths['crossings'] if c.get('way') not in change]
             paths['crossings'] += [c for c in change.values() if c]
-        put('paths.rc', packed(paths))
-    (output/'release.json').write_bytes(json.dumps(files, sort_keys=True, separators=(',', ':')).encode())
+        trial.put('paths.rc', packed(paths))
+        fresh.add('paths.rc')
+    if missed:
+        raise SystemExit('These changes did not reach the stage. Name what may stay with --leave: '+', '.join(missed))
+    trial.seal()
+    if changed and trial.before.exists():
+        trial.last_steps(changed)
     return rows, sum(map(len, deck_changes))
 
 
@@ -505,7 +654,9 @@ def main():
     parser.add_argument('--at', action='append', required=True, metavar='[NAME=]X,Z,RADIUS')
     parser.add_argument('--base', default='origin/main', help='revision that baked STAGE')
     parser.add_argument('--store', type=Path, default=ROOT/'.local/area.sqlite')
+    parser.add_argument('--jobs', type=int, default=2, help='compilers at a time, each about 2 GB')
     parser.add_argument('--work', type=Path, default=ROOT/'.local/area')
+    parser.add_argument('--leave', action='append', default=[], metavar='HOUSE', help='a house or deck that keeps the shape it has in STAGE')
     args = parser.parse_args()
     start = time.monotonic()
     args.work.mkdir(parents=True, exist_ok=True)
@@ -515,8 +666,7 @@ def main():
     base, jobs, runs = tree(args.base, args.work.resolve()), [], []
     for name, area in areas(args.at):
         runs.append((area, *(bake(name, area, stage, store, args.work.resolve(), b, jobs) for b in (base, None))))
-        # Two at a time leaves room for the rest of the machine.
-        while sum(j.poll() is None for j in jobs) >= 2 and not any(j.poll() for j in jobs):
+        while sum(j.poll() is None for j in jobs) >= args.jobs and not any(j.poll() for j in jobs):
             time.sleep(.2)
         if any(j.poll() for j in jobs):
             break
@@ -524,7 +674,7 @@ def main():
         raise SystemExit('A run failed')
     results = [(area, pickle.loads(old.read_bytes()), pickle.loads(new.read_bytes())) for area, old, new in runs]
     os.environ['RATIKKA_LINES'] = LINES
-    rows, decks = finish(stage, args.output.resolve(), results)
+    rows, decks = finish(stage, args.output.resolve(), results, args.leave)
     for row in rows:
         print(json.dumps(row))
     print(f'{time.monotonic()-start:.0f}s {len(rows)} tiles and {decks} decks changed in {args.output}')

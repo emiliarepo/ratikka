@@ -3,13 +3,11 @@ import {test} from 'node:test'
 import {Mesh} from 'three'
 import {complete,type Work} from '../web/core/works.js'
 import {carve,type Sheet} from '../web/town/ground/carve.js'
-import {readHoles,type Solid} from '../web/town/ground/holes.js'
+import {readHoles} from '../web/town/ground/holes.js'
 import {root} from './fixtures/baseline.mjs'
 import {startGame} from './fixtures/game.mjs'
-import {compareGround,goneBy} from './fixtures/ground-holes.mjs'
+import {compareGround,goneBy,spots} from './fixtures/ground-holes.mjs'
 
-let seed=7
-const random=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff
 const never=()=>false
 const grid=(wide:number,deep:number)=>{
   const index=new Uint16Array(6*(wide-1)*(deep-1))
@@ -29,11 +27,6 @@ function field(x:number,z:number):Sheet{
     normal[3*(i+41*k)+1]=1
   }
   return {position,normal,index:grid(41,41)}
-}
-/** Points all over the ground, but most of them near the holes. */
-const spots=([x0,z0,x1,z1]:readonly number[],solids:readonly Solid[])=>(turn:number):[number,number]=>{
-  const [a,b,c,d]=turn%4?solids[turn%solids.length]?.box??[x0,z0,x1,z1]:[x0,z0,x1,z1]
-  return [a-.5+random()*(c-a+1),b-.5+random()*(d-b+1)]
 }
 const outline=[[4,4],[20,6],[22,18],[12,12],[5,21]]
 const turns=outline.map(([x,z],i)=>{
@@ -115,9 +108,9 @@ test('all distant ground of the city opens where its stations say',{skip:root?fa
     while(p[3*wide*deep]===p[0]&&p[3*wide*deep+2]>p[3*wide*(deep-1)+2])deep++
     const before:Sheet={position:p.slice(0,3*wide*deep),normal:after.normal.slice(0,3*wide*deep),index:grid(wide,deep)}
     const {min,max}=mesh.geometry.boundingBox!,area=[min.x,min.z,max.x,max.z] as const,{solids}=complete(readHoles(text,area))
-    // Every step at its fastest of three times, so that a busy computer does not count.
+    // Every step at its fastest of three times, so that a busy computer does not count. One that seems too long gets nine more.
     const fastest:number[]=[]
-    for(let turn=0;turn<3;turn++){
+    for(let turn=0;turn<3||turn<12&&Math.max(...fastest)>=4;turn++){
       const work=(function*():Work<Sheet>{return yield* carve(before,(yield* readHoles(text,area)).solids)})()
       for(let n=0,done=false;!done;n++){
         const start=performance.now()

@@ -122,3 +122,10 @@ test('Ympyrätalo has two open arcades but a solid core and shopfronts',{skip:!e
     assert.ok(g.surface(163.54+sign*35,-1166.22).blocked)
   }
 })
+
+test('an optician sells glasses, and houses without a mapped shop keep the trades they had', async () => {
+  const { COMMON, TRADES, tradeOf } = await import('../web/town/buildings/shopfronts/room.js');
+  assert.equal(TRADES[tradeOf('optician')], 'glasses');
+  assert.equal(TRADES[tradeOf('pharmacy')], 'pharmacy');
+  assert.deepEqual(TRADES.slice(0, COMMON), ['cafe', 'clothes', 'food', 'books', 'flowers', 'salon', 'pub', 'pharmacy']);
+});

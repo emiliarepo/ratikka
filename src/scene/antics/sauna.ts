@@ -2,7 +2,7 @@ import * as T from 'three'
 import {approach,smooth} from '../../core/route.js'
 import {shape as build,V} from '../../life/people/kit.js'
 import {lampLevel} from '../../vehicles/saloon/layout.js'
-import {isTrain,trains} from '../../vehicles/train-type.js'
+import {isTrain,trains,type TrainStock} from '../../vehicles/train-type.js'
 import {openings} from '../../vehicles/commuter/saloon.js'
 import {outOfService} from '../../travel/metro/service.js'
 import {underRoof,type Light} from './cast.js'
@@ -145,7 +145,7 @@ export function createSauna(app:App){
   }
   /** Commuter trains have painted windows outside and holes inside, so the steam gets panes of its own. */
   function trainPanes(next:Host,i:number,group:T.Object3D,front:T.Matrix4,wipe:readonly [number,number]){
-    const plan=trains[next.stock as 'sm5'|'sm7'],long=next.bodies[i].length
+    const plan=trains[next.stock as TrainStock],long=next.bodies[i].length
     const pane=(points:readonly (readonly [number,number,number])[],seen:T.Mesh[],driver=false)=>{
       const g=new T.BufferGeometry(),index:number[]=[]
       g.setAttribute('position',new T.Float32BufferAttribute(points.flat(),3))
