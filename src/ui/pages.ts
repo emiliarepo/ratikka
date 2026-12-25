@@ -382,6 +382,7 @@ function help(swap:boolean,metro:boolean,back:boolean){
 function screensaverPage(){
   const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
     ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
+    ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
   ]
   return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
     `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
