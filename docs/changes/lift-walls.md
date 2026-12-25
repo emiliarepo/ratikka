@@ -1,0 +1,1 @@
+When you get off beside a lift, such as at Pasila from an E or L train, you now step out through a door with room in front of it. You also stop before the wall of a station lift, instead of with your head inside it.
