@@ -5,7 +5,7 @@ import {Fn,If,cameraPosition,clamp,dot,exp,float,length,max,min,mix,normalize,po
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
-import {createAir,moonPos} from './sky.js'
+import {createAir,moonPos,rimmed} from './sky.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
@@ -100,7 +100,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
       const moon=max(0,one.sub(dot(ref,moonPos))).toVar(),silver=exp(moon.mul(-66)).mul(.044).add(exp(moon.mul(-770)).mul(.64))
       col.addAssign(vec3(.64,.83,1).mul(silver).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)))
     })
-    col.assign(mix(col,u.horizon,one.sub(exp(d.mul(d).mul(u.haze).mul(u.haze).mul(-.9)))))
+    col.assign(mix(col,rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon),one.sub(exp(d.mul(d).mul(u.haze).mul(u.haze).mul(-.9)))))
     return vec4(col,1)
   })()
 
