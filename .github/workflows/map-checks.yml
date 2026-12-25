@@ -4,6 +4,8 @@ name: Map checks
 #   gh workflow run map-checks.yml -f city=REVISION
 # See docs/map-checks.md.
 on:
+  push:  # TRIAL, goes before the merge
+    branches: [feat/map-checks]
   workflow_dispatch:
     inputs:
       city:
@@ -47,8 +49,8 @@ jobs:
           cache: pip
       - name: Fetch both cities
         env:
-          NEW: ${{ inputs.city }}
-          OLD: ${{ inputs.against }}
+          NEW: ${{ inputs.city || '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9' }}
+          OLD: ${{ inputs.against || 'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352' }}
         run: |
           pip install --quiet -r requirements.txt
           python scripts/check_sources.py fetch .local/light/extent --light
