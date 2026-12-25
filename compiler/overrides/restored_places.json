@@ -62,7 +62,7 @@
       [-11618, 598, 9, "a footbridge ended 3 m above a yard road"]
     ],
     "raise": [
-      [-1260, 568, -1256, 573, 9.5, 10.05, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],
+      [-1260, 568, -1256, 573, 9.5, 10.3, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],
       [2893, -6733, 2902, -6724, 20.0, 22.75, "Harjannetie met the street over the light rail with a lip"],
       [6469, -17107, 6476, -17100, 31.5, 32.35, "a cycle path crosses a bridge that lies 66 cm above it"],
       [-1321, -4203, -1313, -4196, 23.0, 23.9, "the cycle bridge at Ilmala ended 61 cm above the path"]
