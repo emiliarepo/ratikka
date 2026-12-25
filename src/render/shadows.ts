@@ -2,6 +2,7 @@ import * as T from 'three'
 import {NodeMaterial,ShadowNode,type Node,type NodeBuilder,type NodeFrame,type TextureNode} from 'three/webgpu'
 import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {isNoShadowSubtree} from '../scene/nearby.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
  * places, so doors still open. Skips whatever cannot share a depth material. */
@@ -209,7 +210,7 @@ class LayeredShadow extends ShadowNode {
       renderer.setRenderTarget(live)
       try{if(this.casters.children.length)renderer.render(this.casters,camera)}
       finally{this.casters.children=[]}
-    })
+    },vsm?undefined:isNoShadowSubtree)
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
    * a frame may read them. */
