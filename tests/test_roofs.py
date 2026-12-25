@@ -17,7 +17,7 @@ def row(x, z, width, depth, low, top, spread=0., high=None):
 
 def test_the_roof_is_measured_from_the_lowest_wall():
     roofs = Roofs([row(0, 0, 40, 20, 9., 27.4)])
-    assert roofs.heights(sh.box(.5, .3, 40.4, 20.2)) == (18.4, 18.4)
+    assert roofs.heights(sh.box(.5, .3, 40.4, 20.2)) == (18.4, 18.4, False)
     assert roofs.heights(sh.box(100, 0, 140, 20)) is None
     assert Roofs().heights(sh.box(0, 0, 40, 20)) is None
 
@@ -28,7 +28,7 @@ def test_a_wall_from_zero_has_no_ground():
 
 def test_the_parts_of_a_building_count_by_their_area():
     roofs = Roofs([row(0, 0, 30, 20, 10., 20.), row(30, 0, 10, 20, 12., 40.)])
-    assert roofs.heights(sh.box(0, 0, 40, 20)) == (15., 30.)
+    assert roofs.heights(sh.box(0, 0, 40, 20)) == (15., 30., False)
 
 
 def test_an_outline_that_the_model_half_knows_stays_unmeasured():
@@ -38,7 +38,7 @@ def test_an_outline_that_the_model_half_knows_stays_unmeasured():
 def test_a_tower_in_a_larger_building_needs_a_level_roof():
     tower = sh.box(0, 0, 20, 20)
     assert Roofs([row(0, 0, 100, 20, 10., 20., spread=30.)]).heights(tower) is None
-    assert Roofs([row(0, 0, 100, 20, 10., 20., spread=1.)]).heights(tower) == (10., 10.)
+    assert Roofs([row(0, 0, 100, 20, 10., 20., spread=1.)]).heights(tower) == (10., 10., True)
 
 
 def test_a_neighbour_that_touches_the_outline_does_not_lower_the_ground():

@@ -13,6 +13,8 @@ from .roofs import LEVEL
 
 HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
 PARKING = ('parking', 'garage', 'garages')
+OUTBUILDINGS = ('shed', 'service', 'garage', 'garages', 'hut', 'kiosk', 'toilets')
+SMALL = 60  # Square metres
 
 
 def storeys(feature):
@@ -79,10 +81,18 @@ def whole_roof(measured, expected):
 
     A tower on a wide base keeps its expected height, up to its top. The top never raises a house, because the whole
     footprint is one block."""
-    mean, high = measured
+    mean, high, _ = measured
     if not expected or expected <= mean or high <= mean+LEVEL:
         return mean
     return min(high, expected)
+
+
+def borrowed(f, measured, expected):
+    """True for a small house that would take the roof of the larger building around it, such as a shed inside a block.
+
+    A home in a row is about as tall as its storeys, and a larger part of a split house keeps the measured roof."""
+    mean, _, part = measured
+    return part and (f.get('building') in OUTBUILDINGS or f.g.area < SMALL and mean > expected+LEVEL)
 
 
 def record(buildings, register, heights, roofs=None):
@@ -112,6 +122,9 @@ def record(buildings, register, heights, roofs=None):
         raised = f.get('min_height') or f.get('building:min_level') or f.get('building') in ('roof', 'canopy', 'carport')
         measured = roofs.heights(f.g) if roofs and not raised else None
         # A roof far below its storeys belongs to a house that was not finished when the model was made.
+        if measured and borrowed(f, measured, heights.get(f.id) or fallback(f)):
+            measured = None
+            counts['borrowedRoof'] += 1
         if measured and max(1.5, 1.4*n if n and n > 1 else 0) < measured[0] < 230:
             f.p['height_m'] = whole_roof(measured, heights.get(f.id) or n and fallback(f))
             counts['measuredRoof'] += 1

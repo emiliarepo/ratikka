@@ -6,7 +6,7 @@ import pytest
 from shapely import box
 
 from compiler import layout
-from compiler.building_heights import building_height, estimates, mapped_heights, record, whole_storeys
+from compiler.building_heights import building_height, estimates, fallback, mapped_heights, record, whole_storeys
 from compiler.geo import Feature, Layer
 from compiler.objects import Buildings, style
 from compiler.register import Register
@@ -31,8 +31,8 @@ def house(i, x=200, **props):
     return Feature(str(i), box(x, 0, x+20, 10), p)
 
 
-def measured_roof(mean, high=None):
-    return SimpleNamespace(heights=lambda outline: mean and (mean, high or mean))
+def measured_roof(mean, high=None, part=False):
+    return SimpleNamespace(heights=lambda outline: mean and (mean, high or mean, part))
 
 
 def measured(heights, x=800, **props):
@@ -389,6 +389,42 @@ def test_a_tower_between_the_mean_and_the_top_keeps_its_storeys():
     tower = unmeasured('bw1', floors=16)
     record([tower], registered((None, None)), {}, measured_roof(34.1, 75.))
     assert building_height(tower) == pytest.approx(50.93)
+
+
+def unmeasured_of(size, **props):
+    return Feature('bw1', box(200, 0, 200+size, size), dict(mesh_count=0, **props))
+
+
+@pytest.mark.parametrize('size, props', [
+    (2, dict(building='yes', floors=1)),   # bw1099644295, a box of 4 m2 with one storey
+    (5, dict(building='shed')),
+    (9, dict(building='garage')),
+    (7, dict(building='yes')),
+])
+def test_a_small_house_inside_a_block_does_not_take_its_roof(size, props):
+    box_house = unmeasured_of(size, **props)
+    record([box_house], registered((None, None)), {}, measured_roof(18.1, part=True))
+    assert building_height(box_house) == fallback(box_house) < 5
+
+
+@pytest.mark.parametrize('size, props, height', [
+    (12, dict(building='apartments'), 18.1),           # A stair of a block, without storeys on the map
+    (12, dict(building='apartments', floors=6), 18.1),
+    (19, dict(building='apartments', floors=2), 12.5),  # bw165537722, where the register knows two storeys
+    (7, dict(building='terrace', floors=2), 6.4),      # A home in a row
+    (7, dict(building='terrace'), 6.4),
+])
+def test_a_part_of_a_split_house_takes_the_roof_of_the_house(size, props, height):
+    home = unmeasured_of(size, **props)
+    record([home], registered((None, None)), {}, measured_roof(height, part=True))
+    assert building_height(home) == height
+
+
+def test_a_small_tower_of_its_own_keeps_its_measured_height():
+    # bw322090191 has 6 m2 in the map and in the model.
+    tower = unmeasured_of(2.4, building='yes')
+    record([tower], registered((None, None)), {}, measured_roof(19.7))
+    assert building_height(tower) == 19.7
 
 
 def test_a_model_of_the_foundations_does_not_lend_its_top():

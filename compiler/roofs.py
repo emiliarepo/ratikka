@@ -32,23 +32,25 @@ class Roofs:
         return cls(json.loads(path.read_bytes()) if path.is_file() else ())
 
     def heights(self, geometry):
-        """Mean height of the roof and height of its highest part above the lowest wall, or None where the model has no
-        such building."""
+        """Mean height of the roof and height of its highest part above the lowest wall, and whether the outline is only a
+        small part of a larger building. None where the model has no such building."""
         outline = sh.make_valid(geometry)
         hits = self.index.query(outline)
         if not len(hits):
             return None
         shared = sh.area(sh.intersection(self.outlines[hits], outline))
         # Part of a larger building can be its tower or its lobby.
-        known = (shared >= WHOLE*self.areas[hits]) | (self.spread[hits] < LEVEL)
-        hits, shared = hits[known], shared[known]
+        whole = shared >= WHOLE*self.areas[hits]
+        known = whole | (self.spread[hits] < LEVEL)
+        hits, shared, whole = hits[known], shared[known], whole[known]
         if shared.sum() < COVERED*outline.area:
             return None
         large = hits[shared >= PART*outline.area]
         if not len(large):
             return None
         low = self.low[large].min()
-        return tuple(round(float(v-low), 2) for v in (np.average(self.roof[hits], weights=shared), self.high[large].max()))
+        mean, high = np.average(self.roof[hits], weights=shared)-low, self.high[large].max()-low
+        return round(float(mean), 2), round(float(high), 2), bool(shared[whole].sum() < shared.sum()/2)
 
 
 @lru_cache(maxsize=1)
