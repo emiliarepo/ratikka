@@ -4,8 +4,6 @@ name: Map checks
 #   gh workflow run map-checks.yml -f city=REVISION
 # See docs/map-checks.md.
 on:
-  push:  # TRIAL, goes before the merge
-    branches: [feat/map-checks]
   workflow_dispatch:
     inputs:
       city:
@@ -49,8 +47,8 @@ jobs:
           cache: pip
       - name: Fetch both cities
         env:
-          NEW: ${{ inputs.city || '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9' }}
-          OLD: ${{ inputs.against || 'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352' }}
+          NEW: ${{ inputs.city }}
+          OLD: ${{ inputs.against }}
         run: |
           pip install --quiet -r requirements.txt
           python scripts/check_sources.py fetch .local/light/extent --light
@@ -58,7 +56,7 @@ jobs:
           python -m qa.map_checks fetch "${OLD:-$(cat deploy/city.sha256)}" .local/maps/old
       - name: Look for lost houses, open seams and tight bridges
         env:
-          ACCEPT: ${{ inputs.accept || 'bhsy103399532S bw1268699626 bw145264246 bw146498856 bw1556182276 bw190327807 bw190332063 bw229038573 bw229038576 bw229038577 bw229038579 bw229038580 bw322039982 bw322046387 bw322048589 bw322049965 bw322053185 bw322053900 bw322054174 bw322054973 bw322055082 bw322055875 bw322062619 bw322062833 bw322063774 bw322071589 bw322083439 bw322084141 bw322087518 bw322088698 bw322089131 bw322093644 bw322097152 bw322099875 bw322103577 bw322103877 bw322104198 bw322105096 bw322109040 bw33420274 bw831860766' }}
+          ACCEPT: ${{ inputs.accept }}
         run: python -m qa.map_checks first .local/maps/new .local/maps/old --sources .local/light/extent --out .local/plan --accept $ACCEPT
       - name: Plan the rest
         id: plan
