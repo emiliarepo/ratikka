@@ -471,7 +471,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(row.payload)crowns(row,row.payload)
     row.resident=true
   }
-  /** Builds up to `most` places in reach until `end`, by at least one step. What is begun goes first.
+  /** Builds up to `most` places in reach until `end`, by at least one step. What is begun goes first, then the nearest
+   * place that shows, and last those that stand under full streets.
    * It takes no pause while a place is missing that comes into view within 24 m. Gives the finished ones and whether some are left. */
   function raise(end:number,most:number,whole:boolean){
     const built:Cell[]=[],within=(r:Cell,metres:number)=>(r.x-lastX)**2+(r.z-lastZ)**2<metres**2
@@ -488,8 +489,9 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       return true
     }
     if(job&&!finish(job.row))return {built,more:true}
-    for(const row of rows()){
-      if(row.resident||!reached(row))continue
+    const rank=(r:Cell)=>(r.x-lastX)**2+(r.z-lastZ)**2+(lastActive?.has(r.key)?(lastDist+64)**2:0)
+    const missing=[...rows()].filter(row=>!row.resident&&reached(row)).map(row=>({row,at:rank(row)})).sort((a,b)=>a.at-b.at)
+    for(const {row} of missing){
       if(built.length>=most||built.length&&performance.now()>=end||!finish(row))return {built,more:true}
     }
     return {built,more:false}
