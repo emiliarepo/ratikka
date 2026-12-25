@@ -551,7 +551,7 @@ def build(ways, streets, land, taken, entrances_at=()):
             continue
         slabs.append((members, line, shape, s, y))
     LEFT.extend(left_out)
-    return continued(list(models(apart(slabs), ways, streets, land)), chosen)
+    return unfenced(continued(list(models(apart(slabs), ways, streets, land)), chosen), chosen, ways, land)
 
 
 def above_rails(land, shape, height):
@@ -679,6 +679,73 @@ def continued(decks, chosen):
         on = [spans[n] for n in names if n in spans]
         d.p['members'] = names+sorted({f'{w}-over-{f.get("over")}' for f in on for w in f.get('along') if w not in known})
     return decks
+
+
+STEP = 6.  # Streets on one slab over a trench end at most this far apart
+APART = 4.  # A median between them is no wider
+WIDEST = 8.  # Half of the widest opening for a street
+FALL = .8  # A railing guards at least this much
+
+
+def unfenced(decks, chosen, ways, land):
+    """Open the railing of a slab over a trench where people or cars go through it on the level.
+
+    A street can join another one on the slab. Streets on one slab also end at different places, so its end has
+    steps, and no railing stands between two streets where one of them has reached its bank already."""
+    ends, tunnel = defaultdict(list), {f.id: f.get('over') for f in chosen if f.get('over')}
+    for f in chosen:
+        if f.get('over'):
+            for line in (f.g, sh.reverse(f.g)):
+                p, q = (np.array(line.interpolate(s).coords[0]) for s in (0, min(2, line.length)))
+                ends[f.get('over')].append((p, (p-q)/max(np.linalg.norm(p-q), .01), walkway_width(f)/2))
+    for d in decks:
+        near = [e for t in {tunnel[n] for n in d.p['members'] if n in tunnel} for e in ends[t]]
+        if near:
+            rim = d.p['rim']
+            d.p['rim'] = [q for a, b in zip(rim, rim[1:]) for q in opened(d, a, b, near, ways, land)]+rim[-1:]
+    return decks
+
+
+def opened(deck, a, b, ends, ways, land):
+    """One side of a slab from corner a to corner b, split where its railing has a gap."""
+    p, q = np.array([a[0], a[2]]), np.array([b[0], b[2]])
+    length = np.linalg.norm(q-p)
+    if not a[3] or length < .01:
+        return [a]
+    along = (q-p)/length
+    out = np.array([along[1], -along[0]])
+    if deck.g.contains(sh.Point((p+q)/2+out*.05)):
+        out = -out
+
+    def level(at):
+        """Whether the ground outside is about as high as the slab."""
+        spot = p+along*at
+        return a[1]+(b[1]-a[1])*at/length-land.height(np.array([spot+out*.6, spot+out*1.2])).min() < FALL
+    if any(abs(along@u) > .8 and -STEP < (v := e-(p+q)/2)@u < .6 and 0 < v@out < half+APART for e, u, half in ends) and all(
+            map(level, np.linspace(0, length, max(2, int(length/.5)+1)))):
+        return [[*a[:3], 0.]]
+    # A street beside a corner or a joint takes a part of both sides there.
+    side, gaps = sh.LineString([p-along*WIDEST, q+along*WIDEST]), []
+    for w in ways.near(side):
+        if not w.get('highway') or w.get('over') or w.get('tunnel', 'no') not in ('no', 'building_passage') or w.get('bridge', 'no') != 'no' or w.get('area') == 'yes':
+            continue
+        for x in parts(w.g.intersection(side)):
+            if x.geom_type == 'Point' and level(at := side.project(x)-WIDEST):
+                s = w.g.project(x)
+                c, e = (np.array(w.g.interpolate(max(s+o, 0)).coords[0]) for o in (-1, 1))
+                across = abs((e-c)@out)/max(np.linalg.norm(e-c), .01)
+                half = (walkway_width(w)/2+.5)/max(across, .5)
+                # The railing stays where the ground beside the street falls away.
+                lo, hi = (max((o for o in np.arange(0, half, .25) if all(level(at+way*k) for k in np.arange(0, o+.1, .25))), default=0)
+                          for way in (-1, 1))
+                if at+hi+.25 > 0 and at-lo-.25 < length:
+                    gaps.append((max(at-lo-.25, 0), min(at+hi+.25, length)))
+    if not gaps:
+        return [a]
+    cuts = sorted({0., length, *(s for g in gaps for s in g)})
+    row = lambda s, rail: [round(float(v), 2) for v in np.array(a[:3])+(np.array(b[:3])-a[:3])*s/length]+[float(rail)]
+    # A post's width of railing beside a gap is no railing.
+    return [row(s, e-s > .5 and not any(g <= (s+e)/2 <= h for g, h in gaps)) for s, e in zip(cuts, cuts[1:]) if e-s > .01]
 
 
 def by_way(decks):
