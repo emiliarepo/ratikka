@@ -6,7 +6,8 @@ import type {Point} from '../../parts/platforms/frame.js'
 import {approachCuts,approachFloor} from '../../parts/access/approach.js'
 import {apron,glazed,myllypuro,kontula,mellunmaki,type Plan} from './plan.js'
 
-const stationShells=new Map([
+/** Houses of the open data that a station model stands for. */
+export const stationShells=new Map([
   [myllypuro,['bw22731698','bw144174848']],
   [kontula,['bw8041412','bw8041406','bw1254942148','bw1254942149']],
   [mellunmaki,['bw31731342','bw560036089']],

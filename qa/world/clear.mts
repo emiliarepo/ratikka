@@ -1,16 +1,17 @@
 // What reaches into the outline of a moving vehicle: trams, commuter trains, the open-air Metro and lorries.
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
+import type {MetroData} from '../../web/travel/metro/data.js'
 import {World,triangles,type Point} from './ground.mjs'
 import {list,numbers,record} from '../waychecks/paths.mjs'
 import {createRata} from '../../web/stations/rail/index.js'
+import {tunnelMouths} from '../../web/stations/metro/mellunmaki/clearance.js'
 
 export type Mode='tram'|'train'|'metro'|'lorry'
 // Half width, and from which height to which above the rails or the road. Kerbs and platforms may come up to the side.
 const OUTLINE:Record<Mode,readonly [half:number,low:number,high:number]>={tram:[1.15,.35,3.5],train:[1.5,.65,4.3],metro:[1.5,.5,3.6],lorry:[1.15,.4,3.9]}
-const PACE=2,CELL=8,HALL=180
-// The track dives below the ground here, in a cutting that the client makes.
-const ITAKESKUS=35744555
+const PACE=2,CELL=8,MOUTH=30
+const METRO=['trunk/metro.rc','vuosaari.json','mellunmaki.json']
 
 /** How close to the middle a triangle comes inside the outline, in the frame of the vehicle. `half` when it stays out. */
 export function reach(q:ArrayLike<number>,k:number,[x,y,z]:Point,tx:number,tz:number,[half,low,high]:readonly [number,number,number]){
@@ -100,11 +101,12 @@ export function decks(paths:Record<string,unknown>){
   return out
 }
 
-interface Sample {mode:Mode;line:string;at:Point;tx:number;tz:number}
+/** `opens` tells where the game takes the ground out of a tunnel mouth. */
+interface Sample {mode:Mode;line:string;at:Point;tx:number;tz:number;opens?:(at:Point)=>boolean}
 /** Every two metres of track and street that a vehicle uses, once. */
 function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
   const seen=new Set<string>()
-  function* along(mode:Mode,line:string,points:readonly (readonly number[])[]):Generator<Sample>{
+  function* along(mode:Mode,line:string,points:readonly (readonly number[])[],opens?:Sample['opens']):Generator<Sample>{
     let rest=0
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],d=Math.hypot(b[0]-a[0],b[2]-a[2])
@@ -117,7 +119,7 @@ function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
         const id=mode+[at[0]/1.2,at[1]/2,at[2]/1.2].map(Math.round).join()
         if(seen.has(id))continue
         seen.add(id)
-        yield {mode,line,at,tx,tz}
+        yield {mode,line,at,tx,tz,opens}
       }
       rest=s-d
     }
@@ -125,15 +127,18 @@ function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
   for(const [key,r] of Object.entries(world.routes))
     // Beyond the last served stop a line may run on out of the map.
     if(key.indexOf('-')>0)yield* along(r.vehicle==='sm5'?'train':'tram',r.line??key,r.points as unknown as number[][])
-  // Beyond Itäkeskus the client takes ground, houses and decks out of the way of the Metro when it loads a tile.
-  for(const file of ['trunk/metro.rc'].filter(f=>existsSync(join(world.city,f)))){
-    const data=world.read(file)
-    for(const way of record(data)&&list(data.directions)?data.directions:[]){
-      if(!record(way)||!list(way.points)||!way.points.every(numbers))continue
-      const open=(list(way.corridorSections)?way.corridorSections:[]).filter(record).filter(c=>(c.kind==='open'||c.kind==='bridge')&&c.way!==ITAKESKUS)
-      // Stations cut the ground and the houses around their own platforms.
-      const halls=(list(way.stops)?way.stops:[]).filter(record).map(q=>Number(q.s)),clear=(s:number)=>halls.every(h=>Math.abs(h-s)>HALL)
-      for(const c of open)yield* along('metro','M',way.points.filter(p=>p[0]>=Number(c.fromS)&&p[0]<=Number(c.toS)&&clear(p[0])).map(p=>p.slice(1)))
+  for(const file of METRO.filter(f=>existsSync(join(world.city,f)))){
+    const {directions}=world.read(file) as Pick<MetroData,'directions'>,mouths=tunnelMouths(directions)
+    const opens=(at:Point)=>mouths.some(mouth=>mouth.contains(at))
+    for(const {points,corridorSections=[]} of directions)for(const [n,{kind,fromS,toS}] of corridorSections.entries()){
+      const between=(from:number,to:number)=>points.filter(([s])=>s>=from&&s<=to).map(p=>p.slice(1))
+      if(kind!=='covered')yield* along('metro','M',between(fromS,toS),opens)
+      else{
+        // The hill over a tunnel stays, but none of it may hang into the mouth.
+        const open=(at:number)=>corridorSections[at]&&corridorSections[at].kind!=='covered'
+        if(open(n-1))yield* along('metro','M',between(fromS,Math.min(toS,fromS+MOUTH)),opens)
+        if(open(n+1))yield* along('metro','M',between(Math.max(fromS,toS-MOUTH),toS),opens)
+      }
     }
   }
   const traffic=existsSync(join(world.city,'traffic.rc'))?world.read('traffic.rc'):undefined,modes=record(traffic)&&record(traffic.modes)?traffic.modes:{}
@@ -174,19 +179,20 @@ export function clearance(world:World,cells:ReadonlySet<string>,all:boolean,repo
       }
       return out
     }
-    for(const key of keys)for(const {mode,line,at,tx,tz} of byTile.get(key)!){
+    for(const key of keys)for(const {mode,line,at,tx,tz,opens} of byTile.get(key)!){
       count[mode]=(count[mode]??0)+1
-      const outline=OUTLINE[mode],[half,low]=outline,[x,y,z]=at,found=new Map<string,number>()
+      const outline=OUTLINE[mode],[half,low,high]=outline,[x,y,z]=at,found=new Map<string,number>()
       const masses=new Set([x-3,x+3].flatMap(a=>[z-3,z+3].map(b=>Math.floor(a/192)+'_'+Math.floor(b/192))))
       for(const mass of [deck,model,...[...masses].filter(k=>world.ground.keys.has(k)).map(solids)])for(const [what,q,k] of mass.near(x,z,half+1)){
-        // The client draws the bridges of the Metro itself, and paths.rc still has their old decks at the rails.
-        if(mode==='metro'&&what.startsWith('bridge')&&q[k+1]<y+2)continue
         const got=half-reach(q,k,at,tx,tz,outline)
         if(got>.03)found.set(what,Math.max(found.get(what)??0,got))
       }
-      const over=Math.max(...[-half*.9,0,half*.9].map(r=>world.bare(x-tz*r,z+tx*r)-y))
+      const over=Math.max(...[-half*.9,0,half*.9].map(r=>{
+        const a=x-tz*r,b=z+tx*r,ground=world.bare(a,b)
+        return opens&&(ground>y+high||opens([a,ground,b]))?-Infinity:ground-y
+      }))
       // A street in a tunnel keeps the hill above it, and a deck carries what it carries.
-      const roofed=over>3.5&&(mode==='train'?under(x,z):!!world.ground.levels.secondary(x,z,y)||mode==='lorry'||mode==='metro')
+      const roofed=over>3.5&&(mode==='train'?under(x,z):!!world.ground.levels.secondary(x,z,y)||mode==='lorry')
       if(over>low&&!roofed&&!(mode==='train'&&under(x,z)))found.set('ground',over)
       for(const [what,size] of found)report({t:'clear',mode,line,what,size:+size.toFixed(2),at:at.map(v=>+v.toFixed(2))})
     }

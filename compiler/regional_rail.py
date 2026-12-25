@@ -611,53 +611,58 @@ def fit_beds(city, output, rata, decks=()):
         pack(output/name,tile)
 
 
+def above(tile, i, k, lines, own=(), room=HALL):
+    """Lift the houses of a tile that tracks run through, with no walls below. Returns the new foot of each by name.
+
+    Leaves out measured houses, which show how they stand, and those in `own`, which have a model."""
+    axes=[sh.LineString(p[:,::2]) for p in lines]
+    near=sh.STRtree(axes)
+    found={}
+    for b in tile['buildings']:
+        ring=sh.Polygon(b['rings'][0][0]).buffer(0)
+        under=[n for n in near.query(ring,predicate='intersects') if axes[n].intersection(ring).length>2]
+        if b['id'] in own or b['mesh'] or not under:
+            continue
+        rail=max(np.interp(axes[n].project(ring.centroid),np.r_[0,np.cumsum(np.hypot(*np.diff(lines[n][:,::2],axis=0).T))],
+                           lines[n][:,1]) for n in under)
+        if b['base']>rail+room-1:
+            continue
+        low=round(float(rail)+room,2)
+        # The city guesses the height of an unmeasured building from its storeys. Keep one above the wires.
+        top=max(b['top'],low+4)
+        kind='<i4' if b.get('wide') else '<i2'
+        tri=np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3).copy()
+        tri[tri[:,1]==tri[:,1].max(),1]=round(top*100)
+        tri[:,1]=np.maximum(tri[:,1],round(low*100))
+        # Players see it from below. Corners count from the middle of the tile.
+        floor=[np.array(t.exterior.coords[:3]) for t in sh.constrained_delaunay_triangles(ring).geoms]
+        floor=[t if np.cross(np.append(t[1]-t[0],0),np.append(t[2]-t[0],0))[2]>0 else t[::-1] for t in floor]
+        floor=np.array([[round((x-(i+.5)*T)*100),round(low*100),round((z-(k+.5)*T)*100)] for t in floor for x,z in t])
+        b.update(base=low,top=round(top,2),tri=b64encode(np.vstack((tri,floor)).astype(kind).tobytes()).decode())
+        # Its walls no longer meet those of a neighbour.
+        b.pop('cuts',None)
+        found[b['id']]=low
+    if found:
+        tile['walls']=[w for w in tile['walls'] if w[0] not in found]
+    return found
+
+
 def raise_halls(city, output, rata, trains):
     """Put a building that passenger tracks run through above them, with no walls at the platforms."""
     # A roof with its own model is left out of the city.
     own={'b'+c['id'] for i in rata['islands'] for c in [i.get('canopy'),*i.get('roofs',[])] if c}
     lines=[np.asarray(line['points'],float) for line in rata['lines'] if line.get('id') in trains and not line.get('tunnel')]
-    if not lines:
-        return []
-    axes=[sh.LineString(p[:,::2]) for p in lines]
-    near=sh.STRtree(axes)
     raised=[]
-    for i,k in sorted({tuple(c) for a in axes for c in np.floor(sh.get_coordinates(a.segmentize(20))/T).astype(int)}):
+    for i,k in sorted({tuple(c) for p in lines for c in np.floor(sh.get_coordinates(sh.LineString(p[:,::2]).segmentize(20))/T).astype(int)}):
         name=f'tiles/{i}_{k}.rc'
         source=output/name if (output/name).exists() else city/name
         if not source.exists():
             continue
         with gzip.open(source) as src:
             tile=json.load(src)
-        found={}
-        for b in tile['buildings']:
-            ring=sh.Polygon(b['rings'][0][0]).buffer(0)
-            under=[n for n in near.query(ring,predicate='intersects') if axes[n].intersection(ring).length>2]
-            if b['id'] in own or b['mesh'] or not under:
-                continue
-            rail=max(np.interp(axes[n].project(ring.centroid),np.r_[0,np.cumsum(np.hypot(*np.diff(lines[n][:,::2],axis=0).T))],
-                               lines[n][:,1]) for n in under)
-            if b['base']>rail+HALL-1:
-                continue
-            low=round(float(rail)+HALL,2)
-            # The city guesses the height of an unmeasured building from its storeys. Keep one above the wires.
-            top=max(b['top'],low+4)
-            kind='<i4' if b.get('wide') else '<i2'
-            tri=np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3).copy()
-            tri[tri[:,1]==tri[:,1].max(),1]=round(top*100)
-            tri[:,1]=np.maximum(tri[:,1],round(low*100))
-            # Players see it from below. Corners count from the middle of the tile.
-            floor=[np.array(t.exterior.coords[:3]) for t in sh.constrained_delaunay_triangles(ring).geoms]
-            floor=[t if np.cross(np.append(t[1]-t[0],0),np.append(t[2]-t[0],0))[2]>0 else t[::-1] for t in floor]
-            floor=np.array([[round((x-(i+.5)*T)*100),round(low*100),round((z-(k+.5)*T)*100)] for t in floor for x,z in t])
-            b.update(base=low,top=round(top,2),tri=b64encode(np.vstack((tri,floor)).astype(kind).tobytes()).decode())
-            # Its walls no longer meet those of a neighbour.
-            b.pop('cuts',None)
-            found[b['id']]=low
-        if not found:
-            continue
-        tile['walls']=[w for w in tile['walls'] if w[0] not in found]
-        pack(output/name,tile)
-        raised.extend(found)
+        if found:=above(tile,i,k,lines,own):
+            pack(output/name,tile)
+            raised.extend(found)
     return raised
 
 
