@@ -4,7 +4,8 @@
     PYTHONPATH=. python -m qa.world STAGE/city --against LIVE/city --cells -2_-2 5_-8     # under a minute
     PYTHONPATH=. python -m qa.world STAGE/city --json new.json                             # keep it, then --against new.json
 
-`--strict` ends with 1 when players would meet more of any severe kind than in the other city.
+`--strict` ends with 1 when players would meet more of any severe kind than in the other city,
+or when the end of a bridge closed that is open there.
 See docs/world-check.md for what each check does and what it leaves out.
 """
 import argparse
@@ -95,6 +96,9 @@ def main():
         return 0
     old, before, other, known = measure(args.against, args, cells)
     print(json.dumps(before))
+    # An older report did not look at the ends of bridges.
+    looked = 'ends of bridges' in totals and 'ends of bridges' in before
+    closed = report.shut(new, old, other) if looked else []
     old = report.rank(inside(old, area), players)
     new, added = report.parts(new, known, other)
     print('\nPLACES THAT ARE IN BOTH CITIES')
@@ -107,7 +111,13 @@ def main():
     grown = report.worse(new, old)
     if grown:
         print('\nSevere kinds that grew:', ', '.join(f'{k} ({a} to {b})' for k, (a, b) in sorted(grown.items())))
-    return int(bool(args.strict and grown))
+    if looked:
+        print(f'\nENDS OF BRIDGES THAT CLOSED: {len(closed)}')
+        for r in closed:
+            print(report.described(r))
+    elif 'ends of bridges' in totals:
+        print('\nThe other report has no ends of bridges. Measure that city again to compare them.')
+    return int(bool(args.strict and (grown or closed)))
 
 
 if __name__ == '__main__':
