@@ -1,4 +1,4 @@
-import {CanvasTexture,MeshBasicMaterial,DoubleSide,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group} from 'three'
+import {CanvasTexture,Mesh,MeshBasicMaterial,DoubleSide,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group} from 'three'
 import {Batch,group,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import type {Berth} from './berths.js'
 import {HALL_HIGH as HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departure,type Departures} from './departures.js'
@@ -6,6 +6,7 @@ import type {Work} from './ground-cuts.js'
 import {shopRooms} from '../parts/passage/shops.js'
 import {Batch as Panels,touch} from '../parts/platforms/frame.js'
 import {roomLight} from './hall-light.js'
+import {eveningOf,hangingSigns} from './pasila-evening.js'
 import {moving,type Walker} from './moving-stair.js'
 import {besideWells,KIOSK_ROUND,PASILA_BALCONY as UP,PASILA_CEILING as TOP,PASILA_DOORS,PASILA_FIFTH as FIFTH,PASILA_FRONT as FRONT,PASILA_ROW as ROWS,pasilaArms,pasilaBalcony,pasilaBelts,PASILA_SOUTH,pasilaSouth,
   pasilaBenches,pasilaBins,pasilaPlants,pasilaPosters,PLANT,POSTER,pasilaColumns,pasilaCorridor,pasilaHallRoom,pasilaIslands,pasilaKiosks,pasilaClosed,pasilaRooms,pasilaSides,pasilaStreet,pasilaTickets,sideRoom,type Room} from './pasila-plan.js'
@@ -123,6 +124,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
     panes.quad(point(u0,v0,h+.14),point(u1,v1,h+.14),point(u1,v1,h+1.08),point(u0,v0,h+1.08),0x9fb6bc)
   }
   const panes=new Batch(),daylight=new Batch(),grid=new Batch(),screens=new Batch(),weave:number[]=[],film:number[]=[]
+  const evening=eveningOf(point,top),guide=hangingSigns()
   /** A dark ceiling of fine metal grid. */
   function ceiling([u0,u1,v0,v1]:Room,h:number){
     grid.quad(point(u0,v0,h),point(u1,v0,h),point(u1,v1,h),point(u0,v1,h),0xffffff)
@@ -280,7 +282,14 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
         }
         continue
       }
-      box(x,y,h0+1.45,flat?step-.5:.05,flat?.05:step-.5,2.5,0xd8b98a)
+      // Lamps under the ceiling light the room behind the glass. Shelves and guests stand dark before it.
+      const glow=[[0xb8925e,0xddb47a,0xffecc4],[0xc09a5e,0xecc888,0xfff4d6],[0xa87c50,0xd09a62,0xffdca4]][(first+i)%3]
+      for(const [k,[low,high]] of [[.2,1],[1,2.1],[2.1,2.7]].entries())
+        evening.lit.axis(frame,x,h0+(low+high)/2,-y,flat?step-.5:.05,high-low,flat?.05:step-.5,glow[k])
+      for(let k=0;k<4;k++){
+        const j=(first+i)*4+k,[a,b]=at(s+(k-1.5)*(step-.6)/4+.12*(j%3-1),.06),wide=.36+.17*(j*7%4),tall=.65+.24*(j*5%5)
+        box(a,b,h0+.2+tall/2,flat?wide:.03,flat?.03:wide,tall,[0x6d4a2c,0x4d3a2c,0x7c5a36][j%3])
+      }
       for(const d of [-.5,0,.5]){const [a,b]=at(s+d*(step-.5),.07);box(a,b,h0+1.45,.06,.06,2.6,black)}
       const [a,b]=at(s,.1)
       name(a,b,h0+3.05,Math.min(3.6,step-.6),face,(first+i)%8)
@@ -351,6 +360,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
       const [u0,v0]=room.front[i],across=v0===v1,l=Math.hypot(u1-u0,v1-v0)
       box((u0+u1)/2,(v0+v1)/2,(top+3+under)/2,across?l+.1:.1,across?.1:l+.1,under-top-3,black)
       lights.lamp(point((u0+u1)/2,(v0+v1)/2,top+3),7,l>8?40:16)
+      if(across)evening.spill((u0+u1)/2,(v0+v1)/2+(v0<ROWS?1.1:-1.1),l*.62,2.3)
     })
   }
   for(const shop of pasilaSides){
@@ -376,10 +386,17 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   for(const [i,[u,v]] of pasilaKiosks.entries()){
     const cloth=[0x3d9c94,0xd9d2c4][i]
     m.post(point(u,v,top),KIOSK_ROUND-.05,1.05,cloth,KIOSK_ROUND-.05,28)
+    if(!i)for(let k=0;k<44;k++){
+      // Lit slanting stripes round the counter.
+      const at=(j:number,h:number)=>point(u+KIOSK_ROUND*Math.sin(j*Math.PI/22),v+KIOSK_ROUND*Math.cos(j*Math.PI/22),top+h)
+      evening.lit.quad(at(k,.3),at(k+1,.3),at(k+1.7,.98),at(k+.7,.98),k%2?0x5fd3dc:0xe6feff)
+    }
+    evening.spill(u,v,7.4,7.4)
     m.post(point(u,v,top+1.05),KIOSK_ROUND+.15,.04,cream,1.7,28)
     m.post(point(u,v,top+1.1),.42,2.5,white,.5,18)
-    m.post(point(u,v,top+3),.9,.35,0xffdfae,2.4,32)
-    m.post(point(u,v,top+3.35),2.4,.42,0xffe6bd,4.2,32)
+    // Lamps light the dish from below, most of all near its leg.
+    for(const [low,high,r,far,colour] of [[3,3.18,.9,1.6,0xffedc4],[3.18,3.35,1.6,2.4,0xfae0ac],[3.35,3.56,2.4,3.3,0xefcf97],[3.56,3.77,3.3,4.2,0xe0bc82]] as const)
+      evening.lit.post(point(u,v,top+low),r,high-low,colour,far,32)
     m.post(point(u,v,top+3.77),4.2,.14,0xe9e6dd,4.2,32)
     m.post(point(u,v,top+3.9),4.1,.02,0x59684a,.2,24)
     // Plants grow on the dish, as the balcony sees it.
@@ -420,7 +437,11 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   for(const [from,,,front] of pasilaTickets)for(let i=0;i<4;i++){
     const u=from+.55+i*1.17
     box(u,front-.4,top+1,.86,.62,2,0x2f7d56)
-    box(u,front-.07,top+1.4,.6,.05,.46,0xbfe3ea)
+    // A lit screen with its heading and three choices, and a lit band over it.
+    evening.lit.axis(frame,u,top+1.4,-(front-.07),.6,.46,.05,0xd3eef2)
+    evening.lit.axis(frame,u,top+1.58,-(front-.04),.56,.07,.01,0x1f8a5c)
+    for(const h of [1.47,1.36,1.25])evening.lit.axis(frame,u,top+h,-(front-.04),.46,.07,.01,0x7fb8c4)
+    evening.lit.axis(frame,u,top+1.83,-(front-.08),.74,.16,.02,0x5fd39a)
     box(u,front-.07,top+.86,.5,.05,.16,0x15382a)
     box(u,front-.4,top+2.02,.9,.66,.05,white)
   }
@@ -462,6 +483,12 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   for(const [u0,u1,,v] of pasilaIslands)screen((u0+u1)/2,v+.06,top+3.44,Math.min(u1-u0-.3,3.1),'south')
   for(const side of [-1,1])screen(side<0?WEST+2.3:EAST-2.3,-77.6,FIFTH+.35,8.8,side<0?'east':'west')
   yield
+  for(const u of [7.4,41]){
+    const h=top+5.6
+    box(u,-80.2,h,guide.width+.12,.12,guide.height+.12,black)
+    for(const side of [-2.2,2.2])box(u+side,-80.2,(h+guide.height/2+TOP)/2,.06,.06,TOP-h-guide.height/2,dark)
+    guide.add(point,u,-80.2,h)
+  }
   // The wall to the street is glass on a low base.
   const half=2.8,[doorW,doorE]=PASILA_DOORS
   for(const [a,b] of [[WEST,doorW-half],[doorW+half,2.4],[doorE+half,EAST]]){
@@ -493,9 +520,14 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   const paper=posters.finishing(details)
   let hung=paper.next()
   for(;!hung.done;hung=paper.next())yield
-  const release=[hung.value,shops.solid(art,details),art.finish(details)]
+  const release=[hung.value]
+  release.push(shops.solid(art,details),art.finish(details))
   yield
+  const rooms=details.children.length
   release.push(shops.finish(details))
+  evening.follow([plain,tiled],details.children.slice(rooms).flatMap(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial?[o.material]:[]))
+  evening.finish(details)
+  guide.finish(details)
   root.add(details)
   let minute=-1,source:Departures|undefined
   return {
@@ -513,7 +545,9 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
       for(const belt of belts)belt.bank.update(clock)
       // Bright by day, deep blue in the evening.
       const day=Math.max(0,Math.min(1,(5.5-Math.abs((clock/3600+24)%24-12.8)+3)/3))
-      sky.color.setRGB(.05+.72*day,.08+.76*day,.17+.71*day)
+      evening.update(day)
+      ceilings.color.setScalar(.8+.2*day)
+      sky.color.setRGB(.022+.748*day,.036+.804*day,.095+.785*day)
       const now=Math.floor(clock/60)
       if(now===minute&&departures===source)return
       minute=now;source=departures
@@ -523,6 +557,8 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
       for(const belt of belts)belt.bank.dispose()
       for(const free of release)free()
       mats.film.dispose()
+      evening.dispose()
+      guide.dispose()
       for(const item of [mats.grid,ceilings,sky,plain,tiled,tiles,clear,ink,text.map])item.dispose()
     }}
 }
