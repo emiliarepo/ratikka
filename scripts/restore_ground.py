@@ -34,6 +34,7 @@ from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 from scripts.retaining_walls import encode as encode_shift, layers, packed, read  # noqa: E402
+from scripts.train_room import place  # noqa: E402
 
 PLACES = ROOT/'compiler/overrides/restored_places.json'
 T = 192
@@ -153,11 +154,16 @@ def rough(i, k, new, old, after, places):
 
 def levelled(decks, first, last):
     """Lay the slabs of one bridge, in their order along it, on a line between two heights."""
-    decks = sorted(decks, key=lambda d: int(d['way'].rpartition('/')[2]) if '/' in d['way'] else 0)
-    at = np.r_[0, np.cumsum([d['axis'][4] for d in decks])]
+    boxes = {}
+    for deck in decks:
+        # Both halves of a wide road lie in one box and move together.
+        boxes.setdefault(place(deck['way'])[0], []).append(deck)
+    boxes = [boxes[n] for n in sorted(boxes)]
+    at = np.r_[0, np.cumsum([box[0]['axis'][4] for box in boxes])]
     y = np.interp(at, at[[0, -1]], (first, last))
-    for deck, ends in zip(decks, zip(y, y[1:])):
-        raise_to(deck, ends)
+    for box, ends in zip(boxes, zip(y, y[1:])):
+        for deck in box:
+            raise_to(deck, ends)
 
 
 def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=()):
@@ -198,6 +204,20 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         if missing := {*drop, *deck}-standing | set(deck)-set(old) | {way for way, *_ in level}-ways:
             raise SystemExit(f'No such deck: {sorted(missing)}')
         paths['crossings'] = [old[c['way']] if c['way'] in deck else c for c in paths['crossings'] if c['way'] not in drop]
+        for slab in paths['crossings']:
+            # The older city can lack the other half of a wide road. It goes with the slab beside it, and the slabs
+            # before and after that one meet it.
+            row, _, number = slab['way'].partition('/')
+            if slab['way'] in deck or not number.replace('+', '').isdecimal():
+                continue
+            along = place(slab['way'])[0]
+            before, beside, after = (old[name] if (name := f'{row}/{along+n}') in deck else None for n in (-1, 0, 1))
+            ends = beside['axis'][5:7] if beside else [before['axis'][6] if before else slab['axis'][5],
+                                                       after['axis'][5] if after else slab['axis'][6]]
+            if ends != slab['axis'][5:7]:
+                raise_to(slab, ends)
+            if beside:
+                slab['depth'] = min(slab['depth'], beside['depth'])
         for way, first, last in level:
             levelled([c for c in paths['crossings'] if base(c) == way], first, last)
         put('paths.rc', paths)

@@ -6,6 +6,45 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.13.2',
+    date:'2026-12-25',
+    notes:[
+      'The picture stops less often on trams, trains and the Metro, because streets and houses now arrive a little at a time.',
+      'Leaving a Metro tunnel is much smoother.',
+      'Rides pause less when they come near a train station, above all Pasila and the airport.'
+    ]
+  },
+  {
+    version:'2.13.1',
+    date:'2026-12-25',
+    notes:[
+      'The game needs about 12 MB less memory for the ground around you.',
+      'The game starts a little sooner on a slow connection.'
+    ]
+  },
+  {
+    version:'2.13.0',
+    date:'2026-12-25',
+    notes:[
+      'Riders and drivers can read why their tram waits between stops: for a free platform, for the signal or for traffic. Riders on every line also read when they have reached the last stop.',
+      'The outside view stays inside tunnels and underpasses and out of trains and trams beside you, and it no longer passes through your own vehicle when you turn it.',
+      'A bus no longer blocks the tram tracks for good behind a van in a side road. Early weekend trams to Länsiterminaali 2 wait for their platform at the stop before, with the doors open.',
+      'The game needs about 35 MB less memory, and the road under distant buses and lorries no longer has a faint orange edge at night.'
+    ]
+  },
+  {
+    version:'2.12.0',
+    date:'2026-12-25',
+    notes:[
+      'Watch Helsinki without driving. Screensaver, in the main menu, has two films that never end. In Cinematic ride the game rides through the city and films itself, and you can take over the tram or train you see. City of lights drifts over the city at night, with every tram, train and Metro as a small light.',
+      'Stations look like the real ones. Pasila has its high hall with a departure board, lit shops and a balcony all round, and covered ways to every platform. Lentoasema and Aviapolis have rock behind steel arches, Kivistö has its coloured glass halls, and Asematunneli at Rautatientori has two floor levels and bronze walls.',
+      'More trains run as in the real timetable. The green and white Sm4 is back, the old Sm2 runs in the weekday rush, and commuter trains are two or more units long at busy hours. You can board, ride and drive any unit.',
+      'Lorries, vans, buses and moving cars near you have round bodies and turning wheels, and the cars have drivers. Lorries with a trailer bend in junctions, and buses are lit inside after dark.',
+      'Houses have proper front doors with steps and a lamp that burns at night, window frames in several colours, and here and there old balconies and cellar windows. Spikes of ground no longer stick through the walls of underpasses.',
+      'The game stops for a moment less often when trams, trains and parked cars come near, and long trips no longer use more and more memory. On phones, rain falls thickly and you can see into the trams. People stay clear of trams that come round a bend.'
+    ]
+  },
+  {
     version:'2.11.1',
     date:'2026-12-24',
     notes:[

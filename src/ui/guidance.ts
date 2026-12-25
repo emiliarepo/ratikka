@@ -15,6 +15,8 @@ export interface Trip {
   warning:string
   progress:number
   here:boolean
+  /** The rider's trip ends here. */
+  last:boolean
   speed:number
   limit:number
   over:boolean
@@ -29,17 +31,20 @@ function approach(from:number|undefined,to:number|undefined,distance:number){
   return from===undefined||to===undefined?0:clamp(1-distance/Math.max(1,Math.abs(to-from)),0,1)
 }
 
-export function surfaceTrip(g:Session):Trip{
+/** Nobody asks the driver to brake for the stop `closed`. */
+export function surfaceTrip(g:Session,closed?:number):Trip{
   const t=g.train,drive=g.mode==='drive',speed=Math.abs(t.speed),rest=speed<.1
   const at=g.stop,here=at>=0&&rest,next=here?at:g.next
   const route=g.route,shown=displayService(route,g.mode==='ride'?g.ride?.run:undefined,t)
   const stop=route.stops[next],distance=stop?Math.abs(stop.s-t.s):0
   const until='until' in t?t.until??0:0
+  const last=here&&g.lastStop,leaves=!drive&&t.doors>.78&&until>0?'Departs in '+Math.ceil(until)+' s':''
   let status='',warning=''
-  if(shown.phase==='depot-leg')status='Depot run · '+shown.destination
+  if(last)status='Last stop'
+  else if(shown.phase==='depot-leg')status='Depot run · '+shown.destination
   else if(g.atEnd)status='Terminus'
   else if(!here)status=metres(distance)
-  else if(!drive&&t.doors>.78&&until>0)status='Departs in '+Math.ceil(until)+' s'
+  else status=leaves
   const readout=driverReadout(speed,drive?route.pose(t.s).limit:0,t.open,drive?t.doors:0,drive?t.interlock??0:0)
   const over=drive&&readout.over
   if(drive){
@@ -47,11 +52,12 @@ export function surfaceTrip(g:Session):Trip{
     else if('slip' in t&&t.slip>.35)warning='Wheel slip'
     else if('sand' in t&&t.sand>0)warning='Sanding'
     else if(over)warning='Slow to '+readout.limit+' km/h'
+    else if(next===closed)warning=''
     else if(!rest&&at>=0&&speed<2.1)warning='Stop here'
     else if(!rest&&speed>1&&distance<speed*speed/2.34+speed*1.35+6)warning='Brake for stop'
   }
   const summary=drive&&g.atEnd&&!readout.locking&&!t.open?g.shiftSummary():null
-  return {line:shown.line,name:stop?.name??stop?.code,status,warning,here,
+  return {line:shown.line,name:stop?.name??stop?.code,status,warning,here,last,
     progress:here?1:approach(route.stops[next-(t.direction??1)]?.s,stop?.s,distance),
     speed:readout.speed,limit:readout.limit,over,gear:t.direction===-1?'R':t.open||t.doors>.01?'P':'D',
     locking:readout.locking,doorLabel:readout.label,doorOpen:!!t.open,card:summary&&summary.stopsServed>0?summary:null}
@@ -61,11 +67,11 @@ export function metroTrip(j:MetroJourney):Trip{
   const t=j.train,stop=t?.stop,index=stop??t?.next??j.index(),here=stop!==undefined
   const target=j.route.stops[index],readout=j.manualReadout
   const distance=t&&target&&!j.turning?Math.max(0,target.s-t.s):0
-  const left=here&&t?Math.ceil(j.seconds(t,stop)):0,last=stop===j.route.stops.length-1
+  const left=here&&t?Math.ceil(j.seconds(t,stop)):0,last=stop===j.route.stops.length-1,ride=j.mode==='ride'
   const status=j.turning?j.shuntWait?'Departs in '+j.shuntWait+' s':'Turning back':
-    !here?metres(distance):last?'Terminus':left>0?'Departs in '+left+' s':''
+    !here?metres(distance):last?ride?'Last stop':'Terminus':left>0?'Departs in '+left+' s':''
   const speed=t?.speed??0
-  return {line:t?.run.trip.line,name:(j.route.stations[index]??j.station).fi,status,here,
+  return {line:t?.run.trip.line,name:(j.route.stations[index]??j.station).fi,status,here,last:ride&&last&&!j.turning,
     warning:j.mode==='drive'&&!here&&!j.turning&&speed>1&&distance<speed*speed/2.5+speed*.8?'Brake for stop':'',
     progress:here?1:approach(j.route.stops[index-1]?.s,target?.s,distance),
     speed:readout.speed,limit:readout.limit,over:readout.over,gear:j.doorOpen||t?.doors?'P':'D',

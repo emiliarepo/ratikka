@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {test} from 'node:test'
-import {type Building} from '../web/town/ground/spatial.js'
-import {subtractShellVolumes} from '../web/stations/parts/access/shell-opening.js'
+import {type Building,type Tile} from '../web/town/ground/spatial.js'
+import {cutStreetShell,subtractShellVolumes} from '../web/stations/parts/access/shell-opening.js'
 
 test('local arcade opening preserves original face identity, existing repair fragments and the roof',()=>{
   const shell:Building={id:'shell',rings:[],tri:Int16Array.from([
@@ -40,4 +41,16 @@ test('polygonal cuts remove only the tilted portal prism, not the box around it'
     const t=fitted.renderTri.subarray(i*9,i*9+9),p=[(t[0]+t[3]+t[6])/300,(t[2]+t[5]+t[8])/300]
     assert.ok(!vertices.every((a,k)=>cross(a,vertices[(k+1)%vertices.length],p)>1e-8),JSON.stringify(p))
   }
+})
+
+test('a door that names the plan of its shell opens at any height, and no other plan',async()=>{
+  const wall=(top:number,width=300)=>Int16Array.from([0,0,0, 0,top,0, width,0,0, width,0,0, 0,top,0, width,top,0])
+  const sha=(tri:Int16Array)=>createHash('sha256').update(new Uint8Array(tri.buffer)).digest('hex')
+  const opening={owner:'mall',tile:'0_0',sourceFaces:2,planSha256:sha(wall(0)),boxes:[[[.5,.2,-.2],[1.5,2,.2]]] as const}
+  const tile=(tri:Int16Array)=>({key:'0_0',x:-96,z:-96,buildings:[{id:'mall',rings:[],tri}]}) as unknown as Tile
+  for(const top of [2600,1900]){
+    const [cut]=(await cutStreetShell(tile(wall(top)),opening)).buildings
+    assert.ok(cut.renderSource!.length>2,String(top))
+  }
+  await assert.rejects(cutStreetShell(tile(wall(2600,310)),opening),/revision changed: mall/)
 })

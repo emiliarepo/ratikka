@@ -54,6 +54,13 @@ def test_store_must_exist(tmp_path):
         Store(tmp_path/'missing.sqlite')
 
 
+def test_an_area_knows_every_part_of_a_tram_tunnel_cover():
+    def row(way, x, **more):
+        return dict(way=way, outline=[[x, 0], [x+10, 0], [x+10, 10], [x, 10]], **more)
+    paths = dict(crossings=[row('tram', 0, lining=[[]]), row('tram/1', 20), row('street', 0), row('tram/tracks', 500)])
+    assert [f.id for f in area_bake.tunnel_covers(paths, sh.box(0, 0, 100, 100))] == ['tram', 'tram/1']
+
+
 def test_only_the_difference_reaches_the_stage(flat):
     # The stage holds a hand-made mound that neither run of the compiler knows.
     mound = flat.copy()

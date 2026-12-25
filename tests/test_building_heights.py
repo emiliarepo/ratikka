@@ -6,7 +6,7 @@ import pytest
 from shapely import box
 
 from compiler import layout
-from compiler.building_heights import building_height, estimates, mapped_heights, record, whole_storeys
+from compiler.building_heights import building_height, estimates, fallback, hillside, mapped_heights, record, whole_storeys
 from compiler.geo import Feature, Layer
 from compiler.objects import Buildings, style
 from compiler.register import Register
@@ -29,6 +29,10 @@ def house(i, x=200, **props):
     p = dict(tyyppi='Asuinrakennus', year=1980, floors=1, mesh_count=0)
     p.update(props)
     return Feature(str(i), box(x, 0, x+20, 10), p)
+
+
+def measured_roof(mean, high=None, part=False):
+    return SimpleNamespace(heights=lambda outline: mean and (mean, high or mean, part))
 
 
 def measured(heights, x=800, **props):
@@ -355,10 +359,106 @@ def test_a_roof_that_makes_up_most_of_the_height_counts_by_half(tmp_path):
 
 
 def test_surveyed_and_client_fitted_buildings_keep_their_height():
-    surveyed, mall = house('b1', height_m=9., mesh_count=12, floors=3), unmeasured('bw8034765', floors=8)
-    record([surveyed, mall], registered((9, 1800)), dict(b1=50., bw8034765=50.))
+    surveyed, entrance = house('b1', height_m=9., mesh_count=12, floors=3), unmeasured('bw320317131', floors=8)
+    record([surveyed, entrance], registered((9, 1800)), dict(b1=50., bw320317131=50.), measured_roof(20.))
     assert surveyed.get('floors') == 3 and building_height(surveyed) == 9
-    assert mall.get('floors') == 8 and mall.get('height_m') is None
+    assert entrance.get('floors') == 8 and entrance.get('height_m') is None
+
+
+def test_a_measured_roof_comes_before_the_map_and_the_storeys():
+    block = unmeasured('bw1', floors=8)
+    counts = record([block], registered((8, None)), dict(bw1=26.), measured_roof(18.4))
+    assert building_height(block) == 18.4 and counts['measuredRoof'] == 1
+
+
+def test_a_tower_on_a_wide_base_keeps_its_top():
+    # bw8057416 in Keilaniemi has 20 registered storeys.
+    tower = unmeasured('bw8057416')
+    record([tower], registered((20, None)), {}, measured_roof(36.8, 62.))
+    assert building_height(tower) == 62.
+    # A higher top does not raise the wide base with it.
+    base = unmeasured('bw8057416')
+    record([base], registered((20, None)), {}, measured_roof(36.8, 88.9))
+    assert building_height(base) == pytest.approx(63.25)
+    mapped = unmeasured('bw1')
+    record([mapped], registered((None, None)), dict(bw1=66.), measured_roof(52., 60.3))
+    assert building_height(mapped) == 60.3
+
+
+def test_a_tower_between_the_mean_and_the_top_keeps_its_storeys():
+    tower = unmeasured('bw1', floors=16)
+    record([tower], registered((None, None)), {}, measured_roof(34.1, 75.))
+    assert building_height(tower) == pytest.approx(50.93)
+
+
+def unmeasured_of(size, **props):
+    return Feature('bw1', box(200, 0, 200+size, size), dict(mesh_count=0, **props))
+
+
+@pytest.mark.parametrize('size, props', [
+    (2, dict(building='yes', floors=1)),   # bw1099644295, a box of 4 m2 with one storey
+    (5, dict(building='shed')),
+    (9, dict(building='garage')),
+    (7, dict(building='yes')),
+])
+def test_a_small_house_inside_a_block_does_not_take_its_roof(size, props):
+    box_house = unmeasured_of(size, **props)
+    record([box_house], registered((None, None)), {}, measured_roof(18.1, part=True))
+    assert building_height(box_house) == fallback(box_house) < 5
+
+
+@pytest.mark.parametrize('size, props, height', [
+    (12, dict(building='apartments'), 18.1),           # A stair of a block, without storeys on the map
+    (12, dict(building='apartments', floors=6), 18.1),
+    (19, dict(building='apartments', floors=2), 12.5),  # bw165537722, where the register knows two storeys
+    (7, dict(building='terrace', floors=2), 6.4),      # A home in a row
+    (7, dict(building='terrace'), 6.4),
+])
+def test_a_part_of_a_split_house_takes_the_roof_of_the_house(size, props, height):
+    home = unmeasured_of(size, **props)
+    record([home], registered((None, None)), {}, measured_roof(height, part=True))
+    assert building_height(home) == height
+
+
+def test_a_small_tower_of_its_own_keeps_its_measured_height():
+    # bw322090191 has 6 m2 in the map and in the model.
+    tower = unmeasured_of(2.4, building='yes')
+    record([tower], registered((None, None)), {}, measured_roof(19.7))
+    assert building_height(tower) == 19.7
+
+
+def test_a_model_of_the_foundations_does_not_lend_its_top():
+    hall = unmeasured('bw1', floors=2)
+    record([hall], registered((None, None)), dict(bw1=19.5), measured_roof(2.4, 7.6))
+    assert building_height(hall) == 19.5
+
+
+def test_a_mall_with_parking_levels_takes_the_mean_of_its_roofs():
+    # Iso Omena has eight mapped levels, but floor area for two.
+    mall = unmeasured('bw8034765', floors=8)
+    record([mall], registered((4, 380)), {}, measured_roof(19.7, 27.))
+    assert mall.get('floors') == 3 and building_height(mall) == 19.7
+
+
+def test_a_level_roof_or_unknown_storeys_give_the_mean():
+    for f, roofs in ((unmeasured('bw1', floors=9), measured_roof(24., 27.)), (unmeasured('bw2'), measured_roof(20., 40.))):
+        record([f], registered((None, None)), {}, roofs)
+        assert building_height(f) in (24., 20.)
+
+
+@pytest.mark.parametrize('props', [dict(min_height='5'), {'building:min_level': '2'}, dict(building='roof')])
+def test_a_house_above_the_ground_does_not_take_the_measured_roof(props):
+    raised = unmeasured('bw1', **props)
+    record([raised], registered((1, None)), {}, measured_roof(18.4))
+    assert raised.get('height_m') is None
+
+
+def test_no_model_and_a_silly_height_leave_the_other_sources():
+    # At 2.6 m the model still has the foundations of the house.
+    for roofs in (measured_roof(None), measured_roof(.4), measured_roof(2.6)):
+        f = unmeasured('bw1', floors=2)
+        record([f], registered((2, None)), dict(bw1=7.), roofs)
+        assert building_height(f) == 7.
 
 
 def test_a_chimney_has_no_windows_and_a_tower_block_has():
@@ -377,3 +477,25 @@ def test_a_house_that_a_station_names_by_number_keeps_its_height():
     entrance = unmeasured('bw320317131', floors=1)
     record([entrance], registered((9, 1800)), dict(bw320317131=10.8))
     assert entrance.get('floors') == 1 and entrance.get('height_m') is None
+
+
+SLOPE = np.array([10., 10., 14., 14.])
+
+
+def test_a_low_house_on_a_steep_slope_gets_a_storey_on_the_low_side():
+    # Counted from the low corner, 1.35 m of it would stand over the middle of the slope.
+    height, floors = hillside(unmeasured(floors=1), 10., 3.35, np.array([10., 12., 12., 14.]))
+    assert 10+height == pytest.approx(12+3.35*2/3)
+    height, floors = hillside(unmeasured(floors=1), 10., 4.73, np.array([10., 14., 14., 15.]))
+    assert height == pytest.approx(4+4.73*2/3) and floors == 2
+
+
+@pytest.mark.parametrize('house_,height,ground', [
+    (unmeasured(floors=5), 17.05, SLOPE),                                 # Tall enough already
+    (unmeasured(floors=1), 4.73, np.array([10., 10.4, 10.6, 11.])),       # A gentle slope
+    (unmeasured(floors=1, building='garage'), 3.8, np.array([10., 14., 14., 14.])),
+    (unmeasured(floors=1, layer='-1'), 3.8, np.array([10., 14., 14., 14.])),
+    (unmeasured('bw320317131', floors=1), 4.73, np.array([10., 14., 14., 14.])),  # A station names it
+])
+def test_other_houses_on_a_slope_keep_their_height(house_, height, ground):
+    assert hillside(house_, 10., height, ground) == (height, house_.get('floors'))

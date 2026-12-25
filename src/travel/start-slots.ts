@@ -3,6 +3,15 @@ import type {DutyRun} from './duties.js'
 import {RunSection,type Timetable} from './service.js'
 import {spacing} from './separation.js'
 
+/** Whether no other tram calls at a stop of this run from its arrival until it has left at a later time. */
+function stopIsFree(table:Timetable,runs:readonly DutyRun[],run:DutyRun,index:number,leave:number){
+  const route=table.routes[run.key],code=berth(route,route.stops[index]),from=run.arrive[index]
+  return !!code&&!runs.some(other=>{
+    const {stops}=table.routes[other.key]
+    return other!==run&&stops.some((stop,i)=>berth(table.routes[other.key],stop)===code&&other.arrive[i]<leave+22&&other.depart[i]>from)
+  })
+}
+
 // A berth reservation orders arrivals, but a stretched last leg can already
 // occupy the platform when a depot car enters service. Spend the slack clear
 // of the platform and leave one more car length for the departing tram.
@@ -23,8 +32,17 @@ export function protectStarts(table:Timetable,runs:DutyRun[]){
     if(!starts||run.layover)continue
     const leg=chart.legs.at(-1),start=run.depart.at(-2),arrival=run.arrive.at(-1)
     if(!leg||start===undefined||arrival===undefined||leg.length<=2*spacing)continue
-    if(!starts.some(other=>other.start<arrival&&other.arrive[0]>start&&
-      route.last-chart.sample(run,other.arrive[0]).s<spacing))continue
+    // Whether a depot car would appear with this tram already at the platform or just short of it.
+    const conflict=()=>starts.some(other=>other.start<arrival&&other.arrive[0]>start&&
+      route.last-chart.sample(run,other.arrive[0]).s<spacing)
+    if(!conflict())continue
+    // Passengers can get off while the tram waits at the stop before, when no other tram needs that stop.
+    const leave=arrival-leg.minimum,before=run.arrive.length-2
+    if(before>0&&leave>start&&stopIsFree(table,runs,run,before,leave)){
+      run.depart[before]=leave
+      if(!conflict())continue
+      run.depart[before]=start
+    }
     const hold=route.last-2*spacing
     const approach=new RunSection(route,leg.start,hold)
     const exit=new RunSection(route,hold,route.last)

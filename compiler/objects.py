@@ -9,7 +9,7 @@ from shapely import Polygon
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from . import canopies
-from .building_heights import storeys
+from .building_heights import ground_around, hillside, storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register, shared
@@ -200,6 +200,7 @@ class Buildings:
         n = f.get('mesh_count',0)
         g=f.g.simplify(.105)
         far=hung=None
+        floors=f.get('floors')
         if n>0:
             a = f.get('mesh_start')
             mesh=tri[a:a+n]
@@ -236,13 +237,20 @@ class Buildings:
             base = float(mesh[:,:,1].min())
             top = float(mesh[:,:,1].max())
         else:
-            coords=sh.get_coordinates(g)
-            samples=getattr(self.city,'footings',{}).get(f.id)
-            dug=samples is not None
-            base=footing(samples if dug else self.city.land.height(coords))
-            top=base+f.get('extrusion_height', f.get('high'))
+            corners,rim=getattr(self.city,'footings',{}).get(f.id) or (None,None)
+            dug=corners is not None
+            if not dug:
+                corners,rim=ground_around(self.city.land,g)
+            base=footing(corners)
+            height=f.get('extrusion_height', f.get('high'))
             hung = canopies.model(self.city,f,g,base)
             if hung is None:
+                # The rail steps lift a hall over tracks later, from its plain height.
+                taller = height
+                if not canopies.is_open(f):
+                    taller,floors = hillside(f,base,height,rim)
+                self.city.counts['hillsideHouses'] += taller > height
+                top = base+taller
                 low = base-1.6 if dug else extrusion_foot(self.city,f,g,base,origin[[0,2]])
                 mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
             else:
@@ -258,7 +266,7 @@ class Buildings:
         shaped = n>0 or hung is not None
         kind = 'station' if hung is not None and f.get('building') in canopies.OPEN else style(f)
         item = dict(id=f.id,ratu=f.get('ratu'),kind=kind,year=f.get('year'),facade=f.get('facade'),
-                    floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
+                    floors=floors,base=round(base,2),top=round(top,2),address=address,
                     mesh=shaped,seed=digest(f.id),rings=edges,**building_data(mesh,origin))
         if far:
             item['refined']=True

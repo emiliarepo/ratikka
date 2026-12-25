@@ -19,7 +19,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 15 jobs | Ubuntu, no browser |
 | `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
-| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Both ride with the cars of the tram streets and of all other roads. Not part of `all` | Ubuntu, no browser |
+| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Both ride with the cars of the tram streets and of all other roads. Circles with a car of another road and long waits behind one are listed and do not fail yet, see [#963](https://github.com/emiliarepo/ratikka/issues/963). The totals of each ride are in the job summary. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` and `qa.phone_walls` in Chromium | macOS, Metal |
 | `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for. One job finds the ways, then 20 parts walk them | Ubuntu, SwiftShader, on the WebGL 2 fallback |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
@@ -31,6 +31,23 @@ The branch must contain the workflow, so merge `main` into older branches first.
 Each browser job draws with WebGPU, like the game of a player, and records the graphics card in the log and run summary. On Ubuntu that is SwiftShader, which draws on the processor. Chromium offers it only with the flags of `GPU` in [`qa/browser.py`](../qa/browser.py). macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance and depth ties on a Mac. `qa.moving_flicker` measures shadows that lag behind a moving body, which any GPU shows. Run all its shots on a Mac when you change shadows, vehicles or traffic. `qa.phone_walls` compares the colours of five Metro stations as a phone, on WebGPU and on the fallback. Its log says which of the two the runner has.
 
 When `qa.missing_part` or the Continue step of `--legacy` waits in vain, [`qa/story.py`](../qa/story.py) prints what the page shows, its last errors and the steps of its sessions. The Continue step also counts the frames drawn meanwhile. When the missing file or reload check fails, `qa/mac_graphics_log.sh` prints what macOS wrote about the graphics chip, as a virtual Mac sometimes resets it.
+
+## Client tests with the city on your computer
+
+Many client tests skip themselves until a variable names the city. The workflow and your computer set all of them with the same script:
+
+```sh
+sh qa/with_city.sh node --test tests/streaming.test.mjs tests/metro-transfer.test.mjs
+```
+
+It needs the pinned city as `web/city` and the previous release as `.local/geometry20`, or wherever `RATIKKA_GEOMETRY_DIR` points. It stops when one is missing. In a worktree, link both to a copy that you have, or download them:
+
+```sh
+python3 scripts/fetch_city.py .local/desktop/city
+python3 -m qa.ci_city .local/desktop/city .local/ci/stage --trunk .local/geometry20
+```
+
+Run every test file that names a function you changed, and look at the number of skipped tests. A test that needs a new variable gets it in `qa/with_city.sh`.
 
 ## Recorded behaviour
 

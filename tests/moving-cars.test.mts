@@ -123,6 +123,10 @@ test('every vehicle near the viewer has its own body, one dark road for each hal
     for(const name of bodies)assert.equal(row(fleet,'^'+name+'$').length,1,name)
     assert.equal(row(fleet,'^windows$').length,glass)
     assert.equal(row(fleet,'^dark road$').length,bodies.length)
+    show(fleet,2,car({type,d:100*100}))
+    assert.equal(row(fleet,'^dark road far$').length,bodies.length,'the road stays dark under the light shape')
+    show(fleet,3,car({type,d:300*300}))
+    assert.equal(row(fleet,'^dark road').length,0)
     fleet.dispose()
   }
 })

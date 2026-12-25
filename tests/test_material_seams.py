@@ -32,7 +32,7 @@ def test_generated_forest_path_stays_registered_across_mixed_tiles(monkeypatch, 
         bounds = (b, a, d, c)
     path = Feature('mapped-path', box(*bounds), dict(material=GRAVEL, priority=7))
     city = space.Space.__new__(space.Space)
-    city.city = SimpleNamespace(surfaces=Layer([wood, path]))
+    city.city = SimpleNamespace(surfaces=Layer([wood, path]), buildings=Layer([]))
     city.trackbeds = Layer([])
     city.ground = space.paint([wood, path], (17,17), Affine.translation(-8.5,-8.5))
 
@@ -60,9 +60,31 @@ def test_neighbour_guard_uses_the_same_repaired_paving(monkeypatch, factor):
     grass = Feature('park', box(-8, -8, 8, 8), dict(material=GRASS, priority=1))
     paving = [Feature(str(x), box(x, 0, x+1/factor, 4), dict(material=PAVE, priority=2))
               for x in (-1/factor, 1/factor)]
-    city.city = SimpleNamespace(surfaces=Layer([grass, *paving]))
+    city.city = SimpleNamespace(surfaces=Layer([grass, *paving]), buildings=Layer([]))
     city.trackbeds = Layer([])
     west, east = [city.textures(i, 0, factor) for i in (-1, 0)]
     assert np.all(east[1:-1, 1] == PAVE)
     np.testing.assert_array_equal(west[:, -2:], east[:, :2])
     assert np.all(east[1:-1, -2] == GRASS)
+
+
+@pytest.mark.parametrize('factor', (1, 3))
+@pytest.mark.parametrize('tags, paved', [({}, True), (dict(location='underground'), False), (dict(layer='-1'), False)])
+def test_the_ground_under_a_house_is_paved(monkeypatch, factor, tags, paved):
+    from compiler.edges import _scan
+    from compiler.layout import ASPHALT_WALK, GRASS, PAVE
+
+    monkeypatch.setattr(space, 'T', 8)
+    city = space.Space.__new__(space.Space)
+    park = Feature('park', box(-20, -20, 20, 20), dict(material=GRASS, priority=1))
+    walk = Feature('walk', box(4, -20, 6, 20), dict(material=ASPHALT_WALK, priority=2))
+    city.city = SimpleNamespace(surfaces=Layer([park, walk]), buildings=Layer([Feature('house', box(-20, -20, 20, 4), tags)]))
+    city.trackbeds = Layer([])
+    ground = city.textures(0, 0, factor)
+    assert read_texel(ground, (0, 0), factor, (2.5, 2.5)) == (PAVE if paved else GRASS)
+    assert read_texel(ground, (0, 0), factor, (2.5, 6.5)) == GRASS
+    # A path through the house keeps its own surface.
+    assert read_texel(ground, (0, 0), factor, (5, 2.5)) == ASPHALT_WALK
+    # The finer edges follow the same ground.
+    monkeypatch.setattr('compiler.edges.T', 8)
+    assert (PAVE in _scan(city, 0, 0, factor, 8*factor+3, False)) == paved

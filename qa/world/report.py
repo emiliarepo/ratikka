@@ -99,6 +99,12 @@ def blocking(rows):
             (r['group'] == 'vehicle clearance' and not r['kind'].endswith('lorry') or 'door of' in r['kind'] or r['kind'].startswith('no way'))]
 
 
+def shut(new, old, cells):
+    """Ends of bridges that are open in the other city and closed in this one. One that opens does not make up for one that closes."""
+    known = {r['what'] for r in old if 'joint' in r}
+    return [r for r in new if 'joint' in r and r['what'] not in known and (int(r['joint'][0]//192), int(r['joint'][1]//192)) in cells]
+
+
 def table(new, old=None):
     """Rows of the final table: group, severity, everywhere, where players are, and the change against the other city."""
     def count(rows):

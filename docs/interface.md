@@ -64,6 +64,15 @@ New trips start at the time, season and weather in Helsinki. The line under the 
 
 The result opens when the doors open at the last stop. The best score is kept for each line on the device. A passenger comments on whatever went worst. Stepping out keeps the shift while the vehicle waits. Boarding another vehicle or changing the clock ends it.
 
+Players do not get shifts with trouble yet, because these still need refinement. Only a page opened with `?qa` on a local server or in the desktop app offers them. There **Something goes wrong** in the same list, on line 12 only, puts one trouble on the shift: a dead wire, a closed stop, a passenger who holds a door, a fragile load or a signal stuck at stop. The rules are plain data and a small state machine in `src/travel/trouble`, the texts are in `src/ui/trouble.ts`, and `src/scene/trouble.ts` does it to the tram and the street. Keep these when adding one:
+
+- It always ends by itself, whatever the driver does.
+- The time that the trouble costs never costs **On time** points. Being late for other reasons does.
+- It is over before the last stretch, and nothing else unusual starts until then: no parked car on the rails. Ticket inspectors only board passengers' rides.
+- `places.ts` finds places by the shape of the line, so no stop is named in the code. `tests/trouble-city.test.mts` checks both directions and drives every fragile load without a loss. A car on the track is not a sixth kind, because line 12 has too few places for it towards Rautatientori.
+
+`python -m qa.shift_trouble STAGE scenes` shows each kind, `trip` drives a whole trip with the pedals on the screen, and `pad` uses a gamepad.
+
 ## Choosing a trip
 
 **Choose a trip** on the title and **Change trip**, **M** or the minimap during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the only full map on the other. The brief from the owner:

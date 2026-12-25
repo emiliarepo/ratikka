@@ -195,7 +195,7 @@ DISTANT_CLASS={'maple':'linden','oak':'linden','cherry':'linden','rowan':'birch'
 
 def distant_trees(i,k,plants):
     trees = [(round((a-i*T)*100),round(y*100),round((b-k*T)*100),
-              round(h*100),DISTANT_KINDS.index(DISTANT_CLASS.get(species,species)))
+              round(h*100),DISTANT_KINDS.index(DISTANT_CLASS.get(kind:=species.removeprefix('street '),kind)))
              for a,y,b,h,species,seed,*_ in plants if h>4 and (seed%3 or _)]
     return encode(np.array(trees,dtype='<i2')) if trees else None
 
@@ -340,7 +340,9 @@ def build(limit=None,workers=3):
         wrote('luode',AUTHORED)
         nelonen.approaches(city)
         wrote('nelonen.approaches',AUTHORED)
-    from . import surface_cover
+    from . import house_ground,surface_cover
+    house_ground.passages(city)
+    wrote('passages',STREET)
     repaired=surface_cover.repair(city)
     wrote('surface_cover',STREET)
     city.land.heights.close()

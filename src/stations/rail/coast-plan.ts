@@ -47,7 +47,7 @@ export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
 export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,lower?:number
   /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
   door:readonly [x:number,z:number],sameSide?:true,to:readonly [upper:string,lower:string]
-  /** A landing between the two, on the side of the upper door. */
+  /** A landing between the two, on the side of the upper door. With `through` it is on the side of the lower one. */
   middle?:{y:number,name:string}
   /** The platform is the middle landing, so its paving opens for the shaft. */
   through?:true}
