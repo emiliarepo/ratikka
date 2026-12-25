@@ -183,8 +183,8 @@ WATCH = """()=>{
   known.updateForRender=function(drawn){
     const {geometry,object}=drawn
     if(!this.has(geometry)){
-      const path=[];for(let o=object;o?.parent;o=o.parent)path.unshift((o.name||o.type).replace(/[-_ ]?\\d+/g,'#').slice(0,28))
-      const row={ref:new WeakRef(geometry),path:path.slice(0,4).join(' > ')+' ('+Object.keys(geometry.attributes).length+')',gone:false}
+      const path=[];for(let o=object;o&&o!==ratikka.stage.scene;o=o.parent)path.unshift((o.name||o.type).replace(/[-_ ]?\\d+/g,'#').slice(0,28))
+      const row={ref:new WeakRef(geometry),path:path.slice(0,4).join(' > ')+' ('+Object.keys(geometry.attributes)+')',gone:false}
       geometry.addEventListener('dispose',()=>{row.gone=true})
       rows.push(row)
     }
