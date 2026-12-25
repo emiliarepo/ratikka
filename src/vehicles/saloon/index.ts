@@ -24,6 +24,7 @@ export interface RestState {
 }
 export interface PlatformGround {
   surface(x:number,z:number,y:number): {kind:string,blocked:boolean,y:number}
+  shaft?(x:number,z:number,y:number):boolean
 }
 type Rest=RestState & DoorState & {doors:number}
 type Train=BodyState & Rest
@@ -229,10 +230,14 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
         const {x,z}=d.point(out,d.entryOffset)
         return {x,z,p:ground.surface(x,z,level)}
       }
+      const wall=(out:number)=>{
+        const {x,z,p}=at(out)
+        return p.kind==='passage'&&p.blocked||!!ground.shaft?.(x,z,level)
+      }
       const {x,z,p}=at(out)
       if(p.kind!=='platform'||p.blocked||Math.abs(p.y-d.y)>=.65)continue
       const spot={x,y:p.y,z,bearing:d.side*Math.PI/2-d.yaw,pitch:-.061}
-      if(through||![.4,.8,1.2,1.6].some(room=>{const {blocked,kind}=at(out+room).p;return blocked&&(kind==='lift'||kind==='passage')}))return spot
+      if(through||![.4,.8,1.2,1.6].some(room=>wall(out+room)))return spot
       narrow??=spot
       break
     }

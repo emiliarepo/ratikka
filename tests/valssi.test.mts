@@ -98,7 +98,7 @@ for (const route of routes) {
       close(d.project(exit).out, 1.73);
       // Something stands a metre before this door. Who leaves the seat takes another one, who walks out does not.
       const beside = (x: number, z: number) => { const q = d.project({ x, z }); return q.out > 2.7 && Math.hypot(q.out - 2.7, q.along) < 2.5; };
-      const wall = { surface: (x: number, z: number) => ({ y: p.y, kind: beside(x, z) ? 'lift' : 'platform', blocked: beside(x, z) }) };
+      const wall = { surface: (x: number, z: number) => ({ y: p.y, kind: 'platform', blocked: false }), shaft: beside };
       const free = V.landing(route, t, wall, rider.z);
       assert.ok(free);
       assert.ok(Math.abs(d.project(free).along) > 1.5);

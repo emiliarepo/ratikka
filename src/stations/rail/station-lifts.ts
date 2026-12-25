@@ -53,9 +53,9 @@ export function* stationLifts(root:Group,specs:StationLift[],existing?:ReturnTyp
       if(!lift)return existing?.surface(x,z,y)
       const object=lift.car.contact,h=object.floor([x,y,z],x,z)
       if(h!==undefined)return {x,z,y:h,blocked:false,kind:'lift',id:lift.id,object}
-      // The floor under the shaft is no place to stand.
-      if(lift.car.shaft([x,y,z]))return {x,z,y,blocked:true,kind:'lift',id:lift.id,object}
     },
+    /** Whether a place lies within the walls of a lift. */
+    shaft(x:number,z:number,y:number){return nearby(x,z)?.car.shaft([x,y,z])??false},
     contact(from:Point,x:number,z:number){
       const c=nearby(x,z)?.car.contact
       if(!c)return existing?.contact(from,x,z)
