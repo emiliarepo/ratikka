@@ -503,8 +503,10 @@ the hashes above. Compare the Dixi hall, aerial view and entrance
 photographs from Moodi with the two platform surveys linked above.
 
 The [exit check](#can-passengers-get-out) covers the listed ways out and nine lifts.
-The tunnel under the north end of Tikkurila stops below Dixi. The map
-fills the rest ([#712](https://github.com/emiliarepo/ratikka/issues/712)). It and the approaches beyond
+At the north end of Tikkurila the station builds the underpass as far
+as Dixi, 52 m west of the middle of the hall. The map digs the rest.
+On older maps earth fills it ([#712](https://github.com/emiliarepo/ratikka/issues/712)),
+and the station leaves out the stair w30619579 there. The approaches beyond
 the Hiekkaharju street stairs still need a street-level survey.
 
 ### Puistola access on the regional build

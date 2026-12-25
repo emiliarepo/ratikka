@@ -126,6 +126,12 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Rekola, under the tracks':[rekola,26.22,23.81,[29.6,13.2],[19.9,12.8],[13.8,13.1],[-20,13.4],[-29,13]]
 }
 
+/** Ways that open with the map after 2.12, which digs the west end of an underpass at Tikkurila. */
+const later:typeof ways={
+  'Tikkurila, north underpass to Ratatie in the west':[dixi,20.4,19.1,[-21.88,129],[-21.88,191.4],[-60,191.4],[-83.5,191.4],[-83.5,201.5]],
+  'Tikkurila, north underpass to the ramp in the west':[dixi,15.1,17.4,[-20,191.4],[-51.9,191.4],[-52.1,207]]
+}
+
 function world(){
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
@@ -143,12 +149,13 @@ function world(){
     tile.walls=rata!.openWalls(tile.walls)
     ground.tiles.set(key,tile)
   }
-  return {rata,ground,open}
+  const west=paths.crossings.some(c=>c.way.startsWith('w462166790-mouth'))
+  return {rata,ground,open,west}
 }
 
 test('every way at the stations with many ways in is open',{skip},t=>{
-  const {rata,ground,open}=world(),faults:string[]=[]
-  for(const [name,[frame,from,to,...spots]] of Object.entries(ways))for(const back of [false,true]){
+  const {rata,ground,open,west}=world(),faults:string[]=[]
+  for(const [name,[frame,from,to,...spots]] of Object.entries({...ways,...west?later:{}}))for(const back of [false,true]){
     for(const s of spots){const {x,z}=at(frame,s);for(const d of [-20,20]){open(x+d,z);open(x,z+d)}}
     const route=back?spots.toReversed():spots,p={...at(frame,route[0]),y:back?to:from}
     for(const spot of route.slice(1)){

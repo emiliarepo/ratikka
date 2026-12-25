@@ -63,7 +63,9 @@ type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],shafts?:Hole[],coast?:true,paved?:true,plain?:readonly number[],seams?:number[],faces?:number[][]}
 type Bore={points:Point[],width:number}
-type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
+type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],
+  /** The map has opened the northern underpass of Tikkurila as far as Ratatie. */
+  dixiWest?:boolean,airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
@@ -384,7 +386,7 @@ function platform({points,ids,seams,wells,shafts,paved,plain,faces:packed}:Islan
   }
 }
 
-type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|'rockStation'|'kivisto'> & {
+type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'dixiWest'|'lift'|'rockStation'|'kivisto'> & {
   access:Access[],berths:Berth[],central?:{routes:unknown},airport?:{tunnel:AirportTunnel,terminal:boolean}
 }
 
@@ -451,7 +453,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
-  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
+  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi,data.dixiWest)
   for(const [i,{seams=[]}] of joinIslands(data.islands).entries()){
     const island=data.islands[i]
     if(!atHiekkaharju(island))continue
@@ -666,6 +668,7 @@ function stationSites(data:RataData,central:StationData['central'],berths:readon
     const row=site([data.dixi.hall.center])
     row.dixi=data.dixi
     row.dixiFlights=data.dixiFlights
+    row.dixiWest=data.dixiWest
   }
   if(data.lift){
     const [x,z]=data.lift.center
@@ -697,7 +700,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
     return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
   })
-  const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
+  const dixiWest=list(paths.crossings)&&paths.crossings.some(c=>record(c)&&String(c.way).startsWith('w462166790-mouth'))
+  const data:RataData={...mapped,dixiWest,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
     island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands}
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
   const section=(x:number,z:number)=>{

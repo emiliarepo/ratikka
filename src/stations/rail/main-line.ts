@@ -138,7 +138,7 @@ export function mainLineRoofs(canopies:Canopy[]){
   return roofs
 }
 
-export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boolean){
+export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boolean,westStair=false){
   const lifts:StationLift[]=[]
   const paths:ReturnType<typeof accessDeck>[]=[]
   const cuts:Cut[]=[]
@@ -278,13 +278,14 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     pavilion(parkNorth,.12,0,19.5,18.98,2.6)
   }
   if(hasDixi){
-    function tunnel(id:string,s:number,h:number,west:number,east:number,ports:number[]){
+    function tunnel(id:string,s:number,h:number,west:number,east:number,doors:{south:readonly number[],north:readonly number[]},northWest=west){
       path(tik,id,5,0,[west,h,s],[east,h,s])
       cuts.push(cutAround(tik,(west+east)/2,s,east-west,5))
       m.axis(tik,(west+east)/2,h+3.48,s,east-west,.28,5.4,steel)
       for(let r=west+2;r<east;r+=5)m.axis(tik,r,h+3.3,s,.19,.06,3.8,light)
-      for(const side of [-1,1]){
-        let start=west
+      // A wall opens only where a stair, a ramp or a lift leaves on its side.
+      for(const [side,ports] of [[-1,doors.south],[1,doors.north]] as const){
+        let start=side<0?west:northWest
         for(const edge of [...ports.map(r=>r-1.7),east]){
           const r=(start+edge)/2
           m.axis(tik,r,h+1.65,s+side*2.6,edge-start,3.4,.2,white)
@@ -293,7 +294,7 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
         }
       }
     }
-    tunnel('w30620090',-130.8,15.15,-52,18,south.map(f=>f.r))
+    tunnel('w30620090',-130.8,15.15,-52,18,{south:[pit.r,...southCars],north:south.map(f=>f.r)})
     path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-80.2,15.5,-129.4])
     path(tik,'w804932996',2.4,23,[-79.8,15.6,-126.9],[-80,18.8,-114.7])
     cuts.push(cutAround(tik,-65.3,-130.1,26.6,6.4))
@@ -311,11 +312,22 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       lift(tik,'Tikkurila '+(r< -10?'2–3':'4–5'),r,-133.65,19.84,15.15,-1)
       path(tik,'Eteläinen alikulku',2.4,0,[r,15.15,-132.41],[r,15.15,-130.8])
     }
-    tunnel('w30619677',191.55,15.1,-52,13,[-46.5,...north.map(f=>f.r)])
+    // The ramp w920020750 leaves to the north at the west end.
+    tunnel('w30619677',191.55,15.1,-52,13,{south:[-46.5,...north.map(f=>f.r)],north:[]},-50)
+    if(westStair){
+      path(tik,'w30619579',2.2,23,[-83.5,19.12,200.2],[-83.5,15.1,194])
+      stairWalls(tik,-83.5,200.2,194,19.12,15.1,2.4)
+      cuts.push(cutAround(tik,-83.5,197.1,2.4,6.2))
+    }
     path(tik,'w30619558',5,0,[13,15.1,191.55],[20,14.95,191.68])
     path(tik,'w1109220410',3,0,[-46.5,15.1,191.55],[-46.44,15.1,181.51])
     path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.75,168.42])
     cuts.push(cutAround(tik,-46.4,180,3.3,23.2))
+    // A short passage leads to this stair, under the street beside Dixi.
+    stairWalls(tik,-46.35,168.42,181.51,19.75,15.1,3.2)
+    m.axis(tik,-46.45,18.58,185.3,3.5,.28,7.6,steel)
+    m.axis(tik,-46.45,18.4,185.3,.19,.06,3.8,light)
+    for(const side of [-1,1])m.axis(tik,-46.45+side*1.65,16.75,185.25,.2,3.4,7.5,white)
     for(const {id,r} of north){
       path(tik,id,3.1,0,[r,20.4,130.5],[r,15.1,191.55])
       stairWalls(tik,r,130.5,189,20.4,15.1,3.2)
