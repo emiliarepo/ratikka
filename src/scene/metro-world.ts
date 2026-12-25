@@ -36,6 +36,28 @@ import type {Stage} from './stage.js'
 import type {ClearGround} from './clearance.js'
 import type {Car} from './metro-fleet.js'
 
+const cachedStopCoords=new WeakMap<object,readonly {readonly x:number;readonly z:number}[]>()
+/** Cached world (x, z) coordinates of a route's stops; stops never move along their route. */
+export function stopCoords(route:{readonly stops:readonly {readonly s:number}[];pose(s:number):Pick<M300Pose,'x'|'z'>}){
+  let coords=cachedStopCoords.get(route)
+  if(!coords){
+    coords=route.stops.map(stop=>{
+      const {x,z}=route.pose(stop.s)
+      return {x,z}
+    })
+    cachedStopCoords.set(route,coords)
+  }
+  return coords
+}
+function minStopGap(stops:readonly {readonly s:number}[],s:number){
+  let best=Infinity
+  for(let i=0;i<stops.length;i++){
+    const gap=Math.abs(stops[i].s-s)
+    if(gap<best)best=gap
+  }
+  return best
+}
+
 // This many metres down, only a door that says so has the street in sight.
 const SEALED=10
 // The western bore ends at the daylight portal. Covered sections farther
@@ -316,10 +338,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const missed=display.missed
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
     fresh=display.missed>missed
-    const away=Math.min(...j.route.stops.map(stop=>{
-      const p=j.route.pose(stop.s)
-      return Math.hypot(p.x-eye.x,p.z-eye.z)
-    }))
+    let away=Infinity
+    for(const p of stopCoords(j.route)){
+      const d=Math.hypot(p.x-eye.x,p.z-eye.z)
+      if(d<away)away=d
+    }
     network.platform=clamp((150-away)/70,0,1)
     const enclosed=daylight<-150&&!sight
     approach.hide(enclosed&&!works.settling?eye:undefined)
@@ -339,7 +362,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // By day the open sky does this. By night the lamps of the platform light the train beside it.
     for(const {model,frame,direction} of cars.values()){
       const gap=frame.path?frame.stop===undefined?Infinity:0:
-        Math.min(...j.routeFor(direction,frame.run).stops.map(stop=>Math.abs(stop.s-frame.s)))
+        minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
       model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{

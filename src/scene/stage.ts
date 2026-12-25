@@ -968,12 +968,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
+    const portalGated=tramView||!!onBoard
     const onTram=!shared&&!metroEye&&!game.walking
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking){const {car}=game;fleet.player.pose(car.s,car,ctx)}
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
     if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
-    if(!tramView)updatePortals()
+    if(!portalGated)updatePortals()
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     if(!shared&&metroNetwork?.surface){
       const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
@@ -1067,9 +1068,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     part('mirror and light')
     stationsNear(p,()=>{
-      // Aboard a tram only the halls and parts that this picture shows need to
+      // Aboard a tram or Metro train only the halls and parts that this picture shows need to
       // move. They follow the clock, so the first picture of the rest is right too.
-      if(tramView){
+      if(portalGated){
         if(drawMirror)updatePortals()
         else withEscalatorView(updatePortals)
       }
