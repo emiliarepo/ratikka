@@ -1562,6 +1562,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }
     if(trapped&&leaves())continue
     const stop=held()
+    // Somebody crosses first. The others still leave this driver the road to their stop.
+    if(stop===undefined&&at!==undefined&&at>to&&keeps(at))continue
     if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
     else if(stop>to){
       // The others count on them being there, so the usual distance to the
@@ -1908,6 +1910,8 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
     for(let d=1;d<=horizon;d++)target=Math.min(target,Math.sqrt((path[d].v*a.factor)**2+5*d))
     let speed=clamp(target,a.speed-brakePerTick,a.speed+(a.kind==='cycle'?.11:.19))
+    // Rolling a centimetre past the stop can put a corner in the way of somebody who counts on it.
+    if(a.stop!==undefined&&a.speed<=brakePerTick)speed=Math.min(speed,a.stop/step)
     const ds=speed*step,p=sample(a,ds)
     const steering=steer(a,p,near,ds)
     a.prev=a.p
