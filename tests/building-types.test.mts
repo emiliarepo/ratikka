@@ -4,7 +4,7 @@ import {pitch,readCap} from '../web/town/buildings/solid/pitched.js'
 import {dress,neighbours,outlines,skylineRows} from '../web/town/buildings/residential/dress.js'
 import {skylineRow} from '../web/town/ground/horizon.js'
 import {BLOCKS,HOUSES,PRIOR_GRID} from '../web/town/buildings/residential/priors.js'
-import {buildingKit} from '../web/town/buildings/index.js'
+import {buildingKit,paintedWalls} from '../web/town/buildings/index.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
 import {outline,simplify,wings} from '../web/town/buildings/solid/outline.js'
 import {shareVertices} from '../web/render/packed.js'
@@ -297,4 +297,20 @@ test('a low house with many wings has windows under its low eaves too',()=>{
   }
   assert.ok(pitched>5)
   assert.ok(blank<walls*.2,`${blank} of ${walls} walls are blank`)
+})
+
+test('a shed of glass gets the wide panes of an office',()=>{
+  const share=(facade:string|null)=>{
+    const read=paintedWalls({id:'w1',kind:'small',base:0,top:4,seed:7,tri:prism(box,0,400),facade},0,0)
+    assert.ok(read)
+    let glass=0,whole=1e-9
+    for(const w of read.walls){
+      whole+=w.hi-w.lo
+      for(const o of w.openings)if(!o.cellar)glass+=o.right-o.left
+    }
+    return glass/whole
+  }
+  assert.ok(share('glass')>.75)
+  assert.equal(share('wood'),0)
+  assert.equal(share(null),0)
 })

@@ -121,6 +121,9 @@ function bareBrick(b:BuildingFinish){
   if(['classic','jugend','functional','civic'].includes(b.kind))return b.seed%6===0
   return true
 }
+// Glazed walkways, lift towers and greenhouses are mapped as sheds. They get the wide panes of an office between dark frames.
+const glazed=(b:BuildingFinish)=>b.facade==='glass'&&(b.kind==='small'||b.kind==='timber')
+const frames=[0x5a6874,0x6c7985,0x4d5964,0x7d8892]
 function gradeSwatch(b:BuildingFinish,fallback:number,offset:0|2=0){
   const c=b.colour
   if(!c)return fallback
@@ -158,6 +161,11 @@ export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!t
 function swatch(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.wall
+  // A mapped colour is that of the glass, so it only tints the frames.
+  if(glazed(b)){
+    const tone=frames[hash(b.seed)%frames.length],tint=b.colour?.[0]
+    return tint?color.setHex(tone).lerp(new T.Color(tint),.18).getHex():tone
+  }
   if(b.tint)return gradeSwatch(b,b.tint.wall)
   const finish=tapiolaFinish(b)
   if(finish==='office')return gradeSwatch(b,0xe3e2da)
@@ -174,6 +182,7 @@ export const roofTone=(b:unknown)=>building(b)?metal(b):roof[0]
 function metal(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.roof
+  if(glazed(b))return roof[hash(b.seed+17)%roof.length]
   if(b.tint)return gradeSwatch(b,b.tint.roof,2)
   if(b.kind==='jugend'&&b.seed%5===1)return 0x507d70
   if(b.kind==='timber'&&b.seed%3===0)return 0x98452c
@@ -341,7 +350,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
   const grade=rows?.length?undefined:street
   const base=b.base
-  const use=hall(b.id)?.kind??tapiolaFinish(b)??b.kind
+  const use=hall(b.id)?.kind??tapiolaFinish(b)??(glazed(b)?'office':b.kind)
   const id=kind.indexOf(use),surface=id===-1?8:id
   // The glazed podium of a mall keeps the office bays.
   const mall=use==='mall',typ=mall?11:surface||unmapped(b)

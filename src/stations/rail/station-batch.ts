@@ -11,6 +11,8 @@ const STEP=8,SHARED=6.5
 /** Station geometry, with its light fittings kept apart from the painted parts. */
 export class StationBatch extends Batch {
   readonly glow=new Batch()
+  /** What people walk on outside. It is paved like the platforms. */
+  readonly floor=new Batch()
   readonly lamps:Lamp[]=[]
   /** Draw here what people walk around: the drawing is also what stops them. */
   readonly solid=new DrawnSolids(this)
