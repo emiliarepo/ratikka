@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import underpasses
+from compiler import road_decks, underpasses
+from compiler.geo import Layer
 from compiler.layout import STONE
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
 
@@ -122,3 +123,19 @@ def test_a_wide_trench_gets_a_slab_when_it_is_deep(lay):  # noqa: F811
     assert h[R-12:R+13, R] == pytest.approx(6, abs=.1)
     # The same width without headroom for a path is a dip in the street.
     assert lay(trench(2.), STREET, TUNNEL, *PATHS)[1].counts['underpasses'] == 0
+
+
+def test_two_streets_that_part_above_a_path_share_its_slab(lay):  # noqa: F811
+    """The slab was left out, because the ground at the fork is the floor of the trench."""
+    ways = [way('trunk', [(-46, 0), (-2, 0)], highway='secondary'), way('left', [(-2, 0), (2, 0), (46, 4)], highway='secondary'),
+            way('right', [(-2, 0), (2, 0), (46, -4)], highway='secondary_link')]
+    _, city = lay(TRENCH, *ways, TUNNEL, *PATHS)
+    assert len(city.underpasses) == 2
+    road_decks.LEFT.clear()
+    decks = road_decks.build(city.bridge_ways, Layer([]), city.land, Layer([]))
+    assert decks and not road_decks.LEFT
+    held = sh.union_all([d.g for d in decks])
+    assert all(held.contains(sh.Point(x, 0)) for x in (-7, -3, 0, 3, 7))
+    for d in decks:
+        assert d.get('axis')[5:7] == pytest.approx([10, 10], abs=.2)
+        assert {'left', 'right', 'trunk'} == {m.split('-over-')[0] for m in d.get('members')}
