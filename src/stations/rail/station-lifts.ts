@@ -11,7 +11,7 @@ export type StationLift={
   direction:[number,number]
   levels:[number,number]
   destinations:[string,string]
-  intermediate?:MiddleStop
+  intermediate?:MiddleStop&{upperSide?:boolean}
   sameSide?:boolean
 }
 
