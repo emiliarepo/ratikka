@@ -101,7 +101,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
         throw Error('Rail drift from the reviewed art witness at '+e.stationId)
     }
   }
-  const lining=readReleasedLining(sections.lining,releasedEast.branchFit)
+  const lining=readReleasedLining(sections.lining,releasedEast.branchFit,data.directions)
   const trench=readReleasedTrench(sections.trench,files.hashMap)
   const formation=readReleasedFormation(sections.formation,String(sectionSha256.trench))
   // Check real compact old-height rows before granting any access. Keep the
