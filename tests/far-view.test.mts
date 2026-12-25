@@ -1,0 +1,254 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
+import {Group,Mesh} from 'three'
+import {colour,number} from '../web/render/gpu/nodes.js'
+import {FarGround,SQUARE,readLand,type Land} from '../web/town/ground/far-ground.js'
+import {SkylineSquares,readSkyline} from '../web/town/ground/skyline-squares.js'
+import {farView} from '../web/scene/far-view.js'
+import {skirtDrop,terrainKit} from '../web/town/ground/terrain.js'
+import {makeHorizon} from '../web/town/buildings/index.js'
+import {calm} from './calm-sky.mjs'
+import {landOf,squaresOf} from './far-land.mjs'
+
+const base64=(data:Uint8Array)=>Buffer.from(data).toString('base64')
+const house=(id:string,x=0)=>[1,8,'office',[x,0,x+10,0,x+10,10,x,10],id,1]
+const trees=[500,310,400,687,2]
+type Tiles=Readonly<Record<string,{houses?:unknown;trees?:readonly number[]}>>
+
+/** A square as compiler/far_view.py writes it. */
+function skyline(tiles:Tiles){
+  const parts=Object.entries(tiles).map(([key,{houses,trees=[]}])=>({key,trees:Int16Array.from(trees),
+    houses:Buffer.from(houses===undefined?'':JSON.stringify(houses))}))
+  let head=JSON.stringify(parts.map(({key,trees,houses})=>[key,houses.length,trees.length]))
+  if(head.length%2)head+=' '
+  const size=Buffer.alloc(4)
+  size.writeUInt32LE(head.length)
+  return Uint8Array.from(gzipSync(Buffer.concat([Buffer.from('RCS1'),size,Buffer.from(head),
+    ...parts.map(p=>Buffer.from(p.trees.buffer)),...parts.map(p=>p.houses)]))).buffer
+}
+const unzipped=async(bytes:ArrayBuffer)=>new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+const distant=(squares:SkylineSquares,planted:unknown[]=[],mobile=false)=>makeHorizon({squares},{u:{skyMid:colour(),night:number(),snow:number()}},
+  {makeTile(items){planted.push(items);return new Group()}},true,new Set(),mobile)
+async function quietly(run:()=>Promise<void>){
+  const {warn}=console
+  console.warn=()=>{}
+  try{await run()}finally{console.warn=warn}
+}
+const soon=()=>new Promise(resolve=>setTimeout(resolve,5))
+
+// The bit planes that compiler/far_view.py writes.
+function fold(grid:Int16Array,side:number){
+  const stride=Math.ceil(grid.length/8),out=new Uint8Array(16*stride)
+  const at=(i:number,k:number)=>i<0||k<0?0:grid[i*side+k]
+  for(let n=0;n<grid.length;n++){
+    const i=Math.floor(n/side),k=n%side
+    const delta=(at(i,k)-at(i,k-1)-at(i-1,k)+at(i-1,k-1))<<16>>16
+    const folded=(delta<<1^delta>>15)&65535
+    for(let bit=0;bit<16;bit++)if(folded>>bit&1)out[bit*stride+(n>>3)]|=1<<(n&7)
+  }
+  return out
+}
+
+test('a square of far ground reads its heights and kinds of ground',()=>{
+  const steps=Int16Array.from({length:192*60},(_,i)=>i%700-90),ground=Uint8Array.from(steps,(_,i)=>i%24)
+  const square={version:1,side:192,unit:5,planes:base64(fold(steps,192)),ground:base64(ground)}
+  const land=readLand(square)
+  assert.deepEqual(land.h,steps.map(v=>v*5))
+  assert.deepEqual(land.ground,ground)
+  for(const wrong of [{...square,version:2},{...square,ground:base64(ground.subarray(1))},{...square,unit:0},{...square,planes:undefined}])
+    assert.throws(()=>readLand(wrong),/Invalid/)
+})
+
+// A map that begins and ends in the middle of squares, on both sides of zero.
+const bounds=[-2112,-576,2304,1920] as const,wide=(bounds[2]-bounds[0])/8+1,deep=(bounds[3]-bounds[1])/8+1
+const heights=Int16Array.from({length:wide*deep},(_,i)=>100+(i*37)%2900),kinds=Uint8Array.from(heights,(_,i)=>i%24)
+
+test('far ground in squares has every height and kind of ground of the whole grid',async()=>{
+  const far=await landOf(bounds,heights,kinds),[a,b]=far.shift
+  for(let row=0;row<deep;row++)for(let column=0;column<wide;column++){
+    const n=row*wide+column
+    if(far.height(column,row)!==heights[n]||far.picture[(row+b)%far.wrap*far.wrap+(column+a)%far.wrap]!==kinds[n])
+      assert.fail('Another value at '+column+', '+row)
+  }
+  assert.deepEqual(far.patch(180,60,72,72),Int16Array.from({length:73*73},(_,i)=>heights[(60+Math.floor(i/73))*wide+180+i%73]))
+  const x=-1.5,z=1534,u=(x-bounds[0])/8,v=(z-bounds[1])/8,i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j,at=(c:number,r:number)=>heights[r*wide+c]/100
+  assert.ok(Math.abs(far.relief(x,z)!-((at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t))<1e-9)
+  for(const [x,z] of [[-2113,0],[0,-577],[2304,0],[0,1920]])assert.equal(far.relief(x,z),undefined)
+})
+
+test('squares load around the player, wait longer after a failure, and go when they are far behind',()=>quietly(async()=>{
+  const asked:string[]=[],land:Land={side:192,h:new Int16Array(192*192),ground:new Uint8Array(192*192)}
+  const ids=Array.from({length:12},(_,i)=>i+'_0')
+  let fail=true
+  const far=new FarGround([0,0,12*SQUARE,SQUARE],8,new Set(ids),async id=>{
+    asked.push(id)
+    if(id==='1_0'&&fail)throw Error('No connection')
+    return land
+  })
+  far.want(100,700,1000)
+  await far.ready()
+  await soon()
+  // Within reach, and one square more.
+  assert.deepEqual(asked,['0_0','1_0'])
+  assert.equal(far.relief(100,700),0)
+  assert.equal(far.relief(SQUARE+100,700),undefined)
+  assert.equal(far.patch(150,0,72,72),undefined,'a patch waits for all of its ground')
+  far.want(200,700,1000)
+  await soon()
+  assert.equal(asked.length,2,'no storm of requests')
+  fail=false
+  far.want(9*SQUARE+700,700,1000)
+  await far.ready()
+  await soon()
+  assert.deepEqual(asked.slice(2).sort(),['10_0','11_0','7_0','8_0','9_0'])
+  assert.equal(far.relief(100,700),undefined)
+}))
+
+test('distant ground that arrives late is laid without a jump of the player',async()=>{
+  const squares=squaresOf(bounds,heights,kinds)
+  let open=()=>{}
+  const line=new Promise<void>(resolve=>{open=resolve})
+  const kit=terrainKit({bounds},new FarGround(bounds,8,new Set(squares.keys()),async id=>{await line;return squares.get(id)!}),calm())
+  assert.equal(kit.cull(0,600,700),0)
+  assert.equal(kit.distant.children.length,0)
+  assert.equal(kit.arrived(),false)
+  open()
+  await kit.ready()
+  await soon()
+  for(let step=0;step<200;step++){
+    if(kit.arrived())assert.equal(kit.cull(0,600,700,false),0,'nothing is laid in a hurry')
+    kit.prepare(0)
+  }
+  const late=kit.distant.children.map(({userData})=>String(userData.origin)).sort()
+  const whole=terrainKit({bounds},await landOf(bounds,heights,kinds),calm())
+  whole.cull(0,600,700)
+  assert.ok(late.length>5)
+  assert.deepEqual(late,whole.distant.children.map(({userData})=>String(userData.origin)).sort())
+})
+
+test('an opening beyond the last survey is cut out of the ground that is pulled outwards',async()=>{
+  // The outermost ground reaches 288 metres past the map. This hole lies out there.
+  const h=Int16Array.from({length:193*193},(_,i)=>i%193<74&&Math.floor(i/193)<74?-10:i%500),all=[0,0,1536,1536] as const
+  const kit=terrainKit({bounds:all},await landOf(all,h),calm(),undefined,'if(worldPos.x>1700.&&worldPos.x<1720.&&worldPos.z>1000.&&worldPos.z<1030.)discard;')
+  kit.cull(1536,1015,2000)
+  // One slab is all under water.
+  assert.equal(kit.distant.children.length,8)
+  let covers=0,near=0
+  for(const mesh of kit.distant.children){
+    assert.ok(mesh instanceof Mesh)
+    const p=mesh.geometry.attributes.position.array,{index}=mesh.geometry
+    for(let f=0;f<index.count;f+=3){
+      const [a,b,c]=[0,1,2].map(k=>3*index.getX(f+k))
+      const over=(x:number,z:number)=>[[a,b],[b,c],[c,a]].every(([u,v])=>(p[v]-p[u])*(z-p[u+2])-(p[v+2]-p[u+2])*(x-p[u])<=0)
+      if(over(1710.3,1015.7))covers++
+      if(over(1725.3,1015.7))near++
+    }
+  }
+  assert.deepEqual({covers,near},{covers:0,near:1})
+})
+
+test('houses and trees of a square share its bytes, whatever the letters in their names',async()=>{
+  for(const id of ['Töölö','Töölöx']){
+    const data=await unzipped(skyline({'0_0':{houses:[house(id)],trees},'1_0':{houses:[]},'2_0':{trees}}))
+    const [both,sky,forest]=readSkyline(data)
+    assert.deepEqual(both.items?.rows(),[house(id)])
+    assert.deepEqual(both.payload,Int16Array.from(trees))
+    assert.deepEqual(sky.items?.rows(),[])
+    assert.equal(sky.payload,undefined)
+    assert.equal(forest.items,undefined)
+    assert.equal(forest.payload?.buffer,data)
+    assert.throws(()=>readSkyline(data.slice(0,-2)),/Invalid/)
+  }
+  assert.throws(()=>readSkyline(new ArrayBuffer(12)),/Invalid/)
+  const [wrong]=readSkyline(await unzipped(skyline({'0_0':{houses:[[1,8,'office',{},'id']]}})))
+  assert.throws(()=>wrong.items?.rows(),/Invalid/)
+})
+
+for(const mobile of [false,true])test(`far houses and trees return after a cancelled visit (mobile=${mobile})`,async()=>{
+  const files=new Map([['0_0',skyline({'0_0':{houses:[house('a')],trees}})],['-4_-4',skyline({'-32_-32':{houses:[house('b',-6100)]}})]])
+  const planted:unknown[]=[],h=distant(new SkylineSquares(new Set(files.keys()),async id=>files.get(id)!),planted,mobile)
+  const visit=(at:number)=>h.update(at,at,new Set(),400,mobile)
+  visit(-6000)
+  visit(0)
+  await h.ready()
+  h.pump(Infinity)
+  assert.deepEqual([...h.byKey.keys()],['0_0'])
+  assert.equal(planted.length,1)
+  assert.equal(h.root.children.length,1)
+  visit(-6000)
+  await h.ready()
+  assert.deepEqual([...h.byKey.keys()],['-32_-32'])
+  visit(0)
+  await h.ready()
+  h.pump(Infinity)
+  assert.deepEqual([...h.byKey.keys()],['0_0'])
+  assert.equal(planted.length,2)
+  assert.deepEqual(planted[1],planted[0])
+})
+
+test('a slow skyline leaves the first view usable and appears where the player is',async()=>{
+  let send=(_:ArrayBuffer)=>{}
+  const h=distant(new SkylineSquares(new Set(['0_0']),()=>new Promise<ArrayBuffer>(resolve=>{send=resolve})))
+  h.update(0,0,new Set(),1450)
+  await h.ready(0)
+  await h.ready(5)
+  assert.equal(h.root.children.length,0)
+  send(skyline({'0_0':{houses:[house('a')]}}))
+  await h.ready()
+  h.pump(Infinity)
+  assert.equal(h.root.children.length,1)
+})
+
+test('a damaged square leaves a gap without stopping the game or the lights',()=>quietly(async()=>{
+  let asked=0
+  const files=new Map([['0_0',new TextEncoder().encode('lost').buffer],['1_0',skyline({'8_0':{houses:[house('b',1540)]}})]])
+  const h=distant(new SkylineSquares(new Set(files.keys()),async id=>{asked++;return files.get(id)!}))
+  h.update(600,0,new Set(),1450)
+  await h.ready()
+  h.pump(Infinity)
+  h.update(660,0,new Set(),1450)
+  assert.equal(h.root.children.length,1)
+  assert.equal(asked,2)
+  // City of lights goes through all houses.
+  const names:string[]=[]
+  for await(const rows of h.shells())names.push(...rows.map(([,,,,id])=>id))
+  assert.deepEqual(names,['b'])
+}))
+
+test('a city lists its squares, and one of an older form says what to do',async()=>{
+  const asked:string[]=[],index={version:2,step:8,square:SQUARE,raised:{'12-0':[[3,9]]}}
+  const {land,raised,squares}=farView({bounds:[-1536,0,1536,1536],extras:['lamps.rc','land--1-0.rc','skyline-0-0.rc','map--1-0.rc']},index,async name=>{
+    asked.push(name)
+    return name.startsWith('land')?Uint8Array.from(gzipSync(JSON.stringify({version:1,side:192,unit:1,
+      planes:base64(fold(new Int16Array(192*192).fill(250),192)),ground:base64(new Uint8Array(192*192))}))).buffer:skyline({})
+  })
+  land.want(0,700,700)
+  squares.want(0,700,700)
+  await Promise.all([land.ready(),squares.ready()])
+  assert.deepEqual(asked,['land--1-0.rc','skyline-0-0.rc'])
+  assert.equal(land.relief(-100,700),2.5)
+  assert.deepEqual(raised,{'12-0':[[3,9]]})
+  assert.throws(()=>farView({bounds:[0,0,1,1]},{version:1,step:8},async()=>new ArrayBuffer()),/compiler\.far_view/)
+})
+
+test('terrain skirts close every gap between detail steps without hanging into rooms below',()=>{
+  const field=(height:(x:number,z:number)=>number)=>Int16Array.from({length:193*193},(_,i)=>Math.round(height(i%193,Math.floor(i/193))*100))
+  const flat=field(()=>12),slope=field((x,z)=>12+x*.1+z*.05)
+  for(const edge of [0,1,2,3]){
+    assert.equal(skirtDrop(flat,edge),.05)
+    assert.ok(skirtDrop(slope,edge)<.1)
+  }
+  const rough=field(x=>12+(x%7)*.4)
+  const line=(step:number,x:number)=>{
+    const a=x-x%step
+    return x===a?rough[x]:rough[a]+(rough[a+step]-rough[a])*(x-a)/step
+  }
+  let gap=0
+  for(let x=0;x<=192;x++){
+    const levels=[1,2,4].map(step=>line(step,x)/100)
+    gap=Math.max(gap,Math.max(...levels)-Math.min(...levels))
+  }
+  assert.ok(gap>.5&&skirtDrop(rough,0)>=gap)
+  assert.equal(skirtDrop(rough,1),.05)
+})

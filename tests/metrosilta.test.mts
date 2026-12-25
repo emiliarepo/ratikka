@@ -6,6 +6,7 @@ import {BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,Raycaster,
 import {createMetrosilta} from '../web/town/bridges/metro/index.js'
 import {readMetro} from '../web/town/bridges/metro/data.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {noLand} from './far-land.mjs'
 import {xyz} from '../web/render/mesh.js'
 import {record} from '../web/core/rc.js'
 import {calm} from './calm-sky.mjs'
@@ -113,7 +114,7 @@ test('daylight opens only the western pair and seals each throat against the bor
     const bridge=createMetrosilta(root,city.metrosilta,daylight)
     assert.ok(bridge)
     assert.equal(!!bridge.terrainCut,daylight)
-    const terrain=terrainKit({bounds:[768,-2304,1344,-2112]},{step:8,h:'',ground:''},calm(),bridge.terrainCut)
+    const terrain=terrainKit({bounds:[768,-2304,1344,-2112]},noLand([768,-2304,1344,-2112]),calm(),bridge.terrainCut)
     for(const i of [4,5,6]){
       const tile={x:i*192,z:-2304,key:i+'_-12',h:new Int16Array(193**2),ground:new Uint8Array(193**2),dim:193,factor:1}
       const field=terrain.create(tile,2)

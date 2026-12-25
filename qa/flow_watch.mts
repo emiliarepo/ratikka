@@ -6,15 +6,15 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
+import {openFarView} from './far-land.mjs'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {section} from '../web/town/bridges/index.js'
-import {decodeHorizon} from '../web/town/ground/horizon.js'
 import {createSite} from '../web/life/traffic/flow/site.js'
 import {Flow,type FlowCar} from '../web/life/traffic/flow/index.js'
 import {roadRequest} from '../web/life/traffic/flow/region.js'
 import {readRoads} from '../web/life/traffic/flow/roads.js'
 import {overlaps} from '../web/life/traffic/index.js'
-import {finite,list,record} from '../web/core/rc.js'
+import {finite,record} from '../web/core/rc.js'
 
 const args=process.argv.slice(2),[dir='web/city',...spots]=args.filter(a=>!a.startsWith('--'))
 const option=(name:string,other:string)=>args.find(a=>a.startsWith('--'+name+'='))?.slice(name.length+3)??other
@@ -22,12 +22,11 @@ const minutes=Number(option('minutes','7')),hz=Number(option('hz','15')),[h,m]=o
 const grid=Number(option('grid','0')),[shard,shards]=option('shard','0/1').split('/').map(Number)
 const places=new Map<string,readonly [number,number]>([['Itäkeskus',[7341,-4472]],['Länsiväylä',[-3386,817]],['Kontula',[7626,-7347]],['Finnoo',[-13050,1512]]])
 
-const paths=readRC(dir,'paths'),meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
-assert.ok(record(paths)&&record(meta)&&list(meta.bounds)&&meta.bounds.length===4&&meta.bounds.every(finite))
-const ground=new Ground(meta,paths,section),bytes=readFileSync(join(dir,'horizon.rc'))
-const {step,h:heights}=await decodeHorizon(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
-const [x0,z0,x1,z1]=meta.bounds,bounds=[x0,z0,x1,z1] as const,horizon={step,h:heights}
-const city={ground,horizon,bounds,routes:paths.routes as Parameters<typeof roadRequest>[1]['routes']}
+const paths=readRC(dir,'paths'),{land,raised,meta,bounds}=await openFarView(dir)
+assert.ok(record(paths))
+const ground=new Ground(meta,paths,section)
+const [x0,z0,x1,z1]=bounds
+const city={ground,far:land,raised,bounds,routes:paths.routes as Parameters<typeof roadRequest>[1]['routes']}
 const net=await readRoads(roadRequest(readRC(dir,'traffic'),city,true),
   ()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
 
@@ -40,7 +39,7 @@ export function watch(name:string,x:number,z:number){
     const key=cellKey(u,v)
     if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)))
   }
-  const flow=new Flow({...net,open:net.open.slice()},createSite(ground,horizon,bounds)),clock=h*3600+m*60
+  const flow=new Flow({...net,open:net.open.slice()},createSite(ground,land)),clock=h*3600+m*60
   const last=new Map<number,Seen>(),waits=new Map<number,{t:number;x:number;z:number;type:string}>()
   const contacts=new Map<string,{x:number;z:number;deep:number;frames:number}>(),jumps:{d:number;x:number;z:number;id:number}[]=[]
   let cars=0,metres=0,frames=0

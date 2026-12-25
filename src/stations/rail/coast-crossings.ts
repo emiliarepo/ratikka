@@ -45,7 +45,7 @@ export function openRailing(rim:readonly Vertex[],strips:readonly Strip[]):numbe
 }
 
 /** Where a passage of a station joins a tunnel of the city: the middle of the opening and half its width. */
-const joins:readonly {tunnel:string,x:number,z:number,half:number}[]=[{tunnel:'w21056011',x:-2840.4,z:-5358.1,half:1.5}]
+const joins:readonly {tunnel:string,x:number,z:number,half:number}[]=[{tunnel:'w21056011',x:-2839.4,z:-5358.6,half:4.35}]
 
 /** The walls of a tunnel without the part that one of the openings takes. */
 export function openWalls(walls:readonly Wall[],x:number,z:number,half:number):Wall[]{

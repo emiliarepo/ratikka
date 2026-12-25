@@ -453,13 +453,14 @@ export function createGround(u:GroundUniforms){
   }
 
   // The coarse ground behind the tiles, down to where they have not loaded yet.
-  function far(excluded:Texture,extent:V2){
+  function far(excluded:Texture,extent:V2,shift:readonly [number,number],wrap:number){
     const uv=world.xz.sub(origin.xy),beyond=abs(uv.sub(clamp(uv,vec2(0),extent))),outside=length(beyond)
     const paint=Fn(()=>{
       const b=beyond.toVar(),inside=ivec2(clamp(uv.div(192),vec2(0),span(texture(excluded)).sub(1)))
       // Two exterior axes meet beyond both detail strips. Keep the corner.
       Discard(length(b).lessThan(transition).and(min(b.x,b.y).equal(0)).and(as4(texture(excluded).load(inside)).r.greaterThan(.5)))
-      const id=material(ivec2(clamp(floor(uv.div(8).add(.5)),vec2(0),span(land).sub(1)))).toVar()
+      // The picture of the ground repeats, and holds what is near the player.
+      const id=material(ivec2(clamp(floor(uv.div(8).add(.5)),vec2(0),extent.div(8))).add(ivec2(...shift)).mod(int(wrap))).toVar()
       const base=select(inland(id),vec3(.09,.127,.10),swatch(id)).toVar()
       If(id.lessThan(3.5).or(id.equal(14)),()=>{base.assign(mix(base,base.mul(vec3(1.42,.90,.70)),autumn))})
       base.assign(mix(base,vec3(.77,.8,.82),snow.mul(.64)))

@@ -8,6 +8,7 @@ import subprocess
 import numpy as np
 
 from PIL import Image, ImageDraw
+from compiler import far_view
 from compiler.platform_ground import heights
 from browser import ROOT, OUT, chromium, serve
 from graphics import install
@@ -100,7 +101,7 @@ def audit():
             return json.load(source)
 
     assert len(load('paths')['routes']) >= 32
-    skyline = load('horizon')['skyline']
+    skyline = far_view.whole(root)['skyline']
     sites = json.loads(subprocess.check_output([
         'node', '--input-type=module', '-e',
         "import {sites} from './web/town/landmarks/jokeri/sites.js'; console.log(JSON.stringify(sites))"

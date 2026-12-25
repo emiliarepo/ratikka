@@ -49,8 +49,7 @@ export function reserveMotorway(net:Net,ground:Ground){
 }
 
 // Tiles near the player and the distant relief everywhere else.
-export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number>},bounds:readonly number[]):Site{
-  const {step,h}=horizon,[x0,z0,x1]=bounds,wide=Math.round((x1-x0)/step)+1,deep=Math.floor(h.length/wide)
+export function createSite(ground:Ground,far:Pick<Site,'relief'>):Site{
   // Questions follow each other along a road, so the next one is nearly always about the same tile.
   let ti=NaN,tk=NaN,key=''
   const tileAt=(x:number,z:number)=>{
@@ -65,12 +64,7 @@ export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number
       const tile=tileAt(x,z)
       return !!tile&&taken(tile,x,z,STAND)
     },
-    relief(x,z){
-      const u=(x-x0)/step,v=(z-z0)/step,i=Math.floor(u),j=Math.floor(v)
-      if(i<0||j<0||i>=wide-1||j>=deep-1)return
-      const s=u-i,t=v-j,o=j*wide+i
-      return ((h[o]*(1-s)+h[o+1]*s)*(1-t)+(h[o+wide]*(1-s)+h[o+wide+1]*s)*t)*.01
-    },
+    relief:(x,z)=>far.relief(x,z),
     paving(x,z){
       const tile=tileAt(x,z)
       if(!tile)return

@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import lamp_places, short_paths  # noqa: E402
+from compiler import far_view, lamp_places, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
@@ -214,7 +214,7 @@ def coarse(data, h):
 def horizon(raw, city, cells, live, kept):
     """Sample the distant ground from the finished tiles."""
     data = json.loads(gzip.decompress(raw))
-    v2.require(data['step'] == STEP, 'Unexpected horizon step')
+    v2.require(data['version'] == 1 and data['step'] == STEP, 'Unexpected horizon step')
     h = np.frombuffer(b64decode(data['h']), '<i2').reshape((Z1-Z0)//STEP+1, (X1-X0)//STEP+1).copy()
     n = T//STEP+1
     for key in cells:
@@ -296,7 +296,7 @@ def assemble(folders, live, output, doors):
     cells = meta['cells']
     v2.require(set(cells) >= set(old['cells']), 'The new bake lacks published tiles')
     meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'],
-                extras=[name for name in meta['extras'] if name != short_paths.NAME])
+                extras=[name for name in meta['extras'] if name != short_paths.NAME and not far_view.FILE.fullmatch(name)])
     names = [f'tiles/{k}.rc' for k in cells]
     with ProcessPoolExecutor(3) as pool:
         done = dict(zip(names, pool.map(convert, [
@@ -342,7 +342,7 @@ def assemble(folders, live, output, doors):
         put(f'tiles/{i}_{k}.rc', packed_json(tile))
     put('city.json', v2.canonical(meta))
     put('horizon.rc', horizon(newest('horizon.rc', *folders).read_bytes(), city, cells,
-                              json.loads(gzip.decompress((live/'city/horizon.rc').read_bytes())), kept))
+                              far_view.whole(live/'city'), kept))
     for name in sorted(v3.names(meta)-files.keys()):
         kept = name.startswith('trunk/') or name in v3.SUPPLEMENTS
         put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
@@ -359,8 +359,11 @@ def assemble(folders, live, output, doors):
         files = json.loads((output/'release.json').read_bytes())['files']
         put(lamp_places.NAME, (city/lamp_places.NAME).read_bytes())
         (output/'release.json').write_bytes(v3.marker(files))
-    # The game loads this instead of paths.rc, which nothing below may change.
+    # The steps above look at the far view as one file, and the game reads it in squares. It also loads the short paths
+    # instead of paths.rc, which nothing below may change.
+    far_view.cut(city)
     files = json.loads((output/'release.json').read_bytes())['files']
+    far_view.record(city, files)
     short_paths.save(city, files)
     (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()

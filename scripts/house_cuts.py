@@ -23,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from compiler import far_view  # noqa: E402
 from compiler.facades import RENDER_EXCLUDED, conflicts, outside, shells  # noqa: E402
 from qa.metro_hertsi_portals import SHELL as HERTTONIEMI  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
@@ -90,9 +91,9 @@ def mend(stage):
                 changed.append(house)
         put(f'tiles/{i}_{k}.rc', tile)
     if changed:
-        horizon = read(stage/'city/horizon.rc')
+        horizon = far_view.whole(stage/'city')
         mirror(horizon['skyline'], changed)
-        put('horizon.rc', horizon)
+        far_view.save(stage/'city', horizon, release['files'])
         part = stage/'release.part'
         part.write_bytes(marker(release['files']))
         os.replace(part, stage/'release.json')

@@ -10,7 +10,7 @@ const TRAILS=[
 
 /** Two mushroom pickers guard the same secret spot from everybody, and from each other. */
 export const marja:Scene={
-  id:'marja',station:'Mellunmäki',x:9079.6,y:16.33,z:-7813.6,yaw:.2,room:6.6,length:50,
+  id:'marja',station:'Mellunmäki',x:9057.6,y:16.31,z:-7825.6,yaw:.2,room:6.6,length:50,
   gate:{seasons:['autumn'],fromHour:7,toHour:19},
   build(part){
     const chanterelles=part(24,({rod,ball})=>{

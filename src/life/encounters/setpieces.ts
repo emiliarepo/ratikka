@@ -125,7 +125,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'lucia-procession',
     name:'Lucia procession',
     location:'Senaatintori',
-    x:332,y:6.59,z:62,yaw:5.11,radius:96,lamps:0.35,
+    x:328,y:6.65,z:62,yaw:5.11,radius:96,lamps:0.35,
     gate:{seasons:['winter'],fromHour:16,toHour:8},
     timeline:createTimeline([
       {phase:'approach',duration:5},
@@ -151,7 +151,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'harbour-umbrella',
     name:'Harbour wind umbrella struggle',
     location:'Kauppatori',
-    x:344,y:2.02,z:274,yaw:1.57,radius:96,voice:'harbour-umbrella',
+    x:342,y:2.07,z:268,yaw:1.57,radius:96,voice:'harbour-umbrella',
     gate:{weather:['rain'],minWind:.7,fromHour:6,toHour:23},
     timeline:createTimeline([
       {phase:'stride',duration:3},
