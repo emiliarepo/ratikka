@@ -125,6 +125,8 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 
 These limits come from comparing 1,200 random tiles with HSY's 2024 open rock layer. Only 1–11% of steep meadow and unclassified ground was near mapped rock, against 22% of tree cover between 35° and 54°.
 
+Paving in the land cover runs up to the walls of town houses, and on for at most 1.3 m where the building register draws the wall farther away than the aerial survey. Other mapped cover stops it. Planting keeps 1.3 m from every wall, and small houses of one or two storeys keep that strip bare.
+
 `src/town/ground/rock/surveyed.ts` holds one HSY outline, Kruunuvuorenranta's west face beside line 12, which the published tiles call forest. Delete it after a bake that puts mapped open rock above forest.
 
 Relief comes from `facets.ts`. It pushes steep rock out by up to 0.45 m, fades to nothing on ground you can walk on and stops 85 m from the camera, or 150 m on Ultra. The ground underneath sets the collision. Boulders block walking and stay 2 m clear of paving and buildings. Light and phones get joints, moss and boulders only.
