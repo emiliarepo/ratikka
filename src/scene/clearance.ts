@@ -181,8 +181,9 @@ export type View=readonly [lead:number,free:number]
 /** One arm for every camera that watches something from outside. */
 export class Boom{
   private short?:number
+  private speed=0
   private rest=0
-  reset(){this.short=undefined;this.rest=0}
+  reset(){this.short=undefined;this.rest=this.speed=0}
   /** `views` gives the clear length now (lead 0) and a little to each side. A
    * wall that comes near from a side draws the arm in before it arrives. */
   step(full:number,views:readonly View[],slope:number,dt:number,cut:boolean,room=.3){
@@ -194,12 +195,19 @@ export class Boom{
       if(!lead)now=Math.max(now,short)
       goal=Math.max(goal,short-slope*Math.abs(lead))
     }
-    if(cut)this.short=goal
-    else if(this.short===undefined)this.short=now
-    else if(goal>this.short){
-      this.rest=.4
-      this.short=Math.max(now,mix(this.short,goal,-Math.expm1(-9*dt)))
-    }else if((this.rest-=dt)<=0)this.short=Math.max(now,mix(this.short,goal,-Math.expm1(-2.2*dt)))
+    if(cut||this.short===undefined){
+      this.short=cut?goal:now
+      this.speed=0
+    }else{
+      const nearer=goal>this.short
+      if(nearer)this.rest=.4
+      else this.rest-=dt
+      // Critically damped, so that a wall that comes into sight all at once does not jerk the eye. It waits a moment before it goes back.
+      const rate=nearer?13:4,x=this.short-(nearer||this.rest<=0?goal:this.short),e=Math.exp(-rate*dt),v=this.speed+rate*x
+      const next=this.short-x+(x+v*dt)*e
+      this.speed=next<now?0:(this.speed-rate*v*dt)*e
+      this.short=Math.max(now,next)
+    }
     return full-Math.min(full,this.short)
   }
 }

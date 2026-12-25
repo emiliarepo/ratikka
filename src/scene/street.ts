@@ -32,7 +32,9 @@ import {besideOf,createFade} from '../life/walkers/fade.js'
 import {createWalkers} from '../life/walkers/index.js'
 import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
-import {Avatar,createLife} from '../life/people/index.js'
+import {createLife} from '../life/people/index.js'
+import {playerPose} from '../life/people/player.js'
+import type {Gait} from '../core/gait.js'
 import {Glide} from '../life/people/glide.js'
 import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
 import type {Line} from '../life/wildlife/tracks.js'
@@ -225,7 +227,6 @@ export class Neighbours{
   /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
   shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
   private windows?:ReturnType<typeof createWindows>
-  private avatar:Avatar
   private glide=new Glide()
   private previous=NaN
   private stepTick=0
@@ -236,7 +237,6 @@ export class Neighbours{
   constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     private carDensity=cityCars,metro:readonly Line[]=[]){
-    this.avatar=new Avatar(city.ground)
     this.routes=routes
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
@@ -266,13 +266,13 @@ export class Neighbours{
   installRegion(net:Net,city:ConstructorParameters<typeof RegionTraffic>[1]){
     this.region=new RegionTraffic(net,city,Number.isFinite(this.lastClock))
   }
-  update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
+  update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point,gait?:Gait){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
     // On Light mode or mobile (outside third-person walk), update pedestrians
     // and cars in every second frame. The frame between moves what is drawn.
-    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&game.view==='follow')
+    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&(game.showAvatar??game.view==='follow'))
     const tick=this.stepTick++
     if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock)){
       this.life.step()
@@ -345,11 +345,9 @@ export class Neighbours{
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
     this.people.push(...cycles.slice(0,4+this.detail*3))
-    if(game.walker&&game.mode==='walk'){
-      const p=game.walker
-      const {y,...pose}=this.avatar.sample(p,elapsed)
-      if(game.view==='follow'&&game.showAvatar!==false)
-        this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
+    if(gait&&game.walker&&game.mode==='walk'&&(game.showAvatar??game.view==='follow')){
+      const pose=playerPose(gait,game.walker),{hop=0,lean=0}=game.aside?.stumble??{}
+      this.people.push({id:playerId,...pose,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})
