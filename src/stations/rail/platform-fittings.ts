@@ -129,7 +129,9 @@ function picture(berths:readonly Berth[],list:boolean){
 // The spots are sorted into squares of the ground this many metres wide.
 const CELL=10
 /** Spots and triangles to look at before others get their turn. */
-const TURN=3000
+const TURN=60000
+/** Strips of a platform to measure in one go. */
+const STRIPS=8
 const cell=(v:number)=>Math.floor(v/CELL)
 
 /** Find what already stands near the spots, and the seats that are there. */
@@ -244,10 +246,14 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   const clocks:Clock[]=[]
   /** The strips measured so far. Nothing new stands on the platforms while places are gathered. */
   const strips=new Map<Berth,Map<number,Strip|undefined>>(berths.map(berth=>[berth,new Map()]))
+  let looks=0
+  /** Whether enough strips are measured for now. Every pause of a station costs a picture of its own when time is short. */
+  const enough=()=>looks>=STRIPS&&!(looks=0)
   function stripAt(berth:Berth,s:number){
     const known=strips.get(berth)
     if(known?.has(s))return known.get(s)
     const strip=stripOf(berth,s,surface)
+    looks++
     known?.set(s,strip)
     return strip
   }
@@ -274,7 +280,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       for(const aside of ASIDE)for(const d of shifts){
         const place=spot(berth,s+d,.3,.3,1.55,aside),{tx,tz}=berth.at(s+d)
         if(place)places.push({...place,along:[tx,tz],aside:Math.abs(aside)})
-        yield
+        if(enough())yield
       }
       wanted.boards.push(places)
     }
@@ -283,7 +289,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       for(const d of shifts){
         const place=spot(berth,s+d,1.5,.42)
         if(place)places.push(place)
-        yield
+        if(enough())yield
       }
       wanted.seats.push(places)
     }

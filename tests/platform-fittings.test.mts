@@ -252,5 +252,6 @@ test('places are looked for a strip of platform at a time, so that no picture wa
     done=!!work.next().done
     most=Math.max(most,asked)
   }
-  assert(most>0&&most<130,most+' looks in one step')
+  // A whole board used to take 1,323.
+  assert(most>0&&most<600,most+' looks in one step')
 })
