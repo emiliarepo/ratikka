@@ -2,6 +2,7 @@
 
     gh workflow run map-checks.yml -f city=REVISION                     # all of it on GitHub
 
+    python -m qa.map_checks fetch REVISION .local/new                   # NEW and OLD below, from storage
     python -m qa.map_checks first NEW OLD                               # lost houses, seams and bridges, about a minute
     python -m qa.map_checks run quality NEW .local/checks/new           # one check on one city
     python -m qa.map_checks report .local/checks/new .local/checks/old  # what got worse
@@ -50,10 +51,10 @@ def world(*groups):
 CHECKS = {
     'network': Check(('node', 'qa/network.mjs', '{city}'), ('qa/network.mts',)),
     'service': Check(('node', 'qa/ajot.mjs', '{city}'), ('qa/ajot.mts',)),
-    'house cuts': Check(('python', 'scripts/house_cuts.py', '{city}'), ('scripts/house_cuts.py',), unread=('kartta.rc', 'map.webp')),
-    'wall openings': Check(('python', 'qa/wall_openings.py', '{city}'), ('qa/wall_openings.py',), sources=True),
-    'rail clearance': Check(('node', 'qa/rail-clearance.mjs', '{city}'), ('qa/rail-clearance.mts',)),
-    'get through': world('get through'),
+    'house-cuts': Check(('python', 'scripts/house_cuts.py', '{city}'), ('scripts/house_cuts.py',), unread=('kartta.rc', 'map.webp')),
+    'wall-openings': Check(('python', 'qa/wall_openings.py', '{city}'), ('qa/wall_openings.py',), sources=True),
+    'rail-clearance': Check(('node', 'qa/rail-clearance.mjs', '{city}'), ('qa/rail-clearance.mts',)),
+    'ways': world('get through'),
     'vehicles': world('vehicle clearance'),
     'land': world('height', 'structure', 'looks'),
     'quality': Check(('python', '-m', 'qa.city_quality', '{city}', '--jobs', '{jobs}', '--json', '{out}/report.json'),
@@ -126,7 +127,7 @@ def key(check, release, sources='', cells=()):
     code = {str(p.relative_to(ROOT)): sha(p.read_bytes()) for p in closure(rule.entry)}
     parts = [check, rule.command, files, code, sha((ROOT/'requirements.txt').read_bytes()), sha((ROOT/'package-lock.json').read_bytes()),
              sources if rule.sources else '', sorted(cells) if rule.cells else []]
-    return re.sub(r'\W', '-', check)+'-'+sha(json.dumps(parts, sort_keys=True).encode())[:32]
+    return f'map-{check}-'+sha(json.dumps(parts, sort_keys=True).encode())[:32]
 
 
 def opened(rule, name):
@@ -154,7 +155,7 @@ def lost(new, old, jobs=4):
     return dict(tiles=sorted(had-tiles), buildings=sorted(stood-buildings))
 
 
-def first(new, old, accepted=(), jobs=4):
+def first(new, old, accepted=(), jobs=4, sources=None):
     """Faults that need no long measurement. False when the rest would be a waste of time."""
     missing = {what: [name for name in names if name not in accepted] for what, names in lost(new/'city', old/'city', jobs).items()}
     for what, names in missing.items():
@@ -162,7 +163,7 @@ def first(new, old, accepted=(), jobs=4):
     good = not any(missing.values())
     for script in (['qa/tile_edges.py', new/'city'], ['qa/bridge_room.py', new/'city', old/'city'], ['qa/walls_beside_tracks.py', new/'city', old/'city']):
         print(f'\n{script[0]}', flush=True)
-        good &= subprocess.run([sys.executable, *map(str, script)], cwd=ROOT).returncode == 0
+        good &= subprocess.run([sys.executable, *(str(a.resolve() if isinstance(a, Path) else a) for a in script)], cwd=ROOT, env=environment(sources)).returncode == 0
     return good
 
 
@@ -177,6 +178,10 @@ def arrange(stage, folder, rule):
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to((stage/'city'/name).resolve())
     (folder/'release.json').symlink_to((stage/'release.json').resolve())
+    # The network check loads the compiled client from beside the city.
+    for part in (ROOT/'web').iterdir():
+        if part.name != 'city':
+            (folder/part.name).symlink_to(part)
     return folder/'city'
 
 
@@ -191,15 +196,23 @@ def filled(command, **values):
     return out
 
 
-def run(check, stage, results, *, cells=(), jobs=None, sources=None):
-    rule, out = CHECKS[check], results/check
-    out.mkdir(parents=True)
+CRASH = re.compile(r'^(?:Traceback \(most recent|Node\.js v\d)', re.M)
+
+
+def environment(sources=None):
     env = dict(os.environ, PYTHONPATH=str(ROOT), RATIKKA_LINES=LINES, PYTHONUNBUFFERED='1')
     env.setdefault('NODE_OPTIONS', '--max-old-space-size=6000')
     if sources:
         env['RATIKKA_GEODATA'] = str(sources.resolve())
+    return env
+
+
+def run(check, stage, results, *, cells=(), jobs=None, sources=None):
+    rule, out = CHECKS[check], results/check
+    out.mkdir(parents=True)
+    env = environment(sources)
     command = rule.command
-    if rule.cells and sources:
+    if rule.cells and rule.sources:
         command = (*command, '--map', str(sources.resolve()/'osm/features.jsonl'))
     city = arrange(stage.resolve(), (results/('.'+check)).resolve(), rule)
     start = time.monotonic()
@@ -207,7 +220,7 @@ def run(check, stage, results, *, cells=(), jobs=None, sources=None):
         code = subprocess.run(filled(command, city=city, out=out.resolve(), jobs=jobs or os.cpu_count(), cells=cells if rule.cells else ()),
                               cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
     # A check that stops early has no result to compare, and must never look like a good one.
-    done = (out/'report.json').is_file() if rule.compare else code in (0, 1) and 'Traceback (most recent' not in (out/'log.txt').read_text()
+    done = (out/'report.json').is_file() if rule.compare else code in (0, 1) and not CRASH.search((out/'log.txt').read_text())
     (out/'result.json').write_text(json.dumps(dict(check=check, exit=code, done=done, seconds=round(time.monotonic()-start),
                                                    cells=sorted(cells) if rule.cells else []))+'\n')
     return done
@@ -215,15 +228,17 @@ def run(check, stage, results, *, cells=(), jobs=None, sources=None):
 
 # --- Comparing
 
-def worse(check, new, old):
+def worse(check, new, old, sources=None):
     """What the check says about the new city beside the old one, and whether somebody has to look."""
     a, b = (json.loads((folder/check/'result.json').read_text()) for folder in (new, old))
     if not (a['done'] and b['done']):
         folder = old if a['done'] else new
         return True, 'It did not finish.\n'+tail((folder/check/'log.txt').read_text())
     if CHECKS[check].compare:
-        command = filled(CHECKS[check].compare, new=new/check, old=old/check)
-        done = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT), RATIKKA_LINES=LINES),
+        command, env = filled(CHECKS[check].compare, new=(new/check).resolve(), old=(old/check).resolve()), environment(sources)
+        if CHECKS[check].sources:
+            command += ['--map', str(sources.resolve()/'osm/features.jsonl')]
+        done = subprocess.run(command, cwd=ROOT, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         return done.returncode != 0, done.stdout
     mine, theirs = ((folder/check/'log.txt').read_text().splitlines() for folder in (new, old))
@@ -235,13 +250,13 @@ def tail(text, most=6000):
     return text if len(text) <= most else '...\n'+text[-most:]
 
 
-def report(new, old, summary=None):
+def report(new, old, summary=None, sources=None):
     rows, bad = [], []
     for check in CHECKS:
         if not (new/check/'result.json').is_file() or not (old/check/'result.json').is_file():
             look, text, seconds = True, 'No result.', ['-', '-']
         else:
-            look, text = worse(check, new, old)
+            look, text = worse(check, new, old, sources)
             seconds = [json.loads((folder/check/'result.json').read_text())['seconds'] for folder in (new, old)]
         bad += [check] if look else []
         rows.append((check, look, seconds, text))
@@ -263,6 +278,26 @@ def changed(new, old):
     return sorted(f'{i}_{k}' for i, k in around if f'tiles/{i}_{k}.rc' in new)
 
 
+def fetch(revision, stage):
+    """A city from storage, laid out as release.json beside city/."""
+    from scripts import fetch_city
+    if not re.fullmatch('[a-f0-9]{64}', revision):
+        raise SystemExit(f'{revision!r} is not the digest of a city')
+    fetch_city.fetch(revision, stage/'city')
+    (stage/'city/release.json').rename(stage/'release.json')
+
+
+def plan(new, old, small, folder):
+    """The jobs of the workflow. Each measures one city with one check, or finds its result under `key`."""
+    releases = [json.loads((stage/'release.json').read_bytes()) for stage in (new, old)]
+    cells = changed(*(r['files'] for r in releases)) if small else []
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder/'cells.txt').write_text(' '.join(cells))
+    from scripts.check_sources import SET
+    return [dict(check=name, side=side, key=key(name, release, SET, cells), sources=rule.sources, graphics=rule.graphics)
+            for name, rule in CHECKS.items() for side, release in zip(('new', 'old'), releases)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='what', required=True)
@@ -270,6 +305,7 @@ def main():
     look.add_argument('new', type=Path)
     look.add_argument('old', type=Path)
     look.add_argument('--accept', nargs='*', default=[], help='houses that may be gone')
+    look.add_argument('--sources', type=Path)
     gone = sub.add_parser('lost', help='only lost tiles and houses, also of a city without release.json')
     gone.add_argument('new', type=Path)
     gone.add_argument('old', type=Path)
@@ -285,19 +321,34 @@ def main():
     both.add_argument('new', type=Path)
     both.add_argument('old', type=Path)
     both.add_argument('--summary', type=Path)
+    both.add_argument('--sources', type=Path)
+    get = sub.add_parser('fetch', help='a city from storage')
+    get.add_argument('revision')
+    get.add_argument('stage', type=Path)
+    jobs = sub.add_parser('plan', help='the jobs of the workflow as JSON')
+    jobs.add_argument('new', type=Path)
+    jobs.add_argument('old', type=Path)
+    jobs.add_argument('folder', type=Path)
+    jobs.add_argument('--small', action='store_true', help='only the changed tiles, where a check can do that')
     args = parser.parse_args()
     if args.what == 'first':
-        return int(not first(args.new, args.old, args.accept))
+        return int(not first(args.new, args.old, args.accept, sources=args.sources))
     if args.what == 'lost':
         missing = {k: [n for n in v if n not in args.accept] for k, v in lost(args.new, args.old).items()}
         print(json.dumps(missing))
         return int(any(missing.values()))
     if args.what == 'run':
-        cells = args.cells.read_text().split() if args.cells else ()
+        cells = args.cells.read_text().split() if args.cells and args.cells.is_file() else ()
         good = run(args.check, args.stage, args.results, cells=cells, jobs=args.jobs, sources=args.sources)
         print(tail((args.results/args.check/'log.txt').read_text()))
         return int(not good)
-    bad = report(args.new, args.old, args.summary)
+    if args.what == 'fetch':
+        fetch(args.revision, args.stage)
+        return 0
+    if args.what == 'plan':
+        print(json.dumps(dict(include=plan(args.new, args.old, args.small, args.folder))))
+        return 0
+    bad = report(args.new, args.old, args.summary, args.sources)
     print('\nLook at: '+', '.join(bad) if bad else '\nNothing got worse.')
     return int(bool(bad))
 

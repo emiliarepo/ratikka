@@ -1,0 +1,191 @@
+name: Map checks
+
+# Everything that a finished city has to pass and that needs no browser, started by hand:
+#   gh workflow run map-checks.yml -f city=REVISION
+# See docs/map-checks.md.
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: Digest of the new city, which has to be in storage
+        type: string
+        required: true
+      against:
+        description: Digest of the city to compare with. The pinned one when empty
+        type: string
+        default: ''
+      accept:
+        description: Houses that may be gone, separated by spaces
+        type: string
+        default: ''
+      small:
+        description: Measure only the changed tiles where a check can do that
+        type: boolean
+        default: false
+
+concurrency:
+  group: map-checks-${{ inputs.city }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  first:
+    name: Lost houses, seams and bridges
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Fetch both cities
+        env:
+          NEW: ${{ inputs.city }}
+          OLD: ${{ inputs.against }}
+        run: |
+          pip install --quiet -r requirements.txt
+          python scripts/check_sources.py fetch .local/light/extent --light
+          python -m qa.map_checks fetch "$NEW" .local/maps/new
+          python -m qa.map_checks fetch "${OLD:-$(cat deploy/city.sha256)}" .local/maps/old
+      - name: Look for what would waste the rest
+        env:
+          ACCEPT: ${{ inputs.accept }}
+        run: python -m qa.map_checks first .local/maps/new .local/maps/old --sources .local/light/extent --accept $ACCEPT
+      - name: Plan the rest
+        id: plan
+        env:
+          SMALL: ${{ inputs.small && '--small' || '' }}
+        run: |
+          echo "jobs=$(python -m qa.map_checks plan .local/maps/new .local/maps/old .local/plan $SMALL)" >> "$GITHUB_OUTPUT"
+          tar -cf .local/new.tar -C .local/maps/new .
+          tar -cf .local/old.tar -C .local/maps/old .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: map-new
+          path: .local/new.tar
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: map-old
+          path: .local/old.tar
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: map-plan
+          path: .local/plan
+          retention-days: 1
+
+  measure:
+    name: ${{ matrix.check }}, ${{ matrix.side }} city
+    needs: first
+    # The street scan draws on a graphics chip, and SwiftShader would need hours.
+    runs-on: ${{ matrix.graphics && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.first.outputs.jobs) }}
+    steps:
+      # A result is kept under everything that it depends on, so a published city is measured once.
+      - name: Look for a kept result
+        id: kept
+        uses: actions/cache/restore@v4
+        with:
+          path: .local/result
+          key: ${{ matrix.key }}
+          enableCrossOsArchive: true
+      - uses: actions/checkout@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          persist-credentials: false
+          clean: false
+      - uses: actions/setup-node@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/download-artifact@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          pattern: map-{${{ matrix.side }},plan}
+          path: .local/in
+      - name: Prepare
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          SIDE: ${{ matrix.side }}
+          LIGHT: ${{ matrix.sources && ' ' || '--light' }}
+          GRAPHICS: ${{ matrix.graphics }}
+        run: |
+          npm ci
+          pip install --quiet -r requirements.txt
+          python scripts/check_sources.py fetch .local/sources/extent $LIGHT
+          mkdir -p .local/map && tar -xf ".local/in/map-$SIDE/$SIDE.tar" -C .local/map
+          [ "$GRAPHICS" != true ] || npm install --prefix .local/dawn webgpu@0.6.2
+      - name: Measure
+        if: steps.kept.outputs.cache-hit != 'true'
+        env:
+          CHECK: ${{ matrix.check }}
+        run: python -m qa.map_checks run "$CHECK" .local/map .local/result --sources .local/sources/extent --cells .local/in/map-plan/cells.txt
+      - name: Keep the result
+        if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .local/result
+          key: ${{ matrix.key }}
+          enableCrossOsArchive: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.side }}-${{ matrix.check }}
+          path: .local/result/${{ matrix.check }}
+          if-no-files-found: warn
+
+  report:
+    name: What got worse
+    needs: [first, measure]
+    if: always() && needs.first.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-*
+          path: .local/in
+      - name: Compare both cities
+        run: |
+          pip install --quiet -r requirements.txt
+          python scripts/check_sources.py fetch .local/sources/extent
+          mkdir -p .local/new .local/old
+          for folder in .local/in/result-*; do
+            name=${folder##*/result-}
+            mv "$folder" ".local/${name%%-*}/${name#*-}"
+          done
+          python -m qa.map_checks report .local/new .local/old --sources .local/sources/extent --summary "$GITHUB_STEP_SUMMARY" | tee .local/report.txt
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: |
+            .local/report.txt
+            .local/new

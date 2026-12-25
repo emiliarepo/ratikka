@@ -104,10 +104,12 @@ def upload(packed):
     print('https://'+HOST+'/'+prefix+'release.json')
 
 
-def fetch(packed):
+def fetch(packed, light=False):
     """Keep files that already match, so an interrupted download resumes."""
     base = f'/checks/{SET}/'
     files = json.loads(get(base+'release.json', SET, host=HOST))
+    if light:
+        files = {'manifest.json': files['manifest.json']}
     packed.mkdir(parents=True, exist_ok=True)
 
     def one(item):
@@ -119,14 +121,16 @@ def fetch(packed):
         list(pool.map(one, files.items()))
 
 
-def unpack(packed, extent):
+def unpack(packed, extent, light=False):
     """The folders of the source cache. The checks name its sheets from the folder above."""
-    import numpy as np
-    import rasterio
-    from rasterio.transform import Affine
     (extent/'osm').mkdir(parents=True)
     about = json.loads((packed/'manifest.json').read_text())
     (extent/'manifest.json').write_text(json.dumps(about | dict(dem=[os.path.relpath(packed/name, extent.parent) for name in about['sheets']])))
+    if light:
+        return
+    import numpy as np
+    import rasterio
+    from rasterio.transform import Affine
     with gzip.open(packed/'ways.jsonl.gz') as source, (extent/'osm/features.jsonl').open('wb') as target:
         shutil.copyfileobj(source, target)
     # The sheets hold both surveys already. The one of the city says for all of the area that it has no height.
@@ -141,14 +145,15 @@ def main():
     parser.add_argument('what', choices=('pack', 'upload', 'fetch', 'unpack'))
     parser.add_argument('path', type=Path)
     parser.add_argument('--packed', type=Path, help='where the packed files are kept')
+    parser.add_argument('--light', action='store_true', help='only the area of the map, which every part of the compiler wants')
     args = parser.parse_args()
     path = args.path.resolve()
     if args.what in ('pack', 'upload'):
         return dict(pack=pack, upload=upload)[args.what](path)
     packed = (args.packed or path.with_name(path.name+'-packed')).resolve()
     if args.what == 'fetch':
-        fetch(packed)
-    unpack(packed, path)
+        fetch(packed, args.light)
+    unpack(packed, path, args.light)
 
 
 if __name__ == '__main__':

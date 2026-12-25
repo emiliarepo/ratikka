@@ -22,7 +22,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LINES = '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'
-STEPS = ('register', 'roofs', 'houses', 'bake', 'extras', 'validate', 'network', 'ajot')
+STEPS = ('register', 'roofs', 'houses', 'bake', 'lost', 'extras', 'validate', 'network', 'ajot')
 
 
 def room(folder):
@@ -54,12 +54,13 @@ def web_folder(output):
     return web
 
 
-def commands(output, workers):
+def commands(output, workers, against):
     python = sys.executable
     return dict(register=[python, 'compiler/sources/buildings/fetch.py'],
                 roofs=[python, 'compiler/sources/roofs/fetch.py'],
                 houses=[python, '-m', 'compiler.leikkaus'],
                 bake=[python, '-Bu', '-m', 'compiler.bake', '--workers', str(workers)],
+                lost=[python, '-m', 'qa.map_checks', 'lost', str(output), str(against)],
                 extras=[python, 'scripts/isolated_extras.py', str(output)],
                 validate=[python, '-m', 'compiler.validate'],
                 network=['node', 'qa/network.mjs', str(web_folder(output)/'city')],
@@ -89,6 +90,7 @@ def run(step, command, env, output, limits):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--against', type=Path, required=True, help='folder city/ of the published city, whose tiles and houses must all be there')
     parser.add_argument('--from', dest='first', choices=STEPS, default='register')
     parser.add_argument('--workers', type=int, default=3)
     parser.add_argument('--disk', type=float, default=25, help='least free disk in GB')
@@ -107,11 +109,11 @@ def main():
                NODE_OPTIONS='--max-old-space-size=12288')
     failed = []
     for step in STEPS[STEPS.index(args.first):]:
-        command = commands(output, args.workers)[step]
+        command = commands(output, args.workers, args.against.resolve())[step]
         if run(step, command, env, output, args):
             failed.append(step)
             # Later checks still say something about a finished city.
-            if step in ('register', 'roofs', 'houses', 'bake', 'extras'):
+            if step in ('register', 'roofs', 'houses', 'bake', 'lost', 'extras'):
                 break
     sys.exit(f'Failed: {", ".join(failed)}' if failed else 0)
 
