@@ -3,7 +3,7 @@ import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {four,matrix,number,triple} from '../gpu/nodes.js'
-import {look} from '../gpu/passes.js'
+import {look,pictureNode} from '../gpu/passes.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {rainfall} from '../wetness.js'
 import {speckle,type Space} from './space.js'
@@ -96,7 +96,7 @@ export function dropNodes({blade,bladeArm,seconds}:CinemaUniforms,grains:Texture
   })
   return raindrops
 }
-export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space){
+export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space,disc:Texture){
   const {blade,pane,carSide,carAhead,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
 
@@ -121,8 +121,8 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     return mix(c,body,drop.z)
   }
 
-  // The vertex stage measures how much of the disc is really in view.
-  const sunSeen=varying(Fn(()=>{
+  // Measure the visible share of the sun once, then blend it over the previous frame.
+  const visibility=Fn(()=>{
     const seen=float(0).toVar()
     If(sunLens.z.greaterThan(0),()=>{
       Loop(24,({i})=>{
@@ -136,12 +136,13 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       const edge=min(sunLens.xy,vec2(1).sub(sunLens.xy))
       seen.mulAssign(sunLens.z.div(24).mul(smoothstep(-.005,.05,min(edge.x,edge.y))))
     })
-    return seen
-  })())
+    return vec4(vec3(seen),sunLens.w)
+  })()
+  const sunSeen=varying(look(pictureNode(disc),vec2(.5)).r)
   // Scatter in the eye and the glass, a few coated-lens ghosts and a thin star.
   const glare=Fn(([uv,glass]:[V2,F])=>{
     const c=vec3(0).toVar()
-    If(sunSeen.greaterThanEqual(.004),()=>{
+    If(sunLens.z.greaterThan(0).and(sunSeen.greaterThanEqual(.004)),()=>{
       const d=uv.sub(sunLens.xy).mul(vec2(aspect,1)).toVar(),r=length(d).toVar(),angle=atan(d.y,d.x).toVar()
       // A few broad, faint rays that end at their own lengths. Many fine ones look ruled.
       const needles=grain(vec2(angle.mul(.043),.31)).x.mul(grain(vec2(angle.mul(.19),.73)).y).mul(exp(r.mul(grain(vec2(angle.mul(.071),.57)).x.mul(-13).sub(4))))
@@ -188,7 +189,7 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     })
     return c
   })
-  return {paneAt,raindrops,beaded,glare,exposed}
+  return {paneAt,raindrops,beaded,glare,exposed,visibility}
 }
 
 export function createCinema(sky:Sky,u:CinemaUniforms){
@@ -249,9 +250,12 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
 
     v.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
     const facing=-v.z,p=camera.projectionMatrix.elements
-    sunLens.set(0,0,0,0)
-    if(on&&facing>.1&&sky.u.sunBright.value>.02)
-      sunLens.set((p[0]*v.x/facing-p[8])*.5+.5,(p[5]*v.y/facing-p[9])*.5+.5,sky.u.sunBright.value*(1-sky.u.mist.value),0)
+    if(on&&facing>.1&&sky.u.sunBright.value>.02){
+      const x=(p[0]*v.x/facing-p[8])*.5+.5,y=(p[5]*v.y/facing-p[9])*.5+.5
+      const reset=cut||!sunLens.z||Math.hypot(x-sunLens.x,y-sunLens.y)>.08
+      // A mast crosses the disc in a few frames. A cut or a quick turn must leave no ghost.
+      sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:1-Math.exp(-dt/.055))
+    }else sunLens.set(0,0,0,1)
 
     const c=ctx.cabin
     u.wetGlass.value=on&&c&&!c.outside?rainfall(ctx):0

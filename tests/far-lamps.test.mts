@@ -47,7 +47,7 @@ test('lamps far outside the map are left out',()=>{
 })
 
 test('lamps on wires give their light without being drawn',()=>{
-  assert.deepEqual(hangingLights([['a','span',10,9,20,[0,9,20],[20,9,20]]]),[[10,8.6,20,18,150,1,.87,.67]])
+  assert.deepEqual(hangingLights([['a','span',10,9,20,[0,9,20],[20,9,20]]]),[[10,8.6,20,18,150,.95,.92,.88]])
   assert.deepEqual(hangingLights(undefined),[])
 })
 

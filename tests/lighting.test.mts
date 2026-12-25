@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
+import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
@@ -28,7 +29,7 @@ test('High follows live settings and never probes the city for the poster or low
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
   const settings:{quality:number;optics?:boolean}={quality:0}
   const light=createLighting(roofs,settings,true)
-  for(const [quality,poster] of [[0,false],[1,false],[2,true]] as const){
+  for(const [quality,poster] of [[0,false],[2,true]] as const){
     settings.quality=quality
     assert.equal(light(driver,.02,poster),undefined)
   }
@@ -40,6 +41,19 @@ test('High follows live settings and never probes the city for the poster or low
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
   assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
+})
+
+test('Balanced gets the same sun and shade without the High passes or roof probes',()=>{
+  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},{quality:1},true)
+  for(const time of [day,{...day,hour:.8},{...day,season:'autumn' as const,hour:19.4}]){
+    sample(time,post)
+    const balance=()=>[sun.intensity,fill.intensity,...fill.color.toArray(),...fill.groundColor.toArray()]
+    const high=balance()
+    sample(time,light(driver,.02))
+    assert.deepEqual(balance(),high)
+    assert.equal(u.high.value,0)
+    assert.equal(u.film.value,0)
+  }
 })
 
 test('a phone gets the light balance at every tier, without the pass below High',()=>{
@@ -292,4 +306,26 @@ test('only what falls from the sky closes the clouds',()=>{
   assert.equal(deck({weather:'rain'}),1)
   // The street is still wet after the rain, under an open sky.
   assert.equal(deck({weather:'clouds',wet:1}),0)
+})
+
+test('glare fades over the same time at both cadences and starts fresh after a cut',()=>{
+  sample(day,post)
+  const run=(hz:number)=>{
+    const eye=new PerspectiveCamera(),glass=cinemaUniforms(),cinema=createCinema(sky,glass)
+    eye.lookAt(u.sunDir.value)
+    eye.updateMatrixWorld()
+    const frame=(tick:number)=>{
+      cinema.update({time:tick/hz,night:0,weather:'clear'},eye,true,false)
+      return glass.sunLens.value.w
+    }
+    assert.equal(frame(0),1)
+    let held=1
+    for(let i=1;i<=hz/15;i++)held*=1-frame(i)
+    assert.ok(held>0&&held<1)
+    eye.position.x+=10
+    eye.updateMatrixWorld()
+    assert.equal(frame(hz/15+1),1)
+    return held
+  }
+  assert.ok(Math.abs(run(15)-run(60))<1e-8)
 })
