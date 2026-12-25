@@ -179,17 +179,19 @@ export function createFleet(glide?:Glide){
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
   const gloom=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
-  const under=crowd(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),gloom,32,'dark road')
-  function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number){
-    const l=(from+to)/2,h=.03
-    under.add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,2*w-.4,1,plain,to-from-.5)
+  // Further away the open space under a body is all in the dark.
+  const dark=new T.MeshBasicMaterial({color:0x0b0c0e}),[under,underFar]=([[gloom,'dark road'],[dark,'dark road far']] as const)
+    .map(([material,name])=>crowd(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,32,name))
+  function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number,close:boolean){
+    const l=(from+to)/2,h=close?.03:.05,trim=close?.4:.12
+    ;(close?under:underFar).add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,2*w-trim,1,plain,to-from-(close?.5:0))
   }
   // A bus has its own light inside: hardly to be seen by day, and warm at night.
   const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()
   const saloon=crowd(round.saloon(),inside,8,'saloon'),riders=[3,7,13].map(n=>crowd(round.riders(n),inside,4,'riders')),panels=crowd(round.litWindows(),inside,16,'lit windows')
   // At night the far side of the saloon hides the dark street behind it.
   const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,8,'far side')
-  const all=[...models.flat(),...fine,...rims,...windows.values(),under,saloon,...riders,panels,backdrop,light],near=rolling()
+  const all=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()
   /** The wheels of a body that stands at a place, after so many metres. The first two steer. */
   function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
@@ -238,7 +240,7 @@ export function createFleet(glide?:Glide){
       if(close){
         roll(axles[shape],a,a.yaw,pitch,close.metres,type==='artic'?0:close.steer)
       }
-      if(!level)shade(gloomy[shape],a,a.yaw,pitch)
+      if(!level)shade(gloomy[shape],a,a.yaw,pitch,!!close)
       if(type==='bus'){
         const lit=T.MathUtils.smoothstep(night,.12,.4)
         if(close){
@@ -258,7 +260,7 @@ export function createFleet(glide?:Glide){
         if(close){
           roll(pulled,pin,a.yaw+bend,pitch,close.metres,close.steer)
         }
-        if(!level)shade(gloomy[TRACTOR],pin,a.yaw+bend,pitch)
+        if(!level)shade(gloomy[TRACTOR],pin,a.yaw+bend,pitch,!!close)
         // The headlights turn with the tractor, the tail lights stay on the trailer.
         if(front||close){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
@@ -289,6 +291,6 @@ export function createFleet(glide?:Glide){
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();inside.dispose();mist.dispose();gloom.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
   }
 }
