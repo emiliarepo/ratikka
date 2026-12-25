@@ -2,7 +2,10 @@ import {finite,list,numbers,record} from '../../core/rc.js'
 import type {Lift} from './lift.js'
 import {clamp} from '../../core/route.js'
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
-import {glowing} from './station-batch.js'
+import {glowing,StationBatch} from './station-batch.js'
+
+/** The stone of the platforms. */
+export const slab=0xb4afa4
 
 export interface Access {id:string,points:Point[],width:number,steps:number,covered:boolean}
 
@@ -38,7 +41,11 @@ export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:
         for(const h of [.59,1])m.beam(xyz(p,r,h),xyz(p,r,h+rise,len),.057,.057,steel)
       }
     }else{
-      m.beam(xyz(p,0,-.17,-.12),xyz(p,0,rise-.17,len+.12),width,.34,stone)
+      const paved=m instanceof StationBatch
+      if(paved)m.floor.quad(xyz(p,-width/2,0,-.12),xyz(p,width/2,0,-.12),xyz(p,width/2,rise,len+.12),xyz(p,-width/2,rise,len+.12),slab)
+      // The concrete ends just below the paving.
+      const thick=paved?.33:.34
+      m.beam(xyz(p,0,thick/2-.34,-.12),xyz(p,0,rise+thick/2-.34,len+.12),width,thick,stone)
     }
     if(id==='w464957442'){
       for(const side of [-1,1]){

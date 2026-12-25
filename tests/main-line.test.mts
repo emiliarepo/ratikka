@@ -5,6 +5,7 @@ import {Group} from 'three'
 import {finish} from '../web/stations/rail/ground-cuts.js'
 import {stationLifts} from '../web/stations/rail/station-lifts.js'
 import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
+import {accessDeck} from '../web/stations/rail/access.js'
 import {Batch,xyz} from '../web/render/mesh.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 
@@ -157,4 +158,16 @@ test('Puistola selects the occupied car when both lift call zones overlap',()=>{
   for(let i=0;i<600;i++)bank.advanceStreetLifts(walker,1/60)
   assert.equal(walker.y,13.65)
   assert.equal(bank.surface(-1.17,0,18.98)?.y,18.98)
+})
+
+test('a level walkway is paved like the platforms, and stairs are not',()=>{
+  const m=new StationBatch(),way=(steps:number)=>accessDeck({id:'w1',points:[[0,5,0],[0,5-steps*.15,-10]],width:3,steps,covered:false},m)
+  way(20)
+  assert.equal(m.floor.p.length,0)
+  way(0)
+  assert.deepEqual([...new Set(m.floor.p.filter((_,i)=>i%3===1))],[5])
+  // The concrete stays below the paving.
+  const plain=new StationBatch()
+  accessDeck({id:'w1',points:[[0,5,0],[0,5,-10]],width:3,steps:0,covered:false},plain)
+  assert.ok(Math.max(...plain.p.filter((_,i)=>i%3===1))<5)
 })

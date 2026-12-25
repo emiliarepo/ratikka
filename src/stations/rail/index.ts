@@ -31,7 +31,7 @@ import {airportPortals,airportTunnel,mouthFace,shortCut,tubeSections,type Airpor
 import {kivisto,kivistoBands} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
-import {accessData,accessDeck,type Access} from './access.js'
+import {accessData,accessDeck,slab,type Access} from './access.js'
 import {entranceSigns,openWays} from './entrances.js'
 import {atLeinela,leinela,leinelaBands} from './leinela.js'
 import {plainFloor} from './slabs.js'
@@ -362,14 +362,14 @@ function platform({points,ids,seams,wells,shafts,paved,plain,faces:packed}:Islan
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const north=northPlatform(ids,points)
-  const slab=paved?0xc6c0b4:0xb4afa4,stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
+  const floor=paved?0xc6c0b4:slab,stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
   const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??
-    (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:slab})
+    (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:floor})
   if(openings){
     for(const [a,b,c] of faces)islandPaving(deck,[rim[a],rim[c],rim[b]],openings)
   }else{
     const k=deck.p.length/3
-    for(const a of rim)deck.vertex(a,coloured?0xffffff:slab)
+    for(const a of rim)deck.vertex(a,coloured?0xffffff:floor)
     for(const [a,b,c] of faces)deck.i.push(k+a,k+c,k+b)
   }
   for(let i=1;i<points.length;i++){
@@ -406,7 +406,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
   yield
-  const floors=new Batch(),islands:ReturnType<typeof platform>[]=[]
+  const floors=station.floor,islands:ReturnType<typeof platform>[]=[]
   for(const island of joinIslands(data.islands)){
     yield
     const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
@@ -414,7 +414,6 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     // Asphalt and drawn bricks stay as they are.
     islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
   }
-  const slabbed=plainFloor(floors,root,data.islands)
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -554,6 +553,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     // A ramp reaches a little under the platform.
     return slope(x,z,y)
   }
+  const slabbed=plainFloor(station.floor,root,data.islands)
   for(const batch of structures){
     yield
     const mesh=yield* batch.meshing(mat,'Sillat ja laiturit')
