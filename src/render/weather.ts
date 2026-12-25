@@ -272,7 +272,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -318,7 +318,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // The western summer sun keeps the plain light, which holds more contrast against the glow. Ease out on both sides of the golden hour.
       const sunset=season==='summer'&&sunVec.x<0?
         look.fair*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
-      const strength=u.high.value=lighting?1-sunset:0
+      const strength=lighting?1-sunset:0
+      // Balanced gets the light balance without the extra shader work on walls and in the last pass.
+      u.high.value=lighting?.balanced?0:strength
       const daylight=look.fair*strength*smooth((h-.44)/.19)
       // Broad daylight only. Retain the low sun profile at either edge.
       const clearDay=season==='winter'?0:look.open*strength*smooth((h-.34)/.22)
