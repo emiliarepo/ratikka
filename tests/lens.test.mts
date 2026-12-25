@@ -4,6 +4,7 @@ import {PerspectiveCamera,Vector3} from 'three'
 import {Lens,cameras,type CameraGame} from '../web/scene/lens.js'
 import {roof} from '../web/ui/photo/roofs.js'
 import {x54} from '../web/vehicles/artic/interior.js'
+import {Cab} from '../web/travel/drive.js'
 import {Session} from '../web/travel/session.js'
 import {DutyTable} from '../web/travel/duties.js'
 import {Route} from '../web/core/route.js'
@@ -33,15 +34,17 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   let blocked=false,wall=(_x:number,_z:number)=>false,height=(_x:number,_level?:number)=>0
   const lens=new Lens(eye,{surface:(x,z,level)=>({x,y:height(x,level),z,blocked:blocked||wall(x,z),kind:'street',tile:'0_0'})})
   const point={section:0,position:new Vector3(0,1.8,-3),yaw:0,pitch:0}
-  const route=new Route('test',{length:100,first:0,last:100,points:[[0,0,0],[0,0,-100]],speed:[10,10],
+  const straight=(key:string)=>new Route(key,{length:100,first:0,last:100,points:[[0,0,0],[0,0,-100]],speed:[10,10],
     stops:[{s:0,side:1},{s:100,side:1}]})
+  const route=straight('test'),siding=straight('siding')
   route.pose=(s,x=0)=>({x,y:0,z:-s,bearing:0,grade:0,tx:0,tz:-1,limit:10,curvature:0})
   const stock=makeCar(route)
   for(const {group} of stock.sections){group.position.set(0,0,0);group.rotation.set(0,0,0)}
   stock.group.updateMatrixWorld()
   t.after(()=>stock.dispose())
   const fleet={player:{...stock,driverEye:point,passengerEye:point,seats:[]}}
-  const g:CameraGame=new Session({test:route},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
+  siding.pose=(s,x=0)=>route.pose(s,x+6.7)
+  const g:CameraGame=new Session({test:route,siding},new DutyTable({},{week:'2026-12-14',routes:{}},{}))
   g.key='test';g.mode='drive';g.view='walk';g.train.s=0;g.train.direction=1
   const update=()=>lens.update(g,fleet,1/15,{fov:66,reduced:true,touch:false},{})
   for(const v of cameras){
@@ -96,6 +99,16 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     lens.choose(g,'chase')
   }
   height=()=>0
+  // A tram that stands on the next track is not a place for the eye. One that drives past is no reason to move.
+  for(const speed of [0,10]){
+    g.traffic=[{...new Cab(siding,0),key:'siding',parked:true,uid:'own',number:1,run:{start:0},stock:'x54',s:1468,speed}]
+    g.train.s=1500
+    lens.choose(g,'exterior')
+    update()
+    // Beyond it one would not see the own tram, so the eye stays on this side.
+    assert.equal(Math.abs(eye.position.x)<5,!speed)
+  }
+  g.traffic=[]
   g.mode='ride';g.rider=x54.aisle();g.view='aisle'
   lens.look(g,.2,0)
   update()
