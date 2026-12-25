@@ -1,3 +1,4 @@
+import {ruts} from './ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,int,ivec2,
@@ -557,7 +558,7 @@ export function createGround(u:GroundUniforms){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
     }
-    return steady(m,scanned)
+    return steady(m,scanned,ruts)
   }
   return {near,far,mask:openings({rcLand:land,rcOrigin:origin})}
 }

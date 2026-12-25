@@ -73,3 +73,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | Stairs arrive on the level that the plan shows. A step on a plan is never left out as flat floor | `tests/metro-central-asematunneli-east.test.mts` walks J, K and L to the higher floor and over the steps |
 | A measured average never makes a tower lower than both its top and its storeys | `whole_roof` in `compiler/building_heights.py` chooses. `tests/test_building_heights.py` holds towers above and below their storeys |
+| Snow stays between the wheels and under elevated roads | `tests/roads.test.mts` checks both tyre paths, lane centres and a deck after its tile loads |

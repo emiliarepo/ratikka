@@ -1,3 +1,4 @@
+import {ruts} from '../ground/ruts.js'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraViewMatrix,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
@@ -51,5 +52,5 @@ const leaning=Fn(()=>{
 export function roadPaint(){
   const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   Object.assign(material,{colorNode:worn,normalNode:leaning,vertexColors:false})
-  return steady(material,scanned)
+  return steady(material,scanned,ruts)
 }

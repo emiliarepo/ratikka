@@ -1,3 +1,4 @@
+import {wheelTracks,ruts} from '../web/town/ground/ruts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Mesh} from 'three'
@@ -111,4 +112,20 @@ test('a noise wall on a slope has upright ends with a post, and a level one keep
     const posts=points(tile({barriers:[[1,300,line]],...slope}),0,'street furniture')
     for(const x of [10,16,22])assert.ok(posts.some(q=>Math.abs(q[0]-x+.1)<.01),`no post at ${x}`)
   }
+})
+
+test('tyres compress two paths per lane, leaving a ridge and no marks under a deck',()=>{
+  const at={x:90,z:70},tiles=new Map<string,Tile>()
+  const depth=(x:number)=>ruts.image.data![256*512+Math.floor(256+4*(x-at.x))]
+  wheelTracks(tiles,at)
+  tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
+  wheelTracks(tiles,at)
+  for(const centre of [88.4,91.6]){
+    assert.equal(depth(centre),0)
+    for(const x of [centre-.78,centre+.78])assert.ok(depth(x)>180)
+  }
+  assert.equal(depth(90),0)
+  tiles.set('0_0',tile({streets:[row(4,32,2,1,50,320,320)]}))
+  wheelTracks(tiles,at)
+  assert.ok(ruts.image.data!.every(v=>v===0))
 })
