@@ -57,7 +57,7 @@ class Spring{
 
 /** Metres from one footfall to the next. */
 export const stepLength=(speed:number)=>speed<walkSpeed?.8*Math.sqrt(Math.max(speed,.12)/walkSpeed):
-  mix(.8,1.7,Math.min(1,(speed-walkSpeed)/(runSpeed-walkSpeed)))
+  mix(.8,1.75,Math.min(1,(speed-walkSpeed)/(runSpeed-walkSpeed)))
 
 /**
  * How the player's body follows the walk. The head movement, the figure, its feet and
