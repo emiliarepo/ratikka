@@ -20,7 +20,8 @@ test('short paths of another city or of an unknown form are not used',()=>{
 })
 
 const city=process.env.RATIKKA_CITY??'web/city',short=city+'/paths-short.rc'
-test('the short paths of the city equal its paths.rc',{skip:!existsSync(short)&&'no short paths here'},()=>{
+// Older cities have no short file. The release check compares the two files of every city that has them.
+if(existsSync(short))test('the short paths of the city equal its paths.rc',()=>{
   const raw=readFileSync(city+'/paths.rc'),read=(bytes:Buffer):unknown=>JSON.parse(gunzipSync(bytes).toString())
   assert.deepStrictEqual(fromShort(read(readFileSync(short)),createHash('sha256').update(raw).digest('hex')),read(raw))
 })
