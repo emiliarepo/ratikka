@@ -451,7 +451,7 @@ function railIndex(routes:Routes){
     let previous:XYZ|undefined
     for(let i=1;i<line.length-1;i++){
       const [x,,z]=line[i]
-      const bend=Math.abs(route.curves?.[i]??0)>.034
+      const bend=Math.abs(route.curve?.(i)??0)>.034
       if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
       previous=line[i]
       add(samples,key(x,z),index*stride+i)
@@ -484,7 +484,7 @@ function railIndex(routes:Routes){
         const pitch=route.step??route.length/(line.length-1)
         const body={x,y,z,tx:dx/d,tz:dz/d,h:17.25,w:1.35}
         // Allow 47 cm of additional swing on tight bends.
-        track={...body,s:i*pitch,body,h:18.5,w:Math.abs(route.curves?.[i]??0)>.034?2.45:1.98}
+        track={...body,s:i*pitch,body,h:18.5,w:Math.abs(route.curve?.(i)??0)>.034?2.45:1.98}
         remember(poses,sample,track,4096)
       }
       const last=lines[lines.length-1]
