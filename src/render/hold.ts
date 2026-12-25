@@ -145,6 +145,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       start([item])
     }
     if(!item.order?.done&&now()<item.patience)return false
+    // Its street was left. Whoever needs this shader next asks again.
+    if(item.order?.dropped(item.o))return true
     add(compiled,material,key)
     if(item.seen)add(known,material,key)
     return true
@@ -280,7 +282,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       if(!some.length)continue
       const order=display.ahead(scene,camera,some.map(item=>item.o),target)
       while(!order.done&&now()<end)await new Promise(resolve=>setTimeout(resolve,5))
-      if(order.done)for(const {material,key} of some)add(known,material,key)
+      if(order.done)for(const {o,material,key} of some)if(!order.dropped(o))add(known,material,key)
     }
   }
   return {

@@ -97,6 +97,12 @@ export const kmh=(speed:number)=>Math.abs(speed)*3.6
 export const pad=(n:number)=>String(Math.floor(n)).padStart(2,'0')
 export const clock=(sec:number)=>pad(mod(Math.floor(sec/3600),24))+':'+pad(mod(Math.floor(sec/60),60))
 
+// Loading walks along every route, but a journey needs few stretches. So only the last KEPT pieces stay, 6 MB of 43.
+const PIECE=256,KEPT=1024
+type Shape=(Float64Array|undefined)[]
+const kept:{shape:Shape,piece:number}[]=[]
+let oldest=0
+
 // Retain compiler metadata used by other clients. Only checked fields are typed.
 export interface Route extends RouteData {}
 export class Route {
@@ -105,9 +111,8 @@ export class Route {
   step: number
   serviceCount: number
   bridgeRanges: (Bridge & {a: number, b: number})[]
-  bearings: Float64Array
-  grades: Float64Array
-  curves: Float64Array
+  /** Bearing, grade and curve at the points, a PIECE at a time, measured when a pose needs them. */
+  #shape: Shape=[]
 
   constructor(key: string, data: RouteData, bridges: Bridge[] = []){
     Object.assign(this,data)
@@ -118,31 +123,51 @@ export class Route {
       const [a,b]=bridge.ranges?.[key]??(key==='12-0'?[bridge.s0,bridge.s1]:key==='12-1'?[bridge.r0,bridge.r1]:[])
       return finite(a)&&finite(b)?[{...bridge,a,b}]:[]
     }).sort((a,b)=>a.a-b.a)
-    this.bearings=new Float64Array(this.points.length)
-    this.grades=new Float64Array(this.points.length)
-    this.curves=new Float64Array(this.points.length)
-    for(let i=0;i<this.points.length;i++){
-      const lo=Math.max(0,i-2),hi=Math.min(this.points.length-1,i+2),a=this.points[lo],b=this.points[hi]
-      this.bearings[i]=Math.atan2(b[0]-a[0],-(b[2]-a[2]))
-      this.grades[i]=(b[1]-a[1])/((hi-lo)*this.step)
+  }
+
+  private bearing(i: number){
+    const a=this.points[Math.max(0,i-2)],b=this.points[Math.min(this.points.length-1,i+2)]
+    return Math.atan2(b[0]-a[0],-(b[2]-a[2]))
+  }
+
+  /** How much the track turns at a point, in radians for each metre. */
+  curve(i: number){
+    const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
+    return angle(this.bearing(lo),this.bearing(hi))/((hi-lo)*this.step)
+  }
+
+  /** One point more than a piece, so that a pose never needs two of them. */
+  private measure(piece: number){
+    const {points,step}=this,from=piece*PIECE,end=Math.min(PIECE,points.length-1-from),values=new Float64Array((PIECE+1)*3)
+    const bearing=(k:number)=>k>=0&&k<=end?values[k*3]:this.bearing(from+k)
+    for(let k=0;k<=end;k++){
+      const lo=Math.max(0,from+k-2),hi=Math.min(points.length-1,from+k+2)
+      values[k*3]=this.bearing(from+k)
+      values[k*3+1]=(points[hi][1]-points[lo][1])/((hi-lo)*step)
     }
-    for(let i=0;i<this.points.length;i++){
-      const lo=Math.max(0,i-3),hi=Math.min(this.points.length-1,i+3)
-      this.curves[i]=angle(this.bearings[lo],this.bearings[hi])/((hi-lo)*this.step)
+    for(let k=0;k<=end;k++){
+      const lo=Math.max(-from,k-3),hi=Math.min(points.length-1-from,k+3)
+      values[k*3+2]=angle(bearing(lo),bearing(hi))/((hi-lo)*step)
     }
+    const last=kept[oldest]
+    if(last)last.shape[last.piece]=undefined
+    kept[oldest]={shape:this.#shape,piece}
+    oldest=(oldest+1)%KEPT
+    return this.#shape[piece]=values
   }
 
   pose(s: number,lateral=0): Pose {
     const t=clamp(s/this.step,0,this.points.length-1)
     const i=Math.min(Math.floor(t),this.points.length-2),j=i+1,u=t-i
-    const a=this.points[i],b=this.points[j]
-    const bearing=this.bearings[i]+angle(this.bearings[i],this.bearings[j])*u
+    const a=this.points[i],b=this.points[j],piece=Math.floor(i/PIECE),k=(i-piece*PIECE)*3
+    const shape=this.#shape[piece]??this.measure(piece)
+    const bearing=shape[k]+angle(shape[k],shape[k+3])*u
     const tx=Math.sin(bearing),tz=-Math.cos(bearing)
     const over=s-t*this.step
-    const grade=mix(this.grades[i],this.grades[j],u)
+    const grade=mix(shape[k+1],shape[k+4],u)
     return {
       x:mix(a[0],b[0],u)-tz*lateral+tx*over,y:mix(a[1],b[1],u)+over*grade,z:mix(a[2],b[2],u)+tx*lateral+tz*over,
-      tx,tz,bearing,grade,curvature:mix(this.curves[i],this.curves[j],u),limit:this.speed[Math.round(t)]
+      tx,tz,bearing,grade,curvature:mix(shape[k+2],shape[k+5],u),limit:this.speed[Math.round(t)]
     }
   }
 

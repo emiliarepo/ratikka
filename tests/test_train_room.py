@@ -42,6 +42,20 @@ def test_a_low_bridge_rises_in_the_middle_and_carries_its_lanes():
     assert [p[1] for p in traffic['modes']['car'][0]['p']] == pytest.approx([4.4, (4.4+y)/2, y, 0], abs=.011)
 
 
+def test_both_halves_of_a_wide_road_move_together():
+    low = city(4.4)
+    # The track lies below the second half only.
+    other = slab('w1/1+1', 20., 4.4)
+    for p in other['outline']:
+        p[1] += 10
+    for p in low['routes']['E-0']['points']:
+        p[2] += 100 if p[2] < 6 else 0
+    low['crossings'].insert(0, other)
+    fresh, _ = fitted(low)
+    assert fresh['w1/1+1']['axis'] == fresh['w1/1']['axis'] and fresh['w1/1']['axis'][5] > 4.4
+    assert fresh['w1/1+1']['depth'] == fresh['w1/1']['depth'] < 1
+
+
 def test_tracks_on_the_bridge_itself_do_not_count():
     assert fitted(city(1.)) == ({}, {})
 

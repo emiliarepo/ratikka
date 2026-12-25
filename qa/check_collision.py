@@ -28,7 +28,6 @@ leinela.ts 1
 myyrmaki.ts 1
 north-main.ts 3
 north-vantaa.ts 1
-pasila-hall.ts 6
 platform-roofs.ts 1
 puistola.ts 2
 tapanila.ts 2

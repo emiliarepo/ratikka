@@ -39,6 +39,7 @@ The front page and the news page load before the game and keep small sheets of t
 - The title shows live 3D views, 28 seconds each, starting at the bridge, under the sky and clock a new trip would start with. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
 - The bar under the contact wire holds **Continue** when a trip is saved, then **Choose a trip** and **Settings**. The other pages are in the small row. Drive, Ride and Walk are chosen on the trip page.
 - The title stops responding behind Settings, Controls, Credits and What's new. Closing returns to the button that opened them.
+- **Screensaver** opens a small page with its parts. While one runs there is no interface, only a quiet line now and then. The cinematic ride chooses its journeys by the sights in `src/screensaver/ride/sights.ts` and tests every shot before it uses it. There the first touch or key offers to drive, to ride along or to go back, and the choice closes by itself after nine seconds.
 - Pause opens on Resume, with **Change trip** as the second large button. **Bird** and **Photo** share a row. Change trip opens the trip page at the current line, time and nearest stop. The map never opens by itself.
 - A tram or train chosen on the map shows its line, up to four next stops by the timetable and its taken seats. In the Metro, **Stops and times** opens from Pause and from the trip page, and Back returns to the one that opened it.
 - Every page has the head from `src/ui/head.ts`: Back, title and Close. Back goes up one step and lands on the button that led there. Close returns straight to the trip or the title. When both would do the same, only Close shows. The logic is in `open`, `back` and `close` in `src/main.ts`.
@@ -62,6 +63,15 @@ New trips start at the time, season and weather in Helsinki. The line under the 
 **Shift** on the trip page offers free driving or the next vehicle with enough trips left. A shift starts at the first stop of the line. During a shift one sign shows the trip and when to leave, or how late it is. **Skip the wait** appears when the departure is more than 45 seconds away and passes the time until 20 seconds before it. The Metro has no skip while driving.
 
 The result opens when the doors open at the last stop. The best score is kept for each line on the device. A passenger comments on whatever went worst. Stepping out keeps the shift while the vehicle waits. Boarding another vehicle or changing the clock ends it.
+
+Players do not get shifts with trouble yet, because these still need refinement. Only a page opened with `?qa` on a local server or in the desktop app offers them. There **Something goes wrong** in the same list, on line 12 only, puts one trouble on the shift: a dead wire, a closed stop, a passenger who holds a door, a fragile load or a signal stuck at stop. The rules are plain data and a small state machine in `src/travel/trouble`, the texts are in `src/ui/trouble.ts`, and `src/scene/trouble.ts` does it to the tram and the street. Keep these when adding one:
+
+- It always ends by itself, whatever the driver does.
+- The time that the trouble costs never costs **On time** points. Being late for other reasons does.
+- It is over before the last stretch, and nothing else unusual starts until then: no parked car on the rails. Ticket inspectors only board passengers' rides.
+- `places.ts` finds places by the shape of the line, so no stop is named in the code. `tests/trouble-city.test.mts` checks both directions and drives every fragile load without a loss. A car on the track is not a sixth kind, because line 12 has too few places for it towards Rautatientori.
+
+`python -m qa.shift_trouble STAGE scenes` shows each kind, `trip` drives a whole trip with the pedals on the screen, and `pad` uses a gamepad.
 
 ## Choosing a trip
 

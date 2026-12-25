@@ -88,7 +88,7 @@ def test_green_pavers_and_asphalt_share_the_same_edge_scans():
             for a,b,finish in [(2080,2087,'Nurmikivi'),(2087,2091,'Asfalttibetoni'),
                                (2091,2100,'Nurmikivi')]]
     city=SimpleNamespace(mainline=track.g,tracks=Layer([track]),ways=Layer([path]),
-                         streets=Layer(strips),land=SimpleNamespace(obsolete=set()),counts={})
+                         streets=Layer(strips),buildings=Layer([]),land=SimpleNamespace(obsolete=set()),counts={})
     city.surfaces=Layer([*strips,*resolve(city)])
     space=Space.__new__(Space)
     space.city=city

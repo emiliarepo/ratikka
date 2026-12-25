@@ -75,7 +75,7 @@ CHECK = """async ()=>{
     return c.active.get('0_0')
   }
   const first=await move(centre)
-  if(first.level!==0||!first.tile.edgePixels)throw Error('Missing detailed ground')
+  if(first.level!==0||!first.tile.edges)throw Error('Missing detailed ground')
   let materials=0,geometries=0
   first.field.material.addEventListener('dispose',()=>materials++)
   first.field.geometry.addEventListener('dispose',()=>geometries++)

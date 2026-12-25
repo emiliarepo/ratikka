@@ -2,6 +2,7 @@ import * as T from 'three'
 import {vec2} from 'three/tsl'
 import {complete,type Work} from '../../core/works.js'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
+import {decodeEdges} from './edges/index.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
 import {openingAt} from '../../render/gpu/openings.js'
@@ -14,7 +15,7 @@ type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
 type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>
 /** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
 type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({sheet:Sheet; sphere:T.Sphere}|undefined)[]}
-type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
+type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']; edges?:Tile['edges']}
 /** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
 type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
@@ -44,9 +45,27 @@ function rockMap(data:Uint8Array<ArrayBuffer>,side:number){
   map.minFilter=map.magFilter=T.LinearFilter
   return map
 }
-function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.PixelFormat=T.RedFormat){
+function arrayTexture(data:Uint8Array<ArrayBuffer>|null,w:number,h:number,format:T.PixelFormat=T.RedFormat){
   const map=new T.DataTexture(data,w,h,format)
   map.needsUpdate=true
+  return map
+}
+
+/** The picture of where materials meet takes 1.3 MB for a tile, and 80 kB as the city has it. It stays open until it
+ * is on the graphics card. When the card needs it again, for example for a new mesh of the tile, it is opened anew. */
+export function edgePicture(tile:SurfaceTile){
+  const {edges}=tile
+  let open=tile.edgePixels??undefined
+  if(!open&&!edges)return null
+  const side=tile.factor*SIZE+2,map=arrayTexture(null,side,side,T.RGBAFormat)
+  Object.defineProperties(map.image,{
+    data:{get:()=>(open??=decodeEdges({factor:tile.factor,edges,ground:tile.ground})!).data},
+    held:{get:()=>open?.data.byteLength??0},
+  })
+  if(edges)map.onUpdate=()=>{
+    open=undefined
+    tile.edgePixels=null
+  }
   return map
 }
 
@@ -74,6 +93,85 @@ export function skirtDrop(h:ArrayLike<number>,edge:number){
   }
   // Either side of the edge may err by this much.
   return worst*.02+.05
+}
+
+const CLIFF=200
+/**
+ * The cells of a coarse mesh in which a wall stands or the ground drops at once. Triangles of 2 or 4 m reach from
+ * the ground behind a wall through to the way in front of it, and stand there as spikes.
+ */
+export function walled({h,shift}:Pick<HeightField,'h'|'shift'>,step:number){
+  const side=192/step,cells=new Set<number>()
+  function mark(x:number,z:number){
+    // A point on the line between cells belongs to both.
+    for(const k of new Set([Math.ceil(z/step)-1,Math.floor(z/step)]))for(const i of new Set([Math.ceil(x/step)-1,Math.floor(x/step)]))
+      if(i>=0&&k>=0&&i<side&&k<side)cells.add(k*side+i)
+  }
+  if(shift)for(const n of shift.points.keys())mark(n%193,Math.floor(n/193))
+  for(let z=0,n=0;z<193;z++)for(let x=0;x<193;x++,n++){
+    if(x<192&&Math.abs(h[n+1]-h[n])>CLIFF){mark(x,z);mark(x+1,z)}
+    if(z<192&&Math.abs(h[n+193]-h[n])>CLIFF){mark(x,z);mark(x,z+1)}
+  }
+  return cells
+}
+/** Draw these cells of a coarse near mesh with triangles of one metre. */
+function refine(tile:HeightField,step:number,cells:ReadonlySet<number>,g:T.BufferGeometry){
+  const side=192/step,width=side+1,{h,shift}=tile
+  const position=g.attributes.position.array,normal=g.attributes.normal.array,index=g.index!.array
+  const pos:number[]=[],norm:number[]=[],faces:number[]=[],made=new Map<number,number>(),first=position.length/3
+  const corner=(x:number,z:number)=>x/step+z/step*width
+  function vertex(x:number,z:number){
+    const i=Math.floor(x/step),k=Math.floor(z/step),u=x%step,v=z%step
+    if(!u&&!v)return corner(x,z)
+    const n=z*193+x,known=made.get(n)
+    if(known!==undefined)return known
+    // Beside a cell that stays coarse, or another tile, the points keep to its straight edge.
+    const open=(a:number,b:number)=>a>=0&&b>=0&&a<side&&b<side&&cells.has(b*side+a)
+    if(!u&&!(open(i-1,k)&&open(i,k))||!v&&!(open(i,k-1)&&open(i,k))){
+      const a=3*corner(i*step,k*step),b=3*corner(i*step+(u?step:0),k*step+(v?step:0)),t=(u+v)/step
+      for(let c=0;c<3;c++){
+        pos.push(T.MathUtils.lerp(position[a+c],position[b+c],t))
+        norm.push(T.MathUtils.lerp(normal[a+c],normal[b+c],t))
+      }
+    }else{
+      const [sx,sz]=shift?.points.get(n)??[0,0]
+      pos.push(tile.x+x+sx,h[n]*.01,tile.z+z+sz)
+      norm.push(...wallNormal(h,x,z))
+    }
+    const at=first+made.size
+    made.set(n,at)
+    return at
+  }
+  for(let p=0;p<index.length;p+=6)if(p>=6*side*side||!cells.has(p/6))for(let q=0;q<6;q++)faces.push(index[p+q])
+  for(const cell of cells){
+    const i=cell%side*step,k=Math.floor(cell/side)*step
+    for(let z=k;z<k+step;z++)for(let x=i;x<i+step;x++){
+      const a=vertex(x,z),b=vertex(x+1,z),c=vertex(x,z+1),d=vertex(x+1,z+1)
+      faces.push(a,c,b,b,c,d)
+    }
+  }
+  const joined=(a:ArrayLike<number>,b:number[])=>{
+    const all=new Float32Array(a.length+b.length)
+    all.set(a)
+    all.set(b,a.length)
+    return new T.BufferAttribute(all,3)
+  }
+  g.setAttribute('position',joined(position,pos))
+  g.setAttribute('normal',joined(normal,norm))
+  const ball=g.boundingSphere!,p=new T.Vector3()
+  for(let i=0;i<pos.length;i+=3)ball.radius=Math.max(ball.radius,p.fromArray(pos,i).distanceTo(ball.center))
+  g.setIndex(new T.BufferAttribute(first+made.size>65535?new Uint32Array(faces):new Uint16Array(faces),1))
+}
+/** Light the points beside a wall as the ground they belong to: leave the drop of the wall out of the slope. */
+function wallNormal(h:ArrayLike<number>,x:number,z:number):[number,number,number]{
+  const n=z*193+x
+  const slope=(stride:number,first:boolean,last:boolean)=>{
+    const rises=[first?null:h[n]-h[n-stride],last?null:h[n+stride]-h[n]]
+    const own=rises.filter(rise=>rise!==null&&Math.abs(rise)<60)
+    return own.reduce<number>((sum,rise)=>sum+rise!,0)*.01/(own.length||1)
+  }
+  const dx=slope(1,x===0,x===192),dz=slope(193,z===0,z===192),inv=1/Math.sqrt(1+dx*dx+dz*dz)
+  return [-dx*inv,inv,-dz*inv]
 }
 
 function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0,row=0,
@@ -109,14 +207,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
     const j=3*(i+k*width)
     pos[j]+=sx
     pos[j+2]+=sz
-    // Light them as the ground they belong to: leave the drop of the wall out of the slope.
-    const slope=(stride:number,first:boolean,last:boolean)=>{
-      const rises=[first?null:h[n]-h[n-stride],last?null:h[n+stride]-h[n]]
-      const own=rises.filter(rise=>rise!==null&&Math.abs(rise)<60)
-      return own.reduce<number>((sum,rise)=>sum+rise!,0)*.01/(own.length||1)
-    }
-    const dx=slope(1,x===0,x===192),dz=slope(193,z===0,z===192),inv=1/Math.sqrt(1+dx*dx+dz*dz)
-    norm[j]=-dx*inv;norm[j+1]=inv;norm[j+2]=-dz*inv
+    norm.set(wallNormal(h,x,z),j)
   })
   const key=width+'x'+height+'x'+edges.map(Number).join('')
   const cached=indices.get(key)
@@ -196,8 +287,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     material.userData.dispose=()=>material.dispose()
   }
   function surface(tile:SurfaceTile,land:T.Texture,skin:RockSkin,cuts:string,rest:string,relief=false){
-    const pixels=relief?undefined:tile.edgePixels
-    const edges=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
+    const edges=relief?null:edgePicture(tile)
     const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
     material.maskNode=ground.mask(rest)
     if(!relief)dispose(material,land,cuts)
@@ -384,7 +474,12 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     }
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
-    return geometry(tile,nearStep,span,span,false,0,0,boundary,step)
+    const g=geometry(tile,nearStep,span,span,false,0,0,boundary,step)
+    if(nearStep>1){
+      const cells=walled(tile,nearStep)
+      if(cells.size)refine(tile,nearStep,cells,g)
+    }
+    return g
   }
   const opened=new WeakMap<object,Opened>()
   const cutsOf=(tile:HeightField,opening=cut?.(tile.x,tile.z,SIZE,tile))=>(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')

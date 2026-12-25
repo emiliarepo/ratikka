@@ -22,6 +22,7 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/audio` | Music, speech and effects | |
 | `src/ui` | Input, menu, trip page, instruments, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `src/scene` | City streaming, fleets and cameras. Puts it all on screen | Stage owns the frame and camera. |
+| `src/screensaver` | The game by itself: the frame, the city of lights and the cinematic ride | Fetched when it starts. Films through `lens.operator`, and never saves. |
 | `src/landing` | The front page and its news | Canvas and DOM. Loads nothing of the game. |
 | `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 
@@ -31,7 +32,7 @@ A folder of `src/` imports only from the ones above it in this table. `python3 q
 
 The title scene uses the same bridge, sky, fleet and terrain renderer as a journey. Each transition loads the immediate neighbourhood before revealing it. Tiles outside that ring arrive asynchronously. A new request replaces the desired tile set. Old worker responses are accepted only if still useful.
 
-The simulation supplies a continuous horizontal distance in metres from the beginning of the extended path. The path tangent, measured grade and actual vehicle section lengths determine transforms. The driver owns a controllable cab. A passenger follows one schedule entry. Leaving a controlled car parks the cab at the platform. Saves reference the service identity and simulation day, preserve manual control state and camera choice, and stay on this device. The client can work offline after packaging. Timetable positions are simulated, independent of any live HSL feed. While the game follows the present, `travel/live-service.ts` gives I and P trains the times of the real ones. Trains within 1.5 km of the player take new times only from their next stop.
+The simulation supplies a continuous horizontal distance in metres from the beginning of the extended path. The path tangent, measured grade and actual vehicle section lengths determine transforms. The driver owns a controllable cab. A passenger follows one schedule entry. Leaving a controlled car parks the cab at the platform. Saves reference the service identity and simulation day, preserve manual control state and camera choice, and stay on this device. The client can work offline after packaging. Timetable positions are simulated, independent of any live HSL feed. While the game follows the present, `travel/live-service.ts` gives commuter and long-distance trains the times of the real ones. Trains within 1.5 km of the player take new times only from their next stop.
 
 ## Systems by transport mode
 

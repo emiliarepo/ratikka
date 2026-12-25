@@ -114,13 +114,15 @@ def test_no_ground_sticks_through_the_walls_of_a_slanting_tunnel(dig):  # noqa: 
 def test_a_stairwell_beside_a_house_is_free_from_wall_to_wall(dig):  # noqa: F811
     # The house stands 1.2 m from the middle of the stair, as at Tikkurila.
     house = Feature('house', sh.box(31.2, -20, 45, 20), {})
-    _, h, decks, _ = dig(HILL, IN, MAIN, STAIR, houses=[house])
+    _, h, decks, city = dig(HILL, IN, MAIN, STAIR, houses=[house])
     half, size = tunnel_rest.WELL, STAIR.g.length
     for z in np.arange(2.2, size, .25):
         slope = 4+7*max(0, z-2.025)/(size-2.025)
         cell = [at(h, x, k) for x in (28, 29, 30, 31, 32) for k in (int(z), int(z)+1)]
         # A cell reaches half a step up the slope beyond the point.
         assert max(cell) < slope+7/(size-2.025)
+    # The house keeps the ground that was there, in the form that `objects` reads.
+    assert set(city.footings) == {'house'} and all(y[0].min() > 10.9 for y in city.footings.values())
     # Walls on both sides, none across the foot of the stair, and nothing overhead further up.
     assert wall_at(decks, 30-half, 7) and wall_at(decks, 30+half, 7)
     assert not any(sh.LineString([a[::2], b[::2]]).intersects(sh.box(30-half+.1, .1, 30+half-.1, size+1)) for d in decks for a, b, _ in d.get('walls'))

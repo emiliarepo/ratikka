@@ -9,7 +9,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road without trams. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number}
+export interface Body {id?:number;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -118,6 +118,7 @@ export class Flow{
   door?:Door
   private shut=new Set<number>()   // roads that lead only to a tram street the player can see
   private bodies:readonly Body[]=[]
+  private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
   private rear=new Float64Array(6)
   private shown:FlowCar[]=[]
@@ -1097,40 +1098,56 @@ export class Flow{
     return this.halt[t]===this.now
   }
   private obstacles(){
-    // People, trams and the other traffic layer, within reach of this one.
-    const c=this.cars,l=this.links
+    const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
-      const k=c.link[i]
-      if(k<0)continue
-      pose(l,k,c.s[i],this.spot,0)
-      const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
-      if((x-this.focus.x)**2+(z-this.focus.z)**2>345**2)continue
-      let gap=Infinity,lead=0
-      for(const o of this.bodies){
-        const dx=o.x-x,dz=o.z-z
-        if(dx*dx+dz*dz>(range+o.h)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
-        const along=o.tx*tx+o.tz*tz
-        if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
-        let link=k,s=c.s[i],d=0
-        while(d<range){
-          pose(l,link,Math.min(s,l.length[link]),this.rear,0)
-          const u=o.x-this.rear[0],w=o.z-this.rear[2]
-          if(Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+.15){
-            const free=d-c.half[i]
-            if(free<gap){gap=free;lead=Math.max(0,o.speed*along)}
-            break
-          }
-          s+=1.4;d+=1.4
-          if(s>l.length[link]){
-            s-=l.length[link]
-            const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
-            if(n<0)break
-            link=n
-          }
+      if(c.link[i]<0||!this.meets(i))continue
+      c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
+    }
+  }
+  /** The first of the people, trams and vehicles of the other traffic layer on a car's way. Leaves how far it is and how fast it goes. */
+  private meets(i:number){
+    const c=this.cars,l=this.links,k=c.link[i]
+    pose(l,k,c.s[i],this.spot,0)
+    const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
+    if((x-this.focus.x)**2+(z-this.focus.z)**2>345**2)return
+    let gap=Infinity,lead=0,first:Body|undefined
+    for(const o of this.bodies){
+      const dx=o.x-x,dz=o.z-z
+      if(dx*dx+dz*dz>(range+o.h)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
+      const along=o.tx*tx+o.tz*tz
+      if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
+      let link=k,s=c.s[i],d=0
+      while(d<range){
+        pose(l,link,Math.min(s,l.length[link]),this.rear,0)
+        const u=o.x-this.rear[0],w=o.z-this.rear[2]
+        if(Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+.15){
+          const free=d-c.half[i]
+          if(free<gap){gap=free;lead=Math.max(0,o.speed*along);first=o}
+          break
+        }
+        s+=1.4;d+=1.4
+        if(s>l.length[link]){
+          s-=l.length[link]
+          const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
+          if(n<0)break
+          link=n
         }
       }
-      if(gap<Infinity)c.brake[i]=Math.max(c.brake[i],term(c.v[i],gap,lead))
+    }
+    this.room=gap;this.pace=lead
+    return first
+  }
+  /** Who stands, and who holds them, for the checks. */
+  *waits(){
+    const c=this.cars
+    for(let i=0;i<this.high;i++){
+      if(c.link[i]<0||c.v[i]>.05)continue
+      const u=c.ahead[i],queued=u>=0&&c.s[u]-c.s[i]-c.half[u]-c.half[i]<4
+      const by=queued?this.id[u]:this.meets(i)?.id
+      if(by===undefined)continue
+      pose(this.links,c.link[i],c.s[i],this.spot,0)
+      yield {id:this.id[i],by,x:this.spot[0],z:this.spot[2]}
     }
   }
   private move(){

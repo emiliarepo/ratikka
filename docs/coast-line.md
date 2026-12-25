@@ -215,10 +215,6 @@ North of Hiekkaharju the steepest main track is 1.25%.
 
 Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m from the edge, so nobody sees a train vanish from a station. From the forest beside the line, and from the air to the side, trees hide the end of the track. In a city without the [strip past the edge](#past-the-edge), a player who stands on the track or flies right above it within about 500 m of the edge can see the train disappear. The next full bake adds the strip.
 
-Still wrong:
-
-- T trains are drawn as an Sm5. The real ones are Sm7 too.
-
 ### Tracks at Helsinki
 
 A train stands at Helsinki for about ten minutes, so the next one comes before it leaves. `compiler/rail_berths.py` gives every train a track, and says which run it makes next. The same train then stays at the platform and leaves from there.
@@ -286,7 +282,7 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 
 ### Long-distance trains
 
-`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The released city doesn't have them yet. `scripts/stage_region.py` takes the same option.
+`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. `scripts/stage_region.py` takes the same option.
 
 - **Way.** `compiler/long_distance.py` looks for the shortest way through the switches from Helsinki over the real platform tracks at Pasila, and at Tikkurila or Leppävaara. Keys are the direction and those two tracks: `N32-0` goes north over Pasila 3 and Tikkurila 2, `W` goes west, and `M` goes north over the car loading tracks.
 - **Place on the route.** Trains are 99 to 355 m long. `far` routes count from a point 54 m from the end at the buffers, so every train stops at the same mark and stays in place when it turns. `ahead` and `behind` in `src/vehicles/long-distance/spec.ts` give the length on each side.

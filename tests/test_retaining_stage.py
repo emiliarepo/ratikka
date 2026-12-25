@@ -378,3 +378,16 @@ def test_every_field_of_the_ways_can_be_compared(ways, tmp_path):
     assert found.stairs.tolist() == [True, False] and len(found.mouths) == len(found.tunnels) == 1
     assert all(len(getattr(found, name)) == len(getattr(found, tree)) for tree, names in found.EACH.items() for name in names)
     assert {type(value) for value in vars(found).values()} <= {list, np.ndarray, np.float64, sh.STRtree}
+
+
+def test_no_row_of_teeth_stays_beside_a_wall(stage):
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    h = unpack_heights(tile['hPlanes']).copy()
+    for n in range(4):
+        h[60+n, 107-n] = 1000
+    tile['hPlanes'] = fold(h)
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1)
+    ground = unpack_heights(tiles(stage)[0]['hPlanes'])
+    assert (ground[:, 102:] == 600).all() and (ground[:, :100] == 1000).all()

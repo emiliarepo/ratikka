@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {Clearance,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
+import {Clearance,Corridor,Lane,posts,wires,type ClearGround,type ClearTile} from '../web/scene/clearance.js'
 import {Flight} from '../web/ui/photo/flight.js'
 import {Lens,type CameraGame} from '../web/scene/lens.js'
 import {Avatar} from '../web/life/people/index.js'
@@ -132,4 +132,45 @@ test('stop signs and masts stand where they are drawn',()=>{
   const [mast,sign]=posts([[4,1,5]],[{origin:{x:0,y:0,z:0,tx:1,tz:0},sign:{width:3.8,side:1}}])
   assert.deepEqual([mast.x,mast.z,mast.top],[4,5,9])
   assert.ok(sign.x>5&&sign.z>1.4&&sign.z<3.8)
+})
+
+test('the branches of a spruce begin near the ground, and people walk under a linden',()=>{
+  const crossed=(kind:string)=>new Clearance(city({buildings:[],plants:[[50,0,50,12,kind]]}))
+    .crossed({x:51.5,y:2,z:40},{x:51.5,y:2,z:60},.1)
+  assert.ok(crossed('spruce')>0)
+  assert.equal(crossed('linden'),0)
+})
+
+test('from a courtyard the house around it hides the street',()=>{
+  const yard:[number,number][]=[[20,20],[40,20],[40,40],[20,40]],house=block(10,10,50,50,18)
+  const clear=new Clearance(city({buildings:[{...house,rings:[[...house.rings[0],yard]]}]}))
+  const eye={x:30,y:1.6,z:30},tram={x:30,y:2,z:70}
+  assert.ok(Math.abs(clear.reach(eye,tram)-10)<.01)
+  // Above the roof nothing is in the way, and a building around the eye itself still does not count.
+  assert.ok(clear.reach({...eye,y:25},{...tram,y:25})>39.9)
+  assert.ok(clear.reach({x:15,y:1.6,z:15},{x:15,y:1.6,z:-20})>34.9)
+})
+
+test('a turned camera measures the space beside the track again over a few frames, the near places first',()=>{
+  const corridor=new Corridor()
+  let free=5,seen:number[]=[]
+  const look=(at:number,key:string,cut=false,track='a')=>{
+    seen=[]
+    corridor.look(at,track,key,cut,s=>{seen.push(s);return {free,roof:Infinity,posts:[]}})
+    return seen.length
+  }
+  assert.equal(look(0,'east',true),25)
+  assert.equal(look(0,'east'),0)
+  free=2
+  assert.equal(look(0,'north'),4)
+  assert.ok(seen.every(s=>Math.abs(s)<=6))
+  assert.equal(corridor.views.filter(([,f])=>f===2).length,4)
+  let frames=1
+  while(look(0,'north'))frames++
+  assert.equal(frames,7)
+  assert.ok(corridor.views.every(([,f])=>f===2))
+  // New places are measured at once, and so is everything after a cut or on another track.
+  assert.equal(look(3,'north'),1)
+  assert.equal(look(3,'west',true),25)
+  assert.equal(look(3,'west',false,'b'),25)
 })

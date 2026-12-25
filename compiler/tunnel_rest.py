@@ -292,15 +292,17 @@ def dig(city, piece, name):
     k, i, p = (np.concatenate(q) for q in zip(*rows))
     land.h[k, i] = np.minimum(land.h[k, i], piece.base(sh.line_locate_point(line, sh.points(p))))
     mouths.record(land, m, piece.trench, lambda s: piece.base(np.asarray(s)+start), piece.room, half+mouths.SHOULDER+.2)
-    corners = {h.id: sh.get_coordinates(h.g.simplify(.105)) for _, well, *_ in piece.wells for h in houses_near(city, well.buffer(SLOPE))}
-    above = {n: land.height(p) for n, p in corners.items()}
+    outlines = {h.id: h.g.simplify(.105) for _, well, *_ in piece.wells for h in houses_near(city, well.buffer(SLOPE))}
+    above = {n: mouths.ground_around(land, g) for n, g in outlines.items()}
     for (e, well, floor, _), hollow in zip(piece.wells, hollows):
         k, i, p = cleared(land, hollow.difference(passage.buffer(.05)))
         land.h[k, i] = np.minimum(land.h[k, i], floor(sh.line_locate_point(e.line, sh.points(p)))-BELOW)
         if getattr(land, 'heights', None):
             land.heights.claim([(well, mouths.OPENING)])
-    # A house beside a stairwell stays on the ground that was there.
-    city.footings = {**{n: y for n, y in above.items() if (y-land.height(corners[n])).max() > .5}, **getattr(city, 'footings', {})}
+    # A house beside a stairwell stays on the ground that was there, and is no taller for the pit along its wall.
+    now = {n: mouths.ground_around(land, g) for n, g in outlines.items()}
+    sunk = {n: y for n, y in above.items() if max((a-b).max() for a, b in zip(y, now[n])) > .5}
+    city.footings = {**sunk, **getattr(city, 'footings', {})}
     way = mouths.Mouth(name, line, m.p)
     floors = [Feature(name+'-floor', piece.trench, dict(material=STONE, priority=19)), *mouths.paved(way, piece.trench, name+'-way')]
     for o in piece.near:
@@ -309,14 +311,16 @@ def dig(city, piece, name):
     return deck, floors
 
 
-def prepare(city, opened):
-    """Go on from the openings in `opened`, rows of (mouth, floor, roof), until nothing more opens."""
+def prepare(city, opened, done=()):
+    """Go on from the openings in `opened`, rows of (mouth, floor, roof), until nothing more opens.
+
+    The tunnels in `done` are open from end to end already."""
     passages = [Open(m.get('way'), m.g, m.get('half')+mouths.SHOULDER, base, deck) for m, base, deck in opened]
     for name, (level, wide) in PASSAGES.items():
         if (f := city.ways.by_id.get(name)) is not None:
             passages.append(Open(name, f.g, wide/2, lambda s, level=level: np.full(np.shape(s), level)))
     left = {f.id: f for f in city.ways if mouths.tunnel(f) and kind(f) in PATHS and f.g.length <= LONG and
-            f.id not in mouths.MODELLED | mouths.SHUT and mouths.BOUND.contains(f.g)}
+            f.id not in mouths.MODELLED | mouths.SHUT and f.id not in done and mouths.BOUND.contains(f.g)}
     decks, count, more = [], {}, True
     while more:
         more = False

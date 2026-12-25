@@ -8,6 +8,7 @@ import {section} from '../web/town/bridges/index.js'
 import {atelier} from '../web/town/landmarks/asema/atelier.js'
 import {packSurface} from '../web/render/packed.js'
 import {createTripla,replacedIds} from '../web/town/landmarks/tripla/index.js'
+import {PASILA_DOORS} from '../web/town/landmarks/tripla/stairs.js'
 import {construction,forecourtDetails,nodeId} from '../web/town/landmarks/pasila-tower/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
@@ -51,7 +52,7 @@ test('Station door approaches remain clear above the yard',{skip:!pasila},()=>{
   const model=createTripla(rows)
   const c=Math.cos(.233),s=Math.sin(.233)
   const blocked=(u:number,v:number,y=31.94)=>model.blocks(-700+u*c+v*s,-3133-u*s+v*c,y)
-  for(const u of [1.2,45.2])for(let i=0;i<180;i++)assert.equal(blocked(u,-16-i*.25),false)
+  for(const u of PASILA_DOORS)for(let i=0;i<180;i++)assert.equal(blocked(u,-16-i*.25),false)
   for(const [u,v] of [[18,-55],[16,-38],[40,-31.2]]){
     assert.ok(blocked(u,v))
     assert.ok(!blocked(u,v,23))

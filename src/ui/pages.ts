@@ -28,7 +28,7 @@ import type {MetroClient} from '../scene/metro-client.js'
 import type {MapMeta,Location} from './map/data.js'
 import type {CityMap,StopSelection} from './map/index.js'
 
-type Page='trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
+type Page='screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
@@ -147,7 +147,7 @@ export class Pages{
       this.trip.render(this.trip.begin(mode))
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.transit,nested)
+        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
     }
     this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
@@ -378,6 +378,17 @@ function help(swap:boolean,metro:boolean,back:boolean){
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
 }
 
+/** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
+function screensaverPage(){
+  const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
+    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
+    ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
+  ]
+  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
+    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
+    '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
+}
+
 function historyPage(){
   const calendar=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'UTC'})
   return head('What’s new')+`<div class="scroll releases" tabindex="0" role="region" aria-label="Release history">
@@ -396,6 +407,7 @@ function credits(metro:boolean,back:boolean){
     <h3>City and landscape</h3>
     <p>Expanded city buildings adapted from Helsinki Region Environmental Services (HSY) and the contributing municipalities via <a href="https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset" target="_blank" rel="noopener">Helsinki Region Infoshare</a>, 13 December 2026. CC BY 4.0.</p>
     <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, street lamps, parking bays, litter bins, bollards, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
+    <p>City of Espoo. Roof heights from the 3D city model. CC BY 4.0. Averaged for each building.</p>
     <p>National Land Survey of Finland. Elevation model 2 m. CC BY 4.0.</p>
     <h3>Network and timetable</h3>
     <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>

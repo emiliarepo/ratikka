@@ -23,7 +23,8 @@ import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-l
 import {parkedCars} from '../town/streets/parked.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
-import {sideRails} from '../town/track/points/index.js'
+import {railSteps} from '../town/track/points/index.js'
+import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
@@ -134,7 +135,9 @@ export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,
 /** The same for a lamp in `lamps.rc`. */
 export const shine:Shine=(mount,size,x,y,z,yaw)=>mount!=='post'?hangingLight(mount,x,y,z):lobby(x,z)?undefined:poleLight(linePose(x,y,z,yaw),size)
 
-export function streetScene(tile:Tile,level:number){
+export const streetScene=(tile:Tile,level:number)=>complete(streetSteps(tile,level))
+/** The same in steps. */
+export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
   if(level>1){
     // Distant tiles keep only motorway edge lines and noise walls.
@@ -148,7 +151,7 @@ export function streetScene(tile:Tile,level:number){
   }
   const root=group('street '+tile.key)
   const lamps:Lamp[]=root.userData.lamps=[]
-  const junctions=sideRails({rails:tile.rails},level)
+  const junctions=yield* railSteps({rails:tile.rails},level)
   if(junctions)root.add(junctions)
   for(const [type,x,y,z,yaw,size,id] of tile.props){
     if(lobby(x,z))continue // Vuorikatu lobby and stairs
@@ -169,16 +172,26 @@ export function streetScene(tile:Tile,level:number){
       if(type==='bollard')bollard(p,props)
     }
   }
+  yield
   const parked=level===0?parkedCars(tile):null
-  if(parked){root.add(parked);Object.assign(root.userData,{approach:parked.approach,dispose:parked.dispose})}
+  if(parked){
+    // The street lets go of its parts itself, and asks each of them.
+    parked.userData.dispose=parked.dispose
+    root.add(parked)
+    root.userData.approach=parked.approach
+  }
+  yield
   hangingLamps(tile.lamps,level,props,lanterns,lamps)
   leonkatu(tile,level,root,props,paint)
   if(hasCrosswalks(tile))crosswalks(tile,level,paint)
+  yield
   roads(tile,level,paint,props)
   kaarlenkatu(tile,level,props)
-  props.add(root,pore,'street furniture',level===0)
-  lanterns.add(root,lamp,'lamp heads')
-  paint.add(root,stripe,'crosswalks')
+  for(const steps of [props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
+    yield
+    const mesh=yield* steps
+    if(mesh)root.add(mesh)
+  }
   return root
 }
 
@@ -220,7 +233,7 @@ export class Neighbours{
   private threats:WildlifeThreat[]=[]
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[];approach?(x:number,z:number,y:number):void}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     private carDensity=cityCars,metro:readonly Line[]=[]){
     this.avatar=new Avatar(city.ground)
@@ -339,7 +352,7 @@ export class Neighbours{
         this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
-      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far})
+      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail],far:ctx.far,next:(key,index)=>game.table.next(key,index,clock,1)[0]})
     this.wheels.update({clock,eye:focus,trams,routes:this.routes,walking:game.mode==='walk',people:this.people})

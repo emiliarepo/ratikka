@@ -38,6 +38,10 @@ export function railAdhesion(season?: string, weather?: string): number {
   return 1
 }
 
+/** What slows a rolling tram on the level, in m/s². */
+export const resistance=(speed:number,curvature:number)=>
+  .012+.0004*speed+.000115*speed*speed+Math.min(.10,.92*Math.abs(curvature))
+
 export interface CabSave extends Coupled {
   approach: number
   flip?: boolean
@@ -80,6 +84,8 @@ export class Cab implements CabState {
   holding: boolean
   adhesion: number
   slip: number
+  /** How far somebody keeps the doors from closing, from 0 to 1. */
+  jam=0
   /** Seconds of sand left under the wheels. */
   sand: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
@@ -154,9 +160,9 @@ export class Cab implements CabState {
   }
   step(dt:number,input:DriveInput={}){
     const motion=passengerDoorFrame(this.doors,this.open,this.interlock,dt,this.#doorTimes)
-    this.doors=motion.doors
+    this.doors=this.open?motion.doors:Math.max(motion.doors,Math.min(this.doors,this.jam))
     this.interlock=motion.interlock
-    const {locked}=motion
+    const locked=motion.locked||this.doors>0
     const ground=this.route.pose(this.s)
     const dir=this.direction,v=this.speed*dir
     const grip=this.sand>0?1:clamp(this.adhesion,.55,1)
@@ -171,7 +177,7 @@ export class Cab implements CabState {
       this.speed=this.acceleration=this.slip=0
       return
     }
-    const rolling=.012+.0004*v+.000115*v*v+Math.min(.10,.92*Math.abs(ground.curvature))
+    const rolling=resistance(v,ground.curvature)
     const pull=Math.min(1.22,this.#specificPower/Math.max(v,1))*this.traction*grip
     // Magnetic track brake (emergency) stays decisive even on wet leaves or snow.
     const brakeForce=this.brake*(emergency?2.45*(.85+.15*grip):1.35*grip)

@@ -635,12 +635,17 @@ class Painter:
 
     def __init__(self, roads, city, workers=1):
         self.roads, self.city = roads, city
+        self.open_ways = getattr(city, 'open_ways', ())
         self.owners = [(street, i) for street in roads.streets for i, w in enumerate(street.ways)
-                       if level(w) >= 0 and w.id not in city.land.obsolete]
+                       if self.level(w) >= 0 and w.id not in city.land.obsolete]
         self.tree = sh.STRtree(list(spread(lambda owner: owner[0].area(*owner[0].cuts[owner[1]:owner[1]+2]),
                                            self.owners, workers, chunk=256)))
         self.crossings = Layer(n for n in city.nodes if n.get('highway') == 'crossing')
         self.signs = Layer(n for n in city.nodes if n.get('highway') in ('traffic_signals', 'stop', 'give_way'))
+
+    def level(self, way):
+        """A tunnel that lies open from end to end is a street on the ground. See `tunnel_mouths`."""
+        return 0 if way.id in self.open_ways else level(way)
 
     def overlaps(self, street):
         """Bits at each station where another street takes over the pavement."""
@@ -660,7 +665,7 @@ class Painter:
                 if other is street:
                     continue
                 rows = at[hit == j]
-                rows = rows[[level(street.ways[m]) == level(other.ways[i]) for m in member[rows]]]
+                rows = rows[[self.level(street.ways[m]) == self.level(other.ways[i]) for m in member[rows]]]
                 if not len(rows):
                     continue
                 q = p[rows[len(rows)//2]]
@@ -758,7 +763,7 @@ class Painter:
         marks = self.nodes(street, s, bits)
         runs = []
         for i, w in enumerate(street.ways):
-            up = level(w)
+            up = self.level(w)
             if up < 0 or w.id in self.city.land.obsolete or w.get('covered') == 'yes':
                 continue
             speed = int(metres(w.get('maxspeed'), 0))

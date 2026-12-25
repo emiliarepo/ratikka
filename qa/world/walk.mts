@@ -3,6 +3,8 @@
 import {World,type Point} from './ground.mjs'
 
 export type Way=[id:string,kind:string,bridge:0|1,half:number,line:number[],open?:number,mouth?:number]
+/** Name of a joint, its line from a bridge to the way that goes on, and whether that is a bridge too. */
+export type Joint=[name:string,line:number[],bridge:0|1]
 export interface Stop {why:string;id?:string;size:number;at:Point}
 
 const PACE=.35,LANE=.4,LOOK=3
@@ -11,6 +13,8 @@ const BACK=6,KNEE=.7
 // A person passes this far beside a mapped line without noticing. A car keeps to its road.
 const REACH=2.4
 const CAR=.85
+// Nobody steps further aside than this where a bridge begins.
+const JOINT=1.2
 // Paths end at doors, so a house that starts this close to the end of one is where the path leads.
 const DOOR=2.6,SHORE=6
 const MOUTH=new Set(['wall','step','railing','quay railing','road barrier'])
@@ -172,4 +176,28 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0,mouth]:Way,r
     p=null
   }
   return metres
+}
+
+/** Walk from a bridge to the way that goes on and back. Reports each direction in which nobody gets through. */
+export function joint(world:World,[name,points,bridge]:Joint,report:(row:object)=>void){
+  const back:number[]=[]
+  for(let i=points.length-2;i>=0;i-=2)back.push(points[i],points[i+1])
+  const go=(p:Point,x:number,z:number)=>stride(world,p,x,z)
+  for(const [turn,top] of [[false,true],[true,!!bridge]] as const){
+    const line=new Line(turn?back:points),starts=[0,1,-1,2,-2,3,-3].flatMap(k=>{
+      const [x,z]=line.at(0,k*LANE)
+      if(!world.tile(x,z))return []
+      const f=top?world.ground.surface(x,z):world.ground.surface(x,z,world.bare(x,z))
+      return f.blocked?[]:[{k,p:[x,f.y,z] as Point}]
+    })
+    // A start inside something says nothing about the joint.
+    if(!starts.length)continue
+    const {k,p}=starts[0]
+    if(around(line,0,line.length,p,JOINT,go,k))continue
+    // The last place that somebody reaches, and what is in the way there.
+    let s=0,last={p,k}
+    for(let next:ReturnType<typeof around>;s<line.length&&(next=around(line,0,s+PACE,p,JOINT,go,k));s+=PACE)last=next
+    const q=go(last.p,...line.at(Math.min(line.length,s+PACE),last.k*LANE))
+    if(stopped(q)&&q.why!=='edge')report({t:'joint',way:name,back:turn,why:q.why,by:q.id,size:+q.size.toFixed(2),at:q.at.map(v=>+v.toFixed(2)),joint:line.at(turn?line.length:0,0)})
+  }
 }

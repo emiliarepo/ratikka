@@ -1,6 +1,7 @@
 import {ShapeUtils,Vector2,type Group} from 'three'
 import {batchArtwork} from '../platforms/finishes.js'
 import {Batch,type Point} from '../platforms/frame.js'
+import {complete,type Steps} from '../../../core/works.js'
 import {add,dist,mix,normal,sub,unit,type Plan} from '../access/passage.js'
 
 /** Lit rooms behind glass, for shops that nobody enters. */
@@ -15,6 +16,8 @@ export interface ShopRoom {
   front:readonly Plan[]
   /** The inner walls, on from the last point of the glass back to its first. */
   back:readonly Plan[]
+  /** Fewer and larger goods, for a room that is one of many. */
+  simple?:boolean
 }
 interface Look {wall:number;floor:number;lamp:number;goods:readonly number[]}
 const wood=0x8a6243,pale=0xd9d2c4,ink=0x17181b,steel=0xb9bcbc
@@ -85,7 +88,8 @@ export function shopPlaces(room:ShopRoom){
 }
 
 /** `base` is the floor and `top` the ceiling of the passage, above `base`. `frame` is the colour of the metal round the glass. */
-export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
+export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
+  let fine=rich
   const GLASS=glass,INSIDE=glass+.36
   const rooms:ShopRoom[]=[]
   let last=1
@@ -301,10 +305,12 @@ export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
     }
     return panes.finish(group,.16)
   }
-  function finish(group:Group){
+  /** The rooms behind the glass, one by one. */
+  function* finishing(group:Group):Steps<()=>void>{
     const inside=new Batch(p=>p)
     for(const room of rooms){
       last=[...room.name].reduce((n,c)=>n*31+c.charCodeAt(0)&0x7fffffff,7)||1
+      fine=rich&&!room.simple
       const {front,back,trade}=room,look=looks[trade],ring=[...front,...back],mid=centre(ring)
       const flat=(y:number,colour:number,shade:number)=>{
         for(const [a,b,c] of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[])){
@@ -325,8 +331,9 @@ export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
         if(within(ring,[x,z]))cone(inside,[x,z],INSIDE-.012,INSIDE-.01,.14,0,look.lamp,1.25)
       }
       furnish(room,inside)
+      yield
     }
-    const release=[inside.finish(group)]
+    const release=[yield* inside.finishing(group)]
     if(typeof document!=='undefined'){
       const width=1024,row=64,map=batchArtwork(width,row*rooms.length,c=>{
         for(const [i,{name,tone}] of rooms.entries()){
@@ -357,9 +364,9 @@ export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
           }
         }
       }
-      release.push(lit.finish(group),()=>map.dispose())
+      release.push(yield* lit.finishing(group),()=>map.dispose())
     }
     return ()=>release.forEach(f=>f())
   }
-  return {add:(room:ShopRoom)=>{rooms.push(room)},solid,finish}
+  return {add:(room:ShopRoom)=>{rooms.push(room)},solid,finishing,finish:(group:Group)=>complete(finishing(group))}
 }

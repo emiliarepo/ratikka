@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Vector3,Matrix4} from 'three'
+import {InstancedMesh,Mesh,Vector3,Matrix4} from 'three'
+import {streetScene} from '../web/scene/street.js'
 import {coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {parkedCars} from '../web/town/streets/parked.js'
-import type {Tile} from '../web/town/ground/spatial.js'
+import {hydrate,type Tile} from '../web/town/ground/spatial.js'
 
 test('every body stands on its wheels and stays inside its length and width',()=>{
   for(const car of coachworks){
@@ -46,4 +47,22 @@ test('a parked car points along the yaw of the city data and lies on the slope',
   assert(nose.x>.99&&Math.abs(nose.z)<1e-6)
   assert(Math.abs(nose.y/nose.x-.1)<.01,`the slope is ${nose.y/nose.x}`)
   assert.equal(parkedCars({...tile,props:[]}),null)
+})
+
+test('a street with parked cars gives all of its shapes back when it is left',()=>{
+  const zeros=(bytes:number)=>Buffer.alloc(bytes).toString('base64')
+  const tile=hydrate({version:1,i:0,k:0,factor:1,h:zeros(193**2*2),ground:zeros(194**2),blocked:zeros(4657),plants:[],buildings:[],rails:[],
+    props:[['parked_car',50,0,50,0,1,'bay:1:0'],['bin',20,0,20,0,1,'b'],['light',30,0,30,0,1,'l']]})
+  const street=streetScene(tile,0),kept=new Set<unknown>(),left=new Set<unknown>()
+  street?.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    // Cars share their shape and own only their places.
+    const part:{name?:string;addEventListener(type:'dispose',heard:()=>void):void}=o instanceof InstancedMesh?o:o.geometry
+    kept.add(part)
+    part.addEventListener('dispose',()=>{left.add(part)})
+  })
+  assert(kept.size>=4)
+  assert(typeof street?.userData.dispose==='function')
+  street.userData.dispose()
+  assert.equal(left.size,kept.size)
 })

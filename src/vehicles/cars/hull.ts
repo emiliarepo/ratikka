@@ -56,7 +56,7 @@ export class Hull {
 }
 
 /** A car of some 150 triangles, or of 40 without wheels and trim. */
-export function lightCar({l,w,belt,roof,foot,front,back,tail}:Pick<Coachwork,'l'|'w'|'belt'|'roof'|'foot'|'front'|'back'|'tail'>,near:boolean,window=glass){
+export function lightCar({l,w,belt,roof,foot,front,back,tail}:Pick<Coachwork,'l'|'w'|'belt'|'roof'|'foot'|'front'|'back'|'tail'>,near:boolean,window=glass,ground=true){
   const h=new Hull(),top=w-.2
   h.side([[-l+.05,.2,w-.08],[-l,.42,w-.05],[-l+.06,.68,w-.02],[foot,belt,w-.02],[tail,belt,w-.02],[l-.05,belt-.06,w-.04],[l,.42,w-.05],[l-.05,.2,w-.08]],white)
   h.side([[foot,belt-.01,w-.07],[front,roof-.05,top],[back,roof-.05,top],[tail,belt-.01,w-.07]],window,[window,white,window])
@@ -75,6 +75,6 @@ export function lightCar({l,w,belt,roof,foot,front,back,tail}:Pick<Coachwork,'l'
     h.face([[x-k,.02,z+d*.2],[x+k,.02,z+d*.2],[x+k,.34,z+d*.3],[x-k,.34,z+d*.3]],rubber)
   }
   h.box(l,l+.03,.58,.68,.24,0xe9ebe5)
-  h.ground(l,w)
+  if(ground)h.ground(l,w)
   return h.geometry()
 }

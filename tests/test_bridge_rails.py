@@ -83,6 +83,27 @@ def test_no_rail_stands_in_the_way_of_a_tram_or_its_doors():
     assert before[0][-1, 1] <= 50 and after[0][0, 1] >= 80
 
 
+def test_a_rail_that_crosses_a_railway_opens_and_one_beside_it_stays():
+    train = dict(crossings=[], routes={'E-0': dict(TRACK, vehicle='sm5')})
+    left, right = settled(rail([(0, 40), (100, 40)]), paths=train, land=7.)
+    assert left[0][-1][0] == pytest.approx(54, abs=.1) and right[0][0][0] == pytest.approx(66, abs=.1)
+    siding = dict(crossings=[], rata=dict(lines=[TRACK]))
+    assert run([rail([(0, 40), (100, 40)])], paths=siding, land=7.) == run([rail([(0, 40), (100, 40)])], paths=train, land=7.)
+    # The track lies just past the edge of the tile, where the rail is cut.
+    (cut, _), = settled(rail([(0, 40), (59, 40)]), paths=train, land=7.)
+    assert cut[-1][0] == pytest.approx(54, abs=.1)
+    # Nothing stays between the tracks of a station.
+    pair = dict(train, routes={k: dict(points=[[x, 7., z] for z in range(-100, 101, 5)], vehicle='sm5') for k, x in (('E-0', 45), ('E-1', 60))})
+    left, right = settled(rail([(0, 40), (100, 40)]), paths=pair, land=7.)
+    assert left[0][-1][0] == pytest.approx(39, abs=.1) and right[0][0][0] == pytest.approx(66, abs=.1)
+    beside = rail([(63, 0), (63, 100)])
+    assert run([beside], paths=train, land=7.) == [beside]
+    # A road over a tunnel or below a railway bridge.
+    across = rail([(0, 40), (100, 40)])
+    for land in (15., 1.):
+        assert run([across], paths=train, land=land) == [across]
+
+
 def test_a_rail_below_a_tram_bridge_stays():
     barriers = [rail([(40, -40), (80, -40)])]
     assert run(barriers, dict(crossings=[], routes={'1-0': TRACK}), land=1.) == barriers

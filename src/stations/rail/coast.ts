@@ -6,10 +6,10 @@ import {clearance,strip,walked} from './coast-clearance.js'
 import {rampFloors} from './ramps.js'
 import {stationPlans,type Escalator,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
 import {coastSigns,type Sign} from './coast-signs.js'
 import {LIST,WIDTH} from './departures.js'
 import {cutAround,type Cut} from './ground-cuts.js'
+import {BELT,SLOT,moving,type Walker} from './moving-stair.js'
 import {passages,railing,windows,type Room} from './passages.js'
 import {platformBoard} from './platform-boards.js'
 import {edgeBands,trackFence} from './platform-edge.js'
@@ -26,8 +26,8 @@ interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],cano
 
 /** People need this much between the stairs and the paving above them, and the paving is .4 m thick. */
 const HEADROOM=2.8
-/** Across an escalator, and across its opening in the paving. */
-const BELT=1.42,SLOT=1.9,UNDER=.62
+/** From the opening of an escalator in the paving to the floor of its pit. */
+const UNDER=.62
 /** Lifts and stairs stand up to 18 m past the end of a platform. Farther away there is no platform height. */
 const REACH=20
 
@@ -214,38 +214,6 @@ function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:strin
 const JOIN=.05
 const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]-JOIN,cut.r[1]+JOIN]})
 
-type Walker={x:number,y:number,z:number}
-/** A moving stair that carries whoever stands on it. */
-function moving({id,up,open}:Escalator,foot:Point,head:Point,root:Group){
-  const {pose,length:run}=wellPose({points:[foot,head]}),rise=head[1]-foot[1]
-  const bank=createEscalator({run,rise,width:BELT,quality:'light',lanes:1,singleDirection:up?1:-1}),speed=escalatorSpeed(run,rise)*(up?1:-1)
-  bank.group.position.set(...foot)
-  bank.group.rotation.y=Math.atan2(-pose.tz,pose.tx)
-  root.add(bank.group)
-  const frame=(x:number,z:number)=>({s:(x-foot[0])*pose.tx+(z-foot[2])*pose.tz,r:Math.abs((z-foot[2])*pose.tx-(x-foot[0])*pose.tz)})
-  const on=({x,y,z}:Walker)=>{
-    const {s,r}=frame(x,z)
-    return s>=0&&s<=run&&r<=BELT/2&&Math.abs(foot[1]+escalatorHeight(s,run,rise)-y)<.62?s:undefined
-  }
-  return {bank,
-    surface(x:number,z:number,y:number){
-      const s=on({x,y,z})
-      if(s!==undefined)return {x,z,y:foot[1]+escalatorHeight(s,run,rise),blocked:frame(x,z).r>BELT/2-.14,kind:'steps',id,object:pose}
-      // Railings stand around the opening above.
-      const q=frame(x,z)
-      if(open&&Math.abs(y-head[1])<.6&&q.r<SLOT/2+.25&&q.s>run-open-.25&&q.s<run-.05)return {x,z,y:head[1],blocked:true,kind:'steps',id}
-      return undefined
-    },
-    ride(w:Walker,dt:number){
-      const s=on(w)
-      if(s===undefined)return
-      const to=s+speed*dt
-      w.x+=pose.tx*speed*dt
-      w.z+=pose.tz*speed*dt
-      w.y=foot[1]+escalatorHeight(Math.max(0,Math.min(run,to)),run,rise)
-    }}
-}
-
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
   const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
@@ -295,7 +263,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const platform=upper===undefined||lower===undefined?level(decks,at):beside
       lifts.push({id,center:[at[0],at[1]],direction:[pose.tx,pose.tz],levels:[upper??platform,lower??platform],
         destinations:[to[0],to[1]],...sameSide&&{sameSide},
-        ...middle&&{intermediate:{y:middle.y,names:[to[0],to[1],middle.name]}}})
+        ...middle&&{intermediate:{y:middle.y,upperSide:!shaft.through,names:[to[0],to[1],middle.name]}}})
       m.axis(pose,0,(upper??platform)+2.7,0,2.6,.2,3,0x455158)
       if(lower!==undefined){
         // No ground stays between the shaft and the room before its lower door.
