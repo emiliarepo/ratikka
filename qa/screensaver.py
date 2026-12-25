@@ -180,24 +180,30 @@ SOAK = """async seconds=>{
 # Remember where each shape was first drawn, by the names on the way from the scene.
 WATCH = """()=>{
   const known=ratikka.stage.display._geometries,update=known.updateForRender,rows=window.shapes=[]
+  const given=new WeakSet(),shape=(()=>{let of;ratikka.stage.scene.traverse(o=>{of??=o.geometry});while(of&&!Object.hasOwn(of,'dispose'))of=Object.getPrototypeOf(of);return of})()
+  const {dispose}=shape
+  shape.dispose=function(){given.add(this);return dispose.call(this)}
   known.updateForRender=function(drawn){
     const {geometry,object}=drawn
     if(!this.has(geometry)){
       const path=[];for(let o=object;o&&o!==ratikka.stage.scene;o=o.parent)path.unshift((o.name||o.type).replace(/[-_ ]?\\d+/g,'#').slice(0,28))
-      const row={ref:new WeakRef(geometry),path:path.slice(0,4).join(' > ')+' ('+Object.keys(geometry.attributes)+')',gone:false}
+      const again=given.has(geometry)?'AGAIN '+new Error().stack.split('\\n').slice(2,12).map(l=>l.trim().split(' ')[1]).join('<')+' ':''
+      const row={ref:new WeakRef(geometry),path:again+path.slice(0,4).join(' > ')+' ('+Object.keys(geometry.attributes)+')',gone:false}
       geometry.addEventListener('dispose',()=>{row.gone=true})
       rows.push(row)
     }
     return update.call(this,drawn)
   }
 }"""
-# Shapes since then that nobody gave back: still in the scene, kept outside it, or dropped so that only the counter knows them.
+# Shapes since then that are still on the graphics card: still in the scene, kept outside it, or dropped so that only the counter knows them.
 HOLDERS = """()=>{
   const seen=new Set(),out={scene:{},kept:{},dropped:{}}
   ratikka.stage.scene.traverse(o=>o.geometry&&seen.add(o.geometry))
   for(const {ref,path,gone} of shapes){
     if(gone)continue
-    const geometry=ref.deref(),to=out[geometry?seen.has(geometry)?'scene':'kept':'dropped']
+    const geometry=ref.deref(),card=ratikka.stage.display._geometries
+    if(geometry&&!card.has(geometry))continue
+    const to=out[geometry?seen.has(geometry)?'scene':'kept':'dropped']
     to[path]=(to[path]??0)+1
   }
   return out
