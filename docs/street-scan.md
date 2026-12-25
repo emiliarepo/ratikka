@@ -83,7 +83,7 @@ Twenty random findings of the whole city, judged from their pictures only:
 
 ## What finds which fault
 
-Each kind of fault should have something that finds it. A dash means that nobody finds it yet, and the [tracking issue](https://github.com/emiliarepo/ratikka/issues/1166) lists the next steps.
+Each kind of fault should have something that finds it. A dash means that nobody finds it yet, so those are the next steps.
 
 | Fault | Street scan | World check | Something else |
 | --- | --- | --- | --- |

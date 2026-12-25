@@ -5,7 +5,7 @@
 // a minute for one of them is listed as well.
 // It rides on for 15 minutes after the last stop, and names what held the tram for a minute or more.
 // A lock on the tram streets alone, or road users that hold the tram for five minutes, fails the check.
-// Locks with a car of another road and the waits behind one are only listed, until #963 is solved.
+// Locks with a car of another road and the waits behind one are only listed, until #1469 is solved.
 // Each ride also says how late the tram got and how far the road users within 215 m drove, to compare
 // two builds. On GitHub the job summary has these totals in a table.
 //

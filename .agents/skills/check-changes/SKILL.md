@@ -23,6 +23,8 @@ Several open pull requests are fine. An open one that nobody lands is not: it go
 
 `python3 qa/open_prs.py` lists the open ones that need somebody. The lead runs it each day and before a release, and merges what is ready.
 
+`python3 qa/open_issues.py` does the same for issues. It names those whose steps were merged without a word on what is left. The lead runs both, and closes or shortens what the second one lists.
+
 ## Review and merge
 
 1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `docs/changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
@@ -45,7 +47,7 @@ It must end with `failed []` and list all stations, gates, western rooms and `12
 4. Run the focused tests of every changed area at the same time. Compiler changes also need their pytest files, since this city does not contain them yet.
 5. Look at the before and after pictures, and take your own if the views miss the risky part. Do not ask for frame times, except where [performance](../../../docs/performance.md#when-to-time) does.
 6. Merge with `gh pr merge N --merge`, or add `--auto` while checks are pending. `--auto` fails with "clean status" once checks are green, so drop it then. For a stack, merge the base, run `gh pr edit N --base main`, then merge the next.
-7. Confirm that each pull request reports `MERGED` and that `git diff HEAD origin/main` is empty. If it is not, `main` differs from what you tested. Check that the solved issues closed, and open one for each defect that remains.
+7. Confirm that each pull request reports `MERGED` and that `git diff HEAD origin/main` is empty. If it is not, `main` differs from what you tested. Then settle each issue the pull request names: close it, or tick the box and write what is left. Merging a step without that leaves finished work on the list.
 
 Merging updates the [beta](https://beta.ratikka.pages.dev). Players get the change with the next [release](../release/SKILL.md). Changes to `compiler/` stay invisible until a [new city](../city-bake/SKILL.md) is published. Say so when you report.
 

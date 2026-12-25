@@ -11,6 +11,12 @@ The [idea library](events.md#idea-library) holds more scenes.
 - Quiet intervals between scenes, and holding each choice while watched
 - Passengers and activity at boat landings
 
+## Vehicles, lines and duties
+
+- Older rolling stock: the Valmet generations, their low-floor rebuilds and historic two-axle cars, each with its period route board
+- The [SpåraKOFF summer circuit](surveys.md#spårakoff-circuit), with a timetable of its own
+- Depot runs for more duties, and return trips for train and Metro shifts
+
 ## City and landmarks
 
 - Lasipalatsi and Amos Rex, the next landmark on the stretch shared by lines 1, 2, 4 and 10

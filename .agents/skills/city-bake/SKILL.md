@@ -56,4 +56,4 @@ The far view of a stage is in squares. `stage_region.py` cuts them at the end. E
 2. Upload that digest following the web edition guide. Credentials stay in the Keychain. The upload can be resumed, and never replaces existing files.
 3. Open a pull request that changes both files in `deploy/` together, with the baselines recorded again. `python3 -m qa.check_city` names what is missing. Wait for its checks and merge it.
 4. [Release a version](../release/SKILL.md), because players get the city only with a new version. Then check the live site, one late tile and an already open tab. To roll back, deploy the previous version tag. [What storage keeps](../../../docs/web-edition.md#what-storage-keeps) says which older cities may go.
-5. Tell the owner what changed, with pictures, the size change and the defects that remain. Record new ones as issues, close those the city fixed, and take the `needs new city` label off the rest.
+5. Tell the owner what changed, with pictures, the size change and the defects that remain. Tick the lines in [#794](https://github.com/emiliarepo/ratikka/issues/794) that the city fixed, add new faults there, and close the issues it solved.
