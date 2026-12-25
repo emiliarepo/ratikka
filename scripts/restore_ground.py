@@ -204,6 +204,20 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         if missing := {*drop, *deck}-standing | set(deck)-set(old) | {way for way, *_ in level}-ways:
             raise SystemExit(f'No such deck: {sorted(missing)}')
         paths['crossings'] = [old[c['way']] if c['way'] in deck else c for c in paths['crossings'] if c['way'] not in drop]
+        for slab in paths['crossings']:
+            # The older city can lack the other half of a wide road. It goes with the slab beside it, and the slabs
+            # before and after that one meet it.
+            row, _, number = slab['way'].partition('/')
+            if slab['way'] in deck or not number.replace('+', '').isdecimal():
+                continue
+            along = place(slab['way'])[0]
+            before, beside, after = (old[name] if (name := f'{row}/{along+n}') in deck else None for n in (-1, 0, 1))
+            ends = beside['axis'][5:7] if beside else [before['axis'][6] if before else slab['axis'][5],
+                                                       after['axis'][5] if after else slab['axis'][6]]
+            if ends != slab['axis'][5:7]:
+                raise_to(slab, ends)
+            if beside:
+                slab['depth'] = min(slab['depth'], beside['depth'])
         for way, first, last in level:
             levelled([c for c in paths['crossings'] if base(c) == way], first, last)
         put('paths.rc', paths)

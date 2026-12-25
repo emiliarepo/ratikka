@@ -347,6 +347,29 @@ def test_a_short_bridge_from_the_middle_of_another_one_to_a_stair_is_level():
     assert road_decks.run([d for d in decks if 'a' in d.p['members']], [[14, 0]])[0] == pytest.approx(10, abs=.05)
 
 
+def test_a_path_that_dips_beside_a_street_leaves_the_slab_of_the_street_straight():
+    street = way('street', [(0, 0), (30, 0)], highway='trunk', bridge='yes', layer='1')
+    path = way('path', [(0, 5), (12, 5), (30, 5)], highway='footway', bridge='yes', layer='1')
+    s, y = road_decks.profile(street.g, [street, path], {'street': [(0., 10.), (30., 10.)], 'path': [(0., 10.), (12., 4.), (30., 9.8)]})
+    assert s.tolist() == [0, 30] and y == pytest.approx([10, 9.9])
+
+
+def test_a_scrap_of_a_path_below_the_finished_bridge_beside_it_goes():
+    path = way('path', [(0, 0), (30, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
+
+    def made(top):
+        # The measured model of the same bridge covers its middle.
+        model = Feature('model', sh.box(16, -5, 22, 5), dict(way='model', axis=[16, 0, 1, 0, 6, top, top, 0], meshLevels=True))
+        return sorted(round(d.g.bounds[0]) for d in build(*ends, path, taken=Layer([model])))
+    assert len(made(10.)) == 2 and len(made(12.)) == 1
+
+
+def test_a_slit_inside_a_slab_closes_and_a_real_hole_stays():
+    slab = sh.box(0, 0, 30, 20).difference(sh.box(5, 5, 6.2, 15)).difference(sh.box(15, 5, 20, 15))
+    assert road_decks.whole(slab).area == pytest.approx(550)
+
+
 def carried(deck_list, way_):
     """Share of a bridge way that has a deck under it."""
     return way_.g.intersection(sh.union_all([d.g for d in deck_list])).length/way_.g.length
