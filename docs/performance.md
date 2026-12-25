@@ -81,6 +81,8 @@ During a ride a touch device leaves a new shape out of the picture until its sha
 
 Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. No warm-up can cover them all. Metal gets lost in long chains of `&&`, which are branches inside branches: with the outline of a station, one shader took 34 s on a busy Mac and 1 s without it. `gpu/openings.ts` therefore joins long lists of tests without branches, and the same shader takes 1.3 s (23 December 2026).
 
+A Metro ride does not see the streets until the train leaves the tunnel. `prepareStreets` therefore readies houses, streets and trees behind the loading cover and starts holding, as a tram trip does. Without it the first picture outside built the shader of the houses. The walls of all tiles are packed alike, because small tiles in another format needed a shader of their own.
+
 Three drops a shader with its last material. So what a tile draws anew at another level keeps its material: the ground, and the rocks beside a station, whose shader would otherwise be built again at every change, for 30 ms of script on a fast Mac (24 December 2026).
 
 ## When the graphics context is lost

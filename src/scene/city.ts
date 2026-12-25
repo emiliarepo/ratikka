@@ -661,7 +661,8 @@ export class CityView {
       yield
       shareVertices(house.geometry)
       yield
-      packSurface(house.geometry)
+      // Every tile alike, because another format would need another shader.
+      packSurface(house.geometry,0)
     }
     yield
     const trees=row?.level===level?row.trees:this.grow(tile,level)
