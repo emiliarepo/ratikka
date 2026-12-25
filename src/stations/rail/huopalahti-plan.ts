@@ -89,12 +89,12 @@ export const huopalahti:CoastStation={name:'Huopalahti',sv:'Hoplax',decks:['w852
     {line:[k.at(1.4,1.6),k.at(-1.6,1.6)],width:2.5,colour:green,closed:3,front:[-.8,.8]},
     {line:[k.at(2.9,19.2),k.at(6.3,19.2)],width:2.7,colour:green,closed:0,right:[.7,2.5]}],
   rooms:[
-    {id:'w345608065',height:TALL,finish:hall,along:2,clad:{2:navy,4:navy,14:navy,17:navy},
+    {id:'w345608065',height:TALL,finish:hall,along:2,clad:{2:navy,4:navy,14:navy,17:navy,18:navy},
       rim:[corner(NORTH,STAIR34[0]),corner(NORTH,STAIR34[1]),corner(NORTH,STAIR12[0]),corner(BAY,STAIR12[0]),corner(BAY,STAIR12[1]),
         corner(FRONT,STAIR12[1]),corner(FRONT,SOUTH12+1.1),corner(FRONT,FACE),
         // The glass front: a window, a door, a window, a door and a window.
         corner(DOORS,FACE),corner(DOORS,13.7),corner(DOORS,11.7),corner(DOORS,10.6),corner(DOORS,8.6),corner(DOORS,WEST),
-        corner(GLASS,WEST),corner(GLASS,SOUTH34+1.1),corner(FRONT,SOUTH34+1.1),corner(FRONT,STAIR34[0])],
+        corner(GLASS,WEST),corner(GLASS,SOUTH34+1.1),corner(FRONT,SOUTH34+1.1),corner(FRONT,SOUTH34-1.1),corner(FRONT,STAIR34[0])],
       open:{0:true,3:true,6:true,8:'window',9:true,10:'window',11:true,12:'window',16:true},
       pillars:[7.9,10.6,13.3].map(r=>({at:k.at(GLASS,r),size:[.72],colour:0xdedcd4,tiles:white})),
       lamps:[-132.6,-135.2].map(s=>[k.at(s,-.6),k.at(s,17.4)] as const).concat([-138.4,-140.8,-143.4].map(s=>[k.at(s,7),k.at(s,14.4)] as const))},

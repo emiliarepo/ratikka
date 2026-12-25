@@ -33,6 +33,8 @@ const north=[{id:'w91325250',r:-21.88},{id:'w91325242',r:-3.65}]
 /** The stair south of track 1, from the underpass up to the path beside the railway. */
 const pit={r:-36.3,start:-143.1,end:-133.4,top:18.97}
 const southCars=[-19.93,-2.61]
+/** Where a stair or a lift leaves an underpass, and how far its own walls stand from its middle. */
+interface Port {r:number,half:number}
 const wells=[
   ...south.map(({r,start,end})=>({r,s:(start+end)/2,w:2.6,l:start-end})),
   ...southCars.map(r=>({r,s:-133.65,w:2.1,l:2.48})),
@@ -278,23 +280,23 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     pavilion(parkNorth,.12,0,19.5,18.98,2.6)
   }
   if(hasDixi){
-    function tunnel(id:string,s:number,h:number,west:number,east:number,doors:{south:readonly number[],north:readonly number[]},northWest=west){
+    function tunnel(id:string,s:number,h:number,west:number,east:number,doors:{south:readonly Port[],north:readonly Port[]},northWest=west){
       path(tik,id,5,0,[west,h,s],[east,h,s])
       cuts.push(cutAround(tik,(west+east)/2,s,east-west,5))
       m.axis(tik,(west+east)/2,h+3.48,s,east-west,.28,5.4,steel)
       for(let r=west+2;r<east;r+=5)m.axis(tik,r,h+3.3,s,.19,.06,3.8,light)
-      // A wall opens only where a stair, a ramp or a lift leaves on its side.
+      // A wall opens only where a stair, a ramp or a lift leaves on its side, and reaches the walls of that one.
       for(const [side,ports] of [[-1,doors.south],[1,doors.north]] as const){
         let start=side<0?west:northWest
-        for(const edge of [...ports.map(r=>r-1.7),east]){
-          const r=(start+edge)/2
+        for(const {r:port,half} of [...ports,{r:east,half:0}]){
+          const edge=port-half,r=(start+edge)/2
           m.axis(tik,r,h+1.65,s+side*2.6,edge-start,3.4,.2,white)
           m.axis(tik,r,h+1.1,s+side*2.48,edge-start,.3,.06,blue)
-          start=edge+3.4
+          start=port+half
         }
       }
     }
-    tunnel('w30620090',-130.8,15.15,-52,18,{south:[pit.r,...southCars],north:south.map(f=>f.r)})
+    tunnel('w30620090',-130.8,15.15,-52,18,{south:[{r:pit.r,half:1.3},...southCars.map(r=>({r,half:1.11}))],north:south.map(({r})=>({r,half:1.35}))})
     path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-80.2,15.5,-129.4])
     path(tik,'w804932996',2.4,23,[-79.8,15.6,-126.9],[-80,18.8,-114.7])
     cuts.push(cutAround(tik,-65.3,-130.1,26.6,6.4))
@@ -313,7 +315,7 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       path(tik,'Eteläinen alikulku',2.4,0,[r,15.15,-132.41],[r,15.15,-130.8])
     }
     // The ramp w920020750 leaves to the north at the west end.
-    tunnel('w30619677',191.55,15.1,-52,13,{south:[-46.5,...north.map(f=>f.r)],north:[]},-50)
+    tunnel('w30619677',191.55,15.1,-52,13,{south:[{r:-46.45,half:1.65},...north.map(({r})=>({r,half:1.6}))],north:[]},-50)
     if(westStair){
       path(tik,'w30619579',2.2,23,[-83.5,19.12,200.2],[-83.5,15.1,194])
       stairWalls(tik,-83.5,200.2,194,19.12,15.1,2.4)
