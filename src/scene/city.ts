@@ -757,7 +757,7 @@ export class CityView {
     const previous=this.changed
     // A tile that the eye would miss at once is not made to wait, and neither is anything behind a loading screen.
     const waiting=this.renderQueue.reduce((n,{key})=>n+Number(this.loaded.has(key)||this.active.has(key)),0)
-    const urgent=this.preparing||this.hole,end=urgent?Infinity:start+Math.min(MOST,TURN+waiting*.5)
+    const urgent=this.preparing||this.hole,end=urgent?Infinity:start+Math.max(timeBudget,Math.min(MOST,TURN+waiting*.5))
     let unfinished=false
     if(this.job){
       const {tile,level}=this.job,at=this.renderQueue.findIndex(r=>r.key===tile.key&&r.level===level)

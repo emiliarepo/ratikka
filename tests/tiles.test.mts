@@ -350,7 +350,7 @@ test('missing ground beside the player does not wait',async t=>{
 })
 
 test('a tile that nobody wants any more is dropped, and one that is begun goes first',async t=>{
-  const {view,ask,clock,key,dropped}=await slowTile(t,150,true)
+  const {view,clock,key,dropped}=await slowTile(t,150,true)
   view.process()
   const begun=clock.steps
   // A new selection puts another tile before it.
@@ -359,12 +359,33 @@ test('a tile that nobody wants any more is dropped, and one that is begun goes f
   view.process()
   assert.equal(view.renderQueue[0].key,key)
   assert.ok(clock.steps>begun)
-  view.terrain.create=()=>{throw Error('no ground')}
-  assert.throws(()=>{for(let i=0;i<20;i++)view.process()},/no ground/)
-  assert.deepEqual(dropped,[key],'what was made is let go')
   view.renderQueue=[]
   view.process()
   assert.equal(view.active.size,0)
+  assert.deepEqual(dropped,[])
+})
+
+test('a tile that fails is let go, and the next try starts from the beginning',async t=>{
+  const {view,clock,key,dropped,pictures}=await slowTile(t,150,true),{create}=view.terrain
+  view.terrain.create=()=>{throw Error('no ground')}
+  assert.throws(()=>{for(let i=0;i<20;i++)view.process()},/no ground/)
+  assert.deepEqual(dropped,[key],'what was made is let go')
+  assert.equal(view.active.size,0)
+  assert.equal(view.renderQueue.length,1,'it is still wanted')
+  view.terrain.create=create
+  const before=clock.steps
+  assert.ok(pictures(1).n>=3)
+  assert.equal(clock.steps-before,10,'all steps again')
+  assert.equal(view.active.size,1)
+})
+
+test('without a limit the whole queue is built',async t=>{
+  const {view}=await slowTile(t,150,true)
+  view.mobile=false
+  view.loaded.set('4_0',hydrate({...plain,i:4,k:0,plants:[]}))
+  view.renderQueue=[...view.renderQueue,{key:'4_0',distance:340,level:1,score:340}]
+  view.process(Infinity)
+  assert.equal(view.active.size,2)
 })
 
 test('crossing collision indexes follow the walker and rebuild on return',()=>{
