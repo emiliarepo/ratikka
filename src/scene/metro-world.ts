@@ -57,8 +57,8 @@ export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:numbe
   return clearance<=0?'full':clearance<120?'warm':'hidden'
 }
 
-// Metres into a covered stretch from where its open end is no longer in sight.
-const DEEP=250
+// Metres into a covered stretch from where its open end is no longer in sight. Tunnels are drawn just as far.
+const DEEP=190
 /** Whether daylight can be seen from here on the eastern lines. Stations there have open ends or glass walls, and
  * most of their covers are short. Undefined where the map does not tell what is covered. */
 export function nearDaylight(sections:Direction['corridorSections'],s:number){

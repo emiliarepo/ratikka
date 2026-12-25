@@ -130,7 +130,7 @@ const fronts:Record<keyof typeof sites,Front>={
     box(0,y+3.23,.16,w,.15,.29,red)
     if(i===2||i===9)entrance(box,0,y,red)
     if(i===12){
-      for(const x of [-6,-3,0,3,6]){
+      for(const x of [-3,0,3]){
         for(const sign of [-1,1])box(x+sign*.71,y+3.55,.29,1.56,.085,.12,red,sign*.39)
       }
     }
