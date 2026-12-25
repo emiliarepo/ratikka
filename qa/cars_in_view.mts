@@ -44,7 +44,7 @@ function streaming(){
     renderQueue:[],loadQueue:[],unready:new Map(),horizon:{update(){},flush(){},pump(){}},terrain:{cull(){},distant:{children:[]}},
     fit:{tileBytes:()=>undefined},reader:{read(key:string){read.push(key);return new Promise(()=>{})}},
     evict(key:string){active.delete(key);ground.tiles.delete(key)},
-    make({key}:{key:string},level:number){active.set(key,{level});ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)));view.loaded.delete(key)}})
+    *making({key}:{key:string},level:number){active.set(key,{level});ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)));view.loaded.delete(key)}})
   const arrivals=new Map<string,number>()
   let known=0
   function arrive(t:number){

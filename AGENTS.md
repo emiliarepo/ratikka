@@ -45,6 +45,7 @@ Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 
 | Install client dependencies and compile | `npm ci` |
 | Rebuild and check TypeScript | `npm run build && npm run typecheck` |
 | Run a focused client test after compiling | `node --test tests/releases.test.mjs` |
+| Run client tests that need the city | `sh qa/with_city.sh node --test tests/streaming.test.mjs` |
 | Build a first city from open data | `python3 scripts/setup.py` |
 | Recompile a prepared city | `.venv/bin/python scripts/build.py` |
 | Run a focused compiler test | `.venv/bin/python -m pytest -q tests/test_railcross.py` |

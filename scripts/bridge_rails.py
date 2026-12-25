@@ -1,4 +1,4 @@
-"""Give the mapped guard rails of bridges to their decks, and keep all of them out of the way of trams.
+"""Give the mapped guard rails of bridges to their decks, and keep all of them out of the way of trams and trains.
 
 The bake leaves every guard rail on the ground. A rail that belongs to a bridge
 would then bar the road or the track below. This runs on a finished stage, when
@@ -46,6 +46,8 @@ SHORT = .5
 STUB = 3.  # On a deck a shorter piece only fills an opening in the railing
 TRAM = 1.6  # From the middle of a tram track to a rail
 DOOR = 2.7  # At a stop, so that people can get out
+TRAIN = 6.  # From the middle of a railway track to a rail that crosses it, which belongs to a road above
+BETWEEN = 15.  # Half the distance between two such tracks across which no piece of the rail stays
 INTO = 6.  # A rail this far inside the mouth of a tunnel can still stand in the way
 OUTSIDE = 4.  # The level of the way is read this far in front of the mouth
 FLOOR = 1.  # Ground less than this above that level is the floor of the way, not the street over it
@@ -56,6 +58,13 @@ UNDER, OVER = 1., 3.5  # A rail this far below or above the track does not touch
 
 def lines(shape):
     return [g for g in parts(shape) if g.geom_type == 'LineString' and g.length >= SHORT]
+
+
+def longer(line, reach):
+    """The line with both ends drawn out. A rail is cut at the edge of a tile, and the track can lie just past it."""
+    p = sh.get_coordinates(sh.remove_repeated_points(line))
+    a, b = p[0]-p[1], p[-1]-p[-2]
+    return sh.LineString([p[0]+a/np.hypot(*a)*reach, *p, p[-1]+b/np.hypot(*b)*reach])
 
 
 class Deck:
@@ -100,31 +109,40 @@ class Deck:
 
 
 class Trams:
-    """The room that trams need along their tracks."""
+    """The room that trams and trains need along their tracks."""
 
     def __init__(self, paths, height):
         self.height = height
-        self.pieces = []  # (track, room beside it, height of the rails)
+        self.pieces = []  # (track, room beside it, height of the rails, whether trains run there)
         stops = {}
         for p in paths.get('platforms', ()):
             stops.setdefault(p['track'], []).append((p['start'], p['end']))
         for key, route in paths.get('routes', {}).items():
-            if route.get('vehicle') == 'sm5' or 'points' not in route:
-                continue
-            p = np.asarray(route['points'], float)[:, :3]
-            s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, ::2], axis=0).T))]
-            at = np.unique(np.r_[np.searchsorted(s, np.arange(0, s[-1], 10.)), len(s)-1])
-            for a, b in zip(at, at[1:]):
-                stop = any(start < s[b] and end > s[a] for start, end in stops.get(key, ()))
-                self.pieces.append((sh.LineString(p[a:b+1, ::2]), DOOR if stop else TRAM, p[a:b+1, 1].mean()))
+            if 'points' in route:
+                self.add(route['points'], stops.get(key, ()), route.get('vehicle') == 'sm5')
+        # Freight, sidings and the depot.
+        for line in paths.get('rata', {}).get('lines', ()):
+            self.add(line['points'], (), True)
         self.tree = sh.STRtree([p[0] for p in self.pieces])
+
+    def add(self, points, stops, train):
+        p = np.asarray(points, float)[:, :3]
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, ::2], axis=0).T))]
+        at = np.unique(np.r_[np.searchsorted(s, np.arange(0, s[-1], 10.)), len(s)-1])
+        for a, b in zip(at, at[1:]):
+            stop = any(start < s[b] and end > s[a] for start, end in stops)
+            room = TRAIN if train else DOOR if stop else TRAM
+            self.pieces.append((sh.LineString(p[a:b+1, ::2]), room, p[a:b+1, 1].mean(), train))
 
     def clear(self, points, heights):
         """Pieces of a rail that leave the trams their room."""
         line = sh.LineString(points)
-        blocked = []
-        for n in self.tree.query(line, predicate='dwithin', distance=DOOR):
-            track, room, level = self.pieces[n]
+        blocked, railway, onward = [], [], longer(line, TRAIN)
+        for n in self.tree.query(line, predicate='dwithin', distance=TRAIN):
+            track, room, level, train = self.pieces[n]
+            # Along a railway a rail belongs to the road beside it and stays.
+            if train and not track.intersects(onward):
+                continue
             strip = track.buffer(room)
             part = strip.intersection(line)
             if part.length < .1:
@@ -132,7 +150,9 @@ class Trams:
             q = sh.get_coordinates(part)[0]
             y = self.height(*q) if heights is None else heights[np.hypot(*(points-q).T).argmin()]
             if -UNDER < y-level < OVER:
-                blocked.append(strip)
+                (railway if train else blocked).append(strip)
+        if railway:
+            blocked.append(sh.union_all(railway).buffer(BETWEEN).buffer(-BETWEEN))
         if not blocked:
             return [(points, heights)]
         out = []

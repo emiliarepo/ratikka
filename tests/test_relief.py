@@ -104,6 +104,16 @@ def test_paved_edges_and_tram_streets_stay_exact():
     assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
 
 
+@pytest.mark.parametrize('barrier, kept', [('retaining_wall', True), ('fence', False)])
+def test_a_mapped_wall_beside_line_15_keeps_its_step(barrier, kept):
+    z, x = np.mgrid[:200, :200]
+    h = np.where(x < 100, 10., 12.)
+    city = world(sh.box(5000, 5000, 5001, 5001), ways=[Feature('wall', sh.LineString([(99.5, 0), (99.5, 200)]), dict(barrier=barrier))])
+    city.routes = [tram('15-0', [(75, 0), (75, 200)])]
+    out = Relief(city).apply(h, np.zeros(h.shape, bool), np.full(h.shape, GRASS), 0, 0)
+    assert (steepest(out[20:180, 80:120]) > 1.9) == kept
+
+
 def test_a_brook_beside_line_15_eases_down_but_its_track_bed_stays():
     brook = sh.Polygon([(40, -10), (52, -10), (60, 210), (48, 210)])
     _, _, wet = lattice(brook)

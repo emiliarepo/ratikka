@@ -38,7 +38,7 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flatten_specks, straighten, trim, within  # noqa: E402
+from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flatten_specks, pull_teeth, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -608,6 +608,7 @@ def parted(wall, gaps):
 def opened(stage, i, k):
     """Walls and ground of a tile as `build` returns them, with openings for the ways through, and the paint."""
     h, paint, free = stage.window(i, k)
+    plain = free
     origin = np.array([i*T-HALO, k*T-HALO, 0, 0])
     # The ends of a wall can move when it opens, so look again.
     ways = []
@@ -645,7 +646,15 @@ def opened(stage, i, k):
     over = (fresh-h > EVEN) & (h > WET/100+.1) & burned(stage.ways.near(sh.box(x, z, x+SIZE, z+SIZE)), i, k)
     calm = burned(ways, i, k) | lost | patches(fresh-h > LOST, lost | over)
     calm &= (dx == 0) & (dz == 0)
-    return h, paint, (walls, dx, dz, stage.ways.slopes(i, k, h, np.where(calm, h, fresh)))
+    fresh = stage.ways.slopes(i, k, h, np.where(calm, h, fresh))
+    # All these rules choose point by point, so look at what they left together. Cars and bridge ends lose no ground.
+    # A way that climbs through a wall is narrow too, and keeps its slope.
+    area = sh.box(x, z, x+SIZE, z+SIZE)
+    streets = burned([*stage.ways.streets(area), *(stage.landings.geometries[n] for n in stage.landings.query(area, predicate='intersects'))], i, k)
+    climbs = burned(ways, i, k) | lost
+    even = pull_teeth(h, fresh, paint, (plain | streets) & ~climbs, plain & ~climbs)
+    dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
+    return h, paint, (walls, dx, dz, even)
 
 
 def guards(wall, paint, open_=None, above=None):

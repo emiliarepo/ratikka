@@ -23,7 +23,7 @@ function phone():City{
     renderQueue:[],loadQueue:[],unready:new Map(),horizon:{update(){},flush(){},pump(){}},terrain:{cull(){},prepare(){},distant:{children:[]}},zoo:nothing,made,read,
     fit:{tileBytes:()=>undefined},reader:{read(key:string){read.push(key);return new Promise(()=>{})}},
     evict(key:string){city.active.delete(key)},
-    make({key}:{key:string},level:number){made.push(key);city.active.set(key,{level});city.loaded.delete(key);Object.assign(city,{changed:made.length})}})
+    *making({key}:{key:string},level:number){made.push(key);city.active.set(key,{level});city.loaded.delete(key);Object.assign(city,{changed:made.length})}})
   return city
 }
 const cell=(x:number,z:number)=>Math.floor(x/SIZE)+'_'+Math.floor(z/SIZE)

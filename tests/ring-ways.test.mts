@@ -52,6 +52,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
   'Huopalahti, south underpass to the west':[hoplax,17.4,17.59,[.2,-133],[9.6,-133],[9.6,-149],[-8,-149],[-11,-149],[-11,-154]],
   'Huopalahti, south underpass to the east':[hoplax,17.4,18.11,[.2,-133],[9.6,-133],[9.6,-149],[36.5,-149],[36.5,-150]],
+  'Huopalahti, cycle tunnel to Angervotie':[hoplax,17.4,19.48,[20,134.7],[-10.85,134.7],[-10.85,133.1],[-12.6,129.5],[-13.5,118]],
   'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
   'Tuomarila, stair to Tuomarilanportti':[halt,17.49,13.58,[3,24],[3,18],[0,16.5],[0,-2],[2.4,-3.5],[2.4,-10],[0,-19],[20,-19],[25.5,-19]],
   'Tikkurila, north underpass to the arcade of Dixi':[dixi,20.4,19.85,[-21.88,129],[-21.88,191.55],[-46.5,191.55],[-46.26,168.42],[-46.26,152]],

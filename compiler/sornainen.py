@@ -1,8 +1,12 @@
 """Street level under Junatie and Kalasatama station. See docs/landmark-evidence.md."""
+import json
+from pathlib import Path
+
 import numpy as np
 import shapely as sh
 
 from .geo import Feature, Layer, T
+from .house_ground import level
 from .landings import Patch, ease
 from .layout import (ASPHALT_CYCLE, DECKING, GRASS, GRAVEL, PAVE, ROAD, SETT,
                      SHRUB, SOIL, STONE, osm_surface)
@@ -11,6 +15,8 @@ from .layout import (ASPHALT_CYCLE, DECKING, GRASS, GRAVEL, PAVE, ROAD, SETT,
 C, S = np.array([.975, .222]) / np.hypot(.975, .222)
 ORIGIN = np.array([1742., -1942.])
 BASIS = np.array([[C, S], [-S, C]])
+
+REDI = json.loads((Path(__file__).with_name('overrides')/'arcades.json').read_bytes())['redi']
 
 # Deck edge strips classified as ordinary paths and dividers by YLRE.
 UPPER = {
@@ -262,6 +268,10 @@ def prepare(city):
     if 'w989352627' in city.ways.by_id:
         east_grade(city.land)
         slab = slab.union(frame(88,-4,222,37))
+    # The mall has no walls that stop people, and the survey shows the old ramps inside it.
+    houses = [f.g for f in getattr(city, 'buildings', ()) if f.id in REDI]
+    if houses:
+        level(city.land, houses)
     street = frame(-21, -25, 20, 41)
     paths = []
     walks = {}

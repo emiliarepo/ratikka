@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 2.13.2 · 2026-12-25
+
+- The picture stops less often on trams, trains and the Metro, because streets and houses now arrive a little at a time.
+- Leaving a Metro tunnel is much smoother.
+- Rides pause less when they come near a train station, above all Pasila and the airport.
+
 ## 2.13.1 · 2026-12-25
 
 - The game needs about 12 MB less memory for the ground around you.

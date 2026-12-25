@@ -111,3 +111,88 @@ def test_coastal_cover_releases_query_indexes(monkeypatch):
     expected = box(20,0,30,5).difference(Point(30.5,3).buffer(1, quad_segs=4))
     assert city.surfaces.by_id['coast'].g.equals(expected)
     assert not any(sh.is_prepared(f.g) for f in patches)
+
+
+def painted(monkeypatch, cover, buildings, surfaces=()):
+    """Materials of 40 by 40 m after the land cover, one cell per metre, addressed as [z, x]."""
+    monkeypatch.setattr(landcover, 'relations', lambda: ())
+    monkeypatch.setattr(landcover, 'hsy_features', lambda root=None, pattern='*', **_: iter(
+        cover if pattern == '*' else ()))
+    empty = Layer([])
+    city = SimpleNamespace(surfaces=Layer(surfaces), counts={}, grass_beds=empty, tracks=empty, platforms=empty,
+        bridges=empty, crossings=empty, nodes=empty, ways=empty, trees=empty, buildings=Layer(buildings),
+        land=SimpleNamespace(sea=empty))
+    landcover.complete(city)
+    return paint(street_entries(city), (40, 40), Affine.identity())
+
+
+def aerial(name, g, material):
+    return Feature('hsy:'+name, g, dict(material=material, priority={PAVE: -2.9}.get(material, -2.6), source='hsy'))
+
+
+# Walls stand at x=20. The aerial land cover sees them a metre farther east than the register.
+TOWN = Feature('town', box(20, 0, 38, 40), dict(floors=5))
+VILLA = Feature('villa', box(20, 10, 30, 20), dict(floors=2))
+
+
+def test_pavement_reaches_the_wall_of_a_town_house(monkeypatch):
+    # The street survey stops two metres from the wall, as it does along Töölö's curved houses.
+    survey = Feature('walk', box(0, 0, 18, 40), dict(material=ROAD, priority=5))
+    out = painted(monkeypatch, [aerial('yard', box(0, 0, 19, 40), PAVE)], [TOWN], [survey])
+    assert (out[:, 18:20] == PAVE).all()
+    assert (out[:, :18] == ROAD).all()
+    assert (out[:, 20:] == 0).all()
+
+
+def test_a_mapped_lawn_beside_a_town_house_stays(monkeypatch):
+    lawn = aerial('lawn', box(17, 10, 20, 30), GRASS)
+    paving = aerial('yard', box(0, 0, 20, 40).difference(lawn.g), PAVE)
+    out = painted(monkeypatch, [paving, lawn], [TOWN])
+    assert (out[10:30, 17] == GRASS).all()
+    assert not (out[10:30, 17:20] == PAVE).any()
+    assert (out[:9, 17:20] == PAVE).all()
+
+
+def test_paving_that_ends_short_of_a_wall_stays_there(monkeypatch):
+    # The cover leaves a wide strip open. Nothing says that it is paved.
+    out = painted(monkeypatch, [aerial('yard', box(0, 0, 16, 40), PAVE)], [TOWN])
+    assert (out[:, 16:20] == 0).all()
+
+
+@pytest.mark.parametrize('floors,wall', [(2, 0), (None, 0), (3, PAVE)])
+def test_a_villa_keeps_the_ground_along_its_walls(monkeypatch, floors, wall):
+    house = Feature('villa', VILLA.g, dict(floors=floors))
+    out = painted(monkeypatch, [aerial('yard', box(0, 0, 40, 40), PAVE)], [house])
+    assert out[15, 19] == wall
+    assert out[15, 17] == PAVE
+
+
+def test_planting_keeps_its_distance_from_every_wall(monkeypatch):
+    out = painted(monkeypatch, [aerial('lawn', box(0, 0, 40, 40), GRASS)], [TOWN])
+    assert (out[:, 19] == 0).all() and (out[:, 17] == GRASS).all()
+
+
+def test_a_yard_with_one_steep_corner_stays_paved_and_a_rock_face_does_not():
+    class Slope:
+        """Level ground that falls steeply between x = 0 and `foot`."""
+        def __init__(self, foot):
+            self.foot = foot
+
+        def height(self, p):
+            return -np.clip(np.atleast_2d(p)[:, 0], 0, self.foot)*1.
+
+    yard = box(-6, 0, 14, 10)
+    assert not landcover.rocky(Slope(5), yard)  # Its middle lies on the slope
+    assert landcover.rocky(Slope(14), yard)
+    assert landcover.rocky(Slope(14), box(5, 5, 5.2, 5.2))  # Smaller than the spacing of the samples
+
+
+
+def test_a_strip_along_the_top_of_a_wall_stays_paved():
+    class Step:
+        """A step of 3 m along x = y, with a level landing in the middle."""
+        def height(self, p):
+            x, y = np.atleast_2d(p).T
+            return np.where((x > y) & (abs(y-17) > 4), -3., 0.)
+
+    assert not landcover.rocky(Step(), LineString([(0, 0), (34, 34)]).buffer(.3))
