@@ -69,6 +69,8 @@ def load_city(path):
         if pickle.load(file) != compiler_hash():
             raise SystemExit(f'{path} comes from another compiler. Remove it to solve the streets again')
         city = pickle.load(file)
+    # A locked grid comes back as one that nobody can ever open.
+    city.land.h = np.require(city.land.h, requirements='W')
     city.land.h.flags.writeable = False
     return city
 

@@ -47,6 +47,8 @@ def test_a_kept_city_goes_on_only_with_the_same_compiler(tmp_path, monkeypatch):
     ground_bake.save_city(tmp_path/'streets.bin', SimpleNamespace(land=land, routes=['12-0']))
     city = ground_bake.load_city(tmp_path/'streets.bin')
     assert city.routes == ['12-0'] and (city.land.h == 3).all() and not city.land.h.flags.writeable
+    city.land.put((1, 2), 4.)
+    assert city.land.h[1, 2] == 4 and not city.land.h.flags.writeable
     monkeypatch.setattr(ground_bake, 'compiler_hash', lambda: 'other')
     with pytest.raises(SystemExit, match='another compiler'):
         ground_bake.load_city(tmp_path/'streets.bin')
