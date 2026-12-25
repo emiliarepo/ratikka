@@ -64,6 +64,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
 | Every test file runs in CI | CI names no test files, and lists the skipped tests in its summary |
 | A step that changes the triangles of a house also changes its `cuts`, which name them by number | `qa.street_scan` lists every house with a `wall not drawn`. The published city has none |
+| No pass writes the ground without a name and a rank | `Ground.put` in `compiler/height_owners.py` is the only way to write, and it stops the bake outside `land.writing`. `tests/test_ground_book.py` finds code that changes a finished tile by itself |
 | A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
 | Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
