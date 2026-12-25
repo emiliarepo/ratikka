@@ -57,7 +57,7 @@ export function itisBallastTerrainFragment(x:number,z:number,size:number){
 const westOverhang=new Set([983548352,1895504924,839276119,948909449])
 export function itisBallastRenderPlants(tile:Pick<Tile,'key'|'plants'>){
   if(tile.key==='37_-24')return tile.plants.filter(([x,y,z,,kind,seed])=>{
-    if(y<=west.y0||y>=west.y1||!['linden','bush','grass'].includes(kind))return true
+    if(y<=west.y0||y>=west.y1||!['linden','street linden','bush','grass'].includes(kind))return true
     const [u,,v]=itisLocal([x,y,z])
     if(u<=west.x0||u>=west.x1)return true
     return !itisBallastHidesTerrain([x,y,z])&&!(v>=west.z1&&v<19.1&&westOverhang.has(seed))

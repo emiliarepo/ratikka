@@ -180,6 +180,8 @@ export class Player{
   pages:Pages
   readonly tickets:Tickets
   private readonly trouble:ReturnType<typeof createTrouble>
+  /** Shifts where something goes wrong are not ready for players, so only checks have them. */
+  readonly troubles=qa
   saved:SessionSave|MetroSave|null
   loading:boolean
   hidden:boolean
@@ -830,7 +832,7 @@ export class Player{
     const g=this.game,shift=DriverShift.restore(saved),key=g.parked?.key??g.key
     const fits=shift?.leg.key===key&&shift.legs.every(leg=>this.stage.routes[leg.key]?.serviceCount===leg.depart.length)
     this.shift=fits?shift:null
-    if(fits&&record(saved))shift.trouble=TroubleCase.restore(saved.trouble,shift.legs.map(leg=>leg.line===TROUBLED?this.stage.routes[leg.key]:undefined))
+    if(this.troubles&&fits&&record(saved))shift.trouble=TroubleCase.restore(saved.trouble,shift.legs.map(leg=>leg.line===TROUBLED?this.stage.routes[leg.key]:undefined))
     g.onward=this.shift?.onward
   }
   /** Follow the driven vehicle through its duty. Stepping out keeps the shift while the vehicle waits. */

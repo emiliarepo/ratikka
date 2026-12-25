@@ -164,6 +164,14 @@ class Heights:
                             VERTICES @ VERTICES.translation(0, a))
                 self.owner.put(n, np.maximum(self.owner.get(n), held))
 
+    def owners(self, rows, cols):
+        """Owner of each of a few points that lie close together."""
+        out, strips = np.empty(len(rows), 'u1'), rows//STRIP
+        for n in np.unique(strips):
+            here = strips == n
+            out[here] = self.owner.get(n)[rows[here] % STRIP, cols[here]]
+        return out
+
     def owner_at(self, row, col):
         return int(self.owner.get(row//STRIP)[row % STRIP, col])
 

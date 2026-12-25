@@ -8,6 +8,7 @@ import {roofFinish,sheet,setback,soffit,vault,type WallExtent} from './roof.js'
 import {gateways,type Gateway} from './solid/gateways.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
+import {complete,type Work} from '../../core/works.js'
 import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
 import {blankGable,frontScore,registerFacts} from './residential/typology.js'
 import {stationShells} from './residential/stations.js'
@@ -56,6 +57,8 @@ type Mesh=T.Mesh<T.BufferGeometry,FacadeMaterial>
 interface BuildingKit {
   /** `deep` walls show their depth. They cost more to make and to draw. */
   build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep?:boolean):Mesh|null
+  /** The same, a house at a time. Finish one tile before the next. */
+  steps(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep?:boolean):Work<Mesh|null>
   plaster:FacadeMaterial
   fronts?:unknown
 }
@@ -238,7 +241,7 @@ function threshold(building:Building,h:Int16Array,p:Plane,center:number,radius:n
 
 export function inspectEntries(tile:BuildingTile,fronts:unknown,visit:(id:string,entry:Entry)=>void){
   const front=(b:Building)=>record(fronts)?fronts[b.id]:undefined
-  for(const {b} of dressTile(tile.buildings.filter(building),tile.x+96,tile.z+96,front)){
+  for(const {b} of complete(dressTile(tile.buildings.filter(building),tile.x+96,tile.z+96,front))){
     const rows=frontRows(front(b))
     layout(b,tile.x+96,tile.z+96,[0,0,0,0],rows,tile.h,e=>visit(b.id,e))
   }
@@ -831,17 +834,19 @@ function sheets(tri:Int32Array,tone:number,dst:Attributes,slot:number,cx:number,
 
 const parts=(rings:unknown)=>list(rings)?rings as readonly (readonly Ring[])[]:[]
 // Type every plain extrusion of a tile, with party walls found between them.
-function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,all=blocks){
+function* dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,all=blocks):Work<{b:Building;roof?:PitchedRoof;plant?:Int32Array}[]>{
   const near=neighbours(blocks.map(b=>({id:b.id,ring:parts(b.rings)[0]?.[0]??[]})),cx,cz)
   const shape=outlines(skylineRows(all.map(b=>({...b,rings:parts(b.rings)}))),cx,cz)
-  return blocks.map((b):{b:Building;roof?:PitchedRoof;plant?:Int32Array}=>{
-    if(b.mesh!==false||b.landmark||b.sompa||fronts(b)||!ordinary(b))return {b}
-    const styled=dress(b,cx,cz,shape(b.id),near(b.id))
-    if(!styled)return {b}
+  const out:{b:Building;roof?:PitchedRoof;plant?:Int32Array}[]=[]
+  for(const b of blocks){
+    const styled=b.mesh!==false||b.landmark||b.sompa||fronts(b)||!ordinary(b)?undefined:dress(b,cx,cz,shape(b.id),near(b.id))
+    if(!styled){out.push({b});continue}
     // The walls under a pitched roof are new, so a cut of the old ones no longer
     // fits. The skyline leaves such cuts out too.
-    return {b:styled.roof?{...styled.finish,renderTri:undefined,renderSource:undefined}:styled.finish,roof:styled.roof,plant:styled.plant}
-  })
+    out.push({b:styled.roof?{...styled.finish,renderTri:undefined,renderSource:undefined}:styled.finish,roof:styled.roof,plant:styled.plant})
+    yield
+  }
+  return out
 }
 
 /** How high the houses of a tile stand, in 48 by 48 squares of 4 m. */
@@ -903,11 +908,11 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
   const material=shader(false),plaster=material()
   // Only Ultra ever asks for this one.
   let deepMaterial:typeof material|undefined
-  function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep=false){
+  function* steps(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep=false):Work<Mesh|null>{
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
-    const dressed=dressTile(blocks,tile.x+96,tile.z+96,front,all)
+    const dressed=yield* dressTile(blocks,tile.x+96,tile.z+96,front,all)
     let count=0
     for(const {b,roof,plant} of dressed)count+=((b.renderTri??b.tri).length+(roof?roof.roof.length+roof.fascia.length:0)+(plant?.length??0))/3
     if(!count)return null
@@ -921,10 +926,12 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
       i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
+      yield
     }
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
+    yield
     const map=openingMap(g,atlas)
     const surface=(deep?deepMaterial??=shader(true):material)(map)
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
@@ -935,13 +942,14 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.name='talot '+tile.key
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
+    yield
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
     // Only light that bounces between houses asks for these, and phones have none.
     if(!plain)mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }
-  const kit:BuildingKit={build,plaster}
+  const kit:BuildingKit={steps,build:(...of)=>complete(steps(...of)),plaster}
   return kit
 }
 

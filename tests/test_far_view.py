@@ -9,6 +9,7 @@ import pytest
 
 from compiler import far_view
 from compiler.geo import pack
+from scripts import track_trees
 
 BOUNDS = [-2112, -576, 2304, 1920]
 SHAPE = (1920+576)//8+1, (2304+2112)//8+1
@@ -77,3 +78,19 @@ def test_a_changed_house_is_written_in_the_form_of_the_city(tmp_path):
     assert files.keys() == {'city.json', 'horizon.rc', *names}
     assert far_view.whole(tmp_path/'city')['skyline'] == horizon['skyline']
     assert files['horizon.rc'] == hashlib.sha256((tmp_path/'city/horizon.rc').read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize('squares', [False, True])
+def test_moved_trees_reach_the_far_view_in_either_form(tmp_path, monkeypatch, squares):
+    horizon, trees = city(tmp_path/'city'), base64.b64encode(np.arange(5, dtype='<i2').tobytes()).decode()
+    if squares:
+        far_view.cut(tmp_path/'city')
+    (tmp_path/'release.json').write_text(json.dumps(dict(files={})))
+    (tmp_path/'city/tiles').mkdir()
+    monkeypatch.setattr(track_trees, 'rooms', lambda *_: [
+        ('0_0', [('moved',)], b'tile', trees), ('3_3', [('left out',)], b'tile', None)])
+    assert track_trees.apply(tmp_path) == {'moved': 1, 'left out': 1}
+    after = far_view.whole(tmp_path/'city')
+    assert after['crowns'] == {'0_0': trees} and after['skyline'] == horizon['skyline']
+    files = json.loads((tmp_path/'release.json').read_bytes())['files']
+    assert files.keys() == {'city.json', 'horizon.rc', 'tiles/0_0.rc', 'tiles/3_3.rc', *far_view.squares(tmp_path/'city')}

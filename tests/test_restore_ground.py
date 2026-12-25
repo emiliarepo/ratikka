@@ -91,6 +91,22 @@ def test_a_bridge_comes_from_the_older_city_or_lies_level(tmp_path):
     assert taken['depth'] == .3
 
 
+def test_both_halves_of_a_wide_road_lie_level_together():
+    decks = [slab('w1/1', 30, 10, 13, 12), slab('w1/0+1', 0, 30, 15, 13), slab('w1/0', 0, 30, 15, 13)]
+    restore_ground.levelled(decks, 15, 16)
+    assert [d['axis'][5:7] for d in decks] == [[15.75, 16], [15, 15.75], [15, 15.75]]
+
+
+def test_the_new_half_of_a_wide_road_goes_with_the_slab_from_the_older_city(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, decks in ((stage, [slab('w3/1', 0, 30, 12, 12), slab('w3/1+1', 0, 30, 12, 12), slab('w3/2+1', 30, 30, 12, 12), slab('w3/tracks', 0, 9, 12, 12)]),
+                          (old, [slab('w3/1', 0, 30, 13, 14, .4)])):
+        (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
+    restore_ground.apply(stage, old/'city', [], deck=['w3/1'])
+    decks = read(stage/'city/paths.rc')['crossings']
+    assert [(d['axis'][5:7], d['depth']) for d in decks] == [([13, 14], .4), ([13, 14], .4), ([14, 12], 1), ([12, 12], 1)]
+
+
 def test_a_circle_gets_the_older_walls(tmp_path):
     stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
     for folder, z in ((stage, 60), (old, 62)):

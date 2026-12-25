@@ -75,8 +75,9 @@ extras()
         meta = json.loads((staged/'city.json').read_bytes())
         files = ['kartta.rc', 'fronts.json', *meta['extras']]
         # The far view does not change here.
-        meta['extras'] += squares(city)
-        (staged/'city.json').write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
+        if far := squares(city):
+            meta['extras'] += far
+            (staged/'city.json').write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
         if not (city/'vehicle-mark.json').exists():
             files.append('vehicle-mark.json')
         for name in files:

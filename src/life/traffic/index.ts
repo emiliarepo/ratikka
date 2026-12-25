@@ -135,17 +135,14 @@ const sizes:Record<Kind,readonly [number,number,number]>={car:[2.4,.97,140],bus:
 // From the middle to the furthest corner of a lorry with a trailer, also in a tight turn.
 const longest=9.5
 
-// A short circulation lane can fill from both ends of a tram crossing.
-// Most searches stay within two approaches. A compact mapped loop split
-// into several directed edges can be slightly longer: look one more
-// approach ahead only when those edges all belong to the same road way.
-function circulation(start:Road){
-  const short=2*lookahead,extended=3*lookahead
-  if(start.ring||start.exits.length<2||start.length>=extended)return
-  interface Link {road:Road;length:number;prev?:Link;sameWay:boolean}
-  const pending:Link[]=[{road:start,length:start.length,sameWay:true}]
+// A short circulation lane can fill from both ends of a tram crossing. So can
+// a roundabout, which is often mapped as several ways, and a small one-way block.
+function circulation(start:Road,longest:number){
+  if(start.ring||start.exits.length<2)return
+  interface Link {road:Road;length:number;prev?:Link}
+  const pending:Link[]=[{road:start,length:start.length}]
   const seen=new Set<Road>()
-  let length=extended,last:Link|undefined
+  let length=longest,last:Link|undefined
   while(pending.length){
     let best=0
     for(let i=1;i<pending.length;i++)if(pending[i].length<pending[best].length)best=i
@@ -154,12 +151,10 @@ function circulation(start:Road){
     seen.add(link.road)
     for(const turn of link.road.exits){
       const road=turn.dest,d=link.length+turn.length
-      if(road===start&&d<length&&(d<short||link.sameWay)){
+      if(d>=length)continue
+      if(road===start){
         last=link;length=d
-      }else if(!road.ring&&!seen.has(road)&&d+road.length<length){
-        const sameWay=link.sameWay&&road.w===start.w
-        if(d+road.length<short||sameWay)pending.push({road,length:d+road.length,prev:link,sameWay})
-      }
+      }else if(!road.ring&&!seen.has(road))pending.push({road,length:d+road.length,prev:link})
     }
   }
   const ring={length}
@@ -201,7 +196,9 @@ function network(edges:readonly Edge[]){
         weight:(straight?3:1)*roads[j].demand}
     })
   })
-  for(const road of roads)circulation(road)
+  // Short loops first. Otherwise a lane towards a roundabout claims half of it
+  // for a longer loop, and nobody counts who is in the roundabout.
+  for(const d of [2,2.5,3])for(const road of roads)circulation(road,d*lookahead)
   // Small recurrent street systems funnel most long journeys through
   // the same junctions. Scale initial demand to the available choices.
   for(const start of roads){
@@ -674,6 +671,8 @@ function reserve(a:Request,d:number,blocker:Actor|Tram,reason:Constraint,pairExi
   if(reason!=='exit'&&reason!=='order'&&reason!=='capacity')a.solidLimit=Math.min(a.solidLimit,d)
   if(d>a.limit)return
   if(a.actor.kind==='cycle')a.pairExit=pairExit
+  // Courtesy at the same place does not hide what really holds them.
+  if(d===a.limit&&d===a.solidLimit&&(reason==='exit'||reason==='order'))return
   a.limit=d
   a.reason=reason
   a.blocker=blocker
@@ -1042,7 +1041,7 @@ function occupiedArc(ring:Ring,request:Request){
 }
 interface Occupancy {used:number;clear:number;head?:Actor}
 function fits(ring:Ring,queue:Occupancy,actor:Actor){
-  // Keep a receiving slot in the longer same-way loops. Counting only
+  // Keep a receiving slot in the longer loops. Counting only
   // stopped bodies and the local forecast can fill the returning approach
   // before the head has enough space to move around the next bend.
   const receiving=ring.length>2*lookahead?footprint(actor):0
@@ -1241,19 +1240,26 @@ interface Stop {
   end:number
 }
 /** The road ahead at fixed points, a metre apart. The first is `at` metres ahead, or was just passed. */
-interface Course {
-  at:number;points:RoadSample[]
-  /** Seven more points after each one, for whoever comes close to somebody there. */
-  between:(RoadSample[]|undefined)[]
+interface Course {at:number;points:RoadSample[]}
+/**
+ * Whether a driver touches a body somewhere between two places. A corner or the
+ * tail of a bus can swing past and touch it for a few centimetres only, so this
+ * halves the way until nothing that `slim` leaves room for can hide in it.
+ * `swing` is how far the ends turn sideways for each metre.
+ */
+function grazes(a:Actor,p:RoadSample,margin:number,from:number,to:number,swing:number):boolean{
+  const middle=(from+to)/2,moves=(to-from)/2*(1+swing)
+  if(moves<.008)return false
+  const q=sample(a,middle)
+  return overlaps(q,p,margin)||overlaps(q,p,margin+moves)&&
+    (grazes(a,p,margin,from,middle,swing)||grazes(a,p,margin,middle,to,swing))
 }
 /** Whether a driver touches a body at one of their points or before the next, `from` to `end` metres ahead. */
-function brushes(a:Actor,{at,points,between}:Course,i:number,p:RoadSample,margin:number,from:number,end:number){
-  const d=at+i
-  if(d>=from&&overlaps(points[i],p,margin))return true
-  // The corner of a turning car can swing past between two points.
-  if(!overlaps(points[i],p,margin+.5)&&!(points[i+1]&&overlaps(points[i+1],p,margin+.5)))return false
-  between[i]??=[1,2,3,4,5,6,7].map(k=>sample(a,d+k/8))
-  return between[i].some((q,k)=>d+(k+1)/8>=from&&d+(k+1)/8<=end&&overlaps(q,p,margin))
+function brushes(a:Actor,{at,points}:Course,i:number,p:RoadSample,margin:number,from:number,end:number){
+  const d=at+i,q=points[i],next=points[i+1]
+  if(d>=from&&overlaps(q,p,margin))return true
+  const swing=next?2*a.h*Math.hypot(next.tx-q.tx,next.tz-q.tz):0
+  return grazes(a,p,margin,Math.max(d,from),Math.min(d+1,end),swing)
 }
 /** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
 function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin:number){
@@ -1408,7 +1414,7 @@ function wayOut(a:Actor){
 // The points stay where they are while the driver moves. Points that moved along
 // would see a near miss on one tick and a touch on the next.
 function courseOf(a:Actor,length:number){
-  const course=a.course??={at:0,points:[],between:[]}
+  const course=a.course??={at:0,points:[]}
   if(course.at+course.points.length<=length)plan(a,length+4)
   while(course.at+course.points.length<=length)course.points.push(sample(a,course.at+course.points.length))
   return course
@@ -1537,8 +1543,12 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }
     // The way out that they looked at before is still theirs to drive, also
     // when somebody waits just beyond it. Behind that they may be stuck, so
-    // this is only for those who would otherwise wait for good.
+    // this is only for those who would otherwise wait for good, and only if they
+    // already stand in the way of one of them or of a tram. Whoever just wants
+    // to join would take the last room that the others have left to move up.
     const leaves=()=>{
+      move(actor,old)
+      if(!shields.length&&![...stuck??[]].some(b=>b!==actor&&blockers(b).includes(actor)))return false
       if(actor.view!==undefined)for(let d=need;d<=Math.min(free,actor.view);d++)if(keeps(d,actor.view))return true
       return false
     }
@@ -1552,6 +1562,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }
     if(trapped&&leaves())continue
     const stop=held()
+    // Somebody drives across first. The others still leave this driver the road to their stop.
+    if(stop===undefined&&at!==undefined&&at>to&&(a.reason==='grant'||a.reason==='rail')&&a.blocker?.speed&&keeps(at))continue
     if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
     else if(stop>to){
       // The others count on them being there, so the usual distance to the
@@ -1627,11 +1639,14 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
 }
 // Keeping the order can hold a driver for somebody who waits for them out of
 // courtesy, so that neither would ever go. The one who is only held by
-// courtesy goes, if the order allows it.
+// courtesy goes, if the order allows it. So does somebody outside the circle
+// who lets one of them go first, because that one cannot go.
 function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks){
   for(const cycle of waitCircles(requests,approaches)){
     const members=requests.filter(a=>cycle.includes(a)),polite=members.filter(a=>a.reason==='exit')
     if(polite.some(a=>frees(a)))continue
+    const behind=requests.filter(a=>a.reason==='exit'&&a.limit<=2&&!cycle.includes(a)&&cycle.some(b=>b.actor===a.blocker))
+    if(behind.some(a=>frees(a)))continue
     // With only the order left, somebody sees a driver just beyond their way out.
     members.some(a=>frees(a,true))
   }
@@ -1895,6 +1910,8 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
     for(let d=1;d<=horizon;d++)target=Math.min(target,Math.sqrt((path[d].v*a.factor)**2+5*d))
     let speed=clamp(target,a.speed-brakePerTick,a.speed+(a.kind==='cycle'?.11:.19))
+    // Rolling a centimetre past the stop can put a corner in the way of somebody who counts on it.
+    if(a.stop!==undefined&&a.speed<=brakePerTick)speed=Math.min(speed,a.stop/step)
     const ds=speed*step,p=sample(a,ds)
     const steering=steer(a,p,near,ds)
     a.prev=a.p
@@ -1933,7 +1950,6 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.course.at-=ds
         while(a.course.at<=-1&&a.course.points.length){
           a.course.points.shift()
-          a.course.between.shift()
           a.course.at++
         }
         if(!a.course.points.length)a.course=undefined

@@ -158,6 +158,7 @@ export class MetroClient {
     }
     this.occupy(false,surface)
     await this.settle()
+    await this.app.stage.prepareStreets()
     return true
   }
   /** Draw the station again as it is. */
@@ -182,6 +183,7 @@ export class MetroClient {
       await this.preparePosition()
       this.occupy(false)
       await this.settle()
+      await a.stage.prepareStreets()
     })
   }
   /** Run a train for a film. The game takes nobody aboard, and saves nothing. */

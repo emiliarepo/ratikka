@@ -74,6 +74,8 @@ A second walker goes straight along the platform, both ways from the middle, in 
 
 A bench or a post that moves does not fail the check. A station that nobody can leave does. Add station names to check only those. A new station needs its ways out and lifts in `STATIONS`, measured along and across the tracks from one point.
 
+`tests/station-access.test.mts` needs no browser and no list of places. It finds every railway station lift by its drawn landing doors, calls it and rides between all of its floors, from 0.65 m outside one door to 0.65 m outside the other. A floor that ends short of a door fails it. It also looks at every drawn step that people can stand on, and fails if a floor of the station is drawn between 0.45 and 1.55 m above it. People would sink through that floor. Lengthening a platform on the map can cause this.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has
@@ -592,9 +594,9 @@ The [exit check](#can-passengers-get-out) covers all four stations.
 
 ## Ramps from the street
 
-The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 17 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
+The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 20 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and four at Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
 
-Four paths on the east side of Tikkurila (w138160698, w1423819165, w1362782177, w462166782) have no ramp yet, because something blocks the way behind the platform. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
+The path w462166782 on the east side of Tikkurila ends 0.8 m below the platform. It has no ramp, because the head of the stair w666290755 stands in its line. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
 
 ## Helsinki and Pasila
 

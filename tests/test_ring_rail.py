@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
+import shapely as sh
 
 from compiler import far_view
 from compiler.ring_rail import join
@@ -296,3 +298,21 @@ def test_railway_bed_leaves_the_tram_underpass_open(tmp_path):
     assert np.all(under[row, 84:97] == 5) and under[row, 60] == pytest.approx(11.62, abs=.01)
     level = bed({'15-0': tram(11.9)})
     assert np.all(level[row, 20:170] == pytest.approx(11.62, abs=.01))
+
+
+def test_doors_reach_the_whole_mapped_platform():
+    from compiler import ring_north
+    axis = sh.LineString([(0, 0), (600, 0)])
+    # Two pieces of one platform whose mapped edge lies up to 3.6 m from the middle of the track.
+    pieces = [sh.Polygon([(130, 3.6), (300, 3), (300, 9), (130, 9)]), sh.Polygon([(300, 3), (480, 3), (480, 9), (300, 9)])]
+    platforms = dict(zip(ring_north.PLATFORMS['Tapanila', '3'], pieces, strict=True))
+    railway = dict(islands=[])
+    end = dict(name='Tapanila', platform='3', s=300, side=1)
+    ring_north.fit_platform(end, platforms, railway, axis, np.array([0, 600]), np.array([10., 16.]))
+    island, = railway['islands']
+    deck = sh.Polygon([(x, z) for x, _, z in island['points']])
+    gaps = [deck.distance(sh.Point(x, 0)) for x in range(132, 480, 4)]
+    assert min(gaps) >= 1.79 and max(gaps) < 1.82
+    # The far edge and both ends stay where they are mapped.
+    assert np.allclose(deck.bounds, (130, 1.8, 480, 9), atol=.01)
+    assert all(abs(y-10.55-x/100) < .01 for x, y, _ in island['points'])

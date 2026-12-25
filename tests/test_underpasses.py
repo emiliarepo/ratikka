@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import underpasses
+from compiler import road_decks, underpasses
+from compiler.geo import Layer
 from compiler.layout import STONE
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
 
@@ -122,3 +123,51 @@ def test_a_wide_trench_gets_a_slab_when_it_is_deep(lay):  # noqa: F811
     assert h[R-12:R+13, R] == pytest.approx(6, abs=.1)
     # The same width without headroom for a path is a dip in the street.
     assert lay(trench(2.), STREET, TUNNEL, *PATHS)[1].counts['underpasses'] == 0
+
+
+def test_two_streets_that_part_above_a_path_share_its_slab(lay):  # noqa: F811
+    """The slab was left out, because the ground at the fork is the floor of the trench."""
+    ways = [way('trunk', [(-46, 0), (-2, 0)], highway='secondary'), way('left', [(-2, 0), (2, 0), (46, 4)], highway='secondary'),
+            way('right', [(-2, 0), (2, 0), (46, -4)], highway='secondary_link')]
+    _, city = lay(TRENCH, *ways, TUNNEL, *PATHS)
+    assert len(city.underpasses) == 2
+    road_decks.LEFT.clear()
+    decks = road_decks.build(city.bridge_ways, Layer([]), city.land, Layer([]))
+    assert decks and not road_decks.LEFT
+    held = sh.union_all([d.g for d in decks])
+    assert all(held.contains(sh.Point(x, 0)) for x in (-7, -3, 0, 3, 7))
+    for d in decks:
+        assert d.get('axis')[5:7] == pytest.approx([10, 10], abs=.2)
+        assert {'left', 'right', 'trunk'} == {m.split('-over-')[0] for m in d.get('members')}
+
+
+def rails(decks):
+    return sh.union_all([sh.LineString([(a[0], a[2]), (b[0], b[2])]) for d in decks
+                         for a, b in zip(d.get('rim'), d.get('rim')[1:]) if a[3]])
+
+
+def slabs(lay, ground, *ways):
+    _, city = lay(ground, *ways)
+    return rails(road_decks.build(city.bridge_ways, Layer([]), city.land, Layer([])))
+
+
+def test_a_street_that_joins_on_the_slab_meets_no_railing(lay):  # noqa: F811
+    side = way('side', [(6.6, 0), (6.6, 40)], highway='residential')
+    plain, joined = slabs(lay, TRENCH, STREET, TUNNEL, *PATHS), slabs(lay, TRENCH, STREET, side, TUNNEL, *PATHS)
+    assert plain.intersects(side.g) and joined.distance(side.g) > .8 and joined.length > 22
+    # The other side and the edge above the path keep their railing.
+    assert joined.intersection(sh.box(-3, -9, 3, 9)).length == pytest.approx(plain.intersection(sh.box(-3, -9, 3, 9)).length)
+    # A path that ends at the foot of the slab leaves the railing whole.
+    below = way('below', [(3, 0), (3, 40)], highway='footway')
+    assert slabs(lay, TRENCH, STREET, below, TUNNEL, *PATHS).equals_exact(plain, .1)
+
+
+def test_no_railing_stands_between_two_carriageways_past_the_trench(lay):  # noqa: F811
+    """A tunnel that crosses at a slant makes the carriageways end at different places."""
+    z = AXIS[:, None]
+    trench = 10-3.*np.clip((7-abs(AXIS-z*.3))/4, 0, 1)
+    north = way('north side', [(-46, -5), (46, -5)], highway='secondary', lanes='2', oneway='yes')
+    south = way('south side', [(-46, 5), (46, 5)], highway='secondary', lanes='2', oneway='yes')
+    tunnel = way('tunnel', [(-4.2, -14), (4.2, 14)], highway='cycleway', tunnel='yes', layer='-1')
+    left = slabs(lay, trench, north, south, tunnel)
+    assert left.length > 18 and left.intersection(sh.box(-46, -4, 46, 4)).is_empty

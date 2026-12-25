@@ -41,6 +41,7 @@ def inputs(args):
         python('compiler/sources/region/normalize.py','--buildings')
         python('compiler/sources/extent/build.py')
         python('compiler/sources/buildings/fetch.py')
+        python('compiler/sources/roofs/fetch.py')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')
@@ -102,8 +103,7 @@ def together(*jobs):
             job.result()
 
 
-def maps():
-    python('-m', 'compiler.cartography')
+def minimap():
     # The manifest already lists the small map, so this leaves city.json alone.
     python('-m', 'compiler.minimap')
 
@@ -128,14 +128,15 @@ def extras(metro=False):
         meta['extras'].append('signals.rc')
     if metro:
         install_metro(meta, metro)
-    # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
+    # The squares are cut from the large map. They and the lamps go into the manifest, which traffic and walkers hash.
+    python('-m', 'compiler.cartography')
     python('-m', 'compiler.map_squares', 'web/city')
     python('-m', 'compiler.lamp_places', 'web/city')
     meta = json.loads(source.read_text())
     if 'signals.rc' in meta['extras']:
         python('-m','compiler.signals')
-    together(maps, traffic, walkers)
+    together(minimap, traffic, walkers)
     for layer in ('traffic','walkers'):
         shutil.copyfile(ROOT/'.local'/layer/(layer+'.rc'), CITY/(layer+'.rc'))
     python('-m','compiler.marine','--city','web/city')

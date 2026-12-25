@@ -285,6 +285,7 @@ class Relief:
         self.trams = cKDTree(np.concatenate([np.empty((0, 2)), *(
             points_at(r.line, np.arange(0, r.line.length+5, 5)) for r in city.routes
             if not r.key.startswith(MEASURED))]))
+        self.surveyed = sh.union_all([r.line for r in city.routes if r.key.startswith(MEASURED)])
 
     def covered(self, x0, z0, shape):
         """Rail just under a roof or street, open at its portals.
@@ -349,11 +350,12 @@ class Relief:
             (city.tracks, 3), (city.bridges, 5), (city.crossings, 5),
             (city.platforms, 3)) for f in layer.near(area, r)]
         shapes += [(self.doors[i], 1) for i in self.index.query(area)] if doors else []
-        # Barriers, steps and stacked paths carry their own surveyed levels. Outside the
-        # quays nothing draws a retaining wall, and its bare step would show as teeth.
+        # Barriers, steps and stacked paths carry their own surveyed levels. On the quays and
+        # in the cuts beside line 15 a step along a mapped retaining wall is that wall.
         for f in city.ways.near(area, 3):
             if (f.get('barrier') in ('wall', 'city_wall') or
-                    f.get('barrier') == 'retaining_wall' and f.g.intersects(_ZONES) or
+                    f.get('barrier') == 'retaining_wall' and (
+                        f.g.intersects(_ZONES) or sh.dwithin(f.g, self.surveyed, CORRIDOR)) or
                     f.get('highway') == 'steps' or f.get('railway') == 'platform' or
                     f.get('railway') in ('rail', 'subway', 'light_rail', 'tram')
                     and f.get('tunnel') in (None, 'no')):
