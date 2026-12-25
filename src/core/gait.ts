@@ -34,7 +34,7 @@ const HIP=.092,REACH=.66
 /** Length of the leg above the ankle and height of the hips of the player's figure. */
 const LEG=.812,HIPS=.887
 /** How much lower the hips are on the way than when standing. */
-const DROP=.045
+const DROP=.045,RUN_DROP=.01
 /** Rates of the springs, per second. */
 const TURN=11,CLIMB=22
 const SAMPLES=9
@@ -101,7 +101,7 @@ export class Gait{
   private readonly crouch=new Spring(24)
 
   /** Height of the hips against standing upright. */
-  get rise(){return this.bounce-this.effort*DROP-this.crouch.value}
+  get rise(){return this.bounce-this.effort*mix(DROP,RUN_DROP,this.run)-this.crouch.value}
   /** How far the steps lift the body. It is lowest when a foot lands in a walk, and in the middle of a step in a run. */
   get bounce(){return -Math.cos(4*Math.PI*(this.cycle-.15*this.run))*this.effort*mix(.02,.032,this.run)}
 
@@ -283,7 +283,7 @@ export class Gait{
   }
 
   private low(){
-    const hips=this.floor+HIPS+this.bounce-this.effort*DROP
+    const hips=this.floor+HIPS+this.bounce-this.effort*mix(DROP,RUN_DROP,this.run)
     let low=0
     for(const [i,f] of this.feet.entries()){
       if(f.swinging&&(this.cycle+i/2)%1<.85)continue
