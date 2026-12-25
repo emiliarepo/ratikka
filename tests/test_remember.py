@@ -120,6 +120,23 @@ def test_only_code_that_a_step_can_reach_counts(tmp_path, monkeypatch, name, old
         assert (found[0] != found[1]) == counts
 
 
+def test_the_hand_made_data_counts_without_the_kept_places(tmp_path, monkeypatch):
+    monkeypatch.setattr(remember, 'ROOT', tmp_path)
+    for path, text in SOURCE.items():
+        (tmp_path/path).write_text(text)
+    folder = tmp_path/'compiler/overrides'
+    folder.mkdir(parents=True)
+
+    def now(name, text):
+        (folder/name).write_text(text)
+        remember.module.cache_clear()
+        return remember.code(tmp_path/'step.py', 'convert')
+    old = now('walls.json', '[]')
+    assert now('restored_places.json', '[]') == now('restored_places.json', '[1]') == old
+    assert now('walls.json', '[1]') != old
+    remember.module.cache_clear()
+
+
 def test_the_steps_know_their_rules():
     root = remember.ROOT
     for step, rules in (('retaining_walls', {'build', 'clear_houses', 'window'}), ('ramp_ground', {'ramps', 'harm', 'reseat'}),

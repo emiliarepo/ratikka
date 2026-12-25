@@ -6,7 +6,7 @@ import pytest
 from shapely import box
 
 from compiler import layout
-from compiler.building_heights import building_height, estimates, fallback, hillside, mapped_heights, record, whole_storeys
+from compiler.building_heights import LOWEST, building_height, estimates, fallback, hillside, mapped_heights, record, whole_storeys
 from compiler.geo import Feature, Layer
 from compiler.objects import Buildings, style
 from compiler.register import Register
@@ -459,6 +459,15 @@ def test_no_model_and_a_silly_height_leave_the_other_sources():
         f = unmeasured('bw1', floors=2)
         record([f], registered((2, None)), dict(bw1=7.), roofs)
         assert building_height(f) == 7.
+
+
+@pytest.mark.parametrize('roof', [1.51, 1.6, 1.61])
+def test_a_measured_roof_is_never_too_low_to_draw(roof):
+    # The city leaves out a house below LOWEST. 41 in Espoo went missing with roofs from 1.51 to 1.60 m.
+    shed = unmeasured('bw1', building='shed')
+    record([shed], registered((None, None)), {}, measured_roof(roof))
+    assert building_height(shed) > LOWEST
+    assert (building_height(shed) == roof) == (roof > LOWEST)
 
 
 def test_a_chimney_has_no_windows_and_a_tower_block_has():
