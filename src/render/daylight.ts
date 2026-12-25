@@ -42,6 +42,9 @@ const beams=(table:readonly(readonly number[])[])=>table.map(([degrees,sun,sunPo
   ({degrees,sun:new Color(sun),sunPower,sky:new Color(sky),ground:new Color(ground),skyPower,film}))
 //    height sun     power sky     ground  power film
 const OPEN=beams([
+  [-16,0x9abbee,0,0x89a6df,0xa68786,.93,1.12],
+  [-9,0x9abbee,0,0x567ac7,0x685f86,1.08,1.16],
+  [-5,0x9abbee,0,0x497be0,0x495d93,1.36,1.2],
   [0,0xffa568,2.8,0x93b2e0,0xa89488,1.2,1],
   [4,0xffbc80,4.4,0x9ab9e6,0xb29c8c,1.4,1.01],
   [10,0xffcf9e,5,0xa0bfea,0xbda895,1.46,1.03],
@@ -49,7 +52,14 @@ const OPEN=beams([
   [35,0xffead0,4.8,0xb3d0f5,0xc8b39e,1.42,1.16],
   [52,0xfff1de,4.7,0xb8d5f9,0xc8b39e,1.46,1.15],
 ])
+const SUMMER=beams([
+  [-9,0x9abbee,0,0x98b7f0,0xa59db6,1.78,1.08],
+  [-2,0xffa568,2,0xa5bcf0,0xb6a9ab,1.62,1.06],
+  [0,0xffa568,2.8,0x93b2e0,0xa89488,1.2,1],
+])
 const CLOSED=beams([
+  [-16,0x9abbee,0,0x89a6df,0xa68786,1.025,1.12],
+  [-6,0x9abbee,0,0x7393cc,0x827a91,1.23,1.14],
   [0,0xffcda3,2.6,0xb2c6da,0xa9aab2,1.8,1.16],
   [10,0xffe0c0,3.4,0xb8cbdc,0xb2b1b3,2.05,1.18],
   [30,0xfff2d8,3.6,0xbed0df,0xb8b5b3,2.2,1.2],
@@ -62,12 +72,16 @@ function beam(table:typeof OPEN,degrees:number,out:Beam){
   for(const name of ['sunPower','skyPower','film'] as const)out[name]=MathUtils.lerp(a[name],b[name],t)
   return out
 }
-const closed=blankBeam()
+const otherBeam=blankBeam()
 /** Sun and shade with the sun at `degrees`. `grey` is how far cloud covers the sky. */
-export function beamAt(degrees:number,grey:number,out:Beam){
-  beam(OPEN,degrees,out);beam(CLOSED,degrees,closed)
-  for(const name of ['sun','sky','ground'] as const)out[name].lerp(closed[name],grey)
-  for(const name of ['sunPower','skyPower','film'] as const)out[name]=MathUtils.lerp(out[name],closed[name],grey)
+export function beamAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Beam){
+  beam(OPEN,degrees,out)
+  if(degrees<0)blendBeam(out,beam(SUMMER,degrees,otherBeam),whiteNight(midnight))
+  return blendBeam(out,beam(CLOSED,degrees,otherBeam),grey)
+}
+function blendBeam(out:Beam,to:Beam,share:number){
+  for(const name of ['sun','sky','ground'] as const)out[name].lerp(to[name],share)
+  for(const name of ['sunPower','skyPower','film'] as const)out[name]=MathUtils.lerp(out[name],to[name],share)
   return out
 }
 

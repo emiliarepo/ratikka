@@ -23,7 +23,7 @@ function checked(rows:unknown):readonly Row[]{
   if(!list(rows)||!rows.every(row))throw Error('Bad RC hanging lamps')
   return rows
 }
-export const hangingLight=(mount:string,x:number,y:number,z:number):Lamp=>mount==='mast'?[x,y-.25,z,17,150,1,.88,.68]:mount==='span'?[x,y-drop,z,18,150,1,.87,.67]:[x,y-drop,z,12,70,1,.84,.62]
+export const hangingLight=(mount:string,x:number,y:number,z:number):Lamp=>mount==='mast'?[x,y-.25,z,17,150,.95,.92,.88]:mount==='span'?[x,y-drop,z,18,150,.95,.92,.88]:[x,y-drop,z,12,70,1,.84,.62]
 const lightOf=([,mount,x,y,z]:Row)=>hangingLight(mount,x,y,z)
 /** The light of these lamps alone, for tiles that are too far away to draw them. */
 export const hangingLights=(rows:unknown)=>checked(rows).map(lightOf)
