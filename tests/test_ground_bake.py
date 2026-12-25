@@ -1,0 +1,33 @@
+"""The ground of the whole region on top of a finished bake."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from compiler import geo
+from compiler.geo import T, pack
+from compiler.objects import encode
+from scripts.ground_bake import paving
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize('factor', [1, 2, 4])
+def test_the_paving_comes_back_from_the_tiles(tmp_path, monkeypatch, factor):
+    for name, value in dict(X0=-T, Z0=0, GRID=(T+1, 2*T+1)).items():
+        monkeypatch.setattr(geo, name, value)
+    want = np.random.default_rng(1).integers(0, 9, (T, 2*T), 'u1')
+    for i in (-1, 0):
+        part = np.pad(want[:, (i+1)*T:(i+2)*T].repeat(factor, 0).repeat(factor, 1), 1)
+        pack(tmp_path/f'tiles/{i}_0.rc', dict(factor=factor, ground=encode(part)))
+    assert (paving(tmp_path, ['-1_0', '0_0'])[:-1, :-1] == want).all()
+
+
+def test_a_bake_of_another_area_is_refused(tmp_path):
+    (tmp_path/'city.json').write_text(json.dumps(dict(bounds=[0, 0, T, T], cells=['0_0'])))
+    run = subprocess.run([sys.executable, str(ROOT/'scripts/ground_bake.py'), str(tmp_path), str(tmp_path/'out')],
+                         capture_output=True, text=True, cwd=ROOT)
+    assert run.returncode and 'The bake covers' in run.stderr and not (tmp_path/'out').exists()

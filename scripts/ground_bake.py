@@ -46,15 +46,18 @@ def main():
     bake, out = args.bake.resolve(), args.out.resolve()
     os.environ['RATIKKA_OUT'] = str(out)
     from compiler.bake import City, fit_decks, level, safety
-    from compiler.geo import T, X0, Z0, pack
+    from compiler.geo import T, X0, X1, Z0, Z1, pack
     from compiler.height_owners import FILE, report
     from compiler.regional_ground import move
     from compiler.relief import refit
     from compiler.spread import spread
     from scripts.compact_tiles import heights
+    about = json.loads((bake/'city.json').read_text())
+    if about['bounds'] != [X0, Z0, X1, Z1]:
+        raise SystemExit(f'The bake covers {about["bounds"]}, but the sources here {[X0, Z0, X1, Z1]}. Use its sources and lines')
     # Both share the unchanged files. `pack` replaces a file and never writes into one.
     shutil.copytree(bake, out, copy_function=os.link)
-    cells = json.loads((out/'city.json').read_text())['cells']
+    cells = about['cells']
     city = City()
     *_, steps, _ = level(city)
     safety(city)
