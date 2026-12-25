@@ -1,8 +1,10 @@
 // Ride tram lines in the rush hour and list every circle of road users and trams who each wait for
 // the next, wherever they are awake. Nobody in one can move, so any circle that lasts is a lock.
 // The cars of all other roads drive along, as in the game, and can hold up those on the tram streets.
+// They count in the circles too. One that stands where its road ends waits for nobody, so whoever waits
+// a minute for one of them is listed as well.
 // It rides on for 15 minutes after the last stop, and names what held the tram for a minute or more.
-// A lock, or road users that hold the tram for five minutes, fails the check. Each line also says how late the tram got, and how
+// A lock, a minute behind a car of another road, or road users that hold the tram for five minutes, fails the check. Each line also says how late the tram got, and how
 // far the road users within 215 m drove, to compare two builds.
 //
 //   node qa/wait_circles.mjs <city> <line-direction…> [--time=16:30] [--least=20]
@@ -19,6 +21,7 @@ const [hours,minutes]=values.time.split(':').map(Number),wanted=hours*3600+minut
 interface Hold {seconds:number;x:number;z:number;clock:number;who:string}
 interface Circle {seconds:number;behind:number;x:number;z:number;clock:number;nearest:number;who:string[]}
 type Id=number|string
+interface User {id:number;kind:string;x:number;z:number;reason?:string;blockedBy?:Id;blockerTramUid?:string}
 
 /** Every circle among those who stand, given who each of them waits for. */
 export function circles(waits:ReadonlyMap<Id,Id>){
@@ -68,12 +71,13 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
   const runs=table.runs[key]?.[0]
   if(!runs?.length){
     console.log(key,'has no weekday runs')
-    return {locks:[],holds:[]}
+    return {locks:[],holds:[],stuck:[]}
   }
   const run=runs.reduce((a,b)=>Math.abs(b.depart[0]-wanted)<Math.abs(a.depart[0]-wanted)?b:a)
   const last=routes[key].serviceCount-1,game=new Session(routes,table,ground)
   game.roads=traffic
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
+  const waiting=new Map<Id,Hold>(),stuck:Hold[]=[]
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[],region=openLayer()
   let stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,seconds=0
   for(let i=0;game.clock<limit&&game.ride;i++){
@@ -97,16 +101,30 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
       actors:traffic.update({dt:0,clock:game.clock,focus,limit:Infinity,range:320})})
     traffic.around(region.boxes,()=>region.exchange(traffic))
     if(i%10)continue
-    const rows=traffic.inspect(focus,2000),users=new Map<Id,typeof rows[number]>(rows.map(a=>[a.id,a]))
+    const rows=traffic.inspect(focus,2000),users=new Map<Id,User>(rows.map(a=>[a.id,a]))
     const waits=new Map<Id,Id>(),now=new Set<string>()
     for(const a of rows)if(Math.hypot(a.x-focus.x,a.z-focus.z)<215){
       metres+=a.speed
       standing+=Number(a.speed<.05)
     }
     seconds++
+    const strangers=new Set<Id>(region.boxes.map(b=>b.id))
     for(const a of rows){
       const other=a.blockerTramUid??a.blockedBy
       if(a.speed<.05&&other!==undefined)waits.set(a.id,other)
+      if(a.speed>=.05||other===undefined||!strangers.has(other)){waiting.delete(a.id);continue}
+      let wait=waiting.get(a.id)
+      if(!wait){
+        wait={seconds:0,x:Math.round(a.x),z:Math.round(a.z),clock:Math.round(game.clock),who:a.id+' '+a.kind+' < '+other}
+        waiting.set(a.id,wait)
+        stuck.push(wait)
+      }
+      wait.seconds++
+    }
+    // The cars of the other roads wait for these and for each other.
+    for(const {id,by,x,z} of region.flow.waits()){
+      waits.set(id,by)
+      if(!users.has(id))users.set(id,{id,kind:'car',reason:'other road',x,z,blockedBy:by})
     }
     for(const tram of game.traffic){
       const other=tram.speed<.05&&!tram.doors?traffic.blocker(tram):undefined
@@ -141,16 +159,18 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
     for(const id of open.keys())if(!now.has(id))open.delete(id)
   }
   console.log(key,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
-    's | road users drove',(metres*60/seconds).toFixed(0),'m a minute,',(standing/seconds).toFixed(2),'stood |',all.length,'circles, longest',Math.max(0,...all.map(c=>c.seconds)),'s | held for',holds.reduce((sum,h)=>sum+h.seconds,0),'s')
-  return {locks:all.filter(c=>c.seconds>=least),holds:holds.filter(h=>h.seconds>=60)}
+    's | road users drove',(metres*60/seconds).toFixed(0),'m a minute,',(standing/seconds).toFixed(2),'stood |',all.length,'circles, longest',Math.max(0,...all.map(c=>c.seconds)),'s | held for',holds.reduce((sum,h)=>sum+h.seconds,0),
+    's | waited for cars of other roads',stuck.reduce((sum,h)=>sum+h.seconds,0),'s')
+  return {locks:all.filter(c=>c.seconds>=least),holds:holds.filter(h=>h.seconds>=60),stuck:stuck.filter(h=>h.seconds>=60)}
 }
 
 let failed=false
 const world=load(city),openLayer=await openRegion(city,world.roads,world.ground)
 for(const key of keys){
-  const {locks,holds}=ride(world,key)
+  const {locks,holds,stuck}=ride(world,key)
   for(const c of locks)console.log('  LOCK',c.seconds,'s at',c.x+','+c.z,'from clock',c.clock,'nearest',c.nearest,'m,',c.behind,'behind:',c.who.join(' | '))
   for(const h of holds)console.log('  HELD',h.seconds,'s at',h.x+','+h.z,'from clock',h.clock,'by',h.who)
-  failed||=locks.length>0||holds.some(h=>h.seconds>=300)
+  for(const h of stuck)console.log('  BEHIND',h.seconds,'s at',h.x+','+h.z,'from clock',h.clock,'by',h.who)
+  failed||=locks.length>0||holds.some(h=>h.seconds>=300)||stuck.length>0
 }
 if(failed)process.exitCode=1
