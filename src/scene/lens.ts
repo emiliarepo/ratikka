@@ -17,12 +17,20 @@ import {box,type Box} from '../ui/photo/roofs.js'
 import {interior,isScenery} from '../vehicles/stock.js'
 import type {FlightInput} from '../ui/photo/flight.js'
 import type {Bird} from '../ui/photo/index.js'
+import type {SkyTime} from '../render/weather.js'
 
 export interface LensSettings {fov:number; touch:boolean; reduced:boolean}
 export interface FreeCamera extends Position {yaw:number; pitch:number; fov?:number}
 export type CameraCar=ReturnType<typeof makeCar>
 export interface CameraFleet {player:CameraCar|null}
 export type CameraGame=Session & {showAvatar?:boolean}
+/** Films a ride from places of its own. */
+export interface Operator {
+  /** The light for this camera only. The journey and the settings keep theirs. */
+  sky?:Pick<SkyTime,'hour'|'season'|'weather'>|null
+  /** Put the camera somewhere, or answer false for the usual view. */
+  place(lens:Pick<Lens,'eye'|'frame'>,dt:number):boolean
+}
 type Range=readonly [lo:number,hi:number]
 /** How far the player can look up and down and zoom. */
 interface Limits {foot:Range;seat:Range;wheel:Range}
@@ -60,6 +68,7 @@ export class Lens{
   horizon:boolean
   free:FreeCamera|null
   declare bird:Bird|null|undefined
+  operator?:Operator
   /** Where the Metro passenger last stood on foot. */
   private foot?:{x:number;z:number}
 
@@ -85,6 +94,12 @@ export class Lens{
     if(!Number.isFinite(foot.y))return
     this.smoothY=foot.y
     this.bob.reset()
+  }
+  /** Another view at once, without the walk from the old one to the new. */
+  cutTo(game:Session,view:TrainView){
+    this.passenger.clear()
+    game.view=view
+    this.reset()
   }
   /** A lens for the Metro, on the camera of the street. */
   static metro(camera:T.PerspectiveCamera,ground:ClearGround){return new Lens(camera,ground,metroLimits)}
@@ -411,6 +426,7 @@ export class Lens{
     else if(inputs.turn)this.takeGaze(game)
     if(this.bird)this.bird.update(this,dt,inputs,opts)
     else if(this.free)this.inspect(dt,inputs)
+    else if(this.operator?.place(this,dt)){}
     else if(game.mode==='menu')this.title(game,menuTime,!opts.reduced)
     else if(game.walking){
       this.walk(game,dt,opts)

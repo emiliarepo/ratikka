@@ -1,0 +1,17 @@
+/* The game without its interface: one quiet line, and nothing else until somebody touches it. */
+.screensaver:not(.asked),.screensaver:not(.asked) #world{cursor:none}
+.screensaver :is(#speech-caption,#notice){display:none}
+#screensaver{position:fixed;inset:0;z-index:6;pointer-events:none;color:var(--ivory);font-family:var(--title)}
+#screensaver>p{position:absolute;left:max(env(safe-area-inset-left),clamp(20px,3.4vw,64px));bottom:max(env(safe-area-inset-bottom),clamp(20px,4.6vh,56px));
+  max-width:80vw;margin:0;font:var(--strong) clamp(var(--text-4),1.6vw,var(--text-6))/1.25 var(--title);
+  text-shadow:0 1px 14px var(--shade-deep),0 0 2px var(--shade-deep);opacity:0;transition:opacity 1.6s ease}
+#screensaver>p.on{opacity:1}
+#screensaver>nav{position:absolute;left:50%;bottom:max(env(safe-area-inset-bottom),clamp(20px,4.6vh,56px));translate:-50%;display:flex;gap:var(--space-2);pointer-events:auto;
+  max-width:calc(100vw - 24px)}
+#screensaver>nav[hidden]{display:none}
+#screensaver button{min-height:var(--tap);padding:0 var(--space-5);border:0;border-radius:var(--round-2);background:var(--glass);color:var(--ivory);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  font:var(--strong) var(--text-4)/1.2 var(--title);cursor:pointer}
+#screensaver button:is(:hover,:focus-visible){background:var(--action);color:var(--on-action)}
+.asked #screensaver>p{opacity:0}
+@media(max-width:560px){#screensaver>nav{flex-direction:column;width:min(300px,calc(100vw - 40px))}}
+.curtain{position:fixed;inset:0;z-index:5;pointer-events:none;background:black}

@@ -398,7 +398,7 @@ export class CityView {
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.redi.group.userData.open=this.tripla.group.userData.open=true
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
-      addVallila(this.crossings.root,paths)
+      addVallila(this.crossings.root,paths,weather.u.snow)
       addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
