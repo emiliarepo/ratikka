@@ -27,7 +27,7 @@ export const opticsUniforms=()=>({
   sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
@@ -220,7 +220,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return vec4(c.mul(.0625),1)
   })()
 
-  const {paneAt,raindrops,beaded,glare,exposed}=cinemaNodes({...cinema,airTint,sunlight},grains,space)
+  const {paneAt,raindrops,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
   // Neutral subtracts the smallest channel near black. That deepens blue shade
   // into navy and drops night streets to black. Roll each channel through a
   // gentle toe and a long shoulder instead, so bright light bleeds to white.
@@ -365,5 +365,5 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return vec4(out,1)
   })()
-  return {field,gather,settle,smooth,extract,blur,composite}
+  return {field,gather,settle,smooth,extract,blur,composite,visibility}
 }

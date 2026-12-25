@@ -4,14 +4,14 @@ import * as T from 'three'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
-import {colour,four,number,pair,triple} from '../web/render/gpu/nodes.js'
+import {four,number,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
 import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
-import type {SkyUniforms} from '../web/render/weather.js'
+import {skyUniforms} from '../web/render/weather.js'
 
 bePage()
 
@@ -49,22 +49,16 @@ async function makeDisplay(){
 function fakeSky(){
   const grains=new T.DataTexture(new Uint8Array(16),2,2)
   grains.needsUpdate=true
-  const sky={
-    t:number(),rain:number(),falling:number(),deck:number(),cloudPhase:number(),cloud:number(),
-    mist:number(),snow:number(),closed:number(),night:number(),dusk:number(),amber:number(),
-    sunBright:number(),high:number(1),lowSun:number(),air:number(),haze:number(),film:number(1),
-    wind:number(),cover:number(),adaptation:number(),
-    sunDir:triple(0,1,0),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),
-    cloudShade:colour(),sunlight:colour(),airTint:colour(),wallGrain:pair(),canopyLight:triple(1,1,1),
-  } as unknown as SkyUniforms
+  const sky=skyUniforms()
+  sky.high.value=sky.film.value=1
   return {sky,grains}
 }
 
 test('composite and extract branch around spill sampling, wet beads, and field beams when mist owns sunbeams',async()=>{
   const {display,shaders,reset}=await makeDisplay()
   const hdr=passPicture(),range=passPicture({type:T.FloatType,format:T.RedFormat})
-  const maps=Object.fromEntries(['raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill']
-    .map(k=>[k,passPicture().texture])) as Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',T.Texture>
+  const maps=Object.fromEntries(['disc','raw','lighting','near','indirect','bright','wide','glow','spread','halo','spill']
+    .map(k=>[k,passPicture().texture])) as Record<'disc'|'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',T.Texture>
   const {sky,grains}=fakeSky(),u=opticsUniforms(),glass=cinemaUniforms(),sizes=stepSizes()
   const space=createSpace(hdr.texture,range.texture)
   const sunDepth=lightMap(display).depthTexture
