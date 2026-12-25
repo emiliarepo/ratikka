@@ -3,6 +3,7 @@ The scans in this folder come from ambientCG and Poly Haven, both CC0 1.0. They 
 These parts, distributed with Three.js, unpack them:
 
 Basis Universal transcoder, Copyright Binomial LLC, Apache License 2.0, below.
+Changed for RATIKKA: two functions that were made out of text are plain ones.
 
 ktx-parse
 The MIT License (MIT)

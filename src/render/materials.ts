@@ -59,9 +59,12 @@ export const SNOW=[.80,.835,.89] as const
 /** What a renderer can unpack. */
 export interface Unpacks {isWebGPURenderer?:boolean;hasFeature(name:string):boolean}
 let asked:Promise<boolean>|undefined
+const WAIT=120_000
 /** Fetch the scans once. Until they are here, and for good if they never come, streets and walls look as they do without. */
 export function loadScans(display:Unpacks,note:(step:string)=>void=()=>{}){
-  return asked??=fetchScans(display).then(()=>{note('street scans ready');return true},(fault:unknown)=>{
+  // A worker that breaks says nothing. Do not wait for it for good.
+  const late=new Promise<never>((_,fail)=>setTimeout(()=>{fail(Error('they took too long'))},WAIT))
+  return asked??=Promise.race([fetchScans(display),late]).then(()=>{note('street scans ready');return true},(fault:unknown)=>{
     note('no street scans, '+String(fault).slice(0,120))
     return false
   })
@@ -74,9 +77,8 @@ async function fetchScans(display:Unpacks){
     const [colour,slope]=await Promise.all(['colour','slope'].map(name=>loader.loadAsync(new URL(`../materials/${name}.ktx2`,import.meta.url).href)))
     for(const map of [colour,slope])if(!(map instanceof CompressedArrayTexture)||map.image.depth!==METRES.length)throw Error('Not the scans of this version')
     for(const [node,map,srgb] of [[colours,colour,true],[slopes,slope,false]] as const){
-      const old=node.value
+      // The blank one stays. It is five pixels, and a frame on its way to the graphics card may still name it.
       node.value=dressed(map,srgb)
-      old.dispose()
     }
     scanned.value=1
   }finally{loader.dispose()}
