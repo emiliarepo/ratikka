@@ -477,6 +477,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   let nearby:Cell[]=[]
   /** The place that is being built. Nothing of it shows, so dropping its steps is enough. */
   let job:{row:Cell,steps:Work}|undefined
+  /** Whether a place was missing at the last look that comes into view at once. */
+  let near=false
   function *place(row:Cell):Work{
     if(row.items)yield* buildings(row,row.items)
     if(row.payload)crowns(row,row.payload)
@@ -489,7 +491,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     const reached=(r:Cell)=>within(r,lastDist+64)
     if(job&&!reached(job.row))job=undefined
     const rows=()=>pages?byKey.values():nearby
-    if(!whole)for(const row of rows())if(!row.resident&&within(row,lastDist+24)){whole=true;break}
+    near=false
+    for(const row of rows())if(!row.resident&&within(row,lastDist+24)){near=whole=true;break}
     function finish(row:Cell){
       job??={row,steps:place(row)}
       while(!job.steps.next().done)if(!whole&&performance.now()>=end)return false
@@ -553,8 +556,8 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     },
     hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
-    /** Whether a place is begun and not finished. */
-    get begun(){return job!==undefined},
+    /** Whether the next picture should go on: a place is begun, or missing where it comes into view at once. */
+    get begun(){return job!==undefined||near&&pendingHorizon},
     /** `whole` finishes the place that it begins, however long that takes. */
     pump(budgetMs:number,maxCells=2,whole=false){
       const active=lastActive
