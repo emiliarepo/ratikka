@@ -58,6 +58,7 @@ import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
+import {askEarly} from '../core/early.js'
 import {part as fetched} from '../core/part.js'
 import {patiently} from '../core/patient.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
@@ -163,6 +164,9 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
   finally{for(const o of seen)o.visible=true}
 }
 
+// The Metro needs these before the menu opens, but only after the tracks are read. Asked for at once, they arrive meanwhile.
+const metroFiles=['trunk/release.json','trunk/city.json','trunk/metro.rc','trunk/metro-world.rc','matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
+
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>){
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
@@ -209,7 +213,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
   })
-  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).catch(error=>{
+  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).then(r=>r.regional?{...r,regional:askEarly(r.regional,metroFiles)}:r).catch(error=>{
     metroUnavailable=true
     console.warn('Metro release unavailable',error)
     return undefined

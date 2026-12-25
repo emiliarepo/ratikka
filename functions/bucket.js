@@ -9,6 +9,8 @@ const CONTENT_TYPES = {
 }
 
 function contentTypeFor(key) {
+  // The only .rc file that is plain text. As JSON it is compressed on the way, from 1.4 to 0.2 MB.
+  if (key.endsWith('/metro-world.rc')) return CONTENT_TYPES.json
   const dot = key.lastIndexOf('.')
   if (dot < 0) return 'application/octet-stream'
   return CONTENT_TYPES[key.slice(dot + 1).toLowerCase()] || 'application/octet-stream'

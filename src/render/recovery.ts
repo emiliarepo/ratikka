@@ -37,7 +37,7 @@ export function releasePage(display:Pick<Display,'close'>,scene:Object3D){
   for(const image of images){
     if('getContext' in image&&'width' in image&&'height' in image)image.width=image.height=0
     else if('close' in image&&typeof image.close==='function')image.close()
-    else if('data' in image&&ArrayBuffer.isView(image.data))buffers.add(image.data.buffer)
+    else if('data' in image&&!('held' in image&&!image.held)&&ArrayBuffer.isView(image.data))buffers.add(image.data.buffer)
   }
   for(const buffer of buffers)try{
     if(buffer instanceof ArrayBuffer)(buffer as ArrayBuffer&{transfer?(size:number):ArrayBuffer}).transfer?.(0)
