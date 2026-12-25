@@ -258,10 +258,17 @@ Compare [YIT’s north view](https://news.cision.com/yit-oyj/r/major-part-of-the
 The coloured rooftop lettering, recessed green panel and façade
 bands follow those views. The [bridge hall](https://moodi.fi/kiinteistomme/liike-ja-lahipalvelut/kauppakeskus-dixi-ratatie-11-vantaa/)
 has roof ribs, skylights, suspended panels and signs for 2–3, 4–5
-and 6. The [escalator approaches](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html)
-use fixed steps with a shared walking surface per pair. The stair
-towers use through lifts. The west stairs turn at the intermediate
-landing inside Dixi. The east stairs descend towards Jokiniemi.
+and 6. [`dixi-ways.ts`](../src/stations/rail/dixi-ways.ts) lists every
+way between the hall, the platforms and the streets, in metres from
+the middle of the hall. Positions and turns follow the indoor paths of
+OpenStreetMap. Three covered pairs of escalators run to the platforms,
+and people ride on the right. The four glass towers hold switchback
+stairs. Four lifts go through the floor of the hall, and Dixi's lift
+serves track 1 and Ratatie. West of the hall a stair and escalators
+reach the first floor of Dixi, and two more go down to Ratatie in the
+north and southwest. The east stairs descend towards Jokiniemi. The
+first floor at 25.65 m, the slope of each flight and the sides of the
+lift doors on the platforms are estimates.
 Retail interiors remain closed. Tracks 1–4 provide station context only.
 
 The northern crossing is an underpass. HSL labels the symbol
@@ -498,7 +505,10 @@ the hashes above. Compare the Dixi hall, aerial view and entrance
 photographs from Moodi with the two platform surveys linked above.
 
 The [exit check](#can-passengers-get-out) covers the listed ways out and nine lifts.
-The western ends of the Tikkurila tunnels and the approaches beyond
+At the north end of Tikkurila the station builds the underpass as far
+as Dixi, 52 m west of the middle of the hall. The map digs the rest.
+On older maps earth fills it ([#712](https://github.com/emiliarepo/ratikka/issues/712)),
+and the station leaves out the stair w30619579 there. The approaches beyond
 the Hiekkaharju street stairs still need a street-level survey.
 
 ### Puistola access on the regional build
@@ -616,7 +626,7 @@ The [exit check](#can-passengers-get-out) covers all four stations.
 
 The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 20 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and four at Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
 
-The path w462166782 on the east side of Tikkurila ends 0.8 m below the platform. It has no ramp, because the head of the stair w666290755 stands in its line. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
+At the south end of platform 6 the ramp w462166782, the stair w666290755 and the platform share a landing. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
 
 ## Helsinki and Pasila
 
