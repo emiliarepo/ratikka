@@ -825,16 +825,19 @@ def models(slabs, ways, streets, land, ground=()):
                 rest = ROAD if any(map(is_road, on)) else PAVE
                 faces = [[rest if src == 'infill' else kind, src, tri]
                          for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
-                ring = with_cuts(piece.exterior, paths).round(2)
+                # Beside the gap in a wide road another bridge often only touches the corner of a long side.
+                touching = [neighbours.buffer(.3)] if len(split) > 1 and not neighbours.is_empty else []
+                ring = with_cuts(piece.exterior, paths+touching).round(2)
                 sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
+                middles = sh.line_interpolate_point(sides, .5, normalized=True)
                 d = np.diff(ring, axis=0)
                 rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
-                rail &= sh.distance(sh.line_interpolate_point(sides, .5, normalized=True), shape.boundary) < .1
-                for gap in (neighbours, open_ends):
+                rail &= sh.distance(middles, shape.boundary) < .1
+                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, sides)):
                     if not gap.is_empty:
-                        rail &= ~sh.dwithin(sides, gap, .3)
+                        rail &= ~sh.dwithin(at_side, gap, .3)
                 for area in paths:
-                    rail &= ~sh.intersects(area, sh.line_interpolate_point(sides, .5, normalized=True))
+                    rail &= ~sh.intersects(area, middles)
                 rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
                 # A second slab in the same box is w1/3+1. The part before the slash is always the street.
                 name, half = f'{through.id}/{i}' if len(at) > 2 or k else through.id, k
