@@ -57,6 +57,7 @@ import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
+import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {part as fetched} from '../core/part.js'
 import {patiently} from '../core/patient.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
@@ -247,7 +248,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   let showSkyline=()=>{}
   const titled=new Promise<void>(resolve=>{showSkyline=resolve})
-  const pathsP=trackLoad(bulkLoad(()=>read('paths.rc')),4)
+  // A city with the short form of its paths loads a third of the bytes.
+  const loadPaths=async()=>{
+    const region=(await inventoryP)?.regional
+    if(region?.roles.includes(SHORT_PATHS)){
+      const paths=fromShort(await read(SHORT_PATHS),region.hashMap['paths.rc'])
+      if(paths)return paths
+      console.warn('The short paths belong to other paths')
+    }
+    return read('paths.rc')
+  }
+  const pathsP=trackLoad(bulkLoad(loadPaths),4)
   // The terrain is the largest file and only the city view needs it. Inflating
   // off-thread keeps it out of the main heap, so it need not wait its turn on a phone.
   const horizonP=trackLoad(report=>inventoryP.then(r=>{
