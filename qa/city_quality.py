@@ -137,7 +137,7 @@ def failures(report, delta=None, strict=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('city',type=Path,nargs='?',default=Path('web/city'))
+    parser.add_argument('city',type=Path,nargs='?',default=Path('web/city'),help='A city, or an earlier report of one')
     parser.add_argument('--json',type=Path,required=True,help='Output file for the complete report')
     parser.add_argument('--baseline',type=Path,help='An earlier report from the same probe version')
     parser.add_argument('--strict',action='store_true',help='Also block newly flagged areas pending review')
@@ -149,7 +149,8 @@ def main():
         parser.error('Write the candidate report separately from the baseline')
     if args.json.suffix!='.json' or args.json.resolve().is_relative_to(args.city.resolve()):
         parser.error('Choose a JSON file outside the city directory')
-    result = inspect(args.city,args.jobs)
+    # A kept report is compared without the city.
+    result = json.loads(args.city.read_bytes()) if args.city.suffix=='.json' else inspect(args.city,args.jobs)
     delta = compare(json.loads(args.baseline.read_bytes()),result) if args.baseline else None
     blocked = failures(result,delta,args.strict)
     report = dict(result, delta=delta, failed=blocked)

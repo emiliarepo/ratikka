@@ -152,9 +152,31 @@ def gathered(rows, doors=None, reach=6.):
     return sorted(out, key=lambda f: (-f['pixels'], -f['size']))
 
 
+def scanned(args, source):
+    """The report of a city, and what a comparison needs of it."""
+    if not args.library.exists():
+        sys.exit('Dawn for Node is missing: npm install --prefix .local/dawn webgpu@0.6.2')
+    cells = {tuple(map(int, k.split('_'))) for k in json.loads((args.city/'city.json').read_bytes())['cells']}
+    if args.cells:
+        cells &= {tuple(map(int, c.split('_'))) for c in args.cells}
+    ways = load(args.map)
+    walks, around = lines(ways, cells), rails(args.city)
+    rows, cost, places = look(args.city.resolve(), dict(ways=walks, step=args.step), args.library.resolve(), args.pause)
+    if args.raw:
+        args.raw.write_text(json.dumps(rows))
+    found = robbed(rows)+source.buried(rows)+gathered(rows, Doors(ways))
+    kinds = {w[0]: w[1] for w in ways}
+    here = dict(ways=[w[0] for w in walks], kinds=[kinds[w[0]] for w in walks], places=places, **around)
+    report = dict(cost=cost, cells=sorted(cells), findings=found)
+    if args.json:
+        args.json.write_text(json.dumps(report)+'\n')
+        np.savez_compressed(args.json.with_suffix('.npz'), **here)
+    return report, here
+
+
 def main():
     ap = argparse.ArgumentParser(prog='qa.street_scan', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('city', type=Path)
+    ap.add_argument('city', type=Path, help='a city, or an earlier report of one')
     ap.add_argument('--cells', nargs='+', help='only these tiles, as -2_-2')
     ap.add_argument('--map', type=Path, default=OSM, help='mapped ways, features.jsonl of the source cache')
     ap.add_argument('--step', type=float, default=10., help='metres between two places to look from')
@@ -163,30 +185,18 @@ def main():
     ap.add_argument('--json', type=Path)
     ap.add_argument('--raw', type=Path, help='keep every view that shows something')
     ap.add_argument('--against', type=Path, nargs='+', help='report of an older city, to list only what is new, then those of cities in between')
+    ap.add_argument('--strict', action='store_true', help='end with 1 when --against finds something new that is more than a changed height')
     ap.add_argument('--top', type=int, default=5)
     argv = [' '+a if a[:1] == '-' and a[1:2].isdigit() else a for a in sys.argv[1:]]
     args = ap.parse_args(argv)
-    if not args.library.exists():
-        sys.exit('Dawn for Node is missing: npm install --prefix .local/dawn webgpu@0.6.2')
-    cells = {tuple(map(int, k.split('_'))) for k in json.loads((args.city/'city.json').read_bytes())['cells']}
-    if args.cells:
-        cells &= {tuple(map(int, c.split('_'))) for c in args.cells}
-    ways = load(args.map)
     if args.against and (missing := [p for p in args.against if not p.with_suffix('.npz').exists()]):
         sys.exit(f'The .npz file is missing beside {missing[0]}')
-    walks, around = lines(ways, cells), rails(args.city)
-    rows, cost, places = look(args.city.resolve(), dict(ways=walks, step=args.step), args.library.resolve(), args.pause)
-    if args.raw:
-        args.raw.write_text(json.dumps(rows))
     source = Source(mapped(args.map))
-    found = robbed(rows)+source.buried(rows)+gathered(rows, Doors(ways))
-    kinds = {w[0]: w[1] for w in ways}
-    here = dict(ways=[w[0] for w in walks], kinds=[kinds[w[0]] for w in walks], places=places, **around)
-    report = dict(cost=cost, cells=sorted(cells), findings=found)
-    if args.json:
-        args.json.write_text(json.dumps(report)+'\n')
-        np.savez_compressed(args.json.with_suffix('.npz'), **here)
-    print(json.dumps(cost))
+    if args.city.suffix == '.json':
+        report, here = json.loads(args.city.read_bytes()), np.load(args.city.with_suffix('.npz'))
+    else:
+        report, here = scanned(args, source)
+    print(json.dumps(report['cost']))
     if args.against:
         old = [np.load(p.with_suffix('.npz')) for p in args.against]
         shut, opened = blocked([*old, here])
@@ -202,7 +212,8 @@ def main():
         print(f'\n{kind}: {count}')
         for f in [f for f in found if f['kind'] == kind][:args.top]:
             print(f"  {str(f['pixels'])+' pixels, ' if f['pixels'] else ''}size {f['size']}, at {f['x']}, {f['y']}, {f['z']} from {f['distance']} m, seen {f['views']} times, {f['what']}{'. '+f['note'] if 'note' in f else ''}")
+    return int(args.strict and bool(args.against) and any(f['kind'] not in ('way raised', 'way lowered') for f in found))
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

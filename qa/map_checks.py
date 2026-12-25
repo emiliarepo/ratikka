@@ -1,0 +1,306 @@
+"""Every check of a finished city that needs no browser, with results kept for the next time. See docs/map-checks.md.
+
+    gh workflow run map-checks.yml -f city=REVISION                     # all of it on GitHub
+
+    python -m qa.map_checks first NEW OLD                               # lost houses, seams and bridges, about a minute
+    python -m qa.map_checks run quality NEW .local/checks/new           # one check on one city
+    python -m qa.map_checks report .local/checks/new .local/checks/old  # what got worse
+
+NEW and OLD are folders with release.json beside city/.
+"""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
+from fnmatch import fnmatch
+from functools import cache
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+LINES = '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'
+FAR = ('land-*.rc', 'skyline-*.rc', 'horizon.rc', 'kartta.rc', 'map.webp')
+
+
+@dataclass(frozen=True)
+class Check:
+    """`command` fills in {city}, {out}, {jobs} and {cells}. `entry` names the files whose imports decide when to measure again."""
+    command: tuple
+    entry: tuple
+    # Files of the city that it never opens. It runs without them, so a wrong name here shows at once.
+    unread: tuple = FAR
+    compare: tuple = ()  # Without it, the lines of the log are compared
+    sources: bool = False  # Needs the map and the survey
+    graphics: bool = False
+    cells: bool = False  # Can measure some tiles only
+
+
+def world(*groups):
+    return Check(('python', '-m', 'qa.world', '{city}', '--groups', *groups, '--workers', '{jobs}', '--json', '{out}/report.json', '{cells}'),
+                 ('qa/world/__main__.py',), sources=True, cells=True,
+                 compare=('python', '-m', 'qa.world', '{new}/report.json', '--against', '{old}/report.json', '--strict', '--top', '40'))
+
+
+CHECKS = {
+    'network': Check(('node', 'qa/network.mjs', '{city}'), ('qa/network.mts',)),
+    'service': Check(('node', 'qa/ajot.mjs', '{city}'), ('qa/ajot.mts',)),
+    'house cuts': Check(('python', 'scripts/house_cuts.py', '{city}'), ('scripts/house_cuts.py',), unread=('kartta.rc', 'map.webp')),
+    'wall openings': Check(('python', 'qa/wall_openings.py', '{city}'), ('qa/wall_openings.py',), sources=True),
+    'rail clearance': Check(('node', 'qa/rail-clearance.mjs', '{city}'), ('qa/rail-clearance.mts',)),
+    'get through': world('get through'),
+    'vehicles': world('vehicle clearance'),
+    'land': world('height', 'structure', 'looks'),
+    'quality': Check(('python', '-m', 'qa.city_quality', '{city}', '--jobs', '{jobs}', '--json', '{out}/report.json'),
+                     ('qa/city_quality.py', 'qa/anchors.mts', 'qa/overlaps.mts'), unread=('kartta.rc', 'map.webp'),
+                     compare=('python', '-m', 'qa.city_quality', '{new}/report.json', '--baseline', '{old}/report.json', '--strict',
+                              '--json', '{new}/compared.json')),
+    'streets': Check(('python', '-m', 'qa.street_scan', '{city}', '--json', '{out}/report.json', '{cells}'),
+                     ('qa/street_scan/__main__.py', 'qa/street_scan/scan.mts'), sources=True, graphics=True, cells=True,
+                     compare=('python', '-m', 'qa.street_scan', '{new}/report.json', '--json', '{new}/compared.json',
+                              '--against', '{old}/report.json', '--strict')),
+}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+# --- What a result depends on
+
+QUOTED = re.compile(r'''['"`]([\w@./-]+)['"`]''')
+TYPES = re.compile(r'^\s*(?:import|export) type [^;\'"]*?from\s*[\'"][^\'"]+[\'"]', re.M)
+IMPORT = re.compile(r'^\s*(?:from\s+(\.*[\w.]*)\s+import\s+(.+)|import\s+(.+))', re.M)
+
+
+def source(path):
+    """The file of the repository behind a path of the compiled client."""
+    if path.is_relative_to(ROOT/'web'):
+        path = ROOT/'src'/path.relative_to(ROOT/'web')
+    if not path.is_relative_to(ROOT) or path == ROOT:
+        return None
+    path = path.with_suffix({'.js': '.ts', '.mjs': '.mts'}.get(path.suffix, path.suffix))
+    return path if path.is_file() and path.suffix in ('.py', '.ts', '.mts', '.json') else None
+
+
+@cache
+def named(path):
+    """Files that a file imports or names. One too many only measures a city once more."""
+    text, out = path.read_text(errors='replace'), set()
+    if path.suffix in ('.ts', '.mts'):
+        text = TYPES.sub('', text)
+    for name in QUOTED.findall(text):
+        if '/' in name or name.endswith(('.json', '.mjs')):
+            out |= {source((base/name).resolve()) for base in (path.parent, ROOT, ROOT/'web', ROOT/'qa')}
+    if path.suffix == '.py':
+        for module, names, plain in IMPORT.findall(text):
+            dots = len(module)-len(module.lstrip('.'))
+            base = path.parents[dots-1] if dots else ROOT
+            base = base.joinpath(*[p for p in module.lstrip('.').split('.') if p])
+            words = re.findall(r'[\w.]+', names or plain)
+            for tried in (base, *(base.joinpath(*w.split('.')) for w in words)):
+                out |= {source(tried.with_name(tried.name+'.py')), source(tried/'__init__.py')}
+    return out-{None, path}
+
+
+def closure(entry):
+    """All files of the repository that a check can run."""
+    found, left = set(), [ROOT/name for name in entry]
+    while left:
+        path = left.pop()
+        if path not in found:
+            found.add(path)
+            left += named(path)
+    return sorted(found)
+
+
+def key(check, release, sources='', cells=()):
+    """Changes when a file of the city that the check opens changes, or the check itself."""
+    rule = CHECKS[check]
+    files = {name: digest for name, digest in release['files'].items() if opened(rule, name)}
+    code = {str(p.relative_to(ROOT)): sha(p.read_bytes()) for p in closure(rule.entry)}
+    parts = [check, rule.command, files, code, sha((ROOT/'requirements.txt').read_bytes()), sha((ROOT/'package-lock.json').read_bytes()),
+             sources if rule.sources else '', sorted(cells) if rule.cells else []]
+    return re.sub(r'\W', '-', check)+'-'+sha(json.dumps(parts, sort_keys=True).encode())[:32]
+
+
+def opened(rule, name):
+    return not any(fnmatch(name, pattern) for pattern in rule.unread)
+
+
+# --- The first look
+
+def houses(job):
+    path, name = job
+    tile = json.loads(gzip.decompress((path/f'tiles/{name}.rc').read_bytes()))
+    return [b['id'] for b in tile['buildings']]
+
+
+def contents(city, jobs=4):
+    names = json.loads((city/'city.json').read_bytes())['cells']
+    with ProcessPoolExecutor(jobs) as pool:
+        found = pool.map(houses, [(city, name) for name in names], chunksize=100)
+        return set(names), {ident for row in found for ident in row}
+
+
+def lost(new, old, jobs=4):
+    """Tiles and houses of the old city that the new one lacks. Works on the output of the compiler too."""
+    (tiles, buildings), (had, stood) = contents(new, jobs), contents(old, jobs)
+    return dict(tiles=sorted(had-tiles), buildings=sorted(stood-buildings))
+
+
+def first(new, old, accepted=(), jobs=4):
+    """Faults that need no long measurement. False when the rest would be a waste of time."""
+    missing = {what: [name for name in names if name not in accepted] for what, names in lost(new/'city', old/'city', jobs).items()}
+    for what, names in missing.items():
+        print(f'Lost {what}: {len(names)}', *names[:60], flush=True)
+    good = not any(missing.values())
+    for script in (['qa/tile_edges.py', new/'city'], ['qa/bridge_room.py', new/'city', old/'city'], ['qa/walls_beside_tracks.py', new/'city', old/'city']):
+        print(f'\n{script[0]}', flush=True)
+        good &= subprocess.run([sys.executable, *map(str, script)], cwd=ROOT).returncode == 0
+    return good
+
+
+# --- Measuring
+
+def arrange(stage, folder, rule):
+    """The city with only the files that the check names, so that nothing else can change its result."""
+    release = json.loads((stage/'release.json').read_bytes())
+    for name in release['files']:
+        if opened(rule, name):
+            link = folder/'city'/name
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to((stage/'city'/name).resolve())
+    (folder/'release.json').symlink_to((stage/'release.json').resolve())
+    return folder/'city'
+
+
+def filled(command, **values):
+    cells = values.pop('cells', ())
+    out = []
+    for word in command:
+        if word == '{cells}':
+            out += ['--cells', *cells] if cells else []
+        else:
+            out.append(sys.executable if word == 'python' else word.format(**values))
+    return out
+
+
+def run(check, stage, results, *, cells=(), jobs=None, sources=None):
+    rule, out = CHECKS[check], results/check
+    out.mkdir(parents=True)
+    env = dict(os.environ, PYTHONPATH=str(ROOT), RATIKKA_LINES=LINES, PYTHONUNBUFFERED='1')
+    env.setdefault('NODE_OPTIONS', '--max-old-space-size=6000')
+    if sources:
+        env['RATIKKA_GEODATA'] = str(sources.resolve())
+    command = rule.command
+    if rule.cells and sources:
+        command = (*command, '--map', str(sources.resolve()/'osm/features.jsonl'))
+    city = arrange(stage.resolve(), (results/('.'+check)).resolve(), rule)
+    start = time.monotonic()
+    with (out/'log.txt').open('w') as log:
+        code = subprocess.run(filled(command, city=city, out=out.resolve(), jobs=jobs or os.cpu_count(), cells=cells if rule.cells else ()),
+                              cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+    # A check that stops early has no result to compare, and must never look like a good one.
+    done = (out/'report.json').is_file() if rule.compare else code in (0, 1) and 'Traceback (most recent' not in (out/'log.txt').read_text()
+    (out/'result.json').write_text(json.dumps(dict(check=check, exit=code, done=done, seconds=round(time.monotonic()-start),
+                                                   cells=sorted(cells) if rule.cells else []))+'\n')
+    return done
+
+
+# --- Comparing
+
+def worse(check, new, old):
+    """What the check says about the new city beside the old one, and whether somebody has to look."""
+    a, b = (json.loads((folder/check/'result.json').read_text()) for folder in (new, old))
+    if not (a['done'] and b['done']):
+        folder = old if a['done'] else new
+        return True, 'It did not finish.\n'+tail((folder/check/'log.txt').read_text())
+    if CHECKS[check].compare:
+        command = filled(CHECKS[check].compare, new=new/check, old=old/check)
+        done = subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT), RATIKKA_LINES=LINES),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return done.returncode != 0, done.stdout
+    mine, theirs = ((folder/check/'log.txt').read_text().splitlines() for folder in (new, old))
+    fresh = [line for line in mine if line not in set(theirs)]
+    return a['exit'] != 0 and bool(fresh), '\n'.join(fresh) if fresh else 'The same as the other city.'
+
+
+def tail(text, most=6000):
+    return text if len(text) <= most else '...\n'+text[-most:]
+
+
+def report(new, old, summary=None):
+    rows, bad = [], []
+    for check in CHECKS:
+        if not (new/check/'result.json').is_file() or not (old/check/'result.json').is_file():
+            look, text, seconds = True, 'No result.', ['-', '-']
+        else:
+            look, text = worse(check, new, old)
+            seconds = [json.loads((folder/check/'result.json').read_text())['seconds'] for folder in (new, old)]
+        bad += [check] if look else []
+        rows.append((check, look, seconds, text))
+    head = ['| Check | Result | New city, s | Old city, s |', '| --- | --- | ---: | ---: |']
+    head += [f'| {check} | {"**look at it**" if look else "good"} | {a} | {b} |' for check, look, (a, b), _ in rows]
+    body = [f'\n## {check}\n\n```\n{text.strip()}\n```' for check, _, _, text in rows]
+    print('\n'.join(head+body))
+    if summary:
+        with summary.open('a') as stream:
+            stream.write('\n'.join(head+[f'\n## {check}\n\n```\n{tail(text).strip()}\n```' for check, _, _, text in rows])+'\n')
+    return bad
+
+
+def changed(new, old):
+    """The tiles that differ, with those around them."""
+    names = {n for n in new.keys() | old.keys() if n.startswith('tiles/') and new.get(n) != old.get(n)}
+    tiles = {tuple(map(int, n[6:-3].split('_'))) for n in names}
+    around = {(i+a, k+b) for i, k in tiles for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    return sorted(f'{i}_{k}' for i, k in around if f'tiles/{i}_{k}.rc' in new)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest='what', required=True)
+    look = sub.add_parser('first', help='lost tiles and houses, seams, bridges and walls beside tracks')
+    look.add_argument('new', type=Path)
+    look.add_argument('old', type=Path)
+    look.add_argument('--accept', nargs='*', default=[], help='houses that may be gone')
+    gone = sub.add_parser('lost', help='only lost tiles and houses, also of a city without release.json')
+    gone.add_argument('new', type=Path)
+    gone.add_argument('old', type=Path)
+    gone.add_argument('--accept', nargs='*', default=[])
+    one = sub.add_parser('run')
+    one.add_argument('check', choices=CHECKS)
+    one.add_argument('stage', type=Path)
+    one.add_argument('results', type=Path)
+    one.add_argument('--sources', type=Path, help='the map and the survey, extent/ of scripts/check_sources.py')
+    one.add_argument('--cells', type=Path, help='a file with the tiles to measure')
+    one.add_argument('--jobs', type=int)
+    both = sub.add_parser('report')
+    both.add_argument('new', type=Path)
+    both.add_argument('old', type=Path)
+    both.add_argument('--summary', type=Path)
+    args = parser.parse_args()
+    if args.what == 'first':
+        return int(not first(args.new, args.old, args.accept))
+    if args.what == 'lost':
+        missing = {k: [n for n in v if n not in args.accept] for k, v in lost(args.new, args.old).items()}
+        print(json.dumps(missing))
+        return int(any(missing.values()))
+    if args.what == 'run':
+        cells = args.cells.read_text().split() if args.cells else ()
+        good = run(args.check, args.stage, args.results, cells=cells, jobs=args.jobs, sources=args.sources)
+        print(tail((args.results/args.check/'log.txt').read_text()))
+        return int(not good)
+    bad = report(args.new, args.old, args.summary)
+    print('\nLook at: '+', '.join(bad) if bad else '\nNothing got worse.')
+    return int(bool(bad))
+
+
+if __name__ == '__main__':
+    sys.exit(main())
