@@ -131,7 +131,7 @@ test('registered models do not gain coplanar faces or covered area',()=>{
     'arabia-centre':{},
     'redi':{'coincident/instances/opposite':[848,184.429965],'coincident/instances/same':[8157,53.443518],'coincident/within/opposite':[600,101698.403429]},
     'saari':{'coincident/within/same':[5,0.0]},
-    'tripla':{'coincident/within/opposite':[80,3.043199],'coincident/within/same':[1808,39.736852]},
+    'tripla':{'coincident/within/same':[1497,5.502614]},
     'kallio':{'coincident/within/same':[484,6.856382]},
     'ateneum':{'coincident/within/opposite':[2482,692.620246],'coincident/within/same':[2400,481.494637]},
     'teatteri':{'coincident/within/opposite':[113,56.118398],'coincident/within/same':[2834,6449.289613]},

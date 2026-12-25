@@ -15,6 +15,8 @@ export interface ShopRoom {
   front:readonly Plan[]
   /** The inner walls, on from the last point of the glass back to its first. */
   back:readonly Plan[]
+  /** Fewer and larger goods, for a room that is one of many. */
+  simple?:boolean
 }
 interface Look {wall:number;floor:number;lamp:number;goods:readonly number[]}
 const wood=0x8a6243,pale=0xd9d2c4,ink=0x17181b,steel=0xb9bcbc
@@ -85,7 +87,8 @@ export function shopPlaces(room:ShopRoom){
 }
 
 /** `base` is the floor and `top` the ceiling of the passage, above `base`. `frame` is the colour of the metal round the glass. */
-export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
+export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
+  let fine=rich
   const GLASS=glass,INSIDE=glass+.36
   const rooms:ShopRoom[]=[]
   let last=1
@@ -305,6 +308,7 @@ export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
     const inside=new Batch(p=>p)
     for(const room of rooms){
       last=[...room.name].reduce((n,c)=>n*31+c.charCodeAt(0)&0x7fffffff,7)||1
+      fine=rich&&!room.simple
       const {front,back,trade}=room,look=looks[trade],ring=[...front,...back],mid=centre(ring)
       const flat=(y:number,colour:number,shade:number)=>{
         for(const [a,b,c] of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[])){

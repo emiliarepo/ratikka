@@ -1,6 +1,7 @@
 import {nodeId,construction,forecourtDetails,plazaBlocks} from '../pasila-tower/index.js'
 import * as T from 'three'
 import {atelier,noise,PI} from '../asema/atelier.js'
+import {PASILA_DOORS,PASILA_SOUTH,pasilaSouth} from './stairs.js'
 import {sign} from './sign.js'
 import {west,cut,underpass,lowerBlocks} from './west.js'
 import {light} from './glass.js'
@@ -11,7 +12,7 @@ export const replacedIds=[nodeId,'b873086','b873087','b873089','b873090','b87309
 
 const angle=.233,cos=Math.cos(angle),sin=Math.sin(angle)
 const chalk=0xdedbd2,metal=0xa9bbc0,ink=0x20303b,gold=0xc99c62
-const parasols=[[-21,-35],[-11,-31],[-3,-37],[-3,-47],[6,-51],[-4,-57]]
+const parasols=[[-21,-35],[-11,-31],[1,-37],[1,-47],[7,-51],[1.5,-57]]
 // [west,east,north,south,base,roof,storeys,front bays,side bays]
 type Tower = [west: number,east: number,north: number,south: number,base: number,roof: number,storeys: number,frontBays: number,sideBays: number]
 type Atelier = ReturnType<typeof atelier>
@@ -108,12 +109,12 @@ function entrance(g: Atelier,x: number,y: number,w: number,label: string,open=fa
 }
 
 function hall(g: Atelier,open:boolean){
-  const {wall,block,panel,face,bar}=g
+  const {wall,block,panel,face,bar}=g,[west,east]=PASILA_DOORS.map(u=>u-24.2)
   wall(24.2,-62)
-  block(0,71.4,open?38:30.05,54.8,0,-55,ink,true)
+  block(0,71.4,open?48.2:30.05,54.8,0,-55,ink,true)
   for(const [z,a] of [[-62,0],[-117,PI]]){
     wall(24.2,z,a)
-    if(!open||!a)shops(g,71.4,31.85,38,34,open?[-23,21]:[])
+    if(!open||!a)shops(g,71.4,31.85,38,34,open?[west,east]:[])
     for(let i=0;i<34;i++){
       const x=(i-17)*2.1
       for(const side of [-1,1]){
@@ -147,8 +148,8 @@ function hall(g: Atelier,open:boolean){
     }
     sign(g,'PASILA  BÖLE',-23,56,.39,1.48)
     sign(g,'TRIPLA',21,56,.39,1.73,true)
-    entrance(g,-23,31.94,14,'TRIPLA',open)
-    entrance(g,21,31.94,14,'RAUTATIEASEMA',open)
+    entrance(g,west,31.94,11.6,'TRIPLA',open)
+    entrance(g,east,31.94,11.6,'RAUTATIEASEMA',open)
     // Colour-block lightboxes in place of retail advertising.
     for(let i=0;i<6;i++)for(let j=0;j<2;j++){
       const x=(i-2.5)*2.1,y=32.15+j*2.6
@@ -166,13 +167,18 @@ function hall(g: Atelier,open:boolean){
   }
 }
 
-function podium(g: Atelier,l: number,r: number,n: number,s: number,b: number,h: number,level: number,reveal=0){
+function podium(g: Atelier,l: number,r: number,n: number,s: number,b: number,h: number,level: number,reveal=0,niche?: readonly [number,number,number]){
   const {wall,block}=g,c=(l+r)/2,w=r-l
   wall(c,s)
-  block(-reveal/2,w-reveal,b,h,0,n-s,ink,true)
+  if(niche){
+    // The stairs of the station take a corner of the building, out of sight behind the walls of its hall.
+    const [a,z,v]=niche
+    block(-reveal/2,w-reveal,b,h,0,v-s,ink,true)
+    for(const [from,to] of [[l,a],[z,r-reveal]])if(to-from>.5)block((from+to)/2-c,to-from,b,h,v-s,n-s,ink,true)
+  }else block(-reveal/2,w-reveal,b,h,0,n-s,ink,true)
   if(reveal)block(w/2-reveal/2,reveal,b,h,-29.6,-48.4,ink,true)
   for(const [x,z,a,d] of [[c,s,0,w],[c,n,PI,w],[l,(s+n)/2,PI/2,s-n],[r,(s+n)/2,-PI/2,s-n]]){
-    if(reveal&&(a===-PI/2||a===PI))continue
+    if(reveal&&(a===-PI/2||a===PI)||niche&&a===PI)continue
     wall(x,z,a)
     shops(g,d,level,h,Math.round(d/2.5))
     const count=Math.ceil(d/8)
@@ -239,7 +245,7 @@ export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render
   if(rows)forecourtDetails(g,rows)
   hall(g,open)
   for(const [id,[l,r,n,s]] of towers.slice(0,2).entries()){
-    podium(g,l,r,open?-117:n,s,30,37,31.85,id===1 ? .32 : 0)
+    podium(g,l,r,open?-104:n,s,30,37,31.85,id===1 ? .32 : 0,open?[pasilaSouth[id*4].u-1.4,pasilaSouth[id*4].u+1.4,-96.2]:undefined)
   }
   mall(g)
   towers.forEach((t,i)=>tower(g,t,i))
@@ -271,8 +277,9 @@ export function triplaBlocks(x: number,z: number,y: number,rows?: ForecourtRows,
   if(rows&&plazaBlocks(u,v,y))return true
   if(lowerBlocks(u,v,y))return true
   if(v> -14||v< -142||u< -261||u>78)return false
-  if(open&&y>=31.5&&y<37&&v< -117&&v>=-141&&u>=-29.1&&u<=77.3)return false
-  if(open&&y>=31.5&&y<38&&u>=-11.5&&u<=59.9&&v>=-117&&v<=-62)return false
+  if(open&&y<37&&v>=PASILA_SOUTH.head-.7&&v<=PASILA_SOUTH.foot&&pasilaSouth.some(q=>Math.abs(u-q.u)<1.3))return false
+  if(open&&y>=31.5&&y<37&&v< -104.6&&v>=-141&&u>=-29.1&&u<=77.3&&(v< -117||u<-11.5||u>59.9))return false
+  if(open&&y>=31.5&&y<45.6&&u>=-11.5&&u<=59.9&&v>=-117&&v<=-62)return false
   if(y>=29.9&&y<55.55&&u>=-11.5&&u<=59.9&&v>=-117&&v<=-62)return true
   if(y>=(u<=-107?26.8:29.3)&&y<43.4&&u>=-143.6&&u<=-43&&v>=-136.3&&v<=-45.6)return true
   if(y>=30&&y<44&&u>=-43&&u<=-29.1&&v>=-98&&v<=-72)return true
