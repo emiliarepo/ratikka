@@ -1,7 +1,7 @@
 """Take turns with work that fills the computer: python3 qa/turn.py browser|heavy [--urgent] [--alone] COMMAND...
 
 First come, first served, for all worktrees of this repository together. `browser` is for anything that opens one,
-`heavy` for builds, long tests and films. Keep a turn to a few minutes, and never put one kind inside the other.
+`heavy` for city builds, long tests and films. What takes under half a minute needs no turn. Keep a turn to a few minutes, and never put one kind inside the other.
 `python3 qa/turn.py report` sums up how long everybody waited and worked.
 Two browsers run side by side. Whoever measures time takes `--alone`: nobody else in that line runs meanwhile.
 A file named `pause` in .local/turns lets nobody new start.
