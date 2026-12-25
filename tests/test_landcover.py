@@ -111,3 +111,18 @@ def test_coastal_cover_releases_query_indexes(monkeypatch):
     expected = box(20,0,30,5).difference(Point(30.5,3).buffer(1, quad_segs=4))
     assert city.surfaces.by_id['coast'].g.equals(expected)
     assert not any(sh.is_prepared(f.g) for f in patches)
+
+
+def test_a_yard_with_one_steep_corner_stays_paved_and_a_rock_face_does_not():
+    class Slope:
+        """Level ground that falls steeply between x = 0 and `foot`."""
+        def __init__(self, foot):
+            self.foot = foot
+
+        def height(self, p):
+            return -np.clip(np.atleast_2d(p)[:, 0], 0, self.foot)*1.
+
+    yard = box(-6, 0, 14, 10)
+    assert not landcover.rocky(Slope(5), yard)  # Its middle lies on the slope
+    assert landcover.rocky(Slope(14), yard)
+    assert landcover.rocky(Slope(14), box(5, 5, 5.2, 5.2))  # Smaller than the spacing of the samples

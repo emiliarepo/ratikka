@@ -240,14 +240,25 @@ def recover(city):
             yield kept
 
 
+def rocky(land, area):
+    """Whether mapped paving is a rock face: more than half of it is steeper than 42 %.
+
+    One steep corner, such as the edge of a pit, leaves a yard paved."""
+    x0, z0, x1, z1 = area.bounds
+    step = max(1, np.sqrt(area.area/400))
+    p = np.column_stack([q.ravel() for q in np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))])
+    p = p[sh.contains_xy(area, *p.T)]
+    if not len(p):
+        p = sh.get_coordinates(area.representative_point())
+    h = land.height(p)
+    slope = np.maximum(abs(land.height(p+(2, 0))-h), abs(land.height(p+(0, 2))-h))/2
+    return np.median(slope) > .42
+
+
 def _fit_hsy(city, f, layers, surveyed):
     kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
-    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'at'):
-        cx, cz = kept.g.representative_point().coords[0]
-        h0 = city.land.at(cx, cz)
-        slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
-        if slope > 0.42:
-            kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
+    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'height') and rocky(city.land, kept.g):
+        kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
     return kept
 
 
