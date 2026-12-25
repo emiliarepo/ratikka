@@ -2,6 +2,7 @@ import {deckMaterial,paving,type PavingWeather} from './finish.js'
 import {MeshBasicMaterial,DoubleSide,ShapeUtils,Vector2} from 'three'
 import {Batch,group,paint,lerp3,xyz,type Point} from '../../../render/mesh.js'
 import {list,numbers,record} from '../../../core/rc.js'
+import {inDoorway,onSouthStair} from '../../landmarks/tripla/stairs.js'
 
 type OutlinePoint=[u:number,v:number]
 type Pier=[u:number,v:number,base:number,top:number]
@@ -304,14 +305,14 @@ export function createPasilansilta(paths:unknown,weather?:PavingWeather|null,ope
     if(dx< -240||dx>90||dz< -120||dz>90)return null
     const u=dx*c-dz*s,v=dx*s+dz*c
     const hit=sample(rows,u,v)
-    if(hit&&hit.blocked&&v< -61.7&&open&&
-      (Math.abs(u-1.2)<1.46||Math.abs(u-45.2)<1.46))hit.blocked=false
+    if(hit&&hit.blocked&&v< -61.7&&open&&inDoorway(u))hit.blocked=false
     if(hit&&(!Number.isFinite(y)||Math.abs(hit.y-y)<1.65))
       return {x,z,...hit,kind:'bridge',source:data.way,object:data}
     if(y<29||!Number.isFinite(y)){
       const blocked=piers.some(([a,b,base,top])=>y>=base-1&&y<top&&(u-a)**2+(v-b)**2<1.09)
       if(blocked)return {x,z,y,blocked,id:19,kind:'bridge',source:data.way}
-      if(u> -18&&u<66)for(const {outline,plane,ids} of data.islands){
+      // The stairs of the station come down through its hall onto the platforms.
+      if(u> -18&&u<66&&!(open&&onSouthStair(u,v)))for(const {outline,plane,ids} of data.islands){
         const h=plane[0]+v*plane[1]
         if((!Number.isFinite(y)||Math.abs(h-y)<1.65)&&inside(u,v,outline))
           return {x,z,y:h,blocked:false,id:16,kind:'platform',source:ids[0]}
