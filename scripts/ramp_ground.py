@@ -67,17 +67,17 @@ def mapped(source):
     return (sh.STRtree(lines), np.array(half), np.array(road), ids), apart
 
 
-def rails(paths):
+def rails(paths, train=TRAIN):
     """Every track as (points with their heights, half the width of its ground)."""
-    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (TRAIN, paths.get('rata', {}).get('lines', []))):
+    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (train, paths.get('rata', {}).get('lines', []))):
         for q in lines:
             yield np.asarray(q['points'], float)[:, :3], reach
 
 
-def beds(paths):
+def beds(paths, train=TRAIN):
     """The ground of trams and trains, which keeps its height, and the lowest level of the track on each piece."""
     out, low = [], []
-    for at, reach in rails(paths):
+    for at, reach in rails(paths, train):
         for n in range(0, len(at)-1, STEP):
             out.append(sh.LineString(at[n:n+STEP+1, [0, 2]]).buffer(reach))
             low.append(at[n:n+STEP+1, 1].min())

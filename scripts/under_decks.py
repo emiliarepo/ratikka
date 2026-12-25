@@ -29,7 +29,7 @@ from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 from scripts.ramp_ground import STEP, beds, rails  # noqa: E402
-from scripts.retaining_walls import packed, read, write  # noqa: E402
+from scripts.retaining_walls import TRACKSIDE, packed, read, write  # noqa: E402
 
 T = 192
 OUT = 10.     # Metres of the way read on both sides of a bridge
@@ -288,8 +288,8 @@ class Tracks:
     """The beds of trams and trains. The ground carries them up to a step in below the end of a bridge, and only what
     lies further in below the bridge can go."""
     def __init__(self, paths, decks):
-        self.beds, _ = beds(paths)
-        lines = list(rails(paths))
+        self.beds, _ = beds(paths, TRACKSIDE)
+        lines = list(rails(paths, TRACKSIDE))
         self.owner = np.repeat(np.arange(len(lines)), [len(range(0, len(at)-1, STEP)) for at, _ in lines])
         slabs = sh.STRtree([sh.Polygon(d['outline']).buffer(GAP) for d in decks if len(d.get('outline') or ()) > 2])
         spans, self.level, self.track = [], [], []

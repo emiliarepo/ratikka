@@ -16,7 +16,7 @@ AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
 @pytest.fixture
 def clear(tmp_path):
     """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
-    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=()):
+    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=(), trains=()):
         z = np.arange(193.)
         h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
         if notch:
@@ -34,6 +34,7 @@ def clear(tmp_path):
         outline = deck if isinstance(deck, list) else [[90, 55], [110, 55], [110, 65], [90, 65]]
         far = dict(points=[[-500., 0., float(n), 0, 1] for n in range(3)])
         put('paths.rc', dict(routes={'12-0': far, **{f't{n}': dict(points=t) for n, t in enumerate(tracks)}},
+                             rata=dict(lines=[dict(points=t) for t in trains]),
                              crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9'])] if deck else []))
         (tmp_path/'release.json').write_text(json.dumps(dict(format=3, files=files)))
         source = tmp_path/'features.jsonl'
@@ -56,6 +57,14 @@ def test_a_path_below_a_bridge_gets_level_ground(clear):
     assert before[60, 100] == 15 and after[20:100, 100] == pytest.approx(10, abs=.05)
     # The bank stays away from the path.
     assert np.array_equal(after[:, :90], before[:, :90]) and np.array_equal(after[:, 110:], before[:, 110:])
+
+
+def test_no_ridge_stays_between_the_way_and_a_train_track(clear):
+    track = [[105., 10., float(z)] for z in range(0, 190, 10)]
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 100)])], trains=[track])
+    # 3 m from the track the bank goes, as beside any way. The ground that carries the track stays.
+    assert before[60, 102] == 15 and after[60, 102] < 10.5
+    assert np.array_equal(after[:, 103:], before[:, 103:])
 
 
 def test_the_way_is_read_on_through_the_next_ones(clear):
