@@ -23,6 +23,7 @@ import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-l
 import {parkedCars} from '../town/streets/parked.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
+import {markSetts,roadPaint} from '../town/streets/paint.js'
 import {railSteps} from '../town/track/points/index.js'
 import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
@@ -47,7 +48,7 @@ import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=lampLit()
-const stripe=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+const stripe=roadPaint()
 const lamp=lampHead(0xffdd9d)
 
 function seat(p:LinePose,m:Batch){
@@ -148,6 +149,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     if(!paint.i.length&&!props.i.length)return null
     const far=group('street '+tile.key)
     props.add(far,pore,'street furniture')
+    markSetts(paint,tile)
     paint.add(far,stripe,'road markings')
     return far
   }
@@ -189,6 +191,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   yield
   roads(tile,level,paint,props)
   kaarlenkatu(tile,level,props)
+  yield
+  markSetts(paint,tile)
   for(const steps of [props.meshing(pore,'street furniture',level===0),lanterns.meshing(lamp,'lamp heads'),paint.meshing(stripe,'crosswalks')]){
     yield
     const mesh=yield* steps

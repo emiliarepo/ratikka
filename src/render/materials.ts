@@ -1,6 +1,7 @@
+import {rutCentre,rutSpan,wheelMarks} from './ruts.js'
 import {CompressedArrayTexture,DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,NoColorSpace,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {float,max,mix,smoothstep,texture,vec2,vec4} from 'three/tsl'
+import {cameraPosition,float,max,mix,smoothstep,texture,vec2,vec4} from 'three/tsl'
 import {number} from './gpu/nodes.js'
 
 type F=Node<'float'>
@@ -41,17 +42,25 @@ export const scanSlope=(layer:F,at:V2,x:V2,y:V2)=>{
 
 /** The scans lie a little askew, so that no row runs along the edges of the tiles. */
 export const askew=(p:V2)=>vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998)))
-/** Where trodden snow lies, with crisp edges: on this share of the ground. Ground and road paint must agree on it. */
-export function snowCover(p:V2,x:V2,y:V2,share:{pavement:F}){
-  // The scans are read half a metre and a fifth of a metre wide: islands of snow, not grains.
-  const part=(layer:number,at:(v:V2)=>V2,wide:number)=>scan(float(layer),at(p),at(x.add(vec2(wide,0))),at(y.add(vec2(0,wide)))).w
-  const field=part(PLASTER,v=>v.div(17),.5).mul(.62).add(part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(5.3),.2).mul(.32))
-    .add(part(ASPHALT,v=>v.div(2.6),0).mul(.06))
-  // These two thresholds leave 90 and 75 % of the ground white with this set of scans.
-  const edge=mix(.529,.507,share.pavement)
-  // Far off, where the islands are smaller than a pixel, only the share is left.
+/** The share of the ground that `snowCover` leaves white: ploughed carriageways, and pavements. */
+export const COVERED=[.75,.9] as const
+/** Where snow lies. `pavement` is 1 where people walk: a trodden sheet with bare islands. It is 0 on carriageways, where wheels
+ * compress the layer along each lane. Ground and road paint must agree on it. */
+export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
+  // The scans are read as if through a wide pixel: islands of snow, not grains.
+  const part=(layer:number,at:(v:V2)=>V2,wide:F|number)=>scan(float(layer),at(p),at(x.add(vec2(wide,0))),at(y.add(vec2(0,wide)))).w
+  const fine=mix(3.12,5.3,pavement)
+  const field=part(PLASTER,v=>v.div(17),mix(.3,.5,pavement)).mul(mix(.5,.62,pavement))
+    .add(part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(fine),mix(.08,.2,pavement)).mul(mix(.4,.32,pavement)))
+    .add(part(ASPHALT,v=>v.div(2.6),0).mul(mix(.1,.06,pavement)))
   const soft=max(x.length(),y.length()).mul(.12).clamp(.012,.06)
-  return smoothstep(edge.sub(soft),edge.add(soft),field)
+  const walk=smoothstep(float(.507).sub(soft),soft.add(.507),field)
+  const offset=p.sub(rutCentre).div(rutSpan).toVar()
+  const mark=wheelMarks.sample(offset.add(.5)).level(float(0)).r
+  // Fade before the edge of the moving map, and before the tyres narrow to a pixel.
+  const close=smoothstep(27,46,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.16,.55,max(x.length(),y.length())).oneMinus())
+  const road=field.sub(.54).mul(.65).add(.9).sub(mark.mul(.83)).clamp(.06,1)
+  return mix(mix(COVERED[0],road,close),walk,pavement)
 }
 /** Linear colour of trodden snow. */
 export const SNOW=[.80,.835,.89] as const

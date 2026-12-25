@@ -1,7 +1,8 @@
+import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,int,ivec2,
-  length,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
+  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -14,6 +15,7 @@ import {WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {ASPHALT,COVERED,MEAN,METRES,SLAB,SNOW,askew,scan,scanSlope,scanned,setts,snowCover} from '../../render/materials.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -205,7 +207,7 @@ export function createGround(u:GroundUniforms){
     look.tone.assign(.5)
     look.recess.assign(0)
     painter.resolve(id,second,blend)
-    const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
+    const q=askew(p).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
     across.assign(dFdx(p))
     down.assign(dFdy(p))
     const base=swatch(id).toVar()
@@ -226,7 +228,7 @@ export function createGround(u:GroundUniforms){
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
     // Only asphalt shows this, but its change across a pixel has to be known before the branches.
-    const filling=float(0).toVar(),aa=float(.001).toVar()
+    const packed=float(0).toVar(),filling=float(0).toVar(),aa=float(.001).toVar()
     If(high.not(),()=>{
       filling.assign(noise(p.mul(.5).add(noise(p.mul(1.63)).mul(.2))))
       aa.assign(max(fwidth(filling),.001))
@@ -241,7 +243,7 @@ export function createGround(u:GroundUniforms){
       const drift=p.mul(.0016).add(vec2(.0028,.0011).mul(u.t.mul(max(.35,u.wind))))
       albedo.mulAssign(one.sub(partly.mul(.13).mul(smoothstep(.34,.68,grains.sample(drift).r))))
     })
-    const slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,20,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
+    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,20,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
     If(vegetation,()=>{
       const m=mineral.g.toVar(),turf=fines.r.toVar()
       // Unclassified verges should read as one surface from the tram.
@@ -266,8 +268,8 @@ export function createGround(u:GroundUniforms){
       albedo.mulAssign(mix(.83,1.16,stain).mul(wear))
       const a=float(1).toVar()
       If(slab.or(sett),()=>{
-        const size=select(slab,select(id.equal(10),vec2(.72,.36),select(id.equal(6),vec2(.42,.42),vec2(.45,.3))),
-          select(id.equal(13),vec2(.206,.115),vec2(.163,.129))).toVar()
+        size.assign(select(slab,select(id.equal(10),vec2(.72,.36),select(id.equal(6),vec2(.42,.42),vec2(.45,.3))),
+          select(id.equal(13),vec2(.206,.115),vec2(.163,.129))))
         const straight=q.div(size).toVar(),cell=vec2(straight.x.add(fract(floor(straight.y).mul(.5))),straight.y).toVar()
         const width=select(slab,.012,.008).toVar()
         If(high,()=>{
@@ -319,12 +321,61 @@ export function createGround(u:GroundUniforms){
       }).ElseIf(high.and(id.equal(9)),()=>{
         a.assign(smoothstep(.49,.76,fines.g).mul(.35).add(speck.sub(.5).mul(.24)).add(.92))
       })
-      albedo.mulAssign(mix(1,a,near))
+      // The scans of real stone, where they are here. They take the place of all that was drawn above, and leave the colour of the city.
+      const real=high.and(scanned.greaterThan(0)).and(near.greaterThan(0)).and(slab.or(sett).or(asphalt)).toVar()
+      If(real,()=>{
+        const seen=vec4(MEAN,MEAN,MEAN,1).toVar(),lean=vec2(0).toVar(),drawn=vec3(1).toVar()
+        If(sett,()=>{
+          const stones=setts(q,across,down)
+          seen.assign(stones.seen)
+          lean.assign(stones.slope)
+          recess.assign(one.sub(smoothstep(.12,.5,seen.w)))
+          look.tone.assign(luminance(seen.rgb).mul(1.6))
+          // Granite is red, grey and yellow. The scan has all of them, but pale, under a yellow cast that belongs to its own street.
+          const light=luminance(seen.rgb).toVar()
+          seen.rgb.assign(max(seen.rgb.div(vec3(1.057,1,.953)).sub(light).mul(mix(1.6,.5,recess)).add(light),0).mul(light.div(MEAN).max(.2).pow(.3)).mul(vec3(1.02,1,.97)))
+          // Sand and shade fill the joints, whatever the colour of the stones.
+          seen.rgb.mulAssign(mix(1.12,.36,recess))
+        }).ElseIf(slab,()=>{
+          // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
+          const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),inner=.86/6
+          const pick=floor(vec2(chance(own.add(3)),chance(own.add(51))).mul(6)),uv=pick.add(fract(cell).mul(.86).add(.07)).div(6)
+          const x=across.div(size).mul(inner).toVar(),y=down.div(size).mul(inner).toVar(),layer=float(SLAB)
+          seen.assign(scan(layer,uv,x,y))
+          lean.assign(look.lean.add(scanSlope(layer,uv,x,y).mul(.35)))
+          seen.rgb.mulAssign(mix(.88,1.1,chance(own.add(17))).mul(one.sub(recess.mul(.66))))
+        }).Else(()=>{
+          const metres=METRES[ASPHALT],layer=float(ASPHALT)
+          seen.assign(scan(layer,q.div(metres),across.div(metres),down.div(metres)))
+          lean.assign(scanSlope(layer,q.div(metres),across.div(metres),down.div(metres)).mul(.5))
+          // Cracks, tar and mended places stay from before.
+          drawn.assign(vec3(a))
+        })
+        const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,.6)).div(MEAN)
+        // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
+        const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
+        albedo.assign(mix(albedo.mul(a),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,.55,select(slab,.7,1)))),near))
+        look.lean.assign(lean.mul(near).mul(1.25).mul(one.sub(rain.mul(one.sub(snow)).mul(.6))))
+      }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
+      const trodden=high.and(scanned.greaterThan(0)).and(slab.or(sett).or(asphalt)).toVar()
+      If(trodden.and(snow.greaterThan(0)),()=>{
+        // All setts count as carriageway. Those of a track and those beside it often meet in square steps.
+        const pavement=select(sett.or(among(id,7,8,24,25)),0,1)
+        const lain=snowCover(p,across,down,{pavement}).toVar()
+        // Wheels sweep the tops of the setts, not their joints.
+        If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
+        const cover=mix(mix(...COVERED,pavement),lain,near).mul(snow).toVar()
+        albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
+        // Snow fills the joints and lies nearly flat.
+        look.lean.mulAssign(cover.mul(.9).oneMinus())
+        recess.mulAssign(cover.oneMinus())
+        packed.assign(cover)
+      })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66))))
+      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
-    lies.assign(select(vegetation,snow,snow.mul(.2)))
+    lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
       const bedAt=(at:Node<'ivec2'>)=>{
         const m=material(at).toVar()
@@ -507,7 +558,7 @@ export function createGround(u:GroundUniforms){
       m.positionNode=position
       Object.assign(m,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
     }
-    return steady(m)
+    return steady(m,scanned,ruts)
   }
   return {near,far,mask:openings({rcLand:land,rcOrigin:origin})}
 }
