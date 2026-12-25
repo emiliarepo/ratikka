@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Mesh} from 'three'
+import {Mesh,type BufferGeometry,type Material} from 'three'
 import {complete,type Work} from '../web/core/works.js'
 import {carve,type Sheet} from '../web/town/ground/carve.js'
 import {readHoles} from '../web/town/ground/holes.js'
@@ -72,10 +72,12 @@ test('all distant ground of the city opens where its stations say',{skip:root?fa
   const {stage:{city},stop}=await startGame()
   t.after(stop)
   // A ride through the city at 45 metres a second, 60 frames a second, with eight short steps of work in a frame.
-  const steps:number[]=[],ride=(z:number)=>{
+  const steps:number[]=[],ride=async(z:number)=>{
     let late=0
     for(let x=-9000;x<9000;x+=34){
       const hurried=city.terrain.cull(x,z,1000)
+      // The files come in long before the ground is near. Only the work on them counts here.
+      await city.terrain.ready()
       // Right after the jump to the start the ground round about is still being laid.
       if(x>-8700)late+=hurried
       for(let step=0;step<45*8;step++){
@@ -86,16 +88,23 @@ test('all distant ground of the city opens where its stations say',{skip:root?fa
     }
     return late
   }
-  assert.equal(ride(-1200)+ride(-4800),0,'distant ground that was not ready in time')
+  assert.equal(await ride(-1200)+await ride(-4800),0,'distant ground that was not ready in time')
   // The stations work out their own texts ahead of this. The second time only the ground is left.
   steps.length=0
-  ride(-1200)
-  ride(-4800)
+  await ride(-1200)
+  await ride(-4800)
   steps.sort((a,b)=>b-a)
   t.diagnostic(`${steps.length} steps on the way, the longest ${steps.slice(0,8).map(v=>v.toFixed(1)).join(' ')} ms, one in a hundred ${steps[Math.floor(steps.length/100)]?.toFixed(1)} ms`)
   t.diagnostic(`started after ${Math.round(performance.now()/1000)} s`)
-  city.terrain.cull(0,0,1e6)
-  const patches=city.terrain.distant.children.filter(o=>o instanceof Mesh),cut=patches.filter(m=>String(m.userData.cuts).trim())
+  // Only the ground near one place is loaded at a time, so go round the whole city.
+  const all=new Map<string,Mesh<BufferGeometry,Material>>(),[west,north,east,south]=city.meta.bounds
+  for(let x=west+1400;x<east+1400;x+=2800)for(let z=north+1400;z<south+1400;z+=2800){
+    city.terrain.cull(x,z,1600)
+    await city.terrain.ready()
+    city.terrain.cull(x,z,1600)
+    for(const o of city.terrain.distant.children)if(o instanceof Mesh)all.set(String(o.userData.origin),o)
+  }
+  const patches=[...all.values()],cut=patches.filter(m=>String(m.userData.cuts).trim())
   assert.ok(cut.length,'no openings in the distant ground')
   let compared=0,inHole=0
   const wrong:string[]=[],longest:number[]=[]
