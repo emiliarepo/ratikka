@@ -49,6 +49,8 @@ test('Pages routes one exact immutable key and never falls back to legacy',async
       assert.equal(response.status,200)
       assert.equal(keys.at(-1),'city/'+root+name)
       assert.match(response.headers.get('cache-control')??'',/immutable/)
+      // Cloudflare compresses JSON on the way, and the other .rc files are compressed already.
+      assert.equal(response.headers.get('content-type')?.startsWith('application/json'),!name.endsWith('.rc')||name==='trunk/metro-world.rc')
     }
     const before=keys.length
     assert.equal((await route(root+'fronts.json')).status,404)
