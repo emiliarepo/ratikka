@@ -28,9 +28,10 @@ def last_word(issue):
     return max(when(t) for t in times if t)
 
 
-def names(pull, number):
-    """Whether a pull request says that it is a step of an issue, or solves it."""
-    return re.search(rf'\b(?:Part of|Fixes|Closes)\b[^\n]*#{number}\b', pull['body'] or '', re.I)
+def names(pull):
+    """The issues that a pull request is a step of, or solves."""
+    lists = re.findall(r'\b(?:Part of|Fixes|Closes):?\s+(#\d+(?:(?:,| and|, and) #\d+)*)', pull['body'] or '', re.I)
+    return {int(n) for found in lists for n in re.findall(r'\d+', found)}
 
 
 def problems(issues, pulls, now):
@@ -38,7 +39,7 @@ def problems(issues, pulls, now):
     out = []
     for issue in issues:
         number, wrong, wrote = issue['number'], [], last_word(issue)
-        steps = [p for p in pulls if names(p, number)]
+        steps = [p for p in pulls if number in names(p)]
         merged = [p['number'] for p in steps if p['mergedAt'] and when(p['mergedAt']) > wrote]
         if merged and not any(p['state'] == 'OPEN' for p in steps):
             wrong.append(', '.join(f'#{n}' for n in sorted(merged))+' merged since anybody wrote here: close it, or say what is left')
