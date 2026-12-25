@@ -1,4 +1,7 @@
-import {Color,LOD,Group,Mesh,type Object3D} from 'three'
+import {Color,DoubleSide,LOD,Group,Mesh,type Object3D} from 'three'
+import {MeshLambertNodeMaterial,type Node} from 'three/webgpu'
+import {abs,attribute,mix,normalGeometry,smoothstep,vec3} from 'three/tsl'
+import {steady} from '../../../render/gpu/nodes.js'
 import {Batch,paint,lerp3,xyz,type Point,type Vertex,type LinePose,type Ink} from '../../../render/mesh.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {crossingRows,rows,vertex} from '../../bridges/raised/packed.js'
@@ -265,7 +268,14 @@ function edges(m:Batch,d:SceneDeck){
   }
 }
 
-export function addVallila(root:Object3D,paths:unknown){
+/** Painted as the batch says. In winter snow lies on hedges, roofs and walls. */
+function snowed(snow:Node<'float'>){
+  const mat=new MeshLambertNodeMaterial({side:DoubleSide})
+  mat.colorNode=mix(attribute<'vec3'>('color','vec3'),vec3(.744,.81,.865),smoothstep(.47,.78,abs(normalGeometry.y)).mul(snow).mul(.91))
+  return steady(mat)
+}
+
+export function addVallila(root:Object3D,paths:unknown,snow:Node<'float'>){
   for(const d of crossingRows(paths)){
     if(!record(d)||!list(d.walls)||!d.walls.length)continue
     if(!surfaceDeck(d))throw new Error('Bad RC crossing scenery '+d.way)
@@ -292,7 +302,7 @@ export function addVallila(root:Object3D,paths:unknown){
     hedgerows(extra,d.hedges||[])
     edges(extra,d)
     if(extra.i.length){
-      const detail=extra.mesh(paint(),d.name+' • ympäristö')
+      const detail=extra.mesh(snowed(snow),d.name+' • ympäristö')
       if(!detail)throw new Error('Missing Vallila scenery geometry')
       const bounds=detail.geometry.boundingSphere
       if(!bounds)throw new Error('Missing Vallila scenery bounds')
