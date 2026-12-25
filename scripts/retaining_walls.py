@@ -332,6 +332,9 @@ class Ways:
                 line = line if end == '0' else line.reverse()
                 # A wall closes the far end of the room that is dug here.
                 mouths.append((substring(line, 0, min(MOUTH, line.length/2)), half))
+            elif end and name in tunnels:
+                # The rest of the tunnel is open too, see compiler/tunnel_rest.py.
+                mouths.append(tuple(tunnels[name]))
         out = copy(self)
         out.mouths = mouths
         return out

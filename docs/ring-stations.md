@@ -496,7 +496,8 @@ the hashes above. Compare the Dixi hall, aerial view and entrance
 photographs from Moodi with the two platform surveys linked above.
 
 The [exit check](#can-passengers-get-out) covers the listed ways out and nine lifts.
-The western ends of the Tikkurila tunnels and the approaches beyond
+The northern Tikkurila tunnel goes on west of r −52 in the compiled map, at the station's floor of 15.1 m, up to the stair and the
+ramp at Ratatie. The approaches beyond the southern one and
 the Hiekkaharju street stairs still need a street-level survey.
 
 ### Puistola access on the regional build

@@ -45,6 +45,7 @@ MODELLED = {
     'w60082977', 'w1446302872', 'w28857616', 'w649127833',    # Pasila, the northern passage and the ways up from it
     'w464784091', 'w776058266',    # Leppävaara, Leppävaarankäytävä
     'w30620090',    # Tikkurila, the southern passage
+    'w30619677', 'w462166793', 'w462166792', 'w462166791', 'w1109220410', 'w91325250', 'w91325242',    # and the northern one
     'w25595808',    # Huopalahti, the cycle tunnel at Angervotie
 }
 # Tunnels where the ground outside does not show how a way gets down to the mouth. People walk across the top.
@@ -237,13 +238,16 @@ def upstairs(land, f, shape, height):
     return float(np.median(np.abs(land.height(p)-height(p)))) < .5
 
 
-def roof(city, m, height, depth, wide):
-    """The slab over an opening as a crossing record, with the walls of the trench below it."""
+def roof(city, m, height, depth, wide, base=None, area=None, meets=(False, False)):
+    """The slab over an opening as a crossing record, with the walls of the trench below it.
+
+    `meets` tells at which ends another slab goes on, so that nothing stands between the two."""
     line, half = m.g, m.get('half')+SHOULDER
     # Behind the end wall the ground slopes up over a metre, like beside the walls.
     a, b = np.array(line.coords[-2]), np.array(line.coords[-1])
     past = [b+(b-a)/np.linalg.norm(b-a)*(SEAL-SHOULDER)] if m.far is None else []
     shape = strip(sh.LineString([*line.coords, *past]), 0, line.length+9, half+SEAL-SHOULDER+.5)
+    shape = area or shape
     over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and main_surface(f) and
             f.g.geom_type == 'LineString' and not f.g.is_ring and upstairs(city.land, f, shape, height)]
     # The register has no finish for the surface of a bridge.
@@ -260,9 +264,9 @@ def roof(city, m, height, depth, wide):
     # Only the head above an open end needs a rail.
     head = line.interpolate(0), line.interpolate(line.length)
     for p in deck.p['rim']:
-        p[3] = float(p[3] and (sh.dwithin(head[0], sh.Point(p[0], p[2]), wide) or
-                               m.far is not None and sh.dwithin(head[1], sh.Point(p[0], p[2]), wide)))
-    base = floor(city.land, m)
+        p[3] = float(p[3] and (not meets[0] and sh.dwithin(head[0], sh.Point(p[0], p[2]), wide) or
+                               m.far is not None and not meets[1] and sh.dwithin(head[1], sh.Point(p[0], p[2]), wide)))
+    base = base or floor(city.land, m)
 
     def panel(a, b, s):
         y = height(np.array([a, b]))
@@ -339,7 +343,7 @@ def bank(city, m, shape, height):
 
 def prepare(city):
     """Open the mouths that the ground above leaves room for."""
-    land, decks, floors, cuts, banks, shut = city.land, [], [], [], [], 0
+    land, decks, floors, cuts, banks, opened, shut = city.land, [], [], [], [], [], 0
     for whole in city.mouths:
         fit = fitted(land, whole)
         if fit is None:
@@ -364,6 +368,7 @@ def prepare(city):
         record(land, m, trench, base, room, half+SHOULDER+.2)
         banks.append(bank(city, m, deck.g, height))
         decks.append(deck)
+        opened.append((m, base, deck))
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
     houses = getattr(city, 'buildings', None)
@@ -382,5 +387,8 @@ def prepare(city):
     for deck in decks:
         for name in deck.get('members'):
             city.shore.by_way.setdefault(name, deck)
+    # Imported here, because it builds on this module.
+    from . import tunnel_rest
+    more = tunnel_rest.prepare(city, opened)
     city.counts['tunnel_mouths'], city.counts['tunnel_mouths_left'] = len(decks), shut
-    return decks
+    return [*decks, *more]
