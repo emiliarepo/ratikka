@@ -49,7 +49,16 @@
       [2263, -6215, 7, "a railing closed the end of Ristiretkeläistenkatu, whose covered bridge is not built"],
       [-11618, 598, 9, "a footbridge ended 3 m above a yard road"],
       [4811, -2827, 11, "the landing of the stairs at a footbridge over Itäväylä was dug away"],
-      [-1108, -4134, 9, "a mound stood below the end of a bridge"]
+      [-1108, -4134, 9, "a mound stood below the end of a bridge"],
+      [-1018, 126, 9, "a wall or a step closed a path"],
+      [6302, -1514, 10, "a wall or a step closed a path"],
+      [612, 1312, 8, "a wall or a step closed a path"],
+      [-11209, 1050, 8, "a wall or a step closed a path"],
+      [-2611, -4287, 9, "a wall or a step closed a path"],
+      [-7202, -4088, 10, "a wall stood across a cycle way into an underpass"],
+      [7193, -6202, 9, "a path ended at a step where a bridge ends"],
+      [635, -1097, 26, "a bank below Näkinsilta stood in the cycle ways"],
+      [-1282, -4118, 22, "a mound stood between the tracks at the south bridge of Ilmala"]
     ],
     "raise": [
       [-1260, 568, -1256, 573, 9.5, 10.3, "the cycle bridge over Porkkalankatu ended 46 cm above the path"],
