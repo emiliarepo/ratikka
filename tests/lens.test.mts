@@ -81,6 +81,20 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     assert.equal(Math.abs(eye.position.x)<3,s===600)
   }
   wall=()=>false
+  // Turned all the way round, it goes past the tram and never through it: below a deck, between close banks and in the open.
+  g.stock='x54'
+  for(const [bank,covered] of [[6,true],[2.4,true],[50,false]] as const){
+    height=(x,level)=>covered&&level===undefined?8:Math.abs(x)<bank?0:4
+    g.train.s=1200
+    lens.choose(g,'exterior')
+    for(let i=0;i<200;i++){
+      lens.look(g,.04,0)
+      lens.update(g,fleet,1/60,{fov:66,reduced:false,touch:false},{})
+      const {x,y,z}=eye.position
+      assert.ok(Math.abs(x)>1.4||Math.abs(-z-g.train.s)>16||y>3.7,`frame ${i} at ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`)
+    }
+    lens.choose(g,'chase')
+  }
   height=()=>0
   g.mode='ride';g.rider=x54.aisle();g.view='aisle'
   lens.look(g,.2,0)

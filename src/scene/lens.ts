@@ -48,6 +48,8 @@ const target=new T.Vector3(),desired=new T.Vector3()
 const from=new T.Vector3(),probe=new T.Vector3()
 const shoulders=[0,-.45,.45,-.9,.9],verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],widest=9.5
 const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
+/** From the middle of a tram or train to just before its front. */
+const nose=(stock:Session['stock'])=>isTrain(stock)?trains[stock].half+.4:stock==='x34'?13.8:stock==='sparakoff'?5.393:stock==='valmet'?13.44:16.79
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
 export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
@@ -62,6 +64,9 @@ export class Lens{
   private lane=new Lane()
   private corridor=new Corridor()
   private rise=0
+  /** How long the way has been too narrow for an eye beside the vehicle, up to a quarter of a second. */
+  private tight=0
+  private ahead=false
   yaw=0; pitch=0; wheel=0
   smoothY:number|null=null
   cut=true
@@ -302,7 +307,7 @@ export class Lens{
       }
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(g.car.s+dir*(isTrain(g.stock)?trains[g.stock].half+.4:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
+      const a=route.pose(g.car.s+dir*nose(g.stock))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1,0,0,.4)
@@ -351,8 +356,9 @@ export class Lens{
       desired.copy(over(0))
       if(long>.1)desired.lerp(beside(0,verge),arm/long)
       desired.y+=this.headroom(b.y,desired,high,dt,cut)
+      const ease=this.passOver(g,at-train.s,long>.1?(verge*c+turn)*arm/long:0,travel,dt)
       target.set(b.x,b.y+1.41,b.z)
-      cam.position.lerp(desired,this.cut||opts.reduced?1:1-Math.exp(-18*dt))
+      cam.position.lerp(desired,cut?1:ease)
       cam.lookAt(target)
       this.frame((following?fov-3:opts.fov-13)+(portrait?11:0),0,0,.5)
     }
@@ -361,6 +367,26 @@ export class Lens{
       cam.position.y+=pulse
     }
   }
+  /** Turning takes the outside eye across the track. It goes over the vehicle there. Below a roof it stays beside it, or before it where there is no room. */
+  private passOver({stock,route,train}:Session,lead:number,lateral:number,travel:number,dt:number){
+    const {roof,width}=this.corridor,long=nose(stock),aside=Math.abs(lateral),near=Math.abs(lead)<long+2
+    // The free width is measured a little at a time, so one narrow reading says nothing yet.
+    this.tight=clamp(this.tight+(width<2.6?4:-4)*(this.cut?1:dt),0,1)
+    if(this.tight===0||this.tight===1)this.ahead=this.tight===1
+    const p=route.pose(train.s+lead)
+    if(roof===Infinity){
+      if(aside<3.2&&near)desired.y=mix(desired.y,Math.max(desired.y,p.y+(isTrain(stock)?5:4.3)),smooth((3.2-aside)/1.2)*clamp((long+2-Math.abs(lead))/2,0,1))
+      return this.ease(dt)
+    }
+    if(aside<2.3&&near){
+      const q=this.ahead?route.pose(train.s+travel*(long+3),lateral):route.pose(train.s+lead,(lateral<0?-1:1)*2.3)
+      desired.set(q.x,desired.y,q.z)
+    }
+    // Cut to the other side rather than glide through the seats.
+    const x=mix(this.eye.position.x,desired.x,this.ease(dt))-p.x,z=mix(this.eye.position.z,desired.z,this.ease(dt))-p.z
+    return Math.abs(z*p.tx-x*p.tz)<1.9&&Math.abs(lead+x*p.tx+z*p.tz)<long?1:this.ease(dt)
+  }
+  private ease(dt:number){return 1-Math.exp(-18*dt)}
   /** Trams near the walker, where they are now or a moment later. */
   private trams(g:Session,p:Position,after=0):Box[]{
     const list:Box[]=[]
