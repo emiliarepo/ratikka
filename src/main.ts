@@ -30,6 +30,7 @@ import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {MinimapLoader} from './ui/map/roomy.js'
 import {Score,type ScoreSettings} from './audio/score.js'
+import {PiecedSource} from './audio/pieces.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './travel/driver-shift.js'
@@ -1006,8 +1007,8 @@ export class Player{
       sky:settings.season+', '+settings.weather+', '+Math.floor(this.game.clock/3600%24)+' h'})
   }
   private music(){
-    const buffer=this.score.cue?.source.buffer
-    return Math.round((buffer?buffer.length*buffer.numberOfChannels*4:0)/1e6)
+    const source=this.score.cue?.source,buffer=source?.buffer
+    return Math.round((source instanceof PiecedSource?source.held:buffer?buffer.length*buffer.numberOfChannels*4:0)/1e6)
   }
   /** Name each change of the speed button when it happens, and keep one line on
    * the last second of play. A phone that kills the page leaves no other mark. */
