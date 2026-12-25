@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import height_owners, tunnel_mouths
+from compiler import height_owners, road_decks, tunnel_mouths, underpasses
 from compiler.geo import Feature, Layer
 from compiler.objects import footing
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
@@ -115,7 +115,10 @@ def test_a_house_with_a_corner_over_the_opening_stays_on_the_hill(dig):
     house, far = Feature('house', sh.box(6, side-.1, 14, side+8), {}), Feature('far', sh.box(6, side+9, 14, side+20), {})
     _, _, decks, city = dig(HILL, OUT, LONG, houses=[house, far])
     assert len(decks) == 1 and list(city.footings) == ['house']
-    assert footing(city.footings['house']) == pytest.approx(11, abs=.1)
+    corners, rim = city.footings['house']
+    assert footing(corners) == pytest.approx(11, abs=.1)
+    # The height of a house on a slope is judged against that ground too, not against the pit.
+    assert rim.min() == pytest.approx(11, abs=.1) and len(rim) > len(corners)
     assert footing(city.land.height(sh.get_coordinates(house.g))) < 10
 
 
@@ -196,6 +199,48 @@ def test_a_cutting_below_a_railway_is_paved_like_the_street(dig):
     assert not dig(flat, OUT, SHORT, BACK, cross)[3].surfaces.features
 
 
+RAIL = way('rail', [(12, -46), (12, 46)], railway='rail')
+
+
+def below_a_railway(z=6., heap=0., bank=11.):
+    """A trench on 4 m through a bank, with a heap that the survey left where the bridge was."""
+    x, across = np.meshgrid(AXIS, AXIS)
+    floor = 4+heap*np.interp(x, [6, 9, 15, 18], [0, 1, 1, 0])
+    return np.where((abs(x-12) < 14) & (abs(across) > z), bank, np.where(abs(across) > z, 4., floor))
+
+
+@pytest.mark.parametrize('heap', [0., 2.])
+def test_a_heap_in_a_trench_below_a_railway_goes_and_the_street_runs_on(dig, heap):
+    was, h, decks, city = dig(below_a_railway(heap=heap), OUT, SHORT, BACK, RAIL)
+    assert not decks and h[R, 5:-5] == pytest.approx(4, abs=.1)
+    road, = [f for f in city.surfaces if f.id == 'tunnel-way']
+    assert road.get('road') and road.g.covers(sh.LineString([(1, 0), (23, 0)]))
+    assert (h[abs(AXIS) > 8] == was[abs(AXIS) > 8]).all()
+
+
+def test_a_bank_that_carries_its_railway_stays(dig):
+    # The survey shows no trench, and no train could run over two metres of air.
+    was, h, decks, city = dig(below_a_railway(bank=6.2, heap=2.2), OUT, SHORT, BACK, RAIL)
+    assert not decks and (h == was).all() and not city.surfaces.features
+
+
+def test_a_path_right_beside_the_road_runs_through_the_trench_too(dig):
+    path = [way('path-out', [(-46, 6), (0, 6)], highway='cycleway'), way('path-back', [(24, 6), (46, 6)], highway='cycleway'),
+            way('path', [(0, 6), (24, 6)], highway='cycleway', tunnel='yes', layer='-1')]
+    _, h, _, city = dig(below_a_railway(z=9, heap=1.5), OUT, SHORT, BACK, RAIL, *path)
+    assert {'tunnel-way', 'path-way'} <= {f.id for f in city.surfaces}
+    assert h[R+6, R:R+24] == pytest.approx(4, abs=.1)
+
+
+def test_the_strip_between_two_ways_in_one_trench_has_a_floor(dig):
+    path = [way('path-out', [(-46, 9), (0, 9)], highway='cycleway'), way('path-back', [(24, 9), (46, 9)], highway='cycleway'),
+            way('path', [(0, 9), (24, 9)], highway='cycleway', tunnel='yes', layer='-1')]
+    _, h, _, city = dig(below_a_railway(z=12, heap=1.5), OUT, SHORT, BACK, RAIL, *path)
+    floor = sh.union_all([f.g for f in city.surfaces])
+    assert floor.buffer(.02).covers(sh.box(1, 0, 23, 9))
+    assert h[R:R+10, R+1:R+23] == pytest.approx(4, abs=.1)
+
+
 def test_the_map_can_start_a_tunnel_a_few_metres_before_the_hill(dig):
     late = np.interp(AXIS, [2.5, 5.5], [4., 11.])
     _, h, (deck,), _ = dig(late, OUT, LONG)
@@ -260,3 +305,90 @@ def test_nobody_falls_between_the_roof_and_the_hill(dig):
     path = way('path', [(-46, 10), (1, 10), (1, 46)], highway='footway')
     _, h, _, _ = dig(hill, OUT, LONG, path)
     assert at(h, 0, 10) < 6.5
+
+
+def carriageways(lay, monkeypatch, far, *more, slant=0, nodes=()):  # noqa: F811
+    """A path below two streets at z -8 and `far`. The survey shows the trench below the first one only."""
+    monkeypatch.setattr(tunnel_mouths, 'BOUND', sh.box(-200, -200, 200, 200))
+    x, z = np.meshgrid(AXIS, AXIS)
+    ground = np.where((abs(z) < 15) | (abs(x) > 9), 10., np.interp(abs(x), [4, 9], [6.5, 10]))
+    ground = np.where(abs(z+8-x*slant/46) < 4 if slant else abs(z+8) < 6, np.interp(abs(x), [2, 6], [7., 10.]), ground)
+    path = [way('north', [(0, -46), (0, -15)], highway='cycleway'), way('south', [(0, 15), (0, 46)], highway='cycleway'),
+            way('tunnel', [(0, -15), (0, 15)], highway='cycleway', tunnel='yes', layer='-1')]
+    streets = [way('near', [(-46, -8-slant), (46, -8+slant)], highway='secondary'), way('far', [(-46, far), (46, far)], highway='secondary')]
+    h, city = lay(ground, *path, *streets, *more, nodes=nodes)
+    city.surfaces, city.shore = Layer([]), SimpleNamespace(by_way={})
+    city.crossings = Layer(road_decks.build(city.bridge_ways, Layer([]), city.land, Layer([])))
+    for deck in city.crossings:
+        road_decks.settle(city.land, deck)
+    return city, tunnel_mouths.prepare(city), city.land.h
+
+
+def test_a_path_below_two_carriageways_opens_when_the_survey_shows_one_gap(lay, monkeypatch):  # noqa: F811
+    city, _, h = carriageways(lay, monkeypatch, 8)
+    assert {f.id.split('-over-')[0] for f in city.underpasses} == {'near', 'far'}
+    assert h[R-30:R+31, R] == pytest.approx(6.5, abs=.3)
+    # Both streets run on level.
+    for z in (-8, 8):
+        decks = [d for d in city.crossings if d.g.contains(sh.Point(0, z))]
+        assert decks and road_decks.run(decks, [[0, z]])[0] == pytest.approx(10, abs=.15)
+
+
+def test_the_hill_between_a_slab_and_the_mouth_becomes_a_roof(lay, monkeypatch):  # noqa: F811
+    # Without a second street the rest of the hill stays above the path.
+    city, decks, h = carriageways(lay, monkeypatch, 40)
+    assert h[R-30:R+31, R] == pytest.approx(6.5, abs=.3)
+    assert decks and any(d.g.contains(sh.Point(0, 8)) for d in decks)
+    # A railway there has no slab, and the tunnel stays as it is.
+    rail = way('rail', [(-46, 8), (46, 8)], railway='rail')
+    _, decks, h = carriageways(lay, monkeypatch, 40, rail)
+    assert not decks and at(h, 0, 8) > 9
+
+
+def test_a_roof_meets_a_street_that_crosses_the_tunnel_at_a_slant(lay, monkeypatch):  # noqa: F811
+    city, decks, _ = carriageways(lay, monkeypatch, 40, slant=20)
+    slabs = sh.union_all([d.g for d in city.crossings if d.id.startswith('near')])
+    roof = max(decks, key=lambda d: d.g.area)
+    # From the slab to the middle of the roof nobody finds a gap or a railing.
+    strip = sh.box(-1.5, -8, 1.5, 8)
+    assert strip.difference(sh.union_all([slabs, roof.g]).buffer(.05)).area < .1
+    rim = roof.p['rim']
+    assert not [p for p in rim if p[3] and slabs.distance(sh.Point(p[0], p[2])) < .5]
+    assert tops(roof)[:, 1] == pytest.approx(10, abs=.2)
+
+
+def test_the_head_of_a_mouth_stands_a_little_above_a_low_hill(dig):
+    # A lorry needs 4.05 m with the roof, and the hill has 3.7 m at the mouth.
+    low = np.interp(AXIS, [-2.5, .5, 12], [4., 7.7, 9.])
+    _, h, (deck,), _ = dig(low, OUT, LONG)
+    assert h[R, 5:R+17] == pytest.approx(4, abs=.1)
+    y = tops(deck)
+    assert y[y[:, 0] < 3, 1] == pytest.approx(8.05, abs=.15)
+    assert y[:, 1].min()-deck.get('depth')-4 >= tunnel_mouths.ROOM-.1
+
+
+def test_the_way_between_two_tunnels_is_read_before_the_hill_of_the_next_one():
+    between = way('between', [(0, 0), (12, 0)], highway='cycleway')
+    here = way('here', [(-20, 0), (0, 0)], highway='cycleway', tunnel='yes')
+    there = way('there', [(12, 0), (40, 0)], highway='cycleway', tunnel='yes')
+    lead = tunnel_mouths.leads(Layer([between, here, there]), sh.reverse(here.g))
+    assert lead.length == pytest.approx(12-tunnel_mouths.BLUR)
+    assert tunnel_mouths.leads(Layer([between, here]), sh.reverse(here.g)).length == pytest.approx(12)
+
+
+def test_a_street_with_a_zebra_crossing_and_no_gap_stays_on_the_ground(lay, monkeypatch):  # noqa: F811
+    # The street that the survey leaves whole keeps its crossing, and the tunnel stays shut.
+    def crossing(kind='traffic_signals'):
+        return [Feature('zebra', sh.Point(1, 8), dict(highway='crossing', crossing=kind))]
+    city, decks, h = carriageways(lay, monkeypatch, 8, nodes=crossing())
+    assert {f.id.split('-over-')[0] for f in city.underpasses} == {'near'}
+    assert not decks and not len(city.surfaces) and at(h, 0, 8) == pytest.approx(10, abs=.15)
+    # A roof does not carry it either, where the street has no slab of its own.
+    with monkeypatch.context() as patch:
+        patch.setattr(underpasses, 'beside', lambda *_: None)
+        _, decks, h = carriageways(lay, monkeypatch, 8, nodes=crossing())
+        assert not decks and at(h, 0, 8) > 9
+    # Without stripes there is nothing to lose.
+    city, _, h = carriageways(lay, monkeypatch, 8, nodes=crossing('unmarked'))
+    assert {f.id.split('-over-')[0] for f in city.underpasses} == {'near', 'far'}
+    assert at(h, 0, 8) == pytest.approx(6.5, abs=.3)

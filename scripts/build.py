@@ -41,6 +41,7 @@ def inputs(args):
         python('compiler/sources/region/normalize.py','--buildings')
         python('compiler/sources/extent/build.py')
         python('compiler/sources/buildings/fetch.py')
+        python('compiler/sources/roofs/fetch.py')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')

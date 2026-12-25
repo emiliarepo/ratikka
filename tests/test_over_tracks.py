@@ -71,6 +71,12 @@ def test_short_bridge_gets_a_ramp_along_its_path():
         assert all(flag == (abs(b[0]-a[0]) > 1) for d in ramp for a, b in zip(d['rim'], d['rim'][1:]) for flag in [a[3]])
 
 
+def test_both_halves_of_a_lost_slab_go():
+    other = slab('w8', 40., 44., 1.2, 1.2)
+    paths = railway([slab('w9', -2., 2., 1.2, 1.2), slab('w9/0+1', -2., 2., 1.2, 1.2), other])
+    assert fit(paths, bank(1.17), {})[1] == ['w9', 'w9/0+1'] and paths['crossings'] == [other]
+
+
 def test_leftover_landing_goes_and_the_railing_closes():
     decks = bridge(6.2, ROAD)
     landing = slab('w9', -2., 2., 1.2, 1.2)

@@ -11,7 +11,7 @@ from shapely import box
 from .geo import Layer, T
 from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, WATER
 from .objects import encode
-from .space import burned, paint
+from .space import burned, floored, paint
 
 # Odd subdivision keeps one scanline sample exactly on each RC texel centre.
 _STEPS = 33
@@ -27,7 +27,7 @@ def _scan(space, x, z, factor, n, vertical):
     sx, sz = (1,_STEPS) if vertical else (_STEPS,1)
     transform = Affine.translation(x-2/factor,z-2/factor) @ Affine.scale(1/(factor*sx),1/(factor*sz))
     shape = n*sz,n*sx
-    data = paint(layers,shape,transform)
+    data = floored(paint(layers,shape,transform), space.city.buildings.near(area), transform)
     if beds:
         bed = burned(beds,shape,transform)
         keep = np.ones(256,dtype=bool)
@@ -179,7 +179,7 @@ def flood(tile, water):
     i, k, factor = tile['i'], tile['k'], tile['factor']
     n = T*factor+2
     old = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n,n)
-    layer = SimpleNamespace(city=SimpleNamespace(surfaces=water), trackbeds=Layer([]))
+    layer = SimpleNamespace(city=SimpleNamespace(surfaces=water, buildings=Layer([])), trackbeds=Layer([]))
     scan = _scan(layer,i*T,k*T,factor,n+2,False)
     padded = scan[:,_STEPS//2::_STEPS].copy()
     wet = padded[1:-1,1:-1]==WATER

@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler.layout import GRASS, PAVE, ROAD
-from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, build, clear_houses, flatten_specks, straighten,
+from compiler.layout import GRASS, PAVE, ROAD, ROCK
+from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, build, clear_houses, flatten_specks, pull_teeth, straighten,
                                 trim, turned, within)
 from scripts.retaining_walls import BACK, FENCE, FRONT, PARAPET, PATH, RAIL, RAILING, SIZE, Ways, encode, guards, outline
 
@@ -349,3 +349,40 @@ def test_a_wall_close_to_the_middle_of_a_path_opens_all_along_it():
     assert open_.covers(sh.LineString([(.4, 8), (.4, 18)])) and not open_.intersects(sh.Point(0, 30))
     # A wall at the edge of the path stays, and so does one across its end.
     assert gap((.9, 5), (.9, 20)).is_empty and gap((-3, 40.3), (3, 40.3)).is_empty
+
+
+def uneven():
+    """A paved terrace four metres above a street, with a face from west to east."""
+    h = np.full((40, 40), 6.)
+    h[20:] = 2.
+    return h
+
+
+@pytest.mark.parametrize('side', [1, -1])
+def test_a_row_of_teeth_or_pits_joins_the_ground_beside_it(side):
+    before = uneven()*side+10
+    after = before.copy()
+    # A slanting row holds together only at its corners.
+    for n in range(5):
+        after[24+n, 14-n] += 4*side
+    after[30, 30] += 4*side
+    free = np.ones(before.shape, bool)
+    grass = np.zeros(before.shape, 'u1')
+    assert np.array_equal(pull_teeth(before, after, grass, free, free), before)
+    # Where it was there before, only paved ground lost it.
+    assert np.array_equal(pull_teeth(after, after, grass, free, free), after)
+    assert np.array_equal(pull_teeth(after, after, np.full(before.shape, PAVE, 'u1'), free, free), before)
+    assert np.array_equal(pull_teeth(after, after, np.where(grass == 0, ROCK, 0).astype('u1'), free, free), after)
+    assert np.array_equal(pull_teeth(before, after, grass, ~free, ~free), after)
+
+
+def test_edges_corners_and_ridges_are_no_teeth():
+    h = uneven()
+    z, x = np.mgrid[:40, :40]
+    h[(x-z > 5) & (z < 20)] = 9.  # A slanting face
+    h[26:31, 5:9] = 5.            # A block with corners
+    h[24:36, 20:22] = 4.          # A bank two points wide
+    free, paint = np.ones(h.shape, bool), np.full(h.shape, PAVE, 'u1')
+    assert np.array_equal(pull_teeth(uneven(), h, paint, free, free), h)
+    h[34, 25:30] += [.3, .6, .9, .6, .3]  # A bump of the survey
+    assert np.array_equal(pull_teeth(h, h, paint, free, free), h)
