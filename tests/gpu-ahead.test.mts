@@ -53,6 +53,12 @@ test('a street that is left while its order waits or is under way takes nothing 
   }
   await done(display.ahead(scene,eye,goes,null))
   assert.equal(memory.geometries,3)
+  // The whole picture of the next camera is built in the same way.
+  const last=street()
+  goes.splice(0,3,...last)
+  scene.add(...last)
+  await display.compileAsync(scene,eye)
+  assert.equal(memory.geometries,3)
   leave(stays)
   assert.equal(memory.geometries,0)
 })
