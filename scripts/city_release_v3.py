@@ -42,10 +42,13 @@ OPEN_WAYS = 'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352'
 # The fifth full bake: houses stand on the ground, missing bridges are there, and the far view comes in squares.
 FAR_SQUARES = '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9'
 
+# The same city with open Metro tracks: the ground, bridges and a house no longer lie on the rails.
+OPEN_METRO = '628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530'
+
 
 def reviewed_cities():
     """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
-    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES
+    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS, FAR_SQUARES, OPEN_METRO
 
 
 def reviewed(revision):
