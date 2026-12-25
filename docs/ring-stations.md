@@ -74,6 +74,8 @@ A second walker goes straight along the platform, both ways from the middle, in 
 
 A bench or a post that moves does not fail the check. A station that nobody can leave does. Add station names to check only those. A new station needs its ways out and lifts in `STATIONS`, measured along and across the tracks from one point.
 
+`tests/station-access.test.mts` needs no browser and no list of places. It finds every railway station lift by its drawn landing doors, calls it and rides between all of its floors, from 0.65 m outside one door to 0.65 m outside the other. A floor that ends short of a door fails it. It also looks at every drawn step that people can stand on, and fails if a floor of the station is drawn between 0.45 and 1.55 m above it. People would sink through that floor. Lengthening a platform on the map can cause this.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has

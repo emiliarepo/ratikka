@@ -11,7 +11,7 @@ export type StationLift={
   direction:[number,number]
   levels:[number,number]
   destinations:[string,string]
-  intermediate?:MiddleStop
+  intermediate?:MiddleStop&{upperSide?:boolean}
   sameSide?:boolean
 }
 
@@ -21,7 +21,7 @@ export function* stationLifts(root:Group,specs:StationLift[],existing?:ReturnTyp
   for(const {id,center,direction,levels,destinations,intermediate,sameSide} of specs){
     yield
     const car=orientedLift({name:id,cx:0,cz:0,width:.97,depth:1.24,door:.65,upperSide:1,
-      levels,destinations,intermediate,sameSide,glazed:true,cab:'Hissi',travel:5},center,direction)
+      levels,destinations,intermediate,sameSide,glazed:true,cab:'Hissi',travel:5,room:.3},center,direction)
     root.add(car.group)
     cars.push({id,car,center})
   }
@@ -54,6 +54,8 @@ export function* stationLifts(root:Group,specs:StationLift[],existing?:ReturnTyp
       const object=lift.car.contact,h=object.floor([x,y,z],x,z)
       if(h!==undefined)return {x,z,y:h,blocked:false,kind:'lift',id:lift.id,object}
     },
+    /** Whether a place lies within the walls of a lift. */
+    shaft(x:number,z:number,y:number){return nearby(x,z)?.car.shaft([x,y,z])??false},
     contact(from:Point,x:number,z:number){
       const c=nearby(x,z)?.car.contact
       if(!c)return existing?.contact(from,x,z)

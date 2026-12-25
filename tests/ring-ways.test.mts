@@ -87,7 +87,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Koivukylä, underpass in the west and up the escalator':[koivu,22.4,27.35,[-50,25.1],[-22.3,25.4],[-1.7,25.8],[-1.7,43],[0,46]],
   'Koivukylä, underpass to the lift':[koivu,22.27,22.27,[-20,25.5],[-1.5,25.5],[-1.5,23.3]],
   'Koivukylä, bridge to the lift':[koivu,33.55,33.55,[30,18.2],[-1.5,18.2],[-1.5,20]],
-  'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[-1.5,16],[-1.5,20]],
+  'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[.3,19],[.3,23.2],[-1.5,23.2]],
   'Koivukylä, bridge from the east and down the escalator':[koivu,31.84,27.35,[76.4,18.3],[41.3,18.2],[2.1,18.2],[2.1,43],[.2,46]],
   'Koivukylä, south stair':[koivu,21.99,27.31,[-38.4,-64],[.1,-63],[.1,-61.1],[-.2,-41],[2.5,-37],[2.5,0]],
   'Kivistö, through the lobby to Vantaankoskentie':[vantaankoskentie,48.46,55.75,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,22.2],[12.5,22.2]],

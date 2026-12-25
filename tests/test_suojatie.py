@@ -164,3 +164,15 @@ def test_paint_follows_both_terrain_diagonals():
           assert.ok(Math.abs(area-1.6)<1e-8)
         }
     """],cwd=ROOT,check=True)
+
+
+def test_a_bridge_high_above_leaves_the_paint_and_a_slab_on_the_street_takes_it():
+    def bridge(top,**more):
+        axis=[0.,20.,1.,0.,30.,top,top,0.]
+        return Layer([Feature('deck',sh.box(0,16,30,24),dict(axis=axis,depth=1.,**more))])
+    city=junction()
+    for top,painted in ((11.,True),(8.5,True),(7.,False),(5.,False)):
+        city.crossings=bridge(top)
+        assert bool(resolve(city,defaultdict(list)))==painted
+    city.crossings=bridge(11.,meshLevels=True)  # Its height is not known from the axis
+    assert not resolve(city,defaultdict(list))

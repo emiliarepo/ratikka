@@ -102,6 +102,37 @@ def mouths(rows, cells, before=8, inside=6):
     return out
 
 
+def joints(rows, cells, bridge=5, beyond=8):
+    """Where a bridge meets another way: (name, line, whether that is a bridge too), from the bridge to the way.
+
+    The ends of long ways hide the short ones between them, so each joint is a walk of its own."""
+    at, out = {}, {}
+    for w in rows:
+        if w[2] is None:
+            p = np.reshape(w[6], (-1, 2))
+            for n, q in enumerate(map(tuple, p.tolist())):
+                at.setdefault(q, []).extend((w, line) for line in (p[n:], p[n::-1]) if len(line) > 1)
+    for place, arms in at.items():
+        if (int(place[0]//T), int(place[1]//T)) not in cells:
+            continue
+        for n, one in enumerate(arms):
+            for two in arms[n+1:]:
+                (a, over), (b, on) = (one, two) if one[0][3] else (two, one)
+                if a[3] and a[0] != b[0]:
+                    # Ways that go on past the joint meet there more than once.
+                    name = f'{a[0]} to {b[0]} at {place[0]:.1f}, {place[1]:.1f}'
+                    name += next(t for t in ('', *(f', {m}' for m in range(2, 99))) if name+t not in out)
+                    line = np.vstack((first(over, bridge)[::-1], first(on, beyond)[1:]))
+                    out[name] = [name, line.ravel().tolist(), b[3]]
+    return sorted(out.values(), key=lambda j: snake(j[1]))
+
+
+def snake(line):
+    """Order by bands of four tiles, so that the reader keeps what it has just unpacked."""
+    x, z = line[:2]
+    return z//(4*T), x//T*(1 if z//(4*T) % 2 else -1), z//T
+
+
 def pieces(rows, cells):
     """Ways cut to at most 400 m and sorted by place, without those away from the cells (i, k)."""
     out = []
@@ -118,6 +149,5 @@ def pieces(rows, cells):
             if set(map(tuple, (p[a:b+1]//T).astype(int).tolist())) & cells:
                 out.append([ident, kind, bridge, half, p[a:b+1].ravel().tolist(),
                             int(free[0] and a == 0)+2*int(free[1] and b == len(p)-1), below])
-    # Snake through bands of four tiles, so that the reader keeps what it has just unpacked.
-    out.sort(key=lambda w: (w[4][1]//(4*T), w[4][0]//T*(1 if w[4][1]//(4*T) % 2 else -1), w[4][1]//T))
+    out.sort(key=lambda w: snake(w[4]))
     return out

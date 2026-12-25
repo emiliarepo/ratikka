@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {complete,type Work} from '../../../core/works.js'
 import {MeshBasicNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
 import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionLocal,pow,referenceAttribute,sin,
   smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
@@ -188,7 +189,9 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   const night=number(),glass=glazing(night)
   const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
-  function makeTile(tile:Tile,level:number){
+  const makeTile=(tile:Tile,level:number)=>complete(steps(tile,level))
+  /** The same, a house at a time. */
+  function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
     const solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
@@ -242,6 +245,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
           if(b.decorationCut(corners))batch.splice(i,1)
         }
       }
+      yield
     }
     if(!solids.length&&!tubes.length)return null
     const group=new T.Group()
@@ -258,11 +262,12 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       mesh.receiveShadow=opaque
       meshes.push(mesh)
       group.add(mesh)
+      yield
     }
     group.userData.dispose=()=>meshes.forEach(m=>m.dispose())
     return group
   }
   function update(ctx:{night?:number}){night.value=ctx.night??0}
   function dispose(){for(const item of [cube,plane,pipe,finish,glass])item.dispose()}
-  return {makeTile,update,dispose}
+  return {makeTile,steps,update,dispose}
 }

@@ -1,6 +1,7 @@
 import {ShapeUtils,Vector2,type Group} from 'three'
 import {batchArtwork} from '../platforms/finishes.js'
 import {Batch,type Point} from '../platforms/frame.js'
+import {complete,type Steps} from '../../../core/works.js'
 import {add,dist,mix,normal,sub,unit,type Plan} from '../access/passage.js'
 
 /** Lit rooms behind glass, for shops that nobody enters. */
@@ -304,7 +305,8 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
     }
     return panes.finish(group,.16)
   }
-  function finish(group:Group){
+  /** The rooms behind the glass, one by one. */
+  function* finishing(group:Group):Steps<()=>void>{
     const inside=new Batch(p=>p)
     for(const room of rooms){
       last=[...room.name].reduce((n,c)=>n*31+c.charCodeAt(0)&0x7fffffff,7)||1
@@ -329,8 +331,9 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
         if(within(ring,[x,z]))cone(inside,[x,z],INSIDE-.012,INSIDE-.01,.14,0,look.lamp,1.25)
       }
       furnish(room,inside)
+      yield
     }
-    const release=[inside.finish(group)]
+    const release=[yield* inside.finishing(group)]
     if(typeof document!=='undefined'){
       const width=1024,row=64,map=batchArtwork(width,row*rooms.length,c=>{
         for(const [i,{name,tone}] of rooms.entries()){
@@ -361,9 +364,9 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
           }
         }
       }
-      release.push(lit.finish(group),()=>map.dispose())
+      release.push(yield* lit.finishing(group),()=>map.dispose())
     }
     return ()=>release.forEach(f=>f())
   }
-  return {add:(room:ShopRoom)=>{rooms.push(room)},solid,finish}
+  return {add:(room:ShopRoom)=>{rooms.push(room)},solid,finishing,finish:(group:Group)=>complete(finishing(group))}
 }

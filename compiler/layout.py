@@ -399,8 +399,8 @@ class City:
                     self.issue(f,'trimmed',reason)
                     f = Feature(f.id,cut,{**f.p,'mesh_count':0,'trimmed':True})
             keep.append(f)
-        from .register import shared
-        self.counts.update(record(keep, shared(), mapped_heights()))
+        from . import register, roofs
+        self.counts.update(record(keep, register.shared(), mapped_heights(), roofs.shared()))
         inferred = estimates(keep)
         for f in keep:
             f.p['high'] = building_height(f)

@@ -22,7 +22,8 @@ WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 
 def rows(feed, table):
     with io.TextIOWrapper(feed.open(table + ".txt"), encoding="utf-8-sig", newline="") as stream:
-        yield from csv.DictReader(stream)
+        # The feed writes the apostrophe of Tarkk'ampujankatu as an acute accent.
+        yield from csv.DictReader(line.replace("\u00b4", "'") for line in stream)
 
 
 def service_days(calendar, exceptions, week):

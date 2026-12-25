@@ -5,9 +5,12 @@ import math
 import numpy as np
 import shapely as sh
 
+from .crossings import grade
 from .geo import BOUND, T, Feature, Layer, parts, points_at
 from .layout import ROAD_WIDTH, ROAD, ROADSETTS, CAST_ROAD, CYCLE, ASPHALT_CYCLE, metres
 from .railcross import at_grade
+
+ROOM=2.2  # Metres that people need under a bridge
 
 
 def public(f):
@@ -127,6 +130,14 @@ def pavement(city,window,road,p):
     return sh.union_all(surveyed+fallback).intersection(window).difference(sh.union_all(cuts))
 
 
+def covered(deck,points,ground):
+    """Whether a bridge lies on this ground or too low over it to walk below. A bridge high above leaves the paint."""
+    axis=deck.get('axis')
+    if axis is None or deck.get('meshLevels'):
+        return True
+    return np.min(grade(axis,points)-deck.get('depth',0)-ground)<ROOM
+
+
 def passage(city,n,way,hits):
     p=n.g
     road=hits[0]
@@ -184,7 +195,8 @@ def passage(city,n,way,hits):
     heights=city.land.height(samples)
     if (min(heights)<.26 or np.max(abs(np.diff(heights)))>.28
             or city.buildings.touches(line,.35) or city.platforms.touches(line.interpolate(.5,normalized=True))
-            or city.bridges.touches(line) or city.crossings.touches(line)):
+            or city.bridges.touches(line)
+            or any(covered(deck,samples,heights) for deck in city.crossings.near(line,0))):
         city.issue(n,'crossing_level','Obstructed or discontinuous surface at '+road.id)
         return
     minimum=4 if metres(road.get('maxspeed'),50)>50 else 2.5

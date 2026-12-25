@@ -66,11 +66,13 @@ export function failure(e:unknown){
   write('reason',(typeof e==='object'&&e!==null&&'message' in e&&e.message)?String(e.message):String(e))
 }
 let clear:number|undefined
-export function tell(message:string,ms=2400){
+/** `long` gives a message of several lines the full width of a phone. */
+export function tell(message:string,ms=2400,long=false){
   clearTimeout(clear)
   const n=requireNode('notice')
   n.hidden=false
   n.textContent=message
+  n.classList.toggle('long',long)
   clear=setTimeout(()=>{n.hidden=true},ms)
 }
 export const skyNames:Readonly<Record<Weather,string>>={clear:'Clear',clouds:'Partly cloudy',overcast:'Overcast',mist:'Sea mist',rain:'Rain',snow:'Snowfall'}
