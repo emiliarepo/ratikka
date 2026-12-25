@@ -298,5 +298,5 @@ function deepLift({east,A,M}:SoukkaPlan,u:number):ReturnType<typeof orientedLift
     },
     ownsFloor:contains,canSave:()=>false,
   }
-  return {group,state,update,contact,contains,dispose(){group.removeFromParent();for(const f of release)f();group.clear()}}
+  return {group,state,update,contact,contains,shaft:contains,dispose(){group.removeFromParent();for(const f of release)f();group.clear()}}
 }
