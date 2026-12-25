@@ -348,10 +348,13 @@ class Space:
         # Ground textures are cell-centred at both resolutions. The placement
         # grid (self.ground) samples vertices and would shift coarse materials.
         features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
-        ground = floored(paint(features,(n,n),transform), self.city.buildings.near(area), transform)
+        painted = paint(features,(n,n),transform)
+        ground = floored(painted, self.city.buildings.near(area), transform)
+        floor = ground != painted
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
-        ground = heal_slivers(ground)
+        # The earth around a house is no gap between its floor and a path.
+        ground = np.where(floor, ground, heal_slivers(np.where(floor, painted, ground)))
         ground = heal_kerb_dashes(heal_orphan_specks(ground))
         return ground[radius:-radius,radius:-radius].astype(np.uint8)
 
