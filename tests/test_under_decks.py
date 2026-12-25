@@ -16,11 +16,13 @@ AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
 @pytest.fixture
 def clear(tmp_path):
     """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
-    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None):
+    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=()):
         z = np.arange(193.)
         h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
         if notch:
             h[notch] = 11.
+        for row, height in floor:
+            h[row] = height
         (tmp_path/'city/tiles').mkdir(parents=True, exist_ok=True)
         files = {}
 
@@ -60,6 +62,12 @@ def test_the_way_is_read_on_through_the_next_ones(clear):
     _, _, after = clear([('w1', PATH, [(100, 20), (100, 56)]), ('w2', dict(PATH, tunnel='yes', layer='-1'), [(100, 56), (100, 64)]),
                          ('w3', PATH, [(100, 64), (100, 100)])])
     assert after[20:100, 100] == pytest.approx(10, abs=.05)
+
+
+def test_an_uneven_floor_further_in_does_not_hide_the_bank(clear):
+    floor = [(45, 13.9), (46, 14.3), (47, 14.3), (48, 13), (49, 12), (50, 11)]
+    places, _, after = clear([('w1', dict(PATH, tunnel='yes', layer='-1'), [(100, 20), (100, 100)])], floor=floor)
+    assert [p[3:] for p in places] == [('w1', 'w9')] and after[52:69, 100].max() < 11
 
 
 @pytest.mark.parametrize('tags', [dict(PATH, bridge='yes', layer='1'), {'highway': 'steps'}, {'railway': 'rail'}])

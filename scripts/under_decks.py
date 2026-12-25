@@ -265,13 +265,20 @@ def humps(ground, ways, deck):
             at, to = np.flatnonzero(before)[-1], np.flatnonzero(after)[0]
             # Out to the foot of the last bank.
             bank = np.diff(h) > BANK/2, np.diff(h) < -BANK/2
-            at = min([at, *np.flatnonzero(bank[0][:at])])
-            to = max([to, *(to+1+np.flatnonzero(bank[1][to:]))])
-            first, last, low, high = s[at], s[to], h[at], h[to]
+            near, far = min([at, *np.flatnonzero(bank[0][:at])]), max([to, *(to+1+np.flatnonzero(bank[1][to:]))])
             under = grade(axis, p)-deck.get('depth', .6)
             within = (s >= a) & (s <= b)
-            if min((under-low)[within].min(), (under-high)[within].min()) < ROOM or abs(high-low) > GRADE*(last-first)+.2:
+
+            def through(ends):
+                """Whether the way passes below the bridge between two places."""
+                low, high = h[list(ends)]
+                return min((under-low)[within].min(), (under-high)[within].min()) >= ROOM and \
+                    abs(high-low) <= GRADE*(s[ends[1]]-s[ends[0]])+.2
+            # The uneven floor of a tunnel can look like a bank. Then the ground close by tells.
+            ends = next((q for q in ((near, far), (at, far), (near, to), (at, to)) if through(q)), None)
+            if ends is None:
                 continue
+            first, last, low, high = *s[list(ends)], *h[list(ends)]
             rise = h-np.interp(s, [first, last], [low, high])
             if rise[(s > first) & (s < last)].max() > HUMP:
                 yield n, line, first, last, low, high, float(rise[(s > first) & (s < last)].max())
