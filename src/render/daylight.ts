@@ -42,10 +42,10 @@ const beams=(table:readonly(readonly number[])[])=>table.map(([degrees,sun,sunPo
   ({degrees,sun:new Color(sun),sunPower,sky:new Color(sky),ground:new Color(ground),skyPower,film}))
 //    height sun     power sky     ground  power film
 const OPEN=beams([
-  [0,0xffa568,2.8,0x93b2e0,0xa89488,1.2,1.06],
-  [4,0xffbc80,4.4,0x9ab9e6,0xb29c8c,1.36,1.1],
-  [10,0xffcf9e,5,0xa0bfea,0xbda895,1.42,1.12],
-  [20,0xffe0bc,5,0xaac8f0,0xc6af9a,1.38,1.16],
+  [0,0xffa568,2.8,0x93b2e0,0xa89488,1.2,1],
+  [4,0xffbc80,4.4,0x9ab9e6,0xb29c8c,1.4,1.01],
+  [10,0xffcf9e,5,0xa0bfea,0xbda895,1.46,1.03],
+  [20,0xffe0bc,5,0xaac8f0,0xc6af9a,1.4,1.12],
   [35,0xffead0,4.8,0xb3d0f5,0xc8b39e,1.42,1.16],
   [52,0xfff1de,4.7,0xb8d5f9,0xc8b39e,1.46,1.15],
 ])

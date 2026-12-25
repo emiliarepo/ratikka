@@ -340,7 +340,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const share=strength*(1-night)
         beamAt(Math.asin(h)*DEGREES,grey,light)
         sun.color.lerp(light.sun,share)
-        u.sunlight.value.lerp(light.sun,share)
+        // Glare and beams keep a deeper gold at low sun. A paler one washes out the view, and blinks when a mast passes the sun.
+        u.sunlight.value.lerp(light.sun,share*(1-grazing)).lerp(color(0xffb566),.74*grazing)
         sun.intensity=mix(sun.intensity,bright*light.sunPower,share)
         fill.color.lerp(light.sky,share)
         fill.groundColor.lerp(season==='winter'?color(0xc6d0e2):light.ground,share)
