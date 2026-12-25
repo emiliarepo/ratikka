@@ -5,6 +5,7 @@ import {sidingBore} from './siding.js'
 import type {TapiolaPocket} from '../../travel/metro/tapiola-service.js'
 import {HALL,facesMouth,inBore,type Eye,type Mouth} from '../../core/tunnel-sight.js'
 import {alignment,type Direction} from './alignment.js'
+import {freezeStaticSubtree} from '../../render/gpu/still.js'
 
 type Track=ReturnType<typeof alignment>
 type Portal=Track['halls'][number]['entry']
@@ -255,12 +256,14 @@ export function createBores({directions,stations,tapiolaPocket:pocket}:{readonly
       const rail=new Group()
       junction.group.add(rail)
       release.set(rail,section(rail,track,from,to,false,quality==='high',map,undefined,undefined,junction))
+      freezeStaticSubtree(rail)
     }
   }
   function compile({group,owner}:{group:Group;owner:BoreDrawChunk}){
     if(release.has(group))return
     const {track,a,b,hall,entry,exit}=owner
     release.set(group,section(group,track,a,b,!!hall,quality==='high',map,entry,exit,junction))
+    freezeStaticSubtree(group)
   }
   const chunks=plan.map(owner=>{
     const {track,a,b}=owner

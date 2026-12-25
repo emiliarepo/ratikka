@@ -36,25 +36,107 @@ import type {Stage} from './stage.js'
 import type {ClearGround} from './clearance.js'
 import type {Car} from './metro-fleet.js'
 
+const cachedStopCoords=new WeakMap<object,readonly {readonly x:number;readonly z:number}[]>()
+/** Cached world (x, z) coordinates of a route's stops; stops never move along their route. */
+export function stopCoords(route:{readonly stops:readonly {readonly s:number}[];pose(s:number):Pick<M300Pose,'x'|'z'>}){
+  let coords=cachedStopCoords.get(route)
+  if(!coords){
+    coords=route.stops.map(stop=>{
+      const {x,z}=route.pose(stop.s)
+      return {x,z}
+    })
+    cachedStopCoords.set(route,coords)
+  }
+  return coords
+}
+function minStopGap(stops:readonly {readonly s:number}[],s:number){
+  let best=Infinity
+  for(let i=0;i<stops.length;i++){
+    const gap=Math.abs(stops[i].s-s)
+    if(gap<best)best=gap
+  }
+  return best
+}
+
 // This many metres down, only a door that says so has the street in sight.
 const SEALED=10
+/** Metres before the mouth of the tunnel, or a hall with a window in its roof, where the street is drawn again. The bore bends
+ * away from its mouth: from 350 m the straight line to it runs more than 50 m through rock. */
+export const PORTAL_UNSEAL=350,SKYLIT_UNSEAL=300,WARM_LEAD=150
+export type RideSurface='full'|'warm'|'hidden'|'sealed'|'sealed-warm'
+export interface MetroRideSurfaceOptions {
+  /** Underground station IDs with daylight skylights visible from the platform or train. */
+  skylit?:ReadonlySet<string>
+  /** Simulation time-scale multiplier (1..8); scales tile warming lead ahead of portals/skylights. */
+  rate?:number
+  /** True when the camera is the platform-side `exterior` view rather than inside the train. */
+  exterior?:boolean
+  /** Overburden above the eye in metres when the tile is resident (`-Infinity` if not yet loaded). */
+  cover?:number
+}
+
+/** Underground stations where daylight or the street can be seen from the platform or from a train beside it. */
+export function skylitStations(
+  stations:readonly {readonly id:string;readonly platform:readonly (readonly [number,number,number])[]}[],
+  portals?:{componentsAt(station:string):readonly {skylit?(at:Point):boolean;contains?(at:Point):boolean;streetSight?(at:Point):boolean}[]},
+  westRooms:readonly {readonly station:string;skylit(at:Point):boolean;streetSight?(at:Point):boolean}[]=[],
+){
+  const ids=new Set<string>()
+  for(const {id,platform} of stations){
+    if(platform.length<4)continue
+    const mid:Point=[
+      platform.reduce((s,p)=>s+p[0],0)/platform.length,
+      platform.reduce((s,p)=>s+p[1],0)/platform.length+1.66,
+      platform.reduce((s,p)=>s+p[2],0)/platform.length,
+    ]
+    const samples:Point[]=[mid]
+    for(const c of platform){
+      samples.push([c[0],c[1]+1.66,c[2]])
+      const dx=c[0]-mid[0],dz=c[2]-mid[2],len=Math.hypot(dx,dz)
+      if(len>1)samples.push([c[0]+dx/len*15,c[1]+1.66,c[2]+dz/len*15])
+    }
+    const lit=samples.some(at=>
+      portals?.componentsAt(id)?.some(d=>d.skylit?.(at)||d.contains?.(at)&&d.streetSight?.(at))||
+      westRooms.some(west=>west.station===id&&(west.skylit(at)||west.streetSight?.(at))))
+    if(lit)ids.add(id)
+  }
+  return ids
+}
+
 // The western bore ends at the daylight portal. Covered sections farther
 // east still need the street scene for rail, lining and open sightlines.
-export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:number)=>M300Pose,
-  s:number,eye:Pick<M300Pose,'x'|'y'|'z'>){
+export function metroRideSurface({id,bore,surface,stops,points}:Direction,pose:(s:number)=>M300Pose,
+  s:number,eye:Pick<M300Pose,'x'|'y'|'z'>,options?:MetroRideSurfaceOptions):RideSurface{
   if(!bore||!surface||bore[1-id]!==surface[id]||!(s>bore[0]&&s<bore[1]))return 'full'
+  const exterior=!!options?.exterior
+  if(options?.cover!==undefined&&Number.isFinite(options.cover)&&options.cover<SEALED)return 'full'
   const p=pose(s),offset=(eye.x-p.x)*p.tx+(eye.z-p.z)*p.tz
   const along=s+offset
-  if(!(Math.abs(offset)<55&&along>bore[0]&&along<bore[1]))return 'full'
+  const maxOffset=exterior?95:55,maxLateral=exterior?7:2
+  if(!(Math.abs(offset)<maxOffset&&along>bore[0]&&along<bore[1]))return 'full'
   const rail=pose(along),height=eye.y-rail.y
-  if(!(height>1&&height<4&&Math.hypot(eye.x-rail.x,eye.z-rail.z)<2))return 'full'
+  if(!(height>1&&height<4&&Math.hypot(eye.x-rail.x,eye.z-rail.z)<maxLateral))return 'full'
 
-  // Keep the 190 m bore draw radius plus the platform and train ends
-  // clear of the cut. Allow a longer view down the daylight approach.
   const lo=Math.min(s,along),hi=Math.max(s,along)
-  let clearance=Math.min(lo-bore[0],bore[1]-hi)-550
-  for(const stop of stops)clearance=Math.min(clearance,Math.max(lo-stop.s,stop.s-hi)-300)
-  return clearance<=0?'full':clearance<120?'warm':'hidden'
+  // The surface-side bore end is always a daylight mouth; the far end is only
+  // open if the track continues past it (the west terminus past Kivenlahti is dead-end rock).
+  let mouth=id===0?bore[1]-hi:lo-bore[0]
+  const farOpen=points.length>0&&(id===0?bore[0]>points[0][0]:bore[1]<points.at(-1)![0])
+  if(farOpen)mouth=Math.min(mouth,id===0?lo-bore[0]:bore[1]-hi)
+
+  let skylitDist=Infinity,stopDist=Infinity
+  const skylit=options?.skylit
+  for(const stop of stops){
+    const d=Math.max(lo-stop.s,stop.s-hi)
+    if(d<stopDist)stopDist=d
+    if(skylit?.has(stop.station)&&d<skylitDist)skylitDist=d
+  }
+  if(mouth<=PORTAL_UNSEAL||skylitDist<=SKYLIT_UNSEAL)return 'full'
+
+  const warmLead=WARM_LEAD*Math.max(1,options?.rate??1)
+  const warming=mouth<PORTAL_UNSEAL+warmLead||skylitDist<SKYLIT_UNSEAL+warmLead
+  if(!exterior&&stopDist>300)return warming?'warm':'hidden'
+  return warming?'sealed-warm':'sealed'
 }
 
 // Metres into a covered stretch from where its open end is no longer in sight, and how close to that end a station is.
@@ -208,6 +290,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     return actors
   }
   let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
+  const skylit=skylitStations(data.stations,street?.portals,westRooms)
   const eyes=metroSight(journey,camera,stage.city.ground,settings)
   function reset(){
     eyes.reset()
@@ -316,15 +399,30 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const missed=display.missed
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
     fresh=display.missed>missed
-    const away=Math.min(...j.route.stops.map(stop=>{
-      const p=j.route.pose(stop.s)
-      return Math.hypot(p.x-eye.x,p.z-eye.z)
-    }))
+    let away=Infinity
+    for(const p of stopCoords(j.route)){
+      const d=Math.hypot(p.x-eye.x,p.z-eye.z)
+      if(d<away)away=d
+    }
     network.platform=clamp((150-away)/70,0,1)
     const enclosed=daylight<-150&&!sight
     approach.hide(enclosed&&!works.settling?eye:undefined)
-    const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
-      ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
+    const eyeCover=stage.city.cover(eye)
+    const rideView=view==='cab'||view==='saloon'||view==='exterior'
+    let surfaceMode:RideSurface='full'
+    if(own&&j.train&&!j.walking&&enclosed&&rideView){
+      if(!j.train.path){
+        surfaceMode=metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye,{
+          skylit,
+          rate:j.mode==='ride'?j.rate:1,
+          exterior:view==='exterior',
+          cover:eyeCover,
+        })
+      }else if(eyeCover>=SEALED){
+        // The pocket where trains turn back at Tapiola.
+        surfaceMode='sealed'
+      }
+    }
     const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera,sealed(eye))
       :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
     if(!presented)throw Error('Metro and street clocks diverged')
@@ -339,7 +437,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     // By day the open sky does this. By night the lamps of the platform light the train beside it.
     for(const {model,frame,direction} of cars.values()){
       const gap=frame.path?frame.stop===undefined?Infinity:0:
-        Math.min(...j.routeFor(direction,frame.run).stops.map(stop=>Math.abs(stop.s-frame.s)))
+        minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
       model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
     }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{

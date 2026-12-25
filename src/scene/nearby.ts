@@ -1,4 +1,4 @@
-import {InstancedMesh,Mesh,Object3D,type Scene} from 'three'
+import {InstancedMesh,Mesh,type Object3D} from 'three'
 
 type Eye={x:number;y:number;z:number}
 type Point=readonly [number,number,number]
@@ -64,49 +64,4 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
     }
   }
   return Object.assign(draw,{near})
-}
-
-const staticSubtrees=new WeakSet<Object3D>()
-
-/** Freeze a subtree whose transforms and children never change once built.
- * `updateVisibleOnly` skips recursing into it unless an ancestor moves or a
- * forced update runs. */
-export function freezeStaticSubtree(root:Object3D){
-  root.parent?.updateWorldMatrix(true,false)
-  root.updateMatrixWorld(true)
-  root.traverse(o=>{o.matrixAutoUpdate=false})
-  staticSubtrees.add(root)
-}
-
-function update(o:Object3D,force:boolean){
-  if(o.updateMatrixWorld!==Object3D.prototype.updateMatrixWorld)return o.updateMatrixWorld(force)
-  if(!o.visible){
-    // Hand a moved parent's update on to the next visible frame.
-    if(force)o.matrixWorldNeedsUpdate=true
-    return
-  }
-  if(o.matrixAutoUpdate)o.updateMatrix()
-  if(o.matrixWorldNeedsUpdate||force){
-    if(o.matrixWorldAutoUpdate){
-      if(o.parent)o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix)
-      else o.matrixWorld.copy(o.matrix)
-    }
-    o.matrixWorldNeedsUpdate=false
-    force=true
-  }else if(staticSubtrees.has(o))return
-  for(const child of o.children)update(child,force)
-}
-
-/** Three walks the whole city before each pass, including models it then
- * skips. Leave hidden branches alone until they are shown again. */
-export function updateVisibleOnly(scene:Scene){
-  scene.updateMatrixWorld=(force=false)=>{
-    if(scene.matrixAutoUpdate)scene.updateMatrix()
-    if(scene.matrixWorldNeedsUpdate||force){
-      scene.matrixWorld.copy(scene.matrix)
-      scene.matrixWorldNeedsUpdate=false
-      force=true
-    }
-    for(const child of scene.children)update(child,force)
-  }
 }

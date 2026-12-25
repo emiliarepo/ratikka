@@ -117,6 +117,7 @@ export class Skins {
   readonly material:T.MeshLambertMaterial
   /** Rows of twelve numbers for each bone, after eight for the place. */
   data=new Float32Array(0)
+  private uploaded=new Float32Array(0)
   private readonly poses=texture(new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)) as TextureNode
   readonly shelves:readonly Shelf[]
   private rows=0
@@ -158,15 +159,30 @@ export class Skins {
     data[o+4]=cos*c-sin*s;data[o+5]=sin*c+cos*s
   }
   hide(row:number){this.data[row*ROW*4+3]=0}
-  send(){this.poses.value.needsUpdate=true}
-  private get pages(){return this.shelves.flatMap(s=>s.pages)}
-  finish(here:ReadonlySet<number>){for(const page of this.pages)page.finish(here)}
+  /** Upload the pose texture only when at least one float changed since the last send (or after resize). */
+  send(){
+    const {data,uploaded}=this
+    if(uploaded.length!==data.length){
+      this.uploaded=new Float32Array(data)
+      this.poses.value.needsUpdate=true
+      return true
+    }
+    let changed=-1
+    for(let i=0;i<data.length;i++)if(data[i]!==uploaded[i]){changed=i;break}
+    if(changed<0)return false
+    uploaded.set(data.subarray(changed),changed)
+    this.poses.value.needsUpdate=true
+    return true
+  }
+  finish(here:ReadonlySet<number>){
+    for(const shelf of this.shelves)for(const page of shelf.pages)page.finish(here)
+  }
   setShadows(on:boolean){
     this.shadows=on
-    for(const {mesh} of this.pages)mesh.castShadow=on
+    for(const shelf of this.shelves)for(const {mesh} of shelf.pages)mesh.castShadow=on
   }
   dispose(){
-    for(const {mesh} of this.pages){mesh.geometry.dispose();mesh.removeFromParent()}
+    for(const shelf of this.shelves)for(const {mesh} of shelf.pages){mesh.geometry.dispose();mesh.removeFromParent()}
     this.material.dispose()
     this.poses.value.dispose()
   }
