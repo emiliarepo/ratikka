@@ -330,6 +330,9 @@ export function createGround(u:GroundUniforms){
           lean.assign(stones.slope)
           recess.assign(one.sub(smoothstep(.12,.5,seen.w)))
           look.tone.assign(luminance(seen.rgb).mul(1.6))
+          // Granite is red, grey and yellow. The scan has all of them, but pale, under a yellow cast that belongs to its own street.
+          const light=luminance(seen.rgb).toVar()
+          seen.rgb.assign(max(seen.rgb.div(vec3(1.057,1,.953)).sub(light).mul(mix(1.6,.5,recess)).add(light),0).mul(light.div(MEAN).max(.2).pow(.3)).mul(vec3(1.02,1,.97)))
           // Sand and shade fill the joints, whatever the colour of the stones.
           seen.rgb.mulAssign(mix(1.12,.36,recess))
         }).ElseIf(slab,()=>{
@@ -347,10 +350,10 @@ export function createGround(u:GroundUniforms){
           // Cracks, tar and mended places stay from before.
           drawn.assign(vec3(a))
         })
-        const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,.6).div(MEAN)
+        const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,.6)).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
         const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
-        albedo.assign(mix(albedo.mul(a),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,.55,1))),near))
+        albedo.assign(mix(albedo.mul(a),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,.55,select(slab,.7,1)))),near))
         look.lean.assign(lean.mul(near).mul(1.25).mul(one.sub(rain.mul(one.sub(snow)).mul(.6))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})

@@ -48,6 +48,14 @@ async function run() {
 
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
+    if (direction) {
+      // The scans of real stone come with High.
+      await act('#menu [data-do=settings]')
+      await act('#page [data-tab=display]')
+      await wait('!!document.querySelector("#quality")')
+      await js('{const e=document.querySelector("#quality");e.value="2";e.dispatchEvent(new Event("change",{bubbles:true}))}')
+      await act('#page [data-do=close]')
+    }
     await act('#menu [data-do=trip]')
     if (direction) await act('#screen [data-do=way][aria-pressed=false]')
     await act('#screen [data-main]')
@@ -62,6 +70,11 @@ async function run() {
     await act('[data-do=home]')
     await wait(loaded + ' && !!' + shown('#menu [data-do=trip]'))
   }
+  // Both files of web/materials, unpacked by WebAssembly in a worker, all under the policy of the shell.
+  await wait('JSON.parse(localStorage["ratikka.v1.trace"]).steps.some(step=>step.includes("street scans"))')
+  const scans:unknown = await js('JSON.parse(localStorage["ratikka.v1.trace"]).steps.find(step=>step.includes("street scans"))')
+  console.log(scans)
+  assert.match(String(scans), /street scans ready$/)
   assert.deepEqual(errors, [])
 
   await js('void window.open("../data.html")')
