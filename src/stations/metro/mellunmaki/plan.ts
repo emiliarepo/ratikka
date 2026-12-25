@@ -91,7 +91,7 @@ function approaches(id:string,banks:readonly {labels:string;h:number;l:number;r:
     const b=door('B'),c=door('C'),d=door('D'),ab=banks.find(bank=>bank.labels==='AB')!
     return {pads:[
       // Ostaribulevardi, way 177445829.
-      {l:ab.r,r:180.4,back:-26,front:7.4,y:h,skirt:{east:-1},color:0xa7a29a},
+      {l:ab.r,r:180.4,back:-26,front:7.4,y:h,skirt:{east:4.9},color:0xa7a29a},
       {l:b.u-2.6,r:b.u+2.6,back:ab.back-1.4,front:ab.back,y:h,rails:false},
       {l:c.u-2.7,r:c.u+2.7,back:banks[1].back-1.2,front:banks[1].back,y:h},
       {l:d.u-3.7,r:first.l,back:-3,front:3,y:h},

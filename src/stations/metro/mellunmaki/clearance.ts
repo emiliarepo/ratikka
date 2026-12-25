@@ -13,8 +13,8 @@ const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
 // The ground beside a mouth reaches this far into the tunnel before it is above the roof.
 const MOUTH=30
 // and the first of it leans out this far.
-// No wider than the ballast, or the hole beside it would show.
-const LEAN=1.5,NARROW=1.6
+// The bed in front of a mouth stays, or the hole beside the ballast would show.
+const LEAN=1.5,FLOOR=-.3
 // Inside the lining of a tunnel, from below the sleepers to its roof.
 const BORE=2.27
 
@@ -30,14 +30,14 @@ export function tunnelMouths(directions:readonly Way[]){
       const reach=Math.min(MOUTH,toS-fromS),open=(at:number)=>sections[at]&&sections[at].kind!=='covered'
       return [...open(i-1)?[[fromS,fromS+reach,fromS-LEAN,fromS]]:[],...open(i+1)?[[toS-reach,toS,toS,toS+LEAN]]:[]].flatMap(([from,to,a,b])=>
         // A bend stays inside the lining with short pieces.
-        [slab(world,a,b,NARROW),...[0,1,2,3].map(n=>slab(world,from+n*(to-from)/4,from+(n+1)*(to-from)/4,BORE))])
+        [slab(world,a,b,BORE,FLOOR),...[0,1,2,3].map(n=>slab(world,from+n*(to-from)/4,from+(n+1)*(to-from)/4,BORE))])
     })
   }).map(({vertices,y})=>footprint([vertices],...y))
 }
-function slab(world:ReturnType<typeof wayOf>,from:number,to:number,half:number){
+function slab(world:ReturnType<typeof wayOf>,from:number,to:number,half:number,low=-.49){
   const points=[world([from,0,-half]),world([to,0,-half]),world([to,0,half]),world([from,0,half])]
   return {vertices:points.map(([x,,z]):[number,number]=>[x,z]),
-    y:[Math.min(points[0][1],points[1][1])-.49,Math.max(points[0][1],points[1][1])+4.46] as [number,number]}
+    y:[Math.min(points[0][1],points[1][1])+low,Math.max(points[0][1],points[1][1])+4.46] as [number,number]}
 }
 
 /** `mouths` are lines whose tunnels open too, beside those of this branch. */
