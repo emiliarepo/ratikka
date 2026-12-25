@@ -73,6 +73,6 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
     }
   }
   if(branch.surroundings)group.add(groundMesh(branch.surroundings))
-  else doors[0].nearTerrainFragment=branchClearance(directions,'vuosaari').nearTerrainFragment
+  else doors[0].nearTerrainFragment=branchClearance(directions,'vuosaari',joined).nearTerrainFragment
   return {group,updateTracks,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update(0)}}
 }

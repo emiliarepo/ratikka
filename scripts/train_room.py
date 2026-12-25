@@ -19,22 +19,25 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from compiler.crossings import grade  # noqa: E402
+from scripts import metro_room  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.retaining_walls import packed, read, write  # noqa: E402
 
 T = 192
 ROOM = 4.45   # Metres from the rails to the underside of a bridge
-THIN = .3     # A deck is at least this thick
-LIFT = 1.     # and moves up at most this much
+WIRES = .5    # and this much less above the Metro
+THIN = .15    # A deck is at least this thick
+LIFT = 1.15   # and moves up at most this much
 SIDE = 1.5    # Half the width of a train
 JUMP = 1.     # Metres between two bridges that go on in one another
 BELOW = 1.5   # Tracks this far below the deck pass under it
 
 
-def tracks(paths):
-    """Points of every line with trains, as (x, y, z)."""
-    return np.concatenate([np.zeros((0, 3)), *(np.asarray(q['points'], float)[:, :3] for q in paths['routes'].values()
-                                               if 'of' not in q and q.get('vehicle') == 'sm5')])
+def tracks(paths, metro=()):
+    """Points of every line with trains, as (x, y, z). The Metro has no wires, so its points lie lower by what they take."""
+    return np.concatenate([np.zeros((0, 3)), np.reshape(metro, (-1, 3))-(0, WIRES, 0),
+                           *(np.asarray(q['points'], float)[:, :3] for q in paths['routes'].values()
+                             if 'of' not in q and q.get('vehicle') == 'sm5')])
 
 
 def raised(deck, a, b):
@@ -112,9 +115,9 @@ def joined(chain, others, tree):
     return line-joints
 
 
-def fitted(paths):
+def fitted(paths, metro=()):
     """New slabs by name, and those of them that moved."""
-    points = tracks(paths)
+    points = tracks(paths, metro)
     tree, chains = sh.STRtree(sh.points(points[:, [0, 2]])), {}
     others = [d for d in paths['crossings'] if d.get('source') == 'outline']
     around = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in others])
@@ -186,7 +189,7 @@ def apply(stage):
     stage = Path(stage)
     release = json.loads((stage/'release.json').read_bytes())
     paths = read(stage/'city/paths.rc')
-    fresh, moved = fitted(paths)
+    fresh, moved = fitted(paths, metro_room.tracks(stage/'city'))
 
     def put(name, data):
         write(stage/f'city/{name}', data)

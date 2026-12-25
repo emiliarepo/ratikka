@@ -16,6 +16,13 @@ import {createSouth} from '../../web/town/landmarks/south.js'
 import {createPiers} from '../../web/town/water/piers/index.js'
 import {createTerminus} from '../../web/scene/central-station.js'
 import {createRata} from '../../web/stations/rail/index.js'
+import {eastShells} from '../../web/stations/metro/admission/masks.js'
+import {openBed} from '../../web/stations/metro/itakeskus/open-bed.js'
+import {siiliTerrainTile} from '../../web/stations/metro/siilitie/surface.js'
+import {correctItisTrench,readReleasedTrench} from '../../web/stations/metro/itakeskus/trench-receipt.js'
+import {stationShells} from '../../web/stations/metro/mellunmaki/street.js'
+import {vuosaariWalks} from '../../web/stations/metro/vuosaari/game.js'
+import type {MetroData} from '../../web/travel/metro/data.js'
 import {cityReplacements} from '../../web/town/landmarks/replacements.js'
 import {routesFrom,type Route} from '../../web/core/route.js'
 
@@ -88,12 +95,16 @@ function fakeCanvas(){
   Object.assign(globalThis,{document:{createElement:canvas,createElementNS:canvas},OffscreenCanvas:function(){return canvas()}})
 }
 
+const siiliTiles=new Set(['28_-21','28_-22'])
 export class World{
   readonly routes:Record<string,Route>
   readonly paths:Record<string,unknown>
   readonly ground:Ground
   readonly own:Set<string>
   private readonly rata:ReturnType<typeof createRata>
+  /** The cutting of the Metro that the game fits to a few tiles west of Itäkeskus. */
+  private readonly trench?:ReturnType<typeof readReleasedTrench>
+  private readonly trunk:MetroData['directions']=[]
   /** Station models, drawn by the game itself. */
   readonly models:Object3D[]=[]
   /** Parts of the game that could not be built here, so that a report can say what it left out. */
@@ -138,6 +149,17 @@ export class World{
     if(rata)this.models.push(rata.group)
     this.rata=rata??null
     this.own=new Set([...cityReplacements(!!this.routes['15-0']),...rata?.shells??[]])
+    const has=(name:string)=>existsSync(join(city,name))
+    if(has('trunk/metro-world.rc')){
+      for(const id of [...eastShells,...[...stationShells.values()].flat()])this.own.add(id)
+      this.trunk=(read('trunk/metro.rc') as MetroData).directions
+      const {core}=read('trunk/metro-world.rc') as {core:{sections:{trench:unknown}}},files=read('trunk/release.json') as Record<string,string>
+      this.trench=model('Itäkeskus cutting',()=>readReleasedTrench(core.sections.trench,files))
+    }
+    if(has('vuosaari.json')){
+      const {stations}=read('vuosaari.json') as MetroData
+      for(const {replaces} of model('Vuosaari stations',()=>vuosaariWalks(stations.slice(1)))?.mapped.values()??[])for(const id of replaces??[])this.own.add(id)
+    }
   }
   read(name:string):unknown{
     const data=readFileSync(join(this.city,name))
@@ -157,6 +179,7 @@ export class World{
       this.opened.add(key)
       // The game takes away what stands on platforms, stairs and passages when it loads a tile, as in src/scene/city.ts.
       for(const id of this.rata?.inTheWay(tile as Parameters<NonNullable<typeof this.rata>['inTheWay']>[0])??[])this.own.add(id)
+      if(this.trench)tile=siiliTiles.has(key)?siiliTerrainTile(tile):openBed(correctItisTrench(tile,this.trench),this.trunk)
       const rata=this.rata,roofs=rata?.roofs
       if(rata)tile.plants=tile.plants.filter(p=>rata.keepPlant(p as unknown as Parameters<typeof rata.keepPlant>[0]))
       if(roofs&&tile.walls)tile.walls=tile.walls.filter(row=>!roofs.has(row[0]))

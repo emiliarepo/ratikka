@@ -30,7 +30,7 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
         for(let i=first;i<end;i++){
           const s=section.fromS+(i+.5)*step
           const atStation=d.stops.some(t=>Math.abs(t.s-s)<(t.station==='1000117'?117:86))
-          box(s,-.5,0,step,.26,4.2,0x574e49)
+          box(s,-.5,0,step,.26,section.kind==='covered'?4.7:4.2,0x574e49)
           for(let j=-2;j<=2;j++)box(s+step*j/5,-.24,0,.2,.1,2.52,0x908781)
           for(const side of [-1,1]){
             box(s,-.14,side*.762,step,.14,.085,0xc0bdbc)
