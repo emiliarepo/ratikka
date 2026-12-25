@@ -89,6 +89,13 @@ class Turns(unittest.TestCase):
             with mock.patch.dict('os.environ', RATIKKA_TURN='heavy'):
                 turn.work(self.folder, 'browser', ['true'])
 
+    def test_flags_stand_before_or_behind_the_kind(self):
+        for words in (['browser', '--alone', '--urgent', 'ls', '--alone'], ['--alone', '--urgent', 'browser', 'ls', '--alone']):
+            with mock.patch.object(turn, 'home', return_value=self.folder), mock.patch.object(turn, 'work', return_value=0) as work:
+                with self.assertRaises(SystemExit):
+                    turn.main(words)
+            work.assert_called_once_with(self.folder, 'browser', ['ls', '--alone'], True, True)
+
 
 if __name__ == '__main__':
     unittest.main()

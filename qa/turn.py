@@ -126,13 +126,18 @@ def report(folder):
               f"{sum(row['code'] != 0 for row in group)} failed")
 
 
-def main():
+def main(argv):
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('kind', choices=[*SLOTS, 'report'])
     parser.add_argument('--urgent', action='store_true', help='Go ahead of those who wait. Only when the lead asks for it')
     parser.add_argument('--alone', action='store_true', help='Nobody else in this line runs meanwhile. For measuring time')
     parser.add_argument('command', nargs=REMAINDER)
-    args = parser.parse_args()
+    # argparse would take a flag behind the kind for the command.
+    words = argv[:]
+    flags = []
+    while len(words) > 1 and words[1] in ('--urgent', '--alone'):
+        flags.append(words.pop(1))
+    args = parser.parse_args(flags + words)
     if args.kind == 'report':
         return report(home())
     if not args.command:
@@ -141,4 +146,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1:])
