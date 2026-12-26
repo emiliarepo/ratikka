@@ -1,4 +1,5 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {type Group} from 'three'
+import {boardMaterial,platformSign} from './platform-boards.js'
 import {Batch,group,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose,type Well} from './stairwell.js'
@@ -30,34 +31,18 @@ export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
 
 /** Blue boards with the name of the station, across a platform. They hang from this height. */
 export function nameBoards(name:string,p:LinePose,along:readonly number[],boards:Group,m:StationBatch,from:number){
-  const sign=new PlaneGeometry(1.93,.435),canvas=document.createElement('canvas')
-  canvas.width=512
-  canvas.height=112
-  const c=canvas.getContext('2d')
-  if(!c)throw Error('Station signs require a 2D canvas context')
-  c.fillStyle='#132758'
-  c.fillRect(0,0,512,112)
-  c.fillStyle='white'
-  c.font='600 80px Arial'
-  c.textAlign='center'
-  c.fillText(name,256,86,476)
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  const ink=new MeshBasicMaterial({map})
+  const sign=platformSign(boards,1.93,.435,boardMaterial(512,112,c=>{
+    c.fillStyle='#132758'
+    c.fillRect(0,0,512,112)
+    c.fillStyle='white'
+    c.font='600 80px Arial'
+    c.textAlign='center'
+    c.fillText(name,256,86,476)
+  }))
   for(const s of along){
     m.axis(p,0,2.85,s,1.95,.45,.115,0x112658)
-    for(const side of [-1,1]){
-      m.axis(p,side*.675,(3.05+from)/2,s,.034,from-3.05,.034,0x32383c)
-      const face=new Mesh(sign,ink)
-      face.rotation.y=Math.atan2(p.tx*side,p.tz*side)
-      face.position.set(...xyz(p,0,2.85,s+side*.061))
-      boards.add(face)
-    }
-  }
-  const dispose=boards.userData.dispose
-  boards.userData.dispose=()=>{
-    dispose()
-    for(const item of [sign,map,ink])item.dispose()
+    for(const side of [-1,1])m.axis(p,side*.675,(3.05+from)/2,s,.034,from-3.05,.034,0x32383c)
+    sign(p,0,2.85,s,.061)
   }
 }
 

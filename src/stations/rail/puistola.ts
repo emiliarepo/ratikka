@@ -1,5 +1,6 @@
 import type {Sky} from '../../render/weather.js'
-import {BufferAttribute,CanvasTexture,DoubleSide,Mesh,PlaneGeometry,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
+import {BufferAttribute,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
+import {boardMaterial,platformSign} from './platform-boards.js'
 import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {drawnPicture} from '../../render/drawn.js'
 import {dress} from '../../render/dress.js'
@@ -130,30 +131,20 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
     }
     g.setAttribute('uv',uv)
   }
-  const signs=['3','4','Puistola   Parkstad'].map((label,i)=>{
-    const canvas=document.createElement('canvas')
-    canvas.width=i===2?768:160;canvas.height=160
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#102854';c.fillRect(0,0,canvas.width,160)
-    c.fillStyle='white';c.font='bold 124px Arial';c.textAlign='center'
-    c.fillText(label,canvas.width/2,125,canvas.width-35)
-    const texture=new CanvasTexture(canvas)
-    texture.colorSpace=SRGBColorSpace
-    const ink=new MeshBasicMaterial({map:texture}),width=i===2?2.45:.61
-    const panel=new PlaneGeometry(width,.58),r=[2.92,-2.92,0][i]
+  for(const [i,label] of ['3','4','Puistola   Parkstad'].entries()){
+    const width=i===2?2.45:.61,pixels=i===2?768:160,r=[2.92,-2.92,0][i]
+    const sign=platformSign(groupRoot,width,.58,boardMaterial(pixels,160,c=>{
+      c.fillStyle='#102854';c.fillRect(0,0,pixels,160)
+      c.fillStyle='white';c.font='bold 124px Arial';c.textAlign='center'
+      c.fillText(label,pixels/2,125,pixels-35)
+    }))
     for(const s of [step,len/2,len-step]){
       m.axis(p,r,2.92,s,width,.59,.09,blue)
       if(m instanceof StationBatch)m.names.push(xyz(p,r,2.92,s))
-      for(const side of [-1,1]){
-        m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
-        const face=new Mesh(panel,ink)
-        face.rotation.y=Math.atan2(side*p.tx,side*p.tz)
-        face.position.set(...xyz(p,r,2.92,s+side*.05))
-        groupRoot.add(face)
-      }
+      for(const side of [-1,1])m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
+      sign(p,r,2.92,s,.05)
     }
-    return ()=>{texture.dispose();ink.dispose();panel.dispose()}
-  })
+  }
   const cleanup=groupRoot.userData.dispose
-  groupRoot.userData.dispose=()=>{cleanup();for(const release of signs)release();screenMat.dispose();panes.dispose();map.dispose();transmission.dispose();paving.dispose()}
+  groupRoot.userData.dispose=()=>{cleanup();screenMat.dispose();panes.dispose();map.dispose();transmission.dispose();paving.dispose()}
 }
