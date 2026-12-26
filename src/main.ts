@@ -22,7 +22,6 @@ export interface BootShell {
 
 const journeySlots=['session-east-both','session-east-trunk','session'] as const
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-const desktop='ratikkaDesktop' in window
 
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -48,7 +47,7 @@ function findSaved(){
 }
 function shouldBypass(){
   const query=new URLSearchParams(location.search)
-  if((local||desktop)&&(query.has('qa')||query.has('depth')))return true
+  if(local&&(query.has('qa')||query.has('depth')))return true
   if(query.has('screensaver'))return true
   try{
     const back:unknown=JSON.parse(sessionStorage.getItem('ratikka.v1.comeback')??'null')

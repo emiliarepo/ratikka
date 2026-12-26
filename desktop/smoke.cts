@@ -53,7 +53,7 @@ async function run() {
   await wait('JSON.parse(localStorage["ratikka.v1.trace"]).steps.some(step=>step.includes("street scans"))')
   const scans:unknown = await js('JSON.parse(localStorage["ratikka.v1.trace"]).steps.find(step=>step.includes("street scans"))')
   console.log(scans)
-  assert.match(String(scans), /street scans ready$/)
+  assert.match(String(scans), /street scans ready(?:,|$)/)
 
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
