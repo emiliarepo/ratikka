@@ -3,6 +3,7 @@
 ## 2.25.0 · 2026-12-26
 
 - The main menu opens at once, even on a first visit from a phone. Choose a trip while Helsinki loads, and it opens as soon as the city is ready.
+- The main menu is simpler: the spotter’s notebook and the screensaver are on the tram beside your trips and settings, and the rest is under More.
 - At Rautatientori, the shops around the compass sit under the gallery with real windows, there is more room to walk, and adverts rotate on the big screen above the gates.
 - Trees have finer leaves, bark and bare winter branches, and keep their shape as you come closer.
 - At night, headlights and lit shop windows shine on wet streets.
