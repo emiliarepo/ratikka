@@ -49,6 +49,12 @@ async function run() {
   assert(await js(`fetch('../city/r/'+document.querySelector('meta[name=ratikka-city]').content+'/paths.rc')
     .then(async r=>r.ok && new Uint8Array(await r.arrayBuffer())[0]===31)`))
 
+  // Both files of web/materials, unpacked by WebAssembly in a worker, all under the policy of the shell.
+  await wait('JSON.parse(localStorage["ratikka.v1.trace"]).steps.some(step=>step.includes("street scans"))')
+  const scans:unknown = await js('JSON.parse(localStorage["ratikka.v1.trace"]).steps.find(step=>step.includes("street scans"))')
+  console.log(scans)
+  assert.match(String(scans), /street scans ready$/)
+
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
     if (direction) {
@@ -73,11 +79,6 @@ async function run() {
     await act('[data-do=home]')
     await wait(loaded + ' && !!' + shown('#menu [data-do=trip]'))
   }
-  // Both files of web/materials, unpacked by WebAssembly in a worker, all under the policy of the shell.
-  await wait('JSON.parse(localStorage["ratikka.v1.trace"]).steps.some(step=>step.includes("street scans"))')
-  const scans:unknown = await js('JSON.parse(localStorage["ratikka.v1.trace"]).steps.find(step=>step.includes("street scans"))')
-  console.log(scans)
-  assert.match(String(scans), /street scans ready$/)
   assert.deepEqual(errors, [])
 
   await js('void window.open("../data.html")')
