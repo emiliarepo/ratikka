@@ -1,12 +1,11 @@
 import {Matrix3,Vector3,Vector4,type Object3D,type PerspectiveCamera} from 'three'
 import type {Node} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,dot,int,renderGroup,uniformArray,vec3} from 'three/tsl'
-import {isTrain} from '../../vehicles/train-type.js'
 import {number} from '../gpu/nodes.js'
 
 type List={element(i:Node<'int'>):Node<'vec4'>}
 type Section={group:Object3D,length:number}
-export type MovingCar={train:{sections:readonly Section[]},dist:number,entry:{uid:string},stock:string}
+export type MovingCar={train:{sections:readonly Section[],halfWidth:number},dist:number,entry:{uid:string}}
 
 // One articulated tram and another passing it. No extra colour attachment on
 // the city render, and no velocity pass over the buildings or the street.
@@ -22,7 +21,7 @@ export function carMotion(){
     count.value=0
     if(!cars?.length)return
     rotation.setFromMatrix4(camera.matrixWorldInverse)
-    for(const {train,dist,entry,stock} of cars){
+    for(const {train,dist,entry} of cars){
       if(dist>100**2)continue
       for(const {group,length} of train.sections){
         const {position,quaternion}=group
@@ -39,7 +38,7 @@ export function carMotion(){
         const i=count.value++*4
         rows[i].set(centre.x,centre.y,centre.z,length/2)
         axis.set(0,0,1).applyQuaternion(quaternion).applyMatrix3(rotation)
-        rows[i+1].set(axis.x,axis.y,axis.z,isTrain(stock)?1.6:1.22)
+        rows[i+1].set(axis.x,axis.y,axis.z,train.halfWidth)
         axis.set(1,0,0).applyQuaternion(quaternion).applyMatrix3(rotation)
         // Leave the destination displays above the side windows out of the shutter.
         rows[i+2].set(axis.x,axis.y,axis.z,2.4)
