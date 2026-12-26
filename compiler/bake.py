@@ -16,6 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from . import height_owners
+from .korkeus import checked_grades
 from .height_owners import AUTHORED,OPENING,STREET,TRACK
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
                   cells,inside,STRIP,xz,BOUND,SOUTH,FULL,JOKERI)
@@ -74,8 +75,10 @@ def foundation(land):
 def safety(city):
     stats = city.land.verify()
     problems=[]
-    for route,data in stats.items():
-        if data['gaps'] or data['seaAtGrade'] or data['gradePercent']>5.02:
+    for r in city.land.routes:
+        route = r.key
+        data = stats[route]
+        if data['gaps'] or data['seaAtGrade'] or not checked_grades(r.xy, np.gradient(r.h, r.station), .0502):
             problems.append(f'Ground or grade issue {route}: {data}')
     for platform in city.platforms:
         if city.buildings.touches(platform.g):
