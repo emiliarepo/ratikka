@@ -14,7 +14,7 @@ export interface Coachwork {
   /** Heights of the bonnet at the nose and of the rear edge. */
   nose:number,deck:number
   axles:readonly [number,number],r:number,clear:number
-  /** Lamps across the whole width, rails on the roof, or dark plastic round the arches. */
+  /** Lamps across the whole width, rails on the roof, dark plastic round the arches, or a taxi light. */
   bar?:true,rails?:true,clad?:true,taxi?:true
 }
 const estate:Coachwork={l:2.39,w:.92,belt:.92,roof:1.48,foot:-1.26,front:-.42,back:1.84,tail:2.24,nose:.69,deck:.95,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
@@ -278,18 +278,18 @@ export function coachwork(car:Coachwork,driven=false){
     const z=s*(l+.024)
     m.box(0,y,z,.49,.119,.016,rubber)
     const panel=(x:number,w:number,h:number,depth:number,colour:number,offset=0)=>{
-      const point=(u:number,v:number):P=>[x+u*w,y+offset+v*h,z+s*depth]
+      const point=(u:number,v:number):P=>[x+s*u*w,y+offset+v*h,z+s*depth]
       m.face([point(-.5,-.5),point(.5,-.5),point(.5,.5),point(-.5,.5)],colour)
     }
     panel(0,.468,.102,.009,0xe9ebe5)
-    panel(s*.212,.042,.102,.01,0x294881)
+    panel(-s*.212,.042,.102,.01,0x294881)
     // Block lettering remains legible without a texture or an extra draw.
     for(const [x,letter] of [[-.144,'L'],[-.09,'T'],[-.036,'L'],[.058,'7'],[.112,'1'],[.166,'7']] as const){
       const stem=letter==='L'?-.014:letter==='7'?.013:0
-      panel(-s*(x+stem),.012,.063,.011,dark)
-      if(letter!=='1')panel(-s*x,.04,.011,.011,dark,letter==='L'?-.027:.027)
+      panel(s*(x+stem),.012,.063,.011,dark)
+      if(letter!=='1')panel(s*x,.04,.011,.011,dark,letter==='L'?-.027:.027)
     }
-    panel(-s*.011,.022,.009,.011,dark)
+    panel(s*.011,.022,.009,.011,dark)
   }
   plate(-1,clear+.33)
   // The tail.

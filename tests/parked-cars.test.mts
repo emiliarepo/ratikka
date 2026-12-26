@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {InstancedMesh,Mesh,Vector3,Matrix4} from 'three'
 import {streetScene} from '../web/scene/street.js'
 import {coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {lightCar} from '../web/vehicles/cars/hull.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
 
@@ -65,4 +66,14 @@ test('a street with parked cars gives all of its shapes back when it is left',()
   assert(typeof street?.userData.dispose==='function')
   street.userData.dispose()
   assert.equal(left.size,kept.size)
+})
+
+test('the taxi keeps its roof sign when its wheels and windows simplify',()=>{
+  const taxi=coachworks.find(car=>car.taxi)
+  assert.ok(taxi)
+  for(const g of [coachwork(taxi),coachwork(taxi,true),lightCar(taxi,true),lightCar(taxi,false)]){
+    g.computeBoundingBox()
+    assert.ok(Math.abs(g.boundingBox!.max.y-taxi.roof-.077)<.001)
+    g.dispose()
+  }
 })
