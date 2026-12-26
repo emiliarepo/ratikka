@@ -1,1 +1,1 @@
-On some tram drives a flock of geese or two people carrying a sofa get in the way. Ring the bell or wait for them to cross.
+Every so often someone needs a moment to cross the tracks. Ring the bell or wait for the way to clear.
