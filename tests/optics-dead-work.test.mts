@@ -9,7 +9,7 @@ import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
-import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
@@ -226,7 +226,8 @@ test('sightline and localLights.light produce identical Lamplight data while ski
     if(Math.abs(eye.x-row.tile.x-96)>276||Math.abs(eye.z-row.tile.z-96)>276)continue
     for(const [u,y,w,reach,watt,r,g,b,ahead] of row.lights){
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-eye.x,w-eye.z),120,180)
-      if(watt*far>.004)expected.add(u,y,w,reach,watt*far,r,g,b,open(eye,u,y,w),ahead)
+      const power=watt*streetPool.power*far
+      if(power>.004)expected.add(u,y,w,reach*streetPool.reach,power,r,g,b,open(eye,u,y,w),ahead)
     }
   }
   for(const row of active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of row.house.userData.shops){

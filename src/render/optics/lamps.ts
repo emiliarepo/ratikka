@@ -278,6 +278,8 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
     }
   }
 }
+/** Concentrate street lighting under the post, leaving gaps between pools. */
+export const streetPool={reach:.86,power:1.14} as const
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
@@ -294,12 +296,12 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   if(city.layers.landmarks.visible)for(const item of city.square)
     if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
   if(!city.layers.objects.visible||ctx.night<=.005)return
-  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*.86,watt*ctx.night*1.14,r,g,b)
+  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
   for(const row of city.active.values()){
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
-    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range*.86,watt*ctx.night*1.14,r,g,b)
+    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
   }
 }
 
