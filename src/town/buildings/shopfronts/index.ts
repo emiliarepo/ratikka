@@ -33,20 +33,23 @@ const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
 // Where a pane lies in its shop: metres along it and above its floor, its width, and what it sells. Panes without a room hold -1.
 const place=varying(attribute<'vec4'>('room','vec4')) as unknown as Node<'vec4'>
 const seenRoom=property('vec3','shopSeen')
-/** What shows behind the glass: the room on High, else the drawing. It runs before the glow, which reads it too. */
-const behind=(rich:Node<'float'>)=>Fn(()=>{
+/** Distant shops fade back to the drawing. It runs before the glow, which reads it too. */
+const behind=(rich?:Node<'float'>)=>Fn(()=>{
   seenRoom.assign(sheetColour)
   const code=floor(place.w.add(.001)).toVar(),wide=fwidth(place.xy).toVar(),pixel=max(wide.x,wide.y).toVar()
-  If(rich.greaterThan(0).and(code.greaterThanEqual(0)).and(pixel.lessThan(.4)),()=>{
+  const reach=rich?mix(.13,.4,rich):float(.13)
+  If(code.greaterThanEqual(0).and(pixel.lessThan(reach)),()=>{
     const n=normalWorldGeometry,v=cameraPosition.sub(positionWorld).normalize().toVar()
     const slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.12,dot(v,n))).negate().toVar()
     const room=shopRoom({at:place.xy,width:place.z,height:float(2.95),slope,trade:code,seed:fract(place.w),pixel})
-    seenRoom.assign(mix(room,sheetColour,smoothstep(.12,.4,pixel)))
+    const rim=max(abs(place.y.sub(1.52)).sub(1.04),abs(place.x.sub(place.z.mul(.5))).sub(place.z.mul(.5).sub(.21)))
+    const reveal=smoothstep(0,.15,rim).mul(-.48).add(1)
+    seenRoom.assign(mix(room.mul(reveal),sheetColour,smoothstep(reach.mul(.4),reach,pixel)))
   })
   return seenRoom
 })()
 const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
-const glassOver=(back:Node<'vec3'>)=>mix(back,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.58).add(.15))
+const glassOver=(back:Node<'vec3'>)=>mix(back,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.72).add(.09))
 // A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
 const shut=number(),shining=number()
 const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
@@ -214,19 +217,19 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
   }
 }
 
-/** While `rich` is above zero, a window shows the shop behind it. Without it, as on phones, there is only the drawing. */
+/** Rich lighting extends how far into the street a display remains visible. */
 export function createFronts(data:unknown={},rich?:Node<'float'>){
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
-  const back=rich?behind(rich):sheetColour
+  const back=behind(rich)
   function material(map:T.CanvasTexture,glass:boolean){
     const print=new PrintMaterial(map)
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
     print.colorNode=glass?glassOver(back):sheetColour
-    print.emissiveNode=glass?glowOf(rich?seenRoom:drawing.rgb):inkGlow
+    print.emissiveNode=glass?glowOf(seenRoom):inkGlow
     return steady(print)
   }
   const print=material(atlas.texture,true)
