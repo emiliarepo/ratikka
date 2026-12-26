@@ -64,7 +64,7 @@ def chords(points):
 
 
 class Clearance:
-    def __init__(self, paths, cells, ways, streets):
+    def __init__(self, paths, cells, ways, streets, *, load=None, region=None):
         self.tiles = {}
         self.layers = []
         routes = paths['routes']
@@ -72,13 +72,28 @@ class Clearance:
         # A new deck can have the same station numbers as a legacy bridge.
         self.bridges = [b for b in paths['bridges'] if b.get('track','12-0')=='12-0'
                         and line(b['points']).distance(self.axes[0])<12]
-        area = sh.MultiLineString([line(r['points']) for r in routes.values()]).simplify(2).buffer(36)
-        rails = [(key, line(r['points'])) for key, r in routes.items()]
-        for key, route in routes.items():
-            rails.extend((key, g) for g in chords(route['points']))
+        axes = [(key, line(r['points'])) for key, r in routes.items()]
+        area = region if region is not None else sh.MultiLineString([g for _, g in axes]).simplify(2).buffer(36)
+        if region is None:
+            rails = axes.copy()
+            for key, route in routes.items():
+                rails.extend((key, g) for g in chords(route['points']))
+        else:
+            # Clip well outside all possible pole positions, retaining both ends of a tram chord.
+            rails = []
+            for key, axis in axes:
+                for piece in sh.get_parts(axis.intersection(region)):
+                    if piece.geom_type == 'LineString' and piece.length:
+                        rails.append((key, piece))
+                        points = np.insert(np.asarray(piece.coords), 1, 0., axis=1)
+                        rails.extend((key, g) for g in chords(points))
         branches, lanes, zebras, obstacles = [], [], [], []
         for key in cells:
-            tile = json.load(gzip.open(OUT/'tiles'/f'{key}.rc'))
+            if load:
+                tile, grid = load(key)
+            else:
+                tile = json.load(gzip.open(OUT/'tiles'/f'{key}.rc'))
+                grid = None
             branches.extend((ident, line(p)) for ident, p in tile['rails'])
             lanes.extend((ident, line(p)) for ident, p in tile['roads'])
             i, k = tile['i'], tile['k']
@@ -86,7 +101,9 @@ class Clearance:
                 continue
             def decode(name, dtype):
                 return np.frombuffer(base64.b64decode(tile[name]), dtype=dtype)
-            self.tiles[i, k] = (decode('h', '<i2').reshape(T+1, T+1)*.01,
+            if grid is None:
+                grid = decode('h', '<i2').reshape(T+1, T+1)
+            self.tiles[i, k] = (grid*.01,
                                 decode('ground', 'u1'), tile['factor'],
                                 np.unpackbits(decode('blocked', 'u1'), bitorder='little'))
             for kind, x, _, z, yaw, size, ident in tile['props']:

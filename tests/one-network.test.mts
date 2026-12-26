@@ -7,8 +7,8 @@ import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
-import {overlaps} from '../web/life/traffic/index.js'
+import {canStart,clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
 const bounds=[-1000,-1000,1000,1000] as const,at=16.5*3600
@@ -33,7 +33,7 @@ const routes={
 }
 const town=[road('Main','secondary',CARS|BUSES,[[-900,0],[0,0],[100,0],[300,0],[900,0]]),road('Side','tertiary',CARS|BUSES,[[0,-900],[0,0],[0,900]]),
   road('Back','tertiary',CARS|BUSES,[[300,900],[300,0],[300,-300],[125,-300],[0,-300]]),road('Lane','tertiary',CARS|BUSES,[[-200,0],[-200,900]])]
-const net=(roads:readonly Road[])=>build(packedWays(flatWays({ways:packRoads(roads)},true)!),[],bounds)
+const net=(roads:readonly Road[])=>build(packedWays(flatWays({ways:packRoads(roads)},true)!),bounds)
 
 interface Tram {key:'1-0'|'1-1';uid:string;s:number;speed:number;doors:number;stock:'x54';born:number;next:number;wait:number}
 function drive(hz:number,seconds:number,every:number){
@@ -219,6 +219,18 @@ for(const flip of [false,true])test('a car following a stopped tram waits behind
   }
 })
 
+test('a cyclist crossing the track protects the same tram and releases it after passing',()=>{
+  const p:Point[]=[[-60,10,-100],[-60,10,100]],next:[number,Point[]][]=[[0,[p[1],[390,10,105],[390,10,-110],p[0]]]]
+  const cycles=createTraffic({version:1,modes:{cycle:[{p,next,v:4,w:1}]}},flat,routes,[{kind:'cycle',id:10,edge:0,s:101.75,speed:4}])
+  const streets=new Streets(new Flow(net(town),flat,undefined,0),routes,cycles)
+  const focus={x:-60,z:0},tram={key:'1-0',uid:'a',s:315,speed:0,stock:'x54' as const}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(streets.room(tram,1)<12)
+  for(let i=1;i<=80;i++)streets.advance(.1,[tram],focus,at+i/10)
+  assert.ok(streets.room(tram,1)>20)
+  assert.ok(cycles.update({dt:0,focus})[0].z>10)
+})
+
 test('a main road in the distance cannot hold a tram beyond the area where drivers see it',()=>{
   const main=road('Main','primary',CARS,[[-900,0],[900,0]])
   const route=line('1-0',[[-300,1.675],[300,1.675]],[0,600])
@@ -249,4 +261,144 @@ test('the front corner of a waiting bus leaves room for a tram as their paths dr
     for(const [j,b] of parts.entries())
       assert.ok(!overlaps(bus,{x:b.x,y:b.y,z:b.z,h:spec.lengths[j]/2,w:spec.width/2,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw)},.13))
   }
+})
+
+test('a small cycle fleet only plans moves near the player',()=>{
+  const p:Point[]=[[0,10,0],[0,10,300]],next:[number,Point[]][]=[[0,[p[1],[50,10,300],[50,10,0],p[0]]]]
+  const data={version:1,modes:{cycle:[{p,next,v:4,w:10}]}}
+  const demand=(x:number)=>{
+    const cycles=createTraffic(data,flat,{})
+    cycles.advance(.1,[],{x,z:100},at)
+    return cycles.profile().requests
+  }
+  assert.ok(demand(0)>0)
+  assert.equal(demand(2000),0)
+})
+
+test('drivers plan a crossing beyond street view before they commit to it',()=>{
+  const roadAcross=road('Through road','primary',CARS,[[0,-900],[0,900]])
+  const route=line('1-0',[[-300,0],[300,0]],[0,600])
+  const flow=new Flow(net([roadAcross]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const tram={uid:'one',key:'1-0',s:300,speed:0,stock:'x54' as const,doors:1}
+  const focus={x:490,z:0}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(flow.accept(0,123,'car',855,8))
+  for(let i=1;i<=100;i++)streets.advance(.1,[tram],focus,at+i/10)
+  const [car]=flow.visible(at+10,focus.x,focus.z)
+  assert.ok(car.z<-4&&car.speed<.1,'stopped before the crossing')
+  for(let i=101;i<=200;i++)streets.advance(.1,[],focus,at+i/10)
+  assert.ok(flow.visible(at+20,focus.x,focus.z)[0].z>10)
+})
+
+test('a cyclist waiting behind a car leaves a crossing free for another cyclist',()=>{
+  const edge=(p:Point[],via:Point[],n:number)=>({p,v:5,w:1,next:[[n,[p[1],...via,p[0]]]] as [number,Point[]][]})
+  const cycle=[edge([[-100,10,0],[100,10,0]],[[100,10,100],[-100,10,100]],0),
+    edge([[0,10,-100],[0,10,100]],[[100,10,100],[100,10,-100]],1)]
+  const sim=createTraffic({version:1,modes:{cycle}},flat,{},[
+    {kind:'cycle',id:1,edge:0,s:95,speed:2},{kind:'cycle',id:2,edge:1,s:93,speed:2}])
+  const focus={x:0,z:0}
+  sim.around([{id:444,x:3,y:10,z:0,tx:1,tz:0,h:2.25,w:.95,speed:0}])
+  const cyclist=(id:number)=>sim.inspect(focus,200).find(a=>a.id===id)!
+  for(let i=0;i<80;i++){
+    sim.advance(.1,[],focus,at+i/10)
+    assert.ok(cyclist(1).x<-2)
+  }
+  assert.equal(cyclist(1).blockedBy,444)
+  assert.ok(cyclist(2).z>10)
+  sim.around([])
+  for(let i=80;i<160;i++)sim.advance(.1,[],focus,at+i/10)
+  assert.ok(cyclist(1).x>10)
+})
+
+test('fitting new paving moves an occupied lane only if it stays clear of the track',()=>{
+  for(const z of [5,8]){
+    let loaded=false
+    const site:Site={...flat,paving:(_x,z)=>loaded?Math.abs(z-3)<3.5?7:0:undefined}
+    const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+    const route=line('1-0',[[-300,z],[300,z]],[0,600])
+    const flow=new Flow(net([main]),site,undefined,0),streets=new Streets(flow,{'1-0':route})
+    const focus={x:0,z:0}
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,123,'car',855,1))
+    for(let i=1;i<=80;i++){
+      if(i===5)loaded=true
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      assert.ok(z-car.z>1.35+.95)
+      if(i===80&&z===8)assert.ok(car.z>4,'the unobstructed lane followed the new paving')
+    }
+  }
+})
+
+test('a lorry still turning into a short lane takes up space beyond the crossing',()=>{
+  const crossing=(key:string,x:number)=>line(key,[[x,-300],[x,300]],[0,600])
+  for(const end of [32,34]){
+    const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[end,0],[900,0]]),
+      ...[0,end].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]]))]
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':crossing('1-0',6),'2-0':crossing('2-0',end)})
+    const tram={uid:'one',key:'2-0',s:300,speed:0,stock:'x54' as const,doors:1}
+    const focus={x:0,z:0}
+    streets.advance(.1,[tram],focus,at)
+    assert.ok(flow.accept(0,2,'lorry',860,5))
+    assert.ok(flow.accept(0,34,'car',850,5))
+    for(let i=1;i<=180;i++)streets.advance(.1,[tram],focus,at+i/10)
+    const cars=flow.visible(at+18,0,0),car=cars.find(c=>c.id===34)!
+    assert.ok(cars.find(c=>c.id===2)!.x>15)
+    assert.ok(car.speed<.1)
+    assert.ok(end===32?car.x<0:car.x>6+2.25+1.35)
+  }
+})
+
+test('after a merge a driver waits for a cyclist ahead but can pull away from one behind',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  for(const [gap,z,angle] of [[-.7,.3,0],[.5,-.15,.35],[1.75,-.1,.3],[9,.3,0]]){
+    const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{})
+    const focus={x:0,z:0}
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,123,'car',860,0))
+    const start=flow.visible(at,0,0)[0].x
+    const cycle={id:12,x:start+gap,y:10,z,tx:Math.cos(angle),tz:Math.sin(angle),h:1,w:.38,speed:0,cycle:true}
+    streets.others=[cycle]
+    for(let i=1;i<=80;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      assert.ok(!overlaps(covers(car)[0],cycle))
+      if(i===80)assert.ok(gap<2?car.x>start+20:car.speed<.1&&car.x<cycle.x-3)
+    }
+  }
+})
+
+test('both passes of the same tram route count when a road crosses a return loop',()=>{
+  const loop=line('8-1',[[-100,0],[100,0],[100,40],[130,40],[130,3],[-100,3]],[0,537])
+  const tracks=new Tracks(tramTracks({'8-1':loop}))
+  const hits=tracks.zones({x:[-30,30],y:[10,10],z:[1.5,1.5],length:60}).flatMap(z=>z.hits)
+  assert.ok(hits.some(h=>h.same&&h.from<100&&h.to>100))
+  assert.ok(hits.some(h=>!h.same&&h.from<437&&h.to>437))
+})
+
+test('a driver joining a shared street needs room to stop before the rails',()=>{
+  const zone={id:1,from:15,to:166,along:true,hits:[]}
+  assert.equal(canStart([zone],9,2.25,7),false)
+  assert.equal(canStart([zone],9,2.25,1),true)
+  assert.equal(canStart([zone],30,2.25,7),true)
+  assert.equal(canStart([{...zone,along:false}],30,2.25,7),false)
+})
+
+test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
+  const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]]),
+    ...[0,260].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),
+    road('Other','residential',CARS,[[-515,-900],[-515,90],[-515,900]]),
+    road('Other','residential',CARS,[[-900,90],[-515,90],[-450,90]])]
+  const route=line('1-0',[[0,-300],[0,1.675],[280,1.675]],[0,580])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,34,'car',866,5))
+  for(let i=1;i<=400;i++){
+    // Move the far junction out of range while the car is entering the shared lane.
+    focus.x=-28*Math.max(0,Math.min(i-30,75-i,10))
+    streets.advance(.1,[],focus,at+i/10)
+  }
+  const [car]=flow.visible(at+40,260,0)
+  assert.ok(car.z < -50)
 })

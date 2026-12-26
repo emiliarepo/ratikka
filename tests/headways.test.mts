@@ -109,3 +109,20 @@ test('ride rejects a new vehicle even on the same scheduled trip',()=>{
   }
   assert.throws(()=>ride({line:route},'line',{runs:{line:[[run]]}},Swap,15,stats),/changed vehicle/)
 })
+
+test('only the surveyed Helsinginkatu climb gets the packed grade tolerance',()=>{
+  function rejected(x:number,z:number,grade:number){
+    const route=line()
+    for(const p of route.points){
+      p[1]=p[0]*grade
+      p[0]+=x
+      p[2]+=z
+    }
+    const stats=measurements(route),visit=alignment(route,angle,stats.check)
+    for(const p of stations(route))visit(p)
+    return stats.report().failures.some(f=>f.name==='grade')
+  }
+  assert.equal(rejected(-340,-1790,.0709),false)
+  assert.equal(rejected(-340,-1790,.0721),true)
+  assert.equal(rejected(-340,-1700,.0709),true)
+})

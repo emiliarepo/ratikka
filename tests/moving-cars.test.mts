@@ -231,7 +231,7 @@ function watch(rows:(i:number)=>readonly {id:number;kind:string;x:number;z:numbe
 test('drivers signal the way they turn at a crossing of the region',()=>{
   const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
   const way=(p:number[],daily:number):Way=>({p,rank:2,speed:12,daily,oneway:false,forward:1,back:1,bridge:false,ring:false})
-  const flow=new Flow(build([way([-900,0,0,0,900,0],6000),way([0,0,0,900],5000),way([0,0,0,-900],5000)],[],[-1000,-1000,1000,1000]),flat),start=17*3600
+  const flow=new Flow(build([way([-900,0,0,0,900,0],6000),way([0,0,0,900],5000),way([0,0,0,-900],5000)],[-1000,-1000,1000,1000]),flat),start=17*3600
   const {turns,idle,shown}=watch(i=>{flow.advance(start+i/10,0,20,[]);return flow.visible(start+i/10,0,20)},2400)
   assert.ok(turns.length>12&&new Set(turns.map(t=>t.by)).size===2,turns.length+' turns')
   for(const {by,signal} of turns)assert.equal(signal,by)

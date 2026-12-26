@@ -110,5 +110,69 @@
     "to": "w = 1.28 + 1.35 + .135",
     "check": "tests/one-network.test.mjs",
     "fails": "the front corner of a waiting bus"
+  },
+  {
+    "name": "a driver commits before checking for distant trams",
+    "file": "life/traffic/flow/streets.js",
+    "from": "if (distance > forecast)",
+    "to": "if (distance > far)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "drivers plan a crossing beyond street view"
+  },
+  {
+    "name": "a cyclist blocked by a car still takes priority",
+    "file": "life/traffic/index.js",
+    "from": "for (const a of requests)\n        yieldTo(a, others);\n    arbitrate(requests, work, tracksAhead(trams, rail, clearance), clearance);",
+    "to": "arbitrate(requests, work, tracksAhead(trams, rail, clearance), clearance);\n    for (const a of requests)\n        yieldTo(a, others);",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist waiting behind a car"
+  },
+  {
+    "name": "new paving pushes a car onto the tracks",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (!this.refit.has(k)) {",
+    "to": "{",
+    "check": "tests/one-network.test.mjs",
+    "fails": "fitting new paving moves an occupied lane"
+  },
+  {
+    "name": "a turning lorry leaves no room beyond the tracks",
+    "file": "life/traffic/flow/index.js",
+    "from": "need === alone ? need - 4.3 : need - 3.5 + spare",
+    "to": "need - 4.3",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a lorry still turning into a short lane"
+  },
+  {
+    "name": "a driver waits for a following cyclist",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (o.cycle && along > .7",
+    "to": "if (false && along > .7",
+    "check": "tests/one-network.test.mjs",
+    "fails": "after a merge a driver waits for a cyclist ahead"
+  },
+  {
+    "name": "a loop loses the second pass at one street",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "visits.push([at, same]);",
+    "to": "void 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "both passes of the same tram route count"
+  },
+  {
+    "name": "drivers start too close to a shared lane to stop",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "(!z.along || z.from > front - 1)",
+    "to": "!z.along",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver joining a shared street needs room"
+  },
+  {
+    "name": "a reservation survives reusing the turn number",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (driver !== undefined)",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "unloading a reserved turn"
   }
 ]

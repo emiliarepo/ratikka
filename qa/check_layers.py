@@ -16,7 +16,6 @@ IMPORT = re.compile(r"""\b(?:from|import)\s*\(?\s*['"](\.[^'"]+)\.js['"]""")
 EXCEPTIONS = '''
 life/sketches/index.ts audio/index.ts
 life/sketches/staging.ts audio/index.ts
-life/traffic/flow/roads.ts ui/map/atlas.ts
 life/winter/index.ts audio/index.ts
 life/winter/index.ts scene/street.ts
 life/winter/index.ts ui/prompt.ts

@@ -119,7 +119,7 @@ def upload_city(city, release, revision, config):
         return len(data)
 
     total = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=32) as pool:
         for i, size in enumerate(pool.map(put, files), 1):
             total += size
             if i % 500 == 0 or i == len(files):

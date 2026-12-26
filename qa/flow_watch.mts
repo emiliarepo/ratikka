@@ -2,17 +2,14 @@
 // Stands still in the rush hour and watches the cars on roads without trams:
 // who waits, who drives into somebody else and who jumps.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
 import {openFarView} from './far-land.mjs'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {section} from '../web/town/bridges/index.js'
 import {createSite} from '../web/life/traffic/flow/site.js'
 import {Flow,type FlowCar} from '../web/life/traffic/flow/index.js'
-import {roadRequest} from '../web/life/traffic/flow/region.js'
-import {readRoads} from '../web/life/traffic/flow/roads.js'
+import {build} from '../web/life/traffic/flow/net.js'
+import {flatWays,packedWays} from '../web/life/traffic/flow/map.js'
 import {overlaps} from '../web/life/traffic/index.js'
 import {finite,record} from '../web/core/rc.js'
 
@@ -22,13 +19,11 @@ const minutes=Number(option('minutes','7')),hz=Number(option('hz','15')),[h,m]=o
 const grid=Number(option('grid','0')),[shard,shards]=option('shard','0/1').split('/').map(Number)
 const places=new Map<string,readonly [number,number]>([['Itäkeskus',[7341,-4472]],['Länsiväylä',[-3386,817]],['Kontula',[7626,-7347]],['Finnoo',[-13050,1512]]])
 
-const paths=readRC(dir,'paths'),{land,raised,meta,bounds}=await openFarView(dir)
+const paths=readRC(dir,'paths'),{land,meta,bounds}=await openFarView(dir)
 assert.ok(record(paths))
 const ground=new Ground(meta,paths,section)
 const [x0,z0,x1,z1]=bounds
-const city={ground,far:land,raised,bounds,routes:paths.routes as Parameters<typeof roadRequest>[1]['routes']}
-const net=await readRoads(roadRequest(readRC(dir,'traffic'),city,true),
-  ()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
+const net=build(packedWays(flatWays(readRC(dir,'traffic'),true)!),bounds)
 
 const halves={car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6},flanks={car:.95,van:1.02,lorry:1.25,artic:1.27,bus:1.28}
 const box=(a:FlowCar)=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:halves[a.type],w:flanks[a.type]})

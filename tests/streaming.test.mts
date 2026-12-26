@@ -247,7 +247,7 @@ test('a late shader still gets the entire street transition',async()=>{
   changes.update(late+100)
   assert.equal(rich.visible,true)
   changes.update(late+375)
-  assert.equal(rich.material.blendColor.r,.5)
+  assert.ok(Math.abs(rich.material.blendColor.r-.5)<1e-9)
   changes.finish('quay')
   assert.equal(rich.material,paint)
 })
