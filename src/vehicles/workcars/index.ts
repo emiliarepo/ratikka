@@ -1,4 +1,7 @@
 // Shows the track maintenance cars that src/travel/workcars.ts sends out.
+import {swept} from './swept.js'
+import type {NightWork} from './night-work.js'
+import type {Route} from '../../core/route.js'
 import {part} from '../../core/part.js'
 import * as T from 'three'
 import type {Job,WorkRun} from '../../travel/workcars.js'
@@ -31,6 +34,7 @@ export function createYard(puffs:Puffs){
   const group=new T.Group(),cars=new Map<string,WorkCar>(),greeted=new Set<string>()
   group.name='Työvaunut'
   let models:typeof import('./models.js')|undefined,loading=false,last=NaN
+  let player:WorkCar|undefined,trail:ReturnType<typeof swept>|undefined,own:WorkSound|undefined
   const visible:Seen[]=[]
   function load(){
     if(loading)return
@@ -45,13 +49,29 @@ export function createYard(puffs:Puffs){
     group,visible,
     /** Told once about each car that comes past. */
     on:undefined as ((stock:WorkStock)=>void)|undefined,
+    async start(route:Route,shift:NightWork){
+      models??=await part(import('./models.js'))
+      player=models.createWorkCar('sf50',2012,shift.tool,false)
+      trail=swept(route,shift)
+      group.add(player.group,trail.mesh)
+    },
     reset(){
+      player?.dispose()
+      trail?.dispose()
+      player=trail=own=undefined
       greeted.clear()
       last=NaN
     },
     update(game:Session,ctx:Frame,camera:T.PerspectiveCamera,quality:number,mobile:boolean){
       const now=game.clock,step=now-last,flows=step>0&&step<1,eye=camera.position
       last=now
+      if(player&&game.work){
+        const {tool,working}=game.work,{s,speed}=game.train
+        player.pose(game.route,s,false,{...ctx,working})
+        trail?.update()
+        own={stock:'sf50',job:tool,speed,working,pan:0,distance:5}
+        if(flows&&working)work(player.group.children[0],own,false,speed,game.route.pose(s),now,step,mobile?.5:1)
+      }
       visible.length=0
       const range=quality===0?260:quality===1?420:520,near=mobile?35:quality===0?50:90
       const using=new Set<string>()
@@ -74,7 +94,7 @@ export function createYard(puffs:Puffs){
         car.shadows(dist<(quality===0?80:130)**2)
         car.pose(game.routes[entry.key],entry.s,!!entry.flip,{...ctx,clock:now,working})
         visible.push({entry,run,pos,dist})
-        if(flows&&working&&dist<150**2)work(car.group.children[0],run,entry,pos,now,step,mobile?.5:1)
+        if(flows&&working&&dist<150**2)work(car.group.children[0],run.work,!!run.flip,entry.speed,pos,now,step,mobile?.5:1)
         if(flows&&dist<26**2&&!greeted.has(uid)){
           greeted.add(uid)
           yard.on?.(stock)
@@ -95,6 +115,7 @@ export function createYard(puffs:Puffs){
       }
     },
     sound(camera:T.PerspectiveCamera):WorkSound|undefined{
+      if(own)return own
       const near=visible.reduce<Seen|undefined>((a,b)=>a&&a.dist<=b.dist?a:b,undefined)
       if(!near||near.dist>150**2)return
       const {entry,run,pos}=near,p=camera.position,side=camera.matrixWorld.elements
@@ -103,12 +124,13 @@ export function createYard(puffs:Puffs){
         pan:((pos.x-p.x)*side[0]+(pos.z-p.z)*side[2])/Math.max(distance,.1)}
     },
     dispose(){
+      yard.reset()
       for(const uid of [...cars.keys()])drop(uid)
       group.removeFromParent()
     },
   }
-  function work(body:T.Object3D,run:WorkRun,entry:SessionTraffic,pos:Pose,clock:number,dt:number,share:number){
-    const {stock,job}=run.work,{tx,tz}=pos,speed=entry.speed
+  function work(body:T.Object3D,{stock,job}:WorkRun["work"],flip:boolean,speed:number,pos:Pose,clock:number,dt:number,share:number){
+    const {tx,tz}=pos
     const put=(kind:Parameters<Puffs['add']>[0],x:number,y:number,z:number,vx:number,vy:number,vz:number,life:number,from:number,to:number,alpha:number)=>{
       // Local places on the car, but world speeds along and to the right of the track.
       body.localToWorld(v.set(x,y,z))
@@ -128,7 +150,7 @@ export function createYard(puffs:Puffs){
       for(let n=times(16);n>0;n--)put('breath',r(-.8,.8),.12,r(0,1.6),r(-.7,.7),r(.3,.9),speed*.35,1.7,.25,1.15,.2)
     }else{
       // Two nozzles by the contact shoe wet the wire.
-      const z=run.flip?.4:-.4,height=5.3
+      const z=flip?.4:-.4,height=5.3
       for(let n=times(52);n>0;n--)put('breath',r(-.45,.45),height+r(-.08,.18),-1.55-z,r(-.5,.5),r(.1,.7),speed*.6,r(.8,1.7),.16,r(.6,1.2),r(.4,.6))
       for(let n=times(8);n>0;n--)put('spray',r(-.4,.4),height,-1.55,r(-.4,.4),r(-.2,.4),speed*.7,.8,.03,.05,.7)
     }

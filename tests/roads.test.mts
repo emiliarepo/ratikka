@@ -159,3 +159,16 @@ test('turns fade at a crossing while the main tyre paths pass through',()=>{
   assert.equal(depth(90,71),main)
   assert.ok(depth(87.62,70)<straight*.25)
 })
+
+test('streets outside the rut window are skipped without changing marks inside it',()=>{
+  const at={x:90,z:70},tiles=new Map<string,Tile>()
+  const near=row(4,0,2,1,50,320,320)
+  const far=[6,0,2,1,50,0,[1000,1000,320,320,0,4000,0,0]]
+  tiles.set('0_0',tile({streets:[near]}))
+  finishTracks(tiles,at)
+  const expected=new Uint8Array(ruts.image.data!)
+  tiles.set('0_0',tile({streets:[near,far]}))
+  tiles.set('1_0',{...tile({streets:[far]}),key:'1_0',i:1,x:192})
+  finishTracks(tiles,at)
+  assert.deepEqual(ruts.image.data,expected)
+})
