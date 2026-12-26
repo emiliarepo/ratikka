@@ -60,6 +60,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Rule | What enforces it |
 | --- | --- |
 | Only the start button begins night work or an errand | `qa/menu.py` selects each job with the city held back, checks the start button and returns to the original direction. |
+| A new phone scene waits for the GPU before warming sun shadows, one layer per picture | `tests/gpu-shadow-pass.test.mts` holds the queue open across a scene change, counts casters and checks the full map returns |
 | The phone title keeps What’s new, Controls, Credits and sound directly below the tram | `qa/menu.py` opens a saved journey in the title shell at 320 × 568 and in short landscape, checks logo clearance and requires 44 px targets. |
 | A split client commit includes the exports its imports use | When other client edits remain, compile the committed source in isolation before pushing. Run `tsc --noEmit` on an archive of `HEAD` with the project dependencies available. |
 | Each WebGPU stage leaves one of sixteen sampled textures free | `qa/page/graphics.ts` counts the bindings across every pipeline layout. `qa.browser` fails at 16. Include the live High title and detailed ground with shadows, lamps and station cuts. |

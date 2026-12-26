@@ -404,6 +404,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const sky=createSky(scene,display,seaCut.join(''))
   usePhoneLamps(compact,sky.u)
   const shadows=createShadows(display,sky.sun,screen.restore)
+  const startSun=()=>{if(limitedMemory&&display.api==='WebGPU'&&level.shadows)shadows.start(note)}
   const streetAccess=portals?{portals,doors}:undefined
   let metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
@@ -687,6 +688,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     display.setPixelRatio(drawingRatio(level,devicePixelRatio,px,cadence.ratio))
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
+    if(level.shadows&&!display.shadowMap.enabled)startSun()
     display.shadowMap.enabled=level.shadows
     if(sky.sun.shadow.mapSize.x!==shadowRes){
       sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
@@ -820,7 +822,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!display.idle)return false
     display.idle.rest()
     display.idlePictures?.release()
-    shadows.release()
+    // The first pictures still bind the live depth texture while its intensity is zero.
+    if(display.api==='WebGPU'&&level.shadows)startSun()
+    else shadows.release()
     optics.release()
     display.letGo()
     return true
@@ -887,6 +891,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // A rehearsed frame draws neither the reflection nor the shadows.
     lastMirror=false
     lastShadowChanged=-1
+    startSun()
     note('first picture')
     frame(0,{})
     if(gameMode!=='menu'){
@@ -904,6 +909,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
+    startSun()
     void prepareStreet()
     void prepareSurfaceFleet()
     signals.priority?.reset()
@@ -1211,11 +1217,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const shadowStride=shadowSamePos?level.stillStride:level.shadowStride,shadowReach=level.shadowReach
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
     const shaded=level.shadows&&!((sealed||atStation)&&deep)
-    sky.sun.shadow.intensity=shaded?1:0
+    sky.sun.shadow.intensity=shaded&&!shadows.starting?1:0
     if(!shaded)lastShadowChanged=-1
     const stillSkip=!shaded||shadowStatic||shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
       sunMove<shadowReach**2&&tick%shadowStride!==0
-    display.shadowMap.autoUpdate=shaded&&!shadowStatic
+    display.shadowMap.autoUpdate=shaded&&(!shadowStatic||shadows.starting)
     if(!stillSkip){
       shadows.refresh()
       lastShadowPos.copy(sky.sun.position)
@@ -1267,6 +1273,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
           optics.render(ctx,passes,!settings.reduced&&!lens.bird&&!game.walking)
         },metroEye,onTram,sealed||atStation))
     })
+    if(shaded&&!foreseeing)shadows.submitted()
     spent.picture=performance.now()-drawBegan
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)

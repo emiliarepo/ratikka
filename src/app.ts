@@ -1126,7 +1126,7 @@ export class Player{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
       }
-      this.stale=this.stage.hold.busy||this.stage.display.missed>0
+      this.stale=this.stage.hold.busy||this.stage.display.missed>0||this.stage.level.shadows&&this.stage.shadows.starting
       if(this.changed){
         this.note('changed '+this.changed)
         this.changed=''
