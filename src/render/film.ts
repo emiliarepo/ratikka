@@ -5,10 +5,10 @@ import type {Display} from './gpu/display.js'
 
 type V3=Node<'vec3'>
 const one=vec3(1),weights=vec3(.2126,.7152,.0722)
-export const filmDesaturation=.035
+export const filmDesaturation=.015
 // Let faces and stone reach the straight part of the curve just above
 // middle grey. Keep the inverse for lettering on the same curve.
-const knee=.22,contrast=.36
+const knee=.18,contrast=.17
 const above=(x:V3)=>one.sub(exp(x.div(-.54))).mul(.27).add(x.mul(.29).div(x.add(.54)))
 
 /** Neutral subtracts the smallest channel near black. That deepens blue shade
