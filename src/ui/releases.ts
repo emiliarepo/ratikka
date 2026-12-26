@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.28.0',
+    date:'2026-12-26',
+    notes:[
+      'Streets look better by day: houses have deeper windows, panels and roof ladders, sun and shade stand apart, and the paving shows wear.',
+      'Trees have finer branches and leaves, and lamps light them at night. Wet paving and painted crossings reflect the lamps.',
+      'Fresh snow shows tyre tracks and footprints, and you can see across a square while it snows.',
+      'Sunlight falls through the high windows of Helsinki Central, and passing trains reflect in the platform at Kamppi.'
+    ]
+  },
+  {
     version:'2.27.1',
     date:'2026-12-26',
     notes:[
