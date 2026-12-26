@@ -322,3 +322,17 @@ test('no wall of the bank stands across a way in',{skip},()=>{
   }
   assert.deepEqual(faults,[])
 })
+
+test('Koivukylä bridge columns stop a walker at the posts but leave space beside them',{skip},()=>{
+  const {rata}=world()
+  function blocked(r:number,s:number){
+    const {x,z}=at(koivu,[r,s]),hit=rata.surface(x,z,27.33)
+    assert.ok(hit,`no floor at ${r}, ${s}`)
+    return hit.blocked
+  }
+  for(const s of [16.6,19.8]){
+    assert.equal(blocked(-3.05,s),true)
+    assert.equal(blocked(5.2,s),true)
+    assert.equal(blocked(-3.05-.46,s-.46),false)
+  }
+})
