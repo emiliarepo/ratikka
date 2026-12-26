@@ -301,7 +301,9 @@ export class Display extends WebGPURenderer {
    * and `missed` counts it. */
   patient:boolean|'all'=false
   /** Must the frame build this now? */
-  private pressing(o:Object3D){return o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o)}
+  /** The shadows of what moves are being drawn, anew in every frame. One may come a moment late, but not what lies `below` them all. */
+  casting:{below?:Object3D}|undefined
+  private pressing(o:Object3D){return this.casting?o===this.casting.below:o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o)}
   /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
    * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
   kept:{again():void;whole():boolean}|undefined
@@ -563,7 +565,8 @@ export class Display extends WebGPURenderer {
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
       if(!links&&!this.preparing&&!this.gathered)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
-      const orders=links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)&&!this.pressing((drawn as {pipeline:object}&Drawn).object)?[]:null),before=orders?.length
+      const {object,material}=drawn as {pipeline:object}&Drawn,kept='isShadowPassMaterial' in material&&!this.casting
+      const orders=links??this.gathered??(this.patient&&!kept&&!this.pressing(object)?[]:null),before=orders?.length
       createRenderPipeline.call(backend,drawn,orders)
       for(const order of orders?.slice(before)??[]){
         this.progress++
