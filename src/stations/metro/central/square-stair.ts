@@ -1,6 +1,7 @@
+import {flightFrame} from '../../parts/access/passage.js'
 import {Group} from 'three'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
-import {Batch,type Point} from '../../parts/platforms/frame.js'
+import {Batch} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
 
 // Mapped square-side stair from the compass hall to the next level (OSM
@@ -8,17 +9,10 @@ import type {StationContact} from '../../parts/access/walk-surface.js'
 // are fit values, not surveyed measurements. The street is a level higher.
 export const squareStairFoot=[-310.967,-4.2,-70.167] as const
 export const squareStairHead=[-305.416,-.8,-70.362] as const
-const dx=squareStairHead[0]-squareStairFoot[0],dz=squareStairHead[2]-squareStairFoot[2]
-export const squareStairRun=Math.hypot(dx,dz)
-const rise=squareStairHead[1]-squareStairFoot[1]
-const tx=dx/squareStairRun,tz=dz/squareStairRun
+const flight=flightFrame(squareStairFoot,squareStairHead)
+const {rise}=flight
+export const {run:squareStairRun,world:squareStairWorld,local:squareStairLocal}=flight
 const half=1.44,count=Math.ceil(rise/.177),landing=1.5
-export const squareStairWorld=([s,y,d]:Point):Point=>
-  [squareStairFoot[0]+s*tx-d*tz,squareStairFoot[1]+y,squareStairFoot[2]+s*tz+d*tx]
-export function squareStairLocal([x,y,z]:Point):Point{
-  const a=x-squareStairFoot[0],b=z-squareStairFoot[2]
-  return [a*tx+b*tz,y-squareStairFoot[1],-a*tz+b*tx]
-}
 export function createSquareStair(){
   const group=new Group(),batch=new Batch(squareStairWorld)
   group.name='Rautatientori · Asema-aukio side stair to Asematunneli'

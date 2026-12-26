@@ -1,9 +1,9 @@
 import {bandRed,bandWhite,metroRed} from '../../parts/platforms/symbols.js'
-import {passage} from '../../parts/access/passage.js'
+import {flightFrame,pairedEscalators,passage} from '../../parts/access/passage.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
 import {hallEdgeOpen,hallLiftLobby as liftLobby,hallNorth,northWell,westHallSupport,type Rect} from './west-hall.js'
 import {CanvasTexture,FrontSide,Group,SRGBColorSpace,type Mesh,type MeshBasicMaterial} from 'three'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -12,20 +12,14 @@ import type {StationContact} from '../../parts/access/walk-surface.js'
 // establishes which levels meet. Walk widths and elevations are model fits.
 export const centralUpperFoot = [-316.419526,-.8,-75.475010] as const
 export const centralUpperHead = [-316.912292,4.14,-89.179530] as const
-const dx=centralUpperHead[0]-centralUpperFoot[0],dz=centralUpperHead[2]-centralUpperFoot[2]
-export const centralUpperRun=Math.hypot(dx,dz)
-const rise=centralUpperHead[1]-centralUpperFoot[1],tx=dx/centralUpperRun,tz=dz/centralUpperRun
-const nx=-tz,nz=tx,width=3.6
+const flight=flightFrame(centralUpperFoot,centralUpperHead)
+const {rise,tx,tz}=flight
+export const {run:centralUpperRun,world:centralUpperWorld,local:centralUpperLocal}=flight
+const nx=-tz,nz=tx
 export const centralStreetThreshold={
   point:[-317,4.14,-93] as Point,
   outward:[-Math.sin(.064),-Math.cos(.064)] as const,
   halfWidth:1.6,
-}
-export const centralUpperWorld=([s,y,d]:Point):Point=>
-  [centralUpperFoot[0]+s*tx+d*nx,centralUpperFoot[1]+y,centralUpperFoot[2]+s*tz+d*nz]
-export function centralUpperLocal([x,y,z]:Point):Point{
-  const a=x-centralUpperFoot[0],b=z-centralUpperFoot[2]
-  return [a*tx+b*tz,y-centralUpperFoot[1],a*nx+b*nz]
 }
 const [thresholdS]=centralUpperLocal(centralStreetThreshold.point)
 const galleryY=centralUpperFoot[1],galleryMouth=northWell.x
@@ -75,10 +69,7 @@ const stone=0x9c8c7d,granite=0x8e8279,bronze=0x8b704e,floorColor=0xc6beb1,dark=0
 export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcony=false,openEastBalcony=false){
   const group=new Group(),g=new Batch(centralUpperWorld),h=new Batch(p=>p)
   group.name='Rautatientori · Asema-aukio upper flight and gallery'
-  const belt=createEscalator({run:centralUpperRun,rise,width,quality,lanes:2})
-  belt.group.position.set(...centralUpperFoot)
-  belt.group.rotation.y=Math.atan2(-tz,tx)
-  group.add(belt.group)
+  const belt=pairedEscalators(group,flight,quality,.5,.55)
   const slab=(a:number,b:number,l:number,r:number,y:number,color=floorColor)=>
     g.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
   slab(centralUpperRun-.008,thresholdS+1.22,-3.84,4.19,rise)
@@ -249,9 +240,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
       if(!centralUpperContains([x,from[1],z]))return
       const [s,,d]=centralUpperLocal([x,from[1],z])
       if(s>0&&s<centralUpperRun&&d>=-1.8&&d<1.8){
-        if(Math.abs(Math.abs(d)-.9)>.52)return
-        const y=centralUpperFoot[1]+escalatorHeight(s,centralUpperRun,rise)
-        return Math.abs(y-from[1])<=.204?y:undefined
+        return belt.floor(s,d,from[1])
       }
       if(s>0&&s<centralUpperRun&&d<1.91&&d>=1.8)return
       if(openEastBalcony&&s>=9.28&&s<12.04&&d< -1.93&&d> -3.76&&Math.abs(from[1]-4.14)<.16&&z> -87.39)return
@@ -259,13 +248,8 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
       return probe.contact(from,x,z,hall?westHallSupport:undefined)
     },
     obstructed(from,to){return probe.body(from,to,false)},
-    carry(p){
-      const [s,,d]=centralUpperLocal(p)
-      if(s<=.5||s>=centralUpperRun-.55||Math.abs(Math.abs(d)-.9)>.52)return
-      const v=escalatorSpeed(centralUpperRun,rise)*(d<0?-1:1)
-      return {x:v*tx,z:v*tz}
-    },
+    carry:belt.carry,
   }
-  return {group,contact,renderedFloor:probe.renderedFloor,update(t:number){belt.update(t);group.updateMatrixWorld(true)},
+  return {group,contact,renderedFloor:probe.renderedFloor,update:belt.update,
     dispose(){disposers.forEach(f=>f());belt.dispose();group.removeFromParent();group.clear()}}
 }

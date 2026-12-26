@@ -26,18 +26,24 @@ type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:r
   intermediate?:MiddleStop&{upperSide?:boolean}
   /** Metres that somebody outside stays away from the walls of the shaft, so that nobody looks into them. */
   room?:number}
+
+/** Convert station positions to car coordinates for every part of a lift ride. */
+export function liftContact(c:ReturnType<typeof createLiftCar>['contact'],local:(p:Point)=>Point){
+  return {
+    floor(p,x,z){const [u,,v]=local([x,p[1],z]);return c.floor(local(p),u,v)},
+    obstructed:(p,q)=>c.obstructed(local(p),local(q)),
+    advanceSupport:(p,dt)=>c.advanceSupport(local(p),dt),
+    interaction:(p,a=false)=>c.interaction(local(p),a),
+    ownsFloor:p=>c.ownsFloor(local(p)),canSave:p=>c.canSave(local(p)),
+  } satisfies StationContact
+}
+
 export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
   const car=createLiftCar(spec),c=car.contact
   car.group.position.set(x,0,z)
   car.group.rotation.y=Math.atan2(dx,dz)
   const local=([u,y,v]:Point):Point=>[(u-x)*dz-(v-z)*dx,y,(u-x)*dx+(v-z)*dz]
-  const contact:StationContact={
-    floor(p,x,z){const [u,,v]=local([x,0,z]);return c.floor(local(p),u,v)},
-    obstructed:(p,q)=>c.obstructed(local(p),local(q)),
-    advanceSupport:(p,dt)=>c.advanceSupport!(local(p),dt),
-    interaction:(p,a)=>c.interaction!(local(p),a),
-    ownsFloor:p=>c.ownsFloor!(local(p)),canSave:p=>c.canSave!(local(p)),
-  }
+  const contact=liftContact(c,local)
   return {...car,contact,contains:(p:Point)=>car.contains(local(p)),shaft:(p:Point)=>car.shaft(local(p))}
 }
 
@@ -185,7 +191,7 @@ export function createLiftCar(spec:CarSpec){
     const atDoors=f!==undefined&&cmp(to,f)>=0&&Math.abs(to[0]-cx)<=door-body+.08
     return !atDoors||state().doors[f]<.96&&next<.15
   }
-  const contact:StationContact={
+  const contact={
     floor(from,x,z){
       const p:Point=[x,from[1],z],r=motion.state(),f=levelAt(from[1])
       if(onCar(p))return r.y
@@ -213,7 +219,7 @@ export function createLiftCar(spec:CarSpec){
       update()
       return riding?state.y:undefined
     },
-    interaction(at,apply){
+    interaction(at,apply=false){
       const r=state(),f=levelAt(at[1])
       if(inPlan(at)&&onCar(at)){
         return motion.cabin(apply)
@@ -225,7 +231,7 @@ export function createLiftCar(spec:CarSpec){
     },
     canSave(at){return !inPlan(at,.11)},
     ownsFloor:at=>onCar(at),
-  }
+  } satisfies StationContact
   return {group,contact,contains:(at:Point)=>onCar(at),state,update:follow,
     /** Whether a place lies within the walls of the shaft. */
     shaft:(at:Point)=>inPlan(at)&&beside(at[1]),
