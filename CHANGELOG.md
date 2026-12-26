@@ -1,5 +1,16 @@
 # RATIKKA changelog
 
+## 2.22.0 · 2026-12-26
+
+- Trams keep their green and yellow paint when they pass into the shade.
+- Cafés have pastry cases, and clothes shops, grocers and salons each have their own look inside.
+- Bushes by the tracks grow in uneven groups, with autumn leaves and snow on bare branches. Light comes through the gaps in the trees.
+- The ground between the Metro tracks no longer shines like a puddle on dry days.
+- Rock cuttings and concrete walls along the tracks show cracks, seams and rain streaks.
+- Parked cars reflect the skyline in their windows.
+- On a computer, the picture stops far less often when something new comes into view.
+- The front page has a new trailer.
+
 ## 2.21.0 · 2026-12-26
 
 - The spotter’s notebook in the menu fills with the vehicles, street scenes and stations you come across. What you have not found yet leaves a hint.
