@@ -1,4 +1,4 @@
-import {platformPaint} from './platform-light.js'
+import {platformPaint} from '../../render/platform-light.js'
 import {BufferAttribute,type Group} from 'three'
 import {Batch,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {LIST,WIDTH} from './departures.js'

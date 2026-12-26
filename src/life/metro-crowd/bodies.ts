@@ -2,7 +2,7 @@ import { platformPeople } from '../../stations/parts/platforms/illumination.js';
 import { Group, type Object3D } from 'three';
 import { createPeople } from '../people/crowd.js';
 import { batches } from '../people/kit.js';
-import { roomLight } from '../../stations/rail/hall-light.js';
+import { roomLight } from '../../render/room-light.js';
 
 type People = ReturnType<typeof createPeople>;
 /** Where the parts of the Metro send their people. */

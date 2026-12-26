@@ -2,7 +2,7 @@
 // The gantries use the bays between platform pairs. Near the station the
 // contact wire hangs from the arch girders and the western undercroft.
 import * as T from 'three'
-import {lightPlatforms} from '../../../stations/rail/platform-light.js'
+import {lightPlatforms} from '../../../render/platform-light.js'
 import {number} from '../../../render/gpu/nodes.js'
 import type {Lamp} from '../../../render/optics/lamps.js'
 import {batch,type Point3} from '../laiturikatos/frame.js'

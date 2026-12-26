@@ -1,3 +1,4 @@
+import {lookOf} from '../../people/body/look.js'
 import {passengerLoad} from '../../../vehicles/saloon/layout.js'
 import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
@@ -192,7 +193,8 @@ export function createFleet(glide?:Glide){
   }
   // A bus has its own light inside: hardly to be seen by day, and warm at night.
   const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()
-  const saloon=crowd(round.saloon(),inside,8,'saloon'),riders=[3,7,13].map(n=>crowd(round.riders(n),inside,8,'riders')),panels=crowd(round.litWindows(),inside,16,'lit windows')
+  const saloon=crowd(round.saloon(),inside,8,'saloon'),panels=crowd(round.litWindows(),inside,16,'lit windows')
+  const riders=[3,7,13].map(n=>crowd(round.riders(n,id=>lookOf(id,'autumn')),inside,8,'riders'))
   // At night the far side of the saloon hides the dark street behind it.
   const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,8,'far side')
   const all=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()

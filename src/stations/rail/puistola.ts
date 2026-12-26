@@ -1,4 +1,4 @@
-import {platformPaint} from './platform-light.js'
+import {platformPaint} from '../../render/platform-light.js'
 import type {Sky} from '../../render/weather.js'
 import {BufferAttribute,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
 import {boardMaterial,platformSign} from './platform-boards.js'

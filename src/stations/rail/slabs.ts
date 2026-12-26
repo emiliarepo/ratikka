@@ -1,4 +1,4 @@
-import {platformPaint} from './platform-light.js'
+import {platformPaint} from '../../render/platform-light.js'
 import {BufferAttribute,CanvasTexture,RepeatWrapping,SRGBColorSpace,type Group,type Mesh} from 'three'
 import {type Batch,type Point} from '../../render/mesh.js'
 

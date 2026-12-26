@@ -7,7 +7,7 @@ import {HALL_HIGH as HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Depa
 import type {Work} from './ground-cuts.js'
 import {shopRooms} from '../parts/passage/shops.js'
 import {Batch as Panels} from '../parts/platforms/frame.js'
-import {roomLight} from './hall-light.js'
+import {roomLight} from '../../render/room-light.js'
 import {eveningOf,hangingSigns} from './pasila-evening.js'
 import {moving,type Walker} from './moving-stair.js'
 import {besideWells,KIOSK_ROUND,PASILA_BALCONY as UP,PASILA_CEILING as TOP,PASILA_DOORS,PASILA_FIFTH as FIFTH,PASILA_FRONT as FRONT,PASILA_ROW as ROWS,pasilaArms,pasilaBalcony,pasilaBelts,PASILA_SOUTH,pasilaSouth,

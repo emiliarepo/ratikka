@@ -1,4 +1,4 @@
-import {platformPaint} from './platform-light.js'
+import {platformPaint} from '../../render/platform-light.js'
 import {BufferAttribute,type Group,type Mesh} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {roofFrame,type Canopy} from './canopy.js'

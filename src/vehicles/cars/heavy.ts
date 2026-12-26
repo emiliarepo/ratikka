@@ -1,4 +1,3 @@
-import {lookOf} from '../../life/people/body/look.js'
 import {Press,type Lights,type P,type Wheels} from './coachwork.js'
 
 // Round bodies of vans, buses and lorries, for when they are close. The wheels are apart, so that they can turn.
@@ -227,11 +226,14 @@ export function saloon(){
   for(const z of [-4.2,-.95,.35,3.75])each(s=>m.box(s*.3,1.5,z,.035,2.3,.035,0xe8a839))
   return gleaming(m)
 }
+interface PassengerLook {
+  height:number;girth:number;topInk:number;skin:number;hat:string;hairInk:number;hatInk:number
+}
 /** Passengers on some of the seats, and one who stands when there are many. */
-export function riders(many:number){
+export function riders(many:number,lookOf:(id:number)=>PassengerLook){
   const m=new Press()
   function person(id:number,x:number,y:number,z:number,standing=false){
-    const look=lookOf(id,'autumn'),h=look.height,w=.148*look.girth
+    const look=lookOf(id),h=look.height,w=.148*look.girth
     // Rings around the shoulders, jaw and crown. The head leans towards
     // the aisle or the window. Keep each shoulder within its own seat.
     function rings(ink:number,rows:number[][],sides=6){

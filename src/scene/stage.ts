@@ -1,3 +1,5 @@
+import {setPassengerPainter} from '../vehicles/saloon/portraits.js'
+import {paintPassengers} from '../life/people/portraits.js'
 import {wheelTracks} from '../town/ground/ruts.js'
 import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
@@ -92,6 +94,8 @@ import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
 import {deferAdverts} from '../town/adverts/sheet.js'
 import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTrafficOffThread,roads} from './scene-data.js'
+
+setPassengerPainter(paintPassengers)
 
 export interface StageSettings {
   graphics:number

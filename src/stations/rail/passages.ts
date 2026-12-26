@@ -1,9 +1,9 @@
-import {platformPaint} from './platform-light.js'
+import {platformPaint} from '../../render/platform-light.js'
 import {BufferAttribute,BufferGeometry,LinearMipmapLinearFilter,Mesh,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2,type Group,type Material} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
 import {Batch,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Cut} from './ground-cuts.js'
-import {roomLight} from './hall-light.js'
+import {roomLight} from '../../render/room-light.js'
 import {heightOn} from './platform-ground.js'
 import {glowing,type StationBatch} from './station-batch.js'
 

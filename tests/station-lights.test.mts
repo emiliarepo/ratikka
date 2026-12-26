@@ -4,7 +4,7 @@ import {Group,Mesh,MeshLambertMaterial} from 'three'
 import {pasilaUnderpass} from '../web/stations/rail/pasila-underpass.js'
 import {openLamps} from '../web/stations/rail/platform-fittings.js'
 import {StationBatch,glowing} from '../web/stations/rail/station-batch.js'
-import {lampField} from '../web/stations/rail/platform-light.js'
+import {lampField} from '../web/render/platform-light.js'
 
 test('a glowing tube lights the floor and stays out of the painted mesh',()=>{
   const station=new StationBatch()

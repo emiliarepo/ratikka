@@ -128,6 +128,8 @@ test('sun crosses the opening between the sill, lintel and window posts of each 
 })
 
 test('passenger profiles use the real rows and leave the X54 doorways empty',async()=>{
+  // The actual scene entry must supply the painter even if models already exist.
+  await import('../web/scene/stage.js')
   const {profiles,ROW,WIDTH,CELL}=await import('../web/vehicles/saloon/portraits.js')
   const {sectionLayout,lengths}=await import('../web/vehicles/saloon/layout.js')
   const tram=trams.x54('low')
@@ -151,7 +153,7 @@ test('passenger profiles use the real rows and leave the X54 doorways empty',asy
       }
       return 0
     }
-    assert(top(0)>20&&top(1)>top(0)+20)
+    assert(top(0)>20&&top(1)>top(0)+20,'scene did not paint both poses for passenger '+col)
   }
   tram.dispose()
 })

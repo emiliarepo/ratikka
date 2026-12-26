@@ -1,3 +1,4 @@
+import {lookOf} from '../web/life/people/body/look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -194,7 +195,7 @@ test('buses are lit inside at night, near and far, and carry passengers',()=>{
   assert.deepEqual([look(.8,90*90).far,look(0,90*90).far],[1,0])
   fleet.dispose()
   for(const n of [3,7,13]){
-    const g=riders(n)
+    const g=riders(n,id=>lookOf(id,'autumn'))
     g.computeBoundingBox()
     assert.ok(Math.abs(g.boundingBox!.max.x)<1.2&&g.boundingBox!.max.y<2.3&&g.boundingBox!.min.y>.9)
     assert.ok(g.index!.count/3<2100)

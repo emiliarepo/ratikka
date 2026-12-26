@@ -11,12 +11,12 @@ import {valueOf} from './tsl-value.mjs'
 async function snapshot(plants:readonly Plant[]){
   const sha=createHash('sha256')
   const hash=(v:unknown)=>sha.update(JSON.stringify(v))
-  // The atlas uses powers and trigonometry. Node 20 and 24 differ by
-  // at most 5.7e-14 in these canvas commands; compare them to 1e-11 of
-  // a pixel/opacity unit. Keep all other records and GPU buffers exact.
-  const rounding=new Set(['globalAlpha','quadraticCurveTo','lineTo','translate','moveTo'])
+  // Node 20, 22 and 24 differ in the last bits of trigonometry, including
+  // near-zero branch coordinates. Round canvas commands and float attributes
+  // for comparison only. Keep the integer buffers and draw order exact.
+  const rounding=new Set(['globalAlpha','quadraticCurveTo','lineTo','translate','moveTo','scale','rotate','ellipse'])
   const canvasHash=(name:PropertyKey,args:unknown[])=>hash([name,...args.map(arg=>
-    rounding.has(String(name))&&typeof arg==='number'?Math.round(arg*1e11)/1e11:arg)])
+    rounding.has(String(name))&&typeof arg==='number'?Math.round(arg*1e8)/1e8:arg)])
   const canvas:{getContext?:()=>object}={}
   const ctx=new Proxy({},{
     get(_target,name){return (...args:unknown[])=>{
@@ -52,7 +52,9 @@ async function snapshot(plants:readonly Plant[]){
         for(const attr of [...Object.values(geometry.attributes),geometry.index,mesh.instanceMatrix,mesh.instanceColor]){
           assert.ok(attr instanceof BufferAttribute)
           const {array}=attr
-          sha.update(Buffer.from(array.buffer,array.byteOffset,array.byteLength))
+          // Adding zero gives a rounded -0 the same bytes as +0.
+          const values=array instanceof Float32Array?array.map(x=>Math.round(x*1e6)/1e6+0):array
+          sha.update(Buffer.from(values.buffer,values.byteOffset,values.byteLength))
         }
       }
       group.userData.dispose()
@@ -87,7 +89,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'5cebf76ddf42b3313a057abb4b6c66f750b6c88272d369556f9c443dea292844')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'137194a24d6a3e490fafebe471008998195bcbf9a59762fe7166a5dfde807725')
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{

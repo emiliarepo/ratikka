@@ -1,14 +1,14 @@
 import {DataTexture,LinearFilter,Mesh,MeshLambertMaterial,MeshPhongMaterial,Vector3,type Group,type MeshLambertMaterialParameters} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,faceDirection,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
-import {dress,painted} from '../../render/dress.js'
-import {ownTexture,ownTriple} from '../../render/gpu/nodes.js'
-import {lying,surfaceWater} from '../../render/materials.js'
-import {addLamplight,addStreaks} from '../../render/lamplight.js'
-import {roomLight} from './hall-light.js'
-import {paint} from '../../render/mesh.js'
-import type {Lamp} from '../../render/optics/lamps.js'
-import type {SkyUniforms} from '../../render/weather.js'
+import {dress,painted} from './dress.js'
+import {ownTexture,ownTriple} from './gpu/nodes.js'
+import {lying,surfaceWater} from './materials.js'
+import {addLamplight,addStreaks} from './lamplight.js'
+import {roomLight} from './room-light.js'
+import {paint} from './mesh.js'
+import type {Lamp} from './optics/lamps.js'
+import type {SkyUniforms} from './weather.js'
 
 /** One channel per storey, from the underpass to the canopy. A metre per
  * texel suffices for diffuse light. Bound the allocation at large termini. */
