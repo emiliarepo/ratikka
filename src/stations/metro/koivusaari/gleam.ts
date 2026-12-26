@@ -130,6 +130,8 @@ export const platformGleam=(plinths:readonly number[]):Finish=>({place,eyeRay,pl
   const bench=nearest(plinths,rail.x)
   sheen=sheen.add(vec3(1,.83,.56).mul(smoothstep(.05,.46,abs(abs(rail.y).sub(.8))).oneMinus()).mul(smoothstep(1.3,1.65,bench).oneMinus()))
   const lampBeam=smoothstep(5.41,7.17,abs(p.y))
-  let seen:Node<'vec3'>=plain.mul(mix(vec3(1),vec3(1.15,1.08,.82),lampBeam))
-  return seen.add(sheen.mul(abs(normalize(eyeRay).y).oneMinus().pow2().mul(.46).add(.25)).mul(seen.r))
+  const below=length(vec2(nearest(plinths,p.x),p.y))
+  const pool=smoothstep(.55,4.2,below).oneMinus().mul(.65).add(.64)
+  const seen=plain.mul(mix(vec3(pool),vec3(1.22,1.16,.94),lampBeam))
+  return seen.add(sheen.mul(abs(normalize(eyeRay).y).oneMinus().pow2().mul(.74).add(.39)).mul(seen.r))
 }

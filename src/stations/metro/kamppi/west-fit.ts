@@ -89,6 +89,7 @@ const corners=(d:Door,inward:number,outward:number,factor=1)=>{
   const a=kamppiApron(d),half=d.width*factor
   return [a.planar(inward,-half),a.planar(outward,-half),a.planar(outward,half),a.planar(inward,half)]
 }
+export const busLights=[13.52,15.92] as const
 export const busBank={left:-33.59,head:-29.54,toe:-16.92,right:-13.07,near:2.35,far:8.59} as const
 export function kamppiAperturePrisms(withBusHall=false){
   const y=[16.245,20.575] as const
