@@ -278,8 +278,11 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           if(!bare){
             const thick=Math.max(1,w*850/width)
             line(c,x,y,u,t,thick,bark)
-            if(shrub&&sides!==8&&Math.abs(u-x)>.4*Math.abs(t-y)){
-              line(c,x,y-thick*.45,u,t-thick*.45,Math.max(3,thick*1.3),'#e2eaf1')
+            if(shrub&&sides!==8&&(v===0||Math.abs(u-x)>.22*Math.abs(t-y))){
+              // White ridges need to stay wider than a pixel in the small
+              // projection. Keep the dark end of each shoot visible.
+              const fraction=v===0?.73:.9,cap=Math.max(6,thick*1.35)
+              line(c,x,y-thick*.45,x+(u-x)*fraction,y+(t-y)*fraction-thick*.45,cap,'#e2eaf1')
             }
             continue
           }
