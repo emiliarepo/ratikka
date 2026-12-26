@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 2.28.0 · 2026-12-26
+
+- Streets look better by day: houses have deeper windows, panels and roof ladders, sun and shade stand apart, and the paving shows wear.
+- Trees have finer branches and leaves, and lamps light them at night. Wet paving and painted crossings reflect the lamps.
+- Fresh snow shows tyre tracks and footprints, and you can see across a square while it snows.
+- Sunlight falls through the high windows of Helsinki Central, and passing trains reflect in the platform at Kamppi.
+
 ## 2.27.1 · 2026-12-26
 
 - The front page trailer is filmed again with the latest streets, light and traffic.

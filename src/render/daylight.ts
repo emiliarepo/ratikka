@@ -97,7 +97,7 @@ export function streetDome(air:Air,sun:DirectionalLight,fill:HemisphereLight,cle
   air.cloudShade.lerp(tint.setHex(0x8798aa),.69*squall)
   air.cloudLight.lerp(tint.setHex(0xfff3da),.76*squall)
   fill.color.lerp(air.mid,1.42*squall)
-  fill.intensity*=1-.46*squall
+  fill.intensity*=1-.1*squall
   sun.intensity+=.41*squall
   sun.color.lerp(tint.setHex(0xffe6c6),.58*squall)
 }

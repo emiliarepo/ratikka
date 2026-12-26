@@ -473,7 +473,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     }
     centres.needsUpdate=colours.needsUpdate=true
     g.instanceCount=count
-    params.air.value=air*(1+wet*.62)
+    params.air.value=air*(1-wet*.25)
     if(!plain){
       params.up.value.copy(up.set(0,1,0).transformDirection(camera.matrixWorldInverse))
       params.wet.value=wet
