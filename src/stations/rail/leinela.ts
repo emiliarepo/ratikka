@@ -60,7 +60,9 @@ export function leinela({axis,width}:Canopy,m:StationBatch,root:Group,paving:Bat
   const signs=islandSigns('Leinelä','Lejle',root,m)
   for(const i of [1,Math.round(bays/2)+1,bays-1]){
     const s=1+(i+.5)*step,[east,,south]=xyz(p,0,0,s)
-    signs({...p,x:east,y:p.y+floor(s)-.18,z:south},BEAM+.1)
+    // These boards hang below the longitudinal steel, which stays level above the grade.
+    const bottom=BEAM-.16
+    signs({...p,x:east,z:south},bottom,bottom-.54)
   }
   const cover=paint({transparent:true,opacity:.52,depthWrite:false}),green=paint({transparent:true,opacity:.6,depthWrite:false})
   roof.add(details,cover,'Lasikatto')

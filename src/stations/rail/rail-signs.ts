@@ -37,12 +37,12 @@ export function islandSigns(name:string,sv:string,root:Group,m:Batch){
       c.fillText(sv,228,185,770)
     }
   })
-  return (p:LinePose,height:number)=>{
+  return (p:LinePose,height:number,centre=3.54)=>{
     for(const side of [-1,1]){
       const r=side*2.35
-      m.axis(p,r,3.54,0,.13,.82,3.62,0x353942)
-      for(const s of [-1.4,1.4])m.beam(xyz(p,r,3.93,s),xyz(p,r,height,s),.046,.046,0x474853)
-      sign(side,xyz(p,r+side*.07,3.54),Math.atan2(-side*p.tz,side*p.tx))
+      m.axis(p,r,centre,0,.13,.82,3.62,0x353942)
+      for(const s of [-1.4,1.4])m.beam(xyz(p,r,centre+.39,s),xyz(p,r,height,s),.046,.046,0x474853)
+      sign(side,xyz(p,r+side*.07,centre),Math.atan2(-side*p.tz,side*p.tx))
     }
   }
 }

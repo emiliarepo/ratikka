@@ -1,5 +1,6 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
 import {Batch,group,xyz,type LinePose,type Point} from '../../render/mesh.js'
+import {inLobbyApproach} from './kivisto-plan.js'
 import type {Berth} from './berths.js'
 import type {Canopy} from './canopy.js'
 import {LIST,ROW,WIDTH,drawBoard,drawDial,drawList,listed,status,type Departures} from './departures.js'
@@ -288,7 +289,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       const places:Spot[]=[]
       for(const aside of ASIDE)for(const d of shifts){
         const place=spot(berth,s+d,.3,.3,1.55,aside),{tx,tz}=berth.at(s+d)
-        if(place)places.push({...place,board:{tx,tz,supports:[Infinity,Infinity]},aside:Math.abs(aside)})
+        if(place&&(berth.name!=='Kivistö'||!inLobbyApproach(place.at[0],place.at[2])))places.push({...place,board:{tx,tz,supports:[Infinity,Infinity]},aside:Math.abs(aside)})
         if(enough())yield
       }
       wanted.boards.push(places)
@@ -297,7 +298,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       const places:Spot[]=[]
       for(const d of shifts){
         const place=spot(berth,s+d,1.5,.42)
-        if(place)places.push(place)
+        if(place&&(berth.name!=='Kivistö'||!inLobbyApproach(place.at[0],place.at[2])))places.push(place)
         if(enough())yield
       }
       wanted.seats.push(places)

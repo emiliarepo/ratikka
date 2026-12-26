@@ -18,6 +18,15 @@ export const kivistoEntries=[
   entry('Keimolantie',-5362.7,-16211.2,-1,13,55.3,17,24,[-10.8,29.3])
 ] as const
 
+export const LOBBY=4.4
+/** Keep overhead displays out of the approach to each of the three exit signs. */
+export function inLobbyApproach(x:number,z:number){
+  return kivistoEntries.some(p=>{
+    const distance=-along(p,x,z)-LOBBY
+    return distance>=0&&distance<9&&Math.abs(across(p,x,z))<DOOR+1.25
+  })
+}
+
 /** Half the width of a hall, and half the width of its doors. */
 export const HALF=3.3,DOOR=2.1
 
