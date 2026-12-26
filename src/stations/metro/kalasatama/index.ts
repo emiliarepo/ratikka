@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {exitBoard,platformStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,terrazzo} from '../../parts/platforms/finishes.js'
 import {rediLight} from '../east/platforms.js'
@@ -278,13 +279,13 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     const {x,z}=world(u,v)
     targets.push({stationId:'1000107',x,z,radius})
   }
-  function round(x:number,z:number,base:number,top:number,r:number,R:number,color:number){
+  function round(x:number,z:number,base:number,top:number,r:number,R:number,color:number,lit=false){
     const n=quality==='high'?16:8
     const p=(j:number,y:number,a:number):Point=>[x+a*Math.cos(j*2*Math.PI/n),y,z+a*Math.sin(j*2*Math.PI/n)]
     const light=(k:number)=>.5+.7*Math.sin(Math.PI*k/n)**4+.52*Math.sin(Math.PI*k*2/n)**16
     for(let j=0;j<n;j++)
       solid.quad(p(j,base,r),p(j+1,base,r),p(j+1,top,R),p(j,top,R),color,
-        [light(j),light(j+1),light(j+1),light(j)])
+        lit?white:[light(j),light(j+1),light(j+1),light(j)])
   }
   if(extended){
     eastEnclosure(solid,bed,quality==='high')
@@ -369,7 +370,7 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
         round(x,z,16.72,16.84,.36,.36,0xb4bdc1)
         round(x,z,16.84,16.84,.36,0,steel)
         round(x,z,16.53,16.53,.125,.208,0x67696a)
-        round(x,z,16.529,16.529,.01,.126,0xffffff)
+        round(x,z,16.529,16.529,.01,.126,0xffffff,true)
         if(i%2||a===35||a===-29)continue
         const d=v(3.43)
         round(a,d,13.306,13.334,.24,.221,0xb0aaa2)
@@ -523,6 +524,8 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     }
   }
   const release=[solid,letters,deck].map(batch=>batch.finish(group))
+  const lamplight=platformLight(group,{length:128,world:([x,h,z])=>[x-77,h+13.3,z-14]},floor,'open')
+  if(lamplight)release.push(lamplight)
   if(extended){
     release.push(grate.finish(group),glass.finish(group),bed.finish(group),net.finish(group,.96))
   }
