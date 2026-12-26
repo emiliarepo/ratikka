@@ -1,10 +1,11 @@
-import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
-import {Fn,abs,cameraPosition,dot,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {Color,DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
+import {Fn,abs,cameraPosition,dot,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {four,steady,triple} from '../../../render/gpu/nodes.js'
 import type {Shape} from '../../../render/gpu/lit.js'
 import {tones} from '../../../render/rainlight/shaders.js'
+import {bandRed,bandWhite} from './symbols.js'
 import type {stationFrame} from './frame.js'
 
 type Frame=Pick<ReturnType<typeof stationFrame>,'world'|'length'>
@@ -13,6 +14,15 @@ type Room='diffuse'|'central'|'vault'|'island'|'covered'|'open'
 const width=512,depth=128,across=48
 type Field={map:DataTexture;origin:[number,number,number];axes:[number,number,number,number]}
 const fields=new WeakMap<Object3D,Field>()
+
+// Full-light fascia and the printed name plates share the same two inks.
+// Identify them before interpolation, while the authored colours are exact.
+const stripInk=(hex:number)=>{
+  const delta=ink.sub(vec3(...new Color(hex).toArray()))
+  return dot(delta,delta).lessThan(1e-10)
+}
+const ribbon=varying(stripInk(bandRed).or(stripInk(bandWhite)).select(1,0))
+export const litFascia=(shell:Node<'vec3'>)=>mix(shell,painted,ribbon)
 
 /** Project the luminous faces of the actual ceiling fittings onto the platform.
  * Red is irradiance, green and blue point back towards the lamps, alpha is
@@ -43,8 +53,9 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
       if(area<.0001)continue
       if(light)lights++
       // Small pendant lamps have tighter beams than continuous fittings.
-      const spread=western&&area<.1?.25:room==='covered'&&area<.1?.36:.45
-      const radius=light?Math.min(3.2,h*spread):.36,reach=radius*1.9
+      const broad=outside||room==='covered'
+      const spread=broad?.69:western&&area<.1?.32:.45
+      const radius=light?Math.min(broad?4.6:3.2,h*spread):.36,reach=radius*1.9
       const power=Math.min(1,area*14)
       const x0=Math.max(0,Math.floor((l-reach/frame.length)*width)),x1=Math.min(width,(r+reach/frame.length)*width)
       const z0=Math.max(0,Math.floor((bottom-reach/across)*depth)),z1=Math.min(depth,(top+reach/across)*depth)
@@ -103,14 +114,14 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
       }
       const acrossRoom=abs(place.y.sub(.5)).mul(across)
       const aisle=smoothstep(1.4,8,acrossRoom).oneMinus()
-      const fill=western?.29:outside?.19:.27
-      const bounce=aisle.mul(western?.27:.12).add(fill)
-      const light=power.mul(western?.79:.85).add(bounce).mul(ends)
-      const tint=mix(vec3(.77,.85,1),vec3(1.08,1.01,.88),power.mul(.87).add(.16))
+      const fill=western?.79:outside?.36:.42
+      const bounce=aisle.mul(western?.06:.14).add(fill)
+      const light=power.mul(western?.55:.64).add(bounce).mul(ends)
+      const tint=western?mix(vec3(.98,.99,1),vec3(1.04,1.01,.96),power):mix(vec3(.87,.91,1),vec3(1.06,1.01,.91),power)
       const face=base.mul(tint).mul(light).mul(contact)
       // The platform throws a little light back over the rails and lower wall.
       const rail=smoothstep(5,8,acrossRoom).mul(smoothstep(0,3.8,abs(h)).oneMinus())
-      const lit=face.add(vec3(.026,.023,.02).mul(rail))
+      const lit=western?face:face.add(vec3(.026,.023,.02).mul(rail))
       // Reflect the ceiling field at the height of the fittings. Near grazing
       // angles a rough floor loses the image before it reaches the horizon.
       const ray=positionWorld.sub(cameraPosition),rise=max(.5,ray.y.negate())
@@ -126,7 +137,7 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
       const blend=night.mul(smoothstep(5,8,abs(h)).oneMinus())
       return mix(base,mix(lit.add(reflection),base.mul(1.65),source),blend)
     })()
-    steady(dress(m,{colorNode:light}))
+    steady(dress(m,{colorNode:m.map?light:litFascia(light)}))
   }
   return ()=>{fields.delete(group);map.dispose()}
 }

@@ -5,6 +5,7 @@ import {dress,painted} from '../../render/dress.js'
 import {ownTexture,ownTriple} from '../../render/gpu/nodes.js'
 import {lying,surfaceWater} from '../../render/materials.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
+import {roomLight} from './hall-light.js'
 import {paint} from '../../render/mesh.js'
 import type {Lamp} from '../../render/optics/lamps.js'
 import type {Sky} from '../../render/weather.js'
@@ -56,6 +57,8 @@ const origin=ownTriple<Surface>(m=>m.field.origin),scale=ownTriple<Surface>(m=>m
 export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:Sky){
   if(!lamps.length)return
   const field=lampField(lamps,deck)
+  // A lit passage below the tracks receives light from its ceiling all day.
+  const below=lamps.some(([,y])=>y<deck-STOREY/2)
   const night=smoothstep(.02,.58,sky.u.night)
   const p=positionWorld.sub(origin).mul(scale).toVar()
   const weights=max(vec4(1).sub(abs(vec4(p.y).sub(vec4(-2,-1,0,1)))),0).toVar()
@@ -80,12 +83,14 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:
     const near=vec3(0).toVar()
     addLamplight({indirectDiffuse:near},positionWorld,normal,undefined,.35)
     addStreaks({directSpecular:near},positionWorld,level.mul(smoothstep(-.8,0,p.y)))
-    return light.mul(vec3(1,.82,.59)).mul(night).add(near)
+    const lampsOn=below?mix(night,float(1),smoothstep(.35,.8,p.y.negate())):night
+    return light.mul(vec3(1,.82,.59)).mul(lampsOn).add(near)
   })()
   root.traverse(o=>{
     if(!(o instanceof Mesh))return
     const m=o.material
     if(m instanceof MeshLambertMaterial&&m.userData.platformLight&&!('field' in m)){
+      if(below&&!('roomTop' in m))roomLight(m,deck-STOREY/2,.45,1.2)
       const texel=materialColor as unknown as Node<'vec4'>
       const pigment=m.vertexColors?painted:texel.rgb
       dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(pigment.mul(shade),texel.a):pigment.mul(shade),emissiveNode:glow})
