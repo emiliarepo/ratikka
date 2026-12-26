@@ -3,7 +3,7 @@
 The compiler keeps a trunk three metres from a tram track, but a crown is often wider than that, and only this pass
 knows the finished lines of the Metro and the trains. A plant that reaches into a passing vehicle moves back on soft
 ground, or else gets the higher and slimmer crown of a pruned street tree, or gets a little smaller. It goes only when
-a vehicle would drive through it all the same. Every other plant stays exactly where it is.
+a vehicle would drive through it all the same. Also clear generated plants from landmark steps in tiles kept from an earlier bake.
 
     python scripts/track_trees.py STAGE [--count]
 """
@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import far_view  # noqa: E402
+from compiler import far_view, landmark_steps  # noqa: E402
 from compiler.layout import FLOWERS, GRASS, GROUND, SHRUB, SOIL, WOOD  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
@@ -197,6 +197,7 @@ def fit(tile, tracks):
     """Make room in a tile. Returns rows of (what happened, lines, plant before, plant after)."""
     ground, rows, out = None, [], []
     plants = tile['plants']
+    flights = landmark_steps.BY_TILE.get((tile['i'], tile['k']))
     near = tracks.tree.query([(p[0], p[2]) for p in plants])[0] if plants else []
     for n, (plant, distance) in enumerate(zip(plants, near)):
         if distance < FAR:
@@ -210,7 +211,10 @@ def fit(tile, tracks):
                     rows.append((what, sorted({tracks.names[k] for k in tracks.owner[points[deep > 0]]}), plant, after))
                     plant = after
         if plant is not None:
-            out.append(plant)
+            if flights and landmark_steps.on_steps(plant, flights):
+                rows.append(('steps', [], plant, None))
+            else:
+                out.append(plant)
     tile['plants'] = out
     return rows
 
@@ -233,7 +237,7 @@ def rooms(stage, jobs=2):
     global TRACKS
     city = Path(stage)/'city'
     TRACKS = Tracks.of(city)
-    names = [f'{i}_{k}' for i, k in sorted(TRACKS.tiles()) if (city/f'tiles/{i}_{k}.rc').exists()]
+    names = [f'{i}_{k}' for i, k in sorted(TRACKS.tiles() | landmark_steps.BY_TILE.keys()) if (city/f'tiles/{i}_{k}.rc').exists()]
     # The workers fork, so they share the tracks.
     with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
         yield from (row for row in pool.map(convert, [(city, n) for n in names], chunksize=16) if row[1])
