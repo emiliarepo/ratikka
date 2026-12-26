@@ -136,7 +136,13 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const bounce=returnLight.add(strip).add(spill).mul(aisle.mul(.91).add(.09))
     if(floor)return painted.mul(bounce).mul(.59).add(carriageLight())
     const foot=smoothstep(.02,.85,h).mul(.62).add(.38)
-    const lit=painted.mul(bounce).mul(foot)
+    // The opposite track wall picks up the white advertising boxes. The
+    // dark intervals between them reveal the curvature of the tunnel.
+    const acrossTrack=smoothstep(13.15,16.3,across)
+    const panel=fract(along.div(18.6)).sub(.25).abs()
+    const advert=smoothstep(.19,.32,panel).oneMinus().mul(smoothstep(-1.3,1.3,h)).mul(smoothstep(2.2,4.7,h).oneMinus())
+    const returnGlow=vec3(.041,.045,.056).mul(advert.add(.24)).mul(acrossTrack)
+    const lit=painted.mul(bounce).mul(foot).add(returnGlow)
     return mix(lit,painted.mul(3.2),smoothstep(1.5,1.9,ink.g))
   })()
   const paving=light(true),shell=light(false)

@@ -214,6 +214,7 @@ export class Batch {
     recycle(this.buffers)
     this.buffers=empty
     this.quads=this.uv.length=0
+    geometry.userData.stationPanels=true
     const mesh=new Mesh(geometry,material)
     mesh.visible=count>0
     group.add(mesh)

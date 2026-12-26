@@ -2,7 +2,7 @@ import {BEGIN,works,type Steps} from '../../../core/works.js'
 import {AmbientLight,Color,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,Plane,
   PerspectiveCamera,Quaternion,Scene,Vector3,RenderTarget,type Object3D,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,cameraPosition,float,mix,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,float,fract,fwidth,length,mix,uv,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
 import type {Display} from '../../../render/gpu/display.js'
 import {matrix,number,steady} from '../../../render/gpu/nodes.js'
 import {pictureNode} from '../../../render/gpu/passes.js'
@@ -25,12 +25,18 @@ function mirror(image:TextureNode){
     const valid=smoothstep(0,.062,edge.x.min(edge.y)).mul(step(.02,projected.w))
     const grazing=positionWorld.sub(cameraPosition).normalize().y.abs().oneMinus().pow2()
     const grain=(texture(map) as Node<'vec4'>).g
-    const blur=grazing.mul(.71).add(.63).add(grain.oneMinus().mul(.5))
-    const smear=vec2(0,grazing.mul(.006).add(.005)),at=on.add(vec2(.001,.006).mul(grain.sub(.68)))
+    const run=length(positionWorld.sub(cameraPosition))
+    const distance=smoothstep(1,17,run)
+    const tile=uv().mul(8),joint=abs(fract(tile).sub(.5))
+    const seams=smoothstep(.41,.5,joint.x.max(joint.y)).mul(smoothstep(.08,.38,fwidth(tile).length()).oneMinus())
+    const wear=fract(tile.x.mul(.071).add(.27)).sub(.5).abs()
+    const polish=smoothstep(.06,.32,wear).mul(.29).add(.71).mul(seams.mul(.68).oneMinus())
+    const blur=distance.mul(1.34).add(.78).add(grain.oneMinus().mul(.8))
+    const smear=vec2(0,distance.mul(.016).add(.0035)),at=on.add(vec2(.001,.006).mul(grain.sub(.68)))
     const look=(p:Node<'vec2'>)=>(image.sample(vec2(p.x,p.y.oneMinus())).level(blur) as unknown as Node<'vec4'>).rgb
     const seen=look(at).mul(.5).add(look(at.add(smear)).add(look(at.sub(smear))).mul(.25))
     const bright=smoothstep(.62,1,seen.r.min(seen.g.min(seen.b))).mul(.74).add(1)
-    const strength=gloss.mul(grazing.mul(.46).add(.135)).mul(valid).mul(grain.mul(.35).add(.72))
+    const strength=gloss.mul(grazing.mul(.43).add(.19)).mul(valid).mul(grain.mul(.47).add(.62)).mul(polish).mul(distance.mul(.56).oneMinus())
     const off=gloss.lessThanEqual(0).or(positionWorld.y.sub(height).abs().greaterThan(.018))
     return mix(base,seen.mul(bright),select(off,float(0),strength))
   })() as Paint

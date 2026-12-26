@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite,signPaper} from '../../parts/platforms/symbols.js'
 import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
 import {random} from '../../../core/random.js'
@@ -267,6 +268,10 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   const releases=yield* finishEach([walls,rock,floors],group)
   releases.push(yield* atlas.finishing(group,world),yield* wayOut.finishing(group,world))
   polish(group,frame,reflection)
+  if(quality==='high'){
+    const light=platformLight(group,frame,maps.stone,false)
+    if(light)releases.push(light)
+  }
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
     panes();seats();stone.dispose();reflection.dispose()

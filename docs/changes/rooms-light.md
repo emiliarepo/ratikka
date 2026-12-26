@@ -1,1 +1,2 @@
-The polished platform at Rautatientori reflects the people and signs above it, with pools of light under the vault lamps and soft shadows beneath the benches.
+Metro passengers step between pools of light, and polished platforms reflect the benches, station signs and people above them.
+Sunlight falls through the arched window of Helsinki Central and across the floor beneath the chandeliers.

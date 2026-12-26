@@ -256,7 +256,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const {east,scenery}=stage.city
   for(const place of [branch,east,...scenery])stations.obstacles.push(...place?.obstacles??[])
   const tunnels=createBores(data,quality)
-  const people=metroPeople()
+  const platforms=stations.group.children.slice()
+  if(stations.tapiola&&!platforms.includes(stations.tapiola.group))platforms.push(stations.tapiola.group)
+  const people=metroPeople(quality==='high'?platforms:undefined)
   const fixtures=[...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[])]
   const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
   const passages=createPassages([asematunneli],quality==='high'?1:.5)
