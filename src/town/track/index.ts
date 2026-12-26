@@ -1,7 +1,8 @@
 import {initialLevel} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
-import {lying,SNOW,surfaceWater} from '../../render/materials.js'
+import {steady} from '../../render/gpu/nodes.js'
+import {lying,MEAN,scan,scanned,scanSlope,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
 import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
@@ -77,17 +78,37 @@ const cover=mix(.22,drift.add(joint.mul(.14)),smoothstep(-.1,0,uv().x))
 
 function platformFinish(){
   const platform=lampLit({vertexColors:false})
-  platform.colorNode=mix(stone,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
+  let concrete=stone
   // Recover the tangent frame from the slab UVs at each bend. The bevel
   // turns up towards the sky on the far edge and away on the near one.
   if(!initialLevel.compact){
-    const slope=sign(fract(paving).sub(.5)).mul(lip).mul(coverage)
     const dx=dFdx(paving),dy=dFdy(paving)
+    let slope=sign(fract(paving).sub(.5)).mul(lip).mul(coverage)
+    if(initialLevel.detail===2){
+      // Keep the measured paving grid. Sample inside one of the 36 stones
+      // already on the GPU so the scan does not draw a second joint.
+      // Kerbs and ribs have constant UVs. Their aggregate runs across
+      // the strip in world space, independently of the sweeping grid.
+      const walk=smoothstep(-.1,0,uv().x)
+      const grid=mix(metres.mul(1.7),paving,walk)
+      const id=floor(grid),pick=floor(vec2(speck(id),speck(id.add(31))).mul(6))
+      const at=pick.add(fract(grid).mul(.86).add(.07)).div(6)
+      const x=dFdx(grid).mul(.86/6),y=dFdy(grid).mul(.86/6),layer=float(SLAB)
+      const grain=scan(layer,at,x,y).rgb.div(MEAN)
+      const use=min(1,scanned).mul(mix(.37,.88,walk))
+      const aggregate=grain.dot(vec3(.24,.62,.14))
+      const rim=float(1).sub(smoothstep(.03,footprint.x.max(footprint.y).add(.12),min(edge.x,edge.y)))
+      const weathered=mix(vec3(aggregate),grain,.24).mul(.82).mul(float(1).sub(rim.mul(.27).mul(joint.oneMinus())))
+      concrete=stone.mul(mix(vec3(1),weathered,use))
+      slope=slope.add(scanSlope(layer,at,x,y).mul(use).mul(walk).mul(1.35))
+      steady(platform,scanned)
+    }
     const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
     const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
     platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
     platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
   }
+  platform.colorNode=mix(concrete,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
   return platform
 }
 
