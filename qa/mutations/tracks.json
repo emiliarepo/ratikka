@@ -86,5 +86,29 @@
     "to": "if (true)",
     "check": "tests/one-network.test.mjs",
     "fails": "a car waits outside the next 14 m"
+  },
+  {
+    "name": "drivers mistake the rear cab for an oncoming tram",
+    "file": "life/traffic/flow/streets.js",
+    "from": "forward = t.flip ? 1 : -1",
+    "to": "forward = -1",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car following a stopped tram waits behind its rear and moves when it leaves, flip=true"
+  },
+  {
+    "name": "a distant main road holds a tram its drivers cannot see",
+    "file": "life/traffic/flow/streets.js",
+    "from": "beyond, this.flow.reach.street + beyond",
+    "to": "beyond, Infinity",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a main road in the distance"
+  },
+  {
+    "name": "the front corner of a waiting bus blocks a tram",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "w = 1.28 + 1.35 + .3",
+    "to": "w = 1.28 + 1.35 + .135",
+    "check": "tests/one-network.test.mjs",
+    "fails": "the front corner of a waiting bus"
   }
 ]

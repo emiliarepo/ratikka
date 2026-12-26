@@ -70,12 +70,13 @@ export class Streets {
       const h=this.half(t),stops=route.stops,next=t.own?undefined:stops[route.next(t.s)]
       near.push({key:t.key,s:t.s,speed,top:14,half:h,doors:!!t.doors,...next&&next.s>t.s+4&&{halt:next.s}})
       // Section by section, since a tram in a bend is anything but straight.
-      const {parts,spec}=this.body(t)
-      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true})
+      // A tram driven from the other cab still follows its route forwards.
+      const {parts,spec}=this.body(t),forward=t.flip?1:-1
+      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true})
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))
-    this.users=this.flow.visible(clock,focus.x,focus.z,beyond+60).flatMap(car=>covers(car).map((p,i)=>{
+    this.users=this.flow.visible(clock,focus.x,focus.z,beyond,this.flow.reach.street+beyond).flatMap(car=>covers(car).map((p,i)=>{
       const id=car.id*2+i
       return {id,p,prev:was.get(id)??p}
     }))

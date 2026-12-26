@@ -203,11 +203,11 @@ for(const [layout,offsets] of [
   }
 })
 
-test('a car following a stopped tram waits behind its rear and moves when it leaves',()=>{
+for(const flip of [false,true])test('a car following a stopped tram waits behind its rear and moves when it leaves, flip='+flip,()=>{
   const main=road('Main','secondary',CARS,[[-900,0],[900,0]])
   const route=line('1-0',[[-300,1.675],[300,1.675]],[0,600])
   const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
-  const tram={uid:'one',key:'1-0',s:300,speed:0,stock:'x54' as const,doors:1}
+  const tram={uid:'one',key:'1-0',s:300,speed:0,stock:'x54' as const,doors:1,flip}
   const focus={x:0,z:0}
   streets.advance(.1,[tram],focus,at)
   assert.ok(flow.accept(0,123,'car',840,8))
@@ -216,5 +216,37 @@ test('a car following a stopped tram waits behind its rear and moves when it lea
     const [car]=flow.visible(at+i/10,0,0)
     if(i===100)assert.ok(car.x < -16 && car.speed<.1)
     if(i===200)assert.ok(car.x>10)
+  }
+})
+
+test('a main road in the distance cannot hold a tram beyond the area where drivers see it',()=>{
+  const main=road('Main','primary',CARS,[[-900,0],[900,0]])
+  const route=line('1-0',[[-300,1.675],[300,1.675]],[0,600])
+  const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const tram={uid:'one',key:'1-0',s:300,speed:5,stock:'x54' as const}
+  const far={x:0,z:470},near={x:0,z:370}
+  streets.advance(.1,[],far,at)
+  assert.ok(flow.accept(0,123,'car',923,0))
+  streets.advance(.1,[tram],far,at+.1)
+  assert.equal(streets.room(tram,1),Infinity)
+  streets.advance(.1,[tram],near,at+.2)
+  assert.ok(streets.room(tram,1)<10)
+})
+
+test('the front corner of a waiting bus leaves room for a tram as their paths draw together',()=>{
+  const length=200*Math.hypot(1,.08)
+  const points=Array.from({length:101},(_,i):Point=>{
+    const x=i*2-50
+    return [x,10,.08*x-5.19+.08*Math.sin(x/3)]
+  })
+  const route=new Route('1-0',{length,first:0,last:length,points,speed:points.map(()=>30),stops:[{s:0,side:1},{s:length,side:1}]})
+  const tracks=new Tracks(tramTracks({'1-0':route}))
+  const [zone]=tracks.swings(undefined,{x:[0,100],y:[10,10],z:[0,0],length:100},undefined)
+  const bus={x:zone.from-6-.6,z:0,y:10,h:6,w:1.28,tx:1,tz:0}
+  assert.ok(bus.x>0)
+  for(let s=0;s<length;s+=.25){
+    const {parts,spec}=trainBody(route,s,'x54')
+    for(const [j,b] of parts.entries())
+      assert.ok(!overlaps(bus,{x:b.x,y:b.y,z:b.z,h:spec.lengths[j]/2,w:spec.width/2,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw)},.13))
   }
 })

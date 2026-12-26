@@ -42,8 +42,8 @@
   {
     "name": "only standing cars count as a queue",
     "file": "life/traffic/flow/index.js",
-    "from": "if (c.v[j] < 3)\n                return c.s[j] - c.half[j] < need;\n",
-    "to": "if (c.v[j] < 3) return c.s[j] - c.half[j] < 2 * c.half[i] + 3.5;\n",
+    "from": "if (strict || c.v[j] < 3)\n                return c.s[j] - c.half[j] < need;\n",
+    "to": "if (strict || c.v[j] < 3) return c.s[j] - c.half[j] < 2 * c.half[i] + 3.5;\n",
     "check": "tests/junction-protocol.test.mjs",
     "fails": "no junction jams"
   }

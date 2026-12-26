@@ -53,7 +53,9 @@ for(const angle of [60,90,120])for(const [main,side] of [[4,4],[4,1],[2,2]]){
   for(const gap of [18,36])scenes.push([`${gap} m apart at ${angle}, ${main} and ${side}`,
     [way([-far,0,0,0,gap,0,far,0],main,busy),way(ray(angle),side,quiet),way(ray(angle+180,0,gap),side,quiet)],gap/2])
 }
-for(const radius of [10,16])for(const arms of [3,4])for(const daily of [6000,15000]){
+const rings=[{radius:7,arms:4,daily:24000}]
+for(const radius of [10,16])for(const arms of [3,4])for(const daily of [6000,15000])rings.push({radius,arms,daily})
+for(const {radius,arms,daily} of rings){
   const ring=Array.from({length:17},(_,i)=>[radius*Math.cos(i*Math.PI/8),-radius*Math.sin(i*Math.PI/8)])
   scenes.push([`roundabout of ${radius} m with ${arms} arms, ${daily} a day`,[way(ring.flat(),4,daily,{ring:true,oneway:true,back:0}),
     ...Array.from({length:arms},(_,i)=>i*(arms===3?6:4)).map(k=>way([...ring[k%16],...ray(-k*22.5).slice(2)],4,daily))]])
