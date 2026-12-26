@@ -28,6 +28,9 @@ def land(request, monkeypatch):
     return land
 
 
+PAVING = np.add.outer(np.arange(N), np.arange(N)).astype('u1')
+
+
 def rows(land):
     return land.heights.passes[-1]
 
@@ -126,9 +129,14 @@ def test_the_records_come_back_and_know_other_heights(land, tmp_path):
         land.put(np.s_[12, 30], 6)
     land.heights.save(tmp_path, [(0, 0)])
     saved = ho.Saved(tmp_path/ho.FILE)
+    assert saved.paving('0_0') is None
+    land.heights.pave(PAVING)
+    land.heights.save(tmp_path, [(0, 0)])
+    saved = ho.Saved(tmp_path/ho.FILE)
     owner, writer = saved.tile('0_0', centimetres(land.h))
     assert (owner == land.heights.owner.all()).all() and writer[12, 30] == 1 and writer.sum() == 1
     assert [p['name'] for p in saved.about['passes']] == ['survey', 'solver']
+    assert (saved.paving('0_0') == PAVING).all()
     # A tile of a published city, or one that a later step replaced, is left alone.
     for tile in (saved.tile('0_0', centimetres(land.h+1)), saved.tile('5_5')):
         assert (tile[0] == ho.AUTHORED).all() and not tile[1].any()
