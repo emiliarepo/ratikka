@@ -172,7 +172,7 @@ export const skyUniforms=()=>({
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
   /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
   sunside:colour(),belt:colour(),rim:triple(0,3,5),
-  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
+  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
@@ -312,6 +312,17 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
       const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
       airAt(degrees,skyState,air,clear)
+      // A low unbroken stratus layer lights the city from the whole sky.
+      // Keep the gaps in broken cloud and the darker underside of rain clouds.
+      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      if(lid>0){
+        air.top.lerp(color(0xacb4ba),lid)
+        air.mid.lerp(color(0xc3c8cb),lid)
+        air.away.lerp(color(0xd0d2d3),lid)
+        air.near.lerp(air.away,lid)
+        air.cloudShade.lerp(air.top,lid)
+        air.cloudLight.lerp(air.away,lid)
+      }
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)
@@ -388,6 +399,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
+      sun.intensity*=1-.8*lid
       const lowClear=look.open*grazing*smooth((h+.01)/.1)
       if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
