@@ -7,6 +7,7 @@ import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
+import {generatedRows} from '../shopfronts/model.js'
 import {sashFlag} from '../stone/survey.js'
 import {decorateWalls,eaves,windowSills} from './trim.js'
 import {registerFacts} from './typology.js'
@@ -200,6 +201,9 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length
+      const mapped=record(fronts)?fronts[b.id]:undefined
+      const extra=mapped||!fronts?undefined:generatedRows(tile,b)
+      const rows=extra?.length?extra:mapped
       const known=house(b),area=known?district(b):undefined
       // Copings and belt courses follow the flat cap, not a pitched one.
       let styled:ReturnType<typeof dress<Building & Extrusion>>
@@ -227,9 +231,8 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         const spec=resolveFacadeSpec({
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
-        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,record(fronts)?fronts[b.id]:undefined)
+        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows)
       }
-      const rows=record(fronts)?fronts[b.id]:undefined
       const shell=styled?.finish??b
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&
          typeof shell.kind==='string'&&SUPPORTED_KINDS.has(shell.kind)&&finite(shell.seed)&&finite(shell.base)&&
@@ -242,7 +245,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       // Last, so that the pipes keep off the trim of their own house.
       if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
-          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},record(fronts)?fronts[b.id]:undefined,solids,lo,tubes,pipes,city.mobile)
+          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},rows,solids,lo,tubes,pipes,city.mobile)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.

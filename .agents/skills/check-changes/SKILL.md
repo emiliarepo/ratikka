@@ -84,3 +84,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
+| A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
