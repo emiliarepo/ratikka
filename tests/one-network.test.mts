@@ -7,7 +7,7 @@ import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {canStart,clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
@@ -366,4 +366,39 @@ test('after a merge a driver waits for a cyclist ahead but can pull away from on
       if(i===80)assert.ok(gap<2?car.x>start+20:car.speed<.1&&car.x<cycle.x-3)
     }
   }
+})
+
+test('both passes of the same tram route count when a road crosses a return loop',()=>{
+  const loop=line('8-1',[[-100,0],[100,0],[100,40],[130,40],[130,3],[-100,3]],[0,537])
+  const tracks=new Tracks(tramTracks({'8-1':loop}))
+  const hits=tracks.zones({x:[-30,30],y:[10,10],z:[1.5,1.5],length:60}).flatMap(z=>z.hits)
+  assert.ok(hits.some(h=>h.same&&h.from<100&&h.to>100))
+  assert.ok(hits.some(h=>!h.same&&h.from<437&&h.to>437))
+})
+
+test('a driver joining a shared street needs room to stop before the rails',()=>{
+  const zone={id:1,from:15,to:166,along:true,hits:[]}
+  assert.equal(canStart([zone],9,2.25,7),false)
+  assert.equal(canStart([zone],9,2.25,1),true)
+  assert.equal(canStart([zone],30,2.25,7),true)
+  assert.equal(canStart([{...zone,along:false}],30,2.25,7),false)
+})
+
+test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
+  const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]]),
+    ...[0,260].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),
+    road('Other','residential',CARS,[[-515,-900],[-515,90],[-515,900]]),
+    road('Other','residential',CARS,[[-900,90],[-515,90],[-450,90]])]
+  const route=line('1-0',[[0,-300],[0,1.675],[280,1.675]],[0,580])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,34,'car',866,5))
+  for(let i=1;i<=400;i++){
+    // Move the far junction out of range while the car is entering the shared lane.
+    focus.x=-28*Math.max(0,Math.min(i-30,75-i,10))
+    streets.advance(.1,[],focus,at+i/10)
+  }
+  const [car]=flow.visible(at+40,260,0)
+  assert.ok(car.z < -50)
 })

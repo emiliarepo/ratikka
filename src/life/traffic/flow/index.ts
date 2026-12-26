@@ -2,7 +2,7 @@ import {peak,share} from './day.js'
 import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
-import {clears,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
+import {canStart,clears,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
 import {complete,type Work} from '../../../core/works.js'
 import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
@@ -218,6 +218,10 @@ export class Flow{
     if(was.length)for(const {zones,firm} of this.plans.values())if(was.some(z=>zones.has(z.id)))for(const z of [...this.zones[k],...this.swings[k]]){zones.add(z.id);firm.add(z.id)}
   }
   private dropLink(k:number){
+    // A turn number can be reused for an unrelated junction after unloading.
+    // Cancel its reservation while it still belongs to the old junction.
+    const driver=this.claims.get(k)
+    if(driver!==undefined)this.drop(driver)
     for(let i=this.head[k];i>=0;){const b=this.behind[i];this.remove(i);i=b}
     const size=2**Math.ceil(Math.log2(Math.max(4,this.links.count[k]+1))),row=this.blocks.get(size)
     if(row)row.push(this.links.first[k])
@@ -516,8 +520,7 @@ export class Flow{
     let ahead=this.tail[link],behind=-1
     while(ahead>=0&&this.cars.s[ahead]<s){behind=ahead;ahead=this.cars.ahead[ahead]}
     const c=this.cars
-    // Nobody starts on a crossing with tracks, or too close before one to stop.
-    if(this.zones[link].some(z=>!z.along&&z.to>s-half&&z.from<s+half+v*v/3+2))return false
+    if(!canStart(this.zones[link],s,half,v))return false
     // Room to follow, and to stop behind whoever stands there already.
     const room=(v:number,lead:number)=>half+3+v*.7+Math.max(0,v*v-lead*lead)/5
     if(ahead>=0&&c.s[ahead]-s<c.half[ahead]+room(v,c.v[ahead]))return false

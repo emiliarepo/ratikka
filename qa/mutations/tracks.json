@@ -150,5 +150,29 @@
     "to": "if (false && along > .7",
     "check": "tests/one-network.test.mjs",
     "fails": "after a merge a driver waits for a cyclist ahead"
+  },
+  {
+    "name": "a loop loses the second pass at one street",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "visits.push([at, same]);",
+    "to": "void 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "both passes of the same tram route count"
+  },
+  {
+    "name": "drivers start too close to a shared lane to stop",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "(!z.along || z.from > front - 1)",
+    "to": "!z.along",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver joining a shared street needs room"
+  },
+  {
+    "name": "a reservation survives reusing the turn number",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (driver !== undefined)",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "unloading a reserved turn"
   }
 ]
