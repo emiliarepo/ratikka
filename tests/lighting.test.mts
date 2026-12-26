@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
@@ -326,4 +326,32 @@ test('glare fades over the same time at both cadences and starts fresh after a c
     return held
   }
   assert.ok(Math.abs(run(15)-run(60))<1e-8)
+})
+
+test('clear streets have cooler shade and warmer direct sun at noon and in the afternoon',()=>{
+  for(const hour of [12,17]){
+    for(const mode of [post,{...post,post:false}]){
+      sample({...day,hour},mode)
+      assert.ok(fill.color.b>fill.color.r)
+      assert.ok(sun.color.r>sun.color.b)
+      assert.ok(sun.intensity>fill.intensity)
+      const haze=u.haze.value
+      sample({...day,hour,weather:'mist'},mode)
+      assert.ok(u.haze.value>haze)
+    }
+  }
+})
+
+test('direct output keeps more of the wall colour where there is no bounced light',()=>{
+  const direct={...post,post:false}
+  const own=createSky(new Scene(),{...renderer,toneMapping:CustomToneMapping})
+  const shade=(mode:Lighting)=>{
+    own.update(day,{position:driver},forward,mode)
+    const {color,groundColor,intensity}=own.fill
+    return color.clone().add(groundColor).multiplyScalar(intensity/2)
+  }
+  const high=shade(post),plain=shade(direct)
+  assert.ok(plain.r/plain.b>high.r/high.b)
+  assert.ok(plain.r>high.r)
+  assert.deepEqual(shade(post),high)
 })
