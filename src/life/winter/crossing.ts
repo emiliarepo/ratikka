@@ -83,10 +83,12 @@ export class Crossing{
     }else{
       if(!this.sofa){this.sofa=couch();life.group.add(this.sofa)}
       this.sofa.position.set(p.x,p.y+.69,p.z)
-      this.sofa.rotation.y=yaw
+      // Carry it diagonally, then turn along the pavement to set it down.
+      const turn=-.95*(1-smooth(this.progress))
+      this.sofa.rotation.y=yaw+turn
       for(const side of [-1,1]){
-        const feet=at(side*1.21,x)
-        extra.people.push({id:9060+side,x:feet.x,y:feet.y,z:feet.z,yaw:yaw+side*Math.PI/2,
+        const feet=at(side*1.21*Math.cos(turn),x-side*1.21*Math.sin(turn))
+        extra.people.push({id:9060+side,x:feet.x,y:feet.y,z:feet.z,yaw:yaw+turn+side*Math.PI/2,
           speed:this.leaving&&!this.clear?1.2:0,pose:'walk'})
       }
     }
