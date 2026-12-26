@@ -75,7 +75,7 @@ material.colorNode=paint
 
 Rules that keep it fast and small:
 
-- **Share the nodes.** Make them once at the top of the file and give the same objects to every material of a kind. Three then builds one shader. Nodes made for each tile cost a build for each tile.
+- **Share the nodes.** Make them once at the top of the file and give the same objects to every material of a kind. Three then builds one shader. Nodes made for each tile cost a build for each tile. Even one `mix(...)` in the function that makes a tile's material is such a node, and its build stops the picture for about 35 ms. `tile-shaders.test.mts` guards ground and houses.
 - End a node with `.toVar()` when it is used more than once or assigned to. Write branches with `If` and loops with `Loop` inside `Fn`. An early `return` becomes `If`/`Else`.
 - **Return `steady(material)`** when what the material holds of its own never changes after the first picture, as for ground, houses and rails. Three otherwise prepares each of its objects in every frame. Name textures that are painted again in place: `steady(material,atlas)`. Do not use it for lamps, screens or a vehicle's own daylight.
 - Send only the used part of an instance buffer (`addUpdateRange`) and hide a mesh without instances.

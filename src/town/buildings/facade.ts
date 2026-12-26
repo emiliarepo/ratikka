@@ -783,14 +783,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     }).Else(()=>{roofs(colour)})
     return colour
   })()
+  // Every tile takes these very nodes. With a node of its own, Three would write the whole shader once more for each tile.
+  const n=normalWorldGeometry
+  const raisedWall=normalize(cameraViewMatrix.transformDirection(n.add(vec3(n.z.negate().mul(relief.x),relief.y,n.x.mul(relief.x))))) as Node<'vec3'>
   return (openings:Texture=blank)=>{
     const m=new FacadeMaterial(true)
     m.openings=openings
     m.side=DoubleSide
     m.colorNode=paint
-    const n=normalWorldGeometry
-    const offset=vec3(n.z.negate().mul(relief.x),relief.y,n.x.mul(relief.x))
-    m.normalNode=normalize(cameraViewMatrix.transformDirection(n.add(offset))) as Node<'vec3'>
+    m.normalNode=raisedWall
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true
