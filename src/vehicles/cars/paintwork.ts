@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Fn,attribute,distance,instanceColor,max,min,mix,positionLocal,smoothstep,step,varyingProperty,vec3} from 'three/tsl'
+import {Fn,attribute,distance,instanceColor,luminance,max,min,mix,positionLocal,sin,smoothstep,step,varyingProperty,vec3} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {both,bodyPaint} from '../../render/rainlight/lacquer.js'
 import {streetLight} from '../../render/lamplight.js'
@@ -25,7 +25,11 @@ function lacquer(){
     const enamel=step(.999,min(base.r,min(base.g,base.b)))
     const gloss=max(pane,max(is(lens),is(tailLamp)))
     finish.assign(vec3(pane,mix(mix(.86,.29,max(enamel,metal)),.13,gloss),metal.mul(.79)))
-    coat.assign(base.mul(mix(vec3(1),instanceColor,enamel)))
+    const spray=smoothstep(.1,.8,positionLocal.y.add(sin(positionLocal.z.mul(4.2)).mul(.078))).oneMinus().mul(enamel)
+    const lacquer=mix(instanceColor,vec3(luminance(instanceColor)),.21)
+    const road=mix(lacquer,lacquer.mul(.58).add(vec3(.039,.032,.024)),spray)
+    finish.y.addAssign(spray.mul(.33))
+    coat.assign(base.mul(mix(vec3(1),road,enamel)))
     // The road hides much of the sky at the tyre patch and under the sill.
     coat.mulAssign(mix(.33,1,smoothstep(.03,.68,positionLocal.y)))
     instanceColor.assign(vec3(1))

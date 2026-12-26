@@ -1,4 +1,5 @@
-import {centralBankRun,centralBankWorld} from '../../stations/metro/central/bank-frame.js'
+import {compassRooms,kompassFronts,kompassShopEdge} from '../../stations/metro/central/kompass-finish.js'
+import {centralBankHead,centralBankRun,centralBankWorld} from '../../stations/metro/central/bank-frame.js'
 import {asemaEastApproaches,asemaJRailSocket,asemaPlanWorld,asemaStand,onAsemaFloor} from '../../stations/metro/central/asematunneli-east.js'
 import {asemaLevel,discColumns,islandOutline,UPPER,plainColumns,shopRoomsOf} from '../../stations/metro/central/asematunneli-plan.js'
 import {centralQFitSill,pSill,westWell} from '../../stations/metro/central/asematunneli-q-fit.js'
@@ -47,6 +48,13 @@ const indoors=shopRoomsOf(true).flatMap((room,i)=>{
   const up=([x,z]:readonly [number,number]):Point=>[x,LEVEL+(room.upper?UPPER:0),z]
   return [...staff.map(s=>({...s,at:up(s.at),from:.02})),...seats.map((s,k)=>({...s,at:up(s.at),from:.12+1.5*seed(i*31+k*7+5)/4294967296}))]
 })
+const lowerRooms=compassRooms(centralBankWorld,centralBankRun)
+const lowerWindows=kompassFronts.map(({start,end,side})=>{
+  const s=centralBankRun+start+(end-start)*.28
+  const at=centralBankWorld([s,17.8,side*(kompassShopEdge-.85)])
+  const [x,,z]=centralBankWorld([s,17.8,side*kompassShopEdge])
+  return {at,yaw:Math.atan2(at[0]-x,at[2]-z),near:'compass'}
+})
 const nodes={
   north:plan(507,186,1.4),northWest:plan(405,192,1.5),stepHead1:plan(400,215,1.8),stepFoot1:plan(400,237,1.8),west:plan(396,330,1.8),middle:plan(396,452,1.8),southWest:plan(396,578,1.5),southBend:plan(425,652,.6),
   south:plan(495,660,1.3),southEast:plan(640,652,1.3),east:plan(645,440,1.5),northEast:plan(640,192,1.4),stepHead2:plan(642,215,1.2),stepFoot2:plan(642,237,1.2),
@@ -76,13 +84,18 @@ const ring=['north','northWest','west','middle','southWest','southBend','south',
 export const asematunneli:Passage={
   id:'asematunneli',centre:asemaPlanWorld([520,0,430]),reach:95,nodes,links,rate:.9,
   ends:{metro:.36,j:.25,q:.08,r:.08,k:.09,l:.08,p:.06},shared:'j',
-  windows:windows.map(({at,yaw,plan:[x,z]})=>{
+  windows:[...windows.map(({at,yaw,plan:[x,z]})=>{
     const gap=(name:Name)=>Math.hypot(nodes[name][0]-at[0],nodes[name][2]-at[2])
     // The nearest place on the same side of the glass before Citycenter.
     const near=ring.filter(name=>name.startsWith('lobby')===z>704).reduce((a,b)=>gap(a)<=gap(b)?a:b)
     return {at,yaw,near,x}
-  }),
-  indoors,
+  }),...lowerWindows],
+  indoors:[...indoors,...lowerRooms.flatMap(room=>{
+    const {staff,seats}=shopPlaces(room)
+    const at=([x,z]:readonly [number,number]):Point=>[x,centralBankHead[1],z]
+    return [...staff.map(s=>({...s,at:at(s.at),from:.08})),
+      ...seats.map((s,i)=>({...s,at:at(s.at),from:.12+seed(31+i*7)/4294967296}))]
+  })],
   blocks:[islandOutline.map(([x,z])=>{const [u,,v]=asemaPlanWorld([x,0,z]);return {u,v}})],
   posts:[...discColumns,...plainColumns].map(([x,z])=>{const [u,,v]=asemaPlanWorld([x,0,z]);return {u,v}}),
   open:onAsemaFloor,

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import type {Node} from 'three/webgpu'
-import {floor,int,ivec2,positionWorld,texture} from 'three/tsl'
+import type {Node,TextureNode} from 'three/webgpu'
+import {float,floor,int,ivec2,positionWorld,texture} from 'three/tsl'
 import {flag,pair} from './gpu/nodes.js'
 import {openings,type Keep} from './gpu/openings.js'
 import {SIZE,type Tile} from '../town/ground/spatial.js'
@@ -31,6 +31,12 @@ export function dryCells(h:ArrayLike<number>,level:number,out:Uint8Array,offset=
 export function createLand(level:number){
   const data=new Uint8Array(WIDTH*WIDTH),map=new T.DataTexture(data,WIDTH,WIDTH,T.RedFormat)
   map.unpackAlignment=1
+  // Island cover at several radii, from the same cells as the exact
+  // underground test. The atlas wraps at the world origin.
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
   const slots=Array.from({length:SPAN*SPAN},():Ground|undefined=>undefined)
   const uniforms={land:texture(map),landFrom:pair(NaN,NaN),underground:flag()}
   // Drop the parts of the sea that lie inside the ground, for an eye that is down there itself.
@@ -41,6 +47,11 @@ export function createLand(level:number){
   let ci=NaN,ck=NaN,seen=NaN
   return {
     uniforms,
+    coast(radius:number){
+      const uv=positionWorld.xz.div(CELL*WIDTH)
+      const area=(uniforms.land.sample(uv) as unknown as TextureNode).level(float(Math.log2(radius/CELL))) as unknown as Node<'vec4'>
+      return known.select(area.r,0)
+    },
     /** True where the sea stays, with the openings that stations ask for in `cuts`. */
     sea(cuts:string):Keep{
       const mask=openings()(cuts)

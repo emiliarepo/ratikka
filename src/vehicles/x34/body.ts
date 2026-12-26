@@ -40,14 +40,13 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
       ],
       'glass',
     );
-    if (!low) {
-      gasket(b.strip, 1, 1.164, z, 2 * u, 0.515, 2.445, 0.032);
-      b.box(seal, 1.153, 1.108, z, 0.042, 0.085, width - 0.26);
-      const button = z - dir * (width / 2 - 0.133);
-      b.rod(0x28333a, [1.15, 1.108, button], [1.202, 1.108, button], 0.061);
-      b.rod(0x70ed9d, [1.203, 1.108, button], [1.21, 1.108, button], 0.045, 'glow', 16);
-      b.rod(0x225d44, [1.211, 1.108, button], [1.214, 1.108, button], 0.029);
-    }
+    gasket(b.strip, 1, 1.164, z, 2 * u, 0.515, 2.445, 0.032, low);
+    b.box(steel, 1.207, 0.42, z, 0.012, 0.039, width - 0.072);
+    b.box(seal, 1.153, 1.108, z, 0.042, 0.085, width - 0.26);
+    const button = z - dir * (width / 2 - 0.133);
+    b.rod(0x28333a, [1.15, 1.108, button], [1.202, 1.108, button], 0.061);
+    b.rod(0x70ed9d, [1.203, 1.108, button], [1.21, 1.108, button], 0.045, low ? 'paint' : 'glow', low ? 8 : 16);
+    b.rod(0x225d44, [1.211, 1.108, button], [1.214, 1.108, button], 0.029);
     b.finish();
     parent.add(leaf);
     moves.push((open) => {
@@ -79,8 +78,8 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
       [s * 1.186, y, s === 1 ? left : right],
     ];
     b.strip(0x314654, edge(1.29), edge(2.538), 'glass');
+    gasket(b.strip, s, 1.186, (left + right) / 2, right - left, 1.29, 2.538, 0.014, low);
     if (!low) {
-      gasket(b.strip, s, 1.186, (left + right) / 2, right - left, 1.29, 2.538, 0.014);
       b.box(0xd0d5d4, s * 1.091, 1.238, (u + v) / 2, 0.093, 0.092, v - u - 0.005);
       b.box(0xb4bdbe, s * 1.082, 2.579, (u + v) / 2, 0.104, 0.09, v - u - 0.005);
     }
@@ -129,23 +128,21 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
     b.strip(0xdee2e2, line(1.16, 3.468), line(1.084, 3.55));
     b.strip(0xb3bfc1, line(1.084, 3.55), line(0.934, 3.55));
     b.strip(0x74818a, line(0.934, 3.55), line(0.934, 3.163));
-    if (!low)
-      for (let k = 0; k < 4; k++) {
-        const u = mid + ((k - 1.5) * len) / 4;
-        b.box(0x626e74, s * 1.2, 3.151, u, 0.009, 0.265, 0.022);
-        for (let j = -2; j <= 2; j++)
-          b.box(0x232e36, s * 1.204, 3.151 + j * 0.044, u + 0.41, 0.014, 0.026, 0.562);
-      }
+    for (let k = 0; k < 4; k++) {
+      const u = mid + ((k - 1.5) * len) / 4;
+      b.box(0x626e74, s * 1.2, 3.151, u, 0.009, 0.265, 0.022);
+      for (let j = -2; j <= 2; j += low ? 2 : 1)
+        b.box(0x232e36, s * 1.204, 3.151 + j * 0.044, u + 0.41, 0.014, 0.026, 0.562);
+    }
     for (const at of spec.bogies) {
       const z = at - centres[i];
       if (Math.abs(z) > half) continue;
       b.box(0x004325, s * 1.203, 0.401, z, 0.009, 0.388, 2.416);
       b.box(0x006a3a, s * 1.211, 0.398, z, 0.012, 0.357, 2.39);
-      if (!low)
-        for (const t of [-1, 1]) {
-          b.box(steel, s * 1.222, 0.525, z + t * 1.06, 0.014, 0.021, 0.049);
-          b.box(0xff9628, s * 1.211, 0.704, z + t * 1.36, 0.018, 0.041, 0.107, 'glow');
-        }
+      for (const t of [-1, 1]) {
+        b.box(steel, s * 1.222, 0.525, z + t * 1.06, 0.014, 0.021, 0.049);
+        b.box(0xff9628, s * 1.211, 0.704, z + t * 1.36, 0.018, 0.041, 0.107, low ? 'paint' : 'glow');
+      }
     }
     if (i === 1 || i === 0) {
       // Clear of the open doors, and in front of the window posts.

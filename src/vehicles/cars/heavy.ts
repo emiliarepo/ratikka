@@ -152,7 +152,14 @@ export function bus(){
     m.box(s*1.05,.86,5.92,.13,.14,.06,amber)
     wiper(m,s,.1,.72,1.18,-6.03)
   })
-  mirror(m,1.22,2.25,-5.75,.36)
+  // Hanging mirrors have separate wide-angle glass below the main pane.
+  each(s=>{
+    m.box(s*1.305,2.52,-5.74,.32,.059,.084,dark)
+    m.box(s*1.438,2.42,-5.74,.053,.18,.067,rubber)
+    m.box(s*1.438,2.174,-5.74,.197,.47,.108,dark,s*.15)
+    for(const [y,h] of [[2.248,.274],[2.028,.116]])
+      m.box(s*1.438,y,-5.682,.169,h,.013,0x9fb1ba,s*.15)
+  })
   // The upper doors share the transparent side glazing. Keep the
   // lower kick panels on the outside of the opaque wheel-height shell.
   for(const z of [-5,-.3,4.35]){
@@ -162,12 +169,18 @@ export function bus(){
     m.box(1.251,2.492,z,.039,.096,1.32,rubber)
     for(const d of [-1,1]){
       const centre=z+d*.316
-      m.box(1.278,.798,centre,.012,.569,.505,glass)
+      strip(1,1.284,.798,centre,.569,.505,glass)
       m.box(1.257,1.77,z+d*.597,.038,1.36,.071,rubber)
-      m.box(1.267,1.169,centre,.029,.104,.57,rubber)
-      m.box(1.218,1.54,z+d*.093,.027,.79,.029,0xe8a839)
-      m.box(1.285,.419,centre,.009,.078,.515,chassis)
-      m.box(1.282,1.176,z+d*.52,.016,.079,.084,amber)
+      strip(1,1.282,1.169,centre,.104,.57,rubber)
+      // Recessed grab rails return to the stile behind the glass.
+      const rail=z+d*.133
+      m.box(1.16,1.648,rail,.036,1.006,.039,0xf6b62f)
+      for(const y of [1.164,2.132])m.box(1.197,y,rail,.102,.042,.049,steel)
+      for(const y of [.57,2.32])strip(1,1.288,y,z+d*.597,.157,.089,chassis)
+      strip(1,1.294,.795,z+d*.024,.842,.032,rubber)
+      strip(1,1.29,2.426,centre,.052,.556,dark)
+      strip(1,1.289,.419,centre,.078,.515,chassis)
+      strip(1,1.29,1.176,z+d*.52,.079,.084,amber)
     }
   }
   m.box(0,.44,-5.99,1.5,.13,.03,rubber)

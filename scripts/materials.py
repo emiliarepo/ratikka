@@ -24,7 +24,8 @@ HASHES = Path(__file__).with_name('materials.json')
 HAVEN = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/{0}/{0}_{1}_2k.jpg'
 AMBIENT = 'https://ambientcg.com/get?file={0}_2K-JPG.zip'
 # In the order of the layers, which src/render/materials.ts knows too. `even` takes large stains out, so that no eye finds the repeat.
-SCANS = [('PavingStones070', .8), ('concrete_pavement_02', .6), ('asphalt_04', .85), ('painted_plaster_wall', .75), ('brick_wall_10', .6)]
+SCANS = [('PavingStones070', .8), ('concrete_pavement_02', .6), ('asphalt_04', .85), ('painted_plaster_wall', .75), ('brick_wall_10', .6),
+         ('galvanized_sheet_metal', .24)]
 WORK = 2048
 LUMA = np.array([.2126, .7152, .0722], np.float32)
 
@@ -45,12 +46,12 @@ def fetch(url, name, known):
 
 
 def pictures(name, known):
-    """Colour, normal (OpenGL) and height as pictures."""
+    """Colour, normal (OpenGL) and height or sheet roughness as pictures."""
     if name.startswith('Paving'):
         archive = zipfile.ZipFile(io.BytesIO(fetch(AMBIENT.format(name), name+'.zip', known)))
         files = [archive.read(f'{name}_2K-JPG_{part}.jpg') for part in ('Color', 'NormalGL', 'Displacement')]
     else:
-        files = [fetch(HAVEN.format(name, part), f'{name}_{part}.jpg', known) for part in ('diff', 'nor_gl', 'disp')]
+        files = [fetch(HAVEN.format(name, part), f'{name}_{part}.jpg', known) for part in ('diff', 'nor_gl', 'rough' if name == 'galvanized_sheet_metal' else 'disp')]
     return [Image.open(io.BytesIO(data)) for data in files]
 
 
@@ -84,9 +85,11 @@ def layer(scan, known):
     light = np.clip(light*(.30/y.mean()), 0, 1)
     shown = np.where(light <= .0031308, light*12.92, 1.055*light**(1/2.4)-.055)
     h = array(height, 'L')
+    n = array(normal, 'RGB')
+    if name == 'galvanized_sheet_metal':
+        return np.dstack([shown, h]), n[..., :2]
     h = h-.8*(wide(h, .14)-h.mean())
     a, b = np.percentile(h, [1, 99])
-    n = array(normal, 'RGB')
     return np.dstack([shown, np.clip((h-a)/(b-a), 0, 1)]), n[..., :2]
 
 
@@ -118,7 +121,7 @@ def main():
         done = list(pool.map(lambda scan: layer(scan, known), SCANS))
     args.out.mkdir(parents=True, exist_ok=True)
     pack(args.ktx, [resized(colour, args.size) for colour, _ in done], args.out/'colour.ktx2', 'SRGB',
-         ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '185'])
+         ['--encode', 'basis-lz', '--clevel', '2', '--qlevel', '185' if args.size <= 512 else '128'])
     # Two channels far apart, as every block format likes them best.
     slopes = [resized(slope, args.size//2) for _, slope in done]
     pack(args.ktx, [np.dstack([s[..., 0]]*3+[s[..., 1]]) for s in slopes], args.out/'slope.ktx2', 'UNORM',

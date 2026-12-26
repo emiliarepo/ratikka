@@ -58,9 +58,28 @@ test('compact maple crowns have a separate projection from linden and grass',()=
     const [mesh]=tile.children
     assert.ok(mesh instanceof InstancedMesh&&mesh.instanceColor)
     const cell=(i:number)=>Math.floor(mesh.instanceColor!.getX(i)/2)
-    assert.equal(cell(0),cell(3))
+    assert.equal(cell(0)+8,cell(3))
     assert.equal(new Set([cell(0),cell(1),cell(2)]).size,3)
     assert.ok(model(5).cards.every(card=>card.p.z===0),'the rear slice is free')
+    flora.dispose()
+  }finally{restore()}
+})
+
+test('pruned broadleaves use the higher crown projections at every season',()=>{
+  const restore=stub()
+  try{
+    const flora=createFlora()
+    const tile=flora.makeTile(stand(['birch','linden','maple','oak','street birch','street linden','street maple','street oak'],1),2,true)
+    const [mesh]=tile.children
+    assert.ok(mesh instanceof InstancedMesh&&mesh.instanceColor)
+    const cell=(n:number):number=>Math.floor(mesh.instanceColor!.getX(n)/2)
+    for(const season of seasons){
+      flora.update({season})
+      for(let i=0;i<4;i++){
+        assert.ok(cell(i)<8)
+        assert.equal(cell(i+4),cell(i)+8)
+      }
+    }
     flora.dispose()
   }finally{restore()}
 })

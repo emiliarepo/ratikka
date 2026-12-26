@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sign, type AtlasRegion } from './finishes.js';
-import type { Batch, Finish } from './geometry.js';
+import { desk, type Batch, type Finish } from './geometry.js';
 
 type Profile = number | ((t: number) => number);
 
@@ -10,7 +10,7 @@ const dark = 0x101923,
   silver = 0xd4dfe2;
 const sides = [-1, 1];
 
-export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
+export { desk } from './geometry.js';
 
 export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean) {
   const { strip, box, rod } = b;
@@ -47,7 +47,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
       });
     const lower = row(lo, out),
       upper = row(hi, upperOut);
-    if (type === 'glass' && z > a) {
+    if (type === 'windscreen' && z > a) {
       lower.reverse();
       upper.reverse();
     }
@@ -104,7 +104,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   panel(white, (t) => brow(t) + 0.014, 0.97, -0.65, 0.65);
   panel(white, 0.97, 1.135, -0.65, 0.65);
   panel(dark, 1.135, 1.345, -0.65, 0.65);
-  panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'glass');
+  panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'windscreen');
   panel(dark, 2.57, 3.015, -0.65, 0.65);
   panel(0xffffff, 2.624, 2.942, 0.515, -0.515, 'print', 0.009, 0.009, sign);
   const crown = (t: number) => 3.19 - 0.44 * smooth((t - 0.84) / 0.16);
@@ -123,7 +123,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
     panel(white, 1.135, 3.015, s * 0.65, s * 0.714);
     panel(white, 3.015, 3.19, s * 0.65, s * 0.714);
     panel(dark, 1.135, 1.19, s * 0.714, s);
-    panel(0x283b49, 1.19, 2.57, s * 0.714, s * 0.991, 'glass');
+    panel(0x283b49, 1.19, 2.57, s * 0.714, s * 0.991, 'windscreen');
     panel(dark, 1.19, 2.57, s * 0.991, s);
     panel(dark, 2.57, 2.75, s * 0.714, s);
     panel(dark, 2.75, crown, s * 0.714, s);
@@ -162,16 +162,15 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
       panel(0xb2c0c6, 0.885, 1.034, s * 0.804, s * 0.91, 'paint', 0.006);
       panel(white, 0.893, 1.026, s * 0.807, s * 0.907, 'paint', 0.009);
       panel(steel, 0.981, 0.999, s * 0.853, s * 0.886, 'paint', 0.014);
-      rod(dark, [s * 1.17, 2.47, tip + 1.58], [s * 1.293, 2.47, tip + 1.58], 0.044);
-      box(dark, s * 1.293, 2.47, tip + 1.58, 0.114, 0.121, 0.207);
-      rod(steel, [s * 1.293, 2.47, tip + 1.68], [s * 1.293, 2.47, tip + 1.69], 0.038);
     }
+    rod(dark, [s * 1.17, 2.47, tip + 1.58], [s * 1.293, 2.47, tip + 1.58], 0.044);
+    box(dark, s * 1.293, 2.47, tip + 1.58, 0.114, 0.121, 0.207);
+    rod(steel, [s * 1.293, 2.47, tip + 1.68], [s * 1.293, 2.47, tip + 1.69], 0.038);
   }
   rod(steel, [0, 1.002, tip], [0, 1.002, tip - 0.012], 0.083, 'paint', 24);
   rod(0x43566a, [0, 1.002, tip - 0.012], [0, 1.002, tip - 0.019], 0.066, 'paint', 24);
   rod(silver, [0, 1.002, tip - 0.019], [0, 1.002, tip - 0.022], 0.047, 'paint', 16);
   rod(dark, [0, 0.455, tip + 0.004], [0, 0.455, tip - 0.01], 0.03);
-  if (low) return;
   // Rubber reveal and the return on the inside of the white A pillars.
   panel(rubber, 1.326, 1.36, -0.65, 0.65, 'paint', -0.016);
   panel(dark, 2.54, 2.59, -0.65, 0.65, 'paint', -0.021);
@@ -179,7 +178,13 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
     panel(0x48535a, 1.15, 2.59, s * 0.65, s * 0.715, 'paint', -0.037);
     for (const t of [0.65, 0.714]) rod(rubber, point(s * t, 1.18, -0.04), point(s * t, 2.57, -0.04), 0.025);
     rod(dark, point(s * 0.335, 1.32, 0.015), point(s * 0.335, 1.32, 0.069), 0.032);
+    if (low && !rear) {
+      const elbow = point(s * 0.613, 1.437, 0.029);
+      rod(rubber, point(s * 0.335, 1.32, 0.05), elbow, 0.016, 'paint', 6);
+      rod(rubber, point(s * 0.613, 1.342, 0.029), point(s * 0.613, 2.188, 0.029), 0.017, 'paint', 6);
+    }
   }
+  if (low) return;
   if (classic && rear) {
     box(0x394550, 0, 0.761, tip + 1.24, 1.996, 0.759, 0.651);
     box(steel, 0, 1.138, tip + 1.24, 2.01, 0.066, 0.671);

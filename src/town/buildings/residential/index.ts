@@ -1,13 +1,15 @@
 import * as T from 'three'
 import {complete,type Work} from '../../../core/works.js'
-import {MeshBasicNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
-import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionLocal,pow,referenceAttribute,sin,
+import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
+import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
   smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
-import {decorateWalls,eaves} from './trim.js'
+import {generatedRows} from '../shopfronts/model.js'
+import {sashFlag} from '../stone/survey.js'
+import {decorateWalls,eaves,windowSills} from './trim.js'
 import {registerFacts} from './typology.js'
 import {finite,record} from '../../../core/rc.js'
 import type {Building,Tile} from '../../ground/spatial.js'
@@ -186,6 +188,7 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 /** The city chooses the amount of trim when each tile is made. */
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
+  const flashing=flashingGeometry(),trim=sillMaterial()
   const night=number(),glass=glazing(night)
   const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
@@ -193,11 +196,14 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
-    const solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
+    const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
     for(const b of tile.buildings){
       const lo=solids.length,glassLo=panes.length,pipesLo=tubes.length
+      const mapped=record(fronts)?fronts[b.id]:undefined
+      const extra=mapped||!fronts?undefined:generatedRows(tile,b)
+      const rows=extra?.length?extra:mapped
       const known=house(b),area=known?district(b):undefined
       // Copings and belt courses follow the flat cap, not a pitched one.
       let styled:ReturnType<typeof dress<Building & Extrusion>>
@@ -225,16 +231,21 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
         const spec=resolveFacadeSpec({
           x,z,kind:b.kind,facade:typeof b.facade==='string'?b.facade:null,year:b.year,floors:b.floors,height:b.top-b.base,seed:b.seed,sompa:b.sompa,
         })
-        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,record(fronts)?fronts[b.id]:undefined)
+        decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,rows)
       }
-      if(!city.mobile&&level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
-        entrances({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
-      if(!city.mobile&&level===0&&!area&&ordinary(b)&&finite(b.seed))
-        hangingBalconies({...b,seed:b.seed},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids)
+      const shell=styled?.finish??b
+      if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&
+         typeof shell.kind==='string'&&SUPPORTED_KINDS.has(shell.kind)&&finite(shell.seed)&&finite(shell.base)&&
+         sashFlag({year:finite(b.year)?b.year:null,ratu:finite(b.ratu)?b.ratu:null})===1)
+        windowSills(shell,tile,rows,frames)
+      if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
+        entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
+      if(level===0&&!area&&ordinary(b)&&finite(b.seed))
+        hangingBalconies({...b,seed:b.seed},shell,tile,rows,solids)
       // Last, so that the pipes keep off the trim of their own house.
       if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
-          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},record(fronts)?fronts[b.id]:undefined,solids,lo,tubes,pipes,city.mobile)
+          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},rows,solids,lo,tubes,pipes,city.mobile)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.
@@ -247,18 +258,20 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       }
       yield
     }
-    if(!solids.length&&!tubes.length)return null
+    if(!solids.length&&!tubes.length&&!frames.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
-    for(const batch of [solids,panes,tubes]){
+    for(const batch of [solids,panes,tubes,frames]){
       if(!batch.length)continue
       const opaque=batch!==panes
-      const mesh=new T.InstancedMesh(batch===tubes?pipe:opaque?cube:plane,opaque?finish:glass,batch.length)
+      const geometry=batch===frames?flashing:batch===tubes?pipe:opaque?cube:plane
+      const material=batch===frames?trim:opaque?finish:glass
+      const mesh=new T.InstancedMesh(geometry,material,batch.length)
       batch.forEach(([matrix,tint],i)=>{
         mesh.setMatrixAt(i,matrix)
         mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
       })
-      mesh.castShadow=opaque&&level===0
+      mesh.castShadow=opaque&&level===0&&batch!==frames
       mesh.receiveShadow=opaque
       meshes.push(mesh)
       group.add(mesh)
@@ -268,6 +281,34 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     return group
   }
   function update(ctx:{night?:number}){night.value=ctx.night??0}
-  function dispose(){for(const item of [cube,plane,pipe,finish,glass])item.dispose()}
+  function dispose(){for(const item of [cube,plane,pipe,finish,glass,flashing,trim])item.dispose()}
   return {makeTile,steps,update,dispose}
+}
+
+// A sloping zinc cap folds down over the nose and returns under the sill.
+// The shader supplies the wall, reveal and sash behind this sheet.
+function flashingGeometry(){
+  const profile=[[-.12,.1],[.98,-.19],[1,-.83],[.85,-1],[-.12,-.69]]
+  const points:number[]=[],indices:number[]=[]
+  for(const x of [-.5,.5])for(const [z,y] of profile)points.push(x,y,z)
+  const n=profile.length
+  for(let i=0;i<n-1;i++)indices.push(i,i+1,i+n,i+1,i+n+1,i+n)
+  for(let i=1;i<n-1;i++)indices.push(0,i,i+1,n,n+i+1,n+i)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
+function sillMaterial(){
+  const m=new MeshLambertNodeMaterial()
+  m.positionNode=Fn(()=>{
+    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+    const centre=matrix.mul(vec4(0,0,0,1)).xyz
+    const retreat=smoothstep(23,43,length(cameraPosition.sub(centre)))
+    const edge=matrix.mul(vec4(positionGeometry.x,0,-.12,1)).xyz
+    return mix(positionLocal,edge,retreat)
+  })()
+  return m
 }

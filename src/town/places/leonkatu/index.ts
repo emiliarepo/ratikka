@@ -124,26 +124,34 @@ export function leonkatu(tile:Tile,level:number,root:T.Group,props:Batch,paint:B
   }
 }
 
-// A handful of parked bikes at the square. The compiler owns stand positions
-// and orientation. Keep both wheels inside the same row as the steel loops.
+// Keep the mapped row at Leonkatu. Elsewhere the rack position decides
+// occupancy, direction and frame, including after a tile reload.
 export function parkedBike(p:LinePose,props:Batch,key:string){
-  if(!/^w(99693699[0-3]|1075173612)-row-1$/.test(key))return
-  const tube=key.startsWith('w99693699')?0xb95b36:0x487677
-  const at=(x:number,y:number)=>xyz(p,x,y,.23)
+  const square=/^w(99693699[0-3]|1075173612)-row-/.test(key)
+  const seed=(Math.imul(Math.round(p.x*100),73856093)^Math.imul(Math.round(p.z*100),19349663))>>>0
+  if(square?!key.endsWith('-1'):seed%7<4)return
+  const tube=[0xb95b36,0x487677,0x455973,0x753938,0xe6b548,0x283335][seed%6]
+  const dir=seed&8?1:-1,z=dir*.25
+  const at=(x:number,y:number,d=0)=>xyz(p,dir*x,y,z+d)
   for(const x of [-.51,.51]){
-    let prev=at(x+.323,.33)
-    for(let i=1;i<=12;i++){
-      const a=i*Math.PI/6,next=at(x+.323*Math.cos(a),.33+.323*Math.sin(a))
-      props.beam(prev,next,.036,.036,ink)
-      if(i%3===0)props.beam(at(x,.33),next,.012,.012,zinc)
-      prev=next
+    const rim=(i:number,r:number,d=0)=>at(x+r*Math.cos(i*Math.PI/10),.34+r*Math.sin(i*Math.PI/10),d)
+    for(let i=0;i<20;i++){
+      props.quad(rim(i,.34,-.018),rim(i+1,.34,-.018),rim(i+1,.34,.018),rim(i,.34,.018),ink)
+      for(const d of [-.018,.018])props.quad(rim(i,.34,d),rim(i+1,.34,d),rim(i+1,.301,d),rim(i,.301,d),ink)
+      if(i%2===0)props.quad(at(x,.34),rim(i,.302),rim(i+.09,.302),at(x,.345),zinc)
     }
   }
-  const rear=at(-.51,.33),hub=at(-.08,.32),seat=at(-.18,.79),stem=at(.36,.79)
-  for(const [a,b] of [[rear,hub],[rear,seat],[hub,seat],[hub,stem],[seat,stem],[stem,at(.51,.33)]])
+  const rear=at(-.51,.34),hub=at(-.08,.32),seat=at(-.18,.79),stem=at(.36,.79)
+  for(const [a,b] of [[rear,hub],[rear,seat],[hub,seat],[hub,stem],[seed&16?seat:at(-.122,.52),stem],[stem,at(.51,.34)]])
     props.beam(a,b,.038,.038,tube)
   props.beam(seat,at(-.2,.92),.031,.031,zinc)
-  props.axis(p,-.2,.93,.23,.22,.059,.139,ink)
+  props.axis(p,-.2*dir,.93,z,.22,.059,.139,ink)
   props.beam(stem,at(.32,1),.032,.032,zinc)
-  props.axis(p,.32,1,.23,.039,.037,.52,ink)
+  props.axis(p,.32*dir,1,z,.039,.037,.39,zinc)
+  for(const d of [-1,1]){
+    props.beam(at(.32,1,d*.19),at(.23,1.034,d*.226),.043,.038,ink)
+    props.beam(hub,at(-.08+d*.127,.32+d*.064,d*.086),.021,.021,zinc)
+    props.axis(p,dir*(-.08+d*.127),.32+d*.064,z+d*.1,.067,.028,.091,ink)
+  }
+  props.beam(at(-.51,.34,.046),at(-.08,.32,.046),.022,.069,ink)
 }

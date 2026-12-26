@@ -167,7 +167,7 @@ export function saloon(b: Batch, i: number) {
     b.surface(5);
     b.box(ivory, s * 0.826, 2.596, mid, 0.527, 0.109, len);
     b.box(0xd0d8da, s * 0.542, 2.591, mid, 0.038, 0.132, len);
-    b.box(0xfff1d8, s * 0.479, 2.622, mid, 0.082, 0.022, len, 'glow');
+    b.box(0xeee1cc, s * 0.479, 2.622, mid, 0.082, 0.022, len, 'glow');
     b.box(0xfdfdf7, s * 0.372, 2.634, mid, 0.031, 0.023, len);
     b.surface(4);
     b.rod(steel, [s * 0.445, 2.35, a], [s * 0.445, 2.35, c], 0.019);

@@ -121,6 +121,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     spare.push(body.row)
     bodies.delete(id)
   }
+  // A full shelf may still contain neighbours from a previous street.
+  // build() can reclaim their slots without growing the crowd.
+  function available(level:Detail){
+    if(skins.shelves[level].open)return true
+    for(const body of bodies.values())if(body.level===level&&body.seen<round-1)return true
+    return false
+  }
   function build(id:number,key:string,row:number,look:Look,level:Detail){
     const shelf=skins.shelves[level]
     let slot=shelf.take(false)
@@ -232,7 +239,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
           body.level=level
           body.slot=build(id,body.key,body.row,body.look,level)
         }
-        if(level>body.level){if(skins.shelves[level].open)up??=change}
+        if(level>body.level){if(!up&&available(level))up=change}
         else down=change
       }
       entry.person=undefined

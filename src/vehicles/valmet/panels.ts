@@ -25,7 +25,7 @@ export const green = 0x007245,
 // u runs to the viewer's right when looking at the exterior.
 export function pane(
   b: Batch, point: Point, width: number, bottom: number, top: number, low: boolean,
-  margin = 0.05, r = 0.105, paint = yellow,
+  margin = 0.05, r = 0.105, paint = yellow, glazing: 'glass' | 'windscreen' = 'glass',
 ) {
   const w = width / 2;
   const contour = (inset: number, radius: number) => {
@@ -59,7 +59,7 @@ export function pane(
     glass,
     inner,
     inner.map(() => mid),
-    'glass',
+    glazing,
   );
 }
 

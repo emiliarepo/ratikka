@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { contactShade } from '../../render/dress.js';
 import type { Point } from '../../stations/parts/platforms/frame.js';
 import { cleared } from '../people/clear.js';
 import type { Dress, StreetPerson } from '../people/index.js';
@@ -63,11 +64,9 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
   const group = new T.Group();
   const rounded = new T.InstancedMesh(fabric(high), new T.MeshBasicMaterial({ vertexColors: true }), count * 44);
   const hard = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), count * 18);
-  const shade = new T.InstancedMesh(
-    new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ transparent: true, opacity: 0.22, color: 0x201c24, depthWrite: false }),
-    count,
-  );
+  const patch = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  patch.setAttribute('color', new T.Float32BufferAttribute([0,0,.24, 1,0,.24, 0,1,.24, 1,1,.24], 3));
+  const shade = new T.InstancedMesh(patch, contactShade(), count);
   const meshes = [rounded, hard, shade];
   group.add(...meshes);
   const bounds = new T.Sphere().setFromPoints([new T.Vector3(...start), new T.Vector3(...end)]);
@@ -141,7 +140,7 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     const guitar = act === 'guitar' && !guest,
       accordion = act === 'accordion' && !guest;
     stand(position, yaw, scale);
-    part(shade, 0, 0, 0.018, 0, 0.39, 1, 0.29);
+    part(shade, 0, 0, 0.018, 0, 0.59, 1, 0.48);
     const sway = action?.lean ?? 0;
     // `right` is the hand at positive x, which is the left hand of somebody who faces positive z.
     let left = action?.left, right = action?.right, reach = 1;

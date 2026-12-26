@@ -230,7 +230,7 @@ test('the K1 north and south galleries reach the glass above the compass and sto
     for(const k of [-1,1]){
       const contact=joinStationContact(k<0?north.contact:east.contact,bank.contact)
       const at=(d:number)=>centralBankWorld([centralBankRun+7.61,21.2,k*d])
-      const p=pose(at(15.4)),edge=at(10.47),beyond=at(10.04)
+      const p=pose(at(15.4)),edge=at(12.79),beyond=at(12.36)
       follow(p,edge,contact,60)
       assert.equal(stationStep(contact,p,beyond[0],beyond[2]),undefined)
       follow(p,at(15.4),contact,60)
@@ -245,8 +245,8 @@ test('the K1 walk turns around the eastern stair head and cannot cut across eith
   try{
     const contact=joinStationContact(north.contact,joinStationContact(east.contact,bank.contact))
     const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,d])
-    const path=[at(8,-11.65),at(24,-11.65),at(24,-6.2),at(30,-6.2),
-      at(30,6.2),at(24,6.2),at(24,11.65),at(8,11.65)]
+    const path=[at(8,-13.65),at(24,-13.65),at(24,-6.2),at(30,-6.2),
+      at(30,6.2),at(24,6.2),at(24,13.65),at(8,13.65)]
     const p=pose(path[0])
     for(const to of [...path.slice(1),...path.slice(0,-1).reverse()])follow(p,to,contact,60)
     for(const k of [-1,1]){

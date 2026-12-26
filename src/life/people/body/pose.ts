@@ -6,13 +6,13 @@ import {reachArm} from '../arms.js'
 import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
 import {boneCount,bones,drape,ease,lerp,limb} from './clay.js'
-import {ANKLE,FORE,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
+import {ANKLE,FORE,SHOULDER,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
 import {HANDLE,RIM} from '../aid.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
 import {tailBones,tailHalf,tailRoot} from './suit.js'
 
-const HIP=hip[1],SHOULDER=.414,KNUCKLE=.08,LEG=.88
+const HIP=hip[1],KNUCKLE=.08,LEG=.88
 const sides=[-1,1]
 /** Where the palms go in metres, seen from the person: right, up and back. */
 type Goal=readonly [number,number,number]

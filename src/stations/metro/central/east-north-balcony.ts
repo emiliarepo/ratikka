@@ -3,7 +3,7 @@ import {Group} from 'three'
 import {centralBankLocal,centralBankRun,centralBankWorld} from './bank-frame.js'
 import {eastDoorway,inHallSouthCorner,southDoorway,southShops} from './west-hall.js'
 import {eastCompassHalf,eastCompassStart,eastCompassHead,eastCompassLanding} from './compass-side-bank.js'
-import {asematunneliColumn} from './kompass-atrium.js'
+import {asematunneliColumn,galleryEdge} from './kompass-atrium.js'
 import {arcadeWindow,balconyRail,balconyTiles} from './paving.js'
 import {add,dist,mix,normal,unit,type Plan} from '../../parts/access/passage.js'
 import {footprint} from '../../parts/access/footprint.js'
@@ -52,7 +52,7 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   const start=1.66,corner=eastCompassStart+.10,lip=eastCompassStart+eastCompassHead,end=eastCompassStart+eastCompassLanding
   const wellHalf=13.1
   const rim=(s:number,d:number)=>centralBankWorld([centralBankRun+s,21.2,south?d:-d])
-  rail(rim(corner,10.16),rim(corner,eastCompassHalf))
+  rail(rim(corner,galleryEdge),rim(corner,eastCompassHalf))
   for(const s of [22.96,30.2])asematunneliColumn(g,rim(s,7.61),2.72,16,2.72,s>lip)
   for(const [a,b,c,d] of cells){
     finish.floor.quad(a,b,c,d,0xe5e2e0,[south?.71:.52,south?.82:.61,south?.54:.84,south?.58:.76])
@@ -90,7 +90,7 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       const a=outer(Math.max(s,end))
       g.quad(a,r,h(r,2.88),h(a,2.88),0xb3a38f,[.69,.55,1,.85])
     }
-    for(const [lo,hi,width] of [[start,corner,10.16],[corner,lip,eastCompassHalf],[lip,end,eastCompassHalf]]){
+    for(const [lo,hi,width] of [[start,corner,galleryEdge],[corner,lip,eastCompassHalf],[lip,end,eastCompassHalf]]){
       const u=Math.max(s,lo),v=Math.min(t,hi)
       if(u>=v)continue
       const a=outer(u),b=outer(v),c=rim(v,width),d=rim(u,width)
@@ -99,19 +99,19 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       if(u===start)rail(rim(u,Math.min(wellHalf,Math.abs(centralBankLocal(a)[2]))),d)
       if(v<=lip)rail(d,c)
       g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x5d5956)
-      const n=Math.ceil((v-u)/1.1),m=Math.ceil(Math.hypot(a[0]-d[0],a[2]-d[2])/1.12)
+      const n=Math.ceil((v-u)/1.44),m=Math.ceil(Math.hypot(a[0]-d[0],a[2]-d[2])/1.44)
       const panel=(i:number,j:number,y:number)=>p(p(a,b,i/n,y),p(d,c,i/n,y),j/m,0)
       for(let i=0;i<n;i++){
-        g.quad(panel(i,0,2.68),panel(i+.14,0,2.68),panel(i+.14,m,2.68),panel(i,m,2.68),0xc7bcab)
+        g.quad(panel(i,0,2.68),panel(i+.14,0,2.68),panel(i+.14,m,2.68),panel(i,m,2.68),0xadafac)
         for(let j=0;j<m;j++){
-          g.quad(panel(i,j,2.69),panel(i+1,j,2.69),panel(i+1,j+.15,2.69),panel(i,j+.15,2.69),0xcfc4b6)
-          if(i%3===0)g.quad(panel(i+.32,j+.19,2.71),panel(i+.66,j+.19,2.71),
+          g.quad(panel(i,j,2.69),panel(i+1,j,2.69),panel(i+1,j+.15,2.69),panel(i,j+.15,2.69),0xadafac)
+          if(i%4===1&&j%2===0)g.quad(panel(i+.32,j+.19,2.71),panel(i+.66,j+.19,2.71),
             panel(i+.66,j+.95,2.71),panel(i+.32,j+.95,2.71),0xfffdf4)
         }
       }
       g.quad(h(d,2.88),h(c,2.88),h(c,3.33),h(d,3.33),0x908679)
       if(u===corner){
-        const [e,f]=[rim(u,10.16),rim(u,width)]
+        const [e,f]=[rim(u,galleryEdge),rim(u,width)]
         g.quad(h(e,2.88),h(f,2.88),h(f,3.33),h(e,3.33),0x908679)
       }
     }

@@ -179,11 +179,20 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     plate(p,py,zPole+s*.035,flag-.042,.89,flag,.94,s,[0,.25,.375,.75])
     round(p+s*(flag/2-.014),py,zPole,.014,.96,rail,8)
   }
+  // Folded cap over the two faces, with clamps on the pole below it.
+  box(p,py+.483,zPole,flag+.036,.027,.118,silver)
+  for(const x of [-1,1])box(p+x*flag*.31,py-.484,zPole,flag*.38,.026,.057,steel)
   const dx=full?front+.12:narrow?p-.16:p, dz=full?1.14:narrow?0:.59
   box(dx,2.34,dz,.146,.602,1.086,rubber)
   box(dx,2.34,dz,.151,.575,1.058,rail)
   box(dx,2.34,dz,.155,.53,.968,0x101a22)
   box(dx,2.64,dz,.19,.026,1.106,steel)
+  // The rain hood and its turned ends stay clear of the active display.
+  box(dx-.098,2.638,dz,.168,.026,1.116,rail)
+  for(const s of [-1,1]){
+    box(dx-.099,2.358,dz+s*.525,.066,.542,.034,rail)
+    for(const y of [2.148,2.526])box(dx+.076,y,dz+s*.448,.016,.083,.061,silver)
+  }
   panel(leds,dx-.079,2.34,dz,.922,.514)
   if(!full) {
     if(narrow){
@@ -247,6 +256,14 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     box(mid,2.725,0,depth+.18,.115,8.52,steel)
     box(mid-.02,2.813,0,depth+.20,.095,8.56,enamel)
     box(mid,2.87,0,depth+.09,.035,8.44,0x596c39)
+    // The gutter drains down the end mullion away from the flag.
+    box(back+.071,2.676,0,.088,.092,8.48,rail)
+    round(back+.079,1.389,side*3.84,.041,2.54,rail,10)
+    for(const y of [.23,1.44,2.53])round(back+.079,y,side*3.84,.049,.043,silver,10)
+    for(const z of [-3.84,-1.92,0,1.92,3.84]){
+      box(front-.087,2.734,z,.029,.149,.061,rail)
+      box(front-.052,2.653,z,.096,.026,.061,silver)
+    }
     for(let i=0;i<42;i++) {
       const t=Math.sin(i*72.41)
       box(mid,2.894+.008*t,-4.1+.2*i,depth,.028+.014*t,.2,

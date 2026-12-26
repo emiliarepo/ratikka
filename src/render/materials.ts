@@ -9,8 +9,8 @@ type V2=Node<'vec2'>
 type V4=Node<'vec4'>
 
 /** The layers, as scripts/materials.py packs them, and the metres along a side that each one shows. */
-export const SETT=0,SLAB=1,ASPHALT=2,PLASTER=3,BRICK=4
-export const METRES=[1.5,1.8,.80,4,1.9] as const
+export const SETT=0,SLAB=1,ASPHALT=2,PLASTER=3,BRICK=4,ZINC=5
+export const METRES=[1.5,1.8,.80,4,1.9,2] as const
 /** Linear brightness of every layer on average. */
 export const MEAN=.3
 
@@ -34,7 +34,7 @@ export const surfaceWater=number(0)
 
 type Layered={sample(at:V2):{depth(layer:F):{grad(x:V2,y:V2):V4}}}
 const read=(map:TextureNode,layer:F,at:V2,x:V2,y:V2)=>(map as unknown as Layered).sample(at).depth(layer).grad(x,y)
-/** Colour with height above the joints in W. `x` and `y` say how far `at` moves in a pixel. Take them before any branch. */
+/** Colour with height above the joints (roughness for zinc) in W. `x` and `y` say how far `at` moves in a pixel. Take them before any branch. */
 export const scan=(layer:F,at:V2,x:V2,y:V2)=>vec4(read(colours,layer,at,x,y))
 /** How a surface leans to the right and down the picture. */
 export const scanSlope=(layer:F,at:V2,x:V2,y:V2)=>{
@@ -127,7 +127,7 @@ async function fetchScans(display:Unpacks,set:Bank){
     const [colour,slope]=await Promise.race([pair,late])
     for(const map of [colour,slope])if(!(map instanceof CompressedArrayTexture)||map.image.depth!==METRES.length)throw Error('Not the scans of this version')
     for(const [map,srgb] of [[colour,true],[slope,false]] as const){
-      // The blank one stays. It is five pixels, and a frame on its way to the graphics card may still name it.
+      // The blank one stays. It is one pixel per layer, and a frame on its way to the graphics card may still name it.
       dressed(map,srgb)
       if(set==='small'){
         // Keep uploads off the first frame and on different turns. Only switch on the detail after both arrive.

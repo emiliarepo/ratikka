@@ -22,7 +22,7 @@ test('each step describes the whole picture and fits its budget',()=>{
 test('only the graphics table and controls ask for the device',()=>{
   const allowed=new Map([
     ['render/levels.ts','Set the starting step and memory ceiling'],
-    ['main.ts','Touch controls, crash recovery and browser diagnostics'],
+    ['app.ts','Touch controls, crash recovery and browser diagnostics'],
     ['scene/stage.ts','Limit simultaneous uploads, compilation and city loading'],
     ['scene/east-extension.ts','Defer the eastern railway while loading'],
     ['render/gpu/display.ts','Bound retained resources and buffer copies'],

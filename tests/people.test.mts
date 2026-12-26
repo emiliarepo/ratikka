@@ -338,3 +338,16 @@ test('rain changes outerwear without changing the person or replacing winter clo
   }
   assert.ok(coats>0&&coats<64)
 })
+
+test('a winter passenger regains close detail after the previous neighbours leave',()=>{
+  setSmallCrowd(true)
+  const life=createLife(),neighbours=[1,2,3].map(id=>person(id,{x:id*.6})),rider=person(9,{x:8})
+  const draw=(people:StreetPerson[],x:number)=>{
+    for(let i=0;i<8;i++)life.update({time:i/30,season:'winter',people,eye:{x,y:1.6,z:0}})
+  }
+  try{
+    draw([...neighbours,rider],0)
+    draw([rider],7)
+    assert.ok(corners(life.group).length>rooms[1].vertices)
+  }finally{setSmallCrowd(false);life.dispose()}
+})

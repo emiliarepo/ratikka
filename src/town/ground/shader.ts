@@ -3,7 +3,7 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
+import {Discard,Fn,If,Loop,abs,cos,sin,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
   length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -257,7 +257,7 @@ export function createGround(u:GroundUniforms){
         // changes its colour and the angle it presents to the light.
         const tuft=grown(q,4.7,patina.mul(.8)).sub(.5).toVar()
         const tips=fines.b.sub(fines.g).mul(one.sub(smoothstep(4,16,reach)))
-        const blades=turf.sub(.5).mul(.84).add(tuft.mul(.61)).add(tips.mul(.6))
+        const blades=turf.sub(.5).mul(.29).add(tuft.mul(.36)).add(tips.mul(.6))
         albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
         look.lean.assign(vec2(tuft.add(tips),turf.sub(.5)).mul(.64).mul(near).mul(one.sub(snow)))
       })
@@ -289,13 +289,18 @@ export function createGround(u:GroundUniforms){
         // Leave the red cycleways and the lighter paved footpaths distinct.
         const road=among(id,7,24)
         If(road.and(scanned.greaterThan(0)).and(reach.lessThan(46)),()=>{
-          const {mark,close}=tyrePaths(p,across,down)
+          const {mark,tread,close}=tyrePaths(p,across,down)
           polish.assign(mark.mul(close))
+          // Rails embedded in asphalt sit in a lighter cast strip.
+          // Keep the street's granite and grass beds intact.
+          const strip=smoothstep(.04,.4,tread).mul(close).mul(select(snow.greaterThan(0),0,1))
+          const joint=smoothstep(.65,.94,tread)
+          base.assign(mix(base,vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(joint.mul(.54))),strip))
         })
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
         const grit=fines.b.sub(fines.g).mul(.58).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(.22).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        a.assign(grit.add(1).mul(polish.mul(.47).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
           const old=smoothstep(.39,.57,scatter.mul(.7).add(patina.mul(.3))).toVar()
@@ -308,7 +313,7 @@ export function createGround(u:GroundUniforms){
             const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).mul(old).toVar()
             const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
-            a.mulAssign(mended.mul(1.58).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
+            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })
@@ -384,8 +389,8 @@ export function createGround(u:GroundUniforms){
           const at=q.add(mineral.gb.sub(.5).mul(.34)).div(metres).toVar()
           // Remove the scan's broad light and dark areas before they can
           // form a repeating grid. The street supplies its own slow variation.
-          const visible=one.sub(smoothstep(7,20,reach))
-          If(reach.lessThan(20),()=>{
+          const visible=one.sub(smoothstep(12,37,reach))
+          If(reach.lessThan(37),()=>{
             const x=askew(across).div(metres),y=askew(down).div(metres)
             const chips=scan(layer,at,x,y)
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
@@ -445,21 +450,61 @@ export function createGround(u:GroundUniforms){
     const closeGrain=one.sub(smoothstep(.004,.016,footprint)).mul(one.sub(snow)).toVar()
     If(closeGrain.greaterThan(0).and(vegetation.or(loose).or(slab).or(sett)),()=>{
       const sharp=grown(p,157).sub(.5).toVar()
-      const amount=select(vegetation,.84,select(loose,.78,.49))
+      const amount=select(vegetation,.44,select(loose,.54,.49))
       albedo.mulAssign(one.add(sharp.mul(amount).mul(closeGrain)))
+    })
+    // Compaction follows the mapped path, including bends. Sample the
+    // adjacent ground in metres so the verge has the same width on all tiles.
+    If(id.equal(9).or(id.equal(1)).and(reach.lessThan(10)).and(snow.lessThan(1)),()=>{
+      const close=one.sub(smoothstep(4,10,reach)).mul(one.sub(snow)).toVar()
+      const pickAt=(cell:V2)=>as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).rgb.toVar()
+      const edge=select(id.equal(9),1,9)
+      const scatter=grown(q,5.6).mul(.49).add(grown(p,17).mul(.51)).toVar()
+      // Interpolate coverage across cell centres. A binary neighbour
+      // test left square notches in the worn strip on diagonal paths.
+      const centre=groundUV.add(.5).add(mineral.gb.sub(.5).mul(.22)).toVar()
+      const start=clamp(floor(centre),vec2(0),dim.sub(2)).toVar(),part=fract(centre).toVar()
+      const beside=(x:number,z:number)=>select(material(ivec2(start.add(vec2(x,z)))).equal(edge),1,0)
+      const coverage=mix(mix(beside(0,0),beside(1,0),part.x),mix(beside(0,1),beside(1,1),part.x),part.y)
+      const border=smoothstep(.04,.53,coverage).toVar()
+      const earth=vec3(.18,.118,.069).mul(mix(.62,1.14,scatter)).mul(one.sub(water.mul(.38)))
+      const margin=border.mul(smoothstep(.44,.74,scatter)).mul(.72).toVar()
       If(id.equal(9),()=>{
-        // Scattered lenticular pebbles, with a bright shoulder and a
-        // narrow shadow. Keep every pebble clear of its cell boundary.
-        const cell=q.mul(23).toVar()
-        const pick=as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).rgb.toVar()
-        const at=fract(cell).sub(.5).add(pick.xy.sub(.5).mul(.27)).toVar()
-        const d=length(vec2(at.x.add(at.y.mul(pick.b.sub(.5))),at.y.mul(1.34))).toVar()
-        const radius=pick.g.mul(.15).add(.16),aa=footprint.mul(17)
-        const stone=one.sub(smoothstep(radius.sub(aa),radius.add(aa),d))
-        const rim=one.sub(smoothstep(radius,radius.add(aa).add(.08),d))
-        const light=pick.b.mul(.82).add(.81).sub(at.y.mul(2.2))
-        const relief=mix(rim.mul(-.53),light.sub(1),stone).mul(smoothstep(.32,.54,pick.r))
-        albedo.mulAssign(one.add(closeGrain.mul(relief)))
+        const loose=border.mul(.52).add(scatter.mul(.75)).toVar()
+        const grit=grown(p,134).sub(.5)
+        const fine=base.mul(vec3(.84,.80,.74)).mul(one.sub(water.mul(.31))).mul(grit.mul(.53).add(1))
+        albedo.assign(mix(albedo,fine,close.mul(.77)))
+        albedo.assign(mix(albedo,earth,margin.mul(close)))
+        // Two irregular sizes of flattened chips. The dark shoulder is
+        // offset towards the ground, with a bright facet opposite it.
+        for(const scale of [14,29]){
+          const cell=(scale===14?p:q).mul(scale).toVar(),pick=pickAt(cell)
+          const at=fract(cell).sub(.5).add(pick.xy.sub(.5).mul(.29)).toVar()
+          const local=vec2(at.x.add(at.y.mul(pick.b.sub(.5))),at.y.mul(pick.g.mul(.72).add(.95))).toVar()
+          const radius=pick.r.mul(.19).add(.11),aa=footprint.mul(scale*.56).max(.012)
+          const shape=(d:V2)=>max(length(d),abs(d.x.add(d.y.mul(.54))).mul(1.05))
+          const stone=one.sub(smoothstep(radius.sub(aa),radius.add(aa),shape(local)))
+          const shadow=one.sub(smoothstep(radius.sub(aa),radius.add(aa).add(.06),shape(local.add(vec2(.048,.068)))))
+          const light=pick.b.mul(.91).add(.66).add(local.y.mul(1.82)).add(local.x.mul(.53))
+          const weight=smoothstep(.57,.89,pick.g.add(loose.mul(scale===14?.65:.92)))
+          const fade=one.sub(smoothstep(.20,.41,footprint.mul(scale)))
+          albedo.mulAssign(one.add(mix(shadow.mul(-.53),light.sub(1),stone).mul(weight).mul(close).mul(fade)))
+        }
+      }).Else(()=>{
+        const bare=max(margin,smoothstep(.70,.84,scatter))
+        albedo.assign(mix(albedo,earth,bare.mul(close)))
+        const patch=q.mul(8.3).toVar(),seed=pickAt(patch)
+        const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
+        const angle=seed.r.mul(6.28),u=vec2(cos(angle),sin(angle))
+        const v=vec2(dot(offset,u),dot(offset,vec2(u.y.negate(),u.x))).toVar()
+        const leaf=min(length(v.add(vec2(.16,0))),length(vec2(v.x.sub(.09),abs(v.y).sub(.145))))
+        const aa=footprint.mul(4.2).max(.008),green=one.sub(smoothstep(float(.128).sub(aa),aa.add(.128),leaf))
+        const clover=green.mul(smoothstep(.66,.93,seed.g.add(stain.sub(.48)))).mul(one.sub(autumn))
+        const fallen=abs(v.x).mul(.65).add(abs(v.y)).add(abs(v.x).mul(abs(v.y)).mul(1.7))
+        const litter=one.sub(smoothstep(float(.19).sub(aa),aa.add(.19),fallen)).mul(smoothstep(.78,.96,seed.b)).mul(autumn)
+        const fade=close.mul(one.sub(smoothstep(.009,.025,footprint)))
+        albedo.assign(mix(albedo,vec3(.105,.24,.046).mul(leaf.mul(3).add(.64)),clover.mul(fade)))
+        albedo.assign(mix(albedo,vec3(.49,.21,.036).mul(select(v.y.greaterThan(0),1,.59)),litter.mul(fade)))
       })
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
@@ -516,6 +561,17 @@ export function createGround(u:GroundUniforms){
     look.grain.assign(g)
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
     albedo.mulAssign(one.sub(rain.mul(.18)))
+    // Weathering crosses dozens of stones at once. The middle of a
+    // carriageway wears pale while the kerb retains dust and tar.
+    If(asphalt.or(sett).and(snow.lessThan(.9)),()=>{
+      const coat=one.sub(snow).mul(near).mul(one.sub(water.mul(.65)))
+      const dry=patina.mul(.55).add(scatter.mul(.45)).sub(.5)
+      const light=luminance(albedo).toVar()
+      const clean=mix(vec3(light),albedo,select(sett,.68,.81))
+      const shoulder=gutter.mul(.24).add(one.sub(curb).mul(.46))
+      const wear=dry.mul(.68).add(polish.mul(select(asphalt,.31,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
+      albedo.assign(mix(albedo,clean.mul(wear.add(1)),coat))
+    })
     const pond=inland(id).toVar()
     If(pond,()=>{
       // Still water: a dark body under broken sky colour. Ice carries snow.
@@ -526,14 +582,44 @@ export function createGround(u:GroundUniforms){
     // Saturated shoreline band and a narrow, wet granite edge.
     const rocky=rockLook.cover
     wet.assign(one.sub(smoothstep(.21,.89,world.y)))
-    If(id.equal(5).and(world.y.lessThan(.96)),()=>{
-      // A receding wave leaves saturated sand below a narrow line of
-      // washed-up grains. Keep the line tied to sea level on every tile.
-      const level=world.y.add(patina.sub(.5).mul(.12)).add(speck.mul(.024)).toVar()
+    If(rocky.greaterThan(.5).and(world.y.lessThan(.83)),()=>{
+      const pool=one.sub(smoothstep(.22,.62,world.y.add(speck.mul(.11)).sub(mineral.r.mul(.18))))
+      albedo.assign(mix(albedo,albedo.mul(vec3(.44,.55,.31)),pool.mul(one.sub(snow))))
+    })
+    If(id.equal(5).and(world.y.lessThan(1.95)),()=>{
+      // A low crest has a long sunward slope and a steep lee. Distort
+      // the wind rows slowly, then break them where the waves reach.
+      const level=world.y.add(patina.sub(.5).mul(.16)).add(speck.mul(.024)).toVar()
       const wash=one.sub(smoothstep(.31,.59,level)).mul(one.sub(snow)).toVar()
-      const line=one.sub(smoothstep(.008,.045,abs(level.sub(.53)))).mul(one.sub(snow))
+      const visible=one.sub(smoothstep(.014,.064,footprint)).mul(one.sub(snow)).mul(one.sub(smoothstep(1.2,1.9,level)))
+      const phase=q.x.mul(27).add(mineral.g.mul(15)).add(sin(q.y.mul(2.7)).mul(.72)).add(scatter.mul(6)).toVar()
+      const crest=sin(phase).sub(sin(phase.mul(2)).mul(.4)).mul(.155).mul(visible).mul(one.sub(wash.mul(.74)))
       wet.assign(wash)
-      albedo.mulAssign(mix(vec3(1.13,1.10,1.04),vec3(.69,.65,.59),wash).mul(one.sub(line.mul(.28))))
+      albedo.mulAssign(mix(vec3(1.08,1.06,1.03),vec3(.69,.65,.59),wash).mul(one.add(crest)))
+      // Broken ribbons of wrack hold pebbles along the last high-water mark.
+      const ridge=one.sub(smoothstep(.018,.138,abs(level.sub(.5).add(mineral.r.sub(.5).mul(.22)))))
+      const weed=smoothstep(.42,.64,speck.mul(.28).add(scatter.mul(.4)).add(fines.r.mul(.32))).mul(ridge).mul(one.sub(snow))
+      albedo.assign(mix(albedo,vec3(.069,.061,.021),weed.mul(.93)))
+      If(reach.lessThan(15),()=>{
+        const grid=q.mul(7).add(vec2(grown(p,2.4),grown(q,3.8)).mul(.77)).toVar(),pick=as4(texture(u.grains.value,floor(grid).add(.5).div(256)).level(float(0))).rgb.toVar()
+        const at=fract(grid).sub(.5).add(pick.gb.sub(.5).mul(.54)).toVar()
+        const d=length(at.mul(vec2(1,1.36))),r=pick.r.mul(.18).add(.054),blur=max(.016,footprint.mul(4))
+        const chip=one.sub(smoothstep(r.sub(blur),r.add(blur),d))
+        const shade=one.sub(smoothstep(r,r.add(.13),length(at.add(vec2(.037,-.06)))))
+        const count=smoothstep(.86,.95,fract(pick.r.mul(7.23)).add(ridge.mul(.27)).sub(wash.mul(.08))).mul(visible)
+        albedo.mulAssign(one.sub(shade.mul(.6).mul(count)))
+        albedo.assign(mix(albedo,vec3(.26,.225,.185).mul(pick.g.mul(1.3).add(.26).sub(at.y.mul(2.2))),chip.mul(count)))
+        // Alternating heels and toes only near a paved or gravel approach.
+        const path=(x:number,y:number)=>among(material(ivec2(floor(clamp(groundUV.add(vec2(x,y).mul(origin.z)),vec2(0),dim.sub(2)).add(1)))),6,9,10,12,23)
+        If(path(2,0).or(path(-2,0)).or(path(0,2)).or(path(0,-2)),()=>{
+          const step=q.y.div(.69).toVar(),side=fract(floor(step).mul(.5)).sub(.25).mul(.39)
+          const axis=q.x.add(sin(q.y.mul(.54)).mul(.43)).add(side)
+          const foot=vec2(fract(axis.div(2.6)).sub(.5).mul(2.6),fract(step).sub(.5).mul(.69))
+          const sole=min(length(foot.sub(vec2(0,.044)).mul(vec2(1,.57))),length(foot.add(vec2(0,.087))).add(.009))
+          const print=one.sub(smoothstep(.029,.069,sole)).mul(visible).mul(smoothstep(.27,.58,scatter))
+          albedo.mulAssign(one.sub(print.mul(.53)))
+        })
+      })
       rough.assign(mix(.9,.26,wash))
       spec.assign(wash.mul(.58))
     })
@@ -638,6 +724,14 @@ export function createGround(u:GroundUniforms){
     // Rain drains into loose ground. Neither the compact preset’s minimum
     // sheen nor the shoreline finish should mirror the sky in dry soil.
     const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85)))).mul(one.sub(look.loose))
+    // A long view down the street catches the sky in the smooth faces
+    // of the setts and the wheel-polished binder. Grit, joints and the
+    // shoulder scatter it. Wet paving below has its own reflection.
+    const facing=one.sub(smoothstep(.04,.44,abs(view.y)))
+    const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46))
+    const sheen=skin.mul(facing).mul(near).mul(one.sub(lies)).mul(one.sub(look.soaked))
+    const broken=smoothstep(.24,.76,look.scatter.mul(.57).add(look.speck.mul(.43)))
+    light.indirectSpecular.addAssign(skyMid.mul(sheen).mul(broken.mul(.38).add(.065)).mul(one.sub(u.night)))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{

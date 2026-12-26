@@ -1,10 +1,13 @@
 import type {StationHall,Trunk} from '../../room.js'
-import {centralBankContains,centralBankCuts,centralBankStation,centralLiftCuts,createMappedCentralBank} from './mapped-bank.js'
+import {compassTiles} from './kompass-finish.js'
+import {centralBankHead,centralBankContains,centralBankCuts,centralBankStation,centralLiftCuts,createMappedCentralBank} from './mapped-bank.js'
 import {kaivotaloDoorId} from './kaivotalo-access.js'
 import {centralPavilionDoors,centralStreetDoor} from './street-runtime.js'
 
 export function bankHall(bank:ReturnType<typeof createMappedCentralBank>):StationHall{
-  return {station:centralBankStation,group:bank.group,walk:{contact:bank.contact,contains:centralBankContains},
+  return {station:centralBankStation,group:bank.group,
+    mirror:{centre:centralBankHead,radius:25,tiles:compassTiles},
+    walk:{contact:bank.contact,contains:centralBankContains},
     openings:[...centralBankCuts(bank.through),...bank.through?centralLiftCuts():[]],update:bank.update}
 }
 

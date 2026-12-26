@@ -7,7 +7,7 @@ import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {shopRoom,tradeOf,TRADES} from './room.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,eatery,frontLights,frontsOf,streetSign,type StreetRow} from './model.js'
+import {displayPanels,eatery,frontLights,frontsOf,generatedRows,streetSign,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
@@ -254,7 +254,10 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>frontsOf(data,b))
+    const walls=tile.buildings.flatMap(b=>{
+      const mapped=frontsOf(data,b)
+      return mapped.length?mapped:generatedRows(tile,b)
+    })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch(),lights:ShopLight[]=[]

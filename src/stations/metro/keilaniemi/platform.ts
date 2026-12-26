@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite,signPaper} from '../../parts/platforms/symbols.js'
 import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
 import {random} from '../../../core/random.js'
@@ -103,7 +104,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   group.userData.stationId=station.id
   const high=quality==='high',atlas=signs(station,line),stone=keilaStone()
   const walls=new Batch(world,undefined,{floor:0}),rock=new Batch(world,maps.stone),
-    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8])
+    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8],{tiles:[8,16],polish:1})
   const sign=atlas.face
   const fixtures:Obstacle[]=[]
   function block(x:number,z:number,radius:number){
@@ -267,6 +268,10 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   const releases=yield* finishEach([walls,rock,floors],group)
   releases.push(yield* atlas.finishing(group,world),yield* wayOut.finishing(group,world))
   polish(group,frame,reflection)
+  if(quality==='high'){
+    const light=platformLight(group,frame,maps.stone,false)
+    if(light)releases.push(light)
+  }
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())
     panes();seats();stone.dispose();reflection.dispose()

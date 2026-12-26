@@ -72,7 +72,8 @@ export function* x34Steps({
     moves: Move[] = [],
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
+  const { materials, map, setService, setLamps, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
+  materials.paint.userData.deskTip = tip;
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();
@@ -164,8 +165,7 @@ export function* x34Steps({
       setService(line, destination);
     }
     const reverse = state.reverse ?? state.direction === -1;
-    materials.head.color.setHex(reverse ? 0xff2a1e : 0xfff9ea);
-    materials.tail.color.setHex(reverse ? 0xfff9ea : 0xff2a1e);
+    setLamps(reverse, state.night ?? 0);
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     controls?.screen.refresh(state.speed ?? 0, open, reverse, { ...state, line, destination });
     controls?.wipe(state.weather, state.time);

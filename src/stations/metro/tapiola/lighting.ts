@@ -34,7 +34,7 @@ export function islandFinishes(frame:ReturnType<typeof stationFrame>,rock:Textur
   })
   const {world,length}=frame,[x,deck,z]=world([0,0,0]),[u,,v]=world([length,0,0])
   const axis=[(u-x)/length,(v-z)/length]
-  const floor=Batch.platformFloor(world,speckle,([x,,z])=>[x/1.8,z/1.8])
+  const floor=Batch.platformFloor(world,speckle,([x,,z])=>[x/1.8,z/1.8],{tiles:[2,2],polish:1})
   const lobby=new Batch(p=>p,speckle,undefined,([a,,b])=>[
     ((a-x)*axis[0]+(b-z)*axis[1])/1.8,
     ((b-z)*axis[0]-(a-x)*axis[1])/1.8])

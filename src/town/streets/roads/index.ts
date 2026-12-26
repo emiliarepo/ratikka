@@ -1,6 +1,6 @@
 import type {Batch,Vertex} from '../../../render/mesh.js'
 import type {Tile} from '../../ground/spatial.js'
-import {CUT_LANES,CUT_LEFT,CUT_RIGHT,LINK,ONEWAY,ground,open,readBarriers,readStreets,
+import {CUT_LANES,CUT_LEFT,CUT_RIGHT,DECK,LINK,ONEWAY,ground,open,readBarriers,readStreets,
   type Barrier,type Section,type Street} from './record.js'
 import {dashes,edgeLines,kerbed,lanes,marked,motorway} from './layout.js'
 
@@ -145,7 +145,7 @@ const at=(street:Street)=>{const p=street.at(street.length/2);return p.left+p.ri
 
 function kerbs(tile:RoadTile,street:Street,batch:Sink){
   for(const [bit,sign] of [[CUT_LEFT,-1],[CUT_RIGHT,1]] as const)for(const [a,b] of open(street,bit)){
-    const n=Math.max(1,Math.ceil((b-a)/6))
+    const n=Math.max(1,Math.ceil((b-a)/1.8))
     const profile=(s:number)=>{
       const p=street.at(s),d=sign<0?-p.left:p.right
       const v=(q:number,h:number):Vertex=>{
@@ -158,14 +158,16 @@ function kerbs(tile:RoadTile,street:Street,batch:Sink){
       // Mapped pavements already have a kerb in the ground, and a wall beside the street needs none.
       return {on:p.y===undefined&&paved.has(inside)&&(outside<4||outside===14)&&
         Math.abs(level(d+sign*.23)-level(d-sign*.8))<.4,
-        a:v(d-sign*.02,-.02),b:v(d,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
+        a:v(d-sign*.02,-.02),lip:v(d,.086),b:v(d+sign*.024,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
     }
     let p=profile(a)
     for(let i=1;i<=n;i++){
       const q=profile(a+(b-a)*i/n)
       if(p.on&&q.on){
-        batch.quad(p.a,p.b,q.b,q.a,kerb)
-        batch.quad(p.b,p.c,q.c,q.b,kerb)
+        const stone=[kerb,0xb0aca3,0xbcbab1,0xb6b0a7][i%4]
+        batch.quad(p.a,p.lip,q.lip,q.a,stone)
+        batch.quad(p.lip,p.b,q.b,q.lip,0xd1cdc4)
+        batch.quad(p.b,p.c,q.c,q.b,stone)
         batch.quad(p.c,p.d,q.d,q.c,kerb)
       }
       p=q
@@ -209,9 +211,45 @@ function barrier(tile:RoadTile,row:Barrier,level:number,batch:Pick<Batch,'quad'|
   }
 }
 
+// Follow road chainage across tiles. Only the mapped concrete bed gets
+// a saw cut. Stop short of the painted lane edge and any junction.
+function castings(tile:RoadTile,street:Street,paint:Sink){
+  if(street.flags&DECK||street.rank<2||street.rank>6)return
+  const on=(x:number,z:number)=>x>=0&&z>=0&&x<192&&z<192
+  for(const [a,b] of open(street,CUT_LANES)){
+    for(let i=Math.ceil((a+street.start)/4.5);i*4.5-street.start<b;i++){
+      const s=i*4.5-street.start,p=street.at(s)
+      if(!on(p.x,p.z))continue
+      const point=(d:number,t:number):Vertex=>{
+        const x=p.x+p.nx*d+p.nz*t,z=p.z+p.nz*d-p.nx*t
+        return [x+tile.x,ground(tile,x,z)+.009,z+tile.z]
+      }
+      const bed=(d:number)=>surface(tile,p.x+p.nx*d,p.z+p.nz*d)===25
+      for(let d=-p.left+.14;d+.38<p.right;d+=.38){
+        if(!bed(d)||!bed(d+.38))continue
+        paint.quad(point(d,-.019),point(d+.38,-.019),point(d+.38,.019),point(d,.019),0x474440)
+      }
+      // A recessed iron lid and its bedding ring, off the wheel paths.
+      if(i%7!==3||s-a<1||b-s<1)continue
+      const {lines}=lanes(street,p),j=i%2?0:lines.length-2
+      const offset=(lines[j]+lines[j+1])*.5,x=p.x+p.nx*offset,z=p.z+p.nz*offset
+      if(!on(x,z)||[.47,-.47].some(r=>[.47,-.47].some(t=>surface(tile,x+r,z+t)!==7))||surface(tile,x,z)!==7)continue
+      const ring=(angle:number,r:number)=>point(offset+Math.cos(angle)*r,Math.sin(angle)*r)
+      for(let k=0;k<16;k++){
+        const a=k*Math.PI/8,b=(k+1)*Math.PI/8
+        paint.quad(ring(a,.39),ring(b,.39),ring(b,.32),ring(a,.32),0x282729)
+        paint.quad(ring(a,.32),ring(b,.32),ring(b,.29),ring(a,.29),0x93908a)
+        paint.quad(ring(a,.29),ring(b,.29),ring(b,.24),ring(a,.24),0x302d2b)
+        paint.quad(ring(a,.24),ring(b,.24),point(offset,0),point(offset,0),0x57524c)
+      }
+    }
+  }
+}
+
 export function roads(tile:RoadTile,level:number,paint:Sink,solid:Pick<Batch,'quad'|'beam'>){
   for(const street of readStreets(tile.streets)){
     paintStreet(tile,street,level,paint)
+    if(level<2)castings(tile,street,paint)
     if(!level&&kerbed(street))kerbs(tile,street,solid)
   }
   for(const row of readBarriers(tile.barriers))if(level<2||row.kind)barrier(tile,row,level,solid)

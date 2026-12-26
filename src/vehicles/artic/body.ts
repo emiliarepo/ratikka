@@ -34,7 +34,7 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
     [0.595, 1.129],
     [1.178, 2.237],
   ]) {
-    if (!low) gasket(b.strip, s, 1.194, z, w - 0.08, a, d, 0.019);
+    gasket(b.strip, s, 1.194, z, w - 0.08, a, d, 0.019, low);
     b.strip(
       0x243b4c,
       [
@@ -48,7 +48,11 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
       'glass',
     );
   }
-  if (!low) {
+  if (low) {
+    box(steel, s * 1.213, 0.419, z, 0.008, 0.023, w - 0.076);
+    rod(black, [s * 1.209, 1.156, z], [s * 1.22, 1.156, z], 0.053, 'paint', 8);
+    rod(0x75edaf, [s * 1.22, 1.156, z], [s * 1.225, 1.156, z], 0.031, 'paint', 8);
+  } else {
     box(black, s * 1.21, 0.481, z, 0.008, 0.139, w - 0.076);
     box(steel, s * 1.215, 0.418, z, 0.008, 0.019, w - 0.076);
     rod(metal, [1.209 * s, 1.156, z], [1.22 * s, 1.156, z], 0.05);
@@ -135,9 +139,8 @@ export function* bodySteps(
     band(a, h, 2.737, 2.873, 1.207, 1.207, belt);
     box(white, s * 1.159, 3.113, mid, 0.093, 0.48, d);
     box(metal, s * 1.12, 3.382, mid, 0.107, 0.067, d);
-    if (!low)
-      for (let j = 0; j < 5; j++)
-        box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
+    for (let j = 0; j < 5; j += low ? 2 : 1)
+      box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
     if (end) {
       // Behind the place where the open front door stands.
       const board = tip + 4.35;
@@ -161,9 +164,9 @@ export function* bodySteps(
       for (let j = 0; j <= n; j++) {
         const p = start + 0.027 + ((l - 0.054) * j) / n;
         box(dark, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
-        if (!low && j < n) {
+        if (j < n) {
           const pitch = (l - 0.054) / n;
-          gasket(strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022);
+          gasket(strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022, low);
         }
       }
       strip(
@@ -243,10 +246,8 @@ export function* bodySteps(
     }
     for (const p of wheels) {
       box(dark, s * 1.211, 0.522, p, 0.023, 0.064, 2.409);
-      if (!low) {
-        box(steel, s * 1.199, 0.443, p, 0.021, 0.029, 2.265);
-        for (const t of sides) box(dark, s * 1.171, 0.337, p + t * 1.183, 0.032, 0.324, 0.02, 'paint', 0);
-      }
+      box(steel, s * 1.199, 0.443, p, 0.021, 0.029, 2.265);
+      for (const t of sides) box(dark, s * 1.171, 0.337, p + t * 1.183, 0.032, 0.324, 0.02, 'paint', 0);
     }
     for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.067);
   }

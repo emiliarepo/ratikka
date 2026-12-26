@@ -6,6 +6,44 @@ from browser import ROOT, OUT, serve
 from trip import choose, chosen, go
 
 
+def check_shell(browser, url):
+    page = browser.new_page(viewport=dict(width=320, height=568), has_touch=True, reduced_motion='reduce')
+    page.route('**/app.js', lambda route: route.fulfill(
+        content_type='text/javascript', body='export function start(shell){window.shell=shell}'))
+    page.add_init_script("""localStorage.setItem('ratikka.v1.session',JSON.stringify({
+        kind:'metro',mode:'ride',time:43200,stationName:'Helsingin yliopisto · Helsingfors universitet'}))""")
+    page.goto(url)
+    page.wait_for_function('window.shell !== undefined')
+    assert page.locator('#journeys button').evaluate_all('bs=>bs.map(b=>b.dataset.do)') == [
+        'continue', 'trip', 'notebook', 'screensaver', 'settings']
+    for w,h in [(320,568),(568,320),(844,390),(1280,800)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.evaluate('document.fonts.ready')
+        bad=page.locator('#menu button:visible').evaluate_all("""bs=>bs.filter(b=>{
+            const r=b.getBoundingClientRect()
+            return r.width<44||r.height<44||r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight||
+              b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1
+        }).map(b=>b.dataset.do)""")
+        assert not bad,(w,bad)
+        dock=page.locator('#journeys').bounding_box()
+        brand=page.locator('.brand').bounding_box()
+        pause=page.locator('#title-motion').bounding_box()
+        assert brand['y']+brand['height'] <= dock['y']
+        assert brand['x']+brand['width'] <= pause['x']
+        for action in ['changes','help','about','mute']:
+            box=page.locator('#menu-bar [data-do='+action+']').bounding_box()
+            assert box and box['width']>=44 and box['height']>=44,(w,action,box)
+            if w<=h or h<=540 or w<=760:
+                assert dock['y']+dock['height'] <= box['y'],(w,action,box)
+            else:
+                assert box['y']==pause['y'],(w,action,box)
+    page.locator('#journeys [data-do=trip]').focus()
+    page.keyboard.press('ArrowRight')
+    page.keyboard.press('Enter')
+    assert page.evaluate('shell.pending')=='notebook'
+    page.close()
+
+
 def check(browser, engine, url):
     folder = OUT/'menu'/engine
     folder.mkdir(exist_ok=True, parents=True)
@@ -37,11 +75,11 @@ def check(browser, engine, url):
         page.set_viewport_size(dict(width=w,height=h))
         page.emulate_media(color_scheme='light' if w==390 else 'dark')
         find('#journeys [data-do=trip]').focus()
-        for name in ['changes','about','help','settings']:
+        for name in ['changes','help','about','notebook','screensaver','settings']:
             opener=find('#menu [data-do='+name+']')
             opener.tap()
             assert find('#menu').evaluate('el=>el.inert&&!el.hidden')
-            assert find('#journeys .on').get_attribute('data-do')==('settings' if name=='settings' else 'trip')
+            assert find('#journeys .on').get_attribute('data-do')==('trip' if name in ('changes','help','about') else name)
             key('Shift+Tab')
             assert page.evaluate('document.activeElement.closest("#screen")!==null')
             if name=='changes':
@@ -188,6 +226,7 @@ if __name__=='__main__':
         for engine in sys.argv[1:] or ('chromium','webkit'):
             browser=getattr(pw,engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if engine=='chromium' else {}))
             try:
+                check_shell(browser,url)
                 check(browser,engine,url)
             finally:
                 browser.close()

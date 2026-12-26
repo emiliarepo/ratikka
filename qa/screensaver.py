@@ -365,7 +365,7 @@ def main():
             page.evaluate('()=>{const {table}=ratikka.stage,at=table.at;table.at=function(...a){return ratikka.show||ratikka.loading?[]:at.apply(this,a)}}')
         if not args.video:
             picture(page, args.out/'menu.jpg')
-        page.click('#foot [data-do=screensaver]')
+        page.click('#journeys [data-do=screensaver]')
         picture(page, args.out/'menu-page.jpg')
         if not args.phone and not args.video:
             page.set_viewport_size(dict(width=390, height=844))
@@ -373,7 +373,7 @@ def main():
             page.click('#page [data-do=close]')
             picture(page, args.out/'menu-phone.jpg')
             page.set_viewport_size(dict(width=1280, height=720))
-            page.click('#foot [data-do=screensaver]')
+            page.click('#journeys [data-do=screensaver]')
         if args.line:
             page.evaluate("""([list,near])=>{const lines=list.split(','),{table,routes}=ratikka.stage,at=table.at
               ratikka.keptSubway=ratikka.subway;ratikka.subway=undefined

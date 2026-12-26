@@ -38,7 +38,7 @@ export function saloon(
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
     }
     box(trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
-    box(0xfff9ea, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
+    box(0xece6db, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
     rod(alloy, [s * 0.412, 2.383, a], [s * 0.412, 2.383, b], 0.019);
     for (const door of openings[s]) {

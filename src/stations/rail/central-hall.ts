@@ -10,7 +10,8 @@ import {terminalPlatforms} from './berths.js'
 import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {finish} from './ground-cuts.js'
-import {roomLight,stoneGloss} from './hall-light.js'
+import {initialLevel} from '../../render/levels.js'
+import {roomLight,stoneGloss,vaultedLight,type HallGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
 import {slabs,stationPrint} from './slabs.js'
 import {StationBatch,glowing} from './station-batch.js'
@@ -579,9 +580,11 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const stone=slabs('#524e49',(i,j)=>112+(i*5+j*3)%7*2),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
-    const paved=roomLight(paint({map:stone}),40,.5,undefined,undefined,stoneGloss({axis:[ex-ox,ez-oz],stone,tile:TILE,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
-      window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}))
-    const plain=roomLight(paint(),40,.56),dressed=roomLight(paint({map:ribs}),40,.6)
+    const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
+      window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
+    const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
+    const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)})
+    const plain=roomLight(paint(),40,.56,3,.2,lighting),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting)
     const ink=new MeshBasicMaterial({map:text.map}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
     disposables.push(stone,ribs,plain,paved,dressed,ink,lamplit,clear,text.map,show)
@@ -645,7 +648,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       }
       root.visible=d<SEEN
       if(!ready||!root.visible)return
-      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3))
+      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+1.4*(1-night))
       show?.update(clock??43200,night)
       const now=clock===undefined?720:Math.floor(clock/60)
       if(!text||now===minute&&departures===source)return

@@ -220,7 +220,7 @@ export function createCentralTramIslandAccess(openSokos=false,openWest=false){
       ['A','Asema-aukio','Stationsplatsen','↑'],2.74)
   }
   const glazing=new Batch(p=>p)
-  if(openWest)finishWestHall(t,glazing,tiles,2.74)
+  if(openWest)finishWestHall(t,glazing,tiles,2.74,signs)
   for(const k of [-1,1]){
     const x=leafX+k*.642
     t.box(x,balconyY,leafZ,.078,2.39,.111,bronze)

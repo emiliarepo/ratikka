@@ -49,6 +49,19 @@ export function decorateHall(b:Block,tile:Tile,near:boolean,solids:Instance[],pi
   for(const p of planes.values()){
     if(!pitched)coping(p,edges,cx,cz,solids,edge)
     const width=p.hi-p.lo
+    // A continuous folded sunshade over low glazed wings. Follow each
+    // uninterrupted run separately, including the returns into a courtyard.
+    if(!large&&near&&width>5&&b.top-b.base<5.4){
+      const y=b.top-.38
+      const wall=fitsWallSpan(b,p,cx,cz,(p.lo+p.hi)/2,width/2-.09,y-.2,y+.2)
+      if(wall&&clearance(tile,b,wall.x,wall.z,wall.dx,wall.dz,wall.w,.49,true)<y-2.45){
+        const box=frame(solids,wall.x,wall.z,wall.dx,wall.dz)
+        box(0,y,.225,wall.w,.105,.48,metal)
+        box(0,y+.058,.453,wall.w,.17,.074,edge)
+        const n=Math.ceil(width/3.6)
+        for(let i=0;i<=n;i++)box((i/n-.5)*(wall.w-.2),y-.119,.18,.067,.135,.38,metal)
+      }
+    }
     if(b.type==='hall'||width<longest*.55||width<6||frontScore(b.seed,p.dx,p.dz)<=front-.03)continue
     // A canopy over the glazing, or over the middle of a school front.
     const y=b.base+step*(large?.63:.9),half=large?width/2-.3:Math.min(3.2,width/2-.3)

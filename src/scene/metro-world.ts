@@ -256,7 +256,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const {east,scenery}=stage.city
   for(const place of [branch,east,...scenery])stations.obstacles.push(...place?.obstacles??[])
   const tunnels=createBores(data,quality)
-  const people=metroPeople()
+  const platforms=stations.group.children.slice()
+  if(stations.tapiola&&!platforms.includes(stations.tapiola.group))platforms.push(stations.tapiola.group)
+  const people=metroPeople(quality==='high'?platforms:undefined)
   const fixtures=[...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[])]
   const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
   const passages=createPassages([asematunneli],quality==='high'?1:.5)
@@ -281,7 +283,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
   const approach=createApproach(stage.display,stage.scene,layer,
     [...interiors,stage.city.eastTrack?.group,stage.city.eastLining?.group],data.stations)
-  const floors=stage.level.detail>0?platformReflections(camera,data.stations,stations):undefined
+  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations,halls):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
     if(stage.level.detail>1)actors.push(crowd.group)

@@ -181,7 +181,15 @@ export function* cavern(room:PlatformInterior){
     },0)
     const spots=1.33*(pulse((x-coreEnd-1.7)/2.35)+pulse((x-coreStart+1.7)/2.35))*(.54+.46*Math.cos(z*1.36)**6)
     const opening=1-.96*pulse((x-west)/2.05)*pulse(z/7.6)
-    return opening*Math.max(.09,.49+.062*Math.sin(.54*x+.61*z)+.092*Math.sin(z*1.6-x*.8)**2+.28*pulse((Math.abs(z)-10)/2)
+    // The two diffusers flank the canopy. Its back cuts off their light
+    // directly above the rail, and the spring of the vault catches it.
+    const across=Math.abs(z)-13.81
+    const strip=Math.abs(across)-1.67
+    const spill=1/(1+.53*strip*strip+.13*(y-3.79)**2)
+    const shadow=.28+.72*(1-pulse(across/1.26))
+    const relief=.72+.28*Math.sin(.54*x+.61*z)+.15*Math.sin(z*1.6-x*.8)
+    const lamp=1.65*spill*shadow*relief
+    return opening*Math.max(.065,.087+lamp+.14*pulse((Math.abs(z)-10)/2)
       +spots+crown+.58*pulse((x-east)/2)*pulse(z/3))*(1-.76*pulse((Math.abs(z)-19.45)/3.43))*(1-.66*pulse(y-lip))
   }
   for(const k of [-1,1]){

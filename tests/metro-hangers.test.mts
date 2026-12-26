@@ -77,6 +77,11 @@ for(const quality of ['light','high'] as const)
       assert.ok(screens.length>=120,screens.length+' rods hold the screens')
       // A sign that hangs right over a screen would hold it.
       const feet=hung.filter(({size:[a,b],bottom,floor})=>Math.abs(a-.026)<.003&&Math.abs(b-.026)<.003&&Math.abs(bottom-floor-2.67)<.05)
+      // At the Compass, six rods meet the mesh and two meet a beam. Neither surface may be pierced.
+      const compass=feet.filter(({x,z})=>x>-310&&x<-303&&z>-69&&z<-52)
+      assert.equal(compass.length,8)
+      for(const {x,z,gap,through} of compass)
+        assert.ok(Math.abs(gap)<.001&&!through.length,`Compass rod at ${x}, ${z} misses the underside by ${gap} m`)
       for(const s of screens)assert.ok(!feet.some(f=>Math.hypot(f.x-s.x,f.z-s.z)<2&&f.bottom>s.bottom&&s.top<f.bottom),'a screen hangs from a sign')
       for(const {x,z,size,floor,bottom,top,gap,through} of hung){
         const screen=screens.some(s=>Math.hypot(s.x-x,s.z-z)<.01&&Math.abs(s.top-top)<.01)

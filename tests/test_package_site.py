@@ -251,7 +251,8 @@ class ModuleSources(unittest.TestCase):
                     '<picture><source srcset="/identity/ratikka.svg"><img src="/identity/ratikka-dark.svg"></picture>'
                 ).encode(),
                 'data.html': b'<link rel="stylesheet" href="/landing/page.css"><img src="/identity/ratikka.svg">',
-                'ui/style.css': b"@font-face{src:url(../identity/fonts/Manrope.woff2) format('woff2')}",
+                'ui/style.css': b"@font-face{src:url(../identity/fonts/Manrope.woff2) format('woff2')}#still{background:url(../identity/menu-portrait.webp)}",
+                'identity/menu-portrait.webp': b'portrait',
                 'landing/style.css': b"@font-face{src:url(/identity/fonts/Finlandica.woff2) format('woff2')}",
                 'landing/page.css': b"@font-face{src:url(/identity/fonts/Manrope.woff2) format('woff2')}",
                 'landing/plain.css': b'body{margin:0}',
@@ -284,12 +285,12 @@ class ModuleSources(unittest.TestCase):
                 p.write_bytes(b'ok')
 
             moved = package_site.hash_assets(site)
-            self.assertEqual(len(moved), 8)
+            self.assertEqual(len(moved), 9)
             self.assertNotIn('landing/plain.css', moved)
             self.assertTrue((site / 'landing/plain.css').is_file())
             # Every file in app/ carries an 8-char content hash, and bundled scripts stay untouched.
             for f in (site / 'app').iterdir():
-                self.assertRegex(f.name, r'-[0-9a-fA-F]{8}\.(js|css|woff2|svg)$')
+                self.assertRegex(f.name, r'-[0-9a-fA-F]{8}\.(js|css|woff2|svg|webp)$')
             self.assertEqual((site / 'app/index-AAAA1111.js').read_text(), "plain.href='/landing/plain.css'")
             # Every HTML/CSS link resolves to an existing file.
             for html_rel in ('play/index.html', 'index.html', 'data.html'):
@@ -307,6 +308,7 @@ class ModuleSources(unittest.TestCase):
             desktop['stage'].__globals__['HERE'] = here
             desktop['stage'](site, city, '2.24.0', app)
             manifest = json.loads((app / 'assets.json').read_text())
+            self.assertIn(moved['identity/menu-portrait.webp'], manifest['files'])
             for html_rel in ('play/index.html', 'data.html'):
                 text = (app / 'web' / html_rel).read_text()
                 for ref in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):

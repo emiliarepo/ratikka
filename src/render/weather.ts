@@ -1,3 +1,4 @@
+import {sunDay} from './helsinki.js'
 import {streetSky} from './street-sky.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
@@ -70,21 +71,6 @@ export function closedShops(hour:number){
 // The apparent sun is evaluated at 60.17°N, 24.94°E with the regional time
 // zone and four representative solar declinations. Clock and season are free.
 const LATITUDE=60.17,DEGREES=180/pi
-const helsinki=new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',timeZoneName:'longOffset'})
-type SunDay=Readonly<{declination:number;noon:number}>
-const TYPICAL:Readonly<Record<Season,SunDay>>={spring:{declination:.151,noon:13.34},summer:{declination:.39,noon:13.34},autumn:{declination:-.062,noon:13.34},winter:{declination:-.395,noon:12.34}}
-let hourOf=NaN,real=TYPICAL.summer
-/** How high the sun climbs and when it stands in the south. Without a real date, each season has a typical day. */
-function sunDay(season:Season,date?:Date):SunDay{
-  if(!date)return TYPICAL[season]
-  const hour=Math.floor(date.getTime()/36e5)
-  if(hour!==hourOf){
-    const day=(date.getTime()-Date.UTC(date.getUTCFullYear(),0,1))/864e5
-    real={declination:-.4091*Math.cos(2*pi*(day+10)/365.25),noon:helsinki.format(date).includes('+03')?13.34:12.34}
-    hourOf=hour
-  }
-  return real
-}
 export function sunPosition(hour:number,season:Season,out=v3(0,0,0),date?:Date){
   const {declination:decl,noon}=sunDay(season,date),phi=LATITUDE/DEGREES
   const h=(hour-noon)*pi/12
@@ -214,7 +200,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
+  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),coast:land.coast,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -450,6 +436,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xb4cae5),.72*blue)
         fill.intensity*=1+.39*blue
       }
+      // Keep gaps between pools of light. Snow gives more light back to
+      // the sky, so keep its existing twilight and night fill.
+      if(season!=='winter')fill.intensity*=1-.32*night*strength
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -481,7 +470,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.position.lerp(UP,below)
       }
       panorama?.update()
-      // Exposure of the High film curve. Zero keeps the neutral transform.
+      // A zero leaves exposure to the direct draw.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(1-.16*noonBeam),strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.

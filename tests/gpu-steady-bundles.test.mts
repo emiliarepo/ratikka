@@ -120,7 +120,7 @@ test('platformReflections updates clip, gloss, and resized reflection texture af
   scene.add(room)
 
   const station={id:tapiolaId,fi:'Tapiola',sv:'Hagalund',platform:[[0,0,-5],[80,0,-5],[80,0,5],[0,0,5]],entrances:[]} as never
-  const refl=platformReflections(cam,[station],{tapiola:{group:room}} as never)
+  const refl=platformReflections(cam,[station],{tapiola:{group:room},deferred:new Map()} as never)
 
   // Settle all 4 floor slabs into a bundle while target is still 1x1 (gloss=0).
   settle(display,scene,cam)
@@ -130,15 +130,15 @@ test('platformReflections updates clip, gloss, and resized reflection texture af
   const beforeEnter=card.take().join('\n')
   assert.ok(beforeEnter.includes('/1/1/1/rgba8unorm')||beforeEnter.includes('/1/1/1/rgba16float'))
 
-  // Enter platform at quality=2: target resizes to 384x216 and display.rebind() runs.
+  // Enter platform at quality=2: target resizes to 640x360 and display.rebind() runs.
   refl.update(display,2,()=>[actor],true)
   card.take()
   display.beginFrame();display.render(scene,cam)
   const atHigh=card.take().join('\n')
-  assert.ok(atHigh.includes('/384/216/'),'resized 384x216 reflection target must rebind onto steady floor')
+  assert.ok(atHigh.includes('/640/360/'),'resized 640x360 reflection target must rebind onto steady floor')
   assert.notEqual(atHigh,beforeEnter)
 
-  // Settle bundles again at 384x216 (backoff doubled wait to 32 after rebind).
+  // Settle bundles again at 640x360 (backoff doubled wait to 32 after rebind).
   settle(display,scene,cam,40)
   assert.equal(display.recorder?.repeated,4)
   card.take()

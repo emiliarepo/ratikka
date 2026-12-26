@@ -2,6 +2,7 @@ import {x34Sections,floorHeight as shortFloor} from '../../vehicles/x34/spec.js'
 import {x34 as short} from '../../vehicles/x34/interior.js'
 import {standX,shoulder,ramp,type Sill} from './pose.js'
 import {angle,clamp,mix,smooth,type Routes,type Section} from '../../core/route.js'
+import {complete,type Work} from '../../core/works.js'
 import {centres,doors,lengths,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {clearOfStop,passesStop} from '../../town/stops/footprint.js'
@@ -111,8 +112,13 @@ function departPath(layout:Layout,from:Door,to:Door,end:Foot){
 }
 
 export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,random:(id:number)=>number){
+  return complete(createExchangeSteps(routes,platforms,ground,random))
+}
+export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:Ground,random:(id:number)=>number){
   const bays:Bay[]=[],cars=new Map<string,Car>()
-  for(const platform of platforms){
+  for(let i=0;i<platforms.length;i++){
+    if(i>0&&(i&15)===0)yield
+    const platform=platforms[i]
     const route=routes[platform.track],stop=route?.stops.find(s=>s.code===platform.code)
     if(!stop||!platform.code)continue
     bays.push({platform,center:route.pose(stop.s),loaded:false,visit:0,queue:[],left:[]})

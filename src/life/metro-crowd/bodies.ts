@@ -1,4 +1,5 @@
-import { Group } from 'three';
+import { platformPeople } from '../../stations/parts/platforms/illumination.js';
+import { Group, type Object3D } from 'three';
 import { createPeople } from '../people/crowd.js';
 import { batches } from '../people/kit.js';
 import { roomLight } from '../../stations/rail/hall-light.js';
@@ -7,15 +8,15 @@ type People = ReturnType<typeof createPeople>;
 /** Where the parts of the Metro send their people. */
 export type Bodies = Pick<People, 'draw'>;
 
-/** Everybody in the Metro: on the platforms, at the doors and in the trains.
- * The lamps underground never change, and neither does the light on people. */
-export function metroPeople() {
+/** Everybody on the platforms, at the doors and in the trains. */
+export function metroPeople(stations?: readonly Object3D[]) {
+  const field = stations ? platformPeople() : undefined;
   const group = new Group(), pool = batches(group);
   group.name = 'Metro people';
   const people = createPeople(group, pool.part);
   const everywhere = 1e5;
-  roomLight(people.material, everywhere, 0.7, 3, 0.32);
-  for (const material of [pool.materials.cloth, pool.materials.paint]) roomLight(material, everywhere, 0.7, 3, 0.32);
+  roomLight(people.material, everywhere, 0.7, 3, 0.32, field?.light);
+  for (const material of [pool.materials.cloth, pool.materials.paint]) roomLight(material, everywhere, 0.7, 3, 0.32, field?.light);
   return {
     group,
     draw: people.draw,
@@ -24,11 +25,13 @@ export function metroPeople() {
       people.begin();
     },
     finish() {
+      if (stations) field?.update(stations);
       people.finish();
       pool.flush();
     },
     dispose() {
       group.removeFromParent();
+      field?.dispose();
       people.dispose();
       pool.dispose();
     },

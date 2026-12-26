@@ -109,10 +109,12 @@ function checkDoors(data:MetroData,station:Station,nativeA:boolean){
       }
     }
     assert.equal(count,24)
-    let freed=0
-    for(const o of hall.group.children)if(o instanceof Mesh)o.geometry.addEventListener('dispose',()=>freed++)
+    const meshes=hall.group.children.filter(o=>o instanceof Mesh)
+    assert.ok(meshes.length>0)
+    const freed=meshes.map(()=>0)
+    meshes.forEach((mesh,i)=>mesh.geometry.addEventListener('dispose',()=>freed[i]++))
     hall.dispose()
-    assert.equal(freed,4)
+    assert.deepEqual(freed,meshes.map(()=>1))
     assert.equal(hall.group.children.length,0)
   }
   train.dispose()

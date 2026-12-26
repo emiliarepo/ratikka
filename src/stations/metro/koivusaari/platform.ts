@@ -26,7 +26,7 @@ function* paving({frame:{world,length,half},dots}:PlatformInterior){
       c.fillRect(0,i,512,1.3)
     }
   })
-  const floor=Batch.platformFloor(world,map,([x,,z])=>[x/3,z/3])
+  const floor=Batch.platformFloor(world,map,([x,,z])=>[x/3,z/3],{tiles:[4,4],polish:.92})
   const light=([x,,z]:Point)=>{
     const inset=half(x)-Math.abs(z)
     const pool=Math.cos(x*Math.PI/3.2)**4

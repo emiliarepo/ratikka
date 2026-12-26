@@ -23,7 +23,7 @@ def expose_player(page):
         assert source.count(needle) == 1
         route.fulfill(response=response, body=source.replace(needle, 'const player = window.player = new Player(stage);'))
 
-    page.route('**/main.js*', expose)
+    page.route('**/app.js*', expose)
     page.add_init_script(TROUBLE)
 
 

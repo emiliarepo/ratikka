@@ -111,12 +111,17 @@ function recycle(buffers:typeof empty){
   else if(kept.length<6)kept.push(buffers)
 }
 
+/** Number of slabs in one repeat of the artwork, and how much of the room it reflects. */
+export interface Paving {tiles:readonly [number,number];stagger?:boolean;polish:number}
+export const pavingOf=new WeakMap<Texture,Paving>()
+
 export class Batch {
   private tint=new Color()
   private quads=0
   private buffers=empty
   private polished=false
-  static platformFloor(world:(p:Point)=>Point,map:Texture,projectUV?:(p:Point)=>[number,number]){
+  static platformFloor(world:(p:Point)=>Point,map:Texture,projectUV?:(p:Point)=>[number,number],finish?:Paving){
+    if(finish)pavingOf.set(map,finish)
     const batch=new Batch(world,map,undefined,projectUV)
     batch.polished=true
     return batch
@@ -214,6 +219,7 @@ export class Batch {
     recycle(this.buffers)
     this.buffers=empty
     this.quads=this.uv.length=0
+    geometry.userData.stationPanels=true
     const mesh=new Mesh(geometry,material)
     mesh.visible=count>0
     group.add(mesh)

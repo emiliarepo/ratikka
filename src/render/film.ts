@@ -32,8 +32,7 @@ export const exposedBeforeFilm=(wanted:V3)=>{
 }
 export const beforeFilm=Fn(([wanted]:[V3])=>exposedBeforeFilm(wanted).div(toneMappingExposure as unknown as Node<'float'>))
 
-/** A phone has no room for the light pass and its buffers. Give what is drawn
- * straight to the screen the same curve. */
+/** Give direct draws and lettering the same curve as the film pass. */
 export function installFilm(display:Display){
   display.library.addToneMapping(film as unknown as Parameters<Display['library']['addToneMapping']>[0],CustomToneMapping)
   display.toneMapping=CustomToneMapping
