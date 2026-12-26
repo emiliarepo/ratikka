@@ -308,8 +308,11 @@ test('ordinary finishes read one roughness level of the sky and keep the street 
   display.render(scene,eye)
   const surface=shaders.find(text=>text.includes('Roughness'))
   assert.ok(surface)
-  assert.equal(surface.match(/textureSampleLevel\(/g)?.length,1)
-  assert.match(surface,/textureSampleLevel\(.*Roughness/)
+  // Three also reads the two-channel DFG lookup at level zero.
+  const reads=surface.split('\n').filter(line=>line.includes('textureSampleLevel('))
+  assert.equal(reads.length,2)
+  assert.ok(reads.some(line=>/,\s*0\.0\s*\)\.xy/.test(line)))
+  assert.ok(reads.some(line=>line.includes('Roughness')))
   display.setRenderTarget(null)
   panorama.dispose()
   target.dispose()
