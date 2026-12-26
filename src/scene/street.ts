@@ -214,7 +214,8 @@ const interval=uniform(whole,'vec2').onObjectUpdate(({object})=>{
   const range:unknown=object?.userData.streetBlend
   return range instanceof T.Vector2?range:whole
 })
-const dots=speckle(),keep=dots.greaterThanEqual(interval.x).and(dots.lessThan(interval.y))
+const dots=speckle()
+export const streetCoverage=dots.greaterThanEqual(interval.x).and(dots.lessThan(interval.y))
 type Street=T.Object3D|null|undefined
 function coverage(group:Street,range?:T.Vector2){
   group?.traverse(o=>{
@@ -225,27 +226,36 @@ function coverage(group:Street,range?:T.Vector2){
 }
 
 export class StreetChanges{
-  private readonly changes=new Map<string,{start:number;old:Street;next:Street;out:T.Vector2;into:T.Vector2}>()
+  private readonly changes=new Map<string,{start:number;old:Street;next:Street;shadow?:T.Object3D;out:T.Vector2;into:T.Vector2}>()
   constructor(private readonly release:(group:Street)=>void){}
   prepare(group:T.Object3D){
     group.traverse(o=>{
       if(!(o instanceof T.Mesh))return
       const materials:T.Material[]=Array.isArray(o.material)?o.material:[o.material]
       for(const material of materials)if(!masked.has(material)){
-        cutOpening(material,keep)
+        cutOpening(material,streetCoverage)
         masked.add(material)
       }
     })
   }
-  replace(key:string,old:Street,next:Street){
+  get active(){return this.changes.size>0}
+  replace(key:string,old:Street,next:Street,shadow?:T.Object3D){
     const out=new T.Vector2(0,1),into=new T.Vector2()
     coverage(old,out)
     coverage(next,into)
-    this.changes.set(key,{start:performance.now(),old,next,out,into})
+    if(shadow){
+      shadow.userData.streetBlend=shadow.castShadow?into:out
+      shadow.castShadow=true
+    }
+    this.changes.set(key,{start:performance.now(),old,next,shadow,out,into})
   }
   finish(key:string){
     const pair=this.changes.get(key)
     if(!pair)return
+    if(pair.shadow){
+      pair.shadow.castShadow=pair.shadow.userData.streetBlend===pair.into
+      delete pair.shadow.userData.streetBlend
+    }
     this.release(pair.old)
     coverage(pair.next)
     this.changes.delete(key)

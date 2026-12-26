@@ -207,12 +207,15 @@ test('old and new streets cover complementary pixels, then release only the old 
   const a=new Mesh(),b=new Mesh(a.geometry,a.material),other=new Mesh(a.geometry,a.material)
   streets.prepare(a)
   streets.prepare(b)
+  const house=new Mesh()
+  house.castShadow=true
   const start=performance.now()
-  streets.replace('square',a,b)
+  streets.replace('square',a,b,house)
   for(const ms of [0,120,240,360,480]){
     streets.update(start+ms)
     const out:unknown=a.userData.streetBlend,into:unknown=b.userData.streetBlend
     assert(out instanceof Vector2&&into instanceof Vector2)
+    assert.equal(house.userData.streetBlend,into)
     assert.equal(out.x,into.y)
     assert.equal(out.y,1)
     assert.equal(into.x,0)
@@ -224,7 +227,14 @@ test('old and new streets cover complementary pixels, then release only the old 
   streets.finish('square')
   assert.deepEqual(gone,[a])
   assert.equal(b.userData.streetBlend,undefined)
-  streets.replace('square',b,null)
+  assert.equal(house.userData.streetBlend,undefined)
+  assert.equal(house.castShadow,true)
+  house.castShadow=false
+  streets.replace('square',b,null,house)
+  assert.equal(house.castShadow,true)
+  assert.equal(house.userData.streetBlend,b.userData.streetBlend)
   streets.finish('square')
+  assert.equal(house.castShadow,false)
+  assert.equal(house.userData.streetBlend,undefined)
   assert.deepEqual(gone,[a,b])
 })

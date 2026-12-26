@@ -1113,7 +1113,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const sunMove=lastShadowPos.distanceToSquared(sky.sun.position)
     const targetMove=lastShadowTarget.distanceToSquared(sky.sun.target.position)
     const shadowSamePos=sunMove<.0225&&targetMove<.0225
-    const shadowStatic=level.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
+    const shadowStatic=level.shadows&&!city.changingStreets&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
       sunMove<1e-4&&targetMove<1e-4
     // Buildings, trees and other still things are redrawn every few frames,
     // later during heavy traffic ticks and tile builds. Whatever moves is
@@ -1131,7 +1131,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowPos.copy(sky.sun.position)
       lastShadowTarget.copy(sky.sun.target.position)
       lastShadowChanged=city.changed
-      lastShadowPaused=game.paused
+      lastShadowPaused=game.paused&&!city.changingStreets
       shadowSkipped=0
     }else shadowSkipped++
     tramLamps.length=0

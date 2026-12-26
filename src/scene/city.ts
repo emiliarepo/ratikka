@@ -59,7 +59,7 @@ import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
-import {StreetChanges,streetLights} from './street.js'
+import {StreetChanges,streetCoverage,streetLights} from './street.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
@@ -628,6 +628,7 @@ export class CityView {
     }
   }
   private readonly streets=new StreetChanges(remove)
+  get changingStreets(){return this.streets.active}
   evict(key:string,row:Active){
     this.streets.finish(key)
     this.unready.delete(key)
@@ -680,20 +681,23 @@ export class CityView {
       this.layers.buildings.add(group)
       freezeTree(group)
     }
+    this.streets.finish(tile.key)
+    const blend=this.blendStreets&&!this.recording
     if(house){
       if(house!==old){
+        if(blend)house.material.maskShadowNode=streetCoverage
         this.layers.buildings.add(house)
         freezeTree(house)
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
       }
-      // A low sun reaches across the next street before its furniture is visible.
-      house.castShadow=level<2
+      house.castShadow=level===0
       house.receiveShadow=level<2
     }
-    this.streets.finish(tile.key)
-    const blend=this.blendStreets&&!this.recording
     if(blend&&props)this.streets.prepare(props)
-    if(blend&&row&&row.level!==level&&!this.preparing)this.streets.replace(tile.key,row.props,props)
+    if(blend&&row&&row.level!==level&&!this.preparing){
+      const shadow=house&&house===old&&(row.level===0||level===0)?house:undefined
+      this.streets.replace(tile.key,row.props,props,shadow)
+    }
     else remove(row?.props)
     if(props){
       this.layers.objects.add(props)
