@@ -55,6 +55,8 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   /** How much the lamps of a platform light the train, from 0 to 1. The walls beside it have a fixed brightness. */
   const lamps = { value: 0 };
   paint.userData.stationLamps = lamps;
+  // The door seals share a plane with the paint. Keep only the upper panel at each overlap.
+  paint.userData.panels = true;
   dress(paint, {}, stationLit);
   const glass = near
     ? new T.MeshStandardMaterial({
