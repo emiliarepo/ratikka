@@ -93,6 +93,7 @@ test('vegetation atlases, geometry and instances at every LOD',async()=>{
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
   const atlas=new DataTexture(),u=floraUniforms()
   const near=floraMaterial(atlas,0,u,'out'),far=floraMaterial(atlas,2,u,'in')
+  assert.equal(floraMaterial(atlas,0,u,'shrub').maskNode,null)
   assert.equal(near.maskNode,null)
   assert.equal(far.maskNode,null)
   const share=property('float','share'),light=property('float','light')

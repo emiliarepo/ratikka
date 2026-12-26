@@ -91,3 +91,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | At night the lamps outshine their reflections | `tests/tram-windows.test.mts` checks both directions and `tests/lamplight.test.mts` checks tail lights. In `square-night` the two headlights must stay brighter than the separate streaks on the stones |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
+| Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
