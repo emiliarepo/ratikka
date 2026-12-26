@@ -1,5 +1,6 @@
 import {Float32BufferAttribute} from 'three'
-import {abs,float,fract,fwidth,max,min,smoothstep,uv,vec2,vec3} from 'three/tsl'
+import {lying,SNOW} from '../../render/materials.js'
+import {abs,attribute,float,fract,fwidth,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -41,7 +42,7 @@ type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=lampHead(0xffe0b0)
 const wireFinish=paint()
-const platform=lampLit()
+const platform=lampLit({vertexColors:false})
 // Metres across and along the raised platform, following its bends.
 // The kerb, tactile strips and side faces use a point in the slab interior.
 const paving=uv().div(vec2(.45,.6))
@@ -51,7 +52,13 @@ const coverage=min(vec2(.044).div(footprint),vec2(1))
 const seam=vec2(1).sub(smoothstep(vec2(.006),footprint.add(.022),edge)).mul(coverage)
 const joint=max(seam.x,seam.y)
 const lip=vec2(1).sub(smoothstep(vec2(.02),footprint.add(.052),edge))
-platform.colorNode=vec3(float(1).add(max(lip.x,lip.y).mul(.14)).sub(joint.mul(.87)))
+const stone=attribute<'vec3'>('color','vec3').mul(float(1).add(max(lip.x,lip.y).mul(.14)).sub(joint.mul(.87)))
+// A cleared walking strip follows the length of the platform. Keep
+// its warning band visible and let snow settle into the slab joints.
+const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
+const drift=smoothstep(.22,.75,abs(walk)).mul(.55).add(.29)
+const cover=mix(.22,drift.add(joint.mul(.14)),smoothstep(-.1,0,uv().x))
+platform.colorNode=mix(stone,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),coords:number[]=[],n=d.points.length-1,L=d.end-d.start
@@ -73,7 +80,7 @@ function platformMesh(d:TrackPlatform){
       const start=m.p.length/3
       m.quad(p(a,l,ya(l)+y0),p(a,r,ya(r)+y1),p(b,r,yb(r)+y1),p(b,l,yb(l)+y0),c)
       if(l>=.56&&r<=d.width-.106){
-        while(coords.length<start*2)coords.push(.2,.3)
+        while(coords.length<start*2)coords.push(-.2,.3)
         coords.push(l-.56,lo,r-.56,lo,r-.56,hi,l-.56,hi)
       }
     }
@@ -107,7 +114,7 @@ function platformMesh(d:TrackPlatform){
     }
   }
   const mesh=m.mesh(platform,'island '+d.name)
-  while(coords.length<m.p.length/3*2)coords.push(.2,.3)
+  while(coords.length<m.p.length/3*2)coords.push(-.2,.3)
   mesh?.geometry.setAttribute('uv',new Float32BufferAttribute(coords,2))
   return mesh
 }
