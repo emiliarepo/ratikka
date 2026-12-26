@@ -1,1 +1,1 @@
-Brick, stone and render show deeper relief and rain streaks below sills, and neighbouring panes catch different colours.
+Smooth plaster frames deeper windows with streaks below the sills. Brick and granite have stronger relief, and neighbouring panes catch different colours.
