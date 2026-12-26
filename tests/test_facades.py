@@ -178,6 +178,20 @@ def test_cross_tile_wide_fractional_wall_keeps_source_yaw_and_raw_skyline():
     assert old==(a,b)
 
 
+def test_cuts_in_the_skyline_leave_the_register_facts_in_their_place():
+    from compiler.facades import supplement
+    facts = [1921, 5]
+    a, b = building('a', panel(0, 400)), building('b', np.concatenate([panel(100, 300), panel(0, 400, z=-300)]))
+    lone = building('c', panel(0, 400, z=900))
+    sky = [[0, 6, 'office', [], q['id'], 0, None, None, q['tri'], None, False, None, facts] for q in (a, b, lone)]
+    sky[2][11] = [[0]]
+    for _ in range(2):
+        supplement({(0, 0): [a, b, lone]}, {'sky': sky})
+        assert [len(r) for r in sky] == [13]*3 and all(r[12] == facts for r in sky)
+        assert [r[11] for r in sky] == [q.get('cuts') for q in (a, b, lone)]
+    assert any(r[11] for r in sky) and sky[2][11] is None
+
+
 def test_same_plane_fractional_cuts_leave_hole_and_recess():
     from compiler.facades import supplement
     # A skew overlap at the head of the arch must not close the opening.
@@ -274,6 +288,7 @@ def test_hertsi_doorways_are_detail_only_and_exact():
     import json
     import os
     import pytest
+    from compiler import far_view
     from qa.mesh_audit import measure
     from qa.metro_hertsi_portals import SHELL, TILE
 
@@ -285,8 +300,7 @@ def test_hertsi_doorways_are_detail_only_and_exact():
         shell, = [b for b in json.load(source)['buildings'] if b['id']==SHELL]
     if 'cuts' not in shell:
         pytest.skip('City predates the Herttoniemi doorways')
-    with gzip.open(city/'horizon.rc') as source:
-        row, = [r for r in json.load(source)['skyline'][TILE] if r[4]==SHELL]
+    row, = [r for r in far_view.whole(city)['skyline'][TILE] if r[4]==SHELL]
     tiles = {(24,-15):[shell]}
     sky = {TILE:[row]}
     report = measure(tiles,sky)

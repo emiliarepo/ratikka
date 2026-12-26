@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {clearance,Obstacles,type Point} from '../qa/rail-clearance.mjs'
+import {clearance,Obstacles,panel,type Point} from '../qa/rail-clearance.mjs'
 
 const track:Point[]=[[0,10,0],[0,10,60],[40,10,100]]
 const flat=()=>9.6
@@ -31,4 +31,14 @@ test('ground over the rails and walls across a slanted track are found',()=>{
   const obstacles=new Obstacles()
   obstacles.add('wall',[10,8,90, 30,8,70, 30,16,70, 10,8,90, 30,16,70, 10,16,90])
   assert.deepEqual(clearance(track,obstacles,flat).map(h=>h.what),['wall'])
+})
+
+test('the wall of a passage stands between its top and its foot',()=>{
+  const reaches=(top:number,foot:number)=>{
+    const obstacles=new Obstacles()
+    obstacles.add('wall',panel([-5,top,30],[5,top,30],foot))
+    return clearance(track,obstacles,flat).length>0
+  }
+  // The passage under the track, one far above it, and a wall that stands in the way.
+  assert.ok(!reaches(9.6,5)&&!reaches(49,44.9)&&reaches(12,8))
 })

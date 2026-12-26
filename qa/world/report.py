@@ -99,6 +99,20 @@ def blocking(rows):
             (r['group'] == 'vehicle clearance' and not r['kind'].endswith('lorry') or 'door of' in r['kind'] or r['kind'].startswith('no way'))]
 
 
+def covered(rows):
+    """Ground, houses, bridges and fences of the map that a tram or a train drives into. No other city excuses them.
+
+    Station models belong to the client, so a new city can neither cause nor cure what they do."""
+    return [r for r in rows if r['group'] == 'vehicle clearance' and r['severity'] == 'severe' and
+            r['kind'].split()[-1] in MODES and not r['kind'].startswith('station ')]
+
+
+def shut(new, old, cells):
+    """Ends of bridges that are open in the other city and closed in this one. One that opens does not make up for one that closes."""
+    known = {r['what'] for r in old if 'joint' in r}
+    return [r for r in new if 'joint' in r and r['what'] not in known and (int(r['joint'][0]//192), int(r['joint'][1]//192)) in cells]
+
+
 def table(new, old=None):
     """Rows of the final table: group, severity, everywhere, where players are, and the change against the other city."""
     def count(rows):

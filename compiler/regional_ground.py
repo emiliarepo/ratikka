@@ -19,14 +19,15 @@ from rasterio.warp import Resampling, reproject
 import shapely as sh
 from scipy.ndimage import binary_dilation, map_coordinates
 
-from scripts.compact_tiles import planes, unpack_heights
+from scripts.compact_tiles import heights, put_heights, unpack_heights
 from . import raised_streets
-from .anchors import FURNITURE, seat_anchors
+from .anchors import FURNITURE, clear_walls, seat_anchors
 from .bake import filter_paved_plants
 from .crossings import reconcile
 from .road_decks import Deck, settle
 from .edges import compile_edges, flood
 from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, X1, Z0, Z1, Feature, Layer, osm, read, registry
+from .height_owners import Ground
 from .layout import City, bridge_poly, main_surface
 from .objects import encode, footing
 from .relief import HALO, inland_level, pieces
@@ -162,7 +163,7 @@ class PackedLand:
         return self.height(np.rint(xy)) < -1.5
 
 
-class Window:
+class Window(Ground):
     """One lattice window that the deck and street fitters can edit like Land."""
     def __init__(self, h, wet, x0, z0, routes):
         self.h, self.water, self.x0, self.z0, self.routes = h, wet, x0, z0, routes
@@ -193,12 +194,12 @@ class Refit:
                 wet &= ~dry
             level = inland_level(np.where(np.isfinite(survey), survey, -1.6), wet)
             h = np.where(np.isfinite(level), level, h)
-        raised_streets.apply(h, a, b, self.city.ways, wet)
         window = Window(h, wet, a, b, self.city.routes)
+        raised_streets.apply(window, self.city.ways)
         for deck in self.decks:
             if deck.g.dwithin(area, 12):
                 (settle if isinstance(deck, Deck) else reconcile)(window, deck)
-        h = self.relief.apply(h, wet, self.packed.ground(a, b, h.shape), a, b)
+        h = self.relief.apply(h, wet, self.packed.ground(a, b, h.shape), a, b).copy()
         zz, xx = np.nonzero(np.abs(h-packed) > 1e-6)
         if len(self.frozen.query(area)) and len(xx):
             at, d = self.frozen.query_nearest(sh.points(xx+a, zz+b), max_distance=24, return_distance=True,
@@ -311,7 +312,15 @@ def reseat(i, k, before, after, plants, props):
         for n in np.flatnonzero((np.abs(old-y) < .06) & (np.abs(new-old) > .004)):
             row, _, b, _ = rows[n]
             row[b] = round(float(new[n]), 2)
+    clear_walls(i, k, after, plants)
     seat_anchors(i, k, after, plants, props)
+
+
+def move(tile, after):
+    """Give a tile other ground, in centimetres, and move what stands on it."""
+    before = heights(tile)
+    reseat(tile['i'], tile['k'], before/100, after/100, tile['plants'], tile['props'])
+    put_heights(tile, after)
 
 
 def lift_buildings(space, tile):
@@ -349,7 +358,7 @@ def rebuild(space, key, before, after, decks, inland):
         return None
     before, after = before/100., after/100.
     if moved:
-        tile['hPlanes'] = planes(encode(np.rint(after*100).astype('<i2')))
+        put_heights(tile, np.rint(after*100).astype('<i2'))
     if finer:
         surface = space.textures(i, k, factor)
         plants = space.planting(i, k, bounds, space.city.corridor.planting(bounds, distance))

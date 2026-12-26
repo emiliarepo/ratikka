@@ -153,7 +153,7 @@ The BBBike extract ends at x −20047, so the outer four columns come from a [se
 A train is drawn up to 520 m from the camera. To let it leave out of sight, the regional extent has three more rows in the north and three more columns in the west, 576 m each. Players can't get there.
 
 - **The strip** is the 10 tiles the open tracks cross, 5 in the north and 5 in the west. They are baked in full, with one wall round each so that nobody walks there. The `blocked` mask alone does not stop a player. A tile near the present edge is 36–49 kB, so expect about 0.4 MB.
-- **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in `horizon.rc`, at most about 2 MB of 57 MB.
+- **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in the far view, at most about 2 MB of 57 MB.
 
 `REGIONAL_INNER` and `REGIONAL_STRIP` in `compiler/sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
 
@@ -181,7 +181,7 @@ Give `regional_rail` the tiles from before `ring_city` with `--ground`. The pass
 | Tightest vertical curve on a main track | 139 m | 1,726 m |
 | Decks under the rails | 0 | 37 |
 
-In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except at Angervotie and Mätäjoki. Mätäjoki is a river in a pipe under the bank, so it needs no deck. At Angervotie a cycleway tunnel (`w25595808`) runs under the tracks, but the height survey has a closed bank there. The ground must be cut to about 18 m before a deck can follow.
+In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except at Angervotie and Mätäjoki. Mätäjoki is a river in a pipe under the bank, so it needs no deck. At Angervotie a cycleway tunnel (`w25595808`) runs under the tracks, but the height survey has a closed bank there. The station Huopalahti draws the tunnel, its slab under the tracks and the ramp up to Angervotie, and opens the ground for them. So the bake leaves this tunnel alone (`MODELLED` in `tunnel_mouths.py`).
 
 ### Tunnels
 
@@ -214,10 +214,6 @@ To let players ride on later ([#776](https://github.com/emiliarepo/ratikka/issue
 North of Hiekkaharju the steepest main track is 1.25%.
 
 Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m from the edge, so nobody sees a train vanish from a station. From the forest beside the line, and from the air to the side, trees hide the end of the track. In a city without the [strip past the edge](#past-the-edge), a player who stands on the track or flies right above it within about 500 m of the edge can see the train disappear. The next full bake adds the strip.
-
-Still wrong:
-
-- T trains are drawn as an Sm5. The real ones are Sm7 too.
 
 ### Tracks at Helsinki
 
@@ -286,7 +282,7 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 
 ### Long-distance trains
 
-`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The released city doesn't have them yet. `scripts/stage_region.py` takes the same option.
+`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. `scripts/stage_region.py` takes the same option.
 
 - **Way.** `compiler/long_distance.py` looks for the shortest way through the switches from Helsinki over the real platform tracks at Pasila, and at Tikkurila or Leppävaara. Keys are the direction and those two tracks: `N32-0` goes north over Pasila 3 and Tikkurila 2, `W` goes west, and `M` goes north over the car loading tracks.
 - **Place on the route.** Trains are 99 to 355 m long. `far` routes count from a point 54 m from the end at the buffers, so every train stops at the same mark and stays in place when it turns. `ahead` and `behind` in `src/vehicles/long-distance/spec.ts` give the length on each side.

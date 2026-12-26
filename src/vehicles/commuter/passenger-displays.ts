@@ -35,7 +35,7 @@ export function passengerDisplays({centres,doors,wc:shift}:TrainInterior){
         room.add(monitor)
       }
     }
-    if(i===2){
+    if(shift!==undefined&&i===centres.length/2){
       const wc=new T.Mesh(plaque,material)
       wc.position.set(-.029,2.64,8.65+shift-centres[i])
       wc.rotation.y=Math.PI/2

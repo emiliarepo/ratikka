@@ -6,10 +6,11 @@ Studies, test runs, review logs and other one-off reports go in the pull request
 
 ## Plans
 
-Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/ratikka/issues). A larger plan stays here only while its work runs.
+Open work and defects are [GitHub issues](https://github.com/emiliarepo/ratikka/issues). A larger plan stays here only while its work runs.
 
 | Guide | Read it when |
 | --- | --- |
+| [Ideas](ideas.md) | You look for something new to make. Nothing here is decided. |
 | [Next graphics push](graphics-push.md) | You work on street-level looks, dusk, wet streets, clouds or the test corner. |
 | [Cleanup plan](cleanup-plan.md) | You move folders, share code between vehicles or stations, or wonder where new code will go. |
 | [Open branches](open-branches.md) | Your branch started before the folders moved on 22 December 2026. |
@@ -30,6 +31,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |
 | [Sound](sound.md) | You change music, announcements or effects. |
 | [Encounters](events.md) | You add or change a street scene or seasonal event. |
+| [Adverts](adverts.md) | You draw a poster or place an advertising frame. |
 
 ## Transport
 
@@ -67,6 +69,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Look at every street](street-scan.md) | You want to find floating houses, spikes of paving and blocked ways without a browser. |
 | [Testing a city](testing.md) | You compare two built cities or look into a geometry finding. |
 | [Test rides on a real iPhone](phone-check.md) | You want to know whether the game holds on a phone, or a phone is on the cable. |
+| [Check a finished map on GitHub](map-checks.md) | You have a new city and want every check of it that needs no browser. |
 | [City checks](city-checks.md) | You run the full-city tests on GitHub. |
 
 ## Publishing

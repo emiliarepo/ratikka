@@ -4,7 +4,11 @@ import {createHash} from 'node:crypto'
 import {readRC} from '../qa/ajot.mjs'
 import {decodeWalkers,walkerNetwork} from '../web/scene/scene-data.js'
 import {Ground} from '../web/town/ground/spatial.js'
+import {besideOf,createFade} from '../web/life/walkers/fade.js'
 import {createWalkers} from '../web/life/walkers/index.js'
+import {x54} from '../web/life/walkers/exchange.js'
+import {Route} from '../web/core/route.js'
+import {bodySections} from '../web/travel/duties.js'
 
 test('walker identity, yielding, density and clock resets match the original simulation',()=>{
   const bundle:Parameters<typeof createWalkers>[0]={version:1,loops:[
@@ -54,6 +58,48 @@ test('a pedestrian keeps a crossing delay across cells and rejoins the clock aft
   fresh.update(away)
   const frame={clock:28802,focus}
   assert.deepEqual(sim.update(frame),fresh.update(frame))
+})
+
+for(const half of [undefined,.35])test('nobody is run over by a tram on a curve, or appears in front of it'+(half?', seen from its cab':''),()=>{
+  // Straight, a bend to the right with a radius of 20 m, and straight on. People cross the bend.
+  const radius=20,bend=radius*Math.PI/2,length=160,before=70
+  const points=Array.from({length:length+1},(_,s):[number,number,number]=>{
+    if(s<before)return [s,0,0]
+    if(s>before+bend)return [before+radius,0,radius+s-before-bend]
+    const turn=(s-before)/radius
+    return [before+radius*Math.sin(turn),0,radius*(1-Math.cos(turn))]
+  })
+  const key='4-0',route=new Route(key,{length,first:0,last:length,points,speed:points.map(()=>20),stops:[]})
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+  const walkers=createWalkers({version:1,loops:[
+    {hot:true,points:[[74,-12,51],[74,30,52],[82,30,53],[82,-12,54]]},
+    {hot:true,points:[[60,8,61],[100,8,62],[100,14,63],[60,14,64]]}
+  ]},ground,{[key]:route},{platforms:[]})
+  const dt=1/10,speed=5.3
+  let seen=0
+  for(let drive=0;drive<80;drive++){
+    let clock=28800+drive*13.7,before=new Set<number>()
+    for(let s=drive%2?35:62;s<115;s+=speed*dt){
+      clock+=dt
+      const pose=route.pose(s),focus={...pose,y:2},forward={x:pose.tx,y:0,z:pose.tz}
+      const people=walkers.update({clock,focus,limit:200,...half&&{forward,beside:besideOf(focus,forward,half)},
+        trams:[{key,s,uid:'t',speed,stock:'x54',number:400,player:true,doors:0,doorSide:1}]})
+      const [nose]=bodySections(route,s,x54.lengths),u=-Math.sin(nose.yaw),v=-Math.cos(nose.yaw)
+      for(const {id,x,z} of people)if(id>=1000000){
+        seen++
+        // Whoever is new does not stand where the tram will be within three seconds.
+        if(!before.has(id))for(let later=0;later<=3;later+=.25){
+          const [then]=bodySections(route,s+speed*later,x54.lengths),dx=x-then.x,dz=z-then.z,c=Math.cos(then.yaw),e=Math.sin(then.yaw)
+          assert.ok(Math.abs(dx*e+dz*c)>x54.lengths[0]/2||Math.abs(dx*c-dz*e)>1.2,`drive ${drive}: somebody appears in front at ${s.toFixed(0)} m`)
+        }
+        const ahead=(x-nose.x)*u+(z-nose.z)*v-x54.lengths[0]/2,aside=(x-nose.x)*v-(z-nose.z)*u
+        assert.ok(ahead<-.6||ahead>.6||Math.abs(aside)>1.2,`drive ${drive}: hit at ${s.toFixed(0)} m`)
+      }
+      before=new Set(people.map(p=>p.id))
+    }
+  }
+  assert.ok(seen>10000)
 })
 
 const city=process.env.RATIKKA_WALKER_CITY
@@ -108,4 +154,60 @@ test('streamed pedestrian batches preserve loop order and reject a malformed tai
   }
   await assert.rejects(decodeWalkers(bytes.slice(0,-1).buffer))
   await assert.rejects(decodeWalkers(new TextEncoder().encode(json.slice(0,-2)+',{"points":[null]}]}').buffer))
+})
+
+test('rush hour fills busy places near the eye, and nobody appears close by',()=>{
+  // A block of streets with a stop in the middle.
+  const loops=Array.from({length:9},(_,n)=>{
+    const x=(n%3)*60-90,z=Math.floor(n/3)*60-90
+    return {hot:true,points:[[x,z,n*4+1],[x+58,z,n*4+2],[x+58,z+58,n*4+3],[x,z+58,n*4+4]] as [number,number,number][]}
+  })
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+  const line=(x:number)=>({stops:[{s:0,code:'H1'}],pose:()=>({x,y:0,z:0,yaw:0})})
+  const town=(lines:readonly string[],stop=0)=>createWalkers({version:1,loops},ground,
+    Object.fromEntries(lines.map(l=>[l+'-0',line(stop)])) as unknown as Parameters<typeof createWalkers>[2],{platforms:[]})
+  const focus={x:0,y:0,z:0},near=(people:readonly {d:number}[])=>people.filter(p=>p.d<30**2).length
+  const many=['3','6','7','9'],rushAt=17*3600
+  const show=(lines:readonly string[],clock:number,rush:boolean)=>{
+    const walkers=town(lines)
+    try{return walkers.update({clock,focus,limit:50,rush})}finally{walkers.dispose()}
+  }
+  const usual=show(many,rushAt,false),full=show(many,rushAt,true)
+  assert.ok(near(full)>=1.8*near(usual),`${near(usual)} people within 30 m became ${near(full)}`)
+  assert.ok(full.length<=50)
+  assert.deepEqual(show(many,rushAt,true),full,'the same people at the same time')
+  assert.deepEqual(show(many,13*3600,true),show(many,13*3600,false),'only at rush hour')
+  assert.deepEqual(show(['3','6','6T','9'],rushAt,true),show(['3','6','6T','9'],rushAt,false),'only where many lines call')
+  const walkers=town(many)
+  let before=new Map(walkers.update({clock:rushAt,focus,limit:50,rush:true}).map(p=>[p.id,p.d]))
+  for(let i=1;i<=1800;i++){
+    // The rush ends in the middle of it.
+    const now=new Map(walkers.update({clock:rushAt+(i>900?3540:0)+i/30,focus,limit:50,rush:i<=1500}).map(p=>[p.id,p.d]))
+    if(i!==901){
+      for(const [id,d] of now)assert.ok(before.has(id)||d>55**2,`${id} appeared ${Math.sqrt(d).toFixed(1)} m away in step ${i}`)
+      for(const [id,d] of before)assert.ok(now.has(id)||d>55**2,`${id} vanished ${Math.sqrt(d).toFixed(1)} m away in step ${i}`)
+    }
+    before=now
+  }
+  walkers.dispose()
+  // A tram rides through the streets. In the middle of them, 200 m before the stop, the place becomes busy.
+  const tram=town(many,210),fade=createFade()
+  let seen=new Map<number,number>(),met=0
+  for(let i=0;i<=900;i++){
+    const clock=rushAt+i/30,at={x:-120+8*i/30,y:0,z:0}
+    const now=fade(tram.update({clock,focus:at,limit:50,rush:true,forward:{x:1,z:0}}),clock,50)
+    assert.ok(now.length<=50)
+    const shares=new Map(now.map(p=>[p.id,p.fade??1]))
+    if(i)for(const {id,x,z} of now)if(!seen.has(id)){
+      met++
+      assert.ok(x<at.x||Math.hypot(x-at.x,z)>40,`${id} appeared ${Math.hypot(x-at.x,z).toFixed(1)} m ahead after ${i/30} s`)
+    }
+    // Nobody changes by more than one step, neither coming nor going.
+    if(i)for(const id of new Set([...seen.keys(),...shares.keys()]))
+      assert.ok(Math.abs((shares.get(id)??0)-(seen.get(id)??0))<.05,`${id} pops after ${i/30} s`)
+    seen=shares
+  }
+  assert.ok(met>20,`${met} people came into view`)
+  tram.dispose()
 })

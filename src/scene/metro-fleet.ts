@@ -6,6 +6,8 @@ import {createCarriage} from '../life/metro-passengers/index.js'
 import type {DirectionId,MetroJourney} from '../travel/metro/journey.js'
 import {outOfService,type MetroFrame} from '../travel/metro/service.js'
 import type {MetroStock} from '../vehicles/metro-stock.js'
+import {programme} from '../vehicles/metro-screens/programme.js'
+import {trainScreens,type TrainScreens} from '../vehicles/metro-screens/index.js'
 import type {MetroSoundFrame} from '../audio/metro/index.js'
 
 export interface Car {
@@ -29,22 +31,38 @@ interface Making {
 // Trains are on screen within SHOWN metres, and are made from SOON metres. A train this side of ABRUPT that has
 // no model at all is made on the spot, and so is the detail of one that has come within CLOSE.
 const SHOWN=310,SOON=450,ABRUPT=200,CLOSE=25
+// No train in a tunnel is in sight from BELOW metres above it.
 // Detailed within DETAIL metres until DETAIL_END. The making starts LEAD metres before, or as far off as the train
 // comes in FRAMES frames when time runs fast.
-const DETAIL=86,DETAIL_END=96,LEAD=44,FRAMES=25
+const BELOW=9,DETAIL=86,DETAIL_END=96,LEAD=44,FRAMES=25
 
 /** `pace` is how many milliseconds of a frame may go to making trains that are still on their way. */
 export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number,pace=3){
   const cars=new Map<string,Car>()
   const makings=new Map<string,Making>()
   let last:{x:number;z:number}|undefined
+  /** The screens work in the train that the player rides. */
+  let screens:{model:Car['model'];run:MetroFrame['run'];boarded:number;show:TrainScreens['show'];dispose():void}|undefined
   function* make(near:boolean,stock:MetroStock,frame:MetroFrame,direction:DirectionId,span:number):Work<Car>{
     const {trip,calls}=frame.run,nonRevenue=outOfService(frame)
     const model=yield* trainSteps({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
     const riders=near&&!nonRevenue?createCarriage(quality,seed+calls[0].depart+direction,stock):undefined
     return {model,direction,frame,near,riders,span}
   }
+  function entertain({model,frame}:Car){
+    if(typeof document==='undefined')return
+    const {run,s,next,stop}=frame,route=journey.route,at=stop??next,station=route.stations[at]
+    if(!station||outOfService(frame))return
+    if(screens?.model!==model){
+      screens?.dispose()
+      screens={model,run,boarded:stop??next-1,...trainScreens(model.geometry.stock,model.sections)}
+    }
+    if(screens.run!==run)Object.assign(screens,{run,boarded:stop??next-1})
+    screens.show(programme({s,next,stop,stops:route.stops,first:run.first,last:run.last,clock:journey.clock,boarded:screens.boarded}),
+      {fi:station.fi,sv:station.sv,here:stop!==undefined,last:at===run.last})
+  }
   function discard(car:Car|undefined){
+    if(car&&screens?.model===car.model){screens.dispose();screens=undefined}
     car?.model.dispose()
   }
   function forget(id:string){
@@ -81,6 +99,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const bore=route.direction.bore
         if(surfaceEye&&!player&&!row.path&&bore&&surfaceEye.y-p.y>15&&
            row.s>bore[0]+310&&row.s<bore[1]-310)continue
+        // Whoever comes in from the street stands far above the platform, and sees no train until the way down.
+        const below=!player&&!row.path&&!!bore&&row.s>bore[0]&&row.s<bore[1]&&viewpoint.y-p.y>BELOW
         const {trip}=row.run
         const nonRevenue=outOfService(row)
         const id=service.tapiola?.id(row.run)??row.run.id
@@ -100,7 +120,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
           making.span=span
           coming.add(id)
           const same=prior?.model.geometry.stock===stock
-          if(!right&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT)))making.made??=complete(making.steps)
+          if(!right&&!below&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT)))making.made??=complete(making.steps)
           if(!right&&making.made&&span<=SHOWN){
             discard(prior)
             car=making.made
@@ -132,6 +152,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
         if(player){
           own=car
+          entertain(car)
           car.model.leadCab?.partition.setAngle((journey.crossing??journey.settling?.movement)?.angle??0)
         }
         if(span<distance){nearest=car;distance=span}

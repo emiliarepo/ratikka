@@ -1,8 +1,8 @@
+import {limitedMemory} from '../render/levels.js'
 import {part} from '../core/part.js'
 import {localSupplement} from './west-extension.js'
 import type {MetroData,MetroDirection,MetroTrip} from '../travel/metro/data.js'
 import {decodeEastAsset} from '../stations/metro/admission/contract.js'
-import {horizonData} from './scene-data.js'
 import {releaseHash} from '../stations/metro/admission/release.js'
 import type {GroundMeta} from '../town/ground/spatial.js'
 import {mellunmakiSurroundings} from '../stations/metro/mellunmaki/surroundings.js'
@@ -53,7 +53,9 @@ function join(base:MetroDirection,branch:MetroDirection){
 }
 
 export async function easternTracks(base:MetroData,name:Branch,bytes:ArrayBuffer){
-  if(await releaseHash(bytes)!==hashes[name])throw Error('Unrecognised eastern supplement')
+  const digest=await releaseHash(bytes)
+  const lowerFork='ba56ac98e423ac5fdf98be1beccc1b8b0787e14c0e088d752cf7700931db5d90'
+  if(digest!==hashes[name]&&!(name==='vuosaari'&&digest===lowerFork))throw Error('Unrecognised eastern supplement')
   const branch:MetroData&{surroundings?:Surroundings}=JSON.parse(new TextDecoder().decode(bytes))
   if(base.week!==branch.week||base.stations.at(-1)?.id!=='1000111')throw Error('Wrong eastern service baseline')
   const directions=base.directions.map(d=>join(d,branch.directions[d.id]))
@@ -77,13 +79,14 @@ export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,
 }
 
 export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement,
-  defer=load!==localSupplement&&typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches){
+  defer=load!==localSupplement&&limitedMemory){
   if(name==='both'){
     const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
     const {tracks,south,north}=await combinedEasternTracks(base,v,m)
     const {easternScenery}=await part(import('./east-scenery.js'))
-    const a=easternScenery('mellunmaki',north,tracks.directions,base.directions,defer)
-    const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions,defer)
+    const all=[...tracks.directions,...tracks.vuosaariDirections]
+    const a=easternScenery('mellunmaki',north,tracks.directions,base.directions,defer,all)
+    const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions,defer,all)
     a.group.add(b.group)
     const scenery={group:a.group,updateTracks(eye:{x:number;z:number}){a.updateTracks(eye);b.updateTracks(eye)},
       doors:[...a.doors,...b.doors],walks:new Map([...a.walks,...b.walks]),
@@ -100,7 +103,5 @@ export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Bran
   await Promise.all(ground.meta.cells.slice(meta.cells.length).map(async key=>{
     tiles.set(key,await load('ground/tiles/'+key+'.rc'))
   }))
-  const horizon=await decodeEastAsset(await load('ground/horizon.rc'))
-  if(!horizonData(horizon))throw Error('Invalid Mellunmäki horizon')
-  return {tracks,scenery,ground,horizon}
+  return {tracks,scenery,ground}
 }

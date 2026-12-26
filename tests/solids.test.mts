@@ -31,9 +31,11 @@ for(const hz of [15,60,120]){
       for(const {moved} of path)assert.ok(moved<=2.2/hz*1.35)
     })
   test(`${hz} Hz: goes round a bench met head on, and never through the seat`,()=>{
-    const path=walk(hz,5,prop('seat',0,-3))
-    for(const p of path)if(Math.abs(p.x)<.6)assert.ok(p.z>-3+.49||p.z<-3-.49,`${p.x} ${p.z}`)
-    assert.ok(path.at(-1)!.z<-5)
+    for(const x of [0,.01,.1,-.05,.3]){
+      const path=walk(hz,5,prop('seat',0,-3),{x})
+      for(const p of path)if(Math.abs(p.x)<.6)assert.ok(p.z>-3+.49||p.z<-3-.49,`${p.x} ${p.z}`)
+      assert.ok(path.at(-1)!.z<-5,`stuck from ${x} m`)
+    }
   })
   test(`${hz} Hz: goes round somebody who comes the other way`,()=>{
     const other={id:7,x:.05,y:0,z:-6}
@@ -97,4 +99,14 @@ test('a moving tram stops a walker at its side and at its nose, and lets go of a
     assert.deepEqual(p,{x:.5,y:0,z:-100})
   }
   assert.ok(points.length)
+})
+
+test('a parked car is as long as it is drawn, not as wide',()=>{
+  // Along the way: the walker passes the whole side of it.
+  const along=walk(60,6,prop('parked_car',0,-5,Math.PI/2),{x:.3})
+  assert.ok(along.at(-1)!.z<-9,`stopped at ${along.at(-1)!.z}`)
+  for(const z of [-3.9,-5,-6.1])assert.ok(nearest(along,0,z)>1,`${nearest(along,0,z)} m from the middle at ${z}`)
+  // One that stands beside the way does not stick out into it.
+  const beside=walk(60,4,prop('parked_car',2,-3,Math.PI/2))
+  assert.ok(Math.max(...beside.map(p=>Math.abs(p.x)))<.05)
 })

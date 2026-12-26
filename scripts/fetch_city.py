@@ -23,12 +23,12 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def get(path, expected, attempts=4):
+def get(path, expected, attempts=4, host=HOST):
     """Reuse one connection per thread. A bad digest is retried like a dropped connection."""
     for attempt in range(attempts):
         try:
             if getattr(local, 'link', None) is None:
-                local.link = http.client.HTTPSConnection(HOST, timeout=60)
+                local.link = http.client.HTTPSConnection(host, timeout=60)
             local.link.request('GET', path, headers={'User-Agent': 'ratikka-ci-package/1.0'})
             response = local.link.getresponse()
             data = response.read()

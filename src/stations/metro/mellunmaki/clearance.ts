@@ -5,13 +5,48 @@ import {alignment} from '../../tunnel/alignment.js'
 import type {MetroDirection} from '../../../travel/metro/data.js'
 
 // Keep the city height grid and collision walls. Only remove faces in the train envelope.
-const affected=new Set([37087931,37087913,37087918,35473292,27125835,35465573,6269231,35465570,
-  35361698,35361697,6269232,179138088,19854816,35323562])
-const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
+const affected=new Set([37087931,37087913,37087918,35473292,6269231,35465570,
+  6269232,179138088,19854816,35323562])
+// The mall belongs to the pinned D entrance tile. Keep its exact doorway and clear both branches beneath it.
+const mall='bw6188896'
+const shells=new Map([[37087931,mall],[37087913,mall],[37087918,mall],[35473292,mall],
+  [37087914,mall],[37087912,mall],[35473293,mall],[52203583,mall],[183802460,mall],
+  [6269231,'bw666255535'],[35465570,'bw666255535'],
   [6269232,'bw8041408'],[179138088,'bw8041408']])
 
-export function branchClearance(directions:readonly MetroDirection[],branch:'mellunmaki'|'vuosaari'='mellunmaki'){
-  const cuts:ReturnType<typeof footprint>[]=[]
+// The ground beside a mouth reaches this far into the tunnel before it is above the roof.
+const MOUTH=30
+// The survey reaches 2.2 m beyond a portal on the Vuosaari branch. Allow the half-width of the compiled bed.
+// The bed in front of a mouth stays, or the hole beside the ballast would show.
+const LEAN=2.4,FLOOR=-.3
+// Inside the lining of a tunnel, from below the sleepers to its roof.
+const BORE=2.27
+
+type Way=Pick<MetroDirection,'id'|'points'|'corridorSections'>
+const wayOf=({id,points}:Way)=>alignment({id,points,stops:[]},[]).world
+
+/** The ground cannot stand upright, so a slope of it fills every tunnel mouth. Opens the first metres of each tunnel. */
+export function tunnelMouths(directions:readonly Way[]){
+  return directions.flatMap(d=>{
+    const world=wayOf(d),sections=d.corridorSections??[]
+    return sections.flatMap(({kind,fromS,toS},i)=>{
+      if(kind!=='covered')return []
+      const reach=Math.min(MOUTH,toS-fromS),open=(at:number)=>sections[at]&&sections[at].kind!=='covered'
+      return [...open(i-1)?[[fromS,fromS+reach,fromS-LEAN,fromS]]:[],...open(i+1)?[[toS-reach,toS,toS,toS+LEAN]]:[]].flatMap(([from,to,a,b])=>
+        // A bend stays inside the lining with short pieces.
+        [slab(world,a,b,BORE,FLOOR),...[0,1,2,3].map(n=>slab(world,from+n*(to-from)/4,from+(n+1)*(to-from)/4,BORE))])
+    })
+  }).map(({vertices,y})=>footprint([vertices],...y))
+}
+function slab(world:ReturnType<typeof wayOf>,from:number,to:number,half:number,low=-.49){
+  const points=[world([from,0,-half]),world([to,0,-half]),world([to,0,half]),world([from,0,half])]
+  return {vertices:points.map(([x,,z]):[number,number]=>[x,z]),
+    y:[Math.min(points[0][1],points[1][1])+low,Math.max(points[0][1],points[1][1])+4.46] as [number,number]}
+}
+
+/** `mouths` are lines whose tunnels open too, beside those of this branch. */
+export function branchClearance(directions:readonly MetroDirection[],branch:'mellunmaki'|'vuosaari'='mellunmaki',mouths:readonly Way[]=[]){
+  const cuts:ReturnType<typeof footprint>[]=tunnelMouths(mouths)
   // Puotila's two halls extend past the island cut. Clip only inside their
   // walls, from the buried stair feet to the ticket floors at 7.8 and 7 m.
   if(branch==='vuosaari'&&directions.some(d=>d.stops.some(s=>s.station==='1000115'))){
@@ -23,17 +58,17 @@ export function branchClearance(directions:readonly MetroDirection[],branch:'mel
   }
   const openings=new Map<string,{vertices:[number,number][];y:[number,number]}[]>()
   for(const d of directions){
-    const {world}=alignment({id:d.id,points:d.points,stops:[]},[])
+    const world=wayOf(d)
     for(const {way,fromS,toS,kind} of d.corridorSections??[]){
-      if(!way||(branch==='vuosaari'?kind==='covered':!affected.has(way)))continue
+      if(!way)continue
+      const shell=shells.get(way)
+      // metro_room fits open ground below the rails. Cutting it again exposes the sea when the ballast is hidden.
+      const terrain=kind!=='open'&&(branch==='vuosaari'?kind!=='covered':affected.has(way))
+      if(!terrain&&!shell)continue
       const width=kind==='covered'?2.54:1.84
       for(let s=fromS;s<toS;s+=16){
-        const end=Math.min(s+16,toS)
-        const points=[world([s,0,-width]),world([end,0,-width]),world([end,0,width]),world([s,0,width])]
-        const vertices=points.map(([x,,z]):[number,number]=>[x,z])
-        const y:[number,number]=[Math.min(points[0][1],points[1][1])-.49,Math.max(points[0][1],points[1][1])+4.46]
-        cuts.push(footprint([vertices],...y))
-        const shell=shells.get(way)
+        const {vertices,y}=slab(world,s,Math.min(s+16,toS),width)
+        if(terrain)cuts.push(footprint([vertices],...y))
         if(shell){
           if(!openings.has(shell))openings.set(shell,[])
           openings.get(shell)!.push({vertices,y})

@@ -19,16 +19,31 @@ Away from the tram lines, extra rules for shores, cut slopes and station doors a
 `compiler/bake.py` runs the city. The important order is:
 
 1. [Terrain](../compiler/terrain.py) reconciles coastlines, dated elevation models and engineering profiles. Coast corrections live in [landings.py](../compiler/landings.py) and `compiler/overrides/shore.json`. They stop when the surveyed input changes.
-2. [Graded streets](../compiler/graded_streets.py) give every street and path its own level along its centre line, with a small steady cross fall. Streets on one level blend. Between two levels the edge stays clean, and a verge follows a slope that soil can hold. A strip narrower than three metres that streets cut free on both sides goes, unless the survey shows it as a ridge. The rail decides the level of its street, and ground beside a railway track never rises. The city is solved in blocks that overlap by 200 m. Where a street crosses a path tunnel, [`underpasses.py`](../compiler/underpasses.py) carries it over on a slab and opens the trench below. No street climbs two metres and drops again within a few steps, so such a bump along a street is a deck or a plaza over it. The street runs on below. If a bridge crosses it there between two walls, one slab covers the opening. A road bridge ties the streets at its two ends, so the deck still fits after they have moved. Walkways a storey up, as in East Pasila, are ground of their own where the survey shows a level floor.
+2. [Graded streets](../compiler/graded_streets.py) give every street and path its own level along its centre line, with a small steady cross fall. Streets on one level blend. Between two levels the edge stays clean, and a verge follows a slope that soil can hold. A strip narrower than three metres that streets cut free on both sides goes, unless the survey shows it as a ridge. A stair climbs evenly between the streets it meets, unless that would be steeper than 1:1. The rail decides the level of its street, and ground beside a railway track never rises. The city is solved in blocks that overlap by 200 m. Where a street crosses a path tunnel, [`underpasses.py`](../compiler/underpasses.py) carries it over on a slab and opens the trench below. Where a street enters a mapped tunnel that the survey hides, [`tunnel_mouths.py`](../compiler/tunnel_mouths.py) opens the way after the decks are laid, with a roof at the level of the ground above. A tunnel up to 60 m opens from end to end, a longer one for 18 m. It stays closed in front of a house and where nobody would fit under the roof. Where the survey shows the gap of only one of several streets over a tunnel, the others get a slab too, and the tunnel below is dug from end to end. The path may dip by 8 % to find 2.1 m of room. Where the hill is up to 45 cm too low, the head of the mouth stands that much above it. Two lists in that file name the tunnels that have a model of their own and those that stay shut. No street climbs two metres and drops again within a few steps, so such a bump along a street is a deck or a plaza over it. The street runs on below. If a bridge crosses it there between two walls, one slab covers the opening. A road bridge ties the streets at its two ends, so the deck still fits after they have moved. Walkways a storey up, as in East Pasila, are ground of their own where the survey shows a level floor. Two streets whose middles are less than 4.2 m apart have no room for a wall between them, so they share one level.
 3. Decks and split levels come next. Walking and drawing use the same indexed triangles, and a height hint picks the level.
+   Nobody can survey the ground under a house, so the model can keep a ramp or a deck that stood there before it. Closed houses hide that. [`house_ground.py`](../compiler/house_ground.py) takes it out where people walk: a mapped passage rises no higher than a straight slope between its two ends. The mall at Kalasatama has no walls that stop people, so its ground stands no higher than a sheet stretched between the ground on all sides.
 4. Railheads are protected last. Inside the running corridor the ground is cut at least 24 mm below the rails before centimetre rounding, which leaves about 13–17 mm after it.
 5. Municipal (YLRE) materials paint over inferred aprons. Pedestrian asphalt is 23, plain cycle asphalt 24, coloured cycle surface 8 and cast concrete 25.
 
-The last step belongs to `scripts/stage_region.py`, when the railways have cut their beds. [`retaining_walls.py`](../scripts/retaining_walls.py) removes thin fins of ground beside the cuts and draws a clean wall wherever paving ends at a drop. It moves the two rows of lattice points beside a wall by up to a metre, so the ground meets the wall in a straight line. A wall below a walkway gets a railing or a parapet, and a wall under a bridge ends below the deck. A steep grass bank with a path at its foot stays a bank. Where a street runs along a house one level down, the ground inside the house follows the street, so none of it shows through the wall. Tiles that Metro rooms were fitted to stay as they are. No wall comes between a platform and its track, across a mapped way, or with its railing over a deck. [`wall_openings.py`](../qa/wall_openings.py) checks that. Two cases stay closed: a way that meets a wall of 6.5 metres or more, which is taken for a tunnel, and a way mapped as a bridge that the city lacks. Neither the pass nor the check reports them.
+The last step belongs to `scripts/stage_region.py`, when the railways have cut their beds. [`retaining_walls.py`](../scripts/retaining_walls.py) removes thin fins of ground beside the cuts and draws a clean wall wherever paving ends at a drop. It moves the two rows of lattice points beside a wall by up to a metre, so the ground meets the wall in a straight line. At the end a point that belongs to no square of four at its height joins the ground beside it, because the rules for walls choose point by point and can leave a row of teeth. A retaining wall on the map stands on its mapped line, also in grass. The survey decides its height, and where the survey shows no step there is no wall. A guessed wall fills in only where the map has none, and joins the mapped ones beside it. A wall gets a railing or a parapet where people walk within reach of a drop of over a metre, or where the map has a fence. A wall under a bridge ends below the deck, and has no railing where a deck goes on from its top. A steep grass bank with a path at its foot stays a bank. The survey smears a wall over several metres. The smear within six metres of the wall goes to the level of its side, so that no ridge or trough runs beside the wall, but ground that rises away from its foot stays as surveyed. Where a street runs along a house one level down, the ground inside the house follows the street, so none of it shows through the wall. Tiles that Metro rooms were fitted to stay as they are. No wall comes between a platform and its track, across a mapped way or along its middle, within 2.6 m of the middle of a street, or with its railing over a deck. Where a way comes to a bridge, the wall of the bridge end stands 1.5 m below the deck. [`wall_openings.py`](../qa/wall_openings.py) checks that. Two cases stay closed: a way that meets a wall of 6.5 metres or more, which is taken for a tunnel, and a way mapped as a bridge that the city lacks. Neither the pass nor the check reports them. Where a finished wall or its ground would stop people on a way that they could walk before, the wall opens and the way keeps the ground of the survey. Earth that a wall takes off a way beside it is no loss. [`walls_beside_tracks.py`](../qa/walls_beside_tracks.py) compares the walls beside tracks with those of an older city.
 
-Streets on their own levels can meet with a jump. [`ramp_ground.py`](../scripts/ramp_ground.py) runs before and after the walls and turns such a jump into a slope along the way: up to 15 % on a street and 35 % on a path. It leaves tracks, crossing streets, stairs, tunnels, bridges, station doors and the ground beside houses alone, and never makes another way worse. [`train_room.py`](../scripts/train_room.py) then thins or lifts a bridge that hangs into the trains below it.
+Where paving or concrete follows a bank, the wall pass gives it grass after fitting the walls. The rise must exceed 30 cm per metre across a block of at least two by two metre cells. The compiler smooths that slope over half a metre and follows the contour at texture resolution. It skips patches smaller than 12 m² unless they reach the tile boundary and can continue into a neighbour. This keeps isolated steps, mapped paths and roads, stairs and the 1.5 m strip by a wall. It leaves the heights alone.
+
+Where the city keeps an older station tile, the new ground meets its edge and the height difference fades over 24 metres. If a bank has moved between surveys, the slope of the new ground may already lead to the old edge level. Subtract that part of the climb before spreading the difference. Applying it twice dug a hollow beside Itäväylä.
+
+A railway bridge is as long as the way that the map tags as one, and the bank in the survey can start some metres later. First of all, [`rail_bridge_ends.py`](../scripts/rail_bridge_ends.py) makes such a slab reach its bank, up to 10 m away. In the city of 25 December that is only the five track bridges at Oulunkylä.
+
+Before the walls, [`under_decks.py`](../scripts/under_decks.py) clears the ways below bridges. The bank of a bridge end, or a survey that shows the bridge itself, can leave a hump there. The way gets a straight line between the ground on both sides, and the bed of a track stays. The ways and tracks on top keep their bank as far as a metre under the deck. Where the two do not both fit into the lattice, the street above wins and the way below keeps the width that is left. A way that meets the cleared one comes down to it at one in four.
+
+Where the map shows a railway bridge without a matching deck, the track itself gives the underside. The compiler looks up to 50 metres further along each approach for the foot of the bank. It needs at least one open approach and a rise of more than a metre. A passage entirely under the deck keeps its floor. After a cut, the railway slabs reach across the new opening.
+
+Streets on their own levels can meet with a jump. [`ramp_ground.py`](../scripts/ramp_ground.py) runs before and after the walls and turns such a jump into a slope along the way: up to 15 % on a street and 35 % on a path. It leaves tracks, crossing streets, stairs, tunnels, bridges, station doors and the ground beside houses alone, and never makes another way worse. [`under_decks.py`](../scripts/under_decks.py) runs first. It clears the ways below a bridge, and it closes a notch between a bridge end and the street behind it, when that street is up again within 16 m. Low ground that the slab itself covers is no notch. A short landing between a bridge and a stair comes up too. [`train_room.py`](../scripts/train_room.py) then thins or lifts a bridge that hangs into the trains below it.
+
+The compiler does not know the rails of the Metro, so the survey can leave a road, a bank or the roof of a tunnel on them. [`metro_room.py`](../scripts/metro_room.py) runs between those steps. It takes the ground above the ballast away for 2.4 m on each side of an open track, with a bank of 80 cm a metre beyond that. Streets, paths and bridge ends beside the track keep their ground, and so does the hill over a tunnel or a station. Where the city's register has paving across the tracks, the bed gets the soil of a railway. A bridge whose members are all Metro tracks goes under its rails. On the common eastern line, a bridge section without a mapped deck gets a slab 30 cm below each track, following the rail profile. Kulosaari, the Siilitie station entrances and the branches keep their own structures. A house of guessed height, a lamp and a guard rail leave the room of the train free. A grid of heights cannot stand upright, so a slope fills the first metres of every tunnel. The client opens them with `tunnelMouths` in [`clearance.ts`](../src/stations/metro/mellunmaki/clearance.ts). In the tiles that Metro rooms were fitted to, [`open-bed.ts`](../src/stations/metro/itakeskus/open-bed.ts) lowers the ground when the client loads them.
 
 Special places have their own module, for example `kaisa.py`, `kansi.py`, `sompa.py` and `luode.py`. Their evidence is in [landmark evidence](landmark-evidence.md).
+
+[`tunnel_rest.py`](../compiler/tunnel_rest.py) goes on where `tunnel_mouths.py` stops, with path tunnels up to 110 m: to the other end, into side passages and up an open stair at the end. It also goes on from the passage of a station, at the floor in its list `PASSAGES`. A piece stays closed if a house, a tram, a bridge or another slab stands in the way.
 
 ## Find bad ground
 
@@ -40,6 +55,29 @@ The scan reads the finished tiles and measures cross fall, grade and edge steps 
 
 To try a fix on one of those places, [bake a few tiles](rebuilding.md#bake-a-few-tiles).
 
+### Which pass wrote it
+
+[`height_owners.py`](../compiler/height_owners.py) gives each point of the ground to one owner, from the map: track, platform, opening, street, path, stair or soil, in that order of strength. Authored places outrank all of them and own what they change.
+
+There is one way to write a height:
+
+```py
+with land.writing('my_pass', STREET):
+    land.put(points, heights)
+```
+
+The grid is locked during a bake, so any other write stops it with an error. After each pass the bake counts what changed, how much of that moved more than 0.2 m, how much a stronger owner holds, and the new steps over 1 m on a way. It only counts: the heights are the same as without it. Finished tiles change through `put_heights` in [`compact_tiles.py`](../scripts/compact_tiles.py) or `move` in [`regional_ground.py`](../compiler/regional_ground.py), and [a test](../tests/test_ground_book.py) keeps it that way.
+
+The bake saves the owners in `heights.zip` in its own folder, with the last pass that wrote each point, the openings of the tunnels and the streets that have no paving. The stage reads them and goes on counting with [`ground_book.py`](../scripts/ground_book.py), step by step, from the railway to the restored places. The counts of both are in `ground.json` beside the finished stage. Neither file goes into a release.
+
+To see what any other change did to that ground, compare the city before and after it:
+
+```sh
+.venv/bin/python qa/height_owners.py BAKE/heights.zip BAKE BEFORE/city AFTER/city --as soil
+```
+
+A tile that changed since the bake, or came from a published city, counts as authored.
+
 ## Ground materials
 
 Each tile has a 193 × 193 height lattice and a material raster at one or three samples per metre. Heights are sampled at lattice points and materials at cell centres, with a guard band. [The seam test](../tests/test_material_seams.py) keeps both detail levels aligned.
@@ -48,9 +86,24 @@ Each tile has a 193 × 193 height lattice and a material raster at one or three 
 - [`landcover.py`](../compiler/landcover.py) recovers planted OSM relations. Closing the member ways one by one would invent edges and lose courtyards, so it assembles multipolygons. Generic residential plots are not evidence of planting.
 - [`sidewalk.py`](../compiler/sidewalk.py) keeps the asphalt finish of tagged sidewalks outside the municipal inventory.
 - [`outer_streets.py`](../compiler/outer_streets.py) fills margins between streets and paths outside the original central rectangle. Its distances and tree species are estimates, and a mapped tree row does not locate a trunk.
+- Ground under a house is paved, never lawn or bare soil, unless the house lies underground. People see it through glass fronts and in covered passages. `space.floored` does this for the tile and for its fine edges.
 - [`edges.py`](../compiler/edges.py) stores optional decorated edges for detailed tiles. They depend on the exact material bytes, so rebuild them together. They never change heights or walking.
 
 `python -m qa.path_gaps web/city` lists short breaks in paving and `python -m qa.crossing_paths` the ends of crossings. Their results are leads. Look at the place and the source polygon before filling anything.
+
+## Openings for stations
+
+Stations, tunnels and lifts say in a few lines of text where the ground gives way. A shader that reads such a text is a shader of its own, and building one in the middle of a ride can hold up a picture. The ground is therefore cut before it is drawn, distant ground and near tiles alike:
+
+- `src/town/ground/holes.ts` reads the text as solids with flat sides. `src/town/ground/carve.ts` cuts them out of the triangles. Triangles that share an edge also share every new corner on it, so no gap can show.
+- `cutTile()` in `terrain.ts` cuts a near tile after its heights are final and before it is shown, within the time that loading has in a frame. A tile without openings shares its triangle list with all others.
+- The text stays the only source. Walking, grass and the sea read the same text or the same surveys as before.
+- Rocks get their shape in the shader. Where one reaches into an opening, all rocks of the tile keep a shader of their own.
+- An opening with round sides, or one that looks at the eye or at a picture, stays in the shader. It is worth writing openings with straight sides.
+- Cutting a patch takes up to 30 ms where the texts are long. `prepare()` in `terrain.ts` does it in steps of about a millisecond, nearest patch first, from 180 m before the patch is needed. Only a jump still has to wait.
+- `tests/ground-holes.test.mts` starts the game in Node with whatever city `RATIKKA_STAGE` names. It compares all distant ground with openings to the text at many points, and looks for gaps and doubled triangles. It also rides through the city twice: no patch may come late, and no step may hold up a frame. It takes about a minute and a half.
+
+On 24 December 2026, 97 of 2,412 distant patches had openings. They needed 97 shaders before and 4 since. Of 190 near tiles with openings, 9 still need their own. `tests/ground-holes-near.test.mts` compares these; `GROUND_PART=0/2` and `1/2` split it between two processes.
 
 ## Roads
 
@@ -79,6 +132,8 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 - [Zebras](../compiler/suojatie.py) are painted once in the compiler and split at tile edges. Paint needs marking evidence. A crossing tag alone stays unresolved. A signal tag does not locate a mast.
 - [Helsinki's crossing guidance](https://kaupunkitilaohje.hel.fi/kortti/suojatiet/) gives white bars parallel to traffic, with bars and gaps of 0.5 m. The default width is 3 m, at least 2.5 m, or 4 m above 50 km/h.
 - [The tram crossing guidance](https://www.hel.fi/static/liitteet/kaupunkiymparisto/julkaisut/aineistot/aineistoja-05-21.pdf#page=12) separates an unpainted track crossing from a zebra. Keep refuges and separate tram beds free of paint.
+- [Trenches below railways](../compiler/tunnel_mouths.py) keep the level and the surface of the street that leads through them. The survey leaves the railway bridge out, so ground 1.5 m or more below a track shows a trench. A tunnel under a bank stays closed.
+- [Passages through houses](../compiler/passage_floors.py) have a floor wherever they lie on the ground, whatever layer the map gives them.
 - [Level crossings](../compiler/railcross.py) lay asphalt over the track bed where a path or road crosses at grade. Bridge, tunnel and layer tags rule a crossing out. A coloured cycle surface continues only when both ends are coloured.
 - [Stairs](../compiler/steps.py) need a municipal stair polygon, one uphill OSM stair way and support at both landings. The 165 mm rise, spacing, edge strips and rails are estimates, and rails are decorative. The Messuaukio (s42886, w24284593) and Junailijankuja (s43303, w909296456) flights are reviewed cases. Of the 44 hills audited in December, 35 still need inspection.
 
@@ -93,6 +148,8 @@ Tiles carry two optional fields. `streets` rows are `[class, flags, lanes, forwa
 - Rock within 22 m of roads, rails or paving counts as blasted. Elsewhere it is rounded.
 
 These limits come from comparing 1,200 random tiles with HSY's 2024 open rock layer. Only 1–11% of steep meadow and unclassified ground was near mapped rock, against 22% of tree cover between 35° and 54°.
+
+Paving in the land cover runs up to the walls of town houses, and on for at most 1.3 m where the building register draws the wall farther away than the aerial survey. Other mapped cover stops it. Planting keeps 1.3 m from every wall, and small houses of one or two storeys keep that strip bare.
 
 `src/town/ground/rock/surveyed.ts` holds one HSY outline, Kruunuvuorenranta's west face beside line 12, which the published tiles call forest. Delete it after a bake that puts mapped open rock above forest.
 

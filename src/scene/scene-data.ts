@@ -1,8 +1,5 @@
 // The downloaded packages are JSON. Check the subset the scene reads directly
 // and leave component-specific optional payloads to their component decoders.
-import {PackedHorizon,skylineRow,slices} from '../town/ground/horizon.js'
-import {readFarHeights} from '../town/ground/elevations.js'
-import {decodeBase64} from '../town/ground/edges/index.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {assertPaths,wholeRoutes,type Paths as RoutePaths,type Point} from '../core/route.js'
 import {groundMeta,levelPaths} from '../town/ground/spatial.js'
@@ -17,7 +14,6 @@ import type {TrackPaths} from '../town/track/index.js'
 type Meta=CityParts['meta'] & {extras?:string[]}
 type FittableBridge=CityParts['paths']['bridges'][number] & Parameters<typeof fitBridges>[0][number] & NonNullable<RoutePaths['bridges']>[number]
 export type StagePaths=Omit<CityParts['paths'] & TrackPaths & RoutePaths,'bridges'> & {bridges:FittableBridge[]}
-type Horizon=CityParts['horizon']
 type RoadNetwork=NonNullable<ConstructorParameters<typeof Neighbours>[3]>
 type PedestrianNetwork=WalkerBundle
 type DeckRows=NonNullable<StagePaths['bridges'][number]['surface']>
@@ -30,13 +26,6 @@ const point=(value:unknown):value is Point=>fixed(value,3)
 function sceneMeta(value:unknown):value is Meta {
   return record(value)&&groundMeta(value)&&fixed(value.bounds,4)&&
     (value.extras===undefined||list(value.extras)&&value.extras.every(text))
-}
-export function horizonData(value:unknown):value is Horizon {
-  if(value instanceof PackedHorizon)return true
-  return record(value)&&finite(value.step)&&value.step>0&&
-    (text(value.h)&&text(value.ground)||value.h instanceof Int16Array&&value.ground instanceof Uint8Array)&&
-    record(value.skyline)&&Object.values(value.skyline).every(rows=>list(rows)&&rows.every(skylineRow))&&
-    (value.crowns===undefined||record(value.crowns)&&Object.values(value.crowns).every(text))
 }
 function deckRows(value:unknown):value is DeckRows {
   const lanes=new Set(['walk','road','cycle','track','divider'])
@@ -92,21 +81,13 @@ function loopPoint(value:unknown):boolean {
 }
 export function walkerNetwork(value:unknown):value is PedestrianNetwork {
   return record(value)&&value.version===1&&list(value.loops)&&value.loops.every(loop=>
-    record(loop)&&(loop.hot===undefined||typeof loop.hot==='boolean')&&list(loop.points)&&loop.points.every(loopPoint))
+    record(loop)&&(loop.hot===undefined||typeof loop.hot==='boolean')&&(loop.busy===undefined||finite(loop.busy))&&list(loop.points)&&loop.points.every(loopPoint))
 }
 
-export interface SceneData {meta:Meta;paths:StagePaths;horizon:Horizon;traffic:RoadNetwork;walkers:PedestrianNetwork}
+export interface SceneData {meta:Meta;paths:StagePaths;traffic:RoadNetwork;walkers:PedestrianNetwork}
 
-export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic:unknown,pedestrians:unknown):SceneData {
-  return {...readWorld(meta,paths),horizon:readHorizon(horizon),...readStreetLife(traffic,pedestrians)}
-}
-
-export function readHorizon(horizon:unknown){
-  if(record(horizon)&&text(horizon.planes)&&text(horizon.ground)&&finite(horizon.side)&&finite(horizon.unit)){
-    horizon={...horizon,h:readFarHeights(decodeBase64(horizon.planes),horizon.side,horizon.unit),ground:decodeBase64(horizon.ground)}
-  }
-  if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
-  return horizon
+export function readSceneData(meta:unknown,paths:unknown,traffic:unknown,pedestrians:unknown):SceneData {
+  return {...readWorld(meta,paths),...readStreetLife(traffic,pedestrians)}
 }
 
 export function readWorld(meta:unknown,source:unknown){
@@ -123,6 +104,21 @@ export function readStreetLife(traffic:unknown,pedestrians:unknown):Pick<SceneDa
   if(!roads(traffic))throw Error('Invalid traffic.rc road network')
   if(!walkerNetwork(pedestrians))throw Error('Invalid walkers.rc pedestrian network')
   return {traffic,walkers:pedestrians}
+}
+
+/** The bytes in small parts. Safari inflates everything it is given at once
+ * into a single part, so a whole file would come back whole. */
+function slices(buffer:ArrayBuffer){
+  const source=new Uint8Array(buffer)
+  let cursor=0
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller){
+      if(cursor===source.length)return controller.close()
+      const part=source.subarray(cursor,cursor+65536)
+      cursor+=part.length
+      controller.enqueue(part)
+    },
+  })
 }
 
 // The pinned regional compiler writes loops last, as comma-separated objects.

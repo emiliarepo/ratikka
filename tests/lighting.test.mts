@@ -1,7 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
+import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
 
 const open={levels:{secondary:()=>null,at:()=>null}}
@@ -26,27 +28,37 @@ function sample(time:SkyTime,lighting?:Lighting,position=driver){
 test('High follows live settings and never probes the city for the poster or lower tiers',()=>{
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
-  const settings:{quality:number;optics?:boolean}={quality:0}
-  const light=createLighting(roofs,settings,true)
-  for(const [quality,poster] of [[0,false],[1,false],[2,true]] as const){
-    settings.quality=quality
-    assert.equal(light(driver,.02,poster),undefined)
-  }
+  let index=4
+  const light=createLighting(roofs,()=>levels[index],true)
+  assert.equal(light(driver,.02,true),undefined)
   assert.equal(calls,0)
   assert.equal(light(driver,.02,false)?.post,true)
   const probes=calls
   assert.ok(probes>0)
-  settings.optics=false
+  index=3
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
-  assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
+  assert.equal(createLighting(open,()=>levels[4],false)(driver,.02,false)?.post,false)
 })
 
-test('a phone gets the light balance at every tier, without the pass below High',()=>{
-  const settings={quality:0}
-  const light=createLighting(open,settings,true,()=>true)
+test('Balanced gets the same sun and shade without the High passes or roof probes',()=>{
+  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},()=>levels[3],true)
+  for(const time of [day,{...day,hour:.8},{...day,season:'autumn' as const,hour:19.4}]){
+    sample(time,post)
+    const balance=()=>[sun.intensity,fill.intensity,...fill.color.toArray(),...fill.groundColor.toArray()]
+    const high=balance()
+    sample(time,light(driver,.02))
+    assert.deepEqual(balance(),high)
+    assert.equal(u.high.value,0)
+    assert.equal(u.film.value,0)
+  }
+})
+
+test('compact lighting keeps the film balance without the final pass',()=>{
+  let index=1
+  const light=createLighting(open,()=>levels[index],true)
   assert.equal(light(driver,.02,false)?.post,false)
-  settings.quality=2
+  index=4
   assert.equal(light(driver,.02,false)?.post,true)
 })
 
@@ -139,7 +151,7 @@ test('all weather and seasons keep the original night signal and exposure',()=>{
 test('roof cover and recovery are bounded and independent of simulation cadence',()=>{
   const roofs={levels:{...open.levels,secondary:(x:number)=>x>0?{y:11}:null}}
   const run=(hz:number)=>{
-    const light=createLighting(roofs,{quality:2},true)
+    const light=createLighting(roofs,()=>levels[4],true)
     const step=(x:number,y=4)=>{const result=light(new Vector3(x,y,0),1/hz,false);assert.ok(result);return {...result}}
     assert.equal(step(-4).cover,0)
     const first=step(4)
@@ -252,7 +264,7 @@ test('the sea follows distant cameras on its fixed world grid within one weather
 })
 
 test('the glow outlasts sunset by 40 minutes, then full night is as dark as before',()=>{
-  const warmth=()=>u.horizon.value.r-u.horizon.value.b
+  const warmth=()=>u.sunside.value.r-u.sunside.value.b
   // The autumn sun sets a little before 19:00.
   let set=17
   while(sunPosition(set,'autumn').y>0)set+=1/60
@@ -268,11 +280,14 @@ test('the glow outlasts sunset by 40 minutes, then full night is as dark as befo
     sample({...day,season,hour:23.5},post)
     assert.equal(u.skyTop.value.getHex(),0x091426)
   }
-  // The short summer night stays as dark as its lamps ask for.
+  // The short summer night is dimmer than its evening, and far lighter than one in autumn.
   sample({...day,hour:0},post)
+  assert.ok(u.night.value>.5,'lamps burn')
   const midnight=u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b
   sample({...day,hour:22.7},post)
-  assert.ok(midnight<.7*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+  assert.ok(midnight<(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+  sample({...day,season:'autumn',hour:0},post)
+  assert.ok(midnight>5*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
 })
 
 test('dusk adds no glow under rain, cloud or snow',()=>{
@@ -280,4 +295,63 @@ test('dusk adds no glow under rain, cloud or snow',()=>{
     sample({...day,season:'autumn',weather,hour:19.3},post)
     assert.ok(u.amber.value<.05&&u.horizon.value.r<=u.horizon.value.b)
   }
+})
+
+test('only what falls from the sky closes the clouds',()=>{
+  const deck=(time:Partial<SkyTime>)=>{sample({...day,...time});return u.deck.value}
+  assert.equal(deck({season:'winter'}),0)
+  assert.equal(deck({season:'winter',weather:'snow'}),1)
+  assert.equal(deck({weather:'rain'}),1)
+  // The street is still wet after the rain, under an open sky.
+  assert.equal(deck({weather:'clouds',wet:1}),0)
+})
+
+test('glare fades over the same time at both cadences and starts fresh after a cut',()=>{
+  sample(day,post)
+  const run=(hz:number)=>{
+    const eye=new PerspectiveCamera(),glass=cinemaUniforms(),cinema=createCinema(sky,glass)
+    eye.lookAt(u.sunDir.value)
+    eye.updateMatrixWorld()
+    const frame=(tick:number)=>{
+      cinema.update({time:tick/hz,night:0,weather:'clear'},eye,true,false)
+      return glass.sunLens.value.w
+    }
+    assert.equal(frame(0),1)
+    let held=1
+    for(let i=1;i<=hz/15;i++)held*=1-frame(i)
+    assert.ok(held>0&&held<1)
+    eye.position.x+=10
+    eye.updateMatrixWorld()
+    assert.equal(frame(hz/15+1),1)
+    return held
+  }
+  assert.ok(Math.abs(run(15)-run(60))<1e-8)
+})
+
+test('clear streets have cooler shade and warmer direct sun at noon and in the afternoon',()=>{
+  for(const hour of [12,17]){
+    for(const mode of [post,{...post,post:false}]){
+      sample({...day,hour},mode)
+      assert.ok(fill.color.b>fill.color.r)
+      assert.ok(sun.color.r>sun.color.b)
+      assert.ok(sun.intensity>fill.intensity)
+      const haze=u.haze.value
+      sample({...day,hour,weather:'mist'},mode)
+      assert.ok(u.haze.value>haze)
+    }
+  }
+})
+
+test('direct output keeps more of the wall colour where there is no bounced light',()=>{
+  const direct={...post,post:false}
+  const own=createSky(new Scene(),{...renderer,toneMapping:CustomToneMapping})
+  const shade=(mode:Lighting)=>{
+    own.update(day,{position:driver},forward,mode)
+    const {color,groundColor,intensity}=own.fill
+    return color.clone().add(groundColor).multiplyScalar(intensity/2)
+  }
+  const high=shade(post),plain=shade(direct)
+  assert.ok(plain.r/plain.b>high.r/high.b)
+  assert.ok(plain.r>high.r)
+  assert.deepEqual(shade(post),high)
 })

@@ -2,7 +2,7 @@ import {Solids} from '../web/town/ground/solids.js'
 import {stepWalker} from '../web/core/stride.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,BoxGeometry,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,Triangle,Vector3} from 'three'
+import {Box3,BoxGeometry,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,Triangle,Vector3,type Object3D} from 'three'
 import type {Berth} from '../web/stations/rail/berths.js'
 import {finish} from '../web/stations/rail/ground-cuts.js'
 import {status,timetabled,timeOf} from '../web/stations/rail/departures.js'
@@ -68,6 +68,38 @@ test('furniture keeps clear of columns, and a roof replaces the posts',()=>{
   for(let z=-90;z<=90;z+=9)assert(!blocked(f,middle,z),`Blocked at the column at ${z}`)
   assert(filled(f)>50)
   f.dispose()
+})
+
+test('a board hangs where no column hides it from either side, and stays in the middle of an open platform',()=>{
+  /** The middle of every face of a board. */
+  const hung=(root:Group)=>{
+    const f=lit(root),found:Vector3[]=[]
+    f.details.traverse((o:Object3D)=>{
+      if(!(o instanceof Mesh)||o.name!=='Näytöt ja kellot')return
+      const p=o.geometry.getAttribute('position'),at=(i:number)=>new Vector3().fromBufferAttribute(p,i)
+      for(let i=0;i<p.count;i+=4)if(at(i).distanceTo(at(i+1))>1.5)found.push(at(i).add(at(i+2)).multiplyScalar(.5))
+    })
+    f.dispose()
+    return found
+  }
+  const under=(gap:number)=>{
+    const root=new Group()
+    box(root,middle,4.2,0,8,.2,200)
+    if(gap)for(let z=-90;z<=90;z+=gap)box(root,middle,2,z,.4,3,.4)
+    return root
+  }
+  const open=hung(under(0))
+  assert.equal(open.length,8)
+  for(const p of open)assert(Math.abs(p.x-middle)<.5,`A board at ${p.x} without a column`)
+  // Between columns 16 m apart there is room in the middle. Those 6 m apart always stand before a reader.
+  for(const [gap,aside] of [[16,false],[6,true]] as const){
+    const faces=hung(under(gap))
+    assert.equal(faces.length,8,`${gap} m`)
+    for(const p of faces){
+      assert.equal(Math.abs(p.x-middle)>.9,aside,`A board at ${p.x} with columns ${gap} m apart`)
+      for(let z=-90;z<=90;z+=gap)assert(aside||Math.abs(p.z-z)>5,`The board at ${p.z} hangs behind the column at ${z}`)
+    }
+  }
 })
 
 test('nothing stands in the way to the stairs',()=>{
@@ -210,4 +242,16 @@ test('the search for free spots finds what looking at every triangle finds',()=>
   assert(found.length>5)
   for(const is of [(s:Spot)=>s.blocked,(s:Spot)=>s.crowded,(s:Spot)=>s.roof<Infinity])
     assert(quick.some(is)&&!quick.every(is))
+})
+
+test('places are looked for a strip of platform at a time, so that no picture waits',()=>{
+  let asked=0,most=0
+  const work=furnish([berth],new Group(),(x,z)=>{asked++;return deck(x,z)},[])
+  for(let done=false;!done;){
+    asked=0
+    done=!!work.next().done
+    most=Math.max(most,asked)
+  }
+  // A whole board used to take 1,323.
+  assert(most>0&&most<600,most+' looks in one step')
 })

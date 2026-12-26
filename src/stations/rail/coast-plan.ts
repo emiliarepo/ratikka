@@ -1,6 +1,7 @@
 /** The ways in and out of the coast line stations, from OpenStreetMap, the height survey and HSL's station maps.
  * docs/coast-line.md tells what each part rests on, and what is still missing. */
 
+import type {LinePose} from '../../render/mesh.js'
 import type {Wood} from './canopy.js'
 import type {Sign} from './coast-signs.js'
 import {espoo} from './espoo-plan.js'
@@ -12,9 +13,11 @@ import {koivukyla} from './koivukyla-plan.js'
 import {koivuhovi} from './koivuhovi-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import {makkyla} from './makkyla-plan.js'
-import type {Room} from './passages.js'
+import type {Room,Tiles} from './passages.js'
 import {pitajanmaki} from './pitajanmaki-plan.js'
+import type {Bricks} from './platform-bricks.js'
 import type {Side} from './platform-edge.js'
+import {huopalahti} from './huopalahti-plan.js'
 import {rekola} from './rekola-plan.js'
 import {tuomarila} from './tuomarila-plan.js'
 import {valimo} from './valimo-plan.js'
@@ -30,6 +33,8 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
   house?:string
   /** One of `vaults` covers it. */
   vault?:true
+  /** Among `signs`, instead of a board that hangs over its upper end. */
+  ownSign?:true
   to:readonly [name:string,sv:string]}
 
 /** A walk outside the platforms. One with steps can wind around corners. */
@@ -44,7 +49,7 @@ export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
 export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,lower?:number
   /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
   door:readonly [x:number,z:number],sameSide?:true,to:readonly [upper:string,lower:string]
-  /** A landing between the two, on the side of the upper door. */
+  /** A landing between the two, on the side of the upper door. With `through` it is on the side of the lower one. */
   middle?:{y:number,name:string}
   /** The platform is the middle landing, so its paving opens for the shaft. */
   through?:true}
@@ -53,6 +58,16 @@ export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,
 export interface Escalator {id:string,foot:Spot,head:Spot,up:boolean
   /** Metres of the paving that are open, from the upper end on a platform. */
   open?:number}
+
+export interface StairHouse {
+  /** Along the middle of its floor, away from the end where people come in. */
+  line:readonly [from:Spot,to:Spot],width:number,colour:number
+  /** Openings, in metres along the line, or across it in the first end. Left and right are those of someone who walks in. */
+  front?:readonly [from:number,to:number],left?:readonly [from:number,to:number],right?:readonly [from:number,to:number]
+  /** From here on along the line, the walls have no glass. */
+  closed?:number
+  /** How far its walls reach down below its floor, where the ground beside the platform lies lower. */
+  foot?:number}
 
 export interface CoastStation {
   name:string,sv:string
@@ -73,13 +88,22 @@ export interface CoastStation {
   rooms?:readonly Room[]
   /** Glass walls that belong to no room, such as one beside stairs. */
   windows?:readonly {line:readonly [from:Spot,to:Spot],height:number}[]
+  /** Glazed houses with flat roofs around stairs and lifts, such as those at the ends of a platform. */
+  stairHouses?:readonly StairHouse[]
+  /** Double doors that stand open, with glass above them. */
+  doors?:readonly {line:readonly [from:Spot,to:Spot],height:number,colour:number,inwards:readonly [x:number,z:number]}[]
+  /** Openings in the paving of a platform over stairs that belong to the city. */
+  holes?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number}[]
   /** Railings, such as those of a bridge. */
   rails?:readonly (readonly [from:Spot,to:Spot])[]
-  /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
-  walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
+  /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof.
+   * `rise` is how much higher the far end stands. */
+  walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number,rise?:number}[]
   signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
   /** Lists of the next trains on the walls of `rooms`, near the way up: metres along a side from its first corner. */
   screens?:readonly {room:string,side:number,at:number}[]
+  /** Lower edges of lit posters on a wall, from left to right for someone who looks at them. */
+  posters?:readonly (readonly [from:Spot,to:Spot])[]
   /** Lit shop fronts on a wall, seen from the side of `towards`. */
   fronts?:readonly {line:readonly [from:Spot,to:Spot],towards:readonly [x:number,z:number],height:number}[]
   /** Blue frames over the tracks, each from one platform to the next. */
@@ -100,6 +124,16 @@ export interface CoastStation {
     open?:true}[]
   /** Black fences between the tracks, and where a platform ends above the ground. Those stand on the platform and need no height. */
   fences?:readonly (readonly [from:Spot,to:Spot])[]
+  fenceColour?:number
+  /** Tiles on a wall that belongs to no room, from left to right for someone who looks at them. Lamps light them from below `top`. */
+  tiled?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,tiles:Tiles,top?:number}[]
+  /** Rows of warm lamps under a ceiling. */
+  lights?:readonly (readonly [from:Spot,to:Spot])[]
+  /** Lamps that the city draws, which give no light of their own. These light the floor below them. */
+  cityLamps?:readonly Spot[]
+  bricks?:readonly Bricks[]
+  /** The wooden station house of 1903, from a point on the ground along the railway. */
+  oldHouse?:LinePose
   /** Other solid houses that stand where these parts are. */
   houses?:readonly string[]
   /** Bridges of the city that reach over a way of the station. They keep the part to the right of the line. */
@@ -121,5 +155,5 @@ export const coastPlan:readonly CoastStation[]=[
 ]
 
 /** Stations of the main line whose ways in are missing on the map or end in the wrong place. */
-export const mainPlan:readonly CoastStation[]=[koivukyla,rekola]
+export const mainPlan:readonly CoastStation[]=[koivukyla,rekola,huopalahti]
 export const stationPlans:readonly CoastStation[]=[...coastPlan,...mainPlan]

@@ -9,25 +9,30 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Shore banks | `relief.banks` | Soft shores fall to the water over 6 m. Paved quays stay. |
 | Inland water | `relief.inland_level` | Ponds and rivers above 1.2 m N2000 keep their surveyed level and get ground id 255. Lower readings stay on the sea plane, because pontoons in harbours read the same. |
 | Culverts | `relief.culverts` | A road across a narrow stream without a mapped bridge stays on dry ground. |
-| Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. Beside a building soil may only rise. |
+| Cut slopes | `relief.batters` | One-cell cliffs over 1 m in soil become even slopes. The point beside paving may only come nearer to its height, so no edge tilts. Beside a building soil may only rise. |
 | Covered track | `relief.lids` | Street level returns over rail mapped as covered at layer 0 or −1. Deeper bores never touch the surface. Buildings that stood in the pit move up with it. |
 | Station doors | `relief.thresholds` | A bank at least 0.9 m above the sill within 8 m is cut down. Ground inside the hall stays below the street, except within 6 m of the door, where it may reach the sill. |
 | Decks | `crossings.carried` | A road tagged only by layer, across a mapped bridge outline over water, gets its deck. |
 | Detail | `corridor.py` | 1/3 m surfaces and denser planting within 200 m of open rail or a station door, as beside trams. |
 | Undrawn walls | `relief.fixed` | A mapped retaining wall holds its step only at the authored quays. Elsewhere nothing draws the wall, so the bank becomes a slope. |
 | Facades | `relief.footings` | A ridge that the survey left along a facade goes, up to 2 m on both sides. Slopes and cellars stay. |
-| Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`. |
+| Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`; that list alone decides, also at stations, where a path gets a deck if the ground falls more than 2 m below it. Both sides of a bridge that another one divides, and both carriageways in one outline, get a slab. A bridge that ends at the side of a street starts at the height of that street. A street or tram that leads onto a bridge, or that it ends at, does not count as something below it, so it raises no hump. |
+| Streets on a hall | `street_slabs.py` | Streets on the roof of a hall get the slab that the laser scan shows, where the elevation model has the floor of the hall and the map no bridge. |
+| Track beds | `north.condition`, `ring_north.grade` | A track shapes the ground only where the map puts it on the ground. On a mapped bridge or in a mapped tunnel under earth the survey stays. The cut runs 1.5 m into each tunnel mouth. |
 | Railway beds | `ring_north.lower_tracks` | The Ring Rail bed stays out of tram cuttings below it. |
+| Ways below the railway | `rail_passages.py` | Where the map takes a street or path through a tunnel below the I and P tracks and the survey shows the trench, the trench stays open and a slab carries the tracks. |
 | Platforms | `platform_ground.py` | Ground on a railway platform and 1.5 m around it goes down below the paving, on every line. An old survey shows an earlier bank there. Higher ground behind stays and gets a wall. Where the track is covered, the platform keeps its hill. Plants on the paving go. |
 | Tunnel roofs | `under_tracks.py` | A slab of a tunnel or railway bridge that stands above the rails crossing it is lowered below the ballast. |
 | Low bridges | `over_tracks.py` | A street or path bridge gets 5 m of room above the tracks of running trains. The lift fades along the bridge, and a short bridge gets a ramp along its path. |
-| Guard rails of bridges | `scripts/bridge_rails.py` | A mapped guard rail within 3 m of a deck and along it belongs to the bridge. The railing the deck draws replaces it, or it stands on the deck. A noise wall within 0.6 m stands on the deck. What passes below stays on the ground. No rail stands within 1.6 m of the middle of a tram track, or 2.7 m at a stop. |
+| Guard rails of bridges | `scripts/bridge_rails.py` | A mapped guard rail within 3 m of a deck and along it belongs to the bridge. The railing the deck draws replaces it, or it stands on the deck. A noise wall within 0.6 m stands on the deck. What passes below stays on the ground. No rail stands within 1.6 m of the middle of a tram track, or 2.7 m at a stop. One that crosses a railway track on the ground, sidings too, belongs to a road above and stops 6 m before it. |
+| Ways through rails and noise walls | `scripts/bridge_rails.py` | A guard rail or noise wall on the ground opens where a mapped street, path or stair goes through it, with 0.6 m to spare on each side. At the mouth of a tunnel it opens only when the ground there is the floor of the tunnel. The rest of a noise wall stops people. A guard rail does not. |
 | Motorway shoulders | `landcover.shoulders` | The rest of a mapped motorway or trunk road surface is asphalt. |
 | Paving | `Corridor.forecourts` | Unclassified ground within 12 m of a station door, and pockets under 600 m² shut in by streets and walls within 60 m, are paved. Mapped grass stays. |
 | Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
 
 Ground within 200 m of a tram line keeps its fitted heights, with a 20 m
-fade. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
+fade. Line 15 is the exception: no place beside it was fitted by hand, so its
+banks and cuts follow the rules. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
 
 ## Overrides
 

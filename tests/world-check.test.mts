@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {Fences,type Fence} from '../qa/world/ground.mjs'
 import {decks,reach} from '../qa/world/clear.mjs'
 import {Streets,escape} from '../qa/world/reach.mjs'
-import {stride,walk} from '../qa/world/walk.mjs'
+import {joint,stride,walk} from '../qa/world/walk.mjs'
 import type {World} from '../qa/world/ground.mjs'
 
 const rail=(x:number,z0:number,z1:number,y=4):Fence=>({kind:'railing',id:'r',a:[x,z0],b:[x,z1],low:[y,y],high:[y+1,y+1]})
@@ -42,6 +42,21 @@ test('a path is closed only when nobody can pass beside the obstacle',()=>{
   assert.deepEqual(closed([],x=>x<2?4:6).map(r=>r.why),['step'])
 })
 
+test('the end of a bridge is walked both ways, and a step aside of a metre is enough',()=>{
+  const closed=(height:(x:number,z:number)=>number,rows:readonly Fence[]=[])=>{
+    const out:object[]=[]
+    joint(plain(rows,height),['end',[-5,0,0,0,8,0],0],row=>out.push(row))
+    return out as {why:string;back:boolean;at:number[]}[]
+  }
+  assert.deepEqual(closed(()=>4),[])
+  const step=closed(x=>x<2?4:3.5)
+  assert.deepEqual(step.map(r=>[r.why,r.back]),[['step',false],['step',true]])
+  assert.ok(step.every(r=>Math.abs(r.at[0]-2)<.5))
+  assert.deepEqual(closed((x,z)=>x<2||x>4||z>.6?4:3.5),[])
+  assert.equal(closed((x,z)=>x<2||x>4||z>1.6?4:3.5).length,2)
+  assert.deepEqual(closed(()=>4,[rail(1,-3,3)]).map(r=>r.why),['railing','railing'])
+})
+
 test('a wall beside the track is clear until it leans into the train',()=>{
   const wall=(x:number)=>[x,0,-9,x,6,-9,x,0,9],outline=[1.5,.3,4.3] as const
   assert.equal(reach(wall(1.6),0,[0,0,0],0,1,outline),1.5)
@@ -78,6 +93,31 @@ test('a path on the ragged edge of a bank is open, one across the bank is closed
   const count=(height:(x:number,z:number)=>number)=>{let n=0;walk(plain([],height),['w','footway',0,1,[-10,0,10,0]],()=>n++);return n}
   assert.equal(count((x,z)=>z>.2?5:Math.abs(x)<1?1:4.4),0)
   assert.equal(count(x=>x>0?5:4),1)
+})
+
+test('a path below a deck is open though the walk climbs onto the deck, one that ends at a drop is closed',()=>{
+  // The deck starts level with the path at x 0 and rises over it. It ends at x 20, 3 m up.
+  const count=(ground:(x:number)=>number,deck=true)=>{
+    const world=plain([],ground),bare=world.ground.surface.bind(world.ground)
+    const top=(x:number)=>deck&&x>0&&x<20?4+x*.15:NaN
+    Object.assign(world.ground,{surface(x:number,z:number,y=NaN){
+      const low=bare(x,z),up=top(x)
+      return up>low.y&&!(Math.abs(y-low.y)<Math.abs(y-up))?{x,z,y:up,object:true,kind:'pavement',blocked:false}:low
+    },move(p:{x:number;y:number;z:number},dx:number,dz:number){
+      const {y}=world.ground.surface(p.x+dx,p.z+dz,p.y+.2)
+      return Math.abs(y-p.y)<=.41&&(p.x+=dx,p.y=y,p.z+=dz,true)
+    }})
+    let n=0;walk(world,['w','footway',0,1,[-10,0,30,0]],()=>n++);return n
+  }
+  assert.equal(count(()=>4),0)
+  assert.equal(count(x=>x<21?4:1),1)
+  assert.equal(count(x=>x<21?4:1,false),1)
+})
+
+test('nobody climbs a bank by a heap beside the path that is as high as a table',()=>{
+  const count=(heap:number)=>{let n=0;walk(plain([],(x,z)=>z>.2&&x>-1?4+heap+Math.min(heap,Math.max(0,x)):x>0?4+2*heap:4),['w','footway',0,1,[-10,0,10,0]],()=>n++);return n}
+  assert.equal(count(1.1),1)
+  assert.equal(count(.2),0)
 })
 
 test('uneven ground below the floor of a station is no path',()=>{

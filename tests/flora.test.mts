@@ -79,7 +79,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'86751dcd206c8842286553d1e610cbf771bf96859ac2350d9ec167f50504e12a')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'7323953169e94323b8a751b9af98fa2cec1f5285f4962baf4943fbe5e0c67ec0')
 })
 
 test('a near crown and its far stand-in share every pixel while one fades into the other',()=>{
@@ -125,4 +125,22 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
     assert.ok(Math.abs(p.getX(0)+p.getX(8))<1e-6)
     assert.ok(Math.abs(p.getZ(0)+p.getZ(8))<1e-6)
   }
+})
+
+test('only Ultra has single leaves in its shader, and turning it off takes them out again',()=>{
+  const leaves=floraMaterial(new DataTexture(),0,floraUniforms()),paint=leaves.colorNode
+  const off=()=>{
+    assert.equal(leaves.alphaTestNode,null)
+    assert.equal(leaves.alphaTest,.38)
+    assert.equal(leaves.alphaToCoverage,false)
+  }
+  off()
+  const key=leaves.customProgramCacheKey()
+  leaves.detail(true)
+  assert.ok(leaves.alphaTestNode)
+  assert.equal(leaves.alphaToCoverage,true)
+  assert.notEqual(leaves.colorNode,paint)
+  assert.notEqual(leaves.customProgramCacheKey(),key)
+  leaves.detail(false)
+  off()
 })

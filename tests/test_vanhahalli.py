@@ -30,18 +30,6 @@ def test_portaat():
         vh.steps(*strips(.25))
 
 
-def test_excavation_only_lowers_under_the_steps():
-    x,z=np.meshgrid(np.arange(390,412),np.arange(410,470))
-    h=np.full(x.shape,2.1,dtype=float)
-    h[x>=406]=-1.6
-    before=h.copy()
-    vh.lower_bed(x,z,h)
-    assert np.all(h<=before) and np.all(h[x>=406]==-1.6)
-    area=sh.LineString([vh.A,vh.B]).buffer(2.02)
-    assert 73<np.count_nonzero(before!=h)<110
-    assert np.all(sh.contains_xy(area,x[before!=h],z[before!=h]))
-
-
 def test_collision_and_elevation_follow_the_source_features():
     footprint=sh.box(368,371,388,456)
     cells={(i,k):[[vh.HALL,[]],['b831827',[]]] for i in [1,2] for k in [1,2]}

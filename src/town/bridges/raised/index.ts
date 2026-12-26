@@ -4,6 +4,7 @@ import {deckFinish,studyWeather,type DeckUniforms} from '../finish.js'
 import {BackSide,BufferAttribute,Mesh,type MeshLambertMaterial} from 'three'
 import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh.js'
 import {packSurface} from '../../../render/packed.js'
+import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
 import {clamp} from '../../../core/route.js'
 import {bridgeLevel} from '../../ground/spatial.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
@@ -28,7 +29,7 @@ function crossing(value:unknown):value is Deck{
 
 const surfaceColors:Record<number,number>={
   6:0xb7b3aa,7:0x75726d,8:0x995646,10:0xbbafa4,11:0x998e85,
-  12:0xc0b7ad,13:0x888684,19:0xa7a39a,23:0x92918e,24:0x84827f
+  12:0xc0b7ad,13:0x888684,18:0xc8c3b9,19:0xa7a39a,23:0x92918e,24:0x84827f
 }
 const concrete=0xa29d94, fascia=0x9f9e96
 function slabMesh(d:Deck,mat:MeshLambertMaterial){
@@ -101,6 +102,7 @@ function details(d:Deck,fittings:MeshLambertMaterial){
 }
 export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compact=false){
   const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false})
+  markStaticLayer(root)
   // The slab has a reverse-wound soffit. Cast from that skin so the sun
   // cannot write the receiving carriageway into its own shadow footprint.
   mat.shadowSide=BackSide
@@ -120,8 +122,7 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
         if(mesh){
           if(compact)mesh.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
           root.add(mesh)
-          mesh.updateMatrixWorld(true)
-          mesh.traverse(o=>{o.matrixAutoUpdate=false})
+          freezeStaticSubtree(mesh,{dynamicShadow:true})
         }
       }
       if(mesh)mesh.visible=distance<range

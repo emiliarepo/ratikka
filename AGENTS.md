@@ -1,25 +1,28 @@
 # Working on RATIKKA
 
-RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js and WebGL 2 client simulates and renders it.
+RATIKKA is a Helsinki transit game. The Python compiler builds the city. The shared Three.js client simulates it and renders it with WebGPU.
 
 ## Start here
 
 - Look at the [open issues](https://github.com/emiliarepo/ratikka/issues) first. `gh issue list --label priority` shows what comes next, and milestones group larger work.
-- Record owner requests, defects you won't fix now and corrections as issues. Issues are only for things a player would notice or work the owner asked for, and compatibility with old saves is not a goal. Search first, so nothing is listed twice. Say what a player sees, how to reproduce it and when it is done. Issues are public: no names, private notes or local paths.
-- Put `Fixes #N` at the end of a pull request that solves an issue completely, so that merging closes it. Use `Part of #N` for a step. Keep no task lists or logs in `docs/`.
+- An issue is one result that a player would notice or the owner asked for. It says what a player sees, how to reproduce it and when it is done. Compatibility with old saves is not a goal. Issues are public: no names, private notes or local paths.
+- Do not open an issue for a leftover. Fix it now, or add a line to the issue it belongs to. Faults in the map are lines in [#794](https://github.com/emiliarepo/ratikka/issues/794), and one gets its own issue when somebody starts on it. Agents working for a lead report new faults to the lead, who files them.
+- End a pull request with `Fixes #N` if nothing is left that a player would notice, so that merging closes the issue. Otherwise write `Part of #N. Left: ...` with what is left. Whoever merges it updates the issue in the same step. Keep no task lists or logs in `docs/`.
 - Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
 - Aim to merge every pull request you open. Land small ones early and a stack from the bottom, before you start more. A draft says what it waits for. See [check-changes](.agents/skills/check-changes/SKILL.md).
-- Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort.
+- Group related tasks into substantial assignments. New agents run on GPT-6.3 Astra at medium or low effort. Performance work goes to Gemini 4 Neon, or to Claude Opus 5.6. Give each agent a list of several tasks and let it report when a pull request is ready. Finished work that passes its checks does not wait for the owner.
 
 ## Share the computer
 
 Many agents work on one computer. Its processor and memory run out long before its GPU.
 
-- Check load, free memory and disk before a build, a bake or a new agent. Run heavy work with `nice -n 15` and one or two processes. Stop what you no longer need.
-- Start every browser through `.local/one-browser.sh` where it exists, for a few minutes at a time. `BROWSER_FIRST=1` is for urgent work only. Time the GPU alone, on a quiet computer.
+- Check free processor time, memory and disk before a build, a bake or a new agent. `top -l 2 -n 0` shows how much is idle. The load average counts waiting processes too and misleads. Run heavy work with `nice -n 15` and one or two processes. Stop what you no longer need.
+- Start every browser through `python3 qa/turn.py browser COMMAND`, and every city build, long test and film through `python3 qa/turn.py heavy COMMAND`, for a few minutes at a time. What takes under half a minute, such as `npm run build`, type checks and focused tests, needs no turn: start it with `nice -n 15`. Two browsers run side by side. Add `--alone` when you measure time or smoothness, and only then. Going ahead of the line (`--urgent`) is only for what the lead names.
+- Do not measure frame times for an ordinary visual change. One comparison per release covers them. See [when to time](docs/performance.md#when-to-time).
 - Work in batches. Put small related fixes into one pull request, run City checks once per batch, and leave to GitHub what it runs anyway. Take the pictures of a batch in one browser turn.
 - Send long tests and rides to GitHub. Encode video with the hardware encoder and keep `libx264` for the final file.
 - On battery, only read, write and run tests under a minute.
+- When the disk is short, `python3 qa/worktrees.py` lists the worktrees that could go and what links into the others. It deletes nothing, and neither do you without asking.
 
 ## Skills
 
@@ -36,13 +39,14 @@ Read the matching skill before you start.
 
 ## Build and test
 
-Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 browser. Choose the smallest check that exercises the change, then cover affected integrations.
+Run commands from the repository root with Node 20+, Python 3.11+ and a browser with WebGPU. Choose the smallest check that exercises the change, then cover affected integrations.
 
 | Task | Command |
 | --- | --- |
 | Install client dependencies and compile | `npm ci` |
 | Rebuild and check TypeScript | `npm run build && npm run typecheck` |
 | Run a focused client test after compiling | `node --test tests/releases.test.mjs` |
+| Run client tests that need the city | `sh qa/with_city.sh node --test tests/streaming.test.mjs` |
 | Build a first city from open data | `python3 scripts/setup.py` |
 | Recompile a prepared city | `.venv/bin/python scripts/build.py` |
 | Run a focused compiler test | `.venv/bin/python -m pytest -q tests/test_railcross.py` |
@@ -55,6 +59,7 @@ For full-city checks, prefer the [City checks workflow](docs/city-checks.md) ove
 
 ## Edit the source
 
+- Set graphics costs in [levels.ts](src/render/levels.ts), read `stage.level` and compare both screen sizes with `qa.look`.
 - Write strict TypeScript. The game is in `src/`. Tests are in `tests/`, and tools sit in the folder they serve: `qa/`, `scripts/`, `compiler/` or `desktop/`. Code that a check runs inside the page goes in `qa/page/`. Narrow input types and avoid explicit or implicit `any`. For example, edit `tests/releases.test.mts`, then build and run the generated test above. Leave emitted JavaScript in the build output. After `npm ci`, run `npm run ignores:sync` when adding, moving or removing TypeScript sources. Commit the updated `.gitignore`. Check with `python3 qa/check_ignores.py`. Sync stages compiler output in a temporary directory and leaves obsolete files visible for inspection.
 - Keep acquisition scripts, licences, source hashes and overrides in [the source inventory](docs/sources.md). Preserve stable feature IDs. Record unavailable data and failed downloads.
 - Ingest EPSG:3879 easting and northing in metres and N2000 heights. Convert to local coordinates before float32 packing. Fix alignment, surfaces, clearances and elevations in `compiler/`. Renderer details must leave compiled features in place.

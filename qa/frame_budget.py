@@ -28,6 +28,7 @@ from qa.regional_selector import ROOT, chromium, pinned_city
 SCENES = {
     'cab': dict(start=dict(mode='drive', key='12-0', s=700, time=16 * 3600, view='cab'), weather='clear', season='summer'),
     'rush': dict(start=dict(mode='drive', key='12-0', s=245, time=16 * 3600, view='exterior'), weather='clear', season='summer'),
+    'cars': dict(start=dict(mode='drive', key='9-0', s=5250, time=16 * 3600, view='cab'), weather='clear', season='summer'),
     'rain': dict(start=dict(mode='drive', key='12-0', s=245, time=22.8 * 3600, view='exterior'), weather='rain', season='autumn'),
     'metro': dict(metro=dict(mode='drive', index=5, direction=1, line='M1', time=12 * 3600), weather='clear', season='summer'),
     'train': dict(start=dict(mode='drive', key='I-0', index=6, time=16 * 3600, view='cab'), weather='clear', season='summer'),
@@ -36,7 +37,7 @@ SCENES = {
 LOAD = """async ([v,phone,quality])=>{
   const a=window.player,s=a.stage
   a.frame=()=>{}
-  Object.assign(a.settings,{quality:phone?0:Math.min(quality,2),ultra:!phone&&quality===3,season:v.season,weather:v.weather,resolution:1,live:false,
+  Object.assign(a.settings,{graphics:phone||quality===0?1:quality+2,quality:phone?0:Math.min(quality,2),ultra:!phone&&quality===3,season:v.season,weather:v.weather,resolution:1,live:false,
     shadows:true,optics:!phone,reflections:!phone,reduced:false,muted:true})
   s.resize()
   const until=async(test,what)=>{for(let i=0;i<3000;i++){if(test())return;await new Promise(requestAnimationFrame)}throw Error('No '+what)}
@@ -112,7 +113,7 @@ WITHOUT = """async count=>{
     return spent.sort((a,b)=>a-b)[count>>2]
   }
   const out={everything:await time()}
-  for(const cut of ['shadows','light','reflections']){
+  if(relief)for(const cut of ['shadows','light','reflections']){
     relief.out.add(cut)
     out['without '+cut]=await time()
     relief.out.delete(cut)

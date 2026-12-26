@@ -1,9 +1,9 @@
 import type {Cut} from './ground-cuts.js'
-import {boardMaterial} from './platform-boards.js'
-import {Mesh,PlaneGeometry,type Group} from 'three'
+import {directionBoard} from './platform-boards.js'
+import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
-import type {StationLift} from './station-lifts.js'
+import {platformLift,type StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 // Along increases towards the airport on P. Across is positive on the I side.
@@ -11,11 +11,6 @@ function frame(x:number,z:number,y:number,tx:number){
   return {x,z,y,tx,tz:-Math.sqrt(1-tx*tx)}
 }
 const hoplax=frame(-2965.52,-5436.17,22.71,-.812)
-const hoplaxHoles=[{r:1.6,s:0,w:2.2,l:2.54},{r:.35,s:-30.5,w:2.93,l:12.4}]
-export function haagaOpenings(ids:string[]){
-  if(ids.includes('w852607670')||ids.includes('w852607669'))
-    return {pose:hoplax,holes:hoplaxHoles,colour:0xb4afa4}
-}
 const north=frame(-3453.93,-6747.62,28.81,.393)
 const gamlas=frame(-3800.71,-7764.3,24.56,-.841)
 const rock=frame(-4689.79,-8878.56,23.91,-.432)
@@ -27,7 +22,6 @@ export function haagaRoofs(ids:Set<string>){
   if(ids.has('w22889182'))roofs.push('bw147139003')
   if(ids.has('w22889185'))roofs.push('bw154572972')
   if(ids.has('w22889182')&&ids.has('w22889185'))roofs.push('bw439866570')
-  if(ids.has('w852607670')&&ids.has('w852607669'))roofs.push('b838904','b771527','b781798','b838934')
   return roofs
 }
 
@@ -38,29 +32,10 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
   function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string){
-    const material=boardMaterial(1024,164,c=>{
-      c.fillStyle='#132758'
-      c.fillRect(0,0,1024,164)
-      c.fillStyle='white'
-      c.font='bold 84px Arial'
-      c.textAlign='center'
-      c.fillText(text,512,113,975)
-    })
-    const face=new Mesh(new PlaneGeometry(4,.64),material)
-    face.rotation.y=Math.atan2(side*p.tz,-side*p.tx)
-    face.position.set(...xyz(p,r,h,s))
-    face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
-    root.add(face)
+    directionBoard(root,xyz(p,r,h,s),Math.atan2(side*p.tz,-side*p.tx),text,'wide')
   }
   function lift(p:LinePose,id:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
-    const [x,,z]=xyz(p,r,0,s)
-    lifts.push({id,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[p.y,street],destinations:[tracks,exit]})
-    const height=p.y-street+2.7
-    m.axis(p,r,2.7,s,2.6,.18,2.9,steel)
-    for(const side of [-1,1]){
-      m.axis(p,r+side*1.08,2.7-height/2,s,.14,height,2.6,green)
-      for(const end of [-1,1])m.axis(p,r+side*1.1,2.7-height/2,s+end*1.24,.2,height,.18,steel)
-    }
+    lifts.push(platformLift(m,p,r,s,end,{id,levels:[p.y,street],destinations:[tracks,exit]},'haaga',green))
   }
   function seat(p:LinePose,r:number,s:number,side:number){
     m.seats.push(xyz(p,r,0,s))
@@ -197,63 +172,6 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   if(junction){
     const p=hoplax
     const at=(r:number,s:number,y=22.71)=>xyz(p,r,y-p.y,s)
-    for(const end of [-1,1]){
-      const r=end<0?.2:.55,s=end<0?-133:134.7
-      const start=end<0?-114.7:115.2,finish=end<0?-131.3:134.7
-      path(end<0?'w84948353':'w85547462',2.8,32,at(r,start),at(r,finish,17.4))
-      path(end<0?'w852607647':'w852607660',3,0,at(r,start),at(r,112*end))
-      path(end<0?'w345608065':'w25595808',3.6,0,at(-11.8,s,17.4),at(29,s,17.4))
-      const middle=(start+finish)/2,len=Math.abs(start-finish)
-      m.axis(p,r,3.55,middle,3.55,.24,len+1,0x897f71)
-      for(const [a,b] of [[-9,-1.45],[2,29]])m.axis(p,(a+b)/2,-1,s,b-a,.25,3.8,steel)
-      for(const side of [-1,1]){
-        m.axis(p,r+side*1.52,-2,middle,.18,6,len,0xb6aca1)
-        for(let i=0;i<=4;i++)m.axis(p,r+side*1.52,2.18,start+(finish-start)*i/4,.14,2.65,.14,green)
-        sign(p,r+side*1.68,2.25,middle,-side,'↓  Alikulku · Undergång')
-        for(const [a,b] of [[-9,-1.45],[2,end<0?27.5:29]]){
-          m.axis(p,(a+b)/2,-3.15,s+side*1.86,b-a,4.4,.15,0xbdb7a5)
-          m.axis(p,(a+b)/2,-1.18,s+side*1.35,b-a,.08,.13,glowing)
-        }
-      }
-    }
-    // Keep the street ends of the stair cuts lined down to the underpass.
-    for(const end of [-1,1]){
-      const r=end<0?-11.8:-10.6,s=end<0?-133:134.7
-      const inner=end<0?-10.06:-9.03,outer=end<0?-13.07:-12.04
-      const finish=end<0?-149:150.5
-      const top=end<0?22.05:22.64
-      m.axis(p,(inner+outer)/2,17.21-p.y,s,inner-outer,.35,3.82,0xb2aaa0)
-      m.axis(p,(inner+outer)/2,(top+17.1)/2-p.y,s-end*1.83,inner-outer,.18+top-17.1,.24,0x969185)
-      for(const edge of [inner,outer]){
-        const start=edge===inner?s+end*1.78:s-end*1.84
-        const len=Math.abs(finish-start)
-        m.axis(p,edge,(top+17)/2-p.y,(finish+start)/2,.28,top-17,len,0xaaa79c)
-        m.axis(p,edge,top-p.y,(finish+start)/2,.38,.16,len,steel)
-      }
-      m.axis(p,(r-9)/2,17.21-p.y,s,-9-r,.35,3.7,0xb2aaa0)
-    }
-    // The paving goes on to the wall of the southern stair.
-    path('w852607669',1.36,0,at(2.47,-114.7),at(2.47,-134))
-    lift(p,'n3522511513',.2,-135.5,17.4,'Raiteet 3–4','Alikulku',-1)
-    path('w345608056',2.6,0,at(.2,-136.7),at(.2,-139),at(3.9,-139))
-    path('w21088383',2.35,25,at(-11.8,-134.75,17.4),at(-11.1,-149,21.7))
-    // The path passes beside the top of the stair.
-    path('w21088383 landing',1.9,0,at(-12.2,-149.9,21.7),at(-8.2,-149.9,21.74))
-    path('w25423680',2.6,0,at(-10.6,134.7,17.4),at(-10.5,138.8,17.4))
-    path('w340001795',2.6,29,at(-10.5,138.8,17.4),at(-10.3,150.5,22.1))
-    path('w21056011',3.6,0,at(29,-133,17.4),at(32,-149,18.65),at(38,-164,18.92))
-    for(const side of [-1,1]){
-      const r=side*1.63
-      for(const [a,b] of [[at(29+r,-133,21.64),at(32+r,-149,20.6)],[at(32+r,-149,20.6),at(38+r,-164,19.26)]]){
-        const low=(v:Point):Point=>[v[0],17,v[2]]
-        m.quad(a,b,low(b),low(a),0xaba598)
-        m.beam(a,b,.28,.16,steel)
-      }
-      m.axis(p,35,18.6-p.y,134.7+side*1.5,12,2.85,.18,0xaba598)
-      m.axis(p,35,20.05-p.y,134.7+side*1.5,12,.14,.27,steel)
-    }
-    path('w25595808',3.15,0,at(29,134.7,17.4),at(41,134.7,19.04))
-    lift(p,'n4548292513',1.6,0,17.27,'Raiteet 3–4','Pikaraitiolinja 15',1)
     path('w458899750',2.4,0,at(1.6,-1.2,17.27),at(1.6,-1.8,17.27),at(-11.7,-1.8,17.23))
     path('w25423951',2.8,0,at(.4,-18.3,16.96),at(.4,-12,16.96),at(-11.7,-12,16.96))
     for(const side of [-1,1]){
@@ -275,15 +193,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   if(ids.has('w30727334')&&ids.has('w30727336'))
     for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
   if(junction){
-    // The ramp bends where it leaves the underpass.
-    for(const [a,b,left,right] of [[-149,-132,32,28.8125],[-164,-149,38,32]] as const){
-      const [x,,z]=xyz(hoplax,left,0,a),[u,,v]=xyz(hoplax,right,0,b),length=Math.hypot(u-x,v-z)
-      const p={...hoplax,x,z,tx:(u-x)/length,tz:(v-z)/length},half=1.65*(b-a)/length
-      cuts.push({p,s:[0,length],r:[-half,half]})
-    }
-    for(const [r0,r1,s0,s1] of [[28.8,41,133.18,136.22],[-13.08,29,-134.86,-131.14],[-12,29,132.84,136.56],
-      [-1.34,1.74,-136.8,-114.7],[-.99,2.09,115.2,134.7],[-13.08,-10.04,-149,-133],[-12.05,-9.01,134.7,150.5],
-      [.43,2.77,-1.36,1.36],[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
+    for(const [r0,r1,s0,s1] of [[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
       cuts.push({p:hoplax,s:[s0,s1],r:[r0,r1]})
   }
   function surface(x:number,z:number,y:number){

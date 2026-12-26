@@ -10,7 +10,7 @@ import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
-import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
+import {coastCrossings,openRailing,openWalls} from '../web/stations/rail/coast-crossings.js'
 import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
@@ -190,6 +190,21 @@ test('no gap stays open between a wall and the frame of a lift behind it',()=>{
     }
   }
   assert.equal(seen,2)
+})
+test('a room opens before a lift no wider than the lift, so that no ground shows beside it',()=>{
+  let seen=0
+  for(const {name,shafts=[],rooms=[]} of stationPlans)for(const {id,at:[x,z],door} of shafts){
+    const l=Math.hypot(door[0]-x,door[1]-z),u=(door[0]-x)/l,v=(door[1]-z)/l
+    const local=([a,,b]:readonly number[])=>[(a-x)*u+(b-z)*v,(b-z)*u-(a-x)*v]
+    for(const {rim,open={}} of rooms)for(const [i,a] of rim.entries()){
+      const [p,q]=[local(a),local(rim[(i+1)%rim.length])]
+      // The side of the room along the front or the back of the frame, with the lift in it.
+      if(open[i]!==true||Math.abs(p[0]-q[0])>.3||Math.abs(p[0])>1.6||p[1]*q[1]>0)continue
+      seen++
+      for(const [,side] of [p,q])assert(Math.abs(side)<1.25,`${name} ${id}: open ${Math.abs(side).toFixed(2)} m to one side`)
+    }
+  }
+  assert(seen>1)
 })
 test('every opening of a room leads to another room, to stairs or to the street',()=>{
   // Streets lie at the end of a room without a ceiling.
@@ -561,6 +576,17 @@ test('passages under the platforms begin at a stair, a lift or another passage',
   }
 })
 
+test('the wall of a tunnel opens where a passage of a station joins it, and nowhere else',()=>{
+  const near:Parameters<typeof openWalls>[0][number]=[[0,4,0],[6,7,0],1],far:typeof near=[[0,4,4],[6,7,4],1]
+  const [left,right,...rest]=openWalls([near,far],3,.1,1)
+  assert.deepEqual(left,[[0,4,0],[2,5,0],1])
+  assert.deepEqual(right,[[4,6,0],[6,7,0],1])
+  assert.deepEqual(rest,[far])
+  // An opening over the end of a panel leaves one piece, and one over all of it none.
+  assert.deepEqual(openWalls([near],0,0,2),[[[2,5,0],[6,7,0],1]])
+  assert.deepEqual(openWalls([near],3,0,9),[])
+})
+
 test('the walls of a station hold people, and leave every way through open',()=>{
   const stuck:string[]=[],ways=[...built.links.map(l=>({id:l.id,points:l.points})),...wells.map(w=>({id:w.id,points:w.points}))]
   for(const {id,points} of ways)for(let i=1;i<points.length;i++){
@@ -597,4 +623,18 @@ test('a bridge of the city keeps clear of a passage beside it',()=>{
   let area=0
   for(const [,,p] of kept.faces)for(let i=0;i<p.length;i+=9)area+=((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+6]-p[i])*(p[i+5]-p[i+2]))/2
   assert(Math.abs(Math.abs(area)-13*5.7)<.01,`${area}`)
+})
+
+test('the paving at Kauniainen goes on over the lower half of the stairs',()=>{
+  const {ways=[],walks=[]}=station('Kauniainen')
+  const laid=walks.filter(w=>!w.steps).map(({line,width})=>carries({points:line.map(p=>[p[0],0,p[1]]),width}))
+  for(const way of ways){
+    const well=wells.find(w=>w.id===way.id)
+    assert(well)
+    const {pose,length}=wellPose(well)
+    for(let s=well.open+.4;s<length-1.2;s+=.5)for(let r=-1.5;r<=1.5;r+=.5){
+      const [x,,z]=xyz(pose,r,0,s)
+      assert(laid.some(on=>on(x,z,0)),`${way.id} ${s} m down, ${r} m from the middle`)
+    }
+  }
 })

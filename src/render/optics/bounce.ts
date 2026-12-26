@@ -15,7 +15,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 const RAYS=32,STEPS=26,GROUP=4
 /** Pictures until every point of the near and of the far grid has had its turn. */
-const TURNS=[8,16] as const
+const TURNS=[16,32] as const
 /** How many turns a point remembers, as a rule and just after the light or the city has changed. */
 const CALM=14,HASTY=5
 /** Looks around from every point after a jump, and pictures in which their light then comes in. */
@@ -77,7 +77,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
   }
   // By day `sky.fill` is as blue as the sky should be. At night the city keeps it dark blue, so that the lamps read as warm.
-  const skyAt=(d:V3)=>skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night))
+  const {sunDir,sunside,horizon}=sky.u
+  const skyAt=(d:V3)=>{
+    // Only the rays that reach the bright horizon carry its warmth back to a wall.
+    const facing=max(0,dot(d.xz,sunDir.xz)).toVar()
+    const rim=sunside.sub(horizon).max(0).mul(facing.mul(facing).mul(facing)).mul(night).mul(float(1).sub(d.y.mul(2)).clamp(0,1))
+    return skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night)).add(rim)
+  }
 
   /** The points of this order: a block of the grid, or every few layers of it. */
   const each=(work:(cell:V3,at:V3)=>void)=>Fn(()=>{
@@ -93,6 +99,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const p=cell.add(.5).mul(select(far.greaterThan(.5),GAPS[1],GAPS[0])).toVar()
     const faces=Array.from({length:6},()=>vec4(0).toVar())
     const free=p.y.greaterThan(groundAt(p.xz).add(.15)).toVar()
+    const sheltered=decks.greaterThan(.5).and(deckAt(p.xz).greaterThan(p.y)).toVar()
     If(free,()=>{
       const own=fract(sin(dot(at,vec3(12.99,78.23,37.72))).mul(43758.5)).mul(6.2832).toVar()
       Loop(RAYS,({i}:{i:Node<'int'>})=>{
@@ -152,7 +159,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     const o=first(at).toVar(),turns=points.element(o).w.mul(forget.oneMinus()).toVar(),next=min(turns.add(1),memory).toVar()
     faces.forEach((sum,k)=>{
-      const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001))
+      const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001)).toVar()
+      // A long covered stretch has service lighting even where no ray reaches daylight.
+      If(sheltered,()=>{now.assign(max(now,vec3(.30,.28,.245)))})
       held.assign(select(free,vec4(mix(held.rgb,now,next.reciprocal()),next),vec4(0)))
     })
   })
@@ -185,6 +194,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   /** Looks around that each grid still has to take after a jump, and how far its light is in the picture since. */
   const looks=[0,0]
   let placed=false,grown=0
+  /** The city from above is still being drawn. */
+  let waiting=false
   const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
   /** Look around from a block of points, given in points of the grid `k`. */
   function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
@@ -232,7 +243,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // The plain curve of Balanced turns deep shade into navy, so it keeps half of the even light.
     const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
     if(!fine)filled[0]=false
-    if(!share){filled=[false,false];grown=0;show();return}
+    if(!share){filled=[false,false];grown=0;waiting=false;show();return}
     const {position}=camera,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
     const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
     // The maps end 384 m away. Beyond half of that they are of no use at the new place.
@@ -246,8 +257,12 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       hasty=Math.max(hasty,TURNS[1]*2)
     }
     // After a jump the plain light from above stands in until there are maps and a first look.
+    waiting=!placed
     if(!placed){filled=[false,false];grown=0;show();return}
-    beam.value.copy(sun.color).multiplyScalar(sun.intensity)
+    // A wall sees only part of the lit pavement. The coarse ground map
+    // misses small occluders and would return nearly the entire stronger key.
+    const clear=sky.u.sunBright.value*T.MathUtils.smoothstep(sky.u.sunDir.value.y,.14,.4)*(1-snow.value)
+    beam.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.46*clear))
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
     skyLight(even,sky.u,skyFill.value)
@@ -279,7 +294,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     camera.getWorldDirection(eyeWay.value)
     if(fine)display.compute(adapt)
   }
-  return {update,open,share:surroundings.share,dispose(){
+  /** Look at the city from above anew, as after a jump. */
+  function again(){placed=false;above.stop()}
+  return {update,again,waiting:()=>waiting,open,share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye])(store.value as unknown as {dispose?():void}).dispose?.()

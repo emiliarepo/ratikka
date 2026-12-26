@@ -1,9 +1,13 @@
 import {clamp} from '../core/route.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import type {DutyRun} from './duties.js'
+import type {TroubleCase} from './trouble/index.js'
 
 /** One trip of a duty. Times are clock seconds at each passenger stop. */
 export interface ShiftLeg {readonly key:string;readonly line:string;readonly arrive:readonly number[];readonly depart:readonly number[]}
+
+/** What keeps a vehicle from going on. */
+export type Wait='platform'|'signal'|'traffic'
 
 /** What any driven vehicle reports. */
 export interface DrivenCar {
@@ -16,6 +20,8 @@ export interface DrivenCar {
   slipping:boolean
   /** Traffic, another vehicle or a signal keeps the driver from moving on. */
   held:boolean
+  /** Seconds since the last frame that a trouble on the shift cost. */
+  lost?:number
   /** Signals passed at stop, counted since the game was loaded. */
   signals?:number
 }
@@ -42,6 +48,8 @@ type Tally=ReturnType<typeof zero>
 export class DriverShift{
   private readonly t:Tally=zero()
   private seen?:number
+  /** What goes wrong, on a shift that asked for it. */
+  trouble?:TroubleCase
   constructor(readonly legs:readonly ShiftLeg[],tally?:Tally){
     if(tally)Object.assign(this.t,tally)
   }
@@ -66,7 +74,9 @@ export class DriverShift{
   }
   private miss(until:number){
     // The first stop of a later trip is the terminus that was just served.
-    this.t.passed+=Math.max(0,until-Math.max(this.t.next,this.t.leg?1:0))
+    const from=Math.max(this.t.next,this.t.leg?1:0),closed=this.trouble?.closed
+    const waived=closed?.leg===this.t.leg&&closed.stop>=from&&closed.stop<until?1:0
+    this.t.passed+=Math.max(0,until-from-waived)
     this.t.next=until
   }
   private judge(clock:number,due:number,from:number){
@@ -85,7 +95,7 @@ export class DriverShift{
       this.seen=car.signals
     }
     const count=this.leg.depart.length
-    if(car.held)t.excused+=dt
+    t.excused+=car.held?dt:car.lost??0
     if(car.harsh&&!t.braking&&!car.held&&car.speed>.2)t.harsh++
     t.braking=car.harsh
     if(car.speed>.2){
@@ -123,7 +133,7 @@ export class DriverShift{
     return {score:Math.max(0,Math.round(40*onTime+25*smooth+20*doors+15*speed)-10*t.signals),onTime:[t.punctual,t.timed],doors:[t.served,stops],
       smooth:Math.round(100*smooth),speed:Math.round(100*speed),excused:Math.round(t.excused),signals:t.signals}
   }
-  save(){return {legs:this.legs,tally:{...this.t}}}
+  save(){return {legs:this.legs,tally:{...this.t},...this.trouble&&{trouble:this.trouble.save()}}}
   /** A damaged or older record ends the shift, never the trip. */
   static restore(saved:unknown){
     if(!record(saved)||!list(saved.legs)||!saved.legs.length||!record(saved.tally))return null

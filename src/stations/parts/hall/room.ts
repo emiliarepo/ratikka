@@ -13,6 +13,24 @@ export function hallLift(axis:HallAxis,u:number,v:number,
   return orientedLift({cx:0,cz:0,upperSide:1,atBottom:true,...spec},[x,z],direction)
 }
 
+interface PlatformLifts {
+  cars:readonly number[]
+  width:number
+  depth:number
+  door:number
+  hall:number
+  platform:number
+  travel:number
+  station:string
+  destination:string
+}
+
+export function platformLifts(axis:HallAxis,u:number,plan:PlatformLifts){
+  const {cars,width,depth,door,hall,platform,travel,station,destination}=plan
+  return cars.map(v=>hallLift(axis,u,v,{width,depth,door,levels:[hall,platform],travel,glazed:true,
+    name:station+' · Hissi',cab:'Hissikori',destinations:['1 · '+destination,'M · Metro']}))
+}
+
 interface Hall {
   readonly group:Group
   readonly walk:MappedStationWalk

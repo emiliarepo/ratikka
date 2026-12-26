@@ -1,5 +1,4 @@
 """Measured Helsinki terrain controls for the two branches north of Pasila."""
-import base64
 import gzip
 import json
 
@@ -8,8 +7,10 @@ from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.ops import substring
 
+from scripts.compact_tiles import heights, put_heights
+from .anchors import clear_walls
 from .geo import T, pack
-from .rail_tunnels import keep_cover
+from .rail_tunnels import FACE, keep_cover
 from .ring_access import carve
 
 # Metres from Pasila along each direction's track, N2000 ground below rail.
@@ -74,22 +75,11 @@ PROFILES = {
                    (1160, 17.6), (1240, 18.2), (1400, 20), (1540, 21.5),
                    (1620, 21.9), (1780, 21.8), (2060, 21.8)]
 }
-VIADUCTS = {30726511, 30726596, 5234477, 19851606, 30726758, 30726867, 5230920, 14434301,
-            25701820, 30707470, 17219354, 16156873, 389604347, 30726924, 389604339, 586078389,
-            30727111, 30727113, 5230960, 5230948, 586078387, 389604329, 26468232, 389604348,
-            30727337, 30727411, 30727513, 22799257, 5231050, 5231015, 30727516, 22799278,
-            25682066, 25682332, 17217516, 17217733, 22799274, 5231066,
-            91611905, 30727686, 4494395, 4494396, 22799337, 91611896,
-            25683053, 25683048, 25683046, 25682830, 46860345, 46860338,
-            30744218, 1106828859, 1106828863, 1106828864, 27378189,
-            47281437, 47461740, 126904266, 126904263, 57966189, 57966183,
-            168725363, 47172286, 178904371, 319927511, 155428406, 168725357,
-            126904259, 177142386, 107586225, 107586217, 177142384, 126904267,
-            47164722, 58744589, 320560984, 320296893, 320296896, 320560979}
+REACH = 7  # The ballast bed fades out this far from the track
 ILMALA_ROOF = 1555932130
 PLATFORMS = {
     ('Ilmala', '4'): [479861045], ('Ilmala', '3'): [724036616],
-    ('Käpylä', '3'): [26504264], ('Käpylä', '4'): [479891318],
+    ('Käpylä', '3'): [26504264, 643438394], ('Käpylä', '4'): [479891318],
     ('Lentoasema', '1'): [461307443, 479879332, 479879334, 479879336, 479879338],
     ('Lentoasema', '2'): [388159322, 479879333, 479879335, 479879337, 479879339],
     ('Aviapolis', '1'): [462109862, 479877733, 479877735, 479877737, 479877744],
@@ -100,23 +90,26 @@ PLATFORMS = {
     ('Vehkala', '2'): [311774580, 311774581, 311774583, 479873188, 479873190],
     ('Leinelä', '1'): [462399265, 479880933, 479880935, 715286947],
     ('Leinelä', '2'): [322325718, 479880932, 479880934, 715286949],
-    ('Vantaankoski', '1'): [479872576], ('Vantaankoski', '2'): [89890674],
+    ('Vantaankoski', '1'): [479872576, 462391383, 479872577, 479872572, 479872570],
+    ('Vantaankoski', '2'): [89890674, 479872575, 479872574, 479872573, 479872571],
     ('Hiekkaharju', '3'): [462493915], ('Hiekkaharju', '4'): [30744222],
     ('Martinlaakso', '1'): [462307756, 479870593, 479870595],
     ('Martinlaakso', '2'): [479870594, 92483966, 479870596],
     ('Tikkurila', '5'): [479885611, 91325244, 479885613, 479885615, 479885617, 479885619, 479885621],
     ('Tikkurila', '6'): [479885609, 479885608, 479885607, 43118352, 479885606],
+    # The southern stairs go down through the other two pieces of Louhela, w462176362 and w92504454.
     ('Louhela', '1'): [462175908], ('Louhela', '2'): [383310868],
     ('Puistola', '3'): [166810743], ('Puistola', '4'): [462170320],
     ('Myyrmäki', '1'): [92714796, 479869505, 479869506, 479869507, 479869508, 479869509],
     ('Myyrmäki', '2'): [92714792, 479869503, 479869504],
-    ('Tapanila', '3'): [167646258], ('Tapanila', '4'): [462148768],
+    ('Tapanila', '3'): [167646258, 479887517], ('Tapanila', '4'): [462148768, 479887518],
     ('Malminkartano', '1'): [30727334], ('Malminkartano', '2'): [30727336],
-    ('Malmi', '3'): [479888077], ('Malmi', '4'): [479888078],
+    ('Malmi', '3'): [479888077, 479888075, 462327253, 479888080, 479888082],
+    ('Malmi', '4'): [479888078, 383484943, 479888076, 479888081, 479888079],
     ('Kannelmäki', '1'): [22889182, 479868251, 479868252, 479868253],
     ('Kannelmäki', '2'): [22889185, 479868247, 479868248, 479868249, 479868250],
-    ('Pukinmäki', '3'): [25701834, 479888651],
-    ('Pukinmäki', '4'): [465425217, 479888652],
+    ('Pukinmäki', '3'): [25701834, 479888651, 465425218],
+    ('Pukinmäki', '4'): [465425217, 479888652, 25701833],
     ('Pohjois-Haaga', '1'): [479867388, 88221987, 479867389],
     ('Pohjois-Haaga', '2'): [479867390, 88221984, 479867391],
     ('Huopalahti', '4'): [852607670], ('Huopalahti', '3'): [852607669],
@@ -174,10 +167,15 @@ def extend(route, platforms, railway):
     rails = np.vstack((rails, seam) if inbound else (seam, rails))
     railway['lines'].append(dict(points=rails.round(3).tolist()))
 
+    built = [sh.Polygon(np.array(span['points'])[:, ::2]).buffer(.5) for span in railway['spans'] if span.get('id')]
     for a, b in route['bridges']:
         # Separate concrete deck for each track. Empty axes suppress the
         # yard parapets between parallel railway spans.
         section = substring(axis, a, b).simplify(.05)
+        middle = section.interpolate(.5, normalized=True)
+        # The yard brings its own bridges.
+        if middle.y > -3480 or any(deck.contains(middle) for deck in built):
+            continue
         rim = np.array(section.buffer(2.16, cap_style='flat').exterior.coords)
         h = np.interp(sh.line_locate_point(axis, sh.points(rim)), s, y)-.4
         railway['spans'].append(dict(points=np.column_stack((rim[:, 0], h, rim[:, 1])).round(3).tolist(),
@@ -197,16 +195,19 @@ def fit_platform(end, platforms, railway, axis, s, y):
         # Complete their rear apron up to the two pavilion façades.
         roof = platforms[333912004 if end['platform'] == '1' else 333912002]
         island = island.union(roof.difference(axis.buffer(1.8)))
-    reach = 5.35 if end['name'] == 'Pukinmäki' else 4.2
+    reach = 6 if end['name'] == 'Pukinmäki' else 4.2
     if island.distance(axis.interpolate(end['s'])) > reach:
         raise ValueError(f'Platform {refs} misses its berth')
-    # Limit the fit to the mapped extent. Preserve the opposite edge.
-    berth = substring(axis, end['s']-40, end['s']+40).simplify(.015)
+    # Doors open along the whole platform. Keep to its mapped extent and preserve the opposite edge.
+    ends = [axis.project(sh.Point(p)) for p in island.exterior.coords]
+    berth = substring(axis, min(*ends, end['s']-40), max(*ends, end['s']+40)).simplify(.015)
     side = end['side']
     edge, back = (berth.offset_curve(side*w) for w in (1.8, reach))
     strip = sh.Polygon([*edge.coords, *reversed(back.coords)])
     fitted = island.union(strip).difference(berth.buffer(1.799, cap_style='flat'))
-    if not isinstance(fitted, sh.Polygon):
+    # The cut can leave slivers on the far side of the track.
+    fitted, *rest = sorted(sh.get_parts(sh.set_precision(fitted, .001)), key=lambda g: -g.area)
+    if sum(g.area for g in rest) > 5:
         raise ValueError(f'Platform {refs} split at its fitted edge')
     # Long straight edges still cross vertical curves. Carry deck elevations
     # at short intervals so the triangulated island follows the railheads.
@@ -305,8 +306,12 @@ def lower_tracks(paths, branches):
     return out
 
 
-def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), tunnels=()):
-    """Fit the ballast bed in the output copy, including shared tile boundaries."""
+def grade(output, branches, access, spans, preserved=(), tunnels=(), bores=()):
+    """Fit the ballast bed in the output copy, including shared tile boundaries.
+
+    The track shapes the ground only where the map puts it on the ground. `bores` are the
+    axes of the tracks under earth, and the ground over them keeps its own level.
+    The cut still runs through each mouth."""
     samples = np.vstack(branches)
     tree = cKDTree(samples[:, ::2])
     viaducts = [sh.Polygon(np.array(span['points'])[:, ::2]).buffer(5) for span in spans if span.get('viaduct')]
@@ -314,11 +319,9 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), t
     for dx in (-8, 8):
         for dz in (-8, 8):
             cells.update(map(tuple, np.floor((samples[:, ::2]+[dx, dz])/T).astype(int)))
-    if rock:
-        viaducts.append(sh.LineString(np.array(rock)[:, ::2]).buffer(9, cap_style='flat'))
     viaducts.extend(preserved)
-    for cover in covers:
-        viaducts.append(sh.LineString(np.array(cover)[:, ::2]).buffer(13, cap_style='flat'))
+    viaducts.extend(substring(line, FACE, line.length-FACE).buffer(REACH, cap_style='flat')
+                    for line in bores if line.length > 2*FACE)
     for link in access:
         for x, _, z in link['points']:
             cells.update((int((x+dx)//T), int((z+dz)//T)) for dx in (-6, 6) for dz in (-6, 6))
@@ -326,16 +329,17 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), t
         path = output/'tiles'/f'{i}_{k}.rc'
         with gzip.open(path) as f:
             tile = json.load(f)
-        h = np.frombuffer(base64.b64decode(tile['h']), '<i2').reshape(T+1, T+1)/100
+        h = heights(tile)/100
         z, x = np.mgrid[k*T:k*T+T+1, i*T:i*T+T+1]
         distance, idx = tree.query(np.stack((x,z), axis=-1), distance_upper_bound=8)
         target = samples[idx.clip(max=len(samples)-1), 1]-.385
-        weight = np.clip((7-distance)/4, 0, 1)*np.clip((-3480-z)/8, 0, 1)
+        weight = np.clip((REACH-distance)/4, 0, 1)*np.clip((-3480-z)/8, 0, 1)
         for deck in viaducts:
             if deck.intersects(sh.box(x.min(), z.min(), x.max(), z.max())):
                 weight[sh.contains_xy(deck, x, z)] = 0
         keep_cover(tunnels, x, z, h, weight)
         h += weight*(target-h)
         carve(access, x, z, h)
-        tile['h'] = base64.b64encode(np.rint(h*100).astype('<i2')).decode()
+        put_heights(tile, np.rint(h*100).astype('<i2'))
+        clear_walls(i, k, h, tile.get('plants'))
         pack(path, tile)

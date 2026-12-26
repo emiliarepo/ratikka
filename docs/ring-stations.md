@@ -45,8 +45,10 @@ the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
 and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
 vanishes in view.
 
-`fit_edges` in `compiler/regional_rail.py` keeps every platform on I and P 1.8 m
-from the middle of the track along its whole length. Station compilers and
+`fit_edges` in `compiler/regional_rail.py` keeps every platform with a passenger train
+1.8 m from the middle of the track along its whole length. This includes the
+platforms of the bridge model at Pasila (`compiler/pasilansilta.py`), which are
+fitted to the tracks of that model. Station compilers and
 overrides need not correct edges. Check the packed city, roofs and signs
 included, with `node qa/rail-clearance.mjs CITY`. It must list nothing.
 
@@ -58,7 +60,9 @@ A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It i
 
 ## Platform furniture
 
-`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Koivukylä and Rekola have only the K and T trains, which take nobody along yet, so `openLamps` lights the open ends of their platforms, and they get no other furniture. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains or trains of the coast line call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+Use `platformLift` in `station-lifts.ts` for a framed shaft. Both landings are absolute heights, even when the station draws from platform level. The same description positions the car and its enclosure. Use `directionBoard` for one-line blue signs and `ticketMachine` on a print sheet for the ticket screen. Each station supplies the four zone labels in reading order.
+
+`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. A display hangs only where nothing stands in front of it for 5 m on either side, up to 1.4 m from the middle of the platform when a row of columns runs there. Lamp posts stand only where there is no roof and no other lamp. Koivukylä and Rekola have only the K and T trains, which take nobody along yet, so `openLamps` lights the open ends of their platforms, and they get no other furniture. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains or trains of the coast line call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
 
 ## Can passengers get out
 
@@ -71,6 +75,8 @@ python -m qa.station_exits STAGE
 A second walker goes straight along the platform, both ways from the middle, in lanes 0.6 m apart. Benches, bins and posts stop it, and it goes on behind them. The check fails if it stops where nothing is drawn between 0.15 and 1.8 m above the floor. It names the place in metres from the middle of the platform.
 
 A bench or a post that moves does not fail the check. A station that nobody can leave does. Add station names to check only those. A new station needs its ways out and lifts in `STATIONS`, measured along and across the tracks from one point.
+
+`tests/station-access.test.mts` needs no browser and no list of places. It finds every railway station lift by its drawn landing doors, calls it and rides between all of its floors, from 0.65 m outside one door to 0.65 m outside the other. A floor that ends short of a door fails it. It also looks at every drawn step that people can stand on, and fails if a floor of the station is drawn between 0.45 and 1.55 m above it. People would sink through that floor. Lengthening a platform on the map can cause this.
 
 ## Layout audit of the local routes
 
@@ -254,11 +260,29 @@ Compare [YIT’s north view](https://news.cision.com/yit-oyj/r/major-part-of-the
 The coloured rooftop lettering, recessed green panel and façade
 bands follow those views. The [bridge hall](https://moodi.fi/kiinteistomme/liike-ja-lahipalvelut/kauppakeskus-dixi-ratatie-11-vantaa/)
 has roof ribs, skylights, suspended panels and signs for 2–3, 4–5
-and 6. The [escalator approaches](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html)
-use fixed steps with a shared walking surface per pair. The stair
-towers use through lifts. The west stairs turn at the intermediate
-landing inside Dixi. The east stairs descend towards Jokiniemi.
-Retail interiors remain closed. Tracks 1–4 provide station context only.
+and 6. [`dixi-ways.ts`](../src/stations/rail/dixi-ways.ts) lists every
+way between the hall, the platforms and the streets, in metres from
+the middle of the hall. Positions and turns follow the indoor paths of
+OpenStreetMap. Three covered pairs of escalators run to the platforms,
+and people ride on the right. The four glass towers hold switchback
+stairs. Four lifts go through the floor of the hall, and Dixi's lift
+serves track 1 and Ratatie. West of the hall a stair and escalators
+reach the first floor of Dixi, and two more go down to Ratatie in the
+north and southwest. The east stairs descend towards Jokiniemi. The
+first floor at 25.65 m, the slope of each flight and the sides of the
+lift doors on the platforms are estimates.
+[`dixi-hall.ts`](../src/stations/rail/dixi-hall.ts) furnishes the hall
+from photographs: [the hall in January 2025](https://commons.wikimedia.org/wiki/File:Tikkurila_railway_station_in_Vantaa,_Finland,_2025_January_–_01.jpg),
+[the interior in March 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Tikkurila_railway_station_on_an_afternoon_in_March_2026.jpg),
+[the information wall](https://commons.wikimedia.org/wiki/File:Train_schedule_displays_at_Tikkurila_railway_station.jpg)
+and [an escalator to a platform](https://commons.wikimedia.org/wiki/File:Escalators_at_Tikkurila_railway_station_in_Vantaa,_Finland,_2017.jpg).
+They show dark ribbed ceilings, yellow track
+numbers, a black information wall with the next trains and maps, ticket
+machines and benches. Two rows of shops stand south of the lifts. Their
+names are invented, and nobody enters them. The place of each row and of
+the machines is an estimate. The towers have yellow and orange glass.
+The platforms have grey bricks at the tracks and red ones behind them.
+Tracks 1–4 provide station context only.
 
 The northern crossing is an underpass. HSL labels the symbol
 `Alikulkutunneli`. OSM ways 30619677, 91325242 and 91325250 run
@@ -353,18 +377,27 @@ Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
 The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
-side of the box. On 22 December 2026 I rebuilt the station from the architect's
-photographs. They show panels of about two by one metres in cool greys
-with a few beige ones, pairs of round columns, a pale glass ceiling with
-round lights between them, board-marked concrete above the tracks,
-small pale paving, blue track signs beside the columns and spotlights
-on arms. The entrance halls follow the outlines of OSM buildings
-320317131, 320317134 and 452947236, 40 m by 6.6 m, and replace them.
-Their coloured blades, concrete base, side doors with pale canopies and
-grille ceiling come from the photographs. The 8.4 m height, the column
-spacing, the door positions and which hall has which colour are
-estimates. Each entrance has two through lifts, a fixed stair and two
-moving escalators.
+side of the box. On 24 December 2026 I rebuilt the station from the
+architect's photographs and those on [Wikimedia
+Commons](https://commons.wikimedia.org/wiki/Category:Kivist%C3%B6_railway_station)
+of 2015 to 2025. They give the cast panels of two metres by one, the columns
+with two lamps on an arm, the milky glass ceiling with its round lamps, the
+brown wood wool and pale concrete beside it, the blocks and the dark guide
+band of the platform, and the back-to-back steel seats. Each way up has a
+glass lobby, bare concrete beside the escalators, posts with a red or a green
+lamp, and dark glass along the platform.
+The sides of the escalators are glass there, not steel as at the airport. The
+paving mirrors the lamps softly.
+
+The entrance halls follow the outlines of OSM buildings 320317131, 320317134
+and 452947236, 40 m by 6.6 m, and replace them. OSM also has their doors and
+lifts: people come up the stairs, reach the doors after 4 to 6 m, and have the
+two lifts behind them. The lifts open to the stairs in the street and to the
+open platform below. The hall height of 8.4 m, the low ceiling around the
+lobbies, the letters of the platform sectors, the places of the maps and
+benches, and which hall has which colour are estimates. The two eastern stairs
+are 11 m long in OSM. They take 13 m here, so that the escalators are not
+steeper than 30 degrees.
 
 ### Northern station replay
 
@@ -421,13 +454,46 @@ two upper flights follow 1006424517 and 1006424516. Tietotie has four
 switchback flights within the entrance of building 355761291. The short,
 overlapping OSM step lines there do not give credible runs for the rise, so
 the landing spacing is estimated. The fitted levels
-remain provisional. The model uses two moving lanes per bank and one vertical
-car per lift bank. It does not reproduce every parallel machine.
+remain provisional. The model uses two moving lanes per bank at Lentoasema, three at
+Aviapolis, and one car per lift bank. It does not reproduce every parallel
+machine.
 
 The terminal link follows way 1006424521 through the travel centre to door
 9310842905. Two bounded openings in shell `br18943528` preserve the terminal
 above the passage. Recheck the shell hash on tile `5_-86` after refreshing
 the regional source.
+
+On 24 December 2026 Lentoasema was rebuilt from the PES photographs and from
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Helsinki-Vantaa_Airport_railway_station)
+photographs of 2015 to 2026. They give the rock behind steel arches, the band
+with names and line maps, the ceiling lamps, the floor, the gate and the signs.
+The HSL diagram gives the order of the furniture. The wall art of the real
+station is an artist's work, so the game has a design of its own there. Heights
+of the ceiling, arches and signs are judged from the photographs. The high halls
+before the long escalators and the depth of the rock beside the Tietotie passage
+are estimates.
+
+Light down there does not change with the hour. It is painted into the colours
+of the rock, walls and ceiling, brightest at the lamps. `ring-kit.ts` holds what
+the hall and the ways out share, and Aviapolis uses it too.
+
+Aviapolis followed on the same day, from the PES photographs and
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Aviapolis_railway_station)
+photographs of 2014 to 2022. They give the arches, the ceiling and its rods, the
+gate, the red wells, the concrete and rock on either side of the passages, the
+slanted steel beside the lifts and the balloon lamps. The floor mirrors the light
+boxes along a circle that keeps within 0.7 m of the middle of the platform.
+The red walls stand level, 1.8 m above the upper landing, with glass over them.
+
+The escalators are the shared ones with steel sides (`skirt: 'steel'`). Their
+bright bands move with the eye, as on brushed metal, and cost no reflection
+pass. The moving steps do not hold the ground back, because
+[`ground-cuts.ts`](../src/stations/rail/ground-cuts.ts) counts only faces that stand
+still. A closed frame below the steps does, so leave it in place.
+
+The photographs show the blue stained concrete at the platform only. The same stain
+beside the long escalators, and the places of the machine, benches and lamps in the
+glass hall at Tietotie, are guesses.
 
 Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
 directory containing `city` and `release.json`. The check
@@ -452,7 +518,16 @@ the hashes above. Compare the Dixi hall, aerial view and entrance
 photographs from Moodi with the two platform surveys linked above.
 
 The [exit check](#can-passengers-get-out) covers the listed ways out and nine lifts.
-The western ends of the Tikkurila tunnels and the approaches beyond
+
+On the east side of Tikkurila, walk [the path under the platform 6 roof](https://www.openstreetmap.org/way/1423819165)
+from Jokiniemi. [The shorter path](https://www.openstreetmap.org/way/1362782177)
+ends inside the southern lift car. Call it from the platform, ride up to the hall and return.
+The [station walks](../tests/ring-ways.test.mts) check both routes in both directions.
+
+The northern Tikkurila tunnel goes on west of r −52 in the compiled map, at the station's floor of 15.1 m, up to the stair and the
+ramp at Ratatie. At its north end the station itself builds the underpass as far as Dixi, 52 m west of the middle of the hall.
+On older maps earth fills the rest ([#711](https://github.com/emiliarepo/ratikka/issues/711)),
+and the station leaves out the stair w30619579 there. The approaches beyond the southern one and
 the Hiekkaharju street stairs still need a street-level survey.
 
 ### Puistola access on the regional build
@@ -524,14 +599,34 @@ and the three surveys above. The photos predate the current works.
 
 The [exit check](#can-passengers-get-out) covers all four stations.
 
-- **Huopalahti** uses the existing w84722929 stairs and a new lift to
-  the two tram platforms. The packed tram wall rises above the railway.
-  Upper contact uses the rail platform over this wall. The car sits
-  4.5 m towards Helsinki from OSM n4548292513 to
-  keep its lower doors inside the lining. The southern crossing has
-  stairs w84948353 and lift n3522511513. The north uses w85547462.
-  Both outer underpass floors are estimates. The walks cover both exits of each
-  outer underpass. Boarding tram 15 remains unverified.
+- **Huopalahti** has six ways between the trains and the street, all in
+  `huopalahti-plan.ts`. Each island has stairs at both ends (w84948353 and
+  w84948357 in the south, w85547462 and w85547461 in the north), a lift in the
+  south (n3522511513, n3522511533) and a lift to tram 15 (n4548292513,
+  n3522511350). The middle stairs w84722929 and w84722930 belong to the city.
+  The stairs of tracks 1 and 2 begin beyond the end of their platform. The map,
+  the building register and the 2026 aerial picture agree on that: a flat-roofed
+  house goes on where the platform ends.
+  The southern stairs meet in an entrance hall. Its size comes from the
+  perspective of [a photograph of the hall](https://commons.wikimedia.org/wiki/File:Huopalahti_station_entrance_hall_(2021-09-11).jpg),
+  held against the mapped ticket machine, stairs and lift: glazed doors stand
+  14 m south of the stairs and open to the cycle tunnel w21056011.
+  The lift n4548292513 stands 4.5 m towards Helsinki from its mapped place, to
+  keep its lower doors inside the tram stop. The one for tracks 1 and 2 stands
+  at its mapped place, and a passage behind the wall leads to platform 11 and
+  to the street in the east. The northern underpass w25595808 leads to
+  Angervotie by stairs (w340001795) and by a cycle path that climbs beside the
+  tracks (w777949077). The heights of the underpasses are estimates.
+  Colours and shapes follow photographs: the
+  [tram stop](https://commons.wikimedia.org/wiki/File:Tram_stop_at_Huopalahti_railway_station_with_tram_on_line_15_on_an_afternoon_in_December_2025.jpg)
+  with red and yellow tiles under warm lamps, the
+  [platforms](https://commons.wikimedia.org/wiki/File:Huopalahti_station_platforms_(2021-09-11).jpg) with grey bricks
+  by the tracks and red ones in the middle, and the
+  [wooden house of 1903](https://commons.wikimedia.org/wiki/File:Huopalahti_station_building_(2021-09-11).jpg).
+  The house stands on its mapped outline, b754608. The heights of its roofs,
+  its north side and the walls that hold the banks at the ends of the tram stop
+  are estimates.
+  Boarding tram 15 remains unverified.
 - **Pohjois-Haaga** has separate 1 and 2 routes via stairs and lifts.
   The two door pairs in OSM represent two cars. The west path ends
   before the office at w38579281. The WC is an exterior detail.
@@ -548,9 +643,9 @@ The [exit check](#can-passengers-get-out) covers all four stations.
 
 ## Ramps from the street
 
-The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 17 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
+The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 20 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and four at Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
 
-Four paths on the east side of Tikkurila (w138160698, w1423819165, w1362782177, w462166782) have no ramp yet, because something blocks the way behind the platform. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
+At the south end of platform 6 the ramp w462166782, the stair w666290755 and the platform share a landing. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
 
 ## Helsinki and Pasila
 
@@ -577,13 +672,27 @@ At **Pasila**, compare the [VR station view](https://www.vr.fi/en/railway-statio
 [Tripla stair bank](https://d360a826i0u3o3.cloudfront.net/o/hyperin-portal/imageserver/tenants/2091/Tripla%20laituri%203%201000px.jpg)
 and [platform and roof photographs](https://www.tohology.com/en/travel-stories/events/the-mall-of-tripla-the-largest-in-northern-europe-is-now-open-in-helsinki/).
 The northern ramps follow w28477046, w28476984, w28476983, w28476986,
-w28857616 and w649127833 to the crossing at w60082977. The southern
-gallery groups the stairs and lifts near w730142816 and w1134256267,
-north of the packed bridge and podium. This shortens some transfers and
-moves some lift doors about 40 m from their mapped positions. Two bays
-lead to the bridge frontage. Escalators, other retail doors and onward
-boarding at individual street stops remain unverified. Check dimensions
-before a public release.
+w28857616 and w649127833 to the crossing at w60082977. Boarding at the
+street stops outside the hall remains unverified.
+
+The outline of the station building, its stairs and its walking lines are those of OpenStreetMap's
+indoor map, which agrees with HSL's diagram of 7 November 2026. Two arms reach north over the
+tracks, and a glass front stands back between them. So the covered ways of tracks 11, 9–10 and 1–2 begin
+at v −141 and those of tracks 3–8 at v −117, in metres along the tracks. `src/stations/rail/pasila-plan.ts`
+holds all rooms and what stands in them, and is the one source for the drawing, the player's floor and the
+people of the hall. The two street doors are nodes
+6817208063 and 6817208065, at u −4.4 and 53.5. `PASILA_DOORS` in `src/town/landmarks/tripla/stairs.ts` is their one source, and the packed bridge does not hold them.
+
+The HSL diagram marks an escalator and a lift at each of the six platforms.
+`src/stations/rail/pasila-stairs.ts` builds the covered ways after
+[platform 11 in February 2024](https://commons.wikimedia.org/wiki/File:Platform_11_at_Pasila_railway_station_facing_the_entrance_in_February_2024.jpg)
+and other views in the same Commons category: sides of pressed metal panels,
+a green glass roof, a white belly over the platform, and a steel front with
+two doors, a blue sign and two screens. The gap in w688162493 gives the place
+and the outer width of the one at track 11, 4.2 m, with the lift west of it.
+The others are 3.6 m wide so that people can pass on both sides.
+The escalator on the right behind the doors is in the photograph and runs up here.
+The fixed stairs beside it and the direction are our choice.
 
 The hall follows these Wikimedia Commons photographs:
 [June 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_in_June_2026.jpg),
@@ -591,17 +700,22 @@ The hall follows these Wikimedia Commons photographs:
 [departure board, December 2025](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Pasila_railway_station_on_an_afternoon_in_December_2025.jpg),
 [corridor, July 2025](https://commons.wikimedia.org/wiki/File:Corridor_at_Pasila_railway_station_empty_of_people_on_a_morning_in_July_2025.jpg)
 and [towards track 11, November 2022](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_going_to_platform_11.jpg).
-They show the banded grey floor, black ceiling with scattered light lines, white dish,
-ribbed pale columns, long dark benches, round kiosk and hanging departure board.
-Shop names, goods and exact positions are ours. The upper floors, the escalators and the
-glazed way into the shopping centre are not built.
+The hall is 13 m high under a dark grey metal grid with scattered light lines and a skylight. The balcony, floor 4½, goes round
+the hall, 4.5 m over its floor, and has two pairs of escalators. The way to the trains passes under it, between shops of
+glass. A row of seven shops stands between the hall and the street, with a lobby at each end behind the street doors. Its line is that of
+the inner doors in OpenStreetMap, and the photographs of June 2026 and January 2026 show its fronts. HSL's inset map shows the balcony, the escalators and the two dishes over the round kiosks. Heights and the sizes of rooms are
+estimates from the photographs. Shop names, goods and the pictures on the screens are ours. Floor 5 is only seen from below. The ways to the
+shopping centre and to Opastinsilta end at closed doors.
 
-People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, by
-the board, in the queue of the kiosk, on the benches and at the shop windows. Their number
+`src/stations/rail/pasila-south.ts` adds the five stairs to the southern ends of the platforms, which lie under the hall.
+Their places are from OpenStreetMap. The stairs for tracks 9–10 and 1–2 stand behind the long walls of the hall.
+Track 11 has none. The shops, the balcony and its people are left out of the picture while the player is down on a platform.
+
+People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, also the southern ones,
+from door to door past a shop window, by the board, in the queue of a kiosk, in the cafés, on the benches, at the shop windows and at the rail of the balcony. Their number
 follows the hour, and more come up when an I, P or long-distance train opens its doors. People at Helsinki come
 from `src/life/central-passengers/flow.ts` and use the doors of the hall and of the trains. In
-both, somebody new starts only where the player cannot see it. On a phone the full hall costs
-18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
+both, somebody new starts only where the player cannot see it.
 
 Nobody is simulated out on the street while the walls hide it, so more of the same number of people walk
 in the hall, most of them through the west door. Those who come down ask `join` in `waiting.ts` for a place

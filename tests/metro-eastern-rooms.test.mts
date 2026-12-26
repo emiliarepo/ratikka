@@ -8,6 +8,8 @@ import {publishedEastDock} from '../web/stations/metro/admission/dock-study.js'
 import {eastRoutes} from '../web/stations/metro/admission/routes.js'
 import {easternRooms} from '../web/stations/metro/admission/rooms.js'
 import {siiliWorld} from '../web/stations/metro/siilitie/survey.js'
+import {itisStreetRoute} from '../web/stations/metro/itakeskus/street-proof.js'
+import {ITAKESKUS,itisWorld} from '../web/stations/metro/itakeskus/layout.js'
 import type {Plan} from '../web/stations/parts/access/passage.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
 
@@ -74,4 +76,20 @@ test('street animation skips hidden eastern halls and resumes on the first frame
       assert.deepEqual(first,steps.map(o=>o.instanceMatrix.array))
     }
   }finally{atlas.dispose()}
+})
+
+test('people walk to Itäkeskus as before where the map has the square on the roof of the hall',async()=>{
+  const {fit}=await publishedEastDock()
+  const [own,mapped]=[false,true].map(streets=>withStationCanvas(()=>easternAccessScene('light',fit,true,true,streets)))
+  try{
+    const walks=[own,mapped].map(atlas=>{
+      atlas.group.updateMatrixWorld(true)
+      return (['A','B','C','D'] as const).flatMap(door=>itisStreetRoute(door).map(itisWorld).map(([x,y,z])=>
+        [atlas.street.surface(x,z,y)?.y,atlas.walker(ITAKESKUS)!.floor([x,y,z],x,z)]))
+    })
+    assert.ok(walks[0].some(([street,floor])=>street!==undefined&&floor!==undefined))
+    assert.deepEqual(walks[1],walks[0])
+    const drawn=(atlas:typeof own)=>{let n=0;atlas.itisArtwork.traverseVisible(()=>n++);return n}
+    assert.ok(drawn(mapped)<drawn(own))
+  }finally{own.dispose();mapped.dispose()}
 })

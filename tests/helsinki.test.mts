@@ -65,3 +65,21 @@ test('today asks rarely, sends nothing personal and falls back quietly',async()=
   assert.equal(await today.refresh(),false)
   assert.deepEqual([asked.length,today.weather,today.label],[3,'overcast',''])
 })
+
+test('streets are wet for half an hour after the last rain',async()=>{
+  const at=(minutes:number)=>new Date(now-minutes*60e3).toISOString()
+  const wet=async(...rows:string[])=>{
+    const today=new Today(()=>Promise.resolve(new Response(rows.join(''))),()=>now)
+    await today.refresh()
+    return Math.round(today.wet*100)/100
+  }
+  const dry=row('t2m',8)+row('n_man',5)+row('wawa',0)+row('ri_10min',0)
+  assert.equal(await wet(dry),0)
+  assert.equal(await wet(row('ri_10min',.6,at(12)),dry),.8)
+  assert.equal(await wet(row('wawa',61,at(24)),dry),.6)
+  assert.equal(await wet(row('wawa',81,at(35)),dry),0)
+  assert.equal(await wet(row('wawa',71,at(12)),dry),0)
+  // Snow in the gauge leaves no water.
+  assert.equal(await wet(row('ri_10min',.6,at(12)),row('t2m',-4)+row('n_man',5)+row('wawa',0)),0)
+  assert.equal(new Today().wet,0)
+})

@@ -6,6 +6,8 @@ export interface Site {
   deck(x:number,z:number,y:number):number|undefined
   relief(x:number,z:number):number|undefined
   paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
+  parked?(x:number,z:number):boolean            // a car in a marked bay stands here
+  track?(x:number,z:number):boolean             // trams pass here behind a kerb
 }
 export interface Course {
   x:Float64Array;y:Float64Array;z:Float64Array
@@ -21,7 +23,8 @@ const road=new Set([7,8,11,18,19,22,25])
 const surely=new Set([7,22,25])
 
 interface Axis {x:Float64Array;z:Float64Array;nx:Float64Array;nz:Float64Array;step:number}
-interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean}
+interface Cross {shift:Float64Array;width:Float64Array;share:number;whole:boolean;cars?:Sides;trams?:Sides}
+type Sides=readonly [left:Float64Array,right:Float64Array]
 /** The surveyed cross-section of every road looked at so far. */
 export type Survey=Map<number,Axis&Cross>
 
@@ -111,7 +114,7 @@ function part(net:Net,e:number,x:Float64Array,z:Float64Array,nx:Float64Array,nz:
 function survey(net:Net,e:number,site:Site,known:Survey){
   const old=known.get(e)
   if(old?.whole)return old
-  const axis=old??line(net,e),row={...axis,...centre(net,e,site,axis)}
+  const axis=old??line(net,e),row={...axis,...centre(net,e,site,axis),cars:sides(axis,site.parked),trams:sides(axis,site.track)}
   known.set(e,row)
   return row
 }
@@ -134,6 +137,38 @@ function onward(net:Net,e:number,last:boolean){
   }
   const next=best(e,last)
   return next&&best(next.f,next.end)?.f===e?next:undefined
+}
+// How far from the line of the map the first parked car or tram is on each side, eased along the road.
+function sides({x,z,nx,nz,step}:Axis,full?:(x:number,z:number)=>boolean):Sides|undefined{
+  if(!full)return
+  const n=x.length,m=Math.max(1,Math.ceil(step/1.5)),both=[new Float64Array(n).fill(Infinity),new Float64Array(n).fill(Infinity)] as const
+  let any=false
+  for(const [k,free] of both.entries()){
+    const s=k?1:-1
+    for(let i=0;i<n;i++)for(let j=0;j<m&&(!j||i<n-1);j++){
+      const t=j/m,u=i+(i<n-1?1:0),px=x[i]+(x[u]-x[i])*t,pz=z[i]+(z[u]-z[i])*t
+      for(let d=.5;d<9;d+=.25)if(full(px+nx[i]*d*s,pz+nz[i]*d*s)){
+        any=true;free[i]=Math.min(free[i],d);free[u]=Math.min(free[u],d)
+        break
+      }
+    }
+    // A car gives way to it over some twelve metres for each metre to the side.
+    for(let i=1;i<n;i++)free[i]=Math.min(free[i],free[i-1]+step*.08)
+    for(let i=n-2;i>=0;i--)free[i]=Math.min(free[i],free[i+1]+step*.08)
+  }
+  return any?both:undefined
+}
+// Keep the outer lanes off the parked cars and the trams behind a kerb. The compiler leaves room for cars on the
+// line of the map itself. A track may ask for a little more.
+function squeeze(net:Net,e:number,{shift,width}:Pick<Cross,'shift'|'width'>,both:Sides|undefined,past=0){
+  if(!both)return
+  const [left,right]=both
+  for(let i=0;i<shift.length;i++){
+    const most=offset(net,e,false,0,width[i])+1.05,least=(net.back[e]?offset(net,e,true,0,width[i]):offset(net,e,false,net.forward[e]-1,width[i]))-1.05
+    const high=right[i]-most,low=-left[i]-least
+    if(shift[i]>high)shift[i]=Math.max(high,Math.min(-past,shift[i]))
+    if(shift[i]<low)shift[i]=Math.min(low,Math.max(past,shift[i]))
+  }
 }
 // Two roads that part or join at a small angle share their paving there.
 function forked(net:Net,e:number,last:boolean){
@@ -167,6 +202,8 @@ function level(net:Net,e:number,site:Site,known:Survey,own:Axis&Cross){
       if(lanes)width[at]+=dw*ease
     }
   }
+  squeeze(net,e,{shift,width},own.cars)
+  squeeze(net,e,{shift,width},own.trams,.8)
   return {shift,width}
 }
 
@@ -199,11 +236,25 @@ function line(net:Net,e:number):Axis{
   return {x,z,nx,nz,step:ds}
 }
 
+// A street over an underpass runs on a slab that the map does not know. The relief below it lies in the trench,
+// so a lane that reaches the slab on its level stays on it. Either end can lie on the slab itself.
+function carried(at:readonly (readonly [number,number])[],y:Float64Array,site:Site,step:number){
+  const on=new Uint8Array(y.length)
+  for(const way of [1,-1])for(let i=way>0?1:y.length-2;i>=0&&i<y.length;i+=way){
+    const from=y[i-way]
+    if(!Number.isFinite(from))continue
+    const deck=site.deck(...at[i],from)
+    if(deck!==undefined&&deck-y[i]>.5&&Math.abs(deck-from)<.3+step*.1){y[i]=deck;on[i]=1}
+  }
+  return on
+}
+
 export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course{
   const own=survey(net,e,site,known),{x,z,nx,nz,step:ds,share}=own,{shift,width}=level(net,e,site,known,own)
   const n=x.length,m=n-1,y=new Float64Array(n)
   part(net,e,x,z,nx,nz,shift,ds)
-  let rough=false,blocked=0
+  let rough=false,blocked=0,paved=share
+  const at=Array.from(x,(_,i)=>[x[i]+nx[i]*shift[i],z[i]+nz[i]*shift[i]] as const)
   const ground=(i:number)=>{
     const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
     if(site.paving(u,v)===undefined){rough=true;return site.relief(u,v)??NaN}
@@ -223,14 +274,23 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
       y[i]=under.y<guess-1.2||under.kind==='water'||!known&&under.y<.6?NaN:guess
     }
     if(!Number.isFinite(y0+y1))return {x,y,z,nx,nz,shift,width,step:ds,rough,open:false}
-  }else for(let i=0;i<n;i++){
-    const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i],base=site.relief(u,v)
-    if(site.paving(u,v)===undefined){rough=true;y[i]=base??NaN;continue}
-    const q=site.surface(u,v,base??NaN)
-    y[i]=q.y
-    if(q.blocked||q.kind==='water'||q.kind==='platform')blocked++
+  }else{
+    const stop=new Uint8Array(n)
+    for(let i=0;i<n;i++){
+      const [u,v]=at[i],base=site.relief(u,v)
+      if(site.paving(u,v)===undefined){rough=true;y[i]=base??NaN;continue}
+      const q=site.surface(u,v,base??NaN)
+      y[i]=q.y
+      if(q.blocked||q.kind==='water'||q.kind==='platform')stop[i]=1
+    }
+    const on=rough?undefined:carried(at,y,site,ds)
+    for(let i=0;i<n;i++){
+      if(stop[i]&&!on?.[i])blocked++
+      // The slab is the road here, whatever the floor of the trench is made of.
+      if(on?.[i]&&!surely.has(site.paving(...at[i])??-1))paved+=1/n
+    }
   }
-  let open=share>.62&&blocked*ds<7
+  let open=paved>.62&&blocked*ds<7
   if(!(net.flags[e]&BRIDGE))for(let i=0;i<n;i++)
     if(!Number.isFinite(y[i])||i&&!rough&&Math.abs(y[i]-y[i-1])>(net.rank[e]>2?3:1.1)+ds*.16)open=false
   if(!(net.flags[e]&BRIDGE)&&rough)for(let i=1;i<m;i++)y[i]=(y[i-1]+2*y[i]+y[i+1])/4

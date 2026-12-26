@@ -1,0 +1,122 @@
+"""Ground of an older city on a new stage."""
+from base64 import b64decode, b64encode
+import gzip
+import hashlib
+import json
+
+import numpy as np
+
+from scripts import restore_ground
+from scripts.compact_tiles import fold, unpack_heights
+from scripts.retaining_walls import read
+
+
+def city(folder, height, paint, plants):
+    """One flat tile of one paint."""
+    (folder/'city/tiles').mkdir(parents=True)
+    n = 194
+    edges = np.concatenate([np.column_stack([np.full(-(-n*n//256), v), np.r_[np.full(n*n//256, 255), n*n % 256-1]]).ravel()
+                            for v in (0, 0)]).astype('u1')
+    tile = dict(i=0, k=0, factor=1, ground=b64encode(np.full((n, n), paint, 'u1').tobytes()).decode(),
+                edges=b64encode(edges.tobytes()).decode(), hPlanes=fold(np.full((193, 193), height, '<i2')),
+                blocked=b64encode(np.packbits(np.full(193*193, paint == 2, 'u1'), bitorder='little').tobytes()).decode(),
+                plants=plants, props=[])
+    data = {'tiles/0_0.rc': tile, 'paths.rc': dict(crossings=[dict(way='w1'), dict(way='w2')])}
+    files = {}
+    for name, value in data.items():
+        raw = gzip.compress(json.dumps(value).encode(), mtime=0)
+        (folder/'city'/name).write_bytes(raw)
+        files[name] = hashlib.sha256(raw).hexdigest()
+    (folder/'release.json').write_text(json.dumps(dict(format=3, files=files)))
+    return folder
+
+
+def test_a_circle_gets_the_older_ground_and_the_rest_stays(tmp_path):
+    stage = city(tmp_path/'new', 1500, 1, [[60, 15., 60], [150, 15., 150]])
+    old = city(tmp_path/'old', 1000, 2, [[62, 10., 60], [150, 10., 150]])
+    moved = restore_ground.apply(stage, old/'city', [(60, 60, 12)], ['w2'])
+    tile = read(stage/'city/tiles/0_0.rc')
+    h = unpack_heights(tile['hPlanes'])
+    assert moved['tiles/0_0.rc'] and (h[53:68, 60] == 1000).all() and h[60, 73] == 1500 and 1000 < h[60, 70] < 1500
+    ground = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(194, 194)
+    assert ground[60, 60] == 2 and ground[60, 80] == 1
+    solid = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), 'u1'), bitorder='little')[:193*193].reshape(193, 193)
+    assert solid[60, 60] and not solid[60, 80]
+    assert sorted(p[0] for p in tile['plants']) == [62, 150]
+    assert [c['way'] for c in read(stage/'city/paths.rc')['crossings']] == ['w1']
+    files = json.loads((stage/'release.json').read_bytes())['files']
+    assert all(sha == hashlib.sha256((stage/'city'/name).read_bytes()).hexdigest() for name, sha in files.items())
+
+
+def test_a_circle_whose_edge_is_a_step_is_reported(tmp_path):
+    for name, height, rough in (('low', 1050, []), ('high', 1500, [125])):
+        stage, old = city(tmp_path/name/'new', height, 1, []), city(tmp_path/name/'old', 1000, 1, [])
+        found = []
+        restore_ground.apply(stage, old/'city', [(60, 60, 12)], found=found)
+        assert [step for step, *_ in found] == rough
+
+
+def test_a_bridge_end_is_raised_only_where_the_ground_is_high(tmp_path):
+    stage, old = city(tmp_path/'new', 980, 1, [[60, 9.8, 60]]), city(tmp_path/'old', 980, 1, [])
+    tile = read(stage/'city/tiles/0_0.rc')
+    h = unpack_heights(tile['hPlanes']).astype('<i2')
+    h[:, 62:] = 460
+    h[50, 58] = 1030
+    tile['hPlanes'] = fold(h)
+    (stage/'city/tiles/0_0.rc').write_bytes(gzip.compress(json.dumps(tile).encode()))
+    moved = restore_ground.apply(stage, old/'city', [], lift=[(56, 48, 66, 62, 9.5, 10.05)])
+    tile = read(stage/'city/tiles/0_0.rc')
+    now = unpack_heights(tile['hPlanes'])
+    assert moved == {'tiles/0_0.rc': 6*15-1}
+    assert now[55, 56] == 1005 and now[50, 58] == 1030 and now[55, 62] == 460 and now[55, 55] == 980 and now[63, 60] == 980
+    assert abs(tile['plants'][0][1]-10.05) < .02
+
+
+def slab(way, x, length, y0, y1, depth=1.):
+    ring = [[x, 0, 0], [x+length, 0, 0], [x+length, 0, 4], [x, 0, 4]]
+    top = [[p[0], y1 if p[0] > x else y0, p[2]] for p in ring]
+    return dict(way=way, axis=[x, 2, 1, 0, length, y0, y1, 0], depth=depth, outline=[p[::2] for p in ring], supports=[],
+                rim=[[*p, 1] for p in top], faces=[[7, way, [v for p in top[:3] for v in p]]])
+
+
+def test_a_bridge_comes_from_the_older_city_or_lies_level(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, decks in ((stage, [slab('w1/1', 30, 10, 13, 12), slab('w1/0', 0, 30, 15, 13), slab('w3', 90, 10, 20, 20)]),
+                          (old, [slab('w3', 90, 10, 20, 20, .3)])):
+        (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
+    restore_ground.apply(stage, old/'city', [], deck=['w3'], level=[('w1', 15, 16)])
+    last, first, taken = read(stage/'city/paths.rc')['crossings']
+    assert first['axis'][5:7] == [15, 15.75] and last['axis'][5:7] == [15.75, 16]
+    assert last['faces'][0][2][1::3] == [15.75, 16, 16] and [p[1] for p in last['rim']] == [15.75, 16, 16, 15.75]
+    assert taken['depth'] == .3
+
+
+def test_both_halves_of_a_wide_road_lie_level_together():
+    decks = [slab('w1/1', 30, 10, 13, 12), slab('w1/0+1', 0, 30, 15, 13), slab('w1/0', 0, 30, 15, 13)]
+    restore_ground.levelled(decks, 15, 16)
+    assert [d['axis'][5:7] for d in decks] == [[15.75, 16], [15, 15.75], [15, 15.75]]
+
+
+def test_the_new_half_of_a_wide_road_goes_with_the_slab_from_the_older_city(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, decks in ((stage, [slab('w3/1', 0, 30, 12, 12), slab('w3/1+1', 0, 30, 12, 12), slab('w3/2+1', 30, 30, 12, 12), slab('w3/tracks', 0, 9, 12, 12)]),
+                          (old, [slab('w3/1', 0, 30, 13, 14, .4)])):
+        (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
+    restore_ground.apply(stage, old/'city', [], deck=['w3/1'])
+    decks = read(stage/'city/paths.rc')['crossings']
+    assert [(d['axis'][5:7], d['depth']) for d in decks] == [([13, 14], .4), ([13, 14], .4), ([14, 12], 1), ([12, 12], 1)]
+
+
+def test_a_circle_gets_the_older_walls(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    for folder, z in ((stage, 60), (old, 62)):
+        name = folder/'city/tiles/0_0.rc'
+        body = [[20, z], [100, z], [100, z+1], [20, z+1]]
+        name.write_bytes(gzip.compress(json.dumps(dict(read(name), retaining=[[0, [20, z, 8, 10, 100, z, 8, 12], 1]],
+                                                       walls=[['rw0_0_0', [body]], ['house', [body]]])).encode()))
+    restore_ground.apply(stage, old/'city', [(60, 61, 10)], walls=True)
+    tile = read(stage/'city/tiles/0_0.rc')
+    west, east, middle = [np.reshape(row[1], (-1, 4)) for row in tile['retaining']]
+    assert {*west[:, 1], *east[:, 1]} == {60} and {*middle[:, 1]} == {62}
+    assert west[0, 0] == 20 and west[-1, 0] < 51 and 69 < east[0, 0] and middle[0, 0] > 50 and abs(middle[:, 3].mean()-11) < .02
+    assert [w[0] for w in tile['walls']] == ['house', 'rw0_0_0', 'rw0_0_1', 'rw0_0_2']

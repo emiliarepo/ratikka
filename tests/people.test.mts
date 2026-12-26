@@ -252,3 +252,15 @@ test('riders behind the driver keep their place, and are posed in the first pict
   all.update(shared);some.update(shared)
   assert.deepEqual(corners(some.group),corners(all.group))
 })
+
+test('somebody who comes into view is drawn in part, and is whole afterwards',()=>{
+  const life=createLife(),shares:number[]=[]
+  for(const [i,fade] of [0,.5,undefined].entries()){
+    life.update({time:10+i/30,people:[person(77,{fade})]})
+    life.group.traverse(o=>{
+      const pose:unknown=o.userData.pose
+      if(o instanceof Mesh&&o.visible&&pose)shares.push((pose as {value:{image:{data:Float32Array}}}).value.image.data[7])
+    })
+  }
+  assert.deepEqual(shares.map(v=>Math.min(v,1)),[0,.5,1])
+})

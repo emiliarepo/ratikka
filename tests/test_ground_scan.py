@@ -63,7 +63,8 @@ def test_teeth_need_a_face_that_turns(tmp_path):
     def cells(h):
         (tmp_path/'h').write_bytes(np.rint(h*100).astype('<i2').tobytes())
         (tmp_path/'g').write_bytes(np.full(h.shape, 6, 'u1').tobytes())
-        return scan.strip((tmp_path, h.shape, 0, 0, 0, np.array([True, True])))
+        with (tmp_path/'h').open('r+b') as high, (tmp_path/'g').open('r+b') as paint:
+            return scan.strip(((high.fileno(), paint.fileno()), h.shape, 0, 0, 0, np.array([True, True])))
     straight = cells(np.where(x > 50, 13., 10.))
     skew = cells(np.where(x+.4*z > 90, 13., 10.))
     assert len(straight) and not straight[:, 4].any()
@@ -119,3 +120,65 @@ def test_a_bridge_with_its_own_model_counts_as_drawn():
     shape, = scan.deck_shapes(paths)
     assert shape.area == pytest.approx(121*13, rel=.02)
     assert shape.contains(sh.Point(*pasilansilta.world([0., 6.])))
+
+
+def test_the_west_end_of_junatie_counts_as_drawn():
+    straight = [[0., 10., -5., 5.], [60., 10., -5., 5.]]
+    further = [[100., 10., -5., 5.], [160., 10., -5., 5.]]
+    paths = dict(crossings=[], bridges=[], junatie=dict(road=straight, ramp=straight, spur=further))
+    assert len(scan.deck_shapes(paths)) == 3
+    assert sh.union_all(scan.deck_shapes(paths)).area == pytest.approx(2*61*11, rel=.02)
+
+
+def flat(job):
+    """One tile as high in centimetres as the name of the city says."""
+    city, files, shape, x0, z0, key = job
+    scan.lattice(files[0], '<i2', shape)[:] = int(city.name)
+    scan.lattice(files[1], 'u1', shape)[:] = 7
+    edge = np.full(193, int(city.name), '<i2').tobytes()
+    return [], [], [edge]*4
+
+
+def test_the_lattice_has_no_name_on_the_disk(tmp_path):
+    cache = tmp_path/'cache'
+    cache.mkdir()
+    for high in 300, 500:
+        city = tmp_path/str(high)
+        city.mkdir()
+        (city/'city.json').write_text('{"cells": ["0_0"], "bounds": [0, 0, 192, 192]}')
+        # The second city gets the numbers of the files of the first.
+        lat = scan.Lattice(city, cache, 1, read=flat)
+        assert not list(cache.iterdir())
+        assert lat.at(50, 60) == high/100 and lat.g[60, 50] == 7
+        del lat
+
+
+def block(shape, low, high):
+    from compiler.canopies import solid
+    return solid(sh.orient_polygons(shape), low, high)
+
+
+def level(x, z):
+    return np.full(len(x), 10.)
+
+
+ROOF = sh.box(0, 0, 10, 10)
+
+
+def test_a_roof_on_posts_or_on_a_house_does_not_float():
+    slab = block(ROOF, 13, 13.4)
+    post = block(sh.box(.1, .1, .3, .3), 9.85, 13)
+    house = (sh.box(10, 0, 20, 10), 9.8, 20., 10.)
+    assert not scan.carried(ROOF, slab, level, [])
+    assert scan.carried(ROOF, np.concatenate([slab, post]), level, [])
+    assert scan.carried(ROOF, slab, level, [house])
+    # A house that ends below the roof, one that floats itself and one that touches a corner carry nothing.
+    assert not scan.carried(ROOF, slab, level, [(house[0], 9.8, 12., 10.)])
+    assert not scan.carried(ROOF, slab, level, [(house[0], 13., 20., 10.)])
+    assert not scan.carried(ROOF, slab, level, [(sh.box(10, 9, 20, 20), 9.8, 20., 10.)])
+
+
+def test_a_house_floats_beside_another_but_not_inside_a_landmark():
+    body = block(ROOF, 11, 20)
+    assert not scan.carried(ROOF, body, level, [(sh.box(10, 0, 20, 10), 9.8, 20., 10.)])
+    assert scan.carried(ROOF, body, level, [(sh.box(-5, -5, 15, 15), 9.8, 20., 10.)])

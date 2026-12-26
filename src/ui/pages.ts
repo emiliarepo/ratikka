@@ -1,3 +1,4 @@
+import {levels,maximum,recommended} from '../render/levels.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../travel/drive.js'
@@ -28,13 +29,13 @@ import type {MetroClient} from '../scene/metro-client.js'
 import type {MapMeta,Location} from './map/data.js'
 import type {CityMap,StopSelection} from './map/index.js'
 
-type Page='trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
+type Page='screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
   appearance:Appearance
-  season:Season;weather:Weather;live:boolean;time:number|null;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
-  optics:boolean;fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
+  season:Season;weather:Weather;live:boolean;time:number|null;graphics:number
+  fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
 }
@@ -68,7 +69,17 @@ const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name=
 
 const months:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 const skies=Object.entries(skyNames) as [Weather,string][]
-const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
+const graphicsText=(index:number)=>`${index+1} of ${maximum+1}${index===recommended?', recommended':''}. ${levels[index].description}`
+function graphicsSlider(index:number){
+  const marks=levels.slice(0,maximum+1).map((_,i)=>i===recommended?'<b>Recommended</b>':'<i></i>').join('')
+  return `<div class="graphics">
+    <label for="graphics">Graphics</label>
+    <div class="ends"><span>Faster</span><span>Nicer</span></div>
+    <input id="graphics" type="range" min="0" max="${maximum}" step="1" value="${index}" data-setting="graphics" aria-valuetext="${graphicsText(index)}">
+    <div class="marks" aria-hidden="true">${marks}</div>
+    <p id="graphics-description">${levels[index].description}</p>
+  </div>`
+}
 const select=(id:string,label:string,pairs:readonly Option[],value:string|number,attr='')=>
   `<label class="choose"><span>${label}</span><div class="drop">
     <select id="${id}" aria-label="${label}" ${attr}>${fields(pairs,value)}</select>${icon('down')}</div></label>`
@@ -147,7 +158,7 @@ export class Pages{
       this.trip.render(this.trip.begin(mode))
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.transit,nested)
+        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
     }
     this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
@@ -231,7 +242,7 @@ export class Pages{
     const compartment=(rows:Map<string,Seat[]>)=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
         const slot=wide?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
-        const position=slot===1||slot===(wide?6:5)?'window':g.stock==='sm5'&&slot===2?'middle':'aisle'
+        const position=slot===1||slot===(wide?6:5)?'window':(g.stock==='sm2'||g.stock==='sm4'||g.stock==='sm5')&&slot===2?'middle':'aisle'
         const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${position}, ${fold?'side':rear?'rear':'forward'} facing`
         const taken=g.interior.occupied(g.number,i)?'Occupied':g.interior.blocked(g.number,i)?'Folded up':''
@@ -256,13 +267,9 @@ export class Pages{
         button('now','Match Helsinki time','clock','text quiet'):
         ''),
       display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
-        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
-        slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
-        toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
-        (s.quality>(touch?1:0)?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
+        graphicsSlider(s.graphics)+
         (roomy()?toggle('minimap','Minimap',s.minimap):'')+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">'+(touch?'Sun shafts need High scenery on a phone or tablet, and sun shadows.':'Light skips atmospheric effects. Sun shafts need sun shadows.')+' Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
         (this.app.lastSessions?`<details class="trace"><summary>Last sessions</summary><p class="explain">If the game stopped by itself, copy this into your report. It covers up to three sessions, newest first, and stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
@@ -308,6 +315,13 @@ export class Pages{
     if(n.type!=='range')return
     const k=n.dataset.setting
     if(!k)return
+    if(k==='graphics'){
+      const index=n.valueAsNumber
+      n.setAttribute('aria-valuetext',graphicsText(index))
+      write('graphics-description',levels[index].description)
+      this.app.setting(k,index)
+      return
+    }
     write('out-'+k,n.value+n.dataset.unit)
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
@@ -315,18 +329,11 @@ export class Pages{
     if(this.type==='trip')return this.trip.change(n)
     const k=n.dataset.setting
     if(k){
-      this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
+      if(n.type==='range')return
+      this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:n.value)
       if(k==='live'){
         this.page.innerHTML=this.preferences()
         this.page.querySelector<HTMLInputElement>('[data-setting=live]')?.focus({preventScroll:true})
-      }
-      // The sun shaft switch shows only where it works.
-      if(k==='quality'){
-        const place=this.page.querySelector('.scroll')?.scrollTop??0
-        this.page.innerHTML=this.preferences()
-        this.page.querySelector('.scroll')?.scrollTo(0,place)
-        this.sessionText()
-        requireNode('quality').focus({preventScroll:true})
       }
       return
     }
@@ -378,6 +385,17 @@ function help(swap:boolean,metro:boolean,back:boolean){
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
 }
 
+/** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
+function screensaverPage(){
+  const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
+    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
+    ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
+  ]
+  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
+    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
+    '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
+}
+
 function historyPage(){
   const calendar=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'UTC'})
   return head('What’s new')+`<div class="scroll releases" tabindex="0" role="region" aria-label="Release history">
@@ -395,7 +413,8 @@ function credits(metro:boolean,back:boolean){
     <p><a class="data-link" target="_blank" rel="noopener" href="../data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
     <p>Expanded city buildings adapted from Helsinki Region Environmental Services (HSY) and the contributing municipalities via <a href="https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset" target="_blank" rel="noopener">Helsinki Region Infoshare</a>, 13 December 2026. CC BY 4.0.</p>
-    <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
+    <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, street lamps, parking bays, litter bins, bollards, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
+    <p>City of Espoo. Roof heights from the 3D city model. CC BY 4.0. Averaged for each building.</p>
     <p>National Land Survey of Finland. Elevation model 2 m. CC BY 4.0.</p>
     <h3>Network and timetable</h3>
     <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>

@@ -63,7 +63,7 @@ def _grade(city, routes):
     coast = distance_transform_edt(~wet)
     slope = smooth((z-721)/18)*smooth((914-z)/32)*smooth((x-3950)/15)
     grade += (.38+(grade-.38)*smooth((coast-.5)/8)-grade)*slope
-    h[~wet] += ((grade-h)*weight)[~wet]
+    city.land.put(region,np.where(wet,h,h+(grade-h)*weight))
 
 
 def _paving(city, add):

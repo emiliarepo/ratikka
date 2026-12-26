@@ -1,5 +1,5 @@
 import {Group} from 'three'
-import {layDeck} from '../../parts/hall/deck.js'
+import {panelledHall} from '../../parts/hall/deck.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -43,45 +43,29 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:Exterior){
       c.fillText(face==='gallery'?'Hissit   Hissar   Lifts':'M1   Vuosaari   Nordsjö',h*(face==='gallery'?4.2:2.2),h*.52,1024-h*(face==='gallery'?4.4:2.4))
     }else exitBoard(c,0,h,['A','Kivenlahdentori','Stensviksplatsen'],'↑',0,1024,h,face==='exit'?'escalator':face==='liftExit')
   })
-  for(const {plan,y,open} of floors){
-    yield
-    const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    layDeck(plan,at,roof,tiles,0xd0cec9,ceiling,white)
-    for(let i=0;i<plan.length;i++){
-      yield
-      if(open.includes(i))continue
-      const j=(i+1)%plan.length
-      const [x,,z]=at(i),[u,,v]=at(j)
-      const window=y===hall&&(i===8||i===10)
-      const guard=y===hall&&(i===2||i===4)
-      const count=Math.ceil(Math.hypot(u-x,v-z)/(window||guard?1.5:2.2))
-      const p=(n:number,h:number):Point=>[x+(u-x)*n/count,y+h,z+(v-z)*n/count]
-      for(let n=0;n<count;n++){
-        const face=(batch:Batch,a:number,b:number,color:number)=>
-          batch.quad(p(n,a),p(n+1,a),p(n+1,b),p(n,b),color,[.62,.65,1,1])
-        face(solid,0,.12,black)
-        if(guard){
-          face(glass,.12,1.14,0x83a6a8)
-          face(solid,1.14,1.19,steel)
-          continue
-        }
-        if(window){
-          face(glass,.12,roof,0x829eaa)
-          for(const h of [1,2.52,roof-.12])face(solid,h,h+.085,steel)
-        }else{
-          // The hall is cast concrete. The turn below it is pale stone.
-          face(solid,.12,roof,y===hall?[0xb7b5b0,0xbdbbb6,0xb3b1ac][n%3]:n%2?0xdedbd4:0xe1dfd8)
-          for(const h of [1.32,2.52,3.72])face(solid,h,h+.012,0xb6b4ae)
-        }
-        const [a,,b]=p(n,0),w=window?.105:.017
-        // Keep the glazing mullions behind the header and its signs.
-        if(window&&(i===8?n>=count-1:n<2)){
-          solid.box(a,y,b,w,2.55,w,black)
-          solid.box(a,y+3.2,b,w,roof-3.2,w,black)
-        }else solid.box(a,y,b,w,roof,w,window?black:steel)
+  yield* panelledHall(floors,roof,tiles,0xd0cec9,ceiling,white,{wall:2.2,glass:1.5},
+    ({edge:i,y,window,guard,n,count,x:a,z:b,face})=>{
+      face(solid,0,.12,black)
+      if(guard){
+        face(glass,.12,1.14,0x83a6a8)
+        face(solid,1.14,1.19,steel)
+        return
       }
-    }
-  }
+      if(window){
+        face(glass,.12,roof,0x829eaa)
+        for(const h of [1,2.52,roof-.12])face(solid,h,h+.085,steel)
+      }else{
+        // The hall is cast concrete. The turn below it is pale stone.
+        face(solid,.12,roof,y===hall?[0xb7b5b0,0xbdbbb6,0xb3b1ac][n%3]:n%2?0xdedbd4:0xe1dfd8)
+        for(const h of [1.32,2.52,3.72])face(solid,h,h+.012,0xb6b4ae)
+      }
+      const w=window?.105:.017
+      // Keep the glazing mullions behind the header and its signs.
+      if(window&&(i===8?n>=count-1:n<2)){
+        solid.box(a,y,b,w,2.55,w,black)
+        solid.box(a,y+3.2,b,w,roof-3.2,w,black)
+      }else solid.box(a,y,b,w,roof,w,window?black:steel)
+    })
   yield* kivenlahtiFront({solid,glass,ceiling,screens,ballast},boards,exterior)
   // The guide branches toward the lift gallery before the reader line and runs on to the doors.
   const ribs=guideRibs([-.105,-.035,.035,.105],.032,0xe2c46a)

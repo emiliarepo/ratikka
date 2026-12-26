@@ -45,7 +45,13 @@ def read(path):
     write('compiler/minimap.py', """from .geo import OUT
 (OUT/'minimap.rc').write_bytes((OUT/'kartta.rc').read_bytes())
 """)
-    write('compiler/map_squares.py', 'from .geo import OUT\n(OUT/"map-index.rc").write_text("squares")')
+    write('compiler/map_squares.py', """import json
+from .geo import OUT
+(OUT/'map-index.rc').write_bytes((OUT/'kartta.rc').read_bytes())
+meta = json.loads((OUT/'city.json').read_bytes())
+meta['extras'].append('map-index.rc')
+(OUT/'city.json').write_text(json.dumps(meta))
+""")
     write('compiler/lamp_places.py', 'from .geo import OUT\n(OUT/"lamps.rc").write_text("lamps")')
     write('compiler/piers.py', 'import sys\nfrom pathlib import Path\nPath(sys.argv[-1]).write_text("pier")')
     write('compiler/signals.py', """from pathlib import Path
@@ -72,13 +78,15 @@ out.mkdir(parents=True, exist_ok=True)
 (out/'walkers.rc').write_bytes(Path('web/city/paths.rc').read_bytes())
 """)
     for name in ('web/town/ground/spatial.js', 'web/town/bridges/profile.js', 'web/life/traffic/flow/map.js', 'compiler/sources/walkers/routes.mjs',
-                 'compiler/sources/walkers/city.mjs', 'compiler/sources/traffic/city.mjs'):
+                 'compiler/sources/walkers/city.mjs', 'compiler/sources/walkers/squares.mjs', 'compiler/sources/walkers/busy.mjs',
+                 'web/town/ground/solids.js', 'web/life/encounters/setpieces.js', 'compiler/sources/traffic/city.mjs'):
         write(name, '')
     city = tmp_path/'trial'
     manifest = write('trial/city.json', '{"partial":false,"bounds":[-12096,-7488,7488,2496]}')
     original = manifest.read_bytes()
     write('trial/horizon.rc', 'terrain')
     write('trial/paths.rc', 'walk')
+    write('trial/timetable.rc', 'times')
     write('trial/vehicle-mark.json', 'custom')
     (city/'tiles').mkdir()
     monkeypatch.setenv('RATIKKA_OUT', str(tmp_path/'.local/geometry20'))
@@ -95,8 +103,8 @@ out.mkdir(parents=True, exist_ok=True)
     subprocess.run(cmd, cwd=tmp_path, check=True)
     assert (city/'traffic.rc').read_bytes() == manifest.read_bytes()
     assert json.loads(manifest.read_bytes())['extras'] == [
-        'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'minimap.rc', 'signals.rc']
-    for name, value in {'kartta.rc': 'terrain', 'minimap.rc': 'terrain', 'fronts.json': 'shop', 'signals.rc': 'register',
+        'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'minimap.rc', 'signals.rc', 'map-index.rc']
+    for name, value in {'kartta.rc': 'terrain', 'minimap.rc': 'terrain', 'map-index.rc': 'terrain', 'fronts.json': 'shop', 'signals.rc': 'register',
                         'walkers.rc': 'walk', 'marine.rc': 'pier', 'vehicle-mark.json': 'custom'}.items():
         assert (city/name).read_text() == value
     assert all(path.read_text() == 'original' for path in protected)

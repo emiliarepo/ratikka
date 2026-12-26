@@ -1,7 +1,8 @@
-import {EARLY,LATE,type DriverShift,type ShiftResult} from '../travel/driver-shift.js'
+import {EARLY,LATE,type DriverShift,type ShiftResult,type Wait} from '../travel/driver-shift.js'
 import {clock} from '../core/route.js'
 import {icon} from './art.js'
 import {head} from './head.js'
+import {troubleReport,type Order} from './trouble.js'
 
 export interface FinishedShift {readonly shift:DriverShift;readonly previous:number|null}
 
@@ -10,11 +11,15 @@ export function tripsLabel(trips:number,seconds:number){
   return trips+(trips===1?' trip · ':' trips · ')+(hours?hours+' h ':'')+minutes%60+' min'
 }
 
+export const waits:Readonly<Record<Wait,string>>={
+  platform:'Waiting for a free platform',signal:'Waiting for the signal',traffic:'Waiting for traffic'
+}
+
 /** One short line for the driver: when to leave, or how the timetable is going. */
-export function shiftStatus(shift:DriverShift,now:number,held:boolean){
+export function shiftStatus(shift:DriverShift,now:number,wait?:Wait,order?:Order){
   const {departure,lateness,legs,trip}=shift
-  const state=departure!==undefined&&now<departure?'Leave '+clock(departure):held?'Waiting for traffic':
-    lateness>LATE?Math.round(lateness/60)+' min late':lateness<-EARLY?'Early':'On time'
+  const state=order?.first?order.text:departure!==undefined&&now<departure?'Leave '+clock(departure):wait?waits[wait]:order?.text??(
+    lateness>LATE?Math.round(lateness/60)+' min late':lateness<-EARLY?'Early':'On time')
   return (legs.length>1?'Trip '+(trip+1)+'/'+legs.length+' · ':'')+state
 }
 
@@ -47,9 +52,10 @@ export function shiftPage({shift,previous}:FinishedShift){
     ['On time',onTime.join(' of ')+' stops',onTime[1]?onTime[0]/onTime[1]:0],['Smoothness',smooth+'%',smooth/100],
     ['Doors',doors.join(' of ')+' stops',doors[1]?doors[0]/doors[1]:0],['Speed',speed+'%',speed/100],
     ...signals?[['Signals',signals+' passed at stop',0]] as const:[]]
+  const trouble=shift.trouble&&troubleReport(shift.trouble)
   return head('Shift done',{over:`Line ${lines} · ${clock(legs[0].depart[0])}–${clock(legs.at(-1)!.arrive.at(-1)!)}`})+`
     <div class="scroll shift-result"><p class="score-line"><b>${score}</b><span>${best?previous===null?'First score on this line':'New best · was '+previous:'Best '+previous}</span></p>
-    <dl>${rows.map(([name,value,share])=>`<div><dt>${name}</dt><dd>${value}</dd><i style="--share:${share.toFixed(3)}"></i></div>`).join('')}</dl>
+    <dl>${rows.map(([name,value,share])=>`<div><dt>${name}</dt><dd>${value}</dd><i style="--share:${share.toFixed(3)}"></i></div>`).join('')}</dl>${trouble?`<p class="trouble"><b>Trouble</b>${trouble}</p>`:''}
     <blockquote><p lang="fi">”${fi}”</p><small>${en}</small></blockquote></div>
     <footer><button class="confirm" data-do="another">Another shift${icon('arrow')}</button></footer>`
 }

@@ -31,3 +31,38 @@ test('a frame never finds the target of a shader that is being built ahead',asyn
   assert.equal(built[0],mirror,'the shader was built for the mirror')
   assert.equal(found,0)
 })
+
+test('a street that is left while its order waits or is under way takes nothing with it',async()=>{
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas),scene=new T.Scene(),eye=new T.PerspectiveCamera(60,16/9,.1,900),paint=new T.MeshPhongMaterial()
+  const street=()=>[1,2,3].map(()=>new T.Mesh(new T.BoxGeometry(),paint)),leave=(shapes:T.Mesh[])=>{for(const o of shapes)o.geometry.dispose()}
+  const done=async(order:{done:boolean})=>{while(!order.done)await new Promise(turn=>setTimeout(turn))}
+  const stays=street(),waits=street(),{memory}=display.info
+  const first=display.ahead(scene,eye,stays,null),second=display.ahead(scene,eye,waits,null)
+  leave(waits)
+  await done(second)
+  assert.equal(memory.geometries,3)
+  assert.ok(stays.every(o=>!first.dropped(o))&&waits.every(o=>second.dropped(o)))
+  // This time it goes between two steps of the build.
+  const goes=street()
+  const {_pipelines}=display as unknown as {_pipelines:{getForRender(...args:unknown[]):unknown}}
+  const build=_pipelines.getForRender
+  let leaving=goes
+  _pipelines.getForRender=function(...args){
+    const made=build.apply(this,args)
+    leave(leaving)
+    leaving=[]
+    return made
+  }
+  await done(display.ahead(scene,eye,goes,null))
+  assert.equal(memory.geometries,3)
+  // The whole picture of the next camera is built in the same way.
+  const last=street()
+  leaving=last
+  scene.add(...last)
+  await display.compileAsync(scene,eye)
+  assert.equal(memory.geometries,3)
+  leave(stays)
+  assert.equal(memory.geometries,0)
+})

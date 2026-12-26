@@ -14,12 +14,12 @@ Import `createSoundscape` from [the soundscape module](../src/audio/index.ts). C
 
 ```js
 sound.update({
-  stock, time, dt, view, speed, traction, brake, curvature, doors, walking, distance,
+  stock, time, dt, view, speed, traction, brake, curvature, doors, footfall, running, distance,
   bridge, weather, hour, wind, volume, muted, watery, city
 });
 ```
 
-Use simulation seconds, signed speed and walking pace in m/s, signed curvature in rad/m, signed traction in [−1, 1], horizontal tram distance in metres and local hour in [0, 24]. Brake, door progress, wind, volume, waterfront exposure and city density range from zero to one. Bridge and mute are booleans. Views are cab, saloon, exterior and walk. Rain adds a stereo bed and scattered drops. Snow softens street noise and changes shoe contact. Overcast and clear share dry acoustics.
+Use simulation seconds, signed speed in m/s, the foot that lands in this frame (−1 left, 1 right, 0 none), signed curvature in rad/m, signed traction in [−1, 1], horizontal tram distance in metres and local hour in [0, 24]. Brake, door progress, wind, volume, waterfront exposure and city density range from zero to one. Bridge and mute are booleans. Views are cab, saloon, exterior and walk. Metro stations have a mix of their own in `src/audio/metro/`; its `step` plays the same footsteps on a hard floor, with the echo of the hall. Rain adds a stereo bed and scattered drops. Snow softens street noise and changes shoe contact. Overcast and clear share dry acoustics.
 
 ## Sound design and provenance
 
@@ -41,7 +41,7 @@ Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/ind
 
 ## Music
 
-[The track list](../src/audio/score.ts) has eleven original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play.
+[The track list](../src/audio/score.ts) has eleven original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play. It decodes 15 seconds at a time and holds two such pieces, because a whole decoded track takes 50 MB. [The player](../src/audio/pieces.ts) finds the exact sample where the next piece goes on by comparing the part that both share. A new track must be an MP3 at 32, 44.1 or 48 kHz. Another file still plays, but decoded as a whole.
 
 | File | Title | Length | Loudness | True peak | Range |
 | --- | --- | ---: | ---: | ---: | ---: |

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import {profile,type DeckProfile} from '../web/town/bridges/profile.js'
 import {deckFinish,studyWeather} from '../web/town/bridges/finish.js'
 import {streetScene} from '../web/scene/street.js'
+import {groundColours} from '../web/town/ground/colours.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
 const src = (rel:string) => readFileSync(new URL('../src/' + rel, import.meta.url), 'utf8')
@@ -16,15 +17,9 @@ function rgbDistance(a:number, b:number){
   return Math.hypot(dr, dg, db)
 }
 
-function parsePalette(terrainSource:string):number[]{
-  const m = terrainSource.match(/const\s+palette\s*=\s*\[([\s\S]*?)\]/)
-  assert.ok(m, 'terrain.ts must declare palette')
-  return [...m[1].matchAll(/0x[0-9a-fA-F]+/g)].map(x => Number(x[0]))
-}
-
 test('a study without a sky has all that a deck reads', () => {
   const u = studyWeather()
-  for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'snow', 't'] as const) {
+  for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'falling', 'snow', 't'] as const) {
     assert.ok(key in u, `studyWeather missing uniform ${key}`)
   }
   const mat = new THREE.MeshStandardMaterial({vertexColors: true})
@@ -32,7 +27,7 @@ test('a study without a sky has all that a deck reads', () => {
 })
 
 test('bridge profile and secondary deck swatches match terrain palette', () => {
-  const palette = parsePalette(src('town/ground/terrain.ts'))
+  const palette = groundColours.map(([r,g,b])=>new THREE.Color(r,g,b).getHex())
   const terrainCycle = palette[8]
   const terrainAsphaltWalk = palette[23]
 

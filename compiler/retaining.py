@@ -5,14 +5,17 @@ to the grid shows metre teeth and streaks. This traces the step as one smooth li
 The two rows of points that carry it move sideways onto the line, at most a metre,
 and the client draws one wall with a straight top in front of the face. A step in
 soil or rock is a bank or a cliff and stays as it was measured.
+
+A wall that the map knows stands on its mapped line, also in grass. The ground beside
+it decides how high it is, and whether there is a wall at all.
 """
 import numpy as np
-from scipy.ndimage import (distance_transform_edt, gaussian_filter, gaussian_filter1d, grey_opening, label, maximum,
-                           maximum_filter, minimum_filter)
+from scipy.ndimage import (binary_closing, binary_opening, distance_transform_edt, gaussian_filter, gaussian_filter1d,
+                           grey_closing, grey_opening, label, map_coordinates, maximum, maximum_filter, minimum_filter)
 from scipy.spatial import cKDTree
 
-from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS,
-                     SETT, STONE, STOP, TRAM)
+from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, GRASS, PAVE, ROAD, ROADSETTS,
+                     ROCK, SETT, STONE, STOP, TRAM)
 
 PAVED = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE,
          STOP, TRAM)
@@ -34,6 +37,12 @@ STRIP = 1.6   # A ledge no wider than this between a house and a drop is part of
 INNER = 2.5   # Metres inside a house where its ground can show through a wall
 LEVEL = 3.    # Smoothing of the top along the wall, in metres
 LIP = .12     # Top above the ground it holds
+ASIDE = 1.5   # Metres between a mapped wall and its step in the survey
+FACE = 2.      # Half the width of a face as the survey smears it
+MINE = 3.     # A mapped wall explains every step this close to it
+SKIRT = 6.    # The survey smears the foot and the top of a face no further than this
+RIDGE = .05   # A smaller lip shows to nobody
+WHOLE = .8    # A point this far up a face belongs to the ground above it
 SUNK = .4     # Foot below the ground in front
 HALO = 16     # Lattice points around a tile that can change something in it
 # Every cell has its north-east to south-west diagonal, as the client draws it.
@@ -195,6 +204,24 @@ def flatten_specks(h, paint):
     return np.where(gone, level, h)
 
 
+def pull_teeth(before, h, paint, low, high):
+    """Join single points to the ground beside them, where a wall or a cut left a row of teeth or pits.
+
+    Ground is at least two points wide each way, so a tooth is a point in no square of four at its height. An edge, a
+    corner and a bank keep theirs. A tooth that stood there before goes only beside paving, and never from rock.
+    `low` and `high` mark the points that may go down and up."""
+    paved = (maximum_filter(np.isin(paint, PAVED).astype('u1'), 5) > 0) & ~maximum_filter(paint == ROCK, 5)
+    wet = maximum_filter(h <= WET, 3)
+    for side, free in ((1, low), (-1, high)):
+        # Upside down, a pit is a tooth.
+        level = grey_opening(h*side, size=(2, 2))
+        over = h*side-level
+        old = before*side-grey_opening(before*side, size=(2, 2))
+        gone = free & ~wet & ((over > old+STEP) | paved & (over > FIN))
+        h = np.where(gone, level*side, h)
+    return h
+
+
 def clear_houses(h, floor):
     """Lower the ground that stands inside the walls of a house, and pokes out of them as teeth.
 
@@ -215,8 +242,79 @@ def clear_houses(h, floor):
     return np.where(hidden, level, h)
 
 
-def build(h, paint, free):
-    """Walls and ground for a lattice in metres with its paint.
+def held(h, line, free):
+    """Stretches of a mapped line that hold up the ground on one side, as rows of (x, z, foot, top).
+
+    The survey decides. A bank that goes on rising behind the line and falling before it counts as a bank."""
+    line = resample(np.asarray(line, float))
+    if len(line) < 5:
+        return
+    for way in (line, line[::-1]):
+        ahead = np.gradient(way, axis=0)
+        up = np.column_stack((ahead[:, 1], -ahead[:, 0]))/np.maximum(np.hypot(*ahead.T), 1e-9)[:, None]
+
+        def at(grid, out, order=1):
+            x, z = (way+up*out).T
+            return map_coordinates(grid, [z, x], order=order, mode='nearest')
+        # Looks further than it may go. A higher step out there is the edge of something else, such as a quay.
+        aside = np.arange(-2*ASIDE, 2*ASIDE+.1, .5)
+        level = np.array([at(h, out) for out in np.arange(-2*ASIDE-2*FACE, 2*ASIDE+2*FACE+.1, .5)])
+        first, face = int(2*FACE/.5), int(FACE/.5)
+        # The step of the survey runs beside the line, and of equals the nearest counts.
+        spots = first+np.arange(len(aside))
+        gain = gaussian_filter1d(level[spots+2]-level[spots-2], LEVEL/.5, axis=1, mode='nearest')
+        spot = spots[np.argmax(gain*(1-.1*np.abs(aside))[:, None], axis=0)]
+        along = np.arange(len(way))
+        beside = np.abs(aside[spot-first]) <= ASIDE
+        top, foot = level[spot+face, along], level[spot-face, along]
+        slope = np.maximum(0, level[spot+2*face, along]-top)+np.maximum(0, foot-level[spot-2*face, along])
+        top, foot, slope = (gaussian_filter1d(v, LEVEL/2/.5, mode='nearest') for v in (top, foot, slope))
+        # The slope counts against a wall, but the wall still reaches the ground it holds.
+        on = beside & (top-foot-slope >= STEP) & (top-foot < ROCKY)
+        for out in (-1, 0, 1):
+            on &= at(free.astype('u1'), out, 0) > 0
+            on &= at(h, out, 0) > WET
+        on = binary_opening(binary_closing(np.pad(on, 9, 'edge'), np.ones(5)), np.ones(5))[9:-9]
+        for start, end in np.flatnonzero(np.diff(np.r_[0, on, 0])).reshape(-1, 2):
+            # A few metres of a long wall are a lump in the ground beside it.
+            if end-start >= max(SHORT, min(len(way)/2, 2*SHORT/.5)):
+                yield np.column_stack((way, foot, top))[start:end]
+
+
+def apart(line, lines, reach, length):
+    """The stretches of a line that keep away from other lines."""
+    if not lines:
+        return [line]
+    alone = cKDTree(np.concatenate(lines)[:, :2]).query(line[:, :2])[0] > reach
+    cuts = np.flatnonzero(np.diff(np.r_[0, alone, 0])).reshape(-1, 2)
+    return [line[a:b] for a, b in cuts if (b-a-1)*.5 >= length]
+
+
+def beyond(line, known):
+    """The stretches of a guessed line that no known wall explains, joined to the ends of the walls they go on from."""
+    if not known:
+        return [line] if (len(line)-1)*.5 >= SHORT else []
+    points = np.concatenate(known)[:, :2]
+    last = np.zeros(len(points), bool)
+    stops = np.cumsum([len(w) for w in known])
+    last[stops-1] = last[np.r_[0, stops[:-1]]] = True
+    away, at = cKDTree(points).query(line[:, :2])
+    alone = (away > MINE) | last[at] & (away > .5)
+    out = []
+    for a, b in np.flatnonzero(np.diff(np.r_[0, alone, 0])).reshape(-1, 2):
+        ends = [at[n] if last[at[n]] and away[n] < MINE else None for n in (a, b-1)]
+        piece = np.vstack([*([points[ends[0]]] if ends[0] is not None else []), line[a:b, :2],
+                           *([points[ends[1]]] if ends[1] is not None else [])])
+        joined = 2-ends.count(None)
+        if len(piece) > 2 and np.hypot(*np.diff(piece, axis=0).T).sum() >= SHORT/2**joined:
+            out.append(resample(piece))
+    return out
+
+
+def build(h, paint, free, mapped=(), room=None):
+    """Walls and ground for a lattice in metres with its paint. `mapped` has the lines of known walls.
+
+    `room` is where they can stand, if that is more than where a guessed one can, `free`.
 
     Returns the walls as rows of (x, z, foot, top) in lattice units, the moves east and south of every point, and the
     heights."""
@@ -226,7 +324,12 @@ def build(h, paint, free):
     h = sharpen(survey, paved, free, minimum_filter(paving, 3) == 0)
     top, foot = edges(h, free)
     dx, dz = np.zeros(h.shape), np.zeros(h.shape)
-    if not top.any():
+    known = []
+    for line in mapped:
+        for wall in held(survey, line, free if room is None else room):
+            # Both faces of a thick wall are on the map. One of them holds the ground.
+            known += apart(wall, known, 1, SHORT/2)
+    if not top.any() and not known:
         return [], dx, dz, survey
     lo, hi = minimum_filter(h, 9), maximum_filter(h, 9)
     # A step on a slope: judge the side against its own neighbourhood.
@@ -234,19 +337,26 @@ def build(h, paint, free):
     weight = (maximum_filter((top | foot).astype('u1'), 5) > 0).astype(float)
     field = gaussian_filter(side*weight, SOFT, truncate=3)/np.maximum(gaussian_filter(weight, SOFT, truncate=3), 1e-6)
     steep = np.hypot(*np.gradient(field))
+    if known:
+        rows = Lines([w[:, :2] for w in known])
+        z, x = rows.around(h.shape, MINE)
+        p = np.column_stack((x, z)).astype(float)
+        spot, normal, _, d = rows.nearest(p)
+        mine = d < MINE
+        field[z[mine], x[mine]] = ((p-spot)*normal).sum(axis=1)[mine]/MINE
     # A face several cells wide is a bank with its own shape.
     bank = maximum_filter((top & foot).astype('u1'), 3) > 0
     row = (top ^ foot) & ~bank & (steep > .12) & paved & free
     n, m = h.shape
     has = [np.logical_or.reduce([v[r:n-1+r, c:m-1+c] for r in (0, 1) for c in (0, 1)]) for v in (row & top, row & foot)]
-    walls, spots, levels = [], [], []
-    for line in chains(field, has[0] & has[1]):
-        line = resample(line)
+    walls = [np.column_stack((w[:, :2], w[:, 2]-SUNK, w[:, 3]+LIP)) for w in known]
+    spots, levels = [w[:, :2] for w in known], [w[:, 2:] for w in known]
+    for line in (part for line in chains(field, has[0] & has[1]) for part in beyond(resample(line), known)):
         length = (len(line)-1)*.5
-        if length < SHORT or length < MOUND and np.hypot(*(line[0]-line[-1])) < 2:
+        if length < MOUND and np.hypot(*(line[0]-line[-1])) < 2:
             continue
         for q in (0, 1):
-            line[:, q] = gaussian_filter1d(line[:, q], 1.5, mode='nearest')
+            line[1:-1, q] = gaussian_filter1d(line[:, q], 1.5, mode='nearest')[1:-1]
         found = beside(h, line, foot & ~top, top & ~foot)
         if found is None or not STEP <= np.median(found[1]-found[0]) < ROCKY:
             continue
@@ -260,10 +370,11 @@ def build(h, paint, free):
         return [], dx, dz, survey
     line = Lines(spots)
     # Ground that turned out to need no wall keeps its survey.
-    z, x = np.indices(h.shape)
-    far = line.nearest(np.column_stack((x.ravel(), z.ravel())).astype(float))[3].reshape(h.shape) > 4
+    far = np.ones(h.shape, bool)
+    z, x = line.around(h.shape, 4)
+    far[z, x] = line.nearest(np.column_stack((x, z)).astype(float))[3] > 4
     h = np.where(far, survey, h)
-    h, upper, lower = settle(h, field, free, line, np.concatenate(levels))
+    h, upper, lower = settle(survey, h, field, free, line, np.concatenate(levels))
     z, x = np.nonzero(upper | lower)
     p = np.column_stack((x, z)).astype(float)
     spot, normal, _, _ = line.nearest(p)
@@ -312,9 +423,17 @@ class Lines:
         self.last = np.concatenate([np.arange(len(q)-1) == len(q)-2 for q in lines])
         self.tree = cKDTree(self.a+self.along/2)
 
+    def around(self, shape, reach):
+        """Lattice points that can lie within reach of a line, as (z, x)."""
+        near = np.zeros(shape, bool)
+        x, z = np.clip(np.rint(self.a+self.along/2).astype(int), 0, np.array(shape[::-1])-1).T
+        near[z, x] = True
+        return np.nonzero(maximum_filter(near, 2*int(np.ceil(reach))+5))
+
     def nearest(self, p):
         """Place, unit normal to the higher side, sample number, and distance: infinite past the end of a line."""
-        near = self.tree.query(p, k=min(4, len(self.a)))[1].reshape(len(p), -1)
+        count = min(4, len(self.a))
+        near = self.tree.query(p, k=count)[1].reshape(len(p), count)
         a, u = self.a[near], self.along[near]
         t = ((p[:, None]-a)*u).sum(axis=2)/(u**2).sum(axis=2)
         spot = a+np.clip(t, 0, 1)[..., None]*u
@@ -326,7 +445,43 @@ class Lines:
         return spot[rows, pick], normal, self.index[k]+(t > .5), np.where(past, np.inf, d[rows, pick])
 
 
-def settle(h, field, free, line, levels):
+def follow(survey, h, field, free, line, levels):
+    """Take the rest of a smeared face with the points beside the wall that were given the level of their side.
+
+    Ground that fell away from the wall in the survey may not stand above the foot of the wall now, nor ground that
+    rose behind it lie below the top. Otherwise the outer part of the smear stays behind as a row of teeth."""
+    moved = np.abs(h-survey) > RIDGE
+    if not moved.any():
+        return h
+    behind = np.zeros(h.shape)
+    z, x = line.around(h.shape, SKIRT)
+    p = np.column_stack((x, z)).astype(float)
+    spot, normal, k, d = line.nearest(p)
+    # The field is as good as nothing out here, so the line tells the sides apart.
+    side = np.sign(np.where(d < 1.5, field[z, x], ((p-spot)*normal).sum(axis=1)))
+    # Ground beyond the other level of the wall is no smear of this face.
+    foot, top = levels[k].T
+    share = (survey[z, x]-foot)/np.maximum(top-foot, .1)
+    behind[z, x] = np.where((d < SKIRT) & (np.where(side > 0, 1-share, share) < WHOLE), side, 0)
+    for side in (1, -1):
+        # Upside down, the top of a wall is the foot of one.
+        mine, was, now = (behind == -side) & free, survey*side, h*side
+        live = moved & mine & (now < was)
+        for _ in range(2*int(SKIRT)):
+            low = now.copy()
+            for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:]), (np.s_[:-1, 1:], np.s_[1:, :-1])):
+                for near, out in ((a, b), (b, a)):
+                    on = live[near] & mine[out] & (was[near] >= was[out]) & (now[out] > now[near]+RIDGE)
+                    low[out] = np.where(on, np.minimum(low[out], now[near]), low[out])
+            live = low < now
+            if not live.any():
+                break
+            now = low
+        h = now*side
+    return h
+
+
+def settle(survey, h, field, free, line, levels):
     """Give every point beside a wall the level of its own side.
 
     Returns the heights and the two rows of points next to the line."""
@@ -340,6 +495,7 @@ def settle(h, field, free, line, levels):
     wrong &= (d < 1.5) | (up != (h[z, x] > middle))
     h = h.copy()
     h[z[wrong], x[wrong]] = np.where(up, top, foot)[wrong]
+    h = follow(survey, h, field, free, line, levels)
     near, above = np.zeros(h.shape, bool), np.zeros(h.shape, bool)
     near[z, x] = d < 1.5
     above[z, x] = up
@@ -351,3 +507,63 @@ def settle(h, field, free, line, levels):
             cross[0][p] |= over
             cross[1][q] |= over
     return h, cross[0], cross[1]
+
+
+def bank_cover(tile, heights, ways, walls, limit):
+    """Grass on steep paving outside mapped ways and walls. Heights include two metres around the tile for its guard texels."""
+    from base64 import b64decode
+    import shapely as sh
+    from .geo import T
+
+    a, b = heights[:-1, :-1], heights[:-1, 1:]
+    c, d = heights[1:, :-1], heights[1:, 1:]
+    # Mean gradient of the two triangles of each metre square.
+    slope = np.hypot(b-a+d-c, c-a+d-b) / 2
+    steep = slope > limit
+    steep &= np.minimum(np.minimum(a, b), np.minimum(c, d)) > WET
+    # A single row can be the face of a step or the end of a wall.
+    steep = binary_opening(steep, np.ones((2, 2), bool))
+    if not steep.any():
+        return None
+    f = tile['factor']
+    n = T*f+2
+    old = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n, n)
+    # Smooth over half a metre and follow the contour at texel centres.
+    # Cap isolated steps so they cannot spread into the pavement.
+    slope[~steep] = np.minimum(slope[~steep], limit)
+    slope = gaussian_filter(slope, .5, radius=1)
+    at = (np.arange(n)-.5)/f + 1.5
+    near = maximum_filter(steep, 3)
+    cells = at.round().astype(int)
+    z, x = np.nonzero(near[np.ix_(cells, cells)] & np.isin(old, (PAVE, STONE, SETT, CONCRETE)))
+    keep = map_coordinates(slope, [at[z], at[x]], order=1) > limit
+    z, x = z[keep], x[keep]
+    if not len(x):
+        return None
+    bank = np.zeros_like(old, bool)
+    bank[z, x] = True
+    points = sh.points(tile['i']*T+(x-.5)/f, tile['k']*T+(z-.5)/f)
+    # A mapped path may be the ramp up the bank. Keep its full width.
+    p, line = ways.tree.query(points, predicate='dwithin', distance=ways.widest)
+    on = sh.distance(points[p], ways.tree.geometries[line]) <= ways.half[line]
+    bank[z[p[on]], x[p[on]]] = False
+    wall = ways.walls.query(points, predicate='dwithin', distance=ASIDE)[0]
+    bank[z[wall], x[wall]] = False
+    if walls:
+        faces = sh.STRtree([sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]) for w in walls])
+        face = faces.query(points, predicate='dwithin', distance=ASIDE)[0]
+        bank[z[face], x[face]] = False
+    for stair in tile.get('steps') or ():
+        axis = stair['axis']
+        flight = sh.LineString([axis[:2], axis[2:4]])
+        on = sh.dwithin(points, flight, axis[4]/2)
+        bank[z[on], x[on]] = False
+    # Count the actual grass left between ways. A patch at the boundary
+    # can continue in the next tile, beyond the one-texel guard.
+    patches, _ = label(bank, np.ones((3, 3), bool))
+    large = np.bincount(patches.ravel()) >= 12*f*f
+    large[patches[[0, 1, -2, -1], :]] = True
+    large[patches[:, [0, 1, -2, -1]]] = True
+    large[0] = False
+    if large.any():
+        return np.where(large[patches], np.uint8(GRASS), old)

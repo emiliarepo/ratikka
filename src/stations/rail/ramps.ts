@@ -3,12 +3,14 @@ import type {StationBatch} from './station-batch.js'
 
 /** A ramp from the edge of a platform down to the ground, along a public path of OpenStreetMap that ends there.
  * The height survey has a point every two metres and misses ramps this short.
- * tests/platform-ramps.test.mts walks each of them on the map. */
+ * The rail ends before the foot so people can step off either side. */
 interface Ramp {id:string,
   /** A way of the platform. */
   deck:string,width:number,top:number,foot:number,
   /** From the platform down to the ground at its edge. */
-  drop:number,line:readonly (readonly [x:number,z:number])[]}
+  drop:number,
+  /** No railing on the right of somebody who walks down, because a stair begins there. */
+  stair?:true,line:readonly (readonly [x:number,z:number])[]}
 
 export const ramps:readonly Ramp[]=[
   // Espoo
@@ -35,6 +37,9 @@ export const ramps:readonly Ramp[]=[
   {id:'w88221982',deck:'w479867390',width:2.4,top:28.81,foot:27.92,drop:1.5,line:[[-3411.45,-6833.6],[-3406.64,-6842.77]]},
   // Tikkurila
   {id:'w30621395',deck:'w479885609',width:3,top:20.41,foot:19.47,drop:0.55,line:[[5528.01,-13849.47],[5539.31,-13847.06]]},
+  {id:'w138160698',deck:'w479885609',width:3,top:19.97,foot:19.61,drop:0.79,line:[[5475.9,-13621.3],[5482.6,-13619.8]]},
+  {id:'w1423819165',deck:'w479885609',width:3,top:20.05,foot:19.66,drop:0.69,line:[[5483.3,-13654],[5488.24,-13654.79]]},
+  {id:'w462166782',deck:'w479885609',width:2.7,top:19.9,foot:19.44,drop:0.5,stair:true,line:[[5470.96,-13600.03],[5477.98,-13598.42]]},
 ]
 
 const asphalt=0x6f7174,concrete=0xa7a39a,steel=0x434a4f
@@ -45,6 +50,7 @@ const LOW=.35
 
 /** Draw the ramps at these platforms and say where people can walk on them. */
 export function platformRamps(islands:readonly {ids:readonly string[],points:readonly Point[]}[],m:StationBatch){
+  const {solid}=m
   const paved=(x:number,z:number)=>islands.some(({points})=>{
     let hit=false
     for(let i=0,j=points.length-1;i<points.length;j=i++){
@@ -53,7 +59,7 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
     }
     return hit
   })
-  const runs=ramps.filter(r=>islands.some(i=>i.ids.includes(r.deck))).flatMap(({id,width,top,foot,drop,line})=>{
+  const runs=ramps.filter(r=>islands.some(i=>i.ids.includes(r.deck))).flatMap(({id,width,top,foot,drop,stair,line})=>{
     const run=[0]
     for(let i=1;i<line.length;i++)run.push(run[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
     const total=run[run.length-1],half=width/2,low=Math.min(foot,top-drop)-.4
@@ -79,7 +85,7 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
       m.quad(corner(i+1,-1,b),corner(i+1,-1,low),corner(i,-1,low),corner(i,-1,a),concrete)
       if(i===line.length-2)m.quad(corner(i+1,1,b),corner(i+1,1,low),corner(i+1,-1,low),corner(i+1,-1,b),concrete)
       const guarded=Math.min(1,(fence-run[i])/l)
-      if(guarded>0)for(const r of [-.96,.96]){
+      if(guarded>0)for(const r of stair?[-.96]:[-.96,.96]){
         const p=at(i,r,height(run[i])),q=at(i+1,r,b)
         const on=(t:number,h:number):Point=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t+h,p[2]+(q[2]-p[2])*t]
         // Where the ramp leaves at an angle, one side of it begins on the platform.
@@ -87,8 +93,8 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
         while(from<guarded&&paved(on(from,0)[0],on(from,0)[2]))from+=.1/l
         const rest=guarded-from,n=Math.max(1,Math.round(l*rest/1.6))
         if(l*rest<.5)continue
-        for(let j=0;j<=n;j++)m.post(on(from+rest*j/n,-.03),.03,1.03,steel)
-        for(const h of [.55,1])m.beam(on(from,h),on(guarded,h),.05,.05,steel)
+        for(let j=0;j<=n;j++)solid.post(on(from+rest*j/n,-.03),.03,1.03,steel)
+        for(const h of [.55,1])solid.beam(on(from,h),on(guarded,h),.05,.05,steel)
       }
       return {id,x:start[0],z:start[1],tx,tz,l,half,back:back||.12,y:(s:number)=>height(run[i]+s)}
     })
@@ -98,7 +104,7 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
       const s=(x-run.x)*run.tx+(z-run.z)*run.tz,r=(z-run.z)*run.tx-(x-run.x)*run.tz
       if(s<-run.back||s>run.l+.12||Math.abs(r)>run.half)continue
       const h=run.y(Math.max(0,Math.min(run.l,s)))
-      if(Math.abs(h-y)<=.62)return {x,z,y:h,blocked:false,kind:'passage',id:run.id,object:run}
+      if(Math.abs(h-y)<=.62)return {x,z,y:h,blocked:solid.meets(x,z,h),kind:'passage',id:run.id,object:run}
     }
     return null
   }

@@ -1,17 +1,9 @@
-"""Film the trailer's shots from the running game, one frame at a time.
-
-.venv/bin/python media/film/trailer/shoot.py --city CITY [--web web] [--width 960] [names | --part tour]
-"""
-import argparse
+"""The game as a film studio: a page at a fixed size, whose clock moves one picture at a time."""
 from base64 import b64decode
 from contextlib import contextmanager
-from hashlib import sha256
-import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -25,25 +17,43 @@ SCRIPTS = ['media/film/camera.js', 'media/film/trailer/effects.js', 'media/film/
 # A JPEG holds full-range BT.601 colour. The film is BT.709.
 HD = 'scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709'
 TAGS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
-GRAB = dict(wait='()=>wait.frame()', stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive='()=>shift.frame()')
+# Clips and cuts are only steps on the way, so a Mac's video engine makes them. The published files get x264.
+STEP = ['-c:v', 'h264_videotoolbox', '-b:v', '80M'] if sys.platform == 'darwin' else ['-c:v', 'libx264', '-preset', 'fast', '-crf', '13']
+PAGES = {'drive'}  # Filmed as the page itself, controls and all.
+GRAB = dict(stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive='()=>shift.frame()')
 # Crowds, clouds and encounters repeat when the same shot is filmed again.
 SEEDED = """(()=>{let s=1;window.reseed=n=>{s=n>>>0||1}
   Math.random=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
-  localStorage.setItem('ratikka.v1.preferences',JSON.stringify({quality:2,ultra:true,muted:true,live:false,reduced:false,time:43200}))})()"""
+  localStorage.setItem('ratikka.v1.preferences',JSON.stringify({graphics:5,muted:true,live:false,reduced:false,time:43200}))})()"""
 
 
 @contextmanager
 def studio(city, web, width):
     """The game at a fixed size with its own clock stopped."""
     with pinned_city(city, web) as url, chromium() as browser:
-        def page():
-            p = browser.new_page(viewport=dict(width=width, height=width*9//16))
+        def page(upright=False):
+            size = dict(viewport=dict(width=width, height=width*9//16))
+            if upright:  # A phone, as tall as it will stand in the film.
+                size = dict(viewport=dict(width=390, height=844), device_scale_factor=width*9/16*.92/844, is_mobile=True, has_touch=True)
+            p = browser.new_page(**size)
             p.set_default_timeout(180_000)
             p.errors = []
             p.on('pageerror', lambda e: p.errors.append(str(e)))
+            log = []
+            p.on('pageerror', lambda e: log.append('page: '+str(e.stack)[:900]))
+            p.on('console', lambda m: m.type in ('error', 'warning') and log.append(m.type+': '+m.text[:500]))
+            p.on('requestfailed', lambda q: log.append('request: '+q.url[-120:]+' '+str(q.failure)))
+            p.on('response', lambda a: a.status >= 400 and log.append(f'{a.status} '+a.url[-120:]))
             p.add_init_script(SEEDED)
-            p.goto(url+'/?qa', wait_until='domcontentloaded')
-            p.wait_for_function('window.__ratikkaSmoke && (window.ratikka?.subway || window.__ratikkaSmoke.startsWith("FAIL"))')
+            # `direct` draws every shape anew, so nothing keeps a shader from before an effect.
+            p.goto(url+'/?qa&direct', wait_until='domcontentloaded')
+            try:
+                p.wait_for_function('window.__ratikkaSmoke && (window.ratikka?.subway || window.__ratikkaSmoke.startsWith("FAIL"))', timeout=100_000)
+            except Exception:
+                OUT.mkdir(parents=True, exist_ok=True)
+                print('The game did not start', p.evaluate('[window.__ratikkaSmoke,!!window.ratikka,!!window.ratikka?.subway,document.body.innerText.slice(0,400)]'), *log[:25], sep='\n', flush=True)
+                p.screenshot(path=OUT/'failed.png', timeout=9000)
+                raise
             assert p.evaluate('window.__ratikkaSmoke').startswith('PASS'), p.errors
             for script in SCRIPTS:
                 p.evaluate((ROOT/script).read_text())
@@ -51,39 +61,17 @@ def studio(city, web, width):
         yield page
 
 
-def stamp(shot, city, width):
-    """A finished shot is kept until its script, the recorder or the city changes."""
-    parts = [json.dumps(shot, sort_keys=True), str(width), sha256((city/'release.json').read_bytes()).hexdigest()]
-    parts += [(ROOT/f).read_text() for f in SCRIPTS]
-    return sha256('\n'.join(parts).encode()).hexdigest()
-
-
 def start(page, shot):
     page.evaluate('n=>reseed(n)', shot['seed'])
-    info = page.evaluate("sh=>({gag:window.gag,drive:window.shift,wait:window.wait}[sh.kind]??take).start(sh)", shot)
+    info = page.evaluate("sh=>({gag:window.gag,drive:window.shift}[sh.kind]??take).start(sh)", shot)
     assert not page.errors, page.errors
     return info
-
-
-def film(page, shot, folder, step=1, only=None):
-    """Write the frames of a shot. A proof advances the same clock in larger steps."""
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    n = shot['frames']
-    wanted = range(0, n, step) if only is None else only
-    for k, i in enumerate(wanted):
-        data = page.evaluate(GRAB[shot['kind']], [i, step])
-        # The driver's shot is the page itself, controls and all.
-        image = page.screenshot(type='jpeg', quality=95) if shot['kind'] == 'drive' else b64decode(data)
-        assert image and not page.errors, page.errors
-        (folder/f'{k:04}.jpg').write_bytes(image)
-    return len(wanted)
 
 
 def encode(folder, out):
     part = out.with_suffix('.part.mp4')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(board.FPS), '-i', folder/'%04d.jpg', '-vf', HD,
-                    '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', '-pix_fmt', 'yuv420p', *TAGS, '-g', '30', '-bf', '0', part], check=True)
+                    *STEP, '-pix_fmt', 'yuv420p', *TAGS, '-g', '30', '-bf', '0', part], check=True)
     part.replace(out)
 
 
@@ -91,59 +79,3 @@ def sheet(video, out, every, columns=8, width=320):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', video, '-vf',
                     f"select='not(mod(n,{every}))',scale={width}:-2,tile={columns}x{columns*2}:padding=2", '-frames:v', '1',
                     '-fps_mode', 'vfr', '-q:v', '3', out], check=True)
-
-
-def options(parser):
-    parser.add_argument('--city', type=Path, required=True, help='release folder with release.json and city/')
-    parser.add_argument('--web', type=Path, default=ROOT/'web', help='client build')
-    parser.add_argument('--width', type=int, default=960)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('names', nargs='*')
-    parser.add_argument('--part', choices=board.PARTS)
-    parser.add_argument('--force', action='store_true')
-    options(parser)
-    args = parser.parse_args()
-    unknown = set(args.names)-set(board.SHOTS)
-    if unknown:
-        parser.error('Unknown shot '+', '.join(sorted(unknown)))
-    chosen = [s for s in board.SHOTS.values() if s['kind'] != 'blender' and
-              (s['name'] in args.names or not args.names and args.part in (None, s['part']))]
-    folder = OUT/str(args.width)
-    (folder/'shots').mkdir(parents=True, exist_ok=True)
-    todo = []
-    for shot in chosen:
-        mark = folder/'shots'/(shot['name']+'.json')
-        key = stamp(shot, args.city, args.width)
-        if args.force or not mark.exists() or json.loads(mark.read_text())['stamp'] != key:
-            todo.append((shot, mark, key))
-    print(len(chosen)-len(todo), 'shots are up to date,', len(todo), 'to film', flush=True)
-    if not todo:
-        return
-    with studio(args.city, args.web, args.width) as pages:
-        page = None
-        for n, (shot, mark, key) in enumerate(todo):
-            # A long session holds more of the city than one shot needs.
-            if n % 6 == 0 or {'gag', 'drive', 'wait'} & {shot['kind'], todo[n-1][0]['kind']}:
-                if page:
-                    page.close()
-                page = pages()
-            began = time.monotonic()
-            info = start(page, shot)
-            ready = time.monotonic()
-            frames = folder/'frames'/shot['name']
-            film(page, shot, frames)
-            took = time.monotonic()-ready
-            video = mark.with_suffix('.mp4')
-            encode(frames, video)
-            sheet(video, mark.with_suffix('.jpg'), max(1, shot['frames']//24))
-            shutil.rmtree(frames)
-            mark.write_text(json.dumps(dict(stamp=key, frames=shot['frames'], setup=round(ready-began, 1),
-                                            seconds=round(took, 1), per_frame=round(took/shot['frames'], 3))))
-            print(shot['name'], info, f"{ready-began:.0f}s + {took:.0f}s, {1000*took/shot['frames']:.0f} ms/frame", flush=True)
-
-
-if __name__ == '__main__':
-    main()

@@ -67,18 +67,23 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
   if(plan.start<0)slab(plan.start,0,-2.75,2.75,0,banks.filter(b=>b.h<0),tile)
   if(plan.finish>length)slab(length,plan.finish,-2.75,2.75,0,[],tile)
   const start=Math.min(plan.start,...banks.map(b=>b.l)),finish=Math.max(plan.finish,...banks.map(b=>b.r))
-  if(!terminal)box((start+finish)/2,-1.62,0,finish-start,.19,half*2+7.6,0x64615c)
+  const bed=-1.62
+  if(!terminal)box((start+finish)/2,bed,0,finish-start,.19,half*2+7.6,0x64615c)
   const roof=terminal?3.46:4.25
+  // North of Kontula the tracks bend through the line of these walls, and the lining of the tunnel takes over.
+  const walls=station.id===kontula?152.5:finish
   const upper=banks.filter(b=>b.h>0)
   slab(start,finish,-half-3.85,half+3.85,roof,upper,mylly?0xe0e0d8:0x888d90)
   for(const side of [-1,1]){
     yield
     const z=side*(half+3.76)
+    // Close the joint below the lining, including the sill under glazing.
+    if(!terminal)box((start+walls)/2,bed,z,walls-start,(mylly?-.9:-1)-bed,.12,concrete.base)
     box(length/2,.002,side*(half-.19),length,.018,.3,0xf5ecd1)
     box(length/2,.002,side*(half-.62),length,.019,.24,0xb6a77a)
-    for(let x=start;x<finish;x+=2.5){
+    for(let x=start;x<walls;x+=2.5){
       yield
-      const w=Math.min(2.5,finish-x),mid=x+w/2
+      const w=Math.min(2.5,walls-x),mid=x+w/2
       const glazed=mylly||terminal&&side<0
       // The B hall floor crosses the platform walls below their usual top.
       const top=terminal&&upper.some(b=>x+w>b.l-.3&&x<b.r+.3)?upper[0].h-.24:4
@@ -336,7 +341,7 @@ export function createMellunmakiStations(stations:readonly Station[],surfaceKey=
     group.add(room.group)
     walks.set(station.id,walk)
     const doors=stationDoors(plan,room.group,walk,surfaceKey,room.update,room.dispose,room.residency)
-    if(station.id===myllypuro&&directions)Object.assign(doors[0],branchClearance(directions))
+    if(station.id===myllypuro&&directions)Object.assign(doors[0],branchClearance(directions,'mellunmaki',directions))
     return {...room,doors}
   })
   let clock=0

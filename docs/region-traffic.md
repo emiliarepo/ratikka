@@ -12,8 +12,39 @@ points where roads meet. Lines that cross without such a point pass above or bel
 medians described below, or estimates by class. The region has 42,110 roads, which add 0.78 MB.
 
 Each row is `[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in
-decimetres. Flags are 1 one way, 2 bridge, 4 roundabout. Phones and Light use only the main roads.
-`extract.py` writes the facts and `packRoads` in `map.ts` turns them into rows.
+decimetres. Phones and Light use only the main roads. `extract.py` writes the facts and `packRoads`
+in `map.ts` turns them into rows. The flags are bits:
+
+| Bits | Meaning |
+| --- | --- |
+| 0 to 3 | one way, bridge, roundabout, tunnel |
+| 4 to 6 | who may drive along the line: 1 cars, 2 buses, 4 taxis |
+| 7 to 9 | the same against the line |
+| 10 and 11, 12 and 13 | bus lanes along the line and against it |
+| from 14 | the hours of those bus lanes, as a place in `hours` counted from 1. 0 is always |
+
+`hours` lists days (Monday 1, Tuesday 2, Wednesday 4 and so on) with the first and last minute.
+
+`access` holds rows of the same form for the roads that `ways` leaves out: streets for public
+transport, such as Eliel Saarisen tie below Huopalahti station, tunnels, and streets with a condition.
+Every road of the net gets its rights from here as `open`, one value that route choice, new cars and waking up all read. Taxi bits, bus lanes and hours are kept, but nothing uses them yet. Only times count as conditions. Studded tyres, permits and the
+dates of building works do not close a street. Service roads count when they are for buses only and have a name.
+
+The step that makes `modes` keeps only lanes that lead round in a loop. It refuses about 2 km of bus
+lanes for their surface, and that cuts off 27 km more. `ways` and `access` have no such rule.
+
+`kerbs` holds the lines of the tram tracks that a kerb or a strip keeps apart from cars, so that no
+lane is laid over them. [Track evidence](track-evidence.md#cars-on-and-beside-the-track) lists three corrections.
+
+These four keys can be made again for a finished city in about a minute. `modes` stays as it is:
+
+```sh
+.venv/bin/python compiler/sources/traffic/extract.py web
+node compiler/sources/traffic/roads.mjs web
+```
+
+The result is `.local/traffic/traffic.rc`. Do not use `compile.mjs` for this. On a finished city it also
+finds lanes in the outer districts, and `modes` grows from 26,000 to 37,000 car sections.
 
 ### Cities without packed roads
 
@@ -56,13 +87,57 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
   when there is still room for one more after it, or the circle would lock up.
 
+## Cars on tram tracks
+
+`flow/tracks.ts` and `flow/streets.ts` let the flow layer drive on tram streets too. The game still
+closes those to it, as the next section says. `qa/one_ride.mjs` rides with the flow layer alone.
+
+Every lane and turn knows where it lies on tracks, for cars and for long vehicles. Such a zone runs along
+a track in the direction of the trams, or it is a crossing. Where a lane leaves too little room beside the
+opposite track, it moves towards its own.
+
+- Before a zone a driver needs a permit, which holds all zones up to the first place off the tracks where the
+  whole vehicle can stand. The driver counts the gap they leave at rest and the distance from the stop
+  line to the junction. They must be clear before the next tram could arrive.
+- Drivers may follow the trams along a track, but only with room for everyone on it at the first place beyond.
+  Whoever drives there already needs the way to the next junction at a time.
+- A tram waits only for somebody who leaves its track and comes back onto it, and only if it need not brake hard.
+  A tram in front of a driver never waits for them.
+- Trams count from as far away as they could matter, section by section.
+
+For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
+and a road blocker once a second. The first count covers the ridden tram up to arrival. The second covers
+all trams within 330 m, including the ridden tram and the time after arrival. A nearby blocker can still
+be some distance ahead. These counts alone do not show what caused a delay.
+
 ## Between the layers
 
-No vehicle changes layer. If these roads finish loading when a ride has begun, their cars drive in from beyond the view. The flow layer closes a section at street level with a tram track in its
-carriageway, or with a track within 20 m where the controller drives a lane along the same road. A
-road that only runs beside a tram line stays open. A main road that ends at a closed section is a
-gate: cars appear and leave only out of sight. While the player is near, drivers choose another
-road and nobody sets out for one that leads only to a gate.
+The flow layer closes a section at street level that runs along or across a tram track, or that has
+a track within 20 m where the controller drives a lane along the same road. A road that only runs
+beside a tram line stays open, and so does a side road that touches the tracks only where it meets
+the street.
+
+Cars cross over where a side road meets a street the controller drives. `gates.ts` finds the turns
+that fit. Each car has one owner:
+
+- The flow layer owns it on the side road, up to the stop line and while it waits there.
+- The controller takes it once the whole turn is clear of road users and trams, and owns it through
+  the turn and along the street.
+- After 20 seconds of waiting, drivers on the street who can still stop let the car out, for up to 20
+  seconds at a time and never in front of a tram. They leave room for whoever is turning off.
+- Nobody sets off less than 1.5 seconds ahead of the next car, which would stop it halfway across.
+- A car that turns off stays with the controller until its rear has left the junction. The flow
+  layer then takes it if there is room in the lane.
+
+`exchange` in `region.ts` makes every move at the start of the next step of the streets, when both layers stand at the same time, by adding the car on one side
+and at once taking it off the other. The car keeps its ID, looks, speed and place. Visitors leave the
+controller when they fall asleep out of sight. When one of its own cars turns off, another sets out
+far away. The more visitors there are, the more cars turn off.
+
+Where no turn fits, a road ends at a gate: cars appear and leave only out of sight. While the player
+is near, drivers choose another road and nobody sets out for one that leads only to a gate.
+
+If these roads finish loading when a ride has begun, their cars drive in from beyond the view.
 Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
 The rebuilt motorway at Kalasatama keeps its own cars.
 
@@ -70,8 +145,16 @@ A bridge without a deck in the city has no height, so its traffic is not drawn o
 
 ## Drawing
 
-The nearest cars use the detailed bodies. All others are instances of seven shapes in two levels,
-without shadows, and one mesh holds every lamp.
+The fleet draws every car, van, bus and lorry as instances of ten shapes in two levels, and one mesh
+holds every lamp. Only snow ploughs and the snowed-in car have bodies in `src/life/people/vehicles.ts`.
+`rolling.ts` decides who has a round body, how far the wheels rolled and where the front ones point.
+A vehicle keeps its round body for 10% further than where it gets it. Phones and Light start them at 35 m.
+Drivers signal from 30 m before a turn, but not where a road only bends or on the way into a roundabout.
+Within 60 m vehicles have round bodies from `src/vehicles/cars/`, with see-through windows, turning
+wheels and shadows. A lorry with a trailer is two of them. `hitch.ts`
+puts its front axle, the pin and the trailer axles on the lane, so it bends in turns, and gives the
+two bodies that other road users see. On tram streets the controller reserves the smallest box that
+holds both, which is wider in a tight turn.
 
 ## Rust and WebAssembly
 
@@ -97,7 +180,7 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs tests/junction-protocol.test.mjs
+node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs tests/*-protocol.test.mjs
 node qa/flow_watch.mjs web/city
 node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region

@@ -6,6 +6,150 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.17.0',
+    date:'2026-12-26',
+    notes:[
+      'One Graphics slider lets you choose between a faster ride and a more detailed city. A mark shows the best setting for your device, and changes no longer restart the game.',
+      'Sunny days have warmer light, cooler shade and a little haze down long streets. Leaves glow where the sun shines through them.',
+      'Rain collects in the joints between paving stones.',
+      'On Ultra, wires, rails and the edges of buildings shimmer less as the tram moves.',
+      'The shopping centre wall no longer stands in the Metro tunnels at Itäkeskus.',
+      'The sea no longer shows through the ground under the stairs at Vuosaari and beside the Metro tracks in the east.'
+    ]
+  },
+  {
+    version:'2.16.0',
+    date:'2026-12-26',
+    notes:[
+      'The streets are made of real stone: setts, slabs and asphalt have their own grain and joints, on phones too.',
+      'Snow lies thick, trodden on pavements and shaped by wheels on the streets.',
+      'Clear days have warm sun on one side of the street and cool shade on the other. In today’s season and weather, shadows have their real length.',
+      'The sky follows the sun: clear blue by day, deep blue after sunset, and light all night around midsummer. Distant streets and shores take its colour.',
+      'Autumn evenings bring warm windows and amber pools under old lamps.',
+      'Brick, plaster and granite show their grain, and windows sit deeper in the walls.',
+      'The sky reflects in paint, metal and stone, sharpest where they are polished.',
+      'Sun glare fades gently when a mast crosses the windscreen, and long street decks stay lit in the middle.',
+      'Music takes about 30 MB less memory while it plays.'
+    ]
+  },
+  {
+    version:'2.15.1',
+    date:'2026-12-26',
+    notes:[
+      'Metro rides through deep stations ask much less of your phone or computer. The street above rests until you come near daylight.',
+      'You hear your own steps in Metro stations.',
+      'Turning with the arrow keys starts and stops softly.',
+      'Your figure runs upright and no longer dips at the first step.'
+    ]
+  },
+  {
+    version:'2.15.0',
+    date:'2026-12-26',
+    notes:[
+      'Walking feels natural: the view stays even, stairs and kerbs no longer jolt it, and a stop no longer creeps.',
+      'Seen from behind, your figure plants its feet, turns and leans, and steps on the treads of a stair. The sound of your steps matches.',
+      'The camera behind you is calmer at walls and doors, and glides when you change to first person and back.',
+      'You no longer get stuck when you walk straight into a bench.',
+      'East of Itäkeskus, where the two Metro lines part, no walls stand across the tracks any more, and the rails stay in sight.',
+      'Grass no longer hangs down across the railway tunnel near Huopalahti.'
+    ]
+  },
+  {
+    version:'2.14.1',
+    date:'2026-12-25',
+    notes:[
+      'The Metro no longer drives through earth and paving between Kulosaari, Vuosaari and Mellunmäki. Its tracks and tunnel mouths are open, and the bridge west of Herttoniemi shows its rails.',
+      'The Metro no longer drives through a glass wall at Itäkeskus or two walls at Kontula.',
+      'The streets no longer vanish for a moment when the Metro runs into or out of a covered station in the east.',
+      'The walls beside the stairs and lifts at Huopalahti and Tikkurila reach all the way, so no bare rock shows.'
+    ]
+  },
+  {
+    version:'2.14.0',
+    date:'2026-12-25',
+    notes:[
+      'The game opens faster and needs less memory, because the distant ground, houses and trees now load around you instead of for the whole region. The nearest houses appear first after a jump and on fast trains.',
+      'The map is new. Bridges that were missing now stand, such as one carriageway each of Lahdenväylä and Mechelininkatu and Fredrikinkatu over Baana. About thirty path tunnels that were filled with earth are open, and about thirty paths through houses no longer end at a wall.',
+      'Huopalahti and Tikkurila look like the real stations, with their tiled underpasses, bright halls, shops, signs and lifts. The cycle tunnel at Huopalahti is open to Angervotie, and lifts at Malmi, Koivukylä and Kauklahti let you in at every floor.',
+      'Platforms at Kannelmäki, Vantaankoski, Malmi, Pukinmäki and other stations are longer, so I, K, P and T trains can have two units in the rush. You can wait for the next train wherever you step off, also at the far end.',
+      'Streets look tidier. Houses reach the ground all round, pavements reach the walls, seventeen car parks have all their decks again, and spikes of ground at tunnels and beside walls are gone or much lower.',
+      'Cars and buses get stuck behind each other less often at roundabouts and junctions, and trams wait less for cars that stand on their track. People walk straight across open squares such as Hakaniementori and Narinkka.'
+    ]
+  },
+  {
+    version:'2.13.2',
+    date:'2026-12-25',
+    notes:[
+      'The picture stops less often on trams, trains and the Metro, because streets and houses now arrive a little at a time.',
+      'Leaving a Metro tunnel is much smoother.',
+      'Rides pause less when they come near a train station, above all Pasila and the airport.'
+    ]
+  },
+  {
+    version:'2.13.1',
+    date:'2026-12-25',
+    notes:[
+      'The game needs about 12 MB less memory for the ground around you.',
+      'The game starts a little sooner on a slow connection.'
+    ]
+  },
+  {
+    version:'2.13.0',
+    date:'2026-12-25',
+    notes:[
+      'Riders and drivers can read why their tram waits between stops: for a free platform, for the signal or for traffic. Riders on every line also read when they have reached the last stop.',
+      'The outside view stays inside tunnels and underpasses and out of trains and trams beside you, and it no longer passes through your own vehicle when you turn it.',
+      'A bus no longer blocks the tram tracks for good behind a van in a side road. Early weekend trams to Länsiterminaali 2 wait for their platform at the stop before, with the doors open.',
+      'The game needs about 35 MB less memory, and the road under distant buses and lorries no longer has a faint orange edge at night.'
+    ]
+  },
+  {
+    version:'2.12.0',
+    date:'2026-12-25',
+    notes:[
+      'Watch Helsinki without driving. Screensaver, in the main menu, has two films that never end. In Cinematic ride the game rides through the city and films itself, and you can take over the tram or train you see. City of lights drifts over the city at night, with every tram, train and Metro as a small light.',
+      'Stations look like the real ones. Pasila has its high hall with a departure board, lit shops and a balcony all round, and covered ways to every platform. Lentoasema and Aviapolis have rock behind steel arches, Kivistö has its coloured glass halls, and Asematunneli at Rautatientori has two floor levels and bronze walls.',
+      'More trains run as in the real timetable. The green and white Sm4 is back, the old Sm2 runs in the weekday rush, and commuter trains are two or more units long at busy hours. You can board, ride and drive any unit.',
+      'Lorries, vans, buses and moving cars near you have round bodies and turning wheels, and the cars have drivers. Lorries with a trailer bend in junctions, and buses are lit inside after dark.',
+      'Houses have proper front doors with steps and a lamp that burns at night, window frames in several colours, and here and there old balconies and cellar windows. Spikes of ground no longer stick through the walls of underpasses.',
+      'The game stops for a moment less often when trams, trains and parked cars come near, and long trips no longer use more and more memory. On phones, rain falls thickly and you can see into the trams. People stay clear of trams that come round a bend.'
+    ]
+  },
+  {
+    version:'2.11.1',
+    date:'2026-12-24',
+    notes:[
+      'The front page shows a new trailer, with more stations, the streets of a rainy evening and a map you can hold in your hand.',
+      'The entrances of the western Metro stations stay in the street after a Metro trip.',
+      'The M100 Metro train has its real windows, with a wall beside each door, and the back of its bicycle sign no longer shows as loose white dots.'
+    ]
+  },
+  {
+    version:'2.11.0',
+    date:'2026-12-24',
+    notes:[
+      'Helsinki has opened up. Hundreds of streets, paths and stairs that used to end at a wall now go through, about 3,600 more passages lead through houses to courtyards and side streets, and streets under bridges are clear.',
+      'On phones, evenings look far better. Street lamps light the streets as far as you can see, shine on people, cars and snow, and lie in long streaks on wet ground. By day, people and cars near you have shadows.',
+      'At Helsinki Central, 24 lit shops with staff and guests line the passage below the station, where people now walk between the exits. The hall has a darker, shining floor and adverts on its big screens, and posters hang by the long Metro escalators.',
+      'Phones run more smoothly when you turn round or ride into new streets. If a phone takes the graphics away, the game starts again by itself and your journey goes on.',
+      'Rain leaves its mark. Streets stay wet when the sky clears, and the puddles dry last. On High, rain and snow are much denser, and roofs, bridges and stop shelters keep them off you.',
+      'On computers, lamps, headlights and shop windows light houses, trees and trams at night. On High you can look into the shops, clouds cast shadows and cars mirror the street, and on Ultra trees have single leaves. This uses WebGPU. Browsers without it still run the game.',
+      'Cars look like cars now, with round bodies, wheel arches, lamps and mirrors, and stand in the city’s real parking bays. People with prams and in wheelchairs ride the Metro, commuter trains and Valmet trams too.'
+    ]
+  },
+  {
+    version:'2.10.0',
+    date:'2026-12-24',
+    notes:[
+      'The grand halls of Helsinki Central are open. Walk in from the railway square under the great lamps, past the kiosks and the stairs to the Metro, and out to the trains.',
+      'Adverts from companies you have never heard of fill the Metro stations, tram stops and railway stations, and the screens inside the Metro trains have something to say as well.',
+      'Traffic flows better. Cars drive out of side streets, no longer appear or vanish in front of you, and are much less likely to block a junction or a tram for minutes. After dark, the trams you meet have lit windows.',
+      'Metro lines M1 and M2 are out of Beta. Every open entrance has been walked both ways, and walls and glass are solid from the street too.',
+      'The stations from Huopalahti to Kauklahti have signs with the real next trains, and most have a screen that lists the next five. Walls and fences there now stop you, and nothing hangs in your way.',
+      'On phones, opening the big map during a ride no longer reloads the page, and rides at 4x and 8x speed run more smoothly without holes in the ground.'
+    ]
+  },
+  {
     version:'2.9.1',
     date:'2026-12-23',
     notes:[

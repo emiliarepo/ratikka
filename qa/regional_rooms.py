@@ -27,15 +27,20 @@ def expose_player(page):
     page.add_init_script(TROUBLE)
 
 
-def check_rooms(page):
+def check_rooms(page, part='1/1'):
     page.wait_for_function('window.player?.subway?.cityJourney')
-    print(page.evaluate("""async()=>{
+    n, of = map(int, part.split('/'))
+    assert 1 <= n <= of, f'No part {part}'
+    print(page.evaluate("""async([n,of])=>{
+      // Every part counts all doors and walks through its share of them.
+      const mine=(_,i)=>i%of===n-1
       const a=window.player,s=a.stage,b=a.subway,j=b.cityJourney,p=s.streetAccess.portals,gl=s.gl
       a.loading=true
       if(s.meta.cells.length<18298||s.nativeRoomFailures.size||!s.sourceEast?.live())throw Error('Missing regional rooms')
       const absent=s.metro.stations.filter(st=>!j.hasRoom(st.id))
       if(absent.length)throw Error('Missing walks '+absent.map(st=>st.fi))
-      for(const key of ['12-0','12-1'])for(const hz of [15,60]){
+      const driven=['12-0','12-1'].filter(mine)
+      for(const key of driven)for(const hz of [15,60]){
         await s.prepare({mode:'drive',key,index:0,time:30600,view:'cab'})
         for(let i=0;i<5;i++)s.frame(1/hz,{})
         const wrong=trouble()
@@ -45,7 +50,7 @@ def check_rooms(page):
       const gates=[...doors,...s.sourceEast.gates]
       if(doors.length!==82||s.sourceEast.gates.length!==10||s.westRooms.length!==8)throw Error('Incomplete door roster')
       a.playing=true
-      for(const d of gates){
+      for(const d of gates.filter(mine)){
         const {point:[x,y,z],outward:t,secondOffset}=d.threshold
         if(!s.city.ground.tiles.has(Math.floor(x/192)+'_'+Math.floor(z/192)))
           await s.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
@@ -74,9 +79,18 @@ def check_rooms(page):
         }
         if(!ok)throw Error('Cannot enter '+d.station+' '+d.entrance)
       }
+      // Underground at Tapiola the western rooms are far away. The street has to show each of them again.
+      const line=j.routes.find(r=>r.stations.some(st=>st.fi==='Tapiola'))
+      j.start({mode:'walk',index:line.stations.findIndex(st=>st.fi==='Tapiola'),direction:0,time:30600})
+      b.occupy(false)
+      b.still()
+      b.end()
+      a.playing=true
       let westernGates=0
-      for(const room of s.westRooms){
+      for(const room of s.westRooms.filter(mine)){
         const st=s.metro.stations.find(st=>st.id===room.station)
+        s.metroNetwork.surface(30600,s.camera.position.clone().set(...st.platform[0]).setY(st.entrances[0].y+1.6))
+        if(!room.group.visible)throw Error('Hidden from the street after a Metro trip: '+st.fi)
         if(!room.points?.length)throw Error('No street points at '+st.fi)
         for(const pin of room.points){
           const entry=st.entrances.find(e=>e.id===pin.entrance)
@@ -104,8 +118,8 @@ def check_rooms(page):
       }
       const wrong=trouble()
       if(wrong)throw Error(wrong)
-      return {stations:s.metro.stations.length,gates:gates.length,westernRooms:s.westRooms.length,westernGates,line12:['12-0','12-1']}
-    }"""))
+      return {stations:s.metro.stations.length,gates:gates.filter(mine).length+' of '+gates.length,westernRooms:s.westRooms.filter(mine).length+' of '+s.westRooms.length,westernGates,line12:driven}
+    }""", [n, of]))
 
 
 def check_missing_room(page, url, blocked):

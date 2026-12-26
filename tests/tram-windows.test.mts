@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {HemisphereLight,Mesh,PerspectiveCamera,Scene,type BufferGeometry,type Material,type Object3D} from 'three'
+import {createTram} from '../web/vehicles/artic/index.js'
+import {createX34} from '../web/vehicles/x34/index.js'
+import {createValmet} from '../web/vehicles/valmet/index.js'
+import {createTram as createSparakoff} from '../web/vehicles/sparakoff/index.js'
+import {createTrain} from '../web/vehicles/commuter/index.js'
+import {SALOON} from '../web/vehicles/commuter/finish.js'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {PANE} from '../web/vehicles/saloon/glass.js'
+
+const noop=()=>{}
+Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{
+  createElement:()=>({getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop})},{
+    get:(target,key)=>Reflect.get(target,key)??noop,
+  })}),
+}})
+
+const meshes=(root:Object3D)=>{
+  const out:Mesh<BufferGeometry,Material>[]=[]
+  root.traverse(o=>{if(o instanceof Mesh)out.push(o)})
+  return out
+}
+const codes=(root:Object3D)=>meshes(root).flatMap(m=>Array.from(m.geometry.attributes.surfaceId?.array??[]))
+/** The shaders that the game builds to draw this at night. */
+async function shadersOf(root:Object3D){
+  const page=globalThis.document
+  bePage()
+  const card=createCard(),sent:string[]=[]
+  card.plug()
+  const {WebGPURenderer}=await import('three/webgpu'),display=new WebGPURenderer({canvas:card.canvas})
+  await display.init()
+  const {device}=display.backend as unknown as {device:{createShaderModule(from:{code:string}):object}},make=device.createShaderModule
+  device.createShaderModule=from=>{sent.push(from.code);return make.call(device,from)}
+  const scene=new Scene(),eye=new PerspectiveCamera(60,1,.1,500)
+  eye.position.set(20,2,0)
+  eye.lookAt(0,2,0)
+  scene.add(root,new HemisphereLight())
+  display.render(scene,eye)
+  display.dispose()
+  globalThis.document=page
+  return sent.filter(code=>code.includes('@fragment'))
+}
+// The dark tone of the seats below their headrests is in no other shader of a tram.
+const hasSaloon=(code:string)=>/vec3<f32>\( 0\.1, 0\.12, 0\.14 \)/.test(code)
+const trams={
+  x54:(detail:'low'|'high')=>createTram({detail}),
+  x34:(detail:'low'|'high')=>createX34({detail,number:410}),
+  valmet:(detail:'low'|'high')=>createValmet({detail,number:80}),
+}
+
+for(const [name,make] of Object.entries(trams))test(`the light ${name} shows a lit saloon in its windows, at no extra draw`,async()=>{
+  const near=make('high'),light=make('low')
+  try{
+    const panes=codes(light.group).filter(c=>c===PANE).length
+    assert.ok(panes>=100,`${panes} corners of glass`)
+    assert.equal(codes(near.group).filter(c=>c===PANE).length,0,'real glass is see-through')
+    // The panes stay in the paint, so the light model has no mesh of glass.
+    assert.equal(meshes(light.group).filter(m=>m.name==='glass').length,0)
+    const paintOf=(root:Object3D)=>meshes(root).find(m=>m.name==='paint')!.material
+    // The lamps come on with the night, by the same value as those of the near model.
+    light.update({night:1})
+    near.update({night:1})
+    const [ours,theirs]=[light,near].map(car=>Reflect.get(paintOf(car.group),'coat') as {daylight:{value:number}})
+    assert.ok(ours.daylight.value<.1)
+    assert.equal(ours.daylight.value,theirs.daylight.value)
+    assert.equal((await shadersOf(light.group)).filter(hasSaloon).length,1,'one shader draws all panes')
+    // One program serves both models, so none is compiled when a tram comes near.
+    assert.equal(paintOf(light.group).customProgramCacheKey(),paintOf(near.group).customProgramCacheKey())
+  }finally{
+    near.dispose()
+    light.dispose()
+  }
+})
+
+test('the light pub tram shows its lamps too',async()=>{
+  const car=createSparakoff({detail:'low'})
+  const glass=meshes(car.group).find(m=>m.name==='glass')?.material
+  assert.ok(glass)
+  car.update({night:1})
+  assert.equal((await shadersOf(car.group)).filter(hasSaloon).length,1)
+  car.dispose()
+})
+
+for(const stock of ['sm2','sm4','sm5','sm7'] as const)for(const detail of [0,1])test(`the door windows of the ${stock} are lit like those beside them, detail ${detail}`,()=>{
+  const train=createTrain({stock,detail})
+  const glazed=meshes(train.group).filter(m=>Array.from(m.geometry.attributes.finishId?.array??[]).includes(SALOON))
+  // The body has the windows of the saloon, and the leaves of the doors those of the doors.
+  assert.ok(glazed.length>1,`${glazed.length} parts with lit windows`)
+  train.dispose()
+})

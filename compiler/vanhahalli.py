@@ -51,23 +51,6 @@ def steps(streets, sea):
                 rim=[], supports=[])
 
 
-def lower_bed(x, z, h):
-    """Recess only the metre grid beneath the stonework to prevent intersections."""
-    along=(x-A[0])*ALONG[0]+(z-A[1])*ALONG[1]
-    d=(x-A[0])*INLAND[0]+(z-A[1])*INLAND[1]
-    use=(along>=-.15)&(along<=L+.15)&(d>=-.1)&(d<2)
-    ceiling=1.932-.062*along/L-.056-np.maximum(0.,1.62-d)*.465
-    h[use]=np.minimum(h[use],ceiling[use])
-
-
-def prepare(city):
-    from .landings import Patch
-    panel=steps(city.streets,city.land.sea)
-    patch=Patch(city.land,(396,414,409,463))
-    lower_bed(patch.x,patch.z,patch.h)
-    return panel
-
-
 def street(height):
     # Surveyed signposts. End flower tubs are inferred from the 2022 photographs.
     props=[('gantry',369.265,406.528,'w255909295'),

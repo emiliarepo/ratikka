@@ -1,3 +1,5 @@
+import {ruts} from '../web/render/ruts.js'
+import {wheelTracks} from '../web/town/ground/ruts.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Mesh} from 'three'
@@ -111,4 +113,49 @@ test('a noise wall on a slope has upright ends with a post, and a level one keep
     const posts=points(tile({barriers:[[1,300,line]],...slope}),0,'street furniture')
     for(const x of [10,16,22])assert.ok(posts.some(q=>Math.abs(q[0]-x+.1)<.01),`no post at ${x}`)
   }
+})
+
+function finishTracks(tiles:Map<string,Tile>,at:{x:number;z:number}){
+  for(let i=0;i<100;i++)if(wheelTracks(tiles,at))return
+  assert.fail('tracks did not finish')
+}
+
+test('tyres compress two paths per lane, leaving a ridge and no marks under a deck',()=>{
+  const at={x:90,z:70},tiles=new Map<string,Tile>()
+  const depth=(x:number)=>ruts.image.data![256*512+Math.floor(256+4*(x-at.x))]
+  finishTracks(tiles,at)
+  tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
+  finishTracks(tiles,at)
+  for(const centre of [88.4,91.6]){
+    assert.equal(depth(centre),0)
+    for(const x of [centre-.78,centre+.78])assert.ok(depth(x)>100&&depth(x)<245)
+  }
+  assert.equal(depth(90),0)
+  // Both outer lanes get the through traffic even when the street is two-way.
+  assert.ok(depth(90.82)>165)
+  tiles.set('0_0',tile({streets:[row(4,32,2,1,50,320,320)]}))
+  finishTracks(tiles,at)
+  assert.ok(ruts.image.data!.every(v=>v===0))
+})
+
+test('turns fade at a crossing while the main tyre paths pass through',()=>{
+  const at={x:90,z:70},tiles=new Map<string,Tile>()
+  const depth=(x:number,z:number)=>ruts.image.data![(256+4*(z-at.z))*512+Math.floor(256+4*(x-at.x))]
+  const along=row(4,0,2,1,50,320,320)
+  const across=[6,0,2,1,50,0,[4000,7000,320,320,10000,0,0,0]]
+  const mark=(...streets:unknown[])=>{
+    tiles.set('0_0',tile({streets}))
+    finishTracks(tiles,at)
+  }
+  mark(along)
+  const straight=depth(87.62,70)
+  assert.ok(depth(87.62,20)<depth(87.62,23)&&depth(87.62,23)<straight)
+  mark(row(2,0,2,1,50,320,320))
+  assert.ok(depth(87.62,70)<straight*.7)
+  mark(across)
+  const main=depth(90,71)
+  assert.ok(main>0)
+  mark(along,across)
+  assert.equal(depth(90,71),main)
+  assert.ok(depth(87.62,70)<straight*.25)
 })

@@ -19,22 +19,25 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from compiler.crossings import grade  # noqa: E402
+from scripts import metro_room  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.retaining_walls import packed, read, write  # noqa: E402
 
 T = 192
 ROOM = 4.45   # Metres from the rails to the underside of a bridge
-THIN = .3     # A deck is at least this thick
-LIFT = 1.     # and moves up at most this much
+WIRES = .5    # and this much less above the Metro
+THIN = .15    # A deck is at least this thick
+LIFT = 1.15   # and moves up at most this much
 SIDE = 1.5    # Half the width of a train
 JUMP = 1.     # Metres between two bridges that go on in one another
 BELOW = 1.5   # Tracks this far below the deck pass under it
 
 
-def tracks(paths):
-    """Points of every line with trains, as (x, y, z)."""
-    return np.concatenate([np.zeros((0, 3)), *(np.asarray(q['points'], float)[:, :3] for q in paths['routes'].values()
-                                               if 'of' not in q and q.get('vehicle') == 'sm5')])
+def tracks(paths, metro=()):
+    """Points of every line with trains, as (x, y, z). The Metro has no wires, so its points lie lower by what they take."""
+    return np.concatenate([np.zeros((0, 3)), np.reshape(metro, (-1, 3))-(0, WIRES, 0),
+                           *(np.asarray(q['points'], float)[:, :3] for q in paths['routes'].values()
+                             if 'of' not in q and q.get('vehicle') == 'sm5')])
 
 
 def raised(deck, a, b):
@@ -51,11 +54,18 @@ def raised(deck, a, b):
     return out
 
 
-def fit(chain, points, tree):
+def place(name):
+    """Where a slab lies along its street bridge, and which half of a wide road it is there, as in w1/3+1."""
+    along, _, half = name.partition('/')[2].partition('+')
+    return int(along or 0), int(half or 0)
+
+
+def fit(chain, points, tree, halves):
     """The slabs of one street bridge with room for trains, and how far each joint moved."""
     below = []
     for deck in chain:
-        found = tree.query(sh.Polygon(deck['outline']).buffer(SIDE), predicate='contains')
+        plan = sh.union_all([sh.Polygon(d['outline']) for d in (deck, *halves[place(deck['way'])[0]])])
+        found = tree.query(plan.buffer(SIDE), predicate='contains')
         axis = np.asarray(deck['axis'], float)
         p = points[found]
         space = grade(axis, p[:, [0, 2]])-p[:, 1] if len(p) else np.zeros(0)
@@ -105,9 +115,9 @@ def joined(chain, others, tree):
     return line-joints
 
 
-def fitted(paths):
+def fitted(paths, metro=()):
     """New slabs by name, and those of them that moved."""
-    points = tracks(paths)
+    points = tracks(paths, metro)
     tree, chains = sh.STRtree(sh.points(points[:, [0, 2]])), {}
     others = [d for d in paths['crossings'] if d.get('source') == 'outline']
     around = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in others])
@@ -116,17 +126,26 @@ def fitted(paths):
             chains.setdefault(deck['way'].split('/')[0], []).append(deck)
     fresh, moved = {}, {}
     for chain in chains.values():
-        chain.sort(key=lambda d: int((d['way'].split('/')+[0])[1]))
+        halves = {}
+        for deck in sorted(chain, key=lambda d: place(d['way'])):
+            halves.setdefault(place(deck['way'])[0], []).append(deck)
+        chain = [row.pop(0) for row in halves.values()]
         first = joined(chain, others, around)
         if first is None:
             first = np.zeros(len(chain)+1)
-        decks, lift = fit([raised(d, a, b) if a or b else d for d, a, b in zip(chain, first, first[1:])], points, tree)
+        decks, lift = fit([raised(d, a, b) if a or b else d for d, a, b in zip(chain, first, first[1:])], points, tree, halves)
         lift = first+lift
         for old, new, a, b in zip(chain, decks, lift, lift[1:]):
             if new != old:
                 fresh[old['way']] = new
             if a or b:
                 moved[old['way']] = old, a, b
+            for half in halves[place(old['way'])[0]]:
+                other = dict(raised(half, a, b) if a or b else half, depth=min(half['depth'], new['depth']))
+                if other != half:
+                    fresh[half['way']] = other
+                if a or b:
+                    moved[half['way']] = half, a, b
     return fresh, moved
 
 
@@ -170,7 +189,7 @@ def apply(stage):
     stage = Path(stage)
     release = json.loads((stage/'release.json').read_bytes())
     paths = read(stage/'city/paths.rc')
-    fresh, moved = fitted(paths)
+    fresh, moved = fitted(paths, metro_room.tracks(stage/'city'))
 
     def put(name, data):
         write(stage/f'city/{name}', data)

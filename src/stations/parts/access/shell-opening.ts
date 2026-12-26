@@ -11,11 +11,15 @@ interface ExactMesh {
   owner:string
   tile:string
   sourceFaces:number
-  sourceSha256:string
+  sourceSha256?:string
   regionalSha256?:string
+  /** The hash with every height at zero, for a shell that the compiler may make lower or taller. */
+  planSha256?:string
   boxes?:readonly Box[]
   prisms?:readonly Prism[]
   faceIds?:readonly number[]
+  /** What the station builds in front of the wall. The wall stays, and shop fronts and trim make room. */
+  screens?:readonly Box[]
 }
 const axes=[0,1,2] as const
 const eps=1e-8
@@ -50,16 +54,17 @@ function subtract(poly:readonly Point[],volume:readonly Boundary[]){
   }
   return side
 }
-export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:number,cz:number,prisms:readonly Prism[]=[],faceIds?:readonly number[]){
+export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:number,cz:number,prisms:readonly Prism[]=[],faceIds?:readonly number[],screens:readonly Box[]=[]){
   const local=(p:Point):Point=>[(p[0]-cx)*100,p[1]*100,(p[2]-cz)*100]
   const axial=(i:typeof axes[number],sign:number,value:number):Boundary=>
     ({normal:axes.map(j=>i===j?sign:0) as [number,number,number],offset:value*sign})
-  const volumes:Boundary[][]=boxes.map(([a,b])=>{
+  const bounds=([a,b]:Box):Boundary[]=>{
     const lo=local(a),hi=local(b)
     if(axes.some(i=>!Number.isFinite(lo[i])||!Number.isFinite(hi[i])||hi[i]<=lo[i]))
       throw Error('Invalid bounded shell opening')
     return axes.flatMap(i=>[axial(i,1,lo[i]),axial(i,-1,hi[i])])
-  })
+  }
+  const volumes=boxes.map(bounds)
   for(const {vertices,y:[lo,hi]} of prisms){
     if(vertices.length<3||!Number.isFinite(lo)||!Number.isFinite(hi)||hi<=lo||
        vertices.some(v=>!v.every(Number.isFinite)))throw Error('Invalid polygonal shell opening')
@@ -84,6 +89,7 @@ export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:num
   const mesh=source.renderTri??source.tri,indices=source.renderSource,out:number[]=[],rows:number[]=[]
   const scoped=faceIds&&new Set(faceIds)
   if(scoped&&(!scoped.size||[...scoped].some(i=>!Number.isInteger(i)||i<0||i>=source.tri.length/9)))throw Error('Invalid original shell face scope')
+  const taken=[...volumes,...screens.map(bounds)]
   let touched=false
   for(let i=0;i<mesh.length;i+=9){
     const row=(j:number):Point=>[mesh[i+j],mesh[i+j+1],mesh[i+j+2]]
@@ -104,7 +110,7 @@ export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:num
       // decoration treatment, or remove unrelated generated trim itself.
       if(scoped)return source.decorationCut?.(corners)??false
       const points=corners.map(local)
-      return volumes.some(volume=>volume.every(plane=>points.some(p=>inside(p,plane)>eps)))
+      return taken.some(volume=>volume.every(plane=>points.some(p=>inside(p,plane)>eps)))
     },
   }
 }
@@ -113,9 +119,10 @@ export async function cutStreetShell(tile:Tile,opening:ExactMesh):Promise<Tile>{
   if(tile.key!==opening.tile)return tile
   const source=tile.buildings.find(b=>b.id===opening.owner)
   if(!source||source.tri.length!==opening.sourceFaces*9)throw Error('Unexpected public door shell: '+opening.owner)
-  const digest=await globalThis.crypto.subtle.digest('SHA-256',new Uint8Array(source.tri.buffer,source.tri.byteOffset,source.tri.byteLength))
+  const corners=opening.planSha256?source.tri.map((n,i)=>i%3===1?0:n):source.tri
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',new Uint8Array(corners.buffer,corners.byteOffset,corners.byteLength))
   const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-  if(hash!==opening.sourceSha256&&hash!==opening.regionalSha256)throw Error('Public door shell revision changed: '+opening.owner)
-  const cut=subtractShellVolumes(source,opening.boxes??[],tile.x+96,tile.z+96,opening.prisms,opening.faceIds)
+  if(hash!==opening.sourceSha256&&hash!==opening.regionalSha256&&hash!==opening.planSha256)throw Error('Public door shell revision changed: '+opening.owner)
+  const cut=subtractShellVolumes(source,opening.boxes??[],tile.x+96,tile.z+96,opening.prisms,opening.faceIds,opening.screens)
   return {...tile,buildings:tile.buildings.map(b=>b===source?cut:b)}
 }

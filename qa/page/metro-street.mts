@@ -52,6 +52,14 @@ function rest(way:Way,here:Point,reverse:boolean):Way{
   return {...way,legs}
 }
 
+/** Put somebody on the street and finish the station there, as the game does behind its loading cover. What it draws is
+ * solid, so nobody looks for a way before it stands. */
+async function emerge({game,stage,subway}:Game,at:MetroWalker){
+  game.startOnFoot(43200,{...at})
+  stage.frame(0,{})
+  await subway.settle()
+}
+
 type Ground=Game['stage']['city']['ground']
 /** The places outside the door where somebody can stand, nearest first and the middle before the sides. */
 function pavementsAt(ground:Ground,{at:[x,y,z],outward:t}:Row){
@@ -80,9 +88,16 @@ export async function changeToTrain(a:Game,rows:readonly Row[]){
   await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
   const outside=pavementsAt(ground,row)[0]
   if(!outside)throw Error('no pavement outside the door')
-  game.startOnFoot(43200,{...outside})
+  await emerge(a,outside)
+  a.loading=true
   let steps=0
-  const street=onStreet(game,ground,()=>{if(++steps%15===0)stage.frame(0,{})})
+  // The search keeps the page busy, so a timer outside it would never fire.
+  const end=performance.now()+18*60_000
+  const patient:typeof ground={surface:(u,v,h)=>ground.surface(u,v,h),move(p,dx,dz){
+    if(performance.now()>end)throw Error('time ran out: no way to the trains found within 18 minutes')
+    return ground.move(p,dx,dz)
+  }}
+  const street=onStreet(game,patient,()=>{if(++steps%15===0)stage.frame(0,{})})
   const walk=(to:Point,reach:number)=>{
     const goal:Door={entrance:'goal',label:'goal',at:[to],leaves:(_,p)=>Math.hypot(p.x-to[0],p.z-to[2])<reach&&Math.abs(p.y-to[1])<1.4}
     for(let tries=0;;tries++){
@@ -113,7 +128,8 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const [gx,gy,gz]=threshold.path.at(-1)!,past:MetroWalker={x:gx,y:gy,z:gz,bearing:t,pitch:0}
   for(let i=0;i<8;i++)if(!ground.move(past,.05*Math.sin(t),-.05*Math.cos(t)))break
   const places=[past,...pavementsAt(ground,row)]
-  game.startOnFoot(43200,{...places[0]})
+  await emerge(a,places[0])
+  a.loading=true
   let steps=0
   const street=onStreet(game,ground,()=>{
     if(++steps%hz===0)stage.frame(0,{})
@@ -157,8 +173,16 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const last=pavement.legs[0]
   if(last.kind!=='walk')throw Error('a lift on the pavement')
   if(save)shots.push({name:'street-door',inside:false,pose:{...outside,x:x+7*Math.sin(t),z:z-7*Math.cos(t),y:ground.surface(x+7*Math.sin(t),z-7*Math.cos(t),y).y,bearing:t+Math.PI,pitch:.05}})
-  const arrive:Way={metres:0,lifts:0,legs:[{kind:'walk',path:[...threshold.path.slice(-5),...last.path]}]}
-  follow(street,arrive,dt,true,()=>!!b.world)
+  /** Along the street, and back onto the way when a tram makes the walker step aside. */
+  const stroll=(path:readonly Point[],reverse:boolean)=>{
+    for(let tries=0;;tries++){
+      const here=spot(street.person),near=path.reduce((best,p,i)=>far(p,here)<far(path[best],here)?i:best,0)
+      const left=tries?reverse?path.slice(0,near+1):path.slice(near):[...path]
+      try{return follow(street,{metres:0,lifts:0,legs:[{kind:'walk',path:left}]},dt,reverse,()=>!!b.world)}
+      catch(error){if(!(error instanceof Displaced)||tries>5)throw error}
+    }
+  }
+  stroll([...threshold.path.slice(-5),...last.path],true)
   if(!b.world)throw Error('the door does not lead in')
   if(j.station.id!==row.station)throw Error('came in at '+j.station.id)
   look(true,'in')
@@ -182,7 +206,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const at=game.walker
   if(!at)throw Error('nobody on the street')
   const first=last.path.reduce((best,p,i)=>far(p,spot(at))<far(last.path[best],spot(at))?i:best,0)
-  const off=follow(street,{metres:0,lifts:0,legs:[{kind:'walk',path:last.path.slice(first)}]},dt,false,()=>!!b.world)
+  const off=stroll(last.path.slice(first),false)
   if(b.world)throw Error('the pavement leads back in')
   if(Math.hypot(at.x-x,at.z-z)<9)throw Error('did not get away from the door')
   if(save){

@@ -93,7 +93,7 @@ export const families:Families={
   animals:['src/life/wildlife/'],
 }
 /** Everybody else in the street: they travel, walk and drive, or draw and light those who perform. */
-const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/tripla/',
+const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/passages/','src/life/tripla/',
   'src/life/metro-exchange/','src/life/metro-passengers/','src/life/encounters/{company,figures,lamps}.ts']
 const spread=(rows:readonly string[])=>rows.flatMap(row=>{
   const m=/^(.*)\{(.*)\}(.*)$/.exec(row)
@@ -175,7 +175,7 @@ export function openWorld(folder:string){
     }
     eyes.push(...seats.values())
     eyes.sort((a,b)=>flat(a,at)-flat(b,at))
-    return eyes.slice(0,60).find(eye=>sight(eye,target))
+    return eyes.find(eye=>sight(eye,target))
   }
   /** Whether a player can walk there over open ground from the nearest pavement. */
   function reachable(at:Point,room:number){
@@ -580,7 +580,7 @@ export function judgeMetro(stations?:readonly Station[],floors?:(station:string,
 
 /** Two inspectors in every vehicle that takes HSL tickets: do they reach whoever sits there? */
 export function judgeInspectors(world?:World):Verdict[]{
-  const cabins:[string,Cabin,{x:number;z:number}[]][]=(['x54','x34','valmet','sm5','sm7'] as const).map(stock=>{
+  const cabins:[string,Cabin,{x:number;z:number}[]][]=(['x54','x34','valmet','sm2','sm4','sm5','sm7'] as const).map(stock=>{
     const room=interior(stock)
     return [stock,{reach:[room.minZ,room.maxZ],doors:room.doors,half:room.halfWidth,people:room.seats.filter((_,i)=>room.occupied(1,i)),
       lane:(z,x)=>room.aisle(z,0,0,x).x},room.seats.map(s=>({x:s.x,z:s.z}))]

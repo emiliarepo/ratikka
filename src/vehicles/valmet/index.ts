@@ -4,6 +4,7 @@ import type { CarSection, Materials, Move } from './panels.js';
 import type { CabSound } from './cab.js';
 import type { ValmetSeat } from './saloon.js';
 import * as T from 'three';
+import { complete, type Work } from '../../core/works.js';
 import { batch, type Batch } from '../artic/geometry.js';
 import { finishes, sign, fleet } from '../artic/finishes.js';
 import { collector } from '../artic/running.js';
@@ -13,6 +14,7 @@ import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
 import { foldedUp, jointHalf } from './interior.js';
+import type { Behind } from '../saloon/glass.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
@@ -139,13 +141,20 @@ export function sides(
   return [start, end];
 }
 
-export function createValmet({
+const behind: Behind = { seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55] };
+
+export function createValmet(options: Options = {}): Valmet {
+  return complete(valmetSteps(options));
+}
+
+/** The same tram, made in steps. */
+export function* valmetSteps({
   number = 109,
   onCabSound,
   detail = 'high',
   line = '4',
   destination = 'Katajanokka',
-}: Options = {}): Valmet {
+}: Options = {}): Work<Valmet> {
   if (!Number.isInteger(number) || number < 71 || number > 112)
     throw new RangeError('MLNRV II fleet number must be 71–112');
   if (detail !== 'high' && detail !== 'low') throw new RangeError('Expected high or low detail');
@@ -156,7 +165,7 @@ export function createValmet({
   group.name = 'MLNRV II ' + number;
   const { materials: finishesByName, map, daylight, setService } = finishes(line, destination, number, low, {
     mark: 0xffffff,
-  });
+  }, false, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Cannot draw Valmet markings without a 2D context');
   ctx.save();
@@ -172,7 +181,7 @@ export function createValmet({
     rubber: new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
   };
   let z = -spec.length / 2;
-  function buildSection(i: 0 | 1 | 2) {
+  function* buildSection(i: 0 | 1 | 2): Work<{ section: CarSection; body: Batch }> {
     const length = spec.lengths[i];
     const section = { length, group: new T.Group() };
     section.group.name = 'Section ' + 'ACB'[i];
@@ -182,24 +191,29 @@ export function createValmet({
     const b = batch(section.group, materials);
     const leaves: Move[] = [];
     const [a, c] = sides(b, section, i, materials, low, leaves);
+    yield;
     if (!low) moves.push(combineLeaves(section, materials, leaves));
+    yield;
     if (i !== 1) end(b, i === 0, low);
     if (!low) saloon(b, i, a, c, seats, foldedUp(number));
     return { section, body: b };
   }
-  const { section: a, body } = buildSection(0);
+  const { section: a, body } = yield* buildSection(0);
+  yield;
   const wire = collector(a.group, materials, spec.collector.z, false);
   const screen = low ? undefined : {
     ...cab(body, a.group, materials, number, onCabSound),
     wipe: blade(a.group, materials),
   };
-  body.finish();
-  function finishSection(i: 1 | 2) {
-    const { section, body } = buildSection(i);
-    body.finish();
+  yield* body.finishing();
+  function* finishSection(i: 1 | 2): Work<CarSection> {
+    yield;
+    const { section, body } = yield* buildSection(i);
+    yield* body.finishing();
     return section;
   }
-  const c = finishSection(1), b = finishSection(2);
+  const c = yield* finishSection(1), b = yield* finishSection(2);
+  yield;
   const sections = [a, c, b];
   const joints = [joint(a, c, materials, low), joint(c, b, materials, low)];
   const trucks = [

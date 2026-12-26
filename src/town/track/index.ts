@@ -13,6 +13,7 @@ import {createStop,type StopOptions,type SignRow} from '../stops/index.js'
 import type {Timetable} from '../../travel/service.js'
 import type {Turn} from '../../travel/duties.js'
 import type {Camera,Group} from 'three'
+import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../../render/gpu/still.js'
 
 type XZ=Pick<Pose,'x'|'z'>
 type TrackPlatform=Platform & {code:string; s:number; name:string}
@@ -129,6 +130,8 @@ function signRows(services:Route[]){
 export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mobile=false}:{mobile?:boolean}={}){
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
+  for(const layer of [railLayer,wireLayer,stops])markStaticLayer(layer)
+  markNoShadowSubtree(railLayer)
   const blocks:(Resident & XZ)[]=[],furniture:Station[]=[]
   const fwd=routes['12-0'],other=routes['12-1']
   const reverseNearest=nearestLine(fwd)
@@ -148,8 +151,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   const block:Emit=(mesh,layer,p,range)=>{
     if(!mesh)return
     layer.add(mesh)
-    mesh.updateMatrixWorld(true)
-    mesh.traverse(o=>{o.matrixAutoUpdate=false})
+    freezeStaticSubtree(mesh)
     blocks.push({mesh,x:p.x,z:p.z,range})
   }
   // The RC centreline is authoritative even when a rail mesh isn't
@@ -217,7 +219,10 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       }
       if(!row.built&&distance<430**2){
         row.mesh=rails(row.route,row.start,row.end,row.breaks)
-        if(row.mesh)railLayer.add(row.mesh)
+        if(row.mesh){
+          railLayer.add(row.mesh)
+          freezeStaticSubtree(row.mesh)
+        }
         row.built=true
       }
       if(row.mesh)row.mesh.visible=distance<340**2
@@ -260,8 +265,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
         row.build((mesh,layer,_mid,range)=>{
           if(!mesh)return
           layer.add(mesh)
-          mesh.updateMatrixWorld(true)
-          mesh.traverse(o=>{o.matrixAutoUpdate=false})
+          freezeStaticSubtree(mesh)
           items.push({mesh,range})
         })
       }
@@ -292,8 +296,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     fixture.group.position.set(origin.x,origin.y+.27,origin.z)
     fixture.group.rotation.y+=-origin.bearing
     stops.add(fixture.group)
-    fixture.group.updateMatrixWorld(true)
-    fixture.group.traverse(o=>{o.matrixAutoUpdate=false})
+    freezeStaticSubtree(fixture.group)
     fixture.group.visible=false
     return fixture
   }

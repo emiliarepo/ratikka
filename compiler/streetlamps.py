@@ -126,12 +126,8 @@ class Block:
     """The parts of one packed tile that lamps have to respect."""
     def __init__(self, tile):
         self.key = tile['i'], tile['k']
-        if 'h' in tile:
-            h = np.frombuffer(b64decode(tile['h']), '<i2').reshape(T+1, T+1)
-        else:
-            from scripts.compact_tiles import unpack_heights
-            h = unpack_heights(tile['hPlanes'])
-        self.h = h*.01
+        from scripts.compact_tiles import heights
+        self.h = heights(tile)*.01
         self.factor = tile['factor']
         self.ground = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(T*self.factor+2, -1)
         self.blocked = np.unpackbits(np.frombuffer(b64decode(tile['blocked']), 'u1'), bitorder='little',
@@ -144,6 +140,8 @@ class Block:
         self.rails = np.array([p[:3] for _, line in tile['rails'] for p in line]).reshape(-1, 3)
         self.walls = [sh.Polygon(rings[0], rings[1:]) for _, rings in tile.get('walls', ())]
         self.lights = [p for p in tile['props'] if p[0] == 'light']
+        self.props = tile['props']
+        self.lanes = [sh.LineString([(p[0], p[2]) for p in line]) for _, line in tile.get('roads', ())]
         self.other = np.array([[p[1], p[3]] for p in tile['props']
                                if p[0] not in ('light', 'zebra')]).reshape(-1, 2)
         self.zebras = [sh.LineString([(x-np.sin(yaw)*t, z+np.cos(yaw)*t) for t in (-size/2-2, size/2+2)])

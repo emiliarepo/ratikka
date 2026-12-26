@@ -1,8 +1,9 @@
 import {stationPlans,type CoastStation} from './coast-plan.js'
 
 type Vertex=readonly number[]
+type Wall=[from:number[],to:number[],foot:number]
 type Face=[kind:number,id:unknown,positions:number[]]
-interface Crossing {way:string,rim:number[][],flanks?:number[][][],outline?:number[][],faces?:Face[]}
+interface Crossing {way:string,rim:number[][],flanks?:number[][][],walls?:Wall[],outline?:number[][],faces?:Face[]}
 type Strip=readonly [ax:number,az:number,bx:number,bz:number,half:number,y:number]
 
 /** Metres that a walk may end before or behind a railing, and how far above or below its floor. */
@@ -40,6 +41,22 @@ export function openRailing(rim:readonly Vertex[],strips:readonly Strip[]):numbe
     }
     if(done<1)out.push(at(done,a[3]))
     return out
+  })
+}
+
+/** Where a passage of a station joins a tunnel of the city: the middle of the opening and half its width. */
+const joins:readonly {tunnel:string,x:number,z:number,half:number}[]=[{tunnel:'w21056011',x:-2839.4,z:-5358.6,half:4.35}]
+
+/** The walls of a tunnel without the part that one of the openings takes. */
+export function openWalls(walls:readonly Wall[],x:number,z:number,half:number):Wall[]{
+  return walls.flatMap(([a,b,foot]):Wall[]=>{
+    const u=b[0]-a[0],w=b[2]-a[2],l=Math.hypot(u,w)
+    if(l<1e-6)return [[a,b,foot]]
+    const along=((x-a[0])*u+(z-a[2])*w)/l,off=Math.abs((z-a[2])*u-(x-a[0])*w)/l
+    const from=along-half,to=along+half
+    if(off>.6||from>=l||to<=0)return [[a,b,foot]]
+    const at=(s:number)=>a.map((v,k)=>v+(b[k]-v)*s/l)
+    return [...from>.01?[[a,at(from),foot] satisfies Wall]:[],...to<l-.01?[[at(to),b,foot] satisfies Wall]:[]]
   })
 }
 
@@ -86,7 +103,9 @@ export function coastCrossings<T extends Crossing>(crossings:readonly T[],statio
   }))]
   const boxes=strips.map(([a,b,c,d])=>[Math.min(a,c)-9,Math.max(a,c)+9,Math.min(b,d)-9,Math.max(b,d)+9])
   const trims=stations.flatMap(s=>s.trims??[])
-  return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(whole=>{
+  return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(found=>{
+    const tunnel=found.way.split('-mouth-')[0]
+    const whole=joins.reduce((d,j)=>j.tunnel===tunnel&&d.walls?{...d,walls:openWalls(d.walls,j.x,j.z,j.half)}:d,found)
     const deck=trimmed(whole,trims)
     const {rim,flanks}=deck,xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])
     const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)

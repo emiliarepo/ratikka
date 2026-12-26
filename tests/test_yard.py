@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from compiler.geo import CACHE, X0, Z0, osm
+from compiler.height_owners import Ground
 from compiler.yard import C, S, on, prepare
 
 
@@ -13,7 +14,7 @@ def yard():
         pytest.skip('local OSM extract unavailable')
     ways,nodes = osm()
     h = np.full((-140-Z0,-160-X0),5.,dtype='float32')
-    data = prepare(SimpleNamespace(ways=ways,nodes=nodes,land=SimpleNamespace(h=h)))
+    data = prepare(SimpleNamespace(ways=ways,nodes=nodes,land=Ground(h=h)))
     return json.loads(json.dumps(data,allow_nan=False)), h
 
 

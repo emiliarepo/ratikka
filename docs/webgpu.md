@@ -9,6 +9,7 @@ A material with GLSL still draws, but plain: its `onBeforeCompile` hook is ignor
 | [display.ts](../src/render/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
 | [nodes.ts](../src/render/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `four`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
 | [lit.ts](../src/render/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
+| [precise.ts](../src/render/gpu/precise.ts) | `nearView` counts each shape from the eye. Single precision is off by 1 mm at 10 km from the origin, and thin details would flicker. |
 | [openings.ts](../src/render/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |
 | [drawn.ts](../src/render/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
 | [warm.ts](../src/scene/warm.ts) | Builds the shaders of what the first picture shows. |
@@ -98,7 +99,7 @@ Every check that opens Chromium with `chromium()` of `qa/browser.py` fails at th
 
 The sheet in `.local/webgpu` shows main, this build and the difference, brightened four times. Black means equal. Add your own view to `VIEWS` when your material is not in one. `--unported` prints the list and `--shader NAME` writes the shader that Three made for a named object. `faults` counts what the graphics driver complained about, and `late` the shaders built while the picture stood still. Both must stay at zero.
 
-Always check the fallback. It has traps of its own, and some give no more than an empty spot.
+Work and look at pictures with WebGPU only. The WebGL 2 fallback is a rescue for browsers without WebGPU: it has to run, not to match. Do not take its pictures for each change or tune a look for it. City checks walk the Metro doors on it. If a new effect fails there, leave the effect out on the fallback.
 
 A mean difference of about 2 of 255 is normal. Blending now happens in linear light and tone mapping at the end, so edges, haze and glass differ a little.
 
@@ -129,6 +130,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Pictures of the city from another eye**
 
 - Draw them into a `scenePicture`. Three builds all shaders again for another format, sample count or kind of depth, or for other lights or another fog.
+- Its texture is marked as linear light, like the picture that Three makes for the screen. With another mark the two share one entry for each shape, but throw out each other’s shader, so every drawing of a mirror orders the city’s shaders again. On phones, which leave out a shape until its shader is ready, such shapes never come. `gpu-one-picture.test.mts` and the `shaders` City check guard this.
 - `tiltNear` cuts away what lies behind a mirror. It needs no `ClippingGroup`, so shapes keep their shaders. Hide the surface that shows the picture, as [platforms/reflection.ts](../src/stations/parts/platforms/reflection.ts) does. A target cannot be read while it is drawn.
 - Shaders also depend on the lights in the scene. A scene that `display.ahead` prepares for needs its lights in it at that moment, and not only while it is drawn.
 - Copy the eye with `copyEye`. `Camera.copy` forgets the reversed depth, and Three then undoes your changes to the projection. Call `display.adopt(camera)` if you read its projection before the first picture.
@@ -144,12 +146,14 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Derivatives: take `fwidth`, `dFdx` and `dFdy` before any `If` that can differ within a triangle. Inside one they are undefined where its two sides meet, and single pixels along kerbs flicker in a picture that stands still. The shaders of `main` did the same and got away with it. Three turns the browser's own warning off. If the value belongs to one side only, work it out for both, as `filling` in `town/ground/shader.ts` does. Branches on a uniform or on a number of the whole triangle are safe.
 - A plain texture read inside such a branch is no better, because it measures its own derivatives to choose a mipmap. Give it `.level()` or `.grad()`, as `grown` in `town/ground/shader.ts` does.
 - Three writes a variable that only `.grad()` reads at that reading, inside the branch, even after `.toVar()`. Declare it with a value and `assign` the derivative, as the mark on the Artic does.
+- Three would record a render bundle for every smaller copy of every picture, about 700 by the end of a start. `render/gpu/mipmaps.ts` draws them plainly instead. WebKit makes a Metal indirect command buffer of each bundle, and with them the graphics chip of GitHub's virtual Macs hung when the page was reloaded after a ride: in 13 of 16 runs, and in none of 11 with plain draws. Whether real Macs and iPhones do that is not known. Our own recordings (`record.ts`) alone did not cause it.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
 - Call `compileAsync` through `display.alone` or `display.ahead`, which fill one order at a time.
 - The fallback asks about a program until it is linked, also after it was deleted. `keepWhileLinking` deletes it afterwards.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
-- Three fills new buffers with `writeBuffer` since 0.188. Do not wrap `createBuffer` with a function that holds the numbers: that keeps a copy in the page for as long as the buffer lives. The page of a phone held about 80 MB less without our old wrapper, over a ride of five minutes on line 12.
+- A frame that needs a new shader builds it with the blocking call, and Chrome builds those one after the other. The first start of version 2.11 needed about 110. Behind the loading cover draw with `display.together`, which orders all that a picture lacks at once, and wait with `untilWhole`. That gives up when no shader is ordered and none arrives for eight seconds, so one lost shader does not hold every journey up. Maps that are kept from one frame to the next can have holes from such a picture: draw them again in `display.kept`. Phones still build theirs in the frame.
+- Three fills new buffers with `writeBuffer` since 0.188. The phone no longer needs a wrapper around `createBuffer` to avoid waiting for earlier shaders in Safari.
 - The `repeat` and `offset` of a texture count only where its node has no place of its own. With `sample(uv())` Three ignores them since 0.188, and all shop signs lost their names. Leave the place out, or use `textureMatrix`.
 - Three keeps one node for `map` for all materials and fills it in as it builds. A shader has to be built in one go, as Three does since 0.188, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
@@ -169,8 +173,10 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
 - `?shadowturns` in the address compares two ways to draw the shadows of what moves: a copy of the standing map and then a pass, or one pass that starts from that map. They change places with each line of speed in the session log, which names the one that was on.
+- On a phone, no frame may show the player's own vehicle with parts left out. The loading picture stays up to 8 s for anything that is missing, and up to 20 s for the own vehicle (`display.missedOwn`). When the vehicle changes in play, or a commuter train is first seen from inside, `render/settle.ts` keeps the last picture until the new one is ready, for about 4 s at most.
+- Behind the loading cover a computer orders all shaders of a picture at once (`display.together`). A phone builds one after the other, because it is not known how many it can hold in memory at once. `?shaders=4` or `?shaders=8` in the address lets a phone build that many at a time, for a comparison on a real one.
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
-- Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). When a tab loses WebGPU in plain view a second time, it goes on with WebGL 2 at once. After that it asks. The new page says in one line that the graphics stopped. In Settings, the session log ends such a session with "lost its graphics", and `graphics lost before` counts them on this device.
+- Three cannot recover a lost device. The game saves the journey, or notes the one it was still preparing, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). When a tab loses WebGPU in plain view a second time, it starts again at once: a phone with the lightest graphics, and a computer, or a phone that loses those too, with WebGL 2, for an hour in that tab. After that it asks. A phone remembers for a week how far it had to step down (`createLessons` in `core/strain.ts`), in every tab, so it does not lose the graphics on each visit. Changing the picture in Settings forgets the lighter graphics, but not WebGL 2. On WebGL 2 a new visit draws all the player chose. Safari can lose its graphics process without telling the page. It then refuses to start any work, and `noticeDeath` in [device.ts](../src/render/gpu/device.ts) treats that as a loss. The new page says in one line that the graphics stopped. In Settings, the session log ends such a session with "lost its graphics", and `graphics lost before` counts them on this device.
 
 ## Speed so far
 

@@ -8,7 +8,7 @@ import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {floorGuide,guideBend,type GuideBand} from '../../parts/platforms/floor-guide.js'
 import {metroPylon} from '../../parts/platforms/pylon.js'
-import {reedGlass} from './glazing.js'
+import {paneOpacity,reedGlass,smoke} from './glazing.js'
 import type {HallFloor} from '../west/contact.js'
 import type {Meritie} from './meritie.js'
 import type {finnooWestPlan} from './west.js'
@@ -31,7 +31,7 @@ export function spans(rings:readonly HallFloor['plan'][],at:number,swap:boolean)
 
 export function finnooRooms(group:Group,release:(()=>void)[]){
   return function room(axis:Pick<HallAxis,'place'>){
-    const node=new Group(),mesh=new Batch(p=>p)
+    const node=new Group(),mesh=new Batch(p=>p),panes=new Batch(p=>p)
     axis.place(node)
     group.add(node)
     release.push(()=>node.removeFromParent())
@@ -93,7 +93,7 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
         const [u,v]=plan[(i+1)%plan.length],len=Math.hypot(u-x,v-z)
         const p=(s:number,h:number):Point=>[x+(u-x)*s,h,z+(v-z)*s]
         if(glass.includes(i)){
-          reedGlass(mesh,[x,z],[u,v],y,top,0x8fa9b5,0x44484c)
+          reedGlass(mesh,[x,z],[u,v],y,top,smoke,0x44484c,{panes,from:y,to:top})
           return
         }
         mesh.quad(p(0,y),p(1,y),p(1,top),p(0,top),stone,[.67,.67,1.05,1.05])
@@ -105,7 +105,10 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
       })
     }
     const pylon=(...at:Point)=>{release.push(metroPylon(node,mesh,at))}
-    return {node,mesh,box:mesh.box.bind(mesh),board,shell,pylon,*finishing():Steps{release.push(yield* mesh.finishing(node))}}
+    return {node,mesh,panes,box:mesh.box.bind(mesh),board,shell,pylon,*finishing():Steps{
+      release.push(yield* mesh.finishing(node))
+      if(!panes.empty)release.push(yield* panes.finishing(node,paneOpacity))
+    }}
   }
 }
 
@@ -220,7 +223,7 @@ export function* finishMeritie(group:Group,west:West,plan:Meritie){
   yield* shaftRoom.finishing()
 
   const street=room(hall),slab=street.box,roof=A+4.19
-  street.shell(lower,roof,[7,8,10])
+  street.shell(lower,roof,[8,10])
   street.shell(upper,roof,[4,5,7,8],[1])
   for(const [u,v,y,angle] of [[0,0,B,0],[29.25,8.82,A,-1]]){
     yield
@@ -232,11 +235,11 @@ export function* finishMeritie(group:Group,west:West,plan:Meritie){
     for(const side of [-1,1]){
       yield
       const x=u+(angle?0:side*1.83),z=v+(angle?side*1.83:0)
-      slab(x,y,z,angle?.052:.92,2.61,angle?.92:.052,0x80969e)
+      street.panes.box(x,y,z,angle?.052:.92,2.61,angle?.92:.052,smoke)
       for(const h of [.94,1.03,1.51])slab(x,y+h,z,angle?.067:.92,.029,angle?.92:.067,light)
     }
     slab(u,y+2.61,v,angle?.45:4.83,.69,angle?4.83:.45,steel)
-    slab(u-(angle?.03:0),y+3.3,v+(angle?0:.03),angle?.06:4.83,roof-y-3.3,angle?4.83:.06,0x8fa9b5)
+    street.panes.box(u-(angle?.03:0),y+3.3,v+(angle?0:.03),angle?.06:4.83,roof-y-3.3,angle?4.83:.06,smoke)
     street.board(u+angle*.25,y+2.62,v+(angle?0:.25),angle,angle?'A':'B')
     street.board(u-angle*.25,y+2.62,v-(angle?0:.25),angle?1:2,angle?'portalA':'portalB')
   }
@@ -391,7 +394,7 @@ export function* finishMeritie(group:Group,west:West,plan:Meritie){
   }
   const [px,pz]=plan.pylon
   street.pylon(px,B,pz)
-  exterior(street,A,B)
+  exterior(street,plan,roof)
   yield* street.finishing()
   return ()=>release.forEach(f=>f())
 }
@@ -399,23 +402,28 @@ export function* finishMeritie(group:Group,west:West,plan:Meritie){
 // Mapped shell bw737312588 in the hall frame. Dark reeded glass wraps the low
 // escalator wing and the taller street block (ARK 1/2023, frames 036 and 048).
 const shell:HallFloor['plan']=[[-10.1,-.12],[29.37,-.12],[29.37,17.35],[-5.1,17.4],[-23.8,35.2],[-34.8,23.8]]
-function exterior({mesh}:ReturnType<ReturnType<typeof finnooRooms>>,A:number,B:number){
-  const tint=0x343d43,foot=B-2.6,low=A+4.7,high=A+7.6,step=4
-  const wall=(a:readonly [number,number],b:readonly [number,number],from:number,to:number)=>reedGlass(mesh,a,b,from,to,tint)
+function exterior({mesh,panes}:ReturnType<ReturnType<typeof finnooRooms>>,{A,B,shaft,depth,head}:Meritie,ceiling:number){
+  const foot=B-2.6,low=A+4.7,high=A+7.6,step=4
+  const wall=(a:readonly [number,number],b:readonly [number,number],from:number,to:number,floor?:number)=>
+    reedGlass(mesh,a,b,from,to,smoke,undefined,floor===undefined?undefined:{panes,from:floor,to:ceiling})
   shell.forEach((a,i)=>{
     const b=shell[(i+1)%shell.length]
     if(i===0){
-      wall(a,[-2.42,a[1]],foot,low)
-      wall([-2.42,a[1]],[2.42,a[1]],B+3.3,low)
-      wall([2.42,a[1]],[step,a[1]],foot,low)
-      wall([step,a[1]],b,foot,high)
+      wall(a,[-2.42,a[1]],foot,low,B)
+      wall([-2.42,a[1]],[2.42,a[1]],B+3.3,low,B)
+      wall([2.42,a[1]],[step,a[1]],foot,low,B)
+      // The lift shaft parts the hall at B from the one at A.
+      wall([step,a[1]],[shaft-depth,a[1]],foot,high,B)
+      wall([shaft-depth,a[1]],[shaft+depth,a[1]],foot,high)
+      wall([shaft+depth,a[1]],b,foot,high,A)
     }else if(i===1){
-      wall(a,[a[0],6.4],foot,high)
+      wall(a,[a[0],6.4],foot,high,A)
       wall([a[0],6.4],[a[0],11.24],foot,A-1.1)
-      wall([a[0],6.4],[a[0],11.24],A+3.3,high)
-      wall([a[0],11.24],b,foot,high)
+      wall([a[0],6.4],[a[0],11.24],A+3.3,high,A)
+      wall([a[0],11.24],b,foot,high,A)
     }else if(i===2){
-      wall(a,[step,a[1]],foot,high)
+      wall(a,[head,a[1]],foot,high,A)
+      wall([head,a[1]],[step,a[1]],foot,high)
       wall([step,a[1]],b,foot,low)
     }else wall(a,b,foot,low)
   })

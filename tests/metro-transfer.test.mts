@@ -1,3 +1,4 @@
+import {levels} from '../web/render/levels.js'
 import assert from 'node:assert/strict'
 import {test,type TestContext} from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -24,7 +25,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   const before=JSON.stringify(ride),game=tramSession('walk')
   const {x,z}=journey.service.routes[ride.direction].pose(ride.train.s),key=cellKey(x,z)
   const tile=readFileSync(join(geometryDir!,'tiles',key+'.rc'))
-  let reads=0,plays=0
+  let reads=0,plays=0,readied=0
   t.mock.method(globalThis,'fetch',async(url:URL)=>{
     assert(url.pathname.endsWith('/tiles/'+key+'.rc'))
     return ++reads===1?new Response(null,{status:503}):new Response(tile)
@@ -32,13 +33,13 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   const errors=t.mock.method(console,'error',()=>{})
   const active=new Map<string,{tile:Tile;level:number}>()
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
-    travel:{x:0,z:0},ground:{keys:new Set([key]),tiles:new Map()},fit:{},quality:0,reader:new TileReader(),generation:0,
+    travel:{x:0,z:0},ground:{keys:new Set([key]),tiles:new Map()},fit:{},level:levels[1],reader:new TileReader(),generation:0,
     landmarks:[],failed:new Set(),active,pending:new Map(),loaded:new Map(),
-    terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){}},
+    terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){},prepare(){},arrived(){return false},async ready(){}},
     horizon:{ready:async()=>{},update(){},pump(){},flush(){}},
-    make(tile:Tile,level:number){active.set(tile.key,{tile,level})},
+    *making(tile:Tile,level:number){active.set(tile.key,{tile,level})},
   })
-  const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}
+  const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view),async prepareStreets(){readied++},display:{async together(draw:()=>void){draw();return false}}}
   const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
     app:{stage,game,play(){plays++}},network:{journey,reset(){},render(){return true}},
   })
@@ -54,6 +55,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   assert(await client.continueJourney(ride))
   assert.equal(reads,2)
   assert.equal(plays,1)
+  assert.equal(readied,1,'the streets are ready before the ride goes on')
   assert.equal(JSON.stringify(ride),before)
   assert.deepEqual(JSON.parse(JSON.stringify(journey.checkpoint(game))),ride)
 }

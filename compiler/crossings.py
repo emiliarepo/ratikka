@@ -180,7 +180,7 @@ def reconcile(land,deck):
     if ll>65:
         w*=smooth((8-apron[use][changes])/3.6)
     y=land.h[z-north,x-west]
-    land.h[z-north,x-west]=y+(target-y)*w
+    land.put((z-north,x-west),y+(target-y)*w)
 
 
 def triangles(poly,axis,sample=None,*,overhang=0.):

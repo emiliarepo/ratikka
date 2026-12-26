@@ -13,21 +13,16 @@ export function batch() {
     indices: number[] = [],
     smooth: [number, Normals][] = [],
     color = new T.Color();
+  let last = -1;
   function quad(a: Vertex, b: Vertex, d: Vertex, e: Vertex, ink: number, kind = 0, [x, y, w, h]: Rect = [695, 462, 0, 0], normals?: Normals) {
     const i = id.length;
-    color.set(ink);
-    for (const v of [a, b, d, e]) {
-      p.push(...v);
-      id.push(kind);
-      c.push(color.r, color.g, color.b);
-    }
-    for (const [u, v] of [
-      [x, y + h],
-      [x + w, y + h],
-      [x + w, y],
-      [x, y],
-    ])
-      uv.push(u / 1024, 1 - v / 512);
+    if (ink !== last) color.set((last = ink));
+    const { r, g, b: blue } = color;
+    p.push(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2], e[0], e[1], e[2]);
+    id.push(kind, kind, kind, kind);
+    c.push(r, g, blue, r, g, blue, r, g, blue, r, g, blue);
+    const left = x / 1024, right = (x + w) / 1024, bottom = 1 - (y + h) / 512, top = 1 - y / 512;
+    uv.push(left, bottom, right, bottom, right, top, left, top);
     indices.push(i, i + 1, i + 2);
     if (d !== e) indices.push(i, i + 2, i + 3);
     if (normals) smooth.push([i, normals]);

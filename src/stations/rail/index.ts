@@ -1,7 +1,8 @@
 import {NEED,works} from '../../core/works.js'
+import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,pasilaPlatforms,insidePasilaRamp} from './pasila.js'
-import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
+import {haaga,haagaRoofs} from './haaga.js'
 import {atVehkala,northIsland,northOpenings,northVantaa,stations,vehkalaBands} from './north-vantaa.js'
 import {helsinki} from './helsinki.js'
 import {depot} from './depot.js'
@@ -19,15 +20,18 @@ import {stationLifts} from './station-lifts.js'
 import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
+import {dixiPaving} from './dixi-hall.js'
+import {TileSheets} from './passages.js'
+import {frame} from './station-frame.js'
 import {fitTerminal} from './airport-halls.js'
 import type {Tile} from '../../town/ground/spatial.js'
 import {heightOn,openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
 import {airportPortals,airportTunnel,mouthFace,shortCut,tubeSections,type AirportTunnel} from './airport.js'
-import {kivisto} from './kivisto.js'
+import {kivisto,kivistoBands} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
-import {accessData,accessDeck,type Access} from './access.js'
+import {accessData,accessDeck,slab,type Access} from './access.js'
 import {entranceSigns,openWays} from './entrances.js'
 import {atLeinela,leinela,leinelaBands} from './leinela.js'
 import {plainFloor} from './slabs.js'
@@ -38,7 +42,8 @@ import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
-import {shelter,underCanopy,type Canopy} from './canopy.js'
+import {shelter,underCanopy,type Canopy,type RoofBlocks} from './canopy.js'
+import {advertCases,posterLight} from './advert-cases.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../../render/mesh.js'
 import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
@@ -61,7 +66,9 @@ type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],shafts?:Hole[],coast?:true,paved?:true,plain?:readonly number[],seams?:number[],faces?:number[][]}
 type Bore={points:Point[],width:number}
-type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
+type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],
+  /** The map has opened the northern underpass of Tikkurila as far as Ratatie. */
+  dixiWest?:boolean,airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
@@ -355,14 +362,14 @@ function platform({points,ids,seams,wells,shafts,paved,plain,faces:packed}:Islan
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const north=northPlatform(ids,points)
-  const slab=paved?0xc6c0b4:0xb4afa4,stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
-  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??haagaOpenings(ids)??
-    (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:slab})
+  const floor=paved?0xc6c0b4:slab,stairs:Hole[]=[...wells?.map(wellHole)??[],...shafts??[]]
+  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??
+    (stairs.length&&{pose:stairs[0].pose,holes:stairs,colour:floor})
   if(openings){
     for(const [a,b,c] of faces)islandPaving(deck,[rim[a],rim[c],rim[b]],openings)
   }else{
     const k=deck.p.length/3
-    for(const a of rim)deck.vertex(a,coloured?0xffffff:slab)
+    for(const a of rim)deck.vertex(a,coloured?0xffffff:floor)
     for(const [a,b,c] of faces)deck.i.push(k+a,k+c,k+b)
   }
   for(let i=1;i<points.length;i++){
@@ -382,7 +389,7 @@ function platform({points,ids,seams,wells,shafts,paved,plain,faces:packed}:Islan
   }
 }
 
-type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|'rockStation'|'kivisto'> & {
+type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'dixiWest'|'lift'|'rockStation'|'kivisto'> & {
   access:Access[],berths:Berth[],central?:{routes:unknown},airport?:{tunnel:AirportTunnel,terminal:boolean}
 }
 
@@ -393,20 +400,20 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
+  const entrance=data.central?centralHall(root,lit,lamps,data.central.routes):null
   yield
   if(data.central)helsinki(root,station,data.central.routes)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
   yield
-  const floors=new Batch(),islands:ReturnType<typeof platform>[]=[]
+  const floors=station.floor,islands:ReturnType<typeof platform>[]=[]
   for(const island of joinIslands(data.islands)){
     yield
-    const own=!!data.kivisto||data.airport?.terminal===false||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
+    const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
     // Asphalt and drawn bricks stay as they are.
-    islands.push(platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)||data.airport?station:floors,own))
+    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
   }
-  const slabbed=plainFloor(floors,root,data.islands)
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -425,7 +432,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       c.name==='Koivukylä'?koivukylaRoof(c,station,root,paving,level):
       look?platformRoof(c,look,station,root,level,named,wells):shelter(c,root,station,level,named,wells)
   }
-  const barriers:ReturnType<typeof shelter>[]=[]
+  const barriers:RoofBlocks[]=[],stands:Parameters<typeof advertCases>[0][number][]=[]
   for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
     barriers.push(styled(i.canopy,!mainCanopy(i.canopy),i.wells))
     yield
@@ -434,7 +441,11 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const wooden:WoodRoof[]=[]
   for(const i of data.islands)for(const roof of i.roofs??[]){
     if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
-    else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
+    else{
+      const blocks:RoofBlocks=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
+      barriers.push(blocks)
+      stands.push({roof,posts:blocks.posts??[],wells:i.wells,shafts:i.shafts})
+    }
     yield
   }
   woodRoofs(wooden,station,panes,root)
@@ -444,7 +455,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
-  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
+  const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi,data.dixiWest)
   for(const [i,{seams=[]}] of joinIslands(data.islands).entries()){
     const island=data.islands[i]
     if(!atHiekkaharju(island))continue
@@ -456,19 +467,29 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const western=haaga(platformIds,station,root)
   barriers.push(...western.barriers)
   yield
-  const vantaa=yield* northVantaa(platformIds,station,root,sky)
+  const vantaa=yield* northVantaa(platformIds,station,root)
   for(const [i,island] of data.islands.entries()){
     if(atTapanila(island))trackBands({...island,plain:[...island.plain??[],...joinIslands(data.islands)[i].seams??[]]},station,tapanilaBands)
     if(atVehkala(island))trackBands(island,station,vehkalaBands)
     if(atLeinela(island))trackBands(island,station,leinelaBands)
     if(atKoivukyla(island))trackBands(island,station,koivukylaBands)
+    if(data.kivisto)trackBands({...island,plain:northIsland(island,data.islands).seams},station,kivistoBands)
   }
   yield
   const north=northMain(platformIds,station,root)
   barriers.push(...north.barriers)
   yield
-  const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
+  const concourse=data.dixi&&data.dixiFlights&&(yield* dixi(data.dixi,data.dixiFlights,station,root,data.berths))
   if(concourse)barriers.push(concourse.blocked)
+  const bricks=data.dixi&&new TileSheets()
+  if(data.dixi&&bricks){
+    // Stairs and shafts stay free.
+    yield* dixiPaving(frame(data.dixi.hall),data.islands,(x,z)=>{
+      const y=islands.map(sample=>sample(x,z,20.2)).find(Boolean)?.y,way=y===undefined?undefined:eastern.surface(x,z,y)
+      return way&&(way.blocked||Math.abs(way.y-y!)>.04)?undefined:y
+    },station,bricks)
+    bricks.add(root)
+  }
   yield
   const hill=ilmala(data.islands,station,panes,paving,root)
   yield
@@ -483,12 +504,13 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
   yield
-  const covers=data.kivisto&&kivisto(data.kivisto,station,paving,root)
+  const covers=data.kivisto&&(yield* kivisto(data.kivisto,station,paving,root,sky))
   yield
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
-  if(bole)barriers.push(...bole.barriers)
+  if(bole){barriers.push(...bole.barriers);stands.push(...bole.roofs)}
+  const papers=advertCases(stands,station,level,west.posters)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...hill?.lifts??[],...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[]),...west.lifts],data.lift&&railLift(data.lift))
   yield
@@ -497,7 +519,6 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const cuts=[...car.cuts,...cave?.cuts??[],...covers?.cuts??[],...mouths?.cuts??[],...eastern.cuts,...hill?.cuts??[],...north.cuts,
     ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[],...west.cuts,...wells.map(w=>w.cut)]
   if(cave)barriers.push(cave.blocked)
-  if(covers)barriers.push(covers.blocked)
   yield
   const links=[...data.access,...west.links].sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const slope=platformRamps(data.islands,station)
@@ -505,7 +526,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
     if(cabin)return cabin
-    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??hill?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
+    const passage=central?.surface(x,z,y)??entrance?.surface(x,z,y)??bole?.surface(x,z,y)??hill?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
     if(passage)return passage
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
@@ -532,6 +553,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     // A ramp reaches a little under the platform.
     return slope(x,z,y)
   }
+  const slabbed=plainFloor(station.floor,root,data.islands)
   for(const batch of structures){
     yield
     const mesh=yield* batch.meshing(mat,'Sillat ja laiturit')
@@ -543,7 +565,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lamps.push(...batch.lamps)
     seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,[...west.screens,...bole?.screens??[]],data.airport?.terminal?9:undefined):null
+  const paper:MeshBasicMaterial[]=[]
+  const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters,paper))
+  if(posters)root.add(posters)
   if(fittings){
     const {batch,details}=fittings
     drawn.push(batch.solid)
@@ -553,7 +578,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     root.add(details)
   }
   // Metres from the platforms up to the ground above an underground hall.
-  const depth=data.airport?20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
+  const depth=data.airport?data.airport.terminal?38:20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
   const fade=data.kivisto?1.2:3
   const indoor=depth?roomLight(paint(),ceiling,undefined,fade):undefined,own=new Set<Material>()
   if(indoor)root.traverse(o=>{
@@ -569,36 +594,51 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
   return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
-    update:mouths?.update,
+    update:mouths?.update,updateHall:entrance?.update,
+    evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
-    furniture(distance:number,clock?:number,departures?:Departures){
+    furniture(distance:number,clock?:number,departures?:Departures,height=Infinity){
+      // From the platforms of Pasila nobody sees into the hall above.
+      bole?.show(distance<FURNITURE&&height>26.6)
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
+      if(clock!==undefined)concourse?.update(distance<FURNITURE,clock,departures)
+      if(posters)posters.visible=distance<FURNITURE
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
     },
     dispose(){
       root.removeFromParent()
+      takeDown?.()
       fittings?.dispose()
+      entrance?.dispose()
       bole?.dispose()
       vantaa.dispose()
       mouths?.dispose()
+      covers?.dispose()
       car.dispose()
       indoor?.dispose()
       windows?.dispose()
       slabbed?.()
       west.dispose()
+      concourse?.dispose()
+      bricks?.dispose()
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
+    shaft:original.shaft,
     contact(from:Point,x:number,z:number){
       if(drawn.some(s=>s.stops(from,x,z)))return false
+      const room=entrance?.contact(from,x,z)
+      if(room!==undefined)return room
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
       if(cabin!==undefined||!western.overTram(from,x,z))return cabin
       const deck=surface(x,z,from[1])
       if(deck?.kind==='platform'&&!deck.blocked)return deck.y
     },
-    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt)},
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt);concourse?.advance(p,dt);bole?.ride(p,dt)},
+    /** Somebody walks here, and automatic doors open for them. */
+    approach:bole?.approach,
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }
 
@@ -643,6 +683,7 @@ function stationSites(data:RataData,central:StationData['central'],berths:readon
     const row=site([data.dixi.hall.center])
     row.dixi=data.dixi
     row.dixiFlights=data.dixiFlights
+    row.dixiWest=data.dixiWest
   }
   if(data.lift){
     const [x,z]=data.lift.center
@@ -674,7 +715,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
     return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
   })
-  const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
+  const dixiWest=list(paths.crossings)&&paths.crossings.some(c=>record(c)&&String(c.way).startsWith('w462166790-mouth'))
+  const data:RataData={...mapped,dixiWest,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
     island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands}
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
   const section=(x:number,z:number)=>{
@@ -816,6 +858,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const pending=new Set<Site>()
   // Stations out of sight whose cuts the distant ground will need soon.
   const surveys=new Set<Site>()
+  // How many tiles are being fitted to a station. A released station is empty, and its tile would close over it.
+  const held=new Map<Site,number>()
   function releaseStation(site:Site){
     pending.delete(site)
     site.live?.dispose()
@@ -839,8 +883,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(site.live)return site.live
     const live=yield* prepare(site)
     if(site.shown||pending.has(site))return live
-    const [oldest]=pending
-    if(pending.size>=2)releaseStation(oldest)
+    for(const other of pending){
+      if(pending.size<2)break
+      if(!held.has(other))releaseStation(other)
+    }
     pending.add(site)
     return live
   }
@@ -901,8 +947,20 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const open=sites.filter(({data:s})=>!s.airport&&!s.rockStation&&!s.kivisto).flatMap(s=>s.data.islands.map(openPlatform))
   function* fitting(tile:HeightTile|GroundTile):Work<Fit>{
     if('ground' in tile)yield* sinkGround(tile,open)
+    const near=sites.filter(site=>distance(site,tile.x,tile.z,192)<=accessMargin)
+    for(const site of near)held.set(site,(held.get(site)??0)+1)
+    try{return yield* fittingTo(tile,near)}
+    finally{
+      for(const site of near){
+        const others=held.get(site)!-1
+        if(others)held.set(site,others)
+        else held.delete(site)
+      }
+    }
+  }
+  function* fittingTo(tile:HeightTile|GroundTile,near:readonly Site[]):Work<Fit>{
     const {x,z}=tile,stations:Station[]=[]
-    for(const site of sites)if(distance(site,x,z,192)<=accessMargin)stations.push(yield* reserve(site))
+    for(const site of near)stations.push(yield* reserve(site))
     if('plants' in tile&&tile.plants&&stations.length){
       const kept:Tile['plants']=[]
       for(const [i,plant] of tile.plants.entries()){
@@ -917,9 +975,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const faces:Float32Array[]=[]
     if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals))
     for(const other of neighbours){
-      const near=other.cuts.filter(cut=>reaches(cut,x,z,192))
-      if(!near.length)continue
-      cuts.push(...near)
+      const shared=other.cuts.filter(cut=>reaches(cut,x,z,192))
+      if(!shared.length)continue
+      cuts.push(...shared)
       faces.push(...yield* other.faces())
     }
     return yield* fitCuts(cuts,faces,tile)
@@ -935,18 +993,26 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const fit=(tile:HeightTile)=>fitted.get(tile)??keep(tile,fitGround(tile))
   let queue=Promise.resolve()
   /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
-  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true){
+  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true,
+    /** What else a tile needs once its heights are final, in the same time of a frame. */
+    after?:()=>Work<unknown>){
     const job=queue.then(async()=>{
-      const work=fitting(tile)
-      for(;;){
-        const end=performance.now()+budget()
-        let step=work.next()
-        while(!step.done&&performance.now()<end)step=work.next()
-        if(step.done){keep(tile,step.value);return}
-        await rest()
-        // The train has passed it, and the next tile waits.
-        if(!wanted())return
-      }
+      const work=(function*():Work<void>{
+        keep(tile,yield* fitting(tile))
+        if(after)yield* after()
+      })()
+      try{
+        for(;;){
+          const end=performance.now()+budget()
+          let step=work.next()
+          while(!step.done&&performance.now()<end)step=work.next()
+          if(step.done)return
+          await rest()
+          // The train has passed it, and the next tile waits.
+          if(!wanted())return
+        }
+      // A tile that is given up lets go of its stations.
+      }finally{work.return()}
     })
     queue=job.catch(()=>{})
     return job
@@ -992,23 +1058,26 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     const clock=record(_ctx)&&finite(_ctx.clock)?_ctx.clock:undefined
+    const night=record(_ctx)&&finite(_ctx.night)?_ctx.night:0
     const until=performance.now()+STEP
     // Someone who has just arrived expects to see the whole neighbourhood.
     const jumped=!(Math.hypot(eye.x-lastX,eye.z-lastZ)<100)
     lastX=eye.x;lastZ=eye.z
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
-      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site))releaseStation(site)
+      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site)&&!held.has(site))releaseStation(site)
       if(d<START)show(site,jumped&&d<SEEN?0:d,until)
       if(site.live){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
-        site.live.furniture(d,clock,departures)
+        site.live.furniture(d,clock,departures,eye.y)
+        site.live.updateHall?.(eye,clock,night,departures)
       }
     }
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
-    if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
+    lit.color.setScalar(.85+.6*night)
+    for(const site of sites)site.live?.evening(night)
     if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
     seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.
@@ -1121,11 +1190,16 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(hit!==undefined)return hit
       }
     },
+    shaft:(x:number,z:number,y:number)=>nearby(x,z).some(station=>station.shaft(x,z,y)),
     contact(from:Point,x:number,z:number){
       for(const station of nearby(x,z)){
         const hit=station.contact(from,x,z)
         if(hit!==undefined)return hit
       }
+    },
+    /** Somebody who is not the player walks here. Automatic doors open for them. */
+    approach(x:number,z:number,y:number){
+      for(const station of nearby(x,z))station.approach?.(x,z,y)
     },
     advanceStreetLifts(p:Eye & {y:number},dt:number){
       for(const station of nearby(p.x,p.z))station.advanceStreetLifts(p,dt)

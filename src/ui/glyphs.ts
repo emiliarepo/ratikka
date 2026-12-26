@@ -39,6 +39,7 @@ const glyphs={
   stop:'M3 12h18M12 3v18',
   plus:'M5 12h14M12 5v14',
   minus:'M5 12h14',
+  screen:'M3 5h18v12H3ZM8 21h8M10 8.5v5l4-2.5Z',
   search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5 21 21',
   edit:'M4 21l1-5L18 3l3 3L8 19Zm11-15 3 3',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v6M12 7v.25'

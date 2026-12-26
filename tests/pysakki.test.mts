@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Plane,Triangle,Vector3,type Mesh} from 'three'
 import {Timetable} from '../web/travel/service.js'
 import {createTrack} from '../web/town/track/index.js'
 import {Route} from '../web/core/route.js'
@@ -32,6 +33,43 @@ test('short kerb has five flat Valmet landings and a continuous walking strip',(
   assert.equal(ground.surface(d.s,1.35+d.width+.01).object,undefined)
   assert.equal(platformHeight(2.3,40),.27)
   for(const width of [1.39,NaN,Infinity])assert.throws(()=>createStop({width}),RangeError)
+})
+
+test('nothing solid lies in one plane with the glass of a shelter',t=>{
+  const pen:unknown=new Proxy(()=>pen,{get:(_,key)=>key==='width'?1:key===Symbol.toPrimitive?()=>1:pen,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({width:1,height:1,getContext:()=>pen})}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  for(const width of [3,3.8])for(const code of ['H0813','H0872']){
+    const {group,dispose}=createStop({width,code}),mesh=(name:string)=>group.children.find(o=>o.name===name) as Mesh|undefined
+    const faces=(name:string)=>{
+      const g=mesh(name)?.geometry;assert.ok(g?.index,name)
+      const at=(i:number)=>new Vector3().fromBufferAttribute(g.getAttribute('position'),g.index!.getX(i))
+      return Array.from({length:g.index.count/3},(_,i)=>new Triangle(at(i*3),at(i*3+1),at(i*3+2)))
+    }
+    const solid=faces('body').map(t=>({middle:t.getMidpoint(new Vector3()),normal:t.getNormal(new Vector3())}))
+    let shared=0
+    for(const pane of faces('glass')){
+      const plane=pane.getPlane(new Plane())
+      for(const {middle,normal} of solid)if(Math.abs(plane.distanceToPoint(middle))<.002&&Math.abs(normal.dot(plane.normal))>.999&&pane.containsPoint(middle))shared++
+    }
+    assert.equal(shared,0,code+' '+width)
+    dispose()
+  }
+})
+
+test('every part of a stop has a place, whatever the width of its platform',t=>{
+  const pen:unknown=new Proxy(()=>pen,{get:(_,key)=>key==='width'?1:key===Symbol.toPrimitive?()=>1:pen,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({width:1,height:1,getContext:()=>pen})}})
+  t.after(()=>{Reflect.deleteProperty(globalThis,'document')})
+  // The poster case fills the end of a shelter from 3.23 to 3.44 m.
+  for(let cm=300;cm<=360;cm++)for(const side of [1,-1] as const)for(const code of ['H0629','H0872']){
+    const width=cm/100,{group,dispose}=createStop({width,side,code})
+    group.traverse(o=>{
+      const place=(o as Mesh).geometry?.getAttribute('position').array
+      if(place)assert.ok(Array.from(place).every(Number.isFinite),`${o.name} of ${code} at ${width} m`)
+    })
+    dispose()
+  }
 })
 
 test('short kerb queues follow Valmet openings',()=>{

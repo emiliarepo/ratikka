@@ -289,7 +289,8 @@ function pavementEdges(b:Batch){
   }
 }
 
-export function buildItisStreetProof(group:Group){
+// With onStreets, the map has this pavement on the roof of the hall. It is still the ground that people walk on, unseen.
+export function buildItisStreetProof(group:Group,onStreets=false){
   const xyz:number[]=[],rgb:number[]=[],uv:number[]=[]
   const color=new Color()
   for(const [a,b,c,tint] of streetFaces){
@@ -308,9 +309,10 @@ export function buildItisStreetProof(group:Group){
   const map=streetPavers()
   const mat=new MeshBasicMaterial({side:DoubleSide,vertexColors:true,map})
   const mesh=new Mesh(geo,mat)
+  mesh.visible=!onStreets
   group.add(mesh)
   const edges=new Batch(itisWorld)
-  pavementEdges(edges)
+  if(!onStreets)pavementEdges(edges)
   const vestibule=vestibuleShell(group),rim=edges.finish(group)
   return ()=>{mesh.removeFromParent();geo.dispose();mat.dispose();map?.dispose();vestibule();rim()}
 }

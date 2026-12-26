@@ -7,10 +7,11 @@ import type {TrafficRecord} from './compile.mjs'
 // intentionally resolve at the fixture origin, not beside this source file.
 const load = <Module,>(file: string): Promise<Module> => import(file)
 const [
-  {file,fetchCity}, {Ground,hydrate}, {section}, {createSky}, {terrainKit},
+  {asset,file,fetchCity}, {farView}, {Ground,hydrate}, {section}, {createSky}, {terrainKit},
   {buildingKit}, {streetScene}, {createLife}, {createTraffic}, {Route}, {createTrack}, {createDisplay}
 ] = await Promise.all([
   load<typeof import('../../../web/town/ground/files.js')>('./town/ground/files.js'),
+  load<typeof import('../../../web/scene/far-view.js')>('./scene/far-view.js'),
   load<typeof import('../../../web/town/ground/spatial.js')>('./town/ground/spatial.js'),
   load<typeof import('../../../web/town/bridges/profile.js')>('./town/bridges/profile.js'),
   load<typeof import('../../../web/render/weather.js')>('./render/weather.js'),
@@ -26,18 +27,18 @@ const [
   }}>('./town/track/index.js'),
   load<typeof import('../../../web/render/gpu/display.js')>('./render/gpu/display.js')
 ])
-type RenderMeta = GroundMeta & Parameters<typeof terrainKit>[0]
-type Horizon = Parameters<typeof terrainKit>[1]
+type RenderMeta = GroundMeta & Parameters<typeof farView>[0] & Parameters<typeof terrainKit>[0]
 type PackedTraffic = {version: number; modes: Record<string,TrafficRecord[]>}
 
-const [meta,paths,horizon,data]=(await Promise.all([file('city.json'),file('paths.rc'),
-  file('horizon.rc'),fetchCity(new URL('/traffic.rc',location.href))])) as [RenderMeta,Paths,Horizon,PackedTraffic]
+const [meta,paths,far,data]=(await Promise.all([file('city.json'),file('paths.rc'),
+  file('horizon.rc'),fetchCity(new URL('/traffic.rc',location.href))])) as [RenderMeta,Paths,unknown,PackedTraffic]
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,1.6,.15,2300)
 const renderer=await createDisplay(document.createElement('canvas'))
 renderer.setSize(1280,800)
 document.body.appendChild(renderer.domElement)
 const weather=createSky(scene,renderer)
-const terrain=terrainKit(meta,horizon,weather),buildings=buildingKit(weather)
+const {land}=farView(meta,far,async name=>(await fetch(asset(name))).arrayBuffer())
+const terrain=terrainKit(meta,land,weather),buildings=buildingKit(weather)
 const ground=new Ground(meta,paths,section),sim=createTraffic(data,ground,paths.routes as Routes)
 const life=createLife()
 const routes=Object.fromEntries(Object.entries(paths.routes).map(([k,r])=>[k,new Route(k,r,paths.bridges)]))

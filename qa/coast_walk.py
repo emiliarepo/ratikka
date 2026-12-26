@@ -282,8 +282,9 @@ DOORS = """async()=>{
     const leaves=index<route.serviceCount-1,at=route.pose(stop.s),id=[stop.name,stop.platform,Math.round(at.x/4),Math.round(at.z/4)].join()
     if(!places.has(id)||leaves&&!places.get(id).leaves)places.set(id,{key,index,leaves,name:stop.name,track:stop.platform})
   })
-  // Out from the middle of the track. A train lets people in from 2 m, and stands about 1.6 m wide.
-  const DOOR=1.9,OUT=[5.5,5,4.5,4,3.5,3]
+  // Out from the middle of the track. A train stands about 1.6 m wide and lets people in from 2.15 m,
+  // because the edge of a platform in a bend can be 2 m away.
+  const SIDE=1.9,DOOR=2.1,OUT=[5.5,5,4.5,4,3.5,3]
   const go=(p,{x,z})=>{
     const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.1),dx=(x-p.x)/n,dz=(z-p.z)/n
     for(let i=0;i<n;i++)if(!app.game.ground.move(p,dx,dz))return false
@@ -304,7 +305,7 @@ DOORS = """async()=>{
     let scene=stage.city.rata.group
     while(scene.parent)scene=scene.parent
     scene.updateMatrixWorld(true)
-    const boxes=LANES.map(u=>new Box3(new Vector3(u-.15,.2,DOOR+.05),new Vector3(u+.15,1.8,4))),blocked=doors.map(()=>new Map())
+    const boxes=LANES.map(u=>new Box3(new Vector3(u-.15,.2,SIDE+.05),new Vector3(u+.15,1.8,4))),blocked=doors.map(()=>new Map())
     const a=new Vector3(),b=new Vector3(),c=new Vector3(),normal=new Vector3(),whole=new Matrix4(),part=new Matrix4(),t=new Triangle()
     const look=mesh=>{
       const {index,attributes:{position}}=mesh.geometry,count=index?index.count:position?.count??0
@@ -322,7 +323,7 @@ DOORS = """async()=>{
           for(const [d,door] of doors.entries()){
             // A sloping floor is no obstacle.
             const local=[a,b,c].map(v=>{const {out,along}=door.project(v);return new Vector3(along,v.y-door.y-.55,out)})
-            if(local.every(v=>v.z<DOOR)||local.every(v=>v.z>4)||local.every(v=>v.x<-.5)||local.every(v=>v.x>.5)||local.every(v=>v.y<.2)||local.every(v=>v.y>1.8))continue
+            if(local.every(v=>v.z<SIDE)||local.every(v=>v.z>4)||local.every(v=>v.x<-.5)||local.every(v=>v.x>.5)||local.every(v=>v.y<.2)||local.every(v=>v.y>1.8))continue
             t.set(...local)
             t.getNormal(normal)
             if(Math.abs(normal.y)>.9)continue
@@ -332,7 +333,8 @@ DOORS = """async()=>{
       }
     }
     const visit=o=>{
-      if(!o.visible)return
+      // The travellers of Helsinki station walk on, and nobody bumps into them. Many can be at the doors of a train that is in.
+      if(!o.visible||o.name==='Matkustajat')return
       if(o.isMesh&&o.geometry.attributes.position){
         if(!(o instanceof InstancedMesh)){
           if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
@@ -365,8 +367,7 @@ DOORS = """async()=>{
       const p={...from}
       if(go(p,door.point(DOOR))&&go(p,from))open++
     }
-    // A post or a bench can stand before a door, but not before most of them.
-    if(!doors.length||open<doors.length*.6)faults.push(`${open} of ${doors.length} doors can be reached from the platform`)
+    if(!doors.length||open<doors.length)faults.push(`${open} of ${doors.length} doors can be reached from the platform`)
     let boarded=null
     if(leaves&&open){
       app.loading=false

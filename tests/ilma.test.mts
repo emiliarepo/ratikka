@@ -5,17 +5,14 @@ import {DataUtils,DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeome
 import {storeStationPanels,packStationLighting,packSurface} from '../web/render/packed.js'
 import {canSharpen,createCadence} from '../web/render/cadence.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {landOf,noLand} from './far-land.mjs'
 import {calm} from './calm-sky.mjs'
 
-test('only the small high-density coarse Light preset adapts',()=>{
-  const base={quality:0,resolution:.91,shadows:false,reflections:false}
-  const eligible=(settings:Partial<Parameters<typeof canSharpen>[0]>={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
-  assert.ok(eligible())
-  assert.ok(eligible({shadows:true}))
-  for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{reflections:true}]){
-    assert.equal(eligible(settings),false)
-  }
-  assert.ok(!eligible({},false)&&!eligible({},true,1)&&!eligible({},true,3,1180*820))
+import {levels} from '../web/render/levels.js'
+
+test('only the recommended compact step adapts on a small high-density screen',()=>{
+  assert.deepEqual(levels.map(level=>canSharpen(level,3,912*420)),[false,true,false,false,false,false])
+  assert.ok(!canSharpen(levels[1],1,912*420)&&!canSharpen(levels[1],3,1180*820))
 })
 
 test('steady frames earn a boost, sustained misses back off with increasing cooldown',()=>{
@@ -36,7 +33,7 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
   assert.deepEqual(run(250,1/100),[1.05])
 })
 
-const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+const kit=terrainKit({bounds:[0,0,192,192]},noLand([0,0,192,192]),calm())
 const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
   factor:1,dim:194,ground:new Uint8Array(194**2)}
 for(const level of [0,1,2] as const)test('rebuilt ground '+level+' keeps its material, faces, normals, skirt and winding',()=>{
@@ -98,6 +95,18 @@ test('packed static normals and colours retain signed values within half a step'
   assert.equal(n,geometry.attributes.normal)
 })
 
+test('a small shape is packed only where all are',()=>{
+  const small=()=>{
+    const geometry=new BufferGeometry()
+    for(const name of ['normal','color'])geometry.setAttribute(name,new Float32BufferAttribute(new Float32Array(36).fill(.5),3))
+    return geometry
+  }
+  const alone=small(),house=small()
+  packSurface(alone)
+  packSurface(house,0)
+  assert.ok(!alone.attributes.color.normalized&&house.attributes.color.normalized)
+})
+
 test('HDR tints do not get clipped',()=>{
   const geometry=new BufferGeometry()
   const a=new Float32BufferAttribute(new Float32Array(3072),3)
@@ -110,10 +119,10 @@ test('HDR tints do not get clipped',()=>{
   assert.equal(c,geometry.attributes.color)
 })
 
-test('far land keeps its visibility boundary and rebuilds after a distant jump',()=>{
+test('far land keeps its visibility boundary and rebuilds after a distant jump',async()=>{
   const h=new Int16Array(145*73)
   h.fill(123)
-  const ground=terrainKit({bounds:[0,0,1152,576]},{step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
+  const ground=terrainKit({bounds:[0,0,1152,576]},await landOf([0,0,1152,576],h),calm())
   const {children}=ground.distant
   assert.equal(children.length,0)
   ground.cull(288,288,100)
@@ -137,11 +146,11 @@ test('far land keeps its visibility boundary and rebuilds after a distant jump',
   assert.deepEqual(restored.geometry.index.array,first.geometry.index.array)
 })
 
-test('coarse terrain supports overhanging walls at every edge and keeps offshore gaps submerged',()=>{
+test('coarse terrain supports overhanging walls at every edge and keeps offshore gaps submerged',async()=>{
   const h=new Int16Array(49*25).fill(320)
   for(let col=18;col<=30;col++)h[col]=-160
   const kit=terrainKit({bounds:[-192,-192,192,0]},
-    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
+    await landOf([-192,-192,192,0],h),calm())
   kit.cull(0,0,100)
   const [mesh]=kit.distant.children
   assert.ok(mesh instanceof Mesh)
@@ -158,9 +167,8 @@ test('coarse terrain supports overhanging walls at every edge and keeps offshore
 })
 
 test('a missing neighbour joins the coarse profile without lowering the detail surface',()=>{
-  const h=new Int16Array(49*49).fill(400)
   const kit=terrainKit({bounds:[-192,-192,192,192],cells:['-1_-1','0_-1','0_0']},
-    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
+    noLand([-192,-192,192,192]),calm())
   const heights=new Int16Array(193*193).fill(400)
   heights[192*193+4]=270
   const tile={key:'-1_-1',x:-192,z:-192,h:heights,ground:new Uint8Array(193*193),dim:193,factor:1}

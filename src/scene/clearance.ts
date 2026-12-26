@@ -40,7 +40,8 @@ function slims(tile:ClearTile){
   for(const [x,y,z,height,kind] of tile.plants??[]){
     if(low.has(kind)||height<2.5)continue
     add(cells,{x,y,z,top:y+height*.4,r:.2})
-    add(cells,{x,y:y+height*.3,z,top:y+height,r:Math.min(5.5,height*(crowns[kind]??.34))})
+    // The branches of a spruce begin near the ground.
+    add(cells,{x,y:y+height*(kind==='spruce'?.08:.3),z,top:y+height,r:Math.min(5.5,height*(crowns[kind]??.34))})
   }
   return cells
 }
@@ -151,8 +152,14 @@ export class Clearance{
     const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z
     let t=1
     for(const r of this.walls(a,b,bodies)){
-      if(contains(a.x,a.z,r.outer)&&a.y<r.top)continue
-      const {outer,top}=r
+      const {top}=r
+      let outer=r.outer
+      if(a.y<top&&contains(a.x,a.z,outer)){
+        // From a courtyard the walls around it hide the street.
+        const yard=r.holes.find(h=>contains(a.x,a.z,h))
+        if(!yard)continue
+        outer=yard
+      }
       for(let i=0,j=outer.length-1;i<outer.length;j=i++){
         const [x,z]=outer[j],ex=outer[i][0]-x,ez=outer[i][1]-z,cross=dx*ez-dz*ex
         if(!cross)continue
@@ -174,8 +181,9 @@ export type View=readonly [lead:number,free:number]
 /** One arm for every camera that watches something from outside. */
 export class Boom{
   private short?:number
+  private speed=0
   private rest=0
-  reset(){this.short=undefined;this.rest=0}
+  reset(){this.short=undefined;this.rest=this.speed=0}
   /** `views` gives the clear length now (lead 0) and a little to each side. A
    * wall that comes near from a side draws the arm in before it arrives. */
   step(full:number,views:readonly View[],slope:number,dt:number,cut:boolean,room=.3){
@@ -187,12 +195,19 @@ export class Boom{
       if(!lead)now=Math.max(now,short)
       goal=Math.max(goal,short-slope*Math.abs(lead))
     }
-    if(cut)this.short=goal
-    else if(this.short===undefined)this.short=now
-    else if(goal>this.short){
-      this.rest=.4
-      this.short=Math.max(now,mix(this.short,goal,-Math.expm1(-9*dt)))
-    }else if((this.rest-=dt)<=0)this.short=Math.max(now,mix(this.short,goal,-Math.expm1(-2.2*dt)))
+    if(cut||this.short===undefined){
+      this.short=cut?goal:now
+      this.speed=0
+    }else{
+      const nearer=goal>this.short
+      if(nearer)this.rest=.4
+      else this.rest-=dt
+      // Critically damped, so that a wall that comes into sight all at once does not jerk the eye. It waits a moment before it goes back.
+      const rate=nearer?13:4,x=this.short-(nearer||this.rest<=0?goal:this.short),e=Math.exp(-rate*dt),v=this.speed+rate*x
+      const next=this.short-x+(x+v*dt)*e
+      this.speed=next<now?0:(this.speed-rate*v*dt)*e
+      this.short=Math.max(now,next)
+    }
     return full-Math.min(full,this.short)
   }
 }
@@ -245,10 +260,14 @@ export class Lane{
 }
 
 const NODE=3,SPAN=12
+/** So many places are looked at again in one frame, the near ones first. The rest wait with what they knew. */
+const AGAIN=4
 interface Gauge {free:number;roof:number;posts:readonly number[]}
 /** The free space beside a track. Each three metres are measured once and kept while the view stays the same. */
 export class Corridor{
+  private track=''
   private key=''
+  private stale=new Set<number>()
   private nodes=new Map<number,Gauge>()
   views:View[]=[]
   roof=Infinity
@@ -256,9 +275,14 @@ export class Corridor{
   width=Infinity
   /** Slim things in each lane, the near ones first. */
   posts:number[]=[]
-  look(at:number,key:string,measure:(s:number)=>Gauge){
-    if(key!==this.key){this.key=key;this.nodes.clear()}
+  /** The key tells how the camera looks along this track. When it changes, the places are measured again over a few frames, or all at once after a cut. */
+  look(at:number,track:string,key:string,cut:boolean,measure:(s:number)=>Gauge){
+    if(track!==this.track||cut){this.track=track;this.nodes.clear();this.stale.clear()}
+    else if(key!==this.key)this.stale=new Set(this.nodes.keys())
+    this.key=key
     const mid=Math.round(at/NODE)
+    for(let d=0,left=AGAIN;d<=SPAN&&left&&this.stale.size;d++)for(const i of d?[mid-d,mid+d]:[mid])
+      if(left&&this.stale.delete(i)){this.nodes.set(i,measure(i*NODE));left--}
     this.views=[];this.posts=[];this.roof=this.width=Infinity
     for(let i=mid-SPAN;i<=mid+SPAN;i++){
       let g=this.nodes.get(i)
@@ -269,6 +293,6 @@ export class Corridor{
       this.width=Math.min(this.width,g.free+.15*lead)
       for(const [n,count] of g.posts.entries())this.posts[n]=(this.posts[n]??0)+count/(1+lead/20)
     }
-    if(this.nodes.size>4*SPAN)for(const i of this.nodes.keys())if(Math.abs(i-mid)>SPAN)this.nodes.delete(i)
+    if(this.nodes.size>4*SPAN)for(const i of this.nodes.keys())if(Math.abs(i-mid)>SPAN){this.nodes.delete(i);this.stale.delete(i)}
   }
 }

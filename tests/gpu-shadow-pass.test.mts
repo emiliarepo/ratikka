@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,FloatType,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,RedFormat,Scene} from 'three'
+import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,FloatType,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Object3D} from 'three'
 import type {Node} from 'three/webgpu'
 import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
 import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
-import {scenePicture} from '../web/render/gpu/passes.js'
+import {lightMap,scenePicture} from '../web/render/gpu/passes.js'
+import {createCasters} from '../web/render/optics/distance.js'
 import {createShadows} from '../web/render/shadows.js'
 import {displays} from '../web/town/buildings/stone/display.js'
 
@@ -246,4 +247,200 @@ test('the sun map comes back in the first frame after its memory was given up, a
   const back=frame()
   assert.ok(back.length>=before,'the ground and both casters are drawn again')
   for(const notes of [back,frame(),frame()])assert.deepEqual(notes.filter(note=>note.includes(GONE)),[])
+})
+
+function watchDraws(display:Display){
+  const seen={shadow:new Set<Object3D>(),main:new Set<Object3D>()}
+  const orig=display.renderObject.bind(display)
+  display.renderObject=((object:Object3D,scene:Scene,...rest:unknown[])=>{
+    ;(scene.overrideMaterial?seen.shadow:seen.main).add(object)
+    return (orig as (...args:unknown[])=>unknown)(object,scene,...rest)
+  }) as typeof display.renderObject
+  return {
+    seen,
+    clear(){seen.shadow.clear();seen.main.clear()},
+    restore(){display.renderObject=orig},
+  }
+}
+
+test('shadow pass draws a casting child under a non-casting parent and leaves main pass intact',async()=>{
+  const {display}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const scene=new Scene()
+  const floor=new Mesh(new BoxGeometry(10,1,10),new MeshLambertMaterial())
+  floor.receiveShadow=true
+  const stillCaster=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  stillCaster.castShadow=stillCaster.receiveShadow=true
+  stillCaster.position.x=-2
+  const stillPlain=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  stillPlain.position.x=-4
+  const parent=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  parent.castShadow=false
+  parent.position.x=2
+  const child=new Mesh(new BoxGeometry(.5,.5,.5),new MeshLambertMaterial())
+  child.castShadow=child.receiveShadow=true
+  child.position.y=1
+  parent.add(child)
+  scene.add(sun,floor,stillCaster,stillPlain,parent)
+  const shadows=createShadows(display,sun)
+  shadows.moving.add(parent)
+
+  const draws=watchDraws(display)
+  const tested=new Map<Object3D,number>()
+  for(const mesh of [floor,stillCaster,stillPlain,parent,child]){
+    const check=mesh.intersectsFrustum.bind(mesh)
+    mesh.intersectsFrustum=frustum=>{
+      tested.set(mesh,(tested.get(mesh)??0)+1)
+      return check(frustum)
+    }
+  }
+  try{
+    display.beginFrame()
+    display.render(scene,cam)
+  }finally{draws.restore()}
+
+  assert.equal(draws.seen.shadow.has(stillCaster),true,'static caster draws in shadow pass')
+  assert.equal(draws.seen.shadow.has(child),true,'casting child under non-casting parent draws in shadow pass')
+  assert.equal(draws.seen.shadow.has(parent),false,'non-casting parent is excluded from shadow pass')
+  assert.equal(draws.seen.shadow.has(floor),false,'non-casting floor is excluded from shadow pass')
+  assert.equal(draws.seen.shadow.has(stillPlain),false,'non-casting static mesh is excluded from shadow pass')
+  for(const mesh of [floor,stillCaster,stillPlain,parent,child]){
+    assert.equal(draws.seen.main.has(mesh),true,'every visible mesh still draws in main pass')
+  }
+  // Each mesh is frustum-tested once for the main pass; only casters are tested in the shadow pass.
+  assert.equal(tested.get(floor),1,'non-casting floor skips frustum test in shadow pass')
+  assert.equal(tested.get(stillPlain),1,'non-casting static mesh skips frustum test in shadow pass')
+  assert.equal(tested.get(parent),1,'non-casting parent skips frustum test in shadow pass')
+  assert.equal(tested.get(stillCaster),2,'static caster is frustum-tested in both passes')
+  assert.equal(tested.get(child),2,'casting child under non-casting parent is frustum-tested in both passes')
+  assert.throws(()=>display.withKeep(()=>false,()=>{throw Error('shadow')}),/shadow/)
+  const after=watchDraws(display)
+  try{
+    display.beginFrame()
+    display.render(scene,cam)
+  }finally{after.restore()}
+  assert.equal(after.seen.main.has(stillPlain),true,'withKeep restores filter on error')
+})
+
+test('VSM shadow pass keeps non-casting shadow receivers',async()=>{
+  const {display}=await setup()
+  display.shadowMap.type=VSMShadowMap
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const scene=new Scene()
+  const caster=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  caster.castShadow=caster.receiveShadow=true
+  const receiverOnly=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  receiverOnly.castShadow=false;receiverOnly.receiveShadow=true;receiverOnly.position.x=2
+  const neither=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  neither.castShadow=false;neither.receiveShadow=false;neither.position.x=-2
+  scene.add(sun,caster,receiverOnly,neither)
+  createShadows(display,sun)
+
+  const draws=watchDraws(display)
+  try{
+    display.beginFrame()
+    display.render(scene,cam)
+  }finally{draws.restore()}
+
+  assert.equal(draws.seen.shadow.has(caster),true,'caster draws in VSM shadow pass')
+  assert.equal(draws.seen.shadow.has(receiverOnly),true,'receiveShadow mesh stays in VSM shadow pass')
+  assert.equal(draws.seen.shadow.has(neither),false,'mesh that neither casts nor receives is excluded')
+})
+
+test('createCasters keeps non-casting tile houses and roofs for distant sun and rain cover',async()=>{
+  const {display}=await setup()
+  const eye=new OrthographicCamera(-20,20,20,-20,1,100)
+  eye.position.set(0,30,0);eye.lookAt(0,0,0);eye.updateMatrixWorld(true)
+  const buildings=new Group(),bridges=new Group(),landmarks=new Group()
+  const house=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  house.castShadow=false
+  const roof=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  roof.castShadow=false;roof.userData.roof=true;roof.position.x=3
+  const caster=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  caster.castShadow=true;caster.position.x=-3
+  const plain=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  plain.castShadow=false;plain.position.z=3
+  buildings.add(house,plain);bridges.add(caster);landmarks.add(roof)
+  for(const g of [buildings,bridges,landmarks])g.updateMatrixWorld(true)
+
+  const casters=createCasters(display,{
+    layers:{buildings,bridges,landmarks},
+    active:new Map([['0_0',{house}]]),
+    palette:[],
+  })
+  const map=lightMap(display)
+  map.setSize(64,64)
+  const draws=watchDraws(display)
+  try{
+    display.beginFrame()
+    casters.draw(map,eye,casters.all())
+    assert.equal(draws.seen.shadow.has(house),true,'distant tile house draws even with castShadow=false')
+    assert.equal(draws.seen.shadow.has(caster),true,'regular caster draws')
+    assert.equal(draws.seen.shadow.has(roof),false,'roof mesh waits for cover pass')
+    assert.equal(draws.seen.shadow.has(plain),false,'unrelated non-caster is skipped')
+
+    draws.clear()
+    casters.draw(map,eye,casters.all(),[])
+    assert.equal(draws.seen.shadow.has(house),true,'house draws in cover pass')
+    assert.equal(draws.seen.shadow.has(roof),true,'userData.roof draws in cover pass even with castShadow=false')
+    assert.equal(draws.seen.shadow.has(plain),false,'plain non-caster is skipped in cover pass')
+  }finally{
+    draws.restore()
+    casters.dispose()
+    map.dispose()
+  }
+})
+
+test('two views in one frame and a paused film camera turn do not leak culling or shadow state',async()=>{
+  const {display}=await setup()
+  const mainCam=new PerspectiveCamera(50,16/9,.5,200)
+  mainCam.position.set(0,5,15);mainCam.lookAt(0,0,0)
+  const mirrorCam=new PerspectiveCamera(50,16/9,.5,200)
+  mirrorCam.position.set(0,-5,15);mirrorCam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const scene=new Scene()
+  const front=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  front.castShadow=front.receiveShadow=true
+  const mirrorHidden=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  mirrorHidden.castShadow=false;mirrorHidden.position.x=2
+  const behind=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  behind.castShadow=behind.receiveShadow=true;behind.position.set(0,0,30)
+  scene.add(sun,front,mirrorHidden,behind)
+  const shadows=createShadows(display,sun)
+
+  const draws=watchDraws(display)
+  try{
+    // Frame 1: view 1 (mirror, hiding mirrorHidden) then view 2 (main with shadows)
+    display.beginFrame()
+    const auto=display.shadowMap.autoUpdate
+    display.shadowMap.autoUpdate=false
+    mirrorHidden.visible=false
+    display.render(scene,mirrorCam)
+    mirrorHidden.visible=true
+    display.shadowMap.autoUpdate=auto
+    draws.clear()
+    display.render(scene,mainCam)
+    assert.equal(draws.seen.main.has(front),true)
+    assert.equal(draws.seen.main.has(mirrorHidden),true,'view 1 hide and shadow pass do not leak into main view')
+    assert.equal(draws.seen.main.has(behind),false,'mesh behind camera is frustum-culled in frame 1')
+
+    // Frame 2: paused film camera turns 180 deg and sunset moves the sun
+    mainCam.lookAt(0,0,30)
+    sun.position.set(-8,6,35)
+    sun.target.position.set(0,0,30)
+    sun.target.updateMatrixWorld()
+    shadows.refresh()
+    draws.clear()
+    display.beginFrame()
+    display.render(scene,mainCam)
+    assert.equal(draws.seen.main.has(behind),true,'film camera turn brings previously culled mesh into main view')
+    assert.equal(draws.seen.shadow.has(behind),true,'sunset shift draws newly lit caster in shadow pass')
+  }finally{draws.restore()}
 })

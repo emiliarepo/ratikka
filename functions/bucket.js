@@ -9,6 +9,8 @@ const CONTENT_TYPES = {
 }
 
 function contentTypeFor(key) {
+  // The only .rc file that is plain text. As JSON it is compressed on the way, from 1.4 to 0.2 MB.
+  if (key.endsWith('/metro-world.rc')) return CONTENT_TYPES.json
   const dot = key.lastIndexOf('.')
   if (dot < 0) return 'application/octet-stream'
   return CONTENT_TYPES[key.slice(dot + 1).toLowerCase()] || 'application/octet-stream'
@@ -42,7 +44,7 @@ export async function serveObject(context, key, cacheControl, headOnly) {
 
   const cache = caches.default
   const cacheReq = new Request(context.request.url, {method: 'GET'})
-  // The game reads the terrain at the start of horizon.rc first, and Safari asks for films in parts.
+  // Safari asks for films in parts.
   const range = headOnly ? null : simpleRange(context.request.headers.get('Range'))
   if (!headOnly) {
     // The cache cuts a stored file to the requested range by itself.

@@ -12,7 +12,13 @@ interface Style {post:number,seat:number
   /** Lamp posts stand on round concrete. */
   foot?:true}
 /** A place where something may stand, with the lowest roof above it. */
-export interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number}
+export interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number
+  /** The way the platform runs, for a spot whose board people read from both sides. */
+  along?:readonly [x:number,z:number]
+  /** A pillar stands between the board and somebody who reads it. */
+  hidden?:boolean
+  /** Metres from where the board hangs best. */
+  aside?:number}
 
 const wood=0x935e3b,red=0x9c3733,steel=0x8b9092
 // Steel and seats from the station surveys listed in docs/ring-stations.md.
@@ -32,6 +38,10 @@ const OWN=160
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
 /** Metres between a departure board and the name boards. */
 const APART=9
+/** What a reader looks through: metres from a board, to each side of its middle, and between their eyes and the board. */
+const READ=[-5,5] as const,ACROSS=.9,EYES=[1.7,2.36] as const
+/** How far a board may move towards an edge of the platform when pillars stand along the middle. */
+const ASIDE=[0,1.4,-1.4]
 const REACH=150,POSTS=21,LIT=11,WAY=5
 
 function lampPost(m:StationBatch,q:LinePose,{post,foot}:Style){
@@ -61,8 +71,9 @@ export function openLamps({axis:[a,b],name}:Pick<Canopy,'axis'|'name'>,surface:(
   }
 }
 
-/** The deck beside the track: its near edge, and the line along which furniture stands. */
-function deckOf(berth:Berth,s:number,surface:Surface,back:number){
+/** Metres from the track to both edges of the deck beside it, or nothing where nobody can stand. */
+type Strip=readonly [edge:number,far:number]
+function stripOf(berth:Berth,s:number,surface:Surface):Strip|undefined{
   const pose=berth.at(s)
   const deck=(r:number)=>{
     const [x,y,z]=xyz(pose,berth.side*r),hit=surface(x,z,y+.5)
@@ -78,9 +89,14 @@ function deckOf(berth:Berth,s:number,surface:Surface,back:number){
     if(!hit)break
     if(!hit.blocked)far=at
   }
+  return [edge,far]
+}
+/** The line on a strip along which furniture stands, in metres from the track. */
+function lineOn([edge,far]:Strip,back:number,aside=0){
   const width=far-edge
   if(width<(back>1?1.9:2.4))return
-  return width>5.2?(edge+far)/2:Math.max(far-back,edge+1.3)
+  const middle=width>5.2?(edge+far)/2:Math.max(far-back,edge+1.3),r=middle+aside
+  return aside&&(r<edge+1.55||r>far-1.55)?undefined:r
 }
 
 /** One picture for a whole station: a row for each track, the clock face, and the list for the ways in. */
@@ -112,16 +128,27 @@ function picture(berths:readonly Berth[],list:boolean){
 
 // The spots are sorted into squares of the ground this many metres wide.
 const CELL=10
+/** Spots and triangles to look at before others get their turn. */
+const TURN=60000
+/** Strips of a platform to measure in one go. */
+const STRIPS=8
 const cell=(v:number)=>Math.floor(v/CELL)
 
 /** Find what already stands near the spots, and the seats that are there. */
 export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
   const found:Point[]=[],all=new Box3(),triangle=new Triangle(),bounds=new Box3(),centre=new Vector3()
-  const near=new Map<string,Spot[]>()
+  const near=new Map<string,Spot[]>(),view=new Box3(),turned=new Triangle()
+  /** The spots of each square, with the area in which they look around. */
+  const squares=new Map<string,{x0:number;x1:number;z0:number;z1:number;spots:Spot[]}>()
   for(const spot of spots){
     all.union(spot.box)
     // Everything within 10 m of a spot matters, so a spot belongs to its own square and those around it.
-    const {at:[x,,z]}=spot
+    const {at:[x,,z]}=spot,home=cell(x)+' '+cell(z),square=squares.get(home)
+    if(square){
+      square.spots.push(spot)
+      square.x0=Math.min(square.x0,x-10);square.x1=Math.max(square.x1,x+10)
+      square.z0=Math.min(square.z0,z-10);square.z1=Math.max(square.z1,z+10)
+    }else squares.set(home,{x0:x-10,x1:x+10,z0:z-10,z1:z+10,spots:[spot]})
     for(let i=cell(x-10);i<=cell(x+10);i++)for(let k=cell(z-10);k<=cell(z+10);k++){
       const key=i+' '+k,list=near.get(key)
       if(list)list.push(spot)
@@ -129,7 +156,8 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
     }
   }
   all.expandByVector(new Vector3(10,0,10));all.max.y+=9
-  const {min,max}=all,none:Spot[]=[]
+  const {min,max}=all,none:Spot[]=[],wide:Spot[]=[],groups=[...squares.values()]
+  let work=0
   root.updateMatrixWorld(true)
   const meshes:Mesh[]=[]
   root.traverse(o=>{if(o instanceof Mesh&&!(o instanceof InstancedMesh))meshes.push(o)})
@@ -150,7 +178,7 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
     }
     const count=index?.count??position.count
     for(let i=0;i<count;i+=3){
-      if(i%3000===0)yield
+      if(++work>TURN){work=0;yield}
       const a=3*(index?.getX(i)??i),b=3*(index?.getX(i+1)??i+1),c=3*(index?.getX(i+2)??i+2)
       const x0=Math.min(p[a],p[b],p[c]),x1=Math.max(p[a],p[b],p[c])
       if(x1<min.x||x0>max.x)continue
@@ -160,8 +188,15 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
       if(y1<min.y||y0>max.y)continue
       const i0=cell(x0),k0=cell(z0)
       // A triangle inside one square has the spots of that square to look at.
-      const close=cell(x1)===i0&&cell(z1)===k0?near.get(i0+' '+k0)??none:spots
+      let close=wide
+      if(cell(x1)===i0&&cell(z1)===k0)close=near.get(i0+' '+k0)??none
+      else{
+        wide.length=0
+        work+=groups.length
+        for(const g of groups)if(x0<=g.x1&&x1>=g.x0&&z0<=g.z1&&z1>=g.z0)wide.push(...g.spots)
+      }
       if(!close.length)continue
+      work+=close.length*4
       triangle.a.fromArray(p,a);triangle.b.fromArray(p,b);triangle.c.fromArray(p,c)
       bounds.min.set(x0,y0,z0);bounds.max.set(x1,y1,z1)
       const flat=y1-y0<.02
@@ -175,6 +210,13 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
         }
         if(!spot.blocked&&bounds.intersectsBox(box)&&box.intersectsTriangle(triangle))spot.blocked=true
         if(!spot.crowded&&bounds.intersectsBox(spot.hanging)&&spot.hanging.intersectsTriangle(triangle))spot.crowded=true
+        if(spot.along&&!spot.hidden&&y1>y+EYES[0]&&y0<y+EYES[1]){
+          const [a,b]=spot.along
+          for(const [from,to] of [[triangle.a,turned.a],[triangle.b,turned.b],[triangle.c,turned.c]])
+            to.set((from.x-x)*b-(from.z-z)*a,from.y-y,(from.x-x)*a+(from.z-z)*b)
+          view.min.set(-ACROSS,EYES[0],READ[0]);view.max.set(ACROSS,EYES[1],READ[1])
+          if(view.intersectsTriangle(turned))spot.hidden=true
+        }
         if(y1>y+2.4&&x0<=x&&x1>=x&&z0<=z&&z1>=z){
           const h=under(triangle,x,z)
           if(h!==undefined&&h>y+2.4)spot.roof=Math.min(spot.roof,h)
@@ -195,13 +237,28 @@ function under({a,b,c}:Triangle,x:number,z:number){
  * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
  * They keep clear of the finished station in `root` and of furniture it already has.
  */
-export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[],screens:readonly Clock[]=[]){
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[],screens:readonly Clock[]=[],
+    /** Displays hang from a roof up to this high above the platform. Under a higher one they stand on posts. */
+    hang=6.5){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
   /** Where something stands on the floor. */
   const placed:Point[]=[]
   const clocks:Clock[]=[]
-  function spot(berth:Berth,s:number,l:number,w:number,back=.5):Spot|undefined{
-    const r=deckOf(berth,s,surface,back)
+  /** The strips measured so far. Nothing new stands on the platforms while places are gathered. */
+  const strips=new Map<Berth,Map<number,Strip|undefined>>(berths.map(berth=>[berth,new Map()]))
+  let looks=0
+  /** Whether enough strips are measured for now. Every pause of a station costs a picture of its own when time is short. */
+  const enough=()=>looks>=STRIPS&&!(looks=0)
+  function stripAt(berth:Berth,s:number){
+    const known=strips.get(berth)
+    if(known?.has(s))return known.get(s)
+    const strip=stripOf(berth,s,surface)
+    looks++
+    known?.set(s,strip)
+    return strip
+  }
+  function spot(berth:Berth,s:number,l:number,w:number,back=.5,aside=0):Spot|undefined{
+    const strip=stripAt(berth,s),r=strip&&lineOn(strip,back,aside)
     if(r===undefined)return
     const pose=berth.at(s),[x,,z]=xyz(pose,berth.side*r),hit=surface(x,z,pose.y+.5)
     if(!hit||hit.blocked)return
@@ -217,10 +274,25 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       hanging:new Box3(new Vector3(x-c,hit.y+2.36,z-d),new Vector3(x+c,hit.y+2.94,z+d))}
   }
   const wanted={boards:[] as Spot[][],seats:[] as Spot[][],posts:[] as Spot[]}
-  const gather=(berth:Berth,s:number,l:number,w:number,back?:number)=>shifts.flatMap(d=>spot(berth,s+d,l,w,back)??[])
   for(const berth of berths){
-    for(const s of boards){wanted.boards.push(gather(berth,s,.3,.3,1.55));yield}
-    for(const s of seats){wanted.seats.push(gather(berth,s,1.5,.42));yield}
+    for(const s of boards){
+      const places:Spot[]=[]
+      for(const aside of ASIDE)for(const d of shifts){
+        const place=spot(berth,s+d,.3,.3,1.55,aside),{tx,tz}=berth.at(s+d)
+        if(place)places.push({...place,along:[tx,tz],aside:Math.abs(aside)})
+        if(enough())yield
+      }
+      wanted.boards.push(places)
+    }
+    for(const s of seats){
+      const places:Spot[]=[]
+      for(const d of shifts){
+        const place=spot(berth,s+d,1.5,.42)
+        if(place)places.push(place)
+        if(enough())yield
+      }
+      wanted.seats.push(places)
+    }
     for(let s=-REACH;s<=REACH;s+=POSTS/3){
       const place=spot(berth,s,.3,.3)
       if(place)wanted.posts.push(place)
@@ -258,13 +330,13 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   /** How near a name board hangs in the same view. Further away than this both can be read. */
   const beside=({at:[x,y,z]}:Spot)=>names.reduce((d,n)=>Math.abs(n[1]-y-2.8)<1.5?Math.min(d,Math.hypot(n[0]-x,n[2]-z)):d,APART)
   for(const spots of wanted.boards){
-    const options=spots.toSorted((a,b)=>beside(b)-beside(a))
+    const options=spots.toSorted((a,b)=>(a.aside??0)-(b.aside??0)||beside(b)-beside(a))
     const place=yield* choose(options,
-      o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+6.5)
+      o=>!o.crowded&&!o.hidden&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+hang)
     if(!place)continue
     const {berth,at:[x,y,z],roof}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     heads.push(place.at)
-    const hung=roof<y+6.5
+    const hung=roof<y+hang
     if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
     else{
       m.solid.post([x,y,z],.07,3,post)

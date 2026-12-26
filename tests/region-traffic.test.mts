@@ -5,6 +5,7 @@ import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
 import {readRoads} from '../web/life/traffic/flow/roads.js'
+import {halves} from '../web/life/traffic/hitch.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
@@ -21,6 +22,8 @@ const at=17.5*3600
 const net=(rails:number[]=[])=>build(town(),rails,bounds)
 const box=(a:FlowCar)=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
   h:{car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6}[a.type],w:a.type==='car'?.95:1.25})
+// A lorry with a trailer has two bodies.
+const bodies=(a:FlowCar)=>a.type==='artic'?halves(a).map(b=>({...b,id:a.id,y:a.y,w:1.25})):[{...box(a),id:a.id}]
 const copy=(rows:readonly FlowCar[])=>rows.map(r=>({...r}))
 const near=(n:Net,x:number,z:number)=>{
   let best=Infinity
@@ -52,6 +55,36 @@ test('continuing or jumping to a time gives that time its own traffic',()=>{
     flow.advance(clock,0,20)
     assert.deepEqual(copy(flow.visible(clock,0,20)),fresh(clock))
   }
+})
+
+test('traffic that gets going in steps ends up like traffic that starts at once',()=>{
+  let asked=0
+  const site:Site={...flat,paving:()=>{asked++;return 7}}
+  const once=new Flow(net(),site)
+  once.advance(at,0,20)
+  const whole=asked,flow=new Flow(net(),site)
+  // It has been running somewhere else before.
+  flow.advance(at-5000,900,20)
+  let pictures=0,most=0
+  for(;pictures<2000;pictures++){
+    asked=0
+    flow.approach(at,0,20,0)
+    most=Math.max(most,asked)
+    if(flow.now===once.now)break
+  }
+  assert.ok(pictures>50&&pictures<300,`${pictures} pictures`)
+  assert.ok(most<whole/3,`${most} of ${whole} questions in one picture`)
+  flow.approach(at,0,20,0)
+  assert.deepEqual(copy(flow.visible(at,0,20)),copy(once.visible(at,0,20)))
+  // Then it runs on, and whoever comes up in the middle of it gets all of it.
+  const early=new Flow(net(),site)
+  for(let i=0;i<10;i++)early.approach(at,0,20,0)
+  for(let i=1;i<=60;i++){
+    flow.approach(at+i/20,0,20,0)
+    once.advance(at+i/20,0,20);early.advance(at+i/20,0,20)
+  }
+  assert.deepEqual(copy(flow.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
+  assert.deepEqual(copy(early.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
 })
 
 test('cars never jump, overlap, appear in view or drive on the left',()=>{
@@ -99,7 +132,9 @@ test('a street with tracks in it closes, a road beside a tram line stays open',(
   const lanes:number[]=[]
   for(let z=-200;z<1500;z+=5)lanes.push(3,z,0,1)
   const taken=build(town(),track(14),bounds,true,lanes)
-  for(let z=100;z<1400;z+=100)assert.ok(near(taken,0,z)>=20)
+  // The side street at 300 m still reaches it, since cars can turn into that lane.
+  for(let z=100;z<1400;z+=100)if(z!==300)assert.ok(near(taken,0,z)>=20)
+  assert.ok(near(taken,0,300)<1)
 })
 
 test('roads that cross without a shared point have no junction',()=>{
@@ -234,6 +269,26 @@ test('the street map is read only as far as its roads',async()=>{
   assert.ok(!(await readRoads({...request,streets:false},body)).rank.includes(1))
 })
 
+test('the street map is read again from its start when the connection drops half way, and no road is there twice',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const text='{"version":1,"layers":{"main":[[1,[[-900,0],[900,0]],"Kehä I"]],"bridge":[],"street":[],"green":[]'
+  let calls=0
+  const body=()=>{
+    const drops=!calls++
+    let sent=false
+    return Promise.resolve(new ReadableStream<Uint8Array>({pull(c){
+      if(sent)c.error(new TypeError('Load failed'))
+      else c.enqueue(new TextEncoder().encode(drops?text.slice(0,-30):text))
+      sent=true
+    }},{highWaterMark:0}))
+  }
+  const request={url:'',known:new Float64Array(),rails:new Float32Array(),lanes:new Float32Array(),bounds:[-900,-900,900,900] as const,streets:false}
+  const roads=await readRoads(request,body)
+  assert.equal(calls,2)
+  const steady=await readRoads(request,()=>Promise.resolve(new Response(text).body!))
+  assert.equal(roads.rank.length,steady.rank.length)
+})
+
 test('surveyed directions and packed rows replace the estimates',()=>{
   const street=[[7,[[0,0],[200,0]],'Katu']] as const,none=new Set<number>()
   const known=(x0:number,x1:number)=>[{id:7,x0,z0:0,x1,z1:0,v:8}]
@@ -259,6 +314,10 @@ test('source roads pack to the rows the client reads',()=>{
   assert.deepEqual(ways.map(w=>[w.oneway,w.bridge,w.ring]),[[true,false,false],[true,true,false],[true,false,false],[false,false,false],[true,false,true]])
   for(const w of ways)assert.deepEqual(w.p,[0,0,100,.5,150,2.5])
   assert.equal(packedWays(flatWays({ways:rows},false)!).length,3,'phones keep to the main roads')
+  // The bits for who may drive: everybody, and buses with taxis alone.
+  const [open,shut]=packRoads([['Tie','tertiary',0b111111<<4,1,1,0,line],['Alikulku','tertiary',0b110110<<4|8,1,1,0,line]])
+  assert.deepEqual([open[1],shut[1]],[0b111111<<4,0b110110<<4|8],'the rows keep who may drive')
+  assert.ok(shut[5]<open[5]/5,'a street without cars is quiet')
 })
 
 test('a busy roundabout runs anticlockwise and never locks up',()=>{
@@ -276,7 +335,7 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
     const clock=at+i/10
     flow.advance(clock,0,20)
     const cars=copy(flow.visible(clock,0,20)).filter(c=>Math.hypot(c.x,c.z)<60)
-    if(i%5===0)cars.map(box).forEach((a,j,all)=>{for(let k=0;k<j;k++)assert.ok(!overlaps(a,all[k],-.4),'overlap at '+a.x+','+a.z)})
+    if(i%5===0)cars.flatMap(bodies).forEach((a,j,all)=>{for(let k=0;k<j;k++)assert.ok(a.id===all[k].id||!overlaps(a,all[k],-.4),'overlap at '+a.x+','+a.z)})
     for(const c of flow.visible(clock,0,20)){
       if(c.speed>.5)since.delete(c.id)
       else since.set(c.id,(since.get(c.id)??0)+.1)
@@ -289,6 +348,28 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
   }
   assert.ok(seen.size>40,seen.size+' cars went round')
   assert.ok(longest<90,'a car stood for '+longest+' s')
+})
+
+test('lorries with a trailer bend on their way round',()=>{
+  const at8=(i:number)=>[16*Math.cos(-i*Math.PI/4),16*Math.sin(-i*Math.PI/4)].map(v=>Math.round(v*10)/10)
+  const roads=[...Array(4).keys()].map(i=>way([...at8(2*i),...at8(2*i+1),...at8(2*i+2)],4,{oneway:true,back:0,ring:true,speed:8,daily:20000}))
+  // They come by motorway, which turns into a main road before the roundabout.
+  roads.push(way([-1500,0,-150,0],5,{oneway:true,back:0,speed:16}),way([-150,0,-16,0],4,{oneway:true,back:0}),
+    way([16,0,1500,0],4),way([0,-16,0,-1500],4),way([0,16,0,1500],4))
+  const flow=new Flow(build(roads,[],bounds),flat),bends=new Map<number,number>()
+  let sharpest=0
+  for(let i=0;i<=3000;i++){
+    flow.advance(at+i/10,0,20)
+    const cars=copy(flow.visible(at+i/10,0,20)).filter(c=>Math.hypot(c.x,c.z)<90)
+    for(const c of cars){
+      if(c.type!=='artic'){assert.equal(c.bend,0);continue}
+      const was=bends.get(c.id)
+      assert.ok(was===undefined||Math.abs(c.bend-was)<.25,'the tractor of '+c.id+' snapped from '+was+' to '+c.bend)
+      bends.set(c.id,c.bend)
+      sharpest=Math.max(sharpest,Math.abs(c.bend))
+    }
+  }
+  assert.ok(bends.size>0&&sharpest>.35,bends.size+' lorries bent up to '+sharpest)
 })
 
 test('cars keep off the island of a roundabout, also beside its arms',()=>{

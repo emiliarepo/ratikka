@@ -2,6 +2,7 @@ import {plazaTile} from './plaza.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import {plainCuts,type Cut} from '../../rail/ground-cuts.js'
 import {cutStreetShell} from '../../parts/access/shell-opening.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
 import {footprint} from '../../parts/access/footprint.js'
 import {add,dist,dot,inPassage,normal,passage,passageFloor,point,sample,section,sub,unit,type Plan} from '../../parts/access/passage.js'
 import type {Point} from '../../parts/platforms/frame.js'
@@ -49,7 +50,7 @@ export function streetSurface(x:number,z:number,y:number){
   }
 }
 
-function volumes(){
+function volumes(target:'ground'|'shell'){
   const {rooms,banks}=publicPlan()
   const strips:{vertices:Plan[];y:readonly[number,number]}[]=rooms.filter(r=>r.waypoints[0][1]>=1).flatMap(({waypoints,half})=>
     waypoints.slice(1).map(([x,y,z],i)=>{
@@ -68,14 +69,23 @@ function volumes(){
   strips.push({vertices:[...baySevenStairs.poly],y:[baySevenStairs.y+baySevenStairs.rise-.1,baySevenStairs.y+3.12]})
   for(const {low:[a,y,b],high:[x,h,z]} of banks)if(h>=1){
     const p:Plan=[a,b],q:Plan=[x,z],axis=unit(p,q)
-    const [l,r]=section(p,axis,1.82),[u,v]=section(q,axis,1.82)
-    strips.push({vertices:[l,r,v,u],y:[y,h+3.44]})
+    // A buried flight cannot cut the street above its ceiling. Follow
+    // the profile one ground cell at a time where it rises above sea level.
+    const run=dist(p,q),count=target==='ground'&&y<0?Math.ceil(run):1
+    let [l,r]=section(p,axis,1.82)
+    for(let i=1;i<=count;i++){
+      const d=run*i/count,[u,v]=section(add(p,axis,d),axis,1.82)
+      const roof=y+escalatorHeight(d,run,h-y)+3.44
+      if(target==='shell'||roof>0)strips.push({vertices:[l,r,v,u],y:[y,roof]})
+      l=u
+      r=v
+    }
   }
   return strips
 }
-const strips=volumes()
+const strips=volumes('shell')
 /** The openings in the ground, as rectangles around the strips. */
-export const groundCuts:readonly Cut[]=strips.map(({vertices,y:[above,below]})=>{
+export const groundCuts:readonly Cut[]=volumes('ground').map(({vertices,y:[above,below]})=>{
   const [[x,z],[u,v]]=vertices,length=Math.hypot(u-x,v-z),tx=(u-x)/length,tz=(v-z)/length
   const along=vertices.map(p=>(p[0]-x)*tx+(p[1]-z)*tz),across=vertices.map(p=>(p[1]-z)*tx-(p[0]-x)*tz)
   return {p:{x,y:0,z,tx,tz},s:[Math.min(...along),Math.max(...along)],r:[Math.min(...across),Math.max(...across)],above,below}

@@ -4,13 +4,29 @@ import type {StreetPortal} from '../../parts/access/street-portal.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import {approachCuts,approachFloor} from '../../parts/access/approach.js'
-import {apron,glazed,myllypuro,kontula,mellunmaki,type Plan} from './plan.js'
+import {apron,glazed,myllypuro,kontula,mellunmaki,stationRoom,type Plan} from './plan.js'
 
-const stationShells=new Map([
+/** Houses of the open data that a station model stands for. */
+export const stationShells=new Map([
   [myllypuro,['bw22731698','bw144174848']],
   [kontula,['bw8041412','bw8041406','bw1254942148','bw1254942149']],
   [mellunmaki,['bw31731342','bw560036089']],
 ])
+
+/** Upper halls project over the street. Only stairs and lifts need a cut down to the platform. */
+export function hallOpenings({world,half,banks,oy}:Plan){
+  function corner(u:number,v:number):[number,number]{
+    const [x,,z]=world([u,0,v])
+    return [x,z]
+  }
+  return banks.flatMap(({l,r,back,front,h})=>{
+    const cut=(a:number,b:number,low:number,high:number)=>footprint([[
+      corner(l,a),corner(r,a),corner(r,b),corner(l,b),
+    ]],oy+low-.1,oy+high+2.5)
+    if(h<=0)return [cut(back,front,h,0)]
+    return [cut(back,front,h,h),cut(Math.max(back,-half),Math.min(front,half),0,h)]
+  })
+}
 
 export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfaceKey:string,
   update:(clock:number)=>void,dispose:()=>void,residency?:StreetPortal['residency']):StreetPortal[]{
@@ -27,19 +43,9 @@ export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfac
     const level=streetMove([x,y,z],x,z)
     if(typeof level==='number')return {x,y:level,z,kind:'metro-access',blocked:false}
   }
-  function corner(u:number,v:number):[number,number]{
-    const [x,,z]=world([u,0,v])
-    return [x,z]
-  }
-  const cuts=banks.map(b=>footprint([[
-    corner(b.l,b.back),corner(b.r,b.back),corner(b.r,b.front),corner(b.l,b.front),
-  ]],oy+Math.min(0,b.h)-.1,oy+Math.max(0,b.h)+2.5).terrain)
-  const width=plan.half+3.76
-  const start=Math.min(plan.start,...banks.map(b=>b.l)),finish=Math.max(plan.finish,...banks.map(b=>b.r))
-  cuts.push(footprint([[
-    corner(start,-width),corner(finish,-width),corner(finish,width),corner(start,width),
-  ]],oy-1.42,oy+4.4).terrain)
-  cuts.push(...approachCuts(approach,world))
+  const cuts=hallOpenings(plan).map(c=>c.terrain)
+  cuts.push(stationRoom(plan).terrain)
+  cuts.push(...approachCuts(approach,world).map(c=>c.terrain))
   const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c(x,z,size)).join('')
   return doors.map(d=>{
     const at=(out:number)=>world([d.u+d.du*out,d.h,d.v+d.dv*out])

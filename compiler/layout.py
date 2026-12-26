@@ -8,9 +8,9 @@ import shapely as sh
 from shapely import LineString, Point, Polygon
 from shapely.ops import substring
 
-from .geo import (BOUND, CACHE, T, X0, Z0, Feature, Layer, area_only, digest, osm, parts,
+from .geo import (BOUND, CACHE, T, Feature, Layer, area_only, digest, osm, parts,
                   points_at, read, registry, xz)
-from .building_heights import building_height, estimates
+from .building_heights import building_height, estimates, mapped_heights, record
 from .rail import SETTING
 from .terrain import Land
 from .sidewalk import asphalt_sidewalk
@@ -290,14 +290,20 @@ class City:
         self.streets = registry('streets')
         self.buildings = self.collect_buildings()
         from . import graded_streets
-        graded_streets.apply(self)
+        from .height_owners import AUTHORED, STREET, mapped
+        self.land.heights.claim(mapped(self))
+        with self.land.writing('graded_streets', STREET):
+            graded_streets.apply(self)
         self.land.adjust()
         from . import raised_streets
-        raised_streets.apply(self.land.h, X0, Z0, self.ways, self.land.water)
-        self.shore = ShoreBridges(self,self.streets)
+        with self.land.writing('raised_streets', AUTHORED):
+            raised_streets.apply(self.land, self.ways)
+        with self.land.writing('shore_bridges', STREET):
+            self.shore = ShoreBridges(self,self.streets)
         from .dry_bridges import landings, models
         decks = list(models(self.land.dry_bridges, self.streets))
-        landings(self.land, decks)
+        with self.land.writing('dry_bridges', STREET):
+            landings(self.land, decks)
         self.crossings = Layer([*self.shore.layer, *decks])
         # Only explicit members inherit the upper grade. Proximity includes lower rails.
         for deck in decks:
@@ -353,6 +359,7 @@ class City:
         self.roads = Roads(self.ways,self.tracks,self.platforms,carriageways(self.streets),
                            getattr(self,'road_details',None))
         out.extend(self.roads.surfaces(self.land.obsolete))
+        out.extend(self.roads.newer(self.streets,self.land.obsolete))
         for f in self.ways:
             if f.id in self.land.obsolete or f.id in self.roads.of:
                 continue
@@ -363,6 +370,8 @@ class City:
         out.extend(throats(self))
         from .underpasses import floors
         out.extend(floors(self))
+        from .passage_floors import floors as passage_floors
+        out.extend(passage_floors(self))
         from .relief import lakes
         out.extend(lakes(self.land.sea,self.land.inland,self.land.culverts))
         return Layer(out)
@@ -389,6 +398,8 @@ class City:
                     self.issue(f,'trimmed',reason)
                     f = Feature(f.id,cut,{**f.p,'mesh_count':0,'trimmed':True})
             keep.append(f)
+        from . import register, roofs
+        self.counts.update(record(keep, register.shared(), mapped_heights(), roofs.shared()))
         inferred = estimates(keep)
         for f in keep:
             f.p['high'] = building_height(f)

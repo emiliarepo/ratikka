@@ -7,6 +7,8 @@ import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {entrances} from '../web/stations/rail/entrances.js'
+import {end,entrances as deep} from '../web/stations/rail/airport-plan.js'
+import {xyz} from '../web/render/mesh.js'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -31,6 +33,9 @@ const koivu:Frame={x:6340,z:-17140,tx:.43,tz:-Math.sqrt(1-.43**2)}
 const rekola:Frame={x:6790,z:-18145,tx:.34,tz:-Math.sqrt(1-.34**2)}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
+const kivi=(x:number,z:number,way:number):Frame=>({x,z,tx:-way*.73982,tz:way*.67281})
+const vantaankoskentie=kivi(-5542.9,-16047.8,1),topaasiaukio=kivi(-5449.4,-16133.3,1),keimolantie=kivi(-5362.7,-16211.2,-1)
+
 /** Each way from a platform with its two heights. */
 const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Ilmala, north stair to Hakamäentie':[hill,24.8,33.85,[2.5,-104],[2.5,-117.5],[-.05,-117.5],[-.05,-110.15],[2.2,-110],[10,-109]],
@@ -45,12 +50,47 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Puistola, stair at the near side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-24.95,-14.8],[-24.95,11],[-25.1,13],[-27.4,20]],
   'Puistola, stair at the far side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-47.4,-14.8],[-47.4,7],[-47.4,18.5]],
   'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
-  'Huopalahti, stair at the south end':[hoplax,17.4,21.78,[-11.8,-133],[-11.1,-150],[-5,-150]],
+  'Huopalahti, south underpass to the west':[hoplax,17.4,17.59,[.2,-133],[9.6,-133],[9.6,-149],[-8,-149],[-11,-149],[-11,-154]],
+  'Huopalahti, south underpass to the east':[hoplax,17.4,18.11,[.2,-133],[9.6,-133],[9.6,-149],[36.5,-149],[36.5,-150]],
+  'Huopalahti, south stairs from tracks 1 and 2 through the hall':[hoplax,22.69,17.59,[16.7,-112],[16.7,-133],[9.2,-133.5],[9.2,-138.5],[9.6,-144],[9.6,-149],[-8,-149]],
+  'Huopalahti, south stairs from tracks 3 and 4 through the other doors':[hoplax,22.71,17.7,[.2,-112],[.2,-132.8],[6,-134.2],[12,-134.5],[12,-138.5],[12.7,-143],[12.7,-149]],
+  'Huopalahti, along the hall from stairs to stairs':[hoplax,22.71,22.69,[.2,-112],[.2,-132.8],[16.7,-132.8],[16.7,-112]],
+  'Huopalahti, tracks 1 and 2 to the southern lift':[hoplax,22.69,22.69,[16.7,-112],[16.7,-117.5],[18.85,-118.2],[18.85,-130.2],[16.1,-132.5]],
+  'Huopalahti, tracks 3 and 4 to the southern lift':[hoplax,22.71,22.71,[4.2,-112],[4.2,-132],[.2,-132.5]],
+  'Huopalahti, both southern lifts in the hall':[hoplax,17.4,17.4,[.2,-133.5],[16.1,-133.5]],
+  'Huopalahti, north stairs from tracks 1 and 2':[hoplax,22.63,17.4,[17.6,112],[17.6,134.7],[-10.5,134.7]],
+  'Huopalahti, north stairs from tracks 3 and 4':[hoplax,22.71,19.4,[.5,112],[.5,134.7],[28,134.7],[46,134.7]],
+  'Huopalahti, north underpass to Angervotie':[hoplax,17.4,22.1,[17.6,134.7],[-10.5,134.7],[-10.5,151]],
+  'Huopalahti, tram platform 11 to the lift to tracks 1 and 2':[hoplax,17.1,17.27,[33,1.2],[33,4.4],[21.2,4.5]],
+  'Huopalahti, street in the east to the lift to tracks 1 and 2':[hoplax,17.5,17.27,[41,4.4],[36,3.6],[33,3.6],[21.2,4.5]],
+  'Huopalahti, cycle tunnel to Angervotie':[hoplax,17.4,19.48,[20,134.7],[-10.85,134.7],[-10.85,133.1],[-12.6,129.5],[-13.5,118]],
   'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
   'Tuomarila, stair to Tuomarilanportti':[halt,17.49,13.58,[3,24],[3,18],[0,16.5],[0,-2],[2.4,-3.5],[2.4,-10],[0,-19],[20,-19],[25.5,-19]],
   'Tikkurila, north underpass to the arcade of Dixi':[dixi,20.4,19.85,[-21.88,129],[-21.88,191.55],[-46.5,191.55],[-46.26,168.42],[-46.26,152]],
   'Tikkurila, south underpass to Dixi':[dixi,19.89,19.85,[-20,-117],[-20,-130.8],[-36.4,-130.8],[-36.4,-118.1],[-36.4,-112]],
   'Tikkurila, south underpass under Dixi and up its stair':[dixi,19.89,18.8,[-20,-117],[-20,-130.8],[-52,-130.8],[-78.3,-129.4],[-79.8,-128.2],[-80,-113.5]],
+  'Tikkurila, south underpass to the path west of track 1':[dixi,19.89,18.95,[-20,-117],[-20,-130.8],[-36.3,-130.8],[-36.3,-146]],
+  'Tikkurila, platform 6 to the path in the southeast':[dixi,19.9,19.42,[11.3,-110],[11.4,-114.8],[19,-114.8]],
+  'Tikkurila, south underpass to platform 6 and the path in the southeast':[dixi,15.15,19.42,[4,-130.8],[13.6,-130.8],[13.6,-114.8],[19,-114.8]],
+  'Tikkurila, stair tower from the hall to tracks 2–3':[dixi,31.02,20.2,[-18,6],[-22.9,9],[-22.9,26.4],[-19.3,26.4],[-19.3,17.6],[-21.7,17.6],[-21.7,24],[-20.1,24],[-20.1,9]],
+  'Tikkurila, stair tower from the hall to tracks 4–5':[dixi,31.02,20.2,[-8,6],[-4.6,9],[-4.6,26.3],[-1.1,26.3],[-1.1,18.1],[-3.5,18.1],[-3.5,24.9],[-1.8,24.9],[-1.8,9]],
+  'Tikkurila, stair tower from the hall to track 6':[dixi,31.02,20.16,[10,-7],[15.4,-9],[15.4,-27.2],[13.6,-27.2],[13.6,-18.8],[15.2,-18.8],[15.2,-26.2],[13.65,-26.2],[13.65,-16.5],[10,-16.5]],
+  'Tikkurila, stair tower from the hall to Jokiniemi':[dixi,31.02,19.7,[25,-7],[33.3,-9],[33.3,-27.2],[31.5,-27.2],[31.5,-18.9],[33.4,-18.9],[33.4,-26.3],[31.6,-26.3],[31.6,-15.9],[38,-15.9]],
+  'Tikkurila, track 6 along the hall to Jokiniemi':[dixi,20.16,19.7,[10,-16],[17,-16],[21,-16],[31,-15.9]],
+  'Tikkurila, up and down the escalators between tracks 2–3 and 4–5':[dixi,20.13,20.13,[-20.8,-40],[-20.8,-9],[-4.5,-9],[-4.5,-40]],
+  'Tikkurila, from track 6 through the hall to Ratatie in the north':[dixi,20.25,19.84,[11.2,40.6],[13.8,40.6],[13.8,9],[-22,9],[-22,3.2],[-37,3.2],[-43.3,3.5],[-43.3,35],[-47,35]],
+  'Tikkurila, up the escalators from Ratatie in the north to the hall':[dixi,19.84,31.02,[-45,35.6],[-46.7,35],[-46.7,19],[-44,0],[-37,-.7],[-23,-.7],[-23,9]],
+  'Tikkurila, from the hall to Ratatie in the southwest':[dixi,31.02,19.58,[-20,3.2],[-37,3.2],[-44,0],[-44,-9],[-48.5,-19.8],[-55.4,-31.5],[-59.7,-36]],
+  'Tikkurila, up the escalators from Ratatie in the southwest':[dixi,19.58,25.65,[-59.7,-36],[-58.4,-29.8],[-51.5,-18.4],[-45.6,-11],[-44,0]],
+  'Tikkurila, northeast stair to Jokiniemi and track 6':[dixi,31.02,20.25,[25,9],[32.6,9],[32.6,38],[32.6,40.6],[11.2,40.6]],
+  'Tikkurila, bridge over the street to Jokiniemi':[dixi,31.02,19.55,[30,-.2],[42.9,-.2],[55.2,-5.8],[62,-5.84]],
+  'Tikkurila, hall to the lifts of tracks 2–3 and 4–5':[dixi,31.02,31.02,[-20.7,2.2],[-20.7,8],[-4.7,8],[-4.7,2.4]],
+  'Tikkurila, hall to the lifts of track 6':[dixi,31.02,31.02,[13.2,-3.1],[12,-3.1],[12,.4],[13.2,.4]],
+  'Tikkurila, tracks 4–5 to the lift':[dixi,20.18,20.18,[-6,-20],[-6,5],[-4.7,5],[-4.7,2.4]],
+  'Tikkurila, track 6 to both lifts':[dixi,20.17,20.17,[9.5,-8],[9.5,-3.1],[13.2,-3.1],[12,-3.1],[12,.4],[13.2,.4]],
+  'Tikkurila, hall to the lift of Dixi':[dixi,31.02,31.02,[-22,8.6],[-41.3,8.6],[-41.3,15.4]],
+  'Tikkurila, track 1 to the lift of Dixi':[dixi,20.21,20.22,[-36.5,20.1],[-41.3,20.1],[-41.3,19.6]],
+  'Tikkurila, buses in the north to the lift of Dixi':[dixi,19.8,20.22,[-41.3,27],[-41.3,19.6]],
   'Käpylä, south stair and bridge to the east':[kapyla,26.94,31.8,[-7.5,-122],[-6.2,-147.7],[24,-147.7]],
   'Malmi, hall and west stair':[malm,18.25,17.4,[1.9,58],[1.9,92.2],[-2.8,92.2],[-2.8,80.2],[-25,80.2],[-25,93],[-32.6,93],[-32.6,71],[-32.6,68]],
   'Malmi, hall and east stair':[malm,18.25,17.2,[0,59],[0,92.2],[4.9,92.2],[4.9,80.2],[11.3,80.2],[11.3,101]],
@@ -69,12 +109,27 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Koivukylä, underpass in the west and up the escalator':[koivu,22.4,27.35,[-50,25.1],[-22.3,25.4],[-1.7,25.8],[-1.7,43],[0,46]],
   'Koivukylä, underpass to the lift':[koivu,22.27,22.27,[-20,25.5],[-1.5,25.5],[-1.5,23.3]],
   'Koivukylä, bridge to the lift':[koivu,33.55,33.55,[30,18.2],[-1.5,18.2],[-1.5,20]],
-  'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[-1.5,16],[-1.5,20]],
+  'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[.3,19],[.3,23.2],[-1.5,23.2]],
   'Koivukylä, bridge from the east and down the escalator':[koivu,31.84,27.35,[76.4,18.3],[41.3,18.2],[2.1,18.2],[2.1,43],[.2,46]],
   'Koivukylä, south stair':[koivu,21.99,27.31,[-38.4,-64],[.1,-63],[.1,-61.1],[-.2,-41],[2.5,-37],[2.5,0]],
+  'Kivistö, through the lobby to Vantaankoskentie':[vantaankoskentie,48.46,55.75,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,22.2],[12.5,22.2]],
+  'Kivistö, along the platform to the lifts of Vantaankoskentie':[vantaankoskentie,48.46,48.46,[-4.3,-7],[-4.3,28.8],[-1.28,28.8]],
+  'Kivistö, from the street to the lifts of Vantaankoskentie':[vantaankoskentie,55.7,56,[-11.5,22.2],[0,22.2],[1.28,24.4]],
+  'Kivistö, through the lobby to Topaasiaukio':[topaasiaukio,48.46,55.52,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,17.2],[12.5,17.2]],
+  'Kivistö, along the platform to the lifts of Topaasiaukio':[topaasiaukio,48.46,48.46,[-4.3,-7],[-4.3,28.0],[-1.28,28.0]],
+  'Kivistö, from the street to the lifts of Topaasiaukio':[topaasiaukio,55.47,55.75,[-11.5,17.2],[0,17.2],[1.28,23.6]],
+  'Kivistö, through the lobby to Keimolantie':[keimolantie,48.46,55.3,[4.3,-30],[4.3,-5.8],[0,-5.8],[0,17],[8,17]],
+  'Kivistö, along the platform to the lifts of Keimolantie':[keimolantie,48.46,48.46,[-4.3,-7],[-4.3,26.2],[-1.28,26.2]],
+  'Kivistö, from the street to the lifts of Keimolantie':[keimolantie,55.3,55.3,[-8,17],[0,17],[1.28,21.8]],
   'Rekola, stair from the west':[rekola,24.06,28.3,[-45.6,13.3],[-20.2,13.4],[1.1,13.4],[1.1,34],[4,38],[4,50]],
   'Rekola, ramp from the west':[rekola,23.81,27.9,[-29,13],[1,13.4],[1,-35],[4,-40],[4,-60]],
   'Rekola, under the tracks':[rekola,26.22,23.81,[29.6,13.2],[19.9,12.8],[13.8,13.1],[-20,13.4],[-29,13]]
+}
+
+/** Ways that open with the map after 2.12, which digs the west end of an underpass at Tikkurila. */
+const later:typeof ways={
+  'Tikkurila, north underpass to Ratatie in the west':[dixi,20.4,19.1,[-21.88,129],[-21.88,191.4],[-60,191.4],[-83.5,191.4],[-83.5,201.5]],
+  'Tikkurila, north underpass to the ramp in the west':[dixi,15.1,17.4,[-20,191.4],[-51.9,191.4],[-52.1,207]]
 }
 
 function world(){
@@ -94,12 +149,13 @@ function world(){
     tile.walls=rata!.openWalls(tile.walls)
     ground.tiles.set(key,tile)
   }
-  return {rata,ground,open}
+  const west=paths.crossings.some(c=>c.way.startsWith('w462166790-mouth'))
+  return {rata,ground,open,west}
 }
 
 test('every way at the stations with many ways in is open',{skip},t=>{
-  const {rata,ground,open}=world(),faults:string[]=[]
-  for(const [name,[frame,from,to,...spots]] of Object.entries(ways))for(const back of [false,true]){
+  const {rata,ground,open,west}=world(),faults:string[]=[]
+  for(const [name,[frame,from,to,...spots]] of Object.entries({...ways,...west?later:{}}))for(const back of [false,true]){
     for(const s of spots){const {x,z}=at(frame,s);for(const d of [-20,20]){open(x+d,z);open(x,z+d)}}
     const route=back?spots.toReversed():spots,p={...at(frame,route[0]),y:back?to:from}
     for(const spot of route.slice(1)){
@@ -132,6 +188,54 @@ test('every way at the stations with many ways in is open',{skip},t=>{
     assert.ok(seen.size>8000,'The walk covers the platform')
     t.diagnostic(seen.size+' places')
   }
+})
+
+test('Tikkurila, the two east paths to track 6 and the lift to the hall',{skip},()=>{
+  const {ground,open,rata}=world()
+  // Walk the mapped turns of w1423819165, including the edge of the platform roof.
+  const path:Spot[]=[[5483.34,-13653.99],[5493.95,-13655.7],[5501.97,-13656.29],[5510.59,-13655.25]]
+  const platform:Spot=[5495.88,-13708.86],car:Spot=[5499.78,-13708.02]
+  for(const [x,z] of [...path,platform,car])open(x,z)
+  function walk(p:Position,[x,z]:Spot){
+    const dx=x-p.x,dz=z-p.z,n=Math.ceil(Math.hypot(dx,dz)/.08)
+    for(let i=0;i<n;i++)assert.ok(ground.move(p,dx/n,dz/n),'Blocked at '+p.x+', '+p.z)
+    assert.ok(Math.hypot(p.x-x,p.z-z)<.1)
+  }
+  const p={x:path[0][0],z:path[0][1],y:20.05}
+  for(const point of path.slice(1))walk(p,point)
+  assert.ok(Math.abs(p.y-19.56)<.15)
+  for(const point of path.toReversed().slice(1))walk(p,point)
+  assert.ok(Math.abs(p.y-20.05)<.15)
+
+  // w1362782177 ends inside the southern lift. Call it from the door first.
+  Object.assign(p,{x:platform[0],z:platform[1],y:20.19})
+  function operate(){
+    assert.ok(rata.lift(p,true)?.handled)
+    for(let i=0;i<8*60;i++)rata.advanceStreetLifts(p,1/60)
+  }
+  walk(p,[5498.3,-13708.34])
+  operate()
+  for(const height of [31.02,20.19]){
+    walk(p,car)
+    operate()
+    assert.ok(Math.abs(p.y-height)<.05)
+    walk(p,platform)
+    assert.ok(Math.abs(p.y-height)<.1)
+  }
+})
+
+test('nothing stands in the halls between the escalators at Lentoasema and Aviapolis',{skip},()=>{
+  const {ground,open}=world(),faults:string[]=[]
+  for(const {name,platform,hall,flights:[flight]} of deep)for(const back of [false,true]){
+    const spots=[end(platform,0,2.4),...hall.slice(1,-1),xyz(flight,0,0,-3.6)],route=back?spots.toReversed():spots
+    for(const [x,,z] of route)open(x,z)
+    const [x,y,z]=route[0],p={x,y,z}
+    for(const [u,,v] of route.slice(1)){
+      const dx=u-p.x,dz=v-p.z,n=Math.ceil(Math.hypot(dx,dz)/.1)
+      for(let i=0;i<n;i++)if(!ground.move(p,dx/n,dz/n)){faults.push(`${name}${back?', back':''} stops at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);break}
+    }
+  }
+  assert.deepEqual(faults,[])
 })
 
 test('at Tuomarila the fence and the stair house stop people',{skip},()=>{

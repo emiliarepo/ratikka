@@ -21,7 +21,7 @@ const up=new Vector3(),rotation=new Quaternion(),turned=new Euler()
 const eyeAt=new Vector3(),gaze=new Quaternion()
 // Clear metres behind the driver's eye. Glass closes the other cabs, so there
 // the eye only turns and sinks into the seat, on the driver's side of it.
-const cabRoom:Partial<Record<Stock,number>>={sparakoff:.45,sm5:2,sm7:2}
+const cabRoom:Partial<Record<Stock,number>>={sparakoff:.45,sm2:1.2,sm4:1.5,sm5:2,sm7:2}
 const sink=.12
 // A seat farther away than this starts from the aisle near it.
 const nearby=2.5
@@ -253,7 +253,7 @@ export class Passenger{
       this.move=this.door=undefined
       if(!reduced&&from&&(view==='walk'||this.view==='walk')){
         const board=this.view==='walk'
-        const portals=g.interior.portals(g.route,g.train)
+        const portals=g.interior.portals(g.route,g.car)
         const door=portals.find(d=>board?g.rider&&Math.abs(g.rider.z-d.z)<d.width/2:
           Math.abs(d.project(camera.position).along)<d.width/2)
         if(door&&g.train.doors>=.78&&Math.abs(g.train.speed)<.01){
@@ -271,7 +271,8 @@ export class Passenger{
       to=this.door?platformEye(g,car,this.door,camera.position,p.bearing,p.pitch):{...p,drop:0}
     }else if(view==='aisle'){
       if(!g.rider)throw Error('Missing aisle rider')
-      to={...g.rider,drop:0}
+      const {x,z}=g.ahead
+      to={...g.rider,x:g.rider.x+x,z:g.rider.z+z,drop:0}
     }else to=seatEye(g,yaw,pitch,touch)
     if(changed&&from&&!reduced){
       const room=g.interior

@@ -93,17 +93,18 @@ test('Independent street and deck levels are walkable on both sides',ready,()=>{
   walk(g,[-2443.2,-3092.35],[-2432.9,-3088.9],8.3)
 })
 
+// 6 is slab paving, 23 and 24 are asphalt. The footway has either.
 test('Pavements below Mannerheimintie and Paciuksenkatu keep their own markings',ready,()=>{
   const g = terrain(['-17_-16','-17_-15','-14_-17','-14_-16','-13_-17','-13_-16'])
-  const segments: [XZ,XZ,number,[number,number][]][]=[
-    [[-3161.56,-2846.36],[-3138.62,-2882.78],.5,[[-3,23],[0,24]]],
-    [[-2482.54,-3069.39],[-2454.73,-3071.23],7,[[-5,23],[-2.75,8],[0,7],[2.25,8],[6.5,23]]]
+  const segments: [XZ,XZ,number,[number,number[]][]][]=[
+    [[-3161.56,-2846.36],[-3138.62,-2882.78],.5,[[-3,[6,23]],[0,[24]]]],
+    [[-2482.54,-3069.39],[-2454.73,-3071.23],7,[[-5,[23]],[-2.75,[8]],[0,[7]],[2.25,[8]],[6.5,[23]]]]
   ]
   for(const [[x,z],[a,b],level,lanes] of segments){
     const length = Math.hypot(a-x,b-z), u = (a-x)/length, v = (b-z)/length
-    for(const [t,id] of lanes) for(let s=.5;s<length-.5;s+=.2) {
+    for(const [t,ids] of lanes) for(let s=.5;s<length-.5;s+=.2) {
       const p = g.surface(x+s*u-t*v,z+s*v+t*u,level)
-      assert.equal(p.id,id,'Lane at '+[p.x,p.z])
+      assert.ok(ids.some(id=>id===p.id),`Lane at ${p.x}, ${p.z} is ${p.id}`)
       assert.ok(!p.blocked && Math.abs(p.y-level)<1)
     }
   }

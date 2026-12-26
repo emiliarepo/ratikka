@@ -18,18 +18,13 @@ python3 scripts/fetch_city.py .local/stage/city && mv .local/stage/city/release.
 ## Take the pictures
 
 1. Build the version you started from in a second worktree and point `--web` at its `web/`. Build your own version here.
-2. Run the same views against both. Set `STAGE` first. Named scenes are listed in [qa/immersion.py](../../../qa/immersion.py), and `--view` adds a camera in local metres.
+2. Compare the ten fixed views at desktop and phone size in one browser turn. Set `STAGE` first.
 
 ```sh
-for side in before after; do
-  web=web; [ $side = before ] && web=../base/web
-  .venv/bin/python -m qa.immersion "$STAGE" cab-noon street-rain-night \
-    --view "corner=94,1.7,-210,202,8,-315@23,clear,autumn" --web $web --out .local/views/$side
-done
-.venv/bin/python qa/pair_sheet.py .local/views/before .local/views/after .local/views/sheet.png
+python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../base/web
 ```
 
-3. Repeat with `--phone` in separate folders. This is a portrait touch page on the Light setting. It is not a real phone and says nothing about phone speed.
+3. Inspect `.local/look/desktop.jpg` and `.local/look/phone.jpg`. The defaults are steps 5 and 2. Use `--levels 2 2` for the same step on both. A portrait touch page cannot measure phone speed or memory. For another camera or simulation step, use `qa.immersion` with `--view` or `--hz` and join the folders with `qa/pair_sheet.py`.
 4. For outdoor scenes and lawn events use `.venv/bin/python -m qa.scene_gallery "$STAGE" --sheet TITLE NAME...`. It makes a contact sheet for each `--sheet`, and resumes. Add `--plan` to check the cameras without a browser.
 5. For Metro entrances use `.venv/bin/python -m qa.metro_outer_views "$STAGE" Finnoo --out DIR`.
 
@@ -45,4 +40,4 @@ A camera inside a wall, a tree or the sea proves nothing. Move it and take both 
 
 ## Report
 
-Give the sheet's path, say what still looks wrong and record it as an issue if you won't fix it now, and keep pictures out of Git. Draw calls vary between runs of the same build while tiles stream in, so do not use a single run as a cost. Time two builds with `--against`, one GPU job at a time.
+Give the sheet's path, say what still looks wrong and add it to the issue you work on if you won't fix it now, and keep pictures out of Git. Draw calls vary between runs of the same build while tiles stream in, so do not use a single run as a cost. Do not time an ordinary visual change. [When to time](../../../docs/performance.md#when-to-time) names the exceptions, which get one round of `--against`.

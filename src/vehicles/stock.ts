@@ -24,7 +24,7 @@ export function supportsX54(key:string,routes:Routes){
   return (line==='4'||line==='5')&&routes[line+'-0']?.longTram===true&&routes[line+'-1']?.longTram===true
 }
 export const valmetNumber=(n:number)=>Number.isInteger(n)&&n>=71&&n<=112
-const saloons={sm5:trains.sm5.saloon,sm7:trains.sm7.saloon,x54,x34,valmet,sparakoff}
+const saloons={sm2:trains.sm2.saloon,sm4:trains.sm4.saloon,sm5:trains.sm5.saloon,sm7:trains.sm7.saloon,x54,x34,valmet,sparakoff}
 export const interior=(stock:Stock='x54'):Saloon=>saloons[stock]
 
 // A through car must fit every boarding island on its duty, including

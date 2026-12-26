@@ -5,9 +5,11 @@ import {BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMater
 // linear colour together in one 16-byte stride. WebGPU has no format of three
 // 16-bit values, so each has a spare fourth. Never quantise positions,
 // UVs, procedural IDs, HDR tints or data that can be animated in place.
-export function packSurface(geometry:BufferGeometry){
+/** Shapes under `least` corners stay as they are. Where many shapes share a shader, pack them all: another format needs
+ * another shader. */
+export function packSurface(geometry:BufferGeometry,least=1024){
   const {normal,color}=geometry.attributes
-  if(!normal||!color||normal.count<1024||normal.count!==color.count)return
+  if(!normal||!color||normal.count<least||normal.count!==color.count)return
   for(const a of [normal,color]){
     if(a instanceof InterleavedBufferAttribute||a.itemSize!==3||a.usage!==StaticDrawUsage||a.normalized||
       !(a.array instanceof Float32Array))return

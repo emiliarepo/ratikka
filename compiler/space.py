@@ -35,6 +35,19 @@ def paint(layers, shape, transform):
     return burned([(f.g,f.get('material')) for f in layers],shape,transform)
 
 
+# What needs the open sky. A park, a wood or a garden on the map often goes on under the houses in it.
+OPEN_AIR = (GROUND, GRASS, WOOD, SHRUB, FLOWERS, SOIL)
+
+
+def floored(ground, houses, transform):
+    """Pave the open ground that lies under a house. People see it through glass fronts and in covered passages."""
+    houses = [(f.g, 1) for f in houses if f.get('location') != 'underground' and not str(f.get('layer') or '').startswith('-')]
+    if not houses:
+        return ground
+    under = burned(houses, ground.shape, transform) > 0
+    return np.where(under & np.isin(ground, OPEN_AIR), np.uint8(PAVE), ground)
+
+
 def near_water(sea, points):
     """Keep the few long shorelines on the prepared side of the distance test."""
     candidates = np.zeros(len(points), dtype=bool)
@@ -79,6 +92,34 @@ def tree_height(f):
     size = f.get('kokoluokka') or '27'
     diameter = int(size.split(' ')[0]) if size[:1].isdigit() else 22
     return round(min(21.,4.7+diameter*.23) * (.87 + digest(f.id)%29*.01),1)
+
+
+# Free ground between the edge of a mapped path and the middle of an invented plant.
+BESIDE = {'wood': .4, 'bush': .5, 'grass': 0., 'flower': 0.}
+# An invented lamp leaves this much on each side of the middle of a mapped path.
+LAMP_CLEAR = 1.
+
+
+def on_path(ways, bounds, points, margin):
+    """Which points stand on a mapped path. Most paths are narrower than the metre grid that places plants."""
+    out = np.zeros(len(points), dtype=bool)
+    paths = [f for f in ways.near(bounds, 12) if f.get('highway') in PATH_WIDTH and f.get('area') != 'yes'
+             and main_surface(f)]
+    if paths and len(points):
+        reach = np.array([width(f, f.get('highway'))/2+margin for f in paths])
+        hits = sh.STRtree(points).query(np.array([f.g for f in paths]), predicate='dwithin', distance=reach)
+        out[hits[1]] = True
+    return out
+
+
+def on_track(ways, bounds, points, margin):
+    """Which points stand beside a mapped railway. The list of tracks leaves many of them out, and some bridges."""
+    out = np.zeros(len(points), dtype=bool)
+    rails = [f.g for f in ways.near(bounds, 12) if f.get('railway') in ('rail', 'subway', 'light_rail', 'tram') and
+             f.get('tunnel') in (None, 'no')]
+    if rails and len(points):
+        out[sh.STRtree(points).query(np.array(rails), predicate='dwithin', distance=margin)[1]] = True
+    return out
 
 
 NO_PLANTS = (ROAD, CAST_ROAD, CYCLE, ASPHALT_CYCLE, ROADSETTS, STOP, TRAM)
@@ -275,7 +316,7 @@ class Space:
         exclude(self.forbid, self.ground)
         self.greens = self.generate_trees()
         city.counts['empty_grates'] = fill_grates(city.surfaces, self.greens)
-        self.place_furniture()
+        self.place_furniture(workers)
         self.traffic()
 
     def make_beds(self):
@@ -307,14 +348,18 @@ class Space:
         # Ground textures are cell-centred at both resolutions. The placement
         # grid (self.ground) samples vertices and would shift coarse materials.
         features = sorted(self.city.surfaces.near(area), key=lambda f:f.get('priority'))
-        ground=paint(features,(n,n),transform)
+        painted = paint(features,(n,n),transform)
+        ground = floored(painted, self.city.buildings.near(area), transform)
+        floor = ground != painted
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
-        ground = heal_slivers(ground)
+        # The earth around a house is no gap between its floor and a path.
+        ground = np.where(floor, ground, heal_slivers(np.where(floor, painted, ground)))
         ground = heal_kerb_dashes(heal_orphan_specks(ground))
         return ground[radius:-radius,radius:-radius].astype(np.uint8)
 
     def generate_trees(self):
+        rails = Layer(f for f in self.city.ways if f.get('railway') in ('rail','subway','light_rail','tram') and f.get('tunnel') in (None,'no'))
         candidates = sorted((f for f in self.city.trees if f.g.within(BOUND)),key=lambda f:f.id)
         recorded = cKDTree(np.array([(f.g.x,f.g.y) for f in candidates]).reshape(-1,2))
         extra = [f for f in self.city.nodes if f.get('natural')=='tree' and f.g.within(BOUND)]
@@ -330,7 +375,7 @@ class Space:
         keep = []
         for f,(x,z),y,valid in zip(candidates,coords,heights,ok&~wet):
             if (not valid or y<.39 or self.city.corridor.blocks_way((x,z)) or self.city.buildings.touches(f.g,.6) or
-                    self.city.tracks.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
+                    self.city.tracks.touches(f.g,3.05) or rails.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
                 self.city.counts['removed_tree']+=1
                 continue
             # A surveyed street tree may sit in a grating in a pedestrian zone.
@@ -389,6 +434,7 @@ class Space:
                                  (self.city.platforms,1.)):
                 near = layer.index.query(check,predicate='dwithin',distance=margin)
                 ok[near[0]]=False
+            ok &= ~on_path(self.city.ways, bounds, check, BESIDE[kind]) & ~on_track(self.city.ways, bounds, check, 3.25)
             size = rng.uniform(.72,1.28,len(h))
             seed = rng.integers(1,2**30,len(h))
             species = rng.choice(['pine','spruce','birch','linden'],len(h),p=[.42,.19,.31,.08])
@@ -408,7 +454,7 @@ class Space:
                 tile_plants.append([round(x,2),round(float(h[j]),2),round(z,2),round(scale,2),plant,int(seed[j])])
         return tile_plants
 
-    def place_furniture(self):
+    def place_furniture(self,workers=1):
         ways = self.city.ways
         road = Layer(f for f in ways if f.get('highway') in ROAD_WIDTH and main_surface(f))
         walk = Layer(f for f in ways if f.get('highway') in PATH_WIDTH and main_surface(f))
@@ -457,11 +503,15 @@ class Space:
         self.furniture = Layer(tracked)
         self.forbid |= stencil([self.city.corridor.approaches()]).astype(bool)
         self.fill_offroute_streetlife(road, walk)
-        self.streets = self.city.roads.tiles(self.city, self.props)
+        self.streets = self.city.roads.tiles(self.city, self.props, workers)
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
+        from .kerbside import Lines, by_the_kerb
+        from .roads import carriageways
         from .streetlamps import Spots
+        lines = Lines(self.city.ways)
+        survey = carriageways(self.city.streets)
         existing_lights = Layer(f for f in self.furniture if f.get('kind') == 'light')
         added_lights = Spots()
         for f in road:
@@ -472,7 +522,6 @@ class Space:
                 continue
             w_half = self.city.roads.width(f.id) * 0.5
             lamp_offset = w_half + 0.85
-            car_offset = max(1.8, w_half - 1.05)
             for s in np.arange(12.0, f.g.length - 10.0, 28.0):
                 a, b = points_at(f.g, [s - 1.0, s + 1.0])
                 dx, dz = b - a
@@ -483,6 +532,11 @@ class Space:
                 nx, nz = -tz, tx
                 cx, cz = points_at(f.g, [s])[0]
                 side = 1 if (digest(f'{f.id}:{int(s)}') % 2 == 0) else -1
+                # Where the path beside the street takes one side, the lamp stands on the other.
+                side = next((a for a in (side, -side) if not walk.touches(
+                    Point(cx + a * nx * lamp_offset, cz + a * nz * lamp_offset), LAMP_CLEAR)), 0)
+                if not side:
+                    continue
                 lx, lz = cx + side * nx * lamp_offset, cz + side * nz * lamp_offset
                 if not (X0 + 2 <= lx < X1 - 2 and Z0 + 2 <= lz < Z1 - 2):
                     continue
@@ -508,11 +562,16 @@ class Space:
 
                 # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
                 if hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
-                    px, pz = cx - side * nx * car_offset, cz - side * nz * car_offset
+                    street, _ = self.city.roads.of[f.id]
+                    spot = by_the_kerb(lines, street, (cx, cz), survey)
+                    if not spot:
+                        continue
+                    (px, pz), cyaw = spot
                     if not (X0 + 4 <= px < X1 - 4 and Z0 + 4 <= pz < Z1 - 4):
                         continue
                     cpt = Point(px, pz)
-                    if (self.city.buildings.touches(cpt, 1.4)
+                    if (added_lights.within(px, pz, 1.2)
+                            or self.city.buildings.touches(cpt, 1.4)
                             or self.city.tracks.touches(cpt, 4.2)
                             or self.city.crossings.touches(cpt, 6.0)
                             or walk.touches(cpt, 1.2)):
@@ -520,7 +579,6 @@ class Space:
                     py = self.city.land.at(px, pz)
                     if py < 0.3 or self.city.land.water[round(pz) - Z0, round(px) - X0]:
                         continue
-                    cyaw = math.atan2(dz, dx) + (0.0 if side > 0 else math.pi)
                     cid = f'offroute-car:{f.id}:{int(s)}'
                     self.props[tile_key(px, pz)].append(['parked_car', round(px, 2), round(float(py), 2),
                                                          round(pz, 2), round(cyaw, 3), 1.0, cid])

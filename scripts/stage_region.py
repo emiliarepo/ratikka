@@ -11,7 +11,7 @@ and rooms were fitted to the exact ground of a few tiles. Those keep LIVE's
 ground and buildings, and the ground around them eases into the new bake.
 """
 import argparse
-from base64 import b64decode, b64encode
+from base64 import b64decode
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 import gzip
@@ -31,12 +31,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler import far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
+from compiler.height_owners import AUTHORED, SOIL, STREET, TRACK, report  # noqa: E402
+from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_feet, ramp_ground, retaining_walls, train_room  # noqa: E402
-from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
+from scripts.compact_tiles import compact as compact_tile, fold, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
 FADE = 24
@@ -95,17 +98,30 @@ def ease(group, kept, fresh):
         held[at(key)] = True
     distance, (z, x) = distance_transform_edt(~held, return_indices=True)
     fade = np.where((new == -160) & ~held, 0, 1-smooth(distance/FADE))
-    out = np.rint(new+delta[z, x]*fade).astype('<i2')
+    # A shifted wall can put the edge at the top of a bank in one bake and at its foot
+    # in the other. Count the climb already made towards the kept level only once.
+    change = delta[z, x]
+    climbed = np.clip(new-new[z, x], np.minimum(change, 0), np.maximum(change, 0))
+    out = np.rint(new+(change-climbed)*fade).astype('<i2')
     return {key: out[at(key)] for key in grids if key not in group}
 
 
 def move(tile, after):
-    before = unpack_heights(tile['hPlanes'])
-    if np.array_equal(before, after):
+    if np.array_equal(unpack_heights(tile['hPlanes']), after):
         return False
-    tile['hPlanes'] = planes(b64encode(after.astype('<i2').tobytes()).decode())
-    reseat(tile['i'], tile['k'], before/100., after/100., tile['plants'], tile['props'])
+    regional_ground.move(tile, after.astype('<i2'))
     return True
+
+
+def dig(tile, fresh, decks):
+    """A kept tile takes the floor of the tunnel mouths that the new bake opened in it."""
+    before, after = (unpack_heights(t['hPlanes']) for t in (tile, fresh))
+    z, x = np.mgrid[tile['k']*T:tile['k']*T+T+1, tile['i']*T:tile['i']*T+T+1]
+    inside = np.zeros(before.shape, bool)
+    for deck in decks:
+        if '-mouth-' in str(deck.get('way')):
+            inside |= sh.contains_xy(sh.Polygon(deck['outline']), x, z)
+    return move(tile, np.where(inside & (after != -160), np.minimum(before, after), before))
 
 
 def relight(tile, fresh):
@@ -143,6 +159,8 @@ def sills(tile, known, fresh, doors):
 
 def same_shell(old, new, doors):
     """Whether a building keeps its published record. Station doors and shop fronts were fitted to the exact walls."""
+    if old['id'] in RESIZED:
+        return False
     if old['id'] in house_feet.named() or 'sompa' in old:
         return True
     a, b = shell(old), shell(new)
@@ -199,7 +217,7 @@ def coarse(data, h):
 def horizon(raw, city, cells, live, kept):
     """Sample the distant ground from the finished tiles."""
     data = json.loads(gzip.decompress(raw))
-    v2.require(data['step'] == STEP, 'Unexpected horizon step')
+    v2.require(data['version'] == 1 and data['step'] == STEP, 'Unexpected horizon step')
     h = np.frombuffer(b64decode(data['h']), '<i2').reshape((Z1-Z0)//STEP+1, (X1-X0)//STEP+1).copy()
     n = T//STEP+1
     for key in cells:
@@ -219,10 +237,14 @@ def run(module, *args):
 
 def rails(raw, work, ring, pbf, terrain):
     """Run the railway compilers. work/ring gets the city and work/rail the newer files."""
+    ground_book.start(work, raw)
     run('ring_city', raw, work/'ring', ring, pbf, '--terrain', terrain, '--loop')
+    ground_book.write(work, 'ring_city', TRACK, work/'ring')
     run('regional_rail', pbf, work/'ring', work/'rail/paths.rc', '--beds', '--ground', raw)
+    ground_book.write(work, 'regional_rail', TRACK, work/'rail', work/'ring')
     run('under_tracks', work/'rail/paths.rc')
     run('over_tracks', pbf, work/'ring', work/'rail')
+    ground_book.write(work, 'over_tracks', TRACK, work/'rail', work/'ring')
 
 
 def trains(work, hsl, pbf, others):
@@ -239,6 +261,46 @@ def newest(name, *folders):
     return next((folder/name for folder in folders if (folder/name).exists()), folders[-1]/name)
 
 
+def last_steps(output, cells, doors, jobs=3):
+    """Everything that comes after packing, for the named tiles of a stage. Steps that take no names look at all of it."""
+    print(len(rail_bridge_ends.apply(output, FROZEN)), 'railway bridges made to reach their banks', flush=True)
+    print(len(under_decks.apply(output, keep=FROZEN)), 'humps cleared from the ways below bridges', flush=True)
+    ground_book.write(output, 'under_decks', STREET)
+    opened, halls, decks = metro_room.apply(output, cells, FROZEN)
+    print(len(opened), 'tiles opened for the Metro, houses put above it:', *halls, 'and decks under its rails:', *decks, flush=True)
+    ground_book.write(output, 'metro_room', TRACK)
+    ramps, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    ground_book.write(output, 'ramp_ground', STREET)
+    length, _ = retaining_walls.apply(output, cells, jobs, FROZEN, doors)
+    ground_book.write(output, 'retaining_walls', SOIL)
+    # A wall can move the ground of a way, so look once more.
+    more, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    ground_book.write(output, 'ramp_ground after walls', STREET)
+    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
+    # Before the feet, which know a passage by the way that runs through the house.
+    print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
+    houses, _ = house_feet.apply(output, cells, jobs, FROZEN)
+    print(houses, 'houses brought down to the ground', flush=True)
+    print(slab_things.apply(output), 'things stand on street slabs', flush=True)
+    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
+    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    print('Walls made whole:', house_cuts.mend(output), flush=True)
+
+
+def finish(output, cells, doors):
+    """Run the last steps. `before` keeps the files that they replace, so that a trial can run them again on a few tiles."""
+    city, before = output/'city', output/'before'
+    (before/'tiles').mkdir(parents=True)
+    names = [*(f'tiles/{key}.rc' for key in cells), 'paths.rc', 'traffic.rc']
+    for name in names:
+        os.link(city/name, before/name)
+    last_steps(output, cells, doors)
+    for name in names:
+        if (before/name).samefile(city/name):
+            (before/name).unlink()
+    (before/'doors.json').write_text(json.dumps(doors))
+
+
 def assemble(folders, live, output, doors):
     """Pack a city whose newest files come first in folders. The last folder has all of them."""
     own = [at for name, at in doors.items() if name in fitted()]
@@ -249,7 +311,8 @@ def assemble(folders, live, output, doors):
     old = json.loads((live/'city/city.json').read_text())
     cells = meta['cells']
     v2.require(set(cells) >= set(old['cells']), 'The new bake lacks published tiles')
-    meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'])
+    meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'],
+                extras=[name for name in meta['extras'] if name != short_paths.NAME and not far_view.FILE.fullmatch(name)])
     names = [f'tiles/{k}.rc' for k in cells]
     with ProcessPoolExecutor(3) as pool:
         done = dict(zip(names, pool.map(convert, [
@@ -272,7 +335,7 @@ def assemble(folders, live, output, doors):
             tile = read(folder, key)
             return None if tile is None else unpack_heights(tile['hPlanes'])
         return load
-    tiles = {}
+    tiles, decks = {}, json.loads(gzip.decompress(newest('paths.rc', *folders).read_bytes()))['crossings']
     for group in clusters(FROZEN):
         for key, after in ease(group, grid(live), grid(output)).items():
             tile = read(output, key)
@@ -280,6 +343,7 @@ def assemble(folders, live, output, doors):
                 tiles[key] = tile
         for key in group:
             fresh, tile = read(output, key), read(live, key)
+            dig(tile, fresh, decks)
             relight(tile, fresh)
             tiles[key] = tile
     # A building stands in one tile only, and the kept tiles choose first.
@@ -294,22 +358,37 @@ def assemble(folders, live, output, doors):
         put(f'tiles/{i}_{k}.rc', packed_json(tile))
     put('city.json', v2.canonical(meta))
     put('horizon.rc', horizon(newest('horizon.rc', *folders).read_bytes(), city, cells,
-                              json.loads(gzip.decompress((live/'city/horizon.rc').read_bytes())), kept))
+                              far_view.whole(live/'city'), kept))
     for name in sorted(v3.names(meta)-files.keys()):
         kept = name.startswith('trunk/') or name in v3.SUPPLEMENTS
-        put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
+        data = (live/'city'/name if kept else newest(name, *folders)).read_bytes()
+        if name == 'vuosaari.json':
+            data = metro_fork.supplement(data, json.loads(gzip.decompress((live/'city/trunk/metro.rc').read_bytes())))
+        put(name, data)
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
-    still = [(*d, SILL[1]) for d in own]
-    ramps, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    # A wall can move the ground of a way, so look once more.
-    more, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
-    houses, _ = house_feet.apply(output, cells, jobs=3, keep=FROZEN)
-    print(houses, 'houses brought down to the ground', flush=True)
-    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
-    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    ground_book.write(output, 'published places', AUTHORED)
+    finish(output, cells, [(*d, SILL[1]) for d in own])
+    ground_book.write(output, 'other last steps', SOIL)
+    for line in report(ground_book.close(output)):
+        print(line, flush=True)
+    # Station rooms were fitted to ground and walls, so the kept tiles take part.
+    print('Plants beside tracks:', dict(track_trees.apply(output, jobs=3)), flush=True)
+    if wrong := house_cuts.check(city)[1]:
+        raise ValueError(f'{len(wrong)} houses would lose walls, see scripts/house_cuts.py: {wrong[:5]}')
+    # The kept tiles and the ramps moved some lamps since the bake.
+    if lamp_places.NAME in meta['extras']:
+        print(lamp_places.gather(city, cells), flush=True)
+        files = json.loads((output/'release.json').read_bytes())['files']
+        put(lamp_places.NAME, (city/lamp_places.NAME).read_bytes())
+        (output/'release.json').write_bytes(v3.marker(files))
+    # The steps above look at the far view as one file, and the game reads it in squares. It also loads the short paths
+    # instead of paths.rc, which nothing below may change.
+    far_view.cut(city)
+    files = json.loads((output/'release.json').read_bytes())['files']
+    far_view.record(city, files)
+    short_paths.save(city, files)
+    (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)
@@ -338,6 +417,8 @@ def main():
         if args.hsl:
             trains(work, args.hsl.resolve(), args.pbf.resolve(), args.long_distance and args.long_distance.resolve())
             folders.insert(0, work/'coast')
+        (Path(tmp)/'stage').mkdir()
+        ground_book.carry(work, Path(tmp)/'stage')
         assemble(folders, args.live, Path(tmp)/'stage', entrances(args.pbf))
         (Path(tmp)/'stage').rename(args.output)
 

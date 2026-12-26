@@ -5,10 +5,21 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 ## Where a building comes from
 
 - **Surveyed shell.** Helsinki has municipal LoD2 meshes. The city simplified the level that the extracts read, so facades lean there. A house with more than 10 m² of leaning wall takes its mesh from the finest level, except the houses that the client names by ID. That level bends a round wall every metre or less, too narrow for a window, so its corners move along the curve until the pieces are about 2.6 m wide. A wall moves by at most 25 cm. Its skyline shape merges corners within 1.35 m and keeps the walls upright. The compiler packs them in centimetres and otherwise never moves a measured wall, floor or roof to hide a defect.
+- **Open roof.** A `building=roof`, `canopy` or `carport` without a survey is a thin roof on posts, and a house with a `min_height` or `building:min_level` above 2.2 m starts there ([`canopies.py`](../compiler/canopies.py)). Posts keep clear of every mapped way and of the houses beside. A roof that would get none, and that no house beside it carries, takes places at its rim: there the outline of a square, a yard or a platform counts as open ground, and posts keep 1.4 m from trams and trains and, at stops, 0.8 m from the lane. Only posts more than 30 cm wide stop people. A roof with railway tracks below stays solid until `raise_halls` lifts it above them. Shells that the client names by ID keep their old shape.
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
-An extrusion without a height takes the median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m ([`building_heights.py`](../compiler/building_heights.py)). It is an estimate, not the true height.
+An extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
+
+1. The mean height of the roof in the [City of Espoo's 3D model](sources.md#roof-heights-in-espoo), for an outline of which the model covers three fifths ([`roofs.py`](../compiler/roofs.py)). It counts from the lowest wall. Where the highest part stands more than 4 m above the mean, as with a tower on a wide base, the house keeps the height by the map or the storeys, up to that part. The top never raises a house, because the whole footprint is one block. A roof below 1.4 m a storey is left out, because the model then shows an unfinished house. A shed, garage or house below 60 m² that is only a small part of a building of the model keeps its own height, unless it is a home about as tall as its storeys. A house above the ground on posts takes the next sources.
+2. `height` on the map, unless it leaves less than 2 m for each storey.
+3. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one. A car park keeps its storeys, because the register counts no floor area for its decks. The extract must keep `amenity=parking` for this, since most are only `building=yes`.
+4. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
+5. A guess by floor area.
+
+The height counts from the low side of a slope. Where that leaves less than two thirds of the house above the middle of the ground around it, `hillside` makes it taller and adds the storey that a hillside house has on its low side. Garages, car parks, underground buildings and houses that a station names keep their height. The base and this rule read the same ground, `ground_around`. A house with a corner over a tunnel opening that the compiler digs keeps the ground from before, so it neither sinks nor grows.
+
+Tested on 9,178 surveyed houses that the register knows, against the average height of the roof. The guess is 6.8 m off in the middle case, and the storeys of the register 1.4 m. For the 382 houses where the floor area fills far fewer storeys, the middle error falls from 4.6 to 2.6 m with the limit. Houses that the client names by ID keep their old height, because station doors were cut to their walls. To let one follow the sources, add its ID to `RESIZED` in [`leikkaus.py`](../compiler/leikkaus.py) and give the station `planSha256`, the hash of its shell without heights, as for Iso Omena.
 
 [Building colours](surveys.md#building-colours) from the textured city model are estimates from sunlit photos. Do not infer a wall material from colour alone.
 
@@ -16,7 +27,7 @@ An extrusion without a height takes the median of nearby peers with a measured s
 
 Neighbouring shells often share a wall, which flickers when both are drawn. [`facades.py`](../compiler/facades.py) groups faces by exact integer plane and gives each patch one owner. Measured faces beat fallback prisms, then the stable ID decides. Walls even a centimetre apart stay separate.
 
-Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows.
+Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows. A house can change or go after its walls were shared out. Its neighbour's wall then touches no other one, and `python scripts/house_cuts.py --mend STAGE` takes out its rows so that the whole wall is drawn. The stage script runs it last.
 
 [`wall_faces.py`](../compiler/wall_faces.py) re-triangulates bent survey walls for drawing. Collision keeps the original.
 
@@ -24,7 +35,7 @@ Cuts that fall between centimetres go into the optional `cuts` field, which only
 
 ## Walls that meet the ground
 
-Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps passages, stations and houses over water open.
+Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps stations, houses over railway tracks and houses over water open. A path through or beside a house keeps its own width of the wall open, a street its lanes and kerbs, and the rest of the house reaches the ground. A wall with a path up to 4 m behind it, below the house, is an arcade and stays open. A house more than 4 m above a path on all sides stands on posts and stays open too. Only edges at most as steep as a ramp count, so the diagonal of a wall never gets a second wall below it.
 
 A wall qualifies when the floor is one closed loop, matches surveyed walls edge for edge and follows the register boundary within 35 cm. [`slab_rim.py`](../compiler/slab_rim.py) covers some irregular floors, and exterior paths that end at a recess have their own rule. The pass leaves these for a person to look at:
 
@@ -44,8 +55,12 @@ The client plans openings from the visible wall triangles in `src/town/buildings
 - A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
 - An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.
 - An uphill pane can be shortened from below when the ground covers it. At least 60 cm of glass must remain.
+- `streetDoor` in `src/town/buildings/index.ts` gives a long front without a usable door one of its own, in the bay nearest its middle where the pavement meets a floor. On a slope that can be any storey. It needs ground heights, so distant tiles keep the window that was there. The same holds for the walls of passages.
+- The survey cuts a curved or stepped front into many short walls, and each has a middle. `spareDoors` leaves one door within 14 m on those and gives the others a window.
+- `solid/gateways.ts` finds passages through a house from its shell alone: a flat low ceiling with walls along it and open ends. Those walls get no windows, and `facade.ts` lights them from the ends by day and by lamps at night. Recesses, canopies and high ceilings are left alone.
+- `residential/entrances.ts` adds steps, stone surrounds, canopies, lamps, gateway frames and iron gates close by, and nothing on phones. One end of a passage gets a gate, the one whose ground looks most like a street.
 - A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Deeper burial stays as it is and needs a look.
-- Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step.
+- Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step. A shop leaves out any opening that a station cuts in its wall, such as a Metro door (`visibleStreetRows`).
 
 Packed heights cannot reveal a buried garage, a planted roof or an outside stair. Counts from the audits describe generated openings, never real windows. Distant buildings have no ground heights, so a sill can change as you approach.
 
@@ -69,7 +84,7 @@ Packed heights cannot reveal a buried garage, a planted roof or an outside stair
 
 Larger `apartment` buildings without a mapped use are mostly retail, public and industrial in the register, so a random draw makes them shops, pavilions or halls. The packed base of a skyline building includes its foundation, so no rule reads the height.
 
-[`register.py`](../compiler/register.py) adds the construction year and cladding from the matching register building when the city is next baked. An outline must share more than half of the joint area. Until then the period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset). The grid describes an area, not any one building. To refresh it:
+[`register.py`](../compiler/register.py) adds the construction year and cladding from the matching register building. An outline must share more than half of the joint area. Until then the period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset). The grid describes an area, not any one building. To refresh it:
 
 ```sh
 .venv/bin/python compiler/sources/buildings/fetch.py
@@ -98,6 +113,12 @@ The figures are the share of buildings with most of the roof pitched at 6° or s
 
 Near walls store the ground height at four points per bay. The shader draws a plinth from the soil to the floor. A ground-floor window starts at least 45 cm above the soil and disappears when less than 60 cm of glass would remain. Doors go where the floor meets the ground, within 60 cm.
 
+On Ultra the stone base keeps one level over three bays and steps down with the street. The band above the street floor stops where the base reaches it. The coloured strip around stair windows runs from the lowest sill to the highest head.
+
+Each house has one colour for its window frames, chosen by its seed: pale paint, brown, green or grey. Doors, shops, halls and towers keep dark metal. The table byte `CELLAR` marks a street-floor window with a low cellar window below it. `layout` sets it only where the pavement lies under the opening, and leaves the window above as it was. The shader draws the lamp over a door never smaller than a pixel, so far doors stay lit.
+
+`balconied` in `src/town/buildings/index.ts` gives some old houses stacks of balconies from the third or fourth floor up: one or two on a classic or jugend wall, and more on a functional one. The seed of the house picks the bays, floors, size and railing, so no two neighbours need look alike. Such a bay gets a glazed door with the table byte `BALCONY`. Houses under four storeys and those with a wall over 45 m have none, because the map does not tell homes from offices and halls. Close by, `residential/balconies.ts` hangs a slab with an iron railing or a rendered parapet at each door, at least 4.2 m above the ground. Where there is no room the door gets a railing across it. Far off, and on phones, the shader paints the parapet. The share and places are judgements, never surveyed balconies.
+
 Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts, and [`decorateShed`](../src/town/buildings/residential/shed.ts) adds doors and windows to sheds. Their orientation, spacing and share are judgements from photos.
 
 ## Fitted street fronts
@@ -107,6 +128,10 @@ Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/resident
 ## Collision
 
 The tile field `walls` holds `[building ID, polygon]` pairs in metres. [`walls.py`](../compiler/walls.py) takes the ground outline from downward faces up to 1.85 m above grade, which keeps passages open below raised floors. The player has a 0.32 m radius and slides along walls. A landmark with a different ground plan must supply its own polygons before the bake.
+
+Most shells and all extruded outlines are solid, so [`house_passages.py`](../scripts/house_passages.py) cuts the passages of the map on the finished stage. A street or path with `tunnel=building_passage` or `covered` gets an opening of its width through the walls and the outline: at least 2 m for people and 3 m for cars, 2.6 m and 3.6 m high above the highest ground inside. The map can end a passage up to 2 m inside the surveyed wall, and the opening then goes on straight to the outside. Deeper ends are garages and halls, and keep their back wall. A house that ends less than 40 cm above the ceiling stays whole. So do houses that the client knows by ID. A house that keeps less than 35 % of its ground floor stands on posts beside the way. A passage that goes on from a bridge more than 2 m above the ground is a floor inside the house, so the house stays shut there. Many paths through houses carry `tunnel=yes`, some with `layer=-1`. [`house_tunnels.py`](../compiler/house_tunnels.py) treats such a path as a passage when it is at most 30 m long, goes on in the open at both ends, lies in houses for 90 % of its length and has no ground more than 30 cm above its ends. That holds for 32 paths. Driveways stay shut, because most of them lead to a garage. A path without any such tag never opens a house.
+
+[`passage_floors.py`](../compiler/passage_floors.py) paves a `building_passage` with its mapped surface, or with the hardest one that it meets at its ends.
 
 The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers.
 

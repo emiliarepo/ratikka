@@ -5,20 +5,26 @@ import type {StreetPerson} from '../people/index.js'
 interface Planar {x:number; z:number}
 interface Point extends Planar {y:number}
 interface Pose extends Point {yaw:number}
-interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
+/** A body on a curve is forecast in pieces. Each holds from one moment to another, in seconds from now. */
+interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number;from:number;until:number}
 interface Car extends Pose {kind:string;speed?:number}
 export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
-  {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;number?:number;trip?:{cars?:string;length?:number}}}
+  {uid?:string;player?:boolean;at?:number;stock?:Stock|SceneryStock;run?:{start?:number;number?:number;trip?:{cars?:string;length?:number}}}
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
-interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
+/** `busy` says from 0 to 1 how many people a place draws. Older cities only know `hot`. */
+interface LoopSource {points:readonly LoopPoint[];hot?:boolean;busy?:number}
 interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
 const crossing=1,offsetLane=2
-interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[]}
+interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
   aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
   /** Places in front of shop windows nearby. */
   windows?:readonly Spot[]
+  /** At rush hour, more people around the eye in busy places and fewer far away. */
+  rush?:boolean
+  /** Metres from the edge of the picture, from `besideOf`. Whoever is in the picture is drawn before those beside it. */
+  beside?:(p:Point)=>number
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
@@ -30,6 +36,7 @@ import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
 import {taken,type Spot} from './windows.js'
+import {UNSEEN} from './fade.js'
 import {createExchange,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
@@ -39,6 +46,14 @@ function rand(n:number){
   n=Math.imul(n^(n>>>15),0x846ca68b)
   return ((n^(n>>>16))>>>0)/4294967296
 }
+/** At rush hour nobody first appears closer than this in view, and everybody within it is there. */
+const NEAR=62,FAR=126
+/** A place is busy where this many lines call within so many metres. Each extra person there has this much path, or more where the city already sends many. */
+const LINES=4,CALL=200,EXTRA=24
+/** Metres of path for each person, where nothing draws people and in the busiest places. Older cities have one hot box. */
+const QUIET=105,BUSY=54,HOT=36
+/** How far away a person can first be seen at rush hour. Most only near, a few all the way. */
+const reach=(id:number)=>NEAR+(FAR-NEAR)*rand(id+9)**2.5
 const bin=(x:number,z:number)=>Math.floor(x/128)+4096*Math.floor(z/128)
 const dist=(a:Planar,b:Planar)=>(a.x-b.x)**2+(a.z-b.z)**2
 const facing=(dx:number,dz:number)=>Math.atan2(-dx,-dz)
@@ -47,24 +62,41 @@ const facing=(dx:number,dz:number)=>Math.atan2(-dx,-dz)
 // Resolve the moving body in its local frame. Both the pedestrian and the
 // obstacle move during the forecast. Slab intersection catches fast vehicles
 // even when neither sampled endpoint would be inside the body.
-function body(p:Pose,speed:number,half:number,width:number):Body{
+function body(p:Pose,speed:number,half:number,width:number,from=0,until=Infinity):Body{
   const u=-Math.sin(p.yaw),v=-Math.cos(p.yaw)
-  return {...p,u,v,speed,half,width}
+  // Where it would be now, had it always gone the way it goes in the middle of this piece.
+  const back=speed*(until<Infinity?(from+until)/2:0)
+  return {x:p.x-u*back,y:p.y,z:p.z-v*back,yaw:p.yaw,u,v,speed,half,width,from,until}
+}
+/** How far ahead people look before they cross, in seconds, and the piece of a curve that counts as straight. */
+const AHEAD=3.7,PIECE=.75
+/** Where the parts of a tram go. On a curve that is not straight ahead. */
+function* sweep(at:(ahead:number)=>readonly Pose[],speed:number,forward:number,lengths:readonly number[],near:boolean){
+  const parts=at(0),later=near&&speed>.5?at(speed*AHEAD):parts
+  const straight=(i:number)=>Math.cos(later[i].yaw-parts[i].yaw)>.9995
+  for(const [i,p] of parts.entries())if(straight(i))yield body(p,forward*speed,lengths[i]/2+.55,1.66)
+  if(parts.some((_,i)=>!straight(i)))for(let from=0;from<AHEAD;from+=PIECE)
+    for(const [i,p] of at(speed*(from+PIECE/2)).entries())
+      if(!straight(i))yield body(p,forward*speed,lengths[i]/2+.55,1.66,from,from+PIECE)
 }
 function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:number){
   for(const b of bodies){
     if(Math.abs(p.y-b.y)>2.35)continue
-    const x=p.x-b.x,z=p.z-b.z
-    if(Math.abs(x)>b.half+4+(Math.abs(b.speed)+2)*seconds||
-       Math.abs(z)>b.half+4+(Math.abs(b.speed)+2)*seconds)continue
+    const until=Math.min(seconds,b.until)
+    if(until<b.from)continue
+    // Most are nowhere near each other in the middle of this piece.
+    const x=p.x-b.x,z=p.z-b.z,mid=(b.from+until)/2,px=dx-b.u*b.speed,pz=dz-b.v*b.speed
+    const far=b.half+b.width+(Math.abs(px)+Math.abs(pz))*(until-b.from)/2
+    if(Math.abs(x+px*mid)>far||Math.abs(z+pz*mid)>far)continue
     const a=x*b.u+z*b.v,c=x*b.v-z*b.u
     const da=dx*b.u+dz*b.v-b.speed||1e-8,dc=dx*b.v-dz*b.u||1e-8
     const lo=(-b.half-a)/da,hi=(b.half-a)/da,l=(-b.width-c)/dc,h=(b.width-c)/dc
-    if(Math.max(0,Math.min(lo,hi),Math.min(l,h))<=Math.min(seconds,Math.max(lo,hi),Math.max(l,h)))return true
+    if(Math.max(b.from,Math.min(lo,hi),Math.min(l,h))<=Math.min(until,Math.max(lo,hi),Math.max(l,h)))return true
   }
   return false
 }
-function sample(loop:Loop,s:number,dir=0){
+interface Sample {x:number;z:number;cross:number}
+function sampleInto(loop:Loop,s:number,dir:number,out:Sample){
   const {xy,flags,d,length}=loop
   s=mod(s,length)
   let lo=0,hi=flags.length
@@ -76,16 +108,19 @@ function sample(loop:Loop,s:number,dir=0){
   const a=2*lo,b=2*(hi%flags.length),t=(s-d[lo])/(d[hi]-d[lo])
   const r=flags[lo]&offsetLane?dir*.42*Math.min(1,(s-d[lo])/2,(d[hi]-s)/2)/(d[hi]-d[lo]):0
   const dx=xy[b]-xy[a],dz=xy[b+1]-xy[a+1]
-  return {x:xy[a]+dx*t-dz*r,z:xy[a+1]+dz*t+dx*r,cross:flags[lo]&crossing}
+  out.x=xy[a]+dx*t-dz*r
+  out.z=xy[a+1]+dz*t+dx*r
+  out.cross=flags[lo]&crossing
+  return out
 }
 export function pedestrianIndex(){
-  interface Span {coords:Float64Array;bits:Uint8Array;start:number;end:number;seed:number;hot?:boolean}
+  interface Span {coords:Float64Array;bits:Uint8Array;start:number;end:number;seed:number;hot?:boolean;busy?:number}
   const cells=new Map<number,Span[]>()
   function append(loops:readonly LoopSource[]){
     const size=loops.reduce((n,l)=>n+l.points.length,0)
     const coords=new Float64Array(size*2),bits=new Uint8Array(size)
     let end=0
-    for(const {points,hot} of loops){
+    for(const {points,hot,busy} of loops){
       const start=end,keys=new Set<number>()
       let seed=2166136261
       for(let i=0;i<points.length;i++){
@@ -95,7 +130,7 @@ export function pedestrianIndex(){
         seed=Math.imul(seed^a[2],16777619)
         for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
       }
-      const span={coords,bits,start,end,seed,hot}
+      const span={coords,bits,start,end,seed,hot,busy}
       for(const key of keys){
         const group=cells.get(key)
         if(group)group.push(span)
@@ -103,22 +138,24 @@ export function pedestrianIndex(){
       }
     }
   }
-  function activate({coords,bits,start,end,seed,hot}:Span):Loop{
+  function activate({coords,bits,start,end,seed,hot,busy}:Span):Loop{
     const xy=coords.subarray(2*start,2*end),flags=bits.subarray(start,end)
     const d=new Float64Array(flags.length+1)
     for(let i=0;i<flags.length;i++){
       const a=2*i,b=2*((i+1)%flags.length)
       d[i+1]=d[i]+Math.hypot(xy[a]-xy[b],xy[a+1]-xy[b+1])
     }
-    const length=d[d.length-1],count=Math.ceil(length/(hot?36:105))
-    const actors:LoopActor[]=[]
-    for(let i=0;i<count;i++){
-      const id=1000000+((seed+Math.imul(i,3811))>>>0)
-      const aid=aidOf(id,true)
-      actors.push({id,aid,phase:(i+rand(id)*.6)*length/count,
-        speed:(rand(id+1)*.65+1.02)*paceOf(id)*(aid==='chair'||aid==='pram'?.92:1)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1})
+    const length=d[d.length-1],count=Math.ceil(length/(busy===undefined&&hot?HOT:QUIET*(BUSY/QUIET)**(busy??0)))
+    function people(count:number,salt:number){
+      return Array.from({length:count},(_,i):LoopActor=>{
+        const id=1000000+(((seed^salt)+Math.imul(i,3811))>>>0)
+        const aid=aidOf(id,true)
+        return {id,aid,phase:(i+rand(id)*.6)*length/count,
+          speed:(rand(id+1)*.65+1.02)*paceOf(id)*(aid==='chair'||aid==='pram'?.92:1)*(rand(id+2)<.5?-1:1),lag:0,stamp:-1}
+      })
     }
-    return {xy,flags,length,d,actors}
+    let extra:LoopActor[]|undefined
+    return {xy,flags,length,d,actors:people(count,0),rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0)**2)),0x5bd1e995)}
   }
   // Missing one frame resets lag. Keep only loops in the current neighbourhood.
   let active=new Map<Span,Loop>(),previous=NaN
@@ -161,22 +198,59 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     index.append(bundle.loops)
   }
   let nearby:typeof index.nearby|undefined=index.nearby
+  const calls:{line:string,x:number,z:number}[]=[]
+  for(const [key,route] of Object.entries(routes))for(const stop of route.stops??[]){
+    const {x,z}=route.pose(stop.s)
+    // 6T is still line 6.
+    calls.push({line:key.split('-')[0].replace(/(\d)[A-Z]$/,'$1'),x,z})
+  }
+  let asked='',served=false
+  /** Whether many lines call near a place. */
+  function busyAt({x,z}:Planar){
+    const here=Math.round(x/16)+'_'+Math.round(z/16)
+    if(here!==asked){
+      asked=here
+      served=new Set(calls.filter(c=>dist(c,{x,z})<CALL**2).map(c=>c.line)).size>=LINES
+    }
+    return served
+  }
   const exchange=createExchange(routes,paths.platforms,ground,rand)
-  let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
+  let previous=NaN,hadWalker=false,crowded=false,frame=0
+  let left=new Set<number>(),outBuf=new Set<number>()
+  let last=new Map<number,Visible>(),nextBuf=new Map<number,Visible>()
+  // Reusable frame scratch buffers (never exposed outside update).
+  const bodies:Body[]=[],rails:Body[]=[],people:Visible[]=[]
+  const occupied=new Map<number,Visible[]>(),bucketPool:Visible[][]=[]
+  interface Candidate {loop:Loop;a:LoopActor;s:number;sign:number;origin:Sample;rank:number}
+  const chosen:Candidate[]=[],chosenPool:Candidate[]=[]
+  const aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[]}:Frame){
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
-    if(reset){frame++;last.clear();lookers.clear();exchange.reset()}
+    if(reset){frame++;last.clear();left.clear();lookers.clear();exchange.reset()}
     frame++;previous=clock
     const hour=mod(clock/3600,24)
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
-    const bodies:Body[]=[],people:Visible[]=[]
+    bodies.length=rails.length=people.length=chosen.length=0
     const player=trams.find(t=>t.player)
     const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
       !routes[t.key].beyond(t.s,focus.x,focus.z,100)&&dist(routes[t.key].pose(t.s),focus)<100**2)
+    function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
+    function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
+    /** Metres outside the picture. The height of a path is not known here, and seldom matters. */
+    const off=(p:Planar)=>beside!({x:p.x,y:focus.y,z:p.z})
+    /** The picture and a strip beside it, so that people are there before the eye turns to them. */
+    const framed=(p:Planar,d:number)=>beside?off(p)<4+.3*Math.sqrt(d):!!forward&&onward(p)>.65*Math.sqrt(d)
+    /** Who is drawn first: the nearest, those ahead, those waiting at a stop and those already in view. */
+    function rank(id:number,p:Planar,d:number){
+      const known=last.has(id)
+      // People come in from the sides or from far away, rather than appear in the middle of the picture.
+      const first=!beside?.47:!known&&!reset&&d<100**2&&off(p)<UNSEEN?1:.2
+      return d*(framed(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(known?.42:1)
+    }
     exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
@@ -190,32 +264,31 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const distance=dist(route.pose(t.s),focus)
       if(distance>260**2)continue
       if(t.stock==='sparakoff'){
-        bodies.push(body(sparakoffSections(route,t.s)[0],t.speed||0,7.3,1.66))
+        rails.push(body(sparakoffSections(route,t.s)[0],t.speed||0,7.3,1.66))
         continue
       }
       if(isWork(t.stock)){
         const {lengths}=workSpecs[t.stock]
         for(const [i,part] of workSections(route,t.s,t.stock,t.flip).entries())
-          bodies.push(body(part,(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.4,1.66))
+          rails.push(body(part,(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.4,1.66))
         continue
       }
       if(t.stock==='kauko'){
         const vehicles=vehiclesOf(t.run?.trip?.cars)
         for(const [i,part] of farSections(route,t.s,t.run).entries())
-          if(dist(part,focus)<130**2)bodies.push(body(part,t.speed||0,vehicles[i].length/2+.4,1.66))
+          if(dist(part,focus)<130**2)rails.push(body(part,t.speed||0,vehicles[i].length/2+.4,1.66))
         continue
       }
       const layout=layoutFor(t),{lengths}=layout
-      const parts=layout===x34?x34Sections(route,t.s):layout===valmet?valmetSections(route,t.s):bodySections(route,t.s,lengths,t.flip)
+      const at=(ahead:number)=>layout===x34?x34Sections(route,t.s+ahead):layout===valmet?valmetSections(route,t.s+ahead):bodySections(route,t.s+ahead,lengths,t.flip)
+      const parts=at(0)
       const uid=t.uid??t.key
-      for(let i=0;i<parts.length;i++)bodies.push(body(parts[i],(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.55,1.66))
+      rails.push(...sweep(at,t.speed||0,t.flip?-1:1,lengths,distance<90**2))
       // Fleet only animates leaves on the player and close walk-mode cars.
       // Commuter trains have people of their own, in train-wheels.ts and stations/rail/waiting.ts.
       if(isTrain(t.stock))continue
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
-    function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
     function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
@@ -224,21 +297,23 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // the player, but never blink an existing person out on contact.
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
       if(!inView(p,d))return
-      const along=onward(p)
-      const priority=forward&&along>.65*Math.sqrt(d)?.47:1
       people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
-        aboard:riding,hand,grip,sill,rank:d*priority*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)})
+        aboard:riding,hand,grip,sill,rank:rank(id,p,d)})
     }
     exchange.platform(submit,dt)
     // Reserve last frame's space while taking short steps. A following
     // walker can pause behind a slower one without losing their identity.
-    const occupied=new Map<number,Visible[]>()
+    for(const group of occupied.values()){group.length=0;bucketPool.push(group)}
+    occupied.clear()
     const bucket=(p:Planar)=>Math.floor(p.x/2)+16384*Math.floor(p.z/2)
     for(const p of last.values()){
       const key=bucket(p)
-      const group=occupied.get(key)
-      if(group)group.push(p)
-      else occupied.set(key,[p])
+      let group=occupied.get(key)
+      if(!group){
+        group=bucketPool.pop()??[]
+        occupied.set(key,group)
+      }
+      group.push(p)
     }
     function following(id:number,p:Point,dx:number,dz:number,gap:number){
       const k=bucket(p)
@@ -251,33 +326,83 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       }
       return false
     }
-    for(const loop of nearby?.(focus)??[])for(const a of loop.actors){
+    const busy=rush&&density===1&&busyAt(focus),thick=busy||crowded
+    // Whoever is in view when the rush ends walks on until they are out of sight.
+    let extras=0
+    const out=outBuf
+    out.clear()
+    /** Whoever finds no room in the picture does not turn up close by later. Beside the picture nobody would see it. */
+    const turnAway=(id:number,p:Planar)=>{if(!beside||framed(p,dist(focus,p)))out.add(id)}
+    const opening=busy&&!crowded&&!reset
+    const consider=(loop:Loop,actors:readonly LoopActor[],extra:boolean)=>{
+      for(let i=0;i<actors.length;i++){
+        const a=actors[i],{id,speed}=a,known=last.has(id)
+        if(known&&extra)extras++
+        if(!known&&(extra&&!busy||rand(id+6)>density))continue
+        if(a.stamp!==frame-1)a.lag=0
+        const s=a.phase+speed*(clock-a.lag-dt)
+        const sign=Math.sign(speed)
+        sampleInto(loop,s,sign,originProbe)
+        const away=dist(originProbe,focus)
+        if(away>145**2||busy&&extra&&!known&&away>reach(id)**2)continue
+        // Who rides into a busy place meets the crowd ahead. It does not appear around them.
+        if(opening&&extra&&!known&&away<NEAR**2)left.add(id)
+        a.stamp=frame
+        // Far enough out of view that no step or detour brings them into it. They need no ground and give way to nobody.
+        if(onward(originProbe)<-.16*Math.sqrt(away)-11)continue
+        const slot=chosen.length
+        let entry=chosenPool[slot]
+        if(!entry){
+          entry=chosenPool[slot]={loop,a,s,sign,origin:{x:originProbe.x,z:originProbe.z,cross:originProbe.cross},rank:0}
+        }else{
+          entry.loop=loop;entry.a=a;entry.s=s;entry.sign=sign
+          entry.origin.x=originProbe.x;entry.origin.z=originProbe.z;entry.origin.cross=originProbe.cross
+        }
+        entry.rank=rank(id,entry.origin,away)
+        chosen.push(entry)
+      }
+    }
+    if(nearby)for(const loop of nearby(focus)){
+      consider(loop,loop.actors,false)
+      if(thick)consider(loop,loop.rush(),true)
+    }
+    // The ground and the furniture around each person cost the most, so only those with a chance of being drawn get them.
+    let take=chosen.length
+    if(take>2*limit){
+      chosen.sort((p,q)=>p.rank-q.rank||p.a.id-q.a.id)
+      for(let i=2*limit;i<take;i++)turnAway(chosen[i].a.id,chosen[i].origin)
+      take=2*limit
+    }
+    for(let idx=0;idx<take;idx++){
+      const {loop,a,s,sign,origin}=chosen[idx]
       const {id,speed}=a
-      if(rand(id+6)>density&&!last.has(id))continue
-      if(a.stamp!==frame-1)a.lag=0
-      const s=a.phase+speed*(clock-a.lag-dt)
-      const sign=Math.sign(speed),origin=sample(loop,s,sign)
-      if(dist(origin,focus)>145**2)continue
-      a.stamp=frame
-      const ahead=sample(loop,s+sign*.82,sign),behind=sample(loop,s-sign*.42,sign)
+      const ahead=sampleInto(loop,s+sign*.82,sign,aheadSample),behind=sampleInto(loop,s-sign*.42,sign,behindSample)
       const yaw=facing(ahead.x-behind.x,ahead.z-behind.z)
       const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
       const base=ground.surface(origin.x,origin.z)
       if(base.blocked||base.kind==='platform')continue
       // Stop before the swept path. Once committed, keep clearing it
       // if standing still would put this person under the approaching body.
-      const hazard=conflict(base,dx*Math.abs(speed),dz*Math.abs(speed),bodies,origin.cross||ahead.cross?3.7:1.6)
-      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,bodies,3.7)||
+      // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
+      const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
+      const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6)
+      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
-      const p=halt?origin:sample(loop,s+speed*dt,sign)
+      const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)
       const round=aside?.(p,base.y,dx,dz)??p
       // Nobody out of view is drawn, so they need no ground to stand on.
       if(!inView(p,dist(focus,p))&&(round===p||!inView(round,dist(focus,round))))continue
-      let groundPoint=ground.surface(round.x,round.z)
+      // Reuse `base` when the walker stayed at `origin` with no lateral detour.
+      let groundPoint=round===origin?base:ground.surface(round.x,round.z)
       // Keep to the path where a wall leaves no room beside it.
-      if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
+      if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))
+        groundPoint=p===origin?base:ground.surface(p.x,p.z)
       if(groundPoint.blocked||groundPoint.kind==='platform'||conflict(groundPoint,0,0,bodies,0))continue
+      // Whoever cannot get clear of a tram any more is gone before it comes.
+      if(conflict(groundPoint,halt?0:vx,halt?0:vz,rails,1.2))continue
+      // Nobody first appears where a tram is about to pass, such as at the start of a journey.
+      if(!last.has(id)&&conflict(groundPoint,0,0,rails,AHEAD))continue
       // The wheels of a pram are about a metre ahead.
       let climb:number|undefined
       if(a.aid==='pram'){
@@ -295,15 +420,24 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(people.length>count)people[count].look=look
     }
     people.sort((a,b)=>a.rank-b.rank||a.id-b.id)
-    const visible:Visible[]=[],next=new Map<number,Visible>()
+    const visible:Visible[]=[],next=nextBuf
+    next.clear()
     for(const p of people){
+      // Whoever found no room far away does not turn up close by either.
+      if(thick&&(visible.length>=limit||left.has(p.id)&&p.d<NEAR**2)){turnAway(p.id,p);continue}
       if(visible.length>=limit)break
-      if(visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2))continue
+      // In a crowd two people brush past each other. Neither blinks out for it.
+      if(!(thick&&last.has(p.id))&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2)){out.add(p.id);continue}
       visible.push(p);next.set(p.id,p)
     }
     hadWalker=!!walker
+    nextBuf=last
     last=next
+    outBuf=left
+    left=out
+    // After the rush, whoever found no room still does not turn up close by.
+    crowded=busy||extras>0||crowded&&out.size>0
     return visible
   }
-  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();exchange.reset()}}
+  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();nextBuf.clear();left.clear();outBuf.clear();occupied.clear();bucketPool.length=0;chosen.length=0;chosenPool.length=0;people.length=0;bodies.length=0;rails.length=0;exchange.reset()}}
 }

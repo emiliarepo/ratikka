@@ -25,14 +25,14 @@ def lay(monkeypatch):
     monkeypatch.setattr(terrain, 'VERTICES', terrain.Affine.translation(-R-.5, -R-.5))
     monkeypatch.setattr(underpasses, 'BOUND', sh.box(-R, -R, R, R))
 
-    def run(height, *ways, water=None, streets=(), routes=()):
+    def run(height, *ways, water=None, streets=(), routes=(), nodes=()):
         land = terrain.Land.__new__(terrain.Land)
         land.routes = list(routes)
         land.h = np.broadcast_to(np.asarray(height, np.float32), terrain.GRID).copy()
         land.water = np.zeros(terrain.GRID, bool) if water is None else water
         ways = Layer(ways)
         tracks = Layer(f for f in ways if f.get('railway') and not f.get('tunnel'))
-        city = SimpleNamespace(land=land, ways=ways, streets=Layer(streets), tracks=tracks, counts={})
+        city = SimpleNamespace(land=land, ways=ways, streets=Layer(streets), tracks=tracks, nodes=Layer(nodes), counts={})
         graded_streets.apply(city)
         return land.h, city
     return run
@@ -51,6 +51,48 @@ def test_a_short_bump_goes_and_the_street_keeps_its_level(lay, kind, bump):
     h, _ = lay(6+bump*np.maximum(0, 1-abs(AXIS)/4), way('street', [(-46, 0), (46, 0)], highway=kind))
     assert abs(at(h, 0, 0)-6) < .3
     assert at(h, 30, 0) == pytest.approx(6, abs=.02)
+
+
+@pytest.mark.parametrize('apart, together', [(3, True), (9, False)])
+def test_lanes_of_one_street_lie_on_one_level_and_a_terrace_keeps_its_wall(lay, apart, together):
+    # The survey shows a face between the two streets, and they meet beyond it.
+    face = np.interp(AXIS, [apart/2-.5, apart/2+.5], [0, 2.5])[:, None]*np.interp(AXIS, [-30, -20], [0, 1])
+    lanes = [way(n, [(-46, z), (46, z)], highway='unclassified', oneway='yes') for n, z in (('low', 0), ('high', apart))]
+    h, _ = lay(6+face, *lanes)
+    step = at(h, 10, apart)-at(h, 10, 0)
+    assert abs(step) < .3 if together else step == pytest.approx(2.5, abs=.2)
+    assert at(h, -40, 0) == pytest.approx(6, abs=.15)
+
+
+def test_a_link_across_such_lanes_cuts_no_slot_into_them(lay):
+    face = np.interp(AXIS, [1, 2], [0, 2.5])[:, None]*np.ones(len(AXIS))
+    face[:, R-2:R+3] = 0
+    lanes = [way(n, [(-46, z), (0, z), (46, z)], highway='unclassified') for n, z in (('low', 0), ('high', 3))]
+    h, _ = lay(6+face, *lanes, way('link', [(0, 0), (0, 3)], highway='unclassified'))
+    assert np.abs(np.diff(h[R+3, R-20:R+20])).max() < .2
+
+
+def test_such_a_lane_returns_to_its_height_where_it_goes_on_alone(lay):
+    # The lower lane turns away at x = 0. Beyond it the survey of the upper one is rough.
+    ground = 6+np.interp(AXIS, [1, 2], [0, 2.5])[:, None]*np.ones(len(AXIS))
+    ground[R-1:R+8, R:] = 8.5+np.where(np.arange(9) % 2, 1.5, -1.5)[:, None]
+    h, _ = lay(ground, way('low', [(-46, 0), (0, 0), (20, -40)], highway='unclassified'),
+               way('high', [(-46, 3), (46, 3)], highway='unclassified'))
+    assert abs(at(h, -25, 3)-at(h, -25, 0)) < .3
+    assert at(h, 25, 3) == pytest.approx(8.5, abs=.4)
+
+
+def test_a_street_a_storey_above_its_neighbour_stays_there(lay):
+    face = np.interp(AXIS, [1, 2], [0, 6])[:, None]
+    h, _ = lay(6+face, way('low', [(-46, 0), (46, 0)], highway='unclassified'), way('high', [(-46, 3), (46, 3)], highway='unclassified'))
+    assert at(h, 10, 4)-at(h, 10, -1) > 5
+
+
+def test_the_ground_under_a_model_of_the_game_stays(lay, monkeypatch):
+    bump = 6+.65*np.maximum(0, 1-abs(AXIS)/4)
+    monkeypatch.setattr(graded_streets, 'MODELLED', [sh.box(-6, -48, 6, 48)])
+    h, _ = lay(bump, STREET)
+    assert (h[:, R-5:R+6] == bump[R-5:R+6].astype('f4')).all()
 
 
 @pytest.mark.parametrize('kind', ['footway', 'residential'])
@@ -150,6 +192,47 @@ def test_the_foot_and_the_top_of_a_stair_keep_their_levels(lay):
     h, _ = lay(ground, way('lower', [(-46, 0), (-3, 0)], highway='footway'),
                way('stair', [(-3, 0), (3, 0)], highway='steps'), way('upper', [(3, 0), (46, 0)], highway='footway'))
     assert at(h, -3, 0) == pytest.approx(6, abs=.2) and at(h, 3, 0) == pytest.approx(9, abs=.2)
+
+
+def test_a_stair_climbs_evenly_between_two_streets(lay):
+    # Without the stair the ground keeps the face of the terrace between the streets.
+    ground = np.interp(AXIS, [8, 11], [6., 11.])[:, None]
+    upper = way('upper', [(-46, 18), (46, 18)], highway='residential')
+    without, _ = lay(ground, STREET, upper)
+    h, _ = lay(ground, STREET, upper, way('stair', [(0, 0), (0, 18)], highway='steps'))
+    assert np.diff(without[R:R+19, R]).max() > 1.5
+    assert np.diff(h[R:R+19, R]).max() < .5
+    assert at(h, 0, 0) == pytest.approx(6, abs=.05) and at(h, 0, 18) == pytest.approx(11, abs=.05)
+    # Away from the stair nothing changes.
+    assert np.allclose(h[:, :R-12], without[:, :R-12]) and np.allclose(h[:, R+13:], without[:, R+13:])
+
+
+def test_a_path_joins_a_stair_at_its_landing(lay):
+    ground = np.interp(AXIS, [0, 10, 14, 30], [6., 9., 9., 15.])[:, None]
+    ways = (STREET, way('upper', [(-46, 30), (46, 30)], highway='residential'),
+            way('side', [(0, 12), (46, 12)], highway='footway'),
+            way('stair', [(0, 0), (0, 12), (0, 30)], highway='steps'))
+    h, _ = lay(ground, *ways)
+    assert at(h, 0, 12) == pytest.approx(9, abs=.15)
+    assert np.abs(np.diff(h[R+12, R:R+12])).max() < .15
+    assert np.diff(h[R:R+31, R]).max() < .6
+
+
+def test_a_stair_too_steep_for_its_length_keeps_the_survey(lay):
+    ground = np.interp(AXIS, [4, 8], [6., 16.])[:, None]
+    ways = STREET, way('upper', [(-46, 12), (46, 12)], highway='residential')
+    plain, _ = lay(ground, *ways)
+    h, _ = lay(ground, *ways, way('stair', [(0, 0), (0, 12)], highway='steps'))
+    assert np.array_equal(h, plain)
+
+
+def test_a_stair_under_a_roof_or_on_a_deck_shapes_no_ground(lay):
+    ground = np.interp(AXIS, [0, 12], [6., 11.])[:, None]
+    upper = way('upper', [(-46, 12), (46, 12)], highway='residential')
+    plain, _ = lay(ground, STREET, upper)
+    for tags in (dict(indoor='yes'), dict(layer='1'), dict(covered='yes')):
+        h, _ = lay(ground, STREET, upper, way('stair', [(0, 0), (0, 12)], highway='steps', **tags))
+        assert np.array_equal(h, plain)
 
 
 def test_the_rail_decides_the_level_of_its_street(lay):

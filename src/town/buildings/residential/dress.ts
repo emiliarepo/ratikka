@@ -15,7 +15,7 @@ export interface Finish {tint?:Tint;type?:BuildingType;bay?:number}
 // building keeps its shape as it changes detail. x and z locate the tile
 // centre in metres. Small buildings without an outline use their own cap.
 export function dress<B extends Extrusion>(b:B,x:number,z:number,shape?:Outline,occupied?:Occupied):
-{finish:B&Finish;roof?:PitchedRoof;plant?:Int32Array<ArrayBuffer>}|undefined{
+{finish:B&Finish;roof?:PitchedRoof;/** Metres that the roof reaches out past the walls. */overhang?:number;plant?:Int32Array<ArrayBuffer>}|undefined{
   const cap=readCap(b.tri,occupied)
   if(!cap)return
   const plan=shape??cap,at=plan.edges[0]
@@ -26,7 +26,7 @@ export function dress<B extends Extrusion>(b:B,x:number,z:number,shape?:Outline,
   const plant=stand(b.tri,cap,roofStands(look.type,b,base,cap.top,!!slopes),base)
   if(!slopes)return {finish,plant}
   const roof=pitch(b.tri,cap,slopes,base)
-  return {finish:{...finish,tri:roof.walls,top:b.top-slopes.rise/100},roof,plant}
+  return {finish:{...finish,tri:roof.walls,top:b.top-slopes.rise/100},roof,overhang:slopes.overhang/100,plant}
 }
 
 interface Packed {

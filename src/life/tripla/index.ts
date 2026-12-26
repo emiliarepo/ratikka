@@ -16,11 +16,12 @@ interface Frame {
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
   far?:readonly AtPlatform[]
   join?:Parameters<ReturnType<typeof createHall>['update']>[0]['join']
+  approach?:Parameters<ReturnType<typeof createHall>['update']>[0]['approach']
 }
 type Pedestrian=ReturnType<ReturnType<typeof circuit>['at']> & {
   id:number;path:ReturnType<typeof circuit>;pace:number;distance:number;speed?:number;rank:number;out:boolean
 }
-interface DeckCar {id:number;dir:number;u:number;speed:number;active:boolean;braking?:boolean}
+interface DeckCar {id:number;dir:number;u:number;speed:number;/** Seconds before people on the zebra. */wait:number;active:boolean;braking?:boolean}
 interface Pasila {rows:number[][];crossings:Record<string,number[][]>}
 function record(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
@@ -52,14 +53,14 @@ const clamp=(x:number)=>Math.min(1,Math.max(0,x))
 // Closed walks. The two sides of each zebra turn onto the end of the
 // boarding island outside the rail envelope. The door leaves stay closed.
 const walks:readonly (readonly [number,number,readonly (readonly [number,number])[]])[]=[
-  [7,1.31,[[1,-60.6],[2,-51],[-7,-39],[-13,-34],[-12.6,-27],[-12.6,-3.65],[-5,-3.65],
-    [-4,-2.65],[-11.6,-2.65],[-11.6,-25],[-6,-38],[4,-50],[4,-60.6]]],
-  [9,1.45,[[42,-60.6],[40,-52],[16,-43],[8,-35],[5,-26],[-18,-23],[-53,-30],
+  [7,1.31,[[-5.4,-60.6],[-5.9,-51],[-8,-39],[-13,-34],[-12.6,-27],[-12.6,-3.65],[-5,-3.65],
+    [-4,-2.65],[-11.6,-2.65],[-11.6,-25],[-6.4,-38],[-3.4,-50],[-3.4,-60.6]]],
+  [9,1.45,[[52.6,-60.6],[48,-51],[16,-43],[8,-35],[5,-26],[-18,-23],[-53,-30],
     [-71,-39],[-71,-44.3],[-69,-44.3],[-69,-39],[-52,-32],[-18,-25],
-    [3,-28],[7,-38],[16,-45],[40,-54],[45,-60.6]]],
-  [6,1.18,[[48,-60.6],[49,-48],[53,-37],[51,-26],[35,-24],[13,-26],[9,-39],
-    [10,-49],[6,-57],[6,-60.6],[8,-60.6],[12,-50],[11,-39],[15,-28],
-    [35,-26],[49,-28],[51,-37],[47,-48],[46,-60.6]]],
+    [3,-28],[7,-38],[16,-45],[49,-53.4],[54.4,-60.6]]],
+  [6,1.18,[[54.6,-60.6],[53.6,-48],[53,-37],[51,-26],[35,-24],[13,-26],[9,-39],
+    [9.4,-47],[-1.9,-56],[-3.6,-60.6],[-5.2,-60.6],[-2.6,-54],[11,-39],[15,-28],
+    [35,-26],[49,-28],[51,-37],[51.4,-48],[52.4,-60.6]]],
   [5,1.37,[[-12.2,6.6],[-5,6.6],[-4,5.6],[-11.3,5.6],[-11.3,20.6],
     [6,24.8],[36,25],[57,24.8],[58,26],[34,26],[6,25.9],[-12.2,21.6]]],
   [5,1.26,[[-73,-44.3],[-73,-39],[-93,-31],[-133,-27],[-144,-18],
@@ -106,7 +107,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
     }
   }
   for(const [dir,u] of [[-1,53],[-1,-57],[-1,-169],[1,-193],[1,-86],[1,21]]){
-    cars.push({id:13701000+cars.length,dir,u,speed:6,active:true})
+    cars.push({id:13701000+cars.length,dir,u,speed:6,wait:0,active:true})
   }
 
   const hall=createHall(paths,(x,z)=>deckSurface.surface(x,z,NaN)?.y)
@@ -126,11 +127,11 @@ export function createVaihto(paths:unknown,ground:DeckGround){
       if(!p.out)continue
       const distance=(p.distance+p.pace*dt)%p.path.length
       const next=p.path.at(distance)
-      // Let a car already committed to the crossing clear it first.
+      // Let a car already committed to the crossing clear it first. After a while, let one that waits have its turn.
       const dir=p.v<0?-1:1
-      const before=dir<0?[-13.2,-4.35]:[8.55,14.4]
-      const entering=before.some(b=>(p.v-b)*(next.v-b)<=0&&p.v!==next.v)
-      if(entering&&Math.abs(p.u+12)<1&&cars.some(a=>a.active&&a.dir===dir&&Math.abs(a.u-p.u)<5)){
+      const [kerb,island]=dir<0?[-13.2,-4.35]:[8.55,14.4],road=(v:number)=>v>kerb&&v<island
+      const entering=!road(p.v)&&road(next.v)
+      if(entering&&Math.abs(p.u+12)<1&&cars.some(a=>a.active&&a.dir===dir&&(Math.abs(a.u-p.u)<5||a.wait>8))){
         p.speed=0
         continue
       }
@@ -145,16 +146,16 @@ export function createVaihto(paths:unknown,ground:DeckGround){
         Object.assign(a,{u:start,active:true,speed:5})
         continue
       }
-      let gap=(end-u)*dir
+      let gap=(end-u)*dir,yields=false
       if(gap<.01&&!roadVisible(end,dir)){a.active=false;continue}
       for(const b of cars){
         const ahead=(b.u-u)*dir
         if(b.active&&b.dir===dir&&ahead>0)gap=Math.min(gap,ahead-7)
       }
       for(const p of people){
-        if(!p.out||Math.abs(p.u+12)>1||!(dir<0?p.v>=-16&&p.v<=-2.1:p.v>=5&&p.v<=17))continue
+        if(!p.out||p.speed===0||Math.abs(p.u+12)>1||!(dir<0?p.v>=-16&&p.v<=-2.1:p.v>=5&&p.v<=17))continue
         const ahead=(-12-u)*dir
-        if(ahead>4)gap=Math.min(gap,ahead-6.5)
+        if(ahead>4){gap=Math.min(gap,ahead-6.5);yields=true}
       }
       if(walker){
         const w=east(walker),ahead=(w-u)*dir
@@ -179,12 +180,13 @@ export function createVaihto(paths:unknown,ground:DeckGround){
       target=Math.min(target,Math.sqrt(6*Math.max(0,gap)))
       a.braking=target<a.speed-.1||target<.1
       a.speed=Math.min(target,a.speed+1.6*dt)
+      a.wait=(-12-u)*dir<=4||(-12-u)*dir>12?0:yields&&a.speed<.1?a.wait+dt:a.wait
       a.u+=dir*Math.min(Math.max(0,gap),a.speed*dt)
     }
   }
 
   let away=true
-  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles,join,far=[]}:Frame){
+  return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles,join,approach,far=[]}:Frame){
     const focus=camera.position
     if((focus.x+700)**2+(focus.z+3133)**2>500**2){away=true;return}
     frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
@@ -199,7 +201,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
       far:far.filter(({doors:[d]})=>d?.open>.6&&Math.hypot(d.x+700,d.z+3300)<600),
       eye:{u:east(focus),v:south(focus),y:focus.y},
       walker:walker&&Math.abs(walker.y-31)<4?{u:east(walker),v:south(walker)}:null,
-      seen:(u,v,y)=>visible(u,v,y,1.5),out:out,world,yaw:.233,join})
+      seen:(u,v,y)=>visible(u,v,y,1.5),out:out,world,yaw:.233,join,approach})
     for(let t=dt>0&&dt<=1?dt:0;t>0;t-=1/15)step(Math.min(t,1/15),trams,walker)
     function emit(a:Pedestrian|DeckCar,u:number,v:number,yaw:number,car:boolean){
       const {x,z}=world(u,v),d=(focus.x-x)**2+(focus.z-z)**2

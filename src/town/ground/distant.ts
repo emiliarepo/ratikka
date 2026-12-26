@@ -1,8 +1,9 @@
-import {readPage,type HorizonPages,type PackedHorizon,type SkylineCell} from './horizon.js'
+import type {SkylineCell,SkylineSquares} from './skyline-squares.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {openingMap} from '../buildings/solid/openings.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
+import {freezeStaticSubtree} from '../../render/gpu/still.js'
 import {openingAt} from '../buildings/facade.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
@@ -14,6 +15,7 @@ import {packSurface} from '../../render/packed.js'
 import {dress,neighbours,outlines,type Finish} from '../buildings/residential/dress.js'
 import type {RegisterFacts} from '../buildings/residential/typology.js'
 import type {Sky} from '../../render/weather.js'
+import {complete,type Work} from '../../core/works.js'
 
 type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
 type Proxy='paanu'|'pier'
@@ -39,9 +41,10 @@ export interface HorizonData {
   crowns?:Readonly<Record<string,string>>
 }
 export interface DistantData {
-  pages?:PackedHorizon['pages']
-  skyline:HorizonData['skyline']|PackedHorizon['skyline']
-  crowns?:HorizonData['crowns']|PackedHorizon['crowns']
+  /** What comes in squares near the player. */
+  squares?:SkylineSquares
+  skyline?:HorizonData['skyline']
+  crowns?:HorizonData['crowns']
 }
 type Crown=[x:number,y:number,z:number,height:number,species:string,seed:number]
 type Flora={makeTile(items:Crown[],lod:number):T.Group}
@@ -59,8 +62,7 @@ interface MacroCanopy {
   dirty:boolean
 }
 function freezeStatic(obj:T.Object3D){
-  obj.updateMatrixWorld(true)
-  obj.traverse(o=>{o.matrixAutoUpdate=false})
+  freezeStaticSubtree(obj)
 }
 const emptyReplacements:ReadonlySet<string>=new Set()
 
@@ -221,13 +223,16 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     macro.cells.push(row)
     return row
   }
-  function buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
+  /** The houses of one place, a house at a time. None of them is in the city before the last step. */
+  function *buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
     const items='rows' in source?source.rows():source
     const rows=ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[]
+    yield
     const near=neighbours(rows,row.x,row.z),shape=outlines(rows,row.x,row.z)
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts,register] of items){
       if(builtSites.has(id))continue
+      yield
       const model=replacements.get(id)
       const batch=batches.get(model)??{pos:[],rgb:[],field:[],atlas:[0,0,0,0]}
       batches.set(model,batch)
@@ -325,16 +330,25 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         }
       }
     }
+    const made:[Proxy|undefined,Mesh][]=[]
     for(const [model,{pos,rgb,field,atlas}] of batches){
       if(!pos.length)continue
+      yield
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
       g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
       // Two fixed-point coordinates and one split 32-bit atlas address.
       // Six low bits store the column stride, at most 60 storeys.
       g.setAttribute('openingField',new T.Uint16BufferAttribute(field,4))
+      yield
       g.computeVertexNormals();g.computeBoundingSphere()
-      if(compact){packSurface(g);indexPacked(g)}
+      if(compact){
+        yield
+        packSurface(g)
+        yield
+        indexPacked(g)
+      }
+      yield
       const pixels=compact?palette(atlas):atlas
       let material:SkylineMaterial
       if(pixels.length===4&&pixels[0]===0&&pixels[1]===0&&pixels[2]===0&&pixels[3]===0){
@@ -348,7 +362,9 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         material=skyline(map,pixels!==atlas)
         g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
       }
-      const mesh=new T.Mesh(g,material)
+      made.push([model,new T.Mesh(g,material)])
+    }
+    for(const [model,mesh] of made){
       if(model)proxies.add({row,model,mesh})
       else row.building=mesh
       root.add(mesh)
@@ -392,12 +408,12 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     }
   }
   // Residency is independent of vertex packing and atlas precision.
-  for(const [key,items] of Object.entries(data.skyline)){
+  for(const [key,items] of Object.entries(data.skyline??{})){
     const row=record(key)
     if(stream)row.items=items
-    else buildings(row,items)
+    else complete(buildings(row,items))
   }
-  for(const [key,payload] of Object.entries(data.crowns||{})){
+  for(const [key,payload] of Object.entries(data.crowns??{})){
     const row=record(key)
     if(stream)row.payload=payload
     else{
@@ -406,47 +422,33 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     }
   }
   if(!stream)flushCrowns(false)
-  let pages=data.pages instanceof Promise?new Map() as HorizonPages:data.pages
-  const later=data.pages instanceof Promise?data.pages.then(value=>{
-    pages=value
-    if(lastActive)selectPages(lastX,lastZ,lastDist+SIZE)
-  }).catch(error=>{console.warn('Distant buildings unavailable',error)}):undefined
-  const loaded=new Set<string>(),loading=new Map<string,Promise<void>>()
-  let wanted=new Set<string>()
-  // A phone can reclaim local page storage. Leave a gap on the skyline and
-  // ask again later. The journey itself does not depend on it.
-  const failed=new Map<string,number>()
+  const {squares}=data
+  /** The tiles of the squares that are here. */
+  const loaded=new Map<string,readonly string[]>(),loading=new Map<string,Promise<void>>()
+  let wanted:readonly string[]=[]
   function request(){
-    if(!pages)return
+    if(!squares)return
     for(const id of wanted){
       if(loading.size>=2)return
-      if(loaded.has(id)||loading.has(id)||(failed.get(id)??0)>performance.now())continue
-      const page=pages.get(id)
-      if(!page)continue
-      const task=readPage(page).then(rows=>{
-        if(!wanted.has(id))return
+      if(loaded.has(id)||loading.has(id)||!squares.has(id))continue
+      loading.set(id,squares.read(id).then(rows=>{
+        if(!wanted.includes(id))return
         for(const row of rows)Object.assign(record(row.key),row)
-        loaded.add(id)
-        failed.delete(id)
+        loaded.set(id,rows.map(({key})=>key))
         pendingHorizon=true
       }).catch(error=>{
-        console.warn('Skyline page unavailable',error)
-        failed.set(id,performance.now()+5000)
-      }).finally(()=>{loading.delete(id);request()})
-      loading.set(id,task)
+        // It stays a gap on the skyline until the player comes back.
+        console.warn('A square of the skyline is damaged',id,error)
+        loaded.set(id,[])
+      }).finally(()=>{loading.delete(id);request()}))
     }
   }
-  function selectPages(x:number,z:number,radius:number){
-    if(!pages)return
-    const side=8*SIZE
-    wanted=new Set()
-    for(let i=Math.floor((x-radius)/side);i<=Math.floor((x+radius)/side);i++)
-      for(let j=Math.floor((z-radius)/side);j<=Math.floor((z+radius)/side);j++){
-        const id=i+'_'+j
-        if(pages.has(id))wanted.add(id)
-      }
-    for(const id of loaded)if(!wanted.has(id)){
-      for(const key of new Set(pages.get(id)!.flatMap(part=>part.entries.map(e=>e.key)))){
+  if(squares)squares.arrived=request
+  function selectSquares(x:number,z:number,radius:number){
+    if(!squares)return
+    wanted=squares.want(x,z,radius)
+    for(const [id,keys] of loaded)if(!wanted.includes(id)){
+      for(const key of keys){
         const row=byKey.get(key)!
         retire(row)
         byKey.delete(key)
@@ -460,6 +462,40 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   // Reuse the canopy grid for desktop geometry as well. Visit the old
   // neighbourhood once on a jump so anything outside the new one retires.
   let nearby:Cell[]=[]
+  /** The place that is being built. Nothing of it shows, so dropping its steps is enough. */
+  let job:{row:Cell,steps:Work}|undefined
+  /** Whether a place was missing at the last look that comes into view at once. */
+  let near=false
+  function *place(row:Cell):Work{
+    if(row.items)yield* buildings(row,row.items)
+    if(row.payload)crowns(row,row.payload)
+    row.resident=true
+  }
+  /** Builds up to `most` places in reach until `end`, by at least one step. What is begun goes first, then the nearest
+   * place that shows, and last those that stand under full streets.
+   * It takes no pause while a place is missing that comes into view within 24 m. Gives the finished ones and whether some are left. */
+  function raise(end:number,most:number,whole:boolean){
+    const built:Cell[]=[],within=(r:Cell,metres:number)=>(r.x-lastX)**2+(r.z-lastZ)**2<metres**2
+    const reached=(r:Cell)=>within(r,lastDist+64)
+    if(job&&!reached(job.row))job=undefined
+    const rows=()=>squares?byKey.values():nearby
+    near=false
+    for(const row of rows())if(!row.resident&&within(row,lastDist+24)){near=whole=true;break}
+    function finish(row:Cell){
+      job??={row,steps:place(row)}
+      while(!job.steps.next().done)if(!whole&&performance.now()>=end)return false
+      job=undefined
+      built.push(row)
+      return true
+    }
+    if(job&&!finish(job.row))return {built,more:true}
+    const rank=(r:Cell)=>(r.x-lastX)**2+(r.z-lastZ)**2+(lastActive?.has(r.key)?(lastDist+64)**2:0)
+    const missing=[...rows()].filter(row=>!row.resident&&reached(row)).map(row=>({row,at:rank(row)})).sort((a,b)=>a.at-b.at)
+    for(const {row} of missing){
+      if(built.length>=most||built.length&&performance.now()>=end||!finish(row))return {built,more:true}
+    }
+    return {built,more:false}
+  }
   function neighbourhood(x:number,z:number,radius:number){
     const side=4*SIZE,rows:Cell[]=[]
     for(let i=Math.floor((x-radius)/side);i<=Math.floor((x+radius)/side);i++)
@@ -470,6 +506,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     return rows
   }
   function retire(row:Cell){
+    if(job?.row===row)job=undefined
     if(row.building){
       row.building.removeFromParent()
       row.building.geometry.dispose()
@@ -493,34 +530,44 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(changed&&row.crownList)markMacro(row)
   }
   return {root,trees,byKey,
-    /** Settles when the far skyline has arrived. The menu does not wait for it. */
-    skyline:Promise.resolve(later),
-    /** Pages near the last eye. The first download may still be running. */
-    async ready(patience=0){
-      if(later&&patience)await Promise.race([later,new Promise(resolve=>setTimeout(resolve,patience))])
-      while(loading.size)await Promise.all(loading.values())
+    /** Every house of the skyline, a piece of the city at a time. Nothing is kept. */
+    async *shells():AsyncGenerator<readonly SkylineEntry[]>{
+      if(!squares)return yield Object.values(data.skyline??{}).flat()
+      // Ask for some at a time, so that a slow connection is never idle.
+      const ids=[...squares.ids],coming:ReturnType<typeof squares.read>[]=[]
+      while(ids.length||coming.length){
+        while(ids.length&&coming.length<6){
+          const id=ids.shift()!
+          coming.push(squares.read(id).catch(error=>{console.warn('A square of the skyline is missing',id,error);return []}))
+        }
+        yield (await coming.shift()!).flatMap(({items})=>items?.rows()??[])
+      }
+    },
+    /** Settles when the skyline around the last eye is here, or after so many milliseconds. */
+    async ready(patience=Infinity){
+      if(!squares||patience<=0)return
+      let over=false,timer:ReturnType<typeof setTimeout>|undefined
+      const here=(async()=>{
+        await squares.ready()
+        while(loading.size&&!over)await Promise.all(loading.values())
+      })()
+      await(patience<Infinity?Promise.race([here,new Promise(resolve=>{timer=setTimeout(resolve,patience)})]):here)
+      over=true
+      clearTimeout(timer)
     },
     hide(key:string){const row=byKey.get(key);if(row)show(row,false)},
     flush(mobile=lastMobile){lastMobile=mobile;flushCrowns(mobile)},
-    pump(budgetMs:number,maxCells=2){
-      if(!stream||!pendingHorizon||!lastActive)return false
-      const start=performance.now()
-      const load=(lastDist+64)**2
-      let built=0,more=false
-      for(const r of pages?byKey.values():nearby){
-        if(r.resident)continue
-        const d2=(r.x-lastX)**2+(r.z-lastZ)**2
-        if(d2>=load)continue
-        if(built>=maxCells||(built>0&&performance.now()-start>budgetMs)){more=true;break}
-        if(r.items)buildings(r,r.items)
-        if(r.payload)crowns(r,r.payload)
-        r.resident=true
-        show(r,!lastActive.has(r.key)&&d2<lastDist*lastDist)
-        built++
-      }
+    /** Whether the next picture should go on: a place is begun, or missing where it comes into view at once. */
+    get begun(){return job!==undefined||near&&pendingHorizon},
+    /** `whole` finishes the place that it begins, however long that takes. */
+    pump(budgetMs:number,maxCells=2,whole=false){
+      const active=lastActive
+      if(!stream||!pendingHorizon||!active)return false
+      const {built,more}=raise(performance.now()+budgetMs,maxCells,whole)
+      for(const r of built)show(r,!active.has(r.key)&&(r.x-lastX)**2+(r.z-lastZ)**2<lastDist*lastDist)
       pendingHorizon=more
-      if(built>0&&!more)flushCrowns(lastMobile)
-      return built>0
+      if(built.length&&!more)flushCrowns(lastMobile)
+      return built.length>0
     },
     syncModels(city:ModelScene){
       for(const {row,model,mesh} of proxies){
@@ -531,32 +578,18 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
         }
       }
     },
-    update(x:number,z:number,active:Active,distance:number,mobile=false,budgetMs=Infinity){
-      selectPages(x,z,distance+SIZE)
+    update(x:number,z:number,active:Active,distance:number,mobile=false,budgetMs=Infinity,whole=false){
+      selectSquares(x,z,distance+SIZE)
       lastMobile=mobile;lastX=x;lastZ=z;lastDist=distance;lastActive=active
-      const start=budgetMs<Infinity?performance.now():0
-      const load=(distance+64)**2,release=(distance+SIZE)**2
-      let built=0,more=false
-      if(stream&&!pages){
-        for(const r of nearby)if(r.resident&&(r.x-x)**2+(r.z-z)**2>release)retire(r)
-        nearby=neighbourhood(x,z,distance+SIZE)
+      const end=budgetMs<Infinity?performance.now()+budgetMs:Infinity,release=(distance+SIZE)**2
+      const away=(r:Cell)=>(r.x-x)**2+(r.z-z)**2
+      if(stream){
+        for(const r of squares?byKey.values():nearby)if(r.resident&&away(r)>release)retire(r)
+        if(!squares)nearby=neighbourhood(x,z,distance+SIZE)
+        pendingHorizon=raise(end,Infinity,whole).more
       }
-      for(const r of stream&&!pages?nearby:byKey.values()){
-        const d2=(r.x-x)**2+(r.z-z)**2
-        if(stream){
-          if(r.resident&&d2>release)retire(r)
-          if(!r.resident){
-            if(d2>=load)continue
-            if(budgetMs<Infinity&&built>0&&performance.now()-start>budgetMs){more=true;continue}
-            if(r.items)buildings(r,r.items)
-            if(r.payload)crowns(r,r.payload)
-            r.resident=true
-            built++
-          }
-        }
-        show(r,!active.has(r.key)&&d2<distance*distance)
-      }
-      pendingHorizon=more
+      for(const r of stream&&!squares?nearby:byKey.values())
+        if(!stream||r.resident)show(r,!active.has(r.key)&&away(r)<distance*distance)
       flushCrowns(mobile)
     }}
 }

@@ -1,4 +1,4 @@
-import {isTrain,trainNames,trains,trainStock} from '../vehicles/train-type.js'
+import {isTrain,lineStocks,trainNames,trains,trainStock} from '../vehicles/train-type.js'
 import type {Routes} from '../core/route.js'
 import type {Turns} from '../travel/duties.js'
 import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} from '../vehicles/stock.js'
@@ -11,7 +11,8 @@ const choices:readonly Stock[]=['x54','x34','valmet']
 // the other tram. The vector preview works before its 3D model loads.
 export class RollingStock {
   preference:Stock='x54'
-  private readonly numbers:Record<Stock,number>={sm5:36,sm7:7,x54:638,x34:441,valmet:109}
+  private train?:Stock
+  private readonly numbers:Record<Stock,number>={sm2:16,sm4:12,sm5:36,sm7:7,x54:638,x34:441,valmet:109}
 
   constructor(private readonly routes:Routes,private readonly turns:Turns){}
 
@@ -20,13 +21,17 @@ export class RollingStock {
   }
 
   current(key:string):Stock{
-    if(this.routes[key]?.vehicle==='sm5')return trainStock(this.routes[key].line)
+    if(this.routes[key]?.vehicle==='sm5'){
+      const {line}=this.routes[key]
+      return lineStocks(line).find(kind=>kind===this.train)??trainStock(line)
+    }
     if(!this.allows(key))return 'x54'
     if(this.preference==='x54'&&!supportsX54(key,this.routes))return 'valmet'
     return this.preference
   }
 
   select(key:string,stock:string){
+    if(isTrain(stock)&&this.routes[key]?.vehicle==='sm5'&&lineStocks(this.routes[key].line).includes(stock))this.train=stock
     if(stock==='x54'&&supportsX54(key,this.routes)||((stock==='valmet'||stock==='x34')&&this.allows(key)))
       this.preference=stock
   }
@@ -54,6 +59,7 @@ export class RollingStock {
 
   /** The models a player can pick on this line. */
   models(key:string):readonly Stock[]{
+    if(this.routes[key]?.vehicle==='sm5')return lineStocks(this.routes[key].line)
     return this.allows(key)?choices.filter(kind=>kind!=='x54'||supportsX54(key,this.routes)):[this.current(key)]
   }
 }

@@ -10,6 +10,20 @@ from .geo import ROOT, read
 from .kierros import ORDER
 from .terrain import project_rail
 
+EASY = .049      # The steepest climb of the city lines, except on Helsinginkatu
+STEEPEST = .07   # Helsinginkatu climbs 6.3% beside the Linnanmäki hill, in both surveys
+FOOT = -487., -1737.            # There the climb begins, where the railway bridge ends
+CLIMB = -487, -1850, -200, -1720  # and it is over before the last x
+ROUND = 160.     # Metres of radius in the hollow at the foot
+
+
+def limits(r):
+    """The steepest climb allowed on each piece of a route."""
+    x, z = (r.xy[1:]+r.xy[:-1]).T/2
+    a, b, c, d = CLIMB
+    hill = (x > a) & (x < c) & (z > b) & (z < d)
+    return np.where(hill, np.minimum(STEEPEST, .01+np.hypot(x-FOOT[0], z-FOOT[1])/ROUND), EASY)
+
 
 def _surface(r, height, controls):
     y = np.asarray(height(r.xy), dtype=float).copy()
@@ -53,8 +67,9 @@ def _difference(r):
     return sparse.diags([-v, v], [0, 1], shape=(n-1,n), format='csr')
 
 
-def _fit(legs, weights, target, *, limit=.049):
+def _fit(legs, weights, target):
     """Penalise changes in grade, then constrain the steepest runs."""
+    limit = np.concatenate([limits(r) for r in legs])
     starts = np.cumsum([0]+[len(r.station) for r in legs])
     differences = [_difference(r) for r in legs]
     grade = sparse.block_diag(differences, format='csr')
@@ -66,13 +81,13 @@ def _fit(legs, weights, target, *, limit=.049):
     y = spsolve(system.tocsc(), rhs)
     for _ in range(12):
         slope = grade@y
-        if np.max(abs(slope)) < limit+.0015:
+        if np.max(abs(slope)-limit) < .0015:
             return np.split(y, starts[1:-1])
         hit = abs(slope) > limit
         penalty = grade[hit]*1500
         y = spsolve((system + penalty.T@penalty).tocsc(),
-                    rhs + penalty.T@(1500*limit*np.sign(slope[hit])))
-    i=np.argmax(abs(slope))
+                    rhs + penalty.T@(1500*limit[hit]*np.sign(slope[hit])))
+    i=np.argmax(abs(slope)-limit)
     leg=np.searchsorted(np.cumsum([len(r.station)-1 for r in legs]),i,side='right')
     raise ValueError(f'Check {legs[leg].key} grade at {i-starts[leg]+leg}, {slope[i]:.5f}')
 

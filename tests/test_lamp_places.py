@@ -57,3 +57,15 @@ def test_a_second_run_changes_nothing(tmp_path):
     assert json.loads(before[1])['extras'] == ['piers.rc', 'lamps.rc']
     lamp_places.write(tmp_path)
     assert ((tmp_path/'lamps.rc').read_bytes(), (tmp_path/'city.json').read_bytes()) == before
+
+
+def test_a_moved_lamp_is_listed_again_without_touching_a_linked_city(tmp_path):
+    city(tmp_path, TILES)
+    before = (tmp_path/'lamps.rc').read_bytes()
+    (tmp_path/'linked.rc').hardlink_to(tmp_path/'lamps.rc')
+    lifted = [*POST[:2], 8.58, *POST[3:]]
+    (tmp_path/'tiles/-1_1.rc').write_bytes(gzip.compress(json.dumps(dict(props=[lifted])).encode()))
+    lamp_places.gather(tmp_path, [*TILES])
+    found = unpack(json.loads(gzip.decompress((tmp_path/'lamps.rc').read_bytes())))
+    assert 8.6 in [round(y, 2) for _, _, _, y, *_ in found]
+    assert (tmp_path/'linked.rc').read_bytes() == before

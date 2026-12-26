@@ -53,6 +53,62 @@ test('distant neighbourhoods retain the same tree and building draw boundary acr
   assert.deepEqual(reloaded.geometry.attributes.position.array,first.geometry.attributes.position.array)
 })
 
+test('far houses are built a house at a time, before their place comes into view',()=>{
+  const flora={makeTile:()=>new Group()},houses=Array.from({length:6},(_,i)=>block('home'+i))
+  const data={skyline:{'0_0':houses,'0_-1':houses,'40_0':houses}},active=new Map()
+  // The first two places come into view at 1450 m and are built from 1514 m.
+  const early=96-1480,seen=96-1400
+  const city=(x:number,limit?:number,whole?:boolean)=>{
+    const h=build(data,flora,true)
+    h.update(x,0,active,1450,true,limit,whole)
+    return h
+  }
+  const shape=(h:ReturnType<typeof build>)=>{
+    h.update(seen,0,active,1450)
+    return h.root.children.map(mesh=>{
+      assert.ok(mesh instanceof Mesh&&mesh.visible)
+      return mesh.geometry.attributes.position.array
+    })
+  }
+  const all=city(early)
+  assert.equal(all.root.children.length,2,'without a limit everything in reach stands at once')
+  const h=city(early,0)
+  assert.equal(h.begun,true)
+  let looks=0
+  for(;!h.root.children.length&&looks<100;looks++)assert.equal(h.pump(0,1),h.root.children.length>0)
+  assert.ok(looks>=houses.length,'one step never holds more than a house')
+  while(h.root.children.length<2&&looks++<200)h.pump(0,1)
+  assert.equal(h.begun,false)
+  assert.deepEqual(shape(h),shape(all))
+  // Whoever turns away in the middle of a place never sees it, and it starts again on the way back.
+  const back=city(early,0)
+  back.update(40*192,0,active,1450,true,0)
+  assert.equal(back.root.children.length,1)
+  assert.deepEqual(shape(back),shape(all))
+  // A place that should be in view already does not wait.
+  const late=city(early,0)
+  late.update(seen,0,active,1450,true,0)
+  assert.equal(late.root.children.length,1)
+  assert.equal(late.pump(0,1),true)
+  assert.equal(late.root.children.length,2)
+  // A fast train gets a whole place at a time.
+  const fast=city(early,0,true)
+  assert.equal(fast.root.children.length,1)
+  assert.equal(fast.begun,false)
+})
+
+test('the nearest far houses that show are built first, and hidden ones last',()=>{
+  const places=['9_0','2_0','-6_0','0_0','4_0'],skyline=Object.fromEntries(places.map(key=>[key,[block(key)]]))
+  const h=build({skyline},{makeTile:()=>new Group()},true),active=new Map([['0_0',{}]]) as unknown as Parameters<typeof h.update>[2]
+  h.update(96,96,active,2600,true,0)
+  const order:string[]=[]
+  for(let i=0;i<100&&order.length<places.length;i++){
+    for(const [key,row] of h.byKey)if(row.resident&&!order.includes(key))order.push(key)
+    h.pump(0,1)
+  }
+  assert.deepEqual(order,['2_0','4_0','-6_0','9_0','0_0'])
+})
+
 test('landmark fallbacks follow the active model after repeated releases',()=>{
   const data={skyline:{'0_0':[block('b881279'),block('b831889'),block('home')]}}
   const h=build(data,{makeTile(){throw Error('No canopy is expected in this fixture')}},true),city={active:new Map()}

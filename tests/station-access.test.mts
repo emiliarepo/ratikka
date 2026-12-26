@@ -1,0 +1,152 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Box3,Group,Vector3} from 'three'
+import {section} from '../web/town/bridges/profile.js'
+import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
+import {createRata} from '../web/stations/rail/index.js'
+import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
+import {cutAround,finish,levelFaces} from '../web/stations/rail/ground-cuts.js'
+import {Batch,paint} from '../web/render/mesh.js'
+import {accessDeck} from '../web/stations/rail/access.js'
+
+// City checks unpack the city in web/city.
+const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
+const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(`${city}/${name}.rc`)).toString())
+const skip=!existsSync(city+'/paths.rc')&&'No local city'
+interface Position {x:number,y:number,z:number}
+
+/** Every railway station of the city, built at once. */
+function world(){
+  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  const paths=read('paths'),rata=createRata(paths)
+  assert.ok(rata&&levelPaths(paths)&&paths.crossings)
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)
+  ground.rata=rata
+  function open(x:number,z:number){
+    const key=Math.floor(x/192)+'_'+Math.floor(z/192)
+    if(ground.tiles.has(key)||!existsSync(`${city}/tiles/${key}.rc`))return
+    const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
+    // Houses that the map draws over stairs give way, as in the game.
+    rata!.inTheWay(tile)
+    tile.walls=rata!.openWalls(tile.walls)
+    ground.tiles.set(key,tile)
+  }
+  rata.group.updateMatrixWorld(true)
+  return {rata,ground,open}
+}
+let built:ReturnType<typeof world>|undefined
+const stations=()=>built??=world()
+
+/** The lifts as they are drawn: the two leaves of every landing door show its floor and its side. */
+function drawnLifts(root:Group){
+  const lifts:{name:string,doors:{y:number,at:Vector3,out:Vector3}[]}[]=[]
+  root.traverse(o=>{
+    const leaves=o.children.filter(c=>c.name==='Landing door leaf')
+    if(!leaves.length)return
+    const middle=o.getWorldPosition(new Vector3()),floors=new Map<number,Box3>()
+    for(const leaf of leaves){
+      const box=new Box3().setFromObject(leaf),y=Math.round(box.min.y*20)/20
+      floors.set(y,(floors.get(y)??new Box3()).union(box))
+    }
+    lifts.push({name:o.name,doors:[...floors].map(([y,box])=>{
+      const at=box.getCenter(new Vector3()).setY(y)
+      return {y,at,out:at.clone().sub(middle).setY(0).normalize()}
+    }).sort((a,b)=>b.y-a.y)})
+  })
+  return lifts
+}
+
+test('every lift at a railway station answers and takes people to its other floors',{skip},t=>{
+  const {rata,ground,open}=stations(),faults:string[]=[],lifts=drawnLifts(rata.group)
+  for(const {name,doors} of lifts){
+    for(const {at} of doors)for(const d of [-20,0,20]){open(at.x+d,at.z);open(at.x,at.z+d)}
+    const outside=({at,out}:typeof doors[number],d:number)=>at.clone().addScaledVector(out,d)
+    for(const from of doors)for(const to of doors){
+      if(from===to)continue
+      const p:Position={...outside(from,.65)},label=`${name} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}, ${from.y} to ${to.y}`
+      const walk=({x,z}:Vector3)=>{
+        const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.1),dx=(x-p.x)/n,dz=(z-p.z)/n
+        for(let i=0;i<n;i++)if(!ground.move(p,dx,dz))return false
+        return true
+      }
+      const wait=()=>{for(let i=0;i<30*30;i++)rata.advanceStreetLifts(p,1/30)}
+      const fault=()=>{
+        const floor=ground.surface(p.x,p.z,p.y+.2)
+        if(!floor||floor.blocked||Math.abs(floor.y-from.y)>.12)return `no floor before the door, but ${floor?.kind} at ${floor?.y.toFixed(2)}`
+        p.y=floor.y
+        // The car may stand at another floor.
+        rata.lift(p,true);wait()
+        if(!walk(outside(from,-1.1)))return 'blocked on the way in'
+        // With three floors a second press changes to the other one.
+        const press=()=>rata.lift(p,true)?.handled
+        if(!press())return 'does not answer'
+        wait()
+        if(Math.abs(p.y-to.y)>.12){
+          if(doors.length<3)return `goes to ${p.y.toFixed(2)}`
+          for(let i=0;i<4&&Math.abs(p.y-to.y)>.12;i++){press();if(i%2)press();wait()}
+          if(Math.abs(p.y-to.y)>.12)return 'never gets there'
+        }
+        if(!walk(outside(to,.65)))return 'blocked on the way out'
+      }
+      const found=fault()
+      if(found)faults.push(label+': '+found)
+    }
+  }
+  t.diagnostic(lifts.length+' lifts')
+  assert.ok(lifts.length>60,'The lifts are found in the drawing')
+  assert.deepEqual(faults,[])
+})
+
+/** Floors that hide a stair: whoever walks down it sinks through paving. */
+function covered(root:Group,surface:(x:number,z:number,y:number)=>{y:number,kind:string,blocked?:boolean,id?:string|number}|null|undefined,middle:readonly [number,number],reach:number){
+  const [x,z]=middle,faces=finish(levelFaces(root,[cutAround({x,y:0,z,tx:0,tz:1},0,0,2*reach,2*reach)]))
+  const cell=2,buckets=new Map<string,number[]>(),hidden=new Map<string,Set<string>>()
+  for(let i=0;i<faces.length;i+=9){
+    const xs=[faces[i],faces[i+3],faces[i+6]],zs=[faces[i+2],faces[i+5],faces[i+8]]
+    for(let a=Math.floor(Math.min(...xs)/cell);a<=Math.floor(Math.max(...xs)/cell);a++)
+      for(let b=Math.floor(Math.min(...zs)/cell);b<=Math.floor(Math.max(...zs)/cell);b++){
+        const key=a+' '+b,row=buckets.get(key)
+        if(row)row.push(i)
+        else buckets.set(key,[i])
+      }
+  }
+  for(let i=0;i<faces.length;i+=9){
+    // A drawn step, where the game also has a step to stand on.
+    const u=(faces[i]+faces[i+3]+faces[i+6])/3,h=(faces[i+1]+faces[i+4]+faces[i+7])/3,v=(faces[i+2]+faces[i+5]+faces[i+8])/3
+    if(Math.max(faces[i+1],faces[i+4],faces[i+7])-Math.min(faces[i+1],faces[i+4],faces[i+7])>.02)continue
+    const step=surface(u,v,h+.05)
+    if(!step||step.kind!=='steps'||step.blocked||Math.abs(step.y-h)>.03)continue
+    for(const j of buckets.get(Math.floor(u/cell)+' '+Math.floor(v/cell))??[]){
+      const [a,b,c,d,e,f,g,k,l]=faces.subarray(j,j+9)
+      const det=(d-a)*(l-c)-(f-c)*(g-a),long=Math.max(Math.hypot(d-a,f-c),Math.hypot(g-d,l-f),Math.hypot(a-g,c-l)),m=((u-a)*(l-c)-(v-c)*(g-a))/det,n=((d-a)*(v-c)-(f-c)*(u-a))/det
+      // Signs and handrails are not floors: they are narrower than 10 cm or small.
+      if(m<0||n<0||m+n>1||Math.abs(det)<.1*Math.max(1,long))continue
+      const over=b+m*(e-b)+n*(k-b)-h
+      // From the knee of somebody on the step to just below the eyes.
+      if(over<.45||over>1.55)continue
+      const id=String(step.id??''),spots=hidden.get(id)??new Set()
+      hidden.set(id,spots.add(Math.round(u*2)/2+' '+Math.round(h*100)/100+' '+Math.round(v*2)/2))
+    }
+  }
+  return hidden
+}
+
+test('a floor over a stair is found',()=>{
+  const root=new Group(),batch=new Batch(),stair=accessDeck({id:'stair',points:[[0,5,0],[0,0,9]],width:3,steps:30,covered:false},batch)
+  batch.add(root,paint(),'stair')
+  assert.equal(covered(root,stair,[0,0],20).size,0)
+  const deck=new Batch()
+  deck.axis({x:0,y:0,z:0,tx:0,tz:1},0,4.9,4,8,.2,12,0xffffff)
+  deck.add(root,paint(),'deck')
+  assert.ok(covered(root,stair,[0,0],20).get('stair')!.size>4)
+})
+
+test('no platform or other floor lies over a stair that people walk down',{skip},()=>{
+  const {rata}=stations(),faults:string[]=[]
+  for(const [id,spots] of covered(rata.group,rata.surface,[0,0],1e5))faults.push(`${id}: ${spots.size} steps, such as ${[...spots][0]}`)
+  assert.deepEqual(faults,[])
+})

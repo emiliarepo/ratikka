@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
@@ -15,12 +14,11 @@ import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {cityCars,createTraffic,overlaps} from '../web/life/traffic/index.js'
-import {RegionTraffic,roadRequest} from '../web/life/traffic/flow/region.js'
-import {readRoads} from '../web/life/traffic/flow/roads.js'
-import {decodeHorizon} from '../web/town/ground/horizon.js'
+import type {RegionTraffic} from '../web/life/traffic/flow/region.js'
 import {Priority,validData} from '../web/travel/signals.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
+import {loadTiles,openRegion} from './region.mjs'
 
 type RoadData=Parameters<typeof createTraffic>[0]
 type Edge=NonNullable<RoadData['modes']['car']>[number]
@@ -78,24 +76,16 @@ const signalled=(()=>{
   return data
 })()
 const traffic=createTraffic(roads,{surface},routes,undefined,cityCars)
-// The flow layer on every other road, joined to this controller as in the game.
-async function regionTraffic(){
-  const bytes=readFileSync(join(dir,'horizon.rc')),{step,h}=await decodeHorizon(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
-  assert.ok(record(meta)&&list(meta.bounds)&&meta.bounds.length===4&&meta.bounds.every(finite)&&record(paths))
-  const [a,b,c,d]=meta.bounds,lines=paths.routes as Parameters<typeof roadRequest>[1]['routes']
-  const city={ground,horizon:{step,h},bounds:[a,b,c,d] as const,routes:lines}
-  const net=await readRoads(roadRequest(roads,city,true),()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
-  return new RegionTraffic(net,city)
-}
-const region=process.argv.includes('--region')?await regionTraffic():undefined
+const region=process.argv.includes('--region')?(await openRegion(dir,roads,ground))():undefined
 function around(focus:{x:number;y:number;z:number},clock:number,trams:Parameters<RegionTraffic['advance']>[0]['trams']){
   if(!region)return
-  for(let x=focus.x-340;x<=focus.x+340;x+=170)for(let z=focus.z-340;z<=focus.z+340;z+=170)surface(x,z,focus.y)
+  loadTiles(dir,ground,focus.x,focus.z)
+  region.join(traffic)
   region.advance({clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
     actors:traffic.update({dt:0,focus,limit:Infinity,range:320})})
-  traffic.around(region.boxes)
+  traffic.around(region.boxes,()=>region.exchange(traffic))
 }
-const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
+const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.28],artic:[8.2,1.28]}
 function ride(key:string,hz:number,period:number){
   assert.ok(Object.hasOwn(table.runs,key)&&[10,15,60].includes(hz))
   const day=table.runs[key].findIndex(runs=>runs.length>0)
@@ -194,16 +184,17 @@ function ride(key:string,hz:number,period:number){
       h:spec.lengths[j]/2,w:spec.width/2}))
     const current=new Map<number,ViewActor & RoadBox>()
     for(const a of traffic.update({dt:0,focus,limit:Infinity})){
-      const [h,w]=sizes[a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
+      const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
       const prev=previous.get(p.id)
-      if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=12/hz+.001,here+' jump '+p.id)
+      // Streets allow 12 m/s. A car from a side road may arrive faster and slows down.
+      if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=Math.max(12,p.speed,prev.speed)/hz+.001,here+' jump '+p.id)
       assert.ok(!bodies.some(b=>overlaps(b,p)),here+' tram contact '+p.id)
       for(const q of current.values())if(overlaps(p,q))assert.fail(here+' road contact '+p.id+'/'+q.id)
       current.set(p.id,p)
       seen.add(p.id)
       observations++
     }
-    for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id),here+' lost '+p.id)
+    for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id)||region?.boxes.some(b=>b.id===p.id)||region?.holds(p.id),here+' lost '+p.id)
     previous=current
     const stop=route.stops[next]
     const reversed=reversedCall(run,game.ride?.run.uid,next===route.serviceCount-1,t.stop)

@@ -80,7 +80,7 @@ export function matinkylaWestTerrainCut(x?:number,z?:number,size=0){
 }
 
 const mall={owner:'bw8034765',tile:'-61_4',sourceFaces:271,
-  sourceSha256:'7f800d8323e5976c88c801fbe1d59d3982f9a22bf3bdc124647cf3d3a47c84c5'}
+  planSha256:'f1f1b9b82825b56a8404181ca9cc587a7354b58eebeb0b2bee4ce4376c3dfea7'}
 
 export async function fitMatinkylaTile(tile:Tile){
   const west=await fitMatinkylaWestTile(tile)

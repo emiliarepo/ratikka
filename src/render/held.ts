@@ -53,7 +53,8 @@ export function* weigh(scene:Object3D){
   for(const image of images){
     if(!('width' in image)||!('height' in image))continue
     // The maps of the land have one byte for each point.
-    const bytes='data' in image&&ArrayBuffer.isView(image.data)?image.data.byteLength:Number(image.width)*Number(image.height)*4||0
+    // Some pictures open again when somebody reads them, so ask those how much they hold.
+    const bytes='held' in image?Number(image.held):'data' in image&&ArrayBuffer.isView(image.data)?image.data.byteLength:Number(image.width)*Number(image.height)*4||0
     picture+=bytes
     if('getContext' in image)canvas+=bytes
   }

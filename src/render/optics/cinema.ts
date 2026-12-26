@@ -3,8 +3,9 @@ import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {four,matrix,number,triple} from '../gpu/nodes.js'
-import {look} from '../gpu/passes.js'
-import type {Sky} from '../weather.js'
+import {look,pictureNode} from '../gpu/passes.js'
+import type {Sky,SkyTime} from '../weather.js'
+import {rainfall} from '../wetness.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -12,9 +13,11 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 
 // Where the glass of the player's vehicle is. The tangent and centre describe
-// the car around the eye. Anything beside or ahead of that box is outside.
-export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D}
-export interface CinemaFrame {time:number;weather:string;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+// the car around the eye. A `wide` one is a train. Anything beside or ahead of that box is outside.
+export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
+  /** The camera hangs before the windscreen, with no glass around it. */
+  outside?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
 /** What the camera and the glass around it tell the last pass. */
@@ -25,24 +28,10 @@ export const cinemaUniforms=()=>({
 export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
 
 const TURN=2*Math.PI,one=float(1)
-export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space){
-  const {blade,pane,bladeArm,carSide,carAhead,carLocal,sunLens,aspect,smear,seconds}=u
+/** Drops on the glass of the own car, and the wiper that clears them. Without the `small` ones for a phone, where they are finer than a pixel. */
+export function dropNodes({blade,bladeArm,seconds}:CinemaUniforms,grains:Texture,small=true){
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
   const chance=(cell:V2)=>grain(floor(cell).add(.5).div(256))
-
-  // Where a view ray meets the glass, in metres across and up the pane.
-  // Z is 1 when the surface behind it lies outside the car.
-  const paneAt=Fn(([p]:[V3])=>{
-    const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
-    const out=vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,u.carUp).mul(t).add(pane.w),step(t,.985)).toVar()
-    If(blade.w.greaterThan(.5),()=>{
-      const eye=carLocal.mul(vec4(0,0,0,1)).xyz.toVar(),ray=carLocal.mul(vec4(p,1)).xyz.sub(eye).toVar()
-      // The windscreen leans back from its foot.
-      const s=pane.x.add(pane.y.mul(eye.y.sub(.97))).sub(eye.z).div(ray.z.sub(pane.y.mul(ray.y))).toVar()
-      If(s.greaterThan(0).and(abs(eye.x.add(ray.x.mul(s))).lessThan(1.16)),()=>{out.assign(vec3(eye.add(ray.mul(s)).xy,step(s,.985)))})
-    })
-    return out
-  })
   // Seconds since a blade last crossed this part of the windscreen.
   const unwiped=Fn(([p]:[V2])=>{
     const gone=float(9).toVar(),turn=float(-1).toVar()
@@ -101,8 +90,28 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     // Drop out layers whose beads would be smaller than a pixel.
     const c=runner(p,clear.mul(one.sub(smoothstep(.005,.012,texel))))
     const a=bead(p,34,clear.mul(one.sub(smoothstep(.003,.008,texel))),.55)
+    if(!small)return select(c.z.greaterThan(.3),c,a)
     const b=bead(p.add(.37),95,clear.mul(one.sub(smoothstep(.0012,.0030,texel))),.38)
     return select(c.z.greaterThan(.3),c,select(a.z.greaterThan(.02),a,b))
+  })
+  return raindrops
+}
+export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space,disc:Texture){
+  const {blade,pane,carSide,carAhead,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
+  const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
+
+  // Where a view ray meets the glass, in metres across and up the pane.
+  // Z is 1 when the surface behind it lies outside the car.
+  const paneAt=Fn(([p]:[V3])=>{
+    const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
+    const out=vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,u.carUp).mul(t).add(pane.w),step(t,.985)).toVar()
+    If(blade.w.greaterThan(.5),()=>{
+      const eye=carLocal.mul(vec4(0,0,0,1)).xyz.toVar(),ray=carLocal.mul(vec4(p,1)).xyz.sub(eye).toVar()
+      // The windscreen leans back from its foot.
+      const s=pane.x.add(pane.y.mul(eye.y.sub(.97))).sub(eye.z).div(ray.z.sub(pane.y.mul(ray.y))).toVar()
+      If(s.greaterThan(0).and(abs(eye.x.add(ray.x.mul(s))).lessThan(1.16)),()=>{out.assign(vec3(eye.add(ray.mul(s)).xy,step(s,.985)))})
+    })
+    return out
   })
   // A bead is a tiny wide lens: dark rim, the sky at its foot and a glint.
   const beaded=(c:V3,drop:V3)=>{
@@ -112,8 +121,8 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     return mix(c,body,drop.z)
   }
 
-  // The vertex stage measures how much of the disc is really in view.
-  const sunSeen=varying(Fn(()=>{
+  // Measure the visible share of the sun once, then blend it over the previous frame.
+  const visibility=Fn(()=>{
     const seen=float(0).toVar()
     If(sunLens.z.greaterThan(0),()=>{
       Loop(24,({i})=>{
@@ -127,12 +136,13 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
       const edge=min(sunLens.xy,vec2(1).sub(sunLens.xy))
       seen.mulAssign(sunLens.z.div(24).mul(smoothstep(-.005,.05,min(edge.x,edge.y))))
     })
-    return seen
-  })())
+    return vec4(vec3(seen),sunLens.w)
+  })()
+  const sunSeen=varying(look(pictureNode(disc),vec2(.5)).r)
   // Scatter in the eye and the glass, a few coated-lens ghosts and a thin star.
   const glare=Fn(([uv,glass]:[V2,F])=>{
     const c=vec3(0).toVar()
-    If(sunSeen.greaterThanEqual(.004),()=>{
+    If(sunLens.z.greaterThan(0).and(sunSeen.greaterThanEqual(.004)),()=>{
       const d=uv.sub(sunLens.xy).mul(vec2(aspect,1)).toVar(),r=length(d).toVar(),angle=atan(d.y,d.x).toVar()
       // A few broad, faint rays that end at their own lengths. Many fine ones look ruled.
       const needles=grain(vec2(angle.mul(.043),.31)).x.mul(grain(vec2(angle.mul(.19),.73)).y).mul(exp(r.mul(grain(vec2(angle.mul(.071),.57)).x.mul(-13).sub(4))))
@@ -179,7 +189,7 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     })
     return c
   })
-  return {paneAt,raindrops,beaded,glare,exposed}
+  return {paneAt,raindrops,beaded,glare,exposed,visibility}
 }
 
 export function createCinema(sky:Sky,u:CinemaUniforms){
@@ -198,6 +208,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }
     blade.w=0
     if(!arm?.parent)return
+    // The car may have moved since the last picture.
+    arm.parent.updateWorldMatrix(true,false)
     carLocal.copy(arm.parent.matrixWorld).invert().multiply(cameraWorld)
     if(arm.name==='Wipers'){
       blade.set(Math.min(1,(time%1.65)/1.52)*2*Math.PI,1.52,0,1)
@@ -232,18 +244,21 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // Hold the shutter open for a fixed time so 15 and 60 Hz streak alike.
     const cut=!(dt>0&&dt<.25)||eye.distanceToSquared(before)>9
     u.smear.value=on&&blur&&!cut&&!ctx.tracking?Math.min(1,SHUTTER/dt):0
-    if(u.smear.value)lastClip.multiplyMatrices(old,camera.matrixWorld)
+    if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)
     before.copy(eye)
 
     v.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
     const facing=-v.z,p=camera.projectionMatrix.elements
-    sunLens.set(0,0,0,0)
-    if(on&&facing>.1&&sky.u.sunBright.value>.02)
-      sunLens.set((p[0]*v.x/facing-p[8])*.5+.5,(p[5]*v.y/facing-p[9])*.5+.5,sky.u.sunBright.value*(1-sky.u.mist.value),0)
+    if(on&&facing>.1&&sky.u.sunBright.value>.02){
+      const x=(p[0]*v.x/facing-p[8])*.5+.5,y=(p[5]*v.y/facing-p[9])*.5+.5
+      const reset=cut||!sunLens.z||Math.hypot(x-sunLens.x,y-sunLens.y)>.08
+      // A mast crosses the disc in a few frames. A cut or a quick turn must leave no ghost.
+      sunLens.set(x,y,sky.u.sunBright.value*(1-sky.u.mist.value),reset?1:1-Math.exp(-dt/.055))
+    }else sunLens.set(0,0,0,1)
 
     const c=ctx.cabin
-    u.wetGlass.value=on&&c&&ctx.weather==='rain'?1:0
+    u.wetGlass.value=on&&c&&!c.outside?rainfall(ctx):0
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){
@@ -256,6 +271,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       if(c.front)follow(c,ctx.time)
       pane.w=eye.y-c.y
     }
+    return !cut
   }
   return {update}
 }

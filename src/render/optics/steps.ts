@@ -4,7 +4,9 @@ import {filmCurve} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {look,passes,pictureNode,place} from '../gpu/passes.js'
+import {besides,look,passes,pictureNode,place,softSun} from '../gpu/passes.js'
+import type {Clouds} from '../clouds.js'
+import {rimmed} from '../sky.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
 import {speckle,type Space} from './space.js'
@@ -16,14 +18,16 @@ type V4=Node<'vec4'>
 
 export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
-  distantClip:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
+  distantClip:matrix(),world:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),
   /** Is the air in the grid of mist.ts? */
   misty:number(),
+  /** The size of a metre in the depth maps of the sun, for `softSun`. */
+  sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',Texture>&{sun:TextureNode;distantSun:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill'|'disc',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
@@ -36,9 +40,9 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;share:F}){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;share:F},clouds?:Clouds){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
-  const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
+  const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
   const spill=picture('spill')
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
 
@@ -114,9 +118,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           const density=one.sub(exp(metres.div(-31))).toVar(),light=float(0).toVar()
           const start=u.sunClip.mul(vec4(0,0,0,1)).xyz.toVar(),travel=u.sunClip.mul(vec4(dir,0)).xyz.toVar()
           Loop(steps,({i})=>{
-            const t=float(i).add(seed).div(steps)
+            const t=float(i).add(seed).div(steps).toVar()
             const q=start.add(travel.mul(log(one.sub(density.mul(t))).mul(-31))).toVar(),edge=min(q,vec3(1).sub(q)).toVar()
-            light.addAssign(smoothstep(0,.065,min(min(edge.x,edge.y),edge.z)).mul(passes(maps.sun,q)))
+            light.addAssign(smoothstep(0,.065,min(min(edge.x,edge.y),edge.z)).mul(through?softSun(maps.sunDepth,q,u.sunMetre,besides(t.mul(steps))):passes(maps.sun,q)))
           })
           const veil=density.mul(light.div(steps)).toVar()
           // Raise local contrast where only part of the ray is lit.
@@ -196,7 +200,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return out
   })()
-  const lampLight=(at:V2)=>select(u.spill.greaterThan(.5),look(spill,at).rgb,vec3(0))
+  const lampLight=(at:V2)=>{
+    const light=vec3(0).toVar()
+    If(u.spill.greaterThan(.5),()=>{light.assign(look(spill,at).rgb)})
+    return light
+  }
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
       const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).toVar()
@@ -212,7 +220,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     return vec4(c.mul(.0625),1)
   })()
 
-  const {paneAt,raindrops,beaded,glare,exposed}=cinemaNodes({...cinema,airTint,sunlight},grains,space)
+  const {paneAt,raindrops,beaded,glare,exposed,visibility}=cinemaNodes({...cinema,airTint,sunlight},grains,space,maps.disc)
   // Neutral subtracts the smallest channel near black. That deepens blue shade
   // into navy and drops night streets to black. Roll each channel through a
   // gentle toe and a long shoulder instead, so bright light bleeds to white.
@@ -229,21 +237,23 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     c.mulAssign(adaptation.mul(.18).mul(smoothstep(2,6,reach)).mul(shadow).mul(one.sub(smoothstep(16,40,reach))).add(1))
     If(z.lessThanEqual(2600).and(reach.greaterThanEqual(5)),()=>{
       const rise=dot(v,u.vertical),height=max(vec2(0),u.height.add(rise.mul(vec2(.211325,.788675))))
-      const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer)
+      // Clear air leaves the nearest streets their full contrast. Only mist starts at the eye.
+      const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(80,800,reach),min(1,sky.mist.mul(4))))
       const amount=one.sub(exp(optical.negate())).mul(one.sub(smoothstep(1200,2600,z)))
       const forward=max(0,dot(v.div(reach),u.sunEye)).toVar()
-      const haze=mix(airTint,sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
+      const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
       // Subtle Baltic aerial perspective lifts distant shadow troughs slightly more than sunlit peaks.
       c.assign(mix(c,haze,clamp(amount.mul(shadow.mul(.22).mul(one.sub(night)).add(1)),0,.92)))
     })
   }
   // Share of the light left where a building outside the detailed sun map
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
+  const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(off)).toVar()
   const farShade=Fn(([p,z]:[V3,F])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
-    const sea=abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(.03)).toVar()
+    const sea=onSea(p,z)
     const part=select(sea,one.sub(smoothstep(0,.13,gap)),step(gap,0)).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
@@ -262,21 +272,38 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return share
   })
-  const composite=(smear:number)=>Fn(()=>{
+  /** The share of the light left under a passing cloud. What stands in the shade of a house already loses nothing more. */
+  const cloudShade=Fn(([p,z]:[V3,F])=>{
+    const share=float(1).toVar(),lit=clouds!.through(u.world.mul(vec4(p,1)).xz).toVar()
+    If(lit.lessThan(.99),()=>{
+      const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar(),q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
+      // Still water shades itself in the detailed map, so ask no map about water.
+      const free=float(1).toVar(),sea=onSea(p,z,.25)
+      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).Else(()=>{
+        const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
+        If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
+      })
+      const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar(),kept=luminance(fill.div(fill.add(u.beam.mul(facing))))
+      share.assign(mix(1,select(sea,.85,kept),one.sub(lit).mul(free).mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds!.shading)))
+    })
+    return share
+  })
+  const composite=(smear:number,fieldBeams=true)=>Fn(()=>{
     const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec3(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
     If(film.greaterThan(0).and(aboard),()=>{
       const on=paneAt(p).toVar()
       glass.assign(on.z)
-      If(cinema.wetGlass.greaterThan(.5),()=>{
+      If(cinema.wetGlass.greaterThan(0),()=>{
         drop.assign(raindrops(on.xy,on.xy.fwidth()))
-        drop.z.mulAssign(glass)
-        uv.assign(clamp(uv.sub(drop.xy.mul(step(.001,drop.z)).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
+        drop.z.mulAssign(glass.mul(cinema.wetGlass))
+        uv.assign(clamp(uv.sub(drop.xy.mul(cinema.wetGlass).mul(step(.001,drop.z)).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
         // A bead beside the frame still looks out at the street.
         If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
       })
     })
     const fx=vec3(0).toVar()
+    // With beams, shade from nearer surfaces also darkens the edges of what is farther away.
     If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
@@ -290,6 +317,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const c=exposed(smear)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
     c.mulAssign(one.sub(fx.x.mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})
+    if(clouds)If(clouds.shading.mul(sky.sunBright).greaterThan(.05).and(u.distant.greaterThan(0)).and(z.lessThan(space.outside)),()=>{c.mulAssign(cloudShade(p,z))})
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
       const near=vec4(0).toVar(),total=float(1e-4).toVar()
@@ -314,11 +342,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
-    c.addAssign(sunlight.mul(fx.y).add(look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))))
+    const bloom=look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))
+    c.addAssign(fieldBeams?sunlight.mul(fx.y).add(bloom):bloom)
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
       c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
-      c.assign(beaded(c,drop))
+      If(cinema.wetGlass.greaterThan(0),()=>{c.assign(beaded(c,drop))})
       c.addAssign(glare(place,glass))
     })
     If(high.greaterThan(0),()=>{
@@ -336,5 +365,5 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return vec4(out,1)
   })()
-  return {field,gather,settle,smooth,extract,blur,composite}
+  return {field,gather,settle,smooth,extract,blur,composite,visibility}
 }

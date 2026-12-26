@@ -219,12 +219,21 @@ export function front(b:Batch,face:Face,half:(y:number)=>number,z:number,dir:Sid
   }
   function shape(place:(a:number,y:number)=>Vertex,[x,y0,y1,low,top,r]:readonly [number,number,number,number,number,number],ink:number,kind:number,map?:Rect,lean=0){
     const list=rows(y0,y1,low,top,r),n=Math.max(1,Math.ceil(Math.max(low,top)/.24)),h=y1-y0
+    // Neighbours share their corners, which are slow to find on a curved front.
+    const corners=list.map(([y,half])=>{
+      const c=x-lean*(y-y0)/h
+      let last=NaN,right:Vertex=[0,0,0]
+      return Array.from({length:n},(_,k):[left:Vertex,right:Vertex]=>{
+        const p=-1+2*k/n,q=p+2/n,left=c+p*half===last?right:place(c+p*half,y)
+        last=c+q*half;right=place(last,y)
+        return [left,right]
+      })
+    })
     for(let i=1;i<list.length;i++){
-      const [ya,ha]=list[i-1],[yb,hb]=list[i],ca=x-lean*(ya-y0)/h,cb=x-lean*(yb-y0)/h
+      const [ya]=list[i-1],[yb]=list[i]
       for(let k=0;k<n;k++){
-        const p=-1+2*k/n,q=p+2/n
         const part:Rect|undefined=map&&[map[0]+map[2]*k/n,map[1]+map[3]*(y1-yb)/h,map[2]/n,map[3]*(yb-ya)/h]
-        b.quad(place(ca+p*ha,ya),place(ca+q*ha,ya),place(cb+q*hb,yb),place(cb+p*hb,yb),ink,kind,part)
+        b.quad(corners[i-1][k][0],corners[i-1][k][1],corners[i][k][1],corners[i][k][0],ink,kind,part)
       }
     }
   }

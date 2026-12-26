@@ -25,14 +25,17 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.ramps import REACH, ramps  # noqa: E402
-from compiler.regional_ground import reseat  # noqa: E402
+from compiler.regional_ground import move  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
-from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
-from scripts.retaining_walls import RAIL, WET, packed, read, seams, write  # noqa: E402
+from scripts.compact_tiles import unpack_heights  # noqa: E402
+from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
+from scripts.retaining_walls import WET, packed, read, seams, write  # noqa: E402
 
 T = 192
 SIDE = 4      # Tiles worked on together, each way, with one more around them
+STEP = 40     # Points of a track in one piece of its ground, so that the search near a block stays short
 TRAM = 2.2    # The ground under a tram stays
+TRAIN = 4.    # and that beside a train, with the foot of the slope next to it
 NEAR = 1.     # The ground of a stair, a tunnel and a covered way stays, this far beside it
 DECK = .7     # and so does what a bridge or a slab covers, this far around
 WALL = .8     # The foot of a retaining wall and of a house stay, this far around
@@ -62,6 +65,23 @@ def mapped(source):
             road.append(kind in ROAD_WIDTH)
             ids.append(ident)
     return (sh.STRtree(lines), np.array(half), np.array(road), ids), apart
+
+
+def rails(paths, train=TRAIN):
+    """Every track as (points with their heights, half the width of its ground)."""
+    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (train, paths.get('rata', {}).get('lines', []))):
+        for q in lines:
+            yield np.asarray(q['points'], float)[:, :3], reach
+
+
+def beds(paths, train=TRAIN):
+    """The ground of trams and trains, which keeps its height, and the lowest level of the track on each piece."""
+    out, low = [], []
+    for at, reach in rails(paths, train):
+        for n in range(0, len(at)-1, STEP):
+            out.append(sh.LineString(at[n:n+STEP+1, [0, 2]]).buffer(reach))
+            low.append(at[n:n+STEP+1, 1].min())
+    return sh.STRtree(out), np.array(low)
 
 
 def convert(job):
@@ -111,12 +131,14 @@ def convert(job):
         tile = read(city/f'tiles/{name}.rc')
         before = unpack_heights(tile['hPlanes'])
         ground = np.where(np.abs(fresh[part]-h[part]) < .005, before, np.rint(fresh[part]*100)).astype('<i2')
-        reseat(i, k, before/100, ground/100, tile['plants'], tile['props'])
-        tile['hPlanes'] = fold(ground)
+        move(tile, ground)
         out[name] = packed(tile)
     own = set(cells)
     return out, [(round(a+x), round(b+z), round(rise, 1), slope, long, ids[found[n]], bool(road[found[n]]))
                  for a, b, rise, slope, long, n in places if (int((a+x)//T), int((b+z)//T)) in own]
+
+
+RULES = code(__file__, 'convert')  # Read with the modules, see scripts/remember.py
 
 
 def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
@@ -127,22 +149,26 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     WAYS, apart = mapped(source)
     paths = read(stage/'city/paths.rc')
     decks = [sh.Polygon(c['outline']).buffer(DECK) for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
-    tracks = []
-    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (RAIL, paths.get('rata', {}).get('lines', []))):
-        for q in lines:
-            at = np.asarray(q['points'])[:, [0, 2]]
-            # Short pieces keep the search near a block small.
-            tracks += [sh.LineString(at[n:n+41]).buffer(reach) for n in range(0, len(at)-1, 40)]
-    SOLID = sh.STRtree(decks), sh.STRtree(tracks), sh.STRtree(apart)
+    SOLID = sh.STRtree(decks), beds(paths)[0], sh.STRtree(apart)
     groups = {}
     for name in names:
         i, k = map(int, name.split('_'))
         if (i, k) not in keep:
             groups.setdefault((i//SIDE, k//SIDE), []).append(name)
     release = json.loads((stage/'release.json').read_bytes())
-    with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
-        # Read everything before the first write, since blocks read their neighbours.
-        results = list(pool.map(convert, [(str(stage/'city'), g, tuple(keep), tuple(doors)) for g in groups.values()]))
+    tree, half, road, ids = WAYS
+    near = Near([(tree.geometries, list(zip(half.tolist(), road.tolist(), ids))), *((layer.geometries, None) for layer in SOLID),
+                 ([sh.Point(x, z).buffer(r) for x, z, r in doors], [tuple(d) for d in doors]),
+                 ([sh.box(i*T, k*T, i*T+T, k*T+T) for i, k in sorted(keep)], None)], SIDE)
+    blocks = [[(i*SIDE+a, k*SIDE+b) for a in range(SIDE) for b in range(SIDE)] for i, k in groups]
+    named = list(groups.values())
+    known = keys(stage/'city', blocks, near, RULES, jobs=named)
+
+    def compute(order):
+        with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
+            yield from pool.map(convert, [(str(stage/'city'), named[n], tuple(keep), tuple(doors)) for n in order])
+    # Read everything before the first write, since blocks read their neighbours.
+    results = reuse(default(), 'Ramps', known, compute)
 
     def put(name, data):
         write(stage/f'city/tiles/{name}.rc', data)

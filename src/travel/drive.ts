@@ -1,6 +1,7 @@
-import {isTrain} from '../vehicles/train-type.js'
+import {isTrain,type TrainStock} from '../vehicles/train-type.js'
 import {driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
+import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {interior,type Stock} from '../vehicles/stock.js'
 import type {DoorTimes} from '../vehicles/saloon/index.js'
 import {valmetSpec} from '../vehicles/valmet/spec.js'
@@ -37,7 +38,11 @@ export function railAdhesion(season?: string, weather?: string): number {
   return 1
 }
 
-export interface CabSave {
+/** What slows a rolling tram on the level, in m/s². */
+export const resistance=(speed:number,curvature:number)=>
+  .012+.0004*speed+.000115*speed*speed+Math.min(.10,.92*Math.abs(curvature))
+
+export interface CabSave extends Coupled {
   approach: number
   flip?: boolean
   s: number
@@ -58,6 +63,9 @@ export interface CabState extends CabSave {
   emergency: boolean
 }
 
+// Rated watts per kg. The others have what the Sm5 has.
+const trainPower:Partial<Record<TrainStock,number>>={sm2:620/76.5,sm4:1200/114}
+
 export class Cab implements CabState {
   route: Route
   s: number
@@ -76,10 +84,17 @@ export class Cab implements CabState {
   holding: boolean
   adhesion: number
   slip: number
+  /** How far somebody keeps the doors from closing, from 0 to 1. */
+  jam=0
   /** Seconds of sand left under the wheels. */
   sand: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
+  // Only a coupled train has these.
+  declare units?: number
+  declare mirrored?: boolean
+  // Only a commuter train has this.
+  declare stock?: TrainStock
 
   // Approximate the power-limited region with rated watts per kg.
   // This is an empty-car bound. Low-speed adhesion and jerk stay shared.
@@ -87,9 +102,10 @@ export class Cab implements CabState {
   readonly #doorTimes:DoorTimes
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
     const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
-    this.#specificPower=isTrain(stock)?2000/132:equipment?equipment.powerKW*1000/equipment.massKg:10.6
+    this.#specificPower=isTrain(stock)?(trainPower[stock]??2000/132):equipment?equipment.powerKW*1000/equipment.massKg:10.6
     this.#doorTimes=interior(stock).doorTimes
     this.route=route
+    if(isTrain(stock))this.stock=stock
     this.s=station
     this.approach=route.first
     this.speed=0
@@ -144,9 +160,9 @@ export class Cab implements CabState {
   }
   step(dt:number,input:DriveInput={}){
     const motion=passengerDoorFrame(this.doors,this.open,this.interlock,dt,this.#doorTimes)
-    this.doors=motion.doors
+    this.doors=this.open?motion.doors:Math.max(motion.doors,Math.min(this.doors,this.jam))
     this.interlock=motion.interlock
-    const {locked}=motion
+    const locked=motion.locked||this.doors>0
     const ground=this.route.pose(this.s)
     const dir=this.direction,v=this.speed*dir
     const grip=this.sand>0?1:clamp(this.adhesion,.55,1)
@@ -161,7 +177,7 @@ export class Cab implements CabState {
       this.speed=this.acceleration=this.slip=0
       return
     }
-    const rolling=.012+.0004*v+.000115*v*v+Math.min(.10,.92*Math.abs(ground.curvature))
+    const rolling=resistance(v,ground.curvature)
     const pull=Math.min(1.22,this.#specificPower/Math.max(v,1))*this.traction*grip
     // Magnetic track brake (emergency) stays decisive even on wet leaves or snow.
     const brakeForce=this.brake*(emergency?2.45*(.85+.15*grip):1.35*grip)
@@ -170,7 +186,7 @@ export class Cab implements CabState {
       ?clamp((demand-grip*.85)/(1-grip*.85),0,1):0
     const target=pull-brakeForce-rolling-9.80665*ground.grade*dir
     this.acceleration=approach(this.acceleration,target,dt*(emergency?5.8:1.11))
-    const next=clamp(v+this.acceleration*dt,0,dir>0?(this.route.vehicle==='sm5'?160/3.6:22.22):3.34)
+    const next=clamp(v+this.acceleration*dt,0,dir>0?(this.route.vehicle==='sm5'?(this.stock==='sm2'?120:160)/3.6:22.22):3.34)
     if(!next && (this.brake>0||this.traction===0))this.holding=true
     this.speed=next*dir
     this.s+=dir*(next+v)*.5*dt
@@ -183,7 +199,7 @@ export class Cab implements CabState {
     if(this.speed!==0)this.stop=-1
   }
   save():CabSave{
-    const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}=this
-    return {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding}
+    const {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,units,mirrored}=this
+    return {approach,flip,s,speed,direction,acceleration,doors,open,stop,doorSide,interlock,holding,...(units===undefined?{}:{units,mirrored})}
   }
 }

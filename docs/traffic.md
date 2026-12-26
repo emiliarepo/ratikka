@@ -31,11 +31,26 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 1. Each driver samples the road ahead and records the first body, tram approach or stopped queue it meets.
 2. For each nearby pair, the planner looks 36 m along both paths and tests which combinations of positions are free. A driver moves only when some order lets both get out.
 3. A driver needs a clear exit for the rear of the vehicle before entering a crossing or the track. On long shared stretches the check moves along with the traffic.
-4. A final check of the real footprint can still stop a move.
+4. A driver is always committed to a place where they can stop, and moves on to another one only while the order below still holds.
+5. A final check of the real footprint can still stop a move.
 
-Road users far from the player sleep, and wake up 320 to 335 m away, beyond what the game draws. Whoever finds no room there drives on unseen and never appears inside the view. Only a cut, such as the start of a ride, places drivers near the player. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre. Nobody wakes right in front of or behind somebody on the same lane if the one in front would swing over the other on driving off, as on a lane that shifts sideways.
+**The order.** Imagine that everybody stood still at the place they are committed to. Then they must still be able to leave one after the other. Pairs alone don't give that: three drivers can each let the next one pass and all wait for good. So `keepOrder` tests the whole group before anybody moves up, and `wakesIntoCircle` before anybody wakes up. [`order.ts`](../src/life/traffic/order.ts) decides who could still leave.
 
-`node qa/wait_circles.mjs <city> 11-0 9-1` rides whole tram lines in the rush hour and lists every circle of road users and trams who each wait for the next. Any that lasts is a lock, also one the tram never meets.
+- A driver who has to wait for this waits with the reason `order`, for somebody who can leave. If nobody can, waiting would not help, and they drive the way out that they looked at before.
+- Who drives into a roundabout looks until they have left it, others 36 m.
+- Nobody can hold a tram back. It counts as driving on to the first driver on its track, from as far away as drivers give way to it. So a driver in front of a tram also may not move up if that lets the tram cut others off. Whoever drives on ahead of the tram is not cut off.
+- Bodies and the order never make a circle of waits. Giving way can add one, and then `breakOrderCycles` lets one of those drivers go.
+- The order can't undo a lock that was there when the scene began.
+
+**Head-on with a tram.** In a few narrow streets a lane lies on the track of the trams that come the other way. The order treats a tram as something that nobody can hold back, which is not enough there. `yieldHeadOn` adds three rules:
+
+- Nobody drives onto the track if the tram could no longer stop before the place where they leave it.
+- A tram that can still stop waits before that place until they are gone. It looks at their whole way off the track.
+- Whoever has only that tram in front of them drives on, because it waits for them.
+
+Road users far from the player sleep, and wake up 320 to 335 m away, beyond what the game draws. Whoever finds no room there drives on unseen and never appears inside the view. Only a cut, such as the start of a ride, places drivers near the player. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre.
+
+`node qa/wait_circles.mjs <city> 11-0 9-1` rides whole tram lines in the rush hour and lists every circle of road users and trams who each wait for the next. Any that lasts is a lock, also one the tram never meets. The cars of all other roads drive along, and the ride names who held the tram for a minute or more.
 
 `node qa/cars_in_view.mjs <city> 11-0 --rate=1,8` rides with the chase camera and lists every vehicle that appears, vanishes or jumps within 200 m in plain view. `--phone=1` keeps only the tiles of a phone, and `--late=10` lets the other roads load ten seconds into the ride.
 
@@ -45,7 +60,7 @@ A tram asks for priority explicitly: the duty must be due, with its doors shut a
 
 **The player on the track.** [`Courtesy`](../src/travel/courtesy.ts) shortens the free way of a timetable tram to 2.5 m short of the player. `Separation` does the rest, as for a car on the track, so queues, claims and recovery stay in one place. The tram rings and brakes at 1 m/s², also when that is too late to stop. It waits 10 seconds, or 4 when somebody was helped within the last minute, and then the player is led to free ground. Its claim on the road goes out only when a road user is in the way too. Commuter trains and the Metro cannot stop in time and do not try. A player who drives keeps full control.
 
-The planner looks a limited distance ahead and compares pairs. It cannot prove that a larger group always clears. Known long waits are at Arabianranta and Kampintori, see [#702](https://github.com/emiliarepo/ratikka/issues/702).
+Known long waits are at Arabianranta and Kampintori, see [#702](https://github.com/emiliarepo/ratikka/issues/702).
 
 ## Checks
 
@@ -73,6 +88,8 @@ The protocol check models reservations only. It does not cover crossing leases, 
 ## Pedestrians and station crowds
 
 `src/life/walkers/` walks people on the OSM foot network and `src/life/people/` draws them. Density is an artistic choice, not a footfall estimate. They wait across the whole depth of the platform, clear of every doorway, of the spot where others get off and of the shelter and sign (`src/town/stops/footprint.ts`). Riders waiting at a stop walk to an open door and board. `src/life/tripla/` fills the Pasilansilta entrance and `src/life/central-passengers/` the platforms at Helsinki Central. Those crowds do not follow the train timetable.
+
+`compiler/sources/walkers/` makes the walks. Pavements and paths come first. Then each walkable area of at least 300 m² gets routes between the points where paths meet its edge (`squares.mts`), clear of walls, fixtures and fixed scenes. Each stretch then gets one to three walks, by how busy it is: `routes.mts` closes a round through whatever still needs people. How many people walk on a street also follows its shops, the Metro entrances and the trams and trains that call nearby (`busy.mts`). The step needs only a finished city and the OSM extract, so `python compiler/sources/walkers/compile.py --city CITY --out FILE` renews `walkers.rc` without a bake. The client draws at most 22 people on a phone, 38 on Balanced and 50 on High, and those in the picture and in a strip beside it come first. Newcomers join in that strip or far away, where nobody sees them start.
 
 Known gaps: groups can line up on narrow platforms, people can clip corners, and islands have few cyclists.
 

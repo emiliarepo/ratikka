@@ -10,8 +10,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  client-and-hygiene:
-    name: Build, Typecheck & Hygiene
+  hygiene:
+    name: Types and hygiene
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,13 +45,46 @@ jobs:
             exit 1
           fi
 
+  client-tests:
+    name: Client tests ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # This compiles too.
+      - name: Install client dependencies
+        run: npm ci
+
       # Never select files here. A test that needs a city skips itself, and the summary names it.
-      - name: Run every client test
+      - name: Run a quarter of the client tests
+        env:
+          SHARD: ${{ matrix.shard }}/4
         run: |
-          node --test \
+          node --test --test-shard="$SHARD" \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./qa/test_summary.mjs --test-reporter-destination="$GITHUB_STEP_SUMMARY" \
             tests/*.test.mjs
+
+  # Main asks for this name. A job that is skipped would count as passed, so it always runs and reads the results.
+  client-and-hygiene:
+    name: Build, Typecheck & Hygiene
+    needs: [hygiene, client-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Everything above passed
+        env:
+          RESULTS: ${{ needs.hygiene.result }} ${{ needs.client-tests.result }}
+        run: test "$RESULTS" = "success success"
 
   python-tests:
     name: Python QA & Compiler Unit Tests

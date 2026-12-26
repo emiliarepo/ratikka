@@ -1,3 +1,4 @@
+import {contains} from '../town/ground/spatial.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import * as T from 'three'
 import {cameraInCar, type makeCar} from './fleet.js'
@@ -12,17 +13,27 @@ import {saloonFor} from '../vehicles/m300/saloon.js'
 import type {Position,Rider} from '../vehicles/saloon/index.js'
 import {Passenger} from './passenger.js'
 import {Boom,Clearance,Corridor,Lane,type ClearGround,type View} from './clearance.js'
-import {HeadBob,type BobOffset} from './bob.js'
+import {headBob,type BobOffset} from './bob.js'
+import {Gait,type Floor} from '../core/gait.js'
+import {glide} from '../core/glide.js'
 import {box,type Box} from '../ui/photo/roofs.js'
 import {interior,isScenery} from '../vehicles/stock.js'
 import type {FlightInput} from '../ui/photo/flight.js'
 import type {Bird} from '../ui/photo/index.js'
+import type {SkyTime} from '../render/weather.js'
 
 export interface LensSettings {fov:number; touch:boolean; reduced:boolean}
 export interface FreeCamera extends Position {yaw:number; pitch:number; fov?:number}
 export type CameraCar=ReturnType<typeof makeCar>
 export interface CameraFleet {player:CameraCar|null}
 export type CameraGame=Session & {showAvatar?:boolean}
+/** Films a ride from places of its own. */
+export interface Operator {
+  /** The light for this camera only. The journey and the settings keep theirs. */
+  sky?:Pick<SkyTime,'hour'|'season'|'weather'>|null
+  /** Put the camera somewhere, or answer false for the usual view. */
+  place(lens:Pick<Lens,'eye'|'frame'>,dt:number):boolean
+}
 type Range=readonly [lo:number,hi:number]
 /** How far the player can look up and down and zoom. */
 interface Limits {foot:Range;seat:Range;wheel:Range}
@@ -30,22 +41,27 @@ const streetLimits:Limits={foot:[-1.48,1.45],seat:[-1.42,1.38],wheel:[-1,.87]}
 const metroLimits:Limits={foot:[-1.34,1.34],seat:[-1.24,1.24],wheel:[-Math.log(2),Math.log(4/3)]}
 /** Whoever turns the camera: the person on foot, else the rider in the aisle, else the eye of the seat or cab. */
 interface Subject {walking:boolean;standing:boolean;walker?:Rider|null;rider?:Rider|null}
+type Polygon=readonly (readonly [number,number])[]
+type Way=readonly [from:T.Vector3,to:T.Vector3]
 export type MetroView='cab'|'saloon'|'exterior'
 /** The Metro as its lens sees it. */
 export interface MetroGame extends Subject {journey:MetroJourney;view:MetroView}
 
 const mobile=globalThis.matchMedia?.('(pointer:coarse)')
-const target=new T.Vector3(),desired=new T.Vector3()
+const target=new T.Vector3(),desired=new T.Vector3(),eyes=new T.Vector3(),before=new T.Vector3()
 const from=new T.Vector3(),probe=new T.Vector3()
 const shoulders=[0,-.45,.45,-.9,.9],verges=[6.7,5.7,4.8,3.8,0,7.7,8.7],widest=9.5
 const glances=[-.7,-.5,-.35,-.2,-.1,0,.1,.2,.35,.5,.7]
+/** From the middle of a tram or train to just before its front. */
+const nose=(stock:Session['stock'])=>isTrain(stock)?trains[stock].half+.4:stock==='x34'?13.8:stock==='sparakoff'?5.393:stock==='valmet'?13.44:16.79
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
 export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
 
 export class Lens{
   private passenger=new Passenger()
-  private bob=new HeadBob()
+  /** How the player walks. The figure, its feet and the sound of its steps read it too. */
+  readonly gait=new Gait()
   eye:T.PerspectiveCamera
   ground:ClearGround
   readonly clearance:Clearance
@@ -53,14 +69,24 @@ export class Lens{
   private lane=new Lane()
   private corridor=new Corridor()
   private rise=0
+  /** How long the way has been too narrow for an eye beside the vehicle, up to a quarter of a second. */
+  private tight=0
+  private ahead=false
   yaw=0; pitch=0; wheel=0
-  smoothY:number|null=null
   cut=true
+  /** From the eyes of somebody on foot to the camera behind them, from 0 to 1. */
+  private back?:number
+  /** How far the camera behind somebody on foot stays back while they set off, turn or stop. */
+  private trail=new T.Vector3()
   horizon:boolean
   free:FreeCamera|null
   declare bird:Bird|null|undefined
-  /** Where the Metro passenger last stood on foot. */
-  private foot?:{x:number;z:number}
+  operator?:Operator
+
+  private readonly floor:Floor=(x,z,y)=>{
+    const q=this.ground.surface(x,z,y)
+    return q.blocked?undefined:q.y
+  }
 
   constructor(camera:T.PerspectiveCamera,ground:ClearGround,private limits=streetLimits){
     this.eye=camera
@@ -71,19 +97,16 @@ export class Lens{
   }
   reset(){
     this.yaw=this.pitch=this.wheel=0
-    this.smoothY=null
     this.cut=true
+    this.back=undefined
     this.boom.reset();this.lane.reset()
-    this.bob.reset()
-    this.foot=undefined
+    this.gait.reset()
   }
-  /** Another same-Stage lens has smoothly carried the eye to this
-   * real walking foot. Seed only walking height and gait; preserve
-   * the pose/view and never damp from the station we boarded at. */
-  adoptSharedWalkFloor(foot:Pick<Position,'y'>){
-    if(!Number.isFinite(foot.y))return
-    this.smoothY=foot.y
-    this.bob.reset()
+  /** Another view at once, without the walk from the old one to the new. */
+  cutTo(game:Session,view:TrainView){
+    this.passenger.clear()
+    game.view=view
+    this.reset()
   }
   /** A lens for the Metro, on the camera of the street. */
   static metro(camera:T.PerspectiveCamera,ground:ClearGround){return new Lens(camera,ground,metroLimits)}
@@ -118,8 +141,13 @@ export class Lens{
     if(this.free)this.free=null
     if(game.walking){
       game.view=v==='follow'?'follow':'walk'
+      // The camera glides between the eyes and the place behind them, and the walk goes on.
+      if(this.back!==undefined&&!this.cut)return
     }else if(game.seated&&v==='aisle')game.stand()
-    else if(cameras.some(mode=>mode===v))game.view=v
+    else if(cameras.some(mode=>mode===v)){
+      game.view=v
+      game.lookAhead()
+    }
     this.reset()
   }
   next(game:Session){
@@ -161,31 +189,26 @@ export class Lens{
     this.eye.lookAt(b.x,b.y+4.4,b.z)
     this.frame(small?62:39,small?-.016:-.093,small?.105:-.035)
   }
-  /** Height of the floor under a person on foot, with steps and landings eased. */
-  private floorUnder(p:Position,dt:number,cut:boolean){
-    if(this.smoothY===null||cut)this.smoothY=p.y
-    return this.smoothY=damp(this.smoothY,p.y,15,dt)
-  }
   /** Look through the eyes of a person who walks. */
-  private stride(p:Rider,height:number,gait:BobOffset){
-    this.eye.position.set(p.x+gait.side*Math.cos(p.bearing),height+gait.y,p.z+gait.side*Math.sin(p.bearing))
-    this.eye.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
+  private stride(p:Rider,height:number,bob:BobOffset){
+    const {x,z,floor}=this.gait
+    this.eye.position.set(x+bob.side*Math.cos(p.bearing),floor+height+bob.y,z+bob.side*Math.sin(p.bearing))
+    this.eye.rotation.set(p.pitch+bob.pitch,-p.bearing,bob.roll,'YXZ')
   }
   /** Draw the Metro view and name it. The platform camera of `exterior` stands beside the train at a stop. */
   metro(g:MetroGame,own:MetroCar|undefined,dt:number,paused:boolean,opts:Omit<LensSettings,'touch'>):MetroView|'platform'{
     const j=g.journey,stock=own?.model.geometry.stock,sight=cabSight(stock),aspect=innerWidth/innerHeight
     const wide=opts.fov+(aspect<.82?10:0),zoom=Math.exp(this.wheel)
     if(j.walking){
-      const p=j.person,step=paused?0:dt,was=this.foot
-      // Lifts and escalators carry the person too, so take the pace from the ground covered.
-      const cut=!was||!(step>0&&step<=.4)||Math.hypot(p.x-was.x,p.z-was.z)>10*step+.05
-      const gait=this.bob.sample(step,cut?0:(p.x-was.x)/step,cut?0:(p.z-was.z)/step,p.bearing,opts.reduced,cut)
-      this.foot={x:p.x,z:p.z}
-      this.stride(p,this.floorUnder(p,step,cut)+1.66,gait)
-      this.frame((wide+gait.fov)*zoom,0,0,.14,[32,105])
+      const p=j.person,contact=j.mappedWalk?.contact
+      const floor:Floor|undefined=contact&&((x,z,y)=>contact.floor([p.x,y,p.z],x,z))
+      this.gait.advance(p,paused?0:dt,{velocity:j.walkVelocity,floor,look:true})
+      const bob=headBob(this.gait,p.bearing,opts.reduced)
+      this.stride(p,1.66,bob)
+      this.frame((wide+bob.fov)*zoom,0,0,.14,[32,105])
       return 'platform'
     }
-    this.foot=undefined
+    this.gait.reset()
     let view:MetroView=g.standing&&own&&j.train?'saloon':g.view
     const stop=j.train&&view==='exterior'?j.route.stops.find(stop=>Math.abs(stop.s-j.train!.s)<46):undefined
     if(own&&j.train){
@@ -213,18 +236,30 @@ export class Lens{
   walk(g:CameraGame,dt:number,opts:LensSettings){
     const p=g.walker,third=g.view==='follow'
     if(!p)throw Error('Missing walker')
-    const eye=this.eye
-    const height=this.floorUnder(p,dt,this.cut)+1.657
-    const gait=this.bob.sample(dt,g.velocity.x,g.velocity.z,p.bearing,opts.reduced,this.cut)
-    if(third){
+    const {eye,gait}=this
+    gait.advance(p,dt,{ahead:g.ahead,velocity:g.aside?.active?undefined:g.velocity,floor:this.floor,look:!third,cut:this.cut})
+    const height=gait.floor+1.657,bob=headBob(gait,p.bearing,opts.reduced)
+    this.back=this.cut||opts.reduced||this.back===undefined?Number(third):clamp(this.back+(third?dt:-dt)/(glide*.6),0,1)
+    if(this.back!==Number(third))this.wheel=damp(this.wheel,0,12,dt)
+    this.stride(p,1.657,bob)
+    if(!this.back){
+      g.showAvatar=false
+      this.boom.reset();this.lane.reset()
+      this.trail.set(0,0,0)
+    }else{
+      const own=eyes.copy(eye.position),pitch=eye.rotation.x,roll=eye.rotation.z,back=smooth(this.back)
       eye.rotation.set(p.pitch,-p.bearing,0,'YXZ')
       const full=clamp(3.8+this.wheel*2.6,1.2,5.2),cut=this.cut||opts.reduced
       const dir=eye.getWorldDirection(desired)
-      from.set(p.x,height,p.z)
+      from.set(gait.x,height,gait.z)
+      if(cut)this.trail.set(0,0,0)
+      else this.trail.lerp(before.set(g.velocity.x*.09,0,g.velocity.z*.09),-Math.expm1(-6*dt))
+      const pivot=before.copy(from).sub(this.trail),apart=this.trail.length()
+      if(apart>.01)from.lerp(pivot,Math.min(1,Math.max(0,this.clearance.reach(from,pivot)-.05)/apart))
       // Behind the walker, turned by `lead` and moved over by `aside`.
       const behind=(lead:number,aside:number)=>{
         const c=Math.cos(lead),s=Math.sin(lead),x=-dir.x*c+dir.z*s,z=-dir.z*c-dir.x*s
-        return probe.set(p.x+x*full-z*aside,height+(.207-dir.y)*full,p.z+z*full+x*aside)
+        return probe.set(from.x+x*full-z*aside,height+(.207-dir.y)*full,from.z+z*full+x*aside)
       }
       const bodies=this.trams(g,p)
       const aside=this.lane.step(shoulders,at=>{
@@ -238,6 +273,12 @@ export class Lens{
       // A tram that comes past from behind is seen a moment before it is there.
       const soon=this.trams(g,p,.4)
       if(soon.length)views.push([1e-3,this.clearance.reach(from,behind(0,aside),soon)])
+      // So is a corner that the walk itself leads to.
+      if(gait.speed>.3)for(const t of [.15,.35]){
+        const to=behind(0,aside),x=g.velocity.x*t,z=g.velocity.z*t
+        to.x+=x;to.z+=z
+        views.push([1e-3,this.clearance.reach(before.set(from.x+x,from.y,from.z+z),to)])
+      }
       const arm=this.boom.step(long,views,2.5,dt,cut)
       eye.position.copy(from).lerp(behind(0,aside),arm/long)
       eye.rotation.x-=.113
@@ -246,15 +287,20 @@ export class Lens{
       const feet=(d:number)=>Math.atan((1.66+(.207-dir.y)*d)/d)-lens
       const down=Math.max(0,feet(Math.max(arm,.5))-Math.max(0,feet(full)))
       eye.rotation.x-=Math.min(.5,down)*smooth((arm-.9)/.5)
-      g.showAvatar=arm>(g.showAvatar===false?1:.85)
-    }else{
-      this.stride(p,height,gait)
+      if(back<1){
+        eye.position.lerpVectors(own,eye.position,back)
+        eye.rotation.x=mix(pitch,eye.rotation.x,back)
+        eye.rotation.z=roll*(1-back)
+      }
+      g.showAvatar=arm*back>(g.showAvatar===false?1:.85)
+    }
+    if(!third){
       const {lean}=opts.reduced||!g.aside?{lean:0}:g.aside.stumble
       eye.position.y-=.09*lean
       eye.rotation.x-=.13*lean
       eye.rotation.z+=.05*lean
     }
-    this.frame(opts.fov+(third?gait.fov*.65:this.wheel*19+gait.fov),0,0,third?.35:.14)
+    this.frame(opts.fov+(third?bob.fov*.65:this.wheel*19+bob.fov),0,0,this.back===1?.35:.14)
   }
   train(g:Session,fleet:CameraFleet,dt:number,opts:LensSettings){
     const cam=this.eye,train=g.train,route=g.route,mode=g.view
@@ -271,10 +317,11 @@ export class Lens{
       if(g.standing||mode==='saloon'&&fleet.player.seats?.[g.seat]){
         vertical=this.passenger.update(cam,g,fleet.player,dt,opts.reduced,vertical,this.yaw,this.pitch,!!touch)
         if(g.standing&&g.rider&&!opts.reduced){
-          const gait=this.bob.sample(dt,g.velocity.x,g.velocity.z,g.rider.bearing,opts.reduced,this.cut,.55,false)
-          cam.position.addScaledVector(desired.set(gait.side,gait.y,0).applyQuaternion(cam.quaternion),1)
-          cam.rotateZ(gait.roll)
-          cam.rotateX(gait.pitch)
+          this.gait.advance({...g.rider,y:0},dt,{ahead:g.ahead,cut:this.cut,look:true})
+          const bob=headBob(this.gait,g.rider.bearing,false,.55,false)
+          cam.position.add(desired.set(bob.side,bob.y,0).applyQuaternion(cam.quaternion))
+          cam.rotateZ(bob.roll)
+          cam.rotateX(bob.pitch)
         }
       }else{
         const turn=rev!==!!train.flip
@@ -283,7 +330,7 @@ export class Lens{
       }
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(train.s+dir*(isTrain(g.stock)?trains[g.stock].half+.4:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
+      const a=route.pose(g.car.s+dir*nose(g.stock))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1,0,0,.4)
@@ -306,10 +353,16 @@ export class Lens{
         const p=route.pose(at+lead,lateral*c+turn)
         return probe.set(p.x,p.y+high,p.z)
       }
-      this.corridor.look(at,[route.key,mode,dir,this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),s=>{
+      this.corridor.look(at,[route.key,mode,dir].join(),[this.ground.tiles?.size,this.yaw.toFixed(1),zoom.toFixed(1),high.toFixed(0)].join(),this.cut,s=>{
         const p=route.pose(s),above=this.ground.surface(p.x,p.z)
-        const free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
-        return {free,roof:above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity,
+        const roof=above.y>p.y+2.5&&!above.missing?clamp(above.y-p.y-1.4,2.2,4.2):Infinity
+        let free=side||turn?this.clearance.reach(over(s-at),beside(s-at,side?widest:0)):Infinity
+        // Below a roof the eye cannot rise over a wall or a bank, so it stays in front of them.
+        if((side||turn)&&roof<Infinity){
+          const [near,here,far]=[-1,0,1].map(l=>[over(s-at+l).clone(),beside(s-at+l,side?widest:0).clone()] as const)
+          free=Math.min(free,this.between(here,[near,far],p.y,p.y+Math.min(high,roof)))
+        }
+        return {free,roof,
           posts:side?verges.map(l=>{
             // A wall draws the eye in, so look where it really stands.
             const lateral=Math.max(0,Math.min(l,free-.6))
@@ -318,16 +371,24 @@ export class Lens{
       })
       // Trackside, drift clear of the masts and trees along the next stretch.
       target.set(b.x,b.y+1.41,b.z)
+      let parked:Polygon[]|undefined
+      // Whether a standing vehicle is between the eye and the front of the own one, now or a little later.
+      const hidden=(l:number)=>(parked??=this.parked(g,beside(0,0))).some(ring=>[0,12,24].some(ahead=>[0,.2,.4,.6].some(t=>[l-.5,l+.5].some(r=>{
+        const {x,z}=beside(ahead*dir+t*(train.s+7*dir-at),r*(1-t))
+        return contains(x,z,ring)
+      }))))
       const verge=side?this.lane.step(verges,l=>Math.abs(l-side)*.12+Math.max(0,l-this.corridor.width+.7)*.6+(this.corridor.posts[verges.indexOf(l)]??0)+
         .6*this.clearance.crossed(target,beside(0,l),0)+
+        (hidden(l)?3:0)+
         .8*this.clearance.crossed(beside(0,this.lane.value??side).clone(),beside(14*dir,l),.4),dt,1.8,cut):0
       const long=beside(0,verge).distanceTo(over(0))
       const arm=long>.1?this.boom.step(long,this.corridor.views,.35,dt,cut,.6):0
       desired.copy(over(0))
       if(long>.1)desired.lerp(beside(0,verge),arm/long)
       desired.y+=this.headroom(b.y,desired,high,dt,cut)
+      const ease=this.passOver(g,at-train.s,long>.1?(verge*c+turn)*arm/long:0,travel,dt)
       target.set(b.x,b.y+1.41,b.z)
-      cam.position.lerp(desired,this.cut||opts.reduced?1:1-Math.exp(-18*dt))
+      cam.position.lerp(desired,cut?1:ease)
       cam.lookAt(target)
       this.frame((following?fov-3:opts.fov-13)+(portrait?11:0),0,0,.5)
     }
@@ -336,10 +397,40 @@ export class Lens{
       cam.position.y+=pulse
     }
   }
+  /** Turning takes the outside eye across the track. It goes over the vehicle there. Below a roof it stays beside it, or before it where there is no room. */
+  private passOver({stock,route,train}:Session,lead:number,lateral:number,travel:number,dt:number){
+    const {roof,width}=this.corridor,long=nose(stock),aside=Math.abs(lateral),near=Math.abs(lead)<long+2
+    // The free width is measured a little at a time, so one narrow reading says nothing yet.
+    this.tight=clamp(this.tight+(width<2.6?4:-4)*(this.cut?1:dt),0,1)
+    if(this.tight===0||this.tight===1)this.ahead=this.tight===1
+    const p=route.pose(train.s+lead)
+    if(roof===Infinity){
+      if(aside<3.2&&near)desired.y=mix(desired.y,Math.max(desired.y,p.y+(isTrain(stock)?5:4.3)),smooth((3.2-aside)/1.2)*clamp((long+2-Math.abs(lead))/2,0,1))
+      return this.ease(dt)
+    }
+    if(aside<2.3&&near){
+      const q=this.ahead?route.pose(train.s+travel*(long+3),lateral):route.pose(train.s+lead,(lateral<0?-1:1)*2.3)
+      desired.set(q.x,desired.y,q.z)
+    }
+    // Cut to the other side rather than glide through the seats.
+    const x=mix(this.eye.position.x,desired.x,this.ease(dt))-p.x,z=mix(this.eye.position.z,desired.z,this.ease(dt))-p.z
+    return Math.abs(z*p.tx-x*p.tz)<1.9&&Math.abs(lead+x*p.tx+z*p.tz)<long?1:this.ease(dt)
+  }
+  private ease(dt:number){return 1-Math.exp(-18*dt)}
+  /** Trams and trains that stand near the outside eye. Those that pass by are gone too soon to make way for. */
+  private parked(g:Session,p:Position):Polygon[]{
+    return g.others.flatMap(t=>{
+      const route=g.routes[t.key]
+      if(t.uid===g.controlled||isScenery(t.stock)||Math.abs(t.speed??0)>.5||!route)return []
+      const {x,y,z}=route.pose(t.s)
+      if(Math.abs(y-p.y)>8||Math.hypot(x-p.x,z-p.z)>100)return []
+      return interior(t.stock).outline(route,t,{x,z},1).map(({ring})=>ring)
+    })
+  }
   /** Trams near the walker, where they are now or a moment later. */
   private trams(g:Session,p:Position,after=0):Box[]{
     const list:Box[]=[]
-    for(const t of g.traffic??[])if(!isScenery(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
+    for(const t of g.others??[])if(!isScenery(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
       if(Math.abs(y-p.y)<3)list.push(box(ring,[],y+3.7))
     return list
   }
@@ -354,6 +445,16 @@ export class Lens{
       else if(++wall===3||i===n)return (i-wall)*long/n
     }
     return long
+  }
+  /** Length of the way out before a bank as high as the eye or a wall. The lining of a tunnel is thin, but unlike a pillar it goes on. */
+  private between([a,b]:Way,beside:readonly Way[],floor:number,eye:number){
+    const long=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(long/.3)
+    const at=([a,b]:Way,i:number)=>this.ground.surface(mix(a.x,b.x,i/n),mix(a.z,b.z,i/n),floor)
+    for(let i=1;i<=n;i++){
+      const q=at([a,b],i)
+      if(q.y>eye-.2||q.blocked&&beside.every(way=>[i,i-1,i+1].some(k=>at(way,k).blocked)))return (i-1)*long/n
+    }
+    return Infinity
   }
   /** How far the eye must move up from rising ground or down from a bridge or tunnel over the track. */
   private headroom(rail:number,eye:T.Vector3,high:number,dt:number,cut:boolean){
@@ -391,6 +492,7 @@ export class Lens{
     else if(inputs.turn)this.takeGaze(game)
     if(this.bird)this.bird.update(this,dt,inputs,opts)
     else if(this.free)this.inspect(dt,inputs)
+    else if(this.operator?.place(this,dt)){}
     else if(game.mode==='menu')this.title(game,menuTime,!opts.reduced)
     else if(game.walking){
       this.walk(game,dt,opts)

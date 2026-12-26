@@ -1,6 +1,6 @@
 {
   "name": "ratikka",
-  "version": "2.9.1",
+  "version": "2.17.0",
   "description": "A Helsinki tram and metro simulator and offline city compiler",
   "private": true,
   "type": "module",
@@ -13,10 +13,10 @@
     "start": "node scripts/local.mjs",
     "release": "npm run build && node scripts/release.mjs",
     "changelog": "npm run build && node scripts/changelog.mjs > CHANGELOG.md",
-    "build": "tsc -p tsconfig.json && npm run types:browser && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
-    "typecheck": "tsc -p tsconfig.check.json && npm run types:browser && tsc -p tsconfig.tools.json --noEmit && tsc -p tsconfig.browser-tools.json --noEmit",
+    "build": "npm run build:web && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
+    "typecheck": "npm run build:web && tsc -p tsconfig.check.json --incremental --tsBuildInfoFile .cache/tsc/check.json && tsc -p tsconfig.tools.json --noEmit --incremental --tsBuildInfoFile .cache/tsc/tools.json && tsc -p tsconfig.browser-tools.json --noEmit --incremental --tsBuildInfoFile .cache/tsc/browser-tools.json",
     "prestart": "npm run build",
-    "types:browser": "node -e \"require('node:fs').readdirSync('web',{recursive:true}).filter(f=>f.endsWith('.d.ts')).forEach(f=>require('node:fs').rmSync('web/'+f))\" && tsc -p tsconfig.browser-contracts.json"
+    "build:web": "node -e \"const f=require('node:fs'),w=new Set(f.readdirSync('web',{recursive:true})),s=new Set(f.readdirSync('src',{recursive:true}).filter(n=>/\\.ts$/.test(n)&&!/\\.d\\.ts$/.test(n)).map(n=>n.slice(0,-3)));for(const n of w)if(/\\.d\\.ts$/.test(n)&&!s.has(n.slice(0,-5)))f.rmSync('web/'+n);if([...s].some(n=>!w.has(n+'.js')||!w.has(n+'.d.ts')))f.rmSync('.cache/tsc',{recursive:true,force:true})\" && tsc -p tsconfig.json --declaration --incremental --tsBuildInfoFile .cache/tsc/web.json"
   },
   "devDependencies": {
     "@types/node": "20.19.43",

@@ -4,6 +4,7 @@ import {
 } from 'three'
 import {drawnPicture} from '../../render/drawn.js'
 import {stopPostInset} from '../ground/spatial.js'
+import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
 import {abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
@@ -194,7 +195,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     box(back-.23,2.05,-2.32,.08,.02,1.46,0xfff6df,lamps)
     box(back-.12,.94,2.32,.18,.12,1.94,wood[1])
   } else {
-    const mid=(front+back)/2
+    const mid=(front+back)/2,ad=advertCase(width)
     // Folded aluminium edge, recessed sedum tray, timber soffit and lighting.
     box(mid,2.725,0,depth+.18,.115,8.52,steel)
     box(mid-.02,2.813,0,depth+.20,.095,8.56,enamel)
@@ -227,16 +228,23 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     plate(sx-.017,3.265,-.96,.965,.57,.97,.58,0,[0,.25,.375,.28125])
 
     // Rear glazing flows around the ends in quarter-circle returns.
+    // Rails and the safety pattern stand 4 mm off the glass, on the side they face.
+    // In one plane with it they would flicker.
     function pane(x:number,z:number,X:number,Z:number) {
+      const length=Math.hypot(X-x,Z-z)
+      // A poster case can fill the whole end of a narrow shelter.
+      if(length<.001)return
+      const u=(z-Z)/length*.004,w=(X-x)/length*.004
       function band(target:ReturnType<typeof batch>,a:number,b:number,c:ColorRepresentation) {
         target.quad([x,a,z],[X,a,Z],[X,b,Z],[x,b,z],c)
       }
       band(glass,.185,2.565,0x75baca)
+      x+=u;X+=u;z+=w;Z+=w
       band(body,.145,.186,steel)
       band(body,2.555,2.59,silver)
       for(const y of [.91,1.51]) {
         band(body,y,y+.014,enamel)
-        const n=Math.ceil(Math.hypot(X-x,Z-z)/.105)
+        const n=Math.ceil(length/.105)
         for(let i=0;i<n;i++) {
           const at=(u:number,v:number):Point=>[x+(X-x)*u/n,y+v,z+(Z-z)*u/n]
           body.quad(at(i+.25,.041),at(i+.75,.041),at(i+.75,.074),at(i+.25,.074),enamel)
@@ -247,9 +255,18 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(const s of [-1,1]) {
       const pt=(i:number):[number,number]=>[back-.31+.31*Math.cos(i*Math.PI/20),s*(3.84+.31*Math.sin(i*Math.PI/20))]
       for(let i=0;i<10;i++) pane(...pt(i),...pt(i+1))
-      pane(...pt(10),front+.14,s*4.15)
+      // The far end is a lit case with a poster on each side, and glass on either side of it.
+      if(ad&&s*side<0)for(const [x,X] of [[back-.31,ad.x+ad.w/2],[ad.x-ad.w/2,front+.14]] as const)pane(x,s*4.15,X,s*4.15)
+      else pane(...pt(10),front+.14,s*4.15)
       round(front+.14,1.33,s*4.15,.034,2.66,steel)
       round(front+.14,.077,s*4.15,.071,.154,silver)
+    }
+    if(ad){
+      const z=-side*4.15
+      box(ad.x,1.29,z,ad.w,2.2,.13,rubber)
+      box(ad.x,.13,z,ad.w-.1,.14,.1,steel)
+      for(const e of [-1,1])box(ad.x+e*(ad.w/2-.012),1.29,z,.03,2.22,.145,silver)
+      for(const y of [.2,2.38])box(ad.x,y,z,ad.w,.03,.145,silver)
     }
     // Two seat heights, raised arms and supports bolted through the slats.
     for(const [z,y] of [[-.83,.46],[1.08,.54]]) {
@@ -462,6 +479,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     mesh.receiveShadow=id==='body'
     group.add(mesh)
   }
+  const posters=shelter==='standard'?stopPosters(group,code,width,side):undefined
   let previous='',disposed=false,table:DisplayRow[]=[],clockLabel:Caption=''
   function update({time=0,night,departures,clock}:StopDisplay={}) {
     if(disposed) return
@@ -518,6 +536,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   function dispose() {
     if(disposed) return
     disposed=true
+    posters?.()
     group.clear()
     for(const [,mat,texture] of materials) {
       texture?.dispose()

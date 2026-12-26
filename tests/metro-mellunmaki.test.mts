@@ -11,6 +11,7 @@ import {MetroJourney} from '../web/travel/metro/journey.js'
 import {board} from './fixtures/metro-doors.mjs'
 import {metroService} from '../web/travel/metro/service.js'
 import {createMellunmakiStations,createMellunmakiStructures,mellunmakiSurroundings} from '../web/stations/metro/mellunmaki/index.js'
+import {hallOpenings} from '../web/stations/metro/mellunmaki/street.js'
 import {stationPlan} from '../web/stations/metro/mellunmaki/plan.js'
 
 const path='.local/mellunmaki.json'
@@ -147,6 +148,7 @@ test('no way round the doors of the glass halls from Myllypuro and Puotila to th
   const branch={stations:stationsNamed('1000114','1000115','1000116','1000117')} as MetroData
   const doors=[...halls.doors,...easternScenery('vuosaari',branch,[],[],true).doors]
   assert.equal(doors.length,15)
+  assert.equal(new StreetPortals(doors,new Set(Object.keys(doorsAt)),new Set(['15-0'])).components.length,6)
   for(const door of doors){
     const {threshold,contact}=door,{point:[x,y,z],outward}=threshold,s=Math.sin(outward),c=Math.cos(outward)
     let left=0
@@ -290,4 +292,12 @@ test('eastern track spans release distant buffers and rebuild rails, bridge pier
   assert.ok(snapshot().some(r=>r[1]===6000))
   update({x:0,z:0})
   assert.deepEqual(snapshot(),first)
+})
+
+test('street ground stays under the wing of Kontula C while stairs and lifts stay clear',()=>{
+  const plan=stationPlan(stationsNamed('1000113')[0]),cuts=hallOpenings(plan)
+  const open=(p:Point)=>cuts.some(c=>c.contains(plan.world(p)))
+  assert.ok(!open([74,3.3,-10]))
+  assert.ok(open([74,5.4,-10]))
+  assert.ok(open([74,3.3,1])&&open([62.12,3.3,-1.35]))
 })

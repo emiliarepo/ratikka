@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import {HALL,switchback,switchbacks} from '../web/stations/rail/dixi-ways.js'
 import {test} from 'node:test'
 import {Group} from 'three'
 import {finish} from '../web/stations/rail/ground-cuts.js'
-import {stationLifts} from '../web/stations/rail/station-lifts.js'
+import {platformLift,stationLifts} from '../web/stations/rail/station-lifts.js'
 import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
+import {accessDeck} from '../web/stations/rail/access.js'
 import {Batch,xyz} from '../web/render/mesh.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 
@@ -26,6 +28,29 @@ for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
   }
   bank.dispose()
   assert.equal(root.children.length,0)
+})
+
+test('Nobody looks into the walls of a lift from outside, and open doors stay open to them',()=>{
+  const bank=finish(stationLifts(new Group(),[{center:[0,0],direction:[0,1],levels:[31,20],id:'a',destinations:['Hall','Platform']}]))
+  const y=31
+  // Beside the shaft: stopped before the wall, free to walk along it and away from it.
+  assert.equal(bank.contact([1.5,y,0],1.2,0),false)
+  assert.notEqual(bank.contact([1.5,y,0],1.3,0),false)
+  assert.notEqual(bank.contact([1.2,y,0],1.2,.5),false)
+  assert.notEqual(bank.contact([1.1,y,0],1.2,0),false)
+  // The back of the shaft on this floor, and above it.
+  assert.equal(bank.contact([0,y,-1.7],0,-1.4),false)
+  assert.notEqual(bank.contact([1.5,40,0],1.2,0),false)
+  // The car stands here with its doors open. Downstairs the same doors are closed.
+  assert.notEqual(bank.contact([0,y,1.7],0,1.4),false)
+  assert.equal(bank.contact([0,y,1.4],0,1.2),y)
+  assert.notEqual(bank.contact([0,20,-1.7],0,-1.5),false)
+  assert.equal(bank.contact([0,20,-1.5],0,-1.35),false)
+  // Whoever steps off a train asks for the shaft. The floor below it stays as it was for the building of the station.
+  assert.equal(bank.shaft(0,0,20),true)
+  assert.equal(bank.shaft(1.2,0,20),false)
+  assert.equal(bank.surface(0,0,20),undefined)
+  bank.dispose()
 })
 
 test('Hiekkaharju keeps paving on both sides of the south openings',()=>{
@@ -80,7 +105,7 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
   const p={x:5485.475,y:0,z:-13714.488,tx:.2240284,tz:-.9745826}
   for(const [r,start,end,top,bottom] of [
     [-36.4,-118.1,-130.8,19.89,15.15],[-20,-119,-130.8,19.89,15.15],
-    [-2.55,-118.18,-130.8,19.89,15.15],[13.6,-116.1,-130.8,19.47,15.15],
+    [-2.55,-118.18,-130.8,19.89,15.15],[13.6,-116.1,-130.8,19.77,15.15],
     [-21.88,130.5,191.55,20.4,15.1],[-3.65,130.5,191.55,20.4,15.1]
   ]){
     let y=top
@@ -100,6 +125,55 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
   assert.deepEqual(mainLine([],new StationBatch(),new Group(),false).cuts,[])
 })
 
+test('the walls of both underpasses at Tikkurila reach the stairs and lifts, so that no ground shows beside them',()=>{
+  const boxes:{r:number,y:number,s:number,w:number,h:number,l:number}[]=[]
+  class Boxes extends StationBatch {
+    override axis(...[p,r,y,s,w,h,l,ink]:Parameters<StationBatch['axis']>){
+      boxes.push({r,y,s,w,h,l})
+      super.axis(p,r,y,s,w,h,l,ink)
+    }
+  }
+  mainLine([],new Boxes(),new Group(),true)
+  // The line of each wall, the floor, its ends, and the middle and width of every way out.
+  for(const [s,floor,from,to,ways] of [
+    [-133.4,15.15,-51,17,[[-36.3,2.6],[-19.93,2.22],[-2.61,2.22]]],
+    [-128.2,15.15,-51,17,[[-36.4,2.7],[-20,2.7],[-2.55,2.7],[13.6,2.7]]],
+    [188.95,15.1,-51,12,[[-46.45,3.3],[-21.88,3.2],[-3.65,3.2]]],
+    [194.15,15.1,-49,12,[]]
+  ] as const){
+    const tall=boxes.filter(b=>Math.abs(b.s-s)<b.l/2+.02&&b.y-b.h/2<floor+.1&&b.y+b.h/2>floor+2.6)
+    for(let r=from;r<to;r+=.02){
+      const closed=tall.some(b=>Math.abs(b.r-r)<=b.w/2+.001)
+      assert.ok(closed||ways.some(([middle,width])=>Math.abs(middle-r)<=width/2),`open beside the way out, ${r.toFixed(2)} across at ${s}`)
+    }
+    // A person fits through every way out.
+    for(const [middle] of ways)assert.ok(!tall.some(b=>Math.abs(b.r-middle)<b.w/2+.8),`${middle} at ${s}`)
+  }
+})
+
+test('the stair towers of Tikkurila have headroom and even steps from the hall to the ground',()=>{
+  for(const tower of switchbacks){
+    const {flights,landings}=switchback(tower)
+    const [first,...rest]=flights.map(({points:[foot,head],steps})=>({foot,head,steps}))
+    assert.equal(first.head[1],HALL)
+    assert.ok(Math.abs(rest[rest.length-1].foot[1]-tower.foot)<1e-9)
+    for(const {foot,head,steps} of [first,...rest]){
+      const rise=(head[1]-foot[1])/steps,tread=Math.abs(head[2]-foot[2])/steps
+      assert.ok(rise>.15&&rise<.19&&tread>.26&&tread<.34,JSON.stringify({id:tower.id,rise,tread}))
+    }
+    // Where two floors lie over each other, people fit between them.
+    const parts=[...flights,...landings].map(({points:[a,b],width})=>({a,b,width}))
+    const over=(p:typeof parts[number],r:number,s:number)=>{
+      const {a,b,width}=p,l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=((r-a[0])*(b[0]-a[0])+(s-a[2])*(b[2]-a[2]))/l
+      return u>=.05&&u<=l-.05&&Math.abs((r-a[0])*(b[2]-a[2])-(s-a[2])*(b[0]-a[0]))/l<width/2-.05?a[1]+(b[1]-a[1])*u/l:undefined
+    }
+    for(let r=-26;r<37;r+=.25)for(let s=-29;s<29;s+=.25){
+      const floors=parts.flatMap(p=>over(p,r,s)??[]).sort((a,b)=>a-b)
+      for(let i=1;i<floors.length;i++)assert.ok(floors[i]-floors[i-1]<.4||floors[i]-floors[i-1]>2.5,JSON.stringify({id:tower.id,r,s,floors}))
+    }
+  }
+})
+
 test('Puistola selects the occupied car when both lift call zones overlap',()=>{
   const bank=finish(stationLifts(new Group(),[-1.17,1.17].map(x=>({
     center:[x,0],direction:[0,1],levels:[18.98,13.65],id:String(x),
@@ -110,4 +184,28 @@ test('Puistola selects the occupied car when both lift call zones overlap',()=>{
   for(let i=0;i<600;i++)bank.advanceStreetLifts(walker,1/60)
   assert.equal(walker.y,13.65)
   assert.equal(bank.surface(-1.17,0,18.98)?.y,18.98)
+})
+
+test('a level walkway is paved like the platforms, and stairs are not',()=>{
+  const m=new StationBatch(),way=(steps:number)=>accessDeck({id:'w1',points:[[0,5,0],[0,5-steps*.15,-10]],width:3,steps,covered:false},m)
+  way(20)
+  assert.equal(m.floor.p.length,0)
+  way(0)
+  assert.deepEqual([...new Set(m.floor.p.filter((_,i)=>i%3===1))],[5])
+  // The concrete stays below the paving.
+  const plain=new StationBatch()
+  accessDeck({id:'w1',points:[[0,5,0],[0,5,-10]],width:3,steps:0,covered:false},plain)
+  assert.ok(Math.max(...plain.p.filter((_,i)=>i%3===1))<5)
+})
+
+test('Lift shafts reach both landings with the platform or sea level as the origin',()=>{
+  for(const [frame,y] of [['haaga',28.81],['main',0]] as const){
+    const m=new StationBatch(),p={x:10,y,z:20,tx:1,tz:0}
+    const lift=platformLift(m,p,2,3,-1,{id:'test',levels:[28.81,22],destinations:['Platform','Street']},frame,0)
+    assert.deepEqual(lift.center,[13,22])
+    assert.ok(lift.direction[0]===-1&&lift.direction[1]===0)
+    const heights=m.p.filter((_,i)=>i%3===1)
+    assert.ok(Math.abs(Math.min(...heights)-(frame==='haaga'?22:21.95))<1e-6)
+    assert.ok(Math.abs(Math.max(...heights)-(28.81+(frame==='haaga'?2.79:2.8)))<1e-6)
+  }
 })

@@ -21,6 +21,8 @@ export function trainBody(route:Route,s:number,stock:Stock|SceneryStock,flip?:bo
   // They never cross a street, so one carriage is enough here.
   if(stock==='kauko')return {parts:route.sections(s,[26.4]),spec:{lengths:[26.4],width:3.2}}
   switch(stock){
+    case 'sm2':
+    case 'sm4':
     case 'sm5':
     case 'sm7':{
       const {lengths}=trains[stock]
@@ -38,8 +40,10 @@ interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number, blockedBy?:unknown }
-interface Train { stock?:Stock|SceneryStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
+interface Train { uid?:string, stock?:Stock|SceneryStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
 interface Path { pose(s:number):Axis }
+/** How far along its route a tram may go until somebody is off its track. */
+export interface Hold<A> { dir:number, limit:number, actor:A }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
 type Sections<R extends Path> = (route:R,s:number,lengths:readonly number[],flip?:boolean)=>Array<Point & { yaw:number }>
 
@@ -49,6 +53,8 @@ const pitch=.5
 // 3 m ahead. Reserve the next 35 m of a closing vehicle plus a bus length
 // of stopping room. Keep this within the horizon even when starting up.
 const ahead=50
+// Drivers who turn across a track give way to a tram this far off.
+export const sight=260
 export function createClearance<A extends Actor,R extends Path>(routes:Record<string,R>,lengths:readonly number[],
   sections:Sections<R>,contact:Contact,sample:(actor:A,d:number)=>Box){
   const half=lengths.reduce((sum,n)=>sum+n,0)/2
@@ -71,6 +77,10 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   const span=10
   interface Sweep {first:number;rows:Box[][];axis:Axis;h:number;w:number}
   const cache=new Map<string,Sweep>()
+  // Points on a road and the track stay where they are, so each pair meets at one
+  // place. `hit` is that place, and no contact lies between `from` and `to`.
+  interface Place {from:number;to:number;hit:number}
+  const firsts=new Map<string,[WeakMap<Box,Place>,WeakMap<Box,Place>]>()
   function sweep(train:Train,i:number){
     const first=Math.floor(i/span)*span
     const id=train.key+'/'+train.stock+'/'+Number(!!train.flip)+'/'+first
@@ -134,7 +144,12 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     limits.clear()
     paths.clear()
   }
+  let holds:ReadonlyMap<string,Hold<A>>=new Map()
   function constraint(t:Train,dir:number):Constraint{
+    const ahead=swept(t,dir),hold=holds.get(t.uid??t.key)
+    return hold&&hold.dir===dir&&hold.limit<ahead.limit?hold:ahead
+  }
+  function swept(t:Train,dir:number):Constraint{
     const route=routes[t.key]
     if(!fleet.length||!route?.pose)return {limit:Infinity}
     const speed=Math.abs(t.speed??0)
@@ -316,6 +331,51 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       }
     }
   }
+  /**
+   * How far a tram drives until its body touches a box, or Infinity if it does
+   * not on the road ahead. Nothing for a tram that is nowhere near anybody.
+   * Whoever crosses the track keeps the distance that `protect` asks for.
+   */
+  function touches(t:Train){
+    const dir=t.claim??((t.speed??0)<0?-1:1),origin=routes[t.key]?.pose(t.s)
+    const far=60+sight
+    if(!origin||origin.x+far<west||origin.x-far>east||origin.z+far<north||origin.z-far>south)return
+    // Count upwards in the direction of travel.
+    const start=dir*Math.round(t.s/pitch),end=start+sight/pitch
+    const id=t.key+'/'+t.stock+'/'+Number(!!t.flip)+'/'+dir
+    let known=firsts.get(id)
+    if(!known)firsts.set(id,known=[new WeakMap(),new WeakMap()])
+    const [standing,passing]=known
+    return (p:Box,crossing:boolean)=>{
+      if((p.x-origin.x)**2+(p.z-origin.z)**2>far**2)return Infinity
+      const places=crossing?passing:standing
+      let place=places.get(p)
+      // The tram has not reached what was searched, or has passed the contact.
+      if(!place||place.from>start||place.hit<start)places.set(p,place={from:start,to:start,hit:Infinity})
+      if(place.hit===Infinity&&place.to<end)search(t,p,crossing,dir,place,Math.max(start,place.to),end)
+      return place.hit<end?(place.hit-start)*pitch:Infinity
+    }
+  }
+  function search(t:Train,p:Box,crossing:boolean,dir:number,place:Place,from:number,end:number){
+    for(let u=from;u<end;){
+      const i=dir*u,block=sweep(t,i),offset=i-block.first
+      const count=Math.min(end-u,dir>0?span-offset:offset+1)
+      // No track is shorter than the straight line to the box.
+      const off=Math.hypot(p.x-block.axis.x,p.z-block.axis.z)-Math.hypot(block.h,block.w)-Math.hypot(p.h,p.w)-1
+      const skip=Math.floor(off/span/pitch)-1
+      if(skip>0){
+        u+=count+(skip-1)*span
+        continue
+      }
+      const margin=!crossing?.13:Math.abs(p.tx*block.axis.tx+p.tz*block.axis.tz)>.98?.15:.4
+      if(within(p,block,margin))for(let k=0;k<count;k++)if(block.rows[offset+dir*k].some(b=>contact(p,b,margin))){
+        place.hit=u+k
+        return
+      }
+      u+=count
+    }
+    place.to=end
+  }
   function occupied(t:Train,p:Box){
     if(!routes[t.key]?.pose||!Number.isFinite(t.s))return false
     // Seed and rejoin against one second of motion along the track.
@@ -326,5 +386,5 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     }
     return false
   }
-  return {room,refresh,protect,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
+  return {room,hold(next:typeof holds){holds=next},refresh,protect,touches,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
 }

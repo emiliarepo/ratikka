@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ShapeUtils,Vector2} from 'three'
+import {ShapeUtils,Vector2,Vector3} from 'three'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
+import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
+import {eachLamp,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
@@ -112,4 +114,47 @@ test('a shop with a name lights the pavement in front, and a café stays open la
   assert.equal(frontLights(row,{...cafe,width:8}).length,2,'a long front has more lamps')
   assert.ok(shuts>closedShops(23))
   assert.ok(frontLights(row,{...cafe,kind:'music'})[0][1]<closedShops(23))
+})
+
+test('wet streets of a phone mirror six lamps ahead, a tail light among them, and none behind a house',()=>{
+  const street=Array.from({length:10},(_,i):Lamp=>[4,9,20+i*12,18,150,1,1,1]),tail:Lamp=[0,1,30,7,4,1,.14,.08]
+  const behind:Lamp=[4,9,-20,18,150,1,1,1],away:Lamp=[0,1,25,45,400,1,1,1,0],hidden:Lamp=[-9,9,14,18,150,1,1,1]
+  const windows=Array.from({length:6},(_,i):Lamp=>[0,2.6,8+i*4,7.5,6,1,.9,.72])
+  const lamps=[...street,...windows,tail,behind,away,hidden]
+  const chosen=mirroredLamps(new Vector3(0,2,0),new Vector3(0,0,1),visit=>{for(const lamp of lamps)visit(...lamp)},x=>x<-5?0:1)
+  assert.ok(chosen.length<=6)
+  assert.ok(chosen.some(([lamp])=>lamp[2]===30&&lamp[6]===.14),'the tail light')
+  assert.ok(chosen.some(([lamp])=>lamp[2]===20),'the nearest street lamp')
+  assert.ok(chosen.every(([[,,,reach]])=>reach!==7.5),'no windows of a tram')
+  assert.ok(chosen.every(([[x,,z,,watt]])=>z>0&&x>-5&&watt<400))
+  assert.ok(chosen.every(([,share])=>share>0&&share<=1))
+})
+
+test('no lamp jumps in a wet street while a tram passes under them',()=>{
+  let last=new Map<Lamp,number>()
+  const ease=easedLamps()
+  const lamps=Array.from({length:30},(_,i):Lamp=>[i%2?6:-6,9,i*22,18,150,1,1,1])
+  for(let z=0;z<300;z+=1/6){
+    const best=mirroredLamps(new Vector3(0,2,z),new Vector3(0,0,1),visit=>{for(const lamp of lamps)visit(...lamp)},(_x,_y,w)=>Math.floor(z/9)%3===w%3?0:1)
+    assert.ok(best.length<=6)
+    const now=new Map(ease(best,.05).map(([lamp,share])=>[lamps.find(l=>l[2]===lamp[2])!,share]))
+    if(z)for(const lamp of lamps)assert.ok(Math.abs((now.get(lamp)??0)-(last.get(lamp)??0))<=.0501,`${lamp[2]} at ${z}`)
+    last=now
+  }
+})
+
+test('a passing tram leaves no ghost of its lamps on the road',()=>{
+  const ease=easedLamps(),tram=(z:number):[Lamp,number][]=>[[[0,1,z,45,400,1,1,1,Math.PI],1],[[0,1,z+27,7,4,1,.14,.08],1]]
+  ease(tram(50),.05)
+  assert.deepEqual(ease(tram(49),.05),tram(49))
+  assert.deepEqual(ease([],.05),[])
+})
+
+test('deck lights stay on in clear daylight, within reach of the approach',()=>{
+  const lamp:Lamp=[0,5,0,8,35,1,.95,.84]
+  const city:LightCity={layers:{landmarks:{visible:false},objects:{visible:false},buildings:{visible:false}},
+    square:[],active:new Map(),eastTrack:{lamps:[lamp]},poles:[lamp]}
+  const found:Lamp[]=[]
+  for(const x of [0,5000])eachLamp(city,{weather:'clear',night:0,hour:12},new Vector3(x,0,0),true,(...light)=>found.push(light))
+  assert.deepEqual(found,[lamp])
 })

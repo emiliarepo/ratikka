@@ -44,6 +44,8 @@ jobs:
           node scripts/vendor.mjs
           python3 qa/check_tree.py HEAD
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          # The WebGPU version had its own address on the beta. Bookmarks to it now open the game.
+          printf '/webgpu /play/ 302\n/webgpu/* /play/ 302\n' > .local/cloudflare/dist/_redirects
 
       - name: Check that the pinned city is uploaded and the beta cannot reach players
         run: |

@@ -35,10 +35,10 @@ One run of all parts takes about ten minutes. After a fault the tool opens the p
 
 ```sh
 npm run build
-node qa/phone.mjs --device UDID --runs 5 --compare https://406a4400.ratikka.pages.dev/,https://beta.ratikka.pages.dev/play/,https://beta.ratikka.pages.dev/webgpu/
+node qa/phone.mjs --device UDID --runs 5 --compare 'https://406a4400.ratikka.pages.dev/,https://beta.ratikka.pages.dev/play/,https://beta.ratikka.pages.dev/play/?webgl'
 ```
 
-The first address is release 2.3.0, the second is the beta, and the third is the beta with WebGPU. Any addresses that open the game itself will do. Newer versions keep it under `/play/`, behind a front page. Cloudflare Pages keeps the address of every release, and the log of the workflow run that released it names it.
+The first address is release 2.3.0, the second is the beta, and the third is the beta without WebGPU. Any addresses that open the game itself will do. Newer versions keep it under `/play/`, behind a front page. Cloudflare Pages keeps the address of every release, and the log of the workflow run that released it names it.
 
 Each version starts from the same saved trip in the cab of line 12 at 16:00, with the same settings and full power. They take turns, and the order turns round each time.
 

@@ -1,3 +1,4 @@
+import type {Level} from './levels.js'
 import {Vector3} from 'three'
 import {clamp} from '../core/route.js'
 import type {Ground} from '../town/ground/spatial.js'
@@ -6,8 +7,9 @@ import {surface as junatieSurface} from '../town/places/junatie/surface.js'
 type Roofs = Pick<Ground,'junatie'> & {
   levels: {at(x:number,z:number):{y:number}|null;secondary(x:number,z:number):{y:number}|null}
 }
-type Settings = Readonly<{quality:number, optics?:boolean}>
+
 export interface Lighting {
+  balanced?:boolean
   post:boolean
   cover:number
   adaptation:number
@@ -31,14 +33,20 @@ export function roofAt(ground:Roofs,x:number,y:number,z:number){
 // A broad entrance transition keeps the scene stable at the edge of a slab.
 // The eye adapts more slowly than the rain drops out. No pixel readback or
 // screen-average metering that would turn a sunlit exit into a white flash.
-export function createLighting(ground:Roofs,settings:Settings,supported:boolean,phone=()=>false){
+export function createLighting(ground:Roofs,current:()=>Level,supported:boolean){
   const last=new Vector3()
+  const balanced:Lighting={balanced:true,post:false,cover:0,adaptation:0}
   const profile:Lighting={post:false,cover:0,adaptation:0}
   let active=false,roof=0
   return function lighting(eye:Vector3,dt:number,poster=false):Lighting|undefined{
-    if(settings.quality!==2&&!phone()||poster){
+    const level=current()
+    if(poster){
       active=false
       return
+    }
+    if(level.lighting==='balanced'){
+      active=false
+      return balanced
     }
     const distance=last.distanceToSquared(eye)
     const cut=!active||distance>12**2
@@ -52,7 +60,7 @@ export function createLighting(ground:Roofs,settings:Settings,supported:boolean,
       last.copy(eye)
     }
     active=true
-    profile.post=supported&&settings.optics!==false&&settings.quality===2
+    profile.post=supported&&level.passes>=2
     const elapsed=clamp(dt,0,.2)
     profile.cover+=(roof-profile.cover)*(cut?1:1-Math.exp(-18*elapsed))
     const delta=roof-profile.adaptation

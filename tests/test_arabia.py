@@ -4,8 +4,9 @@ import pytest
 import shapely as sh
 from shapely.ops import substring
 
-from compiler import arabia, korkeus, laiturit, layout, rail, viikonloppu
+from compiler import arabia, central, korkeus, laiturit, layout, rail, viikonloppu
 from compiler.geo import CACHE, read, xz
+from compiler.height_owners import Ground
 from compiler.terrain import Land
 from test_kolmonen import jambs
 
@@ -123,7 +124,7 @@ def test_crossing_meshes(circuit, monkeypatch):
     monkeypatch.setattr(landings, 'X0', -600)
     monkeypatch.setattr(landings, 'Z0', -2220)
     h = np.zeros((600, 1700))
-    land = SimpleNamespace(h=h, water=np.zeros_like(h, dtype=bool))
+    land = Ground(h=h, water=np.zeros_like(h, dtype=bool))
     city = SimpleNamespace(land=land, routes=list(circuit.values()), ways=ways,
                            crossings=Layer([hame]), streets=Layer([]),
                            shore=SimpleNamespace(by_way={}), vallila_blocks=[])
@@ -167,9 +168,8 @@ def test_railway_soffit(circuit):
     with rasterio.open(path) as src:
         def terrain(xy):
             return np.array(list(src.sample(ORIGIN+xy*[1, -1])))[:, 0]
-        target = np.concatenate([korkeus._surface(r, terrain, arabia.CONTROLS[r.key])
-                                 for r in legs])
-    for r, y in zip(legs, korkeus._fit(legs, np.ones_like(target), target)):
+        target, weight = np.hstack([central.targets(r, (), terrain, arabia.CONTROLS[r.key]) for r in legs])
+    for r, y in zip(legs, korkeus._fit(legs, weight, target)):
         x, z = r.xy.T
         hit = (abs(x+519) < 31) & (abs(z+1729) < 18)
         assert hit.sum() > 55

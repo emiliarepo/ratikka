@@ -9,6 +9,15 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 - End heights and depths are estimates.
 - Kaari OSM features.jsonl SHA-256 939109309d010d8e8620cba2bdd2d761f7443e1d41048086f7c0be2a11c354c2 and municipal streets.geojson SHA-256 9bd18a207dc86bbbe1efaabc158a86e992dd912d036799b4f8c7f0ca418a98f8.
 
+## Cars on and beside the track
+
+OpenStreetMap tells with `tram:segregation:physical` how a tram track is kept apart from cars. These places were
+checked against the open 5 cm aerial picture of Helsinki from April 2026 and the Espoo orthophoto of 2026.
+
+- Radiokatu (w830220091, w830220092) and Ilmalankuja (w1313746908) say `separate`. The picture shows one carriageway with a track in each lane and nothing between the track and the cars. `extract.py` corrects them.
+- Norrtäljentie, Viikinkaari and Kurkijoentie on line 15 say nothing. All three are shared. Norrtäljentie has one strip about 8.6 m wide with both tracks, and the marked strips outside it are cycle paths. Viikinkaari is about 8 m between its kerbs, with a car on the track in the picture. Kurkijoentie has a track in each lane and a broken line between them. Nothing needs correcting.
+- Ruoholahdenkatu and Runeberginkatu have kerbed tracks. Cars in the picture drive about 2.6 m from the middle of the track.
+
 ## Line 5 crossings
 
 - The etela municipal terrain, water and YLRE layers are in EPSG:3879 and N2000. The matched 5-1 can be checked at approximately 5740.45 minus the Crusell station or 5729.05 minus the canal station.

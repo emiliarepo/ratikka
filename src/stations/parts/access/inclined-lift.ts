@@ -1,3 +1,4 @@
+import {bandRed} from '../platforms/symbols.js'
 import {Group} from 'three'
 import {Batch,type Point} from '../platforms/frame.js'
 import {glazedLeaf} from './lift-car.js'
@@ -164,7 +165,7 @@ export function inclinedLift(spec:Incline){
       shell.box(s+.13*sign(f),h+1.135,.78,.022,.059,.052,0x18aada)
       for(const d of [-1,1])shell.box(s,h,d*(side+.9)/2,.12,2.38,side-.9,steel)
       shell.box(s,h+2.37,0,.12,ceiling-2.37,2*side,base)
-      shell.box(s+.059*sign(f),h+2.561,0,.10,.184,2*side,0xbd3023)
+      shell.box(s+.059*sign(f),h+2.561,0,.10,.184,2*side,bandRed,true)
       return [-1,1].map(d=>{
         const fixed=new Group(),moving=new Group()
         fixed.name=name+' incline fixed landing shutter';moving.name=name+' incline cabin shutter'
@@ -190,7 +191,7 @@ export function inclinedLift(spec:Incline){
       if(k===1){
         shell.box(landing,y-.045,(side+carSide)*dir*.5,opening*2,.045,side-carSide+.05,trim)
         shell.box(landing,y+2.21,d,1.48,.13,.15,steel)
-        shell.box(landing,y+2.34,d,1.48,.13,.15,0xbd3023)
+        shell.box(landing,y+2.34,d,1.48,.13,.15,bandRed,true)
         shell.box(landing+.68,y+.9,d+dir*.09,.11,.34,.06,base)
         shell.box(landing+.68,y+1.04,d+dir*.13,.05,.05,.03,0x18aada)
       }

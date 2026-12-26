@@ -1,6 +1,7 @@
 import {button,badge,requireNode as get,write,present} from './art.js'
-import type {DriverShift} from '../travel/driver-shift.js'
-import {shiftStatus} from './shift-page.js'
+import type {DriverShift,Wait} from '../travel/driver-shift.js'
+import {shiftStatus,waits} from './shift-page.js'
+import {troubleOrder,troublePrompt} from './trouble.js'
 import type {Session} from '../travel/session.js'
 import {surfaceTrip,metroTrip,type Trip} from './guidance.js'
 import {surfacePrompt,metroPrompt,type DoorDuty,type Prompt} from './prompt.js'
@@ -119,6 +120,14 @@ export class HUD{
     write('prompt-label',p.label)
   }
 
+  private waitsSince=0
+  /** Why the tram stands. A stop of a second or two needs no explanation. */
+  private explain(wait:Wait|undefined){
+    const {clock,train}=this.g
+    if(!wait||Math.abs(train.speed)>.05||clock<this.waitsSince)this.waitsSince=clock
+    return wait&&clock-this.waitsSince>=3?waits[wait]:''
+  }
+
   update(dt:number){
     if(this.node.hidden)return
     this.performance(dt)
@@ -135,7 +144,8 @@ export class HUD{
     this.node.classList.toggle('metro',!!m)
     present(get('performance'),s.fps)
 
-    const trip=walk?null:m?metroTrip(m):surfaceTrip(g)
+    const trouble=!m&&drive?this.app.shift?.trouble:undefined,closed=trouble?.closed
+    const trip=walk?null:m?metroTrip(m):surfaceTrip(g,closed&&closed.leg===this.app.shift?.trip?closed.stop:undefined)
     const duty=this.duty
     if(!trip?.here)duty.served=duty.departing=false
     else{
@@ -144,7 +154,7 @@ export class HUD{
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
     const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
-    this.offer(ticket?.urgent?ticket.prompt:(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
+    this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
     // Cab and saloon displays already show the trip. Only outside cameras need it.
@@ -153,7 +163,9 @@ export class HUD{
     present(get('gauge'),outside&&drive)
     const shift=this.app.shift
     this.scorecard(shift?null:trip?.card??null)
-    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,!!(m??g).drivenCar()?.held):''
+    const wait=m?m.drivenCar()?.held?'traffic':undefined:g.waiting
+    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
+      !outside&&trip?.last?'Last stop':m?'':this.explain(wait)
     present(get('shift'),!!status)
     if(status)write('shift',status)
     const rate=m?.rate??g.rate,button=get('rate')
@@ -164,8 +176,8 @@ export class HUD{
     const doors=document.getElementById('touch-doors')
     if(doors instanceof HTMLButtonElement&&trip){
       present(doors,trip.here)
-      doors.disabled=trip.locking
-      doors.setAttribute('aria-label',trip.doorLabel)
+      doors.disabled=trip.locking&&!trouble?.jammed
+      doors.setAttribute('aria-label',trouble?.jammed?'Open doors':trip.doorLabel)
       doors.setAttribute('aria-pressed',String(trip.doorOpen))
     }
     if(!outside)return

@@ -49,6 +49,8 @@ test('Pages routes one exact immutable key and never falls back to legacy',async
       assert.equal(response.status,200)
       assert.equal(keys.at(-1),'city/'+root+name)
       assert.match(response.headers.get('cache-control')??'',/immutable/)
+      // Cloudflare compresses JSON on the way, and the other .rc files are compressed already.
+      assert.equal(response.headers.get('content-type')?.startsWith('application/json'),!name.endsWith('.rc')||name==='trunk/metro-world.rc')
     }
     const before=keys.length
     assert.equal((await route(root+'fronts.json')).status,404)
@@ -118,6 +120,24 @@ test('the film route serves only numbered trailers',async()=>{
     }
     keys.length=0
     for(const path of ['city.json','../city/city.json','trailer.mp4','trailer-3.mp4/x','r/trailer-3.mp4'])
+      assert.equal((await ask(path)).status,404,path)
+    assert.deepEqual(keys,[])
+  }finally{Reflect.deleteProperty(globalThis,'caches')}
+})
+
+test('the route of the check data serves only the files of a set',async()=>{
+  const url=new URL('../functions/checks/[[path]].js',import.meta.url),set='a'.repeat(64)
+  const api:{onRequestGet(context:unknown):Promise<Response>}=await import(url.href),keys:string[]=[]
+  const ask=(path:string)=>api.onRequestGet({params:{path:path.split('/')},waitUntil() {},
+    request:new Request('https://test.invalid/checks/'+path),
+    env:{CITY_BUCKET:{get:async(key:string)=>{keys.push(key);return {body:'data',size:4}}}}})
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{default:{match:async()=>undefined,put:async()=>undefined}}})
+  try{
+    const files=['release.json','manifest.json','README.txt','ways.jsonl.gz','survey-000.tif'].map(name=>set+'/'+name)
+    for(const path of files)assert.equal((await ask(path)).status,200,path)
+    assert.deepEqual(keys,files.map(path=>'checks/'+path))
+    keys.length=0
+    for(const path of ['release.json','r/'+set+'/city.json',set+'/city.json',set+'/../city/city.json',set+'/survey-1.tif','A'.repeat(64)+'/release.json'])
       assert.equal((await ask(path)).status,404,path)
     assert.deepEqual(keys,[])
   }finally{Reflect.deleteProperty(globalThis,'caches')}

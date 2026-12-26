@@ -9,7 +9,9 @@ import shapely as sh
 from shapely.geometry import shape
 
 from .geo import BOUND, CACHE, GEODATA, Feature, Layer, area_only, read, xz, minus
+from .building_heights import storeys
 from .layout import FLOWERS, GRASS, GRAVEL, PAVE, ROAD, ROCK, SHRUB, SOIL, WOOD, main_surface
+from . import robust
 from .spread import spread
 
 # HSY land-cover layers carry negative priorities strictly below surveyed surfaces
@@ -67,7 +69,7 @@ def hsy_cover(layer, props=None):
     return None
 
 
-def _hsy_file(path, sha256):
+def _hsy_file(path, sha256, materials=None):
     if sha256:
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != sha256:
@@ -80,6 +82,8 @@ def _hsy_file(path, sha256):
         if classified is None or not item.get('geometry'):
             continue
         material, priority = classified
+        if materials is not None and material not in materials:
+            continue
         raw_geom = sh.force_2d(shape(item['geometry']))
         if not raw_geom.is_valid:
             raw_geom = sh.make_valid(raw_geom)
@@ -97,8 +101,11 @@ def _hsy_file(path, sha256):
         yield Feature(f'hsy:{fid}', clipped, feature_props)
 
 
-def hsy_features(root=None, pattern='*', workers=1):
-    """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
+def hsy_features(root=None, pattern='*', workers=1, materials=None, make=list):
+    """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON.
+
+    `make` turns the features of one file into the rows to yield. It runs in the worker, which then
+    hands over only what is needed."""
     if root is not None:
         folder = Path(root)
     else:
@@ -115,7 +122,7 @@ def hsy_features(root=None, pattern='*', workers=1):
             hashes[entry['path']] = entry['sha256']
 
     def load(path):
-        return list(_hsy_file(path, hashes.get(path.name)))
+        return list(make(_hsy_file(path, hashes.get(path.name), materials)))
     for found in spread(load, sorted(folder.glob(f'{pattern}.geojson')), workers):
         yield from found
 
@@ -217,12 +224,22 @@ def _cut_feature(f, layers, sea, extra_cuts=None):
     return None
 
 
+# Planting keeps this far from walls. The aerial land cover and the building register draw
+# the same wall up to about this far apart.
+WALL = 1.3
+
+
+def in_garden(house):
+    """A small house of one or two storeys. Its yard is often green up to the wall."""
+    return house.g.area < 250 and storeys(house) <= 2
+
+
 def _cut_layers(city):
     # Reuse long track buffers, but buffer buildings and trees only where
     # their existing spatial indexes find candidates near the patch.
     tracks = Layer(Feature(p.id, p.g.buffer(3.25, quad_segs=4), {}) for p in city.tracks)
     return ((Layer(protected(city)), 0), (tracks, 0), (city.platforms, 1.),
-            (city.bridges, 0), (city.crossings, 0), (city.buildings, 1.3),
+            (city.bridges, 0), (city.crossings, 0), (city.buildings, WALL),
             (city.grass_beds, 0), (city.trees, 1.))
 
 
@@ -234,14 +251,38 @@ def recover(city):
             yield kept
 
 
-def _fit_hsy(city, f, layers, surveyed):
+def _to_walls(f, town, soft):
+    """Continue paving to the town houses beside it, except where land cover shows something else."""
+    houses = [h.g.buffer(WALL, quad_segs=4) for h in town.near(f.g, WALL)]
+    if not houses:
+        return f
+    strip = area_only(f.g.buffer(WALL, quad_segs=4).intersection(sh.union_all(houses)))
+    strip = minus(strip, sh.union_all([s.g.intersection(strip.envelope) for s in soft.near(strip)]))
+    return Feature(f.id, area_only(sh.union_all([f.g, strip])), f.p)
+
+
+def rocky(land, area):
+    """Whether mapped paving is a rock face: its middle and more than half of it are steeper than 42 %.
+
+    One steep corner, such as the edge of a pit, leaves a yard paved. So does a narrow strip along the top of a wall,
+    which would keep the wall from being built."""
+    x0, z0, x1, z1 = area.bounds
+    step = max(1, np.sqrt(area.area/400))
+    p = np.column_stack([q.ravel() for q in np.meshgrid(np.arange(x0+step/2, x1, step), np.arange(z0+step/2, z1, step))])
+    # The middle comes first, and is all there is when the area is smaller than the spacing.
+    p = np.vstack((sh.get_coordinates(area.representative_point()), p[sh.contains_xy(area, *p.T)]))
+    h = land.height(p)
+    slope = np.maximum(abs(land.height(p+(2, 0))-h), abs(land.height(p+(0, 2))-h))/2
+    return slope[0] > .42 and np.median(slope) > .42
+
+
+def _fit_hsy(city, f, layers, surveyed, walls=None):
+    if walls is not None and f.get('material') == PAVE:
+        town, soft, layers = walls
+        f = _to_walls(f, town, soft)
     kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
-    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'at'):
-        cx, cz = kept.g.representative_point().coords[0]
-        h0 = city.land.at(cx, cz)
-        slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
-        if slope > 0.42:
-            kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
+    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'height') and rocky(city.land, kept.g):
+        kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
     return kept
 
 
@@ -251,7 +292,12 @@ def recover_hsy(city, root=None, workers=1):
         return
     layers = _cut_layers(city)
     surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
-    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed), features, workers, chunk=200)
+    gardens = Layer(h for h in city.buildings if in_garden(h))
+    town = Layer(h for h in city.buildings if not in_garden(h))
+    soft = Layer(f for f in features if f.get('material') != PAVE)
+    paving = (*(layer for layer in layers if layer[0] is not city.buildings), (gardens, WALL), (town, 0))
+    walls = town, soft, paving
+    fitted = spread(lambda f: _fit_hsy(city, f, layers, surveyed, walls), features, workers, chunk=200, lost=None, at=lambda f: robust.around(f.g))
     yield from (f for f in fitted if f is not None)
 
 

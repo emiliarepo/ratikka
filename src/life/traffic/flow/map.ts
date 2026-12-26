@@ -13,6 +13,7 @@ export interface Way {
   back:number
   bridge:boolean
   ring:boolean
+  open?:number    // who may drive it: cars along the line 1 and against it 2, buses 4 and 8. Without it, both
 }
 
 // Sections the older street network already surveyed: way ID, its ends and speed.
@@ -127,7 +128,9 @@ export function estimate(main:readonly Row[],street:readonly Row[],bridges:Reado
 
 // Rows packed with a newer city: [rank, flags, forward, back, km/h, daily, x, z, ...]
 // with vertices in decimetres, each a difference from the one before.
-const ONEWAY=1,BRIDGE=2,RING=4
+// Higher flags tell of a tunnel, who may drive each way, the bus lanes and their hours. docs/region-traffic.md lists them.
+const ONEWAY=1,BRIDGE=2,RING=4,CARS=0b1001<<4,RIGHTS=0b111111<<4
+const buses=400       // vehicles a day in a street without cars
 /** One road of the source map: name, class, flags, lanes each way, km/h or 0, and its line in decimetres. */
 export type Road=readonly [string|null,string,number,number,number,number,readonly (readonly [number,number])[]]
 export function packRoads(roads:readonly Road[]):number[][]{
@@ -139,17 +142,19 @@ export function packRoads(roads:readonly Road[]):number[][]{
     // Smaller roads get no extra lanes. Theirs are mostly for parking or turning.
     const most=ring?1:[1,2,2,3,4][rank-1],speed=posted||facts?.[1]||(large?link?60:50:40)
     const row=[rank,flags,Math.min(most,forward),Math.min(most,back),ring?Math.min(30,speed):speed,
-      facts?.[0]??[1400,4500,7000,9000,40000][rank-1]]
-    let x=0,z=0
-    for(const p of line){row.push(p[0]-x,p[1]-z);[x,z]=p}
-    return row
+      flags&RIGHTS&&!(flags&CARS)?buses:facts?.[0]??[1400,4500,7000,9000,40000][rank-1]]
+    return [...row,...packLine(line)]
   })
+}
+/** A line as its first point and the way from each point to the next. */
+export function packLine(line:readonly (readonly [number,number])[]):number[]{
+  return line.flatMap(([x,z],i)=>i?[x-line[i-1][0],z-line[i-1][1]]:[x,z])
 }
 /** The rows of a city behind their lengths, ready to hand to a worker. */
 export function flatWays(traffic:unknown,streets:boolean):Int32Array<ArrayBuffer>|undefined{
   if(!record(traffic)||!list(traffic.ways))return
-  const out:number[]=[]
-  traffic.ways.forEach((row,i)=>{
+  const out:number[]=[];
+  [...traffic.ways,...list(traffic.access)?traffic.access:[]].forEach((row:unknown,i)=>{
     if(!list(row)||row.length<10||row.length%2||!row.every(finite))throw Error('Invalid road row '+i)
     if(!streets&&(row as number[])[0]<3)return
     out.push(row.length)
@@ -164,7 +169,9 @@ export function packedWays(rows:Int32Array):Way[]{
     const [rank,flags,forward,back,speed,daily]=rows.subarray(i+1,i+7),p:number[]=[]
     let x=0,z=0
     for(let j=i+7;j<end;j+=2)p.push((x+=rows[j])/10,(z+=rows[j+1])/10)
-    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING)})
+    // Rows of an older city do not say who may drive. All were for cars.
+    const r=flags&RIGHTS?flags>>4:0b11011
+    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING),open:r&1|r>>2&2|r<<1&4|r>>1&8})
   }
   return ways
 }

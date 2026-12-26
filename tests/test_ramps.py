@@ -4,6 +4,7 @@ import pytest
 import shapely as sh
 
 from compiler.ramps import STREET, ramps
+from scripts.ramp_ground import beds
 
 SIZE = 97
 AXIS = np.arange(SIZE)
@@ -95,3 +96,13 @@ def test_a_wide_trench_and_a_street_in_a_slot_stay():
     held[:, 47:50] = 7
     fresh, places = run(h, (PATH, 1.2, 0), held=held)
     assert np.array_equal(fresh[:, 47:50], h[:, 47:50])
+
+
+def test_only_the_ground_right_beside_a_train_track_stays():
+    """A ramp may start 4 m from the middle of a train track, and 2.2 m from that of a tram."""
+    def line(x):
+        return dict(points=[[x, 5, 0], [x, 5, 100]])
+    tree, _ = beds(dict(routes={'12': line(0)}, rata=dict(lines=[line(50)])))
+    for x, reach in ((0, 2.2), (50, 4)):
+        assert len(tree.query(sh.Point(x+reach-.1, 50), predicate='intersects'))
+        assert not len(tree.query(sh.Point(x+reach+.1, 50), predicate='intersects'))

@@ -22,6 +22,7 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/audio` | Music, speech and effects | |
 | `src/ui` | Input, menu, trip page, instruments, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `src/scene` | City streaming, fleets and cameras. Puts it all on screen | Stage owns the frame and camera. |
+| `src/screensaver` | The game by itself: the frame, the city of lights and the cinematic ride | Fetched when it starts. Films through `lens.operator`, and never saves. |
 | `src/landing` | The front page and its news | Canvas and DOM. Loads nothing of the game. |
 | `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 
@@ -31,7 +32,7 @@ A folder of `src/` imports only from the ones above it in this table. `python3 q
 
 The title scene uses the same bridge, sky, fleet and terrain renderer as a journey. Each transition loads the immediate neighbourhood before revealing it. Tiles outside that ring arrive asynchronously. A new request replaces the desired tile set. Old worker responses are accepted only if still useful.
 
-The simulation supplies a continuous horizontal distance in metres from the beginning of the extended path. The path tangent, measured grade and actual vehicle section lengths determine transforms. The driver owns a controllable cab. A passenger follows one schedule entry. Leaving a controlled car parks the cab at the platform. Saves reference the service identity and simulation day, preserve manual control state and camera choice, and stay on this device. The client can work offline after packaging. Timetable positions are simulated, independent of any live HSL feed. While the game follows the present, `travel/live-service.ts` gives I and P trains the times of the real ones. Trains within 1.5 km of the player take new times only from their next stop.
+The simulation supplies a continuous horizontal distance in metres from the beginning of the extended path. The path tangent, measured grade and actual vehicle section lengths determine transforms. The driver owns a controllable cab. A passenger follows one schedule entry. Leaving a controlled car parks the cab at the platform. Saves reference the service identity and simulation day, preserve manual control state and camera choice, and stay on this device. The client can work offline after packaging. Timetable positions are simulated, independent of any live HSL feed. While the game follows the present, `travel/live-service.ts` gives commuter and long-distance trains the times of the real ones. Trains within 1.5 km of the player take new times only from their next stop.
 
 ## Systems by transport mode
 
@@ -74,7 +75,8 @@ F2 suspends travel and unlocks the camera. Enter projected easting, northing and
 - Edit TypeScript only. `src/` builds the browser modules into `web/`. The tests and Node tools compile beside their sources. `qa/page/` and `media/film/` hold code that runs inside a page, compiled with settings of its own. A missing `.mjs` file means you have not run `npm run build`.
 - Write relative imports with the browser's `.js` extension.
 - Node 20 is the oldest version the tools support, which is why they are compiled instead of run directly.
-- The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them.
+- The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them. It refreshes `web/` too, so do not run it while a browser reads that folder.
+- The compiler remembers unchanged files in `.cache/tsc`. The build forgets them when an output is missing. After an edit by hand in `web/`, delete `.cache/tsc`.
 - Treat downloaded files and saved games as `unknown` and check them once where they come in. Avoid casts that skip a check, silenced diagnostics and `any`.
 
 What the main readers promise:

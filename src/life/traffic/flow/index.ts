@@ -1,22 +1,37 @@
 import {peak,share} from './day.js'
-import {drive,pose,term,type Cars,type Links} from './kernel.js'
-import {course,laneLine,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
-import {heading,joins,prune,turn,RING,type Net} from './net.js'
+import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
+import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
+import {heading,joins,kerbed,pass,prune,turn,RING,type Net} from './net.js'
+import type {Lane} from '../gates.js'
+import {clears,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
+import {complete,type Work} from '../../../core/works.js'
+import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
 // Traffic for every road without trams. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number}
+export interface Body {id?:number;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
   speed:number;braking:boolean;d:number
+  bend:number       // how far a tractor turns from its trailer
+  signal:-1|0|1     // the indicator: left, none or right
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
+/** The other side of a tram street: it takes the lanes that cars can cross over by. */
+export interface Door {
+  /** How far before the end of the lane cars wait, or undefined where no lane of the street can be joined. */
+  open(key:number,line:Lane,into:boolean):number|undefined
+  close(key:number):void
+}
+/** The first car on a lane that leads into a tram street. */
+export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number;wait?:number}
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']
 const halves=[2.25,2.66,4.7,8.2,6],flanks=[.95,1.02,1.25,1.27,1.28],pulls=[1.7,1.5,.9,.65,1.05]
 const tick=.1
 const green=80        // ticks a movement keeps a contested junction
+const settling=.87              // what is left after a tick of the way to a lane that moved
 function hash(a:number,b:number,c=0){
   let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^(b>>>15),0xc2b2ae35)^Math.imul(c+0x27d4eb2f,0x165667b1)
   h=Math.imul(h^(h>>>15),0x2c1b3c6d);h=Math.imul(h^(h>>>12),0x297a2d39)
@@ -26,6 +41,10 @@ const unit=(h:number)=>h/4294967296
 
 const LANE=0,TURN=1
 const short=48        // metres of road too short to hold a queue
+const margin=2         // seconds between the rear of a car and a tram
+export const beyond=80         // metres past the last car in sight that trams are known
+const setback=.6      // distance from the junction to the stop line
+const spare=standing+setback      // the driver leaves the standing gap before that line
 const wide=2.7        // two paths closer than this cannot be driven side by side
 interface Exit {f:number;back:boolean;angle:number;weight:number}
 
@@ -42,6 +61,7 @@ export class Flow{
   seen=false
   private focus={x:0,z:0}
   private last={clock:0,x:0,z:0}
+  private returning?:Work      // a fresh start that is being made in steps
   // Links. A lane belongs to a road section and a turn to a junction.
   private kind=new Uint8Array(0)
   private owner=new Int32Array(0)    // global lane number, or junction
@@ -54,6 +74,7 @@ export class Flow{
   private merge=new Uint8Array(0)
   private level=new Uint8Array(0)
   private smooth=new Uint8Array(0)
+  private veer=new Uint8Array(0)     // turns that drivers signal: 1 to the right, 2 to the left
   private clash:number[][]=[]        // turns that cannot be driven at the same time
   private past:number[][]=[]         // and where each of those has cleared this one
   private first:number[][]=[]        // and where this one first comes near them
@@ -83,6 +104,7 @@ export class Flow{
   private won=new Int32Array(0)      // tick it was granted
   private beside=new Int32Array(0)   // car that left the last lane before this one
   private wait=new Float32Array(0)
+  private drift=new Map<number,[x:number,y:number,z:number]>()  // from a car's lane to where it is drawn, while it eases onto a lane that moved
   private arcs=new Uint8Array(0)     // arcs of a roundabout driven so far
   private barred=new Uint8Array(0)   // the way on is full, whoever has priority
   private free:number[]=[]
@@ -97,8 +119,22 @@ export class Flow{
   private survey:Survey=new Map()
   private jam=new Map<number,number>()   // how much each direction of a road leads into a queue, 0 to 1
   private ways:{link:number;rate:number;share:number}[]=[]   // lanes that cars from beyond come in by
+  private doors=new Set<number>()  // lanes to and from a tram street, twice the number, one more on the way out
+  door?:Door
+  tracks?:Tracks
+  private trams:readonly TrackTram[]=[]
+  private rights:Uint8Array            // who may drive on a road, before any of it closed
+  private zones:Zone[][]=[]          // where a lane or a turn lies on tracks
+  // Who may drive over tracks now: the zones, the turns kept free as far as the first place to stop beyond them,
+  // who has to stay in front of a tram until then, and where the tram behind the car itself has to wait.
+  private plans=new Map<number,{start:number;zones:Set<number>;turns:number[];behind:Set<number>;holds:readonly [key:string,at:number][];round:number;firm:Set<number>}>()   // firm: the zones that are no longer asked about
+  private swings:Zone[][]=[]         // the same for the ends of a long vehicle, which cut across a bend
+  private wanted=new Map<number,{i:number;at:number;by:number[]}>()   // who has long waited for a turn on such a way
+  private pressed=new Set<number>()   // first at a junction with a tram close behind
+  private claims=new Map<number,number>()   // the car that keeps a turn free on its way off tracks
   private shut=new Set<number>()   // roads that lead only to a tram street the player can see
   private bodies:readonly Body[]=[]
+  private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
   private rear=new Float64Array(6)
   private shown:FlowCar[]=[]
@@ -110,6 +146,7 @@ export class Flow{
     this.cars={link:new Int32Array(0),s:new Float64Array(0),v:new Float64Array(0),next:new Float64Array(0),
       half:new Float32Array(0),top:new Float32Array(0),pull:new Float32Array(0),ahead:new Int32Array(0),
       cap:new Float32Array(0),brake:new Float32Array(0)}
+    this.rights=net.open.slice()
     this.growCars(1024);this.growLinks(4096);this.growSamples(65536)
     const {points:p,first}=net
     for(let e=0;e<net.from.length;e++){
@@ -151,7 +188,7 @@ export class Flow{
     const early=new Float32Array(n);early.set(this.early);this.early=early
     this.halt=grow(this.halt);this.asked=grow(this.asked);this.stood=grow(this.stood);this.until=grow(this.until)
     const stand=new Float64Array(n);stand.set(this.stand);this.stand=stand
-    this.kind=bytes(this.kind);this.merge=bytes(this.merge);this.level=bytes(this.level);this.smooth=bytes(this.smooth)
+    this.kind=bytes(this.kind);this.merge=bytes(this.merge);this.level=bytes(this.level);this.smooth=bytes(this.smooth);this.veer=bytes(this.veer)
     this.owner=grow(this.owner);this.source=grow(this.source);this.goal=grow(this.goal);this.tail=grow(this.tail)
     this.head=grow(this.head);this.left=grow(this.left);this.users=grow(this.users)
     for(let i=n-1;i>=old;i--)this.unused.push(i)
@@ -173,7 +210,22 @@ export class Flow{
     this.kind[k]=kind;this.tail[k]=this.head[k]=this.left[k]=-1
     this.users[k]=this.merge[k]=this.level[k]=0;this.source[k]=this.goal[k]=-1
     this.clash[k]=[];this.past[k]=[];this.first[k]=[];this.mates[k]=[];this.fork[k]=this.lap[k]=this.zone[k]=this.early[k]=0;this.halt[k]=this.asked[k]=this.stood[k]=-1;this.until[k]=0;this.turns[k]=[];this.entries[k]=[]
+    this.zones[k]=[];this.swings[k]=[]
+    if(kind===LANE)this.crossings(k)
     return k
+  }
+  private path(e:number,c:Course,back:boolean,lane:number,head:number,tail:number){
+    const line=laneLine(this.net,e,c,back,lane,head,tail)
+    if(this.tracks?.settle(line))speeds(line,this.net.speed[e])
+    return line
+  }
+  // Finds where a lane or turn lies on tracks, again whenever it moves. A permit then goes for what is there now.
+  private crossings(k:number){
+    if(!this.tracks)return
+    const line=this.line(k),was=[...this.zones[k],...this.swings[k]],turn=this.kind[k]===TURN
+    this.zones[k]=this.tracks.zones(line)
+    this.swings[k]=this.tracks.swings(turn?this.line(this.source[k]):undefined,line,turn?this.line(this.goal[k]):undefined)
+    if(was.length)for(const {zones,firm} of this.plans.values())if(was.some(z=>zones.has(z.id)))for(const z of [...this.zones[k],...this.swings[k]]){zones.add(z.id);firm.add(z.id)}
   }
   private dropLink(k:number){
     for(let i=this.head[k];i>=0;){const b=this.behind[i];this.remove(i);i=b}
@@ -192,23 +244,35 @@ export class Flow{
   // Global lane numbers survive streaming: section, direction and lane.
   private lane=(e:number,back:boolean,k:number)=>e*8+(back?4:0)+k
   private count(e:number,back:boolean){return back?this.net.back[e]:this.net.forward[e]}
-  private exits(e:number,back:boolean){
-    const key=e*2+(back?1:0),known=this.routes.get(key)
+  // Where a car or a bus can go from the end of a road, by who may drive there.
+  private exits(e:number,back:boolean,bus=false){
+    const key=e*4+(back?2:0)+(bus?1:0),known=this.routes.get(key)
     if(known)return known
     const {net}=this,node=back?net.from[e]:net.to[e],[x,z]=heading(net,e,!back),s=back?-1:1,result:Exit[]=[]
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
       if(f!==e)for(const b of [false,true]){
-        if((b?net.to[f]:net.from[f])!==node||!(net.open[f]&(b?2:1)))continue
+        if((b?net.to[f]:net.from[f])!==node||!(net.open[f]&pass(b,bus))||kerbed(net,f,b)||kerbed(net,e,!back))continue
         const [u,v]=heading(net,f,b),k=b?-1:1,angle=turn(x*s,z*s,u*k,v*k)
         if(!joins(net,angle,e,f))continue
         const straight=Math.abs(angle)<.5?2.4:1
-        result.push({f,back:b,angle,weight:net.daily[f]/(net.back[f]?2:1)*straight})
+        // A street for buses alone is there for their routes.
+        const own=bus&&!(this.rights[f]&pass(b))?20:1
+        result.push({f,back:b,angle,weight:net.daily[f]/(net.back[f]?2:1)*straight*own})
       }
     }
     result.sort((a,b)=>b.angle-a.angle)     // rightmost first
     this.routes.set(key,result)
     return result
+  }
+  private every(e:number,back:boolean){
+    const cars=this.exits(e,back)
+    return [...cars,...this.exits(e,back,true).filter(x=>!cars.some(y=>y.f===x.f&&y.back===x.back))]
+  }
+  // The same for one turn. A road that closed while somebody was on their way there still lets them in.
+  private allows(t:number,make:number){
+    const lane=this.owner[this.goal[t]]
+    return !!(this.rights[lane>>3]&pass(!!(lane&4),make===4))
   }
   // The other way round: the roads that lead into the start of this one, by direction.
   private sources(key:number){
@@ -218,14 +282,14 @@ export class Flow{
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
       if(f!==e)for(const b of [false,true])
-        if(net.open[f]&(b?2:1)&&(b?net.from[f]:net.to[f])===node&&this.exits(f,b).some(x=>x.f===e&&x.back===back))result.push(f*2+(b?1:0))
+        if(net.open[f]&(b?10:5)&&(b?net.from[f]:net.to[f])===node&&this.every(f,b).some(x=>x.f===e&&x.back===back))result.push(f*2+(b?1:0))
     }
     this.origins.set(key,result)
     return result
   }
   // The lane a driver takes beyond this one, or -1 where the road ends.
   private choose(lane:number,id:number,make:number,arcs=0,past=-1){
-    const e=lane>>3,back=!!(lane&4),k=lane&3,n=this.count(e,back),every=this.exits(e,back)
+    const e=lane>>3,back=!!(lane&4),k=lane&3,n=this.count(e,back),every=this.exits(e,back,make===4)
     if(!every.length)return -1
     const known=this.shut.size&&every.some(x=>this.shut.has(x.f*2+(x.back?1:0)))?every.filter(x=>!this.shut.has(x.f*2+(x.back?1:0))):every,on=known.length?known:every
     // Nobody goes straight back to the road they came from while there is another way.
@@ -255,7 +319,7 @@ export class Flow{
     let legs=0,wide=0,fast=net.rank[e]===5
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
-      if(!net.open[f])continue
+      if(!net.open[f]&&net.rim[node]!==2)continue
       legs++
       if(f!==e){wide=Math.max(wide,(net.forward[f]+net.back[f])*1.7);fast||=net.rank[f]===5}
     }
@@ -265,9 +329,9 @@ export class Flow{
   private build(e:number,c:Course){
     const {net}=this,links:number[]=[],a=this.trim(e,false),b=this.trim(e,true)
     for(const back of [false,true]){
-      if(!(net.open[e]&(back?2:1)))continue
+      if(!(net.open[e]&(back?10:5)))continue
       for(let k=0;k<this.count(e,back);k++){
-        const link=this.addLink(LANE,laneLine(net,e,c,back,k,a,b)),lane=this.lane(e,back,k)
+        const link=this.addLink(LANE,this.path(e,c,back,k,a,b)),lane=this.lane(e,back,k)
         this.owner[link]=lane;this.lanes.set(lane,link);links.push(link)
       }
     }
@@ -285,11 +349,15 @@ export class Flow{
     if(!line)return
     const t=this.addLink(TURN,line)
     this.source[t]=a;this.goal[t]=b
+    this.crossings(t)
     this.owner[t]=this.owner[a]&4?net.from[e]:net.to[e]
     this.turns[a].push(t);this.entries[b].push(t)
     // Straight on beats a turn, and a main road beats a side street.
     this.smooth[t]=gentle?1:0
-    this.level[t]=net.rank[e]*4+(net.flags[e]&RING?30:0)+(gentle?2:0)
+    // Nobody signals where the road only bends, or on the way into a roundabout.
+    const n0=this.owner[t]
+    this.veer[t]=Math.abs(angle)<.5||net.flags[f]&RING||net.at[n0+1]-net.at[n0]<3?0:angle>0?1:2
+    this.level[t]=net.rank[e]*4+(net.flags[e]&RING?30:0)+(gentle?2:0)+(this.zones[a].some(z=>z.along&&z.to>this.links.length[a]-3)?40:0)
     const others:number[]=[]
     for(let i=net.at[this.owner[t]];i<net.at[this.owner[t]+1];i++)for(const link of this.active.get(net.meet[i])?.links??[])
       for(const u of this.turns[link])if(u!==t&&this.owner[u]===this.owner[t]&&this.source[u]!==a)others.push(u)
@@ -324,6 +392,18 @@ export class Flow{
       }
     }
   }
+  // How far before the end of a lane a vehicle stops. Nobody waits at a junction with their rear on tracks:
+  // whoever does not fit in between stops before them.
+  private ends(k:number,half:number){
+    const zones=this.zones[k],length=this.links.length[k]
+    let lap=this.lap[k]
+    if(!zones.length)return lap
+    for(let n=zones.length-1;n>=0;n--){
+      const {from,to,along}=zones[n]
+      if(!along&&from<length-lap&&length-lap-to<2*half+.5)lap=length-from+.3
+    }
+    return Math.min(lap,length*.9)
+  }
   // Whether one-way roads only come together at a node, with one way on.
   private confluence(node:number){
     const {net}=this
@@ -331,8 +411,8 @@ export class Flow{
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
       if(!net.open[f])continue
-      if(net.open[f]===3||net.flags[f]&RING)return false
-      if((net.open[f]&1?net.from[f]:net.to[f])===node)out++
+      if(net.open[f]&10&&net.open[f]&5||net.flags[f]&RING)return false
+      if((net.open[f]&5?net.from[f]:net.to[f])===node)out++
     }
     return out===1
   }
@@ -411,7 +491,7 @@ export class Flow{
       const row=this.active.get(f)
       if(!row)continue
       for(const a of row.links){
-        const lane=this.owner[a],back=!!(lane&4),k=lane&3,n=this.count(f,back),all=this.exits(f,back)
+        const lane=this.owner[a],back=!!(lane&4),k=lane&3,n=this.count(f,back),all=this.every(f,back)
         all.forEach((x)=>{
           if(f!==e&&x.f!==e||!this.active.has(x.f))return
           const m=this.count(x.f,x.back)
@@ -434,7 +514,11 @@ export class Flow{
   }
   private draw(lane:number,m:number){
     const e=lane>>3,rank=this.net.rank[e],h=hash(lane,m,1),r=unit(hash(h,7)),outer=(lane&3)===0||rank<5
-    const make=!outer?r<.06?1:0:rank===5?r<.09?3:r<.17?2:r<.29?1:r<.31?4:0:rank>1?r<.03?2:r<.13?1:r<.16?4:0:r<.012?2:r<.09?1:0
+    const who=this.rights[e]>>(lane&4?1:0)&5
+    let make=!outer?r<.06?1:0:rank===5?r<.09?3:r<.17?2:r<.29?1:r<.31?4:0:rank>1?r<.03?2:r<.13?1:r<.16?4:0:r<.012?2:r<.09?1:0
+    // On a street for buses alone everybody is one. Where buses may not go a lorry comes instead.
+    if(who===4)make=4
+    else if(who===1&&make===4)make=2
     return {id:(h&0x3fffffff)+0x40000000,make,top:rank===5?(outer?.92:1.04)+.09*unit(hash(h,8)):.86+.16*unit(hash(h,8))}
   }
   private put(link:number,s:number,v:number,lane:number,m:number){
@@ -442,23 +526,37 @@ export class Flow{
     let ahead=this.tail[link],behind=-1
     while(ahead>=0&&this.cars.s[ahead]<s){behind=ahead;ahead=this.cars.ahead[ahead]}
     const c=this.cars
+    // Nobody starts on a crossing with tracks, or too close before one to stop.
+    if(this.zones[link].some(z=>!z.along&&z.to>s-half&&z.from<s+half+v*v/3+2))return false
     // Room to follow, and to stop behind whoever stands there already.
     const room=(v:number,lead:number)=>half+3+v*.7+Math.max(0,v*v-lead*lead)/5
     if(ahead>=0&&c.s[ahead]-s<c.half[ahead]+room(v,c.v[ahead]))return false
     if(behind>=0&&s-c.s[behind]<c.half[behind]+room(c.v[behind],v))return false
+    if(this.bodies.length){
+      // Somebody of the other layer can be there already.
+      const p=this.rear
+      pose(this.links,link,s,p,0)
+      if(this.bodies.some(o=>{
+        const x=o.x-p[0],z=o.z-p[2]
+        return Math.abs(o.y-p[1])<2.6&&Math.abs(x*p[3]+z*p[5])<half+o.h+3+v*.7&&Math.abs(x*p[5]-z*p[3])<o.w+1.6
+      }))return false
+    }
+    this.place(link,s,v,id,make,make>1?Math.min(top,.98):top,ahead,behind)
+    return true
+  }
+  private place(link:number,s:number,v:number,id:number,make:number,top:number,ahead:number,behind:number){
     if(!this.free.length)this.growCars(this.id.length*2)
-    const i=this.free.pop()!,d=this.cars
+    const i=this.free.pop()!,d=this.cars,half=halves[make]
     this.high=Math.max(this.high,i+1);this.population++
-    d.link[i]=link;d.s[i]=s;d.v[i]=v;d.half[i]=half;d.top[i]=make>1?Math.min(top,.98):top;d.pull[i]=pulls[make]
+    d.link[i]=link;d.s[i]=s;d.v[i]=v;d.half[i]=half;d.top[i]=top;d.pull[i]=pulls[make]
     d.cap[i]=Infinity;d.brake[i]=0;d.ahead[i]=ahead
     this.id[i]=id;this.make[i]=make;this.behind[i]=behind;this.before[i]=this.earlier[i]=this.beside[i]=this.held[i]=-1;this.wait[i]=this.barred[i]=0
     this.arcs[i]=this.circle(link)?1:0
-    this.pick[i]=this.choose(lane,id,make,this.arcs[i])
+    this.pick[i]=this.choose(this.owner[link],id,make,this.arcs[i])
     if(ahead>=0)this.behind[ahead]=i
     else this.head[link]=i
     if(behind>=0)d.ahead[behind]=i
     else this.tail[link]=i
-    return true
   }
   private unlink(i:number){
     const c=this.cars,k=c.link[i],a=c.ahead[i],b=this.behind[i]
@@ -470,11 +568,15 @@ export class Flow{
   private release(i:number){
     if(this.held[i]>=0){this.users[this.held[i]]--;this.held[i]=-1}
   }
+  private drop(i:number){
+    for(const t of this.plans.get(i)?.turns??[]){this.users[t]--;this.claims.delete(t)}
+    this.plans.delete(i)
+  }
   private remove(i:number){
-    this.unlink(i);this.release(i)
+    this.unlink(i);this.release(i);this.drop(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
-    this.cars.link[i]=-1;this.free.push(i);this.population--
+    this.cars.link[i]=-1;this.free.push(i);this.population--;this.drift.delete(i)
   }
   private view(e:number){return this.net.rank[e]>2?this.reach.fast:this.reach.street}
   private beyond(x:number,z:number,far:number){
@@ -491,8 +593,8 @@ export class Flow{
   private populate(link:number){
     const lane=this.owner[link],e=lane>>3,l=this.links,length=l.length[link],{rate:q,part}=this.slots(e)
     if(q<=0||this.dead(lane))return
-    const end=length-Math.max(3,this.lap[link]&&this.lap[link]+8)
-    const crossed=this.turns[link].some(t=>this.clash[t].length)
+    const lap=this.ends(link,6),end=length-Math.max(3,lap&&lap+8)
+    const crossed=this.doors.has(lane*2)||this.turns[link].some(t=>this.clash[t].length)
     const v=this.net.speed[e]*.9,t=this.now*tick,last=Math.floor((t+1/q)*q)
     for(let m=last;m>=0;m--){
       const s=v*(t-(m+.42*unit(hash(lane,m,2)))/q)
@@ -502,7 +604,7 @@ export class Flow{
       if(!this.unseen(this.spot[0],this.spot[2],e))continue
       const at=l.first[link]+Math.floor(s*l.count[link]/length)
       // Slow enough to stop where a junction may turn them down.
-      const top=crossed?Math.sqrt(5*(length-this.lap[link]-s)):Infinity
+      const top=crossed?Math.sqrt(5*(length-lap-s)):Infinity
       this.put(link,s,Math.min(v,l.v[at]*.9,top),lane,m)
     }
   }
@@ -528,7 +630,11 @@ export class Flow{
       if(k<0||start>t||start<=t-tick||unit(hash(lane,k,6))>part)continue
       const at=l.first[link]
       const s=Math.min(9,l.length[link]*.3),v=Math.min(net.speed[e]*.85,l.v[at])
-      if(this.unseen(l.x[at],l.z[at],e)&&this.clear(link,s,v))this.put(link,s,v,lane,k)
+      if(this.unseen(l.x[at],l.z[at],e)&&this.clear(link,s,v)){
+        const i=this.put(link,s,v,lane,k)?this.tail[link]:-1
+        // Nobody sets out along a track whose end is full.
+        if(i>=0&&this.shares(i)&&!this.runs(i,link,0))this.remove(i)
+      }
     }
   }
 
@@ -544,8 +650,8 @@ export class Flow{
     }
     if(jam.size){
       const rows:{key:number;all:Exit[];total:number}[]=[]
-      for(const [e,row] of this.active)for(const back of [false,true])if(row.open&(back?2:1)){
-        const all=this.exits(e,back),total=all.reduce((sum,x)=>sum+x.weight,0)
+      for(const [e,row] of this.active)for(const back of [false,true])if(row.open&(back?10:5)){
+        const all=this.every(e,back),total=all.reduce((sum,x)=>sum+x.weight,0)
         if(total)rows.push({key:e*2+(back?1:0),all,total})
       }
       for(let n=0;n<6;n++)for(const {key,all,total} of rows){
@@ -556,6 +662,54 @@ export class Flow{
     }
     this.jam=jam
   }
+  // Whether cars on this road can turn into the tram street at its end.
+  private leads(e:number,back:boolean){
+    for(let k=0;k<this.count(e,back);k++)if(this.doors.has(this.lane(e,back,k)*2))return true
+    return false
+  }
+  private openDoors(e:number){
+    const {net,door}=this
+    if(door)for(const k of this.active.get(e)?.links??[]){
+      const lane=this.owner[k],against=!!(lane&4)
+      for(const into of [true,false]){
+        const node=into===against?net.from[e]:net.to[e],key=lane*2+(into?0:1)
+        if(net.rim[node]!==2||(into?this.turns:this.entries)[k].length)continue
+        const back=door.open(key,this.line(k),into)
+        if(back!==undefined){
+          this.doors.add(key)
+          if(into)this.lap[k]=back
+        }else if(this.doors.delete(key))door.close(key)
+      }
+    }
+  }
+  // Lanes and cars as they were last drawn, to hand a car over where it is seen.
+  private late(clock=this.last.clock){return tick*(1-Math.min(1,Math.max(0,clock/tick-this.now)))}
+  offers(out:Offer[]=[]){
+    const c=this.cars,l=this.links,lag=this.late()
+    out.length=0
+    for(const key of this.doors)if(!(key&1)){
+      const k=this.lanes.get(key>>1),i=k===undefined?-1:this.head[k]
+      if(k!==undefined&&i>=0&&!this.drift.has(i)&&l.length[k]-c.s[i]-c.half[i]-this.ends(k,c.half[i])<7)
+        out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i],wait:this.wait[i]})
+    }
+    return out
+  }
+  /** The tram street has the car now. */
+  take({i}:Offer){this.remove(i)}
+  /** Whether a car is on these roads now. */
+  holds(id:number){return this.id.some((other,i)=>other===id&&this.cars.link[i]>=0)}
+  /** Takes over a car that left the tram street, if there is room where it is. */
+  accept(key:number,id:number,type:Make,shown:number,v:number){
+    const k=this.lanes.get(key>>1),make=makes.indexOf(type)
+    if(k===undefined||make<0)return false
+    const c=this.cars,half=halves[make],s=shown+v*this.late()
+    if(s>this.links.length[k])return false
+    let ahead=this.tail[k],behind=-1
+    while(ahead>=0&&c.s[ahead]<s){behind=ahead;ahead=c.ahead[ahead]}
+    if(ahead>=0&&c.s[ahead]-s<c.half[ahead]+half+.5||behind>=0&&s-c.s[behind]<c.half[behind]+half+.5)return false
+    this.place(k,s,v,id,make,1,ahead,behind)
+    return true
+  }
   private dead(lane:number){return this.shut.has((lane>>3)*2+(lane&4?1:0))}
   // Cars cannot leave where a main road meets a tram street in view. Those who
   // still have a choice take a road that leads elsewhere, and nobody new sets out for it.
@@ -563,15 +717,15 @@ export class Flow{
     const {net,shut,focus}=this,queue:number[]=[],open=new Set<number>()
     const reach=(key:number)=>{if(!open.has(key)){open.add(key);queue.push(key)}}
     for(const e of this.active.keys())for(const back of [false,true]){
-      if(!(net.open[e]&(back?2:1)))continue
-      const all=this.exits(e,back),node=back?net.from[e]:net.to[e]
+      if(!(net.open[e]&(back?10:5)))continue
+      const all=this.every(e,back),node=back?net.from[e]:net.to[e]
       const i=back?net.first[e]:net.first[e+1]-1,x=net.points[2*i]-focus.x,z=net.points[2*i+1]-focus.z
-      if(all.length?all.some(x=>!this.active.has(x.f)):net.rim[node]!==2||x*x+z*z>=(this.view(e)+250)**2)reach(e*2+(back?1:0))
+      if(all.length?all.some(x=>!this.active.has(x.f)):net.rim[node]!==2||this.leads(e,back)||x*x+z*z>=(this.view(e)+250)**2)reach(e*2+(back?1:0))
     }
     // Work back from the ways out. A loop that has none would only lead to itself.
     while(queue.length)for(const from of this.sources(queue.pop()!))if(this.active.has(from>>1))reach(from)
     shut.clear()
-    for(const e of this.active.keys())for(const back of [false,true])if(net.open[e]&(back?2:1)&&!open.has(e*2+(back?1:0)))shut.add(e*2+(back?1:0))
+    for(const e of this.active.keys())for(const back of [false,true])if(net.open[e]&(back?10:5)&&!open.has(e*2+(back?1:0)))shut.add(e*2+(back?1:0))
   }
   // Whether a car can join the start of a lane and still stop behind any queue ahead.
   private clear(k:number,s:number,v:number){
@@ -590,7 +744,8 @@ export class Flow{
     }
     return Math.sqrt(best)
   }
-  private refresh(){
+  private refresh(){complete(this.refreshing())}
+  private* refreshing():Work{
     const {net,focus}=this,far=Math.max(this.reach.fast+260,this.reach.street+140),found=new Set<number>()
     const distance=(e:number)=>this.distance(e)
     const n=Math.ceil(far/200)
@@ -604,6 +759,7 @@ export class Flow{
       if(!net.open[e])continue
       // City streets wait for their tile, which shows the real carriageway.
       if(net.rank[e]<3&&!this.paved(e))continue
+      yield
       const c=course(net,e,this.site,this.survey)
       if(!c.open){
         net.open[e]=0
@@ -618,7 +774,8 @@ export class Flow{
     }
     // A street that turned out to be blocked can leave others without a way on.
     for(const [e,row] of [...this.active])if(row.open!==net.open[e]&&(this.settle||distance(e)>this.view(e)))this.unload(e,row.links)
-    for(const e of added)if(this.active.has(e))this.wire(e)
+    for(const e of added)if(this.active.has(e)){this.wire(e);yield}
+    for(const e of added)this.openDoors(e)
     this.closeGates()
     this.findJams()
     for(const e of added)for(const k of this.active.get(e)?.links??[])this.populate(k)
@@ -642,6 +799,7 @@ export class Flow{
       this.lanes.delete(this.owner[k])
       this.dropLink(k)
     }
+    for(const k of links)for(const key of [this.owner[k]*2,this.owner[k]*2+1])if(this.doors.delete(key))this.door?.close(key)
     this.active.delete(e);this.fresh.delete(e)
   }
   // How many of three points along a road have their ground loaded.
@@ -657,9 +815,11 @@ export class Flow{
     const c=course(this.net,e,this.site,this.survey),l=this.links,a=this.trim(e,false),b=this.trim(e,true)
     if(!c.open)return
     row.course=c
-    const touched=new Set<number>()
+    const touched=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
+    for(const k of row.links)for(const on of [k,...this.turns[k],...this.entries[k]])if(this.head[on]>=0)
+      for(let i=this.head[on];i>=0;i=this.behind[i])if(!was.some(w=>w.i===i))was.push({i,at:this.placed(i)})
     for(const k of row.links){
-      const lane=this.owner[k],line=laneLine(this.net,e,c,!!(lane&4),lane&3,a,b)
+      const lane=this.owner[k],line=this.path(e,c,!!(lane&4),lane&3,a,b)
       if(line.x.length!==l.count[k]+1)continue
       const at=l.first[k]
       l.x.set(line.x,at);l.y.set(line.y,at);l.z.set(line.z,at)
@@ -677,23 +837,256 @@ export class Flow{
         l.z[at+i]=line.z[j]+(line.z[j+1]-line.z[j])*u
       }
     }
+    for(const k of [...row.links,...touched])this.crossings(k)
+    // The lane may lie elsewhere now. Cars on it are not to jump there.
+    if(!this.settle)for(const {i,at} of was){
+      const p=this.placed(i),d=this.drift.get(i)??[0,0,0]
+      this.drift.set(i,[d[0]+at[0]-p[0],d[1]+at[1]-p[1],d[2]+at[2]-p[2]])
+    }
+    this.openDoors(e)
+  }
+  private placed(i:number):[number,number,number]{
+    pose(this.links,this.cars.link[i],this.cars.s[i],this.spot,0)
+    return [this.spot[0],this.spot[1],this.spot[2]]
   }
 
   private road(k:number){return this.owner[this.kind[k]===TURN?this.source[k]:k]>>3}
   private following(i:number,k:number){
+    // A permit over tracks leads one way only.
+    const on=this.plans.get(i)?.turns.find(t=>this.source[t]===k)
+    if(on!==undefined)return on
     const want=this.choose(this.owner[k],this.id[i],this.make[i],this.circle(k)?this.arcs[i]+1:0,this.road(this.cars.link[i]))
-    return this.toward(k,want)
+    return this.toward(k,want,this.make[i])
   }
   // Someone who has won a busy junction brings along those behind, like a green
   // light would. One car at a time would leave it empty for most of the time.
   private grant(i:number,t:number,rest:number){
-    if(!this.may(i,t,rest))return false
+    if(this.pressed.has(i))this.want(i,[t])
+    if(!this.may(i,t,rest)||this.plans.size&&this.keeps(i)||this.yields(i,t))return false
+    const at=this.links.length[this.source[t]]-this.ends(this.source[t],this.cars.half[i])
+    // Whoever finds no gap between the trams that is long enough for their way round takes the next exit instead.
+    if(!this.crosses(i,rest,at,t)&&!(this.wait[i]>30&&this.circle(this.goal[t])&&this.crosses(i,rest,at,t,6)))return false
     if(this.until[t]<=this.now){
-      const busy=this.wait[i]>6||this.clash[t].some(u=>this.level[u]>=this.level[t]&&this.asks(u,6))
+      const busy=this.wait[i]>6||this.clash[t].some(u=>this.level[u]>=this.level[t]&&this.comes(u,6))
       for(const u of this.clash[t])this.until[u]=0
       if(busy)this.until[t]=this.now+green
     }
     return true
+  }
+  // Seconds until a car has driven this far, at no more than this speed.
+  private takes(i:number,d:number,top:number){
+    const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
+    return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
+  }
+  // Tracks are for trams. A car takes them only if it is off them again before a tram can be there,
+  // and never to wait on them: the way is free as far as the first place where all of it can stand.
+  // Looks along a lane from a distance on, or from its end into a turn.
+  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i]){
+    const had=this.plans.get(i)
+    let arcs=had?.start===t?had.round:round
+    const went=arcs
+    const c=this.cars,l=this.links,a=this.kind[c.link[i]]===LANE?c.link[i]:this.goal[c.link[i]],h=c.half[i]
+    const row:{zone:Zone;to:number}[]=[],joins:typeof row=[],turns:number[]=[]
+    let run=false,stuck=false,begin=-at,end=-Infinity,along=-Infinity,top=7,b=a      // where the shared stretch ends
+    // Whoever drives on the track already needs no more than the way to the next junction at once.
+    const mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
+    const pass=(k:number,all:boolean)=>{
+      for(const zone of over(k))if(!seen.has(zone)&&begin+zone.from>-1&&(all||begin+zone.from<Math.max(begin,end,along)+2*h+spare)){
+        seen.add(zone)
+        if(zone.along){run=true;along=Math.max(along,begin+zone.to);joins.push({zone,to:begin+zone.from})}
+        else{row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)}
+      }
+    }
+    const lane=t<0
+    pass(a,!lane)
+    if(lane&&!row.length){const zone=over(a).find(z=>z.from>at-1);if(!zone)return true
+      if(zone.along){
+        run=true;along=zone.to-at;seen.add(zone);joins.push({zone,to:zone.from-at})
+      }else{seen.add(zone);row.push({zone,to:zone.to-at});end=zone.to-at}
+      pass(a,false)
+    }
+    for(let n=0;n<6;n++){
+      // Whoever finds no place on a lane drives over all the tracks on it.
+      if(n)pass(b,true)
+      if(n||!lane){
+        const u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        if(u<0)break
+        begin+=l.length[b]
+        // Whoever left the lane by another turn may still be in the way where the two part.
+        const other=this.left[b]
+        stuck||=other>=0&&other!==i&&this.parting(other,b,u)>=0
+        if(n){
+          if((b!==a?this.tail[b]:!lane?-1:this.kind[c.link[i]]===LANE?c.ahead[i]:this.tail[a])>=0||this.tail[u]>=0||(this.claims.get(u)??i)!==i||this.clash[u].some((w,q)=>this.users[w]>0&&this.crossing(w,this.past[u][q]))){this.want(i,[t,...turns,u]);return this.deny(i)}
+          turns.push(u)
+        }
+        pass(u,true)
+        if(h>3)for(const zone of this.swings[u]){
+          row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)
+        }
+        for(let q=l.first[u];q<=l.first[u]+l.count[u];q++)top=Math.min(top,Math.max(2,l.v[q]))
+        begin+=l.length[u];b=this.goal[u]
+        arcs=this.circle(b)?arcs+1:0
+        pass(b,false)
+      }
+      if(!row.length&&!run)return true
+      if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i)}
+      const stop=begin+l.length[b]-this.ends(b,h)
+      // A place to stand is off the tracks, and on the lane rather than in the junction before it.
+      if(!mine)end=Math.max(end,along)
+      if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
+        if(b===a){
+          const u=c.ahead[i]
+          if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||rears(this.zones[a],this.trams,at)-at-end<2*h+1.5)return this.deny(i)
+        }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i)}
+        break
+      }
+      if(n===5)return this.deny(i)
+    }
+    const behind=new Set<number>(),holds:[string,number][]=[]
+    // One after the other could keep somebody there for good. Whoever could go by now is next, unless this one has waited longer.
+    const stays=(by:number)=>by!==i&&this.held[by]<0&&(this.wait[by]<6||this.barred[by]>0||had?.behind.has(by)||this.wait[i]>this.wait[by])&&!!behind.add(by)
+    // Whoever stays on a track that they share with the trams stays in front of the next one.
+    const on=c.link[i],begins=(on===a?0:-l.length[on])-at
+    const covered=new Map([...mine??[]].map(key=>[key,begins+Math.max(...this.under(i,on).flatMap(z=>z.hits).filter(h=>h.key===key&&h.same).map(h=>h.out))] as const))
+    const all=[...row,...joins].flatMap(({zone,to})=>zone.hits.map(hit=>{const from=to-(zone.along?zone.from:zone.to);return {zone,hit,in:from+hit.in,out:from+hit.out}})).sort((a,b)=>a.in-b.in)
+    // A tram in front of somebody on the track they share cannot wait for them.
+    const lead=this.trams.filter(t=>all.some(({zone,hit:h})=>zone.along&&h.same&&h.key===t.key&&t.s>h.from&&t.s-t.half<h.to)||
+      mine?.has(t.key)&&this.under(i,on).some(z=>z.hits.some(h=>h.same&&h.key===t.key&&t.s-h.from>c.s[i]-h.in&&t.s-t.half<h.to)))
+    if(lead.length&&all.some(({zone,hit})=>!(zone.along&&hit.same)&&lead.some(t=>t.key===hit.key&&t.s-t.half<=hit.to+1.5))){this.barred[i]=2;return false}
+    const free=({zone,hit,in:enter,out}:typeof all[number])=>{
+      const until=covered.get(hit.key)
+      if(until!==undefined&&hit.same&&enter<until+2.5){covered.set(hit.key,Math.max(until,out));return true}
+      const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,top)+2*margin:this.takes(i,rest+out+2*h,top)+margin
+      const follow=zone.along&&hit.same
+      if(clears(hit,this.trams,seconds,follow,stays))return true
+      // Off the track and back onto it: the tram behind waits, if it can without braking hard.
+      if(until===undefined||!this.trams.every(t=>t.key!==hit.key||t.s-t.half>hit.to+1.5||hit.from-1.5-t.s-t.half>t.speed*t.speed/1.6+.5))return false
+      holds.push([hit.key,hit.from-1.5])
+      return true
+    }
+    if(!all.every(free)){this.barred[i]=2;return false}
+    const zones=new Set([...row,...joins].map(r=>r.zone.id)),firm=new Set(t>=0?zones:[])
+    // What is left of the way they are on already stays theirs.
+    if(had?.firm.size&&(t<0||had.start!==t)&&!this.over(i,had)){
+      for(const z of had.firm){zones.add(z);firm.add(z)}
+      for(const j of had.behind)behind.add(j)
+      holds.push(...had.holds.filter(([key,at])=>!holds.some(h=>h[0]===key&&h[1]===at)))
+      turns.unshift(...had.turns.filter(u=>!turns.includes(u)))
+    }
+    this.drop(i)
+    this.plans.set(i,{start:t,zones,turns,behind,holds,round:went,firm})
+    for(const u of turns){this.claims.set(u,i);this.users[u]++}
+    return true
+  }
+  // Whether somebody still needs a car to stay in front of a tram.
+  private keeps(i:number){
+    for(const [j,plan] of this.plans)if(plan.behind.has(i)){
+      if(!this.over(j,plan))return true
+      plan.behind.clear()
+    }
+    return false
+  }
+  /** How far the trams on a track may drive while somebody in front of them drives round a junction. */
+  limit(key:string,from:number){
+    let least=Infinity
+    for(const [i,plan] of this.plans)if(plan.holds.length&&!this.over(i,plan))for(const [k,at] of plan.holds)if(k===key&&at>from-1)least=Math.min(least,at)
+    return least
+  }
+  // Whether a car has done what its permit was for: it is off the tracks, or in front of the trams on them.
+  private over(i:number,{start,zones,turns}:{start:number;zones:Set<number>;turns:number[]}){
+    const c=this.cars,k=c.link[i],rear=c.s[i]-c.half[i]
+    if(turns.length||start>=0&&this.source[start]===k)return false
+    let at=0
+    for(const link of [k,this.before[i],this.kind[k]===TURN?this.earlier[i]:-1]){
+      if(link<0)return false
+      if(link!==k)at-=this.links.length[link]
+      if([...this.zones[link],...this.swings[link]].some(z=>zones.has(z.id)&&at+(z.along?z.from:z.to)>rear))return false
+      if(at<=rear+1)return true
+    }
+    return false
+  }
+  // Where a lane or turn lies on tracks for one vehicle. The ends of a long one reach further.
+  private under(i:number,k:number){return this.cars.half[i]>3&&this.kind[k]===LANE?this.swings[k]:this.zones[k]}
+  // The tracks that a car shares with the trams where it is now.
+  private shares(i:number){
+    const c=this.cars,k=c.link[i],front=c.s[i]+c.half[i]
+    const zone=this.under(i,k).find(z=>z.along&&z.from<front-1&&z.to>front-2*c.half[i]+1.5)??(this.kind[k]===TURN?this.zones[k].find(z=>z.hits.some(h=>h.same)):undefined)
+    return zone&&new Set(zone.hits.filter(h=>h.same).map(h=>h.key))
+  }
+  // A tram behind somebody who waits at a junction cannot come before they have gone.
+  private stops(){
+    this.pressed.clear()
+    if(!this.trams.length)return
+    const c=this.cars,l=this.links,at:[string,number,number][]=[]
+    for(const [,k] of this.lanes){
+      const i=this.head[k],left=i<0?Infinity:l.length[k]-this.ends(k,c.half[i])-c.s[i]-c.half[i]
+      if(left>20||this.held[i]>=0)continue
+      for(const zone of this.under(i,k))if(zone.along)for(const h of zone.hits)if(h.same&&c.s[i]+c.half[i]>h.in+2.25&&c.s[i]-c.half[i]<h.out+.75){
+        const rear=h.from+c.s[i]-c.half[i]-h.in
+        if(this.trams.some(t=>t.key===h.key&&t.s<rear&&reaches(t,rear)<12))this.pressed.add(i)
+        if(this.wait[i]>=1&&left<3)at.push([h.key,rear,i])
+      }
+    }
+    this.trams=this.trams.map(t=>{
+      let stop:readonly [number,number]|undefined
+      for(const [key,s,i] of at)if(key===t.key&&s>t.s+t.half-1&&(!stop||s<stop[0]))stop=[s,i]
+      return stop?{...t,stop}:t
+    })
+  }
+  // Cars may drive along a track, but no queue stands on it. So there is room for everyone on it at the first place beyond.
+  private runs(i:number,b:number,arcs:number){
+    const c=this.cars,l=this.links
+    let need=2*c.half[i]+3.5
+    for(let n=0;n<30;n++){
+      const end=Math.max(0,...this.zones[b].map(z=>z.to)),cars=c.link[i]===b?c.ahead[i]:this.tail[b]
+      if(l.length[b]-this.ends(b,c.half[i])-end>=2*c.half[i]+spare){
+        let free=l.length[b]-this.ends(b,c.half[i])-end-1.1
+        for(let j=cars;j>=0;j=c.ahead[j])if(c.s[j]>end+c.half[j]){free=c.s[j]-c.half[j]-end-2.5;break}else need+=2*c.half[j]+2.5
+        return free>=need-3.5
+      }
+      for(let j=cars;j>=0;j=c.ahead[j])need+=2*c.half[j]+2.5
+      const u=this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(b)),this.make[i])
+      if(u<0)return true
+      for(let j=this.tail[u];j>=0;j=c.ahead[j])need+=2*c.half[j]+2.5
+      b=this.goal[u];arcs=this.circle(b)?arcs+1:0
+    }
+    return true
+  }
+  // Whoever needs a long way free at once would never get it from a steady stream. After a while the others let them go,
+  // for some seconds at a time, so that nobody waits for good for somebody who cannot go either.
+  private want(i:number,turns:number[]){
+    if(this.pressed.has(i)||this.wait[i]>(this.shares(i)?1:20)&&(this.now+7*this.id[i])%400<150)for(const t of turns)if(t>=0){
+      const w=this.wanted.get(t)
+      if(!w||w.at<this.now-1||this.cars.link[w.i]<0||this.sooner(i,w.i))this.wanted.set(t,{i,at:this.now,by:turns})
+    }
+  }
+  // Whoever has a tram close behind goes first, then whoever has waited longest.
+  private sooner(i:number,j:number){
+    const a=this.pressed.has(i),b=this.pressed.has(j)
+    return a===b?this.wait[i]>=this.wait[j]:a
+  }
+  // Nobody makes room for somebody who can only wait for a tram, or that tram could wait for them.
+  private yields(i:number,t:number){
+    if(!this.wanted.size)return false
+    const a=this.source[t],live=[...new Map([...this.wanted.values()].filter(w=>w.i!==i&&w.at>=this.now-1&&this.cars.link[w.i]>=0&&this.barred[w.i]!==2).map(w=>[w.i,w])).values()]
+    // Whoever is in the way of one of them makes room, and waits only for those who come before that one.
+    const first=live.filter(w=>w.by.some(q=>q>=0&&this.goal[q]===a)).reduce((best:number,w)=>best<0||this.sooner(w.i,best)?w.i:best,-1)
+    return live.some(w=>w.i!==first&&!this.sooner(i,w.i)&&(first<0||!this.sooner(first,w.i))&&w.by.some(q=>q===t||this.clash[t].includes(q)))
+  }
+  private deny(i:number){this.barred[i]=3;return false}
+  // The same for tracks away from the junction ahead, on this lane or just beyond this turn. Gives how hard to brake for them.
+  private tracksAhead(i:number){
+    const c=this.cars,l=this.links,k=c.link[i],on=this.kind[k]===TURN?this.goal[k]:k,h=c.half[i],v=c.v[i]
+    const zones=this.under(i,on)
+    if(!zones.length)return 0
+    const front=c.s[i]+h-(on===k?0:l.length[k]),plan=this.plans.get(i),brakes=v*v/3.4+.6
+    const zone=zones.find(z=>z.from>front-.5&&!(plan?.zones.has(z.id)&&(plan.firm.has(z.id)||z.from-front<brakes)))
+    if(!zone)return 0
+    const stop=l.length[on]-this.ends(on,h),d=Math.min(zone.from,stop)-front
+    if(zone.from>=stop-1&&on===k)return 0
+    if(d>brakes+v*.6+7||this.crosses(i,d-.6,Math.min(zone.from,stop)-.6,-1))return 0
+    if(plan?.zones.has(zone.id))this.drop(i)
+    return term(v,d-.6,0)
   }
   // How long the first car on the way to a turn puts up with a better one going first.
   private patience(j:number,t:number,main:number){return 12+(this.id[j]&7)+Math.min(12,this.level[main]-this.level[t])}
@@ -703,9 +1096,9 @@ export class Flow{
     return this.level[t]+(j>=0&&c.v[j]<2&&c.s[j]-c.half[j]<8?6:0)
   }
   // Whether the first car on the way to a turn is close to it and could take it.
-  private asks(t:number,near:number){
+  private comes(t:number,near:number){
     const a=this.source[t],j=this.head[a]
-    return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.lap[a]-this.cars.s[j]-this.cars.half[j]<near
+    return j>=0&&!this.barred[j]&&this.goalOf(j)===t&&this.links.length[a]-this.ends(a,this.cars.half[j])-this.cars.s[j]-this.cars.half[j]<near
   }
   private may(i:number,t:number,rest:number){
     const c=this.cars,l=this.links,v=c.v[i],clash=this.clash[t]
@@ -743,16 +1136,21 @@ export class Flow{
     for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0){
       // Set off while the last of them are still crossing, to arrive just behind.
       const d=Math.max(0,rest+this.first[t][n])
-      if(this.crossing(clash[n],this.past[t][n],(Math.sqrt(v*v+4*d)-v)/2-1.5))return false
+      if(this.crossing(clash[n],this.past[t][n],(Math.sqrt(v*v+4*d)-v)/2-1.5)){
+        // Somebody stands there. The others need not wait for this one.
+        if(this.wait[i]>20&&this.stands(clash[n]))this.barred[i]=3
+        return false
+      }
     }
     if(this.until[t]<=this.now){
-      if(clash.some(u=>this.until[u]>this.now&&this.asks(u,20)))return false
+      if(clash.some(u=>this.until[u]>this.now&&this.comes(u,20)))return false
     }else return !this.blocked(i,t)
     const own=this.rank(t)
     for(const u of clash){
       const a=this.source[u],j=this.head[a]
-      if(j<0||this.barred[j]&&this.goal[u]!==b||this.goalOf(j)!==u)continue
-      const left=l.length[a]-this.lap[a]-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
+      if(j<0||this.barred[j]&&(this.goal[u]!==b||this.barred[j]>1)||this.goalOf(j)!==u)continue
+      if(this.pressed.has(i)&&!this.pressed.has(j))continue
+      const left=l.length[a]-this.ends(a,c.half[j])-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
       const other=this.rank(u)
       if(other>own){
         // After a while a side road takes its chance, unless the main road has waited longer.
@@ -763,11 +1161,11 @@ export class Flow{
     }
     return !this.blocked(i,t)
   }
-  // Whether a tram, a pedestrian or a car of the other layer is in the way of a turn.
+  // Whether a pedestrian or a car of the other layer is in the way of a turn. The permit over the tracks looks after trams.
   private blocked(i:number,t:number){
     const l=this.links,p=l.first[t],n=l.count[t]
     for(const o of this.bodies){
-      if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||this.wait[i]>30)continue
+      if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       for(let q=0;q<=n;q+=2)for(let s=0;s<3.1;s+=1){
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
         if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4)return true
@@ -776,18 +1174,22 @@ export class Flow{
     return false
   }
   // Whether the queue on a lane, with everyone who is on the way there, leaves too little room for one more.
-  private full(i:number,b:number){
+  private full(i:number,b:number,beyond=0,strict=false){
     const c=this.cars
-    let need=2*c.half[i]+3.5,j=this.tail[b]
+    if(rears(this.zones[b],this.trams)-beyond<2*c.half[i]+1.5)return true
+    let need=2*c.half[i]+3.5+beyond,j=this.tail[b]
     const behind=(j:number)=>{need+=2*c.half[j]+2.5}
-    if(j<0)return false
+    if(j<0&&!strict)return false
     for(const g of this.entries[b])for(let k=this.tail[g];k>=0;k=c.ahead[k])if(k!==i)behind(k)
     for(let k=c.ahead[i];k>=0&&this.held[k]>=0&&this.goal[this.held[k]]===b;k=c.ahead[k])behind(k)
-    for(;j>=0&&need<60;j=c.ahead[j]){
-      if(c.v[j]<3)return c.s[j]-c.half[j]<need
+    for(;j>=0&&(strict||need<60);j=c.ahead[j]){
+      if(strict||c.v[j]<3)return c.s[j]-c.half[j]<need
       behind(j)
     }
-    return false
+    if(!strict)return false
+    // Whoever has just left it can still have their rear on it.
+    const l=this.links,length=l.length[b],out=this.left[b],k=out<0?-1:c.link[out],past=k<0?-1:this.source[k]===b?c.s[out]:this.source[this.before[out]]===b?c.s[out]+l.length[this.before[out]]:-1
+    return Math.min(length-this.ends(b,c.half[i]),past<0?Infinity:length+past-c.half[out]-2.5)<need-4.3
   }
   private circle(k:number){return !!(this.net.flags[this.owner[k]>>3]&RING)}
   // A full roundabout locks up, since everyone in it waits for the car ahead.
@@ -808,9 +1210,17 @@ export class Flow{
     }
     return true
   }
+  // Whether somebody has been standing on a turn, or just beyond it, for a while.
+  private stands(u:number){
+    const c=this.cars
+    for(let j=this.tail[u];j>=0;j=c.ahead[j])if(this.wait[j]>5)return true
+    for(let j=this.tail[this.goal[u]];j>=0&&this.held[j]===u;j=c.ahead[j])if(this.wait[j]>5)return true
+    return false
+  }
   // Whether anyone with the right to a turn will not have passed a point on it by then.
   private crossing(u:number,past:number,by=0,won=Infinity){
-    const c=this.cars,l=this.links,a=this.source[u]
+    const c=this.cars,l=this.links,a=this.source[u],q=this.claims.get(u)
+    if(q!==undefined&&this.won[q]<won)return true
     const late=(j:number,at:number)=>{
       if(this.won[j]>=won)return false
       const left=past+.4+c.half[j]-at
@@ -823,33 +1233,34 @@ export class Flow{
   }
   // The turn from a lane into the wanted one. If that cannot be reached from
   // here, any lane of the same road will do.
-  private toward(k:number,want:number){
-    const turns=this.turns[k]
-    for(const t of turns)if(this.owner[this.goal[t]]===want)return t
-    if(want<0||!turns.length||!this.active.has(want>>3))return -1
-    return turns.find(t=>this.owner[this.goal[t]]>>3===want>>3)??turns.find(t=>!this.dead(this.owner[this.goal[t]]))??turns[0]
+  private toward(k:number,want:number,make:number){
+    for(const t of this.turns[k])if(this.owner[this.goal[t]]===want&&this.allows(t,make))return t
+    if(want<0||!this.active.has(want>>3))return -1
+    const turns=this.turns[k].filter(t=>this.allows(t,make))
+    return turns.find(t=>this.owner[this.goal[t]]>>3===want>>3)??turns.find(t=>!this.dead(this.owner[this.goal[t]]))??turns[0]??-1
   }
   private goalOf(i:number){
-    const t=this.toward(this.cars.link[i],this.pick[i])
+    const t=this.toward(this.cars.link[i],this.pick[i],this.make[i])
     if(t>=0)this.pick[i]=this.owner[this.goal[t]]
     return t
   }
   // A turn nobody else crosses needs no grant.
   private open(i:number,k:number){
     const t=this.goalOf(i)
-    return this.cars.link[i]===k&&t>=0&&!this.clash[t].length&&!this.bodies.length
+    return this.cars.link[i]===k&&t>=0&&!this.clash[t].length&&!this.bodies.length&&!this.onTracks(k,t)
   }
   // Drivers stuck behind a full street take another way.
   private detour(i:number,k:number,t:number){
     const c=this.cars
     for(const u of this.turns[k]){
       const b=this.goal[u],last=this.tail[b]
-      if(u===t||last>=0&&c.s[last]-c.half[last]<2*c.half[i]+3.5||this.links.length[b]<2*c.half[i]+9)continue
+      if(u===t||!this.allows(u,this.make[i])||last>=0&&c.s[last]-c.half[last]<2*c.half[i]+3.5||this.links.length[b]<2*c.half[i]+9)continue
       this.pick[i]=this.owner[b];this.barred[i]=0
       return u
     }
     return t
   }
+  private onTracks(k:number,t:number){return !!(this.zones[t].length||this.swings[t].length||this.zones[this.goal[t]].length||this.zones[k].length)}
   // Everything beyond the current link, and the right to enter a junction.
   private look(i:number){
     const c=this.cars,l=this.links,k=c.link[i],v=c.v[i],half=c.half[i]
@@ -857,9 +1268,9 @@ export class Flow{
     // Give the junction back once the rear is clear of it.
     const own=this.held[i]
     if(own>=0&&own!==k&&this.source[own]!==k&&(this.goal[own]!==k||c.s[i]>half+1.2))this.release(i)
-    const rem=l.length[k]-c.s[i]
+    const rem=l.length[k]-c.s[i],lap=this.kind[k]===LANE?this.ends(k,half):0
     let first=c.ahead[i]<0
-    if(rem-Math.max(this.early[k],this.lap[k],this.zone[k])>v*4.5+45)return
+    if(rem-Math.max(this.early[k],lap,this.zone[k])>v*4.5+45){c.brake[i]=this.tracksAhead(i);return}
     let press=0,dist=rem,cur:number
     if(this.kind[k]===TURN){
       cur=this.goal[k]
@@ -872,19 +1283,21 @@ export class Flow{
       if(cur<0){
         // The way on is not loaded, or it ends at a tram street. Out of sight
         // the car simply leaves. In sight it waits there like any other queue.
-        if(!this.leaves(i,k))press=term(v,rem-half-.8,0)
+        if(!this.leaves(i,k))press=term(v,rem-half-.8-lap,0)
         c.brake[i]=press
         return
       }
       if(this.merge[cur])press=this.zip(i,cur,rem)
-      if((this.clash[cur].length||this.bodies.length)&&this.held[i]!==cur){
-        const rest=rem-half-.6-this.lap[k]
+      const rest=rem-half-setback-lap
+      // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
+      if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
+      if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&this.held[i]!==cur&&this.claims.get(cur)!==i){
         if(rest<v*v/3.4+v*.6+7){
           // On a stub shorter than the car the last junction has to be given up first.
-          if(this.held[i]>=0&&this.held[i]!==k&&l.length[k]-this.lap[k]<2*half+5)this.release(i)
+          if(this.held[i]>=0&&this.held[i]!==k&&l.length[k]-lap<2*half+5)this.release(i)
           // Nobody overtakes the queue: the car in front gets its turn first.
           const front=c.ahead[i],ready=front<0||this.held[front]>=0&&this.source[this.held[front]]===k||this.open(front,k)
-          if(this.wait[i]>14+(this.id[i]&7)&&first&&this.barred[i])cur=this.detour(i,k,cur)
+          if(this.wait[i]>14+(this.id[i]&7)&&first&&(this.barred[i]&&this.barred[i]!==2||this.barred[i]&&this.wait[i]>45||this.circle(k)&&this.full(i,this.goal[cur])))cur=this.detour(i,k,cur)
           if(this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
           else press=Math.max(press,term(v,rest,0))
         }
@@ -895,8 +1308,8 @@ export class Flow{
     const horizon=v*4+25
     let cap=Infinity
     while(cur>=0&&dist<horizon){
-      if(dist>rem&&this.kind[cur]===TURN&&dist>v*v/4.5+half&&this.wait[i]<12&&this.clash[cur].length&&this.red(cur))
-        press=Math.max(press,term(v,dist-half-.6-this.lap[this.source[cur]],0))
+      if(dist>rem&&this.kind[cur]===TURN&&dist>v*v/4.5+half&&this.wait[i]<12&&this.clash[cur].length&&this.claims.get(cur)!==i&&this.red(cur))
+        press=Math.max(press,term(v,dist-half-setback-this.ends(this.source[cur],half),0))
       if(dist>rem&&this.merge[cur]&&this.wait[i]<12)press=Math.max(press,this.zip(i,cur,dist))
       const at=l.v[l.first[cur]]*c.top[i],allowed=Math.sqrt(at*at+3.2*dist)
       if(allowed<cap)cap=allowed
@@ -908,7 +1321,7 @@ export class Flow{
       if(this.kind[cur]===LANE&&dist>horizon)break
       cur=this.kind[cur]===TURN?this.goal[cur]:this.following(i,cur)
     }
-    c.cap[i]=cap;c.brake[i]=press
+    c.cap[i]=cap;c.brake[i]=Math.max(press,this.tracksAhead(i))
   }
   // How far a car that left a lane by another turn is past its end, while its
   // rear is still in the way of whoever takes this one.
@@ -926,6 +1339,8 @@ export class Flow{
     let press=0
     for(const u of this.entries[this.goal[k]])if(this.clash[k].includes(u))for(let j=this.tail[u];j>=0;j=c.ahead[j]){
       const d=l.length[u]-c.s[j]
+      // Whoever got the junction later and can still stop before this way gives it up, see below.
+      if(this.won[j]>this.won[i]&&this.first[u][this.clash[u].indexOf(k)]-c.s[j]-c.half[j]>c.v[j]*c.v[j]/6)continue
       if(d<own||d===own&&this.id[j]<this.id[i]){press=Math.max(press,term(c.v[i],own-d-c.half[j]-c.half[i],c.v[j]));break}
     }
     return press
@@ -991,48 +1406,75 @@ export class Flow{
       const c=this.cars,l=this.links
       for(const u of this.clash[t]){
         const a=this.source[u],j=this.head[a]
-        if(this.until[u]>this.now&&this.asks(u,20)){this.halt[t]=this.now;break}
+        if(this.until[u]>this.now&&this.comes(u,20)){this.halt[t]=this.now;break}
         if(j>=0&&this.level[u]<this.level[t]&&this.wait[j]>this.patience(j,u,t)&&(!this.barred[j]||this.circle(this.goal[u]))&&this.goalOf(j)===u&&
-          l.length[a]-this.lap[a]-c.s[j]-c.half[j]<4){this.halt[t]=this.now;break}
+          l.length[a]-this.ends(a,c.half[j])-c.s[j]-c.half[j]<4){this.halt[t]=this.now;break}
       }
     }
     return this.halt[t]===this.now
   }
   private obstacles(){
-    // People, trams and the other traffic layer, within reach of this one.
-    const c=this.cars,l=this.links
+    const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
-      const k=c.link[i]
-      if(k<0)continue
-      pose(l,k,c.s[i],this.spot,0)
-      const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
-      if((x-this.focus.x)**2+(z-this.focus.z)**2>260**2)continue
-      let gap=Infinity,lead=0
-      for(const o of this.bodies){
-        const dx=o.x-x,dz=o.z-z
-        if(dx*dx+dz*dz>(range+o.h)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
-        const along=o.tx*tx+o.tz*tz
-        if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
-        let link=k,s=c.s[i],d=0
-        while(d<range){
-          pose(l,link,Math.min(s,l.length[link]),this.rear,0)
-          const u=o.x-this.rear[0],w=o.z-this.rear[2]
-          if(Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+.15){
-            const free=d-c.half[i]
-            if(free<gap){gap=free;lead=Math.max(0,o.speed*along)}
-            break
-          }
-          s+=1.4;d+=1.4
-          if(s>l.length[link]){
-            s-=l.length[link]
-            const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
-            if(n<0)break
-            link=n
-          }
+      const first=c.link[i]<0?undefined:this.meets(i)
+      if(!first)continue
+      // Trams are known no further out than this, so one can come upon a car that never saw it.
+      if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
+      c.brake[i]=Math.max(c.brake[i],term(c.v[i],this.room,this.pace))
+    }
+  }
+  /** The first of the people, trams and vehicles of the other traffic layer on a car's way. Leaves how far it is and how fast it goes. */
+  private meets(i:number){
+    const c=this.cars,l=this.links,k=c.link[i]
+    pose(l,k,c.s[i],this.spot,0)
+    const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
+    if((x-this.focus.x)**2+(z-this.focus.z)**2>(this.reach.street+beyond)**2)return
+    let gap=Infinity,lead=0,first:Body|undefined
+    for(const o of this.bodies){
+      const dx=o.x-x,dz=o.z-z
+      if(dx*dx+dz*dz>(range+o.h)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
+      const along=o.tx*tx+o.tz*tz
+      if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
+      let link=k,s=c.s[i],d=0
+      while(d<range){
+        pose(l,link,Math.min(s,l.length[link]),this.rear,0)
+        const u=o.x-this.rear[0],w=o.z-this.rear[2]
+        if(Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
+          const free=d-c.half[i]
+          if(free<gap){gap=free;lead=Math.max(0,o.speed*along);first=o}
+          break
+        }
+        s+=1.4;d+=1.4
+        if(s>l.length[link]){
+          s-=l.length[link]
+          const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
+          if(n<0)break
+          link=n
         }
       }
-      if(gap<Infinity)c.brake[i]=Math.max(c.brake[i],term(c.v[i],gap,lead))
+    }
+    this.room=gap;this.pace=lead
+    return first
+  }
+  /** Whoever is on a road that they may not use, for the checks. */
+  *astray(){
+    const c=this.cars
+    for(let i=0;i<this.high;i++){
+      const k=c.link[i],lane=k<0?-1:this.owner[this.kind[k]===TURN?this.goal[k]:k]
+      if(lane>=0&&!(this.rights[lane>>3]&pass(!!(lane&4),this.make[i]===4)))yield this.id[i]
+    }
+  }
+  /** Who stands, and who holds them, for the checks. */
+  *waits(){
+    const c=this.cars
+    for(let i=0;i<this.high;i++){
+      if(c.link[i]<0||c.v[i]>.05)continue
+      const u=c.ahead[i],queued=u>=0&&c.s[u]-c.s[i]-c.half[u]-c.half[i]<4
+      const by=queued?this.id[u]:this.meets(i)?.id
+      if(by===undefined)continue
+      pose(this.links,c.link[i],c.s[i],this.spot,0)
+      yield {id:this.id[i],by,x:this.spot[0],z:this.spot[2]}
     }
   }
   private move(){
@@ -1057,6 +1499,7 @@ export class Flow{
         this.before[i]=k
         c.link[i]=k=next
         // Too late to stop for a refusal. Let the others know about it.
+        if(this.claims.get(k)===i){this.claims.delete(k);this.users[k]--;const plan=this.plans.get(i);if(plan){plan.turns.shift();plan.firm=new Set(plan.zones)}}
         if(this.kind[k]===TURN&&this.clash[k].length&&this.held[i]!==k){this.release(i);this.held[i]=k;this.won[i]=this.now;this.users[k]++}
         c.ahead[i]=this.tail[k]
         if(this.tail[k]>=0)this.behind[this.tail[k]]=i
@@ -1064,7 +1507,8 @@ export class Flow{
         this.tail[k]=i;this.behind[i]=-1
         if(this.kind[k]===LANE){
           this.arcs[i]=this.circle(k)?Math.min(200,this.arcs[i]+1):0
-          this.pick[i]=this.choose(this.owner[k],this.id[i],this.make[i],this.arcs[i],this.road(this.before[i]))
+          const on=this.plans.get(i)?.turns[0]
+          this.pick[i]=on!==undefined?this.owner[this.goal[on]]:this.choose(this.owner[k],this.id[i],this.make[i],this.arcs[i],this.road(this.before[i]))
         }
       }
     }
@@ -1076,28 +1520,62 @@ export class Flow{
     if(this.now%10===0||this.settle===1)this.refresh()
     const next=this.laid.pop()
     if(next)this.ground(next.e)
+    for(const [i,d] of this.drift){
+      for(let j=0;j<3;j++)d[j]*=settling
+      if(Math.hypot(...d)<.02)this.drift.delete(i)
+    }
     for(const way of this.ways)this.feed(way)
     const c=this.cars
+    this.stops()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
     this.obstacles()
     drive(c,this.links,this.high,tick)
     this.move()
   }
   begin(){
+    this.returning=undefined
+    this.empty()
+  }
+  private empty(){
     for(const [e,row] of [...this.active])this.unload(e,row.links)
     // Hand out places from the start again, so any two fresh starts agree.
     const all=this.cars.link.length,links=this.kind.length
     this.cars.link.fill(-1)
     this.free=Array.from({length:all},(_,i)=>all-1-i)
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
-    this.blocks.clear()
+    this.blocks.clear();this.drift.clear()
     this.used=this.high=this.population=0
     this.ease=1
     this.started=false
   }
-  advance(clock:number,x:number,z:number,bodies:readonly Body[]=[]){
-    const goal=Math.floor(clock/tick+1e-6),jump=!this.started||goal<this.now||goal-this.now>60||
-      (x-this.last.x)**2+(z-this.last.z)**2>120**2
+  private jumped(clock:number,x:number,z:number){
+    const goal=Math.floor(clock/tick+1e-6)
+    return !this.started||goal<this.now||goal-this.now>60||(x-this.last.x)**2+(z-this.last.z)**2>120**2
+  }
+  /** Begins anew at this time and place. */
+  private* restarting(clock:number,x:number,z:number):Work{
+    this.empty()
+    this.started=true
+    // A few settled seconds sort out the junctions before anyone sees them.
+    this.now=Math.floor(clock/tick+1e-6)-50;this.settle=1;this.focus={x,z}
+    yield* this.refreshing()
+    for(let i=0;i<50;i++){yield;this.step()}
+    this.settle=0
+    this.last={clock,x,z}
+  }
+  /** For a player underground who will soon see the street: gets the traffic going in some milliseconds of each
+   * picture, so that the first look at the street does not wait for all of it. */
+  approach(clock:number,x:number,z:number,pace:number){
+    if(!this.returning&&!this.jumped(clock,x,z)){this.advance(clock,x,z);return}
+    this.bodies=[]
+    const start=performance.now(),steps=this.returning??=this.restarting(clock,x,z)
+    do if(steps.next().done){this.returning=undefined;return}
+    while(performance.now()-start<pace)
+  }
+  advance(clock:number,x:number,z:number,bodies:readonly Body[]=[],trams:readonly TrackTram[]=[]){
+    this.trams=trams
+    if(this.returning){complete(this.returning);this.returning=undefined}
+    const goal=Math.floor(clock/tick+1e-6),jump=this.jumped(clock,x,z)
     this.bodies=bodies
     if(jump&&this.seen){
       this.begin()
@@ -1105,13 +1583,7 @@ export class Flow{
       this.now=goal;this.focus={x,z}
       this.refresh()
     }else if(jump){
-      this.begin()
-      this.started=true
-      // A few settled seconds sort out the junctions before anyone sees them.
-      this.now=goal-50;this.settle=1;this.focus={x,z}
-      this.refresh()
-      for(let i=0;i<50;i++)this.step()
-      this.settle=0
+      complete(this.restarting(clock,x,z))
     }else while(this.now<goal){
       // Sample the path of the player at the tick itself, not at the frame.
       const t=clock>this.last.clock?((this.now+1)*tick-this.last.clock)/(clock-this.last.clock):1
@@ -1122,7 +1594,7 @@ export class Flow{
     this.last={clock,x,z}
   }
   // Drawn one tick behind, straight between the two last positions.
-  visible(clock:number,x:number,z:number):readonly FlowCar[]{
+  visible(clock:number,x:number,z:number,past=0,radius=Infinity):readonly FlowCar[]{
     const c=this.cars,l=this.links,lag=tick*(1-Math.min(1,Math.max(0,clock/tick-this.now))),out=this.shown
     let n=0
     const locate=(i:number,s:number,to:Float64Array)=>{
@@ -1143,28 +1615,40 @@ export class Flow{
         if(f<0)break
         s-=l.length[k];k=f
       }
-      pose(l,k,Math.max(0,Math.min(s,l.length[k])),to,0)
+      // Straight on past a lane that ends here, or a car would seem to stop short of its place.
+      pose(l,k,Math.max(0,Math.min(s,l.length[k]+8)),to,0)
     }
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
       if(k<0)continue
       const s=c.s[i]-c.v[i]*lag,p=this.spot,q=this.rear,base=c.half[i]*.62
       pose(l,k,Math.max(0,s),p,0)
-      const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3,far=this.view(e)
+      const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3
+      const far=Math.min(radius,this.view(e)+past)
       let d=(p[0]-x)**2+(p[2]-z)**2
       if(d>(far+20)**2)continue
-      // Place both axles on the lane, so the body follows every bend.
+      const type=makes[this.make[i]]
+      // Place both axles on the lane, so the body follows every bend. A lorry with a trailer has three.
+      let joined:Hitched|undefined
+      if(type==='artic'){
+        const at=(o:number)=>{locate(i,s+o,q);return {x:q[0],y:q[1],z:q[2]}}
+        joined=hitch(at(FRONT),at(PIN),at(REAR))
+      }
       locate(i,s+base,p)
       const fx=p[0],fy=p[1],fz=p[2]
       locate(i,s-base,q)
       if(!Number.isFinite(fy+q[1]))continue
       const dx=fx-q[0],dy=fy-q[1],dz=fz-q[2],flat=Math.hypot(dx,dz)||1
-      const px=(fx+q[0])/2,pz=(fz+q[2])/2
+      const off=this.drift.get(i),late=off?settling**(-lag/tick):0
+      const px=(joined?.x??(fx+q[0])/2)+(off?off[0]*late:0),pz=(joined?.z??(fz+q[2])/2)+(off?off[2]*late:0)
       d=(px-x)**2+(pz-z)**2
       if(d>far*far)continue
-      const type=makes[this.make[i]],row=this.spareRows[n]??={} as FlowCar
+      const row=this.spareRows[n]??={} as FlowCar
       row.id=this.id[i];row.kind=type==='bus'?'bus':'car';row.type=type
-      row.x=px;row.y=(fy+q[1])/2;row.z=pz;row.yaw=Math.atan2(-dx,-dz);row.pitch=Math.atan2(dy,flat)
+      row.x=px;row.y=(joined?.y??(fy+q[1])/2)+(off?off[1]*late:0);row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
+      row.bend=joined?.bend??0
+      const t=this.kind[k]===TURN?k:l.length[k]-s<30?this.goalOf(i):-1
+      row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

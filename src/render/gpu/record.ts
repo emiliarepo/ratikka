@@ -1,4 +1,4 @@
-import {CustomBlending,Object3D,Sphere,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
+import {CustomBlending,Object3D,Sphere,type ArrayCamera,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
 
 /** One draw that Three has found in view and sorted. The same few are filled anew for every picture. */
 export interface Item {
@@ -82,6 +82,8 @@ export class Recorder {
   on=true
   private readonly views=new WeakMap<Scene,WeakMap<Camera,WeakMap<object,View>>>()
   private readonly sorted:Item[]=[]
+  /** Records that Three has ended, with their buffers. Another view may still have them in a recording. */
+  private readonly ended=new WeakSet<Drawn>()
   constructor(private readonly host:Host){}
 
   private view(scene:Scene,camera:Camera,context:object,lights:object){
@@ -101,14 +103,21 @@ export class Recorder {
     rest.calm=-rest.wait
     rest.wait=Math.min(rest.wait*2,600)
   }
-  /** This shape is gone for good. Its square must not keep it until somebody looks there again. */
-  forget({object,context,camera,scene}:Drawn&{scene:Scene}){
+  /** Three has ended this record. Its square must not keep it until somebody looks there again. */
+  forget(drawn:Drawn&{scene:Scene}){
+    const {object,context,camera,scene}=drawn
+    this.ended.add(drawn)
     const view=this.views.get(scene)?.get(camera)?.get(context),cell=view?.rests.get(object)?.cell
     if(cell)view.cells.delete(cell)
   }
   /** Draw a sorted list. `direct` draws the way Three does. */
   draw(list:readonly Item[],camera:Camera,scene:Scene,lights:object,direct:(items:readonly Item[])=>void){
     const {host}=this
+    if((camera as ArrayCamera).isArrayCamera){
+      // For several eyes in one, Three throws away what the recordings of other eyes read.
+      this.views.delete(scene)
+      return direct(list)
+    }
     if(!this.on||list.length<FEW||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
       ||host._handleObjectFunction!==host._renderObjectDirect||host._currentRenderObjectFunction!==host.renderObject)return direct(list)
     const context=host._currentRenderContext,view=this.view(scene,camera,context,lights),turn=++view.turn
@@ -183,6 +192,7 @@ export class Recorder {
     if(!fits())return false
     let touched=false
     for(const d of drawn){
+      if(this.ended.has(d))return false
       const {object}=d
       // Views with the same kind of target share these records, such as the street and its mirror in the sea.
       d.camera=camera

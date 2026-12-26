@@ -3,12 +3,18 @@
 import {World,type Point} from './ground.mjs'
 
 export type Way=[id:string,kind:string,bridge:0|1,half:number,line:number[],open?:number,mouth?:number]
+/** Name of a joint, its line from a bridge to the way that goes on, and whether that is a bridge too. */
+export type Joint=[name:string,line:number[],bridge:0|1]
 export interface Stop {why:string;id?:string;size:number;at:Point}
 
 const PACE=.35,LANE=.4,LOOK=3
+// From this far before a stop somebody tries again on the ground, and steps up this much to a line beside.
+const BACK=6,KNEE=.7
 // A person passes this far beside a mapped line without noticing. A car keeps to its road.
 const REACH=2.4
 const CAR=.85
+// Nobody steps further aside than this where a bridge begins.
+const JOINT=1.2
 // Paths end at doors, so a house that starts this close to the end of one is where the path leads.
 const DOOR=2.6,SHORE=6
 const MOUTH=new Set(['wall','step','railing','quay railing','road barrier'])
@@ -28,7 +34,7 @@ export function stride(world:World,p:Point,x:number,z:number):Point|Stop{
   if(next.kind==='water')return {why:'water',size:Math.abs(rise),at}
   if(Math.abs(rise)>.41)return {why:'step',size:Math.abs(rise),at}
   const id=next.object?undefined:world.outline(x,z)
-  if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('b')?'house':'outline',id,size:1,at}
+  if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('nw')?'road barrier':id.startsWith('b')?'house':'outline',id,size:1,at}
   return {why:next.object?next.kind==='platform'?'platform fittings':'side of a deck':'barrier',id:'source' in next?String(next.source):undefined,size:1,at}
 }
 
@@ -41,7 +47,7 @@ function drive(world:World,p:Point,x:number,z:number):Point|Stop{
   const d=Math.hypot(x-p[0],z-p[2])||1,u=(x-p[0])/d,v=(z-p[2])/d
   for(const side of [-CAR,0,CAR]){
     const a=x-v*side,b=z+u*side,solid=!to.object&&ground.surface(a,b,to.y).blocked,id=solid?world.outline(a,b):undefined
-    if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('b')?'house':'outline',id,size:1,at}
+    if(id!==undefined)return {why:id.startsWith('rw')?'wall':id.startsWith('nw')?'road barrier':id.startsWith('b')?'house':'outline',id,size:1,at}
     const fence=world.fences(a,b)?.crossed([p[0]-v*side,p[1],p[2]+u*side],[a,to.y,b],.3,1.4)
     if(fence)return {why:fence.kind,id:fence.id,size:Math.max(...fence.high)-Math.max(...fence.low),at}
   }
@@ -145,12 +151,18 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0,mouth]:Way,r
     // The ragged edge of a shore or a bank can hold somebody who walks right on it. Others pass a step aside.
     if(!past&&!road&&!near&&(q.why==='water'||q.why==='step'))for(let k=1;k*LANE<=reach&&!past;k++)for(const j of [k,-k]){
       const [x,z]=line.at(s,j*LANE),beside=world.ground.surface(x,z,p[1])
-      if(!beside.blocked&&beside.kind!=='water'&&Math.abs(beside.y-p[1])<1.2)past??=around(line,s,end,[x,beside.y,z],reach,go,j)
+      if(!beside.blocked&&beside.kind!=='water'&&Math.abs(beside.y-p[1])<KNEE)past??=around(line,s,end,[x,beside.y,z],reach,go,j)
     }
     if(past&&!lane){p=past.p;lane=past.k;s=end;metres+=LOOK;continue}
     if(past){p=past.p;lane=past.k;s=end;continue}
     // Try again from the middle of the way before calling it closed.
     if(lane){const fresh=land(s);lane=0;if(fresh&&!world.ground.surface(fresh[0],fresh[2],fresh[1]).blocked){p=fresh;continue}}
+    // The walk may have followed a deck above the way, or a heap beside it, and now stands at its end. Others keep to the ground.
+    if(!decked&&!near&&q.why==='step'&&q.at[1]<p[1]){
+      const from=Math.max(0,s-BACK),[x,z]=line.at(from,0),low=world.tile(x,z)?world.ground.surface(x,z,world.bare(x,z)):undefined
+      const under=low&&!low.blocked&&low.kind!=='water'?around(line,from,end,[x,low.y,z],reach,go):null
+      if(under){p=under.p;lane=under.k;s=end;continue}
+    }
     // A path that ends at the shore leads to a boat, a swim or the winter ice. Bit 1 and bit 2 of `open` mark ends without another way.
     const shore=q.why==='water'&&((open&1)&&s<SHORE||(open&2)&&line.length-s<SHORE)
     if(mouth!==undefined){
@@ -164,4 +176,28 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0,mouth]:Way,r
     p=null
   }
   return metres
+}
+
+/** Walk from a bridge to the way that goes on and back. Reports each direction in which nobody gets through. */
+export function joint(world:World,[name,points,bridge]:Joint,report:(row:object)=>void){
+  const back:number[]=[]
+  for(let i=points.length-2;i>=0;i-=2)back.push(points[i],points[i+1])
+  const go=(p:Point,x:number,z:number)=>stride(world,p,x,z)
+  for(const [turn,top] of [[false,true],[true,!!bridge]] as const){
+    const line=new Line(turn?back:points),starts=[0,1,-1,2,-2,3,-3].flatMap(k=>{
+      const [x,z]=line.at(0,k*LANE)
+      if(!world.tile(x,z))return []
+      const f=top?world.ground.surface(x,z):world.ground.surface(x,z,world.bare(x,z))
+      return f.blocked?[]:[{k,p:[x,f.y,z] as Point}]
+    })
+    // A start inside something says nothing about the joint.
+    if(!starts.length)continue
+    const {k,p}=starts[0]
+    if(around(line,0,line.length,p,JOINT,go,k))continue
+    // The last place that somebody reaches, and what is in the way there.
+    let s=0,last={p,k}
+    for(let next:ReturnType<typeof around>;s<line.length&&(next=around(line,0,s+PACE,p,JOINT,go,k));s+=PACE)last=next
+    const q=go(last.p,...line.at(Math.min(line.length,s+PACE),last.k*LANE))
+    if(stopped(q)&&q.why!=='edge')report({t:'joint',way:name,back:turn,why:q.why,by:q.id,size:+q.size.toFixed(2),at:q.at.map(v=>+v.toFixed(2)),joint:line.at(turn?line.length:0,0)})
+  }
 }

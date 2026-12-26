@@ -17,38 +17,40 @@ def lower(z):
     return np.interp(z, [-300, -296, -275, -272], [5.08, 4.81, 2.92, 2.72])
 
 
-def grade(h):
+def grade(land):
     # The DEM captured the excavation for b878747. Its finished base is at
     # +8.92, with the west park path about a metre above the east pavement.
     # Extend the fill under both neighbouring foundations to avoid a scarp
     # on w23556211, including the seam between tiles 0_-3 and 0_-2.
     x, z = np.meshgrid(np.arange(20, 78), np.arange(-402, -330))
-    area = h[-402-Z0:-330-Z0, 20-X0:78-X0]
+    at = np.s_[-402-Z0:-330-Z0, 20-X0:78-X0]
+    area = land.h[at]
     west = np.interp(z, [-397, -381, -365, -348], [9.97, 9.96, 10.04, 10.15])
     east = np.interp(z, [-397, -384, -366, -354, -341], [9., 9.25, 9.11, 8.98, 9.13])
     target = west + (east-west)*np.clip((x-32)/39, 0, 1)
     w = smooth((x-20)/11)*smooth((77-x)/6)*smooth((z+402)/7)*smooth((-331-z)/15)
-    area += (np.maximum(area, target)-area)*w
+    land.put(at, area+(np.maximum(area, target)-area)*w)
 
     # Recover the grade either side of the -1 flight w303856353. Leave the
     # north stairs, their recessed lobby and the top landing untouched.
-    rows = h[-147-Z0:-126-Z0, 85-X0:92-X0]
-    rows[:, 1:-1] = rows[:, :1] + (rows[:, -1:] - rows[:, :1])*np.arange(1, 6)/6
+    rows = land.h[-147-Z0:-126-Z0, 85-X0:92-X0]
+    land.put(np.s_[-147-Z0:-126-Z0, 86-X0:91-X0], rows[:, :1] + (rows[:, -1:] - rows[:, :1])*np.arange(1, 6)/6)
 
     # w339719038 is at street level. w1549413247 rises from w1321510987.
     # Confine the one-cell transitions to the retaining walls and portal.
     x, z = np.meshgrid(np.arange(157, 181), np.arange(-305, -265))
-    area = h[-305-Z0:-265-Z0, 157-X0:181-X0]
+    at = np.s_[-305-Z0:-265-Z0, 157-X0:181-X0]
+    area = land.h[at]
     w = smooth((x-157)/5)*smooth((180-x)/6)*smooth((z+305)/5)*smooth((-266-z)/5)
     # The upper and lower lanes both bend east at the portal. Move the
     # buried transition one lattice cell east under the wider west cheek.
     west = np.where(z >= -280, 168, 167)
     target = np.where((x>=west)&(x<=172)&(z>=-300)&(z<=-272), lower(z), upper(z))
-    area += (target-area)*w
+    land.put(at, area+(target-area)*w)
 
 
 def prepare(city):
-    grade(city.land.h)
+    grade(city.land)
     # Complete the paved court and the gaps over and beside both structures.
     additions = [
         Feature('w23556211-court', Polygon([(33, -346), (71, -347.5), (71, -360),

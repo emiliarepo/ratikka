@@ -5,6 +5,7 @@ from itertools import zip_longest
 import json
 from math import atan2, cos, sin, dist
 from pathlib import Path
+import re
 import sys
 
 import osmium
@@ -31,7 +32,15 @@ MODES = {'car': ['motorcar', 'motor_vehicle', 'vehicle', 'access'],
 
 MAIN = {c+link for c in ('motorway', 'trunk', 'primary', 'secondary') for link in ('', '_link')}
 STREET = {'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street'}
-ONEWAY, BRIDGE, RING = 1, 2, 4
+ONEWAY, BRIDGE, RING, TUNNEL = 1, 2, 4, 8
+# Who may drive, for each direction of a road. A direction nobody may take has none.
+CAR, BUS, TAXI = 1, 2, 4
+WHO = {CAR: MODES['car'], BUS: MODES['bus'], TAXI: ['taxi', 'psv', 'motor_vehicle', 'vehicle', 'access']}
+FORWARD, BACKWARD, BUS_FORWARD, BUS_BACKWARD, HOURS = 4, 7, 10, 12, 14     # bits of the flags where these begin
+# Tracks that no lane may overlap. The map calls these three separate, but the city's aerial picture of
+# April 2026 shows Radiokatu and Ilmalankuja with one carriageway that cars and trams share.
+KERBED, SHARED = ('curb', 'curb_low', 'divider', 'separate'), {830220091, 830220092, 1313746908}
+DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 
 
 def first(t, keys, default=None):
@@ -157,14 +166,129 @@ def road(t):
     return h, flags, max(forward, back) if against else forward, 0 if against else back, speed, against
 
 
-def region_roads(ways):
-    """Every road cars may use, joined at the exact vertices the map shares.
+def hours(rule):
+    """Times such as Mo-Fr 07:00-09:00,15:00-18:00 as days (Monday is 1) and minutes. None when it is not about time."""
+    found, days = [], 0
+    for part in re.split(r'[;,]', rule.strip('() ')):
+        m = re.fullmatch(r'\s*(?:(%s)(?:-(%s))?\s*)?(\d\d):(\d\d)-(\d\d):(\d\d)\s*' % (('|'.join(DAYS),)*2), part)
+        if not m:
+            return
+        if m[1]:
+            days = sum(1 << d for d in range(DAYS.index(m[1]), DAYS.index(m[2] or m[1])+1))
+        found.append((days or 127, int(m[3])*60+int(m[4]), int(m[5])*60+int(m[6])))
+    return tuple(found)
 
-    Rows hold name, class, flags, lanes each way, km/h and a line in decimetres.
+
+def bus_lanes(t, suffix, single):
+    """How many lanes of one direction are for buses, and when. No hours means always."""
+    def tag(key, end=''):
+        return first(t, [key+suffix+end]+([key+end] if single else []), '')
+
+    def lanes_in(value):
+        return value.split('|').count('designated') if '|' in value or value == 'designated' else 0
+    for mode in ('psv', 'bus'):
+        count = lanes_in(first(t, [mode+':lanes'+suffix]+([mode+':lanes'] if single else []), ''))
+        plain = tag('lanes:'+mode)
+        count = count or int(plain) if plain.isdigit() else count
+        value, _, rule = tag('lanes:'+mode, ':conditional').partition('@')
+        timed = int(value) if value.strip().isdigit() else 0
+        if not timed:
+            value, _, rule = first(t, [mode+':lanes'+suffix+':conditional']+(
+                [mode+':lanes:conditional'] if single else []), '').partition('@')
+            timed = lanes_in(value.strip())
+        # Some roads give the lane once for good and once with its hours. The hours tell more.
+        if timed and (when := hours(rule)):
+            return min(3, timed), when
+        if count:
+            return min(3, count), None
+    if any(t.get(key) in ('lane', 'right_lane', 'designated')
+           for key in ('busway', 'busway:both', 'busway:'+('left' if suffix == ':backward' else 'right'))):
+        return 1, None
+    return 0, None
+
+
+def may_drive(t, suffix):
+    """Classes that may drive one way along a road. Conditions about anything but who drives do not count."""
+    who = 0
+    for kind, keys in WHO.items():
+        if first(t, [k+s for k in keys for s in (suffix, '')], 'yes') in ALLOW:
+            who |= kind
+    if any(re.fullmatch(r'(yes|designated) ?@ ?\(?bus\)?', t.get(k+':conditional', '')) for k in MODES['car']):
+        who |= BUS
+    one = first(t, ['oneway:'+k for k in MODES['car']]+['oneway'],
+                'yes' if t.get('junction') in ('roundabout', 'circular') or t.get('highway') in ('motorway', 'motorway_link') else 'no')
+    against = ('yes', '1', 'true') if suffix == ':backward' else ('-1', 'reverse')
+    if one in against:
+        who &= ~CAR
+        if first(t, ['oneway:bus', 'oneway:psv', 'busway'], '') not in ('no', 'opposite_lane'):
+            who = 0
+    return who
+
+
+def other_road(t):
+    """The same facts as road() for what it leaves out: public transport streets, tunnels and conditions."""
+    h = t.get('highway')
+    named = h == 'service' and 'name' in t
+    if h not in MAIN | STREET | {'busway'} and not named or t.get('area') == 'yes' or t.get('construction', 'no') != 'no':
+        return
+    ahead, back = may_drive(t, ':forward'), may_drive(t, ':backward')
+    if not (ahead | back) & (CAR | BUS) or named and (ahead | back) & CAR:
+        return
+    # Many private yards let nobody in without saying it of buses. Only streets that name them count.
+    if not (ahead | back) & CAR and h != 'busway' and not any(k.split(':')[0] in ('bus', 'psv') or 'bus' in v for k, v in t.items()):
+        return
+    against, single = not ahead, not (ahead and back)
+    total = t.get('lanes', '')
+    total = int(total) if total.isdigit() else 1 if single else 2
+    counts = []
+    for who, suffix in ((ahead, ':forward'), (back, ':backward')):
+        n = t.get('lanes'+suffix, '')
+        n = int(n) if n.isdigit() else total if single else max(1, total//2)
+        counts.append(0 if not who else through_lanes(t, suffix, single, total) if who & CAR else n)
+    speed = first(t, ['maxspeed', 'maxspeed:forward', 'maxspeed:backward'], '')
+    speed = int(speed) if speed.isdigit() else 20 if h == 'living_street' else 0
+    ring = t.get('junction') in ('roundabout', 'circular')
+    flags = ONEWAY*single | BRIDGE*(t.get('bridge', 'no') != 'no') | RING*ring
+    return h, flags, counts[1] if against else counts[0], 0 if against else counts[1], speed, against
+
+
+def rights(t, flags, against, times):
+    """Adds to the flags of a road who may drive each way, its bus lanes and the number of their hours."""
+    ways = [':backward', ':forward'] if against else [':forward', ':backward']
+    single, when = bool(flags & ONEWAY), None
+    for suffix, who, lane in zip(ways, (FORWARD, BACKWARD), (BUS_FORWARD, BUS_BACKWARD)):
+        kinds = may_drive(t, suffix)
+        flags |= kinds << who
+        if kinds:
+            count, then = bus_lanes(t, suffix, single)
+            flags |= count << lane
+            when = when or then
+    if when:
+        if when not in times:
+            times.append(when)
+        flags |= times.index(when)+1 << HOURS
+    return flags | TUNNEL*(t.get('tunnel', 'no') != 'no')
+
+
+def kerbed_tracks(ways):
+    """Tram tracks that a kerb or a strip keeps apart from the lanes beside them, as lines in decimetres."""
+    lines = [LineString([p[1:] for p in points]).simplify(.1, preserve_topology=False).coords for w, (t, points) in sorted(ways.items())
+             if t.get('railway') == 'tram' and t.get('tram:segregation:physical') in KERBED
+             and 'service' not in t and w not in SHARED and len(points) > 1]
+    return [[(round(x*10), round(z*10)) for x, z in line] for line in lines]
+
+
+def region_roads(ways):
+    """Every road cars may use, and every other road that somebody may, joined at the exact vertices the map shares.
+
+    Rows hold name, class, flags, lanes each way, km/h and a line in decimetres. The hours of bus lanes come last.
     """
     facts = {w: fact for w, (t, _) in ways.items() if (fact := road(t))}
+    own = set(facts)
+    facts |= {w: fact for w, (t, _) in ways.items() if w not in own and (fact := other_road(t))}
+    times = []
     uses = Counter(node for w in facts for node in {p[0] for p in ways[w][1]})
-    rows = []
+    rows, others = [], []
     for w in sorted(facts):
         t, points = ways[w]
         *head, against = facts[w]
@@ -181,8 +305,9 @@ def region_roads(ways):
             continue
         if against:
             line.reverse()
-        rows.append([t.get('name:fi') or t.get('name'), *head, line])
-    return rows
+        head[1] = rights(t, head[1], against, times)
+        (rows if w in own else others).append([t.get('name:fi') or t.get('name'), *head, line])
+    return rows, others, times
 
 
 def read(meta):
@@ -193,7 +318,7 @@ def read(meta):
         east+a,north-d,east+c,north-b)
     ways, restrictions, gates = {}, [], {}
     stream = osmium.FileProcessor(PBF).with_locations().with_filter(
-        osmium.filter.KeyFilter('highway','restriction','type','barrier','access','motor_vehicle'))
+        osmium.filter.KeyFilter('highway','railway','restriction','type','barrier','access','motor_vehicle'))
     for obj in stream:
         if obj.is_relation():
             if obj.tags.get('type') == 'restriction':
@@ -203,7 +328,7 @@ def read(meta):
             if 'barrier' in obj.tags or 'access' in obj.tags or 'motor_vehicle' in obj.tags:
                 gates[obj.id] = dict(obj.tags)
             continue
-        if not obj.is_way() or 'highway' not in obj.tags:
+        if not obj.is_way() or 'highway' not in obj.tags and obj.tags.get('railway') != 'tram':
             continue
         if not any(l.location.valid() and west<l.lon<right and south<l.lat<top for l in obj.nodes):
             continue
@@ -214,7 +339,8 @@ def read(meta):
             e,n = to_gk.transform(l.lon,l.lat)
             points.append((l.ref,round(e-east,3),round(north-n,3)))
         ways[obj.id] = dict(obj.tags),points
-    return ways,restrictions,gates
+    tracks = {w: way for w, way in ways.items() if 'highway' not in way[0]}
+    return {w: way for w, way in ways.items() if w not in tracks},restrictions,gates,tracks
 
 
 def load_hri_stations(origin, directory=HRI_VOLUMES):
@@ -319,9 +445,9 @@ if __name__ == '__main__':
     OUT.mkdir(exist_ok=True,parents=True)
     city = Path(sys.argv[1] if len(sys.argv)>1 else 'web')/'city'
     meta = json.loads((city/'city.json').read_text())
-    source = read(meta)
+    *source,tracks = read(meta)
     stations = load_hri_stations(meta['origin'])
     result = dict(osm=sha256(PBF.read_bytes()).hexdigest(),origin=meta['origin'],
                   modes={m:graph(m,*source,stations=stations) for m in MODES},
-                  roads=region_roads(source[0]))
+                  **dict(zip(('roads','access','hours'),region_roads(source[0]))),kerbs=kerbed_tracks(tracks))
     (OUT/'graph.json').write_text(json.dumps(result,separators=(',',':')))

@@ -6,6 +6,7 @@ import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeo
 import {hydrate} from '../web/town/ground/spatial.js'
 import {footprint} from '../web/stations/parts/access/footprint.js'
 import {walked} from '../web/stations/rail/coast-clearance.js'
+import {end,entrances} from '../web/stations/rail/airport-plan.js'
 import {stationPlans} from '../web/stations/rail/coast-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
@@ -15,6 +16,18 @@ import {Batch,paint,xyz} from '../web/render/mesh.js'
 const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
   const i=Math.min(191,Math.floor(u-x)),k=Math.min(191,Math.floor(v-z)),a=k*193+i,s=u-x-i,t=v-z-k
   return .01*(s+t<=1?h[a]+s*(h[a+1]-h[a])+t*(h[a+193]-h[a]):h[a+194]+(1-s)*(h[a+193]-h[a+194])+(1-t)*(h[a+1]-h[a+194]))
+}
+
+/** How far inside an outline a point lies, or 0 outside it. */
+function depth(rim:readonly (readonly [number,number,number])[],x:number,z:number){
+  let inside=false,near=Infinity
+  rim.forEach(([ax,,az],i)=>{
+    const [bx,,bz]=rim[(i+1)%rim.length],dx=bx-ax,dz=bz-az
+    if((az>z)!==(bz>z)&&x<dx*(z-az)/dz+ax)inside=!inside
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)))
+    near=Math.min(near,Math.hypot(ax+t*dx-x,az+t*dz-z))
+  })
+  return inside?near:0
 }
 
 /** Points of every cut where a look straight down meets neither ground, station nor floor. */
@@ -190,7 +203,7 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   const paths=read('paths')
   if(!record(paths)||!record(paths.rata))return t.skip('No ring line')
   const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createLinearGradient'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)
@@ -222,9 +235,17 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     const top=islands.flatMap(i=>i.points).reduce((a,b)=>Math.hypot(b[0]-head[0],b[2]-head[1])<Math.hypot(a[0]-head[0],a[2]-head[1])?b:a)[1]
     return {name:name+', escalator',foot,head,low:foot[2]??top,high:head[2]??top}
   })):[]
+  // The long escalators at the airport and at Aviapolis come up through the floor of a hall in the street.
+  for(const {name,flights} of entrances){
+    const p=flights.at(-1)!,open=6,[x,high,z]=end(p),[u,low,v]=xyz(p,0,p.rise*(1-open/p.length),p.length-open)
+    slopes.push({name:name+', escalators',foot:[u,v],head:[x,z],low,high})
+  }
   // Trains of other lines stop at some of these stations.
   for(const [x,z] of [...floors.flatMap(f=>f.outline),...slopes.flatMap(({foot,head})=>[foot,head])])tiles.add(Math.floor(x/192)+'_'+Math.floor(z/192))
   const buried=new Map<string,number>()
+  // The walls of a cut stay behind the walls of the rooms. In a room they would stand as columns.
+  const rooms=stationPlans.flatMap(({name,rooms=[]})=>rooms.map(({id,rim})=>({id:name+' '+id,rim})))
+  const columns:string[]=[]
   let cut=0,sunk=0,quads=0,slowest=0
   const bad:string[]=[]
   for(const key of tiles){
@@ -256,6 +277,16 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     if(!cuts.length)continue
     cut++
     quads+=floor.count
+    const corners=floor.geometry().attributes.position.array
+    for(let i=0;i<corners.length;i+=12){
+      const [ax,ay,az,bx,,bz,,cy]=corners.slice(i,i+8),low=Math.min(ay,cy),high=Math.max(ay,cy)
+      if(high-low<1)continue
+      for(const {id,rim} of rooms){
+        const y=rim[0][1]
+        if(high<y+1||low>y+1)continue
+        for(let t=0;t<=1;t+=.1)if(depth(rim,ax+(bx-ax)*t,az+(bz-az)*t)>.1){columns.push(`${id} at ${ax.toFixed(1)},${az.toFixed(1)}`);break}
+      }
+    }
     const found=holes(tile,cuts,faces,removed,floor.geometry())
     const [first]=found
     if(first)bad.push(key+': '+found.length+' from '+first.map(v=>v.toFixed(1)).join()+' near '+
@@ -264,6 +295,7 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${sunk} with platforms above ground, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
   assert.ok(cut>=24&&sunk>10)
   assert.deepEqual(bad,[])
+  assert.deepEqual(columns,[])
   // A bank covers more than a point or two, half a metre apart. Today's city has one such point at Tuomarila.
   assert.deepEqual([...buried].filter(([,n])=>n>2),[])
 })
@@ -277,7 +309,7 @@ test('distant ground learns of the airport in steps and is cut the same',t=>{
   assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number')
   let made=0
   const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createLinearGradient'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{made++;return {getContext:()=>context}}}})
   const whole=createRata(paths,true),stepped=createRata(paths,true)
   assert.ok(whole?.terrainCut&&stepped?.terrainCut)
@@ -298,4 +330,40 @@ test('distant ground learns of the airport in steps and is cut the same',t=>{
   assert.equal(stepped.terrainCut(x,z,576),expected)
   assert.equal(made,0,'no station is built again')
   whole.dispose();stepped.dispose()
+})
+
+test('a station stays whole while a tile is fitted to it',async t=>{
+  if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
+  const paths=read('paths'),stops=record(paths)&&record(paths.routes)&&record(paths.routes['I-0'])&&paths.routes['I-0'].stops
+  if(!Array.isArray(stops))return t.skip('No ring line')
+  const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  const rata=createRata(paths,true)
+  assert.ok(rata)
+  const at=(name:string)=>{
+    const stop:unknown=stops.find((s:unknown)=>record(s)&&s.name===name)
+    assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number')
+    return {x:stop.x,z:stop.z}
+  }
+  const {x,z}=at('Pasila'),others=['Leinelä','Malmi','Kivistö'].map(at),corners=(v:number)=>[-2,-1,0,1].map(i=>192*(Math.floor(v/192)+i))
+  const tiles=()=>corners(z).flatMap(z=>corners(x).map((x):HeightTile=>({x,z,h:new Int16Array(193*193).fill(2300)})))
+  const floorOf=(tile:HeightTile)=>rata.pitFloor(tile)?.geometry.index?.count??0
+  const known=tiles()
+  for(const tile of known)await rata.prepareGround(tile,()=>1000,()=>Promise.resolve())
+  const at0=known.findIndex(tile=>floorOf(tile)>0)
+  assert.ok(at0>=0)
+  const expected=floorOf(known[at0]),stepped=tiles()[at0]
+  for(const other of others)rata.surface(other.x,other.z,20)
+  // People ask about other stations, and somebody looks from far away, between any two steps.
+  let steps=0
+  await rata.prepareGround(stepped,()=>0,()=>{
+    assert.ok(++steps<5000,'the station is built over and over')
+    if(steps%50===0){const {x,z}=others[steps/50%3];rata.surface(x,z,20)}
+    rata.update({},{x:90000,z:0})
+    return Promise.resolve()
+  })
+  t.diagnostic(steps+' steps')
+  assert.equal(floorOf(stepped),expected)
+  rata.dispose()
 })

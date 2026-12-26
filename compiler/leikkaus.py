@@ -196,6 +196,22 @@ def named():
                      for name in re.findall(r"\bb[a-z]*\d{5,}\b", path.read_text('utf-8')))
 
 
+# Houses with a station door that the client cuts into a shell of any height (planSha256).
+RESIZED = {'bw8034765'}
+
+
+@lru_cache(maxsize=1)
+def stations():
+    """Houses that a station of the client or of the rail steps replaces, hides or cuts.
+
+    The client also writes a house by the number of its outline on the map, and adds the first letters later."""
+    from .ring_buildings import DIXI, MYYRMAKI
+    refs = {str(ref) for ref, *_ in [*DIXI.values(), *MYYRMAKI.values()]}
+    for path in (ROOT/'src').rglob('*.ts'):
+        refs.update(re.findall(r"(?<![\w.])[wr]?(\d{6,10})(?![\w.])", path.read_text('utf-8')))
+    return (named() | {kind+ref for ref in refs for kind in ('b', 'bw', 'br')})-RESIZED
+
+
 def local(enh):
     return (enh - [*ORIGIN, 0.])[:, :, [0, 2, 1]] * [1, 1, -1]
 

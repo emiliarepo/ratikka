@@ -102,3 +102,47 @@ def test_a_tile_where_the_map_has_grown_keeps_its_bake(tmp_path, monkeypatch):
     monkeypatch.setattr(stage, 'compact_tile', lambda data: stage.packed_json({'i': -101, 'k': -10}))
     digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', [], []))
     assert kept == [] and stage.v2.sha((tmp_path/'out.rc').read_bytes()) == digest
+
+
+def test_a_kept_tile_opens_for_a_new_tunnel_mouth():
+    def tile(h):
+        return dict(i=1, k=0, hPlanes=stage.fold(h.astype('<i2')), plants=[], props=[])
+    published, baked = np.full((T+1, T+1), 850), np.full((T+1, T+1), 840)
+    baked[60:80, 40:46] = 560
+    mouth = [[T+40, 55], [T+45, 55], [T+45, 90], [T+40, 90]]
+    kept = tile(published)
+    stage.dig(kept, tile(baked), [dict(way='w1-mouth-0', outline=mouth), dict(way='w2', outline=[[T, 0], [T+T, 0], [T, T]])])
+    h = stage.unpack_heights(kept['hPlanes'])
+    assert (h[60:80, 41:45] == 560).all() and h[70, 60] == 850 and h[20, 20] == 850
+
+
+def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch, tmp_path):
+    done = []
+
+    def step(name, result):
+        def run(*args, **kwargs):
+            done.append(name)
+            return result
+        return run
+    for name, result in dict(rail_bridge_ends={}, under_decks=[], metro_room=([], [], []), ramp_ground=([], 0), retaining_walls=(0, 0), house_passages=(0, 0), house_feet=(0, 0), slab_things=0,
+                             train_room=({}, {}), bridge_rails=0).items():
+        monkeypatch.setattr(getattr(stage, name), 'apply', step(name, result))
+    monkeypatch.setattr(stage.house_cuts, 'mend', step('house_cuts', {}))
+    stage.last_steps(tmp_path, [], [])
+    assert done == ['rail_bridge_ends', 'under_decks', 'metro_room', 'ramp_ground', 'retaining_walls', 'ramp_ground', 'house_passages', 'house_feet', 'slab_things',
+                    'train_room', 'bridge_rails', 'house_cuts']
+
+
+def test_a_bank_that_reaches_the_kept_level_is_not_lowered_twice():
+    # The wall beside Itäväylä has moved two metres between surveys. The old tile
+    # already ends at street level. The new one drops to the same street just beyond it.
+    edge = np.full((T+1, T+1), 1044)
+    street = np.full_like(edge, 550)
+    street[:, :2] = [1044, 714]
+    for sign in (-1, 1):
+        fresh = {(0, 0): sign*edge, (1, 0): sign*street}
+        out = stage.ease({(0, 0)}, lambda key: np.full_like(edge, sign*548), fresh.get)
+        fitted = sign*out[1, 0]
+        assert fitted[:, 0].min() == 548
+        assert fitted.min() >= 548 and fitted.max() <= 550
+        np.testing.assert_array_equal(fitted[:, stage.FADE:], street[:, stage.FADE:])

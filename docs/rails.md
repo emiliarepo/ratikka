@@ -18,6 +18,7 @@ Files in `.local/sources/rails/` are in EPSG:3879 metres and have no heights. Th
 ## Grades
 
 - Fit steep sections towards 4.9% and reject a solve above 5.05%. The packed check allows 5.1%.
+- Helsinginkatu east of the railway is the exception, because it climbs 6.3% in both surveys. There the fit allows 7% and the packed check 7.2%. The climb begins with a hollow of 160 m radius at the end of the railway bridge. Allowing 7% everywhere would put the stop at Ilmalantori on a 7% slope.
 - Track heights come from terrain, street plans and bridge profiles. No surveyed railheads were available, so every height is an estimate, and even more so under decks and in tunnels.
 - Control rows in the per-line modules (`korkeus.py`, `seiska.py`, `nelonen.py`, `vallila.py`, `koirasaaret.py` and others) tie the fit to a street or bridge. Their sources are in [landmark evidence](track-evidence.md).
 - A slope across a seam or bridge end must stay continuous. The approaches at Hämeentie tie into the deck over three metres because a 20 mm recess at the abutment once lowered the rail ends.
@@ -64,6 +65,19 @@ Do not place a speed board at every split in an OSM way. A board needs dated ima
 - H0254, H0814 and H0816 use a provisional 30 m of pavement. H0446 uses 30 m, and Tahitinkatu 35 m without a surveyed outline.
 
 The X54 also runs on 4 and 5. Lines keep their Valmet positions. The remaining tight places are the 0.8 m ramp at Tahitinkatu, a lamp in the wider pavement, the Valmet sweep at H0408, H0413, H0417, H0420 and H0425, and the line 10 ramps at H0140, H0143 and H0148. Repeat the clearance checks with each city bake.
+
+## Trees beside the tracks
+
+The compiler keeps a trunk 3.05 m from the middle of a tram track, but a crown is often wider. [`track_trees.py`](../scripts/track_trees.py) runs last on the finished stage, where the lines of trams, Metro and trains are known. It compares the drawn shape of every tree and bush with the space of a passing vehicle: 1.7 m to each side for trams and 1.75 m for trains and the Metro, and only at the height of the vehicle. The first remedy that gives room wins:
+
+1. It moves up to 2 m on soft ground. A tree in paving never moves.
+2. A birch, linden, maple or oak takes the shape of a pruned street tree, which starts at about 35% of the height and is a third slimmer. These are the `street` kinds in [`trees.ts`](../src/town/flora/trees.ts).
+3. It gets smaller: a surveyed tree down to 67% of its height, one that the compiler planted down to 45%.
+4. It goes, but only if it would still reach in with 0.3 m less room.
+
+All others stay exactly where they are. `scripts/track_trees.py STAGE --count` lists the places by line and changes nothing. `compiler/crowns.json` holds how far each kind reaches at each height, and `tests/flora-variety.test.mts` compares it with the drawn trees.
+
+In the published city of December 2026 the pass changes 1,770 plants: 766 beside trams, 676 beside trains and 328 beside the Metro. Of the 801 surveyed trees among them, 30 get smaller and 4 go.
 
 ## Overhead wire
 

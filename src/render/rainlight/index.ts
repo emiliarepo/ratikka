@@ -1,4 +1,5 @@
-import {reflectFloor,drawReflection} from './reflection.js'
+import {wetness} from '../wetness.js'
+import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
@@ -55,6 +56,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     eye.updateMatrixWorld()
     clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     pass.fog=scene.fog
+    pass.fogNode=scene.fogNode
     const list=pass.children
     list.push(sun,fill,sky.sky)
     const p=eye.position
@@ -97,7 +99,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
 
   function update(ctx:Frame,quality=1,enabled=true,defer=false){
     tick++
-    for(const [name,tone] of Object.entries(tones))tone.value.copy(sky.u[name as keyof typeof tones].value)
+    for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}
     let distance=75**2,inside=false
@@ -119,7 +121,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     for(const {train} of fleet.visible)consider(train)
     const nearest=selection.candidate?.nearest
     const live=enabled&&quality>0
-    const wet=live&&ctx.weather==='rain'&&ctx.season!=='winter'
+    const wet=live&&wetness(ctx)>.01&&ctx.season!=='winter'
     const high=quality>=2,ultra=quality===3
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
@@ -127,7 +129,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     street.probe.live.value=0
     let drewStreet=false
     if(wet){
-      const floor=city.ground.surface(p.x,p.z).y
+      const floor=floorBelow(city.ground,p)
       // Below the ground nobody sees the street, and drawing it would compile its shaders again.
       const strength=p.y<floor-3?0:1-T.MathUtils.smoothstep(p.y-floor,13,35)
       street.probe.live.value=strength

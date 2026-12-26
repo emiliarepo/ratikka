@@ -4,20 +4,21 @@ import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeome
 import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
+import {speckle} from '../../render/optics/space.js'
 import {smallCrowd} from './budget.js'
 import {boneCount,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file has all the shader code of people. */
 
-/** Texels of one person: place, turn and lamps, and three rows for each bone. */
+/** Texels of one person: place, turn with lamps and fade, and three rows for each bone. */
 const ROW=2+3*boneCount
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** Give a material the shape and colours of people, who stand as `poses` says. */
 function posed(material:T.MeshLambertMaterial,poses:TextureNode,light?:Shape){
-  const lamps=varyingProperty('float','personLamps')
+  const lamps=varyingProperty('float','personLamps'),fade=varyingProperty('float','personFade')
   const positionNode=Fn(()=>{
     const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
     const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
@@ -28,10 +29,11 @@ function posed(material:T.MeshLambertMaterial,poses:TextureNode,light?:Shape){
     const n=normalGeometry,q=vec4(positionGeometry.div(UNIT),1).toVar()
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
+    fade.assign(way.w)
     return at.xyz.add(at.w.mul(turn(vec3(dot(a,q),dot(b,q),dot(c,q)).toVar())))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  return Object.assign(dress(material,{colorNode:ink.mul(ink),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb)},light),{positionNode})
+  return Object.assign(dress(material,{colorNode:ink.mul(ink),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
@@ -115,6 +117,7 @@ export class Skins {
   readonly material:T.MeshLambertMaterial
   /** Rows of twelve numbers for each bone, after eight for the place. */
   data=new Float32Array(0)
+  private uploaded=new Float32Array(0)
   private readonly poses=texture(new T.DataTexture(new Float32Array(4),1,1,T.RGBAFormat,T.FloatType)) as TextureNode
   readonly shelves:readonly Shelf[]
   private rows=0
@@ -142,10 +145,13 @@ export class Skins {
     this.poses.value=new T.DataTexture(next,ROW,this.rows,T.RGBAFormat,T.FloatType)
     old.dispose()
   }
-  place(row:number,x:number,y:number,z:number,yaw:number,lamps:number){
+  /** `fade` is the share of the body that is drawn, in fine dots. */
+  place(row:number,x:number,y:number,z:number,yaw:number,lamps:number,fade=1){
     const o=row*ROW*4,{data}=this
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=1
     data[o+4]=Math.cos(yaw);data[o+5]=Math.sin(yaw);data[o+6]=lamps
+    // Well over every dot, so that rounding leaves no holes in a whole body.
+    data[o+7]=fade<1?fade:2
   }
   shift(row:number,[x,y,z,c,s]:readonly number[]){
     const o=row*ROW*4,{data}=this,cos=data[o+4],sin=data[o+5]
@@ -153,15 +159,30 @@ export class Skins {
     data[o+4]=cos*c-sin*s;data[o+5]=sin*c+cos*s
   }
   hide(row:number){this.data[row*ROW*4+3]=0}
-  send(){this.poses.value.needsUpdate=true}
-  private get pages(){return this.shelves.flatMap(s=>s.pages)}
-  finish(here:ReadonlySet<number>){for(const page of this.pages)page.finish(here)}
+  /** Upload the pose texture only when at least one float changed since the last send (or after resize). */
+  send(){
+    const {data,uploaded}=this
+    if(uploaded.length!==data.length){
+      this.uploaded=new Float32Array(data)
+      this.poses.value.needsUpdate=true
+      return true
+    }
+    let changed=-1
+    for(let i=0;i<data.length;i++)if(data[i]!==uploaded[i]){changed=i;break}
+    if(changed<0)return false
+    uploaded.set(data.subarray(changed),changed)
+    this.poses.value.needsUpdate=true
+    return true
+  }
+  finish(here:ReadonlySet<number>){
+    for(const shelf of this.shelves)for(const page of shelf.pages)page.finish(here)
+  }
   setShadows(on:boolean){
     this.shadows=on
-    for(const {mesh} of this.pages)mesh.castShadow=on
+    for(const shelf of this.shelves)for(const {mesh} of shelf.pages)mesh.castShadow=on
   }
   dispose(){
-    for(const {mesh} of this.pages){mesh.geometry.dispose();mesh.removeFromParent()}
+    for(const shelf of this.shelves)for(const {mesh} of shelf.pages){mesh.geometry.dispose();mesh.removeFromParent()}
     this.material.dispose()
     this.poses.value.dispose()
   }

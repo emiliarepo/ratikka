@@ -55,9 +55,13 @@ export interface Tile extends WallTile, Record<string,unknown> {
   ground:Uint8Array<ArrayBuffer>
   blocked:Uint8Array<ArrayBuffer>
   flights?:Flight[]
+  /** Where the materials meet, as a picture. The terrain lets go of it once the graphics card has it. */
   edgePixels:ReturnType<typeof decodeEdges>
+  /** The same as the city has it, to make the picture again. */
+  edges?:Uint8Array<ArrayBuffer>
   buildings:Building[]
   props:Prop[]
+  kerbParking?:boolean
   plants:Plant[]
   bedrock?:Bedrock|null
   /** Ground points moved sideways onto the line of a wall: metres east and south by lattice index. */
@@ -187,11 +191,11 @@ export function hydrate(tile:unknown):Tile {
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
-  const edgePixels=decodeEdges({factor,edges,ground})
+  const packed=edges?bytes(edges):undefined,edgePixels=decodeEdges({factor,edges:packed,ground})
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
-    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift})
+    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift},packed&&{edges:packed})
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated)})
 }
 
@@ -207,21 +211,21 @@ function shifted(h:ArrayLike<number>,{points,near}:Shift,x:number,z:number){
   if(!near[(x>>3)+25*(z>>3)])return elevation(h,x,z)
   const i=Math.min(191,Math.floor(x)),k=Math.min(191,Math.floor(z))
   let best=-Infinity,y=0
-  const at=(a:number,b:number)=>{
-    const n=b*193+a,m=points.get(n)
-    return [a+(m?.[0]??0)-x,b+(m?.[1]??0)-z,h[n]] as const
-  }
   for(let b=Math.max(0,k-1);b<=Math.min(191,k+1);b++)for(let a=Math.max(0,i-1);a<=Math.min(191,i+1);a++){
-    const q=at(a+1,b),r=at(a,b+1)
-    for(const p of [at(a,b),at(a+1,b+1)]){
-      const u=q[0]*r[1]-r[0]*q[1],v=r[0]*p[1]-p[0]*r[1],w=p[0]*q[1]-q[0]*p[1],area=u+v+w
+    const nq=b*193+a+1,mq=points.get(nq),qx=a+1+(mq?mq[0]:0)-x,qz=b+(mq?mq[1]:0)-z,qh=h[nq]
+    const nr=(b+1)*193+a,mr=points.get(nr),rx=a+(mr?mr[0]:0)-x,rz=b+1+(mr?mr[1]:0)-z,rh=h[nr]
+    const u=qx*rz-rx*qz
+    for(let c=0;c<2;c++){
+      const pa=a+c,pb=b+c,np=pb*193+pa,mp=points.get(np)
+      const px=pa+(mp?mp[0]:0)-x,pz=pb+(mp?mp[1]:0)-z,ph=h[np]
+      const v=rx*pz-px*rz,w=px*qz-qx*pz,area=u+v+w
       if(Math.abs(area)<1e-9)continue
       const inside=Math.min(u/area,v/area,w/area)
       if(inside<=best)continue
       best=inside
       // Beside a tile edge the point can lie just past the last triangle.
       const f=Math.max(0,u/area),g=Math.max(0,v/area),e=Math.max(0,w/area)
-      y=(f*p[2]+g*q[2]+e*r[2])/(f+g+e)*.01
+      y=(f*ph+g*qh+e*rh)/(f+g+e)*.01
     }
   }
   return y
@@ -283,6 +287,8 @@ export function project(x:number,z:number,a:readonly number[],b:readonly number[
   const t=(u*dx+v*dz)/(dx*dx+dz*dz)
   return {t,lateral:(v*dx-u*dz)/Math.hypot(dx,dz)}
 }
+// Metres that a walker can step up.
+const stepUp=.41
 const bin=(x:number,z:number)=>Math.floor(x/32)+4096*Math.floor(z/32)
 export function bridgeLevel([a,b,u,v,L,ya,yb,rise]:readonly number[],x:number,z:number){
   const t=clamp(((x-a)*u+(z-b)*v)/L,0,1)
@@ -303,6 +309,8 @@ export interface Crossing extends Mesh {
   way:string; meshLevels?:boolean; axis:number[]; outline:[number,number][]
   rim:number[][]; flanks?:number[][][]
 }
+/** A crossing and the box around it. */
+interface Bounded {d:Crossing; x0:number; x1:number; z0:number; z1:number}
 export interface LevelPaths {bridges:Bridge[]; platforms:Platform[]; crossings?:Crossing[]}
 type Segment = {a:Sample; b:Sample; j:number; n:number; ds:number} &
   ({platform:true; obj:Platform; profile:ReturnType<typeof platformProfile>}|{platform:false; obj:Bridge})
@@ -322,6 +330,8 @@ export interface StreetSurface extends SurfaceProvider {
 }
 export interface RailSurface extends StreetSurface {
   contact?(from:[number,number,number],x:number,z:number):number|false|undefined
+  /** Whether a place lies within the walls of a lift. The floor below them looks free to surface(). */
+  shaft?(x:number,z:number,y:number):boolean
   lift?(p:Position,apply?:boolean):{label:string}|undefined
   standing?(x:number,z:number):readonly Solid[]
 }
@@ -385,17 +395,18 @@ function append<T>(map:Map<number,T[]>,key:number,item:T){
 
 export class Levels{
   lookup=new Map<number,Segment[]>()
-  crossings=new Map<number,Crossing[]>()
+  crossings=new Map<number,Bounded[]>()
   meshLevels=new Map<Crossing,ReturnType<typeof indexMesh>>()
   section?:Section
   constructor(paths:unknown,section?:Section){
     if(!levelPaths(paths))throw Error('Bad RC walking geometry')
     this.section=section
     for(const d of paths.crossings||[]){
-      const xs=d.outline.map(p=>Math.floor(p[0]/32)),zs=d.outline.map(p=>Math.floor(p[1]/32))
-      for(let i=Math.min(...xs);i<=Math.max(...xs);i++)for(let k=Math.min(...zs);k<=Math.max(...zs);k++){
+      const xs=d.outline.map(p=>p[0]),zs=d.outline.map(p=>p[1])
+      const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs),row={d,x0,x1,z0,z1}
+      for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let k=Math.floor(z0/32);k<=Math.floor(z1/32);k++){
         const key=i+4096*k
-        append(this.crossings,key,d)
+        append(this.crossings,key,row)
       }
     }
     for(const obj of [...paths.bridges,...paths.platforms]){
@@ -435,23 +446,33 @@ export class Levels{
   secondary(x:number,z:number,near=NaN){
     const list=this.crossings.get(bin(x,z))
     if(!list)return null
-    for(const d of list){
-      if(!contains(x,z,d.outline))continue
+    // Where a stair starts above a low deck, both hold the place. People stand on the highest one they can step onto.
+    let best:Crossing|undefined,face:ReturnType<ReturnType<typeof indexMesh>>|undefined,top=0,miss=Infinity
+    for(const {d,x0,x1,z0,z1} of list){
+      // An outline can have hundreds of corners, and most walkers and cars near it are outside its box.
+      if(x<x0||x>x1||z<z0||z>z1||!contains(x,z,d.outline))continue
       const deck=d.meshLevels?this.deck(d)(x,z,near):null
       if(d.meshLevels&&!deck)continue
       const y=deck?deck.y:bridgeLevel(d.axis,x,z)
-      if(Number.isFinite(near)&&Math.abs(y-near)>1.65)continue
-      let blocked=false
-      for(const rim of [d.rim,...d.flanks||[]])for(let i=1;i<rim.length;i++){
-        const a=rim[i-1],b=rim[i]
-        if(Math.abs(y-a[1])>1.25)continue
-        if(!a[3]||Math.abs(x-a[0])>3||Math.abs(z-a[2])>3)continue
-        const {t,lateral}=project(x,z,a,b)
-        if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
-      }
-      return {x,z,y,blocked,id:deck?.material??19,featureId:deck?.featureId,kind:'bridge',object:d,source:d.way}
+      const above=y-near-stepUp,off=Number.isFinite(near)?above>0?2+above:-above:0
+      if(Math.abs(y-near)>1.65||off>=miss)continue
+      best=d
+      top=y
+      face=deck
+      miss=off
+      if(!Number.isFinite(near))break
     }
-    return null
+    if(!best)return null
+    let blocked=false
+    for(const rim of [best.rim,...best.flanks||[]])for(let i=1;i<rim.length;i++){
+      const a=rim[i-1],b=rim[i]
+      if(Math.abs(top-a[1])>1.25)continue
+      if(!a[3]||Math.abs(x-a[0])>3||Math.abs(z-a[2])>3)continue
+      const u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
+      const t=(u*dx+v*dz)/(dx*dx+dz*dz),lateral=(v*dx-u*dz)/Math.hypot(dx,dz)
+      if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
+    }
+    return {x,z,y:top,blocked,id:face?.material??19,featureId:face?.featureId,kind:'bridge',object:best,source:best.way}
   }
   at(x:number,z:number,near=NaN){
     const segs=this.lookup.get(bin(x,z))
@@ -459,7 +480,8 @@ export class Levels{
     let best=null,miss=Infinity
     for(const seg of segs){
       const {a,b,j,n,ds,obj,platform}=seg
-      const {t,lateral}=project(x,z,a,b)
+      const u=x-a[0],v=z-a[2],dx=b[0]-a[0],dz=b[2]-a[2]
+      const t=(u*dx+v*dz)/(dx*dx+dz*dz),lateral=(v*dx-u*dz)/Math.hypot(dx,dz)
       const error=Math.abs(t-clamp(t,0,1))
       if(error>Math.min(.5,miss)||t<0&&j===0||t>1&&j===n-1)continue
       const s=(j+t)*ds
@@ -494,9 +516,36 @@ export function contains(x:number,z:number,ring:readonly (readonly number[])[]){
   return inside
 }
 
+/** Tile map with an integer `(i, k)` side index so hot lookups avoid `cellKey` string allocations. */
+class TileMap extends Map<string,Tile> {
+  private readonly byCell=new Map<number,Tile>()
+  private readonly codeByKey=new Map<string,number>()
+  private static code(i:number,k:number){return i+65536*k}
+  override set(key:string,tile:Tile){
+    const code=TileMap.code(tile.i,tile.k)
+    this.byCell.set(code,tile)
+    this.codeByKey.set(key,code)
+    return super.set(key,tile)
+  }
+  override delete(key:string){
+    const code=this.codeByKey.get(key)
+    if(code!==undefined){
+      this.byCell.delete(code)
+      this.codeByKey.delete(key)
+    }
+    return super.delete(key)
+  }
+  override clear(){
+    this.byCell.clear()
+    this.codeByKey.clear()
+    super.clear()
+  }
+  at(i:number,k:number){return this.byCell.get(TileMap.code(i,k))}
+}
+
 export class Ground{
   meta:GroundMeta
-  tiles=new Map<string,Tile>()
+  tiles:Map<string,Tile>=new TileMap()
   levels:Levels
   keys:Set<string>
   declare terminus?:SurfaceProvider & FlatBarrier
@@ -526,26 +575,37 @@ export class Ground{
     return ((this.junatie&&junatieSurface(this.junatie,x,z,y))||this.levels.at(x,z,y)||
       this.pasila?.surface(x,z,y)||this.levels.secondary(x,z,y))?.y
   }
+  private tileAt(i:number,k:number){
+    return this.tiles instanceof TileMap?this.tiles.at(i,k):this.tiles.get(i+'_'+k)
+  }
   surface(x:number,z:number,y=NaN):Surface {
-    const key=cellKey(x,z)
-    const deck=(this.tiles.has(key)&&this.passageSurface?.surface(x,z,y))||this.eastAccess?.surface(x,z,y)||this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
+    const ti=Math.floor(x/SIZE),tk=Math.floor(z/SIZE)
+    const tile=this.tileAt(ti,tk)
+    const deck=(tile&&this.passageSurface?.surface(x,z,y))||this.eastAccess?.surface(x,z,y)||this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
       this.pasila?.surface(x,z,y)||this.rata?.surface(x,z,y)||this.levels.secondary(x,z,y)
     if(deck){
+      const key=tile?tile.key:ti+'_'+tk
       const seen=this.tripla?.blocks(x,z,deck.y)||this.redi?.blocks(x,z,deck.y)||this.southBlocks?.(x,z,deck.y,true)
       return {...deck,tile:key,blocked:!!(deck.blocked||seen||this.tunnel(x,z,deck.y))}
     }
-    const tile=this.tiles.get(key)
-    if(!tile)return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
-    const p=localSurface(tile,x,z)
-    if(tile.flights)p.y=tread(tile.flights,x,z)??p.y
-    if(tile.walls)p.blocked=occupied(tile,x,z)
-    if(this.tunnel(x,z,p.y)||this.southBlocks?.(x,z,p.y,false)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
-      this.redi?.blocks(x,z,p.y)||this.tripla?.blocks(x,z,p.y))p.blocked=true
+    if(!tile){
+      const key=ti+'_'+tk
+      return {x,z,y:-2,id:255,blocked:true,missing:this.keys.has(key),tile:key,kind:'water'}
+    }
+    const a=clamp(x-tile.x,0,192),b=clamp(z-tile.z,0,192)
+    const cell=Math.round(a)+193*Math.round(b)
+    const id=tile.ground[(1+Math.floor(b*tile.factor))*tile.dim+Math.floor(a*tile.factor)+1]
+    let py=tile.shift?shifted(tile.h,tile.shift,a,b):elevation(tile.h,a,b)
+    if(tile.flights)py=tread(tile.flights,x,z)??py
+    let blocked=tile.walls?occupied(tile,x,z):!!(tile.blocked[cell>>3]&(1<<(cell&7)))
+    if(!blocked&&(this.tunnel(x,z,py)||this.southBlocks?.(x,z,py,false)||this.halli?.blocks(x,z)||this.terminus?.blocks(x,z)||
+      this.redi?.blocks(x,z,py)||this.tripla?.blocks(x,z,py)))blocked=true
     if(this.meta.sea===undefined||!this.meta.materials)throw Error('Missing RC ground materials')
-    const wet=p.y<this.meta.sea+.048||p.id===255
-    const street=teatteriSurface(yliopistoSurface({...p,kind:wet?'water':this.meta.materials[p.id],blocked:wet||p.blocked}))
+    const wet=py<this.meta.sea+.048||id===255
+    const street=teatteriSurface(yliopistoSurface({x,z,y:py,id,blocked:wet||blocked,tile:tile.key,kind:wet?'water':this.meta.materials[id]}))
     return ilmalaSurface(eduskuntaSurface(kallioSurface(tuomiokirkkoSurface(street))))
   }
+  shaft(x:number,z:number,y:number){return this.rata?.shaft?.(x,z,y)??false}
   // Map probes require an exact move. Only steering may slide on contact.
   move(p:Position,dx:number,dz:number,slide=false){
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/maxStep))
@@ -556,7 +616,7 @@ export class Ground{
       const authored=this.passageContact?.([x,y,z],x+dx,z+dz)??this.rata?.contact?.([x,y,z],x+dx,z+dz)
       if(authored===false)return false
       if(authored!==undefined){x+=dx;y=authored;z+=dz;continue}
-      const tile=this.tiles.get(cellKey(x,z))
+      const tile=this.tileAt(Math.floor(x/SIZE),Math.floor(z/SIZE))
       let target=this.surface(x+dx,z+dz,y)
       // Independent decks and piers own their barriers on the selected level.
       if(tile?.walls&&!target.object&&target.kind!=='pier'){

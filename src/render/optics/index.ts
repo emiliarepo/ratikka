@@ -10,6 +10,7 @@ import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
 import {createBounce} from './bounce.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
+import {createHistory} from './history.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
@@ -35,15 +36,16 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   // Metres to the surface. Depth has four samples and no filter, and dozens of taps read it.
   const range=numberPicture({type:T.FloatType,format:T.RedFormat})
-  const raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
+  const disc=passPicture(),raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture()
-  const targets=[hdr,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo]
+  const targets=[hdr,disc,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo]
   // The sun map appears with the first lit shader. Until then nothing is read of this one.
   const noSun=lightMap(display).depthTexture
   const space=createSpace(hdr.texture,range.texture),metres=pair()
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
+  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
@@ -54,10 +56,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,loaded,cover):undefined
   const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix}):undefined
-  const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
-  const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
+  // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
+  const lampSpace={...space,image:pictureNode(hdr.texture)}
+  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
+  const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
-    sun,distantSun:far},sky.u.grains.value,bounce)
+    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds)
+  const visibility=new Pass('Visible sun',steps.visibility,T.NormalBlending)
+  visibility.material.transparent=true
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
   const settle=new Pass('Bounce, settled',steps.settle),denoise=new Pass('Shade, settled',steps.smooth),highlight=new Pass('Bright spots',steps.extract)
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
@@ -67,9 +73,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function grade(tier:number){
     let own=graded.get(tier)
     if(!own){
-      const g=GRADES[tier-1]
-      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,mist&&tier>=2?0:g.steps,g.windows,g.far)),
-        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear))})
+      const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2)
+      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far)),
+        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear,fieldBeams))})
     }
     return own
   }
@@ -84,6 +90,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
+    if(tier===3)history?.resize(w,h)
+    else history?.release()
     for(const [target,by] of [[lighting,scale],[raw,scale],[bright,4],[wide,8],[glow,8],[near,q],[indirect,q],[spread,far],[halo,far]] as const)fit(target,by)
     const note=(out:{value:T.Vector2},from:T.RenderTarget)=>out.value.set(from.width,from.height)
     note(sizes.lighting,lighting)
@@ -94,11 +102,23 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     note(blurred.halo,spread)
   }
 
+  /** Draw every kept map anew in the next frame. */
+  function again(){
+    glass.sunLens.value.z=0
+    history?.reset()
+    distance.again()
+    cover?.again()
+    bounce?.again()
+  }
+  /** Some take several pictures. */
+  const whole=()=>!bounce?.waiting()
   // The targets come back at the next use. Three keeps them until told otherwise.
   function release(){
     if(!tier)return
     tier=0
+    glass.sunLens.value.z=0
     for(const target of targets)target.dispose()
+    history?.release()
     distance.release()
     lights.release()
   }
@@ -154,6 +174,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
       bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
+      sky.clouds?.update(camera.position,1-(ctx.below??0))
       display.setRenderTarget(hdr)
       display.render(scene,camera)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0
@@ -161,6 +182,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       space.outside.value=camera.far*.99
       metresOf(camera,metres.value)
       u.exposure.value=display.toneMappingExposure
+      u.world.value.copy(camera.matrixWorld)
       u.vertical.value.set(world[1],world[5],world[9])
       u.height.value=world[13]
       const sunEye=u.sunEye.value.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
@@ -178,10 +200,18 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.groundFill.value.copy(sky.fill.groundColor).multiplyScalar(sky.fill.intensity)
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
-      cinema.update(ctx,camera,film,smear)
-      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5?1:0
-      if(u.misty.value)mist?.update(camera)
+      const continuous=cinema.update(ctx,camera,film,smear)
+      for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
+        value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
+      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       measure.draw(display,range)
+      if(glass.sunLens.value.z>0){
+        const {autoClear}=display
+        display.autoClear=false
+        try{visibility.draw(display,disc)}
+        finally{display.autoClear=autoClear}
+      }
+      if(tier===3)history?.draw(display,continuous)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)
       own.field.draw(display,raw)
@@ -205,13 +235,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
 
   function dispose(){
     lights.dispose()
+    history?.dispose()
     distance.dispose()
     casters.dispose()
     mist?.dispose()
     bounce?.dispose()
     cover?.dispose()
-    const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
+    const passes=[visibility,measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,release,dispose}
+  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,again,whole,release,dispose}
 }

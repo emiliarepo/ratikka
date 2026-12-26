@@ -1,5 +1,6 @@
 """Rebuild RATIKKA locally from attributable sources. All outputs stay outside Git."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import os
 import json
@@ -40,6 +41,7 @@ def inputs(args):
         python('compiler/sources/region/normalize.py','--buildings')
         python('compiler/sources/extent/build.py')
         python('compiler/sources/buildings/fetch.py')
+        python('compiler/sources/roofs/fetch.py')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')
@@ -48,6 +50,8 @@ def inputs(args):
         python('compiler/sources/signals/fetch.py')
     if not (CACHE/'lamps/lamps.json').is_file():
         python('compiler/sources/lamps/fetch.py')
+    if not (CACHE/'kerbside/kerbside.json').is_file():
+        python('compiler/sources/kerbside/fetch.py')
 
 
 def decoder():
@@ -92,9 +96,28 @@ def install_metro(meta, section='central'):
     meta['extras'].append('metro.rc')
 
 
-def extras(metro=False):
-    python('-m', 'compiler.cartography')
+def together(*jobs):
+    """Run jobs that read nothing of each other side by side. The first failure stops the build once all have ended."""
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        for job in [pool.submit(job) for job in jobs]:
+            job.result()
+
+
+def minimap():
+    # The manifest already lists the small map, so this leaves city.json alone.
     python('-m', 'compiler.minimap')
+
+
+def traffic():
+    python('compiler/sources/traffic/extract.py','web')
+    run('node','compiler/sources/traffic/compile.mjs','web')
+
+
+def walkers():
+    python('compiler/sources/walkers/compile.py','--city','web/city')
+
+
+def extras(metro=False):
     python('-m', 'compiler.piers', '--output', 'web/city/piers.rc')
     python('compiler/sources/fronts/extract.py', '--city', 'web/city')
     shutil.copyfile(CACHE / 'fronts/fronts.json', CITY / 'fronts.json')
@@ -105,16 +128,15 @@ def extras(metro=False):
         meta['extras'].append('signals.rc')
     if metro:
         install_metro(meta, metro)
-    # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
+    # The squares are cut from the large map. They and the lamps go into the manifest, which traffic and walkers hash.
+    python('-m', 'compiler.cartography')
     python('-m', 'compiler.map_squares', 'web/city')
     python('-m', 'compiler.lamp_places', 'web/city')
     meta = json.loads(source.read_text())
     if 'signals.rc' in meta['extras']:
         python('-m','compiler.signals')
-    python('compiler/sources/traffic/extract.py','web')
-    run('node','compiler/sources/traffic/compile.mjs','web')
-    python('compiler/sources/walkers/compile.py','--city','web/city')
+    together(minimap, traffic, walkers)
     for layer in ('traffic','walkers'):
         shutil.copyfile(ROOT/'.local'/layer/(layer+'.rc'), CITY/(layer+'.rc'))
     python('-m','compiler.marine','--city','web/city')
@@ -146,6 +168,9 @@ def main():
                 python('compiler/sources/colours/'+task+'.py')
             python('-m', 'compiler.bake')
     extras(args.metro)
+    # Everything above reads the far view as one file.
+    python('-m', 'compiler.far_view', 'web/city')
+    python('-m', 'compiler.short_paths', 'web/city')
     python('-m', 'compiler.validate')
     python('scripts/receipt.py')
 

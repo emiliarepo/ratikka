@@ -17,6 +17,7 @@ const PRIVATE={
     '_bindings.updateSharedForRender()','info.update()','backend.get()','backend.beginBundle()','backend.finishBundle()'],
   'forget.ts':['_objects.createRenderObject()','_bindings.get()','_bindings.getForRender()','_pipelines.getForRender()','_pipelines.get()','_pipelines.delete()',
     '_nodes.get()','_nodes.delete()','_geometries.has()','_geometries.get()'],
+  'mipmaps.ts':['backend.textureUtils._getPassUtils()'],
   'idle.ts':['_geometries.has()'],
   'uploads.ts':['_attributes.get()','_attributes.update()','backend.attributeUtils.createAttribute()'],
   'moved.ts':['_renderObjectDirect()','_objects.get()','_currentRenderContext','_currentRenderBundle','_currentSourceMaterial','_nodes.nodeFrame.renderId',

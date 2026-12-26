@@ -4,7 +4,7 @@ import type {PassingSound} from '../vehicles/long-distance/index.js';
 import {createSpeech} from './speech.js';
 import {createVoices, seeded, unit} from './voices.js';
 
-export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
+export type TramVoice = 'sm2' | 'sm4' | 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
 export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'warning' | 'loyly' | 'gull' | 'tap' | 'gulp';
 export interface SoundFrame {
@@ -18,7 +18,9 @@ export interface SoundFrame {
   brake?: number;
   curvature?: number;
   doors?: number;
-  walking?: number;
+  /** The foot that has just come down, -1 for left and 1 for right, and how much of a run it is. */
+  footfall?: -1 | 0 | 1;
+  running?: number;
   distance?: number;
   bridge?: boolean;
   hour?: number;
@@ -51,7 +53,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
   let closed = false, unavailable = false, paused = false, silent = false;
   let stock: TramVoice = 'x54', pauseId = 0;
   let previous: Motion | undefined;
-  let lastBell = -Infinity, nextBird = 9, joint = 17, axle = 0, stride = 0, side = 1;
+  let lastBell = -Infinity, nextBird = 9, joint = 17, axle = 0;
   const random = seeded(612);
 
   function build(c: AudioContext) {
@@ -203,7 +205,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     }
 
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
-      brake = 0, curvature = 0, doors = 0, walking = 0, distance = 0,
+      brake = 0, curvature = 0, doors = 0, footfall = 0, running = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
       rave, work, passing, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
@@ -345,15 +347,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         hit(car, 1370, .23 * roll, .115, 0, 1.3);
         joint += axle++ % 2 ? 31 + random() * 48 : short ? 1.7 : 1.85;
       }
-      if (view === 'walk' && walking > .1) {
-        stride += walking * step;
-        if (stride >= .74) {
-          stride %= .74;
-          glide(ground.pan, (side *= -1) * .21);
-          hit(ground, 119 + random() * 19, .046, .16, 0, 0, 69);
-          hit(ground, weather === 'snow' ? 2200 : 940, .15, .24, .029, .8);
-        }
-      } else stride = 0;
+      if (view === 'walk' && footfall) voices.step(ground, footfall, running, weather === 'snow' ? 2200 : 940);
       if (wet && random() < step * 6) {
         hit(street, 1800 + random() * 3500, .018 + random() * .028, .077, 0, 3.2);
       }

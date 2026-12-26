@@ -11,7 +11,7 @@ import shapely as sh
 
 from compiler.sources.hsl.convert import PROJECT
 from .geo import pack, xz
-from . import rail_tunnels, ring_north, ring_access, ring_loop, ring_buildings
+from . import rail_passages, rail_tunnels, ring_north, ring_access, ring_loop, ring_buildings
 from .rata import height, regions
 from .regional_rail import ground
 from shapely.ops import substring
@@ -53,6 +53,11 @@ def platform_roofs(islands, roofs):
             deck, poly = max(available, key=lambda pair: pair[1].intersection(roof).area)
             if not poly.intersects(roof):
                 continue
+            # A straight roof on a curved platform would hang over the trains. It ends at the edge.
+            middle, room = sh.LineString([start, end]), platform.buffer(.1)
+            width = 2*next((w for w in np.arange(width/2, .85, -.05) if room.covers(middle.buffer(w, cap_style='flat'))), .85)
+            if width < 3:
+                continue
             y = float(np.median([v[1] for v in deck['points']]))
             deck['canopy'] = dict(id=f'w{ref}', name=name, width=round(width, 3),
                                   axis=[[round(x, 3), y, round(z, 3)] for x, z in (start, end)])
@@ -90,7 +95,14 @@ def platform_11(platforms):
                 points=np.column_stack((x, height(x, z)+.528, z)).round(3).tolist())
 
 
-def corridor(line, track, yard, inbound, calls):
+def mapped_bridges(pbf, tracks):
+    """The ways of these lines that the map puts on a bridge."""
+    ways = {segment['way'] for track in tracks.values() for segment in track['segments']}
+    return {way.id for way in osmium.FileProcessor(pbf, osmium.osm.WAY).with_filter(osmium.filter.KeyFilter('bridge'))
+            if way.id in ways and way.tags['bridge'] != 'no'}
+
+
+def corridor(line, track, yard, inbound, calls, viaducts):
     path = sh.LineString(track['points'])
     stations = track['stops'][calls]
     first, last = stations[0], stations[-1]
@@ -142,7 +154,7 @@ def corridor(line, track, yard, inbound, calls):
                                    'Leinelä':'Lejle', 'Vehkala':'Veckal', 'Kivistö':'Kivistö',
                                    'Aviapolis':'Aviapolis', 'Lentoasema':'Flygplatsen'}[call['name']]))
     bridges = [(max(0, a-start), min(length, b-start)) for seg, a, b in
-               zip(track['segments'], breaks, breaks[1:]) if seg['way'] in ring_north.VIADUCTS
+               zip(track['segments'], breaks, breaks[1:]) if seg['way'] in viaducts
                and start < b and end > a]
     return dict(bridges=bridges, line=line, vehicle='sm5', length=length, first=stops[0]['s'], last=stops[-1]['s'],
                 destination=last['name'], destinationSV=stops[-1]['name_sv'], stops=stops,
@@ -185,6 +197,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
     north = north or outer
     count = 4 if outer else 3 if north else 2
     branches = []
+    viaducts = mapped_bridges(pbf, data['routes'])
     for line, track in data['routes'].items():
         for inbound in (False, True):
             key = f'{line}-{int(inbound)}'
@@ -195,7 +208,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
             elif terrain is not None:
                 size += min(pairs, 8 if (line == 'I') == inbound else 7)
             calls = slice(-size, None) if inbound else slice(size)
-            route = corridor(line, track, paths['yard'], inbound, calls)
+            route = corridor(line, track, paths['yard'], inbound, calls, viaducts)
             if north:
                 branches.append(ring_north.extend(route, platforms, paths['rata']))
             route.pop('bridges')
@@ -209,13 +222,22 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         ring_buildings.tikkurila(platforms, paths['rata'], access)
     if pairs >= 8:
         ring_north.kivisto(data['routes'], paths)
-    preserved = []
     if pairs == 9:
         for line in data['routes']:
             key = line+'-0'
             paths['routes'][key] = ring_loop.circuit(paths['routes'][key], paths['routes'].pop(line+'-1'))
-        preserved = ring_loop.underground(paths, data['routes'])
-        paths['rata']['tunnels'] = rail_tunnels.tunnels(data['routes'], paths, ground(base))
+        ring_loop.underground(paths, data['routes'])
+    earth = list(rail_tunnels.covered(data['routes'], paths, ground(base))) if rock else []
+    if pairs == 9:
+        paths['rata']['tunnels'] = rail_tunnels.tunnels(earth, paths)
+    passages = []
+    if branches:
+        # A track on a mapped bridge or over a tram tunnel already has its own way across.
+        taken = [sh.Polygon(np.array(s['points'])[:, ::2]) for s in paths['rata']['spans']]
+        taken += [sh.Polygon(d['outline']) for d in paths.get('crossings', ()) if d.get('lining')]
+        passages = list(rail_passages.find(rail_passages.mapped(pbf), branches, ground(base), taken))
+        paths.setdefault('crossings', []).extend(rail_passages.slabs(passages, branches))
+        rail_passages.lift(paths.get('crossings', ()), branches)
     for line, track in data['routes'].items():
         for key in (line+'-0', line+'-1'):
             if key not in paths['routes']:
@@ -244,9 +266,11 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         from .ring_tiles import strip, extend_horizon
         strip(output, pbf.parents[1], terrain, branches)
     if branches:
-        preserved = [*preserved, *ring_north.lower_tracks(paths, branches)]
-        ring_north.grade(output, branches, links, paths['rata']['spans'], paths['rata'].get('rockStation'), paths['rata'].get('kivisto', ()), preserved,
-                         paths['rata'].get('tunnels', ()))
+        open_below = ring_north.lower_tracks(paths, branches)+[rail_passages.trench(row[1], row[2]) for row in passages]
+        open_below += rail_passages.mouths(paths.get('crossings', ()))
+        open_below += rail_passages.approaches(rail_passages.opened(pbf), paths.get('crossings', ()))
+        ring_north.grade(output, branches, links, paths['rata']['spans'], open_below,
+                         paths['rata'].get('tunnels', ()), [axis for axis, _ in earth])
     if terrain is not None:
         extend_horizon(output, json.loads((base/'city.json').read_text())['bounds'][1])
 

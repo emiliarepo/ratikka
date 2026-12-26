@@ -5,7 +5,7 @@ import {Bird} from './ui/photo/index.js'
 import {Photo} from './ui/photo/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
-import {untilWhole} from './render/whole.js'
+import {COMPUTER,untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
@@ -14,10 +14,11 @@ import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
-import {createSteady,settled} from './core/steady.js'
+import {limitedMemory,recommended,validLevel} from './render/levels.js'
+import {createSteady,settled} from './render/steady.js'
 import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
-import {createFrameGuard,createStrain,relievable} from './core/strain.js'
+import {createFrameGuard,createLessons,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
@@ -30,9 +31,13 @@ import {Controls,type ControlSettings} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {MinimapLoader} from './ui/map/roomy.js'
 import {Score,type ScoreSettings} from './audio/score.js'
+import {PiecedSource} from './audio/pieces.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './travel/driver-shift.js'
+import {TROUBLED,TroubleCase} from './travel/trouble/index.js'
+import {troubleCall,troublePrompt} from './ui/trouble.js'
+import {createTrouble} from './scene/trouble.js'
 import {Today} from './render/helsinki.js'
 import {LiveTrains,type Hub} from './travel/live-trains.js'
 import {timetabled} from './stations/rail/departures.js'
@@ -47,6 +52,8 @@ import {Tickets} from './scene/inspectors/index.js'
 import {lines as winterLines} from './life/winter/index.js'
 import {captions as workCaptions} from './vehicles/workcars/index.js'
 import {caption} from './ui/caption.js'
+import type {Kind,Screensaver} from './screensaver/index.js'
+import type {Take} from './screensaver/part.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -59,16 +66,16 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
+  return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
-const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
+const flags=['muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','live','inspectors','minimap'] as const
+const sizes=['fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
   if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
   if(finite(value))for(const key of sizes)if(name===key){out[key]=value;return true}
   if(name==='time'&&(value===null||finite(value)&&value>=0&&value<7*86400)){out.time=value;return true}
-  if(name==='quality'&&(value===0||value===1||value===2)){out.quality=value;return true}
+  if(name==='graphics'&&validLevel(value)){out.graphics=value;return true}
   if(name==='season'&&(value==='spring'||value==='summer'||value==='autumn'||value==='winter')){out.season=value;return true}
   if(name==='weather'&&(value==='clear'||value==='clouds'||value==='overcast'||value==='mist'||value==='rain'||value==='snow')){out.weather=value;return true}
   if(name==='journeys'&&(value==='off'||value==='sparse'||value==='often')){out.journeys=value;return true}
@@ -78,18 +85,17 @@ declare global {
   interface Window {__ratikkaSmoke?:string;ratikka?:Player}
 }
 // Settings that rebuild pictures, buffers or the city, and so may end a page.
-const heavy=new Set(['quality','resolution','shadows','reflections','optics','season','weather'])
+const heavy=new Set(['graphics','season','weather'])
 const message=(error:unknown)=>error instanceof Error?error.message:String(error)
 
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
 // Checks need the same sky on every run.
 const qa=(local||desktop)&&new URLSearchParams(location.search).has('qa')
-const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
-  quality:coarse?0:1,ultra:false,optics:true,shadows:true,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
+  graphics:recommended,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,minimap:true
+  touch:matchMedia('(pointer:coarse)').matches,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,minimap:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -104,12 +110,20 @@ const markLoss=(what:string)=>{
   putItem('losses',losses()+1)
 }
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
-const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
-const graphics=relievable<Settings>(settings,[
-  s=>s.quality||s.ultra?{quality:s.quality===2?1:0,ultra:false,resolution:Math.min(s.resolution,.91),reflections:false,optics:false}:
-    s.shadows?{shadows:false,resolution:Math.min(s.resolution,.91)}:least(),
-  least,
-])
+const reliefs:Parameters<typeof relievable<Settings>>[1]=[
+  s=>({graphics:Math.max(0,s.graphics-1)}),
+  ()=>({graphics:0}),
+]
+const graphics=relievable(settings,reliefs)
+const lessons=createLessons(()=>getItem('lessons'),note=>{putItem('lessons',note)})
+/** The step after the lightest graphics is WebGL 2. Losing WebGPU says nothing against that, so a new visit draws all again. */
+const lastStep=reliefs.length+1
+/** How many steps down this page started. */
+const taken=limitedMemory?Math.max(strain.crashes,lessons.steps<lastStep?lessons.steps:0):0
+/** A phone that lost its graphics can start once more with less than this page had. */
+const lighter=()=>limitedMemory&&!!tab&&taken<reliefs.length
+/** The graphics were lost in plain view, so this was too much for the phone. */
+const learn=(api:string)=>{if(limitedMemory&&api==='WebGPU')lessons.learn(Math.min(lastStep,taken+1))}
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences)){
   for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
@@ -117,30 +131,14 @@ if(record(savedPreferences)){
   // was picked by the player, so it stays.
   if(!('live' in savedPreferences)&&(settings.season!==defaults.season||settings.weather!==defaults.weather))settings.live=false
 }
-// Phones used to start without sun shadows. Give them once to whoever never
-// chose another picture.
-if(coarse&&getItem('look')!==2){
-  const {quality,ultra,resolution,reflections}=defaults
-  if(settings.quality===quality&&settings.ultra===ultra&&settings.resolution===resolution&&settings.reflections===reflections)settings.shadows=true
-  putItem('look',2)
-  if(record(savedPreferences))putItem('preferences',settings)
-}
 const today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
-if(coarse&&strain.crashes)graphics.ease(strain.crashes)
-// A phone that dropped the shadows more than once starts without them, until
-// a new version may do better.
-else if(coarse&&!settings.quality&&getItem('flat')===releases[0].version)graphics.ease()
+if(taken)graphics.ease(taken)
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
 const fallbackTramSlot='session-rail-unavailable-tram'
-/** The settings that decide what a picture costs. */
-const picture=()=>{
-  const {quality,ultra,resolution,shadows,reflections,optics}=graphics.view
-  return [quality,ultra,resolution,shadows,reflections,optics].join(' ')
-}
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
@@ -164,10 +162,15 @@ export class Player{
   title:Title
   pages:Pages
   readonly tickets:Tickets
+  private readonly trouble:ReturnType<typeof createTrouble>
+  /** Shifts where something goes wrong are not ready for players, so only checks have them. */
+  readonly troubles=qa
   saved:SessionSave|MetroSave|null
   loading:boolean
   hidden:boolean
   playing:boolean
+  /** The journey that is being prepared behind the loading cover. */
+  private starting:Start|undefined
   private opener:HTMLElement|null=null
   private parent:Page|''=''
   motionPaused:boolean
@@ -186,15 +189,9 @@ export class Player{
   private ratedAt=-Infinity
   private nextSeen=0
   // Phones slow down under load and heat, so only they trade detail for pace.
-  private readonly steady=coarse?createSteady(()=>{
-    const parts=this.stage.costly()
-    if(this.metro&&graphics.view.reflections)parts.add('reflections')
-    return parts
-  },line=>this.note(line,false),state=>{
-    putItem('steady',state)
-    if(state.out.includes('shadows')&&(state.poor||state.wait>20000))putItem('flat',releases[0].version)
-  }):undefined
+  private readonly steady=createSteady(steps=>this.stage.reduce(steps),line=>this.note(line,false),state=>putItem('steady',state))
   nextMap:number
+  private nextSky=0
   stale:boolean
   /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
   resting=false
@@ -209,6 +206,7 @@ export class Player{
   /** The duty being driven. It stays after the last stop, until the vehicle moves on to something else. */
   shift:DriverShift|null=null
   private antics?:Antics
+  private show?:Screensaver
   /** Counts journeys, so that a word typed in one does not start in the next. */
   private journeys=0
   get shiftSkip(){
@@ -240,7 +238,6 @@ export class Player{
   constructor(stage:Stage){
     this.stage=stage
     // The stage reads this set on every frame, and the guard keeps it current.
-    if(this.steady)Object.assign(stage.relief,{out:this.steady.out,spent:this.steady.spent})
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
@@ -297,6 +294,7 @@ export class Player{
     })
     this.input=new Controls(this)
     this.tickets=new Tickets(this,{read:()=>getItem('ticket'),write:value=>{putItem('ticket',value)}})
+    this.trouble=createTrouble(stage)
     this.hud=new HUD(this)
     stage.winter.on=cue=>{
       if(cue==='seen')tell('A car is parked too close to the track. Slow down.',4200)
@@ -340,6 +338,7 @@ export class Player{
       if(e.detail&&b.isConnected)b.blur()
     })
     document.addEventListener('visibilitychange',()=>{
+      if(this.show)(document.hidden?stage.sound.suspend():stage.sound.resume())?.catch(()=>{})
       if(document.hidden&&this.playing){this.input.clear();this.save();this.open('pause')}
       if(!document.hidden&&!this.score.ctx&&!settings.muted)this.unlockAudio()
       if(this.game.mode==='menu'&&this.score.ctx){
@@ -376,14 +375,17 @@ export class Player{
     let complaints=0
     // A card that runs out of memory says so here, and can go on complaining in every frame.
     stage.display.complained=what=>{if(++complaints<4)trace.step('graphics: '+what.slice(0,200))}
-    stage.display.lost=why=>{
+    stage.display.lost=(why,api)=>{
       if(this.interrupted)return
       this.interrupted=true
       markLoss('graphics lost, '+why)
       // Lost in plain view, so it was too much. The next page draws less.
-      if(coarse&&!document.hidden)strain.fail()
-      const to=this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
-      this.steady?.choose(picture())
+      if(limitedMemory&&!document.hidden){
+        strain.fail()
+        learn(api)
+      }
+      const to=this.starting?'start':this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
+      this.steady.choose(graphics.view.graphics)
       this.metro?.silence()
       this.save()
       this.input.clear()
@@ -392,13 +394,15 @@ export class Player{
       // The system may take the card from a page in the background. That says nothing against WebGPU.
       const seen=!document.hidden
       const change=()=>{
-        if(!seen||stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
+        if(!seen)return false
+        if(lighter())return true
+        if(api!=='WebGPU'||!avoidWebGPU(tab))return false
         trace.step('lost again, so WebGL 2 in this tab')
         return true
       }
       const again=()=>{
         // A journey that could not be saved would be gone.
-        if(!this.warned&&comeback.leave(to,change))location.reload()
+        if(!this.warned&&comeback.leave(to,change,this.starting))location.reload()
         else get('retry').hidden=false
       }
       // A page in the background may not load, so wait for the player.
@@ -422,7 +426,8 @@ export class Player{
     return [label,at.name,clock(save.time)].join(' · ')
   }
   save(){
-    if(this.loading)return
+    // The journey that a screensaver films is not the player's.
+    if(this.loading||this.show)return
     if(this.metro){
       const snap=this.subway?.save()
       if(!snap)return
@@ -442,8 +447,9 @@ export class Player{
   }
   // The first animation callback still runs before paint. Wait through it
   // so synchronous scene construction cannot swallow the loading screen.
+  /** True once it has all worked. */
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
-    if(this.loading)return
+    if(this.loading)return false
     this.loading=true
     loading(label,false,measured)
     try{
@@ -451,10 +457,12 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
-      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
+      await untilWhole(this.stage.display,()=>{if(this.show)this.show.frame(0);else if(this.metro)this.subway?.still();else this.stage.frame(0,{})},this.stage.display.gathers?COMPUTER:undefined)
       reveal()
+      return true
     }catch(error){fatal(error)}
     finally{this.loading=false}
+    return false
   }
   /** Switch one of the typed words on or off. Its code loads with the first word. */
   private async antic(word:Word){
@@ -468,16 +476,25 @@ export class Player{
     }
   }
   /** Go on where the page before this one lost its graphics. */
-  async comeBack(to:ReturnType<typeof comeback.arrive>){
-    if(to!=='journey'&&to!=='paused'||!this.saved)return
-    trace.step('coming back')
-    await this.action('continue')
+  async comeBack({to,start}:ReturnType<typeof comeback.arrive>){
+    if(to==='start'){
+      if(!this.canStart(start))return
+      trace.step('starting the same journey again')
+      await this.start(start)
+    }else{
+      if(to!=='journey'&&to!=='paused'||!this.saved)return
+      trace.step('coming back')
+      await this.action('continue')
+    }
     if(!this.playing)return
     if(to==='paused')return this.open('pause')
     // Browsers keep a page silent until it is touched.
     for(const touch of ['pointerup','keydown'])document.addEventListener(touch,()=>{
       if(this.playing)this.stage.sound.resume()?.catch(()=>{})
     },{once:true})
+  }
+  private canStart(trip:unknown):trip is Start{
+    return record(trip)&&['drive','ride','walk'].includes(String(trip.mode))&&typeof trip.key==='string'&&trip.key in this.stage.routes
   }
   /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
    * and then the inspectors stay. */
@@ -509,8 +526,6 @@ export class Player{
     })
   }
   setting(name:string,value:unknown){
-    // Ultra draws High's city and spends more on light, shadows and reflections.
-    if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
     const before=settings[name as keyof Settings]
     if(!preference(settings,name,value))return
     // Name the change before the work it causes, in case that ends the page.
@@ -525,7 +540,6 @@ export class Player{
       void this.askWeather()
     }
     graphics.choose(name)
-    if(name==='quality')graphics.choose('ultra')
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
     if(['volume','muted','journeys','music'].includes(name)){
@@ -533,20 +547,25 @@ export class Player{
       this.score.configure()
     }
     if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
-    if(['quality','resolution','shadows','reflections','optics'].includes(name)&&this.steady){
+    if(name==='graphics'){
       putItem('steady',null)
-      putItem('flat',null)
-      this.steady.choose(picture())
+      // WebGL 2 stays: the player chose a picture, not another way to draw it.
+      if(lessons.steps<lastStep)lessons.forget()
+      this.steady.choose(graphics.view.graphics)
     }
-    if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
+    if(['graphics','fov'].includes(name))this.stage.resize()
     this.stale=true
     this.title.update()
   }
-  /** A new sky appears on the title or while a trip loads, never in the middle of one. */
+  /** A new sky appears at once on the title or while a trip loads. During a trip it turns slowly. */
   async askWeather(){
     if(!settings.live)return
     await today.refresh()
-    if(this.playing)return
+    if(this.playing){
+      // Without an answer the sky stays. A new season waits for the next trip.
+      if(settings.live&&today.label)settings.weather=today.weather
+      return
+    }
     followToday()
     this.stale=true
     this.title.update()
@@ -603,7 +622,7 @@ export class Player{
     this.mapNote(type)
     // Before the page, so that the map finds the room.
     this.resting=type==='trip'&&this.stage.rest()
-    const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
+    const overlay=this.game.mode==='menu'&&['settings','help','about','changes','screensaver'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
@@ -633,6 +652,81 @@ export class Player{
     }
     this.play()
   }
+  /** The game runs by itself until the player touches anything. Only from the title, where no journey is under way. */
+  async screensaver(kind:Kind){
+    if(this.show||this.game.mode!=='menu')return
+    this.calm()
+    await this.loadJourney(kind==='ride'?'Finding a tram':'Lighting the city',async()=>{
+      const {Screensaver}=await part(import('./screensaver/index.js'))
+      this.input.clear()
+      this.pages.hide()
+      hideMenu()
+      if(kind==='ride'){
+        this.score.scene(false)
+        this.stage.sound.resume()?.catch(()=>{})
+        this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
+      }
+      try{
+        this.show=await Screensaver.open(kind,{stage:this.stage,settings,subway:this.subway},take=>void this.endScreensaver(take))
+      }catch(error){
+        console.warn('The screensaver could not start',error)
+        await this.stage.prepare({mode:'menu'})
+        this.menu()
+        tell('The screensaver could not start. Try again in a moment.')
+      }
+    })
+    this.last=0
+  }
+  private async endScreensaver(take?:Take){
+    if(!this.show||this.loading)return
+    const metro=this.subway?.cityJourney
+    if(take&&metro?.train){
+      const below=metro.checkpoint(this.game)
+      await this.closeShow()
+      if(below)await this.continueMetro(below)
+      if(take==='drive'&&this.playing)this.action('take')
+      return
+    }
+    if(take&&this.game.mode==='ride'){
+      // The street, the vehicle and its passengers are all here. Only the player gets in.
+      await this.closeShow()
+      const here=this.game.save()
+      if(here)metro?.loadStreet(here)
+      this.endShift()
+      this.stage.lens.cutTo(this.game,'saloon')
+      this.play()
+      this.underWay()
+      if(take==='drive')this.action('take')
+      this.save()
+      return
+    }
+    await this.loadJourney('Helsinki',async()=>{
+      await this.closeShow()
+      await this.stage.prepare({mode:'menu'})
+      this.menu()
+    })
+  }
+  /** Begin to measure a journey that has just started. */
+  private underWay(){
+    this.note('under way')
+    this.steady.choose(graphics.view.graphics,getItem('steady'))
+    this.riding=0
+    this.nextPace=15
+    this.pace.reset()
+    this.stage.display.tally?.read()
+    this.marks=[2,5,10,15,20,30,60,180,600]
+    this.weighing=undefined
+    this.rate=1
+    this.ratedAt=-Infinity
+    this.nextSeen=0
+  }
+  private async closeShow(){
+    const {loading}=this
+    this.loading=true
+    await this.show?.dispose()
+    this.show=undefined
+    this.loading=loading
+  }
   private leaveTrip(){
     this.menu()
     get('journeys').querySelector<HTMLButtonElement>('[data-do=trip]')?.focus({preventScroll:true})
@@ -655,8 +749,9 @@ export class Player{
     // Block further checkpoints until the destination is ready.
     const label=({drive:options.mode==='drive'&&this.stage.routes[options.key]?.vehicle==='sm5'?'Preparing train':'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
     let started=false
+    if(!home)this.starting=options
     this.note(home?'menu asked for':'start '+options.mode+' '+options.key+' stop '+(options.index??'-'),false)
-    await this.loadJourney(label,async()=>{
+    const ready=await this.loadJourney(label,async()=>{
       if(this.metro)this.subway?.end()
       this.playing=false
       this.input.clear()
@@ -677,14 +772,14 @@ export class Player{
           tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
           return
         }
-        this.shift=null
+        this.endShift()
         await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
         this.resumeShift(home?undefined:options.shift)
         await nextPaint()
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.stage.display.tally?.read();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.underWay()}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -700,12 +795,15 @@ export class Player{
         tell(message(error),3900)
       }
     },true)
+    // A start that failed because the graphics went is tried again by the next page.
+    if(ready)this.starting=undefined
     if(started)this.save()
   }
   private resumeShift(saved:unknown){
     const g=this.game,shift=DriverShift.restore(saved),key=g.parked?.key??g.key
     const fits=shift?.leg.key===key&&shift.legs.every(leg=>this.stage.routes[leg.key]?.serviceCount===leg.depart.length)
     this.shift=fits?shift:null
+    if(this.troubles&&fits&&record(saved))shift.trouble=TroubleCase.restore(saved.trouble,shift.legs.map(leg=>leg.line===TROUBLED?this.stage.routes[leg.key]:undefined))
     g.onward=this.shift?.onward
   }
   /** Follow the driven vehicle through its duty. Stepping out keeps the shift while the vehicle waits. */
@@ -723,7 +821,14 @@ export class Player{
       g.onward=shift.onward
     }
     if(shift.done)return
-    shift.observe(dt,(j??g).clock,car)
+    const {trouble}=shift,{news,lost}=j?{news:undefined,lost:0}:this.trouble.update(shift,dt,car.held),call=trouble&&news&&troubleCall(trouble,news)
+    if(call){
+      this.stage.sound.antic('radio')
+      const spoken=el('speech-caption')
+      if(spoken)spoken.hidden=true
+      tell(call,9000,true)
+    }
+    shift.observe(dt,(j??g).clock,{...car,lost})
     if(!shift.done)return
     const {score}=shift.result(),bests=this.bests,best=bests[shift.line]
     const previous=finite(best)?best:null
@@ -732,6 +837,7 @@ export class Player{
     this.open('shift')
   }
   private endShift(){
+    this.trouble.clear()
     this.shift=null
     this.game.onward=undefined
   }
@@ -772,6 +878,8 @@ export class Player{
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
     if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
+    const trouble=this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free?this.shift?.trouble:undefined
+    if(trouble&&this.game.mode==='drive'&&troublePrompt(trouble,this.game.train.s,Math.abs(this.game.train.speed))?.action===a&&a==='transfer')return this.trouble.call()
     if(this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free&&this.stage.winter.action(a))return
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
@@ -783,6 +891,8 @@ export class Player{
     if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
+    if(a==='film-ride')return this.screensaver('ride')
+    if(a==='film-lights')return this.screensaver('lights')
     if(a==='continue'){
       const saved=this.saved
       if(!saved)return
@@ -879,13 +989,12 @@ export class Player{
     const {geometries,textures}=display.info.memory
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures (${canvas} MB drawn here), ${this.music()} MB music, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
-      scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,'left out':[...this.stage.relief.out].join(', ')||'nothing',scale:settings.resolution,
-      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics,
+      graphics:settings.graphics,reduced:graphics.eased,level:this.stage.level.description,
       sky:settings.season+', '+settings.weather+', '+Math.floor(this.game.clock/3600%24)+' h'})
   }
   private music(){
-    const buffer=this.score.cue?.source.buffer
-    return Math.round((buffer?buffer.length*buffer.numberOfChannels*4:0)/1e6)
+    const source=this.score.cue?.source,buffer=source?.buffer
+    return Math.round((source instanceof PiecedSource?source.held:buffer?buffer.length*buffer.numberOfChannels*4:0)/1e6)
   }
   /** Name each change of the speed button when it happens, and keep one line on
    * the last second of play. A phone that kills the page leaves no other mark. */
@@ -961,8 +1070,8 @@ export class Player{
           `${this.where()}, ${this.game.rate}x`,this.stage.display.built)
       }else this.slow.pause()
       const {free,bird}=this.stage.lens
-      if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady?.frame(gap,work)
-      else this.steady?.pause()
+      if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady.frame(gap)
+      else this.steady.pause()
       this.guard.passed()
     }catch(error){
       const over=this.guard.failed()
@@ -975,6 +1084,10 @@ export class Player{
     const g=this.game
     const dt=this.last?clamp((now-this.last)/1000,0,.33):0
     this.last=now
+    if(this.show){
+      if(!this.loading)this.show.frame(dt)
+      return
+    }
     this.input.pad.poll(this,now,dt)
     if(!this.loading&&!document.hidden&&(this.playing||g.mode==='menu')){
       const ctx=this.stage.ctx
@@ -988,6 +1101,7 @@ export class Player{
       if(!this.playing&&g.mode==='menu')this.idle(dt)
       if(this.playing){
         this.riding+=dt
+        if(now>this.nextSky){this.nextSky=now+60e3;void this.askWeather()}
         this.follow()
         this.track()
         const m=this.metro?.journey,free=this.stage.lens.bird||this.stage.lens.free
@@ -1023,6 +1137,7 @@ export class Player{
 }
 
 async function boot(){
+  if(limitedMemory&&lessons.steps===lastStep)avoidWebGPU(tab)
   strain.foreground(!document.hidden)
   document.addEventListener('visibilitychange',()=>{
     strain.foreground(!document.hidden)
@@ -1030,7 +1145,7 @@ async function boot(){
   })
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
-    'starts cut short':strain.crashes,'graphics lost before':losses()})
+    'starts cut short':strain.crashes,'graphics lost before':losses(),'steps down':taken})
   // Only the page that follows such an end by itself, not a visit the next day.
   const restarted=trace.past[0]?.ended==='graphics lost'&&
     performance.getEntriesByType('navigation').some(n=>n instanceof PerformanceNavigationTiming&&n.type==='reload')
@@ -1043,11 +1158,13 @@ async function boot(){
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
   let halted=false
-  const lost=(why:string)=>{
+  const lost=(why:string,api:string)=>{
     halted=true
+    if(!document.hidden)learn(api)
     markLoss('graphics lost while loading, '+why)
-    // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
-    if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
+    if(lighter())trace.step('starting again with lighter graphics')
+    // The least was still too much, but WebGL 2 may work.
+    else if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
     else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
@@ -1064,6 +1181,9 @@ async function boot(){
   }
   const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
   if(halted)return
+  // Checks and their pictures choose every weather themselves.
+  if(qa)stage.passing.chance=0
+  stage.damp.before=()=>settings.live?today.wet:0
   trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
@@ -1078,7 +1198,9 @@ async function boot(){
   trace.step('counting')
   player.note('menu')
   const back=player.comeBack(comeback.arrive())
-  void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
+  // A screen on a wall can start with it.
+  const asked=new URLSearchParams(location.search).get('screensaver')
+  if(asked==='lights'||asked==='ride')void back.then(()=>player.screensaver(asked))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
@@ -1087,7 +1209,7 @@ async function boot(){
   const ride=getItem('steady')
   if(settled(ride)&&ride.poor){
     putItem('steady',{...ride,poor:false})
-    if(!restarted&&!graphics.eased&&settings.quality)tell('The last ride ran slowly on this device. Light scenery in Settings is faster.',5400)
+    if(!restarted&&!graphics.eased&&settings.graphics)tell('The last ride ran slowly. Move Graphics toward Faster in Settings.',5400)
   }
   if(stage.metroUnavailable)tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }

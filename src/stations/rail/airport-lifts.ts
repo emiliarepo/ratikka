@@ -12,7 +12,7 @@ export function* airportLifts(root:Group,terminal:boolean){
   const cars:{group:Group,contact:StationContact,dispose:()=>void}[]=[]
   function shaft(name:string,[x,y,z]:Point,top:number,axis:Run,sign:number,upper:string,lower:string){
     cars.push(orientedLift({name,cx:0,cz:0,width:1,depth:1.24,door:.69,upperSide:1,
-      levels:[top,y],destinations:[upper,lower],glazed:true,cab:'Hissi',travel:(top-y)/1.5},
+      levels:[top,y],destinations:[upper,lower],glazed:true,cab:'Hissi',travel:(top-y)/1.5,room:.3},
       [x,z],[sign*axis.tx,sign*axis.tz]))
   }
   for(const {name,platform:p,flights,station} of entrances){
@@ -24,7 +24,7 @@ export function* airportLifts(root:Group,terminal:boolean){
       for(const r of [3.7,5.83]){
         yield
         cars.push(inclinedLift({name:name+' '+r,head:end(first,r,-.97),toe:xyz(first,r,0,.97),
-          glazedSide:-1,glazedDoors:true,upper:name,lower:'Halli'}).create())
+          glazedSide:1,glazedDoors:true,upper:name,lower:'Halli'}).create())
       }
     }else{
       yield

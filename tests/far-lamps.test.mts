@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DataUtils} from 'three'
 import {LampMap,over} from '../web/render/gpu/far-lamps.js'
-import {farStreets} from '../web/render/optics/far-streets.js'
 import {lampPlaces} from '../web/render/optics/lamp-places.js'
 import {shine,streetLights} from '../web/scene/street.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -48,18 +47,8 @@ test('lamps far outside the map are left out',()=>{
 })
 
 test('lamps on wires give their light without being drawn',()=>{
-  assert.deepEqual(hangingLights([['a','span',10,9,20,[0,9,20],[20,9,20]]]),[[10,8.6,20,18,150,1,.87,.67]])
+  assert.deepEqual(hangingLights([['a','span',10,9,20,[0,9,20],[20,9,20]]]),[[10,8.6,20,18,150,.95,.92,.88]])
   assert.deepEqual(hangingLights(undefined),[])
-})
-
-test('streets beyond the loaded tiles get one lamp to 32 m of road, and parks none',()=>{
-  const dim=49,ground=new Uint8Array(dim*dim).fill(1),h=new Int16Array(dim*dim).fill(500)
-  // A road along z = 80 through two tiles.
-  for(let i=0;i<dim;i++)ground[10*dim+i]=7
-  const guess=farStreets({x:0,z:0,dim,step:8,h,ground}),all=[...guess('0_0')!,...guess('1_0')!]
-  assert.equal(all.length,12)
-  assert.ok(all.every(([,y,z])=>z===80&&Math.abs(y-12.9)<1e-9))
-  assert.deepEqual(guess('0_1'),[])
 })
 
 test('the list of all lamps gives the same light as the tile it was made from',()=>{

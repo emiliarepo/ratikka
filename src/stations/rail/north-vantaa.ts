@@ -1,7 +1,5 @@
 import type {Cut} from './ground-cuts.js'
-import type {Sky} from '../../render/weather.js'
 import type {Group} from 'three'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
 import {Batch,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
@@ -9,20 +7,15 @@ import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {coveredBridge,liftTower,slattedStair} from './leinela.js'
-import {kivistoHall} from './kivisto-hall.js'
-import {eveningLight} from './hall-light.js'
+import {kivistoEntries} from './kivisto-plan.js'
+import {kivistoWays} from './kivisto-ways.js'
 
 type Entrance=LinePose & {exit:string,street:number,run:number}
-type Station={ids:string[],name:string,sv:string,entries:Entrance[],shells:string[]}
+type Station={ids:string[],name:string,sv:string,entries:readonly Entrance[],shells:string[]}
 function entrance(exit:string,x:number,z:number,y:number,tx:number,tz:number,run:number,street:number):Entrance{
   const length=Math.hypot(tx,tz)
   return {exit,x,z,y,tx:tx/length,tz:tz/length,run,street}
 }
-export const kivistoEntries=[
-  entrance('Vantaankoskentie',-5542.9,-16047.8,48.46,-.74,.673,16,56),
-  entrance('Topaasiaukio',-5449.4,-16133.3,48.46,-.74,.673,13,55.75),
-  entrance('Keimolantie',-5362.7,-16211.2,48.46,.74,-.673,13,55.3)
-]
 export const stations:Station[]=[
   {ids:['w479872576','w89890674'],name:'Vantaankoski',sv:'Vandaforsen',shells:['218121306','218121962','218119986'],entries:[
     entrance('Martinkyläntie',-5371.1,-12863,36.67,.389,.921,25,43.6),
@@ -77,10 +70,10 @@ export function northIsland(island:Island,islands:Island[]){
 }
 
 type Walker={x:number,y:number,z:number}
-export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky){
+export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
-  const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
-  const cuts:Cut[]=[],shells:ReturnType<typeof kivistoHall>[]=[]
+  let kivisto:(ReturnType<typeof kivistoWays> extends Generator<unknown,infer T,void>?T:never)|undefined
+  const cuts:Cut[]=[]
   const benches:LinePose[]=[]
   function seats(p:LinePose,s:number){
     const [x,y,z]=xyz(p,0,0,s)
@@ -96,7 +89,7 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
   const steel=0x46525b,light=glowing
   /** The guard between stair and lift ends at the shaft. */
   const shaftEdge=15.7
-  const glass=new Batch(),walls=new Batch()
+  const glass=new Batch()
   let clock=0
   const pits:Entrance[]=[]
   /** Vehkala's platform bridges the street. Round piers stand beside the road, and glass guards the stair. */
@@ -127,7 +120,10 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
     if(!station.ids.some(id=>ids.has(id)))continue
     const {name,sv,entries}=station
     if(name==='Kivistö'){
-      for(const s of [-26,-56,46,74])seats(entries[1],s)
+      kivisto=yield* kivistoWays(m,root)
+      lifts.push(...kivisto.lifts)
+      cuts.push(...kivisto.cuts)
+      continue
     }
     if(name==='Vehkala'){
       const p=entries[0],signs=islandSigns(name,sv,root,m)
@@ -150,67 +146,27 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
     yield
     for(const [index,p] of entries.entries()){
       yield
-      const {run,street,exit,tx,tz}=p,rise=street-p.y,down=rise<0,hall=name==='Kivistö'
+      const {run,street,exit,tx,tz}=p,rise=street-p.y,down=rise<0
       const id=name+' '+exit+' '+index
       const at=(r:number,s:number,h=0)=>xyz(p,r,h,s)
       function link(a:Point,b:Point,width:number,steps=0){
         walks.push(accessDeck({id,points:[a,b],width,steps,covered:false},m))
       }
-      const stair=hall?0:-1.25,shaft=down?run-2:run+4,cross=down?run+5.2:shaft+3
-      link(at(stair,0),at(stair,run,rise),hall?1.5:2.45,Math.ceil(Math.abs(rise)/.16))
-      const shell=hall?kivistoHall(root,m,walls,glass,p,index):undefined
-      if(shell){
-        shells.push(shell)
-        cuts.push({p,s:[...shell.ends],r:[-3.2,3.2]})
-      }
+      const stair=-1.25,shaft=down?run-2:run+4,cross=down?run+5.2:shaft+3
+      link(at(stair,0),at(stair,run,rise),2.45,Math.ceil(Math.abs(rise)/.16))
       if(down)cuts.push({p,s:[0,cross],r:[-2.6,2.6]})
-      if(hall){
-        for(const side of [-1,1]){
-          yield
-          const r=side*1.52,bank=createEscalator({run,rise,width:1.42,quality:'light',lanes:1,singleDirection:side===1?1:-1})
-          bank.group.position.set(...at(r,0))
-          bank.group.rotation.y=Math.atan2(-tz,tx)
-          banks.push(bank)
-          root.add(bank.group)
-          const speed=escalatorSpeed(run,rise)*side
-          function lane(x:number,z:number,y:number){
-            const s=(x-p.x)*tx+(z-p.z)*tz
-            if(s<0||s>run||Math.abs((z-p.z)*tx-(x-p.x)*tz-r)>.71)return
-            if(Math.abs(y-p.y-escalatorHeight(s,run,rise))<.62)return s
-          }
-          walks.push((x,z,y)=>{
-            const s=lane(x,z,y)
-            return s===undefined?null:{x,z,y:p.y+escalatorHeight(s,run,rise),blocked:false,kind:'steps',id,object:p}
-          })
-          rides.push((w,dt)=>{
-            const s=lane(w.x,w.z,w.y)
-            if(s===undefined)return
-            const ds=dt*speed
-            w.x+=tx*ds
-            w.z+=tz*ds
-            w.y=p.y+escalatorHeight(Math.min(run,Math.max(0,s+ds)),run,rise)
-          })
-        }
-      }
-      const cars=hall?[-1.28,1.28]:[1.35]
-      for(const r of cars){
-        const [x,,z]=at(r,shaft)
-        lifts.push({id:id+' '+r,center:[x,z],direction:down?[-tx,-tz]:[tx,tz],
-          levels:down?[p.y,street]:[street,p.y],destinations:down?['1 · 2',exit]:[exit,'1 · 2']})
-      }
+      const [x,,z]=at(1.35,shaft)
+      lifts.push({id:id+' 1.35',center:[x,z],direction:down?[-tx,-tz]:[tx,tz],
+        levels:down?[p.y,street]:[street,p.y],destinations:down?['1 · 2',exit]:[exit,'1 · 2']})
       if(name==='Vantaankoski'||name==='Leinelä'){
         link(at(1.35,-1),at(1.35,shaft-1.24),2.65)
         link(at(stair,-2),at(stair,0),2.45)
       }
-      if(shell){
-        link(at(0,run,rise),at(0,shaft-1.3,rise),6.3)
-        for(const side of [-1,1])link(at(side*2.77,run+1,rise),at(side*2.77,cross,rise),.76)
-        link(at(0,shaft+1.3,rise),at(0,shell.ends[1]-.1,rise),6.3)
-      }else link(at(down?-1.21:stair,run,rise),at(down?-1.21:stair,cross,rise),down?2.77:2.45)
-      for(const r of cars)link(at(down?1.39:r,shaft+1.24,rise),at(down?1.39:r,cross,rise),2.4)
-      const reach=hall?(index===2?16:11):20
+      link(at(down?-1.21:stair,run,rise),at(down?-1.21:stair,cross,rise),down?2.77:2.45)
+      link(at(down?1.39:1.35,shaft+1.24,rise),at(down?1.39:1.35,cross,rise),2.4)
+      const reach=20
       if(!down)link(at(-reach,cross,rise),at(reach,cross,rise),4)
-      if(!down&&!hall){
+      if(!down){
         const ends=name==='Vantaankoski'?(index?[[30,43.8],[45,43.6]]:[[27,43.4],[29,43.7]]):
           (index?[[61,42.2],[38,39.8]]:[[24,40.7],[44,36]])
         for(const side of [-1,1]){
@@ -235,7 +191,7 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
           link(at(20,cross+4.84,36.3-p.y),at(20,cross+10,36.3-p.y),2.8)
         }
       }
-      if(!down&&!hall){
+      if(!down){
         for(const edge of [-1,1]){
           const r=edge*2.7
           const end=run+5
@@ -269,7 +225,6 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
           liftTower(p,1.35,shaft,0,rise+4.9,m,glass,dusk)
         }
       }
-      if(hall)for(const side of [-1,1])walls.axis(p,side*2.7,rise-.83,run/2,.18,1.66,run,0xa5a29b)
       if(down){
         underpass(p,rise,run,index===0)
         pits.push(p)
@@ -285,31 +240,27 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
   }
   const glazing=paint({transparent:true,opacity:.32,depthWrite:false})
   glass.add(root,glazing,'Asemien lasiseinät')
-  const evening=eveningLight(paint(),sky?.u.night)
-  walls.add(root,evening,'Asemien hallit')
   return {lifts,
     blocked(x:number,z:number){
       return benches.some(p=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<1.53&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<.75)
     },
     surface(x:number,z:number,y:number){
-      const wall=shells.some(shell=>shell.blocked(x,z,y))
       for(const walk of walks){
         const hit=walk(x,z,y)
-        if(hit)return wall?{...hit,blocked:true}:hit
+        if(hit)return hit
       }
       // Glass closes the openings in the platform at the sides and the end of the stairs.
       if(pits.some(p=>{
         const s=(x-p.x)*p.tx+(z-p.z)*p.tz,r=(z-p.z)*p.tx-(x-p.x)*p.tz
         return Math.abs(y-p.y)<.5&&s>1&&s<p.run+.1&&r>-2.58&&r<.08
       }))return {x,z,y,blocked:true,kind:'steps',id:'Vehkala'}
-      if(wall)return {x,z,y,blocked:true,kind:'passage',id:'Kivistö'}
+      return kivisto?.surface(x,z,y)
     },
     cuts,
     advance(w:Walker,dt:number){
       clock+=dt
-      for(const bank of banks)if(Math.abs(w.z-bank.group.position.z)<60)bank.update(clock)
-      for(const ride of rides)ride(w,dt)
+      kivisto?.advance(w,dt,clock)
     },
-    dispose(){glazing.dispose();evening.dispose();for(const bank of banks)bank.dispose()}
+    dispose(){glazing.dispose();kivisto?.dispose()}
   }
 }

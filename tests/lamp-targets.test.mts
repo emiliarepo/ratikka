@@ -12,15 +12,9 @@ function targets(t:TestContext,coarse:boolean){
   t.mock.timers.enable({apis:['setTimeout']})
   let now=0
   t.mock.method(performance,'now',()=>now)
-  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
-  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:coarse})})
-  t.after(()=>{
-    if(before)Object.defineProperty(globalThis,'matchMedia',before)
-    else Reflect.deleteProperty(globalThis,'matchMedia')
-  })
   const live=new Set<T.RenderTarget>(),drawn=new Set<T.Material>()
   let into:T.RenderTarget|undefined
-  const renderer={api:'WebGPU',hasFeature:()=>true,render(o:T.Object3D){if(o instanceof T.Mesh&&into?.texture.format===T.RGBFormat)drawn.add(o.material as T.Material)},setClearColor(){},getClearAlpha:()=>1,getClearColor:(c:T.Color)=>c,
+  const renderer={limitedMemory:coarse,api:'WebGPU',hasFeature:()=>true,render(o:T.Object3D){if(o instanceof T.Mesh&&into?.texture.format===T.RGBFormat)drawn.add(o.material as T.Material)},setClearColor(){},getClearAlpha:()=>1,getClearColor:(c:T.Color)=>c,
     setRenderTarget(target:T.RenderTarget){
       into=target
       if(!live.has(target))target.addEventListener('dispose',()=>live.delete(target))

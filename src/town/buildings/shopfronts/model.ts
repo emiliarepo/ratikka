@@ -7,6 +7,8 @@ export interface StreetRow extends FrontRow {
   shops:readonly {x:number;y:number;width:number;kind:string;name:string;id:string}[]
   doors:readonly {id?:string;x:number;y:number;label:string}[]
   street?:{fi:string;sv:string;right:boolean;y:number}|null
+  /** A station has a door below the street sign. */
+  doorway?:boolean
 }
 export type DisplayPanel=readonly [x:number,z:number,yaw:number,width:number,y:number,low:number,free:boolean]
 
@@ -25,10 +27,36 @@ export function streetRows(value:unknown):readonly StreetRow[]{
   return list(value)?value.filter(streetRow):[]
 }
 
+const narrowest=1.2
+/** Shops make room for every opening that a station cuts in the wall, such as the doors of the Metro.
+ * A strip beside the opening that is too narrow for a window goes too. */
+function besideDoorways(rows:readonly StreetRow[],{decorationCut}:Pick<Building,'decorationCut'>){
+  if(!decorationCut)return rows
+  return rows.map(row=>{
+    const [x,z,u,v]=row.wall,run=Math.hypot(u-x,v-z),dx=(u-x)/run,dz=(v-z)/run
+    const cut=(l:number,r:number,y:number)=>decorationCut([l,r].flatMap(a=>[-.2,.3].flatMap(d=>[y+.4,y+2.7].map(h=>
+      [x+dx*a-dz*d,h,z+dz*a+dx*d] as const))))
+    const shops=row.shops.flatMap(shop=>{
+      const {width,y}=shop,left=shop.x-width/2,steps=Math.ceil(width/.1),step=width/steps
+      const free:[number,number][]=[]
+      let whole=true
+      for(let i=0;i<steps;i++){
+        const l=left+i*step,last=free.at(-1)
+        if(cut(l,l+step,y))whole=false
+        else if(last&&Math.abs(last[1]-l)<step/2)last[1]=l+step
+        else free.push([l,l+step])
+      }
+      return whole?[shop]:free.filter(([l,r])=>r-l>=narrowest).map(([l,r])=>({...shop,x:(l+r)/2,width:r-l}))
+    })
+    const sign=streetSign({...row,shops})
+    return {...row,shops,doorway:!!sign&&!!row.street&&cut(sign.x-sign.width/2,sign.x+sign.width/2,row.street.y)}
+  })
+}
+
 // Do not leave an opaque generated leaf drawn in an owned physical
 // passage. Retain every shop, sign and unrelated door in the packed row.
-export function visibleStreetRows(value:unknown,building:Pick<Building,'ownedStreetFrontOpenings'>){
-  const rows=streetRows(value),openings=building.ownedStreetFrontOpenings
+export function visibleStreetRows(value:unknown,building:Pick<Building,'ownedStreetFrontOpenings'|'decorationCut'>){
+  const rows=besideDoorways(streetRows(value),building),openings=building.ownedStreetFrontOpenings
   if(!openings?.length)return rows
   return rows.map(row=>{
     const matched=openings.filter(o=>row.doors.some(d=>d.id===o.id))
@@ -69,6 +97,18 @@ export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id}:S
 export function frontsOf(records:unknown,building:Building){
   if(building.landmark)return []
   return visibleStreetRows((record(records)?records[building.id]:undefined)||(record(building.sompa)?building.sompa.fronts:undefined),building)
+}
+
+/** Where a street sign hangs on its wall: its middle, its size, and how far its face stands out.
+ * Courses and pilasters stand out up to 11 cm, so the sign is a deeper box in front of them. */
+export function streetSign(row:StreetRow){
+  const {wall:[x,z,u,v],shops,street,doorway}=row
+  if(!street)return
+  const {right,fi,sv,y}=street,length=Math.hypot(u-x,v-z)
+  const width=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
+  const middle=right?length-width/2-.24:width/2+.24
+  const shop=shops.some(s=>Math.abs(s.x-middle)<(s.width+width)/2)
+  return {x:middle,y:y+(shop||doorway?3.82:3.18),width,height:.55,out:.13}
 }
 
 function panel(value:unknown):value is DisplayPanel {

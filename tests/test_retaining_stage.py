@@ -238,3 +238,238 @@ def test_no_railing_crosses_a_bridge_that_only_the_map_knows(stage, ways):
         assert wall.intersects(across) and not fence.intersects(across) and not bodies(tile).intersects(across)
     # The railing goes on above a tunnel.
     assert fence.intersects(sh.LineString([(80, 140), (130, 140)]))
+
+
+def test_no_railing_closes_a_tram_line_that_goes_on_over_a_wall(stage):
+    path = stage/'city/paths.rc'
+    paths = rw.read(path)
+    # The line leaves the terrace on a bridge of its own, and another one runs in the street below.
+    paths['routes']['11-0'] = dict(points=[[float(x), 10.3, 60., 1, 0] for x in range(60, 140)])
+    paths['routes']['11-1'] = dict(points=[[float(x), 6.3, 130., 1, 0] for x in range(60, 140)])
+    path.write_bytes(rw.packed(paths))
+    rows = rw.finish(rw.Stage(stage/'city'), 0, 0)[1]
+    guarded = [np.reshape(r[1], (-1, 4))[:, 1] for r in rows if len(r) > 2]
+    assert not any(z.min() < 60 < z.max() for z in guarded) and any(z.min() < 130 < z.max() for z in guarded)
+
+
+def test_a_bridge_that_starts_in_front_of_a_wall_takes_its_railing(stage):
+    def deck(z, y):
+        return dict(outline=[[101.3, z], [125, z], [125, z+8], [101.3, z+8]], axis=[101.3, z+4., 1., 0., 23.7, y, y, 0.])
+    path = stage/'city/paths.rc'
+    path.write_bytes(rw.packed(dict(rw.read(path), crossings=[deck(50, 10.1), deck(120, 8.5)])))
+    rows = rw.finish(rw.Stage(stage/'city'), 0, 0)[1]
+    walls = [(np.reshape(r[1], (-1, 4)), len(r) > 2) for r in rows]
+    fence = sh.union_all([sh.LineString(p[:, :2]) for p, guard in walls if guard])
+    assert fence.intersection(sh.box(90, 51, 110, 57)).is_empty
+    # From a wall to a roof well below it is a real drop.
+    assert fence.intersection(sh.box(90, 120, 110, 128)).length == pytest.approx(8, abs=.1)
+    points = np.concatenate([p for p, _ in walls])
+    top = np.interp([40, 52, 54, 56, 70], *points[np.argsort(points[:, 1])][:, [1, 3]].T)
+    assert top[1:4].max() < 10 and top[[0, 4]].min() > 10.05
+
+
+def test_decks_with_a_shape_of_their_own_have_its_height():
+    bend = [[0, 5, 0], [4, 5, 0], [0, 6, 4]]
+    paths = dict(crossings=[dict(meshLevels=True, faces=[[8, 's1', [v for p in bend for v in p]]])],
+                 bridges=[dict(left=1, right=3, points=[[100, 3, 0, 1, 0], [110, 4, 0, 1, 0]])],
+                 junatie=dict(road=[[0, 11, -2, 3, 16, 29, 35], [10, 12, -2, 3, 16, 29, 35]]))
+    mesh, tram, road = rw.modelled(paths)
+    assert rw.grade(np.array(mesh[1]), np.array([[1., 2.], [0., 4.]])) == pytest.approx([5.5, 6])
+    # South is on the right of a way that runs east.
+    assert tram[0].bounds == (100, -1, 110, 3) and rw.grade(np.array(tram[1]), np.array([[105., 0.]])) == pytest.approx([3.5])
+    middle = rw.world([[5., 16.]])
+    assert road[0].contains(sh.Point(*middle[0])) and rw.grade(np.array(road[1]), middle) == pytest.approx([11.5])
+
+
+def test_a_wall_never_runs_up_the_middle_of_a_way():
+    # The way turns back on itself, and the wall meets it nearly along its first flight.
+    points = [(0, 0), (3, 3), (4, 2), (1, -1)]
+    wall = np.array([[-3., -3.6, 5, 7], [6., 6.4, 5, 7]])
+    line = sh.LineString(points)
+    for stairs in ((), (0,)):
+        gap, = rw.Ways([line], [.9], stairs=stairs).through(wall)
+        assert gap.contains(line.interpolate(2))
+
+
+def test_a_street_reaches_its_bridge_on_the_ground(stage, ways):
+    # The survey has the end of the bridge a step before the deck.
+    ways(('w1', {'highway': 'residential'}, [(60, 60), (100, 60)]))
+    deck = dict(way='w9', outline=[[100, 55], [130, 55], [130, 65], [100, 65]], axis=[100., 60., 1., 0., 30., 10.6, 10.6, 0.], faces=[])
+    paths = rw.read(stage/'city/paths.rc')
+    (stage/'city/paths.rc').write_bytes(rw.packed(dict(paths, crossings=[deck])))
+    before = unpack_heights(tiles(stage)[0]['hPlanes'])
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = tiles(stage)[0]
+    assert np.array_equal(unpack_heights(tile['hPlanes'])[58:63, 90:101], before[58:63, 90:101])
+    assert all(sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]).distance(sh.Point(100, 60)) > 2 for r in tile['retaining'])
+
+
+def test_a_wall_leaves_a_street_its_width(stage, ways):
+    # The foot of the slope lies 1.5 m from the middle of the first street and 3 m from that of the second.
+    for middle, stands in ((102.5, False), (104, True)):
+        ways(('w1', {'highway': 'residential'}, [(middle, -40), (middle, 240)]))
+        rw.apply(stage, ['0_0'], jobs=1)
+        assert bool(tiles(stage)[0].get('retaining')) == stands
+
+
+def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path):
+    source = tmp_path/'features.jsonl'
+    points = [(25497000+x, 6673000) for x in (0, 60)]
+    source.write_text(json.dumps(['w1', dict(highway='primary', tunnel='yes', layer='-1'), points])+'\n')
+    ways = rw.Ways.mapped(source)
+    across, beside, far = (np.array([[*a, 0, 8], [*b, 0, 8]], float) for a, b in (
+        ((3, -9), (3, 9)), ((1, 5), (20, 5)), ((18, -9), (18, 9))))
+    # Without a room behind it, the wall closes a tunnel that the city leaves out.
+    assert not ways.through(across)
+    ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
+    gap, = ways.through(across)
+    assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
+    # A tunnel that opens to its other end has no wall across it anywhere.
+    whole = ways.entered([dict(way='w1-mouth-0'), dict(way='w1-mouth-2')])
+    assert whole.through(far) and not whole.through(beside)
+
+
+def test_a_wall_close_to_a_track_is_found(stage):
+    # Three metres and a half from the middle of the track, as beside many cuttings.
+    paths = rw.read(stage/'city/paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[104., 6, float(z)] for z in range(0, 193, 4)])])
+    (stage/'city/paths.rc').write_bytes(rw.packed(paths))
+    length, _ = rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    assert length == pytest.approx(384, abs=10)
+
+
+def test_a_wall_takes_the_earth_that_leans_on_a_path(stage, ways):
+    for k in (0, 1):
+        path = stage/f'city/tiles/0_{k}.rc'
+        tile = rw.read(path)
+        h = np.interp(np.arange(193.), [97, 100], [1000, 600])[None]*np.ones((193, 1))
+        tile['hPlanes'] = fold(np.rint(h).astype('<i2'))
+        path.write_bytes(rw.packed(tile))
+    ways(('w1', dict(highway='cycleway', width='3'), [(99.4, 10), (99.4, 180)]))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    tile = tiles(stage)[0]
+    assert sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in tile['retaining']) > 150
+    assert unpack_heights(tile['hPlanes'])[20:170, 100] == pytest.approx(600, abs=5)
+
+
+def test_only_ground_that_stops_people_is_lost():
+    line = sh.LineString([(20, 50), (120, 50)])
+    ways = rw.Ways([line], [1.5])
+    flat = np.full((rw.SIZE, rw.SIZE), 10.)
+    lower, step = flat.copy(), flat.copy()
+    lower[:, :] = 9.
+    step[:, 70:] = 11.5
+    assert not ways.lost(0, 0, flat, lower)
+    assert sh.union_all(ways.lost(0, 0, flat, step)).intersects(sh.Point(70-rw.HALO, 50))
+    # A wall on ground that people climb opens, one at a cliff stays.
+    wall = np.array([[80., 40., 5, 12], [80., 60., 5, 12]])
+    bank, cliff = flat.copy(), flat.copy()
+    bank[:, 96:98], bank[:, 98:] = 11.2, 12.4
+    cliff[:, 97:] = 16.
+    assert not ways.lost(0, 0, flat, flat, [wall]) and len(ways.level(0, 0, flat, wall)) == 1
+    assert ways.lost(0, 0, bank, bank, [wall]) and not ways.lost(0, 0, cliff, cliff, [wall])
+
+
+def test_every_field_of_the_ways_can_be_compared(ways, tmp_path):
+    """A set or a dict in here has no fixed order, so nothing could tell whether the map beside a wall changed."""
+    ways(('w1', dict(highway='steps'), [(90, 50), (112, 50)]), ('w2', dict(highway='footway'), [(90, 70), (112, 70)]),
+         ('w3', dict(highway='footway', tunnel='yes'), [(105, 60), (60, 60)]), ('w4', dict(barrier='fence'), [(100, 0), (100, 90)]))
+    found = rw.Ways.mapped(tmp_path/'features.jsonl').entered([dict(way='w3-mouth-0')])
+    assert found.stairs.tolist() == [True, False] and len(found.mouths) == len(found.tunnels) == 1
+    assert all(len(getattr(found, name)) == len(getattr(found, tree)) for tree, names in found.EACH.items() for name in names)
+    assert {type(value) for value in vars(found).values()} <= {list, np.ndarray, np.float64, sh.STRtree}
+
+
+def test_no_row_of_teeth_stays_beside_a_wall(stage):
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    h = unpack_heights(tile['hPlanes']).copy()
+    for n in range(4):
+        h[60+n, 107-n] = 1000
+    tile['hPlanes'] = fold(h)
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1)
+    ground = unpack_heights(tiles(stage)[0]['hPlanes'])
+    assert (ground[:, 102:] == 600).all() and (ground[:, :100] == 1000).all()
+
+
+def test_a_stair_with_a_flight_of_its_own_opens_no_wall():
+    stair, path = sh.LineString([(0, 10), (0, -10)]), sh.LineString([(20, 10), (20, -10)])
+    ways = rw.Ways([stair, path], [1.1, 1.1], stairs=[0], tunnels={'w9': (sh.LineString([(40, 0), (60, 0)]), 2.)})
+    wall = np.array([[x, 0., 5., 8.] for x in range(-10, 31)])
+    flight = dict(way='stair-w1', source='stair', outline=[[-1.1, 9], [1.1, 9], [1.1, -10], [-1.1, -10]])
+    assert len(ways.entered([]).through(wall)) == 2
+    found = ways.entered([flight])
+    assert [round(g.centroid.x, 3) for g in found.through(wall)] == [20]
+    assert len(found.open.geometries) == len(found.wide) == len(found.modelled) == 2 and not found.stairs.any()
+    # A flight for something else changes nothing.
+    assert len(ways.entered([{**flight, 'source': 'road'}]).through(wall)) == 2
+
+
+def test_only_a_bridge_needs_level_ground_at_its_end(stage):
+    """The foot of a stair is on the ground already, and once took the wall beside it away."""
+    path, was = stage/'city/paths.rc', rw.read(stage/'city/paths.rc')
+    way = rw.Ways([sh.LineString([(60, 52), (90, 52)])], [1.])
+
+    def ends(source):
+        flat = [90, 10, 51, 99, 10, 53, 99, 10, 51, 90, 10, 51, 90, 10, 53, 99, 10, 53]
+        deck = dict(way='d', source=source, meshLevels=True, axis=[90., 52., 1., 0., 9., 10., 10., 0.],
+                    outline=[[90, 51], [99, 51], [99, 53], [90, 53]], faces=[[6, 'd', flat]])
+        path.write_bytes(rw.packed(dict(was, crossings=[deck])))
+        found = rw.Stage(stage/'city', ways=way)
+        assert len(found.decks.geometries) == 2
+        return len(found.landings.geometries)
+    assert ends('road') == 1 and ends('stair') == 0
+
+
+@pytest.mark.parametrize('factor', (1, 3))
+def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor):
+    from base64 import b64decode
+    from compiler.layout import CONCRETE, GRASS
+
+    ways(('w1', {'highway': 'footway', 'incline': 'up'}, [(20, 40), (60, 40)]),
+         ('w2', {'barrier': 'retaining_wall'}, [(35, 100), (35, 120)]))
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    tile['steps'] = [dict(axis=[25., 70., 45., 70., 3., 6., 10., 24.])]
+    x = np.arange(193)
+    h = np.broadcast_to(3000 - 5*x - 40*np.clip(x-30, 0, 10), (193, 193))
+    n = 192*factor+2
+    paint = np.full((n, n), PAVE, 'u1')
+    paint[130*factor:] = CONCRETE
+    paint[150*factor:] = ROAD
+    tile.update(hPlanes=fold(h), factor=factor, ground=b64encode(paint).decode())
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1)
+    result = rw.read(path)
+    ground = np.frombuffer(b64decode(result['ground']), 'u1').reshape(n, n)[1:-1:factor, 1:-1:factor]
+    assert ground[20, 35] == ground[140, 35] == GRASS
+    assert ground[20, 20] == ground[40, 35] == ground[70, 35] == ground[110, 35] == PAVE
+    assert ground[160, 35] == ROAD
+
+
+@pytest.mark.parametrize('factor', (1, 3))
+def test_grass_needs_twelve_square_metres_unless_the_bank_continues_over_the_edge(factor):
+    from compiler.layout import GRASS
+
+    n = 192*factor+2
+    paint = np.full((n, n), ROAD, 'u1')
+    for start, width in [(0, 2), (25, 3), (40, 4)]:
+        paint[10*factor+1:13*factor+1, start*factor+1:(start+width)*factor+1] = PAVE
+    tile = dict(i=0, k=0, factor=factor, ground=b64encode(paint).decode())
+    heights = np.broadcast_to(np.arange(197, dtype=float), (197, 197))
+    ground = rw.bank_cover(tile, heights, rw.Ways([], []), [], rw.EASY)
+    assert ground[11*factor+1, 26*factor+1] == PAVE
+    assert ground[11*factor+1, 41*factor+1] == ground[11*factor+1, 1] == GRASS
+
+
+def test_grass_follows_a_diagonal_slope_inside_a_metre_square():
+    from compiler.layout import GRASS
+
+    z, x = np.indices((197, 197))
+    heights = 10 + .5*np.maximum(x+z-104, 0)
+    paint = np.full((578, 578), PAVE, 'u1')
+    tile = dict(i=0, k=0, factor=3, ground=b64encode(paint).decode())
+    ground = rw.bank_cover(tile, heights, rw.Ways(), [], rw.EASY)
+    edge = (ground[145:157] == GRASS).argmax(axis=1)
+    assert np.all(np.diff(edge) == -1)

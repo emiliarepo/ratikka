@@ -1,4 +1,5 @@
-import {Group,Plane,Vector3,type MeshLambertMaterial,type PerspectiveCamera} from 'three'
+import {ServiceLights} from '../../../render/service-lights.js'
+import {Group,type Material} from 'three'
 import {Batch} from '../../../render/mesh.js'
 import {alignment,type Direction} from '../../tunnel/alignment.js'
 import {itisFineLip,itisFormationMask} from './formation-mask.js'
@@ -20,7 +21,7 @@ export const itisWestBounds={
 } as const
 
 /** Visual only: no route, switch, structure collider or surface changes. */
-export function createItisWestApproach(dirs:readonly Direction[],stations:readonly Station[],mat:MeshLambertMaterial,formationView=false){
+export function createItisWestApproach(dirs:readonly Direction[],stations:readonly Station[],mat:Material,formationView=false){
   const [e,w]=dirs
   const west=w?.corridorSections?.find(s=>s.way===300905151)
   const east=e?.corridorSections?.find(s=>s.way===7970703)
@@ -52,7 +53,7 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
     rows.push({west:side(aw,a,sa),east:side(be,b,sb)})
   }
   const ceiling=new Batch(),walls=new Batch(),bed=new Batch(),details=new Batch()
-  const wing=new Batch()
+  const wing=new Batch(),lights=new ServiceLights()
   const slab=[0x9b9590,0x928d89],lining=[0x96928c,0x8e8a84],low=0x5d5c57,gravel=0x454541
   const provedBed:([Point,Point,Point,Point])[]=[],provedApron:typeof provedBed=[]
   for(let i=1;i<rows.length;i++){
@@ -74,7 +75,7 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
         details.beam(foot,wall,.036,.035,0x77746f)
         const p=centre(a.crown,u[inward].crown,.04),q=centre(b.crown,v[inward].crown,.04)
         p[1]-=.12;q[1]-=.12
-        details.beam(centre(p,q,.32),centre(p,q,.86),.10,.055,0xc0bca7)
+        lights.tube(centre(p,q,.32),centre(p,q,.86),.10,.055)
       }
     }
   }
@@ -141,29 +142,18 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
   const [a0,b0]=[tail.west.crown,tail.east.crown]
   const top=(p:Point):Point=>[p[0],formationView?10.69:p[1]+roofDepth,p[2]]
   ceiling.quad(a0,b0,top(b0),top(a0),0x7d7771)
-  // Eye sees the real city only on the open side of this skew portal.
-  // This plane renders no geometry and does not change train admission.
-  const gate=new Plane().setFromCoplanarPoints(
-    new Vector3(...a0),new Vector3(...b0),new Vector3(...top(a0)))
-  const inner=new Vector3(...rows[0].west.crown)
-  if(gate.distanceToPoint(inner)>0)gate.negate()
-  const gateCentre=new Vector3(...centre(a0,b0,.5)),look=new Vector3()
-  const clip=[gate]
   const children=[
     ceiling.add(cover,mat,'Itis west deck underside'),walls.add(cover,mat,'Itis west concrete sides'),
     bed.add(cover,mat,'Itis west rail formation'),details.add(cover,mat,'Itis west surface joints'),
+    lights.add(cover,lights.bulbs,'Itis west service lights'),
     wing.add(cover,mat,'Itis west measured shoulder returns'),
   ]
-  return {group:cover,ground,sightline(camera:PerspectiveCamera){
-    const p=camera.position
-    if(!cover.parent||Math.abs(p.y-7.7)>5||Math.hypot(p.x-gateCentre.x,p.z-gateCentre.z)>133||
-       gate.distanceToPoint(p)>5||camera.getWorldDirection(look).dot(gate.normal)<.27)return
-    return clip
-  },update({x,y,z}:{x:number;y:number;z:number}){
+  return {group:cover,ground,lamps:lights.lamps,update({x,y,z}:{x:number;y:number;z:number}){
     cover.visible=Math.abs(y-6)<31&&Math.hypot(x-7222,z+4447)<315
   },dispose(){
     cover.removeFromParent()
     for(const child of children)child?.userData.dispose()
+    lights.bulbs.dispose()
     cover.clear()
   }}
 }

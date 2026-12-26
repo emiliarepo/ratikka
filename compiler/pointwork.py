@@ -9,6 +9,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import BOUND, CACHE, LINES, T, X0, Z0, parts, read, xz
+from .height_owners import TRACK
 from .space import tile_key
 from .terrain import project_rail, smooth
 
@@ -30,7 +31,7 @@ def protect_railheads(land):
         d,_,grade = project_rail(route,xy)
         x,z = xy.T
         mask = (d<2.1) & (land.h[z-Z0,x-X0] > grade-.024)
-        land.h[z[mask]-Z0,x[mask]-X0] = grade[mask]-.035
+        land.put((z[mask]-Z0,x[mask]-X0),grade[mask]-.035)
 
 
 def clear_chords(land, xy, y, corridor=None):
@@ -73,7 +74,10 @@ def clear_chords(land, xy, y, corridor=None):
             index = ((j[hit]+dz)*step,(i[hit]+dx)*step)
             edits.append((index,land.h[index]-w[hit]*cut))
         for index,value in edits:
-            np.minimum.at(land.h,index,value)
+            # Several probes can cut one vertex. The deepest cut counts.
+            order = np.argsort(-value,kind='stable')
+            rows,cols = (q[order] for q in index)
+            land.put((rows,cols),np.minimum(land.h[rows,cols],value[order]))
 
 
 def occupation(routes, network, walks):
@@ -323,11 +327,12 @@ def crossings(routes, spans, city=None):
     if city is not None:
         from scipy.spatial import cKDTree
         corridor = cKDTree(np.concatenate([r.xy for r in routes]))
-        for index,(g,y) in enumerate(heads):
-            if index < 2*len(routes):
-                clear_chords(city.land,np.asarray(g.coords),y)
-            elif sh.dwithin(g,city.mainline,14):
-                clear_chords(city.land,np.asarray(g.coords),y,corridor)
+        with city.land.writing('rail_crossings',TRACK):
+            for index,(g,y) in enumerate(heads):
+                if index < 2*len(routes):
+                    clear_chords(city.land,np.asarray(g.coords),y)
+                elif sh.dwithin(g,city.mainline,14):
+                    clear_chords(city.land,np.asarray(g.coords),y,corridor)
     tree = sh.STRtree([g for g,_ in heads])
     stations = [np.r_[0,np.cumsum(np.linalg.norm(np.diff(g.coords,axis=0),axis=1))]
                 for g,_ in heads]

@@ -158,13 +158,14 @@ export class MetroClient {
     }
     this.occupy(false,surface)
     await this.settle()
+    await this.app.stage.prepareStreets()
     return true
   }
   /** Draw the station again as it is. */
   still(){this.world?.render(this.app.stage.display,0,true)}
   /** Finish the station around the player. The loading cover must be up. */
   private settle(){
-    const {app}=this,draw=()=>{this.still()}
+    const {app}=this,draw=()=>{void app.stage.display.together(()=>{this.still()})}
     // Playing starts under the cover. Hold the clock until it lifts.
     app.loading=true
     draw()
@@ -182,7 +183,21 @@ export class MetroClient {
       await this.preparePosition()
       this.occupy(false)
       await this.settle()
+      await a.stage.prepareStreets()
     })
+  }
+  /** Run a train for a film. The game takes nobody aboard, and saves nothing. */
+  async film(start:MetroStart){
+    const a=this.app,w=this.network,j=w.journey,{display,sound}=a.stage,ctx=sound.context()
+    j.start(start)
+    await this.preparePosition()
+    if(ctx){w.attachAudio(ctx);a.score.attach(ctx)}
+    w.reset()
+    a.game.startOnFoot(j.clock,j.person)
+    const draw=()=>{void display.together(()=>{w.render(display,0,true)})}
+    draw()
+    await works.settle(draw)
+    return w
   }
   end(){
     this.streetApproach=undefined

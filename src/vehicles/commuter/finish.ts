@@ -17,6 +17,7 @@ export const sign: Rect = [6, 6, 1012, 132],
   fleetA: Rect = [520, 150, 232, 138],
   fleetB: Rect = [774, 150, 232, 138],
   pane: Rect = [6, 300, 600, 206],
+  doorPane: Rect = [268, 300, 66, 206],
   button: Rect = [620, 300, 110, 110],
   plate: Rect = [750, 300, 262, 190];
 export const GLASS = 1,
@@ -114,7 +115,7 @@ function atlas(print: Print, line: string, destination: string, number: number) 
   }};
 }
 
-/** Night from 0 to 1, and 1 or -1 for the end that leads. */
+/** Night from 0 to 1, and 1 or -1 for the end that leads. A coupled unit has 2 for white lamps only, 3 for red ones only and 0 for none. */
 interface Own { state: { value: T.Vector2 } }
 const night = ownNumber<Own>((m) => m.state.value.x),
   leading = ownNumber<Own>((m) => m.state.value.y);
@@ -138,7 +139,7 @@ const coat = seen((sum) => {
   }).ElseIf(f.greaterThan(3.5).and(f.lessThan(5.5)), () => {
     // Without a direction the vehicle stands inside the train and shows no lamps.
     const ahead = f.lessThan(4.5);
-    If(code.mul(leading).mul(select(ahead, 1, -1)).greaterThan(0), () => {
+    If(code.mul(leading).mul(select(ahead, 1, -1)).greaterThan(0).and(abs(leading).notEqual(select(ahead, 3, 2))), () => {
       sum.assign(select(ahead, vec3(3, 2.55, 1.67), vec3(1.7, 0.009, 0.012)));
     });
   }).ElseIf(f.greaterThan(5.5), () => {

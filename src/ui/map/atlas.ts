@@ -1,8 +1,10 @@
+import {limitedMemory} from '../../render/levels.js'
 import {SIZE,cellKey} from '../../town/ground/spatial.js'
 import {mapColours} from './palette.js'
 import {record,list,finite} from '../../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
 import {asset,cityResponse} from '../../town/ground/files.js'
+import {patiently} from '../../core/patient.js'
 import {prepareLight} from './light.js'
 import {Squares} from './squares.js'
 
@@ -300,10 +302,12 @@ export function seaPath(rings:readonly XY[][]){
 }
 
 async function prepare(signal?:AbortSignal){
-  const {groups,streets,append}=neighbourhoods()
-  const {body}=await cityResponse(asset('kartta.rc'),signal)
-  if(!body)throw Error('Missing map atlas')
-  const raw=await streamAtlas(body,append)
+  const {groups,streets,raw}=await patiently(async()=>{
+    const {groups,streets,append}=neighbourhoods()
+    const {body}=await cityResponse(asset('kartta.rc'),signal)
+    if(!body)throw Error('Missing map atlas')
+    return {groups,streets,raw:await streamAtlas(body,append)}
+  })
   const {sea:rings,names,bounds,relief,platforms}=raw
   streets.sort((a,b)=>b[4]-a[4])
   const image=new Image()
@@ -422,7 +426,6 @@ export function atlas(meta:MapMeta,refresh:()=>void,reached:(step:string)=>void=
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
   let squares:Squares|undefined,data:Prepared&Partial<Pick<Awaited<ReturnType<typeof prepare>>,'names'|'streets'>>|null=null,scale=1,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false,drawn=false
   const buffer=document.createElement('canvas')
-  const touch=matchMedia('(pointer:coarse)').matches
   let pending:AbortController|undefined
   function request(){
     if(requested||closed)return
@@ -438,15 +441,15 @@ export function atlas(meta:MapMeta,refresh:()=>void,reached:(step:string)=>void=
     }else whole()
   }
   function whole(){
-    const controller=pending=touch?new AbortController():undefined
-    const light=touch&&meta.extras?.includes('minimap.rc')
+    const controller=pending=limitedMemory?new AbortController():undefined
+    const light=limitedMemory&&meta.extras?.includes('minimap.rc')
     ;(light?prepareLight(()=>scale,controller?.signal,reached):prepare(controller?.signal)).then(result=>{
       if(closed||controller?.signal.aborted)return
       data=result
       refresh()
     }).catch(()=>{
       // Keep the network usable without decoding the regional 190 MP fallback.
-      if(closed||touch)return
+      if(closed||limitedMemory)return
       const img=new Image()
       img.onload=()=>{backup=img;refresh()}
       img.src=asset('map.webp').href
@@ -486,7 +489,7 @@ export function atlas(meta:MapMeta,refresh:()=>void,reached:(step:string)=>void=
     margins(c,{x,z,k,w,h},data?.bounds??meta.bounds as Bounds)
   }
   function release(){
-    if(touch){
+    if(limitedMemory){
       pending?.abort()
       pending=undefined
       requested=drawn=false

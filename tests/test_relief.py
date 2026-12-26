@@ -9,6 +9,7 @@ from compiler import raised_streets, relief
 from compiler.corridor import Corridor
 from compiler.crossings import carried
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from compiler.layout import GRASS, ROAD
 from compiler.relief import (BLOCK, HALO, SEA, Relief, Shore, banks, batters, blocks, culverts,
                              inland_level, lakes, pieces)
@@ -21,11 +22,15 @@ def steepest(h, where=None):
     return max(down.max(initial=0), across.max(initial=0))
 
 
+def tram(key, xy):
+    return SimpleNamespace(key=key, line=sh.LineString(xy))
+
+
 def world(water, buildings=(), ways=()):
     """A flat neighbourhood far from any tram."""
     empty = Layer([])
     return SimpleNamespace(
-        land=SimpleNamespace(sea=Layer([Feature('w', water, {})])), mainline=sh.LineString([(9000, 0), (9100, 0)]),
+        land=SimpleNamespace(sea=Layer([Feature('w', water, {})])), routes=[tram('12-0', [(9000, 0), (9100, 0)])],
         buildings=Layer(buildings), ways=Layer(ways), tracks=empty, bridges=empty, crossings=empty,
         platforms=empty)
 
@@ -96,8 +101,58 @@ def test_paved_edges_and_tram_streets_stay_exact():
     assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
     ground[:] = GRASS
     assert not np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
-    city.mainline = sh.LineString([(100, 0), (100, 200)])
+    city.routes = [tram('12-0', [(100, 0), (100, 200)])]
     assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
+
+
+@pytest.mark.parametrize('barrier, kept', [('retaining_wall', True), ('fence', False)])
+def test_a_mapped_wall_beside_line_15_keeps_its_step(barrier, kept):
+    z, x = np.mgrid[:200, :200]
+    h = np.where(x < 100, 10., 12.)
+    city = world(sh.box(5000, 5000, 5001, 5001), ways=[Feature('wall', sh.LineString([(99.5, 0), (99.5, 200)]), dict(barrier=barrier))])
+    city.routes = [tram('15-0', [(75, 0), (75, 200)])]
+    out = Relief(city).apply(h, np.zeros(h.shape, bool), np.full(h.shape, GRASS), 0, 0)
+    assert (steepest(out[20:180, 80:120]) > 1.9) == kept
+
+
+def test_a_brook_beside_line_15_eases_down_but_its_track_bed_stays():
+    brook = sh.Polygon([(40, -10), (52, -10), (60, 210), (48, 210)])
+    _, _, wet = lattice(brook)
+    h = np.where(wet, 1.5, 3.5)
+    ground = np.full(h.shape, GRASS, 'u1')
+    city = world(brook)
+    city.routes = [tram('15-0', [(75, 0), (75, 200)])]
+    city.tracks = Layer([Feature('t', city.routes[0].line.buffer(2.8), {})])
+    out = Relief(city).apply(h, wet, ground, 0, 0)
+    assert steepest(out[5:-5]) < 1.2 < steepest(h[5:-5])
+    assert np.array_equal(out[:, 69:82], h[:, 69:82])
+    # Where an older line shares the street, its reviewed ground stays.
+    city.routes.append(tram('13-0', [(90, 0), (90, 200)]))
+    assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
+
+
+def test_paving_above_a_cliff_keeps_its_edge():
+    h = np.full((200, 200), 4.)
+    h[:, 100:] = 1
+    ground = np.full(h.shape, GRASS, 'u1')
+    ground[:, :98] = ROAD
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(h, np.zeros(h.shape, bool), ground, 0, 0)
+    # The paving is drawn up to vertex 98.
+    assert np.array_equal(out[:, :99], h[:, :99])
+    assert steepest(out[5:-5]) < 1.2 < steepest(h)
+
+
+def test_a_cliff_right_beside_paving_rises_towards_it():
+    h = np.full((200, 200), 4.)
+    h[:, 98:] = 1
+    ground = np.full(h.shape, GRASS, 'u1')
+    ground[:, :98] = ROAD
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(h, np.zeros(h.shape, bool), ground, 0, 0)
+    assert np.array_equal(out[:, :98], h[:, :98])
+    assert steepest(out[5:-5]) < 1.2 < steepest(h)
+    # And paving at the foot of a cliff gets no taller edge either.
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(5-h, np.zeros(h.shape, bool), ground, 0, 0)
+    assert steepest(out[5:-5]) < 1.2
 
 
 def test_overlapping_windows_give_the_same_vertices():
@@ -185,7 +240,8 @@ def test_raised_street_joins_both_junctions_and_leaves_the_plaza_below():
                   Feature(rule['deck'], sh.box(-13230, 1926, -13173, 1989).exterior, {})])
     x0, z0 = -13400, 1740
     h = np.full((400, 400), 1.9)
-    raised_streets.apply(h, x0, z0, ways)
+    dry = lambda h, x0, z0: Ground(h=h, water=np.zeros(h.shape, bool), x0=x0, z0=z0)  # noqa: E731
+    raised_streets.apply(dry(h, x0, z0), ways)
     at = lambda x, z: h[z-z0, x-x0]  # noqa: E731
     # Under the deck only the lower plaza's own +3.4 paving and bank may rise.
     assert 1.9 <= at(-13201, 1955) < 3.4 and at(-13215, 1955) == 1.9
@@ -195,10 +251,10 @@ def test_raised_street_joins_both_junctions_and_leaves_the_plaza_below():
     assert at(-13100, 1830) == 1.9
     # A window that meets only the southern approach gets the same heights.
     part = np.full((120, 120), 1.9)
-    raised_streets.apply(part, -13220, 2010, ways)
+    raised_streets.apply(dry(part, -13220, 2010), ways)
     assert np.allclose(part, h[2010-z0:2130-z0, -13220-x0:-13100-x0])
     far = np.full((50, 50), 3.)
-    raised_streets.apply(far, 0, 0, ways)
+    raised_streets.apply(dry(far, 0, 0), ways)
     assert (far == 3).all()
 
 
@@ -245,6 +301,22 @@ def test_street_returns_over_covered_track_but_not_over_the_open_cutting():
     rail[0].p['layer'] = '-4'
     bored = Relief(world(sh.box(5000, 5000, 5001, 5001), ways=rail)).apply(h, wet, np.full(h.shape, ROAD, 'u1'), 0, 0)
     assert np.array_equal(bored, h)
+
+
+def test_the_bank_of_a_stair_is_no_rim_for_the_lid_over_covered_track():
+    from compiler.geo import GRID, X0, Z0
+    rail = [Feature('lid', sh.LineString([(X0+150, Z0-50), (X0+150, Z0+350)]), {'railway': 'subway', 'tunnel': 'yes'})]
+    city = world(sh.box(5000, 5000, 5001, 5001), ways=rail)
+    street = np.full((300, 300), 7.6)
+    h = street.copy()
+    h[100:200, 125:130] = h[100:200, 165:170] = h[100:105, 125:170] = h[195:200, 125:170] = 12
+    wet, ground = np.zeros(h.shape, bool), np.full(h.shape, ROAD, 'u1')
+    assert Relief(city).apply(h, wet, ground, X0, Z0)[150, 147] > 11
+    bank = np.flatnonzero(h > street)
+    z, x = np.divmod(bank, h.shape[1])
+    city.land.stair_banks = z*GRID[1]+x, street.flat[bank]
+    out = Relief(city).apply(h, wet, ground, X0, Z0)
+    assert abs(out[150, 147]-7.6) < .05 and out[150, 127] == 12
 
 
 def test_trunks_leave_doors_and_path_centres_but_line_the_path():
@@ -295,7 +367,7 @@ def test_planned_plaza_banks_dry_ground_and_leaves_water():
     wet[:, 150:] = True
     h[:, 150:] = 1.2
     source = h.copy()
-    raised_streets.plazas(h, -13250, 1870, wet)
+    raised_streets.plazas(Ground(h=h, water=wet, x0=-13250, z0=1870))
     assert np.isclose(h[1940-1870, -13190+13250], 3.37)
     assert np.abs(np.diff(h[:140, 90])).max() <= .26
     assert np.array_equal(h[150:], source[150:]) and np.array_equal(h[:, 150:], source[:, 150:])
@@ -363,3 +435,22 @@ def test_a_door_point_caught_on_a_roof_or_hillside_does_not_lift_the_hall():
     h[40:] = 7
     out = relief.thresholds(h, [(40, 40)], solid, (np.where(solid, 1, 0), [1]), 0, 0)
     assert out[50:78, 25:55].max() < 4
+
+
+@pytest.mark.parametrize('factor', [1, 3])
+def test_a_house_keeps_a_whole_strip_of_earth_between_its_floor_and_a_paved_yard(factor):
+    from compiler.layout import GROUND, PAVE
+    from compiler.space import Space
+    empty = Layer([])
+    space = object.__new__(Space)
+    space.trackbeds = empty
+    house = sh.affinity.rotate(sh.box(40, 40, 70, 60), 20)
+    yard = Feature('y', sh.box(-9, -9, 210, 210).difference(house.buffer(1.3)), dict(material=PAVE, priority=1))
+    space.city = SimpleNamespace(surfaces=Layer([yard]), buildings=empty)
+    bare = space.textures(0, 0, factor) == GROUND
+    space.city.buildings = Layer([Feature('h', house, {})])
+    ground = space.textures(0, 0, factor)
+    xz = (np.arange(len(ground))-.5)/factor
+    inside = sh.contains_xy(house, *np.meshgrid(xz, xz))
+    assert (ground[inside] == PAVE).all()
+    assert np.array_equal(ground == GROUND, bare & ~inside)

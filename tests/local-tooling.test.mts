@@ -77,12 +77,32 @@ test('the vendor CLI copies the entrypoint, its relative dependencies and the li
     ['build/three.core.js','export const core=1\n'],
     ['LICENSE','fixture license\n']
   ]
-  await mkdir(join(three,'build','nested'),{recursive:true})
+  // The loader for the scans keeps its folders below addons, and what unpacks them goes beside it.
+  const addons=[
+    ['loaders/KTX2Loader.js',"import {pool} from '../utils/WorkerPool.js'\nimport {Loader} from 'three'\nexport {pool,Loader}\n"],
+    ['utils/WorkerPool.js','export const pool=1\n']
+  ],basis=[['basis_transcoder.wasm','fixture wasm\n']]
+  const made=['var invokerFn=newFunc(Function,args)(...closureArgs);','var invokerFunction=newFunc(Function,params)(...args);','return function(){return Function}()("return this")()']
+  const jsm=(...names:string[])=>join(three,'examples','jsm',...names)
+  await Promise.all([join(three,'build','nested'),jsm('loaders'),jsm('utils'),jsm('libs','basis')].map(folder=>mkdir(folder,{recursive:true})))
   await mkdir(join(root,'scripts'))
   await copyFile(script('vendor'),join(root,'scripts','vendor.mjs'))
   for(const [path,data] of files)await writeFile(join(three,path),data)
+  for(const [path,data] of addons)await writeFile(jsm(path),data)
+  for(const [path,data] of basis)await writeFile(jsm('libs','basis',path),data)
+  await writeFile(jsm('libs','basis','basis_transcoder.js'),made.join('\n'))
 
   const result=await run(process.execPath,[join(root,'scripts','vendor.mjs')])
   assert.match(result.stdout,/Prepared 6 offline Three\.js files/)
-  for(const [path,data] of files)assert.equal(await readFile(join(root,'web','vendor',path),'utf8'),data)
+  for(const [folder,copied] of [['',files],['addons',addons],['basis',basis]] as const)
+    for(const [path,data] of copied)assert.equal(await readFile(join(root,'web','vendor',folder,path),'utf8'),data)
+
+  // The desktop game allows no code out of text.
+  assert.doesNotMatch(await readFile(join(root,'web','vendor','basis','basis_transcoder.js'),'utf8'),/\bFunction\b/)
+  await writeFile(jsm('libs','basis','basis_transcoder.js'),made.slice(1).join('\n'))
+  await assert.rejects(run(process.execPath,[join(root,'scripts','vendor.mjs')]),/another one/)
+
+  // Without the loader the build stops here.
+  await rm(jsm('loaders','KTX2Loader.js'))
+  await assert.rejects(run(process.execPath,[join(root,'scripts','vendor.mjs')]),/KTX2Loader/)
 })

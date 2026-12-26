@@ -34,6 +34,13 @@ def test_faults_of_a_new_line_are_kept_apart():
     assert report.blocking(added) == [train]
 
 
+def test_something_on_the_tracks_counts_whatever_the_other_city_has():
+    lies = lambda kind, **more: row(5, kind, group='vehicle clearance', **more)
+    ground, house, bridge = (lies(f'{what} in the way of a {mode}') for what, mode in (('ground', 'metro'), ('house', 'train'), ('bridge', 'tram')))
+    others = [lies('ground in the way of a lorry'), lies('station in the way of a train'), lies('light in the way of a metro', severity='medium'), row(5)]
+    assert report.covered([ground, *others, house, bridge]) == [ground, house, bridge]
+
+
 def test_one_obstacle_along_a_track_is_one_finding():
     rows = [dict(mode='tram', line='13', what='wall 0_0/1', size=.1*n, at=[2.*n, 0., 0.]) for n in range(8)]
     found = list(probe.cleared([*rows, dict(rows[0], what='zebra n1')]))
@@ -54,6 +61,22 @@ def test_cellars_are_left_out_and_long_ways_are_cut():
     cut = ways.pieces([['w1', 'road', None, 0, 3., '', line]], {(i, 0) for i in range(6)})
     assert len(cut) == 3 and sorted((c[4][0], c[5]) for c in cut) == [(0, 1), (400, 0), (800, 2)]
     assert ways.pieces([['w1', 'road', None, 0, 3., '', line]], {(9, 9)}) == []
+
+
+def test_every_end_of_a_bridge_is_a_walk_of_its_own():
+    way = lambda ident, bridge, *p: [ident, 'footway', None, bridge, 1., '', [v for q in p for v in q]]
+    rows = [way('w1', 1, (20., 5.), (40., 5.)), way('w2', 0, (40., 5.), (41., 5.)), way('w3', 0, (0., 5.), (20., 5.)),
+            way('w4', 1, (41., 5.), (60., 5.)), way('w5', 0, (0., 5.), (0., 50.))]
+    found = {j[0]: j[1:] for j in ways.joints(rows, {(0, 0)})}
+    assert set(found) == {'w1 to w3 at 20.0, 5.0', 'w1 to w2 at 40.0, 5.0', 'w4 to w2 at 41.0, 5.0'}
+    assert found['w1 to w3 at 20.0, 5.0'] == [[25., 5., 20., 5., 12., 5.], 0]
+    assert ways.joints(rows, {(1, 0)}) == []
+
+
+def test_a_bridge_end_that_closes_is_named_even_when_another_opens():
+    end = lambda what, x=0: dict(row(x, 'end of a bridge closed by step in the ground', 'medium'), what=what, joint=[x, 0.])
+    old, new = [end('a'), end('b')], [end('a'), end('c'), end('d', 900)]
+    assert [r['what'] for r in report.shut(new, old, {(0, 0)})] == ['c']
 
 
 def flat(level=5., paint=7):
