@@ -194,3 +194,22 @@ test('each bough grows from the rendered trunk or from another limb',()=>{
     }
   }
 })
+
+test('sprays contract around their own twig without moving the supporting wood',()=>{
+  for(const name of ['birch','linden','spruce','pine','maple'] as const){
+    const id=species.indexOf(name),tree=model(id),g=geometry(tree,id),{position,sprig}=g.attributes
+    assert.equal(sprig.count,position.count)
+    assert.equal(sprig.getX(0),0)
+    const size=crown[id]<2?5:4,start=position.count-tree.cards.length*size
+    for(const [i,{p}] of tree.cards.entries()){
+      for(let j=0;j<size;j++){
+        const k=start+i*size+j
+        assert.equal(sprig.getW(k),sprig.getW(start+i*size))
+        assert.ok(Math.abs(position.getX(k)+sprig.getX(k)/3-p.x)<.002)
+        assert.ok(Math.abs(position.getY(k)+sprig.getY(k)/3-p.y)<.002)
+        assert.ok(Math.abs(position.getZ(k)+sprig.getZ(k)/3-p.z)<.002)
+      }
+    }
+    g.dispose()
+  }
+})

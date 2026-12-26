@@ -145,12 +145,18 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const woody=step(cell,3).add(step(7,cell))
       const shoulder=smoothstep(.22,.85,position.y).mul(woody)
       x.addAssign(sin(phase.mul(3.1)).mul(.103).mul(shoulder))
+      x.mulAssign(float(1).sub(shoulder.mul(.18).mul(fract(phase.mul(1.71)))))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
       // Project all slices onto one rounded envelope.
       const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
       facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
     }else{
+      // Pull the smaller sprays inward about their own branch tips. The same
+      // corner stays on the twig at every distance, in wind and in shadow.
+      const sprig=attribute<'vec4'>('sprig','vec4')
+      const sparse=sin(phase.add(sprig.w.mul(4.3))).mul(.5).add(.5)
+      p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18)))
       p.x.addAssign(sway)
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
