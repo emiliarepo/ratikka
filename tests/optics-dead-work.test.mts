@@ -1,3 +1,5 @@
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {skyLight} from '../web/render/sky-light.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -262,4 +264,26 @@ test('sightline and localLights.light produce identical Lamplight data while ski
   assert.equal(mirrors(0,40,0),false)
   assert.equal(mirrors(0,40,Math.PI),true)
   ref.dispose()
+})
+
+test('ordinary finishes read one roughness level of the sky and keep the street light for diffuse shade',async()=>{
+  const {display,shaders}=await makeDisplay()
+  const scene=new T.Scene(),eye=new T.PerspectiveCamera(),target=passPicture()
+  const {sky,grains}=fakeSky(),panorama=skyLight(display,sky,grains)
+  scene.environmentNode=panorama.environment
+  scene.add(new T.HemisphereLight(),new T.Mesh(new T.BoxGeometry(),new MeshStandardNodeMaterial()))
+  eye.position.z=4
+  display.beginFrame()
+  display.setRenderTarget(target)
+  panorama.update(0)
+  assert.equal(display.getRenderTarget(),target)
+  display.render(scene,eye)
+  const surface=shaders.find(text=>text.includes('Roughness'))
+  assert.ok(surface)
+  assert.equal(surface.match(/textureSampleLevel\(/g)?.length,1)
+  assert.match(surface,/textureSampleLevel\(.*Roughness/)
+  display.setRenderTarget(null)
+  panorama.dispose()
+  target.dispose()
+  display.dispose()
 })

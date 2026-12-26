@@ -219,13 +219,11 @@ def pack_tiles(space,blocks,rails,candidates,workers=1):
     return spread(one,candidates,workers,chunk=8)
 
 
-def build(limit=None,workers=3):
-    start=time.monotonic()
-    def info(*values):
-        print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
-    OUT.mkdir(parents=True,exist_ok=True)
-    robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
-    city=City()
+def level(city):
+    """Every pass that writes the ground after the streets, except the relief, which needs the paving.
+
+    Returns the platforms of the central station, the Metro bridge, the steps of Vanha kauppahalli, the ground that
+    was cut below crossings, the report of the safety check, the shared spans of the tracks and the rails."""
     from .landings import finish
     from .decks import profiles,cut
     def lay(name,rank,work,*args):
@@ -304,14 +302,37 @@ def build(limit=None,workers=3):
     from . import house_ground,surface_cover
     lay('passages',STREET,house_ground.passages,city)
     repaired=lay('surface_cover',STREET,surface_cover.repair,city)
-    info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
+    # The cut below crossing rails goes deeper than the check allows, so the check comes first.
     report=safety(city)
+    shared=sharing.compile_routes(city.routes)
+    return station,metro,quay_steps if SOUTH else None,repaired,report,shared,local_lines(city,shared)
+
+
+def fit_decks(city,paths,cells,folder):
+    """Open the walls of the passages under line 15, and join all decks to the packed ground around them."""
+    if JOKERI:
+        from .jokeri_exits import open_walls
+        for deck in paths['crossings']:
+            if 'lining' in deck:
+                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height,paths['platforms'],city.tracks)
+    from .road_joins import repair
+    repair(paths,cells,folder,city.ways,city.streets,city.land.sea)
+
+
+def build(limit=None,workers=3):
+    start=time.monotonic()
+    def info(*values):
+        print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
+    OUT.mkdir(parents=True,exist_ok=True)
+    robust.inputs=str(OUT.with_name(f'{OUT.name}-faults'))
+    city=City()
+    from . import kaisa,kansi,metrosilta,north,sompa,vanhahalli
+    station,metro,quay_steps,repaired,report,shared,rails=level(city)
+    info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
     info('Grade and platform checks',report)
     service=hsl(city)
     city.counts['runs']=service['runs']
     from .catenary import supports
-    shared = sharing.compile_routes(city.routes)
-    rails=local_lines(city,shared)
     from .turns import terminal_paths
     poles=supports(city,rails)
     info('Adjusted supports',poles)
@@ -393,12 +414,7 @@ def build(limit=None,workers=3):
         before=station_file.stat().st_size
         fit_tile(paths,station_file)
         total+=station_file.stat().st_size-before
-        from .jokeri_exits import open_walls
-        for deck in paths['crossings']:
-            if 'lining' in deck:
-                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height,paths['platforms'],city.tracks)
-    from .road_joins import repair as road_joins
-    road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
+    fit_decks(city,paths,meta['cells'],OUT)
     from . import streetlamps
     if streetlamps.SOURCE.is_file():
         lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
