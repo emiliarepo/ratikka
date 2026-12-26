@@ -101,7 +101,8 @@ export class MenuControls{
   constructor(hasMetro:boolean){
     write('menu-title',hasMetro?'Helsinki’s trams, Metro and trains':'Helsinki tram simulator')
     if(requireNode('foot').childElementCount)return
-    requireNode('foot').innerHTML=(document.fullscreenEnabled?button('full','Full screen','full'):'')+button('mute','Mute audio','speaker')
+    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
+      button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
   display(detail:string){
     requireNode('menu').hidden=false

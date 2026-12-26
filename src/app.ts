@@ -68,7 +68,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='more'||a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='notebook'||a==='changes'||a==='help'||a==='pause'||a==='seats'
+  return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='notebook'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
 const flags=['muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','live','inspectors','notebookNotes','minimap'] as const
 const sizes=['fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -623,38 +623,31 @@ export class Player{
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
     const from=this.pages.type
-    this.parent=from==='pause'||from==='more'?from:type==='trip'&&from==='shift'?from:''
+    this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     this.mapNote(type)
     // Before the page, so that the map finds the room.
     this.resting=type==='trip'&&this.stage.rest()
-    const overlay=this.game.mode==='menu'&&['settings','notebook','more','help','about','changes','screensaver'].includes(type)
+    const overlay=this.game.mode==='menu'&&['settings','help','about','notebook','changes','screensaver'].includes(type)
     if(overlay){
-      if(from!=='more')this.opener=get('menu').querySelector('[data-do="'+type+'"]')
+      this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
     }else hideMenu()
     this.pages.screen.className=''
     this.pages.show(type,mode,!!this.parent)
-  }
-  private closeMenuPage(){
-    if(!get('menu').inert)return this.leaveTrip()
-    this.pages.hide()
-    get('menu').inert=false
-    this.game.paused=this.motionPaused
-    this.title.update()
-    this.opener?.focus({preventScroll:true})
-    this.opener=null
   }
   /** One step back: inside the page, to the page that opened it, or to the trip. */
   back(){
     if(this.pages.back())return
     const t=this.pages.type
     if(this.game.mode==='menu'){
-      if(this.parent==='more'){
-        this.open('more')
-        this.pages.page.querySelector<HTMLButtonElement>('[data-do="'+t+'"]')?.focus()
-        return
-      }
-      return this.closeMenuPage()
+      if(!get('menu').inert)return this.leaveTrip()
+      this.pages.hide()
+      get('menu').inert=false
+      this.game.paused=this.motionPaused
+      this.title.update()
+      this.opener?.focus({preventScroll:true})
+      this.opener=null
+      return
     }
     if(this.parent==='shift')return this.open(this.parent)
     if(this.parent||t==='metro'){
@@ -912,7 +905,7 @@ export class Player{
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
-    if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():this.closeMenuPage()
+    if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='film-ride')return this.screensaver('ride')

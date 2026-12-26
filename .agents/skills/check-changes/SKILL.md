@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| The phone title keeps What’s new, Controls, Credits and sound directly below the tram | `qa/menu.py` opens a saved journey in the title shell at 320 × 568 and in short landscape, checks logo clearance and requires 44 px targets. |
 | A split client commit includes the exports its imports use | When other client edits remain, compile the committed source in isolation before pushing. Run `tsc --noEmit` on an archive of `HEAD` with the project dependencies available. |
 | Each WebGPU stage leaves one of sixteen sampled textures free | `qa/page/graphics.ts` counts the bindings across every pipeline layout. `qa.browser` fails at 16. Include the live High title and detailed ground with shadows, lamps and station cuts. |
 | Compact mirrors leave out trees and distant blocks | `tests/rainlight.test.mts` checks the objects submitted on a mirror refresh at both compact and Ultra settings. |

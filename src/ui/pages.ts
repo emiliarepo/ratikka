@@ -30,7 +30,7 @@ import type {MetroClient} from '../scene/metro-client.js'
 import type {MapMeta,Location} from './map/data.js'
 import type {CityMap,StopSelection} from './map/index.js'
 
-type Page='more'|'notebook'|'screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
+type Page='notebook'|'screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
@@ -161,8 +161,7 @@ export class Pages{
       this.trip.render(this.trip.begin(mode))
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='more'?morePage():type==='notebook'?this.book():type==='seats'?this.seating():
-        type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage(nested):type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
+        type==='notebook'?this.book():type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
     }
     this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
@@ -396,13 +395,6 @@ function help(swap:boolean,metro:boolean,back:boolean){
     <p>On foot, stand on the platform and walk through an open door. Walk down the aisle and look down at a free seat to sit. Stand again to reach the active cab. If you leave your tram parked, you can board it again.</p></div>`
 }
 
-function morePage(){
-  return head('More')+'<nav class="scroll more" aria-label="More">'+
-    button('changes','What’s new','bell','quiet text')+button('help','Controls','key','quiet text')+
-    button('about','Credits','info','quiet text')+
-    '<a id="tramdle" class="quiet" href="https://tramdle.emiliarepo.dev/" target="_blank" rel="noopener noreferrer" aria-label="Play Tramdle, Helsinki’s daily transit puzzle">Tramdle <span aria-hidden="true">↗</span></a></nav>'
-}
-
 /** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
 function screensaverPage(){
   const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
@@ -416,9 +408,9 @@ function screensaverPage(){
     '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
 }
 
-function historyPage(back:boolean){
+function historyPage(){
   const calendar=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'UTC'})
-  return head('What’s new',{back})+`<div class="scroll releases" tabindex="0" role="region" aria-label="Release history">
+  return head('What’s new')+`<div class="scroll releases" tabindex="0" role="region" aria-label="Release history">
     ${releases.map(({version,date,notes})=>`<article>
       <h3>Version ${version}</h3>
       <time datetime="${date}">${calendar.format(new Date(date))}</time>

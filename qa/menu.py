@@ -25,6 +25,18 @@ def check_shell(browser, url):
               b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1
         }).map(b=>b.dataset.do)""")
         assert not bad,(w,bad)
+        dock=page.locator('#journeys').bounding_box()
+        brand=page.locator('.brand').bounding_box()
+        pause=page.locator('#title-motion').bounding_box()
+        assert brand['y']+brand['height'] <= dock['y']
+        assert brand['x']+brand['width'] <= pause['x']
+        for action in ['changes','help','about','mute']:
+            box=page.locator('#menu-bar [data-do='+action+']').bounding_box()
+            assert box and box['width']>=44 and box['height']>=44,(w,action,box)
+            if w<=h or h<=540 or w<=760:
+                assert dock['y']+dock['height'] <= box['y'],(w,action,box)
+            else:
+                assert box['y']==pause['y'],(w,action,box)
     page.locator('#journeys [data-do=trip]').focus()
     page.keyboard.press('ArrowRight')
     page.keyboard.press('Enter')
@@ -63,25 +75,15 @@ def check(browser, engine, url):
         page.set_viewport_size(dict(width=w,height=h))
         page.emulate_media(color_scheme='light' if w==390 else 'dark')
         find('#journeys [data-do=trip]').focus()
-        for name in ['more','notebook','screensaver','settings']:
+        for name in ['changes','help','about','notebook','screensaver','settings']:
             opener=find('#menu [data-do='+name+']')
             opener.tap()
             assert find('#menu').evaluate('el=>el.inert&&!el.hidden')
-            assert find('#journeys .on').get_attribute('data-do')==('trip' if name=='more' else name)
+            assert find('#journeys .on').get_attribute('data-do')==('trip' if name in ('changes','help','about') else name)
             key('Shift+Tab')
             assert page.evaluate('document.activeElement.closest("#screen")!==null')
-            if name=='more':
-                for child in ['changes','help','about']:
-                    row=find('#page [data-do='+child+']')
-                    row.tap()
-                    if child=='changes':
-                        shot(str(w)+'-history')
-                    find('#page [data-do=back]').tap()
-                    assert row.evaluate('el=>el===document.activeElement')
-                find('#page [data-do=help]').tap()
-                find('#page [data-do=close]').tap()
-                assert opener.evaluate('el=>el===document.activeElement')
-                continue
+            if name=='changes':
+                shot(str(w)+'-history')
             key('Escape')
             assert opener.evaluate('el=>el===document.activeElement')
     find('#journeys [data-do=trip]').tap()

@@ -17,24 +17,22 @@ def check(url, browser):
     page.goto(url + '/?qa', wait_until='domcontentloaded')
     page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
     page.locator('#load').wait_for(state='hidden')
-    page.locator('#menu [data-do=more]').tap()
     link = page.get_by_role('link', name='Play Tramdle, Helsinki’s daily transit puzzle')
     card = page.locator('#tramdle')
     for w, h in SIZES:
         page.set_viewport_size(dict(width=w, height=h))
         page.evaluate('document.fonts.ready')
-        shown = w > h and w > 760
+        shown = w > h and w > 760 and h > 540
         assert card.is_visible() == shown, (w, h)
-        assert page.locator('#page [data-do=changes]').is_visible(), (w, h)
+        assert page.locator('#changes').is_visible(), (w, h)
         assert page.locator('#journeys [data-do=trip]').is_visible(), (w, h)
         if shown:
             assert link.get_attribute('href') == 'https://tramdle.emiliarepo.dev/'
-            card.scroll_into_view_if_needed()
             assert card.evaluate('''card => {
               const a = card.getBoundingClientRect();
               return a.top >= 0 && a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&
                 a.height >= 44 && card.scrollWidth <= card.clientWidth &&
-                ['#page [data-do=changes]', '#page [data-do=about]', '#page header'].every(sel => {
+                ['#changes', '#journeys', '#title-motion'].every(sel => {
                   const b = document.querySelector(sel).getBoundingClientRect();
                   return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
                 });

@@ -14,8 +14,7 @@ def check(page, url, folder):
     page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
     page.locator('#load').wait_for(state='hidden')
     menu = page.locator('#menu')
-    more = menu.locator('[data-do=more]')
-    button = page.locator('#page [data-do=changes]')
+    button = page.locator('#changes')
     back = page.locator('#page [data-do=close]')
     title = page.locator('#heading')
     version = re.search(r'^## \D*(\d+\.\d+\.\d+)', (ROOT / 'CHANGELOG.md').read_text(), re.M).group(1)
@@ -29,15 +28,12 @@ def check(page, url, folder):
         assert page.locator('.releases').evaluate('el => el.scrollWidth <= el.clientWidth')
 
     page.locator('#journeys [data-do=trip]').first.focus()
-    more.click()
     button.focus()
     page.keyboard.press('Enter')
     verify()
     assert title.evaluate('el => el === document.activeElement')
     page.keyboard.press('Escape')
     assert button.evaluate('el => el === document.activeElement')
-    page.keyboard.press('Escape')
-    assert more.evaluate('el => el === document.activeElement')
     assert page.locator('#journeys .on').get_attribute('data-do') == 'trip'
     page.evaluate("ratikka.start({mode:'ride',key:'12-0',time:43200,index:0})")
     page.locator('#load').wait_for(state='hidden')
@@ -51,18 +47,17 @@ def check(page, url, folder):
     for width, height in [(1440,900), (1024,640), (844,390), (568,320), (390,844), (320,568)]:
         page.set_viewport_size(dict(width=width, height=height))
         resume.wait_for()
-        assert more.is_visible()
+        assert button.is_visible()
         page.evaluate('document.fonts.ready')
         for label in ('menu','changes'):
             if label == 'changes':
-                more.tap()
                 button.tap()
                 verify()
             page.screenshot(path=folder/f'{width}-{label}.png', animations='disabled')
         back.tap()
         assert menu.is_visible()
         assert page.evaluate('ratikka.saved') == saved
-        for target in [more, resume]:
+        for target in [button, resume]:
             box = target.bounding_box()
             assert box and 0 <= box['x'] <= width-box['width'] and 0 <= box['y'] <= height-box['height'], box
             target.tap(trial=True, timeout=2500)
