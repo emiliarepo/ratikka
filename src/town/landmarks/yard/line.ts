@@ -2,6 +2,9 @@
 // The gantries use the bays between platform pairs. Near the station the
 // contact wire hangs from the arch girders and the western undercroft.
 import * as T from 'three'
+import {lightPlatforms} from '../../../stations/rail/platform-light.js'
+import {number} from '../../../render/gpu/nodes.js'
+import type {Lamp} from '../../../render/optics/lamps.js'
 import {batch,type Point3} from '../laiturikatos/frame.js'
 import type {YardPoint,OverheadData} from './data.js'
 import {PANTOGRAPH_HEIGHT} from '../../../vehicles/commuter/index.js'
@@ -19,6 +22,8 @@ export function at(points: readonly [YardPoint,...YardPoint[]],z: number){
 export function traction(group: T.Group,data: OverheadData){
   const g=batch(group,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   const {tube,box}=g
+  const bulbs=batch(group,new T.MeshBasicMaterial()),lamps:Lamp[]=[]
+  group.updateWorldMatrix(true,false)
   const bases: [x: number,z: number,radius: number][]=[]
   for(const z of rows){
     let left=gantries[0]
@@ -34,7 +39,13 @@ export function traction(group: T.Group,data: OverheadData){
       box(x-.099,8.35,z,.044,8.45,.31,c)
       box(x,11.98,z,.418,.22,.46,zinc)
       box(x+.55,9.24,z,1.19,.079,.12,mid)
-      box(x+.98,9.21,z,.39,.148,.22,zinc)
+      const head=x+.98
+      box(head,9.21,z,.39,.148,.22,zinc)
+      bulbs.box(head,9.105,z,.38,.07,.21)
+      // The yard is turned relative to the city. Project the same head that
+      // was just drawn into the world coordinates of the platform field.
+      const centre=new T.Vector3(head,9.05,z).applyMatrix4(group.matrixWorld)
+      lamps.push([centre.x,centre.y,centre.z,15,85,1,.9,.74])
       if(x>left){
         tube([left,10.43,z],[left+1.79,11.95,z],.085,mid)
         tube([x,10.43,z],[x-1.79,11.95,z],.085,mid)
@@ -77,5 +88,12 @@ export function traction(group: T.Group,data: OverheadData){
   }
   const mesh=g.finish()
   mesh.name='Ajojohdot ja portaalit'
-  return {mesh,bases}
+  const heads=bulbs.finish(),darkness=number()
+  // The rough outdoor slabs return a faint reflection of the mast heads.
+  const release=lightPlatforms(group,lamps,4.1,darkness,.035)
+  return {mesh,bases,lamps,heads,release,update(night:number){
+    darkness.value=night
+    heads.visible=mesh.visible
+    heads.material.color.setRGB(1,.9,.74).multiplyScalar(.85+2.35*night)
+  }}
 }

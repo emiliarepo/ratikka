@@ -589,7 +589,7 @@ function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
       roomLight(o.material,ceiling,undefined,fade)
     }
   })
-  const unlight=sky&&data.islands.length?lightPlatforms(root,lamps,data.islands[0].points[0][1],sky):undefined
+  const unlight=sky&&data.islands.length?lightPlatforms(root,lamps,data.islands[0].points[0][1],sky.u.night):undefined
   let known:Float32Array|undefined
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])

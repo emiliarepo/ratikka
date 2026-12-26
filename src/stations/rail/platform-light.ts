@@ -1,4 +1,4 @@
-import {DataTexture,LinearFilter,Mesh,MeshLambertMaterial,Vector3,type Group,type MeshLambertMaterialParameters} from 'three'
+import {DataTexture,LinearFilter,Mesh,MeshLambertMaterial,MeshPhongMaterial,Vector3,type Group,type MeshLambertMaterialParameters} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,faceDirection,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
@@ -8,7 +8,7 @@ import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {roomLight} from './hall-light.js'
 import {paint} from '../../render/mesh.js'
 import type {Lamp} from '../../render/optics/lamps.js'
-import type {Sky} from '../../render/weather.js'
+import type {SkyUniforms} from '../../render/weather.js'
 
 /** One channel per storey, from the underpass to the canopy. A metre per
  * texel suffices for diffuse light. Bound the allocation at large termini. */
@@ -54,12 +54,12 @@ stand.minFilter=stand.magFilter=LinearFilter
 const image=ownTexture<Surface>(stand,m=>m.field.map)
 const origin=ownTriple<Surface>(m=>m.field.origin),scale=ownTriple<Surface>(m=>m.field.scale)
 
-export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:Sky){
+export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,darkness:SkyUniforms['night'],glossScale=1){
   if(!lamps.length)return
   const field=lampField(lamps,deck)
   // A lit passage below the tracks receives light from its ceiling all day.
   const below=lamps.some(([,y])=>y<deck-STOREY/2)
-  const night=smoothstep(.02,.58,sky.u.night)
+  const night=smoothstep(.02,.58,darkness)
   const p=positionWorld.sub(origin).mul(scale).toVar()
   const weights=max(vec4(1).sub(abs(vec4(p.y).sub(vec4(-2,-1,0,1)))),0).toVar()
   const pool=dot(image.sample(p.xz),weights).toVar()
@@ -77,7 +77,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:
     const bright=dot(image.sample(mirror),weights).toVar()
     const gloss=smoothstep(.012,.13,diffuseColor.g).mul(smoothstep(.9,.99,level))
     const fade=smoothstep(0,.7,ray.y.negate()).mul(smoothstep(8,38,length(ray)).oneMinus())
-    light.addAssign(bright.pow(2).mul(gloss).mul(fade).mul(mix(.16,2.1,surfaceWater.mul(smoothstep(-.8,0,p.y)))).mul(lying.oneMinus()))
+    light.addAssign(bright.pow(2).mul(gloss).mul(fade).mul(mix(.16,2.1,surfaceWater.mul(smoothstep(-.8,0,p.y))).mul(glossScale)).mul(lying.oneMinus()))
     // High receives the near lamps in the renderer. On compact levels
     // use the same local light and wet streaks as the street outside.
     const near=vec3(0).toVar()
@@ -89,7 +89,7 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:
   root.traverse(o=>{
     if(!(o instanceof Mesh))return
     const m=o.material
-    if(m instanceof MeshLambertMaterial&&m.userData.platformLight&&!('field' in m)){
+    if((m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial)&&m.userData.platformLight&&!('field' in m)){
       if(below&&!('roomTop' in m))roomLight(m,deck-STOREY/2,.45,1.2)
       const texel=materialColor as unknown as Node<'vec4'>
       const pigment=m.vertexColors?painted:texel.rgb

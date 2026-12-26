@@ -97,3 +97,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A station may close between two poster draws | `tests/adverts.test.mts` disposes a paused poster sheet and resumes the painter. No closed bitmap may reach the canvas |
 | The red and white Metro strip continues through name boards without a brightness step | Compare the near end of the right-hand strip at Rautatientori and Espoonlahti on phone and High. Keep the fascia in the same full-light inks as the signs |
 | A ceiling below the tracks blocks outdoor sunlight | Compare both walls of the Pasila cycle underpass at noon and in rain. Both sides must receive the ceiling lights |
+| The glowing mast head and its pool must coincide at Helsinki Central | `tests/yard.test.mts` checks the lamp positions in the rotated yard. Look along platforms 1 and 3–4 after dark |
