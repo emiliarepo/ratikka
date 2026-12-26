@@ -561,6 +561,11 @@ export function createGround(u:GroundUniforms){
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
     })
+    // At a shallow angle, the ridges on setts and the sides of
+    // wheel tracks shield the hollow behind them from direct light.
+    const rake=u.raking.mul(max(lies,look.granite))
+    const fall=dot(look.lean,u.sunDir.xz).mul(3).sub(look.recess.mul(.3)).clamp(-.74,.44)
+    light.directDiffuse.mulAssign(fall.mul(rake).add(1))
     If(look.granite.greaterThan(0),()=>{
       // The lip facing away from the sun shields the low end of the stone.
       // Use the same filtered slope as the normal so the shadow dies with it.

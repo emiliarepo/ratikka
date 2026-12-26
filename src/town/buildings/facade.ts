@@ -801,7 +801,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const fill=mix(vec3(.40,.44,.51),vec3(1.57,1.68,1.84),skyView)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
     // A low sun reaches over the opposite roof before it reaches the shopfronts.
-    const upper=smoothstep(1.2,4.6,height).mul(lowSun).mul(smoothstep(.04,.32,dot(n,sunDir)))
+    const upper=smoothstep(1.2,8.6,height).mul(u.raking).mul(smoothstep(.04,.32,dot(n,sunDir)))
     wall.mulAssign(mix(.64,1.34,skyView).sub(1).mul(diffuseSky).add(1))
     wall.mulAssign(vec3(.84,.43,.16).mul(upper).add(1))
     wall.mulAssign(mix(vec3(1),fill.add(vec3(.72,.36,.15).mul(bounce)),shade).mul(one.sub(foot.mul(.66))))
@@ -858,6 +858,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   const raisedWall=normalize(cameraViewMatrix.transformDirection(n.add(vec3(n.z.negate().mul(relief.x),relief.y,n.x.mul(relief.x))))) as Node<'vec3'>
   const lit=(light:Light)=>{
     light.indirectDiffuse.mulAssign(streetFill(u,surface,n))
+    const across=dot(vec3(n.z.negate(),0,n.x),u.sunDir)
+    const facing=relief.x.mul(across).add(relief.y.mul(u.sunDir.y))
+    light.directDiffuse.mulAssign(facing.mul(5).clamp(-.75,.42).mul(u.raking).add(1))
     deepLamps(light)
   }
   return (openings:Texture=blank)=>{
