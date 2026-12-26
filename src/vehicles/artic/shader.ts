@@ -264,7 +264,12 @@ const saloon=seen((sum,light)=>{
         const glint=smoothstep(.66,.98,top).mul(daylight).mul(smoothstep(.78,1.16,abs(p.x)).oneMinus())
         sum.mulAssign(.31)
         sum.addAssign(rgb.mul(deskLight()))
-        sum.addAssign(vec3(.08,.12,.17).mul(glint))
+        // The curved instrument hood reflects the windscreen, with a
+        // break at each A-pillar. Keep this on the moulding, off the LCDs.
+        const reflected=reflect(positionViewDirection.negate(),normalView)
+        const frame=smoothstep(.55,.93,abs(reflected.x)).oneMinus()
+        const wash=frame.mul(smoothstep(-.1,.69,reflected.y)).mul(glint)
+        sum.addAssign(vec3(.044,.075,.105).mul(glint).add(vec3(.21,.32,.43).mul(wash)))
       }).ElseIf(valmet.lessThan(.5).or(surface.lessThan(2.5)).or(surface.greaterThan(3.5)),()=>{
         const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
         sum.mulAssign(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)))

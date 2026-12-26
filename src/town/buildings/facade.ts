@@ -563,6 +563,19 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.assign(mix(wall,course,share))
             ledge(coping.sub(wp.y).mul(size.y),float(.17),float(.22),stucco,one)
           })
+          // Rendered functionalist fronts have a plain upper wall.
+          // Recess the shallow expansion joints where storeys meet,
+          // keeping the broad plaster panels above the stonework.
+          If(funz.and(brick.not()).and(wp.y.greaterThan(coping)),()=>{
+            const rise=wp.y.sub(coping).mul(size.y)
+            const overlap=exp(rise.mul(-1.5)).mul(nearby)
+            const upper=fract(wp.y).mul(size.y)
+            const bed=line(abs(upper.sub(.19)),.018,fine.y)
+            const lip=line(abs(upper.sub(.23)),.017,fine.y)
+            const finish=one.sub(smoothstep(.05,.13,fine.y)).mul(nearby)
+            wall.mulAssign(one.sub(overlap.mul(.35)).add(lip.mul(.33).sub(bed.mul(.56)).mul(finish)))
+            relief.addAssign(vec2(0,lip.sub(bed).mul(.29).mul(finish)))
+          })
           // Recesses between projecting piers catch skylight at the
           // sunward arris. Stop them at the string course and the eaves.
           If(old.and(brick.not()).and(wp.y.greaterThan(1)).and(field.w.greaterThan(1)),()=>{

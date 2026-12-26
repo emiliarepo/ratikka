@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {limitedMemory} from '../../../render/levels.js'
+import {tones,skyAt} from '../../../render/rainlight/shaders.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
@@ -74,6 +76,7 @@ const one=float(1)
 export function railFinish(){
   const noise=grain(),wet=number(),snowCover=number(),seen=texture(noise)
   const gloss=property('float','railGloss')
+  const ribbon=property('float','railRibbon')
   const paint=Fn(()=>{
     const ink=varying(attribute<'vec3'>('color','vec3')),x=ink.r.toVar(),s=ink.g,colour=vec3(ink).toVar()
     const width=max(1.6,fwidth(x)).toVar()
@@ -82,6 +85,7 @@ export function railFinish(){
     const strip=(left:number,right:number)=>clamp(min(x.add(width.mul(.5)),right).sub(max(x.sub(width.mul(.5)),left)).div(width),0,1)
     const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
     gloss.assign(1)
+    if(!limitedMemory)ribbon.assign(0)
     If(ink.b.lessThan(-1.5),()=>{
       // Bitumen seam below the shoulder, darkening into the pavement.
       colour.assign(vec3(.047,.036,.031).mul(mix(1,.32,smoothstep(11,43,x))).mul(grit.mul(.62).add(.69)))
@@ -127,6 +131,9 @@ export function railFinish(){
       part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
       // Even at a grazing angle the running face catches a ribbon of
       // light. Filter its coverage instead of losing it to the dark web.
+      // Projected coverage of polished metal survives beyond the
+      // distance where the scratches and the normal map disappear.
+      if(!limitedMemory)ribbon.assign(crown.mul(wear.mul(.62).add(.38)))
       const far=vec3(.078,.074,.07).add(vec3(.29,.32,.35).mul(crown))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
@@ -136,6 +143,13 @@ export function railFinish(){
   const material=new SheenMaterial(light=>{
     addLamplight(light,positionWorld,vec3(0,1,0))
     light.directSpecular.mulAssign(gloss)
+    if(!limitedMemory){
+      const view=normalize(positionWorld.sub(cameraPosition))
+      const ray=vec3(view.x,abs(view.y),view.z)
+      const glancing=smoothstep(.04,.57,ray.y).oneMinus()
+      const sheen=skyAt(tones,ray).mul(glancing.mul(.68).add(.12))
+      light.indirectSpecular.addAssign(sheen.mul(ribbon))
+    }
   })
   // The steel of porcelain(), whose vertex colours hold millimetres here.
   Object.assign(material,{side:T.DoubleSide,roughnessNode:mix(.82,.26,gloss.mul(2).clamp()),metalnessNode:gloss.mul(2).clamp(),colorNode:paint})
