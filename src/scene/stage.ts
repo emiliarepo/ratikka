@@ -38,7 +38,7 @@ import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
-import {loadScans,lying,scanned} from '../render/materials.js'
+import {loadScans,lying,scanned,surfaceWater} from '../render/materials.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
 import {cabBeam,type Lamp} from '../render/optics/lamps.js'
@@ -1007,6 +1007,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
+    surfaceWater.value=sky.u.rain.value
     if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0)
     const passes=level.passes
     const p=camera.position

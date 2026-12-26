@@ -30,6 +30,7 @@ const colours=texture(empty.colour) as TextureNode,slopes=texture(empty.slope) a
 export const scanned=number(0)
 /** Snow on the ground, for what lies on a street and has no sky of its own. */
 export const lying=number(0)
+export const surfaceWater=number(0)
 
 type Layered={sample(at:V2):{depth(layer:F):{grad(x:V2,y:V2):V4}}}
 const read=(map:TextureNode,layer:F,at:V2,x:V2,y:V2)=>(map as unknown as Layered).sample(at).depth(layer).grad(x,y)
