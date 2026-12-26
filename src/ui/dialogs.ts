@@ -14,8 +14,8 @@ import type {Settings} from './preferences.js'
 import {clock} from '../core/clock.js'
 import type {Session} from '../travel/session.js'
 
-export type Dialog='notebook'|'settings'|'about'|'changes'|'help'
-export type Page=Dialog|'screensaver'|'trip'|'pause'|'seats'|'shift'
+export type Dialog='screensaver'|'notebook'|'settings'|'about'|'changes'|'help'
+export type Page=Dialog|'trip'|'pause'|'seats'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 export interface DialogHost {
@@ -79,7 +79,7 @@ export class Dialogs<Host extends DialogHost=DialogHost>{
     this.screen.dataset.page=type
     this.screen.className=this.page.className=''
     this.page.scrollTop=0
-    this.page.innerHTML=type==='settings'?this.preferences():type==='notebook'?this.book():
+    this.page.innerHTML=type==='screensaver'?screensaverPage():type==='settings'?this.preferences():type==='notebook'?this.book():
       type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():help(!!this.settings.padSwap,!!this.app.hasMetro,nested)
     this.sessionText()
     this.focus()
@@ -120,7 +120,7 @@ export class Dialogs<Host extends DialogHost=DialogHost>{
         graphicsSlider(s.graphics)+
         (roomy()?toggle('minimap','Minimap',s.minimap):'')+
         toggle('fps','Performance monitor',s.fps)+
-        (this.app.lastSessions?`<details class="trace"><summary>Last sessions</summary><p class="explain">If the game stopped by itself, copy this into your report. It covers up to three sessions, newest first, and stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
+        (this.app.lastSessions?`<details class="trace"><summary>Last sessions</summary><p class="explain">If the game stopped by itself, copy this into your report. It covers up to six sessions, newest first, and stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
@@ -273,4 +273,16 @@ export function pageKey(e:KeyboardEvent){
     return true
   }
   return false
+}
+
+function screensaverPage(){
+  const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
+    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
+    ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
+  ]
+  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
+    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`+
+    (action==='film-ride'?'<div class="looks"><button data-do="film-miniature">Miniature<small>A model railway in soft focus</small></button>'+
+    '<button data-do="film-retro">Retro<small>Pixel clouds and starry lamps</small></button></div>':'')).join('')+
+    '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
 }

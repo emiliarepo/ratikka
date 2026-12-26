@@ -13,7 +13,7 @@ def check_shell(browser, url):
     page.add_init_script("""localStorage.setItem('ratikka.v1.session',JSON.stringify({
         kind:'metro',mode:'ride',time:43200,stationName:'Helsingin yliopisto · Helsingfors universitet'}))""")
     page.goto(url)
-    page.wait_for_function('window.shell !== undefined')
+    page.locator('#journeys [data-do=trip]').wait_for()
     assert page.locator('#journeys button').evaluate_all('bs=>bs.map(b=>b.dataset.do)') == [
         'continue', 'trip', 'notebook', 'screensaver', 'settings']
     for w,h in [(320,568),(568,320),(844,390),(1280,800)]:
@@ -27,21 +27,18 @@ def check_shell(browser, url):
         assert not bad,(w,bad)
         dock=page.locator('#journeys').bounding_box()
         brand=page.locator('.brand').bounding_box()
-        pause=page.locator('#title-motion').bounding_box()
+        assert page.locator('#title-motion').is_hidden()
         assert brand['y']+brand['height'] <= dock['y']
-        assert brand['x']+brand['width'] <= pause['x']
         for action in ['changes','help','about','mute']:
             box=page.locator('#menu-bar [data-do='+action+']').bounding_box()
             assert box and box['width']>=44 and box['height']>=44,(w,action,box)
             if w<=h or h<=540 or w<=760:
                 assert dock['y']+dock['height'] <= box['y'],(w,action,box)
-            else:
-                assert box['y']==pause['y'],(w,action,box)
     page.locator('#journeys [data-do=trip]').focus()
     page.keyboard.press('ArrowRight')
     page.keyboard.press('Enter')
     page.locator('#page .sightings').wait_for()
-    assert page.evaluate('shell.pending===undefined')
+    assert page.evaluate('!window.shell')
     page.keyboard.press('Escape')
     assert page.locator('#journeys [data-do=notebook]').evaluate('b=>document.activeElement===b')
     page.close()
@@ -57,10 +54,14 @@ def check_early_pages(browser, url):
         ?new Promise((resolve,reject)=>window.failCity=()=>reject(Error('City offline')))
         :read(url,...args)""")
     page.goto(url, wait_until='domcontentloaded')
-    page.wait_for_function('!!window.failCity')
+    page.locator('#journeys [data-do=trip]').wait_for()
     for close in ['Escape', 'Close']:
         for name, title in [('changes','What’s new'), ('about','Credits'), ('help','Controls'),
-                            ('notebook','Spotter’s notebook'), ('settings','Settings')]:
+                            ('notebook','Spotter’s notebook'), ('screensaver','Screensaver'), ('settings','Settings')]:
+            if name=='settings' and close=='Escape':
+                assert page.evaluate('!window.failCity')
+                page.locator('#journeys [data-do=trip]').tap()
+                page.wait_for_function('!!window.failCity')
             opener=page.locator('#menu [data-do='+name+']')
             opener.tap()
             page.locator('#heading').wait_for()
@@ -127,7 +128,8 @@ def check_early_trip(browser, url, launch):
     opener=find('#menu [data-do=trip]')
     opener.click()
     find('#trip-find').wait_for()
-    assert page.evaluate('window.held && !window.__ratikkaSmoke')
+    assert page.evaluate('!!window.held') == (not launch)
+    assert page.evaluate('!window.__ratikkaSmoke')
     assert find('#load').is_hidden()
     assert find('#atlas canvas').first.is_visible()
     page.keyboard.press('Escape')
@@ -144,6 +146,7 @@ def check_early_trip(browser, url, launch):
         check_jobs(page)
         go(page,'drive',touch=True)
         assert find('#load').is_visible()
+        page.wait_for_function('window.held')
         assert find('#percent').inner_text()!='0%'
     else:
         find('#trip-find').fill('Pasila')

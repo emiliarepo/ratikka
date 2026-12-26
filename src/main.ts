@@ -1,4 +1,7 @@
 import './core/arrived.js'
+import {liveTitle} from './render/levels.js'
+import {createTrace,describe} from './core/trace.js'
+import type {MetroStart} from './travel/metro/journey.js'
 import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
 import {requireNode} from './ui/art.js'
 import {MenuControls,conditions,failure,loading,skyNames,tell} from './ui/title.js'
@@ -18,6 +21,9 @@ type Request=Dialog|'trip'
 
 export interface BootShell {
   readonly today:Today
+  readonly launch?:Promise<void>
+  readonly metroDeparture?:MetroStart&{shift?:boolean}
+  departMetro(options:MetroStart&{shift?:boolean}):void
   readonly pending:string|undefined
   readonly muted:boolean
   readonly reduced:boolean
@@ -63,8 +69,8 @@ function findSaved(){
 }
 function shouldBypass(){
   const query=new URLSearchParams(location.search)
-  if(local&&(query.has('qa')||query.has('depth')))return true
-  if(query.has('screensaver'))return true
+  if(local&&(query.has('qa')||query.has('depth')||query.has('stage')))return true
+  if(liveTitle&&query.has('screensaver'))return true
   try{
     const back:unknown=JSON.parse(sessionStorage.getItem('ratikka.v1.comeback')??'null')
     if(plain(back)&&back.to)return true
@@ -73,6 +79,13 @@ function shouldBypass(){
 }
 
 function mountShell():BootShell{
+  let started=false,release:()=>void=()=>{}
+  const launch=!liveTitle?new Promise<void>(resolve=>{release=resolve}):undefined
+  const begin=()=>{
+    if(!launch||started)return
+    started=true
+    void boot(shell)
+  }
   const rawPrefs=getItem('preferences'),prefs=plain(rawPrefs)?rawPrefs:{}
   let reduced=typeof prefs.reduced==='boolean'?prefs.reduced:matchMedia('(prefers-reduced-motion: reduce)').matches
   const legacyCustom=!('live' in prefs)&&((typeof prefs.season==='string'&&prefs.season!=='summer')||(typeof prefs.weather==='string'&&prefs.weather!=='clouds'))
@@ -91,6 +104,7 @@ function mountShell():BootShell{
   world.classList.add('booting')
   document.body.dataset.mode='menu'
   const menu=new MenuControls(true),saved=findSaved()
+  if(launch)requireNode('title-motion').hidden=true
   menu.display(saved?describeSaved(saved):'')
   const update=()=>{
     const hour=((time??helsinkiTime())/3600)%24
@@ -105,6 +119,7 @@ function mountShell():BootShell{
   let failed=false,graphicsChanged=false,unreadable=false
   const root=requireNode('menu')
   let planner:Planner|undefined,trip:Pages|undefined,departure:StartOptions|undefined
+  let metroDeparture:BootShell['metroDeparture']
   const tripButton=root.querySelector<HTMLButtonElement>('[data-do=trip]')!
   const tripLabel=tripButton.lastElementChild!,normal=tripLabel.textContent
   const cancel=()=>{
@@ -122,6 +137,7 @@ function mountShell():BootShell{
         requested=action
         tripButton.setAttribute('aria-busy','true')
         tripLabel.textContent='Loading lines…'
+        begin()
         return
       }
       if(!trip){
@@ -150,11 +166,24 @@ function mountShell():BootShell{
   }
   const unavailable=()=>tell('Helsinki could not load. Reload the game to try again.',5500,true)
   if(live)void today.refresh().then(()=>{if(active)update()})
+  const start=(action:string)=>{
+    cancel()
+    if(failed)return unavailable()
+    pending=action
+    pages?.dialogs.hide()
+    root.inert=false
+    root.hidden=true
+    loading(action==='continue'?'Resuming your journey':'Preparing Helsinki',true,true,shell.share)
+    begin()
+    release()
+  }
   const onClick=(e:MouseEvent)=>{
     if(pending||!(e.target instanceof Element))return
     if(pages?.dialogs.type){
       const b=e.target.closest<HTMLButtonElement>('#page button')
-      if(b?.dataset.do==='close')close()
+      if(b?.dataset.do?.startsWith('film-'))start(b.dataset.do)
+      else if(b?.dataset.do==='sample')pages.preview(b.dataset.track)
+      else if(b?.dataset.do==='close')close()
       else if(e.target===pages.dialogs.screen||b?.dataset.do==='back'){
         if(!pages.dialogs.back())close()
       }else if(b)pages.dialogs.act(b.dataset.do??'',b)
@@ -162,7 +191,7 @@ function mountShell():BootShell{
     }
     const action=e.target.closest<HTMLButtonElement>('#menu button[data-do]')?.dataset.do
     if(!action)return
-    if(action==='trip'||action==='changes'||action==='help'||action==='about'||action==='notebook'||action==='settings')return open(action)
+    if(action==='trip'||action==='screensaver'||action==='changes'||action==='help'||action==='about'||action==='notebook'||action==='settings')return open(action)
     if(action==='full'){
       const op=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
       void op.catch(()=>{})
@@ -179,11 +208,7 @@ function mountShell():BootShell{
       update()
       return
     }
-    cancel()
-    if(failed)return unavailable()
-    pending=action
-    requireNode('menu').hidden=true
-    loading(action==='continue'?'Resuming your journey':'Preparing Helsinki',true,true,shell.share)
+    start(action)
   }
   const onKey=(e:KeyboardEvent)=>{
     if(pending||e.defaultPrevented||e.metaKey||e.ctrlKey)return
@@ -202,7 +227,13 @@ function mountShell():BootShell{
     still.hidden=true
   }
   const shell:BootShell={
-    today,share:0,
+    today,share:0,launch,
+    get metroDeparture(){return metroDeparture},
+    departMetro(options){
+      if(!active||pending)return
+      metroDeparture=options
+      start('metro')
+    },
     get departure(){return departure},
     planner(create){
       if(!active)return
@@ -213,9 +244,7 @@ function mountShell():BootShell{
       if(!active||pending)return
       if(failed)return unavailable()
       departure=options
-      pending='depart'
-      trip?.hide()
-      loading('Preparing Helsinki',true,true,shell.share)
+      start('depart')
     },
     get requested(){return requested},
     get dialogs(){return pages?.dialogs},
@@ -233,7 +262,7 @@ function mountShell():BootShell{
           time=s.time
           theme.set(s.appearance)
           update()
-        })
+        },trace.past.map(describe).join('\n\n'))
         Object.assign(pages.dialogs.settings,{muted,reduced})
         if(requested)open(requested)
       }).catch(error=>{
@@ -262,6 +291,8 @@ function mountShell():BootShell{
       if(requested==='trip')tripLabel.textContent=normal
       tripButton.removeAttribute('aria-busy')
       active=false
+      pages?.dispose()
+      requireNode('title-motion').hidden=false
       theme.dispose()
       document.removeEventListener('click',onClick)
       document.removeEventListener('keydown',onKey)
@@ -274,6 +305,8 @@ function mountShell():BootShell{
       setTimeout(clearStill,480)
     },
   }
+  const film=new URLSearchParams(location.search).get('screensaver')
+  if(launch&&(film==='ride'||film==='lights'))start('film-'+film)
   return shell
 }
 
@@ -290,11 +323,19 @@ async function boot(shell?:BootShell){
   }
 }
 
+export const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
+const navigation=performance.getEntriesByType('navigation')[0]
+const type=typeof PerformanceNavigationTiming!=='undefined'&&navigation instanceof PerformanceNavigationTiming?navigation.type:'navigate'
+trace.step('page opened · '+(type==='back_forward'?'back':type))
+document.addEventListener('visibilitychange',()=>trace.end(document.hidden?'background':'open'))
+window.addEventListener('pagehide',()=>trace.end('closed'))
+window.addEventListener('pageshow',()=>trace.end(document.hidden?'background':'open'))
+
 if(shouldBypass())void boot()
 else{
   const shell=mountShell()
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     shell.preload()
-    void boot(shell)
+    if(!shell.launch)void boot(shell)
   }))
 }
