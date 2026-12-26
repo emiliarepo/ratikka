@@ -297,12 +297,11 @@ export class Display extends WebGPURenderer {
   own:((shape:Object3D)=>boolean)|undefined
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
   urgent:((shape:Object3D)=>boolean)|undefined
-  /** Frames must not wait for a shader now, except for what is `urgent`, or for `all`. A shape without one is left out,
-   * and `missed` counts it. */
+  /** Skip draws while their shaders build. With 'all', even urgent shapes can wait. */
   patient:boolean|'all'=false
-  /** Must the frame build this now? */
   /** The shadows of what moves are being drawn, anew in every frame. One may come a moment late, but not what lies `below` them all. */
   casting:{below?:Object3D}|undefined
+  /** Must the frame build this now? */
   private pressing(o:Object3D){return this.casting?o===this.casting.below:o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o)}
   /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
    * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
@@ -506,7 +505,7 @@ export class Display extends WebGPURenderer {
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
-  adjust(phone=false){
+  adjust(lowMemory=false){
     const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),matEpoch=new WeakMap<Material,number>(),looked=new WeakSet<object>(),all=2
     const textureEdition=(map:Texture)=>{
       const data=_textures.get(map)
@@ -569,8 +568,8 @@ export class Display extends WebGPURenderer {
     }
     const letGo=forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     this.forgetShape=letGo
-    if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
-    if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,phone?15:30,materials=>{
+    if(lowMemory)this.idle=new Idle(this as unknown as Shapes,letGo)
+    if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,lowMemory?15:30,materials=>{
       for(const m of materials)matEpoch.set(m,(matEpoch.get(m)??0)+1)
     })
     const pictures=this.idlePictures
