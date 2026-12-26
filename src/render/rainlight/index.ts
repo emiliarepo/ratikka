@@ -63,8 +63,8 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     const p=eye.position
     const isStreet=source===street
     const compact=lastQuality===0
-    const houseRange=compact?75**2:isStreet?(w>1000?260:145)**2:180**2
-    const treeRange=compact?32**2:isStreet?(w>1000?120:50)**2:65**2
+    const houseRange=compact?36**2:isStreet?(w>1000?260:145)**2:180**2
+    const treeRange=compact?0:isStreet?(w>1000?120:50)**2:65**2
     for(const {tile,field,house,trees,props} of city.active.values()){
       const d=Math.max(0,Math.abs(tile.x+96-p.x)-96)**2+Math.max(0,Math.abs(tile.z+96-p.z)-96)**2
       if(!isStreet&&d<(compact?32:80)**2&&field&&city.layers.terrain.visible)list.push(field)
