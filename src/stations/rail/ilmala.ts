@@ -150,6 +150,8 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
     for(const h of [.55,1.05])m.beam(at(0,h),at(n,h),.05,.05,steel)
   }
   for(let r=west+2.5;r<10;r+=5)m.axis(p,r,23.32,near-.4,2.2,.12,.1,glowing)
+  // A lintel carries both faces outside the end of the passage ceiling.
+  m.axis(p,-1.37,23.16,-12.895,5.6,.18,.28,steel)
   platformBoard(root,m,{...p,tx:-p.tx,tz:-p.tz},1.37,22.72,12.95,'↑','Ilmala','Raiteet 3–4 · Hakamäentie')
   platformBoard(root,m,p,-1.37,22.72,-12.84,'↔','Ilmalanrinne','Ulos · Ut')
 

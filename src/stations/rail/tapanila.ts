@@ -63,7 +63,10 @@ export function tapanilaRoof({axis,width}:Canopy,m:StationBatch,root:Group,pavin
       m.beam(xyz(p,0,2.95,s),xyz(p,e*1.25,lift(1.25),s),.22,.2,dark)
       if(i===1||i===bays-1){
         platformBoard(root,m,p,e*1.94,2.77,s,e*p.tz>0?'3':'4','Tapanila','Mosabacka')
-        for(const o of [-.9,.9])m.axis(p,e*1.94+o,3.25,s,.05,.32,.05,dark)
+        for(const o of [-.9,.9]){
+          const r=e*1.94+o
+          m.beam(xyz(p,r,3.12,s),xyz(p,r,lift(r)+.1,s),.05,.05,dark)
+        }
       }
     }
     if(i===bays)continue
@@ -125,13 +128,16 @@ export function tapanilaHouse(p:LinePose,ramp:LinePose,rampLength:number,m:Stati
   const LANDING=HEAD+1.3
   // Along the stair a wine red foot, a yellow band and a rail. The way to the lift has them level.
   for(const [r,out,from,to,line] of [[-WALL+.03,1,-62,STREET,climb],[.13,-1,-62,LANDING,climb],[WALL-.03,-1,-62,LANDING,()=>LOW]] as const){
-    strip(p,r,[from,line(from)-.1,line(from)+.34],[to,line(to)-.1,line(to)+.34],wine)
-    for(const [lo,hi,ink] of [[.34,.8,sky],[.8,.95,yellow]] as const)
-      strip(p,r,[from,line(from)+lo,line(from)+hi],[to,line(to)+lo,line(to)+hi],ink)
+    const edges=line===climb?[from,HEAD,to]:[from,to]
+    for(let i=1;i<edges.length;i++){
+      const a=edges[i-1],b=edges[i]
+      for(const [lo,hi,ink] of [[-.1,.34,wine],[.34,.8,sky],[.8,.95,yellow]] as const)
+        strip(p,r,[a,line(a)+lo,line(a)+hi],[b,line(b)+lo,line(b)+hi],ink)
+    }
     if(line===climb)for(const [a,b] of [[from,FOOT],[FOOT,HEAD],[HEAD,to]])if(b<a)m.beam(at(r+out*.05,climb(a)+1.02,a),at(r+out*.05,climb(b)+1.02,b),.06,.07,rail)
   }
   strip(p,.16,[-62,LOW-.1,LOW+1],[LANDING,LOW-.1,climb(LANDING)+1],sky)
-  m.beam(at(-2.3,LOW-.08,FOOT),at(-2.3,HIGH-.08,HEAD),.32,.16,concrete)
+  m.beam(at(-WALL+.18,LOW-.08,FOOT),at(-WALL+.18,HIGH-.08,HEAD),.32,.16,concrete)
   // The street bridge is the floor of the hall. On its edge towards the tracks the wall goes on, and a railing beyond it.
   strip(p,2.3,[STREET,HIGH-.3,HIGH+1],[END,HIGH-.3,HIGH+1],sky)
   strip(p,2.3,[STREET,HIGH+1,roofAt(STREET)],[END,HIGH+1,roofAt(END)],pane,panes)

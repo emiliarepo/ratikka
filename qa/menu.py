@@ -40,7 +40,104 @@ def check_shell(browser, url):
     page.locator('#journeys [data-do=trip]').focus()
     page.keyboard.press('ArrowRight')
     page.keyboard.press('Enter')
-    assert page.evaluate('shell.pending')=='notebook'
+    page.locator('#page .sightings').wait_for()
+    assert page.evaluate('shell.pending===undefined')
+    page.keyboard.press('Escape')
+    assert page.locator('#journeys [data-do=notebook]').evaluate('b=>document.activeElement===b')
+    page.close()
+
+
+def check_early_pages(browser, url):
+    """Keep the real city pending, then reject it while the player is reading."""
+    page = browser.new_page(viewport=dict(width=390, height=844), has_touch=True, reduced_motion='reduce')
+    page.add_init_script("""localStorage.setItem('ratikka.v1.notebook','["x54"]')
+      localStorage.setItem('ratikka.v1.preferences','{"live":false,"muted":true}')
+      const read=window.fetch
+      window.fetch=(url,...args)=>String(url).endsWith('/timetable.rc')
+        ?new Promise((resolve,reject)=>window.failCity=()=>reject(Error('City offline')))
+        :read(url,...args)""")
+    page.goto(url, wait_until='domcontentloaded')
+    page.wait_for_function('!!window.failCity')
+    for close in ['Escape', 'Close']:
+        for name, title in [('changes','What’s new'), ('about','Credits'), ('help','Controls'),
+                            ('notebook','Spotter’s notebook'), ('settings','Settings')]:
+            opener=page.locator('#menu [data-do='+name+']')
+            opener.tap()
+            page.locator('#heading').wait_for()
+            assert page.locator('#heading').inner_text()==title
+            assert page.locator('#load').is_hidden()
+            if name=='notebook':
+                assert page.locator('.sightings b').first.inner_text()=='Artic X54'
+                page.locator('[data-do=leaf]').last.tap()
+                assert page.locator('[data-do=leaf]').last.get_attribute('aria-pressed')=='true'
+            if name=='settings':
+                page.locator('[data-tab=display]').tap()
+                page.select_option('#appearance','dark')
+                assert page.evaluate("JSON.parse(localStorage['ratikka.v1.preferences']).appearance")=='dark'
+                if close=='Escape':
+                    page.evaluate('failCity()')
+                    page.wait_for_function('window.__ratikkaSmoke?.startsWith("FAIL")')
+                    assert page.locator('#appearance').input_value()=='dark'
+            if close=='Escape':
+                page.keyboard.press('Escape')
+            else:
+                page.locator('#page [data-do=close]').tap()
+            assert opener.evaluate('b=>document.activeElement===b')
+    page.close()
+
+
+def check_early_trip(browser, url, launch):
+    """Hold the facades until the player has used the planner."""
+    page = browser.new_page(viewport=dict(width=390, height=844) if launch else dict(width=1280, height=800),
+                            has_touch=launch, reduced_motion='reduce')
+    page.set_default_timeout(60000)
+    errors=[]
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script("""localStorage.setItem('ratikka.v1.preferences','{"live":false,"time":43200,"graphics":1,"muted":true}')
+      const read=window.fetch
+      const wait=new Promise(resolve=>window.buildCity=resolve)
+      window.fetch=async (url,...args)=>{
+        if(String(url).endsWith('/fronts.json')){window.held=true;await wait}
+        return read(url,...args)
+      }""")
+    page.goto(url, wait_until='domcontentloaded')
+    find=page.locator
+    opener=find('#menu [data-do=trip]')
+    opener.click()
+    find('#trip-find').wait_for()
+    assert page.evaluate('window.held && !window.__ratikkaSmoke')
+    assert find('#load').is_hidden()
+    assert find('#atlas canvas').first.is_visible()
+    page.keyboard.press('Escape')
+    assert opener.evaluate('b=>document.activeElement===b')
+    find('#changes').click()
+    find('#page [data-do=close]').click()
+    opener.click()
+    find('[data-line="12"]').first.click()
+    find('[data-do=way][data-value="12-1"]').click()
+    find('[data-sub=from]').click()
+    find('[data-do=stop][data-value="1"]').click()
+    assert find('[data-do=way][data-value="12-1"]').get_attribute('aria-pressed')=='true'
+    if launch:
+        go(page,'drive',touch=True)
+        assert find('#load').is_visible()
+        assert find('#percent').inner_text()!='0%'
+    else:
+        find('#trip-find').fill('Pasila')
+        page.evaluate('window.searchBox=document.activeElement')
+    page.evaluate('buildCity()')
+    page.wait_for_function('window.__ratikkaSmoke')
+    assert page.evaluate('window.__ratikkaSmoke.startsWith("PASS")'),page.evaluate('window.__ratikkaSmoke')
+    if launch:
+        page.wait_for_function("document.body.dataset.mode==='drive'")
+        find('#load').wait_for(state='hidden')
+    else:
+        assert page.evaluate("document.activeElement===searchBox && searchBox.value==='Pasila'")
+        page.keyboard.press('Escape')
+        assert find('[data-do=way][data-value="12-1"]').get_attribute('aria-pressed')=='true'
+        page.keyboard.press('Escape')
+        assert opener.evaluate('b=>document.activeElement===b')
+    assert not errors,errors
     page.close()
 
 
@@ -227,6 +324,8 @@ if __name__=='__main__':
             browser=getattr(pw,engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if engine=='chromium' else {}))
             try:
                 check_shell(browser,url)
+                check_early_pages(browser,url)
+                check_early_trip(browser,url,engine=='chromium')
                 check(browser,engine,url)
             finally:
                 browser.close()

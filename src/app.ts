@@ -2,7 +2,7 @@ import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
 import {Photo} from './ui/photo/photo.js'
-import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.js'
+import {makeStage,nextPaint,type Stage} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
 import {COMPUTER,untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
@@ -13,7 +13,7 @@ import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
-import {limitedMemory,recommended,validLevel} from './render/levels.js'
+import {limitedMemory} from './render/levels.js'
 import {createSteady,settled} from './render/steady.js'
 import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
@@ -26,10 +26,10 @@ import {el,requireNode as get} from './ui/art.js'
 import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
-import {Controls,type ControlSettings} from './ui/controls.js'
+import {Controls} from './ui/controls.js'
 import {HUD} from './ui/hud.js'
 import {MinimapLoader} from './ui/map/roomy.js'
-import {Score,type ScoreSettings} from './audio/score.js'
+import {Score} from './audio/score.js'
 import {PiecedSource} from './audio/pieces.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
@@ -54,34 +54,14 @@ import {Notebook} from './ui/notebook.js'
 import {caption} from './ui/caption.js'
 import type {Kind,Screensaver} from './screensaver/index.js'
 import type {Take} from './screensaver/part.js'
-import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
+import {getItem,putItem,savePreference,preferences,type Settings} from './ui/preferences.js'
+import {appearance} from './ui/appearance.js'
 import type {BootShell} from './main.js'
 
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
-type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; fps:boolean; appearance:Appearance
-  /** Season and weather follow Helsinki until the player picks their own. */
-  live:boolean
-  inspectors:boolean
-  notebookNotes:boolean
-  minimap:boolean
-}
 function pageAction(a:string):a is Page {
   return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='notebook'||a==='changes'||a==='help'||a==='pause'||a==='seats'
-}
-const flags=['muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','live','inspectors','notebookNotes','minimap'] as const
-const sizes=['fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
-function preference(out:Settings,name:string,value:unknown):boolean {
-  if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
-  if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
-  if(finite(value))for(const key of sizes)if(name===key){out[key]=value;return true}
-  if(name==='time'&&(value===null||finite(value)&&value>=0&&value<7*86400)){out.time=value;return true}
-  if(name==='graphics'&&validLevel(value)){out.graphics=value;return true}
-  if(name==='season'&&(value==='spring'||value==='summer'||value==='autumn'||value==='winter')){out.season=value;return true}
-  if(name==='weather'&&(value==='clear'||value==='clouds'||value==='overcast'||value==='mist'||value==='rain'||value==='snow')){out.weather=value;return true}
-  if(name==='journeys'&&(value==='off'||value==='sparse'||value==='often')){out.journeys=value;return true}
-  return false
 }
 declare global {
   interface Window {__ratikkaSmoke?:string;ratikka?:Player}
@@ -93,15 +73,7 @@ const message=(error:unknown)=>error instanceof Error?error.message:String(error
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
 // Checks need the same sky on every run.
 const qa=(local||desktop)&&new URLSearchParams(location.search).has('qa')
-const defaults:Settings={
-  calls:true,voices:true,captions:true,speech:.88,
-  graphics:recommended,fov:66,muted:false,
-  volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:matchMedia('(pointer:coarse)').matches,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,notebookNotes:true,minimap:true
-}
-const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
-const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
-const settings={...defaults}
+const settings=preferences(qa)
 const tab=(()=>{try{return sessionStorage}catch{return undefined}})()
 const strain=createStrain(tab),comeback=createComeback(tab)
 /** The log keeps only a few sessions, so how often the graphics were lost has its own note. */
@@ -126,18 +98,11 @@ const taken=limitedMemory?Math.max(strain.crashes,lessons.steps<lastStep?lessons
 const lighter=()=>limitedMemory&&!!tab&&taken<reliefs.length
 /** The graphics were lost in plain view, so this was too much for the phone. */
 const learn=(api:string)=>{if(limitedMemory&&api==='WebGPU')lessons.learn(Math.min(lastStep,taken+1))}
-const savedPreferences=getItem('preferences')
-if(record(savedPreferences)){
-  for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
-  // Older editions saved every setting together. Anything but their defaults
-  // was picked by the player, so it stays.
-  if(!('live' in savedPreferences)&&(settings.season!==defaults.season||settings.weather!==defaults.weather))settings.live=false
-}
 let today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
 if(taken)graphics.ease(taken)
-const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
+let theme:ReturnType<typeof appearance>
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
 const fallbackTramSlot='session-rail-unavailable-tram'
@@ -149,6 +114,10 @@ const fatal=(e:unknown)=>{
   failure(e)
 }
 
+function bests():Record<string,unknown>{
+  const saved=getItem('shifts')
+  return record(saved)?saved:{}
+}
 const NOTHING={mesh:0,picture:0,canvas:0}
 export class Player{
   private readonly guard=createFrameGuard()
@@ -218,10 +187,7 @@ export class Player{
     return due!==undefined&&g.mode==='drive'&&Math.abs(g.train.speed)<.02&&due-g.clock>45?due-20:null
   }
   /** Best score on each line. */
-  get bests():Record<string,unknown>{
-    const saved=getItem('shifts')
-    return record(saved)?saved:{}
-  }
+  get bests(){return bests()}
   /** The Metro trains, wherever the player is. */
   get trains(){return this.subway?.cityJourney}
   streetPrompt(){return this.subway?.streetPrompt()??null}
@@ -239,7 +205,7 @@ export class Player{
     })
   }
 
-  constructor(stage:Stage){
+  constructor(stage:Stage,shell?:BootShell){
     this.stage=stage
     // The stage reads this set on every frame, and the guard keeps it current.
     this.game=stage.game
@@ -326,8 +292,9 @@ export class Player{
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.notebook=new Notebook(getItem('notebook'),stage.routes)
-    this.pages=new Pages(this)
-    this.menu()
+    this.pages=(shell?.dialogs instanceof Pages?shell.dialogs:new Pages(this)).attach(this)
+    if(shell?.dialogs)this.pages.tab=shell.dialogs.tab
+    this.menu(shell?.dialogs?.type||undefined)
     if(this.hasMetro)void this.connectMetro()
     else if(this.metroFailed)tell('The metro could not load. Check the connection and reload the game.',6000)
     // Start immediately when local policy allows playback. A browser that
@@ -532,28 +499,20 @@ export class Player{
   }
   setting(name:string,value:unknown){
     const before=settings[name as keyof Settings]
-    if(!preference(settings,name,value))return
+    if(!savePreference(settings,name,value,today))return
     // Name the change before the work it causes, in case that ends the page.
     if(heavy.has(name)&&this.game.mode!=='menu'&&before!==settings[name as keyof Settings]){
       this.changed=`${name} ${before} to ${settings[name as keyof Settings]}`
       this.note('changing '+this.changed)
     }
-    if(name==='season'||name==='weather')settings.live=false
-    if(name==='live'&&settings.live){
-      settings.time=null
-      followToday()
-      void this.askWeather()
-    }
+    if(name==='live'&&settings.live)void this.askWeather()
     graphics.choose(name)
-    putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
     if(['volume','muted','journeys','music'].includes(name)){
       if(!settings.muted&&name==='muted')this.unlockAudio()
       this.score.configure()
     }
-    if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
     if(name==='graphics'){
-      putItem('steady',null)
       // WebGL 2 stays: the player chose a picture, not another way to draw it.
       if(lessons.steps<lastStep)lessons.forget()
       this.steady.choose(graphics.view.graphics)
@@ -575,14 +534,19 @@ export class Player{
     this.stale=true
     this.title.update()
   }
-  menu(){
+  menu(open?:Pages['type']){
     this.calm()
     this.loading=this.playing=false
     this.input.clear()
     this.mapNote()
-    this.pages.hide()
-    get('menu').inert=false
-    this.game.paused=this.motionPaused
+    // Keep an open page in place. Replacing it would discard scroll, selection and focus.
+    if(open){
+      this.pages.type=open
+      this.pages.scoreButtons()
+      this.opener=get('menu').querySelector('[data-do="'+open+'"]')
+    }else this.pages.hide()
+    get('menu').inert=!!open&&open!=='trip'
+    this.game.paused=!!open||this.motionPaused
     this.game.mode='menu'
     this.score.scene(true)
     this.stage.sound.menu()?.catch(()=>{})
@@ -590,6 +554,10 @@ export class Player{
     this.awake=this.nextSeen=0
     this.marks=[5,15,30]
     this.title.show()
+    if(open==='trip'){
+      hideMenu()
+      this.resting=this.stage.rest()
+    }
     this.hud.refresh()
     this.last=0
     this.stale=true
@@ -1170,7 +1138,10 @@ export class Player{
 
 export function start(shell?:BootShell){
   return boot(shell).catch(error=>{
-    shell?.detach()
+    if(shell?.failed(error)){
+      trace.end('error')
+      return
+    }
     shell?.clearStill()
     get('menu').hidden=true
     fatal(error)
@@ -1224,7 +1195,11 @@ async function boot(shell?:BootShell){
     if(shell)shell.share=share
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace,
+    data=>shell?.planner(host=>new Pages({
+      ...host,metro:undefined,stage:{...data,game:data.preview()},playing:false,bests:bests(),
+      start:async options=>shell.depart(options),
+    })))
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa)stage.passing.chance=0
@@ -1235,7 +1210,13 @@ async function boot(shell?:BootShell){
     settings.muted=shell.muted
     settings.reduced=shell.reduced
   }
-  const player=new Player(stage)
+  if(shell?.graphicsChanged){
+    graphics.choose('graphics')
+    if(lessons.steps<lastStep)lessons.forget()
+    stage.resize()
+  }
+  theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
+  const player=new Player(stage,shell)
   if(shell?.motionPaused){
     player.motionPaused=true
     player.game.paused=true
@@ -1246,12 +1227,14 @@ async function boot(shell?:BootShell){
     window.ratikka=player
   const pending=shell?.pending
   const continuing=pending==='continue'&&player.saved
-  if(pending)void player.action(pending)
+  if(shell?.departure)void player.start(shell.departure)
+  else if(pending)void player.action(pending)
+  else if(shell?.requested)player.open(shell.requested)
   player.frame(performance.now())
   await nextPaint()
   trace.step('cover off')
   shell?.revealWorld()
-  if(!shell||pending&&!continuing)reveal()
+  if(!shell||pending&&!continuing&&!shell.departure)reveal()
   ready(()=>{get('missing').hidden=false})
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
   trace.step('counting')

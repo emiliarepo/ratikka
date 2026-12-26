@@ -9,7 +9,7 @@ import {helsinki} from './helsinki.js'
 import {depot} from './depot.js'
 import {equipment} from './equipment.js'
 import type {Sky} from '../../render/weather.js'
-import {northMain,northPlatform,northMainRoofs} from './north-main.js'
+import {mainLineBands,northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
 import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
@@ -412,8 +412,7 @@ function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
     yield
     const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
-    // Asphalt and drawn bricks stay as they are.
-    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
+    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:floors,own))
   }
   function level(x:number,z:number,y:number){
     for(const sample of islands){
@@ -471,8 +470,10 @@ function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
   yield
   const western=haaga(platformIds,station,root)
   yield
-  const vantaa=yield* northVantaa(platformIds,station,root)
+  const vantaa=yield* northVantaa(platformIds,station,root,level)
   for(const [i,island] of data.islands.entries()){
+    const bands=mainLineBands(island.ids)
+    if(bands)trackBands(island,station,bands)
     if(atTapanila(island))trackBands({...island,plain:[...island.plain??[],...joinIslands(data.islands)[i].seams??[]]},station,tapanilaBands)
     if(atVehkala(island))trackBands(island,station,vehkalaBands)
     if(atLeinela(island))trackBands(island,station,leinelaBands)
@@ -715,7 +716,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   // The map fits only the platforms of the Ring Rail trains to their tracks. At Pasila the others stood up to a metre too far away.
   const islands=mapped.islands.map(island=>{
     const {ids}=island,points=ids.some(id=>pasilaPlatforms.has(id))?fitEdges(island.points,rails):island.points
-    if(atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
+    if(mainLineBands(ids)||atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
     return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
   })
   const dixiWest=list(paths.crossings)&&paths.crossings.some(c=>record(c)&&String(c.way).startsWith('w462166790-mouth'))

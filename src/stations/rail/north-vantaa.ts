@@ -32,7 +32,7 @@ export const stations:Station[]=[
 const dusk={glass:0xc3cfcd,ceiling:0xe3bf6a,frame:0x7a8187,pane:0xa9bcc0}
 const vehkala=['w462393193','w311774580']
 export const atVehkala=({ids}:{ids:string[]})=>ids.some(id=>vehkala.includes(id))
-/** White slabs, a row of granite and the yellow line on the asphalt. */
+/** White slabs, a row of granite and the yellow line beside the pavers. */
 export const vehkalaBands=[[0,.95,0xdedcd4],[.95,1.12,0x8f9193],[1.12,1.24,0xe0ab38]] as const
 const stationFor=(ids:string[])=>stations.find(s=>s.ids.some(id=>ids.includes(id)))
 export function northOpenings(ids:string[]){
@@ -70,7 +70,7 @@ export function northIsland(island:Island,islands:Island[]){
 }
 
 type Walker={x:number,y:number,z:number}
-export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
+export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,level:(x:number,z:number,y:number)=>number){
   const walks:Walk[]=[],lifts:StationLift[]=[]
   let kivisto:(ReturnType<typeof kivistoWays> extends Generator<unknown,infer T,void>?T:never)|undefined
   const cuts:Cut[]=[]
@@ -126,20 +126,29 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
     }
     if(name==='Vehkala'){
       const p=entries[0],signs=islandSigns(name,sv,root,m)
-      m.axis(p,0,4.52,34,10.25,.18,100,steel)
+      // Glazed centre and outer wings. Wide folded steel soffits carry the signs.
+      const half=5.125,post=2.85,inner=1.65,outer=4.05,ceiling=4.43
+      for(const [a,b] of [[-half,-outer],[-inner,inner],[outer,half]]){
+        glass.quad(xyz(p,a,4.54,-16),xyz(p,b,4.54,-16),xyz(p,b,4.54,84),xyz(p,a,4.54,84),0xafc9c7)
+        for(const r of [a,b])m.axis(p,r,4.5,34,.085,.23,100,steel)
+      }
+      for(let i=0;i<=50;i++)m.axis(p,0,4.52,-16+i*2,2*half,.09,.07,steel)
       for(const side of [-1,1]){
-        m.axis(p,side*4.86,4.38,34,.16,.22,100,0x686f75)
+        const r=side*post
+        m.axis(p,r,ceiling+.09,34,outer-inner,.18,100,0x939698)
         m.axis(p,side*3.85,4.4,34,.15,.06,99,light)
         for(let s=-14;s<=82;s+=8){
-          m.post(xyz(p,side*2.85,0,s),.093,4.5,steel)
-          m.beam(xyz(p,side*2.85,3.15,s),xyz(p,side*4.64,4.42,s),.12,.14,steel)
-          m.axis(p,side*2.85,4.26,s,.21,.23,8,steel)
+          const [x,y,z]=xyz(p,r,0,s),base=level(x,z,y)-y
+          m.solid.axis(p,r,(ceiling+base)/2,s,.24,ceiling-base,1.05,0x353a41)
+          m.axis(p,r,base+.09,s,.26,.18,1.07,0x989d9f)
+          m.axis(p,r,ceiling-.12,s,.29,.24,1.14,steel)
         }
       }
+      for(let s=-14;s<=82;s+=8)m.axis(p,0,4.37,s,2*inner,.16,.16,steel)
       for(const s of [-10,34,78])seats(p,s)
       for(const s of [-9,33,78]){
         const [x,y,z]=xyz(p,0,0,s)
-        signs({...p,x,y,z},4.51)
+        signs({...p,x,y,z},ceiling)
       }
     }
     yield
@@ -195,7 +204,10 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
           const r=edge*2.7
           const end=run+5
           if(name!=='Leinelä'){
-            for(let s=0;s<end;s+=3){
+            const bays=Math.ceil(end/3)
+            for(const h of [.12,1.1])m.beam(at(r,0,h),at(r,end,rise+h),.11,.1,steel)
+            for(let k=0;k<=bays;k++){
+              const s=end*k/bays
               const h=rise*s/end
               m.axis(p,r,h+1.94,s,.095,3.88,.12,steel)
             }
