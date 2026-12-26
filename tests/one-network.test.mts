@@ -13,7 +13,7 @@ import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
 const bounds=[-1000,-1000,1000,1000] as const,at=16.5*3600
 const [CARS,BUSES]=[0b1001<<4,0b10010<<4]
-const road=(name:string,kind:string,flags:number,line:[number,number][]):Road=>[name,kind,flags,1,1,40,line.map(([x,z])=>[x*10,z*10])]
+const road=(name:string,kind:string,flags:number,line:[number,number][],speed=40):Road=>[name,kind,flags,1,1,speed,line.map(([x,z])=>[x*10,z*10])]
 /** A line through these corners, with a point every two metres. */
 function line(key:string,corners:readonly [number,number][],stops:readonly number[]){
   const points:Point[]=[]
@@ -425,8 +425,9 @@ test('a bus can clear the tracks while the opposite tram waits for departure',()
 })
 
 test('local journeys start on side streets, away from the tram lane',()=>{
-  function moving(z:number,flags=CARS|BUSES){
-    const flow=new Flow(net([road('Lane','residential',flags,[[-900,0],[900,0]])]),flat)
+  function moving(z:number,flags=CARS|BUSES,kind='residential',speed=40,name='Lane'){
+    const lane=road(name,kind,flags,[[-900,0],[900,0]],speed)
+    const flow=new Flow(net([lane]),flat)
     flow.tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-900,z],[900,z]],[0,1800])}))
     const seen=new Set<number>()
     for(let i=0;i<1200;i++){
@@ -440,6 +441,10 @@ test('local journeys start on side streets, away from the tram lane',()=>{
   assert.ok(moving(50)>away)
   assert.equal(moving(50,BUSES),moving(900,BUSES))
   assert.ok(moving(0)<=away)
+  const main=(z:number,speed:number,name?:string)=>moving(z,CARS|BUSES,'primary',speed,name)
+  assert.ok(main(50,30)<main(900,30))
+  assert.ok(main(50,40)>main(900,40))
+  assert.equal(main(50,40,'Mannerheimintie'),main(900,40,'Mannerheimintie'))
 })
 
 test('a stopped tram just short of a turn lets the car in front clear the rails',()=>{

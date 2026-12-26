@@ -1,4 +1,4 @@
-import {peak,share} from './day.js'
+import {awake,peak,share} from './day.js'
 import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
@@ -504,13 +504,17 @@ export class Flow{
   private slots(link:number){
     const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e],most=net.rank[e]===5?1650:net.rank[e]>2?560:300
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
-    // The old local fleet had a car every 140 m near tram lines. Add that
-    // many journeys at free speed only on uncounted side streets off the rails.
-    const l=this.links,i=l.first[link]
-    const local=net.rank[e]===1&&net.daily[e]===1400&&(this.rights[e]&pass(!!(lane&4)))&&
-      !this.zones[link].length&&this.tracks?.nearby(l.x[i],l.z[i])
-    const rate=busy*peak/3600+(local?net.speed[e]*this.strength/140:0)
-    return {rate:Math.min(most/3600,rate),part:Math.min(1,share(this.now*tick)/peak)}
+    // Only replace the map's default estimates on car lanes beside the tracks.
+    // Measured roads, bus lanes and shared rails keep their own demand.
+    const residential=net.rank[e]===1&&net.daily[e]===1400,main=net.rank[e]===4&&net.daily[e]===9000
+    const l=this.links,i=l.first[link],clock=this.now*tick
+    let hourly=busy*peak
+    if((residential||main)&&(this.rights[e]&pass(!!(lane&4)))&&!this.zones[link].length&&this.tracks?.nearby(l.x[i],l.z[i])){
+      const slow=net.speed[e]<10,metres=net.speed[e]*this.strength*3600
+      if(residential)hourly=metres/(slow?160:120)
+      else hourly=slow?hourly*.4:Math.max(hourly,metres/100)
+    }
+    return {rate:Math.min(most,hourly)/3600,part:hourly===busy*peak?Math.min(1,share(clock)/peak):awake(clock)}
   }
   // Otherwise all streets with the same daily count go quiet together between departures.
   private departure(lane:number,m:number){

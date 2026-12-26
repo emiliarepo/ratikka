@@ -55,9 +55,13 @@ device. Ship this client together with the city containing the access rules and 
   times a second by the intelligent driver model in `kernel.ts` and drawn between ticks.
 - The clock decides every departure, so a time has the same traffic after Continue or a jump, and
   the result is the same at 15 and 60 Hz. Side streets stagger departures by lane so roads with the
-  same estimated volume do not all empty at once. Near tram lines, residential car lanes without
-  tracks or a measured count also take local trips. At the busiest hour the extra demand is one
-  car per 140 m at free speed, subject to the same limit of 300 departures per lane per hour.
+  same estimated volume do not all empty at once. Near tram lines, car lanes without rails or
+  a measured count use local estimates. Below 36 km/h, residential streets get one departure
+  per 160 m of travel at free speed and main roads get 40% of the usual estimate. Faster
+  streets use 120 m on residential roads and at most 100 m between cars on main roads before
+  the lane caps of 300 and 560 departures per hour. These are tuning values for visual density.
+  Local demand follows the tram streets' day curve and reaches full strength when an hour
+  accounts for 5% of weekday traffic. Counted roads follow the full hourly profile.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. Queues hold new departures back when an area fills up.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section

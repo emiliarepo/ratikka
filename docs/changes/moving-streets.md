@@ -1,1 +1,1 @@
-More cars take side streets near tram lines. Buses can cross while a tram waits for its departure, and cyclists take a side street when the road ahead runs along the rails.
+More cars take side streets near tram lines, and weekend traffic picks up later in the morning. Buses can cross while a tram waits for departure. A car can clear a junction when the tram behind it has already stopped. Cyclists take a side street when the road ahead runs along the rails.
