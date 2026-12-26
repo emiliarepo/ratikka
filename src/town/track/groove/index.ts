@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
-import {GlossMaterial} from '../../../render/gpu/lit.js'
+import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 
@@ -114,9 +114,9 @@ export function railFinish(){
     })
     return colour
   })()
-  const material=new GlossMaterial(light=>{light.directSpecular.mulAssign(gloss)})
+  const material=new SheenMaterial(light=>{light.directSpecular.mulAssign(gloss)})
   // The steel of porcelain(), whose vertex colours hold millimetres here.
-  Object.assign(material,{side:T.DoubleSide,shininess:39,specular:new T.Color(0x343737),colorNode:paint})
+  Object.assign(material,{side:T.DoubleSide,roughnessNode:mix(.82,.26,gloss.mul(2).clamp()),metalnessNode:gloss.mul(2).clamp(),colorNode:paint})
   steady(material)
   material.addEventListener('dispose',()=>noise.dispose())
   return {material,update(ctx:{weather:string,wet?:number,season:string}){

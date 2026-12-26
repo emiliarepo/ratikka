@@ -420,3 +420,28 @@ test('Kivenlahti registers A only after the local street fits',async()=>{
   room.dispose()
   assert.equal(suppressed.size,0)
 })
+
+test('Kivenlahti A reaches both bus platforms and back across the packed square',{skip:!city},async()=>{
+  const fit=await fitKivenlahtiStreet(station,'light','kiven-test',packedTile())
+  assert.ok(fit.open,fit.reason)
+  const ground=new Ground(JSON.parse(readFileSync(join(city!,'city.json'),'utf8')),{bridges:[],platforms:[],crossings:[]})
+  ground.tiles.set(fit.tile.key,fit.tile)
+  ground.tiles.set('-89_8',packedTile('-89_8'))
+  const [x,,z]=fit.door.streetStart!
+  const p={x,z,y:ground.surface(x,z).y}
+  // Follow the mapped footways and use the crossing for the far stop.
+  const paths:Record<string,[number,number][]>={
+    E4043:[[-17110.24,1678.39],[-17098.22,1668.03]],
+    E4042:[[-17119.19,1686.95],[-17111.60,1695.34],[-17106.39,1701.10],[-17109.49,1704.07],
+      [-17111.88,1706.36],[-17119.34,1713.44],[-17125.75,1719.19]]
+  }
+  for(const [stop,waypoints] of Object.entries(paths)){
+    const path:[number,number][]=[[x,z],[-17116,1684.07],...waypoints]
+    for(const [a,b] of [...path.slice(1),...path.slice(0,-1).reverse()]){
+      const n=Math.ceil(Math.hypot(a-p.x,b-p.z)/.1),dx=(a-p.x)/n,dz=(b-p.z)/n
+      for(let i=0;i<n;i++)assert.ok(ground.move(p,dx,dz),stop+' '+JSON.stringify(p))
+      assert.ok(Math.hypot(p.x-a,p.z-b)<.01,stop)
+    }
+  }
+  fit.room.dispose()
+})

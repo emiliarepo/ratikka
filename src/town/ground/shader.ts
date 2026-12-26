@@ -2,10 +2,10 @@ import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
+import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
+  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
-import {LitMaterial,type Light} from '../../render/gpu/lit.js'
+import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
@@ -20,13 +20,12 @@ import {ASPHALT,COVERED,MEAN,METRES,SLAB,SNOW,askew,scan,scanSlope,scanned,setts
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
-type V3=Node<'vec3'>
 export type GroundUniforms=SkyUniforms&{grains:{value:Texture};autumn:F;rcHigh:Node<'bool'>;rcRockTier:F}
 /** The kinds of ground. Each is one shader that all its tiles share. */
 export type GroundKind='edges'|'coarse'|'facets'|'far'
 
 /** A tile of ground. Its fields are what the shared shader reads of it. */
-export class GroundMaterial extends LitMaterial {
+export class GroundMaterial extends SheenMaterial {
   edges:Texture|null=null
   rock:Texture|null=null
   rockAt:Vector3|null=null
@@ -57,7 +56,7 @@ const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('gro
   lean:property('vec2','groundLean'),tar:hold('groundTar')}
 
 export function createGround(u:GroundUniforms){
-  const {rain,falling,snow,night,sunBright,sunlight,sunDir,skyMid,skyTop,autumn,rcHigh:high,rcRockTier:tier}=u
+  const {rain,snow,sunBright,sunlight,skyMid,autumn,rcHigh:high,rcRockTier:tier}=u
   // After rain the raised parts dry first, and water stays longest in the hollows.
   const water=smoothstep(0,.35,rain),dried=one.sub(rain).mul(.45)
   const grains=texture(u.grains.value),worn=texture(wearTexture())
@@ -78,20 +77,6 @@ export function createGround(u:GroundUniforms){
   const perimeter=(p:V2,noise=(p:V2,scale:number)=>grown(p,scale))=>{
     const variation=noise(p,.012).mul(.35).add(.82)
     return mix(vec3(.167,.208,.126).mul(variation),vec3(.77,.8,.82),snow.mul(.64)).mul(noise(p,.08).mul(.36).add(.78))
-  }
-  function gleam(n:V3,v:V3,l:V3,rough:F){
-    const h=normalize(v.add(l)),nh=max(dot(n,h),0),nv=max(dot(n,v),.001).toVar(),nl=max(dot(n,l),0).toVar()
-    const a=max(rough.mul(rough),.012).toVar(),a2=a.mul(a).toVar()
-    const d=nh.mul(nh).mul(a2.sub(1)).add(1).toVar(),k=rough.add(1).mul(rough.add(1)).mul(.125).toVar()
-    const D=a2.div(d.mul(d).mul(3.14159)),side=(x:F)=>x.div(x.mul(one.sub(k)).add(k))
-    return min(D.mul(side(nv)).mul(side(nl)).div(nv.mul(nl).mul(4).add(.001)),6)
-  }
-  function ripple(p:V2,time:F){
-    const g=p.mul(1.65),cell=floor(g).toVar(),f=fract(g).sub(.5)
-    const h=chance(cell).toVar(),h2=chance(cell.add(vec2(37,17)))
-    const phase=fract(time.mul(1.35).add(h)).toVar(),d=f.sub(vec2(h.sub(.5),h2.sub(.5)).mul(.45)).toVar(),r=length(d).toVar()
-    const ring=sin(r.sub(phase.mul(.48)).mul(44)).mul(exp(r.mul(-10))).mul(one.sub(phase)).mul(smoothstep(0,.08,phase))
-    return d.div(max(r,.001)).mul(ring)
   }
   function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
     const g=p.div(size).toVar(),dd=pixel.div(size).toVar()
@@ -462,35 +447,16 @@ export function createGround(u:GroundUniforms){
   })()
 
   const world=positionLocal
-  const litMask=(light:Light)=>smoothstep(0,.045,dot(light.directDiffuse,vec3(.333)))
   function nearLight(light:Light){
-    const {rough,spec,moisture,wet,patina,near,snow:lies}=look
+    const {spec,moisture,patina,near,snow:lies}=look
     addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
-    const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
-    const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()
+    const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
     const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
-    If(high.and(spec.greaterThan(.001)),()=>{
-      const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
-      If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
-      const micro=grains.sample(world.xz.mul(41/256)).gb.sub(.5).mul(rough.mul(.085).mul(near)).toVar()
-      If(falling.greaterThan(0).and(rough.lessThan(.26)).and(near.greaterThan(.05)),()=>{
-        micro.addAssign(ripple(world.xz,u.t).mul(rain.mul(.085).mul(near).mul(one.sub(rough.mul(3.2)))))
-      })
-      micro.addAssign(look.lean)
-      n.assign(normalize(n.add(vec3(micro.x,0,micro.y))))
-      const fresnel=pow(one.sub(max(dot(n,view),0)),5).mul(.96).add(.04).toVar()
-      added.addAssign(sun.mul(lit).mul(gleam(n,view,sunDir,rough)).mul(spec).mul(fresnel.mul(.34).add(.16)))
-      added.addAssign(above.mul(fresnel).mul(spec).mul(one.sub(rough.mul(.84))).mul(one.sub(night).mul(.22).add(.18)))
-    }).ElseIf(moisture.greaterThan(.15).or(wet.greaterThan(.05)),()=>{
-      const damp=max(water.mul(smoothstep(.28,.64,patina.sub(dried))).mul(one.sub(snow)),wet.mul(.75)).toVar()
-      const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
-      const fresnel=pow(one.sub(max(view.y,0)),4).mul(.96).add(.04).toVar()
-      const shine=pow(max(normalize(view.add(sunDir)).y,0),mix(18,72,damp))
-      added.addAssign(sun.mul(lit).mul(shine).mul(sheen).mul(fresnel.mul(.26).add(.14)))
-      added.addAssign(above.mul(fresnel).mul(sheen).mul(one.sub(night).mul(.16).add(.12)))
-    })
+    const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85))))
+    light.directSpecular.mulAssign(strength)
+    light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
       // flashes only from its own direction, so they twinkle as the eye moves.
@@ -561,6 +527,7 @@ export function createGround(u:GroundUniforms){
     m.edges=edgeMap
     m.colorNode=paintOf(facets?'facets':edgeMap?'edges':'coarse')
     m.normalNode=bentNormal
+    m.roughnessNode=mix(look.rough,.9,look.snow)
     m.side=FrontSide
     if(facets){
       m.positionNode=position

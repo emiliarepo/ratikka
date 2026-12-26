@@ -3,6 +3,7 @@ import type {Node,UniformNode,TextureNode} from 'three/webgpu'
 import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
   reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
+import {openSky} from '../gpu/lit.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {rimmed} from '../sky.js'
 import {pictureNode,scenePicture} from '../gpu/passes.js'
@@ -111,7 +112,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const env=seenIn(street,skyAt(u,ray).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(3.25))
+  const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(3.25))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
   If(high.greaterThan(0).and(live.greaterThan(0)),()=>{

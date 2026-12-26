@@ -1,9 +1,18 @@
 import {MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
-import {vec3} from 'three/tsl'
+import {float,vec3} from 'three/tsl'
+import {number as uniformNumber} from './nodes.js'
 
 /** The light that has reached a surface, split as Three splits it. Assign to the parts. */
 export type Light=Readonly<Record<'directDiffuse'|'directSpecular'|'indirectDiffuse'|'indirectSpecular',Node<'vec3'>>>
 export type Shape=(light:Light)=>void
+/** Share of the open sky at the eye. All finishes use the same roof, platform and tunnel transition.
+ * A room in a moving vehicle also has its own roof, even in a picture taken from the street. */
+export const openSky=uniformNumber(1)
+export function shelter(light:Light,roof:Node<'float'>=float(1)){
+  light.indirectSpecular.mulAssign(roof.oneMinus())
+  light.directSpecular.mulAssign(roof.mul(-.94).add(1))
+}
+
 export const lightOf=(builder:NodeBuilder)=>(builder.context as {reflectedLight:Light}).reflectedLight
 
 /** Change the sum of all light, as code before `<opaque_fragment>` changed `outgoingLight`. */

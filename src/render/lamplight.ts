@@ -3,7 +3,7 @@ import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,distance,dot,float,int,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
   renderGroup,select,smoothstep,uniformArray,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
-import {LitMaterial,type Light} from './gpu/lit.js'
+import {SheenMaterial,type Light} from './gpu/lit.js'
 import {DEEP,FarLamps} from './gpu/far-lamps.js'
 import {mirrors,streaksOn,WARM} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
@@ -93,8 +93,9 @@ const body=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry,p
 export const streetLight=()=>phone?body:undefined
 
 /** A plain material of the street that takes the light too, where there is any. */
-export function lampLit(props:T.MeshLambertMaterialParameters={}){
-  const mat=new LitMaterial(fitting)
+export function lampLit(props:T.MeshStandardMaterialParameters={}){
+  const mat=new SheenMaterial(fitting)
+  mat.roughness=.72
   mat.setValues({vertexColors:true,side:T.DoubleSide,...props})
   return mat
 }
