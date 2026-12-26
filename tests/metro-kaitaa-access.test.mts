@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
+import {occupied} from '../web/town/buildings/walls.js'
 import {Ground,hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
@@ -310,7 +311,16 @@ test('Kaitaa A crosses the packed pavement and opens only the doorway',{skip:!ci
   assert.ok(ground.surface(a,b).blocked)
   const [x,y,z]=door.streetStart!
   assert.ok(Math.abs(ground.surface(x,z).y-y)<.02)
-  assert.equal(tile.walls,raw.walls)
+  assert.deepEqual(tile.walls!.slice(0,raw.walls!.length),raw.walls)
+  for(const [x,z] of [[-14125.85,2188.1],[-14147.745,2161.705],[-14150.36,2155.61]]){
+    assert.ok(!occupied(raw,x,z)&&occupied(tile,x,z))
+    const ray=new Raycaster(new Vector3(x,16,z),new Vector3(0,-1,0))
+    const roof=ray.intersectObject(room.group,true)[0]?.point.y
+    assert.ok(roof>ground.surface(x,z).y+2.1&&roof<ground.surface(x,z).y+3.6)
+  }
+  // The paths between the two north shelters and beside the east one.
+  for(const [x,z] of [[-14149.12,2158.59],[-14124,2183],[-14132.85,2162.29]])
+    assert.ok(!occupied(tile,x,z))
   const material=new MeshBasicMaterial({side:DoubleSide})
   function shell(tri:ArrayLike<number>){
     const geometry=new BufferGeometry()

@@ -64,8 +64,10 @@ export const steady=<M extends Material>(material:M,...changing:Watched[])=>{
   if(!restless.has(material))watched.set(material,changing)
   return material
 }
-/** Changes when a steady material needs a full look. Undefined for all others. */
-export function editionOf(material:Material){
+/** Changes when a steady material needs a full look. Undefined for all others.
+ * When `uploaded` is given, textures that update in place can upload once and return
+ * their binding generation instead of forcing every user to rebuild its bindings. */
+export function editionOf(material:Material,uploaded?:(map:Texture)=>number|undefined){
   // No eye sees less than a step of 1/255.
-  return watched.get(material)?.reduce((sum,one)=>sum*1021+('value' in one?Math.round(one.value*255):one.version),0)
+  return watched.get(material)?.reduce((sum,one)=>sum*1021+('value' in one?Math.round(one.value*255):uploaded?.(one)??one.version),0)
 }

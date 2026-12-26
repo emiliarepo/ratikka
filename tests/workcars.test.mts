@@ -1,3 +1,4 @@
+import {NightWork} from '../web/vehicles/workcars/night-work.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Routes} from '../web/core/route.js'
@@ -133,4 +134,32 @@ test('each car sits on the track in both directions and through its own turns',(
     const mid=bend.pose(100),nose=-Math.sin(parts[0].yaw)*mid.tx-Math.cos(parts[0].yaw)*mid.tz
     assert.equal(nose>0,!flip)
   }
+})
+
+for(const tool of ['brush','grind'] as const)for(const hz of [15,60]){
+  test(tool+' counts each metre only at working speed, '+hz+' Hz',()=>{
+    const shift=new NightWork(tool,0,100)
+    shift.advance(10,3)
+    shift.on=true
+    shift.advance(20,6)
+    shift.advance(25,1)
+    assert.equal(shift.covered,0)
+    for(let i=1;i<=10*hz;i++)shift.advance(25+3*i/hz,3)
+    assert.equal(shift.covered,30)
+    shift.advance(25,-3)
+    assert.equal(shift.covered,30)
+    shift.advance(97,3)
+    assert.equal(shift.done,false)
+    shift.advance(97,0)
+    assert.equal(shift.done,true)
+    assert.equal(shift.working,false)
+    assert.match(shift.status,/72 of 100 m/)
+  })
+}
+
+test('the maintenance window ends even if the driver leaves the tram standing',()=>{
+  const shift=new NightWork('brush',0,400)
+  shift.advance(0,0,600)
+  assert.equal(shift.done,true)
+  assert.match(shift.status,/Time up/)
 })

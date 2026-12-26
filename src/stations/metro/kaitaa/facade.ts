@@ -1,5 +1,5 @@
 import {Group,ShapeUtils,Vector2} from 'three'
-import type {Batch,Point} from '../../parts/platforms/frame.js'
+import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {metroPylon} from '../../parts/platforms/pylon.js'
 import {entrance,hall,halfWidth} from './plan.js'
 
@@ -96,7 +96,8 @@ export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
 
   // Glass canopy on dark ribs, hung from the upper mullions.
   const long=(s:number,h:number,d:number):Point=>street.at(s,h,d)
-  const depth=2.3,length=30,ribs=20
+  // Continue over the full 27 m row of stands, ending 5 m before the corner.
+  const depth=2.3,length=front-5,ribs=29
   glass.quad(long(.3,3.42,.1),long(length,3.42,.1),long(length,3.5,depth),long(.3,3.5,depth),0x7698ac)
   const bar=(a:Point,b:Point,c:Point,d:Point)=>solid.quad(a,b,c,d,dark)
   for(let i=0;i<=ribs;i++){
@@ -124,4 +125,48 @@ export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
   solid.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,-halfWidth,2.55),light)
   solid.quad(door(0,-jamb,3.2),door(0,jamb,3.2),door(reach,jamb,3.2),door(reach,-jamb,3.2),steel)
   return {sign:door,reach,release:metroPylon(group,solid,[44.2,hall-.2,-17.6])}
+}
+
+// OSM centre lines, widths and capacities. The long shelter has one row,
+// the other two have stands on both sides of the spine (photo 52516675928).
+const shelters=[
+  [1107073731,-14131.305,2175.58,-14120.395,2200.615,2.8,56,1],
+  [1107073732,-14154.02,2168.065,-14141.47,2155.345,3.92,72,2],
+  [1107073733,-14156.635,2161.97,-14144.08,2149.25,3.92,72,2],
+] as const
+
+export function cycleShelters(group:Group,height:(x:number,z:number)=>number){
+  const walls:[string,Pair[][],number][]=[],release:(()=>void)[]=[]
+  for(const [id,x,z,u,v,width,capacity,rows] of shelters){
+    const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
+    const plan=(s:number,r:number):Pair=>[x+dx*s-dz*r,z+dz*s+dx*r]
+    const base=height(x,z),grade=(height(u,v)-base)/length
+    const solid=new Batch(([s,h,r])=>{
+      const [a,b]=plan(s,r)
+      return [a,base+grade*s+h,b]
+    })
+    if(rows===2){
+      solid.box(length/2,2.48,0,length,.07,width,0x899799)
+      for(const sign of [-1,1])solid.box(length/2,2.42,sign*width/2,length,.15,.07,dark)
+      const bays=Math.round(length/3)
+      for(let i=0;i<=bays;i++){
+        const s=.1+(length-.2)*i/bays
+        solid.box(s,-.5,0,.13,2.87,.14,dark)
+        solid.box(s,2.37,0,.12,.11,width,dark)
+      }
+    }
+    const count=capacity/(2*rows)
+    for(let i=0;i<count;i++){
+      const s=length*(i+.5)/count
+      for(const r of rows===1?[0]:[-1,1]){
+        const y=height(...plan(s,r))-base-grade*s
+        solid.box(s,y+.76,r,.055,.055,1.05,0xbec4c6)
+        for(const leg of [r-.5,r+.5])solid.box(s,y-.22,leg,.055,.98,.055,0x92999c)
+      }
+    }
+    const edge=rows===1?.54:1.54
+    walls.push(['w'+id,[[plan(0,-edge),plan(length,-edge),plan(length,edge),plan(0,edge)]],base])
+    release.push(solid.finish(group))
+  }
+  return {walls,dispose(){for(const free of release)free()}}
 }

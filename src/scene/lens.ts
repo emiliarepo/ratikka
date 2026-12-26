@@ -138,6 +138,7 @@ export class Lens{
     this.wheel=clamp(this.wheel+amount*.001,...this.limits.wheel)
   }
   choose(game:Session,v:JourneyView){
+    if(game.work&&v!=='chase'&&v!=='front'&&v!=='exterior')v='chase'
     if(this.free)this.free=null
     if(game.walking){
       game.view=v==='follow'?'follow':'walk'
