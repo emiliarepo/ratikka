@@ -89,7 +89,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'137194a24d6a3e490fafebe471008998195bcbf9a59762fe7166a5dfde807725')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'2b07e5e5641b7ac4b8b194451c235a8cb00c8f4ac3ad5783d35d0dc03626a7c3')
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
@@ -149,7 +149,7 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
   }
 })
 
-test('only Ultra has single leaves in its shader, and turning it off takes them out again',()=>{
+test('High detail has single leaves in its shader, and turning it off takes them out again',()=>{
   const leaves=floraMaterial(new DataTexture(),0,floraUniforms()),paint=leaves.colorNode
   const off=()=>{
     assert.equal(leaves.alphaTestNode,null)

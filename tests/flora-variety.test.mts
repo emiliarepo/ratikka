@@ -232,3 +232,18 @@ test('sprays contract around their own twig without moving the supporting wood',
     g.dispose()
   }
 })
+
+test('deciduous crowns divide at secondary leaders above the trunk',()=>{
+  for(const [id,name] of species.entries()){
+    if(crown[id]>=2)continue
+    const {limbs}=model(id)
+    const forks=new Map<object,number>()
+    for(const [root,,,,sides] of limbs){
+      if(sides===8)continue
+      forks.set(root,(forks.get(root)??0)+1)
+    }
+    // A primary joint carries the outer limb and three short shoots.
+    // Additional branches at a joint carry the crown above it.
+    assert.ok([...forks.values()].some(count=>count>4),name)
+  }
+})

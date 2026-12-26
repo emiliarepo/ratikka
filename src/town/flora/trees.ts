@@ -85,6 +85,9 @@ export function model(species:number):TreeModel {
     const i=rings.findIndex(t=>t>=y),a=rings[i-1],b=rings[i]
     return spine(a).lerp(spine(b),(y-a)/(b-a))
   }
+  // On a broadleaf the secondary leaders divide again. Use the nearest
+  // lower fork on the same side, leaving occasional gaps up the trunk.
+  const forks:Vector3[]=[]
   const count=[25,26,21,68,18][id]
   for(let i=0;i<count;i++) {
     const t=(i+r()*.65)/count,a=i*2.4+r()*.6
@@ -94,13 +97,25 @@ export function model(species:number):TreeModel {
     const d=width*.315*shape*(broad?.66+r()*.55:.75+r()*.36)
     const dy=(spruce?-.035:pine?.065:.15+profile.droop*5)*(1-t*.83)*(.68+r()*.65)
     const root=spine(broad?y-.044*(1-t):y)
+    // Deciduous leaders turn up into the light, then fork outwards.
+    // Keep tips and spray hinges at their measured clearance envelopes.
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))
     const b=radius*(spruce?.32:broad?.78:.58)*(1-t*.75)
-    const stem=attachment(root.y)
-    const elbow=stem.clone().lerp(joint,.6)
+    let stem=attachment(root.y)
+    if(broad){
+      let best=.18
+      for(const fork of forks){
+        const rise=joint.y-fork.y
+        if(rise<.054||rise>.19||fork.x*joint.x+fork.z*joint.z<=0)continue
+        const score=Math.hypot(joint.x-fork.x,joint.z-fork.z)+Math.abs(.115-rise)
+        if(score<best){stem=fork;best=score}
+      }
+      forks.push(joint)
+    }
+    const elbow=stem.clone().lerp(joint,.54)
     elbow.y+=d*(spruce?.12:birch?.16:pine?-.09:-.07)
-    if(broad)elbow.add(radial(a+1.57,.14*d*Math.sin(i*3.7),d*.09))
+    if(broad)elbow.add(radial(a+1.57,.16*d*Math.sin(i*3.7),d*(.081+.14*Math.cos(i*2.7))))
     if(t<.5)limbs.push([stem,elbow,b,b*.88,4],[elbow,joint,b*.88,b*.69,4])
     else limbs.push([stem,joint,b,b*.69,3])
     limbs.push([joint,tip,b*.69,b*.19,3])
@@ -115,7 +130,8 @@ export function model(species:number):TreeModel {
       if(broad&&j){
         // A fork carries the spray out from the main bough. A shallow
         // upward crook leaves the lower branches visible against the sky.
-        const knee=joint.clone().lerp(p,.56).add(radial(yaw,.12*w,-.072*h))
+        const knee=joint.clone().lerp(p,.47+.19*Math.sin(yaw*4))
+          .add(radial(yaw,.14*w,h*(.12*Math.sin(i*2.8+j)-.046)))
         limbs.push([joint,knee,b*.48,b*.26,3],[knee,p,b*.26,0,3])
       }else if(!spruce&&j)limbs.push([joint,p,b*.42,0,3])
       const angle=(r()-.5)*(birch?.76:pine?.63:1.45)
@@ -170,17 +186,22 @@ export function geometry(m:TreeModel,species:number) {
       vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.81,bark(a.y))
       if(v!==0)vertex(b.clone().addScaledVector(n,v*girth(b.y)),n,cell,u,.03,bark(b.y))
     }
-    // Taper a snow cap into the wood at both ends. Even the smallest
-    // forks keep a saddle of snow where the two shoots meet.
+    // Snow sits along the upper face of the wood. Wind leaves short,
+    // asymmetric cushions, thinner and less frequent near the tips.
     if(sides!==8&&w>.002&&(v>0||id===4)&&Math.abs(axis.y)<(id===4?.96:.78)){
-      const k=position.length/3,reach=id===4?Math.max(.014,w*1.6):w*.92
-      const middle=a.clone().lerp(b,v?.52:.29)
-      const snow=(p:Vector3,light:number)=>vertex(p,right,cell,.5,.92,light)
-      snow(a.clone().addScaledVector(right,w*.56),.93)
-      snow(middle.clone().addScaledVector(side,reach),.81)
-      snow(middle.clone().addScaledVector(right,reach*1.78),1.16)
-      snow(middle.clone().addScaledVector(side,-reach),.81)
-      snow(a.clone().lerp(b,v?1:.79).addScaledVector(right,v*.52),.93)
+      const k=position.length/3
+      const drift=.5+.5*Math.sin(b.y*157+a.x*23+b.z*127)
+      const start=.11*drift,end=v?.95-.35*drift:.79
+      const snow=(t:number,across:number,height:number,light:number)=>{
+        const radius=w+(v-w)*t
+        const p=a.clone().lerp(b,t).addScaledVector(side,across*radius).addScaledVector(right,height*radius)
+        vertex(p,right,cell,.5,.92,light)
+      }
+      snow(start,-.81,.78,.72)
+      snow(start+.08,.93,.8,.83)
+      snow((start+end)/2,0,id===4?1.95:1.75,1.07)
+      snow(end-.04,-.78,.82,.77)
+      snow(end,.7,.77,.71)
       index.push(k,k+1,k+2,k,k+2,k+3,k+2,k+1,k+4,k+3,k+2,k+4)
     }
   }

@@ -4,6 +4,7 @@ import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseC
   max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {SkyUniforms} from '../../render/weather.js'
+import {limitedMemory} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -202,6 +203,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const yaw=sin(phase.add(sprig.w.mul(11))).mul(reach).mul(.19)
       p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
       p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
+      if(!limitedMemory){
+        // Bend the wood together with its leaves. Contract one side of the
+        // crown without increasing the radius used for track clearance.
+        const side=dot(position.xz,vec2(sin(phase),sin(phase.add(1.57))))
+        const pull=smoothstep(.02,.24,side).mul(smoothstep(.12,.47,position.y))
+        p.xz.mulAssign(float(1).sub(pull.mul(.29)))
+      }
       p.x.addAssign(sway)
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
@@ -221,7 +229,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   const paint=(fine:boolean)=>Fn(()=>{
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
     const least=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
-    const texel=texture(atlas,at).grad(least(dFdx(at)),least(dFdy(at))).toVar()
+    // A half mip sharper preserves openings between the near shoots.
+    const scale=fine&&!level ? Math.SQRT1_2 : 1
+    const texel=texture(atlas,at).grad(least(dFdx(at)).mul(scale),least(dFdy(at)).mul(scale)).toVar()
     // Mip filtering mixes the cutout with transparent black.
     const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
     spray.assign(grey(bare))
@@ -242,7 +252,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4)
-    const alpha=density.mul(lost.mul(.095).add(1)).toVar()
+    const alpha=density.mul(lost.mul(.076).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
     const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
     covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))
