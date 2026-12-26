@@ -103,4 +103,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A ceiling below the tracks blocks outdoor sunlight | Compare both walls of the Pasila cycle underpass at noon and in rain. Both sides must receive the ceiling lights |
 | The glowing mast head and its pool must coincide at Helsinki Central | `tests/yard.test.mts` checks the lamp positions in the rotated yard. Look along platforms 1 and 3–4 after dark |
 | Both hangers of a departure display meet a sloping roof | `tests/platform-fittings.test.mts` checks the drawn rods separately against the roof at each end |
-| Airport seats have open frames and leave the lane clear | `tests/aviapolis-shaft.test.mts` checks the sightline below each seat, the back facing the right way and the walking boundary |
+| Keep the five stone seats in each airport platform group | `tests/aviapolis-shaft.test.mts` checks the solid sides, bevelled tops and walking clearance against the layout in [the Aviapolis photograph](https://commons.wikimedia.org/wiki/File:Aviapolis_railway_station_1.jpg) |

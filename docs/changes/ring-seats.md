@@ -1,1 +1,1 @@
-The seats at Lentoasema and Aviapolis now have slatted backs and open steel frames. They replace the black blocks on both platforms and beside the Aviapolis escalators.
+The dark stone seats at Lentoasema and Aviapolis now catch the ceiling light along their polished tops and bevelled edges. Soft shadows sit beneath their grey bases.

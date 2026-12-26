@@ -1,4 +1,4 @@
-import {airportSeat} from './vault.js'
+import {blackStone} from './vault.js'
 import {across,along} from './station-frame.js'
 import type {Cut} from './ground-cuts.js'
 import {escalatorHeight,escalatorSpeed,escalatorSteps} from '../parts/escalator/index.js'
@@ -110,9 +110,9 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
         const liftSide=name==='Aviabulevardi'||name==='Tietotie'?-1:1
         platformBoard(root,m,p,liftSide*3.86,3.2,1.6,'↕','Hissi','Hiss · Lift')
         if(avi){
-          // Seats beside the escalators, clear of the ways to the lift and the hall.
+          // Black stones to sit on, beside the escalators, clear of the ways to the lift and the hall.
           const from=p.length+1.2
-          for(const [s,r] of [[0,0],[.95,.1],[1.9,0]] as const)airportSeat(m,{...p,y:p.y+p.rise},-liftSide*3.2+r,from+s)
+          for(const [s,r] of [[0,0],[.95,.1],[1.9,0]] as const)blackStone(m,kit,{...p,y:p.y+p.rise},-liftSide*3.2+r,from+s)
           walls.push({axis:run(xyz(p,0,p.rise,from-.35),xyz(p,0,p.rise,from+2.25)),left:Math.min(-liftSide*3.55,-liftSide*2.75),right:Math.max(-liftSide*3.55,-liftSide*2.75),steps:false})
         }
       }else if(i===1){

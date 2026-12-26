@@ -4,7 +4,7 @@ import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {OPEN,tallShaft} from '../web/stations/rail/aviapolis-access.js'
 import {entrances} from '../web/stations/rail/airport-plan.js'
 import {Sheets} from '../web/stations/rail/lentoasema-finish.js'
-import {platformSeats} from '../web/stations/rail/vault.js'
+import {stones} from '../web/stations/rail/vault.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {Batch,xyz} from '../web/render/mesh.js'
 
@@ -29,15 +29,20 @@ test('a rider on the Aviapolis escalators sees nothing of the outside',()=>{
   }
 })
 
-test('the airport seats have open legs and backs, and leave the walking lane clear',()=>{
+test('five solid airport seats have bevelled tops and leave the walking lane clear',()=>{
   const batch=new StationBatch(),root=new Group(),floor=.55
-  platformSeats(batch,{x:0,y:0,z:0,tx:0,tz:-1},0,floor)
+  const seats=new Sheets(),shade=new Batch()
+  stones(batch,{seats,shade},{x:0,y:0,z:0,tx:0,tz:-1},0,floor)
   batch.add(root,new MeshBasicMaterial({side:DoubleSide}),'seats')
+  seats.add(root,new MeshBasicMaterial({side:DoubleSide}),'tops')
+  assert.equal(batch.solid.rounded().length,5)
   for(const [x,z] of [[-.55,.75],[.6,.7],[.05,-.1],[-.6,-.8],[.55,-.85]]){
     const across=(h:number)=>new Raycaster(new Vector3(x-.3,floor+h,z),new Vector3(1,0,0),0,.6).intersectObjects(root.children)
-    assert.equal(across(.2).length,0)
-    assert.ok(across(.45).length)
-    assert.ok(across(.8).some(hit=>(hit.point.x-x)*Math.sign(x)<0))
+    assert.ok(Math.abs(across(.2)[0].point.x-x+.275)<.001)
+    assert.equal(across(.8).length,0)
+    const height=(offset:number)=>new Raycaster(new Vector3(x+offset,floor+1,z),new Vector3(0,-1,0)).intersectObjects(root.children)[0].point.y-floor
+    assert.ok(Math.abs(height(0)-.48)<.001)
+    assert.ok(Math.abs(height(.269)-.474)<.001)
     assert.ok(batch.solid.meets(x,z,floor))
     assert.ok(!batch.solid.meets(1.1*Math.sign(x),z,floor))
   }

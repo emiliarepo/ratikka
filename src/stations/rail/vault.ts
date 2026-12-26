@@ -1,5 +1,7 @@
 import type {StationBatch} from './station-batch.js'
-import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
+import {Matrix4} from 'three'
+import type {RingKit} from './ring-kit.js'
+import {footprint,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 
 /** Half the width of the vaults at Aviapolis and Lentoasema. */
 export const VAULT=13.5
@@ -45,23 +47,29 @@ export function endWall(m:Batch,p:LinePose,rise:number,tracks:LinePose[],colour=
   }
 }
 
-/** One outward-facing seat. Keep the open frame and back within the original 55 cm footprint. */
-export function airportSeat(m:StationBatch,p:LinePose,r:number,s:number){
-  const steel=0x9ca5ab,slate=0x424b53,back=-Math.sign(r)
-  m.solid.whole(()=>{
-    for(let i=-2;i<=2;i++)m.solid.axis(p,r+i*.112,.45,s,.102,.056,.55,slate)
-    for(const d of [-.19,.19]){
-      m.solid.axis(p,r,.4,s+d,.49,.05,.046,steel)
-      for(const foot of [-.19,.19])m.solid.axis(p,r+foot,.19,s+d,.046,.38,.046,steel)
-      m.solid.beam(xyz(p,r+back*.19,.39,s+d),xyz(p,r+back*.25,.87,s+d),.04,.04,steel)
-    }
-    for(const h of [.65,.8])m.solid.axis(p,r+back*(.16+(h-.39)/8),h,s,.04,.13,.55,slate)
-  })
+type Finish=Pick<RingKit,'seats'|'shade'>
+
+/** The black cubes in Commons' Aviapolis railway station 1.jpg stand on inset grey plinths. */
+export function blackStone(m:StationBatch,{seats,shade}:Finish,p:LinePose,r:number,s:number){
+  const at=(w:number,h:number)=>[xyz(p,r-w,h,s-w),xyz(p,r+w,h,s-w),xyz(p,r+w,h,s+w),xyz(p,r-w,h,s+w)] as const
+  const rim=at(.275,.468),top=at(.263,.48)
+  m.axis(p,r,.03,s,.5,.06,.5,0x84858a)
+  m.solid.axis(p,r,.264,s,.55,.408,.55,0x383c43)
+  // The hall light is baked in. Pick out the sides facing the tracks and darken the foot.
+  const sides=m.c.length-4*12
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4
+    for(let k=0;k<12;k++)m.c[sides+i*12+k]*=(i%2?1.55:.88)*(k<6?.68:1.12)
+    m.quad(rim[i],rim[j],top[j],top[i],i%2?0x777e87:0x9399a1)
+  }
+  seats.sheet(top,[[0,0],[1,0],[1,1],[0,1]])
+  const frame=new Matrix4().makeRotationY(Math.atan2(p.tx,p.tz)).setPosition(...xyz(p,r,-.024,s))
+  footprint(shade,frame,.43,.43,.9)
 }
 
-/** The five places on each island face their nearest track. */
-export function platformSeats(m:StationBatch,p:LinePose,s:number,floor:number){
+/** Five stone seats around the centre line of the airport platforms. */
+export function stones(m:StationBatch,finish:Finish,p:LinePose,s:number,floor:number){
   const deck={...p,y:p.y+floor}
-  for(const [d,r] of [[-.75,-.55],[-.7,.6],[.1,.05],[.8,-.6],[.85,.55]])airportSeat(m,deck,r,s+d)
+  for(const [d,r] of [[-.75,-.55],[-.7,.6],[.1,.05],[.8,-.6],[.85,.55]])blackStone(m,finish,deck,r,s+d)
   m.seats.push(xyz(deck,0,0,s))
 }
