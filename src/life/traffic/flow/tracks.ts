@@ -90,7 +90,7 @@ export class Tracks {
     }
     if(s.length<2)return []
     // As close as trams dare to pass. In a bend their sections cut the corner.
-    const h=6,w=1.28+1.35+.135,base=.62*h,zones:Zone[]=[]
+    const h=6,w=1.28+1.35+.3,base=.62*h,zones:Zone[]=[]
     const pick=(u:number)=>{
       let j=1
       while(j<s.length-1&&s[j]<u)j++
