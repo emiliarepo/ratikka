@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.25.1',
+    date:'2026-12-26',
+    notes:[
+      'What’s new, controls, credits, settings and the spotter’s notebook open at once from the main menu, while Helsinki is still loading.',
+      'Choose a line and stop on the map while Helsinki loads, then start your journey as soon as the city is ready.'
+    ]
+  },
+  {
     version:'2.25.0',
     date:'2026-12-26',
     notes:[
