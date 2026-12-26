@@ -1,3 +1,4 @@
+import {shelter} from '../web/stations/rail/canopy.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
@@ -135,4 +136,21 @@ test('the twin rows of steel posts leave room to walk beside each flange',()=>{
     assert.ok(m.solid.meets(3,side*3.35,10))
     assert.ok(!m.solid.meets(3,side*2.9,10))
   }
+})
+
+test('a platform shelter stops people at the paired posts and the windscreen, only at platform height',()=>{
+  const m=new StationBatch()
+  const posts=shelter({name:'Pasila',id:'test',width:6,axis:[[0,10,0],[40,10,0]]},new Group(),m,()=>10,false)
+  const seat=(posts[1]+posts[2])/2
+  for(const s of posts){
+    assert(m.solid.meets(s,0,10))
+    assert(!m.solid.meets(s,.6,10))
+  }
+  for(const side of [-1,1]){
+    assert(m.solid.meets(seat,side*.6,10))
+    assert(!m.solid.meets(seat,side*.8,10))
+    assert(!m.solid.meets(seat,side*.6,7))
+  }
+  assert(m.solid.meets(seat+1.6,0,10))
+  assert(!m.solid.meets(seat+1.9,0,10))
 })

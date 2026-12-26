@@ -3,12 +3,12 @@ import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
 import {orientedLift} from '../parts/access/lift-car.js'
-import {xyz,type Batch,type Point} from '../../render/mesh.js'
+import {xyz,type Point} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import type {railLift} from './lift.js'
 import {myyrmakiExit,type Myyrmaki} from './myyrmaki.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 
 type Position={x:number,y:number,z:number}
 type Walk=ReturnType<typeof accessDeck>
@@ -22,10 +22,10 @@ export const islands=[
     x:-5163.4,z:-11942,y:39.46,street:32.84,dx:.121,length:176,exit:'Bussit · Bussar'}
 ]
 
-export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Group,
+export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,root:Group,
     level:(x:number,z:number,y:number)=>number,old:Pick<ReturnType<typeof railLift>,'lift'|'contact'|'surface'|'canSave'|'advanceStreetLifts'|'dispose'>|undefined){
   const walks:Walk[]=[],cars:ReturnType<typeof orientedLift>[]=[],roofs:string[]=[]
-  const barriers:((x:number,z:number)=>boolean)[]=[],cuts:Cut[]=[]
+  const cuts:Cut[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((walker:Position,dt:number)=>void)[]=[]
   // Reserve only passages installed by this station overlay.
   const clearances:((x:number,z:number,radius:number)=>boolean)[]=[]
@@ -155,7 +155,6 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     const at=(r:number,h:number,s:number)=>xyz(p,r,h,s)
     const rise=a.y-a.street,run=14
     const sign=islandSigns(a.name,a.sv,root,m)
-    const blocks:[number,number,number,number][]=[]
     const length=a.length
     m.axis(p,0,4.32,(length-16)/2,9.3,.24,length+16,steel)
     for(const side of [-1,1]){
@@ -166,21 +165,23 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     for(let s=5,i=0;s<length-1;s+=8,i++){
       const [x,y,z]=at(0,0,s),h=level(x,z,y)-y
       m.axis(p,0,4.02,s,9.23,.22,.21,steel)
-      m.axis(p,0,2+h/2,s,.3,4.1-h,.36,0xb7bcb8)
-      m.axis(p,0,h+.1,s,.62,.32,.68,steel)
-      blocks.push([0,s,.54,.56])
+      m.solid.whole(()=>{
+        m.solid.axis(p,0,2+h/2,s,.3,4.1-h,.36,0xb7bcb8)
+        m.solid.axis(p,0,h+.1,s,.62,.32,.68,steel)
+      })
       if(i%4===0)sign({...p,x,z},4.18)
       if(i%3!==1||s+7>length)continue
       const t=s+4
-      for(const j of [-1,1]){
-        m.axis(p,0,h+1.16,t+j*1.52,.11,2.4,.11,blue)
-        for(let k=0;k<4;k++)m.axis(p,j*(.14+.112*k),h+.46,t,.1,.07,2.76,0xb37e51)
-        for(const e of [-1,1])m.axis(p,j*.31,h+.2,t+e,.14,.47,.12,steel)
-        m.axis(p,j*.09,h+.76,t,.09,.36,2.76,steel)
-      }
-      m.axis(p,0,h+1.62,t,.09,1.32,3,blue)
-      for(let j=-1;j<=1;j++)m.axis(p,0,h+1.62,t+j*.95,.1,1.15,.88,0xe7e6dc)
-      blocks.push([0,t,.8,1.79])
+      m.solid.whole(()=>{
+        for(const j of [-1,1]){
+          m.solid.axis(p,0,h+1.16,t+j*1.52,.11,2.4,.11,blue)
+          for(let k=0;k<4;k++)m.solid.axis(p,j*(.14+.112*k),h+.46,t,.1,.07,2.76,0xb37e51)
+          for(const e of [-1,1])m.solid.axis(p,j*.31,h+.2,t+e,.14,.47,.12,steel)
+          m.solid.axis(p,j*.09,h+.76,t,.09,.36,2.76,steel)
+        }
+        m.solid.axis(p,0,h+1.62,t,.09,1.32,3,blue)
+        for(let j=-1;j<=1;j++)m.solid.axis(p,0,h+1.62,t+j*.95,.1,1.15,.88,0xe7e6dc)
+      })
     }
     // Glazed stair hall, twin handrails and a coloured ceramic dado.
     link(a.id,at(0,0,-1),at(0,0,lou?5:2.5),6.4)
@@ -269,16 +270,11 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
       m.beam(at(side*3,3.55-rise,-16),at(side*17,h+3.55,-16),4.1,.35,steel)
       m.beam(at(side*3,3.33-rise,-16),at(side*17,h+3.33,-16),.15,.08,light)
     }
-    barriers.push((x,z)=>{
-      if(Math.abs(z-p.z)>length+25)return false
-      const r=(z-p.z)*p.tx-(x-p.x)*p.tz,s=(x-p.x)*p.tx+(z-p.z)*p.tz
-      return blocks.some(([u,v,w,d])=>Math.abs(r-u)<w&&Math.abs(s-v)<d)
-    })
     cuts.push({p,s:[-16,-.95],r:[-2.84,2.84]},{p,s:[-17.86,-14.14],r:[-17,17]})
   }
   const near=(x:number,z:number)=>cars.find(({group:{position:p}})=>Math.abs(x-p.x)<3&&Math.abs(z-p.z)<3)
   const point=({x,y,z}:Position):Point=>[x,y,z]
-  return {roofs,barriers,keepPlant,cuts,
+  return {roofs,keepPlant,cuts,
     lift(p:Position,apply=false){return near(p.x,p.z)?.contact.interaction?.(point(p),apply)??old?.lift(p,apply)},
     canSave(p:Position){return near(p.x,p.z)?.contact.canSave?.(point(p))!==false&&old?.canSave(p)!==false},
     advanceStreetLifts(p:Position,dt:number){

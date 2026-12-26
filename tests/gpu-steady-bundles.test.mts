@@ -1,3 +1,4 @@
+import {StationBatch} from '../web/stations/rail/station-batch.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {AmbientLight,BoxGeometry,DataTexture,DirectionalLight,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,Scene} from 'three'
@@ -172,7 +173,7 @@ test('puistola paving and eveningLight update sun direction and night after bund
   sky.u.sunDir.value.set(0.3,0.8,0.5).normalize()
   sky.u.sunBright.value=1
 
-  const root=new Group(),m=new Batch(),floor=new Batch()
+  const root=new Group(),m=new StationBatch(),floor=new Batch()
   floor.quad([-2,0,-2],[2,0,-2],[2,0,2],[-2,0,2],0xffffff)
   puistola({name:'Puistola',id:'p',width:12,axis:[[0,0,-20],[0,0,20]]},root,m,floor,()=>0,sky)
   const paving=root.getObjectByName('Laiturikiveys') as Mesh

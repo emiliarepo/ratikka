@@ -1,7 +1,7 @@
 import {InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PlaneGeometry,type Group} from 'three'
 import {Batch,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {boardMaterial} from './platform-boards.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 
 const bronze=0xa8936f,seam=0x7d6b4e,white=0xe6e6e1,concrete=0xa9a69d,steel=0x5b6670,sheet=0x93a2aa,inside=0xe3ddcd,floor=0x8f8a80
 /** Floor of the hall and of the glazed bridges above the tracks. */
@@ -12,7 +12,7 @@ const bridge={from:76.65,to:83.75,west:-54,east:51,door:[-26.4,-23.6]} as const
 type Side=readonly [along:number,out:number,length:number]
 
 /** The hall in bronze sheet metal, with rounded edges, and the two glazed bridges to the shopping centres. */
-export function malmiHall(p:LinePose,m:Batch,root:Group,blocks:(r:number,s:number)=>void){
+export function malmiHall(p:LinePose,m:StationBatch,root:Group){
   const [r0,r1]=hall.r,[s0,s1]=hall.s,R=1.3
   // The outline runs round the hall. The profile goes from the underside over the wall to the roof.
   const corner=(r:number,s:number,turn:number)=>Array.from({length:5},(_,i):Side=>{
@@ -79,9 +79,10 @@ export function malmiHall(p:LinePose,m:Batch,root:Group,blocks:(r:number,s:numbe
   m.post(xyz(p,8.1,35.6,75.4),1.12,.5,steel,.02,20)
   // Round columns with pale rings carry the hall. None stands on a track or in the way to the stairs.
   const column=(r:number,s:number,y:number)=>{
-    m.post(xyz(p,r,y-.2,s),.42,25.2-y,concrete,.42,14)
-    for(let i=0;i<4;i++)m.post(xyz(p,r,y+.5+i*.34,s),.45,.16,0x9fb4c2,.45,14)
-    blocks(r,s)
+    m.solid.whole(()=>{
+      m.solid.post(xyz(p,r,y-.2,s),.42,25.2-y,concrete,.42,14)
+      for(let i=0;i<4;i++)m.solid.post(xyz(p,r,y+.5+i*.34,s),.45,.16,0x9fb4c2,.45,14)
+    })
   }
   for(const s of [66,77,88,99]){
     column(-19,s,18)

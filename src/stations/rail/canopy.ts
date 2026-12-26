@@ -19,9 +19,6 @@ export interface Wood {
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
-/** Where a roof stops people, and how far along it its posts stand in the middle. */
-export interface RoofBlocks {(east:number,south:number):boolean;posts?:readonly number[]}
-
 /** Whether a canopy already keeps the rain off a stair house. */
 export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
   const {pose}=wellPose({points}),[x,,z]=xyz(pose,0,0,open/2)
@@ -97,7 +94,7 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch
     }
     return null
   }
-  const posts:number[]=[],benches:number[]=[]
+  const posts:number[]=[]
   const bays=Math.round((len-6)/8.5),spacing=(len-6)/bays
   for(let i=0;i<=bays;i++){
     const s=3+i*spacing
@@ -106,38 +103,34 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch
     if(gap)for(const side of [-1,1])m.axis({...gap.pose,y},side*gap.side,1.81+floor/2,gap.s,.17,3.22-floor,.19,iron)
     else{
       posts.push(s)
-      box(0,floor+.12,s,.69,.32,.69,0x93908d)
-      for(const side of [-1,1]){
-        box(side*.122,1.81+floor/2,s,.137,3.22-floor,.19,iron)
-        m.beam(xyz(p,side*.12,2.77,s),xyz(p,side*1.13,3.37,s),.13,.14,iron)
-      }
+      m.solid.whole(()=>{
+        m.solid.axis(p,0,floor+.12,s,.69,.32,.69,0x93908d)
+        for(const side of [-1,1]){
+          m.solid.axis(p,side*.122,1.81+floor/2,s,.137,3.22-floor,.19,iron)
+          m.beam(xyz(p,side*.12,2.77,s),xyz(p,side*1.13,3.37,s),.13,.14,iron)
+        }
+      })
     }
     if(i%3!==1||i===bays)continue
     const centre=s+spacing/2
     if([-1.7,0,1.7].some(d=>inHouse(centre+d,1)))continue
     const h=height(centre)
-    benches.push(centre)
     m.seats.push(xyz(p,0,h,centre))
-    for(const d of [-1,0,1])box(0,h+1.12,centre+d*1.56,.075,2.24,.076,iron)
-    box(0,h+2.25,centre,.1,.085,3.2,iron)
-    glass.axis(p,0,h+1.2,centre,.018,2,3.12,0x91bbc7)
-    for(const side of [-1,1]){
-      for(let j=0;j<4;j++)box(side*(.15+.112*j),h+.474,centre,.1,.06,2.72,0x935e3b)
-      for(const d of [-1,1])box(.32*side,h+.2,centre+d,.29,.49,.097,iron)
-      box(.128*side,h+.77,centre,.075,.29,2.72,0x935e3b)
-    }
+    m.solid.whole(()=>{
+      for(const d of [-1,0,1])m.solid.axis(p,0,h+1.12,centre+d*1.56,.075,2.24,.076,iron)
+      m.solid.axis(p,0,h+2.25,centre,.1,.085,3.2,iron)
+      glass.axis(p,0,h+1.2,centre,.018,2,3.12,0x91bbc7)
+      for(const side of [-1,1]){
+        for(let j=0;j<4;j++)m.solid.axis(p,side*(.15+.112*j),h+.474,centre,.1,.06,2.72,0x935e3b)
+        for(const d of [-1,1])m.solid.axis(p,.32*side,h+.2,centre+d,.29,.49,.097,iron)
+        m.solid.axis(p,.128*side,h+.77,centre,.075,.29,2.72,0x935e3b)
+      }
+    })
   }
   const mat=paint({transparent:true,opacity:.28,depthWrite:false})
   glass.add(details,mat,'Tuulensuojat')
   if(named)nameBoards(name,p,[spacing,len/2+spacing/2,len-spacing],details,m,3.47)
   const dispose=details.userData.dispose
   details.userData.dispose=()=>{dispose();mat.dispose()}
-  const blocks:RoofBlocks=(east,south)=>{
-    const r=Math.abs((south-z)*p.tx-(east-x)*p.tz)
-    if(r>.79)return false
-    const s=(east-x)*p.tx+(south-z)*p.tz
-    return (r<.56&&posts.some(q=>Math.abs(s-q)<.56))||benches.some(q=>Math.abs(s-q)<1.76)
-  }
-  blocks.posts=posts
-  return blocks
+  return posts
 }
