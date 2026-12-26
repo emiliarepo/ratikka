@@ -432,6 +432,14 @@ test('Soukka packed streets support both directions, including the covered B pla
     if(roof)assert.equal(Math.max(...roof),3681)
     ground.tiles.set(key,tile)
   }
+  // The two basins beyond A sit at square level, above the sea.
+  const square=ground.surface(-15319,3122)
+  assert.notEqual(square.kind,'water')
+  for(const [x,z] of [[-15342,3129],[-15318,3118]]){
+    const basin=ground.surface(x,z)
+    assert.equal(basin.kind,'water')
+    assert.ok(basin.blocked&&Math.abs(basin.y-square.y)<.5)
+  }
   // The portal at A stands on a solid cheek north of the doors.
   const beside=doors[0].at(2,2),into=doors[0].at(2,4.6)
   assert.ok(room.walk.contact.obstructed(beside,into))
