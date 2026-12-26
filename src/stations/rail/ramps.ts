@@ -3,7 +3,7 @@ import type {StationBatch} from './station-batch.js'
 
 /** A ramp from the edge of a platform down to the ground, along a public path of OpenStreetMap that ends there.
  * The height survey has a point every two metres and misses ramps this short.
- * tests/platform-ramps.test.mts walks each of them on the map. */
+ * The rail ends before the foot so people can step off either side. */
 interface Ramp {id:string,
   /** A way of the platform. */
   deck:string,width:number,top:number,foot:number,
@@ -50,6 +50,7 @@ const LOW=.35
 
 /** Draw the ramps at these platforms and say where people can walk on them. */
 export function platformRamps(islands:readonly {ids:readonly string[],points:readonly Point[]}[],m:StationBatch){
+  const {solid}=m
   const paved=(x:number,z:number)=>islands.some(({points})=>{
     let hit=false
     for(let i=0,j=points.length-1;i<points.length;j=i++){
@@ -92,8 +93,8 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
         while(from<guarded&&paved(on(from,0)[0],on(from,0)[2]))from+=.1/l
         const rest=guarded-from,n=Math.max(1,Math.round(l*rest/1.6))
         if(l*rest<.5)continue
-        for(let j=0;j<=n;j++)m.post(on(from+rest*j/n,-.03),.03,1.03,steel)
-        for(const h of [.55,1])m.beam(on(from,h),on(guarded,h),.05,.05,steel)
+        for(let j=0;j<=n;j++)solid.post(on(from+rest*j/n,-.03),.03,1.03,steel)
+        for(const h of [.55,1])solid.beam(on(from,h),on(guarded,h),.05,.05,steel)
       }
       return {id,x:start[0],z:start[1],tx,tz,l,half,back:back||.12,y:(s:number)=>height(run[i]+s)}
     })
@@ -103,7 +104,7 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
       const s=(x-run.x)*run.tx+(z-run.z)*run.tz,r=(z-run.z)*run.tx-(x-run.x)*run.tz
       if(s<-run.back||s>run.l+.12||Math.abs(r)>run.half)continue
       const h=run.y(Math.max(0,Math.min(run.l,s)))
-      if(Math.abs(h-y)<=.62)return {x,z,y:h,blocked:false,kind:'passage',id:run.id,object:run}
+      if(Math.abs(h-y)<=.62)return {x,z,y:h,blocked:solid.meets(x,z,h),kind:'passage',id:run.id,object:run}
     }
     return null
   }
