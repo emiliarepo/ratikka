@@ -174,7 +174,10 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
   }
   m.ball(-x,low+high*.2,seat-.16,.22,high*.38,.135,0x344452)
-  for(const s of [-1,1])m.box(-x+s*.15,low+high*.3,seat-.34,.088,.085,.31,0x344452)
+  for(const s of [-1,1]){
+    m.box(-x+s*.15,low+.118,seat-.34,.088,.085,.31,0x344452)
+    m.ball(-x+s*.15,low+.13,seat-.531,.038,.053,.046,0xaa836b)
+  }
   m.ball(-x,low+high*.72,seat-.2,.095,high*.31,.105,0xaa836b)
   m.ball(-x,low+high*.86,seat-.18,.102,high*.2,.112,0x37302e)
   const rim=(radius:number)=>Array.from({length:13},(_,i):P=>{
