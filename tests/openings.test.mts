@@ -13,6 +13,18 @@ function rect(x:number,y:number,u:number,v:number):Triangle[]{
   return [[[x,y],[u,y],[u,v]],[[x,y],[u,v],[x,v]]]
 }
 
+test('a rectangular wall fits across either diagonal but not beyond any edge',()=>{
+  const other:Triangle[]=[[[4,2],[0,2],[0,6]],[[4,6],[0,6],[4,2]]]
+  for(const faces of [rect(0,2,4,6),other]){
+    const fits=wallCoverage(faces)
+    assert.ok(fits(0,4,2,6))
+    assert.ok(!fits(-.1,4,2,6))
+    assert.ok(!fits(0,4.1,2,6))
+    assert.ok(!fits(0,4,1.9,6))
+    assert.ok(!fits(0,4,2,6.1))
+  }
+})
+
 test('jamb and lintel clearance crosses internal diagonals but stops at a rake',()=>{
   const tri:Triangle[]=[[[0,0],[6,0],[6,3]],[[0,0],[6,3],[0,6]]]
   for(const faces of [tri,tri.slice().reverse(),[...tri,...tri],[
