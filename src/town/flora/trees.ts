@@ -91,7 +91,7 @@ export function model(species:number):TreeModel {
     const top=spruce?.956:pine?.925:.92
     const y=base+t*(top-base)
     const shape=broad?Math.sin(.61+t*2.42)**.53:spruce?(1-t)**.87:Math.sin(.55+t*2.5)**(pine?.55:.68)
-    const d=width*.315*shape*(.75+r()*.36)
+    const d=width*.315*shape*(broad?.66+r()*.55:.75+r()*.36)
     const dy=(spruce?-.035:pine?.065:.15+profile.droop*5)*(1-t*.83)*(.68+r()*.65)
     const root=spine(broad?y-.044*(1-t):y)
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
@@ -100,6 +100,7 @@ export function model(species:number):TreeModel {
     const stem=attachment(root.y)
     const elbow=stem.clone().lerp(joint,.6)
     elbow.y+=d*(spruce?.12:birch?.16:pine?-.09:-.07)
+    if(broad)elbow.add(radial(a+1.57,.14*d*Math.sin(i*3.7),d*.09))
     if(t<.5)limbs.push([stem,elbow,b,b*.88,4],[elbow,joint,b*.88,b*.69,4])
     else limbs.push([stem,joint,b,b*.69,3])
     limbs.push([joint,tip,b*.69,b*.19,3])
@@ -111,7 +112,12 @@ export function model(species:number):TreeModel {
       const p=tip.clone().lerp(joint,j===0?.95:.06).add(radial(yaw,w*(broad?.14:.18),(r()-.47)*h*.51))
       if(!spruce && !j) p.copy(joint)
       p.y=Math.max(0,Math.min(1,p.y))
-      if(!spruce && j) limbs.push([joint,p,b*.42,0,3])
+      if(broad&&j){
+        // A fork carries the spray out from the main bough. A shallow
+        // upward crook leaves the lower branches visible against the sky.
+        const knee=joint.clone().lerp(p,.56).add(radial(yaw,.12*w,-.072*h))
+        limbs.push([joint,knee,b*.48,b*.26,3],[knee,p,b*.26,0,3])
+      }else if(!spruce&&j)limbs.push([joint,p,b*.42,0,3])
       const angle=(r()-.5)*(birch?.76:pine?.63:1.45)
       card(p,w,h,yaw,angle,spruce?1.65+r()*1.25:(r()-.44)*(birch?.84:broad?1.28:pine?1.1:1.85),
         (.65+.38*t+.18*r())*(j?1:.78))
@@ -194,7 +200,7 @@ export function geometry(m:TreeModel,species:number) {
     n.z+=1.05*(q.z-p.z)/w
     // The centre of a dense spray has less open sky than the outer tips.
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
-    s*=id===4?.67+.42*openness:.35+.78*openness
+    s*=id===4?.67+.42*openness:id<2?.23+1.04*openness:.35+.78*openness
     vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
   // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
