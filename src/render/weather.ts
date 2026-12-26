@@ -423,6 +423,33 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         sun.color.lerp(color(0xffebcc),.62*noonBeam)
         fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
       }
+      if(webGPU(renderer)){
+        // A break in the cloud has two sources of light: a warm shaft
+        // through the gap and the much cooler underside around it.
+        const gaps=look.fair*(1-look.open)*(1-mist)*smooth((h+.02)/.21)
+        sun.color.lerp(color(0xffda98),.58*gaps)
+        sun.intensity*=1+.31*gaps
+        fill.intensity*=1-.16*gaps
+        u.cloudShade.value.lerp(color(0x637b99),.53*gaps)
+        u.cloudLight.value.multiplyScalar(1+.57*gaps)
+        u.skyMid.value.lerp(color(0x87b6d6),.42*gaps)
+        // Morning mist scatters low sunlight, leaving only a soft shadow
+        // nearby. Keep the sky above the mist cooler than the horizon.
+        const vapour=mist*(1-u.deck.value)*day
+        const pearl=vapour*(1-west)*(1-high)
+        sun.intensity*=1-.71*vapour
+        sun.shadow.radius+=2.6*vapour
+        fill.color.lerp(color(0xe6ecf0),.64*vapour)
+        u.horizon.value.lerp(color(0xe7e5df),.5*vapour)
+        u.sunside.value.lerp(color(0xffdaa1),.83*pearl)
+        u.skyMid.value.lerp(color(0x93afc4),.52*vapour)
+        // The last light over snow lingers after the direct beam is gone.
+        const blue=u.snow.value*(1-grey)*smooth((-h+.025)/.1)*smooth((h+.22)/.1)
+        u.skyMid.value.lerp(color(0x426b9e),.7*blue)
+        u.horizon.value.lerp(color(0x9caecb),.73*blue)
+        fill.groundColor.lerp(color(0xb4cae5),.72*blue)
+        fill.intensity*=1+.39*blue
+      }
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
