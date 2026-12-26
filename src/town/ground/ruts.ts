@@ -63,7 +63,7 @@ function* draw(roads:Road[]){
       const pressure=weight*ends*(from+(to-from)*(s%1))
       for(let l=1;l<lines.length;l++){
         // Keep right. The passing lane sees fewer wheels.
-        const use=l===lines.length||centre!==undefined&&l===1?1:.73
+        const use=l===lines.length-1||centre!==undefined&&l===1?1:.73
         const phase=(street.start+s)*.39+l*4.3
         const mid=(lines[l-1]+lines[l])/2+.09*Math.sin(phase*.47)
         for(const side of [-1,1]){

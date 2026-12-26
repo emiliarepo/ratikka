@@ -15,16 +15,20 @@ const kit={wasmBinary:readFileSync(${here('vendor/basis/basis_transcoder.wasm')}
 BASIS(kit).then(()=>{
   kit.initializeBasis()
   const out={banned}
-  for(const name of ['colour','slope']){
+  for(const name of ['colour','slope','phone/colour','phone/slope']){
     const file=new kit.KTX2File(new Uint8Array(readFileSync(${here('materials/')}+name+'.ktx2')))
     if(!file.isValid()||!file.startTranscoding())throw Error(name)
     const seen=[]
+    let bytes=0
     for(let layer=0;layer<file.getLayers();layer++){
+      for(let mip=0;mip<file.getLevels();mip++){
+        bytes+=file.getImageTranscodedSizeInBytes(mip,layer,0,6)
+      }
       const pixels=new Uint8Array(file.getImageTranscodedSizeInBytes(0,layer,0,6))
       if(!file.transcodeImage(pixels,0,layer,0,6,0,-1,-1))throw Error(name+layer)
       seen.push(new Set(pixels).size)
     }
-    out[name]={width:file.getWidth(),height:file.getHeight(),levels:file.getLevels(),seen}
+    out[name]={width:file.getWidth(),height:file.getHeight(),levels:file.getLevels(),bytes,seen}
     file.close();file.delete()
   }
   console.log(JSON.stringify(out))
@@ -32,9 +36,11 @@ BASIS(kit).then(()=>{
 
 test('the scans unpack where no code may come out of text, as in the desktop game',async()=>{
   const {stdout}=await promisify(execFile)(process.execPath,['--disallow-code-generation-from-strings','-e',unpack])
-  const out=JSON.parse(stdout) as {banned:boolean}&Record<'colour'|'slope',{width:number;height:number;levels:number;seen:number[]}>
+  const out=JSON.parse(stdout) as {banned:boolean}&Record<string,{width:number;height:number;levels:number;bytes:number;seen:number[]}>
   assert.ok(out.banned)
-  for(const [name,side,levels] of [['colour',1024,11],['slope',512,10]] as const){
+  // All five layers including the 4x4 blocks of the smallest mips, plus a single R8 tyre map.
+  assert.ok(out['phone/colour'].bytes+out['phone/slope'].bytes+512*512<2_500_000)
+  for(const [name,side,levels] of [['colour',1024,11],['slope',512,10],['phone/colour',512,10],['phone/slope',256,9]] as const){
     const {width,height,seen}=out[name]
     assert.deepEqual([width,height,out[name].levels,seen.length],[side,side,levels,5])
     assert.ok(seen.every(values=>values>100),name+' is not empty')
