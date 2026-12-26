@@ -100,22 +100,21 @@ export class Press {
     }),color)
   }
   wheel(z:number,x:number,r:number,side:number){
-    const ring=(q:number,out:number,n=20):P[]=>Array.from({length:n},(_,i)=>{
+    const ring=(q:number,out:number,n=24):P[]=>Array.from({length:n},(_,i)=>{
       const a=i*Math.PI*2/n
       return [side*(x+out),r+q*Math.sin(a),z-side*q*Math.cos(a)]
     })
     const closed=(row:P[])=>[...row,row[0]]
     this.sheet([closed(ring(r,-.2)),closed(ring(r,-.034)),closed(ring(r*.93,0))],rubber)
-    this.face(ring(r*.94,0),rubber)
+    this.face(ring(r*.94,0),dark)
     // The lip sits proud of the tyre, with the brake disc behind the spokes.
-    this.sheet([closed(ring(r*.74,.003,16)),closed(ring(r*.66,.009,16))],alloy)
-    this.face(ring(r*.67,.001,16),dark)
+    this.sheet([closed(ring(r*.74,.003,26)),closed(ring(r*.67,.009,26))],alloy)
     for(let i=0;i<5;i++){
       const at=(a:number,q:number,d:number):P=>[side*(x+d),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)],m=i*Math.PI*.4
       this.face([at(m-.28,.14,.016),at(m-.085,.7,.006),at(m+.14,.7,.006),at(m+.28,.14,.016)],alloy)
     }
-    this.face(ring(r*.2,.018,10),chrome)
-    this.face(ring(r*.105,.02,8),dark)
+    this.face(ring(r*.2,.018,8),chrome)
+    this.face(ring(r*.105,.02,6),dark)
   }
   geometry(){
     const g=new T.BufferGeometry()
@@ -143,7 +142,7 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
   const up=(u:number)=>mix(low,high,u)
   // A hollow below the pressed shoulder catches a long reflection down the doors.
   const waist=clamp((high-low)/.49),ridge=high-.135*waist
-  return [[half-.032,low],[half-.009,up(.21)],[half-.024*waist,ridge-.052*waist],[half,ridge],
+  return [[half-.055,low],[half-.011,up(.19)],[half-.024*waist,ridge-.052*waist],[half,ridge],
     [half-.018,high-.064*waist],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
     .map(([x,y]):P=>[x,y,z-Math.sign(z)*.095*(x/w)**2*(1-near)**2])
 }
@@ -154,7 +153,7 @@ function cabin(car:Coachwork,u:number,inset=0,lift=0):P[]{
   const x=mix(w-.1,w-(car.rails?.205:.265),u**1.24)-inset,a=mix(foot-.03,front,u)+inset*1.6-.046*Math.sin(u*Math.PI),b=mix(tail+.03,back,u)-inset*1.6+.055*Math.sin(u*Math.PI),m=(a+b)/2
   // The sill kicks up at the quarter window and the roof rolls down at the corners.
   const kick=car.rails?.038:car.bar?.079:.056
-  return [[0,a-.105],[x*.55,a-.072],[x-.12,a+.012],[x-.025,a+.14],[x+.009,m-.036],[x+.009,m+.052],[x-.009,b-.34],[x-.038,b-.13],[x-.13,b-.015],[x*.55,b+.052],[0,b+.078]]
+  return [[0,a-.105],[x*.55,a-.072],[x-.083,a+.044],[x-.039,a+.112],[x+.009,m-.036],[x+.009,m+.052],[x-.009,b-.34],[x-.038,b-.13],[x-.13,b-.015],[x*.55,b+.052],[0,b+.078]]
     .map(([q,z]):P=>{
       const end=clamp((z-m)/(b-m)),roll=clamp(Math.abs((z-m)/(b-m)))
       const crown=(.039*roll**3+.026*(q/x)**3)*u*clamp(1-lift/.056)
@@ -227,9 +226,10 @@ export function coachwork(car:Coachwork,driven=false){
     m.box(0,(top+foot)/2,a,2*w-.42,top-foot,2*R+.02,rubber)
     if(!driven)for(const s of [-1,1])m.wheel(a,w-.012,r,s)
   }
+  // The sill follows the actual lower edge between the two wheel openings.
+  const skirt=sections.filter(row=>row[0][2]>axles[0]+R&&row[0][2]<axles[1]-R)
+  m.pair(skirt.map(([[x,y,z]])=>[[x-.026,y-.025,z],[x+.018,y-.019,z],[x+.027,y+.035,z],[x+.008,y+.046,z]]),dark)
   for(const s of [-1,1]){
-    // Keep the sill behind the narrowest part of the door between the axles.
-    m.box(s*(w-.086),clear+.012,(axles[0]+axles[1])/2,.07,.1,axles[1]-axles[0]-2*R-.02,dark)
     for(const a of axles){
       const arc=(q:number,out:number)=>Array.from({length:11},(_,i):P=>[s*(w+out),r+q*Math.sin(i*Math.PI/10),a-s*q*Math.cos(i*Math.PI/10)])
       m.sheet([arc(R+(car.clad?.061:.025),.014),arc(R,.01),arc(R-.012,-.018)],car.clad?dark:white)
@@ -258,17 +258,24 @@ export function coachwork(car:Coachwork,driven=false){
   }
   // Door seams, handles and mirrors.
   const doors=car.roof>1.3?[foot+.34,(foot+tail)/2+.02,axles[1]-R-.02]:[foot+.34,.45]
-  for(const z of doors)for(const s of [-1,1]){
-    const upper=z===doors[doors.length-1]?.094:0
-    const line=(d:number)=>section(car,z,true).slice(0,6).map(([,y],i):P=>{
-      const along=z+d+upper*(i/5)**2
-      return [s*(section(car,along,true)[i][0]+.006),y,along]
+  // At the doors the body is a straight span between its sampled cross sections.
+  // Evaluating the arch flare afresh would put the seam inside that span.
+  const panel=(z:number,i:number):P=>{
+    const j=cuts.findIndex(([end])=>end>=z),a=sections[j-1][i],b=sections[j][i]
+    const t=(z-a[2])/(b[2]-a[2])
+    return [mix(a[0],b[0],t),mix(a[1],b[1],t),z]
+  }
+  for(const z of doors){
+    const upper=doors.length>2&&z===doors[doors.length-1]?.094:0
+    const line=(d:number)=>Array.from({length:6},(_,i):P=>{
+      const [x,y,along]=panel(z+d+upper*(i/5)**2,i)
+      return [x+.006,y,along]
     })
-    m.sheet(s>0?[line(-.005),line(.005)]:[line(.005),line(-.005)],dark)
+    m.pair([line(-.007),line(.007)],dark)
   }
   for(const s of [-1,1]){
     for(const z of doors.slice(1)){
-      const handle=z-.13,lip=section(car,handle,true)[3][0]
+      const handle=z-.13,lip=panel(handle,3)[0]
       const line=(h:number,depth:number)=>[-.092,-.069,.069,.092].map((t):P=>[s*(lip+depth-.012*(t/.092)**4),belt-.129+h*(1-.55*(t/.092)**4),handle+t])
       m.sheet([line(.021,.006),line(-.024,.006)],dark)
       m.sheet([line(.015,.012),line(.009,.027),line(-.008,.023)],chrome)
