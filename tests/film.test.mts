@@ -14,7 +14,7 @@ test('the film curve of a phone rises evenly from black to nearly white',()=>{
 })
 
 test('signs keep their own colours through the film',()=>{
-  for(const [r,g,b] of [[0,0,0],[.02,.02,.02],[.9,.1,.05],[.05,.3,.6],[.45,.47,.31],[.97,.97,.97],[.8,.7,.1]]){
+  for(const [r,g,b] of [[0,0,0],[.02,.02,.02],[.18,.21,.23],[.9,.1,.05],[.05,.3,.6],[.45,.47,.31],[.97,.97,.97],[.8,.7,.1]]){
     const seen=valueOf(develop(exposedBeforeFilm(vec3(r,g,b))))
     for(const [i,want] of [r,g,b].entries())assert.ok(Math.abs(seen[i]-want)<.02,`${[r,g,b]} becomes ${seen}`)
   }

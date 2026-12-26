@@ -4,7 +4,8 @@ import {Fn,clamp,dot,exp,float,max,min,mix,pow,step,toneMappingExposure,vec3} fr
 import type {Display} from './gpu/display.js'
 
 type V3=Node<'vec3'>
-const one=vec3(1),weights=vec3(.2126,.7152,.0722),pale=.035
+const one=vec3(1),weights=vec3(.2126,.7152,.0722)
+export const filmDesaturation=.035
 // Let faces and stone reach the straight part of the curve just above
 // middle grey. Keep the inverse for lettering on the same curve.
 const knee=.22,contrast=.36
@@ -19,7 +20,7 @@ export const filmCurve=(c:V3)=>{
   // disc still reads against its own glow.
   return mix(toe,above(over).add(.46),step(vec3(.46),c))
 }
-export const develop=(raised:V3)=>filmCurve(mix(raised,vec3(dot(raised,weights)),pale).toVar())
+export const develop=(raised:V3)=>filmCurve(mix(raised,vec3(dot(raised,weights)),filmDesaturation).toVar())
 const film=Fn(([colour,exposure]:[V3,Node<'float'>])=>develop(colour.mul(exposure).toVar()))
 /** The colour that the film turns into `wanted`, for signs that keep their own. */
 export const exposedBeforeFilm=(wanted:V3)=>{
@@ -34,7 +35,7 @@ export const exposedBeforeFilm=(wanted:V3)=>{
     over=over.add(max(vec3(0),t.sub(above(over))).div(slope)).toVar()
   }
   const c=mix(mix(toe,y,straight),over.add(.46),step(vec3(.46),y)).toVar()
-  return max(vec3(0),c.sub(vec3(dot(c,weights)).mul(pale)).div(1-pale))
+  return max(vec3(0),c.sub(vec3(dot(c,weights)).mul(filmDesaturation)).div(1-filmDesaturation))
 }
 export const beforeFilm=Fn(([wanted]:[V3])=>exposedBeforeFilm(wanted).div(toneMappingExposure as unknown as Node<'float'>))
 

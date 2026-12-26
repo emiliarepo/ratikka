@@ -1,6 +1,6 @@
 import type {Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {filmCurve} from '../film.js'
+import {filmCurve,filmDesaturation} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
@@ -226,7 +226,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // gentle toe and a long shoulder instead, so bright light bleeds to white.
   const develop=(light:V3,open:F)=>{
     const raised=light.mul(u.exposure).mul(film).mul(open).toVar()
-    const c=mix(raised,vec3(luminance(raised)),one.sub(smoothstep(0,.6,amber)).mul(.035)).toVar()
+    const c=mix(raised,vec3(luminance(raised)),one.sub(smoothstep(0,.6,amber)).mul(filmDesaturation)).toVar()
     return filmCurve(c)
   }
   // Integrate an exponentially thinning layer between eye and surface. The two
