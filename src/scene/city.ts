@@ -334,7 +334,7 @@ export class CityView {
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
     this.terminus.group.userData.open=true
-    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts)
+    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts,weather.u.sunDir)
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
         const model=createJokeriSites(true,key)

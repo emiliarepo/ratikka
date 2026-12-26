@@ -1,4 +1,5 @@
-import {abs,cos,materialEmissive,max,min,positionGeometry,smoothstep} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {abs,cos,fract,select,sign,materialEmissive,max,min,positionGeometry,smoothstep} from 'three/tsl'
 import {dress,ink} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {packSurface} from '../../../render/packed.js'
@@ -11,7 +12,7 @@ import {terrace} from './terrace.js'
 export const replacedIds=['b740432','b765817','b766658']
 export {blocks,tuomiokirkkoSurface}
 
-export function createTuomiokirkko(quality=1){
+export function createTuomiokirkko(quality=1,sun?:Node<'vec3'>){
   const root=group('Helsingin tuomiokirkko'),solid=new Batch(),light=new Batch()
   const frame=new Frame(solid,light,quality>0)
   church(frame)
@@ -29,6 +30,22 @@ export function createTuomiokirkko(quality=1){
     const height=smoothstep(18.65,31.4,y)
     const recess=height.mul(.52).add(.29).add(cos(across.mul(Math.PI/2)).mul(.07))
     light.indirectDiffuse.mulAssign(inside.mul(recess).mul(smoothstep(18.45,18.75,y)).oneMinus())
+    if(sun){
+      // The square is outside the near shadow map. Project the wall
+      // towards the sun in the frame of the nearest of the four porches.
+      const c=Math.cos(yaw),s=Math.sin(yaw)
+      const u=sun.x.mul(c).sub(sun.z.mul(s)),v=sun.x.mul(s).add(sun.z.mul(c))
+      const face=z.greaterThan(x),p=positionGeometry
+      const outward=select(face,v.mul(sign(p.z)),u.mul(sign(p.x))).toVar()
+      const along=select(face,p.x,p.z),side=select(face,u,v)
+      const distance=max(0,out.negate().add(27.88)).div(max(.05,outward)).toVar()
+      const shaft=along.add(side.mul(distance)).toVar()
+      const offset=abs(fract(shaft.div(4)).sub(.5)).mul(4)
+      const columns=smoothstep(.62,.93,offset).oneMinus().mul(smoothstep(10.6,11,abs(shaft)).oneMinus())
+      const roof=smoothstep(31.1,31.6,y.add(sun.y.mul(distance)))
+      const beam=smoothstep(.02,.16,outward).mul(smoothstep(0,.1,sun.y))
+      light.directDiffuse.mulAssign(max(roof,columns).mul(inside).mul(smoothstep(18.45,18.75,y)).mul(beam).mul(.95).oneMinus())
+    }
   }),dusk)
   const shell=solid.add(root,stone,'Engel & Lohrmann',quality>0)
   if(quality===0&&shell)packSurface(shell.geometry)
