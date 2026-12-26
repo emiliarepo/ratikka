@@ -342,3 +342,24 @@ test('each passing section contributes its own displacement only across consecut
     assert.equal(count.value,0)
   }
 })
+
+test('road motion tracks each passing body across changes of order and drops stale poses',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
+  const car={id:1,type:'car' as const,x:0,y:0,z:-5,yaw:Math.PI/2,d:25}
+  const parked={...car,id:2,x:3},cycle={...car,id:3,type:undefined}
+  for(const hz of [15,60]){
+    update(camera,[],0,[car,parked,cycle])
+    assert.equal(count.value,0)
+    const next={...car,x:12/hz}
+    update(camera,[],1/hz,[parked,next,{...cycle,x:1/hz}])
+    assert.equal(count.value,1)
+    assert.ok(Math.abs(rows[3].x*hz+12)<1e-6)
+    assert.ok(Math.abs(rows[1].x-1)<1e-6)
+    update(camera,[],1/hz,[])
+    update(camera,[],1/hz,[car])
+    assert.equal(count.value,0)
+    update(camera,[],1/hz,[{...car,x:10}])
+    assert.equal(count.value,0)
+  }
+})
