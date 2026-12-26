@@ -5,7 +5,8 @@ import {advanceWalkSupport,stationStep,type StationContact} from '../../stations
 import {sotkatieSetback} from '../../stations/metro/west/layout.js'
 import {eastStation} from '../../stations/metro/admission/geometry.js'
 import {stepWalker} from '../../core/stride.js'
-import {walkingThroughDoor,type Rider} from '../../vehicles/saloon/index.js'
+import {finite} from '../../core/rc.js'
+import {isRider,walkingThroughDoor,type Rider} from '../../vehicles/saloon/index.js'
 import {nativePassengerAperture} from '../../stations/metro/admission/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from '../../vehicles/m300/geometry.js'
 import {saloonFor,type Crossing} from '../../vehicles/m300/saloon.js'
@@ -98,7 +99,6 @@ export interface MetroSave {
   mappedCentral?:typeof mappedRevisions[keyof typeof mappedRevisions]
 }
 
-const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
 const plain=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype
 
 export function isMetroSaveLike(value:unknown):value is MetroSave{
@@ -109,7 +109,7 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(typeof value.station!=='string'||!value.station||typeof value.stationName!=='string')return false
   if(!finite(value.time)||value.time<0||value.time>1e7)return false
   const p=value.person
-  if(!plain(p)||!finite(p.x)||!finite(p.y)||!finite(p.z)||!finite(p.bearing)||!finite(p.pitch))return false
+  if(!plain(p)||!finite(p.y)||!isRider(p))return false
   if(value.holds!==undefined&&!isSavedHolds(value.holds))return false
   if(value.mappedCentral!==undefined&&(value.mappedCentral!==mappedRevision(value.station)||value.mode!=='walk'||
     value.eastAccess!==undefined))return false
