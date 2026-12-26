@@ -89,42 +89,51 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       c.fill()
       c.restore()
     }
-    if(fine) {
-      // Single leaves make the outline on Ultra, and the sky shows between their tufts.
-      const tufts=Array.from({length:26},(_,i)=>{
-        const a=i*2.4+r()*.5,d=212*((i+.5)/26)**.64
-        // The middle stays dense. Further out the tufts are small and the sky shows between them.
-        return {x:256+Math.sin(a)*d,y:256+Math.cos(a)*d,w:(22+r()*20)*(1.1-d/480)}
-      }).sort((a,b)=>b.y-a.y)
-      for(const front of [false,true])for(const {x,y,w} of tufts) {
-        const light=(front?1.2-y*.0011:.5)+r()*.22,leaves=front?34:18
-        if(!front)line(c,256,256,x,y,3,tint(.4))
-        for(let j=0;j<leaves;j++) {
-          const a=j*2.4,d=Math.sqrt((j+.5)/leaves)*w*(front?1:1.25),l=(birch?5.5:7.5)+r()*4
-          const lean=birch?(r()-.5)*1.2:Math.sin(a)*.9+(r()-.5)
-          leaf(x+Math.sin(a)*d*(birch?.75:1.1),y+Math.cos(a)*d*(birch?1.3:.9),l*.72,l*1.12,lean,tint(light*(1-Math.cos(a)*d/w*.16+(r()-.5)*.4)))
+    if(id!==4) {
+      // The centre of a folded spray sits on the end of a wooden branch. Leave
+      // air between its forks, with pendulous birch shoots and rising linden tips.
+      const count=birch?7:8
+      for(let i=0;i<count;i++){
+        const a=i*2.4+r()*.43,reach=105+r()*91
+        const dx=Math.sin(a)*reach*(birch?.73:1),dy=Math.cos(a)*reach
+        const x=256+dx*.53,y=256+dy*.43-24
+        line(c,256,256,x,y,5,'#655039')
+        for(const side of [-1,1]){
+          const u=256+dx+side*32,v=256+dy*(birch?.86:.74)+(birch?37:-31)+side*16
+          line(c,x,y,u,v,3,'#574936')
+          const shade=.68+r()*.34+(256-v)*.0011
+          // Keep the tuft centres attached and the outer leaves distinct even at phone resolution.
+          const n=fine?44:25
+          const seed=random(i*13+side+80)
+          for(let j=0;j<n;j++){
+            const angle=j*2.4,d=Math.sqrt((j+.5)/n)
+            const px=u+Math.sin(angle)*d*(birch?27:44),py=v+Math.cos(angle)*d*(birch?48:32)
+            const l=(fine?7:10)+seed()*7,lean=(px-u)*.026+(seed()-.5)*.8
+            leaf(px,py,l*(birch?.66:.89),l*1.18,lean,tint(shade*(.78+seed()*.53-(py-v)*.004)))
+          }
         }
       }
-    }
-    const lobes=[]
-    for(let i=0;i<(fine?0:17);i++) {
-      const a=i*2.4,d=(id===4?147:174)*Math.sqrt(i/17)
-      const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
-      const w=(43+37*r())*(id===4?1:1-d/510),h=birch?w*1.24:w*.87
-      lobes.push({x,y,w:birch?w*.72:w,h,light:1.22-y*.00116+r()*.21})
-    }
-    for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
-      const core=id===4?.86:.54
-      oval(x,y,w*core,h*core,0,tint(light*.87))
-      for(let j=0;j<54;j++) {
-        const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
-        const u=x+w*Math.sin(a)*d,v=y+h*dy
-        const l=(birch?7:id===1?10:13)+r()*11
-        const angle=(r()-.5)*(birch?1.5:3)
-        const k=light*(.99-dy*.18+(r()-.5)*.24)
-        oval(u,v,l*.59,l,angle,tint(k))
-        if(j%3===0) oval(u+12,v-8,l*.43,l*.86,angle+.8,tint(k*1.14))
-        if(j%4===0) oval(u-10,v+15,l*.47,l*.92,angle-.7,tint(k*.95))
+    } else {
+      const lobes=[]
+      for(let i=0;i<17;i++) {
+        const a=i*2.4,d=147*Math.sqrt(i/17)
+        const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
+        const w=43+37*r(),h=w*.87
+        lobes.push({x,y,w,h,light:1.22-y*.00116+r()*.21})
+      }
+      for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
+        const core=.86
+        oval(x,y,w*core,h*core,0,tint(light*.87))
+        for(let j=0;j<54;j++) {
+          const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
+          const u=x+w*Math.sin(a)*d,v=y+h*dy
+          const l=13+r()*11
+          const angle=(r()-.5)*3
+          const k=light*(.99-dy*.18+(r()-.5)*.24)
+          oval(u,v,l*.59,l,angle,tint(k))
+          if(j%3===0) oval(u+12,v-8,l*.43,l*.86,angle+.8,tint(k*1.14))
+          if(j%4===0) oval(u-10,v+15,l*.47,l*.92,angle-.7,tint(k*.95))
+        }
       }
     }
     if(season==='spring'&&id===1) {
@@ -139,7 +148,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   // Needle fans.
   const tips:[x:number,y:number][]=[]
   for(let i=-4;i<=4;i++) {
-    const x=256+i*40+r()*34-17, y=76+i*i*8+r()*80
+    const x=256+i*(id===2?43:32)+r()*34-17, y=(id===2?99+i*i*3:44+i*i*12)+r()*80
     const sx=256,sy=424
     tips.push([x,y])
     line(c,sx,sy,x,y,3,tint(.76))
