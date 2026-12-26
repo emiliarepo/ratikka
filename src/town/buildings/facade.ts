@@ -1,3 +1,5 @@
+import {houseView} from '../../render/rainlight/fronts.js'
+import {skyAt} from '../../render/rainlight/shaders.js'
 import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
@@ -164,7 +166,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
           const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.7).add(.12)
-          const reflected=mix(vec3(.05,.08,.09),mix(skyMid,skyTop,.27),smoothstep(.08,.16,refl.y)).toVar()
+          const reflected=houseView(surface,refl,skyAt(u,refl),sunDir).toVar()
           If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
@@ -691,28 +693,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const burns=lit.toVar()
           interior.assign(mix(interior,vec3(.41,.37,.31),curtain.mul(.74)))
           interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
-          // Project the ray onto a parallel row of houses. Use metres along
-          // this street so the same roof runs across neighbouring panes.
-          // Ultra replaces this estimate with its six views of the real street.
-          const reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),smoothstep(.10,.24,refl.y)).toVar()
-          If(showing.lessThanEqual(0).and(sunBright.greaterThan(.01)).and(pane.greaterThan(0)),()=>{
-            const facing=max(.22,abs(dot(n,v))),across=float(18).div(facing)
-            const along=dot(refl.xz,vec2(n.z.negate(),n.x))
-            const at=vec2(metres.x,rise.mul(3.2)).add(vec2(along,refl.y).mul(across)).add(tint.sub(.5).mul(.64)).toVar()
-            const block=hash(vec2(floor(at.x.div(19)),seed)).toVar()
-            const roof=block.mul(10).add(12).toVar(),soft=dd.x.add(dd.y).mul(5).add(.08)
-            const bay=abs(fract(at.div(vec2(3.1,3.3))).sub(.5))
-            const dark=line(bay.x,.18,soft).mul(line(bay.y,.27,soft))
-            const ochre=mix(vec3(.42,.39,.33),vec3(.84,.59,.38),block)
-            const opposite=ochre.mul(one.sub(dark.mul(.82))).mul(smoothstep(-1,4,at.y)).add(vec3(.024,.035,.048))
-            const sky=mix(skyMid,skyTop,smoothstep(.22,.96,refl.y))
-            const image=mix(opposite,sky,smoothstep(roof.sub(.32),roof.add(.32),at.y))
-            reflected.assign(mix(reflected,image.mul(glassID.mul(.96).add(.48)),sunBright.mul(one.sub(fade))))
-          })
-          If(showing.greaterThan(0).and(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01)),()=>{
-            // Old panes sit a little out of true, so each shows its own slice.
-            const lean=vec3(hash(cell.add(seed).add(71)),hash(cell.add(seed).add(83)),hash(cell.add(seed).add(97))).sub(.5).mul(.03)
-            reflected.assign(streetSeen(surface.add(n.mul(.2)),normalize(refl.add(lean))))
+          const lean=vec3(hash(cell.add(seed).add(71)),hash(cell.add(seed).add(83)),hash(cell.add(seed).add(97))).sub(.5).mul(.024)
+          const reflectedRay=normalize(refl.add(lean)).toVar()
+          const reflected=skyAt(u,reflectedRay).toVar()
+          If(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01),()=>{
+            If(showing.greaterThan(0),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),reflectedRay))})
+              .Else(()=>{reflected.assign(houseView(surface,reflectedRay,reflected,sunDir))})
           })
           reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(refl,sunDir)).toVar(),dd.x.add(dd.y))))
           const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.63).add(.25)

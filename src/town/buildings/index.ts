@@ -891,17 +891,28 @@ function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,nor
 /** The colours of the walls of a tile, in the squares of `skyline`, as square roots. The last of four is 0 without a wall. */
 function wallColours(pos:Float32Array,norm:Float32Array,rgb:Float32Array,count:number,west:number,north:number){
   const sums=new Float32Array(48*48*4),out=new Uint8Array(48*48*4)
+  // The largest wall in each square supplies a plane for the windows across
+  // the street. Measure the offset from its cell centre to keep precision.
+  const planes=new Uint8Array(out.length),area=new Float32Array(48*48)
   for(let i=0;i<count;i+=3){
     const o=i*3
     if(Math.abs(norm[o+1])>.3)continue
     // Walk along the wall from its western or northern end to the other.
     const xs=[pos[o],pos[o+3],pos[o+6]],zs=[pos[o+2],pos[o+5],pos[o+8]],lie=Math.max(...xs)-Math.min(...xs)>Math.max(...zs)-Math.min(...zs)?xs:zs
-    const a=lie.indexOf(Math.min(...lie)),b=lie.indexOf(Math.max(...lie)),long=Math.hypot(xs[b]-xs[a],zs[b]-zs[a]),steps=Math.ceil(long/3)
+    const a=lie.indexOf(Math.min(...lie)),b=lie.indexOf(Math.max(...lie)),long=Math.hypot(xs[b]-xs[a],zs[b]-zs[a]),steps=Math.ceil(long/1.5)
     const tall=Math.max(pos[o+1],pos[o+4],pos[o+7])-Math.min(pos[o+1],pos[o+4],pos[o+7]),share=tall*long/Math.max(steps,1)
     for(let k=0;k<steps;k++){
       const t=(k+.5)/steps,x=Math.floor((xs[a]+(xs[b]-xs[a])*t-west)/4),z=Math.floor((zs[a]+(zs[b]-zs[a])*t-north)/4)
       if(x<0||z<0||x>47||z>47)continue
       const to=(z*48+x)*4
+      if(area[to/4]<tall*long){
+        area[to/4]=tall*long
+        const nx=norm[o],nz=norm[o+2],dx=xs[a]-west-4*x-2,dz=zs[a]-north-4*z-2
+        planes[to]=Math.round(127*nx)+128
+        planes[to+1]=Math.round(127*nz)+128
+        planes[to+2]=Math.round(128+40*(dx*nx+dz*nz))
+        planes[to+3]=Math.min(250,Math.max(1,Math.round(32+2*Math.max(pos[o+1],pos[o+4],pos[o+7]))))
+      }
       for(let c=0;c<3;c++)sums[to+c]+=rgb[o+c]*share
       sums[to+3]+=share
     }
@@ -910,7 +921,7 @@ function wallColours(pos:Float32Array,norm:Float32Array,rgb:Float32Array,count:n
     for(let c=0;c<3;c++)out[i+c]=Math.round(Math.sqrt(Math.min(sums[i+c]/sums[i+3],1))*255)
     out[i+3]=255
   }
-  return out
+  return {walls:out,planes}
 }
 
 // Reads the same grains as the hash of the facade shader.
@@ -960,8 +971,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     yield
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
-    // Only light that bounces between houses asks for these, and phones have none.
-    if(!plain)mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
+    Object.assign(mesh.userData,wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z))
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

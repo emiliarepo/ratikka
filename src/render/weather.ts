@@ -1,5 +1,5 @@
 import {sunDay} from './helsinki.js'
-import {streetSky} from './street-sky.js'
+import {streetImage,type streetSky} from './street-sky.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
@@ -177,7 +177,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
     grains:{value:noiseTexture()},
-    ...skyUniforms(webGPU(renderer)?streetSky():undefined)
+    ...skyUniforms(webGPU(renderer)?streetImage:undefined)
   }
 
   const sun=new T.DirectionalLight(0xffefd7,2.22)

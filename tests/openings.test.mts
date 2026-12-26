@@ -612,16 +612,29 @@ test('wall period and rectangular panel flags preserve the pre-1940 cornice and 
   assert.deepEqual(flags(1939,false),[rectangular+early+block.seed])
 })
 
-test('a phone builds no walls for what only High shows',()=>{
+test('phones and High record the same wall plane for glass without drawing Ultra marks',()=>{
   const h=new Int16Array(193**2).fill(110)
   const walls=(plain:boolean)=>{
     const mesh=buildingKit({},new Set(),plain).build({x:-96,z:-96,h,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12)))}]},new Set())
     assert.ok(mesh)
     const {houseInfo:info}=mesh.geometry.attributes,drawn=Array.from({length:info.count},(_,i)=>info.getY(i)).some(v=>v%1024>=512)
     mesh.geometry.dispose()
-    return [drawn,!!mesh.userData.walls]
+    assert.equal(drawn,false)
+    const {planes,walls}=mesh.userData
+    assert.ok(planes instanceof Uint8Array&&walls instanceof Uint8Array)
+    const cells=[]
+    for(let i=0;i<planes.length;i+=4)if(planes[i+3]){
+      assert.equal(walls[i+3],255)
+      assert.equal(planes[i],128)
+      const normal:number=(planes[i+1]-128)/127
+      assert.equal(Math.abs(normal),1)
+      // The centre of each four-metre square lies two metres off the wall.
+      assert.equal((planes[i+2]-128)/40,-2*normal)
+      assert.equal(planes[i+3],32+2*12)
+      cells.push(i)
+    }
+    assert.equal(cells.length,3)
+    return {planes,walls}
   }
-  // High asks for the colours of its walls, for the light they throw back. The deep marks are Ultra's.
-  assert.deepEqual(walls(false),[false,true])
-  assert.deepEqual(walls(true),[false,false])
+  assert.deepEqual(walls(true),walls(false))
 })
