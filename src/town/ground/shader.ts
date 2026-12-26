@@ -334,19 +334,28 @@ export function createGround(u:GroundUniforms){
           // mineral field so neighbouring patches have different phases.
           const metres=METRES[ASPHALT],layer=float(ASPHALT)
           const at=q.add(mineral.gb.sub(.5).mul(.34)).div(metres).toVar()
-          seen.assign(scan(layer,at,across.div(metres),down.div(metres)))
-          lean.assign(scanSlope(layer,at,across.div(metres),down.div(metres)).mul(.75).mul(one.sub(polish.mul(.48))))
+          // Remove the scan's broad light and dark areas before they can
+          // form a repeating grid. The street supplies its own slow variation.
+          const visible=one.sub(smoothstep(7,20,reach))
+          If(reach.lessThan(20),()=>{
+            const x=askew(across).div(metres),y=askew(down).div(metres)
+            const chips=scan(layer,at,x,y)
+            const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
+            const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(1.5).add(MEAN).max(.035)
+            seen.rgb.assign(vec3(mix(MEAN,grey,visible)))
+            lean.assign(scanSlope(layer,at,x,y).mul(.75).mul(one.sub(polish.mul(.48))).mul(visible))
+          })
           // Cracks, tar and mended places stay from before.
           drawn.assign(vec3(a))
         })
         const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,select(asphalt,0,.6))).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
         const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
-        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,1.12,select(slab,.7,1)))),detail))
+        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(slab,.7,1))),detail))
         // The water line rises from the joints to the crowns. Only submerged faces lose their relief.
         const crown=rain.mul(.32).add(patina.sub(.5).mul(.36)).add(max(polish,gutter).mul(patina.mul(.64).add(.24)))
         const level=select(asphalt,crown,rain.mul(.68).add(patina.sub(.5).mul(.42)))
-        const height=select(asphalt,mix(.5,seen.w,.18),seen.w.mul(one.sub(recess)))
+        const height=select(asphalt,float(.5),seen.w.mul(one.sub(recess)))
         look.flood.assign(smoothstep(-.14,.12,level.sub(height)).mul(water).mul(one.sub(snow)).mul(detail))
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
