@@ -1,3 +1,5 @@
+import {createResidential} from '../web/town/buildings/residential/index.js'
+import {InstancedMesh,Matrix4,Raycaster,Vector3} from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {hangingBalconies} from '../web/town/buildings/residential/balconies.js'
@@ -43,4 +45,27 @@ test('a balcony hangs clear of the people below, and a door without one gets a r
   const b=house('functional'),parts=build(b,1400)
   assert.equal(reach(parts).length,0,'the ground is too near')
   assert.equal(parts.length,doors(b).length*3)
+})
+
+test('close phone windows have an open centre, shaded returns and a deeper sill, including on an undated house',()=>{
+  const kit=createResidential(undefined,{mobile:true})
+  for(const year of [1925,null]){
+    const b=house('classic',{year}),ground={...tile(0),buildings:[b]} as unknown as Tile
+    const frames=(level:number)=>kit.makeTile(ground,level)?.children.find(o=>o instanceof InstancedMesh&&o.geometry.type==='BufferGeometry')
+    const mesh=frames(0)
+    assert.ok(mesh instanceof InstancedMesh)
+    assert.equal(frames(1),undefined)
+    const matrix=new Matrix4()
+    mesh.getMatrixAt(0,matrix)
+    const hit=(x:number,y:number)=>{
+      const start=new Vector3(x,y,3).applyMatrix4(matrix)
+      const ray=new Raycaster(start,new Vector3(0,0,-1).transformDirection(matrix),0,1)
+      return ray.intersectObject(mesh)[0]?.distance
+    }
+    assert.equal(hit(0,0),undefined)
+    assert.ok(hit(0,-.53)<hit(.52,0))
+    assert.ok(Number.isFinite(hit(.52,0)))
+    assert.equal(hit(.6,0),undefined)
+  }
+  kit.dispose()
 })
