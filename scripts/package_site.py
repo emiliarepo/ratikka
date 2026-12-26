@@ -312,7 +312,7 @@ def pinned_html(data, commit, city):
 
 # In web/ the game has the address / for local play and checks. Players find the front page there.
 MOVES = {'web/index.html': 'web/play/index.html', 'web/landing/index.html': 'web/index.html'}
-FRONT = re.compile(r'web/landing/[a-z0-9-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/materials/(LICENSE\.txt|(phone/)?(colour|slope)\.ktx2)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+FRONT = re.compile(r'web/landing/[a-z0-9-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/materials/(LICENSE\.txt|(phone/)?(colour|slope)\.ktx2)|web/identity/fonts/(Manrope|Finlandica)\.woff2|web/identity/menu-(landscape|portrait)(-night)?\.webp')
 
 
 def known(name):

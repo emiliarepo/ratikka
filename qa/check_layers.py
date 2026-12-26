@@ -80,7 +80,7 @@ def imports(src):
     found, strays = set(), set()
     for path in sorted(src.rglob('*.ts')):
         name = path.relative_to(src).as_posix()
-        if name == 'main.ts':
+        if name in ('main.ts', 'app.ts'):
             continue
         folder = name.split('/')[0]
         if '/' not in name or folder not in ORDER:

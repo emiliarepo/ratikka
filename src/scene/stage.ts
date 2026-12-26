@@ -170,7 +170,7 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
 // The Metro needs these before the menu opens, but only after the tracks are read. Asked for at once, they arrive meanwhile.
 const metroFiles=['trunk/release.json','trunk/city.json','trunk/metro.rc','trunk/metro-world.rc','matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,skipMenu?:()=>boolean){
   deferAdverts(true)
   try{
   const scene=new T.Scene()
@@ -1259,7 +1259,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   resize()
   progress(.65)
   await nextPaint()
-  await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
+  if(skipMenu?.()){
+    title()
+    fetchLamps()
+    deferAdverts(false)
+  }else await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
   // A desktop has room to fetch the street ahead of the first journey.
   if(deferredStreet&&!limitedMemory)setTimeout(()=>void prepareStreet(true).catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
