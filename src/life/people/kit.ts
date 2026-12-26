@@ -34,6 +34,44 @@ export function transform(parent:THREE.Matrix4|null, x=0,y=0,z=0, rx=0,ry=0,rz=0
     }
     return out
   }
+  if(sx===1&&sy===1&&sz===1){
+    const te=out.elements
+    let r0:number,r1:number,r2:number,r4:number,r5:number,r6:number,r8:number,r9:number,r10:number
+    if(ry===0&&rz===0){
+      const c=Math.cos(rx),s=Math.sin(rx)
+      r0=1;r1=0;r2=0; r4=0;r5=c;r6=s; r8=0;r9=-s;r10=c
+    }else if(rx===0&&rz===0){
+      const c=Math.cos(ry),s=Math.sin(ry)
+      r0=c;r1=0;r2=-s; r4=0;r5=1;r6=0; r8=s;r9=0;r10=c
+    }else if(rx===0&&ry===0){
+      const c=Math.cos(rz),s=Math.sin(rz)
+      r0=c;r1=s;r2=0; r4=-s;r5=c;r6=0; r8=0;r9=0;r10=1
+    }else{
+      // Default Three Euler XYZ rotation matrix
+      const a=Math.cos(rx),b=Math.sin(rx),c=Math.cos(ry),d=Math.sin(ry),f=Math.cos(rz),g=Math.sin(rz)
+      const ae=a*f,af=a*g,be=b*f,bf=b*g
+      r0=c*f; r1=af+be*d; r2=bf-ae*d
+      r4=-c*g; r5=ae-bf*d; r6=be+af*d
+      r8=d; r9=-b*c; r10=a*c
+    }
+    if(parent){
+      const pe=parent.elements
+      const p0=pe[0],p1=pe[1],p2=pe[2],p4=pe[4],p5=pe[5],p6=pe[6],p8=pe[8],p9=pe[9],p10=pe[10]
+      te[0]=p0*r0+p4*r1+p8*r2; te[1]=p1*r0+p5*r1+p9*r2; te[2]=p2*r0+p6*r1+p10*r2; te[3]=0
+      te[4]=p0*r4+p4*r5+p8*r6; te[5]=p1*r4+p5*r5+p9*r6; te[6]=p2*r4+p6*r5+p10*r6; te[7]=0
+      te[8]=p0*r8+p4*r9+p8*r10; te[9]=p1*r8+p5*r9+p9*r10; te[10]=p2*r8+p6*r9+p10*r10; te[11]=0
+      te[12]=p0*x+p4*y+p8*z+pe[12]
+      te[13]=p1*x+p5*y+p9*z+pe[13]
+      te[14]=p2*x+p6*y+p10*z+pe[14]
+      te[15]=1
+    }else{
+      te[0]=r0; te[1]=r1; te[2]=r2; te[3]=0
+      te[4]=r4; te[5]=r5; te[6]=r6; te[7]=0
+      te[8]=r8; te[9]=r9; te[10]=r10; te[11]=0
+      te[12]=x; te[13]=y; te[14]=z; te[15]=1
+    }
+    return out
+  }
   out.compose(p.set(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),scale.set(sx,sy,sz))
   return parent ? out.premultiply(parent) : out
 }
