@@ -85,3 +85,24 @@ def test_a_crown_counts_even_when_its_trunk_stands_far_away():
     # Tall for this map, in its widest shapes.
     widest = max(CROWNS[kind].max()*drawn(kind, 30. if kind not in UNDERGROWTH else 2., seed)[0] for kind in CROWNS for seed in range(500))
     assert widest+WIDEST < FAR
+
+
+def test_generated_plants_clear_the_whole_flight_but_not_the_bank_beside_it():
+    tracks = Tracks([line('tram')])
+    pine = tree(340.91, 16.11, 'pine', 11.23, -2.87)
+    bush = tree(361.75, 1.01, 'bush', 14.76, -13.56)
+    bank = tree(308., z=-9.)
+    registered = surveyed(342., z=-5.)
+    here = tile(pine, bush, bank, registered)
+    here.update(i=1, k=-1)
+    fit(here, tracks)
+    assert here['plants'] == [list(bank), list(registered)]
+    assert fit(here, tracks) == []
+
+
+@pytest.mark.parametrize('i,k,x,z', [(1, -9, 210., -1615.), (1, 0, 340., 1.)])
+def test_the_same_rule_clears_the_east_steps_and_the_foot_across_a_tile_boundary(i, k, x, z):
+    here = tile(tree(x, 1., 'bush', z=z))
+    here.update(i=i, k=k)
+    fit(here, Tracks([line('tram')]))
+    assert not here['plants']

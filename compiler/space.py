@@ -8,6 +8,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 from shapely import Point, LineString, box
 
+from . import landmark_steps
 from .burn import burn
 from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, points_at
 from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
@@ -452,6 +453,8 @@ class Space:
                 else:
                     scale = {'grass':.41,'flower':.58,'bush':1.26}[kind]*size[j]
                 tile_plants.append([round(x,2),round(float(h[j]),2),round(z,2),round(scale,2),plant,int(seed[j])])
+        if flights := landmark_steps.BY_TILE.get((i, k)):
+            return [p for p in tile_plants if not landmark_steps.on_steps(p, flights)]
         return tile_plants
 
     def place_furniture(self,workers=1):
