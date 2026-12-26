@@ -1,1 +1,0 @@
-See through the glass shelters at Pohjois-Haaga and Kannelmäki. The lower hall at Pohjois-Haaga has a continuous ceiling. At Louhela and Martinlaakso the panels above the benches show the stops in both directions. Myyrmäki’s ramp signs now name the station in both languages, and Malminkartano has pale wall panels and braced red frames.
