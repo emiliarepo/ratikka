@@ -767,6 +767,9 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const garage=b.kind==='garage'||b.ratu===66515
   // The register's year picks the houses with a deep cornice.
   const old=deep&&!!b.year&&b.year<1940
+  // Above the ground-line and cornice flags, reserve two bits for the
+  // construction period. Zero keeps an undated elevation unclassified.
+  const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const lane=plane?plane.lane:ny<-.999?lanes.find(l=>Math.abs(a[q+1]*.01-l.ceiling)<.005):undefined
@@ -808,7 +811,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0);dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
+      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)
+      dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
   }
