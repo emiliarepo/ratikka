@@ -515,6 +515,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               ledge(top,rich.mul(.34),rich.mul(.5),stucco,one)
             })
           })
+          // A dressed stone shop storey below a rendered upper wall. Surveyed
+          // windows and shop interiors are cut into this surface afterwards.
+          If(funz.and(brick.not()).and(occupied.not()).and(wp.y.lessThan(1.2)),()=>{
+            const z=wp.y.mul(size.y).toVar(),row=z.div(.54).toVar()
+            const block=vec2(metres.x.div(1.18).add(mod(floor(row),2).mul(.5)),row)
+            const inset=fract(block).toVar(),edge=min(inset,one.sub(inset)).mul(vec2(1.18,.54))
+            const cut=max(line(edge.x,.012,fine.x),line(edge.y,.016,fine.y))
+            const lip=line(abs(inset.y.sub(.065)),.032,fine.y.div(.54))
+            const tint=hash(floor(block).add(seed)).mul(.34).add(.76)
+            const granite=wall.mul(vec3(.64,.67,.73)).add(vec3(.071,.058,.052))
+            const course=granite.mul(tint).mul(one.sub(cut.mul(.72)).add(lip.mul(.33)))
+            const share=one.sub(smoothstep(.96,1,wp.y)).mul(nearby).mul(one.sub(base))
+            wall.assign(mix(wall,course,share))
+            ledge(one.sub(wp.y).mul(size.y),float(.17),float(.22),stucco,one)
+          })
           // Rusticated ground storeys catch light on a bevel above each recessed bed.
           If(surveyed.not().and(historic.or(civic)).and(brick.not()).and(wp.y.lessThan(1.04)),()=>{
             const joint=fract(wp.y.mul(8).add(.5)).sub(.5).mul(size.y.div(8)).toVar()
@@ -595,7 +610,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const edge=vec2(halfW.sub(x),min(y.sub(sill),lintel.sub(y))).toVar()
           const inner=smoothstep(dd.x.negate(),dd.x,edge.x).mul(smoothstep(dd.y.negate(),dd.y,edge.y)).toVar()
           const plaster=historic.or(civic).and(brick.not()).and(plain.not()).toVar()
-          const rim=select(plaster,vec2(.122).div(size),select(wood,vec2(.021,.016),vec2(0))).toVar()
+          const rim=select(plaster.or(funz.and(plain.not())),vec2(.16).div(size),select(wood,vec2(.021,.016),vec2(0))).toVar()
           const outer=smoothstep(dd.x.negate(),dd.x,edge.x.add(rim.x)).mul(smoothstep(dd.y.negate(),dd.y,edge.y.add(rim.y)))
           const crown=max(0,outer.sub(inner)).toVar()
           // Keep stair bays aligned from floor to floor. All finishes stay on
@@ -631,6 +646,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(shade.mul(.29)))
             wall.assign(mix(wall,trim,max(cap,crown.mul(.94))))
             wall.mulAssign(one.sub(shadow.mul(.29)))
+            if(deep)If(funz.and(ground.not()),()=>{
+              const down=lintel.sub(y).mul(size.y)
+              const band=line(x,halfW.add(float(.18).div(size.x)),dd.x)
+              wall.mulAssign(one.sub(band.mul(exp(abs(down.add(.19)).mul(-5))).mul(.38).mul(nearby)))
+              const under=sill.sub(y).mul(size.y)
+              wall.mulAssign(one.sub(band.mul(smoothstep(0,.14,under)).mul(exp(max(0,under.sub(.14)).mul(-3.4))).mul(.57).mul(nearby)))
+            })
             If(classic.and(ground.not()),()=>{
               const over=select(facade.lessThan(3),lintel.add(.054),lintel.add(.071).sub(x.mul(.132))
                 .sub(select(facade.greaterThanEqual(5),x.mul(x).mul(.41),0))).toVar()
@@ -999,7 +1021,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       // Secondary light climbs the wall across from a sunlit block. Recessed
       // panes have their own reflected scene, so only masonry receives it.
       const returned=shade.mul(smoothstep(.1,2.4,height)).mul(one.sub(glassShare))
-      const gold=mix(vec3(.082,.069,.056),vec3(.42,.20,.062),u.raking)
+      const gold=mix(vec3(.082,.069,.056),vec3(.56,.25,.063),u.raking)
       glow.addAssign(wall.mul(gold).mul(returned))
     }
     // Compact streets lack the full bounce from the sunlit frontage.

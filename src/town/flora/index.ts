@@ -122,7 +122,7 @@ export function createFlora(sky?:SkyUniforms) {
     }
   }
 
-  /** Ultra draws every leaf and twig, and lets more light through them. */
+  /** High and Ultra draw every leaf and twig, and let more light through them. */
   function detail(on:boolean) {
     if(on===fine)return
     fine=on

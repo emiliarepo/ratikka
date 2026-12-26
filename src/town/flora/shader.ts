@@ -90,9 +90,9 @@ class LeafLight extends PhysicalLightingModel {
     const deciduous=step(cell,1).mul(u.autumn)
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     if(!this.fine)return
-    // On Ultra the shade of a crown is green light from the leaves around it, most towards the sun.
+    // On High and Ultra the shade of a crown is green light from the leaves around it, most towards the sun.
     const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf)
-    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.78,.6).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
+    sky.mulAssign(mix(vec3(1),vec3(1.33,1.34,.83).add(vec3(1.46,1.11,.6).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
   }
 }
 
@@ -107,7 +107,7 @@ export class FloraMaterial extends SheenMaterial {
     this.detail(false)
   }
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._fine,this._projected)}
-  /** Ultra shows single leaves and twigs. The rest get a shader without any of it, and pay nothing.
+  /** High and Ultra show single leaves and twigs. The rest get a shader without any of it, and pay nothing.
    * A leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
    * Alpha then says how many, and the blending puts the mark of foliage in its place. */
   detail(on:boolean){
@@ -181,8 +181,8 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Compensate for the atlas gutter and the small upright view of
       // a tall tree when its folded branches become a single projection.
       p.y.addAssign(shoulder.mul(.012))
-      x.addAssign(sin(phase.mul(3.1)).mul(.024).mul(shoulder))
-      x.mulAssign(float(1).sub(shoulder.mul(.055).mul(fract(phase.mul(1.71)))))
+      x.addAssign(sin(phase.mul(3.1)).mul(.058).mul(shoulder))
+      x.mulAssign(float(1).sub(shoulder.mul(.114).mul(fract(phase.mul(1.71)))))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
       // Project all slices onto one rounded envelope.
@@ -242,7 +242,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4)
-    const alpha=density.mul(lost.mul(.14).add(1)).toVar()
+    const alpha=density.mul(lost.mul(.095).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
     const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
     covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))

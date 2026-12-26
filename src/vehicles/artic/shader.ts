@@ -220,7 +220,7 @@ const saloon=seen((sum,light)=>{
     // diffuse cabin light on the desk and controls, retaining a soft direct accent.
     If(surface.greaterThan(2.5).and(surface.lessThan(3.5)),()=>{
       sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.8))
-      sum.addAssign(rgb.mul(.035).mul(daylight))
+      sum.addAssign(rgb.mul(.088).mul(daylight))
     })
     const cloth=threads,footprint=length(fwidth(cloth)).toVar()
     If(surface.lessThan(3.5),()=>{
@@ -287,10 +287,10 @@ const saloon=seen((sum,light)=>{
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.
     // Keep the grazing reflection, with a much fainter wash straight on.
-    const share=pow(one.sub(face),3).mul(.25).add(.018).mul(coat).mul(openSky)
+    const share=pow(one.sub(face),3).mul(.52).add(.034).mul(coat).mul(openSky)
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
-    sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.13))
+    sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))

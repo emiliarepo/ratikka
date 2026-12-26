@@ -102,10 +102,10 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
             const length=31+r()*42
             const bx=ax+Math.sin(angle)*length,by=ay+Math.cos(angle)*length*.72+(birch?34:-16)
             line(c,ax,ay,bx,by,1.55,wood)
-            const n=fine?15:11,shade=light*(.72+.54*r())
+            const n=fine?19:11,shade=light*(fine?.55+.89*r():.72+.54*r())
             for(let j=0;j<n;j++){
               const f=(j+.7)/n,lean=(j%2?1:-1)*(.51+r())+Math.atan2(ax-bx,by-ay)
-              const l=(fine?3.9:4.7)+r()*4.1
+              const l=fine?3.1+r()*3.8:4.7+r()*4.1
               const px=ax+(bx-ax)*f-Math.sin(lean)*l,py=ay+(by-ay)*f+Math.cos(lean)*l
               leaf(px,py,l*(birch?.65:.82),l*1.24,lean,tint(shade*(.71+r()*.54+f*.23)))
             }
@@ -380,7 +380,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           // Preserve gaps between whorls and between broadleaf sprays in the
           // flattened image. Keep the same branch anchors as the near mesh.
           if(broad||cell===10){
-            const spread=.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
+            const spread=fine?.88+.22*Math.sin(p.x*8+p.y*13+p.z*11):.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
             const size=portrait?.76+.13*Math.cos(p.z*18+p.x*25):1
             c.scale(.76*spread*size,(cell===10?.56:.78)*spread*size)
           }

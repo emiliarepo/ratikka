@@ -59,8 +59,8 @@ const slab=speck(floor(paving))
 const metres=positionWorld.xz
 const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
-const mottling=grain(metres.mul(4.5)).sub(.5).mul(.18)
-const shade=mix(1,slab.mul(.43).add(.73),smoothstep(0,.1,uv().x))
+const mottling=grain(metres.mul(4.5)).sub(.5).mul(.32)
+const shade=mix(1,slab.mul(.67).add(.55),smoothstep(0,.1,uv().x))
 // Water closes the pores before it pools in the lower joints.
 const film=smoothstep(0,.52,surfaceWater)
 const soaking=film.mul(slab.mul(.12).add(.37))

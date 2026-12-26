@@ -78,8 +78,11 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
       .mul(across).mul(windowSun).mul(smoothstep(.04,.21,light.z)).mul(abs(dot(normalWorldGeometry,tones.sunDir)))
     const inset=abs(z.sub(long.v1)).min(abs(z.sub(long.v0)))
     const floorSky=smoothstep(.1,3.8,inset).mul(.68).add(.32)
+    const port=highWindow(point.x,float(11),clerestory,float(1.8))
+    const pool=port.mul(exp(float(long.v1).sub(z).abs().mul(-.16))).mul(across)
+    const grazing=smoothstep(6,10,y).mul(smoothstep(11,14,y).oneMinus())
     const spill=sky.mul(vec3(.18,.26,.38)).mul(across).mul(smoothstep(4,11,y).mul(.91).add(.25)).mul(floorSky)
-    indirectDiffuse.mulAssign(diffuse.add(spill))
+    indirectDiffuse.mulAssign(diffuse.add(spill).add(sky.mul(pool).mul(grazing.add(.52))))
     directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(4.6,3.38,1.93)).mul(shaft))
     directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.4,2.35,1.26)).mul(sun))
   }
@@ -122,8 +125,8 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
         const image=highWindow(x,y,clerestory,float(long.v1).sub(spot.y).mul(.056).add(.12))
         const polish=texture(stone,uv()).g.mul(1.13).add(.09)
         // The rough stone spreads the bright lintels below the clear image.
-        const glow=highWindow(x,y,clerestory,float(3.8))
-        shine.addAssign(pane.mul(glow).mul(step(.01,way.z)).mul(polish).mul(.21))
+        const glow=highWindow(x,y,clerestory,float(5.2))
+        shine.addAssign(pane.mul(glow).mul(step(.01,way.z)).mul(polish).mul(.49))
         shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus()).mul(polish).mul(.91))
       }
     })

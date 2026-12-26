@@ -27,7 +27,7 @@ export const islandGleam:Finish=sight=>{
   span=span.mul(smoothstep(6.7,9,min(abs(deck.y),abs(hit.y))).mul(step(0,deck.y.mul(hit.y))))
   const ceiling=spot(abs(az.sub(13.81)).sub(1.67),.32)
   const run=cos(hit.x.mul(4.189)).mul(.28).mul(exp(abs(ray.x).mul(-.12))).add(.72)
-  lamps=lamps.add(vec3(1.04,1.09,1.2).mul(span.mul(run)).mul(ceiling.add(spot(az.sub(13.81),2.4).mul(.24))))
+  lamps=lamps.add(vec3(.87,.91,1.02).mul(span.mul(run)).mul(ceiling.add(spot(az.sub(13.81),2.4).mul(.24))))
   const soffit=deck.add(ray.mul(3.45))
   const head=band(soffit.y,-4.78,4.78).mul(band(soffit.x,8.74,13.95))
   lamps=lamps.add(vec3(.67,.62,.56).mul(head).mul(spot(soffit.x.sub(13.62),.36).mul(pow(abs(cos(soffit.y.mul(1.487))),18)).add(.24)))
@@ -51,7 +51,7 @@ export const islandGleam:Finish=sight=>{
   const spill=carriageLight()
   // Light from the carriage windows crosses the sill at the edge of the platform.
   const skirt=spot(rail,.92).mul(gloss)
-  return seen.mul(wash).add(lamps.mul(gloss)).add(spill.mul(vec3(.76,.67,.57).add(vec3(1.8,.53,.06).mul(skirt))))
+  return seen.mul(wash).add(lamps.mul(gloss)).add(spill.mul(vec3(.61,.57,.53).add(vec3(1.8,.53,.06).mul(skirt))))
 }
 
 /** The curved west hall. Its glass exit sign is there only in the hall itself. */
