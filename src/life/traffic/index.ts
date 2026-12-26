@@ -209,7 +209,7 @@ function plan(a:RouteState,distance=40){
     a.remaining+=choice.length+next.length
   }
 }
-function point(a:RouteState,offset:number):RoadSample{
+function point(a:Pick<RouteState,'path'|'h'|'w'|'s'>,offset:number):RoadSample{
   let s=a.s+offset,j=0
   while(s>a.path[j].length)s-=a.path[j++].length
   const {points:p,start,end,v}=a.path[j]
@@ -293,12 +293,31 @@ function intersectsTrain(p:Box,t:Tram,clearance:Clearance){
 export interface RoadStart {
   id:number;kind:Kind;edge:number;s:number;speed:number
 }
+// Prefer a side street to riding along the rails for a whole block. A crossing
+// at the junction or a tram on a bridge still leaves the straight route open.
+function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
+  const [h,w]=sizes.cycle
+  function shared({dest}:Turn){
+    if(dest.length<20)return false
+    const path=[dest],a={h,w,path,s:0}
+    return [5,15].every(d=>{
+      const p=point(a,d)
+      return rail.occupied(p)&&!rail.crosses(p)
+    })
+  }
+  for(const road of roads)if(road.exits.length>1){
+    const clear=road.exits.filter(exit=>!shared(exit))
+    if(clear.length)road.exits=clear
+  }
+}
 // Only geometry and connectivity survive begin(). Drop each decoded mode
 // once packed, without modifying the caller's bundle.
-function roadNetwork(data:TrafficData){
+function roadNetwork(data:TrafficData,rail:ReturnType<typeof railIndex>){
   const pending={...data.modes},roads:Partial<Record<Kind,Road[]>>={}
   return (kind:Kind)=>{
-    const result=roads[kind]??=network(pending[kind]??[])
+    if(roads[kind])return roads[kind]
+    const result=roads[kind]=network(pending[kind]??[])
+    if(kind==='cycle')cycleTurns(result,rail)
     delete pending[kind]
     return result
   }
@@ -1897,7 +1916,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   if(data.version!==1)throw Error('Unsupported traffic network')
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
-  const roads=roadNetwork(data),rail=railIndex(routes)
+  const rail=railIndex(routes),roads=roadNetwork(data,rail)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
