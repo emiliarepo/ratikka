@@ -101,3 +101,40 @@ export function* passageEscalatorSteps(group:Group,sections:readonly Passage[],q
   }
   return {update(clock:number){for(const r of ramps)r.update(clock)},dispose(){for(const r of ramps)r.dispose()}}
 }
+
+/** A straight flight, measured along the centreline from its lower landing. */
+export function flightFrame(foot:Readonly<Point>,head:Readonly<Point>){
+  const dx=head[0]-foot[0],dz=head[2]-foot[2],rise=head[1]-foot[1]
+  const run=Math.hypot(dx,dz),tx=dx/run,tz=dz/run
+  const world=([s,y,d]:Point):Point=>[foot[0]+s*tx-d*tz,foot[1]+y,foot[2]+s*tz+d*tx]
+  function local([x,y,z]:Point):Point{
+    const a=x-foot[0],b=z-foot[2]
+    return [a*tx+b*tz,y-foot[1],-a*tz+b*tx]
+  }
+  return {foot,head,run,rise,tx,tz,world,local}
+}
+
+/** Two opposed escalators. Landings can give riders a little extra room to step off. */
+export function pairedEscalators(group:Group,{foot,run,rise,tx,tz,local}:ReturnType<typeof flightFrame>,
+  quality:'light'|'high',start=.48,end=.48){
+  const belt=createEscalator({run,rise,width:3.6,quality,lanes:2})
+  belt.group.position.set(...foot)
+  belt.group.rotation.y=Math.atan2(-tz,tx)
+  group.add(belt.group)
+  const onBelt=(d:number)=>Math.abs(Math.abs(d)-.9)<=.52
+  return {
+    floor(s:number,d:number,height:number,old=d){
+      if(!onBelt(d)||Math.abs(old)<1.8&&Math.sign(d)!==Math.sign(old))return
+      const y=foot[1]+escalatorHeight(s,run,rise)
+      return Math.abs(y-height)<=.204?y:undefined
+    },
+    carry(p:Point){
+      const [s,,d]=local(p)
+      if(s<=start||s>=run-end||!onBelt(d))return
+      const v=escalatorSpeed(run,rise)*Math.sign(d)
+      return {x:v*tx,z:v*tz}
+    },
+    update(t:number){belt.update(t);group.updateMatrixWorld(true)},
+    dispose(){belt.dispose()}
+  }
+}

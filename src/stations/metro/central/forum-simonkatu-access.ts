@@ -1,6 +1,6 @@
 import {contains as inPlan} from '../../../core/triangles.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
-import {createLiftCar} from '../../parts/access/lift-car.js'
+import {createLiftCar,liftContact} from '../../parts/access/lift-car.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -248,18 +248,7 @@ export function createSimonkatuDAccess(){
   lift.group.position.set(...at(carS,0,carD))
   lift.group.rotation.y=Math.atan2(tx,tz)
   group.add(lift.group)
-  const car=lift.contact
-  const ride:StationContact={
-    floor(from,x,z){
-      const [u,,v]=carLocal([x,from[1],z])
-      return car.floor(carLocal(from),u,v)
-    },
-    obstructed:(p,q)=>car.obstructed(carLocal(p),carLocal(q)),
-    advanceSupport:(p,dt)=>car.advanceSupport?.(carLocal(p),dt),
-    interaction:(p,apply)=>car.interaction?.(carLocal(p),apply),
-    ownsFloor:p=>!!car.ownsFloor?.(carLocal(p)),
-    canSave:p=>!!car.canSave?.(carLocal(p)),
-  }
+  const ride=liftContact(lift.contact,carLocal)
   const contact:StationContact={
     floor(from,x,z){
       return probe.contact(from,x,z,(p,x,z)=>{
