@@ -74,3 +74,30 @@ def test_a_file_of_an_older_version_is_fetched_again(tmp_path):
     assert current(path)
     path.write_text(json.dumps([{k: v for k, v in new.items() if k != 'high'}]))
     assert not current(path)
+
+
+def test_tower_levels_follow_the_plan_of_each_roof():
+    from compiler.sources.roofs.parts import tiers
+    base = box_faces(0, 0, 40, 30, 5, 16)
+    middle = box_faces(2, 1, 25, 28, 5, 39)
+    tower = box_faces(3, 5, 12, 15, 5, 80)
+    assert [(y, p.area) for y, p in tiers(base+middle+tower, 5)] == [(11, 1200), (34, 700), (75, 180)]
+    assert tiers(base, 5) is None
+    assert tiers(base+box_faces(2, 5, 5, 6, 5, 40), 5) is None
+    assert tiers(base+box_faces(2, 5, 15, 15, 5, 21), 5) is None
+
+
+def test_an_upper_storey_stays_inside_its_own_street_walls():
+    from hashlib import sha256
+    base = row(0, 0, 40, 30, 5, 32, 50, 70)
+    tower = row(0, 4, 17, 15, 5, 70)
+    key = sha256(base['outline'].encode()).hexdigest()
+    model = Roofs([base], {key: [(11, base['outline']), (65, tower['outline'])]})
+    street = sh.box(1, 0, 40, 30)
+    (low, lobby), (high, upper) = model.parts(street)
+    assert (low, high) == (11, 65)
+    assert lobby.equals(street) and lobby.covers(upper)
+    assert upper.area == pytest.approx(240)
+    assert model.parts(sh.box(1, 0, 16, 20)) is None
+    assert model.parts(sh.box(1, 0, 90, 30)) is None
+    assert Roofs([base]).parts(street) is None

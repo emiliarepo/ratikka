@@ -90,7 +90,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   // A short top goes inside a skirt. A long one hides its upper part.
   const tucked=skirt&&plain.hem>-.12,open=!skirt&&look.top!=='dress'&&look.top!=='robe'&&look.top!=='towel'
   // A long coat opens over the thighs of somebody who sits, so its front ends at the hips.
-  const cut=tucked?{...plain,hem:.03}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
+  const cut=seated&&!skirt&&look.top==='tee'?{...plain,ease:.016}:tucked?{...plain,hem:.03}:seated&&plain.hem<-.12&&open?{...plain,hem:-.1}:plain
   // Boots go over tights and slim trousers, and under wide ones.
   const tall=!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
   const cols=full(angles[detail]),n=cols.length
@@ -98,6 +98,15 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const surface=(a:number,y:number,lift=0)=>{
     const wave=cut.quilt&&y<.45?cut.quilt*(1-2*Math.abs((y*(1/.075)%1+1)%1-.5)*1.7):0
     const p=trunk(look,a,y,(furry?lerp(-.012,cut.ease,ease((y+.05)/.13)):cut.ease)+lift,wave)
+    if(cut.collar==='round'&&y>.385){
+      const dip=.021+.046*Math.max(0,Math.cos(a))
+      p[1]-=dip*ease((y-.385)/.122)
+    }
+    if(!furry&&y>-.09&&y<.39){
+      const fold=.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y)
+      p[0]+=Math.sin(a)*fold
+      p[2]-=Math.cos(a)*fold
+    }
     if(y>-.09)return p
     // A skirt or a coat below the hips.
     const drop=-.09-y,flare=look.top==='dress'||skirt?.3:.13
@@ -110,12 +119,10 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     if(look.top==='towel')return y>.35?main:shade(second,(y>.3||y<-.36&&y>-.41?.78:1)-.12*bump(Math.sin(a*5),1,.5))
     if(look.top==='work'&&(y<.07&&y>.01||y<.27&&y>.21))return ink(0xdfe3e2)
     const dye=striped(y)||look.pattern==='block'&&y>.26?second:main
-    // Sleeves shade the side seam. Folds fan out from the waist to the hem.
+    // Shade the seams. The cloth surface itself follows the body normals.
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
-    const drape=Math.cos(a*6+y*8)*bump(y,.055,.26)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
-    const gather=bump(y,.082+.036*Math.cos(a*2),.032)
-    const fold=Math.max(.24,1-.56*underarm-.36*hem-.32*neck+.34*drape-.28*gather)
+    const fold=1-.46*underarm-.11*hem-.18*neck
     return cut.quilt&&near?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.58:1.07)):shade(dye,fold)
   }
 
@@ -159,12 +166,14 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   /** A point of an arm at distance t below the shoulder. The first rings lie across the armhole. */
   function arm(side:number,k:number,count:number,t:number,extra:number):XYZ{
     const a=side*Math.PI/2+k*2*Math.PI/count,out=side*Math.sin(a)
-    const slant=t+(t<.2?(.2-t)/.2*(.034*(.3-out)+.012):0)
+    const slant=t+(t<.2?(.2-t)/.2*(.026*(.3-out)+.021):0)
     const s=armWidth(-t)
     // The first ring is small, so that the shoulder slopes and rounds off.
-    const cap=t<.075?.7+.3*ease(t/.075):1
+    const cap=.66+.34*ease(t/.064)+.08*bump(t,.072,.052)*Math.max(0,out)
     const bulk=lerp(1,girth,.7)*lean*cap,r=s[0]*bulk+extra*cap,d=s[1]*bulk+extra
-    const x=Math.sin(a)*r,z=-Math.cos(a)*d+(t>UPPER?-.006*ease((t-UPPER)/.1):0)
+    // The sleeve bunches on the inside of the elbow and above the wrist.
+    const crease=extra&&!furry?(.007*bump(t,.32,.068)+.005*bump(t,.49,.055))*Math.sin(92*t+2*Math.cos(a)):0
+    const x=Math.sin(a)*(r+crease),z=-Math.cos(a)*(d+crease)+(t>UPPER?-.006*ease((t-UPPER)/.1):0)
     const c=Math.cos(SPREAD),q=Math.sin(SPREAD)*side
     return [side*joints+c*x+q*slant,TORSO+SHOULDER+q*x-c*slant,z]
   }
@@ -216,7 +225,15 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     // Named from the neckline up and into the neck. The sheet runs the other way, so that the outside faces out.
     const collar=(rows:(readonly number[])[])=>clay.sheet(rows.reverse(),true)
     const start=neckline.map(i=>clay.copy(i,cut.collar==='round'?dark:main))
-    if(cut.collar==='round')collar([start,ring(.514,.98,dark),ring(.508,.86,shade(main,.5))])
+    if(cut.collar==='round'){
+      // Bind the curved opening, then fill the exposed slope to the neck.
+      const bind=(scale:number,up:number,c:Ink)=>start.map(i=>{
+        const [x,y,z]=clay.place(i)
+        return clay.vertex([x*scale,y+up,z*scale],c,skinAt(x,y-TORSO))
+      })
+      collar([start,bind(1.02,.009,main),bind(.94,.014,dark)])
+      collar([bind(.94,.014,skin),ring(.507,.61,shade(skin,.82),-.011)])
+    }
     else if(cut.collar==='shirt')collar([start,ring(.524,.98,main,-.004),ring(.505,.84,shade(main,.6))])
     else if(cut.collar==='high'){
       const tall=look.top==='puffer'?.555:.54,puff=look.top==='puffer'?1.32:1.18
@@ -225,7 +242,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       // A hood that lies on the back.
       const m=near?10:5,fold=(k:number,r:number,down:number,colour:Ink)=>Array.from({length:m},(_,i)=>{
         const a=lerp(.62,2*Math.PI-.62,i/(m-1)),back=ease((1-Math.cos(a))/2),p=trunk(look,a,.478,.012)
-        return clay.vertex([p[0]*r*(1-.1*back),TORSO+.5-down*back+.03*k*back,p[2]*r+(p[2]>0?.018*back*(1+k):0)],colour,[bones.torso,bones.neck,.2])
+        return clay.vertex([p[0]*r*(1-.1*back),TORSO+.5-down*back+.042*k*back+.014*Math.sin(3*a)*back,p[2]*r+(p[2]>0?.028*back*(1+k):0)],colour,[bones.torso,bones.neck,.2])
       })
       const hood=[fold(.6,.78,.0,shade(main,.5)),fold(1.3,1.08,.01,main),fold(1,1.3,.05,shade(main,1.04)),fold(0,1.22,.12,main),fold(-.4,.98,.15,shade(main,.8))]
       clay.sheet(hood,false)
@@ -261,7 +278,22 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       }
     }
     const ys=along(cut.collar==='lapel'?.32:.49,low)
-    if(cut.front==='zip'){
+    if(look.top==='jacket'&&look.gloves===undefined&&!look.vest&&look.pattern==='plain'){
+      // Fold the unzipped edges back over the lining, following the waist and hips.
+      const levels=[.49,...ys],width=(y:number)=>.28+.24*ease((y-.26)/.22)+.1*ease((.1-y)/.15)
+      tape(-1,1,levels,.009,()=>second,k=>width(levels[k]))
+      for(const side of [-1,1]){
+        const rows=levels.map(y=>{
+          const edge=width(y),roll=.018+.014*bump(y,.38,.1)
+          const row=[[edge-.045,.01,.46],[edge,roll,.8],[edge+.075,roll+.004,1.12],[edge+.23,.002,1]].map(([a,lift,tone])=>{
+            const p=surface(side*a,y,lift)
+            return clay.vertex(p,shade(main,tone),skinAt(p[0],y,p[2]))
+          })
+          return side<0?row.reverse():row
+        })
+        clay.sheet(rows,false)
+      }
+    }else if(cut.front==='zip'){
       tape(-.075,.075,ys,.004,()=>shade(main,.86))
       if(near)tape(-.018,.018,ys,.0065,()=>blend(second,ink(0x9a9d9f),.5))
     }else if(cut.front==='buttons'){
@@ -298,7 +330,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   function neck(){
     const m=near?12:detail?8:6,w=lerp(.054,.044,look.age<18?.75:look.form)*lerp(1,girth,.6)
     const rows=[.45,.49,.52,.545,...near?[.56]:[]].map(y=>Array.from({length:m},(_,i)=>{
-      const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1-.07*bump(t,.5,.4))
+      const a=i*2*Math.PI/m,t=(y-.45)/.1,r=w*(1+.28*bump(t,.08,.28)-.09*bump(t,.58,.3)+.08*bump(t,.99,.25))
       const apple=look.form<.5&&look.age>15?.005*bump(y,.515,.012)*bump(Math.sin(a),0,.3)*Math.max(0,Math.cos(a)):0
       return clay.vertex([r*Math.sin(a),TORSO+y,-(r+apple)*Math.cos(a)*1.04-.004-.012*t],shade(skin,y>.53?.72:.9),
         joint(y-.505,.045,bones.torso,bones.neck,bones.head))
@@ -312,7 +344,19 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     })
     const base=cut.ease*.55
     clay.sheet([ring(.535,.06,.6),ring(.555,.076+base*.6,1),ring(.53,.1+base,1.04),ring(.5,.114+base,.92),ring(.47,.112+base,.8),ring(.455,.08,.5)],true)
-    if(detail)tape(.12,.4,spread(.47,.22,near?6:4),near?.02:.028,k=>shade(colour,k%2?.93:1.02))
+    if(detail){
+      // A folded end hangs over the chest, with the loose tip turning out.
+      const side=look.hatInk%2?1:-1
+      const rows=spread(.49,.19,near?9:5).map(y=>{
+        const t=(.49-y)/.3,centre=side*(.14+.24*t+.06*Math.sin(5*t))
+        return [-1,-.5,0,.5,1].map(u=>{
+          const drop=y-.022*u*t*t,fold=Math.cos(5*u+t*2)
+          const p=surface(centre+u*.28,drop,.026+.008*fold+.014*t**4)
+          return clay.vertex(p,shade(colour,.92+.15*fold),skinAt(p[0],drop))
+        })
+      })
+      clay.sheet(rows,false)
+    }
   }
 
   /** Where a skirt ends, and the longest piece of clothing over the legs. */
@@ -415,7 +459,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const ring=([y,w,f,b]:readonly number[],c:Ink,skin=on)=>Array.from({length:m},(_,i)=>{
       const a=i*2*Math.PI/m,c1=Math.cos(a),n1=Math.sin(a),n2=Math.sign(n1)*Math.abs(n1)**(c1>0?.62:.9)
       // A blunt toe that turns a little outwards.
-      return clay.vertex([x0+n2*w*k*(1+.1*bump(c1,.62,.3))+side*.008*Math.max(0,c1),ANKLE+y,-(c1>0?c1**.72*f*k:c1*b*k)],c,skin)
+      return clay.vertex([x0+n2*w*k*(1+.1*bump(c1,.62,.3))+side*.008*Math.max(0,c1),ANKLE+y+.012*ease((c1-.65)/.35)*ease((-y-.044)/.046),-(c1>0?c1**.72*f*k:c1*b*k)],c,skin)
     })
     const snug=(tall?1.14:.9)*lerp(1,girth,.75)*lean
     // The tongue sits in shade below the ankle, the toe catches the sky.
@@ -466,16 +510,16 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       let x=x0,t=t0,zz=z
       const list:number[][]=[]
       for(let j=0;j<4;j++){
-        const thin=r*(1-.1*j)
+        const thin=r*[1,1.03,.86,.75][j]
         list.push(ring(t,x,thin,zz,thin,5,skin,j===0?.86:1))
-        const bend=curl*(j+1)/2
+        const bend=curl*[.32,1,1.65,1.8][j]
         x-=Math.sin(bend)*length/3.4;t+=Math.cos(bend)*length/3.4;zz+=fan*length/3.4
       }
       clay.sheet(list,true)
       clay.lid(list[3],put(x+Math.sin(curl)*.004,t-length/6,zz),shade(blend(colour,ink(0xe7a79a),look.gloves===undefined?.25:0),1.03),skin)
     }
     const long=[.064,.073,.068,.053]
-    for(let i=0;i<4;i++)finger(-.029+i*.0193,long[i],i===3?.0078:.0089,-.001,.076,(i-1.4)*.05,.3+i*.035,bent)
+    for(let i=0;i<4;i++)finger(-.029+i*.0193,long[i],i===3?.0078:.0089,-.001,.078-.007*(i/3)**2,(i-1.4)*.05,.3+i*.035,bent)
     finger(-.03,.062,.0105,-.006,.022,-.62,.42,palm)
   }
 
@@ -521,7 +565,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         const y=p[1]-TORSO,up=ease((y-.415)/.045),out=1-up,nx=Math.sin(fine[i][0])*out,nz=-Math.cos(fine[i][0])*out
         const ux=dy*nz-dz*up,uy=dz*nx-dx*nz,uz=dx*up-dy*nx,l=wide/(Math.hypot(ux,uy,uz)||1),skin=skinAt(0,Math.min(y,.4))
         // The edges go down into the cloth.
-        return [[-1,-.012],[-1,0],[1,0],[1,-.012]].map(([s,down])=>clay.vertex([p[0]+s*ux*l+nx*down,p[1]+s*uy*l+up*down,p[2]+s*uz*l+nz*down],down?shade(strapInk,.7):strapInk,skin))
+        return [[-1,-.012],[-1,0],[1,0],[1,-.012]].map(([s,down])=>clay.vertex([p[0]+s*ux*l+nx*down,p[1]+s*uy*l+up*down,p[2]+s*uz*l+nz*down],down?shade(strapInk,.7):y>.214&&y<.244?shade(strapInk,.35):strapInk,skin))
       })
       clay.sheet(rows,false)
     }
@@ -530,7 +574,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const k=bag==='school'?1.06:1,d=.075*k,z=back+d-.004
       box([[.425,.085,.045,0,z-.022],[.4,.118*k,d*.85,0,z-.006],[.3,.135*k,d,0,z],[.12,.14*k,d,0,z],[.05,.128*k,d*.85,0,z]],colour)
       if(detail)box([[.24,.1,.03,0,z+d],[.21,.108,.036,0,z+d],[.1,.108,.036,0,z+d],[.075,.095,.028,0,z+d]],blend(colour,second,bag==='school'?.65:.16))
-      if(detail)for(const side of [-1,1])strap(([[.62,.16],[.6,.24],[.6,.32],[.64,.39],[.8,.446],[1.5,.478],[2.3,.455],[2.6,.38]] as const).map(([a,y])=>[side*a,y] as const),.019)
+      if(detail)for(const side of [-1,1])strap(([[2.64,.11],[2.12,.085],[1.55,.09],[1,.115],[.68,.16],[.6,.24],[.6,.32],[.64,.39],[.8,.446],[1.5,.478],[2.3,.455],[2.6,.38]] as const).map(([a,y])=>[side*a,y] as const),.019)
     }else if(bag==='tote'){
       const x=trunk(look,Math.PI/2,.1,cut.ease)[0]+.06
       box([[.13,.045,.15,x+.03,.05],[.1,.052,.155,x+.035,.05],[-.08,.055,.16,x+.04,.05],[-.17,.045,.15,x+.035,.05]],colour)
@@ -546,13 +590,13 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         clay.sheet([...run].reverse(),false)
       }
     }else{
-      const side=look.bagInk%2?1:-1,x=trunk(look,Math.PI/2,-.02,cut.ease)[0]
-      box([[.05,.032,.075,side*(x+.02),-.03],[.03,.04,.085,side*(x+.026),-.03],[-.1,.042,.088,side*(x+.028),-.03],[-.13,.034,.078,side*(x+.024),-.03]],colour)
+      const side=look.bagInk%2?1:-1,hip=surface(.92,0,.033),x=side*hip[0],z=hip[2]
+      box([[.05,.058,.045,x,z],[.03,.069,.056,x,z],[-.1,.07,.058,x,z],[-.13,.06,.05,x,z]],colour)
       if(detail){
-        const front=[[-1.1,.462],[-.8,.425],[-.45,.35],[-.1,.27],[.3,.19],[.75,.11],[1.25,.04]] as const
+        const front=[[-1.1,.462],[-.8,.425],[-.45,.35],[-.1,.27],[.3,.19],[.63,.11],[.82,.044]] as const
         // Up the front, over the shoulder and down the back.
         strap([...front.map(([a,y])=>[side*a,y] as const).reverse(),[-side*1.57,.48],
-          ...front.map(([a,y])=>[-side*(Math.PI+a),y] as const)],.014)
+          ...front.map(([a,y])=>[-side*(Math.PI+a),y] as const),[-side*(2*Math.PI-1.11),.035]],.014)
       }
     }
   }

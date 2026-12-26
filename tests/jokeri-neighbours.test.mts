@@ -44,3 +44,18 @@ for(const quality of [0,2])test(`neighbour façades stay on measured walls at qu
   assert.equal(disposed.size,Object.keys(sites).length*2)
   assert.equal(kit.group.children.length,0)
 })
+
+test('a measured tower leaves no panels floating above its lower roof',()=>{
+  const kit=createJokeriNeighbours(true,2)
+  const {id,cell,top,base,edges}=sites.tower
+  const [,x,z]=edges[0]
+  const house={id,top:Number(top),base}
+  const tiles=new Map([[cell,{buildings:[house]}]])
+  kit.update({night:0},{x,z},tiles)
+  const node=kit.group.getObjectByName(id)
+  assert.ok(node?.visible)
+  house.top+=17
+  kit.update({night:0},{x,z},tiles)
+  assert.equal(node.visible,false)
+  kit.dispose()
+})

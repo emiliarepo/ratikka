@@ -932,7 +932,7 @@ export class CityView {
     for(const sq of this.square)sq.group.visible=(p.x-80)**2+(p.z-120)**2<lmRange2
     this.aalto.update(ctx)
     this.iceHall?.current?.update(ctx.night)
-    this.neighbours.update(ctx,p)
+    this.neighbours.update(ctx,p,this.ground.tiles)
     this.hameentie.update(ctx,p)
     this.piers?.update(ctx)
     const fromSquare=Math.hypot(p.x+100,p.z+116)
