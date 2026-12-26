@@ -450,6 +450,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xb4cae5),.72*blue)
         fill.intensity*=1+.39*blue
       }
+      // Keep gaps between pools of light. Snow gives more light back to
+      // the sky, so keep its existing twilight and night fill.
+      if(season!=='winter')fill.intensity*=1-.32*night*strength
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){

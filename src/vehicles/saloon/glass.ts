@@ -41,8 +41,9 @@ const row=(d:V3,x:F,far:F,light:V3)=>{
 }
 /** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
  * `sky` is the light that falls in from outside and `lamp` the light of the saloon. */
-export const saloonBehind=(sky:V3,lamp:V3)=>Fn(()=>{
-  const d=normalize(sight).toVar()
+export const saloonBehind=(sky:V3,lamp:V3,mirror=false)=>Fn(()=>{
+  // The return ray from a side window crosses the real saloon in reverse.
+  const d=normalize(mirror?vec3(sight.x.negate(),sight.yz):sight).toVar()
   d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
   const side=select(d.x.greaterThan(0),float(1.08),float(-1.08)).toVar(),over=select(d.y.greaterThan(0),heights.z.add(.2),float(.36))
   const across=max(0,side.sub(place.x).div(d.x)).toVar(),up=max(0,over.sub(place.y).div(d.y)).toVar(),far=min(across,up).toVar()

@@ -52,7 +52,18 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
     a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
   })
 }
-const glass=(stable:boolean)=>seen(sum=>outer(sum,stable))
+const glass=(stable:boolean)=>seen(sum=>{
+  outer(sum,stable)
+  // Only side windows seen from inside can mirror the seats and ceiling.
+  const dark=one.sub(smoothstep(.04,.58,daylight))
+  If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(dark.greaterThan(0)),()=>{
+    const reflected=saloonBehind(vec3(.015,.021,.036),vec3(.69,.57,.45),true)
+    const grazing=one.sub(abs(dot(normalView,positionViewDirection)))
+    const share=dark.mul(grazing.pow2().mul(.13).add(.05))
+    sum.assign(mix(sum,reflected.mul(.34),dark))
+    diffuseColor.a.assign(share.add(.14))
+  })
+})
 const liveGlass=glass(false),stableGlass=glass(true)
 
 // Apply the original at its native aspect ratio, before decals receive
@@ -161,7 +172,7 @@ const coachLight=Fn(()=>{
   const side=abs(p.x),height=windows.z.add(.28).sub(p.y)
   const direction=vec2(sign(p.x).mul(.565).sub(p.x),height)
   const direct=dot(n.xy,normalize(direction)).max(0)
-  const tube=direct.add(.21).div(dot(direction,direction).mul(.49).add(.56))
+  const tube=direct.add(.115).div(dot(direction,direction).mul(.86).add(.74))
   const outside=smoothstep(windows.y.sub(.5),windows.y.add(.23),p.y)
     .mul(smoothstep(windows.z.sub(.13),windows.z.add(.28),p.y).oneMinus())
   const sky=abs(n.x).mul(.71).add(.22).mul(side.mul(.63).add(.34)).mul(daylight).mul(outside)
@@ -244,7 +255,7 @@ const saloon=seen((sum,light)=>{
         sum.addAssign(vec3(.08,.12,.17).mul(glint))
       }).ElseIf(valmet.lessThan(.5).or(surface.lessThan(2.5)).or(surface.greaterThan(3.5)),()=>{
         const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
-        sum.mulAssign(cushion.mul(.26).add(.29))
+        sum.mulAssign(cushion.mul(.26).add(.29).mul(daylight.mul(.54).add(.46)))
         sum.addAssign(rgb.mul(coachLight()))
       })
     }

@@ -104,7 +104,7 @@ export function* createKeilaniemiPlatform(station:Station,line:readonly Station[
   group.userData.stationId=station.id
   const high=quality==='high',atlas=signs(station,line),stone=keilaStone()
   const walls=new Batch(world,undefined,{floor:0}),rock=new Batch(world,maps.stone),
-    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8])
+    floors=Batch.platformFloor(world,stone,([x,,z])=>[x/4.8,z/4.8],{tiles:[8,16],polish:1})
   const sign=atlas.face
   const fixtures:Obstacle[]=[]
   function block(x:number,z:number,radius:number){

@@ -10,7 +10,7 @@ import {dress,painted} from '../../../render/dress.js'
 import {drawReflection,reflectFloor} from '../../../render/rainlight/reflection.js'
 import {tiltNear} from '../../../render/weather.js'
 import type {StationHall} from '../../room.js'
-import {stationFrame,type Station} from './frame.js'
+import {pavingOf,stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
 import {tapiolaId} from '../../metro/tapiola/layout.js'
 import {updateVisibleOnly} from '../../../render/gpu/still.js'
@@ -28,18 +28,25 @@ function mirror(image:TextureNode){
     const grain=(texture(map) as Node<'vec4'>).g
     const run=length(positionWorld.sub(cameraPosition))
     const distance=smoothstep(1,17,run)
-    const tile=uv().mul(vec2(...tiles)),joint=abs(fract(tile).sub(.5))
-    const seams=smoothstep(.41,.5,joint.x.max(joint.y)).mul(smoothstep(.08,.38,fwidth(tile).length()).oneMinus())
+    const finish=pavingOf.get(map)
+    const tile=uv().mul(vec2(...(finish?.tiles??tiles)))
+    const row=finish?.stagger?vec2(tile.x.add(tile.y.floor().mul(.5)),tile.y):tile
+    const joint=abs(fract(row).sub(.5))
+    const seams=smoothstep(.466,.499,joint.x.max(joint.y)).mul(smoothstep(.08,.38,fwidth(tile).length()).oneMinus())
     const wear=fract(tile.x.mul(.071).add(.27)).sub(.5).abs()
-    const polish=smoothstep(.06,.32,wear).mul(.29).add(.71).mul(seams.mul(.68).oneMinus())
-    const blur=distance.mul(1.34).add(.78).add(grain.oneMinus().mul(.8))
+    const polish=smoothstep(.06,.32,wear).mul(.29).add(.71).mul(seams.oneMinus())
+    const rough=1-(finish?.polish??.86)
+    const blur=distance.mul(1.34).add(.78+rough*3).add(grain.oneMinus().mul(.8))
     const smear=vec2(0,distance.mul(.016).add(.0035)),at=on.add(vec2(.001,.006).mul(grain.sub(.68)))
     const look=(p:Node<'vec2'>)=>(image.sample(vec2(p.x,p.y.oneMinus())).level(blur) as unknown as Node<'vec4'>).rgb
     const seen=look(at).mul(.5).add(look(at.add(smear)).add(look(at.sub(smear))).mul(.25))
     const bright=smoothstep(.62,1,seen.r.min(seen.g.min(seen.b))).mul(.74).add(1)
-    const strength=gloss.mul(grazing.mul(.43).add(.19)).mul(valid).mul(grain.mul(.47).add(.62)).mul(polish).mul(distance.mul(.56).oneMinus())
+    const strength=gloss.mul(grazing.mul(.43).add(.19)).mul(valid).mul(grain.mul(.47).add(.62)).mul(polish).mul(1-rough).mul(distance.mul(.56).oneMinus())
     const off=gloss.lessThanEqual(0).or(positionWorld.y.sub(height).abs().greaterThan(.018))
-    return mix(base,seen.mul(bright),select(off,float(0),strength))
+    // Even a black ceiling is darker than lit stone. Leaving bare stone at
+    // the joint would trace a white line across that dark reflection.
+    const grout=select(off,float(0),seams.mul(.62))
+    return mix(base.mul(grout.oneMinus()),seen.mul(bright),select(off,float(0),strength))
   })() as Paint
   return {clip,gloss,height,polish}
 }

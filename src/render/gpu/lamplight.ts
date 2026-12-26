@@ -35,13 +35,14 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
 /** Makes the plain colour of a street lamp a little warmer. Chosen by eye: the lamps should still look nearly white. */
-export const WARM=[1,.98,.94] as const
+export const WARM=[1,.87,.68] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 
 /** Whether wet ground can show a lamp this far from the eye. One that shines away from it cannot. */
 export function mirrors(dx:number,dz:number,ahead?:number){
   const gap=Math.hypot(dx,dz)
+  if(ahead!==undefined&&ahead>4)ahead-=WINDOW
   return gap<=SHINE&&(ahead===undefined||dx*Math.sin(ahead)+dz*Math.cos(ahead)<=-.3*gap)
 }
 

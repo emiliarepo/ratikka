@@ -1193,6 +1193,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         pushTramLamps(v.train,v.pos,beam,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
         pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,lampmap)
       }
+      if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)
       yard.lamps(tramLamps,beam,game.clock)
       farTrains.lamps(tramLamps,beam)
       if(!menu)tramLamps.push(...scenes.lamps,...hetki.lamps)

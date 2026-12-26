@@ -213,7 +213,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         try{visibility.draw(display,disc)}
         finally{display.autoClear=autoClear}
       }
-      if(tier>=2)history?.draw(display,continuous)
+      // On High the driver already pays for the windscreen. Drop the
+      // temporal pass there and start fresh when leaving the cab.
+      if(tier===2&&ctx.cabin?.front)history?.reset()
+      else if(tier>=2)history?.draw(display,continuous)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)
       own.field.draw(display,raw)

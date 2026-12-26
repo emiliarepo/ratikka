@@ -1,3 +1,4 @@
+import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
@@ -223,12 +224,13 @@ export function createFleet(glide?:Glide){
     const {roof,back}=coachworks[shape],s=Math.sin(a.yaw),c=Math.cos(a.yaw)
     light.add(a.x+s*(back+.1),a.y+roof-.05-Math.sin(pitch)*back,a.z+c*(back+.1),a.yaw,0,1.3*size,.16*size,ink)
   }
+  const pools:Lamp[]=[]
   let count=0,now=0,reach=CLOSE
   return {
-    group,
+    group,pools,
     get count(){return count},
     /** `within` is how many metres away the round bodies start. */
-    reset(time=0,within=CLOSE){for(const m of all)m.reset();count=0;now=time;reach=within},
+    reset(time=0,within=CLOSE){for(const m of all)m.reset();pools.length=0;count=0;now=time;reach=within},
     add(car:FleetCar,eye:{x:number;y:number;z:number},night:number){
       const a=glide?.place('car',car)??car
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
@@ -268,6 +270,22 @@ export function createFleet(glide?:Glide){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
           x=px+s*PIN;z=pz+c*PIN
         }
+      }
+      // Use the lamp positions of the drawn body, including a turning
+      // tractor. A pair of dipped beams merges on the road ahead.
+      if(night>.04&&a.d<58**2){
+        const {front:[h,width,length],back:[red,,rear]}=lights[shape]
+        const power=night*(1-T.MathUtils.smoothstep(a.d,35**2,58**2))
+        const f=a.yaw+bend,rise=Math.sin(pitch)
+        const u=Math.sin(f),v=Math.cos(f)
+        const nose=type==='artic'?length-PIN:length
+        const base=type==='artic'?PIN:0
+        const fx=a.x-Math.sin(a.yaw)*base-u*nose,fz=a.z-Math.cos(a.yaw)*base-v*nose
+        const heading=Math.atan2(-u,-v)
+        for(const side of [-width,width])pools.push([fx+v*side,a.y+h+rise*length,fz-u*side,
+          29,power*62,.92,.95,1,heading])
+        pools.push([a.x+Math.sin(a.yaw)*rear,a.y+red-rise*rear,a.z+Math.cos(a.yaw)*rear,
+          a.braking?6:4,power*(a.braking?8:2.4),1,.039,.012])
       }
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0

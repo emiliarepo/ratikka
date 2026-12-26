@@ -35,7 +35,7 @@ function* paving({frame:{world,length,half},dots,group}:PlatformInterior){
       for(let i=0;i<4;i++)c.fillRect(i*128+j%2*64,j*64,1,64)
     }
   })
-  const floor=Batch.platformFloor(world,map,([x,,z])=>[x/3.6,z/3.6])
+  const floor=Batch.platformFloor(world,map,([x,,z])=>[x/3.6,z/3.6],{tiles:[4,8],stagger:true,polish:.88})
   const marks=M300_DOORS.map(d=>length/2+d)
   const xs=[...new Set([...marks.flatMap(x=>[x-1,x+1]),...Array.from({length:193},(_,i)=>length*i/192),
     ...maps.flatMap(x=>[x-.3,x,x+.3])])].sort((a,b)=>a-b)

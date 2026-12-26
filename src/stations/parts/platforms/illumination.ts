@@ -93,7 +93,7 @@ export function platformPeople(){
   const blank=new DataTexture(new Uint8Array([128,128,128,0]),1,1)
   blank.minFilter=blank.magFilter=LinearFilter
   blank.needsUpdate=true
-  const lamps=texture(blank),origin=triple(0,-1000,0),axes=four()
+  const lamps=texture(blank),origin=triple(0,-1000,0),axes=four(1,0,0,1)
   lamps.mergeable=false
   const light:Shape=({indirectDiffuse})=>{
     const p=positionWorld.sub(origin),s=vec2(dot(p.xz,axes.xy),dot(p.xz,axes.zw).add(.5))
