@@ -676,8 +676,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // One shader built in a frame can stop the graphics process of a browser for a second. A ride comes past much that is
   // far away and seen for the first time, such as a landmark or roofs across the bay. On a computer that appears a moment
   // later. A gap in a tram, in the ground or in a station would be worse than a wait. From a tram or the street, the Metro
-  // is a part of the view like any other.
-  if(!limitedMemory)display.urgent=o=>base(o)?reaches(o,within(o,city.layers.terrain,sky.water)?400:150):inMetro?reaches(o,100)&&(o.frustumCulled||within(o,metroNetwork?.root)):within(o,fleet.player.group)
+  // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too.
+  if(!limitedMemory)display.urgent=o=>base(o)?reaches(o,within(o,city.layers.terrain,sky.water)?400:150):
+    inMetro?o.frustumCulled&&reaches(o,100):within(o,fleet.player.group)
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const there=new T.Vector3()
@@ -685,8 +686,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
-  const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||within(o,inMetro?metroNetwork?.root:undefined),
-    o=>!limitedMemory&&!city.coveredFor(o),undefined,limitedMemory?{
+  const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
+    // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
+    (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
       first:o=>within(o,city.layers.terrain,sky.water),
       unit(o){
         let top:T.Object3D|null=o

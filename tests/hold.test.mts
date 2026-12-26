@@ -5,7 +5,7 @@ import {createHold} from '../web/render/hold.js'
 import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
-function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
+function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:boolean)=>boolean=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
   const versions=new Map<T.Texture,number>()
@@ -186,13 +186,25 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   s.frame()
   assert.deepEqual(s.frame(),['street','ground'])
   const outside=new T.Group()
-  outside.add(s.mesh('corner'))
+  const corner=s.mesh('corner',new T.MeshLambertMaterial())
+  // Another tile in the same paint needs nothing new.
+  outside.add(corner,s.mesh('twin'))
   outside.traverseVisible=()=>{}
   s.scene.add(outside)
   s.camera.position.x=50
   s.camera.updateMatrixWorld()
   for(let i=0;i<3;i++)assert.deepEqual(s.frame(),['street','ground'])
-  assert.equal(s.orders.length,2)
+  assert.deepEqual(s.orders.slice(1).map(o=>o.shapes),[[corner]])
+})
+
+test('a computer draws a new material at once when another one had the same shader',()=>{
+  const easy:boolean[]=[],s=setup(()=>false,(_,now)=>{easy.push(now);return now})
+  s.hold.begin(1)
+  s.mesh('street')
+  s.frame()
+  s.mesh('next street');s.mesh('tower',new T.MeshLambertMaterial())
+  assert.deepEqual(s.frame(),['street','next street'])
+  assert.deepEqual(easy,[true,false])
 })
 
 test('a mirrored shape, one with other numbers and one that changes its form wait for shaders of their own',()=>{

@@ -2,7 +2,8 @@
 
 Run python -m qa.frame_shaders STAGE [--web web] [--rides 4 12 M1 train] [--screens high phone].
 STAGE holds release.json beside city/. Each ride starts on a page of its own, because a shader is built once.
-The ride moves on by frames and not by the clock, so a busy computer finds the same as an idle one.
+The ride moves on by frames and not by the clock, and each frame waits for the shaders that were ordered before it. So a busy
+computer finds the same as an idle one: what no frame orders ahead.
 Fails on a name that is not in KNOWN.
 """
 import argparse
@@ -39,10 +40,20 @@ RIDE = """async ([ride,settings,frames,rate])=>{
     if(i>7000)throw Error('The ride did not start')
     await tick()
   }
+  // Shaders under way.
+  const {device}=s.display.backend,order=device.createRenderPipelineAsync.bind(device)
+  let waiting=0
+  device.createRenderPipelineAsync=what=>{
+    const made=order(what),done=()=>{waiting--}
+    waiting++
+    made.then(done,done)
+    return made
+  }
   const clock=()=>a.metro?.journey??a.game,from=clock().clock,built=[]
   clock().rate=rate
   for(let i=0;i<frames;i++){
-    await tick()
+    do await tick()
+    while(waiting)
     if(ride.line)a.subway.frame(performance.now(),1/60,{})
     else s.frame(1/60,{})
     for(const name of s.display.built)built.push([i,name])
