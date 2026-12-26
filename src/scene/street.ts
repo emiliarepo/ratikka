@@ -30,10 +30,10 @@ import {markSetts,roadPaint} from '../town/streets/paint.js'
 import {railSteps} from '../town/track/points/index.js'
 import {complete,type Work} from '../core/works.js'
 import {localSurface} from '../town/ground/spatial.js'
-import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
+import {cityCars,createTraffic,createTrafficSteps,type Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
 import {besideOf,createFade} from '../life/walkers/fade.js'
-import {createWalkers} from '../life/walkers/index.js'
+import {createWalkers,createWalkersSteps} from '../life/walkers/index.js'
 import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
 import {createLife} from '../life/people/index.js'
@@ -370,14 +370,20 @@ export class Neighbours{
     if(this.motorway)this.group.add(this.motorway.group)
   }
   installTraffic(ground:Ground,roads:Parameters<typeof createTraffic>[0]):ReturnType<typeof createTraffic>{
-    const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
+    return complete(this.installTrafficSteps(ground,roads))
+  }
+  *installTrafficSteps(ground:Ground,roads:Parameters<typeof createTraffic>[0]):Work<ReturnType<typeof createTraffic>>{
+    const traffic=yield* createTrafficSteps(roads,ground,this.routes,undefined,this.carDensity)
     this.traffic=traffic
     this.windows=undefined
     this.lastClock=NaN
     return traffic
   }
   installWalkers(ground:Ground,paths:Parameters<typeof createWalkers>[3],walkers:Parameters<typeof createWalkers>[0]){
-    this.walkers=createWalkers(walkers,ground,this.routes,paths)
+    complete(this.installWalkersSteps(ground,paths,walkers))
+  }
+  *installWalkersSteps(ground:Ground,paths:Parameters<typeof createWalkers>[3],walkers:Parameters<typeof createWalkers>[0]):Work{
+    this.walkers=yield* createWalkersSteps(walkers,ground,this.routes,paths)
     this.windows=undefined
     this.lastClock=NaN
   }
