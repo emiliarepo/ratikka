@@ -1,9 +1,10 @@
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {raised} from '../../render/dress.js'
-import {SheenMaterial,seen} from '../../render/gpu/lit.js'
+import {surroundings} from '../../render/rainlight/lacquer.js'
+import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
 import {PANE,saloonBehind,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -37,12 +38,12 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
       // switch visibly on a small camera move. Keep the wash in reflection
       // space and leave transmission stable as the camera moves.
       const reflected=mix(vec3(.026,.046,.069),vec3(.23,.36,.49),smoothstep(-.17,.27,ray.y))
-      sum.assign(vec3(.042,.061,.084).add(reflected.mul(daylight).mul(rim.mul(.42).add(.16))))
+      sum.assign(vec3(.042,.061,.084).add(reflected.mul(daylight).mul(openSky).mul(rim.mul(.42).add(.16))))
       return
     }
     // The street beside the nearest vehicle, or the sky.
-    sum.assign(min(sum,vec3(1.1)).mul(.16).add(street(ray).mul(vec3(.78,.89,1)).mul(rim.mul(.45).add(.51))))
-    a.assign(min(.89,rim.mul(.27).add(mix(.44,.65,pane.live))))
+    sum.assign(min(sum,vec3(1.1)).mul(.16).add(mix(vec3(.058,.055,.048),street(ray),openSky).mul(vec3(.82,.92,1)).mul(rim.mul(.38).add(.68))))
+    a.assign(min(.89,rim.mul(.27).add(mix(.50,.70,pane.live))))
   })
 }
 const glass=(stable:boolean)=>seen(sum=>outer(sum,stable))
@@ -63,6 +64,7 @@ const coat=Fn(()=>{
   return colour
 })()
 
+const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
@@ -113,11 +115,26 @@ const saloon=seen((sum,light)=>{
       })
       sum.addAssign(rgb.mul(grazing.mul(grazing).mul(.25)))
     }).ElseIf(surface.lessThan(4.5),()=>{
+      // A long reflection of the window and a narrower one of the ceiling strip in brushed steel.
       const ray=reflect(positionViewDirection.negate(),normalView)
-      const shine=smoothstep(.58,.98,abs(ray.y.add(ray.x.mul(.23)))).toVar()
-      sum.mulAssign(shine.mul(.46).add(.54))
-      sum.addAssign(vec3(.42,.48,.52).mul(shine.mul(shine)))
+      const band=abs(ray.x.add(ray.y.mul(.18))).toVar()
+      const strip=one.sub(smoothstep(.035,.18,abs(band.sub(.42))))
+      const window=smoothstep(.28,.92,band)
+      sum.mulAssign(.52)
+      sum.addAssign(vec3(.12,.135,.15).add(vec3(.35,.39,.42).mul(window)).add(vec3(.59,.55,.46).mul(strip)).mul(brush))
+    }).Else(()=>{
+      // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
+      const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+      const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
+      const floor=step(.8,up).mul(step(p.y,1.15))
+      sum.assign(mix(sum,rgb.mul(.62).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
+  }).Else(()=>{
+    const face=abs(dot(normalView,positionViewDirection)).toVar()
+    const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz)
+    const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
+    const share=pow(one.sub(face),3).mul(.29).add(.075).mul(coat).mul(openSky)
+    sum.assign(mix(sum,surroundings(ray,.046),share))
   })
 })
 
@@ -126,15 +143,21 @@ const threads=vec2(place.x,place.y.add(place.z)).mul(172)
 const resolved=one.sub(smoothstep(.10,.38,length(fwidth(threads))))
 const fibre=sin(threads.mul(6.28318)).toVar()
 const nap=fibre.x.mul(fibre.y).mul(resolved).mul(step(1.5,surface)).mul(step(surface,2.5)).toVar()
+const brush=sin(place.y.mul(1720)).mul(one.sub(smoothstep(.4,1.8,length(positionView)))).mul(.095).add(1)
 const seatNormal=raised(nap.mul(.00016))
 const finish=select(surface.lessThan(1.5),.36,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
-    select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,.16))))
+    select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))
 const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
+
+const interiorLight:typeof saloon=light=>{
+  shelter(light,inside)
+  saloon(light)
+}
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
 export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
   const own:Coat={daylight,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
-  const paint=new TramMaterial(own,saloon)
+  const paint=new TramMaterial(own,interiorLight)
   paint.side=DoubleSide
   paint.normalNode=seatNormal
   paint.roughnessNode=finish

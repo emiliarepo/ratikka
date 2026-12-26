@@ -381,7 +381,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     data:nativeCenter,root:new T.Group(),
     surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext,aboard?:boolean)=>void)|undefined,
     /** How near the eye is to a platform, from 0 to 1. */
-    platform:0,
+    platform:0,roof:0,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -992,6 +992,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     platform+=(near-platform)*(settled.distanceTo(camera.position)>40?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
+    ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
     if(lying.value&&scanned.value)wheelTracks(city.ground.tiles,camera.position)

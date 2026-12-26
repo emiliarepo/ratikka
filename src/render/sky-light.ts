@@ -3,7 +3,7 @@ import type {Node,NodeBuilder} from 'three/webgpu'
 import {Fn,dot,equirectDirection,equirectUV,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
-import {number} from './gpu/nodes.js'
+import {openSky} from './gpu/lit.js'
 import {createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
 
@@ -12,7 +12,6 @@ import type {SkyUniforms} from './weather.js'
 export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
   const map=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
   map.setSize(256,128)
-  const street=number(1)
   const {gradient,glow}=createAir(u,grains)
   const draw=new Pass('Sky in the street',Fn(()=>{
     const d=equirectDirection(place).toVar()
@@ -26,12 +25,11 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     // Three asks separately for the diffuse hemisphere. The city probes already supply it.
     if('isConstNode' in rough)return vec3(0)
     const uv=equirectUV(context.getUV())
-    // At level seven each hemisphere has one texel. Keep a little reflected light under a canopy.
+    // At level seven each hemisphere has one texel.
     const colour=texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(rough.mul(7)).rgb
-    return colour.mul(street).mul(u.cover.mul(-.8).add(1))
+    return colour.mul(openSky)
   })()
-  function update(below:number){
-    street.value=1-below
+  function update(){
     const saved=display.getRenderTarget()
     try{draw.draw(display,map)}
     finally{display.setRenderTarget(saved)}

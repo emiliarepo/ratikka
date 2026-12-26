@@ -7,7 +7,7 @@ import {
   pow, reflect, select, sin, smoothstep, varying, vec3, vec4,
 } from 'three/tsl';
 import { dress } from '../../render/dress.js';
-import { seen } from '../../render/gpu/lit.js';
+import { openSky, seen } from '../../render/gpu/lit.js';
 import { ownNumber, steady } from '../../render/gpu/nodes.js';
 import { drawnPicture } from '../../render/drawn.js';
 
@@ -133,7 +133,7 @@ const coat = seen((sum) => {
       sky = mix(vec3(0.019, 0.032, 0.045), vec3(0.39, 0.55, 0.68), smoothstep(roof.sub(0.026), roof.add(0.026), ray.y))
         .mul(one.sub(smoothstep(0.15, 0.83, ray.y).mul(0.6))),
       room = select(f.greaterThan(1.5), night.mul(0.89).add(0.102).mul(one.sub(rim.mul(0.72))), 0.16);
-    sum.assign(sum.mul(0.14).add(sky.mul(one.sub(night.mul(0.94))).mul(rim.mul(0.53).add(0.18))).add(print.mul(room)));
+    sum.assign(sum.mul(0.14).add(sky.mul(openSky).mul(one.sub(night.mul(0.94))).mul(rim.mul(0.53).add(0.18))).add(print.mul(room)));
   }).ElseIf(f.greaterThan(2.5).and(f.lessThan(3.5)), () => {
     sum.assign(print.mul(1.65));
   }).ElseIf(f.greaterThan(3.5).and(f.lessThan(5.5)), () => {
