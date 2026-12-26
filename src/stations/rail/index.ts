@@ -434,7 +434,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   const barriers:RoofBlocks[]=[],stands:Parameters<typeof advertCases>[0][number][]=[]
   for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
-    barriers.push(styled(i.canopy,!mainCanopy(i.canopy),i.wells))
+    const blocks=styled(i.canopy,!mainCanopy(i.canopy),i.wells)
+    if(blocks)barriers.push(blocks)
     yield
   }
   const panes=new Batch()
@@ -442,9 +443,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   for(const i of data.islands)for(const roof of i.roofs??[]){
     if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
     else{
-      const blocks:RoofBlocks=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
-      barriers.push(blocks)
-      stands.push({roof,posts:blocks.posts??[],wells:i.wells,shafts:i.shafts})
+      const blocks:RoofBlocks|void=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
+      if(blocks)barriers.push(blocks)
+      stands.push({roof,posts:blocks?.posts??[],wells:i.wells,shafts:i.shafts})
     }
     yield
   }

@@ -1,7 +1,7 @@
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group,type Mesh} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
-import {glassBox,inGlassBox} from './glass-box.js'
+import {glassBox} from './glass-box.js'
 import {platformBoard} from './platform-boards.js'
 import {layFloor,slabs} from './slabs.js'
 import {glowing,type StationBatch} from './station-batch.js'
@@ -61,11 +61,10 @@ export function tapanilaRoof({axis:[a,b],width}:Canopy,m:StationBatch,root:Group
   const ribs=Math.round(length/1.06)
   for(let i=0;i<=ribs;i++)for(const e of [-1,1])m.beam(xyz(p,0,lift(0)+.03,length*i/ribs),xyz(p,e*half,lift(half)+.03,length*i/ribs),.07,.11,dark)
   m.axis(p,0,3.28,length/2,.42,.24,length,dark)
-  const bays=Math.round((length-6)/8.5),step=(length-6)/bays,posts:number[]=[],boxes:number[]=[]
+  const bays=Math.round((length-6)/8.5),step=(length-6)/bays
   for(let i=0;i<=bays;i++){
     const s=3+i*step,h=floor(s)
-    posts.push(s)
-    m.post(xyz(p,0,h,s),.2,3.2-h,polished,.2,18)
+    m.solid.post(xyz(p,0,h,s),.2,3.2-h,polished,.2,18)
     m.post(xyz(p,0,h,s),.26,.16,polished,.26,18)
     for(const e of [-1,1]){
       m.beam(xyz(p,0,2.95,s),xyz(p,e*1.25,lift(1.25),s),.22,.2,dark)
@@ -79,7 +78,6 @@ export function tapanilaRoof({axis:[a,b],width}:Canopy,m:StationBatch,root:Group
     m.axis(p,.36,3.13,c,.16,.07,2.4,glowing)
     for(const e of [-1,1])for(const o of [-step/4,step/4])m.post(xyz(p,e*2.35,lift(2.35)-.2,c+o),.17,.08,glowing,.1,10)
     if(i%3!==1)continue
-    boxes.push(c)
     const f=floor(c)
     glassBox(p,f,c,m,panes,{glass:0x9fbcc8,frame:blue,wood:0x8a5a3c})
     // Coloured lines on the glass.
@@ -94,10 +92,6 @@ export function tapanilaRoof({axis:[a,b],width}:Canopy,m:StationBatch,root:Group
   if(laid)layFloor(laid,p.tx,p.tz,3.6)
   const clear=details.userData.dispose
   details.userData.dispose=()=>{clear();for(const item of [glass,stones,bricks])item.dispose()}
-  return (east:number,south:number)=>{
-    const r=(south-z)*p.tx-(east-x)*p.tz,s=(east-x)*p.tx+(south-z)*p.tz
-    return Math.abs(r)<.45&&posts.some(q=>Math.abs(s-q)<.45)||inGlassBox(r,s,boxes)
-  }
 }
 
 /** Where the stair starts and ends, and where the street on its bridge begins. */
