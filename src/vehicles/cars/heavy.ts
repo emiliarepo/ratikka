@@ -118,6 +118,11 @@ const busSkin:Shell={gap:busGap,corners:[.3,.16],axles:BUS.axles,r:BUS.r,marks:[
   }}
 export function bus(){
   const m=new Press(),{axles,r}=BUS
+  // Thin strips bonded to the glass and ventilation slots have no visible back.
+  function strip(s:number,x:number,y:number,z:number,h:number,w:number,colour:number){
+    const l=z+s*w/2,r=z-s*w/2,b=y-h/2,t=y+h/2
+    m.face([[s*x,b,l],[s*x,b,r],[s*x,t,r],[s*x,t,l]],colour)
+  }
   const posts=[-4.34,-2.4,-.96,.36,1.8,3.69,5.01]
   shell(m,busSkin)
   driver(m,.62,.95,-4.95,2.2,-5.8)
@@ -132,8 +137,8 @@ export function bus(){
     m.box(s*1.254,1.153,0,.021,.068,11.13,dark)
     // Top-hung ventilation lights between the posts.
     for(const [a,b] of [[-4.34,-2.4],[.36,1.8],[1.8,3.69]]){
-      m.box(s*1.247,2.073,(a+b)/2,.023,.047,b-a,dark)
-      m.box(s*1.25,2.113,(a+b)/2,.022,.022,b-a-.06,steel)
+      strip(s,1.258,2.073,(a+b)/2,.047,b-a,dark)
+      strip(s,1.261,2.113,(a+b)/2,.022,b-a-.06,steel)
     }
     // A dark and a light band under the windows, which leave the wheel arches open.
     for(const [y,h,x,color] of [[1.07,.05,1.262,dark],[.93,.09,1.264,0xe4edf0]] as const){
@@ -176,8 +181,8 @@ export function bus(){
     m.box(0,3.03,z,1.66,h,l,0xdfe4e5)
     m.box(0,3.03+h/2+.012,z,1.3,.02,l-.3,0xc6cdcf)
     each(s=>{
-      m.box(s*.833,3.058,z,.013,.126,l-.29,dark)
-      for(const y of [3.018,3.058,3.098])m.box(s*.843,y,z,.013,.017,l-.25,steel)
+      strip(s,.835,3.058,z,.126,l-.29,dark)
+      for(const y of [3.018,3.058,3.098])strip(s,.842,y,z,.017,l-.25,steel)
     })
   }
   return m.geometry()

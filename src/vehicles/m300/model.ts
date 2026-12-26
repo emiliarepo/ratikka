@@ -431,7 +431,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
         if (near) {
           gasket(strip,side,1.531,c,step-.418,1.845,2.8,.061);
           box(0x902d15,side*1.588,1.695,c,.009,.071,step-.32);
-          box(orange,side*1.592,1.731,c,.014,.038,step-.3);
+          box(orange,side*1.59,1.731,c,.010,.038,step-.3);
           box(0xe0e2e2, side * 1.4655, 1.445, c, 0.023, 0.679, step, 'glow');
           if(!cabWindow){
             box(0x4c4845,side*1.57,3.076,c,.024,.218,1.27);
@@ -452,8 +452,8 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
           box(0x81949d, side * 1.439, 2.178, z + dir * 0.732, 0.034, 0.15, 0.082, 'glow');
         }
         // The channel is fixed. The doors slide out under it.
-        box(edge,side*1.588,3.151,z,.022,.036,2.62);
-        box(rubber,side*1.595,3.129,z,.009,.013,2.62);
+        box(edge,side*1.588,3.147,z,.018,.024,2.62);
+        box(rubber,side*1.595,3.13,z,.009,.010,2.62);
         for (const dir of sides) box(rubber, side * 1.532, 2.114, z + dir * 0.667, 0.117, 2.028, 0.034);
         box(0xafc0cb, side * 1.43, 3.114, z, 0.112, 0.14, 1.36, 'glow');
       }
