@@ -423,3 +423,21 @@ test('a bus can clear the tracks while the opposite tram waits for departure',()
   assert.ok(crossing(now+90,true)<-5,'the player can drive away early')
   assert.ok(crossing(now+90,false,300)<-5,'the tram already covers the crossing')
 })
+
+test('local journeys start on side streets, away from the tram lane',()=>{
+  function moving(z:number,flags=CARS|BUSES){
+    const flow=new Flow(net([road('Lane','residential',flags,[[-900,0],[900,0]])]),flat)
+    flow.tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-900,z],[900,z]],[0,1800])}))
+    const seen=new Set<number>()
+    for(let i=0;i<1200;i++){
+      flow.advance(at+i/10,0,0)
+      for(const car of flow.visible(at+i/10,0,0))if(car.speed>1&&Math.abs(car.x)<100)seen.add(car.id)
+    }
+    return seen.size
+  }
+  const away=moving(900)
+  assert.ok(away>0)
+  assert.ok(moving(50)>away)
+  assert.equal(moving(50,BUSES),moving(900,BUSES))
+  assert.ok(moving(0)<=away)
+})

@@ -17,13 +17,22 @@ export interface Zone {id:number;from:number;to:number;hits:Hit[];along:boolean}
 const reach=1.35+.95+.3      // half a tram, half a car and some room
 const cell=24
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
+const district=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
 let last=0
 type Path=Pick<Line,'x'|'y'|'z'|'length'>
 /** Finds where lanes and tracks lie on each other. */
 export class Tracks {
   private readonly cells=new Map<number,[track:Track,i:number][]>()
+  private readonly districts=new Set<number>()
+  /** Side streets that can feed the neighbourhood of a tram line. */
+  nearby(x:number,z:number){
+    const at=district(x,z)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.districts.has(at+i+65536*j))return true
+    return false
+  }
   constructor(tracks:readonly Track[]){
     for(const t of tracks)for(let i=1;i<t.x.length;i++){
+      this.districts.add(district(t.x[i],t.z[i]))
       const n=Math.ceil(Math.hypot(t.x[i]-t.x[i-1],t.z[i]-t.z[i-1])/cell)+1,seen=new Set<number>()
       for(let k=0;k<=n;k++)seen.add(bin(t.x[i-1]+(t.x[i]-t.x[i-1])*k/n,t.z[i-1]+(t.z[i]-t.z[i-1])*k/n))
       for(const k of seen){
