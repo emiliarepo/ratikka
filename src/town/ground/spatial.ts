@@ -11,7 +11,7 @@ import {kallioSurface} from '../landmarks/kallio/ground.js'
 import {tuomiokirkkoSurface} from '../landmarks/tuomiokirkko/ground.js'
 import {teatteriSurface} from '../landmarks/teatteri/ground.js'
 import {occupied,sweep,maxStep,radius} from '../buildings/walls.js'
-import {indexMesh} from '../../core/triangles.js'
+import {contains,indexMesh} from '../../core/triangles.js'
 import {yliopistoSurface,type WalkPoint} from '../buildings/vuorikatu.js'
 import {decodeEdges,decodeBase64} from './edges/index.js'
 import {clamp,mix} from '../../core/route.js'
@@ -507,14 +507,7 @@ export class Levels{
   }
 }
 
-export function contains(x:number,z:number,ring:readonly (readonly number[])[]){
-  let inside=false
-  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-    const [a,b]=ring[i],[c,d]=ring[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
-  }
-  return inside
-}
+export {contains}
 
 /** Tile map with an integer `(i, k)` side index so hot lookups avoid `cellKey` string allocations. */
 class TileMap extends Map<string,Tile> {

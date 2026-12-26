@@ -1,3 +1,4 @@
+import {contains as inPlan,projectedY} from '../../../core/triangles.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {arcadeWindow} from './paving.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
@@ -64,14 +65,6 @@ const ribs:Rib[]=route.map(([x,y,z],i)=>{
   const w=2.05/(-nx*uz+nz*ux)
   return {left:[x-nx*w,y,z-nz*w],right:[x+nx*w,y,z+nz*w]}
 })
-const polyXZ=(p:readonly Point[],x:number,z:number)=>{
-  let inside=false
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-    const [a,,b]=p[i],[c,,d]=p[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
-  }
-  return inside
-}
 const segments=ribs.slice(1).map((b,i)=>[ribs[i].left,b.left,b.right,ribs[i].right])
 const west=ribs.at(-1)!.right,east=ribs.at(-2)!.right
 const joinSpan=Math.hypot(east[0]-west[0],east[2]-west[2])
@@ -98,17 +91,13 @@ export function sokosForumFoot(x:number,z:number){
   const station=a*u+b*v
   if(station>=0&&station<=2.75&&Math.abs(-a*v+b*u)<.241)return near[1]+(far[1]-near[1])*station/2.75
 }
-function projectedY(p:Point,q:Point,x:number,z:number){
-  const u=q[0]-p[0],v=q[2]-p[2],f=Math.max(0,Math.min(1,((x-p[0])*u+(z-p[2])*v)/(u*u+v*v)))
-  return p[1]+f*(q[1]-p[1])
-}
 export function sokosContains([x,y,z]:Point){
-  if(polyXZ(fork,x,z)&&Math.abs(y-upperFloor(x,z))<.32)return true
-  if(liftFloors.some(poly=>Math.abs(y-poly[0][1])<.28&&polyXZ(poly,x,z)))return true
+  if(inPlan(x,z,fork,2)&&Math.abs(y-upperFloor(x,z))<.32)return true
+  if(liftFloors.some(poly=>Math.abs(y-poly[0][1])<.28&&inPlan(x,z,poly,2)))return true
   const [u,d]=local([x,y,z])
   if(y>=marketY-.06&&y<=storeY+.06&&Math.abs(u-carU)<carDepth&&Math.abs(d-carD)<.9)return true
   if(u>=-.01&&u<=run+.012&&Math.abs(d)<half+.02&&Math.abs(y-(lowerY+(riseTo-lowerY)*u/run))<.32)return true
-  return segments.some((p,i)=>polyXZ(p,x,z)&&Math.abs(y-projectedY(route[i],route[i+1],x,z))<.39)
+  return segments.some((p,i)=>inPlan(x,z,p,2)&&Math.abs(y-projectedY(route[i],route[i+1],x,z))<.39)
 }
 // Each material clip is the small union around the vestibule beneath the
 // recessed facade. It never suppresses Sokos's floors, roof or neighbours.
@@ -154,7 +143,7 @@ export function sokosSeaCut(){
   // Only the dry sloping branch itself, not water visible outside the city.
   return `{${insideShader(segments[0],'inside','vSurface')}if(inside)discard;}`
 }
-export const sokosStreetSight=([x,y,z]:Point)=>y>5.3&&polyXZ(fork,x,z)
+export const sokosStreetSight=([x,y,z]:Point)=>y>5.3&&inPlan(x,z,fork,2)
 function sokosArtwork(group:Group,triangles:readonly number[][]){
   const cloth=typeof document==='undefined'?undefined:document.createElement('canvas')
   if(!cloth)return ()=>{}

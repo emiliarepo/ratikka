@@ -1,7 +1,7 @@
+import type {Pedestrian} from '../../web/travel/session.js'
 import {stepWalker,type WalkInput} from '../../web/core/stride.js'
 import {crossedStreetPortal,type StreetThreshold} from '../../web/stations/parts/access/street-portal.js'
 import {stationStep,type StationContact} from '../../web/stations/parts/access/walk-surface.js'
-import type {MetroWalker} from '../../web/travel/metro/journey.js'
 import type {Point} from '../../web/stations/parts/platforms/frame.js'
 import {siiliLiftCar,siiliLiftMotion} from '../../web/stations/metro/siilitie/lift.js'
 import {siiliLocal,siiliStudyLevels} from '../../web/stations/metro/siilitie/survey.js'
@@ -10,7 +10,7 @@ import {doorwayOffsets,metres,type AccessRoute,type Deck} from '../../web/statio
 import {ITAKESKUS,itisLocal,streetY} from '../../web/stations/metro/itakeskus/layout.js'
 
 type Level='street'|'hall'
-const point=(p:MetroWalker):Point=>[p.x,p.y,p.z]
+const point=(p:Pedestrian):Point=>[p.x,p.y,p.z]
 const finite=(xs:readonly number[])=>xs.every(Number.isFinite)
 const end=(p:boolean)=>p?'platform':'street'
 const stance=(i:0|1):Level=>i===0?'street':'hall'
@@ -75,7 +75,7 @@ export class EastWalk {
   get route(){return this.path}
   get walkVelocity(){return {...this.speed}}
   adoptWalkVelocity(velocity:{x:number;z:number}){Object.assign(this.speed,velocity)}
-  otherBank(next:AccessRoute,p:MetroWalker,change=false){
+  otherBank(next:AccessRoute,p:Pedestrian,change=false){
     const from=this.route,q=point(p),[x,y,z]=itisLocal(q)
     // Only the actual attached A/B ticket hall lies on both itineraries.
     // C/D are different passages; no platform or level jumps; use while
@@ -105,7 +105,7 @@ export class EastWalk {
     return this.leg===0?x>=base.lowerThreshold-.02&&x<=base.lowerThreshold+.78&&Math.abs(z-base.z)<.57:
       z>=base.upperThreshold-.02&&z<=base.upperThreshold+.78&&Math.abs(x-base.x)<.54
   }
-  prompt(p:MetroWalker){
+  prompt(p:Pedestrian){
     if(!this.lift||this.finished)return
     const row=this.lift.state(),at=this.level
     if(row.phase!=='idle')return
@@ -114,7 +114,7 @@ export class EastWalk {
       return at==='street'?'Ride lift to ticket hall':'Ride lift to street'
     if(this.atLift(q)&&row.available!==at&&!this.boarded)return 'Call lift'
   }
-  useLift(p:MetroWalker){
+  useLift(p:Pedestrian){
     const text=this.prompt(p)
     if(!this.lift||!text)return false
     if(text==='Call lift')return this.lift.summon(this.level)
@@ -123,13 +123,13 @@ export class EastWalk {
     this.lastLift=0;this.boarded=true
     return true
   }
-  checkpoint(asset:string,p:MetroWalker):EastCheckpoint|undefined{
+  checkpoint(asset:string,p:Pedestrian):EastCheckpoint|undefined{
     if(this.finished||this.boarded||this.lift&&this.lift.state().phase!=='idle')return
     if(!this.fit(this.route,point(p),this.leg)||!stableFoot(this.shape,point(p)))return
     const liftAt=this.lift?.state().available
     return {v:1,asset,entrance:this.route.id,deck:this.route.deck,inbound:this.inbound,leg:this.leg,...(liftAt?{liftAt}:{})}
   }
-  static restore(route:AccessRoute,shape:EastPoseProof,saved:EastCheckpoint,p:MetroWalker,streetGate?:StreetThreshold,fit=fitsEastLeg){
+  static restore(route:AccessRoute,shape:EastPoseProof,saved:EastCheckpoint,p:Pedestrian,streetGate?:StreetThreshold,fit=fitsEastLeg){
     if(route.id!==saved.entrance||route.deck!==saved.deck||!fit(route,point(p),saved.leg)||!!saved.liftAt!==!!route.lift)
       return
     const l=route.lift?siiliLiftMotion(siiliStudyLevels,saved.liftAt):undefined
@@ -138,7 +138,7 @@ export class EastWalk {
       return
     return walk
   }
-  move(p:MetroWalker,dx:number,dz:number){
+  move(p:Pedestrian,dx:number,dz:number){
     const to=stationStep(this.shape,p,p.x+dx,p.z+dz,(_from,to)=>Math.abs(to[1]-p.y)<=.203&&
       this.fit(this.route,to,this.leg))
     if(!to)return false
@@ -152,7 +152,7 @@ export class EastWalk {
     }
     return true
   }
-  step(p:MetroWalker,input:WalkInput,dt:number){
+  step(p:Pedestrian,input:WalkInput,dt:number){
     if(this.finished||!(dt>0&&dt<=.068)||!finite([p.x,p.y,p.z,p.bearing,p.pitch]))return
     const l=this.lift
     if(l){

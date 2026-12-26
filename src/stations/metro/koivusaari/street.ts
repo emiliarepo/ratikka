@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {Group,Plane,Vector3} from 'three'
 import {sotkatieConnections,sotkatieMaterials} from './finishes.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
@@ -69,14 +70,7 @@ async function fitSotkatieYard(tile:Tile){
   }
   return {...tile,h}
 }
-function inside(x:number,z:number){
-  let count=false
-  for(let i=0,j=hull.length-1;i<hull.length;j=i++){
-    const [a,b]=hull[i],[c,d]=hull[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)count=!count
-  }
-  return count
-}
+const inside=(x:number,z:number)=>inPlan(x,z,hull)
 export function sotkatieContains(at:Point){
   const [s,y,d]=sotkatieLocal(at)
   if(s>stepsStart-.2&&s<stepsEnd&&d>stairsLeft&&d<stairsRight&&Math.abs(y-stepHeight(s))<.24)return true

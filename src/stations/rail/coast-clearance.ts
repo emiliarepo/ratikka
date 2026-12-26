@@ -1,3 +1,4 @@
+import {contains} from '../../core/triangles.js'
 import {numbers} from '../../core/rc.js'
 import type {Point} from '../../render/mesh.js'
 import type {CoastStation,Spot} from './coast-plan.js'
@@ -19,14 +20,6 @@ const TOUCH=3,SHARE=1/3
 /** Bushes this near a floor would grow through it. */
 const ROOTS=2.5
 
-function inside(ring:readonly (readonly number[])[],x:number,z:number){
-  let hit=false
-  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-    const [a,b]=ring[i],[c,d]=ring[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)hit=!hit
-  }
-  return hit
-}
 const heights=(points:readonly Point[])=>({low:Math.min(...points.map(p=>p[1])),high:Math.max(...points.map(p=>p[1]))})
 const flat=(points:readonly Point[]):Flat[]=>points.map(([x,,z])=>[x,z])
 /** The height at the nearest of these points. */
@@ -93,10 +86,10 @@ export function clearance(areas:readonly Area[]){
       // A large house needs fewer places to tell its share.
       const step=(x1-x0)*(z1-z0)>900?2:1,size=step*step
       for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step){
-        if(!inside(outer,x,z)||holes.some(r=>inside(r,x,z)))continue
+        if(!contains(x,z,outer)||holes.some(r=>contains(x,z,r)))continue
         all+=size
         if(under.some(({area})=>{
-          if(!inside(area.outline,x,z))return false
+          if(!contains(x,z,area.outline))return false
           const y=area.floor(x,z)
           return test({low:y,high:y})
         }))on+=size
@@ -106,7 +99,7 @@ export function clearance(areas:readonly Area[]){
   }
   /** Whether something from this foot to this top stands on a floor. */
   const blocks=(floors:readonly {area:Area,box:Box}[],x:number,z:number,foot:number,top:number)=>floors.some(({area,box:b})=>{
-    if(x<b[0]||x>b[1]||z<b[2]||z>b[3]||!inside(area.outline,x,z))return false
+    if(x<b[0]||x>b[1]||z<b[2]||z>b[3]||!contains(x,z,area.outline))return false
     const y=area.floor(x,z)
     return foot<y+HEAD&&top>y+KERB/2
   })
@@ -144,5 +137,5 @@ export function clearance(areas:readonly Area[]){
       pick(tile,houses,({high},_,top)=>top<=high+KERB).map(({id,base,top}):[string,number]=>[id,Math.min(base,top-KERB-storey-.01)]),
     plant:([x,y,z]:readonly [number,number,number,...unknown[]])=>
       !near.get(Math.floor(x/TILE)+'_'+Math.floor(z/TILE))?.some(({area,box:b})=>
-        x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&inside(area.outline,x,z)&&Math.abs(area.floor(x,z)-y)<ROOTS)}
+        x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]&&contains(x,z,area.outline)&&Math.abs(area.floor(x,z)-y)<ROOTS)}
 }

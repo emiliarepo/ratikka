@@ -1,6 +1,6 @@
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
-import {isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
+import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
 import {MOST as MOST_UNITS,endUnit,longestReach,standsAt,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
@@ -196,7 +196,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
   const forward=value.stock!==undefined&&value.stock!=='x54'&&!isTrain(value.stock)
   if(value.mode==='walk'){
     const p=value.point,parked=value.parked
-    if((value.view!=='walk'&&value.view!=='follow')||!record(p)||!finite(p.y)||!isRider(p))return false
+    if((value.view!=='walk'&&value.view!=='follow')||!isPedestrian(p))return false
     if(parked!==null){
       if(!record(parked)||!knownRoute(parked.key,routes)||!finite(parked.number)||
         !isSavedCab(parked.cab,routes[parked.key]))return false

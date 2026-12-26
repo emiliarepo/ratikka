@@ -1,3 +1,4 @@
+import {contains} from '../../core/triangles.js'
 import type {Point} from '../../render/mesh.js'
 import type {StationBatch} from './station-batch.js'
 
@@ -51,14 +52,7 @@ const LOW=.35
 /** Draw the ramps at these platforms and say where people can walk on them. */
 export function platformRamps(islands:readonly {ids:readonly string[],points:readonly Point[]}[],m:StationBatch){
   const {solid}=m
-  const paved=(x:number,z:number)=>islands.some(({points})=>{
-    let hit=false
-    for(let i=0,j=points.length-1;i<points.length;j=i++){
-      const [a,,b]=points[i],[c,,d]=points[j]
-      if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)hit=!hit
-    }
-    return hit
-  })
+  const paved=(x:number,z:number)=>islands.some(({points})=>contains(x,z,points,2))
   const runs=ramps.filter(r=>islands.some(i=>i.ids.includes(r.deck))).flatMap(({id,width,top,foot,drop,stair,line})=>{
     const run=[0]
     for(let i=1;i<line.length;i++)run.push(run[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))

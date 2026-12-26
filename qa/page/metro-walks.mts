@@ -1,9 +1,10 @@
+import type {Pedestrian} from '../../web/travel/session.js'
 /** Finds its own way through a Metro station and walks it with the walking keys.
  * Everything goes through `MetroJourney.move`, so the floors, walls, belts and lifts are the player's own.
  * It holds no route and no coordinate, so it works with any city. Runs in the page and in Node. */
 import {m300DoorFrame,m300Side} from '../../web/vehicles/m300/geometry.js'
 import {stockGeometry} from '../../web/vehicles/metro-stock.js'
-import type {DirectionId,MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
+import type {DirectionId,MetroJourney} from '../../web/travel/metro/journey.js'
 import {callAt,type MetroService} from '../../web/travel/metro/service.js'
 import type {StationContact,StationCue} from '../../web/stations/parts/access/walk-surface.js'
 
@@ -16,7 +17,7 @@ export interface Door {
   /** The bearing that leads out of the door. */
   readonly outward?:number
   /** Whether this step leaves through the door. */
-  leaves(from:Point,to:MetroWalker):boolean
+  leaves(from:Point,to:Pedestrian):boolean
 }
 export type Leg={kind:'walk';path:Point[]}|{kind:'lift';into:Point[];end:Point}
 export interface Way {metres:number;lifts:number;legs:Leg[]}
@@ -25,15 +26,15 @@ export type Mode='stairs'|'lift'|'any'
 
 const grid=.35,parts=4,turnRate=2.35
 const far=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
-const pose=([x,y,z]:Point):MetroWalker=>({x,y,z,bearing:0,pitch:0})
-const spot=(p:MetroWalker):Point=>[p.x,p.y,p.z]
+const pose=([x,y,z]:Point):Pedestrian=>({x,y,z,bearing:0,pitch:0})
+const spot=(p:Pedestrian):Point=>[p.x,p.y,p.z]
 const text=(p:Point)=>p.map(n=>n.toFixed(1)).join(', ')
 
 const place=(p:Point)=>p.map(n=>n.toFixed(2)).join(' ')+' '
 
 /** Somebody on foot: a `MetroJourney`, or the street game through `onStreet`. */
 export interface OnFoot<Place=unknown> {
-  readonly person:MetroWalker
+  readonly person:Pedestrian
   readonly clock:number
   readonly walking:boolean
   direction:DirectionId
@@ -41,13 +42,13 @@ export interface OnFoot<Place=unknown> {
   readonly mappedWalk?:{contact:StationContact}
   /** Vehicles may stand in the way or make somebody step aside. */
   readonly traffic?:boolean
-  move(p:MetroWalker,dx:number,dz:number):boolean
+  move(p:Pedestrian,dx:number,dz:number):boolean
   advance(dt:number,input:{turn?:number;forward?:number}):void
   lift(apply?:boolean):StationCue|undefined
 }
-interface StreetGame {walker:MetroWalker|null;clock:number;walking:boolean;advance(dt:number,input:object):void}
+interface StreetGame {walker:Pedestrian|null;clock:number;walking:boolean;advance(dt:number,input:object):void}
 /** `after` runs after each step, for doors that take the walker inside. */
-export function onStreet(game:StreetGame,ground:{move(p:MetroWalker,dx:number,dz:number):boolean},after=()=>{}):OnFoot<undefined>{
+export function onStreet(game:StreetGame,ground:{move(p:Pedestrian,dx:number,dz:number):boolean},after=()=>{}):OnFoot<undefined>{
   return {
     get person(){
       if(!game.walker)throw Error('nobody on the street')

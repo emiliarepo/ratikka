@@ -4,7 +4,7 @@ import {inclinedLift,inclineCarEnd} from '../../parts/access/inclined-lift.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
 import {hallAxis,type HallAxis} from '../../parts/hall/axis.js'
-import {flightModel,movingStairs,threeLanes,twoLanes,type Flight} from '../../parts/hall/flights.js'
+import {placeFlights,threeLanes,twoLanes,type Flight} from '../../parts/hall/flights.js'
 import {hallLift} from '../../parts/hall/room.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import {insideFloor,type HallFloor} from '../west/contact.js'
@@ -145,13 +145,7 @@ export function createMeritie(group:Group,west:West,quality:'light'|'high'){
     group.add(car.group)
     return car
   })
-  const banks=flights.map(flight=>{
-    const bank=flightModel(flight,quality,'metal')
-    flight.axis.place(bank.group)
-    group.add(bank.group)
-    return bank
-  })
-  const belt=movingStairs(flights)
+  const {banks,belt}=placeFlights(group,flights,quality)
   const floor:StationContact['floor']=(p,x,z)=>{
     const car=incline.contact.floor(p,x,z)
     if(car!==undefined)return car
