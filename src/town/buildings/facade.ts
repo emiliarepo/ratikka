@@ -502,8 +502,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           const edge=vec2(halfW.sub(x),min(y.sub(sill),lintel.sub(y))).toVar()
           const inner=smoothstep(dd.x.negate(),dd.x,edge.x).mul(smoothstep(dd.y.negate(),dd.y,edge.y)).toVar()
-          const rimW=select(historic,.051,select(rhythm.greaterThan(.8),.036,.021)).toVar()
-          const outer=smoothstep(dd.x.negate(),dd.x,edge.x.add(rimW)).mul(smoothstep(dd.y.negate(),dd.y,edge.y.add(rimW.mul(.71))))
+          const plaster=historic.or(civic).and(brick.not()).and(plain.not()).toVar()
+          const rim=select(plaster,vec2(.122).div(size),select(wood,vec2(.021,.016),vec2(0))).toVar()
+          const outer=smoothstep(dd.x.negate(),dd.x,edge.x.add(rim.x)).mul(smoothstep(dd.y.negate(),dd.y,edge.y.add(rim.y)))
           const crown=max(0,outer.sub(inner)).toVar()
           // Keep stair bays aligned from floor to floor. All finishes stay on
           // the admitted wall, including the return beside a recessed balcony.
@@ -526,11 +527,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             wall.mulAssign(one.sub(recess.mul(side.mul(.25).add(y.mul(.18)).add(.31)).mul(one.sub(fade))))
           })
           // Moulded lintels and sill caps. Relief is dark on the underside.
-          const trim=select(brick,vec3(.555,.465,.37),mix(vec3(.94,.895,.807),wall,.37)).toVar()
-          If(classic.or(jugend).or(wood),()=>{
+          const trim=select(brick,vec3(.555,.465,.37),mix(vec3(.94,.895,.807),wall,.69)).toVar()
+          If(plaster.or(wood),()=>{
             const cap=line(abs(y.sub(sill).add(.038)),.015,dd.y).mul(line(x,halfW.add(.071),dd.x))
             const shadow=line(abs(y.sub(sill).add(.065)),.016,dd.y).mul(line(x,halfW.add(.058),dd.x))
-            wall.assign(mix(wall,trim.mul(.91),max(cap,crown.mul(.88))))
+            // The four-centimetre lip casts a narrow shadow outside
+            // the jamb and leaves the original arch visible above the glass.
+            const shadowEdge=edge.add(rim).mul(size).toVar()
+            const foot=min(shadowEdge.x,shadowEdge.y)
+            const shade=smoothstep(-.044,0,foot).mul(one.sub(outer)).mul(one.sub(fade))
+            wall.mulAssign(one.sub(shade.mul(.29)))
+            wall.assign(mix(wall,trim,max(cap,crown.mul(.94))))
             wall.mulAssign(one.sub(shadow.mul(.29)))
             If(classic.and(ground.not()),()=>{
               const over=select(facade.lessThan(3),lintel.add(.054),lintel.add(.071).sub(x.mul(.132))
@@ -544,7 +551,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               wall.assign(mix(wall,trim.mul(1.17),key.mul(one.sub(fade)).mul(.75)))
             })
           }).Else(()=>{
-            wall.mulAssign(one.sub(crown.mul(.29)))
+            // Soldier bricks span the opening. The mortar follows the arch
+            // and stays within the course instead of edging the whole bay.
+            If(brick.and(entry.or(shop).or(balcony).or(plain).not()),()=>{
+              const above=y.sub(lintel).mul(size.y).toVar()
+              const span=halfW.add(float(.09).div(size.x))
+              const course=line(abs(above.sub(.12)),.119,dd.y.mul(size.y)).mul(line(x,span,dd.x)).mul(one.sub(fade))
+              const joint=line(abs(fract(x.mul(size.x).div(.089)).sub(.5)),.052,dd.x.mul(size.x).div(.089))
+              wall.assign(mix(wall,mix(wall.mul(.83),vec3(.31,.28,.24),joint.mul(.72)),course))
+            })
             // A strip of zinc on the sill, with its shade on the render below.
             const flash=line(x,halfW.add(.026),dd.x).mul(select(shop.or(entry).or(balcony).or(office),0,1)).mul(one.sub(fade)).toVar()
             wall.assign(mix(wall,vec3(.47,.49,.49),line(abs(y.sub(sill).add(.013)),.009,dd.y).mul(flash).mul(.85)))
@@ -579,7 +594,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           const ang=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n))).toVar()
           const setback=select(balcony,.84,select(upperBay,select(prefab,.55,.44),select(historic.or(civic),.48,.38)))
-          const depth=mix(.09,setback,nearby)
+          // Near a normal window the front of the sash is a handspan behind
+          // the render. Deep shopfronts, doors and loggias retain their setbacks.
+          const shallow=shop.or(entry).or(balcony).or(surveyed).not()
+          const closeFrame=one.sub(smoothstep(28,48,dist)).mul(select(shallow,1,0)).toVar()
+          const depth=mix(mix(.09,setback,nearby),select(plaster,.14,.115),closeFrame).toVar()
           const inset=vec2(uv.x,y).sub(ang.mul(vec2(depth).div(size))).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
@@ -710,12 +729,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             vertical.assign(max(over,line(abs(inset.x.sub(.5)),.024,dd.x).mul(leaves)))
             transom.assign(max(line(inset.y,.24,dd.y),line(abs(halfW.sub(abs(inset.x.sub(.5)))),.036,dd.x).mul(leaves)))
           })
-          const muntins=clamp(max(vertical,transom),0,1).mul(one.sub(fade))
+          // A ray to the glass crosses the side of a glazing bar before
+          // reaching its face at an oblique angle. Sweep its profile over
+          // the 32 mm between the two planes.
+          const travel=ang.mul(.032).div(size).mul(closeFrame).toVar()
+          const bars=max(vertical,transom).toVar()
+          const simple=historic.or(civic).and(rhythm.lessThan(.07)).and(shallow)
+          const sideBar=line(abs(sash.x.sub(.5).add(travel.x.mul(.5))),abs(travel.x).mul(.5).add(.013),dd.x)
+          const crossBar=line(abs(sash.y.sub(.61).add(travel.y.mul(.5))),abs(travel.y).mul(.5).add(.011),dd.y)
+          const barEdge=select(simple,max(sideBar,crossBar),0).toVar()
+          const muntins=clamp(max(bars,barEdge),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
           // Each house has one colour for all its frames: pale paint, green or brown, and dark metal in newer ones.
           const coat=mod(seed,11).toVar()
           const cream=vec3(.62,.54,.42),painted=select(coat.lessThan(5),select(wood.or(historic).or(civic),cream,vec3(.60,.585,.54)),select(coat.lessThan(7),vec3(.205,.105,.052),select(coat.lessThan(9),vec3(.085,.135,.105),vec3(.40,.385,.35))))
-          const frame=select(entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted)
+          const frame=select(entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted).mul(one.sub(max(0,barEdge.sub(bars)).mul(.56)))
           const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),mirrored=float(1).toVar()
           If(dist.lessThan(138),()=>{
             // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.
@@ -812,9 +840,9 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             result.assign(mix(result,mix(screen,trim,max(rail,ledge)),grille))
             glow.mulAssign(one.sub(grille))
           })
-          // Far off, and on phones, a balcony is only paint. Close by its model stands in front.
+          // Far off, a balcony is only paint. Close by its model stands in front.
           If(gallery,()=>{
-            const parapet=line(x,.37,dd.x).mul(line(abs(y.sub(.15)),.185,dd.y)).mul(rooms?smoothstep(100,165,dist):1).toVar()
+            const parapet=line(x,.37,dd.x).mul(line(abs(y.sub(.15)),.185,dd.y)).mul(rooms?smoothstep(100,165,dist):smoothstep(17,28,dist)).toVar()
             const under=line(abs(y.add(.03)),.03,dd.y).mul(.5)
             const irons=classic.or(jugend.and(mod(seed,2).lessThan(.5)))
             result.assign(mix(result,mix(select(irons,vec3(.06,.062,.06),mix(trim,wall,.4)),vec3(.05),under),parapet.mul(select(irons,.5,.95))))
