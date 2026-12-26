@@ -512,7 +512,7 @@ export class CityView {
   /** A loading screen is up. */
   private preparing=false
   /** Only Ultra pays for walls with depth and trees with single leaves. */
-  private get deep(){return this.level.deep}
+  private get deep(){return this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
   private lod(){return this.recording??this.level.tiles}
@@ -954,7 +954,7 @@ export class CityView {
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
-    this.flora.detail(this.deep)
+    this.flora.detail(this.level.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile

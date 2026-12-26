@@ -27,7 +27,7 @@ export const islandGleam:Finish=sight=>{
   span=span.mul(smoothstep(6.7,9,min(abs(deck.y),abs(hit.y))).mul(step(0,deck.y.mul(hit.y))))
   const ceiling=spot(abs(az.sub(13.81)).sub(1.67),.49)
   const run=cos(hit.x.mul(4.189)).mul(.28).mul(exp(abs(ray.x).mul(-.12))).add(.72)
-  lamps=lamps.add(vec3(.67,.69,.76).mul(span.mul(run)).mul(ceiling.add(spot(az.sub(13.81),2.4).mul(.24))))
+  lamps=lamps.add(vec3(1.04,1.09,1.2).mul(span.mul(run)).mul(ceiling.add(spot(az.sub(13.81),2.4).mul(.24))))
   const soffit=deck.add(ray.mul(3.45))
   const head=band(soffit.y,-4.78,4.78).mul(band(soffit.x,8.74,13.95))
   lamps=lamps.add(vec3(.67,.62,.56).mul(head).mul(spot(soffit.x.sub(13.62),.36).mul(pow(abs(cos(soffit.y.mul(1.487))),18)).add(.24)))
@@ -45,8 +45,8 @@ export const islandGleam:Finish=sight=>{
   lamps=lamps.add(vec3(.58,.46,.34).mul(spot(hit.x.sub(18.5),.36).add(spot(hit.x.sub(26.5),.36)).add(spot(hit.x.sub(81),.36)).add(spot(hit.x.sub(86),.36))).mul(pow(abs(cos(hit.y.mul(1.047))),32)))
   const casing=length(max(abs(deck.sub(vec2(54.5,0))).sub(vec2(22.5,8.4)),vec2(0)))
   let seen:Node<'vec3'>=sight.plain.mul(cos(deck.x.mul(4.189)).mul(.023).add(.76).mul(spot(casing,.65).mul(.4).oneMinus()))
-  const aisle=spot(abs(deck.y).sub(13.81),2.6)
-  const wash=aisle.mul(.61).add(.68).mul(band(deck.x,6,111).mul(.29).add(.71))
+  const aisle=spot(abs(deck.y).sub(13.81),2.1)
+  const wash=aisle.mul(.72).add(.52).mul(band(deck.x,6,111).mul(.29).add(.71))
   return seen.mul(wash).add(lamps.mul(gloss)).add(carriageLight())
 }
 

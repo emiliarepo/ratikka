@@ -500,7 +500,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         // A surveyed house has the ledge itself in stone, so only its shade is painted.
         if(!built)wall.assign(mix(wall,colour.mul(smoothstep(0,tall,down).mul(-.22).add(1.12)),face))
       }
-      const stucco=held(mix(vec3(.94,.895,.807),wall,.5))
+      const stucco=held(mix(vec3(.94,.895,.807),wall,.38))
       const surveyed=held(detailed.and(abs(flag).greaterThan(1.5)))
       if(deep){
         If(detailed.and(known).and(grounded.not()).and(wood.not()),()=>{
@@ -514,6 +514,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               If(old,()=>{ledge(top.sub(.53),float(.11),float(.16),stucco,step(.53,top))})
               ledge(top,rich.mul(.34),rich.mul(.5),stucco,one)
             })
+          })
+          // Rusticated ground storeys catch light on a bevel above each recessed bed.
+          If(surveyed.not().and(historic.or(civic)).and(brick.not()).and(wp.y.lessThan(1.04)),()=>{
+            const joint=fract(wp.y.mul(8).add(.5)).sub(.5).mul(size.y.div(8)).toVar()
+            const cut=line(abs(joint),.018,fine.y),lip=line(abs(joint.sub(.032)),.017,fine.y)
+            const weight=nearby.mul(one.sub(smoothstep(.03,.14,fine.y)))
+            wall.mulAssign(one.add(lip.mul(.53).sub(cut.mul(.65)).mul(weight)))
+          })
+          If(surveyed.not().and(classic).and(ground.not()).and(headRoom.greaterThan(.5)),()=>{
+            ledge(float(.225).sub(y).mul(size.y),float(.13),float(.14),stucco,one)
           })
           // The street floor ends in a string course.
           If(surveyed.not().and(historic.or(civic).or(funz)).and(floorNo.greaterThan(2.5)),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.18),float(.16),stucco,step(stoneTop,.93))})
@@ -733,7 +743,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const coating=mix(tint,room,side).toVar()
           const daylight=one.sub(night).mul(one.sub(fade))
           reflected.mulAssign(mix(vec3(1),mix(vec3(.74,.91,1.08),vec3(1.09,1,.85),coating),daylight))
-          const reflection=coating.mul(1.47).add(.26)
+          const reflection=coating.mul(1.85).add(.16)
           glass.mulAssign(mix(1,reflection,daylight))
           const sheen=mix(1,reflection,daylight).toVar()
           If(entry,()=>{
@@ -973,13 +983,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const diffuseSky=smoothstep(.65,.94,u.cloud).mul(smoothstep(-.05,.16,sunDir.y)).toVar()
     const daylight=sunBright.mul(smoothstep(.015,.23,sunDir.y)).toVar()
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
-    const height=max(0,rise).toVar(),skyView=smoothstep(.1,5.2,height).toVar()
+    const height=max(0,rise).toVar(),skyView=smoothstep(.1,7.8,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
     const fill=mix(vec3(.52,.56,.63),vec3(1.31,1.39,1.47),skyView)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
     // A low sun reaches over the opposite roof before it reaches the shopfronts.
     const upper=smoothstep(1.2,8.6,height).mul(u.raking).mul(smoothstep(.04,.32,dot(n,sunDir)))
-    wall.mulAssign(mix(.64,1.34,skyView).sub(1).mul(diffuseSky).add(1))
+    wall.mulAssign(mix(.54,1.54,skyView).sub(1).mul(diffuseSky).add(1))
     // The street cuts off diffuse sky at its base even on the sun side.
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
     wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))

@@ -61,8 +61,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // horizon should still be legible through the reflected wave fronts.
     const short=smoothstep(12,115,d).oneMinus()
     const choppy=chop.mul(.235).add(fine.mul(.145).add(capillary.mul(.16)).mul(short))
-      .mul(gust.mul(1.29).add(.46)).mul(mix(1,.15,smoothstep(40,350,d)))
-    const r=turn(swell.mul(mix(.125,.042,smoothstep(70,600,d))).add(choppy).mul(wind.add(.51)).mul(mix(1.26,.46,shelter)).mul(one.sub(freeze.mul(.94))),.84,.544).toVar()
+      .mul(gust.mul(1.52).add(.16)).mul(mix(1,.15,smoothstep(40,350,d)))
+    const r=turn(swell.mul(mix(.092,.022,smoothstep(55,440,d))).add(choppy).mul(wind.add(.51)).mul(mix(1.26,.46,shelter)).mul(one.sub(freeze.mul(.94))),.84,.544).toVar()
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
     const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
@@ -87,7 +87,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       sky.assign(mix(sky,image,valid.mul(.95)))
       openSky.assign(mix(1,smoothstep(.04,.44,image.r),valid))
     })
-    const deep=mix(vec3(.019,.071,.093),vec3(.007,.039,.055),smoothstep(.04,.51,c)).toVar()
+    const deep=mix(vec3(.011,.072,.089),vec3(.004,.068,.078),smoothstep(.04,.51,c)).toVar()
     // Clear Baltic water has a cooler, green-blue body below the
     // reflected horizon. Keep the low sun and storm palette independent.
     deep.assign(mix(deep,vec3(.009,.076,.091),clearSea.mul(gust.mul(.36).add(.56))))
@@ -138,7 +138,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       If(fade.greaterThan(0),()=>{shade.assign(sunVisibility.mul(fade).mul(one.sub(passes(seaShadow,q.add(vec3(0,0,towardsSun))))))})
     })
     openSky.mulAssign(one.sub(shade))
-    deep.mulAssign(one.sub(shade.mul(.56)).mul(gust.mul(.38).add(swell.y.mul(.31)).add(.78)))
+    deep.mulAssign(one.sub(shade.mul(.83)).mul(gust.mul(.91).add(swell.y.mul(.46)).add(.54)))
     const col=mix(deep.mul(mix(one.sub(cloud.mul(.33)),.054,night)),sky,fresnel).toVar()
     // Subsurface scatter through sunlit wave crests
     // and subtle wind-driven whitecap flecks on choppy water.

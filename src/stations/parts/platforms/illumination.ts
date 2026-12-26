@@ -108,15 +108,15 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
       if(central||room==='vault'||room==='diffuse'){
         const inside=smoothstep(5,9,abs(h)).oneMinus()
         // Broad white reflectors return light to the gaps between fittings.
-        const beam=room==='diffuse'?power.mul(.4).add(.95):power.mul(.84).add(.64)
+        const beam=room==='diffuse'?power.mul(.4).add(.95):power.mul(1.13).add(.46)
         const wash=central?contact:mix(float(1),beam.mul(ends).mul(contact),inside)
         return mix(base.mul(wash),base.mul(1.45),source)
       }
       const acrossRoom=abs(place.y.sub(.5)).mul(across)
       const aisle=smoothstep(1.4,8,acrossRoom).oneMinus()
-      const fill=western?.79:outside?.36:.42
+      const fill=western?.61:outside?.36:.42
       const bounce=aisle.mul(western?.06:.14).add(fill)
-      const light=power.mul(western?.55:.64).add(bounce).mul(ends)
+      const light=power.mul(western?.86:.64).add(bounce).mul(ends)
       const tint=western?mix(vec3(.98,.99,1),vec3(1.04,1.01,.96),power):mix(vec3(.87,.91,1),vec3(1.06,1.01,.91),power)
       const face=base.mul(tint).mul(light).mul(contact)
       // The platform throws a little light back over the rails and lower wall.

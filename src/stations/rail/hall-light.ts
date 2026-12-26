@@ -15,13 +15,25 @@ export interface HallGloss {
   stone:Texture
   tile:number
   floor:number;middle:number;half:number;from:number;to:number
+  clerestory:readonly (readonly [number,number])[]
   window:{half:number;low:number;arch:number;light:Color}
   rings:{first:number;step:number;height:number}
 }
 
+// Signed distance to the nearest opening above the doors in the long hall.
+// The same missing bays at the arch interrupt both sunlight and reflections.
+function highWindow(x:Node<'float'>,y:Node<'float'>,bays:HallGloss['clerestory'],blur:Node<'float'>){
+  let edge:Node<'float'>=float(100)
+  for(const [a,b] of bays)edge=min(edge,abs(x.sub((a+b)/2)).sub((b-a)/2))
+  const border=max(edge,abs(y.sub(11.05)).sub(1.85))
+  const bar=abs(fract(y.sub(9.2).div(.925).add(.5)).sub(.5))
+  const bars=smoothstep(.03,.085,bar).mul(.81).add(.19)
+  return smoothstep(blur.negate(),blur,border).oneMinus().mul(mix(bars,1,smoothstep(.04,.23,blur)))
+}
+
 /** Light entering the arched window is clipped by the actual head, sill and
  * glazing bars. Use the same projection on plaster, furnishings and stone. */
-export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}:HallGloss,origin:readonly [number,number]):Shape{
+export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,clerestory}:HallGloss,origin:readonly [number,number]):Shape{
   const sky=colour(window.light)
   const long=rooms.long
   return ({indirectDiffuse,directDiffuse})=>{
@@ -59,13 +71,20 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}
     const view=inside.mul(vault).mul(away.mul(.62).add(.18)).oneMinus()
     const diffuse=vec3(.18,.16,.17).add(sky.mul(vec3(.17,.21,.26)).mul(daylight).mul(view))
       .add(vec3(1,.72,.44).mul(falloff)).mul(contact)
-    indirectDiffuse.mulAssign(diffuse)
+    const across=smoothstep(long.v0-.1,long.v0+.3,z).mul(smoothstep(long.v1,long.v1+.3,z).oneMinus())
+    const run=float(long.v1).sub(z).max(0).div(max(.06,light.z)).toVar()
+    const projected=point.xy.add(light.xy.mul(run)).toVar()
+    const shaft=highWindow(projected.x,projected.y,clerestory,run.mul(.006).add(.024))
+      .mul(across).mul(windowSun).mul(smoothstep(.04,.21,light.z)).mul(abs(dot(normalWorldGeometry,tones.sunDir)))
+    const spill=sky.mul(vec3(.24,.33,.46)).mul(across).mul(smoothstep(3,10,y).mul(.66).add(.34))
+    indirectDiffuse.mulAssign(diffuse.add(spill))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.1,2.38,1.56)).mul(shaft))
     directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.4,2.35,1.26)).mul(sun))
   }
 }
 
 /** A honed stone floor. It shows the window and the lamps softly, and more so far away, without another pass. */
-export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,window,rings}:HallGloss):Shape{
+export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,window,rings,clerestory}:HallGloss):Shape{
   const pane=colour(window.light)
   return ({directSpecular})=>{
     // Three clears the light where it is first used, so use it outside the branch.
@@ -95,6 +114,13 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
       const span=reflected.y.sub((long.v0+long.v1)/2)
       const streak=exp(bay.pow2().mul(-.28).sub(span.pow2().mul(.55)))
       shine.assign(vec3(.39,.28,.16).mul(streak).mul(down.oneMinus()))
+      if(clerestory.length){
+        const travel=float(long.v1).sub(spot.y).div(max(.01,way.z))
+        const x=spot.x.add(middle).add(way.x.mul(travel)),y=float(level).sub(way.y.mul(travel))
+        const image=highWindow(x,y,clerestory,float(long.v1).sub(spot.y).mul(.056).add(.12))
+        const polish=texture(stone,uv()).g.mul(.72).add(.21)
+        shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus().pow2()).mul(polish).mul(.61))
+      }
     })
     directSpecular.addAssign(shine)
   }

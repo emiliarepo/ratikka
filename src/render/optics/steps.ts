@@ -51,7 +51,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const contact=(uv:V2,p:V3,seed:F)=>{
       const occlusion=float(0).toVar(),bounce=float(0).toVar(),depth=p.z.negate().toVar()
       If(depth.lessThanEqual(105),()=>{
-        const n=normalAt(p,uv).toVar(),metres=depth.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(1.45,metres.mul(78)).toVar()
+        const n=normalAt(p,uv).toVar(),metres=depth.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(2.15,metres.mul(94)).toVar()
         const angle=seed.mul(TURN).toVar(),dir=vec2(cos(angle),sin(angle)).toVar(),sum=float(0).toVar()
         Loop(taps,({i})=>{
           const f=float(i).add(.55).div(taps).toVar()
@@ -62,7 +62,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           sum.addAssign(max(0,facing.sub(.085)).mul(range).mul(range))
           dir.assign(turned(dir))
         })
-        occlusion.assign(min(.46,sum.mul(2.55/taps)))
+        occlusion.assign(min(.56,sum.mul(3.35/taps)))
         if(windows){
           // Short-range screen-space contact shadows toward the sun ground tram
           // bogies, tires, kerbs, bollards and pedestrians where the 152 m shadow
@@ -238,7 +238,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(z.lessThanEqual(2600).and(reach.greaterThanEqual(5)),()=>{
       const rise=dot(v,u.vertical),height=max(vec2(0),u.height.add(rise.mul(vec2(.211325,.788675))))
       // Clear air leaves the nearest streets their full contrast. Only mist starts at the eye.
-      const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(80,800,reach),min(1,sky.mist.mul(4))))
+      const layer=dot(exp2(height.div(-27)),vec2(.5)),optical=reach.sub(5).mul(sky.air).mul(layer).mul(max(smoothstep(12,155,reach),min(1,sky.mist.mul(4))))
       const amount=one.sub(exp(optical.negate())).mul(one.sub(smoothstep(1200,2600,z)))
       const forward=max(0,dot(v.div(reach),u.sunEye)).toVar()
       const haze=mix(rimmed(sky,u.world.mul(vec4(v.div(reach),0)).xyz.mul(vec3(1,0,1)),airTint),sunlight,sky.lowSun.mul(pow(forward,6).mul(.58).add(pow(forward,20).mul(.28))))
@@ -331,13 +331,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       // Sky light is what the surroundings block. Direct sun stays bright.
       const direct=smoothstep(.22,.75,luminance(c)).toVar()
       c.mulAssign(one.sub(min(.62,near.a.mul(2.3)).mul(one.sub(direct.mul(.62)))))
-      c.addAssign(near.rgb.mul(1.7).mul(c).div(c.add(.24)))
+      c.addAssign(near.rgb.mul(2.25).mul(c).div(c.add(.24)))
     })
     If(high.greaterThan(0),()=>{
       const albedo=min(vec3(1),c.mul(12).add(.37))
       c.addAssign(high.mul(dusk).mul(min(.20,fx.z.mul(1.44))).mul(albedo).mul(vec3(1,.61,.29)).mul(smoothstep(2,5,z)))
-      atmosphere(c,z)
     })
+    If(sky.air.greaterThan(0),()=>{atmosphere(c,z)})
     if(through)If(u.misty.greaterThan(0),()=>{
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))

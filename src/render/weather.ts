@@ -387,8 +387,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.amber.value+=dawn*.37
 
         if(lighting?.post){
-          u.air.value=strength*(.00032+.0003*grazing+.0058*mist+.00052*night)
-          u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
+          const dust=look.fair*(1-night)*(.00083+.00135*u.raking.value)
+          u.air.value=dust+strength*(.00021+.0032*mist+.00048*night)
+          u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.55).lerp(u.sunlight.value,.42*u.raking.value)
         }
       }
       if(webGPU(renderer)){
@@ -405,7 +406,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const noonBeam=webGPU(renderer)?daylight*(1-below):0
       if(noonBeam>0){
         sun.intensity*=1+.21*noonBeam
-        fill.intensity*=1-.28*noonBeam
+        fill.intensity*=1-(lighting?.post ? .09 : .28)*noonBeam
         sun.color.lerp(color(0xffebcc),.62*noonBeam)
         fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
       }

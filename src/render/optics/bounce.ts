@@ -262,7 +262,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // A wall sees only part of the lit pavement. The coarse ground map
     // misses small occluders and would return nearly the entire stronger key.
     const clear=sky.u.sunBright.value*T.MathUtils.smoothstep(sky.u.sunDir.value.y,.14,.4)*(1-snow.value)
-    beam.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.46*clear))
+    beam.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.12*clear))
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
     skyLight(even,sky.u,skyFill.value)

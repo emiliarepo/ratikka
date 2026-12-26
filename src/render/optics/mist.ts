@@ -79,7 +79,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const through=(uv:V2,z:F)=>read.sample(vec3(uv,sqrt(min(z,MISTY).div(MISTY)))).level(float(0))
   function update(camera:PerspectiveCamera){
     const early=lowSun.value*(1-night.value)
-    low.value=.05*mist.value+.012*early*(.35+.65*sky.snow.value)
+    low.value=(.031-.021*sky.snow.value)*mist.value+.012*early*(.35+.65*sky.snow.value)
     if(low.value<.0004)low.value=0
     if(u.scattering.value<=0&&low.value<=0)return false
     toWorld.value.copy(camera.matrixWorld)
