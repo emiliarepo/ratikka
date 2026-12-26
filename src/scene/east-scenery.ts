@@ -42,7 +42,7 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
       const [x,,z]=world([u,0,v])
       return [x,z]
     }
-    const cuts=approachCuts(approach,world)
+    const cuts=approachCuts(approach,world).map(c=>c.terrain)
     cuts.push(footprint([[corner(0,-10),corner(length,-10),corner(length,10),corner(0,10)]],
       base-1.6,base+4.4).terrain)
     const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c(x,z,size)).join('')
