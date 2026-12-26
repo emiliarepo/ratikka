@@ -152,7 +152,7 @@ export function finish(print: Print, line: string, destination: string, number: 
   const { map, repaint } = atlas(print, line, destination, number);
   const own: Own = { state };
   const material = Object.assign(
-    new T.MeshPhongMaterial({ map, side: T.DoubleSide, vertexColors: true, shininess: 47, specular: 0x202126 }),
+    new T.MeshStandardMaterial({ map, side: T.DoubleSide, vertexColors: true, roughness: 0.36 }),
     own,
   );
   steady(

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
-import {MeshLambertNodeMaterial} from 'three/webgpu'
+import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
 import {Gait} from '../web/core/gait.js'
 import {markSetts} from '../web/town/streets/paint.js'
@@ -18,9 +18,9 @@ function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
       if(!(mesh instanceof Mesh))return
       const {geometry,material}=mesh
       // Street materials that take lamplight are made of nodes, and just as plain otherwise.
-      assert.ok(material instanceof MeshLambertMaterial||material instanceof MeshLambertNodeMaterial)
+      assert.ok(material instanceof MeshLambertMaterial||material instanceof MeshStandardNodeMaterial)
       // Road paint reads the colours of its corners in its own shader.
-      const painted=material.vertexColors||material instanceof MeshLambertNodeMaterial&&!!material.colorNode
+      const painted=material.vertexColors||material instanceof MeshStandardNodeMaterial&&!!material.colorNode
       sha.update(JSON.stringify([mesh.name,mesh.castShadow,'MeshLambertMaterial',painted]))
       for(const attr of [...Object.values(geometry.attributes),geometry.index]){
         assert.ok(attr instanceof BufferAttribute)

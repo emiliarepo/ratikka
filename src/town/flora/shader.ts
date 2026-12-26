@@ -1,9 +1,10 @@
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
-import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
+import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
-  max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+  max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
-import {LitMaterial,type Light} from '../../render/gpu/lit.js'
+import {raised} from '../../render/dress.js'
+import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
 
 type F=Node<'float'>
@@ -23,9 +24,9 @@ const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
 const spray=property('float','floraSpray')
 
 /** Leaves let some of the sun through and take most of the sky from above. */
-class LeafLight extends PhongLightingModel {
+class LeafLight extends PhysicalLightingModel {
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean){super(false)}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -80,10 +81,11 @@ class LeafLight extends PhongLightingModel {
 /** The alpha that crowns leave in the picture. */
 const MARK=.01
 
-export class FloraMaterial extends LitMaterial {
+export class FloraMaterial extends SheenMaterial {
   private _fine=false
   constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F){
     super()
+    this.roughnessNode=mix(.92,.57,step(_cell,4).mul(_u.broadleaf).mul(smoothstep(.04,.44,spray)))
     this.detail(false)
   }
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._fine)}
@@ -182,7 +184,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   m.alphaTest=cut
   m.positionNode=place
   // Both faces of a leaf take the same light.
-  m.normalNode=level?normalize(facing):normalViewGeometry
+  m.normalNode=level?normalize(facing):raised(spray.mul(.006))
   if(fade){
     // Static screen-door coverage keeps the cutouts opaque/depth-tested
     // and gives the near crown and its proxy complementary coverage.

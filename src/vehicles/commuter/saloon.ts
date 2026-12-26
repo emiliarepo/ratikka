@@ -269,7 +269,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
 }
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
-  const surface=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,shininess:12})
+  const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72})
   dress(surface,{emissiveNode:materialEmissive.mul(diffuseColor.rgb)})
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   const panels:T.BufferGeometry[]=[]

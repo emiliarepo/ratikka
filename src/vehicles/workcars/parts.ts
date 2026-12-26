@@ -33,7 +33,7 @@ export function kit(number:number,low:boolean){
   }
   // The trams' paint also lights a saloon at night. Nobody sits in these.
   shared.paint.dispose()
-  const paint=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,shininess:47,specular:0x25292e})
+  const paint=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.36})
   const materials={...shared,paint,glass:low?paint:shared.glass,rubber:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})}
   const beacon=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   return {

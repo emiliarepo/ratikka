@@ -1,8 +1,9 @@
-import {DoubleSide,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
+import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import {GlossMaterial,seen} from '../../render/gpu/lit.js'
+import {raised} from '../../render/dress.js'
+import {SheenMaterial,seen} from '../../render/gpu/lit.js'
 import {glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
 import {PANE,saloonBehind,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -10,8 +11,8 @@ import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/g
 /** What one vehicle has of its own. All vehicles share the shaders. */
 interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
 type Sum=Parameters<Parameters<typeof seen>[0]>[0]
-class TramMaterial extends GlossMaterial {
-  constructor(readonly coat:Coat,shape:ConstructorParameters<typeof GlossMaterial>[0]){super(shape)}
+class TramMaterial extends SheenMaterial {
+  constructor(readonly coat:Coat,shape:ConstructorParameters<typeof SheenMaterial>[0]){super(shape)}
   get room(){return this.coat.room}
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
@@ -93,9 +94,9 @@ const saloon=seen((sum,light)=>{
       sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.8))
       sum.addAssign(rgb.mul(.035).mul(daylight))
     })
-    const cloth=vec2(p.x,p.y.add(p.z)).mul(172).toVar(),footprint=length(fwidth(cloth)).toVar()
+    const cloth=threads,footprint=length(fwidth(cloth)).toVar()
     If(surface.lessThan(3.5),()=>{
-      const clarity=one.sub(smoothstep(.10,.38,footprint)).toVar(),thread=sin(cloth.mul(6.28318)).toVar()
+      const clarity=resolved,thread=fibre
       const grain=fract(fract(dot(floor(cloth.mul(3)),vec2(.06711,.005837))).mul(52.982)).sub(.5).toVar()
       const weave=thread.x.mul(thread.y).mul(.12).add(thread.y.mul(.05)).add(grain.mul(.28))
         .add(sin(cloth.x.mul(1.7).add(sin(cloth.y.mul(.95)).mul(1.7))).mul(.055))
@@ -120,17 +121,27 @@ const saloon=seen((sum,light)=>{
   })
 })
 
+// The merged body carries fabric, the cab desk, steel fittings and distant glazing.
+const threads=vec2(place.x,place.y.add(place.z)).mul(172)
+const resolved=one.sub(smoothstep(.10,.38,length(fwidth(threads))))
+const fibre=sin(threads.mul(6.28318)).toVar()
+const nap=fibre.x.mul(fibre.y).mul(resolved).mul(step(1.5,surface)).mul(step(surface,2.5)).toVar()
+const seatNormal=raised(nap.mul(.00016))
+const finish=select(surface.lessThan(1.5),.36,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
+    select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,.16))))
+const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
+
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
-export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room):Record<'paint'|'glass',MeshPhongMaterial|GlossMaterial>{
+export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room):Record<'paint'|'glass',MeshStandardMaterial|SheenMaterial>{
   const own:Coat={daylight,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
   const paint=new TramMaterial(own,saloon)
   paint.side=DoubleSide
-  paint.shininess=47
-  paint.specular.setHex(0x25292e)
+  paint.normalNode=seatNormal
+  paint.roughnessNode=finish
+  paint.metalnessNode=metal
   paint.colorNode=coat
   paint.userData.panels=true
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
-  Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,shininess:110,forceSinglePass:true})
-  glass.specular.setHex(0x687889)
+  Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,roughness:.16,forceSinglePass:true})
   return {paint:steady(paint,atlas,daylight),glass:steady(glass,atlas,daylight)}
 }
