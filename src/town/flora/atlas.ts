@@ -214,8 +214,7 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   const angle=view*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle)
   const turn=(p:TreeModel['cards'][number]['p'])=>{
     const x=p.x*c+p.z*s,z=p.z*c-p.x*s
-    const lift=Math.max(0,p.y-.32)
-    return p.clone().set(x*(1-.18*lift*view),p.y-lift*(.08*view+.27*x/tree.width),z)
+    return p.clone().set(x,p.y,z)
   }
   return {
     width:tree.width,
@@ -272,7 +271,11 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
       const ordered=[...models[i-8].cards].sort((a,b)=>a.p.z-b.p.z)
       for(let slot=0,view=0;slot<4;){
         const maple=i===13&&slot===1,layer=maple?3:slot,cell=maple?9:i
-        const tree=models[maple?7:i-8],views=layer===3&&cell<12?4:1
+        // The lower two broadleaf views show the actual street trees.
+        // Their first boughs start much higher than those in the park.
+        const views=layer===3&&cell<12?4:1
+        const pruned=views===4&&view>=2&&cell<10
+        const tree=models[pruned?(maple?14:cell+4):maple?7:i-8]
         const {limbs,cards,width}=view?turnCrown(tree,view):tree
         const sprays=maple||view?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
         c.save()
