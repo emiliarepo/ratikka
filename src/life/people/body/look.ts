@@ -57,7 +57,7 @@ export interface Look {
   bare:boolean
 }
 /** What a scene asks of the person. */
-export interface Role {officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
+export interface Role {rain?:boolean;officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:StreetPerson['wears'];suit?:Suit;tall?:number;dress?:Dress;stage?:'child'|'old'}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xe0a47c,0xd89a70,0xcd9067,0xbd8059,0xa9714e,0x946548,0x805742,0x6d4a39,0x5c4034]
@@ -89,7 +89,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   const adult=(woman?1.665:1.80)+spread*.105-Math.max(0,age-62)*.0012
   const small=age<18?age<12?1.16+(age-6)*.055:lerp(1.49,woman?1.66:1.78,(age-12)/5.5):0
   const height=(age<17.5?small+spread*.055:adult)/1.76
-  const heavy=d(),girth=age<12?.86+heavy*.14:age<18?.86+heavy*.2:.89+heavy**1.7*.36
+  const heavy=d(),girth=age<12?.86+heavy*.14:age<18?.86+heavy*.2:.89+heavy**1.45*.36
   const belly=Math.max(0,(girth-.98)*2.4+(age>45&&!woman?.18:0)*d())
   const head=age<17?1+(17-age)*.0205:1
   const tone=draw(d,[[62,d()*3.9],[20,3.5+d()*2.6],[12,6+d()*2.9],[9,8.5+d()*3.4]] as const)
@@ -123,7 +123,7 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
   const w=dice(id,2),cold=season==='winter',warm=season==='summer',mild=!cold&&!warm
   const loud=w()<(age<14?.62:cold?.15:age<30?.3:.22),taste=loud?bright:muted
   const top:Top=draw<Top>(w,cold?[[34,'puffer'],[24,'parka'],[age<16?0:25,'coat'],[age<16?26:7,'jacket'],[age>20&&age<64?4:0,'work']]:
-    warm?[[44,'tee'],[14,'shirt'],[6,'sweater'],[8,'hoodie'],[woman?22:0,'dress'],[5,'jacket'],[age>20&&age<64?4:0,'work']]:
+    warm?[[35,'tee'],[14,'shirt'],[6,'sweater'],[10,'hoodie'],[woman?22:0,'dress'],[12,'jacket'],[age>20&&age<64?4:0,'work']]:
     [[20,'jacket'],[age<16?2:16,'coat'],[14,'hoodie'],[13,'sweater'],[11,'raincoat'],[10,'puffer'],[7,'shirt'],[woman?6:0,'dress'],[age>20&&age<64?4:0,'work']])
   const outer=top!=='tee'&&top!=='shirt'&&top!=='dress'
   const topInk=top==='work'?pick(w,[0xe8772a,0xd9dc35]):top==='raincoat'?pick(w,[0xe2b632,0x2f5a66,0x3f6b4c,0xb9473f,0x27313f]):
@@ -147,6 +147,9 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     scarf:(cold&&chill<.62||mild&&outer&&chill<.2)&&top!=='work'?pick(w,w()<.6?bright:pale):undefined,
     gloves:cold&&w()<.9?pick(w,muted):undefined,bag,bagInk:pick(w,w()<.45?bright:[...muted,...leathers]),
     bare:top==='tee'||top==='dress'&&warm||top==='shirt'&&warm&&w()<.5}
+  if(role.rain&&!cold&&!grown&&!role.dress&&!role.suit&&top!=='work'&&dice(id,4)()<.58){
+    Object.assign(look,{top:'raincoat',pattern:'plain',bare:false,scarf:undefined})
+  }
   if(role.officer)Object.assign(look,{top:'uniform',topInk:0x1f2937,second:0x1f2937,pattern:'plain',bottom:'jeans',bottomInk:0x20242c,
     shoes:'boots',shoeInk:0x1f1f21,scarf:undefined,hatInk:0x18202c,bare:false})
   if(role.robe)Object.assign(look,{top:'robe',topInk:0xe6aebb,second:0xf3d3da,pattern:'plain',bottom:'shorts',bottomInk:0xe6aebb,

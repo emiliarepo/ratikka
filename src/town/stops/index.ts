@@ -334,7 +334,9 @@ function build(width:number,shelter:Shelter,side:number):Parts {
         box(back-.092,y+.19,z+off,.052,.54,.055,steel)
         for(const x of [back-.22,back-.54]) round(x,y+.12,z+off,.018,.24,steel,8)
         box(back-.38,y+.24,z+off,.406,.045,.05,steel)
-        box(back-.38,y+.267,z+off,.38,.015,.045,wood[1])
+        box(back-.38,y+.267,z+off,.34,.015,.045,wood[1])
+        for(const x of [back-.55,back-.21])round(x,y+.267,z+off,.0225,.015,wood[1],10)
+        for(let i=0;i<6;i++)round(back-.205-i*.08,y+.024,z+off,.007,.003,silver,6)
       }
     }
     for(const y of [1.01,1.84]) box(back,y,-2.88,.07,.05,1.92,steel)
@@ -348,11 +350,24 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(const z of [2.14,3.3]) box(back-.14,.865,z,.25,.055,.056,steel)
     const bx=back-.37
     shadow(bx,3.73,.55)
-    round(bx,.47,3.73,.201,.74,rubber,24)
+    round(bx,.397,3.73,.201,.61,rubber,24)
     for(let i=0;i<24;i++) round(bx+.20*Math.cos(i*Math.PI/12),.47,3.73+.20*Math.sin(i*Math.PI/12),.017,.69,steel,6)
-    for(const y of [.115,.823,1.01]) round(bx,y,3.73,.226,.047,steel,24)
-    round(bx,.85,3.73,.202,.012,silver)
-    round(bx,.86,3.73,.17,.012,rubber)
+    round(bx,.115,3.73,.226,.047,steel,24)
+    // Revolve the rolled lip, recessed liner and rain cap about the basket.
+    function band(r:number,y:number,r2:number,y2:number,color:ColorRepresentation){
+      const edge=(i:number,radius:number,height:number):Point=>
+        [bx+radius*Math.cos(i*Math.PI/12),height,3.73+radius*Math.sin(i*Math.PI/12)]
+      for(let i=0;i<24;i++)body.quad(edge(i+1,r,y),edge(i,r,y),edge(i,r2,y2),edge(i+1,r2,y2),color)
+    }
+    band(.201,.7,.201,.81,rubber)
+    band(.226,.8,.226,.843,steel)
+    band(.226,.843,.208,.856,steel)
+    band(.208,.856,.165,.856,silver)
+    band(.165,.856,.165,.701,rubber)
+    band(.001,.99,.226,.99,rubber)
+    band(.226,.99,.226,1.015,steel)
+    band(.226,1.015,.19,1.04,steel)
+    band(.19,1.04,.001,1.06,steel)
     for(const z of [3.54,3.92]) round(bx,.91,z,.018,.19,steel)
   }
   const contact=new BufferGeometry()

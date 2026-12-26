@@ -9,7 +9,9 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
-An extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
+Where a building and an Espoo survey outline share at least three quarters of both plans, the compiler first looks for distinct roof levels. It groups faces within 9 m of the highest face in each band and keeps levels with at least 60 m² and 8% of the building exposed. A difference of 12 m or more distinguishes a tower from a sloping roof. Each higher floor fits inside the one below. The base keeps its street walls, including their ground height, and the skyline uses the same triangles. At Leppävaara the old full-height window panels fit only the old block.
+
+A single extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
 
 1. The mean height of the roof in the [City of Espoo's 3D model](sources.md#roof-heights-in-espoo), for an outline of which the model covers three fifths ([`roofs.py`](../compiler/roofs.py)). It counts from the lowest wall. Where the highest part stands more than 4 m above the mean, as with a tower on a wide base, the house keeps the height by the map or the storeys, up to that part. The top never raises a house, because the whole footprint is one block. A roof below 1.4 m a storey is left out, because the model then shows an unfinished house. A shed, garage or house below 60 m² that is only a small part of a building of the model keeps its own height, unless it is a home about as tall as its storeys. A house above the ground on posts takes the next sources.
 2. `height` on the map, unless it leaves less than 2 m for each storey.

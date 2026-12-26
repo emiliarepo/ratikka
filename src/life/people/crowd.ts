@@ -41,18 +41,21 @@ const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
 
 /** Pre-cached keys for ordinary pedestrians without special flags, avoiding per-person string concatenation. */
 const plainKeys=new Map<string,readonly [string,string,string,string]>()
-function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolean){
+const rainKeys=new Map<string,readonly [string,string,string,string]>()
+function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolean,rain:boolean){
   const {officer,robe,towel,wears,tall,dress,stage,pose}=person
   const cycling=pose==='cycle'
   if(!officer&&!robe&&!towel&&!cycling&&!wears&&!stage&&!tall&&!dress){
-    let row=plainKeys.get(season)
+    const keys=rain?rainKeys:plainKeys
+    let row=keys.get(season)
     if(!row){
-      row=[season,season+' s',season+'f',season+'f s']
-      plainKeys.set(season,row)
+      const key=rain?season+' rain':season
+      row=[key,key+' s',key+'f',key+'f s']
+      keys.set(season,row)
     }
     return row[(suit?2:0)+(sitting?1:0)]
   }
-  return season+(officer?'o':'')+(robe?'r':'')+(towel?'w':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
+  return season+(rain?' rain':'')+(officer?'o':'')+(robe?'r':'')+(towel?'w':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
 }
 
 interface CastEntry {
@@ -69,7 +72,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   const skins=new Skins(group,light),bodies=new Map<number,Body>(),spare:number[]=[]
   const last={x:0,y:0,z:0},here=new Set<number>()
   let hasLast=false
-  let night=0,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
+  let night=0,rain=false,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
   let helps:ReturnType<typeof aids>|undefined
   let shade:Instance|undefined
   function footShade(){
@@ -141,7 +144,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle',sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const key=personKey(season,person,suit,sitting)
+    const key=personKey(season,person,suit,sitting,rain)
     let body=bodies.get(id)
     const slot=glide?.slot??-1
     if(body&&body.seen>=round-1)known++
@@ -164,7 +167,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
-    const look=lookOf(id,season,{officer,robe,towel,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     // Nobody leans back on a backpack.
     if(pose==='sit')look.bag='none'
     // A long skirt would hang into the wheels.
@@ -247,8 +250,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     if(here.size)skins.send()
   }
   return {
-    begin(dark=0){
-      round++;night=dark
+    begin(dark=0,wet=false){
+      round++;night=dark;rain=wet
       known=0;moved=false
       for(let i=0;i<cast.length;i++){cast[i].body=undefined;cast[i].person=undefined}
       cast.length=0

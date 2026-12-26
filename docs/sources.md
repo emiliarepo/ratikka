@@ -58,6 +58,10 @@ Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) a
 
 ## Streets on a hall
 
+For road bridges, [the deck survey](../compiler/sources/bridge_scan/build.py) uses class 17 of the City of Helsinki laser scan of June 2021, CC BY 4.0. The [survey specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) defines the classes. The measurements cover ten 500 m sheets around Malmi and Porkkalankatu (`681500a–d`, `682500a,c` and `672495a–d`). Each [sheet](../compiler/overrides/bridge_scan/) records the SHA-256 of its LAZ file and one observed point at the median height of each 2 m cell with at least eight returns. Coordinates are local metres and N2000 heights.
+
+Run `python compiler/sources/bridge_scan/build.py compiler/overrides/bridge_scan 681500b` with laspy and lazrs to reproduce a sheet. The script downloads one LAZ file at a time and checks the recorded hash before replacing measurements. Use `--list CITY` instead of a sheet name to find missing quarter sheets from the road outlines in a compiled city. Check coverage first, as the city extends beyond the Helsinki survey. Run `python qa/bridge_heights.py CITY --before OLD_CITY` to compare the median signed error of each slab with four or more cells. The check includes the ends of the bridge.
+
 `compiler/sources/slabs/build.py FOLDER CITY STORE` measures `compiler/overrides/street_slabs.json`. It needs `laspy` and `lazrs`, and downloads two sheets of the city's laser scan of June 2021 by City of Helsinki, CC BY 4.0. [The specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) lists the classes. The script reads ground (2) and bridge decks (17).
 
 | Sheet | SHA-256 |
@@ -130,6 +134,8 @@ The compiler reads storeys, floor area, construction year and cladding. See [bui
 ## Roof heights in Espoo
 
 [`compiler/sources/roofs/fetch.py`](../compiler/sources/roofs/fetch.py) reads the buildings of the [City of Espoo's 3D city model](https://kartat.espoo.fi/) from its open WFS, `https://kartat.espoo.fi/teklaogcweb/wfs.ashx`, layer `bldg:building_lod2`, in EPSG:3879 and N2000 heights. The licence is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Espoo. It asks for 1,683 squares of 500 m and keeps the lowest wall, the mean and the highest part of the roof, its spread and the outline of each building. The model itself is not kept. The copy of 25 December 2026 has 59,926 buildings, 18 MB, and SHA-256 `3735b6d6837075b77fd4083697e5cf7b8572eac0bf3fdb4ee631d99c159e93fb`. Delete the file to fetch a newer one.
+
+For stepped roofs, run `.venv/bin/python -m compiler.sources.roofs.parts .local/espoo compiler/overrides/espoo_roofs.json` after fetching those heights. It downloads the 500 m squares with roofs at least 25 m high and a spread of at least 8 m. The 26 December 2026 extract from the same City of Espoo WFS contains 115 candidate profiles and the SHA-256 hashes of all 85 source sheets. The key is the SHA-256 of the survey outline in the height file. A changed outline therefore needs a fresh profile. Raw CityGML stays outside Git.
 
 ## Kerbs
 

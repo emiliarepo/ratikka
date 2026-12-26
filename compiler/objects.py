@@ -8,7 +8,7 @@ from shapely import Polygon
 
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
-from . import canopies
+from . import canopies, roofs
 from .building_heights import LOWEST, ground_around, hillside, storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
@@ -199,7 +199,7 @@ class Buildings:
         origin = np.array([i*T+T/2,0,k*T+T/2])
         n = f.get('mesh_count',0)
         g=f.g.simplify(.105)
-        far=hung=None
+        far=hung=levels=None
         floors=f.get('floors')
         if n>0:
             a = f.get('mesh_start')
@@ -252,7 +252,20 @@ class Buildings:
                 self.city.counts['hillsideHouses'] += taller > height
                 top = base+taller
                 low = base-1.6 if dug else extrusion_foot(self.city,f,g,base,origin[[0,2]])
-                mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
+                if (not canopies.is_open(f) and not f.get('min_height') and not f.get('building:min_level')
+                        and not f.get('trimmed') and f.id not in SPECIAL and f.get('ratu') not in CUSTOM):
+                    levels = roofs.shared().parts(g)
+                if levels:
+                    pieces = []
+                    bottom = low
+                    for y, outline in levels:
+                        top = base+y
+                        pieces.extend(prism(p,bottom,top) for p in polygons(outline))
+                        bottom = top
+                    mesh = np.concatenate(pieces)
+                    self.city.counts['steppedRoofs'] += 1
+                else:
+                    mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
             else:
                 mesh, top, low = hung, float(hung[:,:,1].max()), base-1.8
                 self.city.counts['openBuildings'] += 1
@@ -263,7 +276,7 @@ class Buildings:
         address = f"{f.get('katunimi_suomi') or ''} {f.get('osoitenumero') or ''}".strip()
         custom=CUSTOM.get(f.get('ratu'))
         # The client draws a shape of its own only from its triangles, and 'station' has no windows.
-        shaped = n>0 or hung is not None
+        shaped = n>0 or hung is not None or levels is not None
         kind = 'station' if hung is not None and f.get('building') in canopies.OPEN else style(f)
         item = dict(id=f.id,ratu=f.get('ratu'),kind=kind,year=f.get('year'),facade=f.get('facade'),
                     floors=floors,base=round(base,2),top=round(top,2),address=address,
