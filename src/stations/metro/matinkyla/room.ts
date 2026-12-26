@@ -1,3 +1,4 @@
+import {initialLevel} from '../../../render/levels.js'
 import {stationRoom,type Site} from '../../room.js'
 import {registerHallDoors} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
@@ -45,7 +46,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
   }))
   // The cars use world coordinates. Keep them outside the rotated hall.
   const root=new Group()
-  const east=isoOmena?eastHall(quality,quality==='light'&&typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches):undefined
+  const east=isoOmena?eastHall(quality,quality==='light'&&initialLevel.compact):undefined
   if(east)root.add(east.group)
   const releaseStreet=isoOmena?createMatinkylaStreet(root):undefined
   root.add(group,...lifts.map(l=>l.group))

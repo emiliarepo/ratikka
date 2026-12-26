@@ -237,12 +237,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     wall.mulAssign(one.sub(one.sub(smoothstep(0,.24,headRoom)).mul(.11)))
     wall.mulAssign(noise(surface.xz.mul(.19).add(surface.y.mul(.11))).mul(u.wallGrain.y).add(u.wallGrain.x))
     const metres=vec2(dot(surface.xz,vec2(n.z.negate(),n.x)),surface.y).toVar(),metre=fwidth(metres).toVar()
+    const footed=select(grounded,max(.05,soil.add(.11)),.168).toVar()
     const masonry=scanned.greaterThan(0).and(house.z.greaterThanEqual(0)).and(brick.or(wood.or(newbuild).not())).toVar()
     const dx=dFdx(metres).toVar(),dy=dFdy(metres).toVar()
     const wallReach=select(finer,95,42).toVar()
     If(masonry.and(dist.lessThan(wallReach)),()=>{
       // Granite blocks along the pavement carry the same stone as the slabs outside.
-      const stone=rise.lessThan(.19).and(grounded.not()).and(office.not())
+      const stone=wp.y.lessThan(footed).and(grounded.or(office.not()))
       const layer=select(stone,SLAB,select(brick,BRICK,PLASTER)),size=select(stone,METRES[SLAB],select(brick,METRES[BRICK],METRES[PLASTER]))
       const at=metres.div(size).add(vec2(seed.mul(.37),seed.mul(.73))).toVar()
       const a=dx.div(size),b=dy.div(size),sample=scan(layer,at,a,b).toVar()
@@ -283,18 +284,26 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const panel=mix(vec3(.27,.255,.235).mul(weave.mul(.3).add(.82)),vec3(.70,.70,.68),step(.5,strip))
       wall.assign(panel.mul(one.sub(seam.mul(.35))).mul(mix(.45,1,smoothstep(0,.05,wp.y.sub(2)))).mul(one.sub(line(headRoom,.05,dd.y).mul(.3))))
     }).ElseIf(style.equal(15),()=>{halls(wall,metres,rise,headRoom,n,v,refl,dist,seed)}).Else(()=>{
-      const footed=select(grounded,max(.05,soil.add(.11)),.168).toVar()
       If(grounded,()=>{
         If(wp.y.lessThan(footed),()=>{
           // Cast concrete from the soil up to just above the floor.
           const slab=vec3(.33,.325,.31).mul(noise(metres.mul(vec2(1.7,2.9)).add(seed)).mul(.2).add(.9))
-          wall.assign(slab.mul(one.sub(one.sub(smoothstep(0,.05,rise)).mul(.35))).mul(one.sub(line(footed.sub(wp.y),.012,dd.y).mul(.4))))
+          const concrete=mix(slab,wall,select(masonry,.38,0))
+          wall.assign(concrete.mul(one.sub(line(footed.sub(wp.y),.012,dd.y).mul(.4))))
         })
       }).ElseIf(wp.y.lessThan(.21).and(office.not()),()=>{
         const row=wp.y.mul(6.5).add(.22).toVar(),block=vec2(wp.x.mul(2.35).add(mod(floor(row),2).mul(.5)),row).toVar()
-        const join=one.sub(smoothstep(0,.038,min(fract(block.x),fract(block.y))))
+        const inside=fract(block),edge=min(inside,one.sub(inside))
+        const join=one.sub(smoothstep(.004,.035,min(edge.x.mul(2.4),edge.y))).mul(one.sub(smoothstep(.003,.028,dd.y)))
         const plinth=mix(wall,vec3(.236,.209,.179),.65).mul(hash(block).mul(.31).add(.76))
         wall.assign(mix(plinth.mul(one.sub(close.mul(.49).mul(join))),wall,smoothstep(.156,.18,wp.y)))
+      })
+      // A thin dark seam follows the pavement even on a sloping street. The lip above it catches the sky.
+      If(rise.lessThan(.25).and(office.not()),()=>{
+        const lip=footed.sub(wp.y),width=dd.y.add(.001)
+        const edge=line(abs(lip.sub(.009)),.008,width).mul(.32).sub(line(abs(lip.sub(.026)),.008,width).mul(.38))
+        const shade=one.sub(smoothstep(0,.075,rise)).mul(.42)
+        wall.mulAssign(one.add(edge.mul(close)).mul(one.sub(shade)))
       })
       const broad=max(dd.x,dd.y).toVar()
       // Metres to a bay and to a storey.
