@@ -59,6 +59,7 @@ For full-city checks, prefer the [City checks workflow](docs/city-checks.md) ove
 
 ## Edit the source
 
+- Set graphics costs in [levels.ts](src/render/levels.ts), read `stage.level` and compare both screen sizes with `qa.look`.
 - Write strict TypeScript. The game is in `src/`. Tests are in `tests/`, and tools sit in the folder they serve: `qa/`, `scripts/`, `compiler/` or `desktop/`. Code that a check runs inside the page goes in `qa/page/`. Narrow input types and avoid explicit or implicit `any`. For example, edit `tests/releases.test.mts`, then build and run the generated test above. Leave emitted JavaScript in the build output. After `npm ci`, run `npm run ignores:sync` when adding, moving or removing TypeScript sources. Commit the updated `.gitignore`. Check with `python3 qa/check_ignores.py`. Sync stages compiler output in a temporary directory and leaves obsolete files visible for inspection.
 - Keep acquisition scripts, licences, source hashes and overrides in [the source inventory](docs/sources.md). Preserve stable feature IDs. Record unavailable data and failed downloads.
 - Ingest EPSG:3879 easting and northing in metres and N2000 heights. Convert to local coordinates before float32 packing. Fix alignment, surfaces, clearances and elevations in `compiler/`. Renderer details must leave compiled features in place.

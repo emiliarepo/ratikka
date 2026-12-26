@@ -1,0 +1,37 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import {levels,maximum,recommended,validLevel} from '../web/render/levels.js'
+
+test('each step describes the whole picture and fits its budget',()=>{
+  assert.ok(validLevel(recommended)&&recommended<=maximum)
+  for(const value of [null,'1',NaN,1.5,-1,maximum+1])assert.equal(validLevel(value),false)
+  const fields=Object.keys(levels[0]).sort()
+  for(const [index,level] of levels.entries()){
+    assert.deepEqual(Object.keys(level).sort(),fields)
+    assert.ok(Object.values(level).every(value=>value!==undefined))
+    const {tiles,shadowSize,shadowStride,mirrorStride,pixels}=level
+    assert.ok(tiles.high<tiles.mid&&tiles.mid<tiles.radius&&tiles.radius<tiles.coarse)
+    assert.ok(shadowStride>0&&mirrorStride>0&&shadowSize>0)
+    if(index)assert.ok(pixels>=levels[index-1].pixels)
+    if(level.compact){assert.equal(level.passes,0);assert.notEqual(level.scans,'full')}
+  }
+})
+
+test('only the graphics table and controls ask for the device',()=>{
+  const allowed=new Map([
+    ['render/levels.ts','Set the starting step and memory ceiling'],
+    ['main.ts','Choose touch controls and identify the browser in crash reports'],
+    ['scene/lens.ts','Interpret touch gestures'],
+    ['ui/map/roomy.ts','Fit map controls on the screen'],
+  ])
+  const device=/\(\s*(?:any-)?(?:pointer|hover)\s*:|navigator\.(?:userAgent|platform|maxTouchPoints|deviceMemory)|ontouchstart/
+  const unexpected:string[]=[]
+  for(const path of readdirSync('src',{recursive:true,encoding:'utf8'})){
+    if(!path.endsWith('.ts'))continue
+    if(!device.test(readFileSync('src/'+path,'utf8')))continue
+    if(!allowed.delete(path))unexpected.push(path)
+  }
+  assert.deepEqual(unexpected,[],'Use stage.level for graphics. Keep hardware limits in render/levels.ts.')
+  assert.deepEqual([...allowed.keys()],[],'Remove unused device exceptions')
+})
