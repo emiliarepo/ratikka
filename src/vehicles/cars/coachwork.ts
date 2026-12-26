@@ -141,7 +141,7 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
     if(d<=R+1e-6)low=Math.max(low,r+Math.sqrt(Math.max(0,R*R-d*d)))
   }
   const up=(u:number)=>mix(low,high,u)
-  return [[half-.016,low],[half-.017,up(.42)],[half,up(.72)],[half-.006,up(.76)],[half-.05,up(.9)],[half-.085,up(.97)],[half-.15,high+.008],[half*.5,high+.03],[0,high+.036]]
+  return [[half-.026,low],[half-.008,up(.36)],[half,up(.7)],[half-.011,up(.75)],[half-.05,up(.9)],[half-.085,up(.97)],[half-.15,high+.008],[half*.5,high+.03],[0,high+.036]]
     .map(([x,y]):P=>[x,y,z])
 }
 
@@ -214,7 +214,8 @@ export function coachwork(car:Coachwork,driven=false){
     if(!driven)for(const s of [-1,1])m.wheel(a,w-.012,r,s)
   }
   for(const s of [-1,1]){
-    m.box(s*(w-.05),clear+.03,(axles[0]+axles[1])/2,.07,.1,axles[1]-axles[0]-2*R-.02,dark)
+    // Keep the sill behind the narrowest part of the door between the axles.
+    m.box(s*(w-.075),clear+.012,(axles[0]+axles[1])/2,.07,.1,axles[1]-axles[0]-2*R-.02,dark)
     for(const a of axles){
       const arc=(q:number,out:number)=>Array.from({length:11},(_,i):P=>[s*(w+out),r+q*Math.sin(i*Math.PI/10),a-s*q*Math.cos(i*Math.PI/10)])
       m.sheet([arc(R+(car.clad?.061:.025),.014),arc(R,.01),arc(R-.012,-.018)],car.clad?dark:white)
