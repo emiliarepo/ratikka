@@ -250,7 +250,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const left=look.hairLeft===1?1:look.hairLeft?ease(look.hairLeft+.16*lock(i,5)+.05*lock(i,Math.round(v*4))-.35*bump(Math.abs(turns[i]),1.3,.5)):0
       // Each lock has a shaded root and a broad highlight over the curve.
       const crest=bump(v,.37+.12*Math.cos(turns[i]),.19)
-      const c=shade(blend(grey,before,left),.57+.36*lock(i)+.54*crest-.35*parting(turns[i])*Number(!free))
+      const c=shade(blend(grey,before,left),Math.max(.18,.66+.46*lock(i)+.88*crest-.43*parting(turns[i])*Number(!free)))
       return h==='thinning'?blend(skin,c,ease(v*2.2)):cropped&&Math.abs(turns[i])>1?blend(c,skin,.22):c
     }
     const nape=tight?.045:free?.03:cropped?.045:.026
