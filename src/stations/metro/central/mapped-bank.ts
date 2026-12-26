@@ -251,6 +251,7 @@ function lobby(b:Batch,group:Group){
 
 const bearing=Math.atan2(tz,tx)
 const displayAxis=centralBankRun+1.86,panelOffset=5.1,panelWidth=1.29
+export const compassScreen={at:centralBankWorld([displayAxis+.17,rise+3.51,0]),bearing:bearing-Math.PI/2,width:8.79,height:1.72}
 export const compassDepartures:readonly DepartureScreen[]=[
   ...([0,1] as const).map(direction=>({
     at:centralBankWorld([displayAxis+.136,rise+2.65,direction===0?panelOffset:-panelOffset]),
@@ -377,7 +378,8 @@ function centralSigns(group:Group,geometry:Batch,through:boolean){
   }
   geometry.box(displayAxis-.094,rise+4.47,0,.044,.022,11.86,0x9b9b95)
   for(const d of [-5.62,-3.78,0,3.78,5.62])geometry.box(displayAxis,rise+4.48,d,.04,1.86,.04,0x74716a)
-  face(displayAxis+.149,rise+2.65,-8.79,1.72,512,920)
+  // The station name remains behind the screen until its first picture arrives.
+  face(displayAxis+.149,rise+2.65,-compassScreen.width,compassScreen.height,512,920)
   if(through){
     const tones=[0x302c30,0x645f60,0x918989,0xbfb8b4,0xd4cdc4,0xc5beb7,0xb3ada9,0x959392,0x706f72,0x454246]
     for(let i=0;i<60;i++){

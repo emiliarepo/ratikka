@@ -1,6 +1,7 @@
 import {fitText} from '../platforms/wayfinding.js'
 import {clock as timeOfDay} from '../../../core/route.js'
-import {CanvasTexture,Group,RepeatWrapping,SRGBColorSpace,type Object3D} from 'three'
+import {wideShow} from '../../../town/adverts/wide-show.js'
+import {CanvasTexture,Group,Mesh,PlaneGeometry,RepeatWrapping,SRGBColorSpace,type Object3D} from 'three'
 import {tapiolaId,tapiolaScreens} from '../../metro/tapiola/layout.js'
 import {dropOffOnly,dwell,type Adjustments,type MetroRoute,type MetroService} from '../../../travel/metro/service.js'
 import type {BusConnection,DepartureScreen,StreetPortal} from '../access/street-portal.js'
@@ -204,7 +205,34 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
   }}
 }
 
-export type DepartureRoom=Pick<StreetPortal,'station'|'group'|'departureScreens'>
+export type DepartureRoom=Pick<StreetPortal,'station'|'group'|'departureScreens'|'wideScreen'>
+
+function wideBoard(room:DepartureRoom,{at,bearing,width,height}:NonNullable<DepartureRoom['wideScreen']>){
+  let show:ReturnType<typeof wideShow>|undefined,panel:Mesh|undefined
+  function dispose(){
+    panel?.removeFromParent()
+    panel?.geometry.dispose()
+    show?.dispose()
+    panel=show=undefined
+  }
+  return {dispose,update(eye:{x:number;y:number;z:number},clock:number){
+    const [x,y,z]=at
+    if(Math.abs(eye.y-y)>10||(eye.x-x)**2+(eye.z-z)**2>60**2){
+      if(show)dispose()
+      return
+    }
+    if(!show||!panel){
+      show=wideShow({shape:height/width,fade:.5})
+      panel=new Mesh(new PlaneGeometry(width,height),show.material)
+      panel.position.set(...at)
+      panel.rotation.y=-bearing
+      room.group.add(panel)
+      panel.updateMatrixWorld(true)
+    }
+    show.update(clock,0)
+    panel.visible=show.ready
+  }}
+}
 
 function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScreen,quality:'light'|'high'){
   const {direction,connections,amber}=screen
@@ -301,6 +329,7 @@ export function createDisplays(service:MetroService,quality:'light'|'high',rooms
     return routes.every(r=>r.stations[i].id===stations[i].id)?[board(routes,i,quality)]:routes.map(r=>board([r],i,quality))
   }))
   group.add(...boards.map(b=>b.group))
+  const adverts=rooms.flatMap(room=>room.wideScreen?[wideBoard(room,room.wideScreen)]:[])
   for(const room of rooms)for(const screen of room.departureScreens??[]){
     const hall=hallBoard(service,room,screen,quality)
     if(hall)boards.push(hall)
@@ -312,9 +341,11 @@ export function createDisplays(service:MetroService,quality:'light'|'high',rooms
   works.built.add(built)
   return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     for(const b of boards)b.update(eye,clock,changes)
+    for(const ad of adverts)ad.update(eye,clock)
   },dispose(){
     works.built.delete(built)
     for(const b of boards)b.dispose()
+    for(const ad of adverts)ad.dispose()
     group.removeFromParent()
     group.clear()
   }}
