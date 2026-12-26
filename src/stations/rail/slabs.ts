@@ -1,5 +1,14 @@
-import {BufferAttribute,CanvasTexture,LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group,type Mesh} from 'three'
+import {BufferAttribute,CanvasTexture,RepeatWrapping,SRGBColorSpace,type Group,type Mesh} from 'three'
 import {paint,type Batch,type Point} from '../../render/mesh.js'
+
+/** Platform paving, wall tiles and painted boards stay legible along the platform. */
+export function stationPrint(canvas:HTMLCanvasElement,repeat=false){
+  const map=new CanvasTexture(canvas)
+  if(repeat)map.wrapS=map.wrapT=RepeatWrapping
+  map.anisotropy=8
+  map.colorSpace=SRGBColorSpace
+  return map
+}
 
 /** A repeating floor of stones, each two by one, with this many in a row. The tone gives each stone a grey level from its place. */
 export function slabs(joint:string,tone:(i:number,j:number)=>number,bond=false,row=16){
@@ -17,12 +26,7 @@ export function slabs(joint:string,tone:(i:number,j:number)=>number,bond=false,r
     c.fillStyle=`rgb(${Math.round(n)},${Math.round(n*.955)},${Math.round(n*.89)})`
     for(const at of x>512-w?[x,x-512]:[x])c.fillRect(at+1,j*h+1,w-1,h-1)
   }
-  const map=new CanvasTexture(canvas)
-  map.wrapS=map.wrapT=RepeatWrapping
-  map.minFilter=LinearMipmapLinearFilter
-  map.anisotropy=8
-  map.colorSpace=SRGBColorSpace
-  return map
+  return stationPrint(canvas,true)
 }
 
 /** Lay a floor texture along a direction, one repeat for every `size` metres. */

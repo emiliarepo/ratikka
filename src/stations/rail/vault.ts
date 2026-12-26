@@ -1,3 +1,4 @@
+import type {StationBatch} from './station-batch.js'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 
 /** Half the width of the vaults at Aviapolis and Lentoasema. */
@@ -28,4 +29,13 @@ export function endWall(m:Batch,p:LinePose,rise:number,tracks:LinePose[],colour=
     m.quad(outer(0),inner(0),xyz(t,-side*4,-.46),base,foot)
     m.quad(outer(12),inner(12),xyz(t,side*4,-.46),xyz(p,side*VAULT,-.47),foot)
   }
+}
+
+/** Five stone seats around the centre line of the airport platforms. */
+export function stones(m:StationBatch,p:LinePose,s:number,floor:number,colour:number){
+  for(const [d,r] of [[-.75,-.55],[-.7,.6],[.1,.05],[.8,-.6],[.85,.55]]){
+    m.solid.axis(p,r,floor+.27,s+d,.55,.42,.55,colour)
+    m.axis(p,r,floor+.03,s+d,.5,.07,.5,0x8d9294)
+  }
+  m.seats.push(xyz(p,0,floor,s))
 }
