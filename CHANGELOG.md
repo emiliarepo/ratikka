@@ -1,5 +1,18 @@
 # RATIKKA changelog
 
+## 2.23.0 · 2026-12-26
+
+- People nearby have real strands of hair, rounder faces and separate fingers. Their sleeves fold, and they shift their weight as they wait.
+- In showers, people wear raincoats.
+- Cars have rounder bodies, deeper wheels, new headlights and tail lights, and some are taxis.
+- Trees have forked branches with sky between them, and their boughs carry snow. Bushes no longer break into dots up close.
+- Clouds shade the streets as they pass. Bridges, ferries and buildings reflect in the water on phones too.
+- Sunlight brings out the columns of Helsinki Cathedral and other pale stone.
+- Rock cuttings look like cut granite, with drill marks and moss.
+- Asphalt keeps its texture in the shade, and the undersides of road bridges show their concrete.
+- Suburban blocks have recessed windows and balconies, joints between panels and rain streaks.
+- Bikes, prams and litter bins have more detail.
+
 ## 2.22.0 · 2026-12-26
 
 - Daylight follows the street: narrow streets and courtyards are darker, and open squares and upper floors brighter.
