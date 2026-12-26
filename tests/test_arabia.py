@@ -4,7 +4,7 @@ import pytest
 import shapely as sh
 from shapely.ops import substring
 
-from compiler import arabia, korkeus, laiturit, layout, rail, viikonloppu
+from compiler import arabia, central, korkeus, laiturit, layout, rail, viikonloppu
 from compiler.geo import CACHE, read, xz
 from compiler.height_owners import Ground
 from compiler.terrain import Land
@@ -168,9 +168,8 @@ def test_railway_soffit(circuit):
     with rasterio.open(path) as src:
         def terrain(xy):
             return np.array(list(src.sample(ORIGIN+xy*[1, -1])))[:, 0]
-        target = np.concatenate([korkeus._surface(r, terrain, arabia.CONTROLS[r.key])
-                                 for r in legs])
-    for r, y in zip(legs, korkeus._fit(legs, np.ones_like(target), target)):
+        target, weight = np.hstack([central.targets(r, (), terrain, arabia.CONTROLS[r.key]) for r in legs])
+    for r, y in zip(legs, korkeus._fit(legs, weight, target)):
         x, z = r.xy.T
         hit = (abs(x+519) < 31) & (abs(z+1729) < 18)
         assert hit.sum() > 55

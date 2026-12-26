@@ -50,6 +50,7 @@ EDGE = .5     # From the edge of a kept tile the ground can fall this much a met
 RIDGE = 3     # Half the width of what a survey shows of a bridge that is not in its record
 TOP = 1.5     # A way that ends goes on as level ground this far
 NOTCH = .6    # A bank that lies this far below the end of its bridge is a step
+STAIR = .15, .8  # Metres that a stair climbs in one
 REST = 16.    # The street behind it is up again within this length, or it leads down
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
 
@@ -406,6 +407,53 @@ def banks(ground, ways, rails, decks, standing, bridges):
     return places
 
 
+def flights(ground, ways, rails, decks, standing, rows):
+    """Bring up the landing and the stair that lead down from the side of a bridge. The survey smears both into the
+    bank. `rows` are the ways of `mapped`. Returns the places."""
+    built = {way for d in decks if d.get('source') == 'stair' for way in d['members']}
+    stairs, bridges, places = {}, {}, []
+    for line, half, stair, bridge, ident in rows:
+        for end in (0, -1) if stair and not bridge and ident not in built else ():
+            stairs.setdefault(Ways.key(line.coords[end]), []).append((line if end == 0 else sh.reverse(line), half-SHOULDER))
+        for point in line.coords[1:-1] if bridge and not stair else ():
+            bridges.setdefault(Ways.key(point), set()).add(ident)
+    slabs = [(sh.Polygon(d['outline']).buffer(0), np.asarray(d['axis'], float), {str(m).split('-over-')[0] for m in d.get('members') or ()})
+             for d in decks if len(d.get('outline') or ()) > 2 and d.get('axis')]
+    tree = sh.STRtree([slab for slab, _, _ in slabs])
+    for n, line in enumerate(ways.lines):
+        for way in (line, sh.reverse(line)):
+            tip, foot = Ways.key(way.coords[0]), Ways.key(way.coords[-1])
+            if way.length > REST or tip not in bridges or len(stairs.get(foot, ())) != 1:
+                continue
+            on = [slabs[m] for m in tree.query(sh.Point(way.coords[0]), predicate='intersects') if slabs[m][2] & bridges[tip]]
+            if not on:
+                continue
+            slab, axis, _ = on[0]
+            stair, half = stairs[foot][0]
+            top = float(grade(axis, np.array([way.coords[0]]))[0])-SEAT
+            out = [ways.lines[m] if end == 0 else sh.reverse(ways.lines[m]) for m, end in ways.ends.get(Ways.key(stair.coords[-1]), ())]
+            # The bank hides the foot of the stair too, so the way that goes on from it tells how low it is.
+            head, *low = ground.at([way.coords[-1], stair.coords[-1], *(way_on.interpolate(PAST).coords[0] for way_on in out)])
+            low = min(low)
+            # Only a stair that a person can climb, and only where its head is missing.
+            if not np.isfinite((head, low)).all() or top-head < NOTCH or not STAIR[0] < (top-low)/stair.length < STAIR[1]:
+                continue
+            whole = sh.LineString([*way.coords, *stair.coords[1:]])
+            reach = max(ways.half[n], half)+SIDE
+
+            def level(p):
+                q = sh.points(p)
+                along = np.interp(sh.line_locate_point(whole, q), [0, way.length, whole.length], [top, top, low])
+                return along-RISE*np.maximum(0, sh.distance(whole, q)-reach)
+            area = whole.buffer(reach+(top-low)/RISE, cap_style='flat')
+            others = standing.over(area, whole, slab, standing.joined(whole, 0., whole.length+.1))
+            ground.lift(rails.beside(area).difference(slab.buffer(-1.5)), level, others)
+            ground.lower(rails.beside(stair.buffer(half+SIDE)).difference(slab), level, others)
+            places.append((round(way.coords[-1][0]), round(way.coords[-1][1]), round(top-float(head), 1), ways.ids[n]))
+    ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
+    return places
+
+
 def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
@@ -417,7 +465,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
         for end in (0, -1) if bridge else ():
             bridges.setdefault(Ways.key(line.coords[end]), set()).add(ident)
     ends = landings(ways, standing)
-    standing = Standing(standing, paths['crossings'])
+    rows, standing = standing, Standing(standing, paths['crossings'])
     rails = Tracks(paths, paths['crossings'])
     # What one bridge leaves beside the next one shows on another look.
     for _ in range(3):
@@ -429,6 +477,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
         ground.shave(rails.beside(area), standing.climb(area))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
     print(len(banks(ground, ends, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
+    print(len(flights(ground, ways, rails, paths['crossings'], standing, rows)), 'stairs built beside bridges')
     release = json.loads((stage/'release.json').read_bytes())
     for (i, k), h in ground.fresh.items():
         path = stage/f'city/tiles/{i}_{k}.rc'
