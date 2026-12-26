@@ -319,6 +319,22 @@ test('on a phone, ground without its shader is drawn in one colour and never mak
   assert.equal(s.display.patient,false,'only while the city is drawn')
 })
 
+test('a computer only lets shaders wait while it is told to',()=>{
+  let below=false
+  const s=setup(),patient:boolean[]=[],draw=s.display.renderObject
+  s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>true,()=>0,undefined,()=>below)
+  hold.begin(0)
+  s.mesh('tower')
+  s.frame()
+  below=true
+  s.frame()
+  below=false
+  s.frame()
+  assert.deepEqual(patient,[false,true,false])
+  assert.equal(s.display.patient,false)
+})
+
 test('all of the ground is ready behind the cover, first of all, and so is its one colour',async()=>{
   const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'}),ground=(o:T.Object3D)=>o.name==='ground'
   const s=setup(()=>false,()=>false,o=>ground(o)?plain:undefined)
