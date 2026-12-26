@@ -146,7 +146,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
 
   // Trunk and sleeves share their points round the armholes.
   function top(){
-    const extra:number[]=near&&!cut.quilt&&!furry&&look.pattern==='plain'?[.22,.16,.105,.058,.014]:[]
+    const extra:number[]=near&&!cut.quilt&&!furry&&look.top!=='towel'&&look.pattern==='plain'?[.22,.16,.105,.058,.014]:[]
     const last=cut.hem,step=near?.055:detail?.1:.2
     for(let y=-.09;y>last+.05;y-=step)extra.push(y)
     // The cloth and its inside bend alike at the hem.

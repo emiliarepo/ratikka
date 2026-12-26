@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BufferAttribute, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { Route } from '../web/core/route.js';
 import { createTrack, type TrackPaths } from '../web/town/track/index.js';
+import { PANE, WINDSCREEN } from '../web/vehicles/saloon/glass.js';
 import { centres, seats } from '../web/vehicles/saloon/layout.js';
 import { createTram } from '../web/vehicles/artic/index.js';
 import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/scene/fleet.js';
@@ -102,7 +103,8 @@ for (const detail of ['high', 'low'] as const) {
       });
       const high = detail === 'high';
       assert.deepEqual([draws, triangles, car.seats.length], high ? [80, 102504, 68] : [14, 16684, 0]);
-      assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, 6, 7]));
+      // Saloon and cab panes share the paint draw, with different views through the glass.
+      assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, PANE, WINDSCREEN]));
       if (high) assert.deepEqual(controls, new Set([0xffbc22, 0xad2417]));
       assert.equal(!!car.group.getObjectByName('glass'), high);
       assert.equal(!!car.group.getObjectByName('glow'), high);
