@@ -46,26 +46,22 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   const bare = season==='winter' && !needles
   const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
   c.lineCap='round'
-  if(bare&&fine&&id!==4) {
+  // Winter shrubs use solid forks. Thin painted tips break into dots as the
+  // card turns away from the viewer, leaving the snow suspended in the air.
+  if(bare&&id===4)return
+  if(bare&&fine) {
     for(let i=0;i<5;i++)twig(c,256,256,i*1.26+(r()-.5)*.6,150+r()*60,4,2,id===0,r)
     return
   }
   if(bare) {
     // Leaf cards are attached to the supporting twig at their centre.
-    // Twigs lie so close in a shrub that dark ones close up to a black block.
-    const shrub=id===4,bark=shrub?'#474b49':id===0?'#aaa89c':'#57534e'
+    const bark=id===0?'#aaa89c':'#57534e'
     for(let i=0;i<5;i++) {
       const x=75+r()*362, y=40+r()*145
       const u=256+(x-256)*.45, v=210-r()*40
       line(c,256,256,u,v,5,bark)
       line(c,u,v,x,y,2.4,bark)
       line(c,u,v,x+r()*120-60,y+55,1.8,bark)
-      // A trace of snow on the upper side.
-      if(shrub&&i%2===0){
-        // Snow rests in the fork and tapers along the two supporting twigs.
-        line(c,u,v-5,u+(x-u)*.53,v+(y-v)*.53-5,22,'#adc3cd')
-        line(c,u,v-10,u+(x-u)*.38,v+(y-v)*.38-10,15,'#edf3f6')
-      }
     }
     return
   }
@@ -279,7 +275,11 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         if(layer===0||layer===3)for(const [a,b,w,v,sides] of limbs){
           const x=X(a.x),y=Y(a.y,a.x),u=X(b.x),t=Y(b.y,b.x)
           if(!bare){
-            line(c,x,y,u,t,Math.max(1,w*850/width),bark)
+            const thick=Math.max(1,w*850/width)
+            line(c,x,y,u,t,thick,bark)
+            if(shrub&&sides!==8&&Math.abs(u-x)>.4*Math.abs(t-y)){
+              line(c,x,y-thick*.45,u,t-thick*.45,thick*.55,'#e2eaf1')
+            }
             continue
           }
           // Taper the outer limbs into their forks. Draw the forks directly
@@ -320,7 +320,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
             }
           }
         }
-        if(!bare)for(const {p,w,h,yaw,angle,shade} of sprays) {
+        if(!bare&&!shrub)for(const {p,w,h,yaw,angle,shade} of sprays) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()
