@@ -1,5 +1,6 @@
 import {BackSide,type Object3D} from 'three'
-import {Batch,paint,xyz,lerp3} from '../../../render/mesh.js'
+import {lampLit} from '../../../render/lamplight.js'
+import {Batch,xyz,lerp3} from '../../../render/mesh.js'
 import {rail} from './rail.js'
 import {eastLine,type EastDirection} from './east.js'
 import {mix} from '../../../core/route.js'
@@ -194,7 +195,7 @@ function portal(m:Batch,p:Section,west:boolean,open:boolean){
   m.axis(p,0,top-.21,dir*1.67,outside*2,.18,.1,shade)
 }
 
-function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof paint>,daylight:boolean,east:boolean){
+function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<typeof lampLit>,daylight:boolean,east:boolean){
   const structure=new Batch(),detail=new Batch()
   let at=0
   for(let i=0;i<rows.length-1;i++){
@@ -243,7 +244,7 @@ function build(root:Object3D,{west,rows,piers,landing}:Approach,mat:ReturnType<t
 export function createMetrosilta(root:Object3D,data:unknown,daylight=false,directions?:readonly EastDirection[],parts:StationParts=new Set()){
   if(data===undefined||data===null)return
   const approaches=readMetro(data)
-  const mat=paint()
+  const mat=lampLit()
   mat.shadowSide=BackSide
   const east=daylight&&directions?eastLine(approaches[1].rows.at(-1)!,directions,parts.has('kulosaari-a')):undefined
   const original=approaches.map(model=>build(root,model,mat,daylight,!!east))
@@ -251,7 +252,7 @@ export function createMetrosilta(root:Object3D,data:unknown,daylight=false,direc
   const eastern=east?.build(root,mat)
   if(eastern)spans.push(eastern.update)
   const mouth=approaches[0].rows[0]
-  return {terrainCut:daylight?portalCut(mouth,east?.cut):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
+  return {lamps:eastern?.lamps,terrainCut:daylight?portalCut(mouth,east?.cut):undefined,update({x,z}:{x:number,z:number}){for(const update of spans)update(x,z)}}
 }
 
 // The ramp crosses both openings between grid vertices. Keep each
