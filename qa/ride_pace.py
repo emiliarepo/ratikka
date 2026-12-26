@@ -15,13 +15,13 @@ args = parser.parse_args()
 
 PREFERENCES = dict(graphics=2, season='summer', weather='clear', time=43200, live=False)
 SETUP = """() => {
-  window.drawn=()=>{const {display,sky}=ratikka.stage
-    return {width:display.domElement.width,shadow:sky.sun.shadow.intensity}}
+  window.drawn=()=>{const {display,sky,level}=ratikka.stage
+    return {detail:level.detail,width:display.domElement.width,shadow:sky.sun.shadow.intensity}}
   window.full=drawn();window.load=1;window.gaps=[]
   let last=0
   const spin=t=>{
     if(last)gaps.push(t-last);last=t;if(gaps.length>30)gaps.shift()
-    const d=drawn(),ms=load*(20+(d.width>full.width*.9?40:0)+(d.shadow>0?25:0)),start=performance.now()
+    const d=drawn(),ms=load*(20+(d.detail===full.detail?40:0)+(d.shadow>0?25:0)),start=performance.now()
     while(performance.now()-start<ms);
     requestAnimationFrame(spin)
   }
@@ -66,13 +66,13 @@ def main():
         assert full['shadow'] == 1, full
         page.wait_for_timeout(1500)
         print('       full picture under load:', state(), flush=True)
-        until('both steps down', 'd.width<full.width*.8&&d.shadow===0')
+        until('both steps down', 'd.width<full.width&&d.shadow===0')
 
         ride()
-        until('a new ride starts the same way', 'd.width<full.width*.8&&d.shadow===0', 1)
+        until('a new ride starts the same way', 'd.width<full.width&&d.shadow===0', 1)
 
         page.evaluate('load=0')
-        until('one step is back after a good spell', 'd.shadow===1', 40)
+        until('one step is back after a good spell', 'd.shadow===1&&d.detail<full.detail', 40)
 
         # What the player chooses is drawn at once. The guard then starts over.
         page.evaluate("load=1;ratikka.setting('graphics',1)")
