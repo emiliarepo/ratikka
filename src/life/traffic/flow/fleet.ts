@@ -169,11 +169,12 @@ export function createFleet(glide?:Glide){
   const fine=[...coachworks.map((s,i)=>crowd(coachwork(s,true),paint,12,'car '+i+' close',true)),
     ...([[round.van,'van'],[round.lorry,'lorry'],[round.trailer,'trailer'],[round.bus,'bus'],[()=>round.tractor(PIN),'tractor']] as const)
       .map(([build,name])=>crowd(build(),paint,8,name+' close',true))]
-  const pane=dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,shininess:65,specular:0x96a6b0}),{},carGlass)
+  const glazing=(opacity:number)=>dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,shininess:65,specular:0x96a6b0}),{},carGlass)
+  const pane=glazing(.66),windscreen=glazing(.22)
   // By shape, as above. A trailer has no windows.
   const windows=new Map(([...coachworks.map((s,i):[number,()=>T.BufferGeometry]=>[i,()=>coachGlass(s)]),
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
-    .map(([shape,build])=>[shape,crowd(build(),pane,8,'windows')]))
+    .map(([shape,build])=>[shape,crowd(build(),shape<CARS?windscreen:pane,8,'windows')]))
 
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
@@ -289,6 +290,6 @@ export function createFleet(glide?:Glide){
     flush(){for(const m of all)m.flush();near.finish()},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();windscreen.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
   }
 }
