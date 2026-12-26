@@ -86,6 +86,61 @@ def check_early_pages(browser, url):
     page.close()
 
 
+def check_early_trip(browser, url, launch):
+    """Hold the facades until the player has used the planner."""
+    page = browser.new_page(viewport=dict(width=390, height=844) if launch else dict(width=1280, height=800),
+                            has_touch=launch, reduced_motion='reduce')
+    page.set_default_timeout(60000)
+    errors=[]
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script("""localStorage.setItem('ratikka.v1.preferences','{"live":false,"time":43200,"graphics":1,"muted":true}')
+      const read=window.fetch
+      const wait=new Promise(resolve=>window.buildCity=resolve)
+      window.fetch=async (url,...args)=>{
+        if(String(url).endsWith('/fronts.json')){window.held=true;await wait}
+        return read(url,...args)
+      }""")
+    page.goto(url, wait_until='domcontentloaded')
+    find=page.locator
+    opener=find('#menu [data-do=trip]')
+    opener.click()
+    find('#trip-find').wait_for()
+    assert page.evaluate('window.held && !window.__ratikkaSmoke')
+    assert find('#load').is_hidden()
+    assert find('#atlas canvas').first.is_visible()
+    page.keyboard.press('Escape')
+    assert opener.evaluate('b=>document.activeElement===b')
+    find('#changes').click()
+    find('#page [data-do=close]').click()
+    opener.click()
+    find('[data-line="12"]').first.click()
+    find('[data-do=way][data-value="12-1"]').click()
+    find('[data-sub=from]').click()
+    find('[data-do=stop][data-value="1"]').click()
+    assert find('[data-do=way][data-value="12-1"]').get_attribute('aria-pressed')=='true'
+    if launch:
+        go(page,'drive',touch=True)
+        assert find('#load').is_visible()
+        assert find('#percent').inner_text()!='0%'
+    else:
+        find('#trip-find').fill('Pasila')
+        page.evaluate('window.searchBox=document.activeElement')
+    page.evaluate('buildCity()')
+    page.wait_for_function('window.__ratikkaSmoke')
+    assert page.evaluate('window.__ratikkaSmoke.startsWith("PASS")'),page.evaluate('window.__ratikkaSmoke')
+    if launch:
+        page.wait_for_function("document.body.dataset.mode==='drive'")
+        find('#load').wait_for(state='hidden')
+    else:
+        assert page.evaluate("document.activeElement===searchBox && searchBox.value==='Pasila'")
+        page.keyboard.press('Escape')
+        assert find('[data-do=way][data-value="12-1"]').get_attribute('aria-pressed')=='true'
+        page.keyboard.press('Escape')
+        assert opener.evaluate('b=>document.activeElement===b')
+    assert not errors,errors
+    page.close()
+
+
 def check(browser, engine, url):
     folder = OUT/'menu'/engine
     folder.mkdir(exist_ok=True, parents=True)
@@ -270,6 +325,7 @@ if __name__=='__main__':
             try:
                 check_shell(browser,url)
                 check_early_pages(browser,url)
+                check_early_trip(browser,url,engine=='chromium')
                 check(browser,engine,url)
             finally:
                 browser.close()

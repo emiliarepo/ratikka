@@ -6,10 +6,15 @@ import {clock,helsinkiTime} from './core/clock.js'
 import {Today,nightAt} from './render/helsinki.js'
 import type {Weather} from './render/weather.js'
 
-import type {Dialog,Dialogs} from './ui/dialogs.js'
+import type {Pages} from './ui/pages.js'
+import type {StartOptions} from './travel/session.js'
+import type {Dialog,Dialogs,DialogHost} from './ui/dialogs.js'
 import type {earlyPages} from './ui/early.js'
 
 export type {Player} from './app.js'
+
+type Planner=(host:DialogHost)=>Pages
+type Request=Dialog|'trip'
 
 export interface BootShell {
   readonly today:Today
@@ -18,7 +23,10 @@ export interface BootShell {
   readonly reduced:boolean
   readonly motionPaused:boolean
   readonly dialogs?:Dialogs
-  readonly requested?:Dialog
+  readonly requested?:Request
+  readonly departure?:StartOptions
+  planner(create:Planner):void
+  depart(options:StartOptions):void
   readonly graphicsChanged:boolean
   preload():void
   failed(error:unknown):boolean
@@ -93,16 +101,43 @@ function mountShell():BootShell{
   requireNode('load').hidden=true
 
   let active=true,pending:string|undefined
-  let pages:ReturnType<typeof earlyPages>|undefined,requested:Dialog|undefined
+  let pages:ReturnType<typeof earlyPages>|undefined,requested:Request|undefined
   let failed=false,graphicsChanged=false,unreadable=false
   const root=requireNode('menu')
-  const open=(action:Dialog)=>{
+  let planner:Planner|undefined,trip:Pages|undefined,departure:StartOptions|undefined
+  const tripButton=root.querySelector<HTMLButtonElement>('[data-do=trip]')!
+  const tripLabel=tripButton.lastElementChild!,normal=tripLabel.textContent
+  const cancel=()=>{
+    if(requested==='trip'){
+      tripButton.removeAttribute('aria-busy')
+      tripLabel.textContent=normal
+    }
+    requested=undefined
+  }
+  const open=(action:Request)=>{
+    cancel()
+    if(action==='trip'){
+      if(!planner&&failed)return unavailable()
+      if(!pages||!planner){
+        requested=action
+        tripButton.setAttribute('aria-busy','true')
+        tripLabel.textContent='Loading lines…'
+        return
+      }
+      if(!trip){
+        trip=planner(pages.dialogs.app)
+        trip.tab=pages.dialogs.tab
+        pages.dialogs=trip
+      }
+      root.hidden=true
+      trip.show('trip')
+      return
+    }
     if(!pages){
       requested=action
       if(unreadable)tell('Could not open this page. Reload to try again.')
       return
     }
-    requested=undefined
     root.inert=true
     pages.dialogs.showDialog(action)
   }
@@ -110,6 +145,7 @@ function mountShell():BootShell{
     const type=pages?.dialogs.type
     pages?.dialogs.hide()
     root.inert=false
+    root.hidden=false
     root.querySelector<HTMLElement>('[data-do="'+type+'"]')?.focus({preventScroll:true})
   }
   const unavailable=()=>tell('Helsinki could not load. Reload the game to try again.',5500,true)
@@ -118,13 +154,15 @@ function mountShell():BootShell{
     if(pending||!(e.target instanceof Element))return
     if(pages?.dialogs.type){
       const b=e.target.closest<HTMLButtonElement>('#page button')
-      if(e.target===pages.dialogs.screen||b?.dataset.do==='close')close()
-      else if(b)pages.dialogs.act(b.dataset.do??'',b)
+      if(b?.dataset.do==='close')close()
+      else if(e.target===pages.dialogs.screen||b?.dataset.do==='back'){
+        if(!pages.dialogs.back())close()
+      }else if(b)pages.dialogs.act(b.dataset.do??'',b)
       return
     }
     const action=e.target.closest<HTMLButtonElement>('#menu button[data-do]')?.dataset.do
     if(!action)return
-    if(action==='changes'||action==='help'||action==='about'||action==='notebook'||action==='settings')return open(action)
+    if(action==='trip'||action==='changes'||action==='help'||action==='about'||action==='notebook'||action==='settings')return open(action)
     if(action==='full'){
       const op=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
       void op.catch(()=>{})
@@ -141,18 +179,20 @@ function mountShell():BootShell{
       update()
       return
     }
-    requested=undefined
+    cancel()
     if(failed)return unavailable()
     pending=action
     requireNode('menu').hidden=true
-    loading(action==='continue'?'Resuming your journey':action==='trip'?'Preparing trip planner':'Preparing Helsinki',true,true,shell.share)
+    loading(action==='continue'?'Resuming your journey':'Preparing Helsinki',true,true,shell.share)
   }
   const onKey=(e:KeyboardEvent)=>{
     if(pending||e.defaultPrevented||e.metaKey||e.ctrlKey)return
     if(pages?.dialogs.type){
-      if(e.code==='Escape'){close();e.preventDefault()}
-      else pages.pageKey(e)
-    }else if(e.code==='Escape')requested=undefined
+      if(e.code==='Escape'||e.code==='KeyM'&&pages.dialogs.type==='trip'&&!(e.target instanceof Element&&e.target.matches('select,input'))){
+        if(e.code==='KeyM'||!pages.dialogs.back())close()
+        e.preventDefault()
+      }else pages.pageKey(e)
+    }else if(e.code==='Escape')cancel()
     else if(menu.key(e.code))e.preventDefault()
   }
   document.addEventListener('click',onClick)
@@ -163,6 +203,20 @@ function mountShell():BootShell{
   }
   const shell:BootShell={
     today,share:0,
+    get departure(){return departure},
+    planner(create){
+      if(!active)return
+      planner=create
+      if(requested==='trip')open(requested)
+    },
+    depart(options){
+      if(!active||pending)return
+      if(failed)return unavailable()
+      departure=options
+      pending='depart'
+      trip?.hide()
+      loading('Preparing Helsinki',true,true,shell.share)
+    },
     get requested(){return requested},
     get dialogs(){return pages?.dialogs},
     get graphicsChanged(){return graphicsChanged},
@@ -194,8 +248,9 @@ function mountShell():BootShell{
       window.__ratikkaSmoke='FAIL '+String(error)
       failure(error)
       requireNode('load').hidden=true
-      root.hidden=false
-      if(pending)unavailable()
+      root.hidden=trip?.type==='trip'
+      if(pending||requested==='trip'||trip?.type==='trip')unavailable()
+      if(requested==='trip')cancel()
       pending=undefined
       return true
     },
@@ -204,6 +259,8 @@ function mountShell():BootShell{
     get reduced(){return reduced},
     get motionPaused(){return motionPaused},
     detach(){
+      if(requested==='trip')tripLabel.textContent=normal
+      tripButton.removeAttribute('aria-busy')
       active=false
       theme.dispose()
       document.removeEventListener('click',onClick)
