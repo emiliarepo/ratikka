@@ -50,6 +50,21 @@ test('new species differ in silhouette from their base crown',()=>{
   assert.ok(size(7)>0)
 })
 
+test('compact maple crowns have a separate projection from linden and grass',()=>{
+  const restore=stub()
+  try{
+    const flora=createFlora()
+    const tile=flora.makeTile(stand(['maple','linden','grass','street maple'],1),2)
+    const [mesh]=tile.children
+    assert.ok(mesh instanceof InstancedMesh&&mesh.instanceColor)
+    const cell=(i:number)=>Math.floor(mesh.instanceColor!.getX(i)/2)
+    assert.equal(cell(0),cell(3))
+    assert.equal(new Set([cell(0),cell(1),cell(2)]).size,3)
+    assert.ok(model(5).cards.every(card=>card.p.z===0),'the rear slice is free')
+    flora.dispose()
+  }finally{restore()}
+})
+
 test('seasonal colour is deterministic and distinct',()=>{
   const id=(k:string)=>species.indexOf(k as typeof species[number])
   assert.deepEqual(seasonal(id('maple'),'autumn',5),seasonal(id('maple'),'autumn',5))

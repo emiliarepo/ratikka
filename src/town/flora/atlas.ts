@@ -225,13 +225,17 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         c.fillRect(r()*size,r()*size,white?r()*96:r()*16,white?r()*10:r()*187)
       }
     } else {
-      const {limbs,cards,width}=models[i-8]
-      const ordered=[...cards].sort((a,b)=>a.p.z-b.p.z)
+      // Grass is flat. Its empty rear slice has room for a maple projection,
+      // so compact tiles need neither another texture nor another draw.
+      const ordered=[...models[i-8].cards].sort((a,b)=>a.p.z-b.p.z)
       // Three disjoint depth slices and their flattened far silhouette.
       // Centre owns the trunk. Leave a gutter around each 256 px projection.
-      for(let layer=0;layer<4;layer++){
+      for(let slot=0;slot<4;slot++){
+        const maple=i===13&&slot===1,layer=maple?3:slot,cell=maple?9:i
+        const {limbs,cards,width}=models[maple?7:i-8]
+        const sprays=maple?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
         c.save()
-        c.translate(layer%2*256,Math.floor(layer/2)*256)
+        c.translate(slot%2*256,Math.floor(slot/2)*256)
         c.scale(.5,.5)
         c.beginPath()
         c.rect(14,14,484,484)
@@ -247,24 +251,24 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         }
         if(layer===0||layer===3)for(const [a,b,w] of limbs)
           line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),bark)
-        for(const {p,w,h,yaw,angle,shade} of ordered) {
+        for(const {p,w,h,yaw,angle,shade} of sprays) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()
           // Match the folded broadleaf skirt and foreshorten edge-on sprays.
           // Keep some width for the raised centre of each fold.
-          const broad=i===8||i===9
+          const broad=cell===8||cell===9
           const inset=broad?w*.16*Math.sin(yaw):0
-          const drop=i===8?.10:i===9?.05:0
+          const drop=cell===8?.10:cell===9?.05:0
           c.translate(X(p.x-inset),Y(p.y-h*drop))
           c.scale((broad?.38+.62*Math.abs(Math.cos(yaw)):1)/width,1)
           c.rotate(-angle)
           c.globalAlpha=Math.min(1,.55+shade*.5)
-          c.drawImage(canvas,i%4*512,Math.floor((i-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
+          c.drawImage(canvas,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
         }
         // Preserve the open silhouette while shading the underside of the crown.
-        if(i<13&&!shrub) {
+        if(cell<13&&!shrub) {
           const shadow=c.createLinearGradient(0,30,0,410)
           shadow.addColorStop(0,'rgba(15,44,49,0)')
           shadow.addColorStop(.54,'rgba(15,44,49,.15)')
