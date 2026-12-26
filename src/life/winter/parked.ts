@@ -18,7 +18,8 @@ type Line=Pick<Route,'pose'|'stops'|'last'>
 /** Metres from the middle of the track to the middle of the car. A tram needs 1.2 and half a car. */
 export const LATERAL=1.95
 const HALF=2.25,GAP=2.2
-const DRIVE=new Set([7,22,25]),WALK=new Set([6,10,11,19,23,24])
+const DRIVE=new Set([7,22,25])
+export const WALK=new Set([6,10,11,19,23,24])
 
 const ease=(x:number,a:number,b:number)=>smooth((x-a)/(b-a))
 
@@ -54,6 +55,24 @@ export function findSite(route:Line,street:Street,from:number,to:number):Site|nu
   return null
 }
 
+/** Every obstruction gives up after the same wait, including when a tram never comes. */
+export class TrackWait{
+  private age=0
+  private waited=0
+  near=false
+  halted=false
+  update(dt:number,gap:number,speed:number){
+    this.age+=dt
+    if(gap<125)this.near=true
+    if(gap<75&&Math.abs(speed)<.15){
+      this.waited+=dt
+      this.halted=true
+    }
+    return this.waited>40||this.age>260
+  }
+  room(gap:number,half:number){return gap<0?Infinity:Math.max(0,gap-HALF-GAP-half)}
+}
+
 export type Cue='seen'|'stopped'|'window'|'report'|'sauna'|'engine'|'away'
 type Phase='parked'|'called'|'running'|'inside'|'leaving'|'gone'
 
@@ -69,19 +88,16 @@ export class ParkedCar{
   speed=0
   skew=.07
   rings=0
-  private age=0
+  private wait=new TrackWait()
   private time=0
-  private waited=0
   private walked=0
-  private near=false
-  private halted=false
   constructor(readonly route:Line,readonly site:Site,private readonly cue:(cue:Cue)=>void=()=>{}){this.s=site.s}
 
   /** What still blocks the way for a tram, seen from its middle. */
-  room(s:number,half:number){return this.phase==='gone'||s>this.s?Infinity:Math.max(0,this.s-HALF-GAP-half-s)}
-  get waiting(){return this.phase==='parked'&&this.halted}
+  room(s:number,half:number){return this.phase==='gone'?Infinity:this.wait.room(this.s-s,half)}
+  get waiting(){return this.phase==='parked'&&this.wait.halted}
   ring(){
-    if(this.phase!=='parked'||!this.near)return
+    if(this.phase!=='parked'||!this.wait.near)return
     if(++this.rings===1)this.cue('window')
     // Three rings wake up the whole street, so nobody has to report anything.
     else if(this.rings===3)this.call()
@@ -98,15 +114,13 @@ export class ParkedCar{
 
   update(dt:number,tram:{s:number;speed:number},ahead=Infinity){
     const gap=this.s-tram.s
-    this.age+=dt;this.time+=dt
-    if(!this.near&&gap<125){this.near=true;this.cue('seen')}
+    this.time+=dt
     if(this.phase==='parked'){
-      if(gap<75&&tram.speed<.15){
-        this.waited+=dt
-        if(!this.halted){this.halted=true;this.cue('stopped')}
-      }
-      // The owner always comes back, even if nobody rings or drives up.
-      if(this.waited>40||this.age>260)this.call()
+      const {near,halted}=this.wait
+      const late=this.wait.update(dt,gap,tram.speed)
+      if(!near&&this.wait.near)this.cue('seen')
+      if(!halted&&this.wait.halted)this.cue('stopped')
+      if(late)this.call()
     }else if(this.phase==='called'&&this.time>2.6){this.phase='running';this.time=0;this.cue('sauna')}
     else if(this.phase==='running'){
       this.walked+=dt*3.5

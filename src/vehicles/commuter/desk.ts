@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {dress} from '../../render/dress.js'
+import {shelter} from '../../render/gpu/lit.js'
 import type {DeskAction} from '../desk/parts.js'
 import type {CarSection} from '../artic/index.js'
 import {batch,type Vertex} from './batch.js'
@@ -81,8 +83,10 @@ function control(action:DeskAction){
 export function cabDesk(sections:CarSection[],back:number,doors:readonly number[]){
   const panel=instruments(doors)
   const display=new T.MeshBasicMaterial({map:panel.texture,toneMapped:false})
-  const body=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:18})
-  const frame=new T.MeshPhongMaterial({color:0x222a30})
+  const body=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.66})
+  const frame=new T.MeshStandardMaterial({color:0x222a30,roughness:.45})
+  dress(body,{},shelter)
+  dress(frame,{},shelter)
   const cabinet=new T.BoxGeometry(.923,.394,.11)
   const base=consoleBody()
   const faces=[-1,0,1].map((s,i)=>{

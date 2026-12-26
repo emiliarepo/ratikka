@@ -464,6 +464,7 @@ export class Session{
     // A map jump to a live tram keeps that session's delayed chart.
     if(!queue&&rideId&&time===this.clock)queue=this.separation.save()
     this.key=key
+    this.lastBellTime=undefined
     this.clock=finite(time)?time:helsinkiTime()
     this.separation=new Separation(this.table,this.clock,queue)
     this.rate=1

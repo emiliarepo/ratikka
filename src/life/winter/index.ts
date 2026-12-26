@@ -7,6 +7,7 @@ import type {Antic} from '../../audio/index.js'
 import type {Prompt} from '../../ui/prompt.js'
 import type {Neighbours} from '../../scene/street.js'
 import {breathAll,breathe,exhales} from './breath.js'
+import {Crossing,pavement,type Visitors} from './crossing.js'
 import {findSite,ParkedCar,type Cue,type Street} from './parked.js'
 import {throwSnow} from './plough.js'
 import {createPuffs} from './puffs.js'
@@ -34,7 +35,7 @@ export const lines:Readonly<Record<Exclude<Cue,'seen'|'stopped'|'away'>,string>>
 export function createWinter({game,life,ground,sound,half}:Parts){
   const puffs=createPuffs()
   let last=NaN,trail=0,offer=0,car:ParkedCar|undefined,route='',bell:number|undefined
-  let driven=0,due=Infinity,look=0
+  let driven=0,due=Infinity,look=0,crossing:Crossing|undefined,choice=0
   const street:Street={
     surface:(x,z,y)=>ground.surface(x,z,y),
     crossing(x,z){
@@ -50,6 +51,8 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     random:Math.random as ()=>number,
     /** For checks: leave a car at the next place that fits. */
     summoned:false,
+    visitors:undefined as Visitors|undefined,
+    get crossing(){return crossing},
     /** Something else goes wrong on this trip, so nobody parks badly now. */
     quiet:false,
     get car(){return car},
@@ -57,7 +60,8 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     reset(){
       drop()
       last=NaN;trail=offer=driven=look=0
-      due=winter.random()<.25?450+1100*winter.random():Infinity
+      choice=winter.random()
+      due=choice<.25?450+1100*winter.random():Infinity
       puffs.clear()
     },
     prompt():{urgent:boolean;prompt:Prompt}|undefined{
@@ -93,10 +97,10 @@ export function createWinter({game,life,ground,sound,half}:Parts){
           breathe(puffs,now,camera.position.x+dx*.32,camera.position.y-.13,camera.position.z+dz*.32,dx,dz,game.pace,.2)
         }
       }
-      if(!game.work)park(cold,flows?step:0,now)
+      if(!game.work)park(season,flows?step:0,now)
       puffs.update(now,night)
     },
-    dispose(){puffs.dispose()},
+    dispose(){drop();puffs.dispose()},
   }
   // Two sanders on each side, and what they leave on the rail.
   function sand(t:Cab,now:number,step:number){
@@ -115,6 +119,8 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     }
   }
   function drop(){
+    crossing?.dispose(life)
+    crossing=undefined
     car=undefined
     game.obstacle=undefined
     life.extra.cars.length=life.extra.people.length=life.extra.boxes.length=0
@@ -125,46 +131,70 @@ export function createWinter({game,life,ground,sound,half}:Parts){
     const p=game.routes[entry.key].pose(entry.s),hit=game.route.nearest(p.x,p.z,from,to)
     if(hit.distance<2.2&&Math.abs(game.route.pose(hit.s).y-p.y)<3)return hit.s
   }
-  function place(){
-    const t=game.train,site=findSite(game.route,street,t.s+210,t.s+330)
+  function place(visitors?:Visitors){
+    const t=game.train
+    let site=findSite(game.route,street,t.s+210,t.s+330),end:number|undefined
+    if(visitors)while(site){
+      end=pavement(game.route,street,site.s)
+      if(end)break
+      site=findSite(game.route,street,site.s+7,t.s+330)
+    }
     if(!site)return
     const p=game.route.pose(site.s)
     if(life.cars.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<17**2)||life.roadUsers?.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<17**2))return
     if(game.traffic.some(e=>onTrack(e,t.s+10,site.s+60)!==undefined))return
     route=game.key
     bell=game.lastBellTime
-    car=new ParkedCar(game.route,site,cue=>{
+    if(visitors&&end){
+      crossing=new Crossing(game.route,site.s,visitors,end)
+    }else car=new ParkedCar(game.route,site,cue=>{
       if(cue==='report'||cue==='engine')sound.antic(cue==='report'?'radio':'engine')
       winter.on?.(cue)
     })
-    game.obstacle=(s,direction)=>direction>0&&car&&game.key===route?car.room(s,half()):Infinity
+    const obstacle=car??crossing
+    game.obstacle=(s,direction)=>direction>0&&obstacle&&game.key===route?obstacle.room(s,half()):Infinity
+    winter.visitors=undefined
     due=Infinity
     winter.summoned=false
   }
-  function park(cold:boolean,step:number,now:number){
-    if(!car){
-      if(step&&cold&&!winter.quiet&&game.mode==='drive'&&!isTrain(game.stock)&&(winter.summoned||driven>due)&&(look-=step)<=0){look=1;place()}
+  function park(season:string|undefined,step:number,now:number){
+    const obstacle=car??crossing
+    if(!obstacle){
+      if(!step||winter.quiet||game.mode!=='drive'||isTrain(game.stock))return
+      // One chance per journey. Visitors are rarer than badly parked cars in snow.
+      const cold=season==='winter'
+      if(!winter.summoned&&!winter.visitors&&(driven<=due||!cold&&choice>=.09))return
+      if((look-=step)>0)return
+      look=1
+      const birds=season==='spring'||season==='summer'
+      place(winter.visitors??(cold?undefined:birds&&choice<.055?'geese':'movers'))
       return
     }
     if(game.key!==route)return drop()
-    if(game.lastBellTime!==bell){bell=game.lastBellTime;car.ring()}
+    if(game.lastBellTime!==bell){bell=game.lastBellTime;obstacle.ring()}
     let ahead=Infinity
     if(step){
       for(const e of game.traffic){
-        const s=onTrack(e,car.s-60,car.s+60)
+        const s=onTrack(e,obstacle.s-60,obstacle.s+60)
         if(s===undefined)continue
-        if(s>car.s)ahead=Math.min(ahead,s-car.s-20)
+        if(s>obstacle.s)ahead=Math.min(ahead,s-obstacle.s-20)
         // Another line joins behind the car. It cannot wait for the owner.
-        else if(s>game.train.s+20)car.hurry()
+        else if(s>game.train.s+20)obstacle.hurry()
       }
-      if(car.phase==='leaving'){
+      if(car?.phase==='leaving'){
         const p=car.pose
         for(const a of life.roadUsers??[]){
           const x=a.x-p.x,z=a.z-p.z,far=x*p.tx+z*p.tz
           if(far>0&&far<40&&Math.abs(z*p.tx-x*p.tz)<1.7)ahead=Math.min(ahead,far-4.6)
         }
       }
-      car.update(step,game.mode==='drive'?game.train:{s:game.train.s,speed:0},ahead)
+      obstacle.update(step,game.mode==='drive'?game.train:{s:game.train.s,speed:0},ahead)
+    }
+    if(!car){
+      if(!crossing||crossing.clear&&game.train.s>crossing.s+60)return drop()
+      life.extra.people.length=life.extra.boxes.length=0
+      crossing.draw(life,street)
+      return
     }
     if(car.phase==='gone')return drop()
     const p=car.pose,yaw=Math.atan2(-p.tx,-p.tz),{cars,people,boxes}=life.extra

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, Color, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { Route } from '../web/core/route.js';
 import { createTrack, type TrackPaths } from '../web/town/track/index.js';
 import { centres, seats } from '../web/vehicles/saloon/layout.js';
@@ -77,6 +77,8 @@ for (const detail of ['high', 'low'] as const) {
       assert.equal(car.livery, 'jokeri');
       assert.equal(car.fleetNumber, 611);
       const surfaces = new Set();
+      const controls = new Set<number>();
+      const tint = new Color();
       let draws = 0, triangles = 0;
       car.group.traverse(o => {
         if (!(o instanceof Mesh) || !o.layers.mask) return;
@@ -91,10 +93,17 @@ for (const detail of ['high', 'low'] as const) {
         assert.equal(surfaceId.count, position.count);
         assert.ok(surfaceId.array instanceof Uint8Array);
         for (const id of surfaceId.array) surfaces.add(id);
+        for (let i = 0; i < color.count; i++) {
+          const hex = tint.fromBufferAttribute(color, i).getHex();
+          if (hex !== 0xffbc22 && hex !== 0xad2417) continue;
+          assert.equal(surfaceId.getX(i), 3, 'Stop controls are moulded plastic, not brushed steel');
+          controls.add(hex);
+        }
       });
       const high = detail === 'high';
       assert.deepEqual([draws, triangles, car.seats.length], high ? [86, 99080, 68] : [17, 11604, 0]);
       assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, 6]));
+      if (high) assert.deepEqual(controls, new Set([0xffbc22, 0xad2417]));
       assert.equal(!!car.group.getObjectByName('glass'), high);
       assert.equal(!!car.group.getObjectByName('glow'), high);
     } finally {

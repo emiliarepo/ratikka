@@ -32,6 +32,12 @@ if(existsSync(new URL('paths.rc',folder))){
   const routes=dutyRoutes(routesFrom(data),data.turns),table=new DutyTable(routes,rc('timetable'),data.turns)
   const ground=new Ground(model,data,section)
   const game=()=>new Session(routes,table,ground)
+  test('a bell from a previous drive does not mask a ring at the same time',()=>{
+    const g=game()
+    g.lastBellTime=46800
+    g.start({mode:'drive',key:'12-0',time:46800})
+    assert.equal(g.lastBellTime,undefined)
+  })
   for(const [key,route] of Object.entries(routes)){
     route.stops.forEach((s,i)=>{
       const p=stopPoint(route,i),key=cellKey(p.x,p.z)

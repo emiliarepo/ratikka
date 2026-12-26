@@ -35,7 +35,6 @@ export function roofAt(ground:Roofs,x:number,y:number,z:number){
 // screen-average metering that would turn a sunlit exit into a white flash.
 export function createLighting(ground:Roofs,current:()=>Level,supported:boolean){
   const last=new Vector3()
-  const balanced:Lighting={balanced:true,post:false,cover:0,adaptation:0}
   const profile:Lighting={post:false,cover:0,adaptation:0}
   let active=false,roof=0
   return function lighting(eye:Vector3,dt:number,poster=false):Lighting|undefined{
@@ -43,10 +42,6 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean)
     if(poster){
       active=false
       return
-    }
-    if(level.lighting==='balanced'){
-      active=false
-      return balanced
     }
     const distance=last.distanceToSquared(eye)
     const cut=!active||distance>12**2
@@ -60,6 +55,7 @@ export function createLighting(ground:Roofs,current:()=>Level,supported:boolean)
       last.copy(eye)
     }
     active=true
+    profile.balanced=level.lighting==='balanced'
     profile.post=supported&&level.passes>=2
     const elapsed=clamp(dt,0,.2)
     profile.cover+=(roof-profile.cover)*(cut?1:1-Math.exp(-18*elapsed))

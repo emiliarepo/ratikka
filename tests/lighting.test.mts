@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {openSky} from '../web/render/gpu/lit.js'
 import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
@@ -25,7 +26,14 @@ function sample(time:SkyTime,lighting?:Lighting,position=driver){
     ...sun.target.position.toArray(),renderer.toneMappingExposure,scene.fog.density]
 }
 
-test('High follows live settings and never probes the city for the poster or lower tiers',()=>{
+test('a roof, station or tunnel closes the sky for reflections even while time is paused',()=>{
+  for(const [below,roof,cover,visible] of [[0,0,0,1],[0,1,0,0],[1,0,0,0],[0,0,1,0],[0,.25,.75,.25],[0,0,0,1]]){
+    sample({...day,below,roof},{...post,cover})
+    assert.equal(openSky.value,visible)
+  }
+})
+
+test('the poster skips roof checks and a level change keeps the same roof at rest',()=>{
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
   let index=4
@@ -41,8 +49,8 @@ test('High follows live settings and never probes the city for the poster or low
   assert.equal(createLighting(open,()=>levels[4],false)(driver,.02,false)?.post,false)
 })
 
-test('Balanced gets the same sun and shade without the High passes or roof probes',()=>{
-  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},()=>levels[3],true)
+test('Balanced gets the same sun and shade without the High passes',()=>{
+  const light=createLighting(open,()=>levels[3],true)
   for(const time of [day,{...day,hour:.8},{...day,season:'autumn' as const,hour:19.4}]){
     sample(time,post)
     const balance=()=>[sun.intensity,fill.intensity,...fill.color.toArray(),...fill.groundColor.toArray()]
@@ -52,6 +60,15 @@ test('Balanced gets the same sun and shade without the High passes or roof probe
     assert.equal(u.high.value,0)
     assert.equal(u.film.value,0)
   }
+})
+
+test('the same deck shuts out sky on Light, Balanced and High',()=>{
+  const deck={levels:{...open.levels,at:()=>({y:driver.y+3})}}
+  for(const tier of [1,3,4]){
+    sample(day,createLighting(deck,()=>levels[tier],true)(driver,.02))
+    assert.equal(openSky.value,0)
+  }
+  sample(day)
 })
 
 test('compact lighting keeps the film balance without the final pass',()=>{

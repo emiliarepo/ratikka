@@ -46,13 +46,18 @@ export function saloon(
         const pos = door.z + t * (door.width / 2 + 0.065);
         rod(alloy, [s * 0.603, 0.36, pos], [s * 0.603, 2.197, pos], 0.021);
         rod(alloy, [s * 0.603, 2.197, pos], [s * 0.412, 2.383, pos], 0.021);
+        surface(3);
         box(0xffbc22, s * 0.606, 1.408, pos, 0.075, 0.176, 0.073);
         box(0xad2417, s * 0.606, 1.409, pos + t * -0.039, 0.049, 0.051, 0.011);
+        surface(4);
       }
+      surface(3);
       box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
       for (let j = -1; j < 2; j++) {
         const p = door.z + j * 0.31;
+        surface(3);
         rod(trim, [s * 0.412, 2.38, p], [s * 0.412, 2.18, p], 0.014);
+        surface(4);
         rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p - 0.067], 0.012);
         rod(alloy, [s * 0.412, 2.18, p], [s * 0.412, 2.075, p + 0.067], 0.012);
         rod(alloy, [s * 0.412, 2.075, p - 0.067], [s * 0.412, 2.075, p + 0.067], 0.012);
@@ -183,6 +188,7 @@ export function saloon(
       ];
       for (let i = 1; i < bends.length; i++)
         rod(alloy, hand(...bends[i - 1]), hand(...bends[i]), 0.016, 'paint', 6);
+      surface(3);
       rod(trim, hand(0.27, 1.16), hand(0.271, 1.363), 0.021);
       rod(0xe4af32, hand(0.271, 1.355), hand(0.271, 1.37), 0.026);
     }
