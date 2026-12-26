@@ -179,7 +179,9 @@ remain estimates.
   on w16156873 and w25701820. Fit rail height between the abutments,
   avoiding terrain samples on the lower roadway. The [survey photos,
   pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_26_Pukinm%C3%A4ki.pdf?sequence=27#page=5)
-  show paving, a contrasting edge strip and columns.
+  show paving, a contrasting edge strip and columns. Check the concrete
+  arches along the platform from below. At Savela and Eskolantie the
+  stairs enter from the side of the tunnel. Its roof crosses the landing.
 - The September 2026 Kannelmäki sheet marks the station bridge closed
   for construction. It distinguishes a longer accessible detour from
   a shorter route with stairs. Retain the side platforms, P on 1 and
