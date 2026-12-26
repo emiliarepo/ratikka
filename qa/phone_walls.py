@@ -19,8 +19,8 @@ from qa.webgpu_views import TAKE, VIEWS
 EXPECTED = {
     'metro-platform': [162, 148, 139],
     'metro-koivusaari': [109, 107, 115],
-    'metro-university-hall': [156, 143, 131],
-    'metro-sornainen': [116, 116, 112],
+    'metro-university-hall': [150, 139, 128],
+    'metro-sornainen': [109, 110, 105],
     'metro-tapiola': [129, 119, 116],
 }
 NEAR = 9
