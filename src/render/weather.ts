@@ -308,7 +308,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
-      airAt(degrees,skyState,air)
+      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
+      airAt(degrees,skyState,air,clear)
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)
@@ -385,13 +386,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
-      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
-      if(clear>0){
-        streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
-        // The blue overhead deepens away from the much paler horizon.
-        u.skyMid.value.multiply(color(0xffffff).lerp(color(0x9ec5ec),clear))
-        u.skyTop.value.multiply(color(0xffffff).lerp(color(0x87b0e2),clear))
-      }
+      if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){

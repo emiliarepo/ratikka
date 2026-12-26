@@ -113,11 +113,16 @@ function toward(out:Air,to:Air,share:number){
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
-const other=blankAir()
+const other=blankAir(),midBlue=new Color(0x9ec5ec),topBlue=new Color(0x87b0e2)
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
-export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air){
+export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air,clear=0){
   read(CLEAR,degrees,out)
   if(degrees<2)toward(out,read(WHITE,degrees,other),whiteNight(midnight))
   toward(out,read(GREY,degrees,other),grey*.94)
+  // Daylight deepens the blue overhead while the horizon stays pale.
+  if(clear>0){
+    out.mid.multiply(tint.set(0xffffff).lerp(midBlue,clear))
+    out.top.multiply(tint.set(0xffffff).lerp(topBlue,clear))
+  }
   return out
 }
