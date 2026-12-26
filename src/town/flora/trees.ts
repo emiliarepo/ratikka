@@ -64,7 +64,9 @@ export function model(species:number):TreeModel {
     const tip=root.clone().add(radial(a+.16,d,dy))
     const b=radius*(spruce?.23:broad?.59:.46)*(1-t*.75)
     limbs.push([root,joint,b,b*.57,3],[joint,tip,b*.57,b*.13,3])
-    const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
+    // Give each bough a distinct outline without changing its number of triangles.
+    const spread=broad?.89+.14*Math.sin(i*1.7+species):1
+    const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)*spread
     for(let j=0;j<(spruce?3:broad?4:5);j++) {
       const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
       const w=[.236,.29,.238,.152,.56][id]*scale*profile.reach
@@ -111,8 +113,11 @@ export function geometry(m:TreeModel,species:number) {
       const u=.03+.94*i/sides
       if(v===0)index.push(start+1+i,start,start+1+(i+1)%sides)
       else if(i<sides)quad(position.length/3)
-      vertex(a.clone().addScaledVector(n,w),n,cell,u,.97,bark(a.y))
-      if(v!==0)vertex(b.clone().addScaledVector(n,v),n,cell,u,.03,bark(b.y))
+      // Root flares share the angles and heights of the trunk rings, so their seams stay closed.
+      const flare=sides===8?.18*Math.cos(angle*4+species*.31):0
+      const girth=(y:number)=>1+flare*Math.max(0,1-y/.06)
+      vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.97,bark(a.y))
+      if(v!==0)vertex(b.clone().addScaledVector(n,v*girth(b.y)),n,cell,u,.03,bark(b.y))
     }
   }
   // One rounded envelope per species plus a smaller lobe around each twig.

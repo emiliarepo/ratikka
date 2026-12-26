@@ -79,7 +79,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'7323953169e94323b8a751b9af98fa2cec1f5285f4962baf4943fbe5e0c67ec0')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'6887cb22a65737bc8a4efc68a539ff7fbd2f10428f2af2e6a6b78ea5a2a94e6e')
 })
 
 test('a near crown and its far stand-in share every pixel while one fades into the other',()=>{
@@ -122,6 +122,11 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
     assert.ok(g.index)
     for(const i of g.index.array)assert.ok(i>=0&&i<p.count)
     assert.equal(p.getY(0),0)
+    // The top ring of the roots must meet the next trunk section at every angle.
+    for(let i=0;i<18;i+=2){
+      assert.equal(p.getX(i+1),p.getX(i+18))
+      assert.equal(p.getZ(i+1),p.getZ(i+18))
+    }
     assert.ok(Math.abs(p.getX(0)+p.getX(8))<1e-6)
     assert.ok(Math.abs(p.getZ(0)+p.getZ(8))<1e-6)
   }
