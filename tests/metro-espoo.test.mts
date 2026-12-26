@@ -1,7 +1,7 @@
 import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,Raycaster,Vector3} from 'three'
+import {Group,Mesh,Raycaster,Vector3} from 'three'
 import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
 import {getStationProfile} from '../web/stations/parts/platforms/profiles.js'
 import {signs} from '../web/stations/parts/platforms/finishes.js'
@@ -36,3 +36,21 @@ for(const [id,theme] of [['2000104','rings'],['2000105','meadow'],['2000106','cl
     }
   })
 }
+
+test('both ends of the mapped Niittykumpu island catch light beside the train',()=>{
+  const station:Station={id:'2000105',fi:'',sv:'',entrances:[],platform:[[0,0,8.1],[90,0,7],[90,0,-7],[0,0,-8.1]]}
+  const frame=stationFrame(station),group=new Group(),solid=new Batch(frame.world)
+  complete(espooHall('meadow',{frame,solid,tiles:new Batch(frame.world),dots:new Batch(frame.world),
+    high:true,boards:signs(station,[station]),block(){},bench(){}},getStationProfile(station.id)!.tile,true))
+  solid.finish(group)
+  for(const d of [-1,1])for(const side of [-1,1]){
+    const x=d<0?0:frame.length,edge=frame.half(x)
+    const ray=(z:number)=>new Raycaster(new Vector3(x-d,1.5,side*z),new Vector3(d,0,0)).intersectObject(group)[0]
+    const hit=ray(edge-.65)
+    assert.ok(hit?.face&&hit.distance<=1)
+    assert.ok(hit.object instanceof Mesh)
+    const colors=hit.object.geometry.getAttribute('color')
+    assert.ok(colors.getY(hit.face.a)>.1,'end screen must be lighter than the charcoal track wall')
+    assert.equal(ray(edge+1.6),undefined)
+  }
+})
