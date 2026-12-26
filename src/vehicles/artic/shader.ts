@@ -1,11 +1,11 @@
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {raised} from '../../render/dress.js'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
-import {glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
+import {tones,windowSun,glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
 import {PANE,saloonBehind,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
@@ -17,6 +17,7 @@ class TramMaterial extends SheenMaterial {
   get room(){return this.coat.room}
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
+const windows=ownTriple<TramMaterial>(m=>m.room.heights)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
@@ -65,6 +66,20 @@ const coat=Fn(()=>{
 })()
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
+// Project the sun into the rotating section. Each vehicle supplies its own
+// sill and lintel heights. Soften the mullions towards the end of the car.
+const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
+const windowLight=Fn(()=>{
+  const side=abs(localSun.x).max(.06)
+  const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()
+  const at=place.yz.add(localSun.yz.mul(travel))
+  const lower=smoothstep(windows.y.sub(.09),windows.y.add(.09),at.x)
+  const upper=smoothstep(windows.z.sub(.1),windows.z.add(.1),at.x).oneMinus()
+  const frame=smoothstep(.018,.11,abs(fract(at.y.div(1.54)).sub(.5)))
+  const reach=smoothstep(3,6,travel).oneMinus().mul(smoothstep(.06,.32,side))
+  const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
+  return lower.mul(upper).mul(frame).mul(reach).mul(facing).mul(windowSun).mul(openSky)
+})
 const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
@@ -87,6 +102,16 @@ const saloon=seen((sum,light)=>{
     sum.assign(mix(room,sum,select(calm.greaterThan(.5),.52,a)))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
+    // The cab desk has its own windscreen. Seats occlude the sides of
+    // the floor while the aisle keeps the overhead light at dusk.
+    If(surface.lessThan(2.5).or(surface.greaterThan(3.5)),()=>{
+      const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
+      const under=below.mul(smoothstep(.32,.68,abs(p.x)))
+      sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
+      sum.addAssign(rgb.mul(vec3(2.9,2.38,1.64)).mul(windowLight()).mul(under.oneMinus()))
+      const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
+      sum.addAssign(rgb.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
+    })
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
