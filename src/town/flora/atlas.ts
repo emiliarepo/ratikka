@@ -27,7 +27,7 @@ function twig(c:CanvasRenderingContext2D,x:number,y:number,angle:number,l:number
   let forks=order?3+Math.floor(r()*2):0
   for(let i=0;i<4;i++) {
     const u=x+Math.sin(angle)*l*.25,v=y-Math.cos(angle)*l*.25
-    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#75645a':'#94816f')
+    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#514d4b':'#676765')
     x=u
     y=v
     // Turn towards the ground on a birch and towards the light elsewhere.
@@ -224,7 +224,7 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   }
 }
 
-function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean) {
+function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
   for(let i=0;i<16;i++) {
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
@@ -234,7 +234,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
     c.clip()
     const r=random(752+i)
     if(i<5) spray(c,i,season,r,fine)
-    else if(i<7) herbs(c,i,season,r)
+    else if(i<7){if(season!=='winter')herbs(c,i,season,r)}
     else if(i===7 || i===15) {
       const white=i===7
       c.fillStyle=white?'#e2e2d5':'#64635e'
@@ -252,6 +252,10 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           x=u
           y=v
         }
+      }
+      if(barkPhoto){
+        c.globalAlpha=1
+        c.drawImage(barkPhoto,white?0:512,0,512,512,14,14,484,404)
       }
       // The caps disappear with the snow, leaving just the bark.
       c.clearRect(0,size*.87,size,size*.13)
@@ -311,11 +315,11 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           }
           // Taper the outer limbs into their forks. Draw the forks directly
           // at projection scale so they survive a second reduction to phone size.
-          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':'#49433e'
+          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':'#424447'
           const radius=(trunk?840:565)/width
           for(let j=0;j<4;j++){
             const f=j/4,g=f+.25
-            const thick=Math.max(1.7,(w+(v-w)*f)*radius)
+            const thick=Math.max(1.35,(w+(v-w)*f)*radius)
             const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
             line(c,left,top,right,end,thick,wood)
             if(trunk&&birch&&thick>5){
@@ -336,7 +340,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           }
           if(!v){
             const angle=Math.atan2(u-x,y-t)*.48
-            for(const sign of [-1,1]){
+            for(const sign of (layer===3?[1]:[-1,1])){
               const dir=angle+sign*(.28+r()*.64),length=12+r()*21
               const tip=u+Math.sin(dir)*length,high=t-Math.cos(dir)*length
               line(c,u,t,tip,high,1.75,wood)
@@ -388,7 +392,23 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
 
 /** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
 export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boolean) {
-  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season(),fine()))
+  let bark:HTMLImageElement|undefined
+  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season(),fine(),bark))
+  // The painted grain is ready for first use and doubles as an offline
+  // fallback. The photographs go into the same atlas as the leaf sprays.
+  if(typeof Image!=='undefined'){
+    const photo=new Image()
+    const start=requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(!photo.onload)return
+      photo.src=new URL('../../materials/bark.webp',import.meta.url).href
+    }))
+    photo.onload=()=>{bark=photo;texture.needsUpdate=true}
+    texture.addEventListener('dispose',()=>{
+      cancelAnimationFrame(start)
+      photo.onload=null
+      bark=undefined
+    })
+  }
   texture.colorSpace=SRGBColorSpace
   return texture
 }

@@ -12,7 +12,7 @@ import {number,steady,triple} from '../../render/gpu/nodes.js'
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
-export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
+export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
   depth:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
@@ -79,6 +79,10 @@ class LeafLight extends PhysicalLightingModel {
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
       sky.mulAssign(mix(vec3(1),lift,u.depth.mul(snow.oneMinus()).mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
+    // Light bounced from the surrounding autumn leaves reaches the shaded
+    // side of the crown as well. Keep the sky on bark and evergreen needles.
+    const deciduous=step(cell,1).mul(u.autumn)
+    sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     if(!this.fine)return
     // On Ultra the shade of a crown is green light from the leaves around it, most towards the sun.
     const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf)
@@ -174,7 +178,15 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // corner stays on the twig at every distance, in wind and in shadow.
       const sprig=attribute<'vec4'>('sprig','vec4')
       const sparse=sin(phase.add(sprig.w.mul(4.3))).mul(.5).add(.5)
-      p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18)))
+      // Each folded spray hinges about the end of its branch. The
+      // sprig offset is three times the vector from the corner to that
+      // hinge. Keep wood fixed and let the angle relax beyond the pavement.
+      const close=smoothstep(3,10,distance(origin.xz,cameraPosition.xz)).oneMinus()
+      const leaf=step(.5,uv().y).mul(step(uv().x,.5)).mul(u.broadleaf)
+      const reach=close.mul(leaf).toVar()
+      const yaw=sin(phase.add(sprig.w.mul(11))).mul(reach).mul(.19)
+      p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
+      p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
       p.x.addAssign(sway)
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
@@ -213,11 +225,16 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
-    if(!fine)return vec4(bare.mul(colour),texel.a)
+    // When only a handful of samples remain, distant tips that project
+    // above the other crown break into detached pixels against the sky.
+    // Thin their filtered coverage before it reaches that last sample.
+    const share=fade==='out'?shown.oneMinus():shown
+    const density=fade&&fade!=='shrub'?texel.a.mul(smoothstep(.035,.31,share)):texel.a
+    if(!fine)return vec4(bare.mul(colour),density)
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4)
-    const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
+    const alpha=density.mul(lost.mul(.14).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
     const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
     covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))

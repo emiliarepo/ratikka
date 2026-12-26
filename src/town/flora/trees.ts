@@ -75,7 +75,7 @@ export function model(species:number):TreeModel {
   const spine=(t:number)=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
     .016*t*t+(broad?.012*Math.sin(13*t):0))
   const rings=[0,.028,.09,.18,.26,.34,.45,.56,.67,.78,.9,.97]
-  const girth=(t:number)=>radius*(1-.98*t)*(1+.86*Math.exp(-42*t))
+  const girth=(t:number)=>radius*(1-.98*t)*(1+.48*Math.exp(-57*t))
   for(let i=1;i<rings.length;i++) {
     const a=rings[i-1],b=rings[i]
     limbs.push([spine(a),spine(b),girth(a),girth(b),8])
@@ -146,7 +146,7 @@ export function geometry(m:TreeModel,species:number) {
   }
   function quad(k:number) {index.push(k,k+1,k+2,k+2,k+1,k+3)}
   // Use the same contact shade on both sides of each shared trunk ring.
-  const bark=(y:number)=>.18+.68*(1-Math.exp(-32*y))
+  const bark=(y:number)=>.13+.73*(1-Math.exp(-17*y))
   for(const [a,b,w,v,sides] of m.limbs) {
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
@@ -161,11 +161,11 @@ export function geometry(m:TreeModel,species:number) {
     for(let i=0;i<(v===0?sides:sides+1);i++) {
       const angle=-i*2*Math.PI/sides
       const n=right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side,Math.sin(angle))
-      const u=.03+.94*i/sides
+      const u=cell===7?.03+.94*i/sides:(id===2||id===3?.506:.03)+.462*i/sides
       if(v===0)index.push(start+1+i,start,start+1+(i+1)%sides)
       else if(i<sides)quad(position.length/3)
       // Root flares share the angles and heights of the trunk rings, so their seams stay closed.
-      const flare=sides===8?.18*Math.cos(angle*4+species*.31):0
+      const flare=sides===8?.125*Math.cos(angle*4+species*.31):0
       const girth=(y:number)=>1+flare*Math.max(0,1-y/.06)+(sides===8?.064*Math.sin(2*angle+species+y*17):0)
       vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.81,bark(a.y))
       if(v!==0)vertex(b.clone().addScaledVector(n,v*girth(b.y)),n,cell,u,.03,bark(b.y))

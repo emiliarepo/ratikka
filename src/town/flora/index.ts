@@ -112,6 +112,7 @@ export function createFlora(sky?:SkyUniforms) {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.time.value=time
     if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.wind.value=wind
     if(next && next!==season) {
+      uniforms.autumn.value=next==='autumn'?1:0
       uniforms.broadleaf.value=next==='winter'?0:1
       season=next
       map.needsUpdate=true

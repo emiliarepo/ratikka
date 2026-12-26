@@ -408,3 +408,13 @@ Checked on 22 December 2026. Eight pieces of the [game’s music](sound.md#music
 | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e` | Free reeds, psaltery, vibraphone, glockenspiel, cymbals, shaker, frame drum, sleigh bells |
 
 [samples.json](../media/score/auditions/samples.json) lists every file with its SHA-256 value. [samples.py](../media/score/auditions/samples.py) downloads them to `.local/samples` and stops if one differs. The recordings stay out of Git. The game ships only the finished pieces.
+
+### Tree bark
+
+The tree atlas takes its bark from `web/materials/bark.webp`. These photographs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The hashes cover the downloaded JPEGs before cropping. The white bark has its broad lighting gradient removed. The other two strips use higher contrast and reduced saturation.
+
+| Use | Source | SHA-256 |
+| --- | --- | --- |
+| Birch | WiseMan42, [Birch bark from Denmark](https://commons.wikimedia.org/wiki/File:Birch_bark_from_Denmark.jpg), [original](https://upload.wikimedia.org/wikipedia/commons/4/4b/Birch_bark_from_Denmark.jpg) | `657542a7245988fe6f902d8b6f94066cbdc4726ce9360da396fc62680bb3ca45` |
+| Linden and other furrowed bark | Poly Haven, [Bark Brown 02](https://polyhaven.com/a/bark_brown_02), [1K diffuse](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg) | `920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a` |
+| Pine and spruce | Poly Haven, [Pine Bark](https://polyhaven.com/a/pine_bark), [1K diffuse](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_diff_1k.jpg) | `89ddfbff0388d30caff902ba600cdf75eb1e651ca71ece6594b5a9b27abb47ab` |
