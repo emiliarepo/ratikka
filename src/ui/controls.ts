@@ -1,4 +1,4 @@
-import {step} from './spatial.js'
+import {pageKey} from './dialogs.js'
 import {walkSpeed,runSpeed} from '../core/stride.js'
 import {birdPad} from './photo/index.js'
 import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from './gamepad/index.js'
@@ -150,23 +150,9 @@ export class Controls{
         a.action(command);e.preventDefault();return
       }
     }
-    if(c==='Tab'&&a.pages.type){
-      const nodes=Array.from(requireNode('screen').querySelectorAll('button,input,select,a[href],[tabindex="0"]')).filter(
-        (n):n is HTMLElement=>n instanceof HTMLElement&&!!n.getClientRects().length&&!('disabled' in n&&n.disabled))
-      if(!nodes.length)return
-      const first=nodes[0],last=nodes[nodes.length-1],cur=document.activeElement
-      if(e.shiftKey&&(cur===first||!(cur instanceof HTMLElement)||!nodes.includes(cur))){last.focus();e.preventDefault()}
-      else if(!e.shiftKey&&cur===last){first.focus();e.preventDefault()}
-      return
-    }
+    if(a.pages.type&&pageKey(e))return
     if(!a.playing){
       if(a.pages.type){
-        const way=({ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'} as const)[c]
-        if(way&&target?.matches('button,a,input[type=checkbox],#heading')){
-          step(requireNode('page'),way)
-          e.preventDefault()
-          return
-        }
         if(c==='Escape'||(c==='KeyP'&&a.pages.type==='pause')||(c==='KeyM'&&a.pages.type==='trip'&&!target?.matches('select,input'))){
           if(c==='KeyM')a.action('close')
           else a.back()
