@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,reflect,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {shopGlazing} from '../../../render/rainlight/shaders.js'
+import {showing,streetSeen} from '../../streets/furniture/shader.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {shopRoom,tradeOf,TRADES} from './room.js'
@@ -49,7 +51,17 @@ const behind=(rich?:Node<'float'>)=>Fn(()=>{
   return seenRoom
 })()
 const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
-const glassOver=(back:Node<'vec3'>)=>mix(back,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.72).add(.09))
+const reflectedStreet=Fn(()=>{
+  const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
+  const image=shopGlazing(ray,positionWorld,n).toVar()
+  If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
+    image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
+  })
+  return image.mul(paneEdge.mul(.6).add(.29)).mul(step(0,place.w))
+})()
+// The street already carries its own light. Only the room behind the
+// glass takes the diffuse light of this side of the street.
+const glassOver=(back:Node<'vec3'>)=>back.mul(float(.91).sub(paneEdge.mul(.72)))
 // A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
 const shut=number(),shining=number()
 const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
@@ -229,7 +241,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
     print.colorNode=glass?glassOver(back):sheetColour
-    print.emissiveNode=glass?glowOf(seenRoom):inkGlow
+    print.emissiveNode=glass?glowOf(seenRoom).add(reflectedStreet):inkGlow
     return steady(print)
   }
   const print=material(atlas.texture,true)
