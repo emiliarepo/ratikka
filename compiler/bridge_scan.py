@@ -134,54 +134,35 @@ def join(spans):
                 if abs(a.original@u-b.original@v) > .75:
                     continue
                 ties.append((a, u, mobility[i], b, v, mobility[j]))
+    # Clipping the outlines of a fork can leave their centre lines meeting
+    # outside every polygon. Include the joint in the same solve as the sides.
+    ends = [(i, s, end) for i, s in enumerate(spans) for end in (0, -1)]
+    points = [sh.Point(s.line.coords[end]) for _, s, end in ends]
+    nearby = sh.STRtree(points)
+    for k, (i, a, u) in enumerate(ends):
+        for other in nearby.query(points[k], predicate='dwithin', distance=.15):
+            j, b, v = ends[other]
+            if other <= k or i == j or (i not in changed and j not in changed):
+                continue
+            if abs(a.original[u]-b.original[v]) <= .75:
+                pairs.add((i, j))
+                ties.append((a, a.weights(points[k]), mobility[i], b, b.weights(points[other]), mobility[j]))
     # Project onto each seam, then respect the approach gradients and the space
     # below. A short ramp with no returns can follow the street it leads to.
     active = sorted({i for pair in pairs for i in pair})
-    for _ in range(24):
+    for _ in range(40):
         worst = 0.
         for a, u, wa, b, v, wb in ties:
             delta = a.heights@u-b.heights@v
             worst = max(worst, abs(delta))
-            if abs(delta) < .06:
+            if abs(delta) < .01:
                 continue
             step = delta/(wa*(u@u)+wb*(v@v))
             if not a.fixed:
                 a.heights = a.heights-step*wa*u
             if not b.fixed:
                 b.heights = b.heights+step*wb*v
-        if worst < .06:
+        if worst < .01:
             break
         for i in active:
             spans[i].bound()
-
-    # At a fork the centre lines can meet outside their clipped outlines.
-    # Join the actual street ends too, within the same approach and clearance limits.
-    ends = [(span, end) for span in spans for end in (0, -1)]
-    points = [sh.Point(s.line.coords[end]) for s, end in ends]
-    nearby = sh.STRtree(points)
-    junctions = []
-    for i, (a, u) in enumerate(ends):
-        for j in nearby.query(points[i], predicate='dwithin', distance=.15):
-            b, v = ends[j]
-            if j <= i or a is b or (a.fixed and b.fixed):
-                continue
-            if a.heights[u] == a.original[u] and b.heights[v] == b.original[v]:
-                continue
-            if abs(a.original[u]-b.original[v]) <= .75:
-                junctions.append((a, u, b, v))
-    for a, _, b, _ in junctions:
-        if a.heights is a.original:
-            a.heights = a.original.copy()
-        if b.heights is b.original:
-            b.heights = b.original.copy()
-    for _ in range(16):
-        if not any(abs(a.heights[u]-b.heights[v]) > .01 for a, u, b, v in junctions):
-            break
-        for a, u, b, v in junctions:
-            y = (a.heights[u]+b.heights[v])/2
-            if not a.fixed:
-                a.heights[u] = y
-                a.bound()
-            if not b.fixed:
-                b.heights[v] = y
-                b.bound()
