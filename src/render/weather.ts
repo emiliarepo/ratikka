@@ -413,6 +413,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       sun.intensity*=1-.8*lid
       const lowClear=look.open*grazing*smooth((h+.01)/.1)
       if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+      // Meter the open street by sun height and cloud cover. The same
+      // light balance applies in every season, including a bright snowfield.
+      const noonBeam=webGPU(renderer)?daylight*(1-below):0
+      if(noonBeam>0){
+        sun.intensity*=1+.21*noonBeam
+        fill.intensity*=1-.28*noonBeam
+        sun.color.lerp(color(0xffebcc),.62*noonBeam)
+        fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
+      }
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -445,7 +454,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       }
       panorama?.update()
       // Exposure of the High film curve. Zero keeps the neutral transform.
-      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film,strength),ROOM.develop,indoors)
+      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(1-.16*noonBeam),strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.
       renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)

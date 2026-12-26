@@ -27,3 +27,9 @@ test('dark rail and paving remain distinct below middle grey',()=>{
   assert.ok(grey(.05)-grey(.025)>.018)
   assert.ok(Math.abs(grey(.18)-.18)<.001)
 })
+
+test('white stone still shows the difference between sunlight and twice as much light',()=>{
+  const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
+  assert.ok(grey(2)-grey(1)>.11)
+  assert.ok(grey(4)-grey(2)>.07)
+})
