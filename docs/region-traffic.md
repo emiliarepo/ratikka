@@ -65,6 +65,8 @@ device. Ship this client together with the city containing the access rules and 
   get at least one per 100 m before the lane caps of 300 and 560 departures per hour. These
   are tuning values for visual density. Local demand follows the tram streets' day curve,
   with a floor of one sixth at night and full strength from a 5% share of weekday traffic. Counted roads follow the full hourly profile.
+  When choosing a turn, drivers count half a class estimate in each direction, even on
+  a one-way street. A measured one-way count already describes just that direction.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. Queues hold new departures back when an area fills up.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
@@ -120,7 +122,8 @@ be some distance ahead. These counts alone do not show what caused a delay.
 ## Cyclists
 
 Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even when fewer than
-320 of them ride across the entire map. At a fork they prefer a way off a shared track. A
+320 of them ride across the entire map. At a fork they look up to 144 m along streets with only one exit and
+take another way if the route would force them onto shared track. A
 crossing or a track on another level leaves the straight route open. The street controller passes their positions to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.

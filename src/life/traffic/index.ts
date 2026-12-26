@@ -298,7 +298,7 @@ export interface RoadStart {
 // at the junction or a tram on a bridge still leaves the straight route open.
 function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
   const [h,w]=sizes.cycle
-  function shared({dest}:Turn){
+  function shared(dest:Road){
     if(dest.length<20)return false
     const path=[dest],a={h,w,path,s:0}
     return [5,15].every(d=>{
@@ -306,10 +306,26 @@ function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
       return rail.occupied(p)&&!rail.crosses(p)
     })
   }
-  for(const road of roads)if(road.exits.length>1){
-    const clear=road.exits.filter(exit=>!shared(exit))
-    if(clear.length)road.exits=clear
+  // A short connector can commit the rider to a whole block on the rails.
+  // Stop looking at the next fork, where they can choose again.
+  function leadsToTrack({dest}:Turn){
+    const seen=new Set<Road>()
+    for(let d=0;d<furthest&&!seen.has(dest);){
+      if(shared(dest))return true
+      if(dest.exits.length!==1)break
+      seen.add(dest)
+      const turn=dest.exits[0]
+      d+=dest.length+turn.length
+      dest=turn.dest
+    }
+    return false
   }
+  const forks=new Map<Road,Turn[]>()
+  for(const road of roads)if(road.exits.length>1){
+    const clear=road.exits.filter(exit=>!leadsToTrack(exit))
+    if(clear.length)forks.set(road,clear)
+  }
+  for(const [road,clear] of forks)road.exits=clear
 }
 // Only geometry and connectivity survive begin(). Drop each decoded mode
 // once packed, without modifying the caller's bundle.

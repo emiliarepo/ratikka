@@ -253,7 +253,9 @@ export class Flow{
         const straight=Math.abs(angle)<.5?2.4:1
         // A street for buses alone is there for their routes.
         const own=bus&&!(this.rights[f]&pass(b))?20:1
-        result.push({f,back:b,angle,weight:net.daily[f]/(net.back[f]?2:1)*straight*own})
+        // Class estimates cover both directions even on a one-way street, as in slots().
+        const split=net.back[f]||net.daily[f]===estimatedDaily[net.rank[f]-1]
+        result.push({f,back:b,angle,weight:net.daily[f]/(split?2:1)*straight*own})
       }
     }
     result.sort((a,b)=>b.angle-a.angle)     // rightmost first

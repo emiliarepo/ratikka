@@ -1,6 +1,6 @@
 // Ride tram lines in the rush hour and list every circle of road users and trams who each wait for
 // the next, wherever they are awake. Nobody in one can move, so any circle that lasts is a lock.
-// A circle that lasts or a tram held for five minutes fails the check.
+// A lasting circle, a missed arrival, a tram held for five minutes or any tram contact fails the check.
 // Each ride also says how late the tram got and how far the road users within 215 m drove, to compare
 // two builds. On GitHub the job summary has these totals in a table.
 //
@@ -8,7 +8,9 @@
 import {appendFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 import {load} from './flow_sweep.mjs'
-import {loadTiles,openRegion} from './region.mjs'
+import {loadTiles,openRegion,roadSample} from './region.mjs'
+import {trainBody} from '../web/life/traffic/clearance.js'
+import {overlaps} from '../web/life/traffic/index.js'
 import {Session} from '../web/travel/session.js'
 
 const {values,positionals:[city,...keys]}=parseArgs({allowPositionals:true,options:{
@@ -69,19 +71,20 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   const runs=table.runs[key]?.[0]
   if(!runs?.length){
     console.log(key,'has no weekday runs')
-    return {locks:[],holds:[],row:[key,values.time,'no weekday runs']}
+    return {locks:[],holds:[],failed:true,row:[key,values.time,'no weekday runs']}
   }
   const run=runs.reduce((a,b)=>Math.abs(b.depart[0]-wanted)<Math.abs(a.depart[0]-wanted)?b:a)
   const last=routes[key].serviceCount-1,game=new Session(routes,table,ground)
   const traffic=game.roads=openLayer()
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[]
-  let nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,seconds=0
+  const contacts=new Set<string>(),nearby=new Map<string,Hold>()
+  let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,seconds=0
   for(let i=0;game.clock<limit&&game.ride;i++){
+    if(!(i%10))loadTiles(city,ground,game.pose.x,game.pose.z)
     game.advance(.1)
     // At the last stop the tram turns round and takes on its next run.
-    const riding=game.controlled===uid&&game.key===key
-    if(arrived===undefined&&(!riding||game.train.stop===last))arrived=game.clock-run.depart[0]
+    if(arrived===undefined&&game.controlled===uid&&game.train.stop!==undefined&&game.lastStop)arrived=game.clock-run.depart[0]
     const at=game.train.stop??-1
     if(arrived===undefined&&at>stop){
       stop=at
@@ -90,9 +93,25 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       total+=behind
     }
     const focus=game.pose
-    if(!(i%10))loadTiles(city,ground,focus.x,focus.z)
+    const rows=traffic.visible(game.clock,focus)
+    // Check at the traffic step. A crossing can take less than a second.
+    for(const t of game.traffic){
+      const route=routes[t.key],p=route.pose(t.s)
+      if((p.x-focus.x)**2+(p.z-focus.z)**2>330**2)continue
+      const near=rows.filter(a=>(a.x-p.x)**2+(a.z-p.z)**2<32**2)
+      if(!near.length)continue
+      const {parts,spec}=trainBody(route,t.s,t.stock??'x54',t.flip)
+      const body=parts.map((b,j)=>({...b,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),h:spec.lengths[j]/2,w:spec.width/2}))
+      for(const a of near){
+        if(!roadSample(a).boxes.some(box=>body.some(b=>overlaps(box,b))))continue
+        const pair=t.uid+'/'+a.id
+        if(contacts.has(pair))continue
+        contacts.add(pair)
+        console.log('  TOUCH',t.key,a.kind,a.id,'at',Math.round(a.x),Math.round(a.z),'clock',game.clock.toFixed(1))
+      }
+    }
     if(i%10)continue
-    const rows=traffic.visible(game.clock,focus),users=new Map<Id,User>(rows.map(a=>[a.id,a]))
+    const users=new Map<Id,User>(rows.map(a=>[a.id,a]))
     const waits=new Map<Id,Id>(),now=new Set<string>()
     for(const a of rows)if(Math.hypot(a.x-focus.x,a.z-focus.z)<215){
       metres+=a.speed
@@ -107,14 +126,22 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       const other=a.blockerTramUid??(typeof a.blockedBy==='number'&&a.blockedBy>=2**31?Math.floor(a.blockedBy/2):a.blockedBy)
       if(a.speed<.05&&other!==undefined)waits.set(a.id,other)
     }
+    const held=new Set<string>()
     for(const tram of game.traffic){
       const other=tram.speed<.05&&!tram.doors?traffic.blocker(tram):undefined
       if(other!==undefined){
         waits.set(tram.uid,other)
         const p=routes[tram.key].pose(tram.s)
-        if(Math.hypot(p.x-focus.x,p.z-focus.z)<=330)nearbyHeld++
+        if(Math.hypot(p.x-focus.x,p.z-focus.z)>330)continue
+        nearbyHeld++
+        held.add(tram.uid)
+        const wait=nearby.get(tram.uid)??{seconds:0,x:Math.round(p.x),z:Math.round(p.z),clock:Math.round(game.clock),who:tram.key+' by '+chain(other,users)}
+        nearby.set(tram.uid,wait)
+        wait.seconds++
+        if(!longest||wait.seconds>longest.seconds)longest=wait
       }
     }
+    for(const id of nearby.keys())if(!held.has(id))nearby.delete(id)
     const own=game.traffic.find(t=>t.uid===uid),holder=arrived===undefined&&own&&own.speed<.05&&!own.doors?traffic.blocker(own):undefined
     if(holder===undefined)hold=undefined
     else{
@@ -147,25 +174,26 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   const locks=all.filter(c=>c.seconds>=least),drove=(metres*60/seconds).toFixed(0),stood=(standing/seconds).toFixed(2)
   console.log(key,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
     's | road users drove',drove,'m a minute,',stood,'stood |',all.length,'circles, longest',most(all),'s | held for',sum(holds),
-    's')
+    's | contacts',contacts.size)
   console.log('  HELD at one-second samples',sum(holds),'s on the ride,',nearbyHeld,'s nearby including the turnaround')
-  const row=[key,values.time,arrived===undefined?'never':Math.round(arrived),late.toFixed(1),sum(holds),drove,stood,locks.length,most(all)]
-  return {locks,holds:holds.filter(h=>h.seconds>=60),row}
+  if(longest)console.log('  LONGEST',longest.seconds,'s at',longest.x,longest.z,'clock',longest.clock,longest.who)
+  const row=[key,values.time,arrived===undefined?'never':Math.round(arrived),late.toFixed(1),sum(holds),drove,stood,locks.length,most(all),contacts.size,longest?.seconds??0]
+  return {locks,holds:holds.filter(h=>h.seconds>=5),failed:arrived===undefined||contacts.size>0||(longest?.seconds??0)>=300,row}
 }
 
 let failed=false
 const table:(number|string)[][]=[]
 const world=load(city),openLayer=await openRegion(city,world.roads,world.ground,world.routes)
 for(const key of keys){
-  const {locks,holds,row}=ride(world,key)
+  const {locks,holds,row,failed:missed}=ride(world,key)
   table.push(row)
   for(const c of locks)console.log('  LOCK',c.seconds,'s at',c.x+','+c.z,'from clock',c.clock,'nearest',c.nearest,'m,',c.behind,'behind:',c.who.join(' | '))
   for(const h of holds)console.log('  HELD',h.seconds,'s at',h.x+','+h.z,'from clock',h.clock,'by',h.who)
-  failed||=locks.length>0||holds.some(h=>h.seconds>=300)
+  failed||=missed||locks.length>0
 }
 const summary=process.env.GITHUB_STEP_SUMMARY
 if(summary){
-  const heads=['Ride','Time','Arrived after, s','Late at most, s','Tram held, s','Road users drove, m a minute','Stood',`Locks of ${least} s`,'Longest circle, s']
+  const heads=['Ride','Time','Arrived after, s','Late at most, s','Tram held, s','Road users drove, m a minute','Stood',`Locks of ${least} s`,'Longest circle, s','Contacts','Longest nearby hold, s']
   appendFileSync(summary,'\n'+[heads,heads.map(()=>'---'),...table].map(row=>'| '+row.join(' | ')+' |').join('\n')+'\n')
 }
 if(failed)process.exitCode=1

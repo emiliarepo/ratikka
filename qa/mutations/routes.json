@@ -1,0 +1,18 @@
+[
+  {
+    "name": "a class estimate counts twice on a one-way street",
+    "file": "life/traffic/flow/index.js",
+    "from": "const split = net.back[f] || net.daily[f] === estimatedDaily[net.rank[f] - 1];",
+    "to": "const split = net.back[f];",
+    "check": "tests/region-traffic.test.mjs",
+    "fails": "an estimated one-way street"
+  },
+  {
+    "name": "a cyclist looks only at the first street after a fork",
+    "file": "life/traffic/index.js",
+    "from": "if (shared(dest))",
+    "to": "if (d > 0) return false; if (shared(dest))",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "cyclists take the last fork"
+  }
+]
