@@ -219,7 +219,8 @@ def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
         page.add_init_script("localStorage.setItem('ratikka.v1.preferences'," + json.dumps(json.dumps(dict(graphics=level))) + ")")
     expose_player(page)
     install(page)
-    page.goto(url, wait_until='commit')
+    # Open a live stage without the QA changes to door admission.
+    page.goto(url + '/?stage' if phone else url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     return page
 

@@ -54,7 +54,7 @@ export class Pages extends Dialogs<PlannerHost>{
   }
   /** Where Back leads from the stops of the Metro line. */
   caller:'pause'|'trip'='pause'
-  transit?:MetroClient
+  transit?:MetroClient|Pick<MetroClient,'service'|'launch'>
   readonly trip:Trip
   readonly directions:LineDirection[]
   readonly map:CityMap
@@ -73,7 +73,9 @@ export class Pages extends Dialogs<PlannerHost>{
       onTram:e=>{if(this.type==='trip')this.trip.board(e)},
       onReached:step=>this.app.mapReached?.(step)})
   }
-  installMetro(client:MetroClient,lines:MetroLine[]){
+  installMetro(client:NonNullable<Pages['transit']>,lines:MetroLine[]){
+    const previous=this.directions.findIndex(d=>d.metro)
+    if(previous>=0)this.directions.splice(previous)
     this.transit=client
     this.directions.push(...lines.map(metroDirection))
     if(this.type==='trip')this.trip.addMetro()
@@ -87,7 +89,7 @@ export class Pages extends Dialogs<PlannerHost>{
     return {left:beside?page.offsetLeft+page.offsetWidth:0,bottom:beside?0:18}
   }
   show(type:Page,mode?:JourneyMode,nested=false){
-    if(type==='settings'||type==='help'||type==='changes'||type==='about'||type==='notebook'){
+    if(type==='screensaver'||type==='settings'||type==='help'||type==='changes'||type==='about'||type==='notebook'){
       this.map.hide()
       requireNode('atlas').hidden=true
       return this.showDialog(type,nested)
@@ -103,7 +105,7 @@ export class Pages extends Dialogs<PlannerHost>{
     if(type==='trip'){
       this.trip.render(this.trip.begin(mode))
     }else{
-      this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='seats'?this.seating():screensaverPage()
+      this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():this.seating()
     }
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
     else if(type==='trip')this.trip.start()
@@ -139,7 +141,7 @@ export class Pages extends Dialogs<PlannerHost>{
   /** One step back inside the open page. False when the page itself should close. */
   override back(){return this.type==='trip'&&this.trip.back()}
   pick(p:Location|StopSelection){
-    if(this.type==='metro')this.transit?.locate(p)
+    if(this.type==='metro'&&this.transit&&'locate' in this.transit)this.transit.locate(p)
     else if(this.type==='trip')this.trip.pick(p)
   }
   /** Runs with every frame while a page is open. */
@@ -215,14 +217,3 @@ export class Pages extends Dialogs<PlannerHost>{
 }
 
 /** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
-function screensaverPage(){
-  const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
-    ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
-    ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
-  ]
-  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
-    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`+
-    (action==='film-ride'?'<div class="looks"><button data-do="film-miniature">Miniature<small>A model railway in soft focus</small></button>'+
-    '<button data-do="film-retro">Retro<small>Pixel clouds and starry lamps</small></button></div>':'')).join('')+
-    '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
-}

@@ -6,7 +6,7 @@ import {makeStage,nextPaint,type Stage} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
 import {COMPUTER,untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
-import {createTrace,describe} from './core/trace.js'
+import {describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
 import {browserOf} from './core/browser.js'
 import {createPace} from './core/pace.js'
@@ -56,7 +56,8 @@ import type {Kind,Screensaver} from './screensaver/index.js'
 import type {Take} from './screensaver/part.js'
 import {getItem,putItem,savePreference,preferences,type Settings} from './ui/preferences.js'
 import {appearance} from './ui/appearance.js'
-import type {BootShell} from './main.js'
+import {trace,type BootShell} from './main.js'
+import {metroService} from './travel/metro/service.js'
 
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
@@ -83,7 +84,6 @@ const markLoss=(what:string)=>{
   trace.end('graphics lost')
   putItem('losses',losses()+1)
 }
-const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const reliefs:Parameters<typeof relievable<Settings>>[1]=[
   s=>({graphics:Math.max(0,s.graphics-1)}),
   ()=>({graphics:0}),
@@ -294,7 +294,7 @@ export class Player{
     this.notebook=new Notebook(getItem('notebook'),stage.routes)
     this.pages=(shell?.dialogs instanceof Pages?shell.dialogs:new Pages(this)).attach(this)
     if(shell?.dialogs)this.pages.tab=shell.dialogs.tab
-    this.menu(shell?.dialogs?.type||undefined)
+    if(!shell?.launch)this.menu(shell?.dialogs?.type||undefined)
     if(this.hasMetro)void this.connectMetro()
     else if(this.metroFailed)tell('The metro could not load. Check the connection and reload the game.',6000)
     // Start immediately when local policy allows playback. A browser that
@@ -705,11 +705,20 @@ export class Player{
     this.menu()
     get('journeys').querySelector<HTMLButtonElement>('[data-do=trip]')?.focus({preventScroll:true})
   }
+  async startMetro(options:NonNullable<BootShell['metroDeparture']>){
+    await this.connectMetro()
+    if(this.subway)this.subway.launch(options)
+    else {await this.stage.prepare({mode:'menu'});this.menu();reveal()}
+  }
   async start(options:Start){
     if(this.loading)return
     this.calm()
     void this.askWeather()
     const former=this.game.mode
+    // The early map knows the named entrance. Once the station is built,
+    // start at its fitted threshold just as the in-game planner would.
+    const point=options.mode==='walk'&&!this.subway&&options.point
+    const entrance=point&&this.pages.map.entrances().find(e=>e.x===point.x&&e.z===point.z)?.entrance
     const home=options.mode==='menu'
     this.save()
     this.game.errand=home?undefined:options.errand
@@ -739,6 +748,10 @@ export class Player{
       try{
         if(this.hasMetro){
           await this.connectMetro()
+          if(entrance&&options.mode==='walk'){
+            const start=this.subway?.approachStreetStart(entrance)??this.pages.map.entrances().find(e=>e.entrance===entrance)
+            if(start)options.point=start
+          }
           this.note('Metro at hand',false)
         }
         if(this.subway&&!this.subway.cityJourney.loadStreet(options)){
@@ -1155,10 +1168,9 @@ async function boot(shell?:BootShell){
   strain.foreground(!document.hidden)
   document.addEventListener('visibilitychange',()=>{
     strain.foreground(!document.hidden)
-    trace.end(document.hidden?'background':'open')
   })
-  window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
-  trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
+  window.addEventListener('pagehide',()=>strain.foreground(false))
+  trace.step('loading routes',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes,'graphics lost before':losses(),'steps down':taken})
   // Only the page that follows such an end by itself, not a visit the next day.
   const restarted=trace.past[0]?.ended==='graphics lost'&&
@@ -1197,10 +1209,20 @@ async function boot(shell?:BootShell){
     progress(share)
   }
   const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace,
-    data=>shell?.planner(host=>new Pages({
-      ...host,metro:undefined,stage:{...data,game:data.preview()},playing:false,bests:bests(),
-      start:async options=>shell.depart(options),
-    })),shell?.light)
+    data=>shell?.planner(host=>{
+      const pages=new Pages({
+        ...host,metro:undefined,stage:{...data,game:data.preview()},playing:false,bests:bests(),
+        start:async options=>shell.depart(options),
+      })
+      const metro=data.subway
+      if(metro){
+        const points=metro.stations.flatMap(station=>station.entrances.map(({id,label,x,y,z,landing})=>({
+          station:station.id,entrance:id,label,x,y,z,bearing:Math.atan2(x-landing[0],landing[2]-z),key:'12-0'
+        })))
+        pages.installMetro({service:metroService(metro),launch:options=>shell.departMetro(options)},pages.map.setMetro(metro,points))
+      }
+      return pages
+    }),shell?.launch,shell?.light)
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa)stage.passing.chance=0
@@ -1228,22 +1250,27 @@ async function boot(shell?:BootShell){
     window.ratikka=player
   const pending=shell?.pending
   const continuing=pending==='continue'&&player.saved
-  if(shell?.departure)void player.start(shell.departure)
+  if(shell?.metroDeparture)await player.startMetro(shell.metroDeparture)
+  else if(shell?.departure)void player.start(shell.departure)
+  else if(shell?.launch&&pending==='continue'&&!continuing){
+    await stage.prepare({mode:'menu'})
+    player.menu()
+    tell('This saved journey is no longer available.')
+  }
   else if(pending)void player.action(pending)
   else if(shell?.requested)player.open(shell.requested)
   player.frame(performance.now())
   await nextPaint()
   trace.step('cover off')
   shell?.revealWorld()
-  if(!shell||pending&&!continuing&&!shell.departure)reveal()
+  if(!shell||pending&&!continuing&&!shell.departure&&!shell.metroDeparture&&!pending.startsWith('film-'))reveal()
   ready(()=>{get('missing').hidden=false})
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
-  trace.step('counting')
-  player.note('menu')
+  if(!shell?.launch){trace.step('counting');player.note('menu')}
   const back=pending?Promise.resolve():player.comeBack(comeback.arrive())
   // A screen on a wall can start with it.
   const asked=new URLSearchParams(location.search).get('screensaver')
-  if(asked==='lights'||asked==='ride')void back.then(()=>player.screensaver(asked))
+  if(!pending&&(asked==='lights'||asked==='ride'))void back.then(()=>player.screensaver(asked))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
