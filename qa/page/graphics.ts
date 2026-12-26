@@ -7,10 +7,35 @@ type GraphicsDisplay=import('three/webgpu').WebGPURenderer&{
 type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:number;bindings:number;uploads:number;uploaded:number}
 
 () => {
+  // Check real pipeline layouts, including textures shared between stages.
+  // Leave one of WebGPU's sixteen sampled textures free for material variants.
+  const budget={vertex:0,fragment:0}
+  if(typeof GPUDevice!=='undefined'){
+    const device=GPUDevice.prototype,group=device.createBindGroupLayout,layout=device.createPipelineLayout
+    const counts=new WeakMap<GPUBindGroupLayout,typeof budget>()
+    device.createBindGroupLayout=function(desc){
+      const entries=Array.from(desc.entries),result=group.call(this,{...desc,entries})
+      const count=(stage:number)=>entries.filter(e=>e.texture&&(e.visibility&stage)).length
+      // GPUShaderStage.VERTEX and GPUShaderStage.FRAGMENT visibility bits.
+      counts.set(result,{vertex:count(1),fragment:count(2)})
+      return result
+    }
+    device.createPipelineLayout=function(desc){
+      const bindGroupLayouts=Array.from(desc.bindGroupLayouts)
+      for(const stage of ['vertex','fragment'] as const){
+        const n=bindGroupLayouts.reduce((sum,g)=>sum+(g&&counts.get(g)?.[stage]||0),0)
+        if(n>budget[stage]){
+          budget[stage]=n
+          if(n>15)console.error('WebGPU texture budget exceeded: '+stage+' uses '+n+' sampled textures')
+        }
+      }
+      return layout.call(this,{...desc,bindGroupLayouts})
+    }
+  }
   const copy=new OffscreenCanvas(1,1),ink=copy.getContext('2d',{willReadFrequently:true})!
   // Three can prepare only one shader at a time.
   let turn:Promise<unknown>=Promise.resolve()
-  return Object.assign(window,{graphics:{
+  return Object.assign(window,{graphics:{budget,
     /** The renderer of the game on an otherwise empty page. */
     async stand(width=innerWidth,height=innerHeight):Promise<GraphicsDisplay>{
       const path='/render/gpu/display.js',canvas=document.createElement('canvas')
