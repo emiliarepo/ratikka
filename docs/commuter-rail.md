@@ -99,7 +99,7 @@ On a phone that starts at Light quality, the Central platforms, wires and trains
 
 | Need | Command |
 | --- | --- |
-| I and P through a staged regional city | `python -m qa.regional_selector STAGED_CITY --ring`, or the `regional` suite in [city checks](city-checks.md) |
+| I and P through a staged regional city | `python -m qa.regional_selector STAGED_CITY --ring`, or the `mac` suite in [city checks](city-checks.md) |
 | Ring geometry and service | `.venv/bin/python qa/ring_rail.py` |
 | Compiler | `.venv/bin/python -m pytest -q tests/test_ring_rail.py tests/test_rata.py tests/test_yard.py` |
 | Client | `node --test tests/{raide,rata,turnouts,yard,matkustajat}.test.mjs` |
