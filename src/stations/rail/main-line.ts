@@ -5,7 +5,7 @@ import {accessDeck} from './access.js'
 import type {Canopy} from './canopy.js'
 import {brick} from './hiekkaharju.js'
 import {platformBoard} from './platform-boards.js'
-import type {StationLift} from './station-lifts.js'
+import {platformLift,type StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {tapanilaHouse,tapanilaStair} from './tapanila.js'
 
@@ -154,14 +154,8 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     else paths.push(deck)
   }
   function lift(p:LinePose,id:string,r:number,s:number,top:number,bottom:number,end:number){
-    const [x,,z]=xyz(p,r,0,s)
-    lifts.push({id,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[top,bottom],
-      destinations:p===park?['Raiteet 3–4','Alikulku']:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']})
-    m.axis(p,r,top+2.68,s,2.64,.24,3.08,steel)
-    for(const side of [-1,1]){
-      m.axis(p,r+side*1.11,(top+bottom)/2+1.26,s,.15,top-bottom+2.62,2.7,p===sand?white:blue)
-      for(const edge of [-1,1])m.axis(p,r+side*1.13,(top+bottom)/2+1.26,s+edge*1.31,.2,top-bottom+2.62,.17,steel)
-    }
+    lifts.push(platformLift(m,p,r,s,end,{id,levels:[top,bottom],
+      destinations:p===park?['Raiteet 3–4','Alikulku']:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']},'main',p===sand?white:blue))
   }
   function pavilion(p:LinePose,r:number,a:number,b:number,h:number,w:number){
     const colour=p===sand?white:blue,n=Math.ceil((b-a)/3)

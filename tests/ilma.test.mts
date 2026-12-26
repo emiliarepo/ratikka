@@ -7,15 +7,11 @@ import {terrainKit} from '../web/town/ground/terrain.js'
 import {landOf,noLand} from './far-land.mjs'
 import {calm} from './calm-sky.mjs'
 
-test('only the small high-density coarse Light preset adapts',()=>{
-  const base={quality:0,resolution:.91,shadows:false,reflections:false}
-  const eligible=(settings:Partial<Parameters<typeof canSharpen>[0]>={},touch=true,dpr=3,area=912*420)=>canSharpen({...base,...settings},touch,dpr,area)
-  assert.ok(eligible())
-  assert.ok(eligible({shadows:true}))
-  for(const settings of [{quality:1},{quality:2},{resolution:.9},{resolution:1},{reflections:true}]){
-    assert.equal(eligible(settings),false)
-  }
-  assert.ok(!eligible({},false)&&!eligible({},true,1)&&!eligible({},true,3,1180*820))
+import {levels} from '../web/render/levels.js'
+
+test('only the recommended compact step adapts on a small high-density screen',()=>{
+  assert.deepEqual(levels.map(level=>canSharpen(level,3,912*420)),[false,true,false,false,false,false])
+  assert.ok(!canSharpen(levels[1],1,912*420)&&!canSharpen(levels[1],3,1180*820))
 })
 
 test('steady frames earn a boost, sustained misses back off with increasing cooldown',()=>{

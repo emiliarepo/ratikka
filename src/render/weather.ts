@@ -12,7 +12,7 @@ import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
 import {skyLight} from './sky-light.js'
 import {createDome,hazeTowards} from './sky.js'
-import {airAt,beamAt,blankAir,blankBeam} from './daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,streetSun} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -381,6 +381,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
+      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
+      if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -394,7 +396,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // In HDR a near-ground layer takes over some of the distance fog.
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
-      fog.density=u.haze.value=density
+      // Each successive block loses a little contrast to the light of the sky.
+      fog.density=u.haze.value=density+.00165*clear
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.

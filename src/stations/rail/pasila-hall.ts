@@ -1,10 +1,11 @@
+import {initialLevel} from '../../render/levels.js'
 import {CanvasTexture,Mesh,MeshBasicMaterial,DoubleSide,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group} from 'three'
 import {Batch,group,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import type {Berth} from './berths.js'
 import {HALL_HIGH as HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {shopRooms} from '../parts/passage/shops.js'
-import {Batch as Panels,touch} from '../parts/platforms/frame.js'
+import {Batch as Panels} from '../parts/platforms/frame.js'
 import {roomLight} from './hall-light.js'
 import {eveningOf,hangingSigns} from './pasila-evening.js'
 import {moving,type Walker} from './moving-stair.js'
@@ -352,7 +353,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   }
 
   // Shops. Lit rooms stand behind glass, under a name.
-  const art=new Panels(q=>q),shops=shopRooms(top,under-top,!touch?.matches,2.5)
+  const art=new Panels(q=>q),shops=shopRooms(top,under-top,!initialLevel.compact,2.5)
   const plan=([u,v]:readonly [number,number]):[number,number]=>{const [x,,z]=point(u,v,0);return [x,z]}
   for(const room of pasilaShops){
     shops.add({...room,front:room.front.map(plan),back:room.back.map(plan)})

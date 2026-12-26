@@ -1,3 +1,4 @@
+import {limitedMemory} from '../render/levels.js'
 import {part} from '../core/part.js'
 import {localSupplement} from './west-extension.js'
 import type {MetroData,MetroDirection,MetroTrip} from '../travel/metro/data.js'
@@ -52,7 +53,9 @@ function join(base:MetroDirection,branch:MetroDirection){
 }
 
 export async function easternTracks(base:MetroData,name:Branch,bytes:ArrayBuffer){
-  if(await releaseHash(bytes)!==hashes[name])throw Error('Unrecognised eastern supplement')
+  const digest=await releaseHash(bytes)
+  const lowerFork='ba56ac98e423ac5fdf98be1beccc1b8b0787e14c0e088d752cf7700931db5d90'
+  if(digest!==hashes[name]&&!(name==='vuosaari'&&digest===lowerFork))throw Error('Unrecognised eastern supplement')
   const branch:MetroData&{surroundings?:Surroundings}=JSON.parse(new TextDecoder().decode(bytes))
   if(base.week!==branch.week||base.stations.at(-1)?.id!=='1000111')throw Error('Wrong eastern service baseline')
   const directions=base.directions.map(d=>join(d,branch.directions[d.id]))
@@ -76,7 +79,7 @@ export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,
 }
 
 export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement,
-  defer=load!==localSupplement&&typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches){
+  defer=load!==localSupplement&&limitedMemory){
   if(name==='both'){
     const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
     const {tracks,south,north}=await combinedEasternTracks(base,v,m)

@@ -171,3 +171,13 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
 #page .shows span{display:block;padding:var(--space-5) var(--space-6)}
 #page .shows small{display:block;font:var(--regular) var(--text-2)/1.35 var(--ui);letter-spacing:0;color:var(--grey)}
 #page .shows+.hint{margin-top:var(--space-6)}
+.graphics{font-size:var(--text-3);font-weight:var(--strong)}
+.graphics .ends,.graphics .marks{display:flex;justify-content:space-between;color:var(--grey);font-size:var(--text-2)}
+.graphics .ends{margin-top:var(--space-4)}
+.graphics input{width:100%;margin:0;min-height:var(--tap);accent-color:var(--jade);cursor:pointer}
+.graphics .marks{margin:-8px 8px 0;pointer-events:none;height:1.9em}
+.graphics .marks>*{position:relative;width:0}
+.graphics .marks>*:before{content:"";position:absolute;left:-1px;width:2px;height:5px;background:var(--grey)}
+.graphics .marks b{color:var(--jade);font-weight:var(--strong);display:flex;justify-content:center;padding-top:9px}
+.graphics .marks b:before{top:0;background:var(--jade);height:7px}
+.graphics p{margin-top:var(--space-3);min-height:2.6em;font-weight:var(--regular);line-height:1.3}
