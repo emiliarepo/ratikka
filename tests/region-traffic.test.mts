@@ -354,3 +354,15 @@ test('neighbouring streets keep moving between departure waves',()=>{
   }
   assert.ok(counts.every(n=>n>0),'vehicles passing every ten seconds: '+counts.join(', '))
 })
+
+test('weekend demand rises later, peaks around midday and repeats weekly',()=>{
+  const at=(day:number,hour:number)=>share((day*24+hour)*3600)
+  for(const day of [5,6]){
+    assert.ok(at(day,8)<at(0,8))
+    assert.ok(at(day,12)>at(day,8))
+    assert.ok(at(day,12)>at(day,17))
+    assert.equal(at(day,12),at(day-7,12))
+    assert.ok(Math.abs(at(day,24)-at(day,24-1/3600))<.0001)
+  }
+  assert.equal(at(0,8),at(7,8))
+})
