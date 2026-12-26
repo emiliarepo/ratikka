@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,Raycaster,Vector3,type Object3D} from 'three'
+import {BufferAttribute,BufferGeometry,Group,Mesh,Raycaster,Vector3,type Object3D} from 'three'
+import {SheenMaterial} from '../web/render/gpu/lit.js'
 import {createMetrosilta} from '../web/town/bridges/metro/index.js'
 import {readMetro} from '../web/town/bridges/metro/data.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
@@ -31,7 +32,7 @@ const city=record(raw)?raw:undefined
 function meshData(o:Object3D){
   assert.ok(o instanceof Mesh)
   const geometry:unknown=o.geometry,material:unknown=o.material
-  assert.ok(geometry instanceof BufferGeometry&&material instanceof MeshLambertMaterial)
+  assert.ok(geometry instanceof BufferGeometry&&material instanceof SheenMaterial)
   const cleanup:unknown=o.userData.dispose
   assert.ok(typeof cleanup==='function')
   return {geometry,material,cleanup}

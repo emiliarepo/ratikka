@@ -1,8 +1,13 @@
 import {test} from 'node:test'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,Triangle,Vector3} from 'three'
-import {hydrate} from '../web/town/ground/spatial.js'
+import {Box3,Group,Triangle,Vector3} from 'three'
+import {alignment} from '../web/stations/tunnel/alignment.js'
+import {M300_WIDTH} from '../web/vehicles/m300/geometry.js'
+import {openingAt} from '../web/render/gpu/openings.js'
+import {createMetrosilta} from '../web/town/bridges/metro/index.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {cutExactItisShell} from '../web/stations/metro/admission/masks.js'
 import {fitItisMallPlatform,dStudyCut} from '../web/stations/metro/itakeskus/d-study-cut.js'
 import assert from 'node:assert/strict'
@@ -88,4 +93,56 @@ test('the Itis mall clears both tunnels without moving the street doorway',{skip
     }
   }
   assert.equal(mall(fitted).tri,mall(base).tri)
+})
+
+test('both tracks clear the fitted ground at every M1 and M2 tunnel mouth',
+  {skip:!existsSync(city+'/trunk/metro.rc')&&'needs the regional city'},()=>{
+  const unpack=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(city+'/'+name+'.rc')).toString())
+  const {directions:trunk}=unpack('trunk/metro') as {directions:MetroDirection[]}
+  const {metrosilta}=unpack('paths') as {metrosilta:unknown}
+  const portal=createMetrosilta(new Group(),metrosilta,true,trunk)?.terrainCut
+  assert.ok(portal)
+  const lines=[trunk,...['mellunmaki','vuosaari'].map(branch=>{
+    const {directions}:{directions:MetroDirection[]}=JSON.parse(readFileSync(city+'/'+branch+'.json','utf8'))
+    return directions
+  })]
+  const cuts=tunnelMouths(lines.flat())
+  const tiles=new Map<string,{tile:Tile,removed:ReturnType<typeof openingAt>}>()
+  const ground=(x:number,z:number)=>{
+    const key=Math.floor(x/192)+'_'+Math.floor(z/192)
+    let item=tiles.get(key)
+    if(!item){
+      const tile=openBed(hydrate(unpack('tiles/'+key)),trunk)
+      const shader=portal(tile.x,tile.z,192)+cuts.map(c=>c.terrain(tile.x,tile.z,192)).join('')
+      item={tile,removed:openingAt(shader)}
+      tiles.set(key,item)
+    }
+    return item
+  }
+  let mouths=0
+  const blocked:Point[]=[]
+  for(const d of lines.flat()){
+    const {world}=alignment({...d,stops:[]},[]),sections=d.corridorSections??[]
+    const ends:[number,number][]=[]
+    for(let i=1;i<sections.length;i++){
+      const covered=sections[i].kind==='covered'
+      if(covered!==(sections[i-1].kind==='covered'))ends.push([sections[i].fromS,covered?1:-1])
+    }
+    if(d.underpass)ends.push([d.underpass[0],1],[d.underpass[1],-1])
+    if(d.bore)ends.push([d.bore[1-d.id],d.id?1:-1])
+    for(const [s,inward] of ends){
+      mouths++
+      // Across the full car, from the open approach through the first 30 m of lining.
+      scan:for(let i=-90;i<=300;i++)for(let j=-8;j<=8;j++){
+        const [x,y,z]=world([s+inward*i/10,0,j*M300_WIDTH/16])
+        const {tile,removed}=ground(x,z),h=localSurface(tile,x,z).y
+        if(h>=y&&h<=y+3.8&&!removed(x,h,z)){
+          blocked.push([x,h,z])
+          break scan
+        }
+      }
+    }
+  }
+  assert.equal(mouths,28)
+  assert.deepEqual(blocked,[])
 })
