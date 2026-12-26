@@ -86,15 +86,36 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
 
 /** Track centres near a cell. Mown turf stays below the railheads. */
 export function trackMap(routes:Record<string,unknown>){
-  const map=new Map<string,number[]>()
-  for(const {points,vehicle} of Object.values(routes).filter(isTrack))for(let i=0;i+1<points.length;i++){
-    const [x,y,z]=points[i],[u,v,w]=points[i+1],bed=vehicle==='sm5'?(y+v)/2:NaN
-    const key=Math.floor(x/CELL)+'_'+Math.floor(z/CELL)
-    const row=map.get(key)
-    if(row)row.push(x,z,u,w,bed)
-    else map.set(key,[x,z,u,w,bed])
+  // Keep contiguous runs of track in each city tile. Copying every segment into
+  // a separate grass cell stalls the first frame that sees a lawn.
+  const tiles=new Map<number,{track:Track;from:number;end:number}[]>()
+  const key=(x:number,z:number)=>Math.floor(x/SIZE)+65536*Math.floor(z/SIZE)
+  for(const track of Object.values(routes).filter(isTrack)){
+    const {points}=track
+    for(let from=0;from+1<points.length;){
+      const tile=key(points[from][0],points[from][2])
+      let end=from+1
+      while(end+1<points.length&&key(points[end][0],points[end][2])===tile)end++
+      const row=tiles.get(tile),run={track,from,end}
+      if(row)row.push(run)
+      else tiles.set(tile,[run])
+      from=end
+    }
   }
-  return (i:number,k:number)=>[-1,0,1].flatMap(a=>[-1,0,1].flatMap(b=>map.get((i+a)+'_'+(k+b))??[]))
+  return (i:number,k:number)=>{
+    const near:number[]=[]
+    for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
+      for(const {track:{points,vehicle},from,end} of tiles.get(key(a*CELL,b*CELL))??[]){
+        for(let j=from;j<end;j++){
+          const p=points[j]
+          if(Math.floor(p[0]/CELL)!==a||Math.floor(p[2]/CELL)!==b)continue
+          const q=points[j+1]
+          near.push(p[0],p[2],q[0],q[2],vehicle==='sm5'?(p[1]+q[1])/2:NaN)
+        }
+      }
+    }
+    return near
+  }
 }
 
 // The grid of a cell begins one step outside it.
