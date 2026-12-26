@@ -215,7 +215,7 @@ export function createGround(u:GroundUniforms){
     look.loose.assign(select(loose,1,0))
     // A filtered texel spans about 4 mm of tar or gravel. Coarser noise
     // mixed into this layer would obscure the edges of the scanned chips.
-    const scale=select(asphalt,245/83,select(loose,select(id.equal(5),85/83,17/83),select(high.and(vegetation),26/83,1))).toVar()
+    const scale=select(asphalt,245/83,select(loose,select(id.equal(5),170/83,46/83),select(high.and(vegetation),26/83,1))).toVar()
     const fines=as4((grains.sample(fineUV.mul(scale)) as unknown as TextureNode).grad(dx.mul(scale),dy.mul(scale))).rgb.toVar()
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
@@ -322,8 +322,8 @@ export function createGround(u:GroundUniforms){
         // and path gravel keep their map colours.
         const bed=among(id,15,20),sand=id.equal(5)
         const chips=fines.g.sub(fines.r).toVar()
-        const depth=select(sand,.38,select(bed,1.35,.86)).mul(near).toVar()
-        albedo.assign(mix(base,vec3(luminance(base)).mul(vec3(.58,.58,.59)),select(bed,.82,0)))
+        const depth=select(sand,.38,select(bed,1.2,.82)).mul(near).toVar()
+        albedo.assign(mix(base,vec3(luminance(base)).mul(vec3(.47,.49,.51)),select(bed,.88,0)))
         a.assign(clamp(chips.mul(depth).add(speck.sub(.5).mul(.26)).add(.96),.28,1.82))
         look.lean.assign(fines.gb.sub(.5).mul(depth).mul(.78).mul(one.sub(snow)))
       })
