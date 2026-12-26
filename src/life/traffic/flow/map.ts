@@ -13,6 +13,7 @@ export interface Way {
   back:number
   bridge:boolean
   ring:boolean
+  open?:number    // who may drive it: cars along the line 1 and against it 2, buses 4 and 8. Without it, both
 }
 
 // Sections the older street network already surveyed: way ID, its ends and speed.
@@ -152,8 +153,8 @@ export function packLine(line:readonly (readonly [number,number])[]):number[]{
 /** The rows of a city behind their lengths, ready to hand to a worker. */
 export function flatWays(traffic:unknown,streets:boolean):Int32Array<ArrayBuffer>|undefined{
   if(!record(traffic)||!list(traffic.ways))return
-  const out:number[]=[]
-  traffic.ways.forEach((row,i)=>{
+  const out:number[]=[];
+  [...traffic.ways,...list(traffic.access)?traffic.access:[]].forEach((row:unknown,i)=>{
     if(!list(row)||row.length<10||row.length%2||!row.every(finite))throw Error('Invalid road row '+i)
     if(!streets&&(row as number[])[0]<3)return
     out.push(row.length)
@@ -168,7 +169,9 @@ export function packedWays(rows:Int32Array):Way[]{
     const [rank,flags,forward,back,speed,daily]=rows.subarray(i+1,i+7),p:number[]=[]
     let x=0,z=0
     for(let j=i+7;j<end;j+=2)p.push((x+=rows[j])/10,(z+=rows[j+1])/10)
-    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING)})
+    // Rows of an older city do not say who may drive. All were for cars.
+    const r=flags&RIGHTS?flags>>4:0b11011
+    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING),open:r&1|r>>2&2|r<<1&4|r>>1&8})
   }
   return ways
 }
