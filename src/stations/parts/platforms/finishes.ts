@@ -64,14 +64,34 @@ export function terrazzoPainter(){
   return {draw,drawing,noise}
 }
 
+interface SharedTexture {map:CanvasTexture;refs:number}
+const sharedTextures=new Map<string,SharedTexture>()
+/** Share an identical station finish texture across rooms, disposing only when the last caller releases it. */
+function shareTexture(key:string,make:()=>CanvasTexture){
+  let entry=sharedTextures.get(key)
+  if(!entry){
+    const map=make(),realDispose=map.dispose.bind(map)
+    entry={map,refs:0}
+    sharedTextures.set(key,entry)
+    map.dispose=()=>{
+      if(!entry||entry.refs<=0)return
+      if(--entry.refs>0)return
+      sharedTextures.delete(key)
+      realDispose()
+    }
+  }
+  entry.refs++
+  return entry.map
+}
+
 export function terrazzo(){
   const {draw,noise}=terrazzoPainter()
-  return {stone:paint(512,512,draw),noise}
+  return {stone:shareTexture('terrazzo:stone',()=>paint(512,512,draw)),noise}
 }
 
 export function finishes(){
   const {stone,noise}=terrazzo()
-  const floor=paint(512,512,c=>{
+  const floor=shareTexture('finishes:floor',()=>paint(512,512,c=>{
     c.fillStyle='#b9b9b9'
     c.fillRect(0,0,512,512)
     for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){
@@ -81,8 +101,8 @@ export function finishes(){
     }
     c.globalAlpha=.11
     c.drawImage(stone.image,0,0)
-  })
-  const tactile=paint(128,64,c=>{
+  }))
+  const tactile=shareTexture('finishes:tactile',()=>paint(128,64,c=>{
     c.fillStyle='#ebba60'
     c.fillRect(0,0,128,64)
     for(let x=8;x<128;x+=16)for(let y=8;y<64;y+=16){
@@ -91,7 +111,7 @@ export function finishes(){
       c.fillStyle='#ffe397'
       c.fillRect(x-4,y-4,8,7)
     }
-  })
+  }))
   return {stone,floor,tactile}
 }
 
@@ -125,13 +145,20 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
       rows.set(key,{plate,index,height})
       return {edge,h,index,length}
     })
-    const n=rows.size
-    const band=Math.min(192,Math.floor(4096/n))
-    const map=batchArtwork(1024,band*n,function*(c){
-      for(const {plate,index,height} of rows.values()){
+    const list=[...rows.values()]
+    const natural=list.map(r=>Math.max(16,Math.min(192,r.height)))
+    const rawSum=natural.reduce((a,b)=>a+b,0)
+    const shrink=rawSum>4096?4096/rawSum:1
+    const packed=natural.map(h=>Math.max(16,Math.floor(h*shrink)))
+    const offsets:number[]=[]
+    let totalH=0
+    for(const rh of packed){offsets.push(totalH);totalH+=rh}
+    const map=batchArtwork(1024,totalH,function*(c){
+      for(const {plate,index,height} of list){
+        const rh=packed[index]
         c.save()
-        c.translate(0,(n-index-1)*band)
-        c.scale(1,band/height)
+        c.translate(0,totalH-offsets[index]-rh)
+        c.scale(1,rh/height)
         c.beginPath()
         c.rect(0,0,1024,height)
         c.clip()
@@ -142,11 +169,12 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
     })
     const panels=new Batch(p=>p,map)
     for(const {edge,h,index,length} of signs){
-      const offset=(index+1/band)/n
+      const y0=offsets[index],rh=packed[index]
+      const offset=(y0+1)/totalH,vSpan=(rh-2)/totalH
       let u=0
       for(let j=1;j<edge.length;j++){
         const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
-        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
+        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,vSpan,offset,u)
         u=end
       }
     }

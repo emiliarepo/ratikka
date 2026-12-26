@@ -747,6 +747,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function rest(){
     if(!display.idle)return false
     display.idle.rest()
+    display.idlePictures?.release()
     shadows.release()
     optics.release()
     display.letGo()
@@ -754,13 +755,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepareEmergence(point:Parameters<typeof city.prepare>[0]){
     hold.end()
+    display.idlePictures?.release()
     await prepareStreet()
     await Promise.all([city.prepare(point),prepareSurfaceFleet()])
   }
   /** Ready the streets that a Metro ride cannot see yet, or the picture in which it leaves the tunnel would build
    * their shaders. The loading cover must be up. */
   async function prepareStreets(){
-    await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees))
+    await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,true)
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
@@ -768,6 +770,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     covered=true
     // Make room for the next streets behind the loading cover.
     display.idle?.release()
+    display.idlePictures?.release()
     signals.priority?.reset()
     calls.reset()
     winter.reset()
@@ -887,11 +890,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const withEscalatorView=createEscalatorView(camera)
   const thresholds=(from:readonly StreetPortal[])=>from.map(p=>p.threshold.point)
   const stationsNear=nearbyStations([
-    ...components.map(d=>({root:d.group,doors:thresholds(doors.filter(p=>p.group===d.group))})),
-    ...halls.flatMap(({group,station})=>group&&portals?[{root:group,doors:thresholds(portals.atStation(station))}]:[]),
+    ...components.map(d=>({root:d.group,station:d.station,doors:thresholds(doors.filter(p=>p.group===d.group))})),
+    ...halls.flatMap(({group,station})=>group&&portals?[{root:group,station,doors:thresholds(portals.atStation(station))}]:[]),
     ...westRooms.flatMap(room=>{
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
-      return entrances.length?[{root:room.group,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
+      return entrances.length?[{root:room.group,station:room.station,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
   ],limitedMemory)
   function updatePortals(){
@@ -1007,9 +1010,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // Submit streamed geometry throughout the bore so the first street
       // frame doesn't upload the entire view. The enclosed pass clears it.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
-      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
+      if(warming)city.update(camera,forward,ctx,heavyAdvance)
       if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
-      if(upload){
+      if(upload&&warming){
         stationsNear(p,()=>optics.warmStreet(quality),true)
       }
       lastMirror=false
@@ -1019,13 +1022,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(atStation){
         // Whoever just came aboard may have left a cloud of breath on the platform.
         winter.update(step,ctx,camera)
-        stationsNear(p,()=>withEscalatorView(updatePortals),true)
+        stationsNear(p,()=>withEscalatorView(updatePortals),true,false,true)
         // No sun gets here, so nothing asks for its shadows.
         const {shadow}=sky.sun,{intensity}=shadow
         shadow.intensity=0
-        try{drawSealed(outdoors(),()=>stationsNear(p,()=>optics.render(ctx,quality),true),display.shadowMap)}
+        try{drawSealed(outdoors(),()=>stationsNear(p,()=>optics.render(ctx,quality),true,false,true),display.shadowMap)}
         finally{shadow.intensity=intensity}
-      }else drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,quality),true))
+      }else drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,quality),true,false,true))
       tick++
       return
     }
@@ -1151,9 +1154,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     glass.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
-      stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
+      stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
       drawSealed(sealed||atStation?outdoors():[],()=>
-        stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram))
+        stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram,sealed||atStation))
     })
     spent.picture=performance.now()-drawBegan
     tick++

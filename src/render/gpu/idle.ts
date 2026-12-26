@@ -1,7 +1,9 @@
-import type {BufferAttribute,BufferGeometry,InterleavedBufferAttribute} from 'three'
+import {CanvasTexture,type BufferAttribute,type BufferGeometry,type InterleavedBufferAttribute,type Material,type Texture} from 'three'
 
 /** Three's books on the shapes that the graphics card holds. */
 export interface Shapes {_geometries:{has(shape:BufferGeometry):boolean}}
+/** Three's books on the pictures that the graphics card holds. */
+export interface Pictures {_textures:{has(map:Texture):boolean;get(map:Texture):{onDispose?:()=>void}}}
 /** Seconds without a drawing after which a shape is taken off the card. */
 const REST=30
 /** Milliseconds of a frame for shapes that come back. One shape comes back in any case. */
@@ -68,6 +70,87 @@ export class Idle {
       held.delete(shape)
       this.away.add(shape)
       this.letGo(shape)
+    }
+  }
+}
+
+/** Takes drawn canvas pictures off the graphics card once they have been out of view
+ * for a while, so stations and street tiles left far behind do not hold hundreds of
+ * megabytes of textures. Each `drawnPicture` repaints on its next upload and regular
+ * canvases still keep their pixels, so nothing is lost when the eye comes back. */
+export class IdlePictures {
+  private clock=0
+  private before=NaN
+  private due=PAUSE
+  private readonly held=new Map<CanvasTexture,number>()
+  private readonly users=new WeakMap<CanvasTexture,Set<Material>>()
+  private readonly mats=new WeakMap<Material,{version:number;maps:readonly CanvasTexture[]}>()
+  constructor(
+    private readonly three:Pictures,
+    private readonly restSeconds:number,
+    private readonly onEvict:(materials:ReadonlySet<Material>)=>void,
+  ){}
+
+  private mapsOf(material:Material){
+    const cached=this.mats.get(material)
+    if(cached&&cached.version===material.version)return cached.maps
+    const maps:CanvasTexture[]=[]
+    for(const value of Object.values(material) as unknown[]){
+      if(value instanceof CanvasTexture&&!value.isRenderTargetTexture)maps.push(value)
+    }
+    this.mats.set(material,{version:material.version,maps})
+    for(const map of maps){
+      let set=this.users.get(map)
+      if(!set)this.users.set(map,set=new Set())
+      if(!set.has(material)){
+        set.add(material)
+        const drop=()=>{
+          set.delete(material)
+          material.removeEventListener('dispose',drop)
+        }
+        material.addEventListener('dispose',drop)
+      }
+    }
+    return maps
+  }
+
+  /** Record all canvas textures referenced by the materials drawn in this pass. */
+  drawn(list:readonly {material:Material}[]){
+    let prev:Material|undefined
+    for(let i=0;i<list.length;i++){
+      const {material}=list[i]
+      if(material===prev)continue
+      prev=material
+      const maps=this.mapsOf(material)
+      for(let j=0;j<maps.length;j++){
+        const map=maps[j]
+        if(map.version>0)this.held.set(map,this.clock)
+      }
+    }
+  }
+
+  /** Call once a frame, with the time in milliseconds. */
+  step(now:number){
+    if(now>this.before)this.clock+=Math.min((now-this.before)/1000,.1)
+    this.before=now
+    if(this.clock<this.due)return
+    this.due=this.clock+PAUSE
+    this.release(this.restSeconds)
+  }
+
+  /** Evict canvas textures not drawn for `rest` seconds (or all of them when `rest` is 0). */
+  release(rest=0){
+    const {held,three:{_textures}}=this,cutoff=this.clock-rest
+    for(const [map,at] of held){
+      if(!_textures.has(map)){
+        held.delete(map)
+        continue
+      }
+      if(rest>0&&at>cutoff)continue
+      held.delete(map)
+      _textures.get(map).onDispose?.()
+      const users=this.users.get(map)
+      if(users?.size)this.onEvict(users)
     }
   }
 }

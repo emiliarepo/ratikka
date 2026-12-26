@@ -255,10 +255,24 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(after>0)after--
     else step(view)
   }
+  const nodeIds=new WeakMap<object,number>()
+  let nextNodeId=1
+  const nodeId=(n:unknown)=>n&&typeof n==='object'?nodeIds.get(n)??(nodeIds.set(n,nextNodeId),nextNodeId++):0
+  /** Distinguishes materials that compile to different shaders while grouping per-tile instances
+   * that share one shader (such as shopfront sign sheets and building facades). */
+  function shaderKey(m:T.Material,shape:string){
+    const n=m as T.Material&Partial<Record<'colorNode'|'emissiveNode'|'normalNode'|'roughnessNode'|'positionNode'|'opacityNode'|'maskNode',unknown>>
+    return [shape,m.type,m.constructor.name,m.transparent?1:0,m.alphaTest>0?1:0,m.vertexColors?1:0,m.side,
+      m.customProgramCacheKey(),nodeId(n.colorNode),nodeId(n.emissiveNode),nodeId(n.normalNode),
+      nodeId(n.roughnessNode),nodeId(n.positionNode),nodeId(n.opacityNode),nodeId(n.maskNode)].join('|')
+  }
   /** Get ready what stands this near to the eye, also behind it, and what `all` names at any distance, most needed
-   * first. The loading cover must be up. What takes longer than `patience` comes later. */
-  async function gather(metres:number,all:(o:T.Object3D)=>boolean=()=>false,patience=4000){
+   * first. The loading cover must be up. What takes longer than `patience` comes later.
+   * When `shadersOnly` is true, materials with un-uploaded pictures only gather one representative per shader
+   * instead of uploading every off-screen tile's textures. */
+  async function gather(metres:number,all:(o:T.Object3D)=>boolean=()=>false,patience=4000,shadersOnly=false){
     const end=now()+patience,items:Wanted[]=[],plain=new Map<string,Drawn>(),stack:T.Object3D[]=[scene]
+    const sampled=shadersOnly?new Map<string,Wanted>():undefined
     eye.setFromMatrixPosition(camera.matrixWorld)
     for(let o=stack.pop();o;o=stack.pop()){
       if(!o.visible)continue
@@ -269,9 +283,16 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       for(const m of [o.material].flat()){
         const other=standIn(o,m)
         if(other&&!known.get(other)?.has(key)&&!plain.has(key))plain.set(key,Object.assign(new T.Mesh(o.geometry,other),{receiveShadow:o.receiveShadow}))
-        if(m.visible&&!known.get(m)?.has(key)&&!items.some(item=>item.material===m&&item.key===key))items.push(wanted(o,m,key,all(o)))
+        if(!m.visible||known.get(m)?.has(key))continue
+        if(sampled&&missing(display,m).length){
+          const sk=shaderKey(m,key),cand=wanted(o,m,key,all(o)),prev=sampled.get(sk)
+          if(!prev||before(cand,prev)<0)sampled.set(sk,cand)
+          continue
+        }
+        if(!items.some(item=>item.material===m&&item.key===key))items.push(wanted(o,m,key,all(o)))
       }
     }
+    if(sampled)items.push(...sampled.values())
     // `seen` stands for what `all` names here.
     items.sort(before)
     const alone=new Set(plain.values())

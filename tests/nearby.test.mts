@@ -172,6 +172,23 @@ test('rain asks for the rooms around the eye by their doors',()=>{
   assert.deepEqual(draw.near({x:131,z:0},130),[])
 })
 
+test('a sealed underground station shows only its own rooms and hides neighbouring stations',()=>{
+  const kamppiWest=station(),kamppiEast=station(),rautatientori=station()
+  const draw=nearbyStations([
+    {root:kamppiWest.root,station:'kamppi',doors:kamppiWest.doors},
+    {root:kamppiEast.root,station:'kamppi',doors:[[110,10,0]]},
+    {root:rautatientori.root,station:'rautatientori',doors:[[360,10,0]]},
+  ])
+  let shown:boolean[]=[]
+  draw({x:40,y:-15,z:0},()=>{shown=[kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible]},true,false,true)
+  assert.deepEqual(shown,[true,true,false],'at Kamppi: both Kamppi halls stay visible, Rautatientori is hidden')
+  assert.deepEqual([kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible],[true,true,true])
+  draw({x:350,y:-15,z:0},()=>{shown=[kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible]},true,false,true)
+  assert.deepEqual(shown,[false,false,true],'at Rautatientori: only Rautatientori stays visible')
+  draw({x:900,y:-15,z:0},()=>{shown=[kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible]},true,false,true)
+  assert.deepEqual(shown,[false,false,false],'deep in the bore far from any station: all halls hidden')
+})
+
 function stockWorld(root:T.Object3D,target:T.Object3D){
   const saved=new Map<T.Object3D,number[]>()
   root.traverse(o=>saved.set(o,[...o.matrixWorld.elements]))
