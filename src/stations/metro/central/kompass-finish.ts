@@ -106,7 +106,7 @@ function floorTexture(quality:Quality){
     const spill=(s:number,d:number,r:number,w:number,colour:string)=>
       glow((s-floorFrame.from)/floorFrame.run,.5-d/(2*floorFrame.half),r/floorFrame.run,w/(2*floorFrame.half),colour)
     for(const k of [-1,1]){
-      spill(11,k*13,14,3.8,'rgba(32,23,21,.48)')
+      spill(11,k*13,15,5.6,'rgba(32,23,21,.64)')
       spill(13,k*12.3,8,2.4,'rgba(255,215,119,.44)')
       spill(4.5,k*12.5,4,2.8,'rgba(253,246,217,.35)')
       spill(.9,k*10.15,3.8,2.55,'rgba(36,178,147,.35)')
@@ -122,8 +122,8 @@ function floorTexture(quality:Quality){
     }
     spill(-5,0,12,15,'rgba(17,14,20,.52)')
     spill(1.42,0,3.1,5.7,'rgba(213,234,243,.33)')
-    spill(11,0,8.5,6.7,'rgba(60,40,25,.16)')
-    spill(8,0,4.7,6,'rgba(193,219,251,.19)')
+    spill(11,0,8.5,6.7,'rgba(45,41,49,.24)')
+    spill(6,0,6.5,5,'rgba(145,182,251,.26)')
     spill(17,0,3,3.7,'rgba(255,238,203,.27)')
     for(const d of [-3.63,-1.8,0,1.8,3.63]){
       spill(1.86,d,.54,.35,'rgba(14,14,19,.87)')

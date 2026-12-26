@@ -1,5 +1,5 @@
 import {compassRooms,kompassFronts,kompassShopEdge} from '../../stations/metro/central/kompass-finish.js'
-import {centralBankRun,centralBankWorld} from '../../stations/metro/central/bank-frame.js'
+import {centralBankHead,centralBankRun,centralBankWorld} from '../../stations/metro/central/bank-frame.js'
 import {asemaEastApproaches,asemaJRailSocket,asemaPlanWorld,asemaStand,onAsemaFloor} from '../../stations/metro/central/asematunneli-east.js'
 import {asemaLevel,discColumns,islandOutline,UPPER,plainColumns,shopRoomsOf} from '../../stations/metro/central/asematunneli-plan.js'
 import {centralQFitSill,pSill,westWell} from '../../stations/metro/central/asematunneli-q-fit.js'
@@ -90,9 +90,12 @@ export const asematunneli:Passage={
     const near=ring.filter(name=>name.startsWith('lobby')===z>704).reduce((a,b)=>gap(a)<=gap(b)?a:b)
     return {at,yaw,near,x}
   }),...lowerWindows],
-  indoors:[...indoors,...lowerRooms.flatMap(room=>shopPlaces(room).staff.map(({at:[x,z],yaw})=>({
-    at:[x,-4.2,z] as Point,yaw,from:.08,
-  })))],
+  indoors:[...indoors,...lowerRooms.flatMap(room=>{
+    const {staff,seats}=shopPlaces(room)
+    const at=([x,z]:readonly [number,number]):Point=>[x,centralBankHead[1],z]
+    return [...staff.map(s=>({...s,at:at(s.at),from:.08})),
+      ...seats.map((s,i)=>({...s,at:at(s.at),from:.12+seed(31+i*7)/4294967296}))]
+  })],
   blocks:[islandOutline.map(([x,z])=>{const [u,,v]=asemaPlanWorld([x,0,z]);return {u,v}})],
   posts:[...discColumns,...plainColumns].map(([x,z])=>{const [u,,v]=asemaPlanWorld([x,0,z]);return {u,v}}),
   open:onAsemaFloor,

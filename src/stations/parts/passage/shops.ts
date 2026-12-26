@@ -51,7 +51,7 @@ const within=(ring:readonly Plan[],[x,z]:Plan)=>ring.reduce((state,[a,b],i)=>{
   return (b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a?!state:state
 },false)
 /** Where the furniture of a shop stands. */
-function layout({front,back,trade}:ShopRoom){
+function layout({front,back,trade,open}:ShopRoom){
   const ring=[...front,...back],mid=centre(ring),walls=edges([front.at(-1)!,...back,front[0]])
   const main=longest(walls),show=longest(edges(front)),n=dist(...main),inward=facing(...main,mid)
   const food=trade==='cafe'||trade==='bakery'||trade==='juice'||trade==='sushi'
@@ -74,6 +74,7 @@ function layout({front,back,trade}:ShopRoom){
     :trade==='clothes'||trade==='phones'?undefined:{from:n-till-.3,to:n-.3,d:1.1}
   // Guests need room to sit and pass between a table and the counter.
   const free=(p:Plan)=>{
+    if(open&&dist(p,mix(...show,.5))<1.9)return false
     const [x,z]=sub(p,main[0]),[u,v]=unit(...main),along=x*u+z*v,off=x*inward[0]+z*inward[1]
     return !counter||off>counter.d+1.5||along<counter.from-.9||along>counter.to+.9
   }
@@ -231,6 +232,13 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
     }
     if(food&&desk){
       const {from,to}=desk
+      if(room.open){
+        // The seating bay has a lit wooden dado and a recessed drinks cabinet.
+        f.quad(to+.18,n-.1,.1,1.08,.04,wood,[.52,.62,1,.96])
+        for(let x=to+.21;x<n-.2;x+=.19)f.quad(x,x+.02,.1,1.08,.05,ink)
+        f.quad(to+.18,n-.1,1.08,1.13,.05,look.lamp)
+        shelves(f,look,[.28,.6,.92,1.24,1.56,1.88],.37,to+.25,Math.min(to+1.85,n-.1))
+      }
       boards(f,from,to,tone)
       serve()
       shelves(f,look,[1.1,1.45],.24,from,from+Math.min(1.6,(to-from)/2))
@@ -275,8 +283,11 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
           window.block(a,b,.02,.54,.12,.58,0xf6c223)
           for(let x=a;x<b-.22;x+=.25)for(let i=0;i<4;i++){
             const y=.54+i*.19,d=.13+i*.13
-            window.block(x,x+.24,y,y+.16,d,d+.2,pick(look.goods))
-            window.block(x,x+.24,y+.16,y+.18,d-.01,d+.2,0xfff2d4)
+            window.block(x,x+.24,y,y+.13,d,d+.2,pick(look.goods))
+            window.quad(x,x+.24,y+.11,y+.14,d-.005,0xf5ecd1)
+            window.quad(x+.06,x+.18,y+.04,y+.095,d-.006,0x402c30)
+            window.quad(x+.07,x+.15,y+.06,y+.076,d-.007,0xf6d688)
+            window.flat(x,x+.24,y+.135,d+.01,d+.14,steel,.74)
           }
         }
       }else if(trade!=='cobbler')for(const p of spots(2.6,1.25)){
@@ -298,7 +309,7 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
         const door=e===show&&n>1?Math.floor((n-1)/2):-9
         f.block(0,f.length,0,.02,-.03,.1,0x6d6a66)
         for(let i=0;i<n;i++){
-          const leaf=i===door||i===door+1&&(!open||n%2===0),s=i*w,t=s+w
+          const leaf=i===door||(i===door+1&&(!open||n%2===0)),s=i*w,t=s+w
           if(open&&leaf){
             if(i===door)f.block(s-.025,s+.025,0,GLASS,-.03,.07,frame)
             continue
