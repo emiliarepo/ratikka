@@ -264,9 +264,43 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           bark.addColorStop(0,'#f0dccb')
           bark.addColorStop(1,'#816d5d')
         }
-        if(layer===0||layer===3)for(const [a,b,w] of limbs)
-          line(c,X(a.x),Y(a.y,a.x),X(b.x),Y(b.y,b.x),Math.max(1,w*850/width),bark)
-        for(const {p,w,h,yaw,angle,shade} of sprays) {
+        const bare=broad&&season==='winter'
+        if(layer===0||layer===3)for(const [a,b,w,v,sides] of limbs){
+          const x=X(a.x),y=Y(a.y,a.x),u=X(b.x),t=Y(b.y,b.x)
+          if(!bare){
+            line(c,x,y,u,t,Math.max(1,w*850/width),bark)
+            continue
+          }
+          // Taper the outer limbs into their forks. Draw the forks directly
+          // at projection scale so they survive a second reduction to phone size.
+          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':'#49433e'
+          const radius=(trunk?840:565)/width
+          for(let j=0;j<4;j++){
+            const f=j/4,g=f+.25
+            const thick=Math.max(1.7,(w+(v-w)*f)*radius)
+            const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
+            line(c,left,top,right,end,thick,wood)
+            if(trunk&&birch&&thick>5){
+              const side=r()<.5?1:-1
+              line(c,left+side*thick*.42,top,left-side*thick*r()*.26,top-.8,1.3+r()*2,'#514c46')
+            }else if(!trunk&&thick>2.8&&Math.abs(x-u)>Math.abs(y-t)*.64&&r()<.8){
+              line(c,left,top-thick*.39,right,end-thick*.39,thick*.36,'#d7e2ea')
+            }
+          }
+          if(!v){
+            const angle=Math.atan2(u-x,y-t)*.48
+            for(const sign of [-1,1]){
+              const dir=angle+sign*(.28+r()*.64),length=12+r()*21
+              const tip=u+Math.sin(dir)*length,high=t-Math.cos(dir)*length
+              line(c,u,t,tip,high,1.75,wood)
+              for(const fork of [-1,1]){
+                const bend=dir+fork*(.24+r()*.66)+(birch?sign*1.1:0)
+                line(c,tip,high,tip+Math.sin(bend)*14,high-Math.cos(bend)*14,1.35,wood)
+              }
+            }
+          }
+        }
+        if(!bare)for(const {p,w,h,yaw,angle,shade} of sprays) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()
