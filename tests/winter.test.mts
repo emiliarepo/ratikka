@@ -8,6 +8,7 @@ import {Levels} from '../web/town/ground/spatial.js'
 import {roofLip} from '../web/life/winter/roofs.js'
 import {exhales} from '../web/life/winter/breath.js'
 import {clearsSnow} from '../web/life/winter/plough.js'
+import {Crossing,pavement} from '../web/life/winter/crossing.js'
 import {findSite,LATERAL,ParkedCar,type Cue,type Street} from '../web/life/winter/parked.js'
 import {createPuffs} from '../web/life/winter/puffs.js'
 
@@ -264,4 +265,25 @@ test('the car blocks the track and its owner walks from the wall to the door',()
   }
   assert(steps>20&&last)
   assert(Math.hypot(last.x-site.s,last.z)<1.6)
+})
+
+test('the visitors must have an unbroken path to a pavement',()=>{
+  const route=line()
+  assert.ok(pavement(route,street,500)!>5)
+  assert.equal(pavement(route,{...street,surface:(_x,z)=>({y:0,id:z>5?6:7,blocked:z>3&&z<4})},500),undefined)
+  assert.equal(pavement(route,{...street,surface:()=>({y:0,id:7})},500),undefined)
+})
+
+for(const kind of ['geese','movers'] as const)for(const hz of [15,60])test(kind+' clear the track with or without a bell at '+hz+' Hz',()=>{
+  const route=line()
+  for(const ring of [true,false]){
+    const crossing=new Crossing(route,500,kind,6),tram={s:480,speed:0}
+    assert.equal(crossing.room(484,14),0)
+    crossing.update(1/hz,tram)
+    if(ring)crossing.ring()
+    for(let i=0;i<hz*5;i++)crossing.update(1/hz,tram)
+    assert.equal(crossing.clear,ring)
+    for(let i=0;i<hz*40;i++)crossing.update(1/hz,tram)
+    assert.equal(crossing.room(484,14),Infinity)
+  }
 })
