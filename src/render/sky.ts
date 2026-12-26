@@ -4,6 +4,7 @@ import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,p
   positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
+import {initialLevel} from './levels.js'
 
 export const moonPos=vec3(-.64,.53,-.44).normalize()
 
@@ -32,7 +33,11 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
   // a bay. Keep its near falloff but let clear air thin out over distance.
   const path=positionView.z.mul(u.haze).toVar()
   const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
-  const depth=mix(densityFogFactor(u.haze),clearAir(path),clear).toVar()
+  // A line of sight to a high roof crosses less of the dense surface
+  // layer. Match the first 27 metres of the height fog in the light pass.
+  const rise=max(0,positionWorld.y.sub(cameraPosition.y))
+  const column=initialLevel.detail===2?path.mul(inverseSqrt(rise.mul(.029).add(1))):path
+  const depth=mix(densityFogFactor(u.haze),clearAir(column),clear).toVar()
   const distant=smoothstep(.35,1,depth)
   // Blue light scatters first. The bright, neutral horizon lies behind
   // the islands, so it only takes over after the last few kilometres.

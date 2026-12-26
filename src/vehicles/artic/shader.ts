@@ -34,6 +34,7 @@ const paneRay=()=>{
   const ray=cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz
   return normalize(ray.add(vec3(0,sin(floor(place.z.mul(.61)).mul(31.7)).mul(.008),0))).toVar()
 }
+const sideView=(ray:Node<'vec3'>)=>initialLevel.detail===2?glazing(ray,positionWorld):vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
 const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
   const facing=abs(dot(normalView,positionViewDirection)).toVar()
   const ray=paneRay()
@@ -47,7 +48,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
       // The X34's long panes made a view-dependent Phong contribution
       // switch visibly on a small camera move. Keep the wash in reflection
       // space and leave transmission stable as the camera moves.
-      const reflected=vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(vec3(.78,.89,1))
+      const reflected=sideView(ray).mul(vec3(.78,.89,1))
       sum.assign(vec3(.009,.016,.024).add(reflected.mul(openSky).mul(rim.mul(.59).add(.35))))
       return
     }
@@ -192,7 +193,8 @@ const saloon=seen((sum,light)=>{
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(PANE-.5),()=>{
-    // This body is in the street mirror, so use the street map here.
+    // The street mirror includes paint, but the side mirror excludes it.
+    // Both the transparent and the merged panes can use that side view.
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
@@ -200,14 +202,13 @@ const saloon=seen((sum,light)=>{
       const desk=one.sub(smoothstep(1.48,1.63,p.y))
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
-    const street=(ray:Node<'vec3'>)=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
     a.assign(.7)
     If(calm.greaterThan(.5),()=>{
       // The X34 has a continuous, slightly tinted glass wall. Keep its
       // reflection independent of the specular lighting on its body.
       const ray=paneRay()
-      sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
-    }).Else(()=>outer(sum,false,street))
+      sum.assign(sideView(ray).mul(vec3(.65,.77,.84)).mul(openSky))
+    }).Else(()=>outer(sum,false,sideView))
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)

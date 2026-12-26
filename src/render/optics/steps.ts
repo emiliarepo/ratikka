@@ -166,8 +166,16 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         const q=uv.add(dir.mul(radius.div(metres).mul(f).mul(f.sqrt()).add(2)).mul(pixel)).toVar()
         If(inwards(q).greaterThan(.002),()=>{
           const delta=eyeAt(q).sub(p).toVar(),r2=dot(delta,delta).toVar()
-          const facing=max(0,dot(n,delta).mul(inverseSqrt(max(r2,1e-8))).sub(.06)),share=max(0,one.sub(r2.div(radius.mul(radius))))
-          sum.addAssign(vec4(min(look(image,q).rgb,vec3(1.4)),1).mul(facing).mul(share))
+          const direction=delta.mul(inverseSqrt(max(r2,1e-8))).toVar()
+          const facing=max(0,dot(n,direction).sub(.06)),share=max(0,one.sub(r2.div(radius.mul(radius))))
+          // An overhang takes away bright sky. A pavement below a wall
+          // can return sunlight, but hides only the dim ground hemisphere.
+          const above=dot(direction,u.vertical).toVar()
+          const cover=mix(.56,2.38,smoothstep(-.6,.68,above))
+          const source=min(look(image,q).rgb,vec3(1.6)).toVar()
+          const floor=one.sub(smoothstep(-.76,.05,above)).mul(sky.sunBright)
+          const light=source.mul(floor.mul(1.35).add(.67))
+          sum.addAssign(vec4(light,cover).mul(facing).mul(share))
         })
         dir.assign(turned(dir))
       })
@@ -330,7 +338,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       near.divAssign(total)
       // Sky light is what the surroundings block. Direct sun stays bright.
       const direct=smoothstep(.22,.75,luminance(c)).toVar()
-      c.mulAssign(one.sub(min(.62,near.a.mul(2.3)).mul(one.sub(direct.mul(.62)))))
+      c.mulAssign(one.sub(min(.72,near.a.mul(2.66)).mul(one.sub(direct.mul(.62)))))
       c.addAssign(near.rgb.mul(2.25).mul(c).div(c.add(.24)))
     })
     If(high.greaterThan(0),()=>{

@@ -2,7 +2,7 @@ import type {Texture} from 'three'
 import {Fn,If,abs,clamp,max,min,mix,select,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {number} from '../gpu/nodes.js'
-import {look,Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
+import {look,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 
@@ -21,7 +21,12 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
     const edge=min(at,at.oneMinus())
     If(keep.greaterThan(0).and(print.not()).and(z.greaterThan(1.2)).and(old.w.greaterThan(0)).and(min(edge.x,edge.y).greaterThan(0)),()=>{
       const seen=look(past,at).toVar()
-      If(abs(seen.a.add(old.w)).lessThan(old.w.mul(.025).add(.06)),()=>{
+      // Across a fine silhouette the filtered depth lies in empty air.
+      // Keep the closest texel only when it belongs to the same surface.
+      const tolerance=old.w.mul(.025).add(.06).toVar()
+      const split=abs(seen.a.add(old.w)).greaterThanEqual(tolerance).toVar()
+      If(split,()=>{seen.assign(pick(past,at,space.size))})
+      If(abs(seen.a.add(old.w)).lessThan(tolerance),()=>{
         // Keep only colours still present within one pixel of this edge.
         const lo=vec3(0).toVar(),hi=vec3(0).toVar()
         lo.assign(now)
@@ -31,7 +36,7 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
           lo.assign(min(lo,c))
           hi.assign(max(hi,c))
         }
-        now.assign(mix(now,clamp(seen.rgb,lo,hi),keep))
+        now.assign(mix(now,clamp(seen.rgb,lo,hi),select(split,keep.mul(.64),keep)))
       })
     })
     return vec4(now,select(print,2,p.z))
