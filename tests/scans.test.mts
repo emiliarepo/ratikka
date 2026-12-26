@@ -46,3 +46,34 @@ test('the scans unpack where no code may come out of text, as in the desktop gam
     assert.ok(seen.every(values=>values>100),name+' is not empty')
   }
 })
+
+test('only the last requested bank appears and every discarded texture is released',async()=>{
+  const {scanBanks}=await import('../web/render/materials.js')
+  const {Texture}=await import('three')
+  const released:string[]=[],shown:string[]=[],reads:string[]=[]
+  function map(name:string){
+    const t=new Texture()
+    t.name=name
+    t.addEventListener('dispose',()=>{released.push(name)})
+    return t
+  }
+  const banks=scanBanks(async set=>{
+    reads.push(set)
+    return {colour:map(set),slope:map(set+' slope')}
+  },maps=>shown.push(maps?.colour.name??'none'))
+  const choose=(set:'none'|'small'|'full')=>banks(set,()=>{})
+  const slow=choose('full')
+  await Promise.all([slow,choose('small'),choose('small')])
+  assert.deepEqual(reads,['full','small'])
+  assert.deepEqual(shown,['small'])
+  assert.deepEqual(released,['full','full slope'])
+  await choose('full')
+  await choose('none')
+  assert.deepEqual(shown,['small','none','full','none'])
+  assert.deepEqual(released,['full','full slope','small','small slope','full','full slope'])
+  const late=choose('small')
+  choose('none')
+  await late
+  assert.equal(shown.length,4)
+  assert.equal(released.length,8)
+})

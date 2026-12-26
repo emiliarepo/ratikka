@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
 import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
@@ -28,17 +28,14 @@ function sample(time:SkyTime,lighting?:Lighting,position=driver){
 test('High follows live settings and never probes the city for the poster or lower tiers',()=>{
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
-  const settings:{quality:number;optics?:boolean}={quality:0}
-  const light=createLighting(roofs,()=>levels[settings.quality+2],true,()=>settings.optics!==false)
-  for(const [quality,poster] of [[0,false],[2,true]] as const){
-    settings.quality=quality
-    assert.equal(light(driver,.02,poster),undefined)
-  }
+  let index=4
+  const light=createLighting(roofs,()=>levels[index],true)
+  assert.equal(light(driver,.02,true),undefined)
   assert.equal(calls,0)
   assert.equal(light(driver,.02,false)?.post,true)
   const probes=calls
   assert.ok(probes>0)
-  settings.optics=false
+  index=3
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
   assert.equal(createLighting(open,()=>levels[4],false)(driver,.02,false)?.post,false)
@@ -329,4 +326,32 @@ test('glare fades over the same time at both cadences and starts fresh after a c
     return held
   }
   assert.ok(Math.abs(run(15)-run(60))<1e-8)
+})
+
+test('clear streets have cooler shade and warmer direct sun at noon and in the afternoon',()=>{
+  for(const hour of [12,17]){
+    for(const mode of [post,{...post,post:false}]){
+      sample({...day,hour},mode)
+      assert.ok(fill.color.b>fill.color.r)
+      assert.ok(sun.color.r>sun.color.b)
+      assert.ok(sun.intensity>fill.intensity)
+      const haze=u.haze.value
+      sample({...day,hour,weather:'mist'},mode)
+      assert.ok(u.haze.value>haze)
+    }
+  }
+})
+
+test('direct output keeps more of the wall colour where there is no bounced light',()=>{
+  const direct={...post,post:false}
+  const own=createSky(new Scene(),{...renderer,toneMapping:CustomToneMapping})
+  const shade=(mode:Lighting)=>{
+    own.update(day,{position:driver},forward,mode)
+    const {color,groundColor,intensity}=own.fill
+    return color.clone().add(groundColor).multiplyScalar(intensity/2)
+  }
+  const high=shade(post),plain=shade(direct)
+  assert.ok(plain.r/plain.b>high.r/high.b)
+  assert.ok(plain.r>high.r)
+  assert.deepEqual(shade(post),high)
 })

@@ -12,7 +12,7 @@ export type AviapolisPrint=keyof typeof cells
 const stopsP=['Aviapolis','Lentoasema','Leinelä','Hiekkaharju','Tikkurila','Puistola','Tapanila','Malmi','Pukinmäki','Oulunkylä','Käpylä','Pasila','Helsinki']
 const stopsI=['Aviapolis','Kivistö','Vehkala','Vantaankoski','Martinlaakso','Louhela','Myyrmäki','Malminkartano','Kannelmäki','Pohjois-Haaga','Huopalahti','Ilmala','Pasila','Helsinki']
 
-export const aviapolisPrints=printSheet<AviapolisPrint>([2048,1536],cells,({c,at,text,way,trains,line,infoWall,numbers})=>{
+export const aviapolisPrints=printSheet<AviapolisPrint>([2048,1536],cells,({c,at,text,way,trains,line,ticketMachine,infoWall,numbers})=>{
   way('south','↑',['Tikkurilantie','Dickursbyvägen'])
   way('north','↑',['Aviabulevardi','Aviabulevarden'])
   way('lifts','↑',[],'lift')
@@ -25,22 +25,7 @@ export const aviapolisPrints=printSheet<AviapolisPrint>([2048,1536],cells,({c,at
     c.fillStyle='#2f3437'
     for(let k=0;k<4;k++)text('Aviapolis',150+k*512,102,72)
   })
-  at('tickets','#0b5aa8',w=>{
-    c.fillStyle='#f3f6f8';c.fillRect(14,16,w-28,84)
-    c.fillStyle='#0b5aa8'
-    text('HSL',26,58,40,undefined,'bold');text('Liput · Biljetter',26,88,22,w-52)
-    c.fillStyle='#0b1418';c.fillRect(24,122,w-48,170)
-    c.fillStyle='#e8f1f7';c.fillRect(32,130,w-64,154)
-    // Tickets by zone on the screen.
-    for(const [k,ink] of ['#0b84c6','#64be14','#8c4799','#dc0451'].entries()){
-      c.fillStyle=ink;c.beginPath();c.roundRect(42+k%2*74,166+Math.floor(k/2)*56,64,46,8);c.fill()
-      c.fillStyle='white';text(['AB','BC','ABC','D'][k],52+k%2*74,196+Math.floor(k/2)*56,20,46,'bold')
-    }
-    c.fillStyle='#0b2d4d';text('Valitse vyöhykkeet',42,152,17)
-    c.fillStyle='#101517';c.fillRect(140,320,60,70);c.fillRect(30,334,84,12)
-    c.fillStyle='#f0f3f0';c.fillRect(150,330,40,24)
-    c.fillStyle='#64be14';c.fillRect(60,410,106,40)
-  })
+  ticketMachine('tickets',['AB','BC','ABC','D'])
   at('bin','#a7acae',(w,h)=>{
     c.fillStyle='#24282b';c.fillRect(18,26,w-36,34)
     c.fillStyle='#8b9194';for(const x of [0,w/2-1,w-3])c.fillRect(x,0,3,h)

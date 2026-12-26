@@ -13,7 +13,7 @@ import {createStop,type StopOptions,type SignRow} from '../stops/index.js'
 import type {Timetable} from '../../travel/service.js'
 import type {Turn} from '../../travel/duties.js'
 import type {Camera,Group} from 'three'
-import {freezeStaticSubtree,markNoShadowSubtree} from '../../render/gpu/still.js'
+import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../../render/gpu/still.js'
 
 type XZ=Pick<Pose,'x'|'z'>
 type TrackPlatform=Platform & {code:string; s:number; name:string}
@@ -130,7 +130,7 @@ function signRows(services:Route[]){
 export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mobile=false}:{mobile?:boolean}={}){
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
-  for(const layer of [railLayer,wireLayer,stops])layer.matrixAutoUpdate=false
+  for(const layer of [railLayer,wireLayer,stops])markStaticLayer(layer)
   markNoShadowSubtree(railLayer)
   const blocks:(Resident & XZ)[]=[],furniture:Station[]=[]
   const fwd=routes['12-0'],other=routes['12-1']

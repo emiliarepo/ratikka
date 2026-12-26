@@ -3,7 +3,7 @@ import {HALL,switchback,switchbacks} from '../web/stations/rail/dixi-ways.js'
 import {test} from 'node:test'
 import {Group} from 'three'
 import {finish} from '../web/stations/rail/ground-cuts.js'
-import {stationLifts} from '../web/stations/rail/station-lifts.js'
+import {platformLift,stationLifts} from '../web/stations/rail/station-lifts.js'
 import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {Batch,xyz} from '../web/render/mesh.js'
@@ -196,4 +196,16 @@ test('a level walkway is paved like the platforms, and stairs are not',()=>{
   const plain=new StationBatch()
   accessDeck({id:'w1',points:[[0,5,0],[0,5,-10]],width:3,steps:0,covered:false},plain)
   assert.ok(Math.max(...plain.p.filter((_,i)=>i%3===1))<5)
+})
+
+test('Lift shafts reach both landings with the platform or sea level as the origin',()=>{
+  for(const [frame,y] of [['haaga',28.81],['main',0]] as const){
+    const m=new StationBatch(),p={x:10,y,z:20,tx:1,tz:0}
+    const lift=platformLift(m,p,2,3,-1,{id:'test',levels:[28.81,22],destinations:['Platform','Street']},frame,0)
+    assert.deepEqual(lift.center,[13,22])
+    assert.ok(lift.direction[0]===-1&&lift.direction[1]===0)
+    const heights=m.p.filter((_,i)=>i%3===1)
+    assert.ok(Math.abs(Math.min(...heights)-(frame==='haaga'?22:21.95))<1e-6)
+    assert.ok(Math.abs(Math.max(...heights)-(28.81+(frame==='haaga'?2.79:2.8)))<1e-6)
+  }
 })

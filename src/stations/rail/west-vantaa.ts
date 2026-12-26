@@ -1,6 +1,6 @@
 import type {Cut} from './ground-cuts.js'
-import {boardMaterial} from './platform-boards.js'
-import {Mesh,PlaneGeometry,type Group} from 'three'
+import {directionBoard} from './platform-boards.js'
+import type {Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
 import {orientedLift} from '../parts/access/lift-car.js'
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
@@ -53,19 +53,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     walks.push(accessDeck({id,points:[a,b],width,steps,covered:false},m))
   }
   function board(p:{x:number,y:number,z:number,tx:number,tz:number},label:string){
-    const material=boardMaterial(1024,192,c=>{
-      c.fillStyle='#132758'
-      c.fillRect(0,0,1024,192)
-      c.fillStyle='white'
-      c.textAlign='center'
-      c.font='bold 92px Arial'
-      c.fillText(label,512,130,955)
-    })
-    const face=new Mesh(new PlaneGeometry(3.04,.57),material)
-    face.rotation.y=Math.atan2(p.tx,p.tz)
-    face.position.set(p.x,p.y,p.z)
-    face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
-    root.add(face)
+    directionBoard(root,[p.x,p.y,p.z],Math.atan2(p.tx,p.tz),label,'compact')
     m.axis(p,0,0,-.055,3.1,.63,.092,steel)
   }
   function northRamp(id:string,a:Point,b:Point,name:string,exit:string,mural?:number[]){

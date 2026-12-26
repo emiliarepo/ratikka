@@ -1,4 +1,4 @@
-import {scenery} from '../render/levels.js'
+import type {Level} from '../render/levels.js'
 import {hydrate} from '../town/ground/spatial.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -60,7 +60,7 @@ import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {streetLights} from './street.js'
-import {freezeStaticSubtree,markNoShadowSubtree} from '../render/gpu/still.js'
+import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
@@ -92,8 +92,7 @@ export interface CityParts {
   paths:Paths
   horizon:Horizon
   weather:Sky
-  quality?:Quality
-  mobile?:boolean
+  level:Level
   metro?:MetroData
   /** The Metro of the regional city, whose tiles already hold the station grounds. */
   regional?:MetroData
@@ -205,11 +204,8 @@ export class CityView {
   junatie?:ReturnType<typeof createJunatie>
   piers?:ReturnType<typeof createPiers>
   zoo?:ReturnType<typeof createZoo>
-  mobile=false
-  /** A phone with sun shadows also gets the finer road and grass. */
-  rich=false
-  quality:Quality
-  ultra=false
+  level:Level
+  get mobile(){return this.level.compact}
   reader:TileReader
   active:Map<string,Active>
   pending:Map<string,Promise<void>>
@@ -251,7 +247,9 @@ export class CityView {
   private readonly fit:CityFit
   private readonly regional?:MetroData
 
-  constructor({scene,meta,paths,horizon,weather,quality=1,mobile=false,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
+  constructor({scene,meta,paths,horizon,weather,level,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
+    this.level=level
+    const {detail:quality,compact:mobile}=level
     this.screen=screen
     this.weather=weather
     this.fit=fit
@@ -259,7 +257,7 @@ export class CityView {
     const {cut:stationCut,shells=[]}=fit
     const daylight=!!metro?.directions[0].surface
     // Large station signs cost a phone more than their extra sharpness shows.
-    const fine=!!quality&&!mobile
+    const fine=level.stations==='high'
     this.scene=scene
     this.meta=meta
     if(paths.piers){
@@ -321,13 +319,15 @@ export class CityView {
     this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
-    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
+    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
     markNoShadowSubtree(terrain)
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
     screen?.behind(buildings)
     this.layers.buildings.add(this.horizon.root)
+    markStaticLayer(this.horizon.root)
     markNoShadowSubtree(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
+    markStaticLayer(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
     this.terminus.group.userData.open=true
@@ -367,7 +367,7 @@ export class CityView {
       this.layers.landmarks.add(model.group)
     }
     const {ground}=this
-    this.scenery=metro?stations.flatMap(build=>build({metro,ground,quality:fine?'high':'light',parts})??[]):[]
+    this.scenery=metro?stations.flatMap(build=>build({metro,ground,quality:level.stations,parts})??[]):[]
     for(const {group,room,bridge} of this.scenery){
       for(const model of [group,room])if(model){
         model.userData.open=true
@@ -410,7 +410,7 @@ export class CityView {
       (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size,!!tile&&!!railCut)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
-      ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
+      ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
@@ -444,8 +444,7 @@ export class CityView {
         group?.traverse((obj:T.Object3D)=>{if(obj instanceof T.Mesh)packSurface(obj.geometry)})
       }
     }
-    this.mobile=false
-    this.quality=quality
+    if(mobile)this.orderTrees(true)
     this.reader=new TileReader()
     this.active=new Map()
     this.pending=new Map()
@@ -466,9 +465,11 @@ export class CityView {
     this.customTile=null
   }
 
-  setMobile(enabled:boolean){
-    if(enabled===this.mobile)return
-    this.mobile=enabled
+  setLevel(level:Level){
+    if(level.compact!==this.mobile)this.orderTrees(level.compact)
+    this.level=level
+  }
+  private orderTrees(enabled:boolean){
     // Draw the cutout cards after the cab, façades and nearby ground.
     this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
@@ -498,8 +499,7 @@ export class CityView {
   /** A loading screen is up. */
   private preparing=false
   /** Only Ultra pays for walls with depth and trees with single leaves. */
-  private get deep(){return this.ultra&&!this.mobile}
-  private get level(){return scenery(this.quality,this.ultra,this.mobile)}
+  private get deep(){return this.level.deep}
   private lod(){return this.level.tiles}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
@@ -897,7 +897,7 @@ export class CityView {
     this.skyline.update(ctx)
     this.south.update(ctx,camera)
     this.jokeri.update(ctx)
-    const lmRange=this.mobile||this.quality===0?820:1250
+    const lmRange=this.mobile?820:1250
     const lmRange2=lmRange*lmRange
     this.terminus.group.visible=(p.x+40)**2+(p.z+100)**2<lmRange2
     this.ring.group.visible=(p.x-510)**2+(p.z+1100)**2<lmRange2
@@ -919,12 +919,12 @@ export class CityView {
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
     if(this.halli.group.visible)this.halli.update(ctx)
-    this.terrain.shared.rcHigh.value=this.mobile?this.rich:this.quality===2
-    this.flora.depth.value=this.mobile&&this.rich?1:0
+    this.terrain.shared.rcHigh.value=this.mobile?this.level.shadows:this.level.detail===2
+    this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
-    this.blades.update(camera,this.active,this.ultra,ctx.season)
-    const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0
+    this.blades.update(camera,this.active,this.level.deep,ctx.season)
+    const snowy=ctx.season==='winter',simple=this.mobile
     this.banks.update(camera.position,this.active,snowy,simple)
     this.eaves.update(camera.position,this.active,snowy,simple)
     // Parked cars take their round bodies as one comes close.

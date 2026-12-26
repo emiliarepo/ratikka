@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, metro, doors, client, ui, views, traffic]
+        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic]
         default: all
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
@@ -28,24 +28,56 @@ permissions:
   contents: read
 
 jobs:
+  # Many jobs that download 19,000 files at the same time slow each other down to five minutes.
+  city:
+    name: City
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      handed: ${{ steps.kept.outputs.cache-hit != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Look for the city that main keeps
+        id: kept
+        uses: actions/cache/restore@v4
+        with:
+          path: .local/desktop/city
+          key: city-${{ hashFiles('deploy/city.sha256') }}
+          lookup-only: true
+      - name: Fetch it once for all jobs
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/fetch_city.py .local/desktop/city
+          tar -cf .local/city.tar -C .local/desktop/city .
+      - uses: actions/upload-artifact@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          name: pinned-city
+          path: .local/city.tar
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 1
+
   regional:
     name: Regional ${{ matrix.check }}
+    needs: city
     if: "inputs.suite == 'all' || inputs.suite == 'regional'"
-    # Ubuntu draws with SwiftShader, too slowly for the 100 cold starts in ring.
-    runs-on: ${{ matrix.check == 'ring' && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    # SwiftShader draws, on the processor. Starting a place takes most of the time, so the parts share the places.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         check:
-          - rooms
-          - legacy
-          - ring
-          # A part takes 15 to 20 minutes with a software renderer.
           - coast --part 1/4
           - coast --part 2/4
           - coast --part 3/4
           - coast --part 4/4
+          - rooms --part 1/2
+          - rooms --part 2/2
+          - legacy
           - shaders
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +87,7 @@ jobs:
         id: city
         with:
           browsers: chromium
+          handed: ${{ needs.city.outputs.handed }}
       - name: Check the regional city
         env:
           STAGE: ${{ steps.city.outputs.stage }}
@@ -64,47 +97,54 @@ jobs:
           python -u -m qa.regional_selector "$STAGE" "${args[@]}"
 
   metro:
-    name: Metro ${{ matrix.check }}
+    name: Metro ${{ matrix.name }}
+    needs: city
     if: "inputs.suite == 'all' || inputs.suite == 'metro'"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 8
       matrix:
-        check:
-          - rides
-          - transfers
-          - entrances --map --part 1/10
-          - entrances --map --part 2/10
-          - entrances --map --part 3/10
-          - entrances --map --part 4/10
-          - entrances --map --part 5/10
-          - entrances --map --part 6/10
-          - entrances --map --part 7/10
-          - entrances --map --part 8/10
-          - entrances --map --part 9/10
-          - entrances --map --part 10/10
-          - entrances --lifts --part 1/3
-          - entrances --lifts --part 2/3
-          - entrances --lifts --part 3/3
-          - walls --part 1/2
-          - walls --part 2/2
-          - walls --high --part 1/2
-          - walls --high --part 2/2
+        include:
+          - name: entrances
+            checks: |
+              entrances --map --part 1/10
+              entrances --map --part 2/10
+              entrances --map --part 3/10
+              entrances --map --part 4/10
+              entrances --map --part 5/10
+              entrances --map --part 6/10
+              entrances --map --part 7/10
+              entrances --map --part 8/10
+              entrances --map --part 9/10
+              entrances --map --part 10/10
+          - name: rides, lifts and walls
+            checks: |
+              transfers
+              rides
+              entrances --lifts --part 1/3
+              entrances --lifts --part 2/3
+              entrances --lifts --part 3/3
+              walls --part 1/2
+              walls --part 2/2
+              walls --high --part 1/2
+              walls --high --part 2/2
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/city
         id: city
+        with:
+          handed: ${{ needs.city.outputs.handed }}
       - name: Ride and walk without a browser
         env:
           STAGE: ${{ steps.city.outputs.stage }}
-          CHECK: ${{ matrix.check }}
+          CHECKS: ${{ matrix.checks }}
         run: |
-          read -ra args <<< "$CHECK"
-          node "qa/metro_${args[0]}.mjs" "$STAGE" "${args[@]:1}"
+          while read -r check args; do
+            [ -z "$check" ] || echo "node qa/metro_$check.mjs $STAGE $args"
+          done <<< "$CHECKS" | python qa/side_by_side.py
 
   ways:
     name: Metro ways
@@ -172,6 +212,7 @@ jobs:
 
   world:
     name: Doors and clearance
+    needs: city
     if: "inputs.suite == 'all' || inputs.suite == 'world'"
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -181,6 +222,8 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/city
         id: city
+        with:
+          handed: ${{ needs.city.outputs.handed }}
       # The map and the survey are too large for a runner, so nothing is walked here. See docs/world-check.md.
       - name: Step out of every door and measure the room of vehicles
         env:
@@ -190,14 +233,15 @@ jobs:
           { echo '```'; PYTHONPATH=. python -u -m qa.world "$STAGE/city" --top 40; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   client:
-    name: Client tests ${{ matrix.shard }}/4
+    name: Client tests ${{ matrix.shard }}/3
+    needs: city
     if: "inputs.suite == 'all' || inputs.suite == 'client'"
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -206,16 +250,20 @@ jobs:
         id: city
         with:
           trunk: true
-      - name: Run every client test
+          handed: ${{ needs.city.outputs.handed }}
+      # CI ran the others on the pull request. A new test that needs a city comes along by itself.
+      - name: Run the client tests that can need a city
         env:
-          SHARD: ${{ matrix.shard }}/4
+          SHARD: ${{ matrix.shard }}/3
           RATIKKA_GEOMETRY_DIR: ${{ steps.city.outputs.trunk }}
         run: |
+          node qa/city_tests.mjs > .local/ci/tests.txt
+          echo "$(wc -l < .local/ci/tests.txt) files with tests that can need a city. Checks of the pull request run all others." >> "$GITHUB_STEP_SUMMARY"
           sh qa/with_city.sh node --expose-gc --test --test-shard="$SHARD" \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./qa/test_summary.mjs --test-reporter-destination=.local/ci/summary.md \
             --test-reporter=./qa/city_skips.mjs --test-reporter-destination=.local/ci/skips.txt \
-            tests/*.test.mjs || failed=1
+            $(cat .local/ci/tests.txt) || failed=1
           tee -a "$GITHUB_STEP_SUMMARY" < .local/ci/summary.md
           # Tests that skip here run nowhere, so tests/city-skips.txt may only shrink.
           if [ -s .local/ci/skips.txt ]; then
@@ -262,62 +310,118 @@ jobs:
           node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
 
   ui:
-    name: Menus and HUD
+    name: Page, ${{ matrix.name }}
+    needs: city
     if: "inputs.suite == 'all' || inputs.suite == 'ui'"
-    # menu.py and hud.py ask Chromium for Metal and also run WebKit.
-    runs-on: macos-26
-    timeout-minutes: 60
+    # WebKit has no WebGPU on Linux and takes the fallback there. The job `mac` draws with it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: HUD and lost graphics
+            checks: |
+              python -u qa/hud.py chromium
+              python -u qa/hud.py webkit
+              python -u qa/tramdle_card.py
+              python -u -m qa.lost_graphics
+          - name: missing files in WebKit
+            checks: |
+              python -u -m qa.missing_part webkit
+              python -u -m qa.inspectors .local/ci/stage --cover
+          - name: missing files in Chromium
+            checks: |
+              python -u -m qa.missing_part chromium
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/city
-        id: city
         with:
           browsers: chromium webkit
-      # Each check runs even when an earlier one failed.
-      - name: Tramdle card
-        run: python -u qa/tramdle_card.py
-      - name: HUD in Chromium
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u qa/hud.py chromium
-      - name: HUD in WebKit
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u qa/hud.py webkit
-      - name: Menus in Chromium and WebKit
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u qa/menu.py
-      - name: Slow phone ride in WebKit
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u qa/ride_pace.py
-      - name: A missing program file
-        id: missing
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: |
-          python -u -m qa.missing_part webkit
-          python -u -m qa.missing_part chromium
-      - name: Reload after a ride
-        id: reload
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u -m qa.reload
+          handed: ${{ needs.city.outputs.handed }}
+      - name: Use the page like a player
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: python qa/side_by_side.py --jobs 1 <<< "$CHECKS"
+
+  mac:
+    name: Mac, ${{ matrix.name }}
+    needs: city
+    if: "inputs.suite == 'all' || inputs.suite == 'mac'"
+    # These need a real graphics chip, or WebKit with WebGPU. GitHub often has no Mac, so `verdict` decides.
+    runs-on: macos-26
+    continue-on-error: true
+    timeout-minutes: 40
+    outputs:
+      menus: ${{ steps.result.outputs.menus }}
+      ring: ${{ steps.result.outputs.ring }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Without a graphics chip the moving title picture leaves the browser no time for screenshots.
+          - name: menus
+            checks: |
+              python -u qa/menu.py
+              python -u qa/ride_pace.py
+              python -u -m qa.reload
+              python -u -m qa.moving_flicker .local/ci/stage --settings balanced ultra phone --shots 'saloon x54' 'cab valmet' 'saloon sparakoff' 'saloon metro' 'ring cars' 'far tram'
+          # A hundred places start cold here. SwiftShader takes more than a minute for each.
+          - name: ring
+            checks: |
+              python -u -m qa.regional_selector .local/ci/stage --ring
+              python -u -m qa.phone_walls .local/ci/stage
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        with:
+          browsers: chromium webkit
+          handed: ${{ needs.city.outputs.handed }}
+      - name: Use the page with a graphics chip
+        env:
+          CHECKS: ${{ matrix.checks }}
+        run: python qa/side_by_side.py --jobs 1 <<< "$CHECKS"
       # A virtual Mac sometimes resets its graphics chip. Then the browser only says that the graphics are lost.
       - name: What the Mac says about lost graphics
-        if: ${{ !cancelled() && (steps.missing.outcome == 'failure' || steps.reload.outcome == 'failure') }}
+        if: failure()
         run: qa/mac_graphics_log.sh 20
-      - name: A phone that loses its graphics without a word
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u -m qa.lost_graphics
-      - name: Inspectors under the loading cover
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u -m qa.inspectors "${{ steps.city.outputs.stage }}" --cover
-      - name: Flicker on moving vehicles
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+      - name: Say how it went
+        id: result
+        if: always()
+        run: echo "${{ matrix.name }}=${{ job.status }}" >> "$GITHUB_OUTPUT"
+
+  verdict:
+    name: What the Mac found
+    needs: mac
+    if: "always() && (inputs.suite == 'all' || inputs.suite == 'mac')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tell a fault from a missing Mac
+        env:
+          MENUS: ${{ needs.mac.outputs.menus }}
+          RING: ${{ needs.mac.outputs.ring }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          python -u -m qa.moving_flicker "${{ steps.city.outputs.stage }}" --settings balanced ultra phone \
-            --shots 'saloon x54' 'cab valmet' 'saloon sparakoff' 'saloon metro' 'ring cars' 'far tram'
-      - name: Colours of Metro walls on a phone
-        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
-        run: python -u -m qa.phone_walls "${{ steps.city.outputs.stage }}"
+          missing=
+          for job in "menus $MENUS" "ring $RING"; do
+            read -r name result <<< "$job"
+            case $result in
+              success) ;;
+              '') missing="$missing $name" ;;
+              *) echo "::error::Mac, $name ended with $result"; failed=1 ;;
+            esac
+          done
+          if [ -n "$missing" ]; then
+            again="gh workflow run city-checks.yml --ref $BRANCH -f suite=mac"
+            echo "::warning::Not run, so this round is not complete:$missing. GitHub had no Mac free. Ask again with $again"
+            printf '**Not run:%s.** GitHub had no Mac free, so this round is not complete. Ask again:\n\n```sh\n%s\n```\n' "$missing" "$again" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          [ -z "$failed" ]
 
   views:
     name: Street views

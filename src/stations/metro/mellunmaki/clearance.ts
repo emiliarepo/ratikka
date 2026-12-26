@@ -5,16 +5,20 @@ import {alignment} from '../../tunnel/alignment.js'
 import type {MetroDirection} from '../../../travel/metro/data.js'
 
 // Keep the city height grid and collision walls. Only remove faces in the train envelope.
-const affected=new Set([37087931,37087913,37087918,35473292,27125835,35465573,6269231,35465570,
-  35361698,35361697,6269232,179138088,19854816,35323562])
-const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
+const affected=new Set([37087931,37087913,37087918,35473292,6269231,35465570,
+  6269232,179138088,19854816,35323562])
+// The mall belongs to the pinned D entrance tile. Keep its exact doorway and clear both branches beneath it.
+const mall='bw6188896'
+const shells=new Map([[37087931,mall],[37087913,mall],[37087918,mall],[35473292,mall],
+  [37087914,mall],[37087912,mall],[35473293,mall],[52203583,mall],[183802460,mall],
+  [6269231,'bw666255535'],[35465570,'bw666255535'],
   [6269232,'bw8041408'],[179138088,'bw8041408']])
 
 // The ground beside a mouth reaches this far into the tunnel before it is above the roof.
 const MOUTH=30
-// and the first of it leans out this far.
+// The survey reaches 2.2 m beyond a portal on the Vuosaari branch. Allow the half-width of the compiled bed.
 // The bed in front of a mouth stays, or the hole beside the ballast would show.
-const LEAN=1.5,FLOOR=-.3
+const LEAN=2.4,FLOOR=-.3
 // Inside the lining of a tunnel, from below the sleepers to its roof.
 const BORE=2.27
 
@@ -56,12 +60,15 @@ export function branchClearance(directions:readonly MetroDirection[],branch:'mel
   for(const d of directions){
     const world=wayOf(d)
     for(const {way,fromS,toS,kind} of d.corridorSections??[]){
-      if(!way||(branch==='vuosaari'?kind==='covered':!affected.has(way)))continue
+      if(!way)continue
+      const shell=shells.get(way)
+      // metro_room fits open ground below the rails. Cutting it again exposes the sea when the ballast is hidden.
+      const terrain=kind!=='open'&&(branch==='vuosaari'?kind!=='covered':affected.has(way))
+      if(!terrain&&!shell)continue
       const width=kind==='covered'?2.54:1.84
       for(let s=fromS;s<toS;s+=16){
         const {vertices,y}=slab(world,s,Math.min(s+16,toS),width)
-        cuts.push(footprint([vertices],...y))
-        const shell=shells.get(way)
+        if(terrain)cuts.push(footprint([vertices],...y))
         if(shell){
           if(!openings.has(shell))openings.set(shell,[])
           openings.get(shell)!.push({vertices,y})

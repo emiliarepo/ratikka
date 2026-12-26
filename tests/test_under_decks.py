@@ -16,7 +16,7 @@ AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
 @pytest.fixture
 def clear(tmp_path):
     """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
-    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=(), trains=()):
+    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=(), trains=(), extra=()):
         z = np.arange(193.)
         h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
         if notch:
@@ -34,8 +34,8 @@ def clear(tmp_path):
         outline = deck if isinstance(deck, list) else [[90, 55], [110, 55], [110, 65], [90, 65]]
         far = dict(points=[[-500., 0., float(n), 0, 1] for n in range(3)])
         put('paths.rc', dict(routes={'12-0': far, **{f't{n}': dict(points=t) for n, t in enumerate(tracks)}},
-                             rata=dict(lines=[dict(points=t) for t in trains]),
-                             crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9'])] if deck else []))
+                             rata=dict(lines=[dict(points=t) for t in trains], spans=[]),
+                             crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9']), *extra] if deck else []))
         (tmp_path/'release.json').write_text(json.dumps(dict(format=3, files=files)))
         source = tmp_path/'features.jsonl'
         source.write_text(''.join(json.dumps([name, tags, [(25497000+x, 6673000-z) for x, z in points]])+'\n'
@@ -44,6 +44,7 @@ def clear(tmp_path):
         name = 'tiles/0_0.rc'
         files = json.loads((tmp_path/'release.json').read_bytes())['files']
         assert files[name] == hashlib.sha256((tmp_path/'city'/name).read_bytes()).hexdigest()
+        assert files['paths.rc'] == hashlib.sha256((tmp_path/'city/paths.rc').read_bytes()).hexdigest()
         return places, h, unpack_heights(read(tmp_path/'city'/name)['hPlanes'])/100
     return run
 
@@ -209,3 +210,93 @@ def test_a_footbridge_along_the_edge_of_a_deck_leaves_the_path_below_open(clear)
     edge = ('w2', {'highway': 'footway', 'bridge': 'yes', 'layer': '1'}, [(109.5, 50), (109.5, 70)])
     _, _, after = clear([('w1', PATH, [(107.5, 20), (107.5, 100)]), edge])
     assert after[57:64, 107:109] == pytest.approx(10, abs=.05)
+
+
+SIDE = [('w9', dict(PATH, bridge='yes', layer='1'), [(90, 60), (100, 60), (110, 60)]), ('w1', PATH, [(100, 60), (100, 53)]),
+        ('w2', {'highway': 'steps'}, [(100, 53), (100, 39)]), ('w3', PATH, [(100, 39), (100, 20)])]
+
+
+def test_a_stair_beside_a_bridge_runs_from_its_slab_to_the_path_below(clear):
+    # The survey shows no landing, and a heap where the foot of the stair is.
+    _, _, after = clear(SIDE, crest=10., notch=np.s_[38:42, 98:103])
+    way = after[36:54, 100]
+    assert after[53:55, 100] == pytest.approx(16, abs=.1) and way[:2] == pytest.approx(10, abs=.05)
+    assert np.diff(way).min() >= 0 and np.diff(way).max() < .5
+    assert after[57:, 100] == pytest.approx(10)  # below the bridge
+
+
+def test_a_way_from_the_side_of_a_bridge_without_a_stair_to_climb_keeps_its_ground(clear):
+    level = [*SIDE[:2], ('w2', {'highway': 'steps'}, [(100, 53), (100, 10)]), ('w3', PATH, [(100, 10), (100, 4)])]
+    apart = [('w9', dict(PATH, bridge='yes', layer='1'), [(90, 60), (110, 60)]), *SIDE[1:]]
+    for ways in (SIDE[:2], level, apart):
+        _, before, after = clear(ways, crest=10.)
+        assert np.array_equal(after, before)
+
+
+def test_a_flight_with_its_own_treads_keeps_the_ground_below_it(clear):
+    flight = dict(way='stair-w2', source='stair', members=['w2'], depth=.3,
+                  outline=[[99, 39], [101, 39], [101, 53], [99, 53]], axis=[100., 39., 0., 1., 14., 10., 16., 0.])
+    _, before, after = clear(SIDE, crest=10., extra=[flight])
+    assert np.array_equal(after, before)
+
+
+def test_a_mapped_railway_bridge_without_a_deck_opens_the_path_and_gains_a_slab(clear, tmp_path):
+    rail = [[20., 16., 60.], [180., 16., 60.]]
+    ways = [('w1', PATH, [(100, 8), (100, 112)]),
+            ('w2', dict(railway='rail', bridge='yes'), [(90, 60), (110, 60)])]
+    places, before, after = clear(ways, trains=[rail], deck=False)
+    assert [p[3:] for p in places] == [('w1', 'w2')]
+    assert after[50:71, 100] == pytest.approx(10, abs=.05)
+    assert np.array_equal(after[:, 80], before[:, 80])
+    slab, = read(tmp_path/'city/paths.rc')['rata']['spans']
+    assert slab['viaduct']
+    assert min(x for x, _, _ in slab['points']) < 98 and max(x for x, _, _ in slab['points']) > 102
+
+
+@pytest.mark.parametrize('height, bridge', [(11., 'yes'), (16., 'no')])
+def test_an_at_grade_track_or_an_unmarked_bank_keeps_its_ground(clear, height, bridge):
+    rail = [[20., height, 60.], [180., height, 60.]]
+    ways = [('w1', PATH, [(100, 8), (100, 112)]),
+            ('w2', dict(railway='rail', bridge=bridge), [(90, 60), (110, 60)])]
+    places, before, after = clear(ways, trains=[rail], deck=False)
+    assert not places and np.array_equal(before, after)
+
+
+def test_the_existing_deck_carries_the_train_only_at_track_height(tmp_path):
+    source = tmp_path/'rail.jsonl'
+    source.write_text(json.dumps(['w2', dict(railway='rail', bridge='yes'), [[25497090, 6672940], [25497110, 6672940]]]))
+    deck = dict(outline=[[80, 55], [120, 55], [120, 65], [80, 65]], axis=AXIS)
+    paths = dict(crossings=[deck], rata=dict(lines=[dict(points=[[20., 16., 60.], [180., 16., 60.]])]))
+    assert not under_decks.railway_bridges(source, paths)
+    deck['axis'] = [90., 60., 1., 0., 20., 25., 25., 0.]
+    assert len(under_decks.railway_bridges(source, paths)) == 1
+
+
+@pytest.mark.parametrize('end, crest', [(60, 13.), (100, 10.8)])
+def test_an_inferred_bridge_leaves_a_station_entrance_and_a_low_rise_alone(clear, end, crest):
+    rail = [[20., 16., 60.], [180., 16., 60.]]
+    ways = [('w1', PATH, [(100, 8), (100, end)]),
+            ('w2', dict(railway='rail', bridge='yes'), [(90, 60), (110, 60)])]
+    places, before, after = clear(ways, trains=[rail], deck=False, crest=crest)
+    assert not places and np.array_equal(before, after)
+
+
+@pytest.mark.parametrize('start, cleared', [(8, True), (58, False)])
+def test_a_way_ending_below_a_wide_railway_needs_one_open_approach(clear, start, cleared):
+    rail = [[20., 16., 60.], [180., 16., 60.]]
+    ways = [('w1', PATH, [(100, start), (100, 62)]),
+            ('w2', dict(railway='rail', bridge='yes'), [(90, 60), (110, 60)])]
+    places, before, after = clear(ways, trains=[rail], deck=False, floor=[(58, 10.), (62, 10.)])
+    assert bool(places) == cleared
+    assert after[60, 100] == pytest.approx(10 if cleared else before[60, 100], abs=.05)
+
+
+def test_neighbouring_railway_outlines_are_not_joined_into_another_bridge(tmp_path):
+    source = tmp_path/'rail.jsonl'
+    source.write_text(''.join(json.dumps([way, dict(railway='rail', bridge='yes'),
+                                          [[25497090, 6673000-z], [25497110, 6673000-z]]])+'\n'
+                              for way, z in [('w2', 60), ('w3', 68)]))
+    decks = [dict(way=way, source='outline', members=[way], axis=[90., z, 1., 0., 20., 16., 16., 0.],
+                  outline=[[90, z-2], [110, z-2], [110, z+2], [90, z+2]]) for way, z in [('w2', 60), ('w3', 68)]]
+    paths = dict(crossings=decks, rata=dict(lines=[dict(points=[[20., 16., z], [180., 16., z]]) for z in [60, 68]]))
+    assert not under_decks.railway_bridges(source, paths)

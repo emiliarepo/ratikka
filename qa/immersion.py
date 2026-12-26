@@ -108,7 +108,7 @@ SCENES = {
 TAKE = """async ([v,quality,hz,seconds])=>{
   const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{live:false,quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
+  Object.assign(a.settings,{live:false,graphics:v.graphics??(quality===0?1:quality+2),quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
   s.resize()
   if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
   else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
@@ -154,7 +154,7 @@ COST = """async count=>{
 MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
   const a=window.player,s=a.stage,g=a.game,{gl}=s
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{live:false,quality:Math.min(quality,2),ultra:quality===3,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
+  Object.assign(a.settings,{live:false,graphics:quality===0?1:quality+2,quality:Math.min(quality,2),ultra:quality===3,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:true})
   s.resize()
   await s.prepare({mode:'drive',key,time:hour*3600,s:at,view})
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,old=[]
@@ -207,13 +207,15 @@ def motion(args, errors):
                     print(label, *drive, hz, page.evaluate(MOTION, [*drive, hz, args.quality]), flush=True)
 
 
-def open_game(browser, url, errors, width, scale=1, phone=False):
+def open_game(browser, url, errors, width, scale=1, phone=False, level=None):
     shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
              if phone else dict(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale))
     page = browser.new_page(**shape)
     page.set_default_timeout(180000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    if level is not None:
+        page.add_init_script("localStorage.setItem('ratikka.v1.preferences'," + json.dumps(json.dumps(dict(graphics=level))) + ")")
     expose_player(page)
     install(page)
     page.goto(url, wait_until='commit')
