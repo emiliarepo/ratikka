@@ -1040,7 +1040,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sky.u.streetSky.value?.update(city.active,camera.position,city.changed)
     lying.value=sky.u.snow.value
     surfaceWater.value=sky.u.rain.value
-    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0)
+    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0,track.trackBed)
     const passes=post?level.passes:0
     const p=camera.position
     eastScenery?.updateTracks(p)

@@ -289,13 +289,18 @@ export function createGround(u:GroundUniforms){
         // Leave the red cycleways and the lighter paved footpaths distinct.
         const road=among(id,7,24)
         If(road.and(scanned.greaterThan(0)).and(reach.lessThan(46)),()=>{
-          const {mark,close}=tyrePaths(p,across,down)
+          const {mark,tread,close}=tyrePaths(p,across,down)
           polish.assign(mark.mul(close))
+          // Rails embedded in asphalt sit in a lighter cast strip.
+          // Keep the street's granite and grass beds intact.
+          const strip=smoothstep(.04,.4,tread).mul(close).mul(select(snow.greaterThan(0),0,1))
+          const joint=smoothstep(.65,.94,tread)
+          base.assign(mix(base,vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(joint.mul(.54))),strip))
         })
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
         const grit=fines.b.sub(fines.g).mul(.58).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(.22).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        a.assign(grit.add(1).mul(polish.mul(.47).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
           const old=smoothstep(.39,.57,scatter.mul(.7).add(patina.mul(.3))).toVar()
@@ -308,7 +313,7 @@ export function createGround(u:GroundUniforms){
             const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).mul(old).toVar()
             const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
-            a.mulAssign(mended.mul(1.58).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
+            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })

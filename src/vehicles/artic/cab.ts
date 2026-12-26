@@ -47,7 +47,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
       });
     const lower = row(lo, out),
       upper = row(hi, upperOut);
-    if (type === 'glass' && z > a) {
+    if (type === 'windscreen' && z > a) {
       lower.reverse();
       upper.reverse();
     }
@@ -104,7 +104,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   panel(white, (t) => brow(t) + 0.014, 0.97, -0.65, 0.65);
   panel(white, 0.97, 1.135, -0.65, 0.65);
   panel(dark, 1.135, 1.345, -0.65, 0.65);
-  panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'glass');
+  panel(0x304656, 1.345, 2.57, -0.65, 0.65, 'windscreen');
   panel(dark, 2.57, 3.015, -0.65, 0.65);
   panel(0xffffff, 2.624, 2.942, 0.515, -0.515, 'print', 0.009, 0.009, sign);
   const crown = (t: number) => 3.19 - 0.44 * smooth((t - 0.84) / 0.16);
@@ -123,7 +123,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
     panel(white, 1.135, 3.015, s * 0.65, s * 0.714);
     panel(white, 3.015, 3.19, s * 0.65, s * 0.714);
     panel(dark, 1.135, 1.19, s * 0.714, s);
-    panel(0x283b49, 1.19, 2.57, s * 0.714, s * 0.991, 'glass');
+    panel(0x283b49, 1.19, 2.57, s * 0.714, s * 0.991, 'windscreen');
     panel(dark, 1.19, 2.57, s * 0.991, s);
     panel(dark, 2.57, 2.75, s * 0.714, s);
     panel(dark, 2.75, crown, s * 0.714, s);

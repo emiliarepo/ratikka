@@ -2,13 +2,13 @@ import { panelSteps } from '../../render/panels.js';
 import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
-import { PANE } from '../saloon/glass.js';
+import { PANE, WINDSCREEN } from '../saloon/glass.js';
 
 export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
 export type Batch = ReturnType<typeof batch>;
-export type Finish = keyof Materials;
+export type Finish = keyof Materials | 'windscreen';
 type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];
-type Surface = 0 | 1 | 2 | 3 | 4 | 5 | typeof PANE;
+type Surface = 0 | 1 | 2 | 3 | 4 | 5 | typeof PANE | typeof WINDSCREEN;
 interface Buffer {
   p: number[];
   c: number[];
@@ -41,12 +41,13 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   const panels: number[] = [];
   const buffers = new Map<Finish, Buffer>();
   const surface: number[] = [];
-  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 moulded plastic, 4 metal, 5 lining, 6 glass of a light model.
+  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 moulded plastic, 4 metal, 5 lining, 6 saloon glass, 7 cab glass.
   let finishId: Surface = 0,
-    pane = false;
+    pane: Surface = 0;
   function buffer(color: number, type: Finish) {
     const plain = finishes.glass === finishes.paint;
-    pane = plain && type === 'glass';
+    pane = plain ? (type === 'windscreen' ? WINDSCREEN : type === 'glass' ? PANE : 0) : 0;
+    if (type === 'windscreen') type = 'glass';
     if (plain && (type === 'glass' || type === 'glow')) type = 'paint';
     let b = buffers.get(type);
     if (!b) {
@@ -60,7 +61,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print')) b.uv.push(u, v);
-    if (b === buffers.get('paint')) surface.push(pane ? PANE : b.hasLivery ? 1 : finishId);
+    if (b === buffers.get('paint')) surface.push(pane || (b.hasLivery ? 1 : finishId));
   }
   function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
     if (!g.index) throw Error('Tram solids require indexed geometry');

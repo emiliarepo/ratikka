@@ -9,7 +9,7 @@ import {raised} from '../../render/dress.js'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {tones,windowSun,glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
-import {PANE,saloonBehind,type Room} from '../saloon/glass.js'
+import {PANE,WINDSCREEN,saloonBehind,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -192,12 +192,34 @@ const saloon=seen((sum,light)=>{
     // the pictures of the street and may not read them, so it reflects plain house fronts under the sky.
     // Far off they give way to the sky, as in the detailed model that is not beside a mirror.
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
-    const room=saloonBehind(outside,lamps).toVar(),{a}=diffuseColor
+    const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
+    If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
+      // Behind the windscreen, the top of the desk catches the light.
+      const desk=one.sub(smoothstep(1.48,1.63,p.y))
+      room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
+    })
     const houses=(ray:Node<'vec3'>)=>one.sub(smoothstep(.35,.6,ray.y)).mul(one.sub(smoothstep(50,95,length(positionView))))
+    // Mirror a receding row of bays on the nearby frontage. The paint
+    // also runs inside the street mirror, so it cannot sample that image.
+    const street=(ray:Node<'vec3'>)=>{
+      const reflected=surroundings(ray,.018)
+      const span=positionWorld.add(ray.mul(13)).toVar()
+      const bay=abs(fract(vec2(span.x.add(span.z).mul(.31),span.y.mul(.287))).sub(.5))
+      const glass=one.sub(smoothstep(.155,.205,bay.x)).mul(one.sub(smoothstep(.25,.31,bay.y)))
+      const mullion=one.sub(smoothstep(.008,.025,bay.x))
+      const pane=glass.mul(one.sub(mullion.mul(.85)))
+      const front=max(outside.mul(FRONTS),tones.horizon.mul(vec3(.39,.36,.33))).mul(one.sub(pane.mul(.86)))
+      return mix(plainGlazing(ray),mix(reflected,front,smoothstep(-.20,-.11,ray.y).mul(one.sub(smoothstep(.22,.31,ray.y)))),houses(ray))
+    }
     a.assign(.7)
-    If(calm.greaterThan(.5),()=>outer(sum,true)).Else(()=>outer(sum,false,ray=>mix(plainGlazing(ray),outside.mul(FRONTS),houses(ray))))
+    If(calm.greaterThan(.5),()=>{
+      // The X34 has a continuous, slightly tinted glass wall. Keep its
+      // reflection independent of the specular lighting on its body.
+      const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz)
+      sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
+    }).Else(()=>outer(sum,false,street))
     // Keep the seat backs legible through the long side panes of the X34.
-    sum.assign(mix(room,sum,select(calm.greaterThan(.5),.52,a)))
+    sum.assign(mix(room,sum,select(calm.greaterThan(.5),.52,a.mul(.78))))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
@@ -284,7 +306,8 @@ const saloon=seen((sum,light)=>{
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
     const skirt=smoothstep(.16,1.08,p.y).mul(.52).add(.48)
     const spray=one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
-    const paint=mix(sum,sum.mul(vec3(.71,.64,.59)).add(vec3(.019,.016,.013)),spray)
+    const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
+    const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
     sum.assign(mix(paint,surroundings(ray,.046),share.mul(one.sub(spray.mul(.67)))).mul(skirt).mul(one.sub(seal.mul(.72))))
   })
   If(valmet.greaterThan(.5).and(length(positionView).lessThan(2.14)),()=>{valmetCab(sum)})

@@ -187,3 +187,12 @@ test('streets outside the rut window are skipped without changing marks inside i
   finishTracks(tiles,at)
   assert.deepEqual(ruts.image.data,expected)
 })
+
+test('iron covers stay on asphalt and saw cuts follow the concrete bed',()=>{
+  const road=(flags:number)=>({streets:[row(2,flags,2,1,30,320,320)]})
+  const cast=(id:number,flags=0)=>points(tile(road(flags),id),0,'crosswalks')
+  assert.ok(cast(7).some(([x])=>Math.abs(x-90)>1))
+  assert.ok(cast(25).some(([x])=>Math.abs(x-90)<.5))
+  assert.equal(cast(1).length,0)
+  assert.equal(cast(7,32).length,0)
+})

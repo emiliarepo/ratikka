@@ -62,7 +62,7 @@ export function end(b: Batch, front: boolean, low: boolean) {
   band(green, 0.82, 1.055);
   band(yellow, 1.055, 1.16);
   band(seal, 1.16, 1.45);
-  band(glass, 1.45, 2.64, -0.966, 0.966, 'glass');
+  band(glass, 1.45, 2.64, -0.966, 0.966, 'windscreen');
   band(seal, 2.64, 3.015);
   band(0xdce1df, 3.015, 3.18);
   band(0xc5cdd1, 3.18, 3.43);
@@ -75,7 +75,7 @@ export function end(b: Batch, front: boolean, low: boolean) {
     const side = (c: number, y: number, h: number, u: number, v: number, t: Finish = 'paint', d = 0) =>
       band(c, y, h, s < 0 ? -v : u, s < 0 ? -u : v, t, d);
     side(seal, 1.45, 2.64, 0.966, 1.102);
-    side(glass, 1.45, 2.64, 1.102, 1.38, 'glass');
+    side(glass, 1.45, 2.64, 1.102, 1.38, 'windscreen');
     side(seal, 1.45, 2.64, 1.38, 1.4);
     side(0x46525b, 1.196, 1.364, 0.315, 1.114, 'paint', 0.012);
     side(0x0b1217, 1.214, 1.346, 0.335, 1.095, 'paint', 0.021);

@@ -252,6 +252,22 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       block(lines.mesh(wireFinish,'contact wire',false),wireLayer,mid,340)
     }
   }
+  // The wear map follows the same route ownership and bridge cuts as
+  // the rail meshes. A quarter metre is one texel in that map.
+  function* trackBed(x:number,z:number,radius:number){
+    for(const {route,start,end,mid} of sections){
+      const reach=radius+route.step*(end-start)*.5
+      if(Math.abs(mid.x-x)>reach||Math.abs(mid.z-z)>reach)continue
+      for(let j=start;j<end;j++){
+        const s=j*route.step
+        if(route.beyond(s,x,z,radius*1.42+route.step))continue
+        if(!sharing.owner(route.key,s+route.step*.5)||route.bridgeRanges.some(span=>s<=span.b&&s+route.step>=span.a))continue
+        const a=route.pose(s)
+        if(Math.abs(a.x-x)>radius+route.step||Math.abs(a.z-z)>radius+route.step)continue
+        yield {a,b:route.pose(s+route.step),s}
+      }
+    }
+  }
   function updateRails(x:number,z:number){
     for(const row of sections){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
@@ -381,5 +397,5 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       }
     }
   }
-  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,poleLamps,update,clearances,ensureStop}
+  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,poleLamps,trackBed,update,clearances,ensureStop}
 }

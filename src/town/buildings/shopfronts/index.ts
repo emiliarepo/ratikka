@@ -12,7 +12,7 @@ import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedLight,closedShops} from '../../../render/weather.js'
-import type {Tile} from '../../ground/spatial.js'
+import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
@@ -229,6 +229,53 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
   }
 }
 
+const traders=[
+  ['cafe','Kultamuru'],['books','Lukuraita'],['clothes','Helma & Havu'],['restaurant','Kattohaikara'],
+  ['florist','Suvikimppu'],['hairdresser','Kampalaine'],['cafe','Paahtopilvi'],['optician','Prismapaja'],
+  ['bakery','Kanelipiha'],['shoes','Askelpari'],['restaurant','Pikkukala'],['clothes','Villakajo'],
+] as const
+
+// Fill unsurveyed retail frontage only. Use the actual footprint and
+// pavement grade, leaving a break for the entrance between shops.
+function shoppingStreet(tile:Tile,b:Building,highStreet:boolean):StreetRow[]{
+  if(b.landmark||b.sompa||b.ownedStreetFrontOpenings?.length||b.decorationCut||
+    !finite(b.seed)||!finite(b.base)||!finite(b.top)||b.top-b.base<8||
+    !['classic','jugend','functional','office','apartment','modern'].includes(String(b.kind)))return []
+  const rows:StreetRow[]=[]
+  for(const [ring] of b.rings){
+    let signed=0
+    for(let i=0;i<ring.length;i++){
+      const [x,z]=ring[i],[a,c]=ring[(i+1)%ring.length]
+      signed+=x*c-z*a
+    }
+    for(let i=0;i<ring.length;i++){
+      const start=ring[i],end=ring[(i+1)%ring.length]
+      const [[x,z],[a,c]]=signed>0?[end,start]:[start,end]
+      const length=Math.hypot(a-x,c-z)
+      if(length<7)continue
+      const dx=(a-x)/length,dz=(c-z)/length
+      const count=Math.max(1,Math.floor(length/8)),pitch=length/count
+      const shops:StreetRow['shops'][number][]=[]
+      for(let j=0;j<count;j++){
+        const key=(b.seed+i*47+j*17)>>>0,u=(j+.5)*pitch
+        const at=(d:number,t=0)=>localSurface(tile,x+dx*(u+t)-dz*d,z+dz*(u+t)+dx*d)
+        const kerb=at(2)
+        if(kerb.blocked||![6,8,10,11,12,13,16,17,19,23,24].includes(kerb.id))continue
+        if(!highStreet&&![4,7,10,14,18].some(d=>[7,13,22,24,25].includes(at(d).id)))continue
+        const width=Math.min(9,pitch-1.42)
+        if([-.47,0,.47].some(f=>{
+          const p=at(1.16,f*width)
+          return p.blocked||Math.abs(p.y-kerb.y)>.33
+        }))continue
+        const [kind,name]=traders[key%traders.length]
+        shops.push({x:u,y:kerb.y,width,kind,name,id:'v'+key})
+      }
+      if(shops.length)rows.push({wall:[x,z,a,c],shops,doors:[]})
+    }
+  }
+  return rows
+}
+
 /** Rich lighting extends how far into the street a display remains visible. */
 export function createFronts(data:unknown={},rich?:Node<'float'>){
   const atlas=makeAtlas()
@@ -254,7 +301,13 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>frontsOf(data,b))
+    const walls=tile.buildings.flatMap(b=>{
+      const mapped=frontsOf(data,b)
+      if(mapped.length)return mapped
+      const district=classifyDistrict({x:tile.x+96,z:tile.z+96})
+      const highStreet=typeof b.address==='string'&&/^(Mannerheimintie|Aleksanterinkatu|Runeberginkatu|Hämeentie|Läntinen Brahenkatu|Töölönkatu|Fredrikinkatu|Iso Roobertinkatu) /.test(b.address)
+      return highStreet||district==='central'||district==='kallio'?shoppingStreet(tile,b,highStreet):[]
+    })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch(),lights:ShopLight[]=[]
