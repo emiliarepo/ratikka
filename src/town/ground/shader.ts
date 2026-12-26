@@ -531,7 +531,7 @@ export function createGround(u:GroundUniforms){
       const fill=one.sub(u.night).mul(.208).mul(smoothstep(.3,.96,lies))
       const sky=light.indirectDiffuse
       const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
-      sky.addAssign(deficit.mul(vec3(.64,1.05,1.57)))
+      sky.addAssign(deficit.mul(vec3(.84,1.03,1.24)))
       // Preserve relief even where snow bounce sets the whole diffuse term.
       sky.mulAssign(look.drift)
       const sunlit=light.directDiffuse
