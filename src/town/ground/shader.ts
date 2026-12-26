@@ -451,7 +451,9 @@ export function createGround(u:GroundUniforms){
       const pressed=one.sub(smoothstep(.35,.91,lies))
       const bank=clamp(occlusion.mul(3).add(drainage),0,1)
       const form=face.mul(.37).add(ridge.mul(.18)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
-      look.drift.assign(form.mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
+      // Long wind ridges stand out on the undisturbed grassy banks.
+      const relief=select(vegetation,face.mul(.28).add(ridge.mul(.16)),0)
+      look.drift.assign(form.add(relief).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
     })
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.
