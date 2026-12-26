@@ -43,7 +43,7 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:8050,faces:11300,pages:[4,8],few:[2,2]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13100,pages:[4,7],few:[2,1]}]
 
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {
