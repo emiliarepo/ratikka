@@ -76,3 +76,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A measured average never makes a tower lower than both its top and its storeys | `whole_roof` in `compiler/building_heights.py` chooses. `tests/test_building_heights.py` holds towers above and below their storeys |
 | Snow stays between the wheels and under elevated roads | `tests/roads.test.mts` checks both tyre paths, lane centres and a deck after its tile loads |
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
+| A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
