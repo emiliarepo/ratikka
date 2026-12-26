@@ -314,8 +314,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       const some=items.splice(0,4).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))
       if(!some.length)continue
       const order=display.ahead(scene,camera,some.map(item=>item.o),target)
-      while(!order.done&&now()<end)await new Promise(resolve=>setTimeout(resolve,5))
-      if(order.done)for(const {o,material,key} of some)if(!order.dropped(o))add(known,material,key)
+      // Start the next batch as soon as this one finishes, even for shapes already on the card.
+      let timer:ReturnType<typeof setTimeout>|undefined
+      const late=new Promise<void>(resolve=>{timer=setTimeout(resolve,Math.max(0,end-now()))})
+      try{await Promise.race([order.ready,late])}finally{clearTimeout(timer)}
+      if(!order.done)break
+      for(const {o,material,key} of some)if(!order.dropped(o))add(known,material,key)
     }
   }
   return {

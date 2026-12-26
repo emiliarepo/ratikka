@@ -37,11 +37,11 @@ test('a street that is left while its order waits or is under way takes nothing 
   card.plug()
   const display=await createDisplay(card.canvas),scene=new T.Scene(),eye=new T.PerspectiveCamera(60,16/9,.1,900),paint=new T.MeshPhongMaterial()
   const street=()=>[1,2,3].map(()=>new T.Mesh(new T.BoxGeometry(),paint)),leave=(shapes:T.Mesh[])=>{for(const o of shapes)o.geometry.dispose()}
-  const done=async(order:{done:boolean})=>{while(!order.done)await new Promise(turn=>setTimeout(turn))}
   const stays=street(),waits=street(),{memory}=display.info
   const first=display.ahead(scene,eye,stays,null),second=display.ahead(scene,eye,waits,null)
   leave(waits)
-  await done(second)
+  await second.ready
+  assert.ok(first.done&&second.done)
   assert.equal(memory.geometries,3)
   assert.ok(stays.every(o=>!first.dropped(o))&&waits.every(o=>second.dropped(o)))
   // This time it goes between two steps of the build.
@@ -55,7 +55,7 @@ test('a street that is left while its order waits or is under way takes nothing 
     leaving=[]
     return made
   }
-  await done(display.ahead(scene,eye,goes,null))
+  await display.ahead(scene,eye,goes,null).ready
   assert.equal(memory.geometries,3)
   // The whole picture of the next camera is built in the same way.
   const last=street()

@@ -73,6 +73,16 @@ for(const hz of [15,60])test(`trams and cars share a street without a touch at $
   assert.ok(drivers>70,`${drivers} drivers`)
 })
 
+test('a track spanning several cells crosses the lane even when both ends are far away',()=>{
+  const tracks=new Tracks([{key:'across',x:[-30,30],y:[10,10],z:[0,0],s:[0,60]}])
+  const lane={x:[0,0],y:[10,10],z:[-20,20],length:40}
+  assert.deepEqual(tracks.zones(lane).map(z=>z.hits),[[{key:'across',from:30,to:30,same:false,in:18,out:22}]])
+  assert.deepEqual(tracks.swings(undefined,lane,undefined).map(z=>z.hits),[[{key:'across',from:28,to:32,same:false,in:19,out:21}]])
+  const bridge={...lane,y:[14,14]}
+  assert.deepEqual(tracks.zones(bridge),[])
+  assert.deepEqual(tracks.swings(undefined,bridge,undefined),[])
+})
+
 test('a lane that scrapes the other track moves over to its own, and lies on that one alone',()=>{
   const tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-100,1.7],[100,1.7]],[0,200]),'1-1':line('1-1',[[100,-1.7],[-100,-1.7]],[0,200])}))
   const path=(z:number)=>{const x=Array.from({length:41},(_,i)=>-100+5*i);return {x,y:x.map(()=>10),z:x.map(()=>z),length:200}}

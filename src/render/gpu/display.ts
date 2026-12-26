@@ -100,6 +100,7 @@ const POWER='high-performance'
 
 /** Shapes on their way to the graphics card. */
 export interface Order {
+  readonly ready:Promise<void>
   readonly done:boolean
   /** This shape was given up before the order was done, so its shader may not be there. */
   dropped(shape:Object3D):boolean
@@ -462,15 +463,16 @@ export class Display extends WebGPURenderer {
    * out. Frames go on in between, and one order is filled at a time. */
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
     // A street can be left while its order waits.
-    const left=watchLeaving(shapes),order={done:false,dropped:left.dropped}
-    void this.alone(async()=>{
-      const wanted=shapes.filter(o=>!order.dropped(o))
+    const left=watchLeaving(shapes)
+    let done=false
+    const ready=this.alone(async()=>{
+      const wanted=shapes.filter(o=>!left.dropped(o))
       try{if(!this.gone&&wanted.length)await this.offer(scene,view,wanted,target)}
       catch(fault){this.onError(String(fault))}
       left.stop()
-      order.done=true
+      done=true
     })
-    return order
+    return {ready,get done(){return done},dropped:left.dropped}
   }
   /** A street can be left while its shaders are built. Three would put it back on the graphics card then, and nobody would
    * take it off again. */

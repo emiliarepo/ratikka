@@ -34,6 +34,7 @@ const TALL=.55
 
 function world(){
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
   const paths=read('paths') as Paths,rata=createRata(paths,true)
@@ -85,6 +86,17 @@ test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn 
   const [plain,open]=[heaps(),heaps(removed)]
   assert(plain.some(h=>inBed([h.x,h.y,h.z])))
   assert(open.length>0&&open.every(h=>!inBed([h.x,h.y,h.z])))
+})
+
+test('a grass cell sees the same rail on both sides of a tile boundary and on a return visit',()=>{
+  const near=trackMap({
+    train:{vehicle:'sm5',points:[[-1,2,-1],[0,4,0],[24,6,0],[-2,8,-2],[-3,10,-3]]},
+    tram:{points:[[0,1,1],[1,1,2]]}
+  })
+  const shared=[-1,-1,0,0,3,-2,-2,-3,-3,9,0,0,24,0,5,0,1,1,2,NaN]
+  assert.deepEqual(near(-1,-1),shared)
+  assert.deepEqual(near(0,0),shared)
+  assert.deepEqual(near(3,0),[24,0,-2,-2,7])
 })
 
 test('no grass grows in the gravel of a train track, and a tram lawn and the lawn over a tunnel stay',()=>{
