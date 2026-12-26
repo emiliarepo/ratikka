@@ -1,3 +1,4 @@
+import type {Level} from '../levels.js'
 import {wetness} from '../wetness.js'
 import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
 import {copyEye} from '../depth.js'
@@ -43,10 +44,10 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
   const direction=new T.Vector3(),aim=new T.Vector3(),local=new T.Vector3()
   const lastRotation=new T.Quaternion(),inverse=new T.Quaternion(),lastSide=new T.Vector3(),streetEye=new T.Vector3()
   const paneRotation=new T.Quaternion(),paneEye=new T.Vector3(),forward=new T.Vector3()
-  let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:number|undefined
+  let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:Level['rainlight']|undefined
   let tick=0
-  function draw(source:typeof street,w:number,h:number,body?:readonly T.Object3D[]|null){
-    const {probe:{target,clip},eye}=source
+  function draw(source:typeof street,w:number,body?:readonly T.Object3D[]|null){
+    const {probe:{target,clip},eye}=source,h=w*9/16
     if(target.width!==w||target.height!==h){
       target.setSize(w,h)
       // Steady ground would go on reading the old one.
@@ -61,14 +62,15 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     list.push(sun,fill,sky.sky)
     const p=eye.position
     const isStreet=source===street
-    const houseRange=isStreet?(w>1000?260:145)**2:180**2
-    const treeRange=isStreet?(w>1000?120:50)**2:65**2
+    const compact=lastQuality===0
+    const houseRange=compact?75**2:isStreet?(w>1000?260:145)**2:180**2
+    const treeRange=compact?32**2:isStreet?(w>1000?120:50)**2:65**2
     for(const {tile,field,house,trees,props} of city.active.values()){
       const d=Math.max(0,Math.abs(tile.x+96-p.x)-96)**2+Math.max(0,Math.abs(tile.z+96-p.z)-96)**2
-      if(!isStreet&&d<80**2&&field&&city.layers.terrain.visible)list.push(field)
+      if(!isStreet&&d<(compact?32:80)**2&&field&&city.layers.terrain.visible)list.push(field)
       if(d<houseRange&&house&&city.layers.buildings.visible)list.push(house)
       if(d<treeRange&&city.layers.trees.visible)list.push(...trees)
-      if(!isStreet&&d<46**2&&props&&city.layers.objects.visible)list.push(props)
+      if(!isStreet&&!compact&&d<46**2&&props&&city.layers.objects.visible)list.push(props)
     }
     if(city.layers.landmarks.visible)for(const obj of [
       city.terminus?.group,...city.square.map(model=>model.group),city.university.group,city.ring.group,city.halli?.group,city.zoo?.group
@@ -100,7 +102,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     return result
   }
 
-  function update(ctx:Frame,quality=1,enabled=true,defer=false){
+  function update(ctx:Frame,quality:Level['rainlight']=1,defer=false){
     tick++
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const p=camera.position
@@ -123,9 +125,9 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     consider(fleet.player)
     for(const {train} of fleet.visible)consider(train)
     const nearest=selection.candidate?.nearest
-    const live=enabled&&quality>0
+    const live=quality!==false,compact=quality===0
     const wet=live&&wetness(ctx)>.01&&ctx.season!=='winter'
-    const high=quality>=2,ultra=quality===3
+    const high=live&&quality>=2,ultra=quality===3
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
     if(!wet)street.last=-100
@@ -138,7 +140,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       street.probe.live.value=strength
       const eye=street.eye
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
-      const streetStride=streetMoved?(ultra?1:high?3:4):10
+      const streetStride=streetMoved?(ultra?1:high?3:compact?7:4):compact?20:10
       const overdue=cut||tick-street.last>=streetStride+2
       if(strength>0&&(overdue||(!defer&&(tick-street.last>=streetStride||
           Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>3.5||
@@ -146,11 +148,11 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
         streetEye.copy(p)
         lastRotation.copy(camera.quaternion)
         reflectFloor(camera,eye,floor)
-        draw(street,ultra?1280:high?384:288,ultra?720:high?216:162,nearest&&!inside?carData(nearest).body:null)
+        draw(street,ultra?1280:high?384:compact?192:288,nearest&&!inside?carData(nearest).body:null)
         drewStreet=true
       }
     }
-    const exterior=live&&!inside&&selection.candidate
+    const exterior=live&&!inside&&(!compact||distance<32**2)&&selection.candidate
     pane.probe.live.value=exterior?1:0
     if(!exterior){pane.last=-100;return}
     // Never stack both planar reflection passes onto the same frame.
@@ -170,7 +172,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     // to the street as the observer walks alongside a stopped vehicle.
     const paneMoved=paneEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(paneRotation))<.99998||
       direction.dot(lastSide)<.9999
-    const paneStride=paneMoved?(ultra?1:high?2:3):10
+    const paneStride=paneMoved?(ultra?1:high?2:compact?5:3):compact?20:10
     const paneOverdue=cut||tick-pane.last>=paneStride+2
     if(paneOverdue||(!defer&&(tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>3.2||
        Math.abs(camera.quaternion.dot(paneRotation))<.995||
@@ -189,7 +191,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       const m=eye.projectionMatrix.elements
       m[0]*=.82;m[5]*=.82;m[8]*=-1
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
-      draw(pane,high?480:320,high?270:180)
+      draw(pane,high?480:compact?192:320)
     }
   }
   /** Draw both pictures anew in the next frame. */

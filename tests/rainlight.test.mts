@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
+import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
 import {floorBelow,reflectFloor} from '../web/render/rainlight/reflection.js'
 import {mirrorNormal,pane,street} from '../web/render/rainlight/shaders.js'
@@ -22,11 +23,11 @@ function stand(){
   const city={active:new Map<string,never>(),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
   const tram={group:car,sections:[{group:new Group(),length:20}]}
   const rainlight=createRainlight(display as unknown as Parameters<typeof createRainlight>[0],scene,camera,city,sky,{player:tram,visible:[]})
-  const frame=(x:number,weather:Weather='clear')=>{
+  const frame=(x:number,weather:Weather='clear',quality:Level['rainlight']=3)=>{
     camera.position.set(x,4,0)
     camera.updateMatrixWorld()
     drawn.length=0
-    rainlight.update({weather,season:'autumn',hour:12},3)
+    rainlight.update({weather,season:'autumn',hour:12},quality)
     return drawn
   }
   return {frame,rebound:()=>rebound}
@@ -77,4 +78,16 @@ test('on level ground every point along the mirrored ray shows the same place of
   ray.y*=-1
   const here=at(foot.clone()),there=at(foot.clone().addScaledVector(ray,14))
   assert.ok(Math.hypot(here.x-there.x,here.y-there.y)<1e-6)
+})
+
+test('compact reflections show the street in rain and in nearby tram panes only',()=>{
+  const {frame}=stand(),small=levels[1].rainlight
+  assert.deepEqual(frame(4,'rain',levels[0].rainlight),[])
+  const wet=frame(4,'rain',small)
+  assert.ok(wet.includes(street.target)&&wet.includes(pane.target))
+  assert.equal(street.target.width,192)
+  assert.equal(pane.target.width,192)
+  assert.deepEqual(frame(50,'clear',small),[])
+  assert.equal(pane.live.value,0)
+  assert.equal(street.live.value,0)
 })
