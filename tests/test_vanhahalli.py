@@ -35,7 +35,7 @@ def test_excavation_only_lowers_under_the_steps():
     h=np.full(x.shape,2.1,dtype=float)
     h[x>=406]=-1.6
     before=h.copy()
-    vh.lower_bed(x,z,h)
+    h=vh.lower_bed(x,z,h)
     assert np.all(h<=before) and np.all(h[x>=406]==-1.6)
     area=sh.LineString([vh.A,vh.B]).buffer(2.02)
     assert 73<np.count_nonzero(before!=h)<110

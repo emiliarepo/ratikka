@@ -10,6 +10,7 @@ from scipy.ndimage import map_coordinates
 
 from compiler import landings, north, pasilansilta, rata, ylitys
 from compiler.geo import CACHE, ORIGIN, Feature, Layer, read, xz
+from compiler.height_owners import Ground
 from compiler.terrain import project_rail
 from test_korkeus import circuit  # noqa: F401 - shared fitted routes fixture
 
@@ -74,7 +75,7 @@ def test_crossings(circuit, monkeypatch):
         return map_coordinates(p.h, (xy-p.pts[0]).T[::-1], order=1, mode='nearest')
 
     monkeypatch.setattr(ylitys, 'Patch', patch)
-    land = SimpleNamespace(canals=[])
+    land = Ground(canals=[])
     keep = ways.by_id['w155457229']
     city = SimpleNamespace(routes=[*base, *routes.values()], streets=Layer(streets),
                            ways=ways, land=land, kansi_blocks=[], shore=SimpleNamespace(by_way={}),

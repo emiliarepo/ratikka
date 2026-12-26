@@ -6,6 +6,7 @@ from shapely import LineString
 
 from compiler import haakon
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from compiler.rail import Alignment
 
 
@@ -38,7 +39,7 @@ def test_ground_pass_leaves_rails_water_and_tie_ins_intact(monkeypatch):
     ways = Layer(Feature(f'w{ref}',LineString([(3730,300),(3740,300)]),{}) for ref in
                  [haakon.PARK,haakon.PLAY,haakon.TURUMA,haakon.POJAMA,haakon.DISA,
                   haakon.VARIS,haakon.PITKA,haakon.STANSVIK])
-    city = SimpleNamespace(routes=routes,ways=ways,land=SimpleNamespace(h=h,water=wet))
+    city = SimpleNamespace(routes=routes,ways=ways,land=Ground(h=h,water=wet))
     xyz = [r.xyz.copy() for r in routes]
     haakon.grade(city,routes[:2])
     protect = wet|(x<=3840)|(x>=4250)|(z<=155)|(z>=553)|((x>=4024)&(x<=4040)&(z>=226))|((x>4150)&(abs(z-162)<=4))

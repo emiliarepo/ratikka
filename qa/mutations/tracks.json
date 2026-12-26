@@ -1,0 +1,82 @@
+[
+  {
+    "name": "cars cross the tracks without looking for a tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (clears(hit, this.trams, seconds, follow, stays))",
+    "to": "if (true)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "trams and cars share a street without a touch"
+  },
+  {
+    "name": "trams are drawn a lane further than drivers see them",
+    "file": "life/traffic/flow/index.js",
+    "from": "(this.reach.street + beyond) ** 2)",
+    "to": "0)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car following a stopped tram"
+  },
+  {
+    "name": "a lane stays between the tracks",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "by[i] = Math.sign(own) * Math.min(Math.abs(own), need - Math.abs(other));",
+    "to": "by[i] = 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a lane that scrapes the other track"
+  },
+  {
+    "name": "the other track counts as shared",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "if (!z.hits.some(h => h.same && h.to - h.from > 15))",
+    "to": "if (true)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "that part is a crossing"
+  },
+  {
+    "name": "a road does not say who may use it",
+    "file": "life/traffic/flow/map.js",
+    "from": "open: r & 1 | r >> 2 & 2 | r << 1 & 4 | r >> 1 & 8",
+    "to": "open: 15",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a street for buses alone"
+  },
+  {
+    "name": "a permit counts only the car length and a short buffer",
+    "file": "life/traffic/flow/index.js",
+    "from": "const spare = standing + setback;",
+    "to": "const spare = 1.2;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver counts the standing gap"
+  },
+  {
+    "name": "a driver ignores the rear of a tram on the exit lane",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "if (rear < h.to && h.in + t.s - h.from > past)",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "the rear of a tram limits"
+  },
+  {
+    "name": "a tram loses its hold while the car is still crossing back",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (plan.holds.length && !this.over(i, plan))",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a tram gives a car room"
+  },
+  {
+    "name": "a tram waits after the crossing is clear",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (plan.holds.length && !this.over(i, plan))",
+    "to": "if (plan.holds.length)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a tram gives a car room"
+  },
+  {
+    "name": "a driver cuts across the nose of a moving tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (clears(hit, this.trams, seconds, follow, stays))",
+    "to": "if (true)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car waits outside the next 14 m"
+  }
+]

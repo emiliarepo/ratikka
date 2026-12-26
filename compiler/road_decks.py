@@ -581,7 +581,7 @@ def climb(land, line, width, top):
     on = sh.distance(line, p) < width/2+.6
     k, i = zz.ravel()[on]-land.z0, xx.ravel()[on]-land.x0
     want = top-CLIMB*sh.line_locate_point(line, p[on])
-    land.h[k, i] = np.where(land.water[k, i], land.h[k, i], np.maximum(land.h[k, i], want))
+    land.put((k, i), np.where(land.water[k, i], land.h[k, i], np.maximum(land.h[k, i], want)))
 
 
 def shares(outline, lines):
@@ -1037,7 +1037,8 @@ def empty(land, decks):
             continue
         xx, zz = np.meshgrid(np.arange(c, e), np.arange(a, b))
         d = sh.distance(shape, sh.points(xx, zz))
-        h, wet = land.h[a-land.z0:b-land.z0, c-land.x0:e-land.x0], land.water[a-land.z0:b-land.z0, c-land.x0:e-land.x0]
+        area = np.s_[a-land.z0:b-land.z0, c-land.x0:e-land.x0]
+        h, wet = land.h[area].copy(), land.water[area]
         near, on = d < VERGE, [q for q in decks if q.g.intersects(shape)]
         points = np.column_stack((xx[near], zz[near]))
         top = np.full(h.shape, np.inf)
@@ -1062,6 +1063,7 @@ def empty(land, decks):
             was = h.copy()
             h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
             shave(h, was, near & ~wet & ~(high & ~left))
+        land.put(area, h)
 
 
 def settle(land, deck, dry=None):
@@ -1098,4 +1100,4 @@ def settle(land, deck, dry=None):
             out += (top-out)*np.where(wet, 0, w)
     under = smooth((1.5-d)/1.)
     out = np.where(out > top, out+(top-out)*under, out)
-    land.h[k, i] = out
+    land.put((k, i), out)
