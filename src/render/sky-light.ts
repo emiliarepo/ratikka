@@ -3,6 +3,7 @@ import type {Node,NodeBuilder} from 'three/webgpu'
 import {Fn,dot,equirectDirection,equirectUV,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {Pass,passPicture,place} from './gpu/passes.js'
+import {limitedMemory} from './levels.js'
 import {openSky} from './gpu/lit.js'
 import {createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
@@ -11,7 +12,10 @@ import type {SkyUniforms} from './weather.js'
  * is already a directional light. Only its halo belongs in the picture. */
 export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
   const map=passPicture({generateMipmaps:true,minFilter:LinearMipmapLinearFilter,wrapS:RepeatWrapping})
-  map.setSize(256,128)
+  // Only a broad gradient and halo go into the panorama. The sun
+  // itself stays sharp even on the smaller mobile map.
+  const height=limitedMemory?64:128
+  map.setSize(2*height,height)
   const {gradient,glow}=createAir(u,grains)
   const draw=new Pass('Sky in the street',Fn(()=>{
     const d=equirectDirection(place).toVar()
@@ -25,8 +29,9 @@ export function skyLight(display:Display,u:SkyUniforms,grains:Texture){
     // Three asks separately for the diffuse hemisphere. The city probes already supply it.
     if('isConstNode' in rough)return vec3(0)
     const uv=equirectUV(context.getUV())
-    // At level seven each hemisphere has one texel.
-    const colour=texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(rough.mul(7)).rgb
+    // Match angular blur across map sizes. One level halves both axes.
+    const level=limitedMemory?max(0,rough.mul(7).sub(1)):rough.mul(7)
+    const colour=texture(map.texture,vec2(uv.x,uv.y.oneMinus())).level(level).rgb
     return colour.mul(openSky)
   })()
   function update(){
