@@ -6,9 +6,10 @@ import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
-import {entrances} from '../web/stations/rail/entrances.js'
+import {entrances,entranceSigns} from '../web/stations/rail/entrances.js'
 import {end,entrances as deep} from '../web/stations/rail/airport-plan.js'
-import {xyz} from '../web/render/mesh.js'
+import {clearance,Obstacles} from '../qa/rail-clearance.mjs'
+import {Batch,group,xyz,type Point} from '../web/render/mesh.js'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -132,10 +133,14 @@ const later:typeof ways={
   'Tikkurila, north underpass to the ramp in the west':[dixi,15.1,17.4,[-20,191.4],[-51.9,191.4],[-52.1,207]]
 }
 
-function world(){
+function mockCanvas(){
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+}
+
+function world(){
+  mockCanvas()
   const paths=read('paths'),rata=createRata(paths,true)
   assert.ok(rata&&levelPaths(paths)&&paths.crossings)
   const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)
@@ -270,6 +275,22 @@ test('every named entrance can be walked, and its sign stands beside the way',{s
     if(!foot||foot.blocked||Math.abs(foot.y-sign[1])>.35)faults.push(`${name} ${x}: the sign stands at ${sign[1]} and the ground at ${foot?.y}`)
     if(foot?.kind.startsWith('track'))faults.push(`${name} ${x}: the sign stands on a track`)
   }
+  assert.deepEqual(faults,[])
+})
+
+test('entrance signs leave room for trains on every commuter route',{skip},()=>{
+  mockCanvas()
+  const {routes,rata}=read('paths') as {
+    routes:Record<string,{vehicle:string,points?:Point[]}>
+    rata:{islands:{points:Point[]}[]}
+  }
+  const mesh=new Batch(),signs=new Obstacles(),faults:string[]=[]
+  entranceSigns(rata.islands,mesh,group('entrance signs'))
+  assert.ok(mesh.i.length,'no entrance signs')
+  // Paving can hide a track at the foot of a post. Test the actual posts and boards against trains.
+  signs.add('entrance',mesh.i.flatMap(i=>mesh.p.slice(i*3,i*3+3)))
+  for(const [key,{vehicle,points}] of Object.entries(routes))if(vehicle==='sm5'&&points)
+    for(const {from,at} of clearance(points,signs,()=>-Infinity))faults.push(`${key} at ${from} m near ${at}`)
   assert.deepEqual(faults,[])
 })
 
