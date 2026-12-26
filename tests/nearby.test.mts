@@ -172,6 +172,22 @@ test('rain asks for the rooms around the eye by their doors',()=>{
   assert.deepEqual(draw.near({x:131,z:0},130),[])
 })
 
+test('deep under the ground only the halls of the station here are drawn, from any place on its platform',()=>{
+  const west=station(),east=station(),next=station(),shop=station()
+  const kamppi={station:'kamppi',middle:[0,-15,0]} as const,central={station:'central',middle:[500,-15,0]} as const
+  const site=({root}:ReturnType<typeof station>,x:number)=>({root,doors:[[x,10,0]] as const})
+  const draw=nearbyStations([{...site(west,-250),...kamppi},{...site(east,-240),...kamppi},{...site(next,110),...central},site(shop,30)])
+  const shown=(x:number,sealed=true)=>{
+    let seen:boolean[]=[]
+    draw({x,y:-15,z:0},()=>{seen=[west,east,next,shop].map(({root})=>root.visible)},true,false,sealed)
+    return seen
+  }
+  assert.deepEqual(shown(80),[true,true,false,true],'the far platform end, though a door of the next station is nearer')
+  assert.deepEqual(shown(420),[false,false,true,true])
+  assert.deepEqual(shown(80,false),[true,true,true,true],'where daylight gets in, all of them')
+  assert.ok([west,east,next,shop].every(({root})=>root.visible))
+})
+
 function stockWorld(root:T.Object3D,target:T.Object3D){
   const saved=new Map<T.Object3D,number[]>()
   root.traverse(o=>saved.set(o,[...o.matrixWorld.elements]))
