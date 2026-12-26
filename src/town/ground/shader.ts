@@ -440,7 +440,10 @@ export function createGround(u:GroundUniforms){
       })
       spec.mulAssign(one.sub(snow.mul(.85)).mul(near.mul(.65).add(.35)))
     })
-    albedo.mulAssign(one.sub(occlusion).mul(mix(1,curb,near)))
+    // Use the ground grid's existing contact mask. Deepen the foot of
+    // walls and kerbs without another lookup or another shadow map.
+    const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
+    albedo.mulAssign(contact.mul(mix(1,contact,sunBright.mul(near))))
     const beyond=length(rawUV.sub(groundUV)).toVar()
     If(beyond.greaterThan(0),()=>{albedo.assign(mix(albedo,perimeter(p),smoothstep(0,transition,beyond.div(origin.z))))})
     return albedo

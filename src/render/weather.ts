@@ -308,7 +308,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
-      airAt(degrees,skyState,air)
+      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
+      airAt(degrees,skyState,air,clear)
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)
@@ -385,7 +386,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
-      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
       if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
@@ -401,7 +401,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       // Each successive block loses a little contrast to the light of the sky.
-      fog.density=u.haze.value=density+.00165*clear
+      fog.density=u.haze.value=density+(lighting?.post ? .00165 : .0021)*clear
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.
