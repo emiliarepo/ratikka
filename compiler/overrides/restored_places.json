@@ -57,6 +57,10 @@
       [-7202, -4088, 10, "a wall stood across a cycle way into an underpass"],
       [7193, -6202, 9, "a path ended at a step where a bridge ends"],
       [635, -1097, 26, "a bank below Näkinsilta stood in the cycle ways"],
+      [7584, -7337, 17, "a railing crossed three Metro doors at Kontula"],
+      [7721, -7454, 15, "a lip closed the stairs of Itäkäytävä"],
+      [1913, -5621, 21, "the carriageway of Lahdenväylä narrowed at the path tunnel"],
+      [-889, -3656, 5, "the bank reached into Laskumäki"],
       [-1282, -4118, 22, "a mound stood between the tracks at the south bridge of Ilmala"]
     ],
     "raise": [
@@ -65,6 +69,10 @@
       [6469, -17107, 6476, -17100, 31.5, 32.35, "a cycle path crosses a bridge that lies 66 cm above it"],
       [-1321, -4203, -1313, -4196, 23.0, 23.9, "the cycle bridge at Ilmala ended 61 cm above the path"]
     ],
+    "deck": ["w757927913", "w44397305/1", "w1377309219"],
+    "whole": ["w52084401"],
+    "drop": ["stair-w44397306", "stair-w158023670"],
+    "level": [["stair-w783692634", 11.65, 18.309]],
     "walls": true
   }
 }

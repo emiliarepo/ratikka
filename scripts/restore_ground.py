@@ -7,9 +7,9 @@ compiler/overrides/restored_places.json lists the places as x, z, metres and why
 `after` runs when the last step that makes ramps and walls is done, because those steps change the ground again.
 
 Heights, paint, blocked ground, plants and props inside each circle come from CITY, and with `walls` the walls too.
-Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` takes them from CITY. `level` lays all
-slabs of a bridge on one line between two heights, for a bridge that dips below the ones beside it. `raise` lifts the
-ground of a box to a height where it lies above another one, for a bridge end with a lip over it. The script fails
+Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` takes them from CITY. `whole` restores a
+bridge even when the number of slabs changed. `level` lays its slabs along a line between two heights. `raise` lifts
+the ground of a box to a height where it lies above another one, for a bridge end with a lip over it. The script fails
 when the edge of a circle is steeper than both cities, so move or resize that circle.
 """
 import argparse
@@ -166,7 +166,7 @@ def levelled(decks, first, last):
             raise_to(deck, ends)
 
 
-def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=()):
+def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=()):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -196,11 +196,16 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         tile = read(stage/'city'/name)
         moved[name] = moved.get(name, 0)+raised(tile, lift)
         put(name, tile)
-    if drop or deck or level:
+    if drop or deck or level or whole:
         paths = read(stage/'city/paths.rc')
-        old = {c['way']: c for c in read(city/'paths.rc')['crossings']} if deck else {}
+        old = {c['way']: c for c in read(city/'paths.rc')['crossings']} if deck or whole else {}
         standing = {c['way'] for c in paths['crossings']}
         ways = {base(c) for c in paths['crossings']}
+        if whole:
+            if absent := set(whole) - (ways & {base(c) for c in old.values()}):
+                raise SystemExit(f'No such bridge in both cities: {sorted(absent)}')
+            paths['crossings'] = [c for c in paths['crossings'] if base(c) not in whole]
+            paths['crossings'].extend(c for c in old.values() if base(c) in whole)
         if missing := {*drop, *deck}-standing | set(deck)-set(old) | {way for way, *_ in level}-ways:
             raise SystemExit(f'No such deck: {sorted(missing)}')
         paths['crossings'] = [old[c['way']] if c['way'] in deck else c for c in paths['crossings'] if c['way'] not in drop]

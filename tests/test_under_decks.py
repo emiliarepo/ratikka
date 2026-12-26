@@ -156,6 +156,15 @@ def test_a_way_that_meets_the_path_comes_down_to_it(clear):
     assert np.abs(np.diff(after[66, 100:160])).max() < .5
 
 
+def test_both_arms_of_a_service_loop_meet_the_lowered_road(clear):
+    loop = ('w2', {'highway': 'service'}, [(100, 66), (140, 66), (140, 110), (60, 110), (60, 66), (100, 66)])
+    _, before, after = clear([('w1', PATH, [(100, 20), (100, 66), (100, 100)]), loop], crest=14.,
+                             deck=[[80, 45], [102, 45], [102, 75], [80, 75]])
+    assert after[66, 100] == pytest.approx(10, abs=.05)
+    assert np.abs(np.diff(after[66, 60:141])).max() < .5
+    assert np.array_equal(after[66, [60, 140]], before[66, [60, 140]])
+
+
 def test_a_tunnel_that_comes_back_to_its_mouth_cuts_no_trench(clear):
     loop = [(100, 20), (100, 60), (150, 60), (150, 140), (104, 140), (104, 62), (100, 61), (100, 100)]
     _, before, after = clear([('w1', PATH, loop)])

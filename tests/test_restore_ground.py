@@ -120,3 +120,13 @@ def test_a_circle_gets_the_older_walls(tmp_path):
     assert {*west[:, 1], *east[:, 1]} == {60} and {*middle[:, 1]} == {62}
     assert west[0, 0] == 20 and west[-1, 0] < 51 and 69 < east[0, 0] and middle[0, 0] > 50 and abs(middle[:, 3].mean()-11) < .02
     assert [w[0] for w in tile['walls']] == ['house', 'rw0_0_0', 'rw0_0_1', 'rw0_0_2']
+
+
+def test_restore_a_whole_bridge_that_now_has_fewer_slabs(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    beside = slab('w2', 30, 10, 5, 6)
+    first, last = slab('w1/0', 0, 10, 4, 5), slab('w1/1', 10, 10, 5, 6)
+    for folder, decks in ((stage, [slab('w1', 0, 20, 7, 9), beside]), (old, [first, last])):
+        (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
+    restore_ground.apply(stage, old/'city', [], whole=['w1'])
+    assert read(stage/'city/paths.rc')['crossings'] == [beside, first, last]
