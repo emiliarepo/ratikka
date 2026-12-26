@@ -48,11 +48,20 @@ export function model(species:number):TreeModel {
       const a=i*2.4+r()*.55,reach=.17+.53*r()
       const root=radial(a,.16*r(),0),joint=radial(a,reach*.57,.17+r()*.19)
       const height=.98-.54*reach-.17*r()
-      limbs.push([root,joint,.018,.01,4])
+      const knee=root.clone().lerp(joint,.42)
+      knee.add(radial(a+1.57,.026,.015))
+      limbs.push([root,knee,.026,.017,4],[knee,joint,.017,.01,4])
       for(const side of [-1,1]){
         const yaw=a+side*(.22+r()*.52)
         const tip=radial(yaw,reach,height+(r()-.5)*.24)
-        limbs.push([joint,tip,.01,.002,3])
+        const crook=joint.clone().lerp(tip,.63).add(radial(yaw+side*1.57,.032,0))
+        limbs.push([joint,crook,.011,.007,3],[crook,tip,.007,.005,3])
+        // Woody tips survive even when a leaf spray is seen edge on.
+        for(const fork of [-1,1]){
+          const end=tip.clone().add(radial(yaw+fork*(.84+.3*Math.sin(a)),.067,.083+side*fork*.033))
+          end.y=Math.min(.99,end.y)
+          limbs.push([tip,end,.005,0,3])
+        }
         card(tip,.33+r()*.21,.38+r()*.2,yaw,(r()-.5)*.8,.41,.72+tip.y*.48)
         card(tip.clone().lerp(joint,.6),.42,.43,yaw+1.6,-.4,.15,.65)
       }
@@ -65,11 +74,16 @@ export function model(species:number):TreeModel {
   const broad=birch || id===1
   const spine=(t:number)=>V(Math.sin(t*8)*.009*t+(broad?.024*Math.sin(t*11)*t:0),t,
     .016*t*t+(broad?.012*Math.sin(13*t):0))
-  const rings=[0,.028,.09,.18,.26,.34,.45,.56,.67,.78,.9]
+  const rings=[0,.028,.09,.18,.26,.34,.45,.56,.67,.78,.9,.97]
   const girth=(t:number)=>radius*(1-.98*t)*(1+.86*Math.exp(-42*t))
   for(let i=1;i<rings.length;i++) {
     const a=rings[i-1],b=rings[i]
     limbs.push([spine(a),spine(b),girth(a),girth(b),8])
+  }
+  // Attach to the straight segment between the two visible rings.
+  const attachment=(y:number)=>{
+    const i=rings.findIndex(t=>t>=y),a=rings[i-1],b=rings[i]
+    return spine(a).lerp(spine(b),(y-a)/(b-a))
   }
   const count=[25,26,21,68,18][id]
   for(let i=0;i<count;i++) {
@@ -83,7 +97,12 @@ export function model(species:number):TreeModel {
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))
     const b=radius*(spruce?.32:broad?.78:.58)*(1-t*.75)
-    limbs.push([root,joint,b,b*.69,3],[joint,tip,b*.69,b*.19,3])
+    const stem=attachment(root.y)
+    const elbow=stem.clone().lerp(joint,.6)
+    elbow.y+=d*(spruce?.12:birch?.16:pine?-.09:-.07)
+    if(t<.5)limbs.push([stem,elbow,b,b*.88,4],[elbow,joint,b*.88,b*.69,4])
+    else limbs.push([stem,joint,b,b*.69,3])
+    limbs.push([joint,tip,b*.69,b*.19,3])
     const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
     for(let j=0;j<(spruce?3:broad?4:5);j++) {
       const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
@@ -118,7 +137,8 @@ export function geometry(m:TreeModel,species:number) {
   for(const [a,b,w,v,sides] of m.limbs) {
     // Shared horizontal rings leave no cracks at bends in the trunk.
     const axis=sides===8?up:b.clone().sub(a).normalize()
-    const right=axis.clone().cross(V(1,0,0)).normalize()
+    // Put the ridge of a bough on top, where it can hold winter snow.
+    const right=sides===8?V(0,0,-1):up.clone().addScaledVector(axis,-axis.y).normalize()
     const side=axis.clone().cross(right)
     const cell=id===0 && (sides===8 || w>.002)?7:15
     const start=position.length/3
@@ -126,16 +146,29 @@ export function geometry(m:TreeModel,species:number) {
     // distance, so wrap the final face back to the first vertex.
     if(v===0)vertex(b,axis,cell,.5,.03,bark(b.y))
     for(let i=0;i<(v===0?sides:sides+1);i++) {
-      const angle=i*2*Math.PI/sides
+      const angle=-i*2*Math.PI/sides
       const n=right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(side,Math.sin(angle))
       const u=.03+.94*i/sides
       if(v===0)index.push(start+1+i,start,start+1+(i+1)%sides)
       else if(i<sides)quad(position.length/3)
       // Root flares share the angles and heights of the trunk rings, so their seams stay closed.
       const flare=sides===8?.18*Math.cos(angle*4+species*.31):0
-      const girth=(y:number)=>1+flare*Math.max(0,1-y/.06)
-      vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.97,bark(a.y))
+      const girth=(y:number)=>1+flare*Math.max(0,1-y/.06)+(sides===8?.064*Math.sin(2*angle+species+y*17):0)
+      vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.81,bark(a.y))
       if(v!==0)vertex(b.clone().addScaledVector(n,v*girth(b.y)),n,cell,u,.03,bark(b.y))
+    }
+    // Taper a snow cap into the wood at both ends. Even the smallest
+    // forks keep a saddle of snow where the two shoots meet.
+    if(sides!==8&&w>.002&&(v>0||id===4)&&Math.abs(axis.y)<(id===4?.96:.78)){
+      const k=position.length/3,reach=id===4?Math.max(.014,w*1.6):w*.92
+      const middle=a.clone().lerp(b,v?.52:.29)
+      const snow=(p:Vector3,light:number)=>vertex(p,right,cell,.5,.92,light)
+      snow(a.clone().addScaledVector(right,w*.56),.93)
+      snow(middle.clone().addScaledVector(side,reach),.81)
+      snow(middle.clone().addScaledVector(right,reach*1.78),1.16)
+      snow(middle.clone().addScaledVector(side,-reach),.81)
+      snow(a.clone().lerp(b,v?1:.79).addScaledVector(right,v*.52),.93)
+      index.push(k,k+1,k+2,k,k+2,k+3,k+2,k+1,k+4,k+3,k+2,k+4)
     }
   }
   // One rounded envelope per species plus a smaller lobe around each twig.
@@ -156,6 +189,17 @@ export function geometry(m:TreeModel,species:number) {
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
     s*=id===4?.67+.42*openness:.35+.78*openness
     vertex(q,n.normalize(),id,u,v,s)
+  }
+  // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
+  if(id<5)for(let i=0;i<m.cards.length;i+=id===4?2:4){
+    const {p,w,h,yaw,shade}=m.cards[i],across=radial(yaw,1,0)
+    const k=position.length/3
+    for(const y of [-.5,.5])for(const x of [-.5,.5]){
+      const q=p.clone().addScaledVector(across,x*w*.46)
+      q.y=Math.max(0,Math.min(1,p.y+h*(y*.55-.12*Math.abs(x+y))))
+      leaf(q,p,w,h,shade*.9,x*.94+.5,.5-y*.94)
+    }
+    quad(k)
   }
   for(const {p,w,h,yaw,angle,tilt,shade} of m.cards) {
     const axis=radial(yaw,1,0)
