@@ -3,6 +3,7 @@ import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {openingMap} from '../buildings/solid/openings.js'
 import {LitMaterial} from '../../render/gpu/lit.js'
 import {ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
+import {freezeStaticSubtree} from '../../render/gpu/still.js'
 import {openingAt} from '../buildings/facade.js'
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
@@ -61,8 +62,7 @@ interface MacroCanopy {
   dirty:boolean
 }
 function freezeStatic(obj:T.Object3D){
-  obj.updateMatrixWorld(true)
-  obj.traverse(o=>{o.matrixAutoUpdate=false})
+  freezeStaticSubtree(obj)
 }
 const emptyReplacements:ReadonlySet<string>=new Set()
 
