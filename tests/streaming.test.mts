@@ -185,3 +185,56 @@ test('without a network the ride goes on, and the ground comes back with it',{sk
   assert(got.metres>5000,JSON.stringify(got))
   assert(got.pace<8&&got.worst<1.3,JSON.stringify(got))
 })
+
+test('a filming camera can hold the far side of the square without changing player levels',()=>{
+  const city=phone()
+  Object.assign(city,{level:levels[5]})
+  const level=()=>{
+    city.select(96,96)
+    return (city.desired.get('2_0') as {level:number}).level
+  }
+  assert.equal(level(),1)
+  Object.assign(city,{recording:{...levels[5].tiles,high:390,mid:520}})
+  assert.equal(level(),0)
+  Object.assign(city,{recording:undefined})
+  assert.equal(level(),1)
+})
+
+test('old and new streets cover complementary pixels, then release only the old street',async()=>{
+  const {StreetChanges}=await import('../web/scene/street.js')
+  const {Mesh,Vector2}=await import('three')
+  const gone:unknown[]=[],streets=new StreetChanges(group=>gone.push(group))
+  const a=new Mesh(),b=new Mesh(a.geometry,a.material),other=new Mesh(a.geometry,a.material)
+  streets.prepare(a)
+  streets.prepare(b)
+  const house=new Mesh()
+  house.castShadow=true
+  const start=performance.now()
+  streets.replace('square',a,b,house)
+  for(const ms of [0,120,240,360,480]){
+    streets.update(start+ms)
+    const out:unknown=a.userData.streetBlend,into:unknown=b.userData.streetBlend
+    assert(out instanceof Vector2&&into instanceof Vector2)
+    assert.equal(house.userData.streetBlend,into)
+    assert.equal(out.x,into.y)
+    assert.equal(out.y,1)
+    assert.equal(into.x,0)
+    if(ms>0)assert(out.x>0&&out.x<1)
+    assert.equal(other.userData.streetBlend,undefined)
+    assert.equal(gone.length,0)
+  }
+  streets.update(start+600)
+  streets.finish('square')
+  assert.deepEqual(gone,[a])
+  assert.equal(b.userData.streetBlend,undefined)
+  assert.equal(house.userData.streetBlend,undefined)
+  assert.equal(house.castShadow,true)
+  house.castShadow=false
+  streets.replace('square',b,null,house)
+  assert.equal(house.castShadow,true)
+  assert.equal(house.userData.streetBlend,b.userData.streetBlend)
+  streets.finish('square')
+  assert.equal(house.castShadow,false)
+  assert.equal(house.userData.streetBlend,undefined)
+  assert.deepEqual(gone,[a,b])
+})

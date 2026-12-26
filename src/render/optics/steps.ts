@@ -254,7 +254,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
     const sea=onSea(p,z)
-    const part=select(sea,one.sub(smoothstep(0,.13,gap)),step(gap,0)).toVar()
+    const part=one.sub(smoothstep(0,select(sea,.13,.085),gap)).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
       If(facing.greaterThanEqual(.01),()=>{

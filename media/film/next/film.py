@@ -48,7 +48,7 @@ def film(args, rows):
     folder = OUT/'interval'/str(args.width)
     folder.mkdir(parents=True, exist_ok=True)
     began, bad = time.monotonic(), []
-    init = f'window.filmBeat={kit.BEAT};window.filmRate={kit.FPS};'
+    init = f'window.filmDetail=true;window.filmBeat={kit.BEAT};window.filmRate={kit.FPS};'
     shoot.SEEDED = init+shoot.SEEDED
     # Shots of one kind share a page, since the next one often needs the same streets.
     with shoot.studio(args.city, args.web, args.width) as pages:

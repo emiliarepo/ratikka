@@ -152,7 +152,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const placed=matrix.mul(vec4(p,1)).xyz
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
-    shown.assign(smoothstep(max(0,end.sub(20)),end,distance(origin.xz,u.eye.xz)))
+    // Stagger neighbours without moving the outer edge beyond the resident tile.
+    const span=fade==='shrub'?float(20):clamp(end.mul(.45),16,64)
+    const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
+    shown.assign(smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)))
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()

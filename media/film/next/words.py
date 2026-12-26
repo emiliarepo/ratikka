@@ -80,8 +80,11 @@ def overlays(placed, width, fps, folder, first):
         inputs += ['-loop', '1', '-framerate', str(fps), '-t', str((length+1)/fps), '-i', path]
         # Half a picture early, or rounding brings some of them one picture late.
         t, end = (at-.5)/fps, (at+length-.5)/fps
-        # A caption comes with its cut, at once.
-        fade = ',fade=in:d=0.25:alpha=1' if kind == 'end' else ''
+        # Text and shade share the same alpha. Keep the end card up through the last frame.
+        ramp = min(round(fps*.25), length//2)
+        fade = f',fade=in:n={ramp}:alpha=1' if at else ''
+        if kind != 'end':
+            fade += f',fade=out:s={length-ramp}:n={ramp}:alpha=1'
         chain.append(f'[{first+n}:v]format=rgba{fade},setpts=PTS+{t}/TB[w{n}]')
         chain.append(f"[{last}][w{n}]overlay=eof_action=pass:enable='between(t,{t},{end})'[o{n}]")
         last = f'o{n}'
