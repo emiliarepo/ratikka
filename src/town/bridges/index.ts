@@ -28,7 +28,7 @@ export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUn
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),
     pier:material({emissive:0xffe6c1,emissiveIntensity:0}),
     beacon:material({emissive:0xff1404}),
-    lamp:material({emissive:0xffcd85,emissiveIntensity:0})
+    lamp:material({emissive:0xffe6c6,emissiveIntensity:0})
   }
   for(const b of bridges){
     const finish=b.kind==='granite'?{...materials,grain:materials.pitka}:materials
@@ -40,9 +40,9 @@ export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUn
   }
   function update({time=0,night=0,weather:sky}:Lighting={}){
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}
-    materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*2.2
+    materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*4.3
     materials.pier.emissiveIntensity=night*.14
-    materials.lamp.emissiveIntensity=night*2.6
+    materials.lamp.emissiveIntensity=night*5.2
     materials.tower.emissiveIntensity=night*1.15
     materials.beacon.emissiveIntensity=.2+night*(Math.cos(time*Math.PI)> .78?3:.2)
   }

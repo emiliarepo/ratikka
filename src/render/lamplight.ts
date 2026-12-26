@@ -165,7 +165,8 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
         const across=dot(at,at).toVar(),reach=size.x.mul(size.x).toVar()
         Discard(across.greaterThan(reach))
         const rise=select(lamp.w.greaterThan(40),25,2.5),fade=across.div(reach).oneMinus()
-        return vec4(lamp.rgb.mul(lamp.w).mul(fade).mul(fade).mul(rise.add(3.5).add(across).reciprocal().mul(.42)),size.y)
+        const falloff=fade.mul(fade).mul(fade).mul(1.32)
+        return vec4(lamp.rgb.mul(lamp.w).mul(falloff).mul(rise.add(3.5).add(across).reciprocal().mul(.42)),size.y)
       })()})
   }
   const mesh=new T.Mesh(g,poolMaterial),screen=new T.OrthographicCamera()
@@ -241,7 +242,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
         const depth=reach*(pane?.39:beamCentre),halfWidth=reach*(pane?.62:.115)
         axes.setXYZW(count,dz*halfWidth,-dx*halfWidth,dx*depth,dz*depth)
         place.setXYZW(count,x-cx+dx*depth,z-cz+dz*depth,pane?3:4,y-eye.y)
-        watt*=pane?.5:.026
+        watt*=pane?.79:.02
       }
       light.setXYZW(count++,r,g,b,watt)
       if(angle!==undefined||watt<=ctx.night*20)return

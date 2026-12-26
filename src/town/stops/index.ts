@@ -9,7 +9,9 @@ import {stopPostInset} from '../ground/spatial.js'
 import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
-import {abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
+import {shopGlazing} from '../../render/rainlight/shaders.js'
+import {showing,streetSeen} from '../streets/furniture/shader.js'
+import {If,cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
 import {ink as tintOf} from '../../render/dress.js'
 import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
@@ -47,11 +49,36 @@ const underLamps=(light:Light)=>{
   fitting(light)
   ceiling(light)
 }
-// Approximate sky reflection on the bent returns without a cube map.
-const skyRim=seen((sum,{indirectDiffuse})=>{
+class ShelterGlass extends SheenMaterial {
+  constructor(readonly front:number,readonly back:number,readonly island:boolean){super(skyRim)}
+}
+const frontStrip=ownNumber<ShelterGlass>(m=>m.front+(m.island?.23:.28))
+const backStrip=ownNumber<ShelterGlass>(m=>m.back-(m.island?.28:.32))
+const stripEnd=ownNumber<ShelterGlass>(m=>m.island?6.6:3.9)
+// The safety dots and the route boards have their own opaque surfaces.
+const skyRim=seen(sum=>{
   const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
-  diffuseColor.a.addAssign(edge.mul(.46))
-  sum.addAssign(vec3(.38,.47,.52).mul(edge).mul(indirectDiffuse))
+  const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
+  const image=shopGlazing(ray,positionWorld,n).toVar()
+  If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
+    image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
+  })
+  // Intersect the ray in shelter coordinates with the two strips.
+  // On the island each strip rises to the fold, then falls away.
+  const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xyz.toVar()
+  const folded=stripEnd.greaterThan(4)
+  for(const x of [frontStrip,backStrip]){
+    const distance=x.sub(place.x).mul(local.x).div(max(.0001,local.x.mul(local.x))).toVar()
+    const hit=place.add(local.mul(distance)).toVar(),along=abs(hit.z).toVar()
+    const height=select(folded,float(3).sub(abs(along.sub(3.3)).mul(.39/3.3)),2.601)
+    const miss=abs(hit.y.sub(height)).toVar()
+    const band=smoothstep(.008,.045,miss).oneMinus().add(smoothstep(0,.27,miss).oneMinus().mul(.14))
+    const inside=smoothstep(0,.1,distance).mul(smoothstep(stripEnd.sub(.12),stripEnd,along).oneMinus())
+    image.addAssign(vec3(2.7,2.1,1.35).mul(band).mul(inside))
+  }
+  diffuseColor.a.addAssign(edge.mul(.56))
+  sum.mulAssign(edge.mul(-.53).add(.78))
+  sum.addAssign(image.mul(edge.mul(.68).add(.32)))
 })
 
 // All dimensions in metres. Model the right-hand platform, then turn the
@@ -499,7 +526,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const wash=printedBody.wash
   let lamps:MeshBasicMaterial|undefined
   if(full) {
-    const glass=new SheenMaterial(skyRim)
+    const glass=new ShelterGlass(shelterFront(width,isIsland(code)),shelterBack(width),isIsland(code))
     Object.assign(glass,{vertexColors:true,side:DoubleSide,
       transparent:true,opacity:.26,depthWrite:false,roughness:.18,forceSinglePass:true})
     lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
