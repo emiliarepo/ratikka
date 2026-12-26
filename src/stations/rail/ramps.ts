@@ -89,7 +89,8 @@ export function platformRamps(islands:readonly {ids:readonly string[],points:rea
         const p=at(i,r,height(run[i])),q=at(i+1,r,b)
         const on=(t:number,h:number):Point=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t+h,p[2]+(q[2]-p[2])*t]
         // Where the ramp leaves at an angle, one side of it begins on the platform.
-        let from=0
+        // Leave room to turn in from the platform beside the stair, clear of the first post.
+        let from=stair&&i===0?.35/l:0
         while(from<guarded&&paved(on(from,0)[0],on(from,0)[2]))from+=.1/l
         const rest=guarded-from,n=Math.max(1,Math.round(l*rest/1.6))
         if(l*rest<.5)continue
