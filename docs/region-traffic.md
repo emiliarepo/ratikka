@@ -43,8 +43,11 @@ These four keys can be made again for a finished city in about a minute. `modes`
 node compiler/sources/traffic/roads.mjs web
 ```
 
-The result is `.local/traffic/traffic.rc`. Do not use `compile.mjs` for this. On a finished city it also
-finds lanes in the outer districts, and `modes` grows from 26,000 to 37,000 car sections.
+The result is `.local/traffic/traffic.rc`. After a ground change, run
+`node compiler/sources/traffic/compile.mjs web` instead of the second command. It surveys
+cycle circuits on the new tiles. Only `modes.cycle` is needed. The game routes cars and buses
+over the regional ways. Both the compiler and the city packer reject missing or empty cycle
+circuits.
 
 The game needs the packed roads. The worker builds one network from the same rows on every
 device. Ship this client together with the city containing the access rules and kerbs.
