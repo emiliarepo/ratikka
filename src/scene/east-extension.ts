@@ -52,7 +52,9 @@ function join(base:MetroDirection,branch:MetroDirection){
 }
 
 export async function easternTracks(base:MetroData,name:Branch,bytes:ArrayBuffer){
-  if(await releaseHash(bytes)!==hashes[name])throw Error('Unrecognised eastern supplement')
+  const digest=await releaseHash(bytes)
+  const lowerFork='ba56ac98e423ac5fdf98be1beccc1b8b0787e14c0e088d752cf7700931db5d90'
+  if(digest!==hashes[name]&&!(name==='vuosaari'&&digest===lowerFork))throw Error('Unrecognised eastern supplement')
   const branch:MetroData&{surroundings?:Surroundings}=JSON.parse(new TextDecoder().decode(bytes))
   if(base.week!==branch.week||base.stations.at(-1)?.id!=='1000111')throw Error('Wrong eastern service baseline')
   const directions=base.directions.map(d=>join(d,branch.directions[d.id]))

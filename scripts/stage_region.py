@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import far_view, lamp_places, regional_ground, short_paths  # noqa: E402
+from compiler import far_view, lamp_places, metro_fork, regional_ground, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.height_owners import AUTHORED, SOIL, STREET, TRACK, report  # noqa: E402
 from compiler.leikkaus import RESIZED  # noqa: E402
@@ -357,7 +357,10 @@ def assemble(folders, live, output, doors):
                               far_view.whole(live/'city'), kept))
     for name in sorted(v3.names(meta)-files.keys()):
         kept = name.startswith('trunk/') or name in v3.SUPPLEMENTS
-        put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
+        data = (live/'city'/name if kept else newest(name, *folders)).read_bytes()
+        if name == 'vuosaari.json':
+            data = metro_fork.supplement(data, json.loads(gzip.decompress((live/'city/trunk/metro.rc').read_bytes())))
+        put(name, data)
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
     ground_book.write(output, 'published places', AUTHORED)
