@@ -1,6 +1,6 @@
 import {Batch,group,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Group} from 'three'
-import type {Canopy} from './canopy.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {glassBox} from './glass-box.js'
 import {islandSigns} from './rail-signs.js'
 import {layFloor,slabs} from './slabs.js'
@@ -17,15 +17,10 @@ const POST=2.35,BEAM=3.34,BAY=8.5
 const BRIDGE={half:2.08,ceiling:3.36}
 
 /** Glass on grey steel frames. The frames go on without glass towards the other stair. */
-export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
-  const [x,y,z]=a,length=Math.hypot(b[0]-x,b[2]-z)
-  const p={x,y,z,tx:(b[0]-x)/length,tz:(b[2]-z)/length},half=width/2-.1
+export function leinela({axis,width}:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
+  const {p,length,floor}=roofFrame(axis,level),half=width/2-.1
   const roof=new Batch(),boxes=new Batch(),details=group('Leinelän katos')
   root.add(details)
-  const floor=(s:number)=>{
-    const [east,,south]=xyz(p,0,0,s)
-    return level(east,south,y)-y
-  }
   // Two flanges and a web, as the real columns are open towards the tracks.
   function column(r:number,s:number){
     const h=floor(s)
@@ -65,7 +60,7 @@ export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,pavi
   const signs=islandSigns('Leinelä','Lejle',root,m)
   for(const i of [1,Math.round(bays/2)+1,bays-1]){
     const s=1+(i+.5)*step,[east,,south]=xyz(p,0,0,s)
-    signs({...p,x:east,y:y+floor(s)-.18,z:south},BEAM+.1)
+    signs({...p,x:east,y:p.y+floor(s)-.18,z:south},BEAM+.1)
   }
   const cover=paint({transparent:true,opacity:.52,depthWrite:false}),green=paint({transparent:true,opacity:.6,depthWrite:false})
   roof.add(details,cover,'Lasikatto')

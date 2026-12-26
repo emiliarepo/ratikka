@@ -184,3 +184,9 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
 #page .looks{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
 #page .looks button{display:block;height:auto;margin:0;padding:var(--space-5);text-align:left;background:var(--raised);border-radius:var(--round-3)}
 #page .looks button:is(:hover,:focus-visible){background:var(--hover)}
+.sightings{list-style:none;padding:0;margin:0}
+.sightings li{display:flex;align-items:center;gap:var(--space-6);padding:var(--space-5) 0;border-bottom:1px solid var(--faint);color:var(--grey);font-size:var(--text-2)}
+.sightings li>div{flex:none;width:31%;height:60px;display:grid;place-items:center;border:1px dashed var(--border);border-radius:var(--round-2);font:var(--strong) var(--text-5) var(--title)}
+.sightings li>div:has(svg){background:var(--raised);border-color:transparent;color:var(--jade)}
+.sightings svg{width:100%;height:100%;max-height:56px}
+.sightings b{display:block;color:var(--ink);font:var(--strong) var(--text-4) var(--title);margin-bottom:var(--space-1)}

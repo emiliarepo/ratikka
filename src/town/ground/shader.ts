@@ -49,7 +49,7 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
+  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
@@ -188,6 +188,7 @@ export function createGround(u:GroundUniforms){
     rough.assign(.88)
     spec.assign(0)
     look.lean.assign(vec2(0))
+    look.drift.assign(1)
     look.tar.assign(0)
     look.flood.assign(0)
     moisture.assign(0)
@@ -256,7 +257,9 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
         look.lean.assign(vec2(tuft,turf.sub(.5)).mul(.46).mul(near).mul(one.sub(snow)))
       })
-      albedo.assign(mix(albedo,albedo.mul(vec3(1.55,.88,.68)),autumn))
+      // Lit autumn turf loses the bright straw tips visible in sunlight.
+      const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
+      albedo.assign(mix(albedo,albedo.mul(straw),autumn))
       albedo.assign(mix(albedo,vec3(.865,.89,.93).mul(patina.mul(.23).add(.87)),snow))
     }).Else(()=>{
       albedo.mulAssign(mix(.83,1.16,stain).mul(wear))
@@ -439,6 +442,19 @@ export function createGround(u:GroundUniforms){
         lies.assign(max(lies,spill.mul(snow)))
       })
     })
+    // A broad drift has a bright shoulder towards the open sky. Sample
+    // both sides along the wind, so level snow has no spots of its own.
+    If(lies.greaterThan(.3).and(reach.lessThan(42)),()=>{
+      const wind=vec2(p.x.add(p.y.mul(.37)).add(patina.mul(.72)),p.y.sub(p.x.mul(.37)).mul(.31))
+      const face=grown(wind,.86,.27).sub(grown(wind,.86,-.27))
+      const ridge=grown(wind,2.1,.19).sub(grown(wind,2.1,-.19))
+      const pressed=one.sub(smoothstep(.35,.91,lies))
+      const bank=clamp(occlusion.mul(3).add(drainage),0,1)
+      const form=face.mul(.37).add(ridge.mul(.18)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
+      // Long wind ridges stand out on the undisturbed grassy banks.
+      const relief=select(vegetation,face.mul(.28).add(ridge.mul(.16)),0)
+      look.drift.assign(form.add(relief).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
+    })
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.
     If(high.not().and(asphalt.not()),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
@@ -514,9 +530,14 @@ export function createGround(u:GroundUniforms){
       // Keep the shadows blue and take the pink cast off sunlit snow.
       // Diffuse bounce from the surrounding snow reaches shaded banks.
       // Let the fill fall away at dusk and on the compressed wheel paths.
-      const fill=vec3(.18,.212,.253).mul(one.sub(u.night)).mul(smoothstep(.3,.96,lies))
+      // Lift brightness without clipping each channel to a separate floor.
+      // In blue shade that would mostly lift red and turn the snow violet.
+      const fill=one.sub(u.night).mul(.208).mul(smoothstep(.3,.96,lies))
       const sky=light.indirectDiffuse
-      sky.assign(max(sky,fill.sub(light.directDiffuse)))
+      const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
+      sky.addAssign(deficit.mul(vec3(.84,1.03,1.24)))
+      // Preserve relief even where snow bounce sets the whole diffuse term.
+      sky.mulAssign(look.drift)
       const sunlit=light.directDiffuse
       const cool=vec3(luminance(sunlit)).mul(vec3(.94,1,1.06))
       sunlit.assign(mix(sunlit,cool,smoothstep(.3,.88,lies).mul(.82)))

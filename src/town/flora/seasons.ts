@@ -26,7 +26,7 @@ const trees:Record<string,Record<Season,Rgb>>={
 const bushes:Record<Season,readonly Rgb[]>={
   spring:[[.98,1.12,.84],[.9,1.05,.9],[1.1,1.08,.9],[1,1.1,.95]],
   summer:[[1,1,.95],[.78,.92,.85],[1.05,.85,1.18],[.92,1,.9]],
-  autumn:[[1.2,1,.6],[.95,.9,.7],[1.4,.7,.6],[1.25,.9,.7]],
+  autumn:[[1.24,1.03,.69],[.63,.93,.95],[1.35,.5,.68],[.83,.75,.66]],
   winter:[[1,.96,.92],[.9,.92,.94],[1.05,1,1.05],[1,.98,.94]]
 }
 const grasses:Record<Season,readonly Rgb[]>={
@@ -64,6 +64,7 @@ export function growth(id:number,seed:number):Rgb {
   const woody=id<4||id>=7
   const h=Math.imul(seed^0x9e3779b9,2654435761)>>>0
   const age=(h&255)/255,form=(h>>>8&255)/255,depth=(h>>>16&255)/255
+  if(species[id]==='bush')return [.85+.46*form,.68+.56*age,.84+.43*depth]
   if(!woody) return [.9+.2*form,.92+.16*age,.9+.2*depth]
   return [.78+.4*age+.14*form,.9+.18*age,.78+.4*age+.14*depth]
 }

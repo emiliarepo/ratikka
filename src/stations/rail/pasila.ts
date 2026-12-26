@@ -1,7 +1,7 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Ink,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {pasilaHall} from './pasila-hall.js'
@@ -13,6 +13,7 @@ import type {Walker} from './moving-stair.js'
 import type {Berth} from './berths.js'
 import type {Room} from './pasila-plan.js'
 import type {Departures} from './departures.js'
+import {wellPose} from './stairwell.js'
 import {shelter,type Canopy} from './canopy.js'
 import type {StationLift} from './station-lifts.js'
 
@@ -35,8 +36,23 @@ export function pasilaOpening(ids:string[]){
   if(ids.includes('w688162493'))return {pose:frame,holes:[{r:-25,s:349.5,w:3.3,l:39}],colour:0xb4afa4}
 }
 
+// Keep the posts in line with the stairs and the ramp. The tracks can
+// converge along that line, so keep both eaves back by the platform gap.
+export function roofWidth(axis:Canopy['axis'],width:number,berths:readonly Pick<Berth,'at'>[]){
+  const {pose,length,at}=wellPose({points:axis})
+  for(const berth of berths){
+    const p=berth.at(0),start=at(p.x,p.z).s
+    const direction=Math.sign(pose.tx*p.tx+pose.tz*p.tz)
+    for(let d=0;d<=Math.ceil(length);d++){
+      const {x,z}=berth.at(direction*(d-start)),{r,s}=at(x,z)
+      if(s>=-1&&s<=length+1&&Math.abs(r)>1.8)width=Math.min(width,2*(Math.abs(r)-1.8))
+    }
+  }
+  return width
+}
+
 export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,berths:readonly Berth[]){
-  const lifts:StationLift[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:ReturnType<typeof accessDeck>[]=[]
+  const lifts:StationLift[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:Walk[]=[]
   const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(frame,x,h,-v,w,t,d,colour)
   function sign(u:number,v:number,h:number,n:string,fi:string,sv:string,roof:number){
@@ -119,7 +135,8 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     const x=tracks==='11'?-27.3:(step+car)/2
     // The roof begins before the doors, on its line to the northern ramp.
     const a=point(x+(north-x)*(start+164.4)/-153.6,start,24.08-(start+164.4)*.0034),b=point(north,-318,24.6)
-    const roof:Canopy={name:'Pasila · Böle',id,width:tracks==='11'?5.4:6.25,axis:[a,b]},posts=shelter(roof,root,m,level)
+    const width=roofWidth([a,b],tracks==='11'?5.4:6.25,berths)
+    const roof:Canopy={name:'Pasila · Böle',id,width,axis:[a,b]},posts=shelter(roof,root,m,level)
     roofs.push({roof,posts})
     const [cx,,cz]=point(car,head-1.24,0)
     lifts.push({id:'Böle '+tracks,center:[cx,cz],direction:[s,c],levels:[top,level(cx,cz,24)],
@@ -179,11 +196,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     if(v>=-375&&v<=-368.6&&u>=-43&&u<=82&&Math.abs(y-18)<.56)return floor(18,v< -374.7)
     const tube=stairs.surface(x,z,y)
     if(tube)return tube
-    for(const walk of walks){
-      const hit=walk(x,z,y)
-      if(hit)return hit
-    }
-    return null
+    return deckAt(walks,x,z,y)
   }
   const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
     ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]

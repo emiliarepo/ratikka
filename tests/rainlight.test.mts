@@ -1,35 +1,42 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
+import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
 import {floorBelow,reflectFloor} from '../web/render/rainlight/reflection.js'
-import {mirrorNormal,pane,street} from '../web/render/rainlight/shaders.js'
+import {window} from '../web/render/optics/lamps.js'
+import {mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
 
 type Weather='rain'|'clear'
 /** One tram at the origin, pointing along z, and a display that only notes what it draws into. */
 function stand(){
+  const seen=new Set<string>()
   const drawn:(RenderTarget|null)[]=[],scene=new Scene(),camera=new PerspectiveCamera(60,1.6,.1,4000)
   let target:RenderTarget|null=null,rebound=0
   const display={shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},toneMappingExposure:1,
     getRenderTarget:()=>target,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget(to:RenderTarget|null){target=to},
-    adopt(){},rebind(){rebound++},render(){drawn.push(target)}}
+    adopt(){},rebind(){rebound++},render(pass:Scene){drawn.push(target);for(const object of pass.children)seen.add(object.name)}}
   const sky=createSky(scene,display as unknown as SkyRenderer)
   const car=new Group(),glass=new Mesh(undefined,new MeshBasicMaterial({transparent:true}))
   glass.name='glass'
   car.add(glass)
   const empty=new Group(),model={group:new Group()},layers={terrain:empty,buildings:empty,trees:empty,objects:empty,landmarks:empty,bridges:empty}
-  const city={active:new Map<string,never>(),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
+  const named=(name:string)=>Object.assign(new Group(),{name})
+  const row=(x:number,name:string)=>({tile:{x,z:-96},field:empty,house:named(name),trees:[named('tree')]})
+  const props=named('decorations')
+  const city={active:new Map([['near',{...row(-96,'near'),props}],['far',{...row(96,'far'),props:empty}]]),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
   const tram={group:car,sections:[{group:new Group(),length:20}]}
   const rainlight=createRainlight(display as unknown as Parameters<typeof createRainlight>[0],scene,camera,city,sky,{player:tram,visible:[]})
-  const frame=(x:number,weather:Weather='clear')=>{
+  const frame=(x:number,weather:Weather='clear',quality:Level['rainlight']=3)=>{
     camera.position.set(x,4,0)
     camera.updateMatrixWorld()
     drawn.length=0
-    rainlight.update({weather,season:'autumn',hour:12},3)
+    seen.clear()
+    rainlight.update({weather,season:'autumn',hour:12},quality)
     return drawn
   }
-  return {frame,rebound:()=>rebound}
+  return {frame,seen,props,car,rebound:()=>rebound}
 }
 
 test('the mirror in the panes keeps its side while the eye crosses the middle of the tram',()=>{
@@ -77,4 +84,56 @@ test('on level ground every point along the mirrored ray shows the same place of
   ray.y*=-1
   const here=at(foot.clone()),there=at(foot.clone().addScaledVector(ray,14))
   assert.ok(Math.hypot(here.x-there.x,here.y-there.y)<1e-6)
+})
+
+test('compact reflections show the street in rain and in nearby tram panes only',()=>{
+  const {frame}=stand(),small=levels[1].rainlight
+  assert.deepEqual(frame(4,'rain',levels[0].rainlight),[])
+  const wet=frame(4,'rain',small)
+  assert.ok(wet.includes(street.target)&&wet.includes(pane.target))
+  assert.equal(street.target.width,192)
+  assert.equal(pane.target.width,192)
+  assert.deepEqual(frame(50,'clear',small),[])
+  assert.equal(pane.live.value,0)
+  assert.equal(street.live.value,0)
+})
+
+test('compact mirrors skip trees and distant blocks while keeping the nearest houses',()=>{
+  const {frame,seen}=stand()
+  frame(4,'rain',levels[1].rainlight)
+  assert.ok(seen.has('near'))
+  assert.ok(!seen.has('tree')&&!seen.has('far'))
+  frame(4,'rain',3)
+  assert.ok(seen.has('tree')&&seen.has('far'))
+})
+
+test('a shop borrows the compact mirror only when its glass faces the viewer and the tram is away',()=>{
+  const {frame,props,car}=stand()
+  car.visible=false
+  const shop=(z:number,n:number)=>{props.userData.shops=[[window(0,2,z,0,n,4,0),.55]]}
+  shop(-6,-1)
+  assert.deepEqual(frame(0,'clear',0),[])
+  shop(6,1)
+  assert.deepEqual(frame(0,'clear',0),[])
+  shop(-6,1)
+  assert.deepEqual(frame(0,'clear',3),[],'Ultra already captures the whole street')
+  assert.deepEqual(frame(0,'clear',0),[pane.target])
+  assert.deepEqual(shopPlane.value.toArray(),[0,1,6.05,1])
+  assert.deepEqual(frame(0,'clear',0),[])
+  car.visible=true
+  assert.deepEqual(frame(3,'clear',0),[pane.target])
+  assert.equal(shopPlane.value.w,0)
+  assert.equal(mirrorNormal.value.x,1)
+})
+
+test('tram mirror includes the street furniture but never the shop glass reading it',()=>{
+  const {frame,props,seen}=stand()
+  const glass=new Group(),posts=new Group()
+  glass.name='shop'
+  posts.name='posts'
+  props.userData.shops=glass.userData.shops=[[window(0,2,-6,0,1,4,0),.55]]
+  props.add(glass,posts)
+  frame(3,'rain',2)
+  assert.ok(seen.has('posts'))
+  assert.ok(!seen.has('shop')&&!seen.has('decorations'))
 })

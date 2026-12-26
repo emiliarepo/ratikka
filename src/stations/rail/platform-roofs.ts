@@ -1,6 +1,6 @@
 import {group,Batch,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import type {Group} from 'three'
-import type {Canopy} from './canopy.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {nameBoards} from './canopy.js'
 import {glassBox} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
@@ -36,17 +36,12 @@ export interface Look {
 /** Metres from the end of a roof to its first posts, and between posts. */
 const END=3,BAY=8.5
 
-export function platformRoof({axis:[a,b],width,name}:Canopy,look:Look,m:StationBatch,root:Group,
+export function platformRoof({axis,width,name}:Canopy,look:Look,m:StationBatch,root:Group,
   level:(x:number,z:number,y:number)=>number,named:boolean,wells:readonly Well[]=[]){
-  const [x,y,z]=a,length=Math.hypot(b[0]-x,b[2]-z),half=width/2
-  const p={x,y,z,tx:(b[0]-x)/length,tz:(b[2]-z)/length}
+  const {p,length,floor}=roofFrame(axis,level),half=width/2
   const {rows,middle,edge,rafters,purlins,fascia:[trim,deep],pane=0}=look
   const details=group(name+' · katos'),glass=new Batch(),panes=new Batch()
   root.add(details)
-  const floor=(s:number)=>{
-    const [east,,south]=xyz(p,0,0,s)
-    return level(east,south,y)-y
-  }
   const under=(r:number)=>middle+(edge-middle)*Math.abs(r)/half
   const at=(r:number,h:number,s:number):Point=>xyz(p,r,h,s),solid=half-pane
   const inside=doorways(wells,[]),kept=(r:number,s:number)=>{const [u,,v]=at(r,0,s);return inside(u,v)}
@@ -102,7 +97,7 @@ export function platformRoof({axis:[a,b],width,name}:Canopy,look:Look,m:StationB
     if(i%3!==1||i===bays||[-1.7,0,1.7].some(d=>kept(0,mid+d)))continue
     glassBox(p,floor(mid),mid,m,panes,look.box)
   }
-  if(named)nameBoards(name,{...p,y},signs.map(s=>s+step*.3),details,m,Math.min(middle,edge)-.12)
+  if(named)nameBoards(name,p,signs.map(s=>s+step*.3),details,m,Math.min(middle,edge)-.12)
   const cover=paint({transparent:true,opacity:look.opacity??.5,depthWrite:false}),clear=paint({transparent:true,opacity:.34,depthWrite:false})
   glass.add(details,cover,'Lasikatto')
   panes.add(details,clear,'Odotustilat')

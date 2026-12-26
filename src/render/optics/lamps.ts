@@ -22,11 +22,23 @@ export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
   ahead?:number]
+const beamReach=45
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
-export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*400,1,.96,.84,Math.atan2(tx,tz)]
+export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,beamReach,share*510,1,.96,.84,Math.atan2(tx,tz)]
+/** Fraction of the beam reach at which the compact light map tests the height of the pool. */
+export const beamCentre=.35
+const nose=new T.Vector3(),forward=new T.Vector3()
+/** The leading body can already be through a bend while the centre is still on the straight. */
+export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp{
+  const {group,length}=sections[flip?sections.length-1:0],sign=flip?1:-1
+  group.localToWorld(nose.set(0,1.05,sign*length/2))
+  forward.set(0,0,sign).transformDirection(group.matrixWorld)
+  const rise=compact?forward.y*beamReach*beamCentre:0
+  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share)
+}
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,6.5,wide*5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,6.5,wide*6.5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*6.5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
@@ -267,6 +279,19 @@ export function nearServiceLights(city:LightCity,eye:T.Vector3){
   const close=([x,,z]:Lamp)=>Math.abs(x-eye.x)<REACH&&Math.abs(z-eye.z)<REACH
   return city.eastTrack?.lamps.some(close)||city.metrosilta?.lamps?.some(close)
 }
+/** Shop windows follow the same closing hours as the glass in the facade. */
+export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...lamp:Lamp)=>void){
+  if(!city.layers.buildings.visible||ctx.night<=.005||(ctx.below??0)>.99)return
+  const closed=closedShops(ctx.hour)
+  for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops]){
+    for(const [[x,y,z,reach,watt,r,g,b,ahead],shuts] of shops??[]){
+      const far=1-T.MathUtils.smoothstep(Math.hypot(x-eye.x,z-eye.z),60,95)
+      if(far>0)visit(x,y,z,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,ahead)
+    }
+  }
+}
+/** Concentrate street lighting under the post, leaving gaps between pools. */
+export const streetPool={reach:.86,power:1.14} as const
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
@@ -283,12 +308,12 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   if(city.layers.landmarks.visible)for(const item of city.square)
     if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
   if(!city.layers.objects.visible||ctx.night<=.005)return
-  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range,watt*ctx.night,r,g,b)
+  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
   for(const row of city.active.values()){
     // Posts are only drawn close by, but a lamp lights the street long before.
     const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
     if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
-    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range,watt*ctx.night,r,g,b)
+    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range*streetPool.reach,watt*ctx.night*streetPool.power,r,g,b)
   }
 }
 
@@ -397,13 +422,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w,ahead),ahead)
     })
-    if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
-      const closed=closedShops(ctx.hour)
-      for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of shops??[]){
-        const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
-        if(far>0)lamps.add(u,y,w,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,mirrored(u,y,w,ahead),ahead)
-      }
-    }
+    eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead)=>
+      lamps.add(u,y,w,reach,watt,r,g,b,mirrored(u,y,w,ahead),ahead))
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)

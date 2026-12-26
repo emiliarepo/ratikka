@@ -1,6 +1,6 @@
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
-import {deckFinish,studyWeather} from './finish.js'
+import {deckFinish,studyWeather,underDeck} from './finish.js'
 import {Group,Mesh,MeshStandardMaterial,DoubleSide,type MeshStandardMaterialParameters} from 'three'
 import {batch, texture, frame} from './mesh.js'
 import {deck} from './deck.js'
@@ -22,7 +22,7 @@ export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUn
   const paving=(kind:Exclude<Finish,'SECONDARY'>)=>deckFinish(material({lightMap:glow,lightMapIntensity:0}),kind,u)
   const plain=material()
   const materials={
-    plain, hull:plain, grain:paving('GRAIN'), pitka:paving('PITKA'),
+    plain, hull:underDeck(material(),u), grain:paving('GRAIN'), pitka:paving('PITKA'),
     pave:paving('PAVERS'),stone:material({map:texture('stone')}),
     fins:material({map:texture('fins'),alphaTest:.32,alphaToCoverage:true,roughness:.49}),
     tower:material({emissive:0xffcc98,emissiveMap:texture('wash'),emissiveIntensity:0}),

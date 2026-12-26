@@ -1,5 +1,5 @@
 import {Group} from 'three'
-import {createLiftCar} from '../../parts/access/lift-car.js'
+import {createLiftCar,liftContact} from '../../parts/access/lift-car.js'
 import {dot,inPassage,normal,passage,passageCarry,passageFloor,section,sub,unit,type Plan} from '../../parts/access/passage.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -27,17 +27,7 @@ function car(spec:typeof publicLifts[number]){
     }
     return c.obstructed(local(a),to)
   }
-  const contact:StationContact={
-    floor:(from,x,z)=>{
-      const [u,,v]=local([x,from[1],z])
-      return c.floor(local(from),u,v)
-    },
-    obstructed:blocked,
-    advanceSupport:(a,dt)=>c.advanceSupport!(local(a),dt),
-    interaction:(a,apply)=>c.interaction!(local(a),apply),
-    ownsFloor:a=>c.ownsFloor!(local(a)),
-    canSave:a=>c.canSave!(local(a)),
-  }
+  const contact={...liftContact(c,local),obstructed:blocked}
   return {...lift,contact,inside:(p:Point)=>{
     const [x,y,z]=local(p)
     return y>=spec.levels[1]-.14&&y<=spec.levels[0]+2.4&&Math.abs(x)<spec.width&&Math.abs(z)<spec.depth

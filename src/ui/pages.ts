@@ -1,3 +1,4 @@
+import {isSection,type Notebook,type Section} from './notebook.js'
 import {levels,maximum,recommended} from '../render/levels.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {labels} from './rolling.js'
@@ -29,10 +30,11 @@ import type {MetroClient} from '../scene/metro-client.js'
 import type {MapMeta,Location} from './map/data.js'
 import type {CityMap,StopSelection} from './map/index.js'
 
-type Page='screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
+type Page='notebook'|'screensaver'|'trip'|'pause'|'settings'|'seats'|'about'|'changes'|'help'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
+  notebookNotes:boolean
   appearance:Appearance
   season:Season;weather:Weather;live:boolean;time:number|null;graphics:number
   fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
@@ -47,6 +49,7 @@ interface PagesStage extends CatalogueStage {
   lens:Pick<Lens,'choose'>
 }
 interface PagesPlayer {
+  notebook:Notebook
   readonly lastSessions?:string
   hasMetro?:boolean
   readonly metro?:MetroClient['world']
@@ -158,7 +161,7 @@ export class Pages{
       this.trip.render(this.trip.begin(mode))
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
-        type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
+        type==='notebook'?this.book():type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage():type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
     }
     this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
@@ -220,6 +223,9 @@ export class Pages{
   update(){
     if(this.type==='settings'&&this.tab==='sound')this.scoreButtons()
     if(this.type==='trip')this.trip.update()
+  }
+  private book(section?:Section){
+    return this.app.notebook.page(this.nested,toggle('notebookNotes','Show new entries on Pause',this.settings.notebookNotes),section)
   }
   pause(){
     const g=this.g,m=this.app.metro?.journey
@@ -346,7 +352,11 @@ export class Pages{
   }
   act(action:string,node:HTMLElement){
     if(this.type==='trip')return this.trip.act(action,node)
-    if(action==='another'){
+    if(action==='leaf'&&isSection(node.textContent)){
+      this.page.innerHTML=this.book(node.textContent)
+      this.page.querySelector<HTMLButtonElement>('.tabs [aria-pressed=true]')?.focus()
+    }
+    else if(action==='another'){
       this.trip.another()
       this.app.open('trip','drive')
     }

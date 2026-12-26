@@ -1,13 +1,14 @@
 import {LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-import {paint,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
-import type {Canopy,Wood} from './canopy.js'
+import {paint,type Batch,type LinePose} from '../../render/mesh.js'
+import {slopingRoof,type Canopy,type Wood} from './canopy.js'
 import {gableRoof} from './gable-roof.js'
 import {Clad} from './passages.js'
+import {screenBench} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
-import {doorways,wellPose,type Well} from './stairwell.js'
+import {doorways,type Well} from './stairwell.js'
 
-const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93,seat=0x935e3b
+const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93
 /** Heights above the paving: the low line of the ceiling, its high line, and the top of the edge. */
 const LOW=3.05,HIGH=3.8,EDGE=4.3
 /** The sloping sheet metal along the edge. */
@@ -50,11 +51,9 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
   if(!roofs.length)return
   const clad=new Clad(REPEAT,1)
   for(const {roof,wells=[],shafts=[]} of roofs){
-    const {axis:[a,b],width,wood}=roof
+    const {wood}=roof
     if(wood.gable){gableRoof(roof,m,glass);continue}
-    const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
-    const at=(r:number,h:number,s:number):Point=>xyz(pose,r,a[1]+rise*s+h,s)
-    const level=(s:number)=>({...pose,y:a[1]+rise*s})
+    const {length,half,at,level}=slopingRoof(roof)
     const lean=wood.lean&&(wood.lean==='right'?1:-1)
     const back=lean?-lean*half:0,row=lean?-lean*(half-.55):0
     const face=(r:number,h:number,u:number,k:number,low:number,high:number)=>{
@@ -98,14 +97,7 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
         m.post(at(row,.02,s),.26,.3,foot,.26,14)
       }
       if(i%BENCH!==1||i===n||housed(mid)||housed(s+step))continue
-      const long=step-.9,side=lean??1,p=level(mid)
-      m.seats.push(at(row,0,mid))
-      glass.axis(p,row,1.15,mid,.02,1.9,long,0x91bbc7)
-      for(const e of [-1,1])m.solid.axis(p,row,1.1,mid+e*long/2,.06,2.2,.06,dark)
-      for(const e of lean?[side]:[-1,1]){
-        m.solid.axis(p,row+e*.3,.46,mid,.42,.07,long-.5,seat)
-        for(const d of [-1,1])m.axis(p,row+e*.3,.21,mid+d*(long/2-.6),.34,.42,.08,dark)
-      }
+      screenBench(m,glass,level(mid),row,mid,step-.9,dark,lean)
     }
   }
   const map=picture(),material=paint({vertexColors:false,map}),mesh=clad.add(root,material,'Puukatot')

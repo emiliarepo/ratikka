@@ -1,5 +1,5 @@
 import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {slopingRoof,type Canopy} from './canopy.js'
 import type {StairHouse} from './coast-plan.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {doorways,wellPose,type Well} from './stairwell.js'
@@ -11,9 +11,8 @@ const UNDER=3.45
 const BAR=2.5,BAYS=4
 
 /** A roof of glass sheets on one row of posts. It follows the platform. */
-export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,wells:readonly Well[]=[],shafts:readonly {pose:LinePose}[]=[]){
-  const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
-  const at=(r:number,h:number,s:number):Point=>xyz(pose,r,a[1]+rise*s+h,s)
+export function glassRoof(roof:Canopy,m:StationBatch,glass:Batch,wells:readonly Well[]=[],shafts:readonly {pose:LinePose}[]=[]){
+  const {length,half,at,level}=slopingRoof(roof)
   const bars=Math.max(1,Math.round(length/BAR)),step=length/bars
   // The glass falls a little from both eaves to the spine, where the water runs off.
   const lift=(r:number)=>UNDER+.12+.3*Math.abs(r)/half
@@ -34,7 +33,7 @@ export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,w
   const posts:number[]=[]
   for(let i=1;i<bars;i+=BAYS){
     const s=i*step
-    for(const e of [-1,1])m.glow.axis({...pose,y:at(0,0,s+step)[1]},e*half*.55,UNDER-.27,s+step,.26,.09,.26,glowing)
+    for(const e of [-1,1])m.glow.axis(level(s+step),e*half*.55,UNDER-.27,s+step,.26,.09,.26,glowing)
     m.lamp(at(0,UNDER-.4,s+step),9.5,42)
     if(housed(s))continue
     posts.push(s)

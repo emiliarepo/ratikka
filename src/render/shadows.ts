@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,ShadowNode,type Node,type NodeBuilder,type NodeFrame,type TextureNode} from 'three/webgpu'
-import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
+import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {isNoShadowSubtree} from './gpu/still.js'
 
@@ -145,7 +145,9 @@ class LayeredShadow extends ShadowNode {
         const angle=turn.add(i*2.399963),off=vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/5)).mul(ring).toVar()
         sum=sum.add(texture(depthTexture,at.xy.add(off)).compare(z.add(dot(slope,off))) as unknown as Node<'float'>)
       }
-      return sum.div(5)
+      // Hand the last thirteen metres of the 152 m map to the distant sun.
+      const edge=min(at,at.oneMinus()).toVar()
+      return mix(1,sum.div(5),smoothstep(0,.085,min(min(edge.x,edge.y),edge.z)))
     }
   }
   /** Three asks once for every lit material of a pass. */

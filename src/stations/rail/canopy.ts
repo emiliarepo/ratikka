@@ -1,4 +1,5 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {type Group} from 'three'
+import {boardMaterial,platformSign} from './platform-boards.js'
 import {Batch,group,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose,type Well} from './stairwell.js'
@@ -19,6 +20,24 @@ export interface Wood {
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
+/** On the coast line the whole roof follows the grade of the platform. */
+export function slopingRoof({axis:[a,b],width}:Canopy){
+  const {pose,length}=wellPose({points:[a,b]}),rise=(b[1]-a[1])/length
+  const at=(r:number,h:number,s:number)=>xyz(pose,r,a[1]+rise*s+h,s)
+  const level=(s:number)=>({...pose,y:a[1]+rise*s})
+  return {length,half:width/2,at,level}
+}
+
+/** The roof stays level. Each support reaches down to the paving at its own position. */
+export function roofFrame([a,b]:Canopy['axis'],level:(x:number,z:number,y:number)=>number){
+  const {pose,length}=wellPose({points:[a,b]}),p={...pose,y:a[1]}
+  function floor(s:number,r=0){
+    const [x,,z]=xyz(p,r,0,s)
+    return level(x,z,p.y)-p.y
+  }
+  return {p,length,floor}
+}
+
 /** Whether a canopy already keeps the rain off a stair house. */
 export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
   const {pose}=wellPose({points}),[x,,z]=xyz(pose,0,0,open/2)
@@ -30,40 +49,23 @@ export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
 
 /** Blue boards with the name of the station, across a platform. They hang from this height. */
 export function nameBoards(name:string,p:LinePose,along:readonly number[],boards:Group,m:StationBatch,from:number){
-  const sign=new PlaneGeometry(1.93,.435),canvas=document.createElement('canvas')
-  canvas.width=512
-  canvas.height=112
-  const c=canvas.getContext('2d')
-  if(!c)throw Error('Station signs require a 2D canvas context')
-  c.fillStyle='#132758'
-  c.fillRect(0,0,512,112)
-  c.fillStyle='white'
-  c.font='600 80px Arial'
-  c.textAlign='center'
-  c.fillText(name,256,86,476)
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  const ink=new MeshBasicMaterial({map})
+  const sign=platformSign(boards,1.93,.435,boardMaterial(512,112,c=>{
+    c.fillStyle='#132758'
+    c.fillRect(0,0,512,112)
+    c.fillStyle='white'
+    c.font='600 80px Arial'
+    c.textAlign='center'
+    c.fillText(name,256,86,476)
+  }))
   for(const s of along){
     m.axis(p,0,2.85,s,1.95,.45,.115,0x112658)
-    for(const side of [-1,1]){
-      m.axis(p,side*.675,(3.05+from)/2,s,.034,from-3.05,.034,0x32383c)
-      const face=new Mesh(sign,ink)
-      face.rotation.y=Math.atan2(p.tx*side,p.tz*side)
-      face.position.set(...xyz(p,0,2.85,s+side*.061))
-      boards.add(face)
-    }
-  }
-  const dispose=boards.userData.dispose
-  boards.userData.dispose=()=>{
-    dispose()
-    for(const item of [sign,map,ink])item.dispose()
+    for(const side of [-1,1])m.axis(p,side*.675,(3.05+from)/2,s,.034,from-3.05,.034,0x32383c)
+    sign(p,0,2.85,s,.061)
   }
 }
 
-export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
-  const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
-  const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
+export function shelter({axis,name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
+  const {p,length:len,floor:height}=roofFrame(axis,level),{y}=p
   const iron=0x32383c,edge=0x595c5d
   const glass=new Batch(),details=group(name),half=width/2
   root.add(details)
@@ -79,10 +81,6 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch
   for(const s of [0,len]){
     const apex=xyz(p,0,4.04,s===0?half:len-half)
     m.quad(xyz(p,-half,3.62,s),xyz(p,half,3.62,s),apex,apex,edge)
-  }
-  const height=(s:number)=>{
-    const [east,,south]=xyz(p,0,0,s)
-    return level(east,south,y)-y
   }
   // Posts at a stair house stand in its walls, and nothing blocks the way in.
   const houses=wells.map(well=>({well,...wellPose(well)}))

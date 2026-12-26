@@ -173,6 +173,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
       for(const u of [-.88,.88]){
         cylinder(x+u,z,deck,.062,.41,steel)
         cylinder(x+u,z,deck,.11,.016,trim)
+        shade.shadow(x+u,z,deck+.006,.46,.39)
       }
       box(x,deck+.37,z,2.32,.05,.106,iron)
       const profile=[[.69,.432],[.659,.47],[.56,.457],[.45,.448],[.34,.449],[.267,.484],[.225,.566],[.206,.68],[.183,.79],[.16,.832]]

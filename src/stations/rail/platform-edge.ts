@@ -67,13 +67,16 @@ const STEP=5
 /** Move the sides of a platform to the same distance from the tracks beside them. The ends and the heights stay. */
 export function fitEdges(points:readonly Point[],tracks:readonly (readonly Point[])[]):Point[]{
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]),[x0,x1,z0,z1]=[Math.min(...xs)-BESIDE,Math.max(...xs)+BESIDE,Math.min(...zs)-BESIDE,Math.max(...zs)+BESIDE]
-  const near=tracks.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b] as const)).filter(([a,b])=>
+  const near=tracks.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b,i+2<line.length] as const)).filter(([a,b])=>
     Math.max(a[0],b[0])>x0&&Math.min(a[0],b[0])<x1&&Math.max(a[2],b[2])>z0&&Math.min(a[2],b[2])<z1)
   const fit=(p:Point):Point=>{
     let best=EDGE+1,to=p
-    for(const [a,b] of near){
-      const dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz||1)))
-      const x=a[0]+t*dx,z=a[2]+t*dz,d=Math.hypot(p[0]-x,p[2]-z)
+    for(const [a,b,continues] of near){
+      const dx=b[0]-a[0],dz=b[2]-a[2],t=((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz||1)
+      // On the outside of a bend the nearest point can be the joint itself.
+      // Only the incoming segment fits it. A loose end at a gap is no joint.
+      if(t<0||t>1&&!continues)continue
+      const u=Math.min(t,1),x=a[0]+u*dx,z=a[2]+u*dz,d=Math.hypot(p[0]-x,p[2]-z)
       if(d<best&&d>EDGE/2){best=d;to=[x+(p[0]-x)/d*EDGE,p[1],z+(p[2]-z)/d*EDGE]}
     }
     return to

@@ -174,7 +174,7 @@ def board():
         up['look'][i] = [b, *(round(l*q+(v+(p-v)*20/far)*(1-q), 2) for l, p, v in zip(up['look'][i][1:], tram, at))]
     rows = [
         (1, 'Out of the sky', [
-            shot('rise', 16, '9-0', first-37, 9.5, 8.2, 50, sky=sky('summer', 'clear', hour=[[0, 6.85]], air=.4), warm=3, shade=dict(at=[*rail('9-0', first+130)], half=330),
+            shot('rise', 16, '9-0', first-37, 9.5, 8.2, 50, sky=sky('summer', 'clear', hour=[[0, 6.85]], air=.12), warm=3, shade=dict(at=[*rail('9-0', first+130)], half=330),
                  cam=dict(**WORLD, eye=fall, look=[[0, *rail('9-0', first+75, 0, 0)], [5, *rail('9-0', first+40, 0, 0)], [8, *rail('9-0', first+20, 0, 2)], [12, *rail('9-0', first+6, 0, 2.6)], [16, *rail('9-0', first+28, -.6, 2)]])),
         ]),
         (5, 'Everything that moves', [

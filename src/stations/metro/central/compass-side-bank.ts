@@ -7,10 +7,10 @@ import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {citycenterArcade,eastCompassHalf} from './kompass-atrium.js'
 import {arcadeWindow} from './paving.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
-import {add,inPassage,passage,passageCarry,passageEscalators,passageFloor,point,section,type Plan,type Section} from '../../parts/access/passage.js'
+import {flightFrame,pairedEscalators,add,inPassage,passage,passageCarry,passageEscalators,passageFloor,point,section,type Plan,type Section} from '../../parts/access/passage.js'
 
 import {Group} from 'three'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -28,19 +28,13 @@ const half=1.8,pad=1.46,stone=0xb8a99b
 
 export function compassSideFrame(side:CompassSide){
   const {foot,head,source}=compassSideBanks[side]
-  const dx=head[0]-foot[0],dz=head[2]-foot[2],rise=head[1]-foot[1]
-  const run=Math.hypot(dx,dz),tx=dx/run,tz=dz/run
-  const world=([s,y,d]:Point):Point=>[foot[0]+s*tx-d*tz,foot[1]+y,foot[2]+s*tz+d*tx]
-  function local([x,y,z]:Point):Point{
-    const a=x-foot[0],b=z-foot[2]
-    return [a*tx+b*tz,y-foot[1],-a*tz+b*tx]
-  }
+  const frame=flightFrame(foot,head),{run,rise,local}=frame
   const contains=(p:Point)=>{
     const [s,y,d]=local(p)
     return s>=-pad&&s<=run+pad&&Math.abs(d)<=half+.04&&
       Math.abs(y-escalatorHeight(Math.max(0,Math.min(s,run)),run,rise))<.25
   }
-  return {foot,head,source,run,rise,tx,tz,world,local,contains}
+  return {...frame,foot,head,source,contains}
 }
 
 export function litBalustrades(batch:Batch,run:number,rise:number,edges:number[]){
@@ -58,13 +52,10 @@ export function litBalustrades(batch:Batch,run:number,rise:number,edges:number[]
 
 export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   const frame=compassSideFrame(side)
-  const {foot,head,run,rise,tx,tz,world,local}=frame
+  const {head,run,rise,world,local}=frame
   const group=new Group(),batch=new Batch(world)
   group.name='Rautatientori · west compass bank '+side
-  const belt=createEscalator({run,rise,width:2*half,quality,lanes:2})
-  belt.group.position.set(foot[0],foot[1],foot[2])
-  belt.group.rotation.y=Math.atan2(-tz,tx)
-  group.add(belt.group)
+  const belt=pairedEscalators(group,frame,quality)
   const apron=(a:number,b:number,y:number)=>
     batch.quad([a,y,-half],[b,y,-half],[b,y,half],[a,y,half],stone)
   apron(-pad,.008,0)
@@ -92,23 +83,16 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
       if(!frame.contains(p))return
       const [s,,d]=local(p),[, ,old]=local(from)
       if(s>0&&s<run){
-        if(Math.abs(Math.abs(d)-.9)>.52||Math.abs(old)<half&&Math.sign(d)!==Math.sign(old))return
-        const y=foot[1]+escalatorHeight(s,run,rise)
-        return Math.abs(y-from[1])<=.204?y:undefined
+        return belt.floor(s,d,from[1],old)
       }
       const y=probe.contact(from,x,z)
       return y!==undefined&&s>=run?head[1]:y
     },
     obstructed(from,to){return probe.body(from,to,false)},
-    carry(p){
-      const [s,,d]=local(p)
-      if(s<=.48||s>=run-.48||Math.abs(Math.abs(d)-.9)>.52)return
-      const speed=escalatorSpeed(run,rise)*Math.sign(d)
-      return {x:tx*speed,z:tz*speed}
-    },
+    carry:belt.carry,
   }
   return {group,contact,frame,renderedFloor:probe.renderedFloor,
-    update(clock:number){belt.update(clock);group.updateMatrixWorld(true)},
+    update:belt.update,
     dispose(){dispose();belt.dispose();group.removeFromParent();group.clear()}}
 }
 

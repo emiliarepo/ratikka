@@ -19,3 +19,15 @@ export function glassBox(p:LinePose,floor:number,s:number,m:StationBatch,panes:B
     }
   })
 }
+
+/** A bench against each open side of a platform windscreen. */
+export function screenBench(m:StationBatch,glass:Batch,p:LinePose,row:number,s:number,length:number,steel:Ink,side?:1|-1){
+  m.seats.push(xyz(p,row,0,s))
+  glass.axis(p,row,1.15,s,.02,1.9,length,0x91bbc7)
+  for(const end of [-1,1])m.solid.axis(p,row,1.1,s+end*length/2,.06,2.2,.06,steel)
+  for(const e of side?[side]:[-1,1]){
+    const r=row+e*.3
+    m.solid.axis(p,r,.46,s,.42,.07,length-.5,0x935e3b)
+    for(const d of [-1,1])m.axis(p,r,.21,s+d*(length/2-.6),.34,.42,.08,steel)
+  }
+}

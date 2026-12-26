@@ -1,4 +1,5 @@
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
+import {type Group} from 'three'
+import {boardMaterial,platformSign} from './platform-boards.js'
 import {finite,numbers,record} from '../../core/rc.js'
 import {xyz,type Batch} from '../../render/mesh.js'
 import {footprint,frame,type Footprint} from './station-frame.js'
@@ -157,33 +158,22 @@ export function myyrmaki(d:Myyrmaki,m:StationBatch,root:Group){
       })
       m.seats.push(xyz(q,x,floor,s))
     }
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=192
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#192e62'
-    c.fillRect(0,0,1024,192)
-    c.fillStyle='white'
-    c.font='bold 143px Arial'
-    c.fillText(String(number),28,148)
-    c.font='bold 88px Arial'
-    c.fillText('Myyrmäki',170,85)
-    c.font='73px Arial'
-    c.fillText('Myrbacka',170,164)
-    const map=new CanvasTexture(canvas)
-    map.colorSpace=SRGBColorSpace
-    const panel=new PlaneGeometry(3.2,.6),mat=new MeshBasicMaterial({map})
+    const sign=platformSign(root,3.2,.6,boardMaterial(1024,192,c=>{
+      c.fillStyle='#192e62'
+      c.fillRect(0,0,1024,192)
+      c.fillStyle='white'
+      c.font='bold 143px Arial'
+      c.fillText(String(number),28,148)
+      c.font='bold 88px Arial'
+      c.fillText('Myyrmäki',170,85)
+      c.font='73px Arial'
+      c.fillText('Myrbacka',170,164)
+    }))
     for(const end of [-1,1]){
       const s=end*38
       m.axis(q,0,h-.68,s,3.25,.65,.1,steel)
-      for(const edge of [-1,1]){
-        m.axis(q,edge*1.1,h-.2,s,.06,.42,.06,steel)
-        const sign=new Mesh(panel,mat)
-        sign.position.set(...xyz(q,0,h-.68,s+edge*.056))
-        sign.rotation.y=Math.atan2(q.tx*edge,q.tz*edge)
-        root.add(sign)
-        if(end===1&&edge===1)sign.userData.dispose=()=>{panel.dispose();map.dispose();mat.dispose()}
-      }
+      for(const edge of [-1,1])m.axis(q,edge*1.1,h-.2,s,.06,.42,.06,steel)
+      sign(q,0,h-.68,s,.056)
     }
   }
 }

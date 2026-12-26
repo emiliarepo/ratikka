@@ -1,18 +1,18 @@
 import type {Sky} from '../../render/weather.js'
-import {BufferAttribute,CanvasTexture,DoubleSide,Mesh,PlaneGeometry,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
+import {BufferAttribute,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
+import {boardMaterial,platformSign} from './platform-boards.js'
 import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {drawnPicture} from '../../render/drawn.js'
 import {dress} from '../../render/dress.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {Batch,group,paint,xyz,type LinePose} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {Batch,group,paint,xyz} from '../../render/mesh.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 // The replacement roof has long coloured strips between much narrower steel ribs.
 // Use one layout for glazing and the daylight pattern on the original platform faces.
 export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level:(x:number,z:number,y:number)=>number,sky?:Sky){
-  const [a,b]=roof.axis,[x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
-  const p:LinePose={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
+  const {p,length:len,floor:height}=roofFrame(roof.axis,level),{x,y,z}=p
   const groupRoot=group('Puistola · Parkstad'),glass=new Batch()
   root.add(groupRoot)
   const blue=0x203960,steel=0x687785,half=roof.width/2
@@ -36,7 +36,7 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
     posts.push(s)
     m.axis(p,0,top-.21,s,roof.width,.23,.15,blue)
     for(const side of [-1,1]){
-      const r=side*1.78,[u,,v]=xyz(p,r,0,s),h=level(u,v,y)-y
+      const r=side*1.78,h=height(s,r)
       m.solid.axis(p,r,(top-.3+h)/2,s,.16,top-.3-h,.18,blue)
       m.axis(p,r,h+.11,s,.31,.22,.33,0x939498)
       m.axis(p,r,top-.33,s,.34,.12,.31,steel)
@@ -52,7 +52,7 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
   for(const bay of [2,6,10,14]){
     if(bay>=bays)continue
     const s=(posts[bay]+posts[bay+1])/2
-    const [u,,v]=xyz(p,0,0,s),h=level(u,v,y)-y
+    const h=height(s)
     m.solid.whole(()=>{
       for(const end of [-1,1]){
         const along=s+end*1.72
@@ -130,30 +130,20 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
     }
     g.setAttribute('uv',uv)
   }
-  const signs=['3','4','Puistola   Parkstad'].map((label,i)=>{
-    const canvas=document.createElement('canvas')
-    canvas.width=i===2?768:160;canvas.height=160
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#102854';c.fillRect(0,0,canvas.width,160)
-    c.fillStyle='white';c.font='bold 124px Arial';c.textAlign='center'
-    c.fillText(label,canvas.width/2,125,canvas.width-35)
-    const texture=new CanvasTexture(canvas)
-    texture.colorSpace=SRGBColorSpace
-    const ink=new MeshBasicMaterial({map:texture}),width=i===2?2.45:.61
-    const panel=new PlaneGeometry(width,.58),r=[2.92,-2.92,0][i]
+  for(const [i,label] of ['3','4','Puistola   Parkstad'].entries()){
+    const width=i===2?2.45:.61,pixels=i===2?768:160,r=[2.92,-2.92,0][i]
+    const sign=platformSign(groupRoot,width,.58,boardMaterial(pixels,160,c=>{
+      c.fillStyle='#102854';c.fillRect(0,0,pixels,160)
+      c.fillStyle='white';c.font='bold 124px Arial';c.textAlign='center'
+      c.fillText(label,pixels/2,125,pixels-35)
+    }))
     for(const s of [step,len/2,len-step]){
       m.axis(p,r,2.92,s,width,.59,.09,blue)
       if(m instanceof StationBatch)m.names.push(xyz(p,r,2.92,s))
-      for(const side of [-1,1]){
-        m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
-        const face=new Mesh(panel,ink)
-        face.rotation.y=Math.atan2(side*p.tx,side*p.tz)
-        face.position.set(...xyz(p,r,2.92,s+side*.05))
-        groupRoot.add(face)
-      }
+      for(const side of [-1,1])m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
+      sign(p,r,2.92,s,.05)
     }
-    return ()=>{texture.dispose();ink.dispose();panel.dispose()}
-  })
+  }
   const cleanup=groupRoot.userData.dispose
-  groupRoot.userData.dispose=()=>{cleanup();for(const release of signs)release();screenMat.dispose();panes.dispose();map.dispose();transmission.dispose();paving.dispose()}
+  groupRoot.userData.dispose=()=>{cleanup();screenMat.dispose();panes.dispose();map.dispose();transmission.dispose();paving.dispose()}
 }

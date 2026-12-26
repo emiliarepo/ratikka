@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,group,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import type {Work} from './ground-cuts.js'
 import {PASILA_SOUTH as SOUTH,PASILA_TOP as TOP,pasilaSouth,southHeight} from './pasila-plan.js'
 import {glowing,type StationBatch} from './station-batch.js'
@@ -15,10 +15,10 @@ const THICK=.6,ROOM=1.9
  * Stairs from the way under the balcony of Pasila to the southern ends of the platforms, which lie under the hall.
  * Each stands in a box of glass. OpenStreetMap has their places. The box and the steel are from photographs.
  */
-export function* pasilaSouthStairs(root:Group,m:StationBatch,frame:LinePose,point:Place):Work<{surface:(x:number,z:number,y:number)=>ReturnType<ReturnType<typeof accessDeck>>,show:(on:boolean)=>void,dispose:()=>void}>{
+export function* pasilaSouthStairs(root:Group,m:StationBatch,frame:LinePose,point:Place):Work<{surface:(x:number,z:number,y:number)=>ReturnType<Walk>,show:(on:boolean)=>void,dispose:()=>void}>{
   const glass=new Batch(),panes=group('Pasilan eteläportaiden lasit')
   const box=(u:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>m.axis(frame,u,h,-v,w,t,d,colour)
-  const walks:ReturnType<typeof accessDeck>[]=[]
+  const walks:Walk[]=[]
   for(const {id,u,indoors} of pasilaSouth){
     walks.push(accessDeck({id,points:[point(u,FOOT,LOW),point(u,HEAD,TOP)],steps:48,width:HALF*2,covered:false},m))
     m.beam(point(u,FOOT-.9,southHeight(FOOT-.9)-THICK+.1),point(u,HEAD,TOP-THICK),2*HALF+.2,.16,white)
@@ -61,10 +61,8 @@ export function* pasilaSouthStairs(root:Group,m:StationBatch,frame:LinePose,poin
   const [ox,,oz]=point(0,0,0),[ex,,ez]=point(1,0,0),[sx,,sz]=point(0,1,0)
   return {
     surface(x,z,y){
-      for(const walk of walks){
-        const hit=walk(x,z,y)
-        if(hit)return hit
-      }
+      const hit=deckAt(walks,x,z,y)
+      if(hit)return hit
       const u=(x-ox)*(ex-ox)+(z-oz)*(ez-oz),v=(x-ox)*(sx-ox)+(z-oz)*(sz-oz)
       if(Math.abs(y-LOW)>.9||v>FOOT+.05||southHeight(v)-THICK>LOW+ROOM)return null
       if(!pasilaSouth.some(q=>Math.abs(u-q.u)<HALF+.35))return null

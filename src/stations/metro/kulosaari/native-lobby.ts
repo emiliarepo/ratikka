@@ -1,5 +1,5 @@
 import {Group} from 'three'
-import {createLiftCar} from '../../parts/access/lift-car.js'
+import {createLiftCar,liftContact} from '../../parts/access/lift-car.js'
 import {inPassage,passage,passageCarry,passageEscalators,passageFloor,section,type Plan} from '../../parts/access/passage.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -47,6 +47,7 @@ export function nativeALobby([x,,z]:Point){
     const [s,d]=lobbyLocal([x,z])
     return [liftD-d,y,s-liftS]
   }
+  const ride=liftContact(car.contact,local)
   const hall=dressHall(root,solid,glass,plan,lobbyWorld,lobbyLocal([x,z])[0])
   const release=[solid.finish(root),glass.finish(root,.24)]
   const witness=eastMeshProbe(root,car.group)
@@ -58,8 +59,7 @@ export function nativeALobby([x,,z]:Point){
       if(y!==undefined&&Math.abs(y-from[1])<.205)return y
       return
     }
-    const [l,,s]=local([x,from[1],z])
-    return car.contact.floor(local(from),l,s)
+    return ride.floor(from,x,z)
   }
   function carry([x,y,z]:Point){
     const p:Plan=[x,z]
@@ -71,13 +71,12 @@ export function nativeALobby([x,,z]:Point){
       const offset=Math.abs(Math.abs(d-axis)-bank.laneWidth/2)
       if(offset+.26>(bank.laneWidth-.53)/2)return true
     }
-    return car.contact.obstructed(local(from),local(to))||witness.body(from,to)
+    return ride.obstructed(from,to)||witness.body(from,to)
   }
-  const interaction=(at:Point,apply=false)=>car.contact.interaction!(local(at),apply)
-  return {root,witness,movingFloor,carry,obstructed,interaction,
+  return {root,witness,movingFloor,carry,obstructed,interaction:ride.interaction,
     departureScreens:[{at:hall.screen,bearing:Math.atan2(u,-v)+.28,width:1.41,wall:true as const}],
-    canSave:(at:Point)=>car.contact.canSave!(local(at)),
+    canSave:ride.canSave,
     update(clock:number){hall.update(clock);belts.update(clock)},
-    advanceSupport:(at:Point,dt:number)=>car.contact.advanceSupport!(local(at),dt),
+    advanceSupport:ride.advanceSupport,
     dispose(){root.removeFromParent();belts.dispose();car.dispose();hall.dispose();release.forEach(fn=>fn());root.clear()}}
 }

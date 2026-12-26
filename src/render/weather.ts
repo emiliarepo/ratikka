@@ -218,7 +218,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   water.position.y=SEA
   water.renderOrder=5000
   scene.add(sky,water,sun,sun.target,fill)
-  let last=''
+  let last='',streetHaze=0
   const mirrorCamera=new T.PerspectiveCamera()
   let sharp=false
   /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
@@ -408,7 +408,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           const l=value.r*.3+value.g*.55+value.b*.15
           value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night*u.falling.value)
         }
-      u.hazeTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.13)
+      // Nearby air takes its colour from the open sky. Only the far shore
+      // reaches the much brighter horizon, even when looking into the sun.
+      const openAir=smooth((h+.03)/.26)*(1-grey)*(1-mist)
+      u.hazeTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.13+.58*openAir)
+      u.hazeTint.value.multiplyScalar(1-.24*openAir)
       fog.color.copy(u.hazeTint.value)
       let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
       density*=1-.15*daylight-.16*clearDay
@@ -416,7 +420,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       // Each successive block loses a little contrast to the light of the sky.
-      fog.density=u.haze.value=density+.00145*lowClear+(lighting?.post ? .00165 : .0021)*clear
+      streetHaze=density+.00145*lowClear+(lighting?.post ? .00112 : .00142)*clear+.00042*openAir*(1-clear)
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.
@@ -435,6 +439,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Without the light pass, the shaders of a phone apply the curve themselves.
       renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
+    // Above the rooftops only part of the sightline crosses the dense
+    // street layer. Mist fills the whole view. The camera can climb while
+    // the clock and the cached colour of the sky stay still.
+    const above=Math.max(0,camera.position.y-35)
+    fog.density=u.haze.value=streetHaze*mix(110/(110+above),1,u.mist.value)
     u.wind.value=wind
     const d=u.sunDir.value
     const aim=sun.target.position

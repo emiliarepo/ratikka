@@ -25,6 +25,12 @@ The two lines circle Helsinki–Airport–Helsinki in opposite directions.
 - **Pasila.** I uses platform 2 out and 10 back. P uses 11 out and 1 back. The exact fit is a simulation choice.
 - Trains keep their own length and 4.8 m apart and have fleet numbers 1–81.
 
+A fresh drive takes the place of a train already at the same berth. At a
+through station, two services can use different stop codes and numbers for
+one track. At Leppävaara the L train calls at 4 and the A train can wait
+on the same rails under 3–4. The session checks the distance between the
+stopping marks along the track and across it, including the height.
+
 The Sm5 has 2,000 kW, weighs 132 t and is limited to 160 km/h by design and to the mapped limit on the track. Door centres are at ±4.95, ±12.45 and ±27.55 m. The game has no train protection system, and the JKV panel only shows the current limit.
 
 ## Train types

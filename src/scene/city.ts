@@ -59,7 +59,7 @@ import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
-import {streetLights} from './street.js'
+import {StreetChanges,streetCoverage,streetLights} from './street.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
@@ -88,6 +88,7 @@ export interface CityFit extends StreetFit {
 /** Everything the city is built from. */
 export interface CityParts {
   scene:T.Scene
+  blendStreets?:boolean
   meta:Meta
   paths:Paths
   horizon:Horizon
@@ -165,6 +166,7 @@ const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 // are retained only if their key is still wanted after fast travel.
 export class CityView {
   scene:T.Scene
+  private readonly streets?:StreetChanges
   meta:Meta
   paths:Paths
   ground:Ground
@@ -247,7 +249,8 @@ export class CityView {
   private readonly fit:CityFit
   private readonly regional?:MetroData
 
-  constructor({scene,meta,paths,horizon,weather,level,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
+  constructor({scene,blendStreets,meta,paths,horizon,weather,level,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
+    if(blendStreets)this.streets=new StreetChanges(remove)
     this.level=level
     const {detail:quality,compact:mobile}=level
     this.screen=screen
@@ -278,7 +281,7 @@ export class CityView {
     if(atlas){
       this.eastAtlas=metro
       this.east=atlas.scene(fine?'high':'light',paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-')))
-      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,fine,atlas.westFormation===true)
+      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,fine,atlas.westFormation===true,weather.u)
       this.eastLining=atlas.lining()
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
@@ -503,7 +506,9 @@ export class CityView {
   private preparing=false
   /** Only Ultra pays for walls with depth and trees with single leaves. */
   private get deep(){return this.level.deep}
-  private lod(){return this.level.tiles}
+  /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
+  recording?:Level['tiles']
+  private lod(){return this.recording??this.level.tiles}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
     this.generation++
@@ -622,7 +627,9 @@ export class CityView {
       this.unready.delete(key)
     }
   }
+  get changingStreets(){return this.streets?.active??false}
   evict(key:string,row:Active){
+    this.streets?.finish(key)
     this.unready.delete(key)
     for(const obj of [...row.extra,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
@@ -673,8 +680,11 @@ export class CityView {
       this.layers.buildings.add(group)
       freezeTree(group)
     }
+    this.streets?.finish(tile.key)
+    const blend=this.recording?undefined:this.streets
     if(house){
       if(house!==old){
+        if(blend)house.material.maskShadowNode=streetCoverage
         this.layers.buildings.add(house)
         freezeTree(house)
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
@@ -682,6 +692,12 @@ export class CityView {
       house.castShadow=level===0
       house.receiveShadow=level<2
     }
+    if(blend&&props)blend.prepare(props)
+    if(blend&&row&&row.level!==level&&!this.preparing){
+      const shadow=house&&house===old&&(row.level===0||level===0)?house:undefined
+      blend.replace(tile.key,row.props,props,shadow)
+    }
+    else remove(row?.props)
     if(props){
       this.layers.objects.add(props)
       freezeTree(props)
@@ -690,7 +706,7 @@ export class CityView {
       if(row.house!==house)remove(row.house)
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
-      for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
+      if(trees!==row.trees)for(const obj of row.trees)remove(obj)
     }
     const pits=this.rata?.pitFloor(tile)
     if(pits){
@@ -867,7 +883,7 @@ export class CityView {
   update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now()){
     const p=camera.position
     this.follow(p,now)
-    const fast=Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
+    const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
     this.fast=fast
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
@@ -889,6 +905,7 @@ export class CityView {
       this.skipped=0
       this.process()
     }
+    this.streets?.update(now)
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
