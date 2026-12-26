@@ -178,7 +178,7 @@ export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
-  high:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
+  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
@@ -359,6 +359,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       clearSea.value=clearDay
       u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
       u.canopyLight.value.set(1.34-.06*clearDay,1.36-.04*clearDay,1.38-.46*clearDay)
+      // The summer sunset uses a different exposure curve, but the
+      // physical angle of sunlight on the street stays the same.
+      u.raking.value=bright*(1-high)*(1-mist)*smooth((h+.02)/.10)
       const grazing=u.lowSun.value=strength*bright*(1-high)*(1-mist)
       fill.position.set(0,1,0)
       u.air.value=0
@@ -400,6 +403,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.air.value=strength*(.00032+.0003*grazing+.0058*mist+.00052*night)
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
+      }
+      if(webGPU(renderer)){
+        const rake=u.raking.value
+        sun.intensity*=1+.52*rake
+        sun.color.lerp(color(0xffb964),.62*rake)
+        fill.color.lerp(color(0xb9d8ff),.46*rake)
       }
       sun.intensity*=1-.8*lid
       const lowClear=look.open*grazing*smooth((h+.01)/.1)
