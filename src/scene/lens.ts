@@ -188,7 +188,11 @@ export class Lens{
     const b=r.pose(s-3,0)
     this.eye.position.set(a.x,a.y+8.35+2.35*Math.sin(.114*k),a.z)
     this.eye.lookAt(b.x,b.y+4.4,b.z)
-    this.frame(small?62:39,small?-.016:-.093,small?.105:-.035)
+    // Match the centred cover crop of the opening still, even on a wider or narrower display.
+    const aspect=innerWidth/innerHeight,photo=small?720/1560:1440/810
+    const crop=1-smooth(k/5),x=1+crop*Math.max(0,photo/aspect-1),y=1+crop*Math.max(0,aspect/photo-1)
+    const fov=2*Math.atan(Math.tan((small?62:39)*Math.PI/360)/y)*180/Math.PI
+    this.frame(fov,(small?-.016:-.093)*x,(small?.105:-.035)*y,.065,[1,95])
   }
   /** Look through the eyes of a person who walks. */
   private stride(p:Rider,height:number,bob:BobOffset){

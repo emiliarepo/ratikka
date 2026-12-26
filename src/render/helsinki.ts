@@ -23,10 +23,29 @@ export function sunDay(season:Season,date?:Date):SunDay{
   }
   return real
 }
-export function nightAt(hour:number,season:Season,date?:Date){
+function sunHeight(hour:number,season:Season,date?:Date){
   const {declination,noon}=sunDay(season,date)
   const latitude=60.17*Math.PI/180
-  return Math.sin(latitude)*Math.sin(declination)+Math.cos(latitude)*Math.cos(declination)*Math.cos((hour-noon)*Math.PI/12)<0
+  return Math.sin(latitude)*Math.sin(declination)+Math.cos(latitude)*Math.cos(declination)*Math.cos((hour-noon)*Math.PI/12)
+}
+
+export function nightAt(hour:number,season:Season,date?:Date){
+  return sunHeight(hour,season,date)<0
+}
+
+// Shared by the first live frame and the still photographer in qa/menu_stills.py.
+export const menuSkies={
+  summer:{day:[13,'clear'],grey:[13,'overcast'],dusk:[22,'clouds'],night:[1,'clouds']},
+  winter:{day:[12.5,'clear'],grey:[12.5,'overcast'],dusk:[14.75,'clear'],night:[18.5,'clouds']},
+} as const
+
+export function menuLight(hour:number,season:Season,weather:Weather,date?:Date){
+  const height=sunHeight(hour,season,date)
+  const trees=season==='winter'?'winter':'summer'
+  // On the shortest days the sun barely clears six degrees even at noon.
+  const light=height<-.065?'night':height<.07?'dusk':weather==='clear'||weather==='clouds'?'day':'grey'
+  const [start,sky]=menuSkies[trees][light]
+  return {season:trees,hour:start,weather:sky,light} as const
 }
 
 export interface Observation {weather:Weather;label:string;time:number;rained?:number}
@@ -71,6 +90,7 @@ export function readObservation(xml:string,now:number):Observation|null{
 
 /** Today in Helsinki. The sky is the usual one for the season until the weather station answers. */
 export class Today{
+  onObservation?:(weather:Weather)=>void
   private seen:Observation|null=null
   private asked=-Infinity
   constructor(private readonly get:typeof fetch=(url,init)=>fetch(url,init),private readonly now=()=>Date.now()){}
@@ -95,7 +115,10 @@ export class Today{
       const response=await this.get(station+start,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(PATIENCE)})
       if(!response.ok)return false
       const found=readObservation((await response.text()).slice(0,1e5),this.now())
-      if(found)this.seen=found
+      if(found){
+        this.seen=found
+        this.onObservation?.(found.weather)
+      }
       return !!found
     }catch{
       return false

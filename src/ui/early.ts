@@ -1,16 +1,33 @@
 import {getItem,preferences,savePreference,type Settings} from './preferences.js'
 import type {Today} from '../render/helsinki.js'
 import {Dialogs,pageKey} from './dialogs.js'
+import {Score} from '../audio/score.js'
+import {tell} from './title.js'
 import {Sightings} from './sightings.js'
 
-export function earlyPages(today:Today,update:(s:Settings,key:string)=>void){
+export function earlyPages(today:Today,update:(s:Settings,key:string)=>void,lastSessions?:string){
   const settings=preferences()
+  const score=new Score(settings)
+  let context:AudioContext|undefined
   const dialogs:Dialogs=new Dialogs({
-    today,settings,notebook:new Sightings(getItem('notebook')),hasMetro:true,
+    today,settings,lastSessions,score,notebook:new Sightings(getItem('notebook')),hasMetro:true,
     setting(name,value){
       if(!savePreference(settings,name,value,today))return
+      score.configure()
       update(settings,name)
     }
   })
-  return {dialogs,pageKey}
+  return {dialogs,pageKey,
+    preview(track?:string){
+      if(settings.muted||!settings.volume||!settings.music)return tell('Turn up music and master volume to listen.')
+      try{
+        context??=new AudioContext()
+        score.attach(context)
+        void context.resume().catch(()=>tell('Audio is unavailable in this browser.'))
+        score.preview(track)
+        dialogs.scoreButtons()
+      }catch{tell('Audio is unavailable in this browser.')}
+    },
+    dispose(){score.dispose();void context?.close()}
+  }
 }

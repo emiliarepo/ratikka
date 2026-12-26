@@ -78,11 +78,15 @@ export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,
   return {tracks,south:south.branch,north:north.branch}
 }
 
+export async function readEasternTracks(base:MetroData,load=localSupplement){
+  const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
+  return combinedEasternTracks(base,v,m)
+}
+
 export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement,
-  defer=load!==localSupplement&&limitedMemory){
+  defer=load!==localSupplement&&limitedMemory,pair?:Awaited<ReturnType<typeof combinedEasternTracks>>){
   if(name==='both'){
-    const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
-    const {tracks,south,north}=await combinedEasternTracks(base,v,m)
+    const {tracks,south,north}=pair??await readEasternTracks(base,load)
     const {easternScenery}=await part(import('./east-scenery.js'))
     const all=[...tracks.directions,...tracks.vuosaariDirections]
     const a=easternScenery('mellunmaki',north,tracks.directions,base.directions,defer,all)

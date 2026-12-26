@@ -178,6 +178,7 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
 const metroFiles=['trunk/release.json','trunk/city.json','trunk/metro.rc','trunk/metro-world.rc','matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
 
 export interface PlannerData {
+  subway?:import('../travel/metro/data.js').MetroData
   meta:ReturnType<typeof readWorld>['meta']
   routes:ReturnType<typeof surfaceRoutes>
   table:DutyTable
@@ -185,32 +186,13 @@ export interface PlannerData {
   preview():Session
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>){
   deferAdverts(true)
   try{
-  const scene=new T.Scene()
-  // The world origin never moves. Re-composing this identity every pass
-  // forces Three to multiply even the frozen city meshes again.
-  scene.matrixAutoUpdate=false
-  updateVisibleOnly(scene)
-  const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  let reduction=startingReduction(settings.graphics)
-  let level=startGraphics(settings.graphics-reduction)
-  const compact=level.compact
-  const screen=createScreen(scene,camera,canScreen(compact))
   // Do not keep a GPU context resident while large mobile startup bundles
   // are being decoded and native entrance geometry is being assembled.
   const note=(step:string)=>story?.step(step)
   const displayP=limitedMemory?undefined:createDisplay(canvas,lost,note)
-  const caption=document.getElementById('speech-caption')
-  const calls=stopCalls()
-  const talk:{on?:(talking:boolean)=>void}={}
-  const sound=createSoundscape(line=>{
-    talk.on?.(line!==null)
-    if(!caption)return
-    caption.textContent=line??''
-    caption.hidden=line===null||!settings.captions
-  })
   progress(.08)
   // Only count the bundles in the initial download phase.
   const totalWeight=limitedMemory?9:14
@@ -236,7 +218,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let stopRegional:(()=>void)|undefined
   const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).then(r=>{
     if(!r.regional)return r
-    const deduped=dedupeReads(askEarly(r.regional,metroFiles))
+    const deduped=dedupeReads(launch?r.regional:askEarly(r.regional,metroFiles))
     stopRegional=deduped.stop
     return {...r,regional:deduped.source}
   }).catch(error=>{
@@ -249,6 +231,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stored=(name:string)=>activeP.then(r=>r?r.checked(name):getBytes(name))
   const read=(name:string)=>activeP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
   const bulkLoad=queueMobileStartup(limitedMemory,nextPaint)
+  // The phone planner needs routes, not street meshes or a graphics device.
+  const atLaunch=<T>(read:()=>Promise<T>)=>launch?launch.then(read):read()
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
   const extrasP=cityP.then(cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
@@ -260,11 +244,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       throw Error('The released Metro pair could not be verified')
     }
     return {
-      street:Promise.all([
+      street:atLaunch(()=>Promise.all([
         has('piers.rc')?trackLoad(read('piers.rc'),.5):undefined,
         has('signals.rc')?trackLoad(read('signals.rc'),.5):null,
         has('marine.rc')?trackLoad(read('marine.rc'),.5):undefined,
-      ]),
+      ])),
       metro:has('metro.rc')?trackLoad(metroData().catch(error=>{
         metroUnavailable=true
         console.warn('Metro unavailable',error)
@@ -290,7 +274,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return read('paths.rc')
   }
   const pathsP=trackLoad(bulkLoad(loadPaths),4)
-  const farP=trackLoad(read('horizon.rc'),.5)
+  const farP=atLaunch(()=>trackLoad(read('horizon.rc'),.5))
   // The planner needs the checked routes and timetable. Street traffic, facades
   // and a graphics device can finish independently while someone chooses a line.
   const routesP=Promise.all([
@@ -313,16 +297,52 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets,paths.sharing?.opposed)
       table.sharing=createSharing(paths.sharing,routes)
       const works=table.works=new WorkCars(table)
-      onRoutes?.({meta,routes,table,network,preview:()=>new Session(routes,table,new Ground(meta,paths,section))})
-      return {meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
+      const planner={meta,routes,table,network,preview:()=>new Session(routes,table,new Ground(meta,paths,section))}
+      if(!launch)onRoutes?.(planner)
+      const western=installed?await (async()=>{
+        if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
+        const {westernTracks}=await fetched(import('./west-extension.js'))
+        const [inner,outer]=await Promise.all([installed.checked('matinkyla.json'),installed.checked('kivenlahti.json')])
+        return {base:metro,extension:await westernTracks(metro,inner,outer)}
+      })():undefined
+      // Use the same checked timetable for the map and the journey. Only the
+      // scenery has to wait for the player to choose a train.
+      const pair=launch&&western&&installed?await (async()=>{
+        const {readEasternTracks}=await fetched(import('./east-extension.js'))
+        return readEasternTracks({...western.base,...western.extension},installed.checked)
+      })():undefined
+      if(launch){
+        onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
+        await launch
+      }
+      return {western,pair,meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
     })
   const [plan,earlyDisplay,[piersRaw,signalsRaw,boats],earlyTraffic,earlyWalkers,fronts]=await Promise.all([
     routesP,displayP,extrasP.then(e=>e.street),
     limitedMemory?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:read('traffic.rc')),2),
     limitedMemory?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:loadWalkers()),3),
-    trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5),
-    inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false)),
+    atLaunch(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
+    atLaunch(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
   ])
+  const scene=new T.Scene()
+  // The world origin never moves. Re-composing this identity every pass
+  // forces Three to multiply even the frozen city meshes again.
+  scene.matrixAutoUpdate=false
+  updateVisibleOnly(scene)
+  const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
+  let reduction=startingReduction(settings.graphics)
+  let level=startGraphics(settings.graphics-reduction)
+  const compact=level.compact
+  const screen=createScreen(scene,camera,canScreen(compact))
+  const caption=document.getElementById('speech-caption')
+  const calls=stopCalls()
+  const talk:{on?:(talking:boolean)=>void}={}
+  const sound=createSoundscape(line=>{
+    talk.on?.(line!==null)
+    if(!caption)return
+    caption.textContent=line??''
+    caption.hidden=line===null||!settings.captions
+  })
   const {meta,paths,rails,routes,table,network,works,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}=plan
   let {metro}=plan
   if(piersRaw)paths.piers=piersRaw
@@ -364,14 +384,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       console.warn('Native Metro preparation unavailable',error)
     }
   }
-  const western=installed?await (async()=>{
-    if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
-    const {westernTracks}=await fetched(import('./west-extension.js'))
-    const [inner,outer]=await Promise.all([installed.checked('matinkyla.json'),installed.checked('kivenlahti.json')])
-    return {base:metro,extension:await westernTracks(metro,inner,outer)}
-  })():undefined
-    const eastern=western&&installed
-    ?await (await fetched(import('./east-extension.js'))).prepareEast({...western.base,...western.extension},'both',meta,installed.checked,true):undefined
+  const {western,pair}=plan
+  const eastern=western&&installed
+    ?await (await fetched(import('./east-extension.js'))).prepareEast({...western.base,...western.extension},'both',meta,installed.checked,true,pair):undefined
   const eastScenery=eastern?.scenery
   if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
   for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
@@ -653,7 +668,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const settled=new T.Vector3(Infinity,0,0)
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
-  const damp=createWetness(),passing=createPassing()
+  function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
+    return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
+      weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
+      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
+  }
+  const damp=createWetness(),passing=createPassing(),menuSky=createPassing()
+  let openingAge=0
+  function releaseMenuLight(){opening=undefined}
   const cadence=createCadence()
   let adaptive=false,paced=''
   /** Real stone. It comes after the first picture, so that no start waits for it. */
@@ -832,6 +854,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** Ready the streets that a Metro ride cannot see yet, or the picture in which it leaves the tunnel would build
    * their shaders. The loading cover must be up. */
   async function prepareStreets(sealed=false){
+    if(!started){started=true;fetchScans();fetchLamps();deferAdverts(false)}
     if(!sealed)await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,true)
     hold.begin(limitedMemory?0:undefined)
   }
@@ -851,7 +874,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
-    if(gameMode!=='menu'){fetchLamps();deferAdverts(false)}
+    if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
     else if(gameMode==='walk')pos=options.point??stopPoint(routes[options.key],options.index??0)
@@ -1024,7 +1047,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     let heavyAdvance=false
     if(menu){
       if(!settings.reduced){
-        titleTime=mod(titleTime+step,84)
+        // Keep the camera parked through the still's fade, then ease up to cruising speed.
+        openingAge+=step
+        const speed=opening?T.MathUtils.smoothstep(openingAge,1.8,4):1
+        titleTime=mod(titleTime+step*speed,84)
         game.train.s=titleStart+(titleTime%28)*8.15
       }
       if(time-titleRead>10){titleRead=time;titleNow=helsinkiTime()}
@@ -1043,14 +1069,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const elapsed=step*game.tempo
     time+=elapsed
-    const season=game.work?.season??settings.season
+    const light=menu?opening:undefined
+    const season=light?.season??game.work?.season??settings.season
     if(menu)passing.reset()
-    const turning=menu||game.work?undefined:passing.step(elapsed,settings),weather=game.work?'clear':turning?.weather??settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
-      weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
-      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
+    const chosen=light&&openingAge<4?light.weather:settings.weather
+    const turning=light?menuSky.step(elapsed,{weather:chosen,season,live:true}):
+      menu||game.work?undefined:passing.step(elapsed,settings)
+    const weather=game.work?'clear':turning?.weather??chosen
+    ctx=conditions(season,weather,turning,!!onBoard)
+    if(light){ctx.hour=light.hour;ctx.date=undefined}
     // The menu and pictures show each weather as it is after hours of it.
-    if(menu)damp.reset()
+    if(menu&&!light)damp.reset()
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
@@ -1127,6 +1156,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
+    // Make the distant shore visible under the fade without blocking a departure on downloads.
+    if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan
     for(const hall of halls)hall.resident?.(city.ground.tiles)
     const tileBuilt=city.busy
@@ -1299,7 +1330,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   resize()
   progress(.65)
   await nextPaint()
-  await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
+  if(launch){
+    title()
+    // A Metro departure lights its trains before the first shared street frame.
+    ctx=conditions(settings.season,settings.weather)
+  }
+  else await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
   // A desktop has room to fetch the street ahead of the first journey.
   if(deferredStreet&&!limitedMemory)setTimeout(()=>void prepareStreet(true).catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
@@ -1311,7 +1347,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
     deferAdverts(false)
     throw error

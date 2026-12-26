@@ -68,6 +68,7 @@ const presets=[
 // A lost graphics device can end a phone session. Limit both saved and new choices.
 export const coarsePointer=globalThis.matchMedia?.('(pointer:coarse)').matches??false
 export const limitedMemory=coarsePointer
+export const liveTitle=!limitedMemory
 // Leave the handover to the live menu clear of sun passes. Warm up to eight casters per turn.
 export const phoneSun={clear:4,batch:8}
 export const recommended=limitedMemory?1:3

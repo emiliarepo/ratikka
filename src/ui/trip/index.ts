@@ -55,7 +55,7 @@ export interface TripPages {
   readonly screen:HTMLElement
   readonly map:CityMap
   readonly directions:readonly LineDirection[]
-  readonly transit?:MetroClient
+  readonly transit?:Pick<MetroClient,'service'|'launch'> & Partial<Pick<MetroClient,'pose'|'approachStreetStart'>>
   readonly finished?:FinishedShift
   readonly settings:Sky & {time:number|null;reduced:boolean}
   readonly app:{
@@ -746,7 +746,7 @@ export class Trip{
     const def:StartOptions={mode,key:f.key,index:f.index,point,time}
     const door=point&&map.entrances().find(p=>p.x===point.x&&p.z===point.z)
     if(door?.entrance===tapiolaH)def.point={x:H_DECK_START[0],y:H_DECK_START[1],z:H_DECK_START[2],bearing:H_BEARING+Math.PI}
-    const approach=door&&transit?.approachStreetStart(door.entrance)
+    const approach=door&&transit?.approachStreetStart?.(door.entrance)
     if(approach)def.point=approach
     if(metro)def.key=this.initialKey
     else if(mode!=='walk')Object.assign(def,this.stock.options(f.key))

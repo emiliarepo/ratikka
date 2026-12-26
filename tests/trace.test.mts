@@ -101,9 +101,9 @@ test('a run of speed changes takes one line, and the last second of play is kept
 
 test('the ride before a crashed reload is still there',()=>{
   const store=memory()
-  for(const name of ['oldest','older','ride','crashed reload'])createTrace(store,()=>0,date).step(name)
+  for(const name of ['oldest','older','ride','reload 1','reload 2','reload 3','crashed reload'])createTrace(store,()=>0,date).step(name)
   const names=()=>createTrace(store,()=>0,date).past.map(r=>r.steps[0]?.slice(4))
-  assert.deepEqual(names(),['crashed reload','ride','older'])
+  assert.deepEqual(names(),['crashed reload','reload 3','reload 2','reload 1','ride','older'])
   // Editions before this one kept a single session.
   const old=memory()
   old.setItem('ratikka.v1.trace',JSON.stringify({opened:'2026',ended:'open',steps:['0.0 menu'],facts:{}}))

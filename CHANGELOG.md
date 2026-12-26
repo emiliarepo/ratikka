@@ -12,6 +12,11 @@
 - Cars and buses follow trams along shared streets, and wait before the tracks until there is room to clear them.
 - Parked cars no longer stand in the lane on narrow streets.
 - Tram wires end at walls or poles, even where the houses stand far apart.
+
+## 2.26.1 · 2026-12-26
+
+- On phones, the menu keeps its still picture and builds the city only when you start a journey or the screensaver. It uses far less memory.
+- The menu picture matches the season, light and last known weather in Helsinki. On computers, the city fades in with the same view and the tram eases into motion.
 - Starting the first trip uses less memory on phones.
 
 ## 2.26.0 · 2026-12-26
