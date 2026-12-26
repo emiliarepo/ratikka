@@ -24,7 +24,7 @@ GRAB = dict(stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive
 # Crowds, clouds and encounters repeat when the same shot is filmed again.
 SEEDED = """(()=>{let s=1;window.reseed=n=>{s=n>>>0||1}
   Math.random=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
-  localStorage.setItem('ratikka.v1.preferences',JSON.stringify({quality:2,ultra:true,muted:true,live:false,reduced:false,time:43200}))})()"""
+  localStorage.setItem('ratikka.v1.preferences',JSON.stringify({graphics:5,muted:true,live:false,reduced:false,time:43200}))})()"""
 
 
 @contextmanager
