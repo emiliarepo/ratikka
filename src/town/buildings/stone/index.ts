@@ -81,8 +81,8 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   const stone=b.facade==='stone',brick=b.facade==='brick'
   const hall=b.ratu===2112,fluted=b.ratu===289||b.ratu===295||b.ratu===362
   const wall=new T.Color().fromArray(p.wall)
-  const trim=wall.clone().lerp(new T.Color(cream),hall?.89:classic?.75:stone?.32:early?.46:jugend?.38:.12)
-  const shade=wall.clone().multiplyScalar(.47)
+  const trim=wall.clone().lerp(new T.Color(cream),hall?.89:classic?.75:stone?.32:early?.56:jugend?.47:.39)
+  const shade=wall.clone().multiplyScalar(.34)
   const frame=jugend||office?iron:classic?0xd4c4a4:0xbcb5a7
   // Without a streetfront manifest, leave the entire shop storey alone.
   const cap=rows?reserved(rows,X,Z,w/2):b.base+p.step
@@ -100,12 +100,12 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     box((a+u)/2,(y+v)/2,Math.hypot(u-a,v-y)+.012,t,d,col,back,Math.atan2(v-y,u-a))
   }
   function band(y:number,t:number,d:number,col:Colour){box(0,y,w-.003,t,d,col)}
-  const cornice=palace?.47:early?.32:office?.12:.23
+  const cornice=palace?.57:early?.43:office?.17:.31
   // Cut diagonals at setbacks are not eaves. Do not follow a descending
   // edge with a stair of short cornices through the shader's window rows.
   if(H>y0+h*levels-.18||levelEdge&&H-line>2*h){
     band(H-.105,.19,cornice,office?iron:trim)
-    band(H-.257,.117,cornice*.67,shade)
+    band(H-.275,.152,cornice*.73,shade)
     if(palace||early){
       band(H-.4,.16,.17,trim)
       if(near&&early&&!fluted)band(H-.561,.074,.142,shade)
@@ -170,9 +170,9 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       band(sill-.16,.075,.164,iron)
       for(const s of sides)box(s*(r+.09),(sill+head)/2,.15,head-sill,.176,trim)
     }
-    if(!office)box(0,sill-.073,2*r+.31,.136,d+(palace?.24:.163),palace?trim:stone?shade:frame,d-.01)
+    if(!office)box(0,sill-.073,2*r+.35,.155,d+(palace?.29:.226),palace?trim:stone?shade:frame,d-.01)
     if(!near)continue
-    if(!office)box(0,sill-.181,2*r+.14,.079,d+.084,shade,d-.013)
+    if(!office)box(0,sill-.206,2*r+.22,.106,d+.116,shade,d-.013)
     if((fluted||hall||stone)&&j>1){
       const bottom=floor-h*(hall?.176:.234)+.15
       const t=sill-.23
@@ -180,7 +180,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       if(hall||b.ratu===289)for(const s of sides)box(s*r*.77,(bottom+t)/2,.075,t-bottom,.068,trim)
     }
     const topY=arch?head-.175*h:head
-    for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.127:.078),palace?trim:shade,d-.012)
+    for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.162:.112),trim,d-.012)
     if(classic||jugend){
       for(const s of sides)box(s*(r-.028),(sill+topY)/2,.048,topY-sill,d+.073,frame,d-.011)
     }

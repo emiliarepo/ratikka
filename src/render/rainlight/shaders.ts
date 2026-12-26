@@ -1,7 +1,7 @@
 import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
-import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
+import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
   reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
@@ -74,6 +74,16 @@ export interface Wet {
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
+
+/** Paint follows the water surface over the adjacent pavement. The white
+ * beads scatter the reflected light more widely than a flooded joint. */
+export function wetMarking(lean:V2,wear:F){
+  const view=normalize(positionWorld.sub(cameraPosition)).toVar()
+  const ray=reflect(view,vec3(0,1,0)).toVar()
+  const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
+  const warp=slope.mul(vec2(.018,.064)).add(vec2(.008,.045).mul(wear.sub(.5)))
+  return seenIn(street,vec3(0),positionWorld.add(ray.mul(AWAY)),warp,wear.mul(1.7).add(1.15))
+}
 /** Which way the ground faces in the world. Take it before any branch. Walls count as level, and so does everything below High. */
 export function slopeOf({high}:SkyUniforms):V3{
   const up=vec3(0,1,0).toVar()

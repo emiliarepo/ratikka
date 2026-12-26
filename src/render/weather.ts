@@ -388,14 +388,20 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
 
       }
       if(lighting?.post){
+        // The blue dome lights glass, the water mirror and the upward
+        // faces of stone. Keep the low horizon warm in slanting sun.
+        u.skyTop.value.lerp(color(0x235ca2),.73*clearDay)
+        u.skyMid.value.lerp(color(0x458ed0),.72*clearDay)
+        u.horizon.value.lerp(color(0xe4ded3),.29*clearDay)
+        u.cloudShade.value.lerp(color(0x6a83a1),.47*clearDay)
         const rake=u.raking.value
-        const dust=look.open*(1-night)*(.00061+.0025*rake)
+        const dust=look.open*(1-night)*(.00044+.00125*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
         // When the sun passes below the rooftops the west sky still lights the street.
         fill.groundColor.lerp(color(0xffba79),.67*rake)
-        fill.color.lerp(color(0x9ac4ff),.52*rake)
-        fill.intensity*=1+.34*rake
+        fill.color.lerp(color(0x86b4ff),.78*rake)
+        fill.intensity*=1+.48*rake
         if(season==='winter'){
           fill.color.lerp(color(0xabc8fb),.73*mist*day)
           fill.intensity*=1-.49*mist*day
