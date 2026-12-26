@@ -41,16 +41,19 @@ test('the frame before the shaders are ready draws only its separate passes',()=
 
 test('each mirror is prepared after the one before, and the target is given back',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera(),mirror=new PerspectiveCamera(),seen:unknown[]=[]
+  const notes:string[]=[]
   let busy=0,target:unknown='screen',cleared=0
   const display={alone,render(){},getRenderTarget:()=>target,setRenderTarget(to:unknown){target=to},
-    async compileAsync(_scene:Scene,eye:PerspectiveCamera){
+    async compileAsync(_scene:Scene,eye:PerspectiveCamera,_target:null,progress:(event:{loaded:number;total:number})=>void){
       assert.equal(busy++,0)
       seen.push(eye)
+      for(let loaded=1;loaded<=100;loaded++)progress({loaded,total:100})
       await Promise.resolve()
       target='left behind'
       busy--
     }} as unknown as Display
-  await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)})
+  await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)},step=>notes.push(step))
+  assert.deepEqual(notes,[1,2].flatMap(view=>['start','99/100 left','50/100 left','1/100 left','done'].map(step=>`shader view ${view} ${step}`)))
   assert.deepEqual(seen,[mirror,camera])
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)
