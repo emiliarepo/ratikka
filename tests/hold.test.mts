@@ -424,3 +424,23 @@ test('a shape that leaves behind the loading cover is not sent any more',async()
   assert.ok(s.uploaded.length>sent,'the others go on')
   assert.ok(!s.uploaded.slice(sent).some(map=>last.pictures.some(one=>one===map)))
 })
+
+test('shadersOnly gather compiles each shader once without uploading every tile picture',async()=>{
+  const s=setup()
+  const sharedNode={}
+  const maps=Array.from({length:5},(_,i)=>{
+    const map=new T.DataTexture(new Uint8Array(4),1,1)
+    map.needsUpdate=true
+    const mat=Object.assign(new T.MeshLambertMaterial({map}),{colorNode:sharedNode})
+    const o=s.mesh('tile '+i,mat)
+    o.position.x=10*(i+1)
+    o.updateMatrixWorld()
+    return map
+  })
+  const ready=s.hold.gather(0,()=>true,4000,true)
+  await new Promise(resolve=>setTimeout(resolve,10))
+  for(const order of s.orders)order.done=true
+  await ready
+  assert.equal(s.orders.length,1,'only one representative compiled for the shared shader')
+  assert.deepEqual(s.uploaded,[maps[0]],'only the nearest tile picture was uploaded')
+})

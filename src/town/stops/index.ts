@@ -59,6 +59,10 @@ const wood = [0xbc7741,0xda985b,0xcd864b,0xe3aa6b,0xc58249]
 
 function batch() {
   const pos:number[]=[], colors:number[]=[], uv:number[]=[], indices:number[]=[], tint=new Color()
+  const bends:{start:number;side:number;step:number}[]=[]
+  function bend(side:number,step:number){
+    bends.push({start:pos.length/3,side,step})
+  }
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,rect:Rect=[0,0,1,1]) {
     const i=pos.length/3, [x,y,w,h]=rect
     pos.push(...a,...b,...c,...d)
@@ -74,9 +78,15 @@ function batch() {
     g.setAttribute('uv',new Float32BufferAttribute(uv,2))
     g.setIndex(indices)
     g.computeVertexNormals()
+    // The glazing turns continuously, even though its supporting rail has flat facets.
+    const normal=g.getAttribute('normal')
+    for(const {start,side,step} of bends)for(const i of [0,1,2,3]){
+      const angle=(step+(i===1||i===2?1:0))*Math.PI/20
+      normal.setXYZ(start+i,-side*Math.cos(angle),0,-Math.sin(angle))
+    }
     return g
   }
-  return {quad,finish}
+  return {quad,finish,bend}
 }
 
 type Shelter='post'|'standard'|'korkeasaari'
@@ -254,7 +264,10 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(let j=0;j<4;j++) pane(back,-3.84+j*1.92,back,-1.92+j*1.92)
     for(const s of [-1,1]) {
       const pt=(i:number):[number,number]=>[back-.31+.31*Math.cos(i*Math.PI/20),s*(3.84+.31*Math.sin(i*Math.PI/20))]
-      for(let i=0;i<10;i++) pane(...pt(i),...pt(i+1))
+      for(let i=0;i<10;i++){
+        glass.bend(s,i)
+        pane(...pt(i),...pt(i+1))
+      }
       // The far end is a lit case with a poster on each side, and glass on either side of it.
       if(ad&&s*side<0)for(const [x,X] of [[back-.31,ad.x+ad.w/2],[ad.x-ad.w/2,front+.14]] as const)pane(x,s*4.15,X,s*4.15)
       else pane(...pt(10),front+.14,s*4.15)

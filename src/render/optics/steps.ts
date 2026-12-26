@@ -288,7 +288,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return share
   })
-  const composite=(smear:number,fieldBeams=true)=>Fn(()=>{
+  const composite=(smear:number,fieldBeams=true,moving=false)=>Fn(()=>{
     const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec3(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
     If(film.greaterThan(0).and(aboard),()=>{
@@ -314,7 +314,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       }
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
-    const c=exposed(smear)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
+    const c=exposed(smear,moving)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
     c.mulAssign(one.sub(fx.x.mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})
     if(clouds)If(clouds.shading.mul(sky.sunBright).greaterThan(.05).and(u.distant.greaterThan(0)).and(z.lessThan(space.outside)),()=>{c.mulAssign(cloudShade(p,z))})

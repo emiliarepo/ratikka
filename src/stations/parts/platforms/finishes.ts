@@ -64,14 +64,34 @@ export function terrazzoPainter(){
   return {draw,drawing,noise}
 }
 
+interface SharedTexture {map:CanvasTexture;refs:number}
+const sharedTextures=new Map<string,SharedTexture>()
+/** Share an identical station finish texture across rooms, disposing only when the last caller releases it. */
+function shareTexture(key:string,make:()=>CanvasTexture){
+  let entry=sharedTextures.get(key)
+  if(!entry){
+    const map=make(),realDispose=map.dispose.bind(map)
+    entry={map,refs:0}
+    sharedTextures.set(key,entry)
+    map.dispose=()=>{
+      if(!entry||entry.refs<=0)return
+      if(--entry.refs>0)return
+      sharedTextures.delete(key)
+      realDispose()
+    }
+  }
+  entry.refs++
+  return entry.map
+}
+
 export function terrazzo(){
   const {draw,noise}=terrazzoPainter()
-  return {stone:paint(512,512,draw),noise}
+  return {stone:shareTexture('terrazzo:stone',()=>paint(512,512,draw)),noise}
 }
 
 export function finishes(){
   const {stone,noise}=terrazzo()
-  const floor=paint(512,512,c=>{
+  const floor=shareTexture('finishes:floor',()=>paint(512,512,c=>{
     c.fillStyle='#b9b9b9'
     c.fillRect(0,0,512,512)
     for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){
@@ -81,8 +101,8 @@ export function finishes(){
     }
     c.globalAlpha=.11
     c.drawImage(stone.image,0,0)
-  })
-  const tactile=paint(128,64,c=>{
+  }))
+  const tactile=shareTexture('finishes:tactile',()=>paint(128,64,c=>{
     c.fillStyle='#ebba60'
     c.fillRect(0,0,128,64)
     for(let x=8;x<128;x+=16)for(let y=8;y<64;y+=16){
@@ -91,7 +111,7 @@ export function finishes(){
       c.fillStyle='#ffe397'
       c.fillRect(x-4,y-4,8,7)
     }
-  })
+  }))
   return {stone,floor,tactile}
 }
 

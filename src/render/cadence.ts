@@ -4,6 +4,11 @@ export function canSharpen(level:Level,dpr:number,area:number){
   return level.sharpen&&dpr>=2&&area>0&&area<=450000
 }
 
+export function drawingRatio(level:Level,dpr:number,area:number,pace:number){
+  if(canSharpen(level,dpr,area))return pace
+  return Math.min(Math.sqrt(level.pixels/area),Math.min(dpr,level.ratio)*level.resolution)
+}
+
 /** Drawing-buffer scales, from poor to good frame rates. The second is the
  * plain one that every phone should manage. */
 const light = [sharpness[0], sharpness[1], 1.05], rich = sharpness

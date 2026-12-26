@@ -2,15 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeometry,Float32BufferAttribute,Frustum,InterleavedBufferAttribute,Matrix4,Mesh,Object3D,PerspectiveCamera,Raycaster,Vector3} from 'three'
 import {storeStationPanels,packStationLighting,packSurface} from '../web/render/packed.js'
-import {canSharpen,createCadence} from '../web/render/cadence.js'
+import {canSharpen,createCadence,drawingRatio} from '../web/render/cadence.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import {landOf,noLand} from './far-land.mjs'
 import {calm} from './calm-sky.mjs'
 
-import {levels} from '../web/render/levels.js'
+import {levels,sharpness} from '../web/render/levels.js'
 
-test('only the recommended compact step adapts on a small high-density screen',()=>{
-  assert.deepEqual(levels.map(level=>canSharpen(level,3,912*420)),[false,true,false,false,false,false])
+test('moving up the slider keeps the pixels already earned at the same pace',()=>{
+  for(const [w,h,dpr] of [[375,667,3],[420,912,2],[450,1000,2],[451,1000,2],[820,1180,2],[375,667,1],[1440,900,1.5]]){
+    // The stage passes last=false and leaves the emergency drop to the slider.
+    for(const pace of sharpness.slice(1)){
+      const widths=levels.map(level=>Math.floor(w*drawingRatio(level,dpr,w*h,pace)))
+      for(const [low,width] of widths.entries())for(let high=low+1;high<levels.length;high++)
+        assert.ok(widths[high]>=width,`${w}×${h} at ${dpr}× and ${pace}: step ${low+1} drew ${width}, step ${high+1} drew ${widths[high]}`)
+    }
+  }
+  assert.equal(375*drawingRatio(levels[2],3,375*667,1.6),600)
   assert.ok(!canSharpen(levels[1],1,912*420)&&!canSharpen(levels[1],3,1180*820))
 })
 

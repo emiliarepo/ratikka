@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferGeometry} from 'three'
-import {Idle} from '../web/render/gpu/idle.js'
+import {BoxGeometry,BufferGeometry,CanvasTexture,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,SRGBColorSpace} from 'three'
+import {Idle,IdlePictures} from '../web/render/gpu/idle.js'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 /** A card, and a street that is drawn 60 times a second. */
 function setup(){
@@ -61,4 +62,97 @@ test('after a rest behind the map, one picture brings all of it back',()=>{
   idle.step(5017)
   idle.back(street,300)
   assert.ok(idle.full,'and then it is a few at a time again')
+})
+
+test('drawn canvas pictures leave the card after a rest and return cleanly when seen again',async()=>{
+  bePage()
+  const {createDisplay}=await import('../web/render/gpu/display.js'),{steady}=await import('../web/render/gpu/nodes.js')
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas)
+  assert.ok(display.idlePictures&&display.recorder)
+  display.setSize(320,180,false)
+  const scene=new Scene(),eye=new PerspectiveCamera(55,16/9,.5,300)
+  eye.position.set(0,12,48);eye.lookAt(0,0,0)
+  const canvas=Object.assign(document.createElement('canvas'),{width:64,height:64})
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  map.needsUpdate=true
+  const mat=steady(new MeshBasicMaterial({map})),plain=steady(new MeshBasicMaterial())
+  const meshes=[0,1,2,3,4,5].map(i=>{
+    const m=new Mesh(new BoxGeometry(2,2,2),mat)
+    m.position.set(4+i*3,1,6)
+    m.matrixAutoUpdate=false
+    m.updateMatrix()
+    return m
+  })
+  const kept=[0,1,2,3,4,5].map(i=>{
+    const m=new Mesh(new BoxGeometry(2,2,2),plain)
+    m.position.set(-4-i*3,1,6)
+    m.matrixAutoUpdate=false
+    m.updateMatrix()
+    return m
+  })
+  scene.add(...meshes,...kept)
+  for(let i=0;i<30;i++){display.beginFrame();display.render(scene,eye)}
+  assert.equal(display.holds(map),true)
+  assert.equal(display.recorder.repeated,12)
+  const before=display.info.memory.textures
+  display.idlePictures.release()
+  assert.equal(display.holds(map),false)
+  assert.equal(display.info.memory.textures,before-1)
+  // On the first frame back, the unaffected square stays recorded while the evicted texture re-uploads.
+  display.beginFrame();display.render(scene,eye)
+  assert.equal(display.holds(map),true)
+  assert.equal(display.info.memory.textures,before)
+  assert.equal(display.recorder.repeated,6)
+  for(let i=0;i<40;i++){display.beginFrame();display.render(scene,eye)}
+  assert.equal(display.recorder.repeated,12)
+})
+
+/** Pictures on a card, and an eye that looks at some of them for a while. */
+function gallery(){
+  const card=new Map<object,{initialized?:boolean;onDispose?:()=>void}>(),taken:unknown[]=[]
+  const pictures=new IdlePictures({_textures:{has:m=>card.has(m),get:m=>card.get(m)??card.set(m,{}).get(m)!}},30,ms=>taken.push(...ms))
+  const hang=(map:CanvasTexture)=>card.set(map,{initialized:true,onDispose:()=>card.delete(map)}),eye=new PerspectiveCamera()
+  let now=0
+  return {card,taken,pictures,hang,ask:(map:object)=>card.get(map)??card.set(map,{}).get(map),
+    make(){
+      const map=new CanvasTexture({width:32,height:32} as unknown as HTMLCanvasElement)
+      map.needsUpdate=true
+      hang(map)
+      return new MeshBasicMaterial({map})
+    },
+    look(x:number,seconds:number,...materials:MeshBasicMaterial[]){
+      eye.position.x=x
+      eye.updateMatrixWorld()
+      for(let i=0;i<seconds*60;i++){now+=1000/60;pictures.step(now);pictures.drawn(materials.map(material=>({material})),eye)}
+    }}
+}
+
+test('pictures leave the card once they are far behind, and are known to be gone until they are back',()=>{
+  const g=gallery(),near=g.make(),far=g.make()
+  g.look(0,1,near,far)
+  g.look(200,60,near)
+  assert.ok(g.card.has(far.map!),'a hall behind the corner keeps its signs, however long the wait')
+  g.look(400,60,near)
+  assert.ok(g.card.has(near.map!)&&!g.card.has(far.map!))
+  assert.deepEqual([g.taken,g.pictures.taken],[[far],1])
+  assert.deepEqual([near,far].map(m=>g.pictures.gone(m)),[false,true])
+  g.ask(far.map!)
+  assert.ok(g.pictures.gone(far),'also when somebody has only asked for it')
+  g.hang(far.map as CanvasTexture)
+  assert.equal(g.pictures.gone(far),false)
+})
+
+test('a picture that only the shader of a floor reads stays as long as the floor is in view',()=>{
+  const g=gallery(),sign=g.make(),floor=g.make()
+  g.look(0,1,sign,floor)
+  g.pictures.bound({},floor,[{bindings:[{},{texture:sign.map}]}])
+  g.look(400,60,floor)
+  assert.ok(g.card.has(sign.map!))
+  g.look(900,60)
+  assert.ok(!g.card.has(sign.map!))
+  assert.ok(g.pictures.gone(floor),'and the floor has to be bound to it anew')
+  assert.ok(g.taken.includes(floor))
 })
