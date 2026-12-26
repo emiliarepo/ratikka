@@ -28,17 +28,14 @@ function sample(time:SkyTime,lighting?:Lighting,position=driver){
 test('High follows live settings and never probes the city for the poster or lower tiers',()=>{
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
-  const settings:{quality:number;optics?:boolean}={quality:0}
-  const light=createLighting(roofs,()=>levels[settings.quality+2],true,()=>settings.optics!==false)
-  for(const [quality,poster] of [[0,false],[2,true]] as const){
-    settings.quality=quality
-    assert.equal(light(driver,.02,poster),undefined)
-  }
+  let index=4
+  const light=createLighting(roofs,()=>levels[index],true)
+  assert.equal(light(driver,.02,true),undefined)
   assert.equal(calls,0)
   assert.equal(light(driver,.02,false)?.post,true)
   const probes=calls
   assert.ok(probes>0)
-  settings.optics=false
+  index=3
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
   assert.equal(createLighting(open,()=>levels[4],false)(driver,.02,false)?.post,false)

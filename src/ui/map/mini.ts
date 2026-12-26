@@ -1,3 +1,4 @@
+import {limitedMemory} from '../../render/levels.js'
 import {clamp,type Pose} from '../../core/route.js'
 import {asset} from '../../core/city-url.js'
 import type {MetroData} from '../../travel/metro/data.js'
@@ -114,7 +115,7 @@ export class Minimap {
     const small=!!stage.city.meta.extras?.includes('minimap.rc')
     this.send({setup:{
       // Without the small file, the download alone costs a tablet more memory than the whole map may.
-      atlas:asset(small?'minimap.rc':'kartta.rc').href,streets:small||!matchMedia('(pointer:coarse)').matches,network:asset('network.rc').href,
+      atlas:asset(small?'minimap.rc':'kartta.rc').href,streets:small||!limitedMemory,network:asset('network.rc').href,
       rows:lineRows(directions).filter(d=>d.ride).map(({key,line,vehicle})=>({key,line,vehicle})),
       services:map.services().map(({key,path,stops})=>({key,path,stops:stops.map(({code,name,x,z})=>({code,name,x,z}))})),
       entrances:map.entrances().map(({x,z,label})=>({x,z,label})),

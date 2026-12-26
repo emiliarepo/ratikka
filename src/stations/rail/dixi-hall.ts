@@ -1,6 +1,7 @@
+import {initialLevel} from '../../render/levels.js'
 import {BufferAttribute,CanvasTexture,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
 import {Batch,group,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import {Batch as Panels,touch} from '../parts/platforms/frame.js'
+import {Batch as Panels} from '../parts/platforms/frame.js'
 import {signSymbol,type SignSymbol} from '../parts/platforms/symbols.js'
 import {adverts} from '../parts/adverts/index.js'
 import {shopRooms,type ShopRoom,type Trade} from '../parts/passage/shops.js'
@@ -121,7 +122,7 @@ export function* dixiHall(p:LinePose,floor:number,half:number,m:StationBatch,roo
   }
 
   const posters=adverts(q=>q,'2')
-  const art=new Panels(q=>q),rooms=shopRooms(base,HIGH,!touch?.matches,2.45,slat)
+  const art=new Panels(q=>q),rooms=shopRooms(base,HIGH,!initialLevel.compact,2.45,slat)
   const plan=([r,s]:Flat):[number,number]=>{const [x,,z]=xyz(p,r,0,s);return [x,z]}
   for(const {r:[a,b],info} of dixiIslands){
     // People walk round the whole row.

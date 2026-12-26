@@ -31,7 +31,7 @@ RUN = """async([places,phone])=>{
   const tick=()=>new Promise(requestAnimationFrame),done=()=>s.display.backend.device.queue.onSubmittedWorkDone()
   const middle=l=>[...l].sort((x,y)=>x-y)[l.length>>1]
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{live:false,season:'autumn',weather:'clear'},phone?{}:{quality:2,ultra:false,resolution:1,shadows:true,optics:true,reflections:true})
+  Object.assign(a.settings,{live:false,season:'autumn',weather:'clear'},phone?{}:{graphics:4,quality:2,ultra:false,resolution:1,shadows:true,optics:true,reflections:true})
   s.resize()
   for(const p of places){
     if(b?.world)b.end()

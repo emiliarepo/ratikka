@@ -253,8 +253,8 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
 
 /** A phone keeps lamplight in 4 bytes a pixel, not 8, which pays for the
  * surface. Nothing reads its alpha. */
-const lampPicture=(display:Pick<Display,'api'|'hasFeature'>)=>passPicture(
-  matchMedia('(pointer:coarse)').matches&&(display.api!=='WebGPU'||display.hasFeature('rg11b10ufloat-renderable'))?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{})
+const lampPicture=(display:Pick<Display,'api'|'hasFeature'|'limitedMemory'>)=>passPicture(
+  display.limitedMemory&&(display.api!=='WebGPU'||display.hasFeature('rg11b10ufloat-renderable'))?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{})
 
 type Pool=(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number)=>void
 /** For lamps drawn as round pools: puts that of a beam where it meets the road. */
