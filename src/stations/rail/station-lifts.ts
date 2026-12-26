@@ -1,7 +1,7 @@
 import type {Group} from 'three'
 import {orientedLift} from '../parts/access/lift-car.js'
 import type {MiddleStop} from '../parts/access/vertical-lift.js'
-import type {Point} from '../../render/mesh.js'
+import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {railLift} from './lift.js'
 
 type Position={x:number,y:number,z:number}
@@ -13,6 +13,27 @@ export type StationLift={
   destinations:[string,string]
   intermediate?:MiddleStop&{upperSide?:boolean}
   sameSide?:boolean
+}
+
+// Haaga's platforms use the deck as their local origin. The main line uses sea level.
+const shaftFrames={
+  haaga:{roof:2.7,head:2.7,foot:0,width:2.6,depth:2.9,cap:.18,wall:1.08,thickness:.14,length:2.6,post:1.1,end:1.24,edge:.18},
+  main:{roof:2.68,head:2.57,foot:-.05,width:2.64,depth:3.08,cap:.24,wall:1.11,thickness:.15,length:2.7,post:1.13,end:1.31,edge:.17},
+}
+
+export function platformLift(m:Batch,p:LinePose,r:number,s:number,end:number,
+  {id,levels,destinations}:Pick<StationLift,'id'|'levels'|'destinations'>,
+  frame:keyof typeof shaftFrames,paint:number):StationLift{
+  const [x,,z]=xyz(p,r,0,s),[top,bottom]=levels
+  const f=shaftFrames[frame],steel=0x46525b
+  const ceiling=top-p.y+f.head,base=bottom-p.y+f.foot
+  const height=ceiling-base,middle=(ceiling+base)/2
+  m.axis(p,r,top-p.y+f.roof,s,f.width,f.cap,f.depth,steel)
+  for(const side of [-1,1]){
+    m.axis(p,r+side*f.wall,middle,s,f.thickness,height,f.length,paint)
+    for(const edge of [-1,1])m.axis(p,r+side*f.post,middle,s+edge*f.end,.2,height,f.edge,steel)
+  }
+  return {id,center:[x,z],direction:[end*p.tx,end*p.tz],levels,destinations}
 }
 
 export function* stationLifts(root:Group,specs:StationLift[],existing?:ReturnType<typeof railLift>){

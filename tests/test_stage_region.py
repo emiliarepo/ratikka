@@ -131,3 +131,18 @@ def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch, tmp_path)
     stage.last_steps(tmp_path, [], [])
     assert done == ['rail_bridge_ends', 'under_decks', 'metro_room', 'ramp_ground', 'retaining_walls', 'ramp_ground', 'house_passages', 'house_feet', 'slab_things',
                     'train_room', 'bridge_rails', 'house_cuts']
+
+
+def test_a_bank_that_reaches_the_kept_level_is_not_lowered_twice():
+    # The wall beside Itäväylä has moved two metres between surveys. The old tile
+    # already ends at street level. The new one drops to the same street just beyond it.
+    edge = np.full((T+1, T+1), 1044)
+    street = np.full_like(edge, 550)
+    street[:, :2] = [1044, 714]
+    for sign in (-1, 1):
+        fresh = {(0, 0): sign*edge, (1, 0): sign*street}
+        out = stage.ease({(0, 0)}, lambda key: np.full_like(edge, sign*548), fresh.get)
+        fitted = sign*out[1, 0]
+        assert fitted[:, 0].min() == 548
+        assert fitted.min() >= 548 and fitted.max() <= 550
+        np.testing.assert_array_equal(fitted[:, stage.FADE:], street[:, stage.FADE:])

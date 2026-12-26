@@ -1,27 +1,19 @@
-type Options = Readonly<{
-  quality: number
-  resolution: number
-  shadows: boolean
-  reflections: boolean
-}>
+import {sharpness,type Level} from './levels.js'
 
-// The 91% touch preset sits between steps of the manual scale slider.
-// A custom scale always wins. Never persist an opportunistic increase.
-export function canSharpen(settings: Options, coarse: boolean, dpr: number, area: number): boolean {
-  return coarse && settings.quality === 0 && settings.resolution === .91 &&
-    !settings.reflections && dpr >= 2 && area > 0 && area <= 450000
+export function canSharpen(level:Level,dpr:number,area:number){
+  return level.sharpen&&dpr>=2&&area>0&&area<=450000
 }
 
 /** Drawing-buffer scales, from poor to good frame rates. The second is the
  * plain one that every phone should manage. */
-const light = [.7, .91, 1.05], rich = [.7, .91, 1.3, 1.6]
+const light = [sharpness[0], sharpness[1], 1.05], rich = sharpness
 const SOFT = 0, PLAIN = 1
 
 /** Steps the sharpness of a phone with its frame rate. A phone with sun
  * shadows starts one step up. Each step up may fail twice, then it is over,
  * so the picture never keeps going back and forth. */
 export function createCadence() {
-  let scale = light, level = PLAIN, top = 2
+  let scale:readonly number[] = light, level = PLAIN, top = 2
   let long = 0
   let elapsed = 0, frames = 0, late = 0, stable = 0, required = 2, failures = 0
   let slow = 0, slowRate = 0, trial = 0, trialRate = 0, helpless = false

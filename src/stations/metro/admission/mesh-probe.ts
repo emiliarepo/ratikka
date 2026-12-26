@@ -1,4 +1,4 @@
-import {InstancedMesh,Mesh,Ray,Raycaster,Vector3,type BufferAttribute,type InterleavedBufferAttribute,type Matrix4,type Group,type Object3D} from 'three'
+import {Box3,InstancedMesh,Matrix4,Mesh,Ray,Raycaster,Vector3,type BufferAttribute,type InterleavedBufferAttribute,type Intersection,type Group,type Object3D} from 'three'
 import type {Point} from '../../parts/platforms/frame.js'
 
 const size=2
@@ -14,7 +14,12 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
   }[]=[]
   root.updateMatrixWorld(true)
   function collect(o:Object3D){
-    if(o===dynamicRoot||o instanceof InstancedMesh){moving.push(o);return}
+    if(o===dynamicRoot||o instanceof InstancedMesh){
+      moving.push(o)
+      // With a box, a ray that misses a shape leaves its triangles alone.
+      o.traverse(m=>{if(m instanceof Mesh&&m.geometry.hasAttribute('position'))m.geometry.computeBoundingBox()})
+      return
+    }
     if(o instanceof Mesh&&o.geometry.hasAttribute('position')){
       meshes.push({p:o.geometry.getAttribute('position'),index:o.geometry.index,matrixWorld:o.matrixWorld.clone()})
     }
@@ -74,6 +79,46 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     }
     return rows
   }
+  // Boxes around the copies of a repeated shape, until one of them moves.
+  const copies=new Map<InstancedMesh,{version:number;world:Matrix4;rows:Float32Array}>()
+  const matrix=new Matrix4(),box=new Box3(),single=new Mesh()
+  function copiesOf(mesh:InstancedMesh){
+    const {instanceMatrix:{version},matrixWorld,geometry,count}=mesh,old=copies.get(mesh)
+    if(old?.version===version&&old.rows.length===count*6&&old.world.equals(matrixWorld))return old.rows
+    const rows=old?.rows.length===count*6?old.rows:new Float32Array(count*6)
+    if(!geometry.boundingBox)geometry.computeBoundingBox()
+    for(let n=0;n<count;n++){
+      mesh.getMatrixAt(n,matrix)
+      box.copy(geometry.boundingBox!).applyMatrix4(matrix.premultiply(matrixWorld))
+      for(const [k,axis] of (['x','y','z'] as const).entries()){
+        rows[n*6+k]=box.min[axis]-.01
+        rows[n*6+k+3]=box.max[axis]+.01
+      }
+    }
+    copies.set(mesh,{version,world:matrixWorld.clone(),rows})
+    return rows
+  }
+  /** What `cast` hits among the moving parts and the repeated shapes. Its ray stays between these two corners. */
+  function struck(x0:number,y0:number,z0:number,x1:number,y1:number,z1:number){
+    const hits:Intersection[]=[]
+    const visit=(o:Object3D)=>{
+      if(o instanceof InstancedMesh){
+        const rows=copiesOf(o)
+        for(let n=0,k=0;k<rows.length;n++,k+=6){
+          if(x1<rows[k]||x0>rows[k+3]||y1<rows[k+1]||y0>rows[k+4]||z1<rows[k+2]||z0>rows[k+5])continue
+          o.getMatrixAt(n,matrix)
+          single.geometry=o.geometry;single.material=o.material
+          single.matrixWorld.multiplyMatrices(o.matrixWorld,matrix)
+          const before=hits.length
+          single.raycast(cast,hits)
+          for(const hit of hits.slice(before))hit.object=o
+        }
+      }else o.raycast(cast,hits)
+      for(const child of o.children)visit(child)
+    }
+    for(const o of moving)visit(o)
+    return hits
+  }
   const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
   function floor(from:Point,x:number,z:number){
     prepare()
@@ -91,7 +136,7 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     }
     if(moving.length){
       cast.set(a,down);cast.near=0;cast.far=.475
-      for(const hit of cast.intersectObjects(moving,true))tryY(hit.point.y)
+      for(const hit of struck(x,a.y-cast.far,z,x,a.y,z))tryY(hit.point.y)
     }
     return top
   }
@@ -131,7 +176,7 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       }
       if(includeMoving&&moving.length){
         cast.set(a,v);cast.near=.00001;cast.far=length
-        const result=cast.intersectObjects(moving,true)[0]
+        const [result]=struck(x0,y0,z0,x1,y1,z1)
         if(result){debug=JSON.stringify({dynamic:result.object.name,at:result.point.toArray(),w,h});return true}
       }
     }

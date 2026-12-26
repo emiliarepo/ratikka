@@ -10,6 +10,7 @@ import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
 import {createBounce} from './bounce.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
+import {createHistory} from './history.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
@@ -44,6 +45,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
+  const history=display.api==='WebGPU'?createHistory(hdr.texture,space,glass):undefined
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
@@ -54,7 +56,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,loaded,cover):undefined
   const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix}):undefined
-  const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
+  // The lamp pass needs the raw foliage mask. History stores depth in the same channel.
+  const lampSpace={...space,image:pictureNode(hdr.texture)}
+  const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
     sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds)
@@ -86,6 +90,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
+    if(tier===3)history?.resize(w,h)
+    else history?.release()
     for(const [target,by] of [[lighting,scale],[raw,scale],[bright,4],[wide,8],[glow,8],[near,q],[indirect,q],[spread,far],[halo,far]] as const)fit(target,by)
     const note=(out:{value:T.Vector2},from:T.RenderTarget)=>out.value.set(from.width,from.height)
     note(sizes.lighting,lighting)
@@ -99,6 +105,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   /** Draw every kept map anew in the next frame. */
   function again(){
     glass.sunLens.value.z=0
+    history?.reset()
     distance.again()
     cover?.again()
     bounce?.again()
@@ -111,6 +118,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     tier=0
     glass.sunLens.value.z=0
     for(const target of targets)target.dispose()
+    history?.release()
     distance.release()
     lights.release()
   }
@@ -192,7 +200,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.groundFill.value.copy(sky.fill.groundColor).multiplyScalar(sky.fill.intensity)
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
-      cinema.update(ctx,camera,film,smear)
+      const continuous=cinema.update(ctx,camera,film,smear)
       for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
         value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
@@ -203,6 +211,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         try{visibility.draw(display,disc)}
         finally{display.autoClear=autoClear}
       }
+      if(tier===3)history?.draw(display,continuous)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)
       own.field.draw(display,raw)
@@ -226,6 +235,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
 
   function dispose(){
     lights.dispose()
+    history?.dispose()
     distance.dispose()
     casters.dispose()
     mist?.dispose()

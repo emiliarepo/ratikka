@@ -1,3 +1,4 @@
+import {initialLevel} from '../../render/levels.js'
 import * as T from 'three'
 
 /** Pictures of the wide screens, in the order they are shown. Each is in web/adverts with `laaja` before its name. */
@@ -13,8 +14,7 @@ const file=(name:Wide)=>new URL('../../adverts/laaja'+name+'.webp',import.meta.u
 
 /** One lit material for the wide screens of a place. They all show the same picture. */
 export function wideShow(){
-  const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
-  const canvas=document.createElement('canvas'),w=canvas.width=touch?800:1600,h=canvas.height=w*SHAPE
+  const canvas=document.createElement('canvas'),w=canvas.width=initialLevel.compact?800:1600,h=canvas.height=w*SHAPE
   const c=canvas.getContext('2d')
   if(!c)throw Error('The wide screens require a 2D canvas context')
   const map=new T.CanvasTexture(canvas)

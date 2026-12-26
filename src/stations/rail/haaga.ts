@@ -1,9 +1,9 @@
 import type {Cut} from './ground-cuts.js'
-import {boardMaterial} from './platform-boards.js'
-import {Mesh,PlaneGeometry,type Group} from 'three'
+import {directionBoard} from './platform-boards.js'
+import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
-import type {StationLift} from './station-lifts.js'
+import {platformLift,type StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 // Along increases towards the airport on P. Across is positive on the I side.
@@ -32,29 +32,10 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
   function sign(p:LinePose,r:number,h:number,s:number,side:number,text:string){
-    const material=boardMaterial(1024,164,c=>{
-      c.fillStyle='#132758'
-      c.fillRect(0,0,1024,164)
-      c.fillStyle='white'
-      c.font='bold 84px Arial'
-      c.textAlign='center'
-      c.fillText(text,512,113,975)
-    })
-    const face=new Mesh(new PlaneGeometry(4,.64),material)
-    face.rotation.y=Math.atan2(side*p.tz,-side*p.tx)
-    face.position.set(...xyz(p,r,h,s))
-    face.userData.dispose=()=>{material.map?.dispose();face.geometry.dispose();face.material.dispose()}
-    root.add(face)
+    directionBoard(root,xyz(p,r,h,s),Math.atan2(side*p.tz,-side*p.tx),text,'wide')
   }
   function lift(p:LinePose,id:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
-    const [x,,z]=xyz(p,r,0,s)
-    lifts.push({id,center:[x,z],direction:[end*p.tx,end*p.tz],levels:[p.y,street],destinations:[tracks,exit]})
-    const height=p.y-street+2.7
-    m.axis(p,r,2.7,s,2.6,.18,2.9,steel)
-    for(const side of [-1,1]){
-      m.axis(p,r+side*1.08,2.7-height/2,s,.14,height,2.6,green)
-      for(const end of [-1,1])m.axis(p,r+side*1.1,2.7-height/2,s+end*1.24,.2,height,.18,steel)
-    }
+    lifts.push(platformLift(m,p,r,s,end,{id,levels:[p.y,street],destinations:[tracks,exit]},'haaga',green))
   }
   function seat(p:LinePose,r:number,s:number,side:number){
     m.seats.push(xyz(p,r,0,s))

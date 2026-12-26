@@ -1,3 +1,4 @@
+import {levels} from '../web/render/levels.js'
 import {calm} from './calm-sky.mjs'
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
@@ -189,7 +190,7 @@ function streamingCity(mobile:boolean){
   const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
   const disposed:string[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
-    ground,mobile,travel:{x:0,z:0},fast:false,skipped:0,fit:{},scenery:[],landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
+    ground,level:levels[mobile?1:3],travel:{x:0,z:0},fast:false,skipped:0,fit:{},scenery:[],landmarks:[],generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
     active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),unready:new Map(),
     reader:{async read(key:string){
       const [i,k]=key.split('_').map(Number)
@@ -245,7 +246,7 @@ test('desktop keeps eight parallel reads and the full selection',async()=>{
 test('moving on mobile keeps the street and evicts the trailing scenery',async()=>{
   for(const [quality,limit] of [[0,9],[1,16]] as const){
     const {view,ground,disposed}=streamingCity(true)
-    view.quality=quality
+    view.level=levels[quality+1]
     for(let x=0;x<=768;x+=48){
       await view.prepare({x,z:672,tx:1,tz:0},undefined,true)
       assert.ok(ground.tiles.size<=limit)
@@ -382,7 +383,7 @@ test('a tile that fails is let go, and the next try starts from the beginning',a
 
 test('without a limit the whole queue is built',async t=>{
   const {view}=await slowTile(t,150,true)
-  view.mobile=false
+  view.level=levels[3]
   view.loaded.set('4_0',hydrate({...plain,i:4,k:0,plants:[]}))
   view.renderQueue=[...view.renderQueue,{key:'4_0',distance:340,level:1,score:340}]
   view.process(Infinity)

@@ -36,7 +36,7 @@ export function stationDoors(plan:Plan,group:Group,walk:MappedStationWalk,surfac
     corner(b.l,b.back),corner(b.r,b.back),corner(b.r,b.front),corner(b.l,b.front),
   ]],oy+Math.min(0,b.h)-.1,oy+Math.max(0,b.h)+2.5).terrain)
   cuts.push(stationRoom(plan).terrain)
-  cuts.push(...approachCuts(approach,world))
+  cuts.push(...approachCuts(approach,world).map(c=>c.terrain))
   const terrainCut=(x?:number,z?:number,size?:number)=>cuts.map(c=>c(x,z,size)).join('')
   return doors.map(d=>{
     const at=(out:number)=>world([d.u+d.du*out,d.h,d.v+d.dv*out])

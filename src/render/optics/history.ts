@@ -1,0 +1,54 @@
+import type {Texture} from 'three'
+import {Fn,If,abs,clamp,max,min,mix,vec2,vec3,vec4} from 'three/tsl'
+import type {Display} from '../gpu/display.js'
+import {number} from '../gpu/nodes.js'
+import {look,Pass,passPicture,pictureNode,place} from '../gpu/passes.js'
+import type {CinemaUniforms} from './cinema.js'
+import type {Space} from './space.js'
+
+/** One raw HDR frame, before bloom, rain on glass and the film curve. Its fourth
+ * channel holds depth in metres, so a newly revealed wall rejects a passing tram. */
+export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
+  const frames=[passPicture(),passPicture()],source=pictureNode(raw),past=pictureNode(frames[0].texture)
+  const {image,pixel,eyeAt}=space,keep=number()
+  source.mergeable=past.mergeable=image.mergeable=false
+  const settle=new Pass('Temporal edges',Fn(()=>{
+    const p=eyeAt(place).toVar(),z=p.z.negate(),now=look(source,place).rgb.toVar()
+    const old=cinema.lastClip.mul(vec4(p,1)).toVar()
+    const at=old.xy.div(max(old.w,.001)).mul(.5).add(.5).toVar()
+    const edge=min(at,at.oneMinus())
+    If(keep.greaterThan(0).and(z.greaterThan(1.2)).and(old.w.greaterThan(0)).and(min(edge.x,edge.y).greaterThan(0)),()=>{
+      const seen=look(past,at).toVar()
+      If(abs(seen.a.sub(old.w)).lessThan(old.w.mul(.025).add(.06)),()=>{
+        // Keep only colours still present within one pixel of this edge.
+        const lo=vec3(0).toVar(),hi=vec3(0).toVar()
+        lo.assign(now)
+        hi.assign(now)
+        for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1]]){
+          const c=look(source,place.add(pixel.mul(vec2(x,y)))).rgb.toVar()
+          lo.assign(min(lo,c))
+          hi.assign(max(hi,c))
+        }
+        now.assign(mix(now,clamp(seen.rgb,lo,hi),keep))
+      })
+    })
+    return vec4(now,z)
+  })())
+  let index=0,ready=false
+  function reset(){
+    ready=false
+    index=0
+    image.value=raw
+  }
+  function draw(display:Display,continuous:boolean){
+    const target=frames[index]
+    keep.value=ready&&continuous ? .72 : 0
+    past.value=frames[1-index].texture
+    settle.draw(display,target)
+    image.value=target.texture
+    index=1-index
+    ready=true
+  }
+  return {draw,reset,resize(w:number,h:number){reset();for(const f of frames)f.setSize(w,h)},
+    release(){reset();for(const f of frames)f.dispose()},dispose(){settle.dispose();for(const f of frames)f.dispose()}}
+}
