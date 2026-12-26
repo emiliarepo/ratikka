@@ -4,7 +4,7 @@ import {DECK,readStreets,type Street} from '../streets/roads/record.js'
 import {SIZE,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
-const data=new Uint8Array(SIDE*SIDE)
+const data=new Uint8Array(SIDE*SIDE*2)
 const parsedStreets=new WeakMap<object,readonly Street[]>()
 
 function cachedStreets(raw:unknown):readonly Street[]{
@@ -18,7 +18,7 @@ function cachedStreets(raw:unknown):readonly Street[]{
 }
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
-function tyre(x:number,z:number,width:number,pressure:number){
+function stamp(x:number,z:number,width:number,pressure:number,channel:0|1){
   const j0=Math.max(0,Math.ceil(z-width-.5)),j1=Math.min(SIDE-1,Math.floor(z+width-.5))
   const i0=Math.max(0,Math.ceil(x-width-.5)),i1=Math.min(SIDE-1,Math.floor(x+width-.5))
   if(j0>j1||i0>i1)return
@@ -28,7 +28,7 @@ function tyre(x:number,z:number,width:number,pressure:number){
     for(let i=i0;i<=i1;i++){
       const dx=i+.5-x,depth=1-(dx*dx+dz2)*inv
       if(depth>0){
-        const val=peak*depth*depth,k=row+i
+        const val=peak*depth*depth,k=(row+i)*2+channel
         if(val>data[k])data[k]=val
       }
     }
@@ -41,7 +41,7 @@ const fade=(d:number)=>Math.min(1,Math.max(0,d))
 
 // Let a through street keep its wheel marks. Where other traffic crosses it,
 // several turns share the snow and leave only a shallow trace.
-function* draw(roads:Road[]){
+function* draw(roads:Road[],winter:boolean){
   const busy=new Map<number,Path[]>()
   const cell=(x:number,z:number)=>Math.floor(x/16)+32*Math.floor(z/16)
   const priority=({street:s}:Road)=>100*s.rank+10*s.lanes+Math.min(s.length,100)/100
@@ -80,6 +80,15 @@ function* draw(roads:Road[]){
       if(a< -p.left-p.right||b< -p.left-p.right||a>rutSpan+p.left+p.right||b>rutSpan+p.left+p.right)continue
       const {lines,centre}=lanes(street,p)
       const ends=fade(Math.min(start?8:s,end?8:street.length-s)/8)
+      // A soft tread follows each pavement. A separate channel keeps
+      // walkers from cutting across the wheel marks at junctions.
+      if(winter&&s%.5===0){
+        for(const side of [-1,1]){
+          const phase=(street.start+s)*.45+side*2
+          const d=side*((side<0?p.left:p.right)+1.35+.19*Math.sin(phase))
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.1+.65*Math.sin(phase*.67),ends*.92,1)
+        }
+      }
       const pressure=weight*ends*(from+(to-from)*(s%1))
       for(let l=1;l<lines.length;l++){
         // Keep right. The passing lane sees fewer wheels.
@@ -90,7 +99,7 @@ function* draw(roads:Road[]){
           const d=mid+side*.78
           const depth=pressure*use*(.84+.12*Math.sin(phase+side*.6)+.04*Math.sin(phase*2.7))
           const width=2.24+.38*Math.sin(phase*.76+side)
-          tyre((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,width,depth,0)
         }
       }
     }
@@ -103,7 +112,8 @@ function* draw(roads:Road[]){
 }
 
 const loaded=new Map<string,unknown>()
-function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number){
+let hasTread=false
+function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean){
   const west=x-RADIUS,north=z-RADIUS
   loaded.clear()
   data.fill(0)
@@ -122,7 +132,8 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number){
       }
     }
   yield
-  yield* draw(roads)
+  yield* draw(roads,winter)
+  hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
   ruts.needsUpdate=true
@@ -130,15 +141,15 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number){
 
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number}){
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false){
   if(!pending){
     const centre=rutCentre.value
-    if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size){
+    if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&(!winter||hasTread)){
       let changed=false
       for(const [key,streets] of loaded)if(tiles.get(key)?.streets!==streets)changed=true
       if(!changed)return true
     }
-    pending=redraw(tiles,Math.round(x),Math.round(z))
+    pending=redraw(tiles,Math.round(x),Math.round(z),winter)
   }
   const until=performance.now()+.45
   do{

@@ -1005,7 +1005,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
-    if(scanned.value)wheelTracks(city.ground.tiles,camera.position)
+    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0)
     const passes=level.passes
     const p=camera.position
     eastScenery?.updateTracks(p)
