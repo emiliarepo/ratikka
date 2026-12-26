@@ -89,6 +89,7 @@ export function* tramSteps({
   for (let i = 1; i < sections.length; i++)
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
+  materials.paint.userData.deskTip = tip;
   const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
   const blades = low ? null : wipers(sections[0].group, tip);
   if (screen && blades && !classic) {

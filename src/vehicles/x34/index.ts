@@ -73,6 +73,7 @@ export function* x34Steps({
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
   const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
+  materials.paint.userData.deskTip = tip;
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();

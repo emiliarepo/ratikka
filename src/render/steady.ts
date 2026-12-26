@@ -1,4 +1,4 @@
-import {validLevel,levels} from './levels.js'
+import {validLevel,levels,startingReduction} from './levels.js'
 
 const FIRST=20000,LONGEST=300000
 export interface Settled {
@@ -39,7 +39,8 @@ export function createSteady(apply:(steps:number)=>void,report:(line:string)=>vo
       if(index===chosen)return
       chosen=index
       const prior=settled(last)&&last.chosen===chosen?last:undefined
-      steps=prior?.steps??0
+      // Earn the extra render targets after a steady ride, even on a cold start.
+      steps=prior?.steps??startingReduction(index)
       wait=prior?.wait??FIRST
       poor=false
       since=Infinity
@@ -62,6 +63,9 @@ export function createSteady(apply:(steps:number)=>void,report:(line:string)=>vo
         slow=0
         good+=passed
         if(since!==Infinity&&since>=60000){wait=FIRST;since=Infinity}
+        // The extra passes need some headroom. A power cap at 30 is fine
+        // once they are on, but leaves no evidence that we can afford them.
+        if(steps===1&&levels[chosen].passes>0&&usual>1000/45)good=0
         if(steps&&good>=wait){
           since=0
           change(steps-1)

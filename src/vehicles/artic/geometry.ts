@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
 import { PANE } from '../saloon/glass.js';
 
+export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
 export type Batch = ReturnType<typeof batch>;
 export type Finish = keyof Materials;
 type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];

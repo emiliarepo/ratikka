@@ -71,10 +71,10 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}
     const hit=vec2(x,y).add(light.xy.mul(travel)).toVar()
     const top=length(vec2(hit.x,max(0,hit.y.sub(window.arch)))).sub(window.half)
     const edge=max(top,float(window.low).sub(hit.y))
-    const blur=travel.mul(.009).add(.035)
+    const blur=travel.mul(.005).add(.018)
     const bars=(at:Node<'float'>)=>{
       const width=fwidth(at).add(blur).min(.34)
-      return smoothstep(.015,width.add(.04),abs(fract(at.add(.5)).sub(.5))).mul(.79).add(.21)
+      return smoothstep(.034,width.add(.068),abs(fract(at.add(.5)).sub(.5))).mul(.93).add(.07)
     }
     const opening=smoothstep(blur.negate(),blur,edge).oneMinus().mul(bars(hit.x.mul(8/window.half))).mul(bars(hit.y.sub(9).div(.95)))
     const sun=opening.mul(windowSun).mul(inside).mul(smoothstep(.04,.21,light.z)).mul(abs(dot(normalWorldGeometry,tones.sunDir)))
@@ -91,10 +91,14 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}
     const rim=length(max(vec2(0),abs(vec2(x,z.sub((well.v0+well.v1)/2))).sub(vec2((well.u1-well.u0)/2,(well.v1-well.v0)/2))))
     const contact=skirting.mul(smoothstep(.03,.81,rim.add(y.sub(level).abs())).mul(.69).add(.31))
     const daylight=inside.mul(float(1).div(float(to).sub(z).mul(.09).add(1).max(1)).add(float(1).div(z.sub(from).mul(.18).add(1).max(1))))
-    const diffuse=vec3(.18,.16,.17).add(sky.mul(vec3(.44,.55,.69)).mul(daylight))
+    // The soffit above the arch sees progressively less of the window.
+    const vault=smoothstep(window.arch-2,window.arch+6,y)
+    const away=smoothstep(1,23,float(to).sub(z))
+    const view=inside.mul(vault).mul(away.mul(.62).add(.18)).oneMinus()
+    const diffuse=vec3(.18,.16,.17).add(sky.mul(vec3(.17,.21,.26)).mul(daylight).mul(view))
       .add(vec3(1,.72,.44).mul(falloff)).mul(contact)
     indirectDiffuse.mulAssign(diffuse)
-    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(2.7,2.1,1.42)).mul(sun))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.4,2.35,1.26)).mul(sun))
   }
 }
 
@@ -117,7 +121,9 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
       const row=clamp(floor(up.y.sub(rings.first).div(rings.step).add(.5)),0,2).mul(rings.step).add(rings.first)
       const ring=length(vec2(up.x,up.y.sub(row).mul(.6))).sub(1.75)
       const lamp=exp(ring.mul(ring).mul(-.9))
-      shine.assign(mirror.mul(pane.mul(glass).mul(.47).add(vec3(1,.86,.62).mul(lamp).mul(1.54))))
+      const bars=abs(fract(hit.mul(vec2(8/window.half,1/.95)).add(.5)).sub(.5))
+      const panes=smoothstep(.02,.18,bars.x.min(bars.y)).mul(.46).add(.54)
+      shine.assign(mirror.mul(pane.mul(glass).mul(.085).mul(panes).add(vec3(1,.86,.62).mul(lamp).mul(1.54))))
     })
     const long=rooms.long
     If(spot.y.greaterThan(long.v0).and(spot.y.lessThan(long.v1)),()=>{

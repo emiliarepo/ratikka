@@ -481,7 +481,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.position.lerp(UP,below)
       }
       panorama?.update()
-      // Exposure of the High film curve. Zero keeps the neutral transform.
+      // A zero leaves exposure to the direct draw.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(1-.16*noonBeam),strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.

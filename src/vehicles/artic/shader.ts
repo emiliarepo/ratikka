@@ -1,3 +1,5 @@
+import {desk} from './geometry.js'
+import {initialLevel} from '../../render/levels.js'
 import {upholstery,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,modelWorldMatrix,normalView,normalWorldGeometry,
@@ -18,6 +20,7 @@ class TramMaterial extends SheenMaterial {
   get room(){return this.coat.room}
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
+const nose=ownNumber<TramMaterial>(m=>m.userData.deskTip??-100)
 const windows=ownTriple<TramMaterial>(m=>m.room.heights)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
@@ -125,6 +128,45 @@ const windowLight=Fn(()=>{
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
   return sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky)
 })
+// The front glass slopes back .345 m per metre above the waist.
+// Intersect the ray from each control with that plane, then clip to the pillars.
+const deskLight=Fn(()=>{
+  const p=place,depth=p.z.sub(nose)
+  const toward=localSun.y.mul(.345).sub(localSun.z)
+  const travel=depth.sub(p.y.sub(.97).mul(.345)).div(max(.05,toward))
+  const hit=p.xy.add(localSun.xy.mul(travel))
+  const clear=smoothstep(.86,1.08,abs(hit.x)).oneMinus().mul(smoothstep(2.4,2.64,hit.y).oneMinus())
+  const sun=clear.mul(smoothstep(.07,.38,toward)).mul(windowSun).mul(openSky)
+  const up=normalWorldGeometry.y.max(0)
+  // The screens sit on a sloping plane. Their bezels cast a short
+  // shadow onto the shelf and catch light from the nearest LCD.
+  const dy=p.y.sub(desk.height),dz=depth.sub(desk.depth)
+  const v=dy.mul(Math.cos(desk.angle)).sub(dz.mul(Math.sin(desk.angle)))
+  const out=dy.mul(Math.sin(desk.angle)).add(dz.mul(Math.cos(desk.angle)))
+  const screenX=abs(p.x).sub(step(desk.step/2,abs(p.x)).mul(desk.step))
+  const screenEdge=length(max(vec2(0),abs(vec2(screenX,v)).sub(vec2(.15,.084))))
+  const spill=smoothstep(.006,.095,screenEdge).oneMinus().mul(smoothstep(.08,.19,abs(out)).oneMinus())
+  const hood=smoothstep(.014,.064,out).mul(.67).add(.33)
+  const sill=smoothstep(.55,1.08,abs(p.x)).oneMinus()
+  const key=vec3(4.5,3.8,2.52).mul(sun).mul(dot(normalWorldGeometry,tones.sunDir).max(0))
+  const sky=vec3(.68,.92,1.21).mul(daylight).mul(up.add(.09)).mul(sill)
+  const screens=vec3(.23,1.02,1.35).mul(spill).mul(daylight.mul(-.87).add(1))
+  return key.add(sky).mul(hood).add(screens)
+})
+
+// Two diffusers run parallel to the aisle. Integrate their spread across
+// the seats and the arch of the ceiling in the car's own frame.
+const coachLight=Fn(()=>{
+  const p=place,n=vec4(normalWorldGeometry,0).mul(modelWorldMatrix).xyz
+  const side=abs(p.x),height=windows.z.add(.28).sub(p.y)
+  const direction=vec2(sign(p.x).mul(.565).sub(p.x),height)
+  const direct=dot(n.xy,normalize(direction)).max(0)
+  const tube=direct.add(.21).div(dot(direction,direction).mul(.49).add(.56))
+  const outside=smoothstep(windows.y.sub(.5),windows.y.add(.23),p.y)
+    .mul(smoothstep(windows.z.sub(.13),windows.z.add(.28),p.y).oneMinus())
+  const sky=abs(n.x).mul(.71).add(.22).mul(side.mul(.63).add(.34)).mul(daylight).mul(outside)
+  return vec3(.6,.79,1).mul(sky).add(vec3(1,.83,.57).mul(tube).mul(daylight.mul(-.87).add(1.09)))
+})
 const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
@@ -192,6 +234,20 @@ const saloon=seen((sum,light)=>{
       const floor=step(.8,up).mul(step(p.y,1.15))
       sum.assign(mix(sum,rgb.mul(.62).mul(tread).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
+    if(!initialLevel.compact){
+      const onDesk=surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62)))
+      If(onDesk,()=>{
+        const top=normalWorldGeometry.y.max(0)
+        const glint=smoothstep(.66,.98,top).mul(daylight).mul(smoothstep(.78,1.16,abs(p.x)).oneMinus())
+        sum.mulAssign(.31)
+        sum.addAssign(rgb.mul(deskLight()))
+        sum.addAssign(vec3(.08,.12,.17).mul(glint))
+      }).ElseIf(valmet.lessThan(.5).or(surface.lessThan(2.5)).or(surface.greaterThan(3.5)),()=>{
+        const cushion=smoothstep(windows.x.sub(.87),windows.x.sub(.45),p.y)
+        sum.mulAssign(cushion.mul(.26).add(.29))
+        sum.addAssign(rgb.mul(coachLight()))
+      })
+    }
     // The cab desk has its own windscreen. Seats occlude the sides of
     // the floor while the aisle keeps the overhead light at dusk.
     If(surface.lessThan(2.5).or(surface.greaterThan(4.5)),()=>{

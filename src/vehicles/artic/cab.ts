@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sign, type AtlasRegion } from './finishes.js';
-import type { Batch, Finish } from './geometry.js';
+import { desk, type Batch, type Finish } from './geometry.js';
 
 type Profile = number | ((t: number) => number);
 
@@ -10,7 +10,7 @@ const dark = 0x101923,
   silver = 0xd4dfe2;
 const sides = [-1, 1];
 
-export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
+export { desk } from './geometry.js';
 
 export function cab(b: Batch, tip: number, white: number, low: boolean, rear: boolean, classic: boolean) {
   const { strip, box, rod } = b;

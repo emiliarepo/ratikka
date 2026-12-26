@@ -6,7 +6,7 @@ import {packStationLighting} from '../render/packed.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
-import {levels,startGraphics,limitedMemory} from '../render/levels.js'
+import {levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
 import {queueMobileStartup} from '../render/mobile-startup.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
 import {Ground,bytes} from "../town/ground/spatial.js"
@@ -179,7 +179,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.matrixAutoUpdate=false
   updateVisibleOnly(scene)
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  let level=startGraphics(settings.graphics)
+  let reduction=startingReduction(settings.graphics)
+  let level=startGraphics(settings.graphics-reduction)
   const compact=level.compact
   const screen=createScreen(scene,camera,canScreen(compact))
   // Do not keep a GPU context resident while large mobile startup bundles
@@ -381,7 +382,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     console.warn('Held the hall of station '+id,error)
   }
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
-  if(compact)installFilm(display)
+  if(compact||display.api==='WebGPU')installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
   usePhoneLamps(compact,sky.u)
@@ -520,7 +521,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(optics.dots)scene.add(optics.dots)
   const glass=wetGlass(sky)
   scene.add(glass.group)
-  const lighting=createLighting(city.ground,()=>level,optics.supported)
+  const post=optics.supported&&(!compact||display.api==='WebGPU')
+  const lighting=createLighting(city.ground,()=>level,post)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
   // Keep the bridge live. The first surface journey needs the regional
@@ -614,7 +616,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const damp=createWetness(),passing=createPassing()
   const cadence=createCadence()
   let adaptive=false,paced=''
-  let reduction=0
   /** Real stone. It comes after the first picture, so that no start waits for it. */
   let started=false
   function fetchScans(){
@@ -1040,7 +1041,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lying.value=sky.u.snow.value
     surfaceWater.value=sky.u.rain.value
     if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0)
-    const passes=level.passes
+    const passes=post?level.passes:0
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
