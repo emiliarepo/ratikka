@@ -1,3 +1,4 @@
+import {Errand} from '../web/travel/errands.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -116,3 +117,20 @@ if(existsSync(new URL('paths.rc',folder))){
     })
   }
 }
+
+test('errands need a handover on foot at street level before the deadline',()=>{
+  const target={x:22,z:14,y:5,bearing:0,tx:0,tz:1,grade:0,curvature:0,limit:0}
+  const job=new Errand({target,key:'8-0',from:'Ooppera',item:'Spare keys',to:'Sörnäinen (M)',index:1,minutes:20,
+    thanks:'Thanks, I can open the shop now.',late:'I had to call a locksmith.'})
+  job.check(job.deadline)
+  job.check(job.deadline,{...target,y:-7})
+  job.check(job.deadline,{...target,x:0})
+  assert.equal(job.report,'')
+  job.check(job.deadline,target)
+  assert.match(job.report,/Delivered/)
+  job.check(job.deadline+1)
+  assert.match(job.report,/Delivered/)
+  const late=new Errand(job.task)
+  late.check(job.deadline+1)
+  assert.match(late.report,/Late/)
+})

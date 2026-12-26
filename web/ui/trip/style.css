@@ -37,6 +37,8 @@
 .segment [aria-pressed=true]{background:var(--surface);color:var(--jade);box-shadow:var(--lift)}
 [data-theme=dark] .segment [aria-pressed=true]{background:var(--action);color:var(--on-action)}
 .trip-rows{margin:var(--space-3) -10px 0}
+.trip-rows>h3{grid-column:1/-1;padding-inline:var(--space-4)}
+.trip-row[data-do=errand]>span{flex:1;color:var(--ink)}
 .trip-row{width:100%;min-height:var(--tap);padding:var(--space-1) var(--space-4);gap:var(--space-5);justify-content:start;text-align:left;border-radius:var(--round-2);font:var(--strong) var(--text-4)/1.2 var(--title)}
 .scroll>.trip-row,.trip-found .trip-row{width:calc(100% + 20px);margin-inline:-10px}
 .trip-row:hover{background:var(--hover)}
