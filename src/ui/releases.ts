@@ -14,7 +14,7 @@ export const releases:readonly [Release,...Release[]]=[
       'Nights are darker between the street lamps. Headlights reach farther, and lit shop windows shine on the pavement on every graphics setting.',
       'In winter, bare trees show forked twigs with snow on the branches, and pavements have trodden paths with deeper snow beside the walls. In the shade, snow shows soft drifts and footsteps.',
       'Choose Miniature in the screensaver to see Helsinki as a model railway, or Retro for the blocky clouds, glowing street lamps and coloured haze of an early console game.',
-      'The picture no longer stops for a moment when your Metro train leaves a station, and the entrance signs at Huopalahti and Malmi stand clear of passing trains.'
+      'The picture no longer stops for a moment when your Metro train leaves a station, and the entrance signs at Huopalahti and Malmi stand clear of passing trains. Starting a train at Leppävaara no longer puts your cab inside a waiting train.'
     ]
   },
   {
