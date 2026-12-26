@@ -1,1 +1,0 @@
-Clear days have a paler sky with finer clouds that change from day to day. Low sunlight warms the upper floors while the street stays cool. People, street lamps and parked cars cast soft shadows at their feet even under cloud.
