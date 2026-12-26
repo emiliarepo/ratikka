@@ -49,8 +49,9 @@ class LeafLight extends PhysicalLightingModel {
     if(this.projected){
       // A single sheet casts no shade on itself. At a low sun most of
       // the direct beam reaches only the outer leaves and the treetop.
-      const core=smoothstep(.72,.96,this.height).oneMinus().mul(facing.oneMinus())
-      lit.mulAssign(float(1).sub(core.mul(leaf).mul(low.mul(.74).add(.2))))
+      const core=smoothstep(.66,.97,this.height).oneMinus()
+      const shelter=core.mul(facing.oneMinus().mul(.49).add(.51))
+      lit.mulAssign(float(1).sub(shelter.mul(leaf).mul(low.mul(.41).add(.57))))
     }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
@@ -239,7 +240,14 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Light filters through the thinner sprays at the edge of a crown.
       const rim=float(1).sub(smoothstep(.18,.88,texel.a))
       const leaf=step(at.y,.5).mul(step(.25,at.y)).mul(max(u.broadleaf,step(.5,at.x)))
-      colour.mulAssign(vec3(.48,.72,.21).mul(rim.mul(leaf)).add(1))
+      // Each distant card already integrates many leaves in its
+      // albedo. Only the outermost sprays transmit a bright rim.
+      colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf)).add(1))
+      if(level===2){
+        const top=smoothstep(.18,.93,uv().y.mul(2))
+        const canopy=mix(vec3(.32,.43,.47),vec3(.69,.76,.72),top)
+        colour.mulAssign(mix(vec3(1),canopy,leaf))
+      }
       // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
