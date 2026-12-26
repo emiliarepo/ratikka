@@ -523,6 +523,14 @@ export class Session{
         const adjacent=this.table.at(this.clock).find(entry=>{
           if(turnbackOccupied(this.table,entry,own)||turnbackOccupied(this.table,own,entry)||
             sameBerth(this.routes,entry,own))return true
+          // A through train can start beside the stopping mark of a train
+          // facing the other way. Their platform numbers can differ.
+          const station=route.stops[cab.stop]?.name,other=this.routes[entry.key]
+          if(route.vehicle==='sm5'&&station&&other.vehicle==='sm5'&&other.stops[entry.stop]?.name===station){
+            const p=other.pose(entry.s),reach=spacingTo(this.routes,own,entry)
+            const q=route.nearest(p.x,p.z,cab.s-reach,cab.s+reach)
+            if(q.distance<2&&Math.abs(q.y-p.y)<2&&Math.abs(q.s-cab.s)<reach)return true
+          }
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
           if(at!=null&&Math.abs(at-this.train.s)<spacingTo(this.routes,own,entry,at<this.train.s?-1:1))return true
           return entry.stop===0&&route.last-this.train.s<6.5&&

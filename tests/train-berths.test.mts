@@ -161,6 +161,25 @@ test('a train does not start where one that goes the other way stands at the sam
   assert.deepEqual([2958,2958,2958,3200].map(seen),[false,false,false,true])
 })
 
+test('starting on a through track takes over a waiting train facing the other way only on that track',()=>{
+  for(const x of [0,5]){
+    const track=(x:number,from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(x,from,2*dir),speed:Array(count).fill(80)})
+    const routes=routesFrom({version:1,routes:{
+      'A-1':{...track(x,-4000,1),line:'A',stops:[stop('Leppävaara','3-4',42,1,'E1060'),stop('Helsinki','16',3958,1)]},
+      'L-0':{...track(0,-1000,-1),line:'L',stops:[
+        stop('Huopalahti','4',42,1),stop('Leppävaara','4',2944,-1,'E1059'),stop('Kilo','3',3958,1)]}
+    }})
+    const table=new DutyTable(routes,{week:date,routes:{'A-1':[row('a',[30000,30300])],'L-0':[]}},{})
+    const game=new Session(routes,table),time=table.runs['A-1'][0][0].arrive[0]+1
+    const [waiting]=table.at(time)
+    assert.equal(waiting.key,'A-1')
+    game.start({mode:'drive',key:'L-0',time,index:1})
+    game.advance(1/15,{})
+    assert.equal(game.displaced,x===0?waiting.uid:null)
+    assert.equal(game.traffic.some(e=>e.uid===waiting.uid),x!==0)
+  }
+})
+
 test('a train that turns on the way waits for one that calls there over the same switches',()=>{
   const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(dir<0?0:6,from,2*dir),speed:Array(count).fill(80)})
   const routes=routesFrom({version:1,routes:{
