@@ -411,8 +411,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     yield
     const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
-    // Asphalt and drawn bricks stay as they are.
-    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
+    // Hiekkaharju has its own brick colour.
+    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:atHiekkaharju(island)?station:floors,own))
   }
   function level(x:number,z:number,y:number){
     for(const sample of islands){
@@ -470,7 +470,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const western=haaga(platformIds,station,root)
   yield
-  const vantaa=yield* northVantaa(platformIds,station,root)
+  const vantaa=yield* northVantaa(platformIds,station,root,level)
   for(const [i,island] of data.islands.entries()){
     if(atTapanila(island))trackBands({...island,plain:[...island.plain??[],...joinIslands(data.islands)[i].seams??[]]},station,tapanilaBands)
     if(atVehkala(island))trackBands(island,station,vehkalaBands)
