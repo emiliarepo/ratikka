@@ -14,7 +14,7 @@ import numpy as np
 from scipy.ndimage import binary_dilation, distance_transform_edt, label, uniform_filter
 import shapely as sh
 
-from . import bridge_stairs
+from . import bridge_scan, bridge_stairs
 from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, walkway_width
 from .geo import BOUND, Feature, Layer, area_only, parts
 from .graded_streets import shave
@@ -514,11 +514,6 @@ def track_level(land, track, p):
     return float(land.height((p.x, p.y)+u*np.r_[-away, away][:, None]).min())
 
 
-def headroom(ways, line, shape, layer, height, land):
-    """How far the slab must rise to clear the streets, rails and paths below."""
-    return max((y+clear+.7-height(p) for p, y, clear in beneath(ways, line, shape, layer, land)), default=0.)
-
-
 def over_trains(line, s, y, tracks, limit):
     """Raise a run whose banks were read too low for the trains below. None if it cannot clear them."""
     def room(s, y):
@@ -813,12 +808,12 @@ def above_rails(land, shape, height):
     return out
 
 
-def models(slabs, ways, streets, land, ground=()):
-    whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
-    names = set()
-    for n, (members, line, shape, s, y, both) in enumerate(slabs):
+def profiles(slabs, ways, land):
+    spans, records = [], []
+    for members, line, shape, s, y, both in slabs:
         layer = max(map(level, members))
-        need = headroom(ways, line, both, layer, lambda p: float(np.interp(line.project(p), s, y)), land)
+        clearance = [(line.project(p), h+clear) for p, h, clear in beneath(ways, line, both, layer, land)]
+        need = max((h+.7-np.interp(pos, s, y) for pos, h in clearance), default=0.)
         # Gentle crest between banks. A short bridge cannot climb far.
         crest = min(max(need, 0), .018*line.length) if len(s) == 2 else 0.
         over = above_rails(land, shape, lambda p: float(np.interp(line.project(p), s, y)))
@@ -826,16 +821,40 @@ def models(slabs, ways, streets, land, ground=()):
             # The street stays level with rails on the same deck.
             crest, y = 0., y-np.clip(over, 0, .5)
 
+        at = cuts(line, s[1:-1], crest)
+        banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
+        depth = round(float(np.clip(.03*line.length, .55, 1.1)), 2)
+        t = at/line.length
+        baseline = np.interp(at, s, y)+4*t*(1-t)*crest
+        limit = STEEP[any(map(is_road, members))]
+        floors = [(pos, h+depth) for pos, h in clearance]
+        measured = baseline if over is not None else bridge_scan.survey().profile(
+            line, both, at, baseline, limit, banked, floors)
+        spans.append(bridge_scan.Span(line, shape, at, baseline, measured, limit, banked, floors, over is not None))
+        records.append((s, y, crest, depth))
+    bridge_scan.join(spans)
+    for span, (s, y, crest, depth) in zip(spans, records):
+        if not np.array_equal(span.original, span.heights):
+            s, y, crest = span.at, span.heights, 0.
+        yield s, y, crest, depth, span.at, span.banks
+
+
+def models(slabs, ways, streets, land, ground=()):
+    whole = Layer(Feature(str(n), s[2], {}) for n, s in enumerate(slabs))
+    names = set()
+    for n, (slab, profile) in enumerate(zip(slabs, profiles(slabs, ways, land))):
+        members, line, shape, *_ = slab
+        layer = max(map(level, members))
+        s, y, crest, depth, at, banked = profile
+
         def height(at):
             t = np.clip(at/line.length, 0, 1)
             return np.interp(at, s, y)+4*t*(1-t)*crest
+
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
         open_ends = entrances(members, ways)
         # Nor does a railing stand across a path that crosses the slab at its level.
         paths = [area for p, y0, area in level_crossings(ways, shape, land, ground) if abs(y0-height(line.project(p))) < ASTEP]
-        at = cuts(line, s[1:-1], crest)
-        # A bank below an end in the air would be a mound on whatever passes there.
-        banked = [not hangs(ways, land, members, line, end, y[end]) for end in (0, -1)]
         # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
         chords = sh.LineString(sh.line_interpolate_point(line, at))
         reach = float(sh.distance(sh.points(sh.get_coordinates(shape)), chords).max())+1
@@ -897,7 +916,7 @@ def models(slabs, ways, streets, land, ground=()):
                 names.add(name)
                 deck = Deck(name, piece, dict(
                     way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
-                    depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),
+                    depth=depth, outline=ring[:-1].tolist(),
                     rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
                     kinds=sorted({roadclass(f) for f in on})))
                 deck.ends = first and banked[0], last and banked[1]

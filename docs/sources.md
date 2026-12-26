@@ -58,6 +58,10 @@ Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) a
 
 ## Streets on a hall
 
+For road bridges, [the deck survey](../compiler/sources/bridge_scan/build.py) uses class 17 of the City of Helsinki laser scan of June 2021, CC BY 4.0. The [survey specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) defines the classes. The measurements cover ten 500 m sheets around Malmi and Porkkalankatu (`681500a–d`, `682500a,c` and `672495a–d`). Each [sheet](../compiler/overrides/bridge_scan/) records the SHA-256 of its LAZ file and one observed point at the median height of each 2 m cell with at least eight returns. Coordinates are local metres and N2000 heights.
+
+Run `python compiler/sources/bridge_scan/build.py compiler/overrides/bridge_scan 681500b` with laspy and lazrs to reproduce a sheet. The script downloads one LAZ file at a time and checks the recorded hash before replacing measurements. Use `--list CITY` instead of a sheet name to find missing quarter sheets from the road outlines in a compiled city. Check coverage first, as the city extends beyond the Helsinki survey. Run `python qa/bridge_heights.py CITY --before OLD_CITY` to compare the median signed error of each slab with four or more cells. The check includes the ends of the bridge.
+
 `compiler/sources/slabs/build.py FOLDER CITY STORE` measures `compiler/overrides/street_slabs.json`. It needs `laspy` and `lazrs`, and downloads two sheets of the city's laser scan of June 2021 by City of Helsinki, CC BY 4.0. [The specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) lists the classes. The script reads ground (2) and bridge decks (17).
 
 | Sheet | SHA-256 |
