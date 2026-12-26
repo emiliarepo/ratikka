@@ -4,7 +4,7 @@ import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
-import {roofFinish,sheet,setback,soffit,vault,type WallExtent} from './roof.js'
+import {roofFinish,sheet,setback,soffit,vault,deck,type WallExtent} from './roof.js'
 import {gateways,type Gateway} from './solid/gateways.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
@@ -43,6 +43,7 @@ interface Plane extends WallExtent,BayPlane {
   // Ground heights follow the window cells of this wall.
   /** 1 for a house that stands on its own ground line, 2 for one whose ground line is only drawn. */
   grounded:0|1|2
+  drain?:number
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
   /** The passage that this wall lines. It has no windows. */
@@ -450,8 +451,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Dressed buildings stand on their own ground line. Pick doors where the
   // floor meets it.
   const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
-  // Other houses only show where their wall meets the ground, and only on deep walls.
-  const foot=soil??(h&&deep?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
+  // Surveyed frames can begin several storeys below the street. Their
+  // blank bays need the real ground line on every graphics level.
+  const foot=soil??(h&&(deep||fitted)?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
   const doors=soil?doorways(b,planes,soil,longest,storey):undefined
   let front=-Infinity
   if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
@@ -463,6 +465,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       // The street may lie storeys above the floor that the survey counts from, so both ends of a bay take 16 bits.
       const high=(u:number)=>{const v=Math.round(clamp((line(u)-base)/storey/16+.5,0,1)*65535);return [v>>8,v&255]}
       for(let i=0;i<p.spans;i++)atlas.push(...high(p.lo+i*(p.hi-p.lo)/p.spans),...high(p.lo+(i+1)*(p.hi-p.lo)/p.spans))
+      if(!deep)return
       // The eaves carry a cornice, so the same bays hold the top of the wall. Nothing is a gable or a cut.
       const tall=(y:number)=>{const v=Math.round(clamp((y-base)/storey/64,0,1)*65535);return [v>>8,v&255]}
       for(let i=0;i<p.spans;i++){
@@ -617,6 +620,15 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     }
     if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
       streetDoor(b,h,p,levels,step,datum,fits,atlas)
+    // Surveyed trim excludes the usual freestanding pipes. Pick one
+    // uninterrupted run for a flush zinc drain on a broad return wall.
+    if(fitted&&p.spans>=2&&pitch>=1.8&&p.finish===0&&!p.occupied&&Math.abs(p.ny)<.05){
+      for(let i=0;i<p.spans;i++){
+        let j=0
+        while(j<levels&&!atlas[(p.offset+i*levels+j)*4])j++
+        if(j===levels){p.drain=i+1;break}
+      }
+    }
     describe(p)
   }
   return {faces,levels,storey,typ:surface||typ,lanes}
@@ -764,6 +776,21 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
   const brick=bareBrick(b)
+  // Test a whole surveyed lid together. A slope in the footway must
+  // not put a different finish on the other half of a diagonal.
+  let buried=false
+  if(h&&b.mesh&&b.top-base>1.5){
+    let area=0,level=0
+    for(const {q,ny} of faces){
+      if(ny<.999||Math.abs(a[q+1]*.01-b.top)>.05)continue
+      const x=Math.round((a[q]+a[q+3]+a[q+6])/300)+96,z=Math.round((a[q+2]+a[q+5]+a[q+8])/300)+96
+      if(x<0||x>192||z<0||z>192)continue
+      const weight=Math.abs((a[q+3]-a[q])*(a[q+8]-a[q+2])-(a[q+6]-a[q])*(a[q+5]-a[q+2]))
+      area+=weight
+      if(Math.abs(h[z*193+x]*.01-b.top)<.55)level+=weight
+    }
+    buried=level>area*.5
+  }
   const garage=b.kind==='garage'||b.ratu===66515
   // The register's year picks the houses with a deep cornice.
   const old=deep&&!!b.year&&b.year<1940
@@ -778,7 +805,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     const under=!plane&&ny<-.95||!!lane
     if(under)color.setHex(facade).lerp(ceilingPaint,.6)
     else color.setHex(p?facade:cap)
-    const finish=lane?vault:under?soffit:plane?.finish||sheet
+    const finish=lane?vault:under?soffit:buried&&ny>.999&&Math.abs(a[q+1]*.01-b.top)<.05?deck:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.
     const ribbed=!p&&Math.abs(ny)<.993
@@ -814,7 +841,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)
+      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)+(p?.drain??0)*16384
       dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }

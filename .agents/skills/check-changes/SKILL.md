@@ -73,6 +73,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
 | Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
+| Footways over buried structures keep their paving and real roofs keep their felt | `tests/roof.test.mts` checks both heights. Compare the paving in front of KATTOHAIKARA and the base of the Hobby Point wall, on phone and High. |
 | Windows reflect the street across them as the camera moves | `tests/openings.test.mts` checks the same wall planes on phones and High. `tests/street-sky.test.mts` checks that walls, trees and lamps stay put when the map recentres. |
 | Windows and the rooms behind them take the size of a bay from the table, never from neighbouring pixels | `facade.ts` keeps the size from the pixels inside the branch for walls without windows. `tests/openings.test.mts` checks the table for every wall |
 | The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |

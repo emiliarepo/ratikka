@@ -5,7 +5,7 @@ import {crest,wallCoverage,type Triangle} from '../web/town/buildings/solid/open
 import {buildingKit,inspectEntries,makeHorizon} from '../web/town/buildings/index.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
-import {readFileSync,readdirSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {hydrate,renderTriangles} from '../web/town/ground/spatial.js'
 
@@ -637,4 +637,32 @@ test('phones and High record the same wall plane for glass without drawing Ultra
     return {planes,walls}
   }
   assert.deepEqual(walls(true),walls(false))
+})
+
+test('surveyed returns carry a drain only in a column free of openings above the pavement',{
+  skip:!existsSync(new URL('../web/city/tiles/0_-2.rc',import.meta.url))
+},t=>{
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('../web/city/tiles/0_-2.rc',import.meta.url))).toString()))
+  const b=tile.buildings.find(o=>o.id==='b743098')
+  if(!b)return t.skip('No matching survey')
+  for(const compact of [false,true]){
+    const kit=buildingKit({},new Set(),compact),m=kit.build({...tile,buildings:[b]},new Set())
+    assert.ok(m)
+    const {houseInfo:h,fieldInfo:f}=m.geometry.attributes,data=openingData(m.geometry)
+    assert.ok(data)
+    let drains=0
+    for(let i=0;i<h.count;i+=3){
+      const column=Math.floor(h.getY(i)/16384)-1
+      if(column<0)continue
+      const levels=f.getZ(i),columns=f.getW(i),first=Math.floor(Math.abs(h.getW(i))/4)
+      assert.ok(column<columns)
+      assert.equal(h.getZ(i)>>1,0)
+      for(let j=0;j<levels;j++)assert.equal(data[4*(first+column*levels+j)],0)
+      const foot=(first+columns*levels+column)*4
+      if((data[foot]*256+data[foot+1])/65535>.58)drains++
+    }
+    assert.ok(drains>0,'the street rises above the basement')
+    m.geometry.dispose()
+    kit.plaster.dispose()
+  }
 })
