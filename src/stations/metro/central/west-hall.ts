@@ -1,5 +1,5 @@
-import {asematunneliColumn} from './kompass-atrium.js'
-import {centralBankAt,centralBankRun,centralBankWorld} from './bank-frame.js'
+import {asematunneliColumn,kompassMesh,secondaryBeam} from './kompass-atrium.js'
+import {centralBankAt,centralBankHead,centralBankRun,centralBankWorld} from './bank-frame.js'
 import {balconyRail,type balconyTiles} from './paving.js'
 import type {concourseSigns} from '../../parts/access/concourse-signs.js'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
@@ -146,5 +146,7 @@ export function finishWestHall(art:Batch,glass:Batch,tiles:ReturnType<typeof bal
       signs.face(at,[-k,0],hallLevel+.6,1.33,.44,['B','Kaivopiha','Brunnsgården',k<0?'→':'←'])
     }
   }
-  for(const z of [-65.2,-54.4])signs.hanging([-309,z],[1,0],hallLevel,3.54,'platform','name',2.92)
+  // Both north rods sit on the same beam. The south pair hangs inside two coffers.
+  for(const [z,underside] of [[-65.2,secondaryBeam],[-54.4,kompassMesh]])
+    signs.hanging([-309,z],[1,0],hallLevel,3.54,'platform','name',centralBankHead[1]+underside-hallLevel)
 }

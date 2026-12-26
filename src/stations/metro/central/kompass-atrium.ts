@@ -126,13 +126,18 @@ export const kompassPiers=[
   {x:westAxis+8*pitch,d:row,seat:true},
 ] as const
 
-export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boolean){
-  const level=y+roof-.32
+// Heights above the Compass floor, shared by the roof and the hanging signs.
+export const kompassHeight=6.6,kompassMesh=kompassHeight-.008
+const depth=.32,beamLevel=kompassHeight-depth,secondaryInset=.02
+export const secondaryBeam=beamLevel+secondaryInset
+
+export function kompassRoof(batch:Batch,end:number,y:number,high:boolean){
+  const roof=kompassHeight,level=y+beamLevel
   const square=(x:number,z:number,r:number,t:number,h:number,tone:number)=>{
     const at=(a:number,b:number):Point=>[x+r*a,level+h,z+t*b]
     batch.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),tone)
   }
-  square(end+5.5,0,14.5,13.2,.32,0x202126)
+  square(end+5.5,0,14.5,13.2,depth,0x202126)
   const lamp=(i:number)=>i===-6||i===-2||i===3||i===9
   // The concrete has a pale underside and dark reveals towards the mesh.
   for(let i=-9;i<=11;i++){
@@ -149,8 +154,8 @@ export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boo
   }
   for(let i=-8;i<=11;i++){
     const x=end+westAxis+(i-.5)*pitch,main=i%4===0
-    batch.box(x,level+(main?0:.022),0,main?.39:.26,.32,26.4,0x737572)
-    square(x,0,main?.195:.13,13.2,main?-.002:.02,lamp(i)||lamp(i-1)?0xa6a59c:0x858580)
+    batch.box(x,level+(main?0:.022),0,main?.39:.26,depth,26.4,0x737572)
+    square(x,0,main?.195:.13,13.2,main?-.002:secondaryInset,lamp(i)||lamp(i-1)?0xa6a59c:0x858580)
   }
   for(let j=-8;j<=9;j++){
     const d=(j-.5)*pitch,main=j%4===0

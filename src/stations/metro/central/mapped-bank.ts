@@ -5,7 +5,7 @@ import {complete} from '../../../core/works.js'
 import {ClampToEdgeWrapping,Group,Plane,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../../parts/escalator/index.js'
 import {flightCuts} from '../../parts/escalator/passage-cut.js'
-import {kompassRoof,galleryEdge,retailEdge,retailLintel} from './kompass-atrium.js'
+import {kompassHeight,kompassMesh,kompassRoof,galleryEdge,retailEdge,retailLintel} from './kompass-atrium.js'
 import {shopRooms} from '../../parts/passage/shops.js'
 import {compassRooms,createKompassFinish,kompassPanels,kompassFronts,kompassShopEdge} from './kompass-finish.js'
 import {createKompassUpperBacking} from './kompass-upper-backing.js'
@@ -505,7 +505,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     geometry.box(centralBankBase,0,0,.18,4.21,7.52,skin)
     const releaseSigns=centralSigns(group,geometry,through)
     disposeBanner=()=>{releaseGlass();releaseSigns?.()}
-    const floor=rise,back=end+eastCompassStart,edge=13.2,roof=through?6.6:4.8
+    const floor=rise,back=end+eastCompassStart,edge=13.2,roof=through?kompassHeight:4.8
     // Portal spans are in the main bank coordinate frame. They only cut
     // above the upper gallery floor; the lower hall retains its perimeter.
     // K uses the measured upper corridor across the existing north wall.
@@ -619,13 +619,13 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       const releaseDeck=westOverlook(group,geometry,glass)
       const release=glass.finish(group,.19),previous=disposeBanner
       disposeBanner=()=>{releaseDeck();release();previous?.()}
-      kompassRoof(geometry,end,floor,roof,quality==='high')
+      kompassRoof(geometry,end,floor,quality==='high')
       const mesh=typeof document==='undefined'?undefined:batchArtwork(128,128,c=>{
         c.fillStyle='#24252a';c.fillRect(0,0,128,128)
         c.fillStyle='#535457'
         for(let i=0;i<128;i+=8){c.fillRect(i,0,1,128);c.fillRect(0,i,128,1)}
       })
-      const grid=new Batch(centralBankWorld,mesh),h=floor+roof-.008
+      const grid=new Batch(centralBankWorld,mesh),h=floor+kompassMesh
       grid.quad([end-9,h,-edge],[back,h,-edge],[back,h,edge],[end-9,h,edge],0xffffff,undefined,29,26.4)
       const removeGrid=grid.finish(group),rail=disposeBanner
       disposeBanner=()=>{removeGrid();mesh?.dispose();rail()}
@@ -691,7 +691,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       for(const u of [end-.45,end-2.53])geometry.box(u,floor+2.5,7.84,.041,.65,.041,0x96948f)
       for(const k of [-1,1]){
         signs.hanging([end+1.47,k*7.24],[-1,0],floor,2.66,
-          k>0?'lift':['A','Asema-aukio','Stationsplatsen','→'],'platform',roof-.28)
+          k>0?'lift':['A','Asema-aukio','Stationsplatsen','→'],'platform',kompassMesh)
       }
       const localSigns=new Group()
       localSigns.position.set(...centralBankFoot)
