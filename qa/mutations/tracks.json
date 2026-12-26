@@ -45,7 +45,15 @@
     "from": "const spare = standing + setback;",
     "to": "const spare = 1.2;",
     "check": "tests/one-network.test.mjs",
-    "fails": "a driver counts the standing gap"
+    "fails": "a driver allows for the standing gap before the junction"
+  },
+  {
+    "name": "a driver counts the turn as space to queue on the exit lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "Math.max(begin, end, along) + 2 * h + spare",
+    "to": "Math.max(row.length ? end : begin, along) + 2 * h + spare",
+    "check": "tests/one-network.test.mjs",
+    "fails": "on the exit lane without counting the turn"
   },
   {
     "name": "a driver ignores the rear of a tram on the exit lane",
