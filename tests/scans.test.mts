@@ -38,11 +38,11 @@ test('the scans unpack where no code may come out of text, as in the desktop gam
   const {stdout}=await promisify(execFile)(process.execPath,['--disallow-code-generation-from-strings','-e',unpack])
   const out=JSON.parse(stdout) as {banned:boolean}&Record<string,{width:number;height:number;levels:number;bytes:number;seen:number[]}>
   assert.ok(out.banned)
-  // All five layers including the 4x4 blocks of the smallest mips, plus a single R8 tyre map.
-  assert.ok(out['phone/colour'].bytes+out['phone/slope'].bytes+512*512<2_500_000)
+  // Six BC7 layers, including the 4x4 blocks of the smallest mips, plus an RG8 map of wheel and foot traffic.
+  assert.equal(out['phone/colour'].bytes+out['phone/slope'].bytes+512*512*2,3_146_048)
   for(const [name,side,levels] of [['colour',1024,11],['slope',512,10],['phone/colour',512,10],['phone/slope',256,9]] as const){
     const {width,height,seen}=out[name]
-    assert.deepEqual([width,height,out[name].levels,seen.length],[side,side,levels,5])
+    assert.deepEqual([width,height,out[name].levels,seen.length],[side,side,levels,6])
     assert.ok(seen.every(values=>values>100),name+' is not empty')
   }
 })

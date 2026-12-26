@@ -384,8 +384,8 @@ export function createGround(u:GroundUniforms){
           const at=q.add(mineral.gb.sub(.5).mul(.34)).div(metres).toVar()
           // Remove the scan's broad light and dark areas before they can
           // form a repeating grid. The street supplies its own slow variation.
-          const visible=one.sub(smoothstep(7,20,reach))
-          If(reach.lessThan(20),()=>{
+          const visible=one.sub(smoothstep(12,37,reach))
+          If(reach.lessThan(37),()=>{
             const x=askew(across).div(metres),y=askew(down).div(metres)
             const chips=scan(layer,at,x,y)
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
@@ -516,6 +516,17 @@ export function createGround(u:GroundUniforms){
     look.grain.assign(g)
     albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
     albedo.mulAssign(one.sub(rain.mul(.18)))
+    // Weathering crosses dozens of stones at once. The middle of a
+    // carriageway wears pale while the kerb retains dust and tar.
+    If(asphalt.or(sett).and(snow.lessThan(.9)),()=>{
+      const coat=one.sub(snow).mul(near).mul(one.sub(water.mul(.65)))
+      const dry=patina.mul(.55).add(scatter.mul(.45)).sub(.5)
+      const light=luminance(albedo).toVar()
+      const clean=mix(vec3(light),albedo,select(sett,.68,.81))
+      const shoulder=gutter.mul(.24).add(one.sub(curb).mul(.46))
+      const wear=dry.mul(.68).add(polish.mul(select(asphalt,.31,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
+      albedo.assign(mix(albedo,clean.mul(wear.add(1)),coat))
+    })
     const pond=inland(id).toVar()
     If(pond,()=>{
       // Still water: a dark body under broken sky colour. Ice carries snow.
@@ -638,6 +649,14 @@ export function createGround(u:GroundUniforms){
     // Rain drains into loose ground. Neither the compact preset’s minimum
     // sheen nor the shoreline finish should mirror the sky in dry soil.
     const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85)))).mul(one.sub(look.loose))
+    // A long view down the street catches the sky in the smooth faces
+    // of the setts and the wheel-polished binder. Grit, joints and the
+    // shoulder scatter it. Wet paving below has its own reflection.
+    const facing=one.sub(smoothstep(.04,.44,abs(view.y)))
+    const skin=look.binder.mul(look.tar).add(look.granite.mul(one.sub(look.recess)).mul(.46))
+    const sheen=skin.mul(facing).mul(near).mul(one.sub(lies)).mul(one.sub(look.soaked))
+    const broken=smoothstep(.24,.76,look.scatter.mul(.57).add(look.speck.mul(.43)))
+    light.indirectSpecular.addAssign(skyMid.mul(sheen).mul(broken.mul(.38).add(.065)).mul(one.sub(u.night)))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{

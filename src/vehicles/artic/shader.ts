@@ -1,6 +1,6 @@
 import {upholstery,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
+import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelViewMatrix,normalView,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {raised} from '../../render/dress.js'
@@ -19,6 +19,7 @@ class TramMaterial extends SheenMaterial {
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
+const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
 const FRONTS=vec3(.52,.47,.4)
@@ -66,6 +67,46 @@ const coat=Fn(()=>{
 })()
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
+// Cast the controller and instrument hood onto the enamel below them.
+// Both are built into the Valmet desk. Their local coordinates stay fixed
+// as it turns, unlike the texels of the street shadow map.
+function valmetCab(sum:Sum){
+  const p=place,sky=daylight.mul(.86).add(.14).toVar()
+  const front=one.sub(smoothstep(1.38,2.14,length(positionView)))
+  If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(-4)),()=>{
+    const hood=max(abs(p.x.add(.049)).sub(.31),p.z.add(4.427))
+    const socket=length(vec2(p.x.add(.457),p.z.add(4.306).mul(.61))).sub(.074)
+    const switches=max(abs(p.x.sub(.529)).sub(.223),p.z.add(4.485))
+    const joint=min(min(hood,socket),switches)
+    const contact=one.sub(smoothstep(-.006,.082,joint)).mul(one.sub(smoothstep(1.63,1.67,p.y)))
+    const ledge=one.sub(smoothstep(.03,.24,abs(p.z.add(4.56))))
+    const scuff=one.sub(smoothstep(.015,.074,abs(p.z.add(4.263))))
+    const facing=abs(dot(normalView,positionViewDirection))
+    const sheen=pow(one.sub(facing),2).mul(ledge.mul(.38).add(.16)).add(scuff.mul(.04))
+    const rim=smoothstep(1.54,1.635,p.y)
+    const reflected=vec3(.54,.65,.71).mul(sheen).mul(rim).mul(sky)
+    const top=sum.mul(rim.mul(.68).add(.42)).add(reflected).mul(one.sub(contact.mul(.85)))
+    sum.assign(mix(sum,top,front))
+  }).ElseIf(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(length(p).lessThan(.32)),()=>{
+    // Moving switches and the handle have their own origins. A curved
+    // Bakelite face carries a narrow reflection from the side window.
+    const facing=abs(dot(normalView,positionViewDirection))
+    const roll=one.sub(smoothstep(.04,.31,abs(normalView.y.sub(.55))))
+    const light=roll.mul(.12).add(pow(one.sub(facing),3).mul(.055)).mul(sky)
+    sum.assign(sum.mul(.73).add(vec3(.81,.88,.92).mul(light)))
+  }).ElseIf(surface.lessThan(1.5).and(p.z.lessThan(-4.14)).and(p.y.greaterThan(1.4)),()=>{
+    // The inside of the front surround sees the dark desk and the narrow
+    // side lights. Its outside keeps the street reflection.
+    const inset=one.sub(smoothstep(.012,.13,abs(abs(p.x).sub(.765))))
+    const corner=one.sub(smoothstep(.015,.17,abs(p.y.sub(1.76))))
+    const reveal=one.sub(smoothstep(.002,.021,abs(abs(p.x).sub(.744)))).mul(smoothstep(1.76,1.93,p.y))
+    const tint=sum.mul(inset.mul(-.28).add(.54).sub(corner.mul(.14)))
+    const shine=vec3(.145,.134,.10).mul(sky).mul(reveal.mul(.48).add(.041))
+    const inward=step(0,modelViewMatrix.mul(vec4(0,0,1,0)).xyz.dot(positionViewDirection))
+    sum.assign(mix(sum,tint.add(shine),front.mul(inward)))
+  })
+}
+
 const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
@@ -147,8 +188,11 @@ const saloon=seen((sum,light)=>{
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
     const skirt=smoothstep(.16,1.08,p.y).mul(.52).add(.48)
-    sum.assign(mix(sum,surroundings(ray,.046),share).mul(skirt).mul(one.sub(seal.mul(.72))))
+    const spray=one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
+    const paint=mix(sum,sum.mul(vec3(.71,.64,.59)).add(vec3(.019,.016,.013)),spray)
+    sum.assign(mix(paint,surroundings(ray,.046),share.mul(one.sub(spray.mul(.67)))).mul(skirt).mul(one.sub(seal.mul(.72))))
   })
+  If(valmet.greaterThan(.5).and(length(positionView).lessThan(2.14)),()=>{valmetCab(sum)})
 })
 
 // The merged body carries fabric, the cab desk, steel fittings and distant glazing.
