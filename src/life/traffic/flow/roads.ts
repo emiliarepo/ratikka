@@ -1,6 +1,7 @@
 import {streamAtlas} from '../../../ui/map/atlas.js'
 import {finite,list,record} from '../../../core/rc.js'
 import {patiently} from '../../../core/patient.js'
+import {complete,type Work} from '../../../core/works.js'
 import {estimate,packedWays,type Known} from './map.js'
 import {build,type Bounds,type Net} from './net.js'
 
@@ -59,11 +60,16 @@ export function surveyed(traffic:unknown){
 }
 
 /** Where the interacting controller drives cars within reach of a track. */
-export function drivenLanes(traffic:unknown,rails:ArrayLike<number>){
+export const drivenLanes=(traffic:unknown,rails:ArrayLike<number>):Float32Array=>complete(drivenLanesSteps(traffic,rails))
+export function* drivenLanesSteps(traffic:unknown,rails:ArrayLike<number>):Work<Float32Array>{
   const size=32,near=new Set<number>(),around=new Set<number>(),out:number[]=[],key=(x:number,z:number)=>Math.floor(x/size)+65536*Math.floor(z/size)
   for(let i=0;i<rails.length;i+=2)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)near.add(key(rails[i],rails[i+1])+u+65536*v)
+  yield
   for(const k of near)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)around.add(k+u+65536*v)
-  if(record(traffic)&&record(traffic.modes)&&list(traffic.modes.car))for(const e of traffic.modes.car){
+  yield
+  if(record(traffic)&&record(traffic.modes)&&list(traffic.modes.car))for(let idx=0;idx<traffic.modes.car.length;idx++){
+    if(idx>0&&(idx&63)===0)yield
+    const e=traffic.modes.car[idx]
     if(!record(e)||!list(e.p))continue
     for(let i=1;i<e.p.length;i++){
       const a:unknown=e.p[i-1],b:unknown=e.p[i]
