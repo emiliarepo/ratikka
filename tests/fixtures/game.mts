@@ -29,6 +29,10 @@ export async function startGame(){
     location:Object.assign(new URL(base),{reload:noop}),localStorage:store(),sessionStorage:store(),addEventListener:noop,removeEventListener:noop,
     matchMedia:()=>({matches:false,addEventListener:noop,removeEventListener:noop}),
     requestAnimationFrame:(paintNow:(time:number)=>void)=>{if(!over)setTimeout(()=>{paintNow(performance.now())},0);return 1},
+    // Three reports file reads even when the caller has no progress listener.
+    ProgressEvent:globalThis.ProgressEvent??class extends Event{
+      constructor(type:string,init:ProgressEventInit){super(type,init);Object.assign(this,init)}
+    },
     HTMLElement:class{},HTMLCanvasElement:class{},HTMLImageElement:class{},
     Image:class{addEventListener(kind:string,done:()=>void){if(kind==='load')queueMicrotask(done)}decode(){return Promise.resolve()}},
     createImageBitmap:()=>Promise.resolve({width:64,height:64,close:noop})})
@@ -48,8 +52,9 @@ export async function startGame(){
   Object.assign(card.canvas,{...size,clientWidth:size.width,clientHeight:size.height})
   const {makeStage}=await import('../../web/scene/stage.js')
   const {wholeMapNativeStreetRelease}=await import('../../web/stations/metro/admission/whole-map-native-roster.js')
-  const settings={quality:0,ultra:false,optics:true,shadows:true,reflections:false,resolution:1,fov:66,season:'winter',weather:'clouds',time:null}
-  const stage=await makeStage(card.canvas,settings as unknown as StageSettings,noop,wholeMapNativeStreetRelease)
+  const settings:StageSettings={graphics:1,fov:66,season:'winter',weather:'clouds',time:null,touch:true,
+    muted:true,volume:0,calls:false,voices:false,captions:false,speech:0,reduced:false}
+  const stage=await makeStage(card.canvas,settings,noop,wholeMapNativeStreetRelease)
   // Without this the next picture would keep Node running.
   return {stage,stop(){over=true}}
 }
