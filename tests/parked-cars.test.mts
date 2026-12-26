@@ -55,6 +55,9 @@ test('a street with parked cars gives all of its shapes back when it is left',()
   const tile=hydrate({version:1,i:0,k:0,factor:1,h:zeros(193**2*2),ground:zeros(194**2),blocked:zeros(4657),plants:[],buildings:[],rails:[],
     props:[['parked_car',50,0,50,0,1,'bay:1:0'],['bin',20,0,20,0,1,'b'],['light',30,0,30,0,1,'l']]})
   const street=streetScene(tile,0),kept=new Set<unknown>(),left=new Set<unknown>()
+  const shade=street?.getObjectByName('contact shade')
+  assert.ok(shade instanceof Mesh)
+  assert.equal(shade.geometry.attributes.position.count,4*(1+4+1),'one body, four tyres and the lamp share one draw')
   street?.traverse(o=>{
     if(!(o instanceof Mesh))return
     // Cars share their shape and own only their places.
