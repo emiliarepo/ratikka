@@ -1,11 +1,13 @@
 import {DataTexture,LinearFilter} from 'three'
 import {abs,dot,float,max,mix,smoothstep,texture,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import type {Tile} from '../town/ground/spatial.js'
 import {pair} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
 
-type Block={tile:Pick<Tile,'x'|'z'|'plants'|'h'>;house?:{userData:{skyline?:Float32Array}}|null}
+export interface Block {
+  tile:{x:number;z:number;h:Int16Array;plants:readonly (readonly [x:number,y:number,z:number,height:number,...unknown[]])[]}
+  house?:{userData:{skyline?:Float32Array}}|null
+}
 type V3=Node<'vec3'>
 // Four metres to a sample, matching the roof raster. Twelve extra cells
 // on each side let the last street see houses beyond the light map.
