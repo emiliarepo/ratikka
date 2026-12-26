@@ -265,7 +265,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
           if(j%10===0)lines.beam(u,high(u,j),.016,.016,pole)
         }
       }
-      block(lines.mesh(wireFinish,'contact wire',false),wireLayer,mid,340)
+      block(lines.mesh(wireFinish,'contact wire',initialLevel.detail===2),wireLayer,mid,340)
     }
   }
   // The wear map follows the same route ownership and bridge cuts as
@@ -315,7 +315,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     }
     for(let i=1;i<points.length;i++)lines.wire(points[i-1],points[i],.016,wire)
     const [x,,z]=via[0]
-    block(lines.mesh(wireFinish,'turnback contact',false),wireLayer,{x,z},472)
+    block(lines.mesh(wireFinish,'turnback contact',initialLevel.detail===2),wireLayer,{x,z},472)
   }
   // These scene meshes share the same residency rules.
   const scenery:Scenery[]=[]

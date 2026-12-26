@@ -396,7 +396,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.cloudShade.value.copy(air.cloudShade)
         u.cloudLight.value.copy(air.cloudLight)
         const rake=u.raking.value
-        const dust=strength*look.open*(1-night)*(.00076+.00125*rake)
+        const dust=strength*look.open*(1-night)*(.00114+.00087*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
       }
@@ -420,12 +420,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         // The clear dome is colder than the sunlit street below it.
         // On film, reflected light already returns the warm ground colour.
         const hard=lighting?.post?clearDay:0
-        sun.intensity*=1+.21*noonBeam+.19*hard
-        fill.intensity*=1-.28*noonBeam
+        // Open sun is a small bright source. The remaining light in
+        // shadow comes from blue sky and the nearby reflecting street.
+        sun.intensity*=1+.21*noonBeam+.43*hard
+        fill.intensity*=1-.28*noonBeam-.22*hard
         sun.color.lerp(color(0xffebcc),.62*noonBeam)
         fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
         fill.color.lerp(color(0x87baff),.79*hard)
-        fill.groundColor.lerp(color(0xffcd93),.32*hard)
+        fill.groundColor.lerp(color(0xb4c9e8),.64*hard)
       }
       if(webGPU(renderer)){
         // A break in the cloud has two sources of light: a warm shaft

@@ -1120,7 +1120,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
     const height=max(0,rise).toVar(),skyView=smoothstep(.1,4.7,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
-    const fill=mix(vec3(.53,.67,.91),vec3(1.35,1.58,1.84),skyView)
+    const fill=mix(vec3(.53,.67,.91),vec3(.99,1.35,1.73),skyView)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
     // A low sun reaches over the opposite roof before it reaches the shopfronts.
     const upper=smoothstep(.97,4.6,height).mul(u.raking).mul(smoothstep(.04,.32,dot(n,sunDir)))
@@ -1129,12 +1129,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const exposure=smoothstep(.16,max(2.4,floorNo.mul(.91)),height)
     wall.mulAssign(mix(.69,1.13,exposure).sub(1).mul(daylight).mul(one.sub(glassShare)).add(1))
     wall.mulAssign(vec3(1.26,.71,.22).mul(upper).add(1))
-    wall.mulAssign(mix(vec3(1),fill.add(vec3(.43,.34,.23).mul(bounce)),shade).mul(one.sub(foot.mul(.39))))
+    wall.mulAssign(mix(vec3(1),fill.add(vec3(.26,.26,.25).mul(bounce)),shade).mul(one.sub(foot.mul(.39))))
     if(deep){
       // Secondary light climbs the wall across from a sunlit block. Recessed
       // panes have their own reflected scene, so only masonry receives it.
       const returned=max(shade,u.raking.mul(.63)).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
-      const gold=mix(vec3(.22,.19,.143),vec3(.97,.41,.094),u.raking)
+      const gold=mix(vec3(.15,.16,.173),vec3(.97,.41,.094),u.raking)
       glow.addAssign(wall.mul(gold).mul(returned))
     }
     // Compact streets lack the full bounce from the sunlit frontage.
