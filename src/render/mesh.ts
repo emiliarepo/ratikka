@@ -106,6 +106,16 @@ export class Batch {
     return mesh
   }
 }
+/** One patch per object, in the same frame as the object. */
+export function footprint(batch:Batch,at:T.Matrix4,w:number,l:number,centre:number){
+  const first=batch.p.length/3
+  for(const [r,g] of [[0,0],[0,1],[1,1],[1,0]]){
+    const p=new T.Vector3((2*r-1)*w,.028,(2*g-1)*l).applyMatrix4(at)
+    batch.vertex([p.x,p.y,p.z],{r,g,b:centre})
+  }
+  batch.i.push(first,first+1,first+2,first,first+2,first+3)
+}
+
 const wDir=new T.Vector3(),hDir=new T.Vector3(),fallback=new T.Vector3(0,0,1)
 export function group(name:string){
   const root=new T.Group()

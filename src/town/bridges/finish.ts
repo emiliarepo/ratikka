@@ -9,6 +9,13 @@ import {addLamplight} from '../../render/lamplight.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
 
+/** Light from open water reaches the outer soffit first. The girders
+ * screen the centre of the deck. Use the sky of this hour even in shade. */
+export function underDeck(material:MeshStandardMaterial,u:DeckUniforms){
+  const returnLight=mix(u.horizon,u.skyMid,.34).mul(uv().y)
+  return dress(material,{emissiveNode:painted.mul(returnLight)})
+}
+
 type F=Node<'float'>
 type V2=Node<'vec2'>
 export type Finish='SECONDARY'|'PITKA'|'PAVERS'|'GRAIN'

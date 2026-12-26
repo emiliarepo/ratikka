@@ -46,6 +46,11 @@ test('nothing solid lies in one plane with the glass of a shelter',t=>{
       const at=(i:number)=>new Vector3().fromBufferAttribute(g.getAttribute('position'),g.index!.getX(i))
       return Array.from({length:g.index.count/3},(_,i)=>new Triangle(at(i*3),at(i*3+1),at(i*3+2)))
     }
+    const shadows=faces('shade')
+    assert.ok(shadows.length>2)
+    assert.ok(shadows.every(t=>t.getNormal(new Vector3()).y>.999))
+    const underSeat=new Vector3(width-.15-.38,shadows[0].a.y,code==='H0872'?4.8:1.08)
+    assert.ok(shadows.some(t=>t.containsPoint(underSeat)))
     const solid=faces('body').map(t=>({middle:t.getMidpoint(new Vector3()),normal:t.getNormal(new Vector3())}))
     let shared=0
     for(const pane of faces('glass')){

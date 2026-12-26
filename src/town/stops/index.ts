@@ -1,7 +1,9 @@
 import {
-  Group, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
+  Group, Matrix4, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
   MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
 } from 'three'
+import {contactShade} from '../../render/dress.js'
+import {Batch,footprint} from '../../render/mesh.js'
 import {drawnPicture} from '../../render/drawn.js'
 import {stopPostInset} from '../ground/spatial.js'
 import {advertCase,stopPosters} from './adverts.js'
@@ -14,9 +16,9 @@ import {fitting} from '../../render/lamplight.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
 
 type Rect=readonly [x:number,y:number,width:number,height:number]
-type Part='body'|'print'|'leds'|'glass'|'lamps'
-type Parts=Record<'body'|'print'|'leds',BufferGeometry> & Partial<Record<'glass'|'lamps',BufferGeometry>> & {refs:number}
-type Material=SheenMaterial|MeshBasicMaterial
+type Part='shade'|'body'|'print'|'leds'|'glass'|'lamps'
+type Parts=Record<'shade'|'body'|'print'|'leds',BufferGeometry> & Partial<Record<'glass'|'lamps',BufferGeometry>> & {refs:number}
+type Material=ReturnType<typeof contactShade>|SheenMaterial|MeshBasicMaterial
 type Caption=string|number
 type DisplayRow=readonly [line:Caption,destination:string,swedish:string,minutes:Caption]
 type Departure={line?:Caption|null,destination?:string|null,destinationSV?:string|null,minutes?:Caption|null}
@@ -93,6 +95,8 @@ function batch() {
 type Shelter='post'|'standard'|'korkeasaari'
 function build(width:number,shelter:Shelter,side:number):Parts {
   const full=shelter!=='post', island=shelter==='korkeasaari'
+  const shade=new Batch(),at=new Matrix4()
+  const shadow=(x:number,z:number,w=.42,l=w,centre=.14)=>footprint(shade,at.makeTranslation(x,0,z),w,l,centre)
   const body=batch(), glass=batch(), lamps=batch(), print=batch(), leds=batch()
   function box(x:number,y:number,z:number,w:number,h:number,l:number,color:ColorRepresentation,target=body,open?:'front'|'ends',rise=0) {
     const a=x-w/2,b=x+w/2,c=y-h/2,d=y+h/2,e=z-l/2,f=z+l/2
@@ -137,6 +141,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
   const flag=narrow?.60:flagWidth(width)
   const p=narrow?width-stopPostInset:signDepth(width), zPole=full?-signAlong(island)*side:0
   const lift=full?0:.36, py=2.86+lift
+  shadow(p,zPole)
   round(p,(py-.45)/2,zPole,.047,py-.45,steel)
   round(p,island?.02:.06,zPole,.134,island?.20:.12,rubber)
   round(p,.3,zPole,.081,.48,steel)
@@ -159,6 +164,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       for(const y of [2.13,2.55])box(p-.056,y,0,.12,.046,.065,steel)
     }else{
       box(p,2.65,dz,.075,.075,1.18,steel)
+      shadow(p,displayPost)
       round(p,1.34,displayPost,.04,2.68,steel)
       round(p,.053,displayPost,.095,.106,rubber)
     }
@@ -176,6 +182,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       }
       for(const [u,h] of [[3.3,3.02],[6.45,2.65]]){
         for(const x of [front+.12,back]){
+          shadow(x,s*u)
           box(x,h/2,s*u,.094,h,.094,frame)
           box(x,.04,s*u,.17,.18,.17,frame)
         }
@@ -192,7 +199,9 @@ function build(width:number,shelter:Shelter,side:number):Parts {
         }
       }
       for(const z of [1.35,4.88])box(back,1.33,s*z,.052,2.37,.052,frame)
+      shadow(back-.34,s*4.8,.72,1.76,.66)
       for(const z of [3.65,5.95]){
+        shadow(back-.32,s*z,.43,.32)
         box(back-.32,.19,s*z,.42,.55,.09,frame)
         box(back-.08,.68,s*z,.08,.54,.09,frame)
       }
@@ -223,6 +232,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
       box(x,2.601,0,.058,.011,7.8,0xfff0cc,lamps)
     }
     for(const z of [-3.84,-1.92,0,1.92,3.84]) {
+      shadow(back,z)
       box(back,1.33,z,.105,2.66,.08,steel)
       box(back,.075,z,.19,.15,.17,steel)
       box(back,.16,z,.126,.024,.104,silver)
@@ -284,9 +294,11 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     }
     // Two seat heights, raised arms and supports bolted through the slats.
     for(const [z,y] of [[-.83,.46],[1.08,.54]]) {
+      shadow(back-.39,z,.72,1.23,.6)
       for(let i=0;i<6;i++) box(back-.205-i*.08,y,z,.07,.046,1.77,wood[i%5])
       for(let i=0;i<4;i++) box(back-.154+i*.009,y+.19+i*.085,z,.045,.074,1.77,wood[(i+2)%5])
       for(const off of [-.79,.79]) {
+        shadow(back-.39,z+off,.47,.3)
         box(back-.39,y/2,z+off,.105,y-.04,.065,steel)
         box(back-.39,.025,z+off,.36,.05,.106,rubber)
         for(const x of [back-.52,back-.26]) round(x,.058,z+off,.017,.016,silver,6)
@@ -308,6 +320,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     box(back-.22,.924,2.72,.1,.093,1.32,wood[1])
     for(const z of [2.14,3.3]) box(back-.14,.865,z,.25,.055,.056,steel)
     const bx=back-.37
+    shadow(bx,3.73,.55)
     round(bx,.47,3.73,.201,.74,rubber,24)
     for(let i=0;i<24;i++) round(bx+.20*Math.cos(i*Math.PI/12),.47,3.73+.20*Math.sin(i*Math.PI/12),.017,.69,steel,6)
     for(const y of [.115,.823,1.01]) round(bx,y,3.73,.226,.047,steel,24)
@@ -315,7 +328,11 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     round(bx,.86,3.73,.17,.012,rubber)
     for(const z of [3.54,3.92]) round(bx,.91,z,.018,.19,steel)
   }
-  return {body:body.finish(),print:print.finish(),leds:leds.finish(),
+  const contact=new BufferGeometry()
+  contact.setAttribute('position',new Float32BufferAttribute(shade.p,3))
+  contact.setAttribute('color',new Float32BufferAttribute(shade.c,3))
+  contact.setIndex(shade.i)
+  return {shade:contact,body:body.finish(),print:print.finish(),leds:leds.finish(),
     ...(full?{glass:glass.finish(),lamps:lamps.finish()}:{}),refs:0}
 }
 
@@ -477,7 +494,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
   const ledDisplay=new MeshBasicMaterial({map:display.map,toneMapped:false})
   const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
-    ['body',printedBody],['print',printedSigns,signMap],['leds',ledDisplay,display.map]
+    ['shade',contactShade()],['body',printedBody],['print',printedSigns,signMap],['leds',ledDisplay,display.map]
   ]
   const wash=printedBody.wash
   let lamps:MeshBasicMaterial|undefined
