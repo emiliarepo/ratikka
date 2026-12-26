@@ -1,9 +1,10 @@
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
+import {screenBench} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose} from './stairwell.js'
 
-const red=0xb5483f,cream=0xd9cfb8,board=0xc3b79e,steel=0x4b5663,concrete=0x9d9a93,seat=0x935e3b
+const red=0xb5483f,cream=0xd9cfb8,board=0xc3b79e,steel=0x4b5663,concrete=0x9d9a93
 /** Heights above the paving: under the edge, and under the ridge. */
 const EAVE=3.25,RIDGE=4.3
 /** Metres between pairs of posts, and how many rafters share that space. */
@@ -49,14 +50,6 @@ export function gableRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch){
       m.axis(level(mid),r,h+.08,mid,.44,.1,.44,steel)
       m.lamp(at(r,h-.2,mid),9.5,42)
     }
-    if(i%BENCH!==1)continue
-    const long=step-1.4,q=level(mid)
-    m.seats.push(at(0,0,mid))
-    glass.axis(q,0,1.15,mid,.02,1.9,long,0x91bbc7)
-    for(const e of [-1,1]){
-      m.solid.axis(q,0,1.1,mid+e*long/2,.06,2.2,.06,steel)
-      m.solid.axis(q,e*.3,.46,mid,.42,.07,long-.5,seat)
-      for(const d of [-1,1])m.axis(q,e*.3,.21,mid+d*(long/2-.6),.34,.42,.08,steel)
-    }
+    if(i%BENCH===1)screenBench(m,glass,level(mid),0,mid,step-1.4,steel)
   }
 }

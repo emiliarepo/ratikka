@@ -4,10 +4,11 @@ import {paint,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.j
 import type {Canopy,Wood} from './canopy.js'
 import {gableRoof} from './gable-roof.js'
 import {Clad} from './passages.js'
+import {screenBench} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {doorways,wellPose,type Well} from './stairwell.js'
 
-const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93,seat=0x935e3b
+const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93
 /** Heights above the paving: the low line of the ceiling, its high line, and the top of the edge. */
 const LOW=3.05,HIGH=3.8,EDGE=4.3
 /** The sloping sheet metal along the edge. */
@@ -98,14 +99,7 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
         m.post(at(row,.02,s),.26,.3,foot,.26,14)
       }
       if(i%BENCH!==1||i===n||housed(mid)||housed(s+step))continue
-      const long=step-.9,side=lean??1,p=level(mid)
-      m.seats.push(at(row,0,mid))
-      glass.axis(p,row,1.15,mid,.02,1.9,long,0x91bbc7)
-      for(const e of [-1,1])m.solid.axis(p,row,1.1,mid+e*long/2,.06,2.2,.06,dark)
-      for(const e of lean?[side]:[-1,1]){
-        m.solid.axis(p,row+e*.3,.46,mid,.42,.07,long-.5,seat)
-        for(const d of [-1,1])m.axis(p,row+e*.3,.21,mid+d*(long/2-.6),.34,.42,.08,dark)
-      }
+      screenBench(m,glass,level(mid),row,mid,step-.9,dark,lean)
     }
   }
   const map=picture(),material=paint({vertexColors:false,map}),mesh=clad.add(root,material,'Puukatot')
