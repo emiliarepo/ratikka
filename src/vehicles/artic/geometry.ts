@@ -172,3 +172,21 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     },
   };
 }
+
+/** A rubber lip rolls from the square body opening into the inset glass.
+ * The two strips share the paint batch, including on moving door leaves. */
+export function gasket(
+  strip: Batch['strip'], side: number, x: number, z: number, width: number, bottom: number, top: number, depth: number,
+) {
+  if (width < 0.24 || top - bottom < 0.24) return;
+  const ring = (inset: number, radius: number, out: number): THREE.Vector3Tuple[] =>
+    Array.from({ length: 13 }, (_, j) => {
+      const i = j % 12, a = (Math.floor(i / 3) + (i % 3) / 2) * Math.PI / 2;
+      const along = (i < 3 || i >= 9 ? 1 : -1) * (width / 2 - inset - radius) + radius * Math.cos(a);
+      const y = (i < 6 ? top - radius - inset : bottom + radius + inset) + radius * Math.sin(a);
+      return [side * (x + out), y, z - side * along];
+    });
+  const shoulder = ring(0.012, 0.062, depth);
+  strip(0x46525b, ring(0, 0.002, depth * 0.63), shoulder);
+  strip(0x0d141b, shoulder, ring(0.046, 0.045, 0.001));
+}

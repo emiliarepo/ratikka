@@ -118,7 +118,12 @@ const busSkin:Shell={gap:busGap,corners:[.3,.16],axles:BUS.axles,r:BUS.r,marks:[
   }}
 export function bus(){
   const m=new Press(),{axles,r}=BUS
-  const posts=[-4.6,-2.4,-1,.4,1.8,3.7,5.1]
+  // Thin strips bonded to the glass and ventilation slots have no visible back.
+  function strip(s:number,x:number,y:number,z:number,h:number,w:number,colour:number){
+    const l=z+s*w/2,r=z-s*w/2,b=y-h/2,t=y+h/2
+    m.face([[s*x,b,l],[s*x,b,r],[s*x,t,r],[s*x,t,l]],colour)
+  }
+  const posts=[-4.34,-2.4,-.96,.36,1.8,3.69,5.01]
   shell(m,busSkin)
   driver(m,.62,.95,-4.95,2.2,-5.8)
   under(m,1.24,r,axles,-5.9,5.9,.22)
@@ -127,7 +132,14 @@ export function bus(){
   m.box(0,2.62,-5.93,1.5,.2,.03,0x0d0f11)
   for(const [x,w] of [[-.55,.2],[-.22,.24],[.08,.18],[.33,.2],[.58,.16]] as const)m.box(x,2.62,-5.95,w,.11,.012,0xffb52e)
   each(s=>{
-    for(const z of posts)m.box(s*1.249,1.78,z,.012,1.3,.07,dark)
+    for(const z of posts)m.box(s*1.249,1.78,z,.024,1.3,.078,dark)
+    m.box(s*1.239,2.452,0,.026,.072,11.02,dark)
+    m.box(s*1.254,1.153,0,.021,.068,11.13,dark)
+    // Top-hung ventilation lights between the posts.
+    for(const [a,b] of [[-4.34,-2.4],[.36,1.8],[1.8,3.69]]){
+      strip(s,1.258,2.073,(a+b)/2,.047,b-a,dark)
+      strip(s,1.261,2.113,(a+b)/2,.022,b-a-.06,steel)
+    }
     // A dark and a light band under the windows, which leave the wheel arches open.
     for(const [y,h,x,color] of [[1.07,.05,1.262,dark],[.93,.09,1.264,0xe4edf0]] as const){
       const half=Math.sqrt(Math.max(0,(r+busGap)**2-(y-h/2-r)**2))
@@ -141,12 +153,21 @@ export function bus(){
     wiper(m,s,.1,.72,1.18,-6.03)
   })
   mirror(m,1.22,2.25,-5.75,.36)
-  // Three double doors, on the right.
+  // The upper doors share the transparent side glazing. Keep the
+  // lower kick panels on the outside of the opaque wheel-height shell.
   for(const z of [-5,-.3,4.35]){
-    m.box(1.258,1.4,z,.02,2.12,1.26,dark)
+    m.box(1.263,.72,z,.024,.8,1.26,dark)
+    m.box(1.258,1.774,z,.04,1.34,.068,rubber)
+    m.box(1.266,.343,z,.037,.048,1.24,steel)
+    m.box(1.251,2.492,z,.039,.096,1.32,rubber)
     for(const d of [-1,1]){
-      m.box(1.266,1.42,z+d*.3,.02,1.86,.5,glass)
-      m.box(1.284,1.25,z+d*.07,.02,.7,.025,0xe8a839)
+      const centre=z+d*.316
+      m.box(1.278,.798,centre,.012,.569,.505,glass)
+      m.box(1.257,1.77,z+d*.597,.038,1.36,.071,rubber)
+      m.box(1.267,1.169,centre,.029,.104,.57,rubber)
+      m.box(1.218,1.54,z+d*.093,.027,.79,.029,0xe8a839)
+      m.box(1.285,.419,centre,.009,.078,.515,chassis)
+      m.box(1.282,1.176,z+d*.52,.016,.079,.084,amber)
     }
   }
   m.box(0,.44,-5.99,1.5,.13,.03,rubber)
@@ -159,6 +180,10 @@ export function bus(){
   for(const [z,l,h] of [[-3.1,2.3,.24],[.5,3.1,.2],[3.9,1.9,.26]] as const){
     m.box(0,3.03,z,1.66,h,l,0xdfe4e5)
     m.box(0,3.03+h/2+.012,z,1.3,.02,l-.3,0xc6cdcf)
+    each(s=>{
+      strip(s,.835,3.058,z,.126,l-.29,dark)
+      for(const y of [3.018,3.058,3.098])strip(s,.842,y,z,.017,l-.25,steel)
+    })
   }
   return m.geometry()
 }
