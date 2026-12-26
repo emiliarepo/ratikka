@@ -384,7 +384,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const below=down.sub(tall).toVar(),reach=out.mul(clamp(ray.y,.25,3)).toVar()
         const under=smoothstep(fine.y.negate(),fine.y,below).mul(along).toVar()
         sunShare.mulAssign(one.sub(under.mul(one.sub(smoothstep(reach.mul(.82),reach.mul(1.06).add(fine.y),below))).mul(inSun).mul(.9)))
-        wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(-.7)))).mul(.42)))
+        wall.mulAssign(one.sub(under.mul(exp(max(below,0).div(out.mul(-.93)))).mul(.56)))
         // A surveyed house has the ledge itself in stone, so only its shade is painted.
         if(!built)wall.assign(mix(wall,colour.mul(smoothstep(0,tall,down).mul(-.22).add(1.12)),face))
       }
@@ -760,12 +760,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     // A wall near the pavement sees little open sky. The side facing
     // away from the sun receives warm light from the opposite frontage.
     // Apply this after the trim and plinth, leaving emitted light alone.
-    const daylight=sunBright.mul(smoothstep(.08,.38,sunDir.y)).toVar()
+    const diffuseSky=smoothstep(.65,.94,u.cloud).mul(smoothstep(-.05,.16,sunDir.y)).toVar()
+    const daylight=sunBright.mul(smoothstep(.015,.23,sunDir.y)).toVar()
     const shade=one.sub(smoothstep(-.18,.34,dot(n,sunDir))).mul(daylight).toVar()
     const height=max(0,rise).toVar(),skyView=smoothstep(.1,5.2,height).toVar()
     const foot=one.sub(smoothstep(0,.68,height)).mul(daylight)
     const fill=mix(vec3(.40,.44,.51),vec3(1.57,1.68,1.84),skyView)
     const bounce=smoothstep(.05,1.25,height).mul(one.sub(smoothstep(1.25,4.6,height)))
+    // A low sun reaches over the opposite roof before it reaches the shopfronts.
+    const upper=smoothstep(1.2,4.6,height).mul(lowSun).mul(smoothstep(.04,.32,dot(n,sunDir)))
+    wall.mulAssign(mix(.64,1.34,skyView).sub(1).mul(diffuseSky).add(1))
+    wall.mulAssign(vec3(.84,.43,.16).mul(upper).add(1))
     wall.mulAssign(mix(vec3(1),fill.add(vec3(.72,.36,.15).mul(bounce)),shade).mul(one.sub(foot.mul(.66))))
   }
 

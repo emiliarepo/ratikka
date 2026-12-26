@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {diffuseColor,materialEmissive,positionGeometry,varying} from 'three/tsl'
-import {cloth,dress} from '../../render/dress.js'
+import {cloth,contactShade,dress} from '../../render/dress.js'
 import {both,carGlass,carPaint} from '../../render/rainlight/lacquer.js'
 import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -131,6 +131,7 @@ export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) 
   let shadows=true
   const materials={
     // Lamps around people light each colour as it is, like the seats and walls of a saloon.
+    shade:contactShade(),
     cloth:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),{...fabric,emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
     paint:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36}),{},open?both(light,carPaint):light),
     glass:dress(new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,roughness:.16}),{},open?carGlass:undefined),
@@ -138,6 +139,12 @@ export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) 
   }
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
     const geo=shape(build)
+    // Keep floor effects separate from the cast and props used for poses and clearance.
+    const parent=material==='shade'?new THREE.Group():group
+    if(parent!==group){
+      parent.name='Foot shadows'
+      group.add(parent)
+    }
     let mesh:THREE.InstancedMesh
     const owners:number[]=[]
     function allocate(size:number) {
@@ -149,15 +156,15 @@ export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) 
       next.frustumCulled=false
       next.matrixAutoUpdate=false
       next.castShadow=shadows&&(material==='cloth'||material==='paint')
-      next.receiveShadow=material!=='lamp'
+      next.receiveShadow=material!=='lamp'&&material!=='shade'
       if(mesh) {
         next.instanceMatrix.array.set(mesh.instanceMatrix.array)
         if(next.instanceColor&&mesh.instanceColor)next.instanceColor.array.set(mesh.instanceColor.array)
         next.count=mesh.count
-        group.remove(mesh)
+        parent.remove(mesh)
         mesh.dispose()
       }
-      group.add(next)
+      parent.add(next)
       mesh=next
     }
     allocate(count)
@@ -165,6 +172,7 @@ export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) 
       reset(){mesh.count=0},
       flush(){
         mesh.visible=mesh.count>0
+        if(parent!==group)parent.visible=mesh.visible
         if(mesh.visible) for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
           if(!a)continue
           a.clearUpdateRanges()

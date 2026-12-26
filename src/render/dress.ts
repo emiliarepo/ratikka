@@ -1,5 +1,5 @@
 import {DoubleSide,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,type MeshBasicMaterial} from 'three'
-import type {Node} from 'three/webgpu'
+import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,normalViewGeometry,normalize,positionView,sign,sin,smoothstep,vec2} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
@@ -19,6 +19,17 @@ export interface Dress {
 /** The colour of the vertices, and that colour with the tint and picture of the material. */
 export const ink=attribute<'vec3'>('color','vec3')
 export const painted=(materialColor as unknown as Node<'vec4'>).rgb.mul(ink)
+
+/** The red and green channels locate the corners of a contact patch.
+ * Blue sets the width of its dark centre, from a pole to a car body. */
+const offset=abs(ink.rg.mul(2).sub(1))
+const radius=max(offset.x,offset.y).mul(ink.b).add(length(offset).mul(ink.b.oneMinus()))
+const contactOpacity=smoothstep(ink.b.mul(.56),1,radius).oneMinus().mul(ink.b.mul(.22).add(.52))
+export function contactShade(){
+  const m=new MeshBasicNodeMaterial({color:0x101523,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  m.opacityNode=contactOpacity
+  return m
+}
 
 /** A plain material for the glowing head of a street lamp. */
 export const lampHead=(emissive:number)=>dress(new MeshLambertMaterial({vertexColors:true,side:DoubleSide,emissive,emissiveIntensity:0}),

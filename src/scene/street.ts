@@ -1,5 +1,5 @@
 import {lampLit,streetLight} from '../render/lamplight.js'
-import {lampHead} from '../render/dress.js'
+import {contactShade,lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -20,7 +20,7 @@ import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
 import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
-import {parkedCars} from '../town/streets/parked.js'
+import {footprint,parkedCars} from '../town/streets/parked.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {markSetts,roadPaint} from '../town/streets/paint.js'
@@ -47,7 +47,7 @@ import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
-const pore=lampLit()
+const pore=lampLit(),contact=contactShade()
 const stripe=roadPaint()
 const lamp=lampHead(0xffdd9d)
 
@@ -154,6 +154,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     return far
   }
   const root=group('street '+tile.key)
+  const shade=new Batch()
   const lamps:Lamp[]=root.userData.lamps=[]
   const junctions=yield* railSteps({rails:tile.rails},level)
   if(junctions)root.add(junctions)
@@ -163,6 +164,7 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     if(type==='light'){
       light(p,props,lanterns,isClassic(x,z,size),size)
       lamps.push(poleLight(p,size))
+      if(level===0)footprint(shade,new T.Matrix4().makeTranslation(x,y,z),.73,.73,.12)
     }
     else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
@@ -177,7 +179,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     }
   }
   yield
-  const parked=level===0?parkedCars(tile):null
+  const parked=level===0?parkedCars(tile,shade):null
+  shade.add(root,contact,'contact shade')
   if(parked){
     // The street lets go of its parts itself, and asks each of them.
     parked.userData.dispose=parked.dispose
