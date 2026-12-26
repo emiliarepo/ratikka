@@ -88,7 +88,10 @@
   <script>
     // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.
     (()=>{
+      const load=document.getElementById('load')
+      load.hidden=true
       const say=text=>{
+        load.hidden=false
         let times=1
         // The game writes this into its own record when it starts again.
         try{localStorage.setItem('ratikka.v1.unopened',times+=Number(localStorage.getItem('ratikka.v1.unopened')))}catch{}

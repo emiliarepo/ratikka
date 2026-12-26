@@ -1,7 +1,7 @@
 // A short record of how far this session got, kept on the device. A phone that
 // kills the page says nothing, so the next visit can show the last step here.
 // Closed sessions have their own slot, which is written once for each page.
-const slot='ratikka.v1.trace',shelf='ratikka.v1.trace.past',KEEP=3
+const slot='ratikka.v1.trace',shelf='ratikka.v1.trace.past',KEEP=6
 type Store=Pick<Storage,'getItem'|'setItem'>
 export type Facts=Readonly<Record<string,string|number|boolean>>
 export interface Report {

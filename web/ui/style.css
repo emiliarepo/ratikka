@@ -21,16 +21,27 @@ button .icon,.icon{width:1.25em;height:1.25em;display:inline-block;flex:none;ver
 .tool:hover{background:var(--veil)}
 .tool.text{width:auto;border-radius:var(--round-2);min-height:var(--tap);padding:0 var(--space-5);font-weight:var(--heavy);font-size:var(--text-3)}
 #still,#world,#wash,#menu,#screen,#load,#hud,#touch{position:fixed;inset:0;width:100%;height:100%}
-#still{background:center/cover url(../identity/menu-landscape.webp);pointer-events:none}
-#still.night{background-image:url(../identity/menu-landscape-night.webp)}
-@media(orientation:portrait){
-  #still{background-image:url(../identity/menu-portrait.webp)}
-  #still.night{background-image:url(../identity/menu-portrait-night.webp)}
-}
+#still{background:center/cover no-repeat;pointer-events:none}
+#still.landscape.summer.day{background-image:url(../identity/menu-landscape.webp)}
+#still.landscape.summer.grey{background-image:url(../identity/menu-landscape-grey.webp)}
+#still.landscape.summer.dusk{background-image:url(../identity/menu-landscape-dusk.webp)}
+#still.landscape.summer.night{background-image:url(../identity/menu-landscape-night.webp)}
+#still.landscape.winter.day{background-image:url(../identity/menu-landscape-winter.webp)}
+#still.landscape.winter.grey{background-image:url(../identity/menu-landscape-winter-grey.webp)}
+#still.landscape.winter.dusk{background-image:url(../identity/menu-landscape-winter-dusk.webp)}
+#still.landscape.winter.night{background-image:url(../identity/menu-landscape-winter-night.webp)}
+#still.portrait.summer.day{background-image:url(../identity/menu-portrait.webp)}
+#still.portrait.summer.grey{background-image:url(../identity/menu-portrait-grey.webp)}
+#still.portrait.summer.dusk{background-image:url(../identity/menu-portrait-dusk.webp)}
+#still.portrait.summer.night{background-image:url(../identity/menu-portrait-night.webp)}
+#still.portrait.winter.day{background-image:url(../identity/menu-portrait-winter.webp)}
+#still.portrait.winter.grey{background-image:url(../identity/menu-portrait-winter-grey.webp)}
+#still.portrait.winter.dusk{background-image:url(../identity/menu-portrait-winter-dusk.webp)}
+#still.portrait.winter.night{background-image:url(../identity/menu-portrait-winter-night.webp)}
 #still:not([hidden])~#wash{visibility:hidden}
 #world{display:block;touch-action:none;background:var(--grey);cursor:grab}
-#world.booting{opacity:0}
-#world.fading{transition:opacity .45s ease}
+body:not([data-mode]) #world,#world.booting{opacity:0}
+#world.fading{transition:opacity 1.8s ease-in-out!important}
 #world:active{cursor:grabbing}
 #wash{background:var(--on-amber);pointer-events:none;opacity:0}
 body[data-mode="menu"] #world{cursor:default}
