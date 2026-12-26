@@ -351,19 +351,19 @@ test('a lorry still turning into a short lane takes up space beyond the crossing
 
 test('after a merge a driver waits for a cyclist ahead but can pull away from one behind',()=>{
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
-  for(const gap of [-.7,9]){
+  for(const [gap,z,angle] of [[-.7,.3,0],[.5,-.15,.35],[1.75,-.1,.3],[9,.3,0]]){
     const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{})
     const focus={x:0,z:0}
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,123,'car',860,0))
     const start=flow.visible(at,0,0)[0].x
-    const cycle={id:12,x:start+gap,y:10,z:.3,tx:1,tz:0,h:.9,w:.4,speed:0,cycle:true}
+    const cycle={id:12,x:start+gap,y:10,z,tx:Math.cos(angle),tz:Math.sin(angle),h:1,w:.38,speed:0,cycle:true}
     streets.others=[cycle]
     for(let i=1;i<=80;i++){
       streets.advance(.1,[],focus,at+i/10)
       const [car]=flow.visible(at+i/10,0,0)
       assert.ok(!overlaps(covers(car)[0],cycle))
-      if(i===80)assert.ok(gap<0?car.x>start+20:car.speed<.1&&car.x<cycle.x-3)
+      if(i===80)assert.ok(gap<2?car.x>start+20:car.speed<.1&&car.x<cycle.x-3)
     }
   }
 })

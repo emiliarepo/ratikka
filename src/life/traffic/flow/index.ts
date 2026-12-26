@@ -1411,7 +1411,13 @@ export class Flow{
       const along=o.tx*tx+o.tz*tz
       // A cyclist following the car through a merge waits for its rear to leave.
       // Braking for that cyclist as well would hold both of them here.
-      if(o.cycle&&along>.7&&dx*tx+dz*tz<0&&dx*o.tx+dz*o.tz<0)continue
+      if(o.cycle&&along>.7){
+        const ahead=dx*tx+dz*tz
+        if(ahead<0&&dx*o.tx+dz*o.tz<0)continue
+        // At an angle the bike can still be alongside. Allow for both wheels.
+        const width=o.w*along+o.h*Math.abs(o.tx*tz-o.tz*tx)
+        if(ahead<c.half[i]&&o.speed===0&&Math.abs(dx*tz-dz*tx)>flanks[this.make[i]]+width+.15)continue
+      }
       if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
       let link=k,s=c.s[i],d=0
       while(d<range){
