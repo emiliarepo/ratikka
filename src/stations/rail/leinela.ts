@@ -1,7 +1,7 @@
 import {Batch,group,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Group} from 'three'
 import type {Canopy} from './canopy.js'
-import {glassBox,inGlassBox} from './glass-box.js'
+import {glassBox} from './glass-box.js'
 import {islandSigns} from './rail-signs.js'
 import {layFloor,slabs} from './slabs.js'
 import {glowing,type StationBatch} from './station-batch.js'
@@ -26,21 +26,19 @@ export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,pavi
     const [east,,south]=xyz(p,0,0,s)
     return level(east,south,y)-y
   }
-  const posts:number[]=[],shelters:number[]=[]
   // Two flanges and a web, as the real columns are open towards the tracks.
   function column(r:number,s:number){
     const h=floor(s)
-    for(const e of [-1,1])m.axis(p,r,(h+BEAM)/2,s+e*.115,.24,BEAM-h,.035,steel)
-    m.axis(p,r,(h+BEAM)/2,s,.035,BEAM-h,.2,dark)
-    m.axis(p,r,h+.02,s,.34,.04,.34,dark)
+    for(const e of [-1,1])m.solid.axis(p,r,(h+BEAM)/2,s+e*.115,.24,BEAM-h,.035,steel)
+    m.solid.axis(p,r,(h+BEAM)/2,s,.035,BEAM-h,.2,dark)
+    m.solid.axis(p,r,h+.02,s,.34,.04,.34,dark)
   }
   function frame(s:number){
     for(const e of [-1,1]){
-      column(e*POST,s)
+      m.solid.whole(()=>column(e*POST,s))
       m.axis(p,e*(POST+.42),BEAM-.3,s,.6,.045,.05,dark)
       m.axis(p,e*(POST+.62),BEAM-.35,s,.3,.05,.3,glowing)
     }
-    posts.push(s)
   }
   const bays=Math.round((length-2)/BAY),step=(length-2)/bays
   const lift=(r:number)=>BEAM+.2+.2*Math.abs(r)/half
@@ -51,7 +49,6 @@ export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,pavi
     for(const e of [-1,1])m.beam(xyz(p,e*POST,BEAM+.06,s),xyz(p,e*half,lift(half)-.13,s),.14,.12,steel)
     if(i===bays||i%2)continue
     const c=s+step/2,h=floor(c)
-    shelters.push(c)
     glassBox(p,h,c,m,boxes,{glass:lime,frame:dark,wood:0x9a7a52})
   }
   for(const r of [-POST,POST])m.axis(p,r,BEAM-.06,length/2,.13,.2,length-2,steel)
@@ -77,10 +74,6 @@ export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,pavi
   if(laid)layFloor(laid,p.tx,p.tz,4)
   const clear=details.userData.dispose
   details.userData.dispose=()=>{clear();for(const item of [cover,green,stones,bricks])item.dispose()}
-  return (east:number,south:number)=>{
-    const r=Math.abs((south-z)*p.tx-(east-x)*p.tz),s=(east-x)*p.tx+(south-z)*p.tz
-    return Math.abs(r-POST)<.36&&posts.some(q=>Math.abs(s-q)<.36)||inGlassBox(r,s,shelters)
-  }
 }
 
 /** Colours of the glass, the ceiling and the frame around a lift. */

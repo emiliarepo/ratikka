@@ -2,7 +2,7 @@ import {group,Batch,paint,xyz,type Ink,type LinePose,type Point} from '../../ren
 import type {Group} from 'three'
 import type {Canopy} from './canopy.js'
 import {nameBoards} from './canopy.js'
-import {glassBox,inGlassBox} from './glass-box.js'
+import {glassBox} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {doorways,type Well} from './stairwell.js'
 
@@ -13,7 +13,7 @@ export interface Look {
   /** Under the roof in the middle and at the edges. */
   middle:number,edge:number
   /** Draw a post from the paving up to a height. */
-  post:(m:StationBatch,p:LinePose,r:number,floor:number,s:number,top:number)=>void
+  post:(m:StationBatch['solid'],p:LinePose,r:number,floor:number,s:number,top:number)=>void
   /** The beams along the posts and across them. */
   frame:Ink,spine:readonly [number,number],arm:readonly [number,number]
   /** Timbers or ribs across the roof, this many metres apart. With `strut`, a timber props up each one. */
@@ -72,14 +72,13 @@ export function platformRoof({axis:[a,b],width,name}:Canopy,look:Look,m:StationB
   }
   const spine=(r:number)=>under(r)-look.spine[1]/2-(rafters.strut?.3:.02)
   for(const r of rows)m.beam(at(r,spine(r),.1),at(r,spine(r),length-.1),...look.spine,look.frame)
-  const posts:(readonly [number,number])[]=[],boxes:number[]=[],signs:number[]=[]
+  const signs:number[]=[]
   const bays=Math.max(1,Math.round((length-2*END)/BAY)),step=(length-2*END)/bays
   for(let i=0;i<=bays;i++){
     const s=END+i*step,h=floor(s),mid=s+step/2
     for(const r of rows){
       if(rows.length<2&&kept(r,s))continue
-      look.post(m,p,r,h,s,spine(r))
-      posts.push([r,s])
+      m.solid.whole(()=>look.post(m.solid,p,r,h,s,spine(r)))
     }
     const reach=half-.15,low=(r:number)=>under(r)-look.arm[1]/2-rafters.size[1]*.6
     for(const e of [-1,1])m.beam(at(0,low(0),s),at(e*reach,low(reach),s),...look.arm,look.frame)
@@ -101,7 +100,6 @@ export function platformRoof({axis:[a,b],width,name}:Canopy,look:Look,m:StationB
     }
     if(i===1||i===bays-2||bays<6&&i===0)signs.push(mid)
     if(i%3!==1||i===bays||[-1.7,0,1.7].some(d=>kept(0,mid+d)))continue
-    boxes.push(mid)
     glassBox(p,floor(mid),mid,m,panes,look.box)
   }
   if(named)nameBoards(name,{...p,y},signs.map(s=>s+step*.3),details,m,Math.min(middle,edge)-.12)
@@ -110,15 +108,11 @@ export function platformRoof({axis:[a,b],width,name}:Canopy,look:Look,m:StationB
   panes.add(details,clear,'Odotustilat')
   const dispose=details.userData.dispose
   details.userData.dispose=()=>{dispose();cover.dispose();clear.dispose()}
-  return (east:number,south:number)=>{
-    const r=(south-z)*p.tx-(east-x)*p.tz,s=(east-x)*p.tx+(south-z)*p.tz
-    return posts.some(([q,t])=>Math.abs(r-q)<.56&&Math.abs(s-t)<.56)||inGlassBox(r,s,boxes)
-  }
 }
 
 const concrete=0x9d9a93
 /** Two steel posts side by side on a block of concrete. */
-const pair=(steel:Ink,apart:number,size:number)=>(m:StationBatch,p:LinePose,r:number,floor:number,s:number,top:number)=>{
+const pair=(steel:Ink,apart:number,size:number)=>(m:StationBatch['solid'],p:LinePose,r:number,floor:number,s:number,top:number)=>{
   m.axis(p,r,floor+.14,s,.62,.34,.95,concrete)
   for(const e of [-1,1])m.axis(p,r,(floor+.3+top)/2,s+e*apart,size,top-floor-.3,size,steel)
   for(const h of [1.1,2.1])m.axis(p,r,floor+h,s,size*.6,.12,2*apart,steel)
