@@ -393,10 +393,15 @@ export class CityView {
       if(this.rata)this.layers.bridges.add(this.rata.group)
       this.redi.group.userData.open=this.tripla.group.userData.open=true
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
-      addVallila(this.crossings.root,paths,weather.u.snow)
-      addPassageLights(this.crossings.root,paths)
-      addKanava(this.crossings.root,paths)
-      addKansi(this.crossings.root,paths)
+      const watchAdded=(add:()=>void,range:number)=>{
+        const start=this.crossings.root.children.length
+        add()
+        for(let i=start;i<this.crossings.root.children.length;i++)this.crossings.watch(this.crossings.root.children[i],range)
+      }
+      watchAdded(()=>addVallila(this.crossings.root,paths,weather.u.snow),1850)
+      watchAdded(()=>addPassageLights(this.crossings.root,paths),1200)
+      watchAdded(()=>addKanava(this.crossings.root,paths),1850)
+      watchAdded(()=>addKansi(this.crossings.root,paths),1850)
       this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,parts)
       if(this.ground.junatie){
         this.junatie=createJunatie(this.ground.junatie)
@@ -477,6 +482,8 @@ export class CityView {
     this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
 
+  private frustum=new T.Frustum()
+  private frustumMatrix=new T.Matrix4()
   private landmarks:((eye:Position,radius:number)=>void)[]=[]
   private localModel<M extends {group:T.Group;dispose():void}>(x:number,z:number,build:()=>M,range=Infinity){
     const group=new T.Group()
@@ -939,7 +946,14 @@ export class CityView {
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)
     }
-    this.terminus.update(ctx,p,this.level.reflections?undefined:forward)
+    let frustum:T.Frustum|undefined
+    if(!this.level.reflections){
+      camera.updateMatrixWorld()
+      this.frustumMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      this.frustum.setFromProjectionMatrix(this.frustumMatrix)
+      frustum=this.frustum
+    }
+    this.terminus.update(ctx,p,this.level.reflections?undefined:forward,frustum)
     if(this.pasila){
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2

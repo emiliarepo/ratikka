@@ -221,6 +221,17 @@ export class Fleet{
       this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn,towel:this.current===this.heated})
     }
     if(this.passengers.length||this.hadPassengers){
+      if(ahead&&this.passengers.length){
+        let anyAhead=false
+        for(const {x,y,z} of this.passengers){
+          if((x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z>= -0.9){anyAhead=true;break}
+        }
+        if(!anyAhead){
+          this.carriages.group.visible=false
+          return
+        }
+      }
+      this.carriages.group.visible=true
       this.carriages.setLamps(lampLevel(ctx.night))
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.

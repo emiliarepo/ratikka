@@ -101,8 +101,8 @@ export function joint(a: CarSection, b: CarSection, materials: Materials, low: b
   geo.setIndex(indices);
   const normals = new T.BufferAttribute(new Float32Array(xyz.array.length), 3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('normal', normals);
+  geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.9, a.length / 2), 2.6);
   const mesh = new T.Mesh(geo, materials.rubber);
-  mesh.frustumCulled = false;
   mesh.name = 'Bellows';
   a.group.add(mesh);
   const matrix = new T.Matrix4(),
