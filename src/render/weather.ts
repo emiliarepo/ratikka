@@ -377,10 +377,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
 
         // No pass darkens corners on a phone. Shade there is deeper instead.
         if(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post&&renderer.shadowMap.enabled){
-          fill.intensity*=1-.24*bright
-          sun.intensity*=1+.12*bright
+          fill.intensity*=1-.14*bright
+          sun.intensity*=1+.07*bright
           // Nor does light bounce there. Sunny ground lights the shaded side of trams and houses from below.
-          fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(2.7,2.8,3.05),bright*(1-grey)))
+          fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(3.24,2.92,2.62),bright*(1-grey)))
         }
 
         const dawn=grazing*(1-west)

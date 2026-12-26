@@ -303,11 +303,15 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           bark.addColorStop(1,'#454542')
         }
         const bare=broad&&season==='winter'
+        // On a single card the foliage and the supporting wood share
+        // one normal. Bake light on the upper side of each visible fork.
+        const portrait=layer===3&&broad
         if(layer===0||layer===3)for(const [a,b,w,v,sides] of limbs){
           const x=X(a.x),y=Y(a.y,a.x),u=X(b.x),t=Y(b.y,b.x)
           if(!bare){
-            const thick=Math.max(1,w*850/width)
+            const thick=Math.max(1,w*(portrait?640:850)/width)
             line(c,x,y,u,t,thick,bark)
+            if(portrait&&thick>3)line(c,x-thick*.21,y-thick*.21,u-thick*.21,t-thick*.21,thick*.47,'#bfac8d')
             if(shrub&&sides!==8&&(v===0||Math.abs(u-x)>.22*Math.abs(t-y))){
               // White ridges need to stay wider than a pixel in the small
               // projection. Keep the dark end of each shoot visible.
@@ -318,13 +322,18 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           }
           // Taper the outer limbs into their forks. Draw the forks directly
           // at projection scale so they survive a second reduction to phone size.
-          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':'#424447'
-          const radius=(trunk?840:565)/width
+          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':portrait?'#3d3c3a':'#424447'
+          const radius=(trunk?840:portrait?400:565)/width
           for(let j=0;j<4;j++){
             const f=j/4,g=f+.25
             const thick=Math.max(1.35,(w+(v-w)*f)*radius)
             const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
             line(c,left,top,right,end,thick,wood)
+            if(portrait&&thick>2.2){
+              const horizontal=Math.abs(u-x)>.46*Math.abs(y-t)
+              const lift=horizontal?thick*.41:0,side=horizontal?0:thick*.28
+              line(c,left-side,top-lift,right-side,end-lift,Math.max(1.2,thick*.39),horizontal?'#d6dfe1':'#827f79')
+            }
             if(trunk&&birch&&thick>5){
               // Broken horizontal scars, clustered on older bark. Keep
               // their random sequence independent of the crown above.
@@ -337,13 +346,13 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
                 c.fillRect(start,cy,-side*reach,.85+scar()*1.38)
                 if(k===0)c.fillRect(start,cy-1,-side*reach*.46,1.3)
               }
-            }else if(!trunk&&thick>2.8&&Math.abs(x-u)>Math.abs(y-t)*.64&&r()<.8){
+            }else if(!portrait&&!trunk&&thick>2.8&&Math.abs(x-u)>Math.abs(y-t)*.64&&r()<.8){
               line(c,left,top-thick*.39,right,end-thick*.39,thick*.36,'#d7e2ea')
             }
           }
-          if(!v){
+          if(!v&&!portrait){
             const angle=Math.atan2(u-x,y-t)*.48
-            for(const sign of (layer===3?[1]:[-1,1])){
+            for(const sign of [-1,1]){
               const dir=angle+sign*(.28+r()*.64),length=12+r()*21
               const tip=u+Math.sin(dir)*length,high=t-Math.cos(dir)*length
               line(c,u,t,tip,high,1.75,wood)
@@ -369,18 +378,19 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           // flattened image. Keep the same branch anchors as the near mesh.
           if(broad||cell===10){
             const spread=.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
-            c.scale(.76*spread,(cell===10?.56:.78)*spread)
+            const size=portrait?.76+.13*Math.cos(p.z*18+p.x*25):1
+            c.scale(.76*spread*size,(cell===10?.56:.78)*spread*size)
           }
           c.globalAlpha=Math.min(1,.55+shade*.5)
           c.drawImage(canvas,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
         }
         // Preserve the open silhouette while shading the underside of the crown.
-        if(cell<13&&!shrub) {
+        if(cell<13&&!shrub&&(!bare||!portrait)) {
           const shadow=c.createLinearGradient(0,30,0,410)
           shadow.addColorStop(0,'rgba(15,44,49,0)')
           shadow.addColorStop(.54,'rgba(15,39,42,.22)')
-          shadow.addColorStop(1,'rgba(13,30,31,.49)')
+          shadow.addColorStop(1,portrait?'rgba(26,38,33,.19)':'rgba(13,30,31,.49)')
           c.globalCompositeOperation='source-atop'
           c.fillStyle=shadow
           c.fillRect(0,0,size,size)
