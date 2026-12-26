@@ -26,17 +26,17 @@
   <meta name="twitter:image:alt" content="A green and white line 12 tram rounds a bend beside Helsinki’s waterfront, with sailboats and the Cathedral beyond.">
   <link rel="icon" href="../identity/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../identity/apple-touch-icon.png">
-  <link rel="preload" href="../identity/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="../identity/fonts/Finlandica.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../identity/fonts/Manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../identity/fonts/Finlandica.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../ui/tokens.css">
   <link rel="stylesheet" href="../ui/style.css">
   <link rel="stylesheet" href="../ui/menu.css">
   <link rel="stylesheet" href="../ui/journeys.css">
-  <link rel="stylesheet" href="../ui/hud.css">
-  <link rel="stylesheet" href="../ui/metro.css">
-  <link rel="stylesheet" href="../ui/photo/style.css">
-  <link rel="stylesheet" href="../ui/trip/style.css">
-  <link rel="stylesheet" href="../ui/screensaver.css">
+  <link rel="stylesheet" href="../ui/hud.css" media="print" data-later>
+  <link rel="stylesheet" href="../ui/metro.css" media="print" data-later>
+  <link rel="stylesheet" href="../ui/photo/style.css" media="print" data-later>
+  <link rel="stylesheet" href="../ui/trip/style.css" media="print" data-later>
+  <link rel="stylesheet" href="../ui/screensaver.css" media="print" data-later>
   <script type="importmap">{"imports":{"three":"../vendor/build/three.webgpu.js","three/webgpu":"../vendor/build/three.webgpu.js","three/tsl":"../vendor/build/three.tsl.js","three/addons/":"../vendor/addons/"}}</script>
 </head>
 <body>
@@ -87,6 +87,9 @@
   <script>
     // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.
     (()=>{
+      const promote=()=>document.querySelectorAll('link[data-later]').forEach(link=>{link.media='all';link.removeAttribute('data-later')})
+      if(document.readyState==='complete')promote()
+      else addEventListener('load',promote,{once:true})
       const say=text=>{
         let times=1
         // The game writes this into its own record when it starts again.

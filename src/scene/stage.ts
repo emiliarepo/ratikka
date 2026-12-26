@@ -61,7 +61,7 @@ import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
-import {askEarly} from '../core/early.js'
+import {askEarly,dedupeReads} from '../core/early.js'
 import {part as fetched} from '../core/part.js'
 import {patiently} from '../core/patient.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
@@ -214,7 +214,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
   })
-  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).then(r=>r.regional?{...r,regional:askEarly(r.regional,metroFiles)}:r).catch(error=>{
+  let stopRegional:(()=>void)|undefined
+  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).then(r=>{
+    if(!r.regional)return r
+    const deduped=dedupeReads(askEarly(r.regional,metroFiles))
+    stopRegional=deduped.stop
+    return {...r,regional:deduped.source}
+  }).catch(error=>{
     metroUnavailable=true
     console.warn('Metro release unavailable',error)
     return undefined
@@ -281,7 +287,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // the outer rooms and rails on approach, on every device. The native
   // trunk rooms below stay eager on desktop, where one takes several frames.
   const onApproach=limitedMemory||!!installed
-  const trunkFiles=installed?await (await fetched(import('./west-extension.js'))).archivedFiles(installed.checked):await releaseP
+  const rawTrunk=installed?await (await fetched(import('./west-extension.js'))).archivedFiles(installed.checked):await releaseP
+  const dedupedTrunk=rawTrunk?dedupeReads(rawTrunk):undefined
+  const trunkFiles=dedupedTrunk?.source
   if(installed&&trunkFiles)metro=await activateReleasedEast(trunkFiles)
   const exactManifest=eastAsset(metro,'city.json')
   const {meta,paths}=readWorld(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,pathsRaw)
@@ -465,6 +473,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(root)packStationLighting(root)
     }
   }
+  dedupedTrunk?.stop()
+  stopRegional?.()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   function showDepartures(source:Departures){
