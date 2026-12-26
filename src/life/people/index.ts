@@ -72,6 +72,7 @@ export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:bool
 interface LifeFrame {
   time:number
   season?:string
+  rain?:boolean
   night?:number
   people?:readonly StreetPerson[]
   cars?:readonly StreetVehicle[]
@@ -97,9 +98,9 @@ export function createLife(glide?:Glide,light?:Shape) {
   const steps=odometer(), wheels=odometer()
   return {
     group,
-    update({time,season='summer',night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
+    update({time,season='summer',rain=false,night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
-      people.begin(night)
+      people.begin(night,rain)
       for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()

@@ -271,3 +271,23 @@ test('somebody who comes into view is drawn in part, and is whole afterwards',()
   }
   assert.deepEqual(shares.map(v=>Math.min(v,1)),[0,.5,1])
 })
+
+test('rain changes outerwear without changing the person or replacing winter clothes',()=>{
+  let coats=0
+  for(let id=1;id<=64;id++){
+    const dry=lookOf(id,'summer'),wet=lookOf(id,'summer',{rain:true})
+    assert.deepEqual(wet.face,dry.face)
+    assert.equal(wet.height,dry.height)
+    assert.deepEqual(lookOf(id,'winter',{rain:true}),lookOf(id,'winter'))
+    assert.equal(lookOf(id,'summer',{rain:true,officer:true}).top,'uniform')
+    if(wet.top==='raincoat'){
+      coats++
+      assert.equal(wet.bare,false)
+      for(const level of [0,1,2] as const){
+        const form=buildFigure(wet,level)
+        assert.ok(form.vertices<=rooms[level].vertices&&form.index.length<=rooms[level].faces*3)
+      }
+    }
+  }
+  assert.ok(coats>0&&coats<64)
+})
