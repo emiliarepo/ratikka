@@ -162,7 +162,7 @@ export class Pages{
     }else{
       this.page.innerHTML=type==='shift'?this.finished?shiftPage(this.finished):'':type==='pause'?this.pause():type==='settings'?this.preferences():
         type==='more'?morePage():type==='notebook'?this.book():type==='seats'?this.seating():
-        type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage(nested):type==='screensaver'?screensaverPage(nested):help(!!this.settings.padSwap,!!this.transit,nested)
+        type==='about'?credits(!!this.app.hasMetro,nested):type==='changes'?historyPage(nested):type==='screensaver'?screensaverPage():help(!!this.settings.padSwap,!!this.transit,nested)
     }
     this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
@@ -399,17 +399,17 @@ function help(swap:boolean,metro:boolean,back:boolean){
 function morePage(){
   return head('More')+'<nav class="scroll more" aria-label="More">'+
     button('changes','What’s new','bell','quiet text')+button('help','Controls','key','quiet text')+
-    button('about','Credits','info','quiet text')+button('screensaver','Screensaver','screen','quiet text')+
+    button('about','Credits','info','quiet text')+
     '<a id="tramdle" class="quiet" href="https://tramdle.emiliarepo.dev/" target="_blank" rel="noopener noreferrer" aria-label="Play Tramdle, Helsinki’s daily transit puzzle">Tramdle <span aria-hidden="true">↗</span></a></nav>'
 }
 
 /** The game by itself, for a screen that nobody plays on. Each part has a row once it can be started. */
-function screensaverPage(back:boolean){
+function screensaverPage(){
   const rows:readonly (readonly [action:string,name:string,what:string,print:string])[]=[
     ['film-ride','Cinematic ride','The game rides through Helsinki and films itself','tori'],
     ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
   ]
-  return head('Screensaver',{back})+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
+  return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
     `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`+
     (action==='film-ride'?'<div class="looks"><button data-do="film-miniature">Miniature<small>A model railway in soft focus</small></button>'+
     '<button data-do="film-retro">Retro<small>Pixel clouds and starry lamps</small></button></div>':'')).join('')+

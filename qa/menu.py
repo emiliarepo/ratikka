@@ -15,7 +15,7 @@ def check_shell(browser, url):
     page.goto(url)
     page.wait_for_function('window.shell !== undefined')
     assert page.locator('#journeys button').evaluate_all('bs=>bs.map(b=>b.dataset.do)') == [
-        'continue', 'trip', 'notebook', 'settings']
+        'continue', 'trip', 'notebook', 'screensaver', 'settings']
     for w,h in [(320,568),(568,320),(844,390),(1280,800)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate('document.fonts.ready')
@@ -63,7 +63,7 @@ def check(browser, engine, url):
         page.set_viewport_size(dict(width=w,height=h))
         page.emulate_media(color_scheme='light' if w==390 else 'dark')
         find('#journeys [data-do=trip]').focus()
-        for name in ['more','notebook','settings']:
+        for name in ['more','notebook','screensaver','settings']:
             opener=find('#menu [data-do='+name+']')
             opener.tap()
             assert find('#menu').evaluate('el=>el.inert&&!el.hidden')
@@ -71,7 +71,7 @@ def check(browser, engine, url):
             key('Shift+Tab')
             assert page.evaluate('document.activeElement.closest("#screen")!==null')
             if name=='more':
-                for child in ['changes','help','about','screensaver']:
+                for child in ['changes','help','about']:
                     row=find('#page [data-do='+child+']')
                     row.tap()
                     if child=='changes':

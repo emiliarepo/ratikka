@@ -34,7 +34,7 @@ def check(url, browser):
               const a = card.getBoundingClientRect();
               return a.top >= 0 && a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&
                 a.height >= 44 && card.scrollWidth <= card.clientWidth &&
-                ['#page [data-do=changes]', '#page [data-do=screensaver]', '#page header'].every(sel => {
+                ['#page [data-do=changes]', '#page [data-do=about]', '#page header'].every(sel => {
                   const b = document.querySelector(sel).getBoundingClientRect();
                   return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
                 });

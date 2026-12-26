@@ -49,8 +49,12 @@
  #menu-bar{gap:0}
  .brand{width:140px}
  .brand p:not(#now){display:none}
- .depart{font-size:var(--text-2);text-align:center;padding:0 var(--space-2)}
+ .depart{font-size:var(--text-2);padding:0 var(--space-2)}
  .depart .line-icon{display:none}
+}
+@media(orientation:landscape) and (max-width:900px){
+ #journeys:has(.resume) .depart .line-icon{display:none}
+ .depart{text-align:center}
 }
 @media(orientation:portrait){
  #menu{--edge:max(var(--safe-l),var(--safe-r),5.2vw);background:linear-gradient(180deg,var(--shade),transparent 30%),linear-gradient(0deg,var(--shade-deep),var(--shade) 28%,transparent 48%)}
@@ -65,4 +69,7 @@
  #menu-bar{gap:0}
  #menu-bar .tool.text{padding:0 var(--space-4)}
  #foot [data-do=full]{display:none}
+}
+@media(orientation:portrait) and (max-height:650px){
+ #journeys{--wire:18px;bottom:var(--safe-b);height:calc(var(--n)*var(--tap) + 2*var(--gap))}
 }

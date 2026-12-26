@@ -108,6 +108,7 @@ export class MenuControls{
     const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=[
       {key:'trip',name:'Choose a trip',glyph:'map',detail:''},
       {key:'notebook',name:'Spotter’s notebook',glyph:'notebook',detail:''},
+      {key:'screensaver',name:'Screensaver',glyph:'screen',detail:''},
       {key:'settings',name:'Settings',glyph:'settings',detail:''}]
     if(detail)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail})
     const dock=requireNode('journeys')
