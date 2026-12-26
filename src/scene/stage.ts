@@ -1,3 +1,5 @@
+import {setPassengerPainter} from '../vehicles/saloon/portraits.js'
+import {paintPassengers} from '../life/people/portraits.js'
 import {wheelTracks} from '../town/ground/ruts.js'
 import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
@@ -46,6 +48,7 @@ import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
 import {createFarTrains} from '../vehicles/long-distance/index.js'
+import {passingGlass} from '../render/rainlight/fronts.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {createSurroundings} from '../town/streets/furniture/index.js'
 import {createHold} from '../render/hold.js'
@@ -91,6 +94,8 @@ import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
 import {deferAdverts} from '../town/adverts/sheet.js'
 import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTrafficOffThread,roads} from './scene-data.js'
+
+setPassengerPainter(paintPassengers)
 
 export interface StageSettings {
   graphics:number
@@ -1141,7 +1146,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     part('what stands and moves')
     details.update(ctx)
     track.update(camera,ctx)
-    fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt)
+    fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
     if(!menu){
@@ -1230,6 +1235,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastShadowPaused=game.paused&&!city.changingStreets
       shadowSkipped=0
     }else shadowSkipped++
+    passingGlass(game.walking||isTrain(game.stock)?undefined:fleet.player,fleet.visible,settings.season==='winter')
     tramLamps.length=0
     const beam=ctx.night>.04?Math.max(ctx.night,rainfall(ctx)*.55):0
     const lampmap=level.compact&&level.shadows&&!passes

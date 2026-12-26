@@ -159,6 +159,10 @@ Relief comes from `facets.ts`. It pushes steep rock out by up to 0.45 m, fades t
 
 ## Shoreline and quays
 
+The city sets the seabed at −1.6 m. The client estimates how far the bed falls from the amount of sand, rock and low vegetation within 3 and 9 metres of the water. A meadow at the water's edge can stand in for reeds because the ground map combines wetlands and grass. Paving does not contribute to shallows. These estimates are for drawing the scene only.
+
+The next coastal data should carry surveyed bottom elevations in N2000 metres with a missing-data mask, the survey date and source, and a shore type along the waterline. Distinguish sand, exposed rock, reed bed, fill and vertical walls. Include wall toes and dredged limits where available. Keep the walking surface separate so a deck or pier can have deep water underneath.
+
 [`quays.py`](../compiler/quays.py) attaches finishes to the municipal sea edge of line 12. The shoreline supplies every endpoint. Named `w0/` guides cover places where wall records are incomplete, so recheck them when the hydrography changes and never extend them to another coast. Exact fences, fittings and the finish of unclassified walls are estimates.
 
 The 2021 terrain still puts reclaimed ground at +0.34 m on parts of Hakaniemenranta and Kruunuvuorenranta. Walls there look low.

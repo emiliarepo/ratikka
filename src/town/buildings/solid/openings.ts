@@ -26,6 +26,23 @@ const at=(e:Edge,x:number)=>e.m*x+e.b
 // Each connected run of the union is a trapezoid. A rectangle crossing a
 // strip must fit the same run at both ends, including the lintel and jambs.
 export function wallCoverage(triangles:readonly Triangle[]){
+  // Two triangles sharing a rectangle's diagonal need no edge sweep.
+  if(triangles.length===2){
+    const [a,b]=triangles
+    const x=Math.min(a[0][0],a[1][0],a[2][0]),end=Math.max(a[0][0],a[1][0],a[2][0])
+    const low=Math.min(a[0][1],a[1][1],a[2][1]),high=Math.max(a[0][1],a[1][1],a[2][1])
+    const corner=([u,v]:Point)=>{
+      if(u!==x&&u!==end||v!==low&&v!==high)return 0
+      return 1<<((u===end?2:0)+(v===high?1:0))
+    }
+    const corners=(t:Triangle)=>corner(t[0])|corner(t[1])|corner(t[2])
+    const first=corners(a),second=corners(b),shared=first&second
+    // All four corners, with opposite corners shared (2+4 or 1+8).
+    if(end-x>=eps&&(first|second)===15&&(shared===6||shared===9))
+      return (left:number,right:number,bottom:number,top:number)=>
+        left>=x-eps&&right<=end+eps&&right>left&&top>bottom&&
+        (x>=right-eps||end<=left+eps||bottom>=low-eps&&top<=high+eps)
+  }
   const cuts=new Set<number>(),edges:Edge[]=[]
   const faces:Edge[][]=[]
   for(const tri of triangles){

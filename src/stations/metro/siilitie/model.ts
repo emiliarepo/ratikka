@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
@@ -1167,6 +1168,8 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
     }
   }
   draw.push(finishLabels(group,siiliWorld),shade.finish(group))
+  const lamplight=platformLight(group,{length:islandLength,world:([x,h,z])=>siiliWorld([west+x,h+deck,z])},maps.floor,'open',maps.soffit)
+  if(lamplight)draw.push(lamplight)
   group.add(lift.group)
   const probe=eastMeshProbe(group,lift.group)
   return {group,lift,probe,...siiliWalk(levels,probe,lift),obstacles,levels,bank:{lower,upper,run,rise},update(seconds:number){belt.update(seconds)},

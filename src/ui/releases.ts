@@ -6,6 +6,21 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.26.0',
+    date:'2026-12-26',
+    notes:[
+      'Windows reflect the street across from them: houses, shops and trams by day, and lit windows at night.',
+      'Passing trams, buses and Metro trains have real passengers in their seats, and more of them in the rush hour.',
+      'Street detail fades in smoothly as you come closer, instead of as a cloud of dots.',
+      'Metro and commuter train platforms are lit by their own lamps, with bright floors under them and softer light between.',
+      'Commuter trains keep their colours when you step out of them, and at night only their windows glow.',
+      'In the Pasila underpass the bicycle symbols, platform numbers and maps are lit.',
+      'Near the shore you can see the bottom through the water, waves break on natural beaches and reeds grow in clumps.',
+      'Pavements above underground halls have proper stone, and plain house walls have a stone base, drainpipes and vents.',
+      'On phones, trees have more open crowns and the shaded side of a street is less grey.'
+    ]
+  },
+  {
     version:'2.25.2',
     date:'2026-12-26',
     notes:[

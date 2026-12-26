@@ -1,3 +1,4 @@
+import {lightPlatforms,platformPaint} from '../../render/platform-light.js'
 import {NEED,works} from '../../core/works.js'
 import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
@@ -49,7 +50,7 @@ import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
 import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
-import {roomLight} from './hall-light.js'
+import {roomLight} from '../../render/room-light.js'
 import {furnish,openLamps} from './platform-fittings.js'
 import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
@@ -396,8 +397,8 @@ type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'dixiWe
 const looks:Partial<Record<string,Look>>={Huopalahti:huopalahti,Malmi:malmi,Vantaankoski:vantaankoski,Rekola:rekola}
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
-function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMaterial,sky?:Sky){
-  const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
+function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
+  const mat=platformPaint(),root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
   const entrance=data.central?centralHall(root,lit,lamps,data.central.routes):null
@@ -589,6 +590,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       roomLight(o.material,ceiling,undefined,fade)
     }
   })
+  const unlight=sky&&data.islands.length?lightPlatforms(root,lamps,data.islands[0].points[0][1],sky.u.night):undefined
   let known:Float32Array|undefined
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
@@ -617,6 +619,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       mouths?.dispose()
       covers?.dispose()
       car.dispose()
+      unlight?.()
+      mat.dispose()
       indoor?.dispose()
       windows?.dispose()
       slabbed?.()
@@ -870,7 +874,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   function* prepare(site:Site):Work<Station>{
     while(!site.live){
-      const step=(site.job??=buildStation(site.data,mat,lit,sky)).next()
+      const step=(site.job??=buildStation(site.data,lit,sky)).next()
       if(step.done){
         site.live=step.value
         site.cuts=step.value.cuts
@@ -1076,7 +1080,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
-    lit.color.setScalar(.85+.6*night)
+    lit.color.setScalar(.85+2.35*night)
     for(const site of sites)site.live?.evening(night)
     if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
     seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
