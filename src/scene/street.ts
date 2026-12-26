@@ -78,6 +78,46 @@ function bin(p:LinePose,m:Batch){
   m.post(xyz(p,0,.79),.196,.131,trim)
   m.post(xyz(p,0,.922),.233,.077,0x314b48,.02)
 }
+function cabinet(p:LinePose,m:Batch){
+  m.axis(p,0,.065,0,.38,.27,.8,0x535857)
+  m.axis(p,0,.62,0,.36,1,.84,0x788079)
+  m.axis(p,0,1.14,0,.4,.06,.88,0x59645f)
+  for(const side of [-1,1]){
+    for(const door of [-1,1]){
+      m.axis(p,.185*side,.62,.205*door,.018,.93,.394,0x92998d)
+      m.axis(p,.2*side,.69,.048*door,.018,.074,.026,0x383c39)
+      for(let i=0;i<3;i++)m.axis(p,.196*side,.24+.034*i,.205*door,.01,.014,.254,0x555d56)
+    }
+    m.axis(p,.198*side,.92,.208,.012,.08,.113,0xe2c05b)
+  }
+}
+
+/** Seat each edge on the pavement, including the slots on the high side of a cambered road. */
+function drain(p:LinePose,m:Batch,tile:Tile,gully:boolean){
+  const at=(x:number,z:number,h=.014):Vertex=>{
+    const [u,,v]=xyz(p,x,0,z)
+    return [u,localSurface(tile,u,v).y+h,v]
+  }
+  const iron=0x4f524f,dark=0x282e2e
+  const strip=(x:number,z:number,w:number,d:number,h:number,color:number)=>
+    m.quad(at(x-w,z-d,h),at(x+w,z-d,h),at(x+w,z+d,h),at(x-w,z+d,h),color)
+  if(gully){
+    strip(0,0,.19,.34,.014,iron)
+    for(let i=-4;i<=4;i++)strip(0,i*.063,.144,.017,.019,dark)
+    strip(0,0,.012,.305,.022,iron)
+    return
+  }
+  const point=(r:number,i:number)=>at(r*Math.sin(Math.PI*i/8),r*Math.cos(Math.PI*i/8))
+  for(let i=0;i<16;i++){
+    m.quad(point(.35,i),point(.298,i),point(.298,i+1),point(.35,i+1),dark)
+    if(i%2===0)m.quad(at(0,0),point(.298,i+2),point(.298,i+1),point(.298,i),iron)
+  }
+  for(let i=-3;i<=3;i++){
+    const length=Math.sqrt(.26**2-(i*.064)**2)
+    for(const side of [-1,1])strip(i*.064,side*(length+.021)/2,.016,(length-.021)/2,.02,dark)
+  }
+}
+
 function bollard(p:LinePose,m:Batch){
   m.post(xyz(p,0,-.08),.072,.96,dark,.068,8)
   m.post(xyz(p,0,.68),.074,.11,0xe9e6dc,.074,8)
@@ -178,6 +218,8 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
         parkedBike(p,props,id)
       }
       if(type==='bin')bin(p,props)
+      if(type==='cabinet')cabinet(p,props)
+      if(type==='cover'||type==='gully')drain(p,props,tile,type==='gully')
       if(type==='bollard')bollard(p,props)
     }
   }
