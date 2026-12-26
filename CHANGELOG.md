@@ -1,5 +1,9 @@
 # RATIKKA changelog
 
+## 2.27.1 · 2026-12-26
+
+- The front page trailer is filmed again with the latest streets, light and traffic.
+
 ## 2.27.0 · 2026-12-26
 
 - Helsinki has a new map. Paths and streets under the railways are open at Haaga, Ilmala, Laskumäki, Pasila and Tikkurila, and the path tunnel below Lahdenväylä runs from end to end.
