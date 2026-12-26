@@ -6,6 +6,40 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.26.0',
+    date:'2026-12-26',
+    notes:[
+      'Windows reflect the street across from them: houses, shops and trams by day, and lit windows at night.',
+      'Passing trams, buses and Metro trains have real passengers in their seats, and more of them in the rush hour.',
+      'Street detail fades in smoothly as you come closer, instead of as a cloud of dots.',
+      'Metro and commuter train platforms are lit by their own lamps, with bright floors under them and softer light between.',
+      'Commuter trains keep their colours when you step out of them, and at night only their windows glow.',
+      'In the Pasila underpass the bicycle symbols, platform numbers and maps are lit.',
+      'Near the shore you can see the bottom through the water, waves break on natural beaches and reeds grow in clumps.',
+      'Pavements above underground halls have proper stone, and plain house walls have a stone base, drainpipes and vents.',
+      'On phones, trees have more open crowns and the shaded side of a street is less grey.'
+    ]
+  },
+  {
+    version:'2.25.2',
+    date:'2026-12-26',
+    notes:[
+      'On iPhones and other phones, sun shadows arrive a moment after the picture. This is meant to stop the game from closing by itself when the menu or a journey opens.',
+      'Night work and errands no longer start at a tap. Choose one in the trip planner, then press Drive or Walk.',
+      'All 24 Ring Rail stations have been looked over. At Pohjois-Haaga and Kannelmäki you wait behind glass walls instead of grey boards, and at Vehkala you can see the sky through the roof.',
+      'Pukinmäki has an arched concrete roof, and the roofs at Pasila, Oulunkylä and Tikkurila show their beams from below.',
+      'Louhela and Martinlaakso have maps of the line above the benches, and Kivistö’s exit signs are no longer hidden behind the departure boards.'
+    ]
+  },
+  {
+    version:'2.25.1',
+    date:'2026-12-26',
+    notes:[
+      'What’s new, controls, credits, settings and the spotter’s notebook open at once from the main menu, while Helsinki is still loading.',
+      'Choose a line and stop on the map while Helsinki loads, then start your journey as soon as the city is ready.'
+    ]
+  },
+  {
     version:'2.25.0',
     date:'2026-12-26',
     notes:[

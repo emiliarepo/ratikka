@@ -625,11 +625,11 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     const dispose=yield* finishEach([solid,rock,tiles,dots],group)
     if(aaltoGlass&&aaltoBoards)dispose.push(yield* aaltoGlass.finishing(group,.22),yield* aaltoBoards.finishing(group,world))
     dispose.push(yield* boards.finishing(group,world))
-    if(high){
-      if(interior===rautatientori)lightIsland(group,frame,maps.stone)
-      const release=platformLight(group,frame,maps.stone,interior===rautatientori)
-      if(release)dispose.push(release)
-    }
+    const central=interior===rautatientori
+    if(central)lightIsland(group,frame,maps.stone)
+    const bright=island&&island!=='sea'&&island!=='ice'
+    const lamps=platformLight(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile)
+    if(lamps)dispose.push(lamps)
     if(opening?.length){
       const materials=new Set<Material>(),keep=outside(opening)
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)

@@ -1,3 +1,4 @@
+import {seating} from '../saloon/portraits.js'
 import type { Work } from '../../core/works.js';
 import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layout.js';
 import type { CarSection } from './index.js';
@@ -251,6 +252,7 @@ export function* bodySteps(
     }
     for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.067);
   }
+  seating(root,sides.flatMap(x=>rows[x].map(([localZ,facing])=>({x,localZ,facing,floor:.36}))))
   if (!low) {
     // Capture the same row centres used to draw the cushions. The last
     // section builds in a rotated frame, so mirror both position and facing.

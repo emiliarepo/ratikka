@@ -1,7 +1,8 @@
 import {Color,Vector3} from 'three'
-import {Fn,If,abs,float,floor,fract,fwidth,length,max,min,mix,modelViewMatrix,normalize,positionGeometry,positionView,select,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,float,floor,fract,fwidth,int,ivec2,max,min,mix,mod,modelViewMatrix,normalize,positionGeometry,positionView,select,sin,smoothstep,step,texture,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import {ownNumber,ownTriple} from '../../render/gpu/nodes.js'
+import {profiles,WIDTH,HEIGHT,CELL,ROW,PPM,BASE} from './portraits.js'
+import {number,ownNumber,ownTriple} from '../../render/gpu/nodes.js'
 
 /** What shows through the windows of the light model, which has no saloon of its own. */
 export interface Behind {
@@ -16,9 +17,9 @@ export const PANE=6,WINDSCREEN=7
 
 type V3=Node<'vec3'>
 type F=Node<'float'>
-export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number}
+export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number;fleet:number}
 const triple=(hex:number)=>new Vector3(...new Color(hex).toArray())
-export const roomOf=({seat,wall,heights:[a,b,c,lamps]}:Behind):Room=>({seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps})
+export const roomOf=({seat,wall,heights:[a,b,c,lamps]}:Behind,fleet=0):Room=>({fleet,seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps})
 /** A material with panes has the room of its vehicle. */
 interface Own {room:Room}
 const seat=ownTriple<Own>(m=>m.room.seat),wall=ownTriple<Own>(m=>m.room.wall)
@@ -27,30 +28,39 @@ const place=varying(positionGeometry)
 // The model is only moved and turned, so the way back needs no matrix of its own.
 const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
 
-const row=(d:V3,x:F,far:F,light:V3)=>{
+const plan=uniform(0,'float').onObjectUpdate(({object})=>Number(object?.parent?.userData.seating??0))
+const fleet=ownNumber<Own>(m=>m.room.fleet)
+const atlas=texture(profiles)
+export const saloonLoad=number(1)
+/** The saloon is clearest straight on. At grazing angles the street takes over. */
+export const saloonReflection=(rim:F)=>rim.mul(.54).add(.22)
+
+const row=(d:V3,x:F,far:F,light:V3,standing=false)=>{
   const t=x.sub(place.x).div(d.x).toVar(),q=place.add(d.mul(t)).toVar()
-  const n=floor(q.z.div(.8)).toVar(),u=abs(q.z.sub(n.mul(.8)).sub(.4)).toVar(),soft=fwidth(place.z).add(.008).toVar()
-  const back=float(1).sub(smoothstep(float(.18).sub(soft),soft.add(.18),u))
-  const top=float(1).sub(smoothstep(float(-.03).sub(soft),soft.add(.03),q.y.add(u.mul(u).mul(1.4)).sub(heights.x)))
-  const taken=step(.36,fract(sin(n.mul(12.99).add(x.mul(7))).mul(43758.5)))
-  // The headrest catches light at the top and the aisle side rolls into shadow.
-  const roll=float(1).sub(smoothstep(.08,.19,u).mul(.65))
-  const welt=smoothstep(-.12,-.04,q.y.sub(heights.x)).mul(.38).add(1)
-  const ink=mix(vec3(.10,.12,.14),seat.mul(roll).mul(welt),smoothstep(-.5,-.34,q.y.sub(heights.x)))
-  // The simplified tram has no passenger mesh. Place a seated profile
-  // on the same depth plane as each occupied seat, behind its headrest.
-  const seed=fract(sin(n.mul(7.31).add(x.mul(23))).mul(18561.3)).toVar()
-  const y=q.y.sub(heights.x).sub(seed.mul(.15)).toVar()
-  const z=q.z.sub(n.mul(.8)).sub(.4).add(seed.sub(.5).mul(.17)).toVar()
-  const head=length(vec2(z.mul(.92),y.sub(.115).mul(.75)))
-  const coat=length(vec2(z,y.add(.29).mul(.58)))
-  const shape=(d:F,r:number)=>float(1).sub(smoothstep(float(r).sub(soft),soft.add(r),d))
-  const hair=smoothstep(.12,.17,y.add(z.mul(.46)))
-  const face=mix(vec3(.44,.232,.129).mul(seed.mul(.7).add(.5)),vec3(.039,.024,.017),hair)
-  const jacket=mix(vec3(.026,.05,.077),vec3(.21,.057,.032),smoothstep(.55,.65,seed))
-  const rider=max(shape(head,.113),shape(coat,.224)).mul(step(.29,seed))
-  const colour=mix(ink,mix(jacket,face,shape(head,.115)),rider)
-  return vec4(colour.mul(light),max(back.mul(top),rider).mul(taken).mul(step(0,t)).mul(step(t,far)))
+  // Resolve the actual seat at the ray crossing, even when the viewer is
+  // looking through one window at the next bay.
+  const pixel=q.z.mul(40).add(WIDTH/2).toVar()
+  const data=atlas.load(ivec2(int(pixel.clamp(0,WIDTH-1)),int(plan.add(step(0,x))))).toVar()
+  const dz=fract(pixel).add(128).sub(data.r.mul(255)).div(40).toVar()
+  const centre=standing?floor(q.z.div(1.6)).mul(1.6).add(.8):floor(pixel).add(data.r.mul(255).round()).sub(WIDTH/2+128).div(40)
+  const seed=fract(sin(centre.mul(7.31).add(x.mul(23)).add(plan).add(fleet.mul(.31))).mul(18561.3)).toVar()
+  const z=standing?q.z.sub(centre):dz.mul(data.g.mul(2).sub(1))
+  const floorY=standing?heights.y.sub(.81):data.b.mul(2.55)
+  const u=z.mul(PPM).add(CELL/2),v=q.y.sub(floorY).sub(BASE).mul(PPM)
+  // Adjacent seats get different people, independent of how full the tram is.
+  const slot=data.a.mul(255).round()
+  const person=standing?floor(seed.mul(87)).mod(8):mod(slot.add(fleet).add(plan).add(step(0,x).mul(4)),8)
+  const profile=atlas.sample(vec2(person.mul(CELL).add(u.clamp(.5,CELL-.5)).div(WIDTH),
+    v.clamp(.5,ROW-.5).add(standing?ROW:0).div(HEIGHT))).toVar()
+  const valid=step(0,t).mul(step(t,far)).mul(step(1,plan))
+  if(standing)return vec4(profile.rgb.mul(light),profile.a.mul(valid).mul(step(.5,saloonLoad)).mul(step(seed,saloonLoad.mul(.36).sub(.21))))
+  // A rounded seat back, behind the shoulder and lower than the face.
+  const soft=fwidth(place.z).add(.008).toVar(),offset=abs(z.sub(.19)).toVar()
+  const back=float(1).sub(smoothstep(float(.047).sub(soft),soft.add(.047),offset))
+  const top=float(1).sub(smoothstep(float(1.15).sub(soft),soft.add(1.15),q.y.sub(floorY)))
+  const ink=mix(vec3(.10,.12,.14),seat.mul(.65),smoothstep(.76,1.14,q.y.sub(floorY)))
+  const rider=profile.a.mul(step(seed,saloonLoad.mul(.33).add(.15))).toVar()
+  return vec4(mix(ink,profile.rgb,rider).mul(light),max(back.mul(top),rider).mul(valid).mul(step(.5,slot)))
 }
 /** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
  * `sky` is the light that falls in from outside and `lamp` the light of the saloon. */
@@ -71,9 +81,11 @@ export const saloonBehind=(sky:V3,lamp:V3,mirror=false)=>Fn(()=>{
     const tube=float(1).sub(smoothstep(.05,.09,abs(abs(q.x).sub(.53))))
     room.assign(wall.mul(light).add(lamp.mul(lit).mul(tube)))
   })
-  const seats=light.add(lamp.add(.4).mul(.3)).toVar(),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
+  const seats=light.mul(1.16).add(lamp.add(.67).mul(.34)).toVar(),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
   const distant=row(d,edge,far,seats).toVar()
   room.assign(mix(room,distant.rgb,distant.a))
+  const aisle=row(d,float(0),far,seats,true).toVar()
+  room.assign(mix(room,aisle.rgb,aisle.a))
   const near=row(d,edge.negate(),far,seats).toVar()
   return mix(room,near.rgb,near.a)
 })()

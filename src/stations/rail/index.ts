@@ -1,3 +1,4 @@
+import {lightPlatforms,platformPaint} from '../../render/platform-light.js'
 import {NEED,works} from '../../core/works.js'
 import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
@@ -8,7 +9,7 @@ import {helsinki} from './helsinki.js'
 import {depot} from './depot.js'
 import {equipment} from './equipment.js'
 import type {Sky} from '../../render/weather.js'
-import {northMain,northPlatform,northMainRoofs} from './north-main.js'
+import {mainLineBands,northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
 import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
@@ -49,7 +50,7 @@ import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
 import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
-import {roomLight} from './hall-light.js'
+import {roomLight} from '../../render/room-light.js'
 import {furnish,openLamps} from './platform-fittings.js'
 import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
@@ -396,8 +397,8 @@ type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'dixiWe
 const looks:Partial<Record<string,Look>>={Huopalahti:huopalahti,Malmi:malmi,Vantaankoski:vantaankoski,Rekola:rekola}
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
-function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMaterial,sky?:Sky){
-  const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
+function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
+  const mat=platformPaint(),root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
   const entrance=data.central?centralHall(root,lit,lamps,data.central.routes):null
@@ -411,8 +412,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     yield
     const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
-    // Asphalt and drawn bricks stay as they are.
-    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
+    islands.push(platform({...northIsland(island,data.islands),...data.kivisto&&{paved:true}},station,own?paving:floors,own))
   }
   function level(x:number,z:number,y:number){
     for(const sample of islands){
@@ -468,10 +468,12 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))
   yield
-  const western=haaga(platformIds,station,root)
+  const western=haaga(platformIds,station,root,panes,level)
   yield
-  const vantaa=yield* northVantaa(platformIds,station,root)
+  const vantaa=yield* northVantaa(platformIds,station,root,level)
   for(const [i,island] of data.islands.entries()){
+    const bands=mainLineBands(island.ids)
+    if(bands)trackBands(island,station,bands)
     if(atTapanila(island))trackBands({...island,plain:[...island.plain??[],...joinIslands(data.islands)[i].seams??[]]},station,tapanilaBands)
     if(atVehkala(island))trackBands(island,station,vehkalaBands)
     if(atLeinela(island))trackBands(island,station,leinelaBands)
@@ -588,6 +590,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       roomLight(o.material,ceiling,undefined,fade)
     }
   })
+  const unlight=sky&&data.islands.length?lightPlatforms(root,lamps,data.islands[0].points[0][1],sky.u.night):undefined
   let known:Float32Array|undefined
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
@@ -616,6 +619,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       mouths?.dispose()
       covers?.dispose()
       car.dispose()
+      unlight?.()
+      mat.dispose()
       indoor?.dispose()
       windows?.dispose()
       slabbed?.()
@@ -711,7 +716,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   // The map fits only the platforms of the Ring Rail trains to their tracks. At Pasila the others stood up to a metre too far away.
   const islands=mapped.islands.map(island=>{
     const {ids}=island,points=ids.some(id=>pasilaPlatforms.has(id))?fitEdges(island.points,rails):island.points
-    if(atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
+    if(mainLineBands(ids)||atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
     return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
   })
   const dixiWest=list(paths.crossings)&&paths.crossings.some(c=>record(c)&&String(c.way).startsWith('w462166790-mouth'))
@@ -869,7 +874,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   function* prepare(site:Site):Work<Station>{
     while(!site.live){
-      const step=(site.job??=buildStation(site.data,mat,lit,sky)).next()
+      const step=(site.job??=buildStation(site.data,lit,sky)).next()
       if(step.done){
         site.live=step.value
         site.cuts=step.value.cuts
@@ -1075,7 +1080,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     }
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
-    lit.color.setScalar(.85+.6*night)
+    lit.color.setScalar(.85+2.35*night)
     for(const site of sites)site.live?.evening(night)
     if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
     seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false

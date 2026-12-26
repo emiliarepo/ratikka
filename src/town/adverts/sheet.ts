@@ -35,7 +35,15 @@ async function picture(name:Poster,scale:number,signal:AbortSignal){
 export function posterSheet(names:readonly Poster[],scale:number){
   const leaving=new AbortController()
   let pictures:ImageBitmap[]=[],shown=false,blank=false
-  const load=async()=>{pictures=await Promise.all(names.map(name=>picture(name,scale,leaving.signal)))}
+  function release(){
+    // The painter can be paused between two posters. Empty its iterator too.
+    for(const image of pictures)image.close()
+    pictures.length=0
+  }
+  const load=async()=>{
+    pictures=await Promise.all(names.map(name=>picture(name,scale,leaving.signal)))
+    if(leaving.signal.aborted)release()
+  }
   const map=drawnPicture(width*scale,height*scale,function*(c){
     c.scale(scale,scale)
     c.fillStyle='#fff'
@@ -50,8 +58,7 @@ export function posterSheet(names:readonly Poster[],scale:number){
   map.anisotropy=4
   map.colorSpace=SRGBColorSpace
   map.onUpdate=()=>{
-    for(const image of pictures)image.close()
-    pictures=[]
+    release()
     shown=true
   }
   function ready(hang:()=>void){
@@ -63,7 +70,7 @@ export function posterSheet(names:readonly Poster[],scale:number){
   }
   return {map,ready,dispose(){
     leaving.abort()
-    for(const image of pictures)image.close()
+    release()
     map.dispose()
   }}
 }

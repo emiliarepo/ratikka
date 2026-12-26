@@ -1,12 +1,12 @@
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
 import {toned} from './lentoasema-finish.js'
-import type {KivistoEntry} from './kivisto-plan.js'
+import {LOBBY,type KivistoEntry} from './kivisto-plan.js'
 import type {KivistoPrint} from './kivisto-print.js'
 import type {RingKit} from './ring-kit.js'
 import type {StationBatch} from './station-batch.js'
 
-/** The glass lobby reaches this far before the foot of the stairs, and the low ceiling this far past the lifts. */
-export const LOBBY=4.4,PAST=3.6
+/** Metres of low ceiling beyond the lifts. */
+export const PAST=3.6
 /** The low ceiling around a way up. */
 const LOW=5.78,WALL=2.78,DOOR=1.5
 const steel=0xb4b8b8,granite=0x5f5a54
@@ -66,6 +66,12 @@ export function* kivistoLobby(m:StationBatch,panes:Batch,kit:RingKit<KivistoPrin
   for(const h of [2.52,LOW-.06])m.axis(p,0,h,-LOBBY,2*WALL,.14,.12,steel)
   for(const r of [-.9,.9])m.axis(p,r,(2.5+LOW)/2,-LOBBY,.06,LOW-2.5,.08,steel)
   pane([-WALL,-LOBBY],[WALL,-LOBBY],2.6,LOW)
+  // The door header carries the sign. Two bands mark the fixed and sliding glass.
+  for(const r of [-.9,.9])m.axis(p,r,2.95,-LOBBY-.055,.07,.45,.11,steel)
+  for(const side of [-1,1])for(const h of [1.32,1.42]){
+    m.axis(p,side*(WALL+DOOR)/2,h,-LOBBY+.09,WALL-DOOR-.1,.036,.012,0xe2e4df)
+    m.axis(p,side*WALL,h,-LOBBY/2,.012,.036,LOBBY-.1,0xe2e4df)
+  }
   kit.sign(m,p,-LOBBY-.12,0,2.95,2.9,.5,sign,'trains')
   m.names.push(at(0,-LOBBY,2.95))
 

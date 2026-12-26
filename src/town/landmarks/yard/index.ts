@@ -147,7 +147,11 @@ export function createYard(data: YardData,ring=false){
   sleepers.forEach(([x,z,yaw],i)=>ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z)))
   ties.receiveShadow=true
   group.add(ties)
-  for(const target of [deck,bed,studs,g])target.finish()
+  for(const target of [deck,bed,studs,g]){
+    const mesh=target.finish()
+    // The white edge and the plain lip are in the same batch as the rails.
+    mesh.material.userData.platformLight=true
+  }
 
   function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c

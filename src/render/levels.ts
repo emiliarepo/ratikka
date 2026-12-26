@@ -66,7 +66,10 @@ const presets=[
 ] as const satisfies readonly Level[]
 
 // A lost graphics device can end a phone session. Limit both saved and new choices.
-export const limitedMemory=globalThis.matchMedia?.('(pointer:coarse)').matches??false
+export const coarsePointer=globalThis.matchMedia?.('(pointer:coarse)').matches??false
+export const limitedMemory=coarsePointer
+// Leave the handover to the live menu clear of sun passes. Warm up to eight casters per turn.
+export const phoneSun={clear:4,batch:8}
 export const recommended=limitedMemory?1:3
 // Keep the phone's city, shadow maps and small scans. Spend the headroom on
 // the last picture, so dropping back releases the targets without rebuilding the city.

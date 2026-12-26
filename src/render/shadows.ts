@@ -2,6 +2,7 @@ import * as T from 'three'
 import {NodeMaterial,ShadowNode,type Node,type NodeBuilder,type NodeFrame,type TextureNode} from 'three/webgpu'
 import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
+import {phoneSun} from './levels.js'
 import {isNoShadowSubtree} from './gpu/still.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -44,12 +45,16 @@ export function joinCasters(group:T.Object3D){
   return {
     mesh,
     /** Near one part, so that single precision holds far out on the map. */
-    follow(){
+    follow(rehearse=false){
       mesh.matrixWorld.copy(parts[0].matrixWorld)
       home.copy(mesh.matrixWorld).invert()
+      // All parts share a pipeline and buffers. One visible part warms them.
+      let drawn=false
       for(let i=0;i<parts.length;i++){
         mesh.setMatrixAt(ids[i],at.multiplyMatrices(home,parts[i].matrixWorld))
-        mesh.setVisibleAt(ids[i],within(parts[i]))
+        const visible:boolean=(!rehearse||!drawn)&&within(parts[i])
+        mesh.setVisibleAt(ids[i],visible)
+        drawn||=visible
       }
     },
     dispose(){
@@ -89,12 +94,61 @@ function carryOver(){
   return {mesh,from}
 }
 
+/** Rehearse one layer at a time with the sun shadow invisible. The first
+ * visible map is drawn afresh, since the vehicles and eye have moved. */
+class FirstSun {
+  pictures=0
+  ready=false
+  layer:'still'|'moving'|'whole'='still'
+  private offset=0
+  private pass=''
+  constructor(readonly note:(step:string)=>void){}
+  batch(renderer:Display,paint:()=>void){
+    const render=renderer.getRenderObjectFunction()!
+    let seen=0
+    const end=this.offset+phoneSun.batch
+    renderer.setRenderObjectFunction((...args)=>{
+      const i=seen++
+      if(i>=this.offset&&i<end)render(...args)
+    })
+    try{paint()}finally{renderer.setRenderObjectFunction(render)}
+    this.pass=`sun ${this.layer} ${Math.min(end,seen)}/${seen}`
+    this.offset=end
+    if(end>=seen){
+      this.layer=this.layer==='still'?'moving':'whole'
+      this.offset=0
+    }
+  }
+  submitted(display:Display,complete:()=>void){
+    const picture=++this.pictures
+    if(picture<phoneSun.clear)return
+    this.ready=false
+    const pass=this.pass||(picture===phoneSun.clear?'before sun':'')
+    this.pass=''
+    if(pass)this.note(pass+' submitted')
+    void display.drawn().then(()=>{
+      if(pass)this.note(pass+' done')
+      if(this.pictures!==picture)return
+      if(this.layer==='whole')complete()
+      else this.ready=true
+    },()=>this.note('sun queue failed'))
+  }
+}
+
 /** The sun map in two layers. What stands still is drawn now and then into a
  * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
  * Both layers keep the sun camera of the last still drawing. `showAll` brings back
  * what only the picture leaves out. */
 class LayeredShadow extends ShadowNode {
+  first?:FirstSun
+  report?:FirstSun
+  private submitted(layer:string){
+    const trace=this.report
+    if(!trace)return
+    trace.note('sun '+layer+' submitted')
+    void this.display.drawn().then(()=>trace.note('sun '+layer+' done'),()=>trace.note('sun queue failed'))
+  }
   due=true
   /** The map of what stands still lacks a shape whose shader is still being built. It is drawn again as those arrive. */
   holes=false
@@ -105,7 +159,7 @@ class LayeredShadow extends ShadowNode {
   private drawnIn:unknown
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
-    private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly moving:ReadonlySet<T.Object3D>,private readonly showAll:()=>void){
+    private readonly actors:(rehearse:boolean)=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly moving:ReadonlySet<T.Object3D>,private readonly showAll:()=>void){
     super(sun,sun.shadow)
     this.casters.matrixWorldAutoUpdate=false
   }
@@ -161,6 +215,7 @@ class LayeredShadow extends ShadowNode {
     const {shadowMap}=this.display
     // The map belongs to the light, so the first pass of a frame draws it for all.
     if(this.display.preparing||!shadowMap.autoUpdate&&!shadowMap.needsUpdate||frame.frameId===this.drawnIn||!this.shadowMap)return undefined
+    if(this.first&&!this.first.ready)return undefined
     this.drawnIn=frame.frameId
     this.updateShadow(frame)
     return undefined
@@ -171,7 +226,7 @@ class LayeredShadow extends ShadowNode {
     const liveDepth=live?.depthTexture
     if(!live||!liveDepth)return
     this.showAll()
-    const {roots,joined}=this.actors(),{camera}=shadow
+    const {roots,joined}=this.actors(!!this.first),{camera}=shadow
     const one=this.display.shadowTurns?.one
     let {still}=this,allocated=false
     if(!still||still.width!==width||live.width!==width){
@@ -186,6 +241,25 @@ class LayeredShadow extends ShadowNode {
     }
     const vsm=renderer.shadowMap.type===T.VSMShadowMap
     renderer.withKeep(o=>o.castShadow||vsm&&o.receiveShadow,()=>{
+      const first=this.first
+      if(first){
+        const moving=first.layer==='moving'
+        shadow.updateMatrices(this.sun)
+        if(moving){
+          this.casters.children=[...roots,...joined]
+          this.casters.overrideMaterial=scene.overrideMaterial
+        }else for(const root of roots)root.visible=false
+        renderer.setRenderTarget(moving?live:still)
+        this.display.casting={}
+        try{first.batch(renderer,()=>renderer.render(moving?this.casters:scene,camera))}
+        finally{
+          this.casters.children=[]
+          this.display.casting=undefined
+          for(const root of roots)root.visible=true
+        }
+        this.due=true
+        return
+      }
       if(this.due||this.holes&&this.progress!==this.display.progress){
         const {missed}=this.display
         this.due=false
@@ -195,6 +269,7 @@ class LayeredShadow extends ShadowNode {
           renderer.setRenderTarget(still)
           this.display.casting={}
           renderer.render(scene,camera)
+          this.submitted('full still')
         }finally{
           this.display.casting=undefined
           for(const root of roots)root.visible=true
@@ -219,8 +294,13 @@ class LayeredShadow extends ShadowNode {
       this.casters.overrideMaterial=scene.overrideMaterial
       renderer.setRenderTarget(live)
       this.display.casting={below:one?this.standing?.mesh:undefined}
-      try{if(this.casters.children.length)renderer.render(this.casters,camera)}
-      finally{this.casters.children=[];this.display.casting=undefined}
+      try{
+        if(this.casters.children.length){
+          renderer.render(this.casters,camera)
+          this.submitted('full moving')
+        }
+        this.report=undefined
+      }finally{this.casters.children=[];this.display.casting=undefined}
     },vsm?undefined:isNoShadowSubtree)
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
@@ -243,10 +323,10 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
   const moving=new Set<T.Object3D>()
   const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
   const shown=(o:T.Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
-  const node=new LayeredShadow(display,sun,()=>{
+  const node=new LayeredShadow(display,sun,rehearse=>{
     const meshes:T.Object3D[]=[]
     for(const [group,cast] of joined)if(shown(group)){
-      cast.follow()
+      cast.follow(rehearse)
       meshes.push(cast.mesh)
     }
     return {roots:[...moving].filter(shown),joined:meshes}
@@ -254,6 +334,17 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
   Object.assign(sun.shadow,{shadowNode:node})
   return {
     moving,
+    start(note:(step:string)=>void){node.report=undefined;node.first=new FirstSun(note)},
+    get starting(){return !!node.first},
+    submitted(){
+      const {first}=node
+      if(!first)return
+      first.submitted(display,()=>{
+        if(node.first!==first)return
+        node.first=undefined
+        node.report=first
+      })
+    },
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
     join(group:T.Object3D){
       const cast=joinCasters(group)
@@ -266,7 +357,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},
     /** Whether something that stands still has no shadow yet. A paused game must keep drawing. */
-    get holes(){return node.holes},
+    get holes(){return node.holes||!!node.report},
     /** Let go of the maps until the next frame that has shadows. */
     release(){node.release()},
   }

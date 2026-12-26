@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {type CanvasTexture,ClampToEdgeWrapping,Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -65,6 +66,7 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
       box(x,.008,z-side*.57,span,.012,.27,0xdac271)
       box(x,.01,z-side*.19,span,.01,.35,white)
       box(x,3.98,z,span,.12,.38,0xfff9df)
+      solid.quad([a,3.975,z-.17],[b,3.975,z-.17],[b,3.975,z+.17],[a,3.975,z+.17],0xfff9df,[2,2,2,2])
       box(x,4.11,z,span,.26,.56,frame)
       if(buried){
         box(x,-1.65,side*10,span,6.25,.18,0x90959c)
@@ -344,6 +346,8 @@ export function* room({world,station,ends,half,length,dx,dz,span,furniture,appro
   drawApproach(approach,solid,glass,z=>Math.abs(z)<11)
   for(const c of approach.canopies)drawCanopy(solid,c)
   free.push(yield* solid.finishing(group),yield* glass.finishing(group,.29))
+  const lamplight=platformLight(group,{world,length},undefined,buried?'covered':'open')
+  if(lamplight)free.push(lamplight)
   return {group,update(){for(const draw of cars)draw()},dispose(){
     for(const release of free)release()
     for(const map of labels.values())map.dispose()

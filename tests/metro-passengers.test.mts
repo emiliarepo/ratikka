@@ -55,3 +55,22 @@ test('trains that leave close to each other have different passengers', () => {
   assert.equal(new Set(bodies.people.map((p) => p.id)).size, bodies.people.length);
   train.dispose();
 });
+
+test('Metro loads follow departure time and everyone has their own place at the peak',()=>{
+  for(const stock of ['M100','M200','M300'] as const)for(const quality of ['light','high'] as const){
+    const cast=(hour:number)=>createCarriage(quality,12,stock,hour*3600).people
+    const peak=cast(8),noon=cast(12)
+    assert(cast(23).length<noon.length&&noon.length<peak.length)
+    assert.deepEqual(peak,cast(16))
+    const train=createMetroTrain({stock})
+    train.update(route,0)
+    for(const [i,p] of peak.entries()){
+      for(const q of peak.slice(i+1))assert(Math.hypot(p.x-q.x,p.z-q.z)>.33)
+      for(const side of ['left','right'] as const){
+        const eye=train.seat(side)
+        assert(Math.hypot(eye.x+p.z,eye.z-p.x)>.6,stock+' '+JSON.stringify(p))
+      }
+    }
+    train.dispose()
+  }
+})

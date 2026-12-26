@@ -6,7 +6,7 @@ Benches and posts may move: only a station with no way past them fails.
 A second walker goes straight along the platform. It fails if something stops it that is not drawn.
 """
 from argparse import ArgumentParser
-from math import sqrt
+from math import sin, sqrt
 from pathlib import Path
 
 from qa.browser import ROOT, chromium
@@ -16,6 +16,11 @@ from qa.regional_selector import pinned_city
 # or 'lift' if only a lift goes there.
 # Lifts: across, along, the side of the upper door, top, bottom, and a middle floor.
 STATIONS = {
+    # The timetable chooses the departure track within each bank.
+    'Helsinki': [
+        ((-200, -100, -sin(.052)),
+         [(23, 237, 2.95), (-115, 190, 4.05), (-18, 61, 4.1), (-78, 61, 4.1)],
+         [])],
     'Ilmala': [
         ((-1383.35, -4221.3, -0.695),
          [(32.14, -153.73, 30.71), (-9.77, -155.5, 31.07), (3, 5.7, 35.05), (0, 12.6, 19.96)],
@@ -157,7 +162,7 @@ def main():
                 # The lifts are the same from either train.
                 result = page.evaluate(look, dict(key=f'{line}-0', name=name, time=args.time, exits=exits,
                                                   lifts=lifts, ride=line == 'I'))
-                walk = page.evaluate(stroll, dict(key=f'{line}-0', name=name, **{'from': result['from']}))
+                walk = page.evaluate(stroll, dict(key=result['arrival'], name=name, **{'from': result['from']}))
                 found = result.pop('faults') + walk.pop('faults')
                 print(line, name, f'{len(exits)} exits', found or 'passed', result, walk, flush=True)
                 faults += [f'{line} {name}: {fault}' for fault in found]

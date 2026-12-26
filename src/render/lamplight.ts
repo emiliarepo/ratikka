@@ -54,7 +54,7 @@ const lampsFar=()=>new FarLamps((_high,d,reach)=>.42*Math.max(0,1-d*d/(reach*rea
 
 /** Add the lamplight that reaches a place in the world, on a surface that faces `n`. An upright one takes a `share` of what falls on the ground.
  * `soft` holds the brightest light back, for pale concrete that would burn out. */
-export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.62),soft=0){
+export function addLamplight(light:Pick<Light,'indirectDiffuse'>,at:V3,n:V3,share=(_pool:V3):F=>float(.62),soft=0){
   const beyond=far
   if(!phone||!beyond)return
   If(area.w.greaterThan(.5),()=>{
@@ -77,13 +77,13 @@ export const lampAir=(at:V3)=>{
   return pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(area.w)
 }
 /** Add the long streaks of the lamps ahead to a wet surface. `level` is 1 where it lies flat. */
-export function addStreaks(light:Light,at:V3,level:F){
+export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
   if(!phone)return
   const flat=smoothstep(.9,.985,level).mul(wet).toVar()
   If(flat.greaterThan(.01),()=>{
     light.directSpecular.addAssign(streaksOn(at,flat,(_ahead,use)=>{
       Loop({start:int(0),end:int(mirrorCount),type:'int'},({i}:{i:Node<'int'>})=>{use(mirrorPlace.element(i).toVar(),mirrorLight.element(i).toVar())})
-    }).mul(mix(1.7,.76,street.live)))
+    }).mul(mix(1.7,1.1,street.live)))
   })
 }
 /** For fittings of the street. */
@@ -131,16 +131,21 @@ function quads(...names:string[]){
   })}
 }
 
+const shopPane=(ahead:number)=>ahead>4&&ahead<=WINDOW+Math.PI
+
 /** The lamps in front of the eye that shine most in wet ground, with the share of each. The weakest fades in, so that none jumps. */
 export function mirroredLamps(eye:T.Vector3,way:T.Vector3,each:(visit:(...lamp:Lamp)=>void)=>void,open:(x:number,y:number,z:number)=>number){
   let rows:{score:number;lamp:Lamp;seen:number}[]=[]
   each((...lamp)=>{
     const [x,y,z,,watt,r,g,b,ahead]=lamp,dx=x-eye.x,dz=z-eye.z,gap=Math.hypot(dx,dz)
     // Beside the view a lamp fades, and does not go out.
-    const side=T.MathUtils.smoothstep((dx*way.x+dz*way.z)/Math.max(gap,.01),.3,.6)*T.MathUtils.smoothstep(gap,2,5)
+    const side=T.MathUtils.smoothstep((dx*way.x+dz*way.z)/Math.max(gap,.01),.64,.95)*T.MathUtils.smoothstep(gap,2,5)
     if(!side||!mirrors(dx,dz,ahead))return
     // Headlights are dipped. Tail lights are faint, but red, low over the road and right ahead. The windows of a tram are as low and get no such help.
-    rows.push({score:watt*Math.max(r,g,b)*(ahead!==undefined?.07:y<eye.y+1&&g<r*.5?60:1)/(gap+12),lamp,seen:side})
+    // A wide, low shopfront fills the foreground. Give it the same
+    // area as in the light buffer and let its importance fall with range.
+    const weight=ahead===undefined?(y<eye.y+1&&g<r*.5?60:1):shopPane(ahead)?195/(gap+6):.07
+    rows.push({score:watt*Math.max(r,g,b)*weight/(gap+12),lamp,seen:side})
   })
   const sort=()=>rows.sort((a,b)=>b.score-a.score)
   // Looking past the houses takes time, so only the best are tried.
@@ -156,7 +161,11 @@ export function easedLamps(){
   return (chosen:readonly (readonly [Lamp,number])[],most:number)=>{
     const next=new Map<string,readonly [Lamp,number]>(),moving:(readonly [Lamp,number])[]=[]
     const key=([x,,z]:Lamp)=>x+','+z
-    for(const row of chosen)if(row[0][8]!==undefined||row[0][4]<20)moving.push(row);else next.set(key(row[0]),row)
+    for(const row of chosen){
+      const [,,,,watt,,,,ahead]=row[0]
+      if(ahead===undefined?watt<20:!shopPane(ahead))moving.push(row)
+      else next.set(key(row[0]),row)
+    }
     for(const [name,[lamp]] of shown)if(!next.has(name))next.set(name,[lamp,0])
     for(const [name,[lamp,share]] of next){
       const was=shown.get(name)?.[1]??0,now=was+T.MathUtils.clamp(share-was,-most,most)
@@ -208,20 +217,26 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   const old=new T.Color(),towards=new T.Vector3(),ahead=new T.Vector3(),middle=new T.Vector3()
   const ease=easedLamps()
   let clock=0
-  function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number}){
+  function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},give:(...lamp:Lamp)=>void){
     wet.value=ctx.season!=='winter'?wetness(ctx)*ctx.night:0
     shower.value=ctx.season!=='winter'?rainfall(ctx)*ctx.night:0
     mirrorCount.value=0
-    if(!wet.value)return
+    if(!wet.value)return eachShop(city,ctx,camera.position,give)
     // A new one in every frame, for it holds on to a tile that may be let go.
     const eye=camera.position,open=sightline(city)
     camera.getWorldDirection(towards)
-    const time=ctx.time??0,chosen=ease(mirroredLamps(eye,towards,visit=>eachLamp(city,ctx,eye,true,visit),(x,y,z)=>open(eye,x,y,z)),Math.abs(time-clock)*3)
+    const time=ctx.time??0,chosen=ease(mirroredLamps(eye,towards,visit=>{
+      eachLamp(city,ctx,eye,true,visit)
+      // Let the nearest open windows compete for the same six streaks.
+      eachShop(city,ctx,eye,(...lamp)=>{give(...lamp);visit(...lamp)})
+    },(x,y,z)=>open(eye,x,y,z)),Math.abs(time-clock)*3)
     clock=time
     chosen.forEach(([[x,y,z,,watt,r,g,b,ahead],share],i)=>{
       const [,green,blue]=ahead===undefined?WARM:[1,1,1]
       mirrorPlaces[i].set(x,y,z,share*.9)
-      mirrorLights[i].set(r*watt,g*watt*green,b*watt*blue,ahead===undefined?0:ahead+4)
+      // Each window sample stands for about four metres of luminous glass.
+      const power=ahead!==undefined&&shopPane(ahead)?watt*4:watt
+      mirrorLights[i].set(r*power,g*power*green,b*power*blue,ahead===undefined?0:ahead+4)
     })
     mirrorCount.value=chosen.length
   }
@@ -238,7 +253,6 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     const first=!ready
     ready=true
     if(!first&&(!on||ctx.night<=.02&&!nearServiceLights(city,eye)))return off()
-    mirror(camera,ctx)
     let count=0,glows=0
     const dark=on&&ctx.night>.02&&(ctx.below??0)<=.99
     distant.update(eye,dark?ctx.night:0)
@@ -274,7 +288,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     // Street lamps burn as warm as on a computer.
     eachLamp(city,ctx,middle.set(cx,eye.y,cz),true,(x,y,z,reach,watt,r,g,b,ahead)=>
       ahead===undefined?give(x,y,z,reach,watt,r,g*WARM[1],b*WARM[2]):give(x,y,z,reach,watt,r,g,b,ahead))
-    eachShop(city,ctx,eye,give)
+    mirror(camera,ctx,give)
     if(!count&&!dark&&!first)return off()
     place.needsUpdate=axes.needsUpdate=light.needsUpdate=haloAt.needsUpdate=haloTint.needsUpdate=true
     g.instanceCount=count

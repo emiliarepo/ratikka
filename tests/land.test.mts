@@ -10,7 +10,7 @@ function dry({uniforms}:ReturnType<typeof createLand>,x:number,z:number){
   const {data,width}=(uniforms.land.value as DataTexture).image,{x:u,y:v}=uniforms.landFrom.value
   const i=Math.floor(x/3),k=Math.floor(z/3)
   if(i<u||k<v||i>=u+width||k>=v+width||!data)return false
-  return data[(k&width-1)*width+(i&width-1)]>0
+  return data[4*((k&width-1)*width+(i&width-1))]>0
 }
 
 test('A cell is dry only when all of its ground is above the sea',()=>{
@@ -62,4 +62,16 @@ test('The sea is whole for an eye above the ground',()=>{
   // The switch follows the eye at once, also when nothing else has changed.
   land.update({x:5,z:5},active,1,false)
   assert.equal(land.uniforms.underground.value,false)
+})
+
+test('water inherits its bed from the bank, while a quay stays deep',()=>{
+  const land=createLand(.2),h=flat(34),dim=194,ground=new Uint8Array(dim*dim)
+  const {image}=land.uniforms.land.value as DataTexture
+  for(const [id,bed] of [[5,[252,0,0]],[4,[0,252,0]],[1,[0,0,252]],[17,[0,0,0]]] as const){
+    ground.fill(id)
+    land.update({x:1,z:1},new Map([['0_0',{tile:{i:0,k:0,h,ground,dim,factor:1}}]]),id,false)
+    assert.deepEqual(Array.from(image.data!.slice(0,4)),[255,...bed])
+  }
+  land.update({x:1,z:1},new Map(),18,false)
+  assert.deepEqual(Array.from(image.data!.slice(0,4)),[0,0,0,0])
 })

@@ -3,7 +3,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
-import {localSurface,type Tile} from '../ground/spatial.js'
+import {localSurface,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {rockAt} from '../ground/rock/field.js'
@@ -71,6 +71,9 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     // Some straw, and fresher tips.
     base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
     base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
+    const reed=mix(vec3(.026,.089,.023),vec3(.32,.208,.069),autumn)
+    const head=smoothstep(.72,1,up).mul(pick)
+    base.assign(mix(base,mix(reed,vec3(.31,.245,.097),head),step(.31,kind.x)))
     const top=smoothstep(0,1,up).toVar()
     // Far blades are finer than a pixel. Bring them to one shade so
     // they do not sparkle as the tram moves.
@@ -161,9 +164,29 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
     if(rail||gone(px,pz)||paved(px,pz))continue
-    root.set([px,at.y,pz,pick],n*4)
+    // Wetlands share the meadow code. Only raise clusters on the
+    // low fringe touching open water, using the blades already here.
+    let rx=px,rz=pz,y=at.y
+    if(at.id===1&&y>.2&&y<.72&&tall===type[0]){
+      const u=Math.round(px-tile.x),v=Math.round(pz-tile.z),stride=SIZE+1,p=u+v*stride
+      const dx=u>=2&&tile.h[p-2]<0?-1:u<=SIZE-2&&tile.h[p+2]<0?1:0
+      const dz=v>=2&&tile.h[p-2*stride]<0?-1:v<=SIZE-2&&tile.h[p+2*stride]<0?1:0
+      if(dx||dz){
+        const patch=Math.sin(px*2+pz)*Math.cos(pz*2.7-px*.4)
+        if(patch+pick*.34>.38){
+          tall=.48+pick*.26+patch*.34
+          // Move part of each clump out to the flooded side of the bank.
+          if(chance<.42){
+            const step=1.1+chance*2
+            const toe=localSurface(tile,px+dx*step,pz+dz*step)
+            if(toe.y<0&&!toe.blocked){rx=toe.x;rz=toe.z;y=-.09}
+          }
+        }
+      }
+    }
+    root.set([rx,y,rz,pick],n*4)
     kind[n*2]=tall;kind[n*2+1]=at.id
-    low=Math.min(low,at.y);high=Math.max(high,at.y)
+    low=Math.min(low,y);high=Math.max(high,y+tall)
     n++
   }
   return {n,root,kind,low,high}

@@ -141,6 +141,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
     if(yard&&wires&&boards&&travellers){
       yard.group.visible=dist<1040
       wires.mesh.visible=dist<620
+      wires.update(ctx.night)
       boards.group.visible=dist<620
       if(boards.group.visible){
         boards.update(ctx)
@@ -191,6 +192,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   function dispose(){
     travellers?.group.removeFromParent()
     travellers?.dispose()
+    wires?.release?.()
     screens?.dispose()
     boards?.group.removeFromParent()
     boards?.dispose()

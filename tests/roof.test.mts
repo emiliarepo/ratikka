@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {hydrate} from '../web/town/ground/spatial.js'
-import {roofFinish,sheet,enclosure,setback,soffit} from '../web/town/buildings/roof.js'
+import {roofFinish,sheet,enclosure,setback,soffit,deck} from '../web/town/buildings/roof.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 
 const wall=(y:number,h:number,w:number,coverage=1)=>({lo:0,hi:w,bottom:y,top:y+h,area:w*h*coverage})
@@ -19,9 +19,9 @@ test('roof strips and plant casings get a solid finish, real upper storeys keep 
   assert.equal(roofFinish(wall(3,1,3),0,4,3),0)
 })
 
-function build(b:unknown){
+function build(b:unknown,h?:Int16Array){
   const k=buildingKit({})
-  const m=k.build({x:-96,z:-96,buildings:[b]},new Set())
+  const m=k.build({x:-96,z:-96,h,buildings:[b]},new Set())
   assert.ok(m)
   const {houseInfo,fieldInfo,position,normal,color}=m.geometry.attributes
   const cleanup:unknown=m.userData.dispose
@@ -54,6 +54,18 @@ test('the ceiling of a passage is plaster in the light of its house, a roof and 
   // Light and nearly grey, whatever metal lies on the roof.
   const paint=[c.getX(0),c.getY(0),c.getZ(0)]
   assert.ok(Math.min(...paint)>.2&&Math.max(...paint)/Math.min(...paint)<1.6,String(paint))
+})
+
+test('a buried storey continues the footway across both triangles, while a raised roof retains its felt',()=>{
+  const lid={id:'cellar',base:7.24,top:10.06,floors:1,kind:'small',seed:42,mesh:true,
+    tri:new Int16Array([0,1006,0,0,1006,400,400,1006,0,400,1006,0,0,1006,400,400,1006,400])}
+  for(const [ground,finish] of [[980,deck],[725,sheet]]){
+    const {houseInfo,position}=build(lid,new Int16Array(193**2).fill(ground))
+    for(let i=0;i<6;i++){
+      assert.equal(houseInfo.getX(i),finish)
+      assert.ok(Math.abs(position.getY(i)-10.06)<.001)
+    }
+  }
 })
 
 const dir=new URL('../web/city/tiles/',import.meta.url)
