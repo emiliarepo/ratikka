@@ -284,10 +284,13 @@ class ModuleSources(unittest.TestCase):
                 p.write_bytes(b'ok')
 
             moved = package_site.hash_assets(site)
-            self.assertEqual(len(moved), 9)
-            # Every file in app/ carries an 8-char content hash.
+            self.assertEqual(len(moved), 8)
+            self.assertNotIn('landing/plain.css', moved)
+            self.assertTrue((site / 'landing/plain.css').is_file())
+            # Every file in app/ carries an 8-char content hash, and bundled scripts stay untouched.
             for f in (site / 'app').iterdir():
                 self.assertRegex(f.name, r'-[0-9a-fA-F]{8}\.(js|css|woff2|svg)$')
+            self.assertEqual((site / 'app/index-AAAA1111.js').read_text(), "plain.href='/landing/plain.css'")
             # Every HTML/CSS link resolves to an existing file.
             for html_rel in ('play/index.html', 'index.html', 'data.html'):
                 text = (site / html_rel).read_text()
@@ -299,7 +302,6 @@ class ModuleSources(unittest.TestCase):
                     ref = ref.strip('\'"')
                     target = ref.lstrip('/') if ref.startswith('/') else posixpath.normpath(posixpath.join('app', ref))
                     self.assertTrue((site / target).is_file(), f'{css_path.name} -> {ref} ({target}) missing')
-            self.assertIn('/' + moved['landing/plain.css'], (site / 'app/index-AAAA1111.js').read_text())
 
             # Desktop stage includes all hashed assets referenced by play/index.html and data.html.
             desktop['stage'].__globals__['HERE'] = here

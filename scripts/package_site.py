@@ -136,7 +136,11 @@ def hash_assets(site):
                 'identity/icon.svg', 'identity/ratikka.svg', 'identity/ratikka-dark.svg'):
         stage_hashed(rel)
 
-    css_files = sorted(p.relative_to(site).as_posix() for p in site.rglob('*.css') if not p.relative_to(site).as_posix().startswith('app/'))
+    # Skip landing/plain.css because landing/index.js loads it by fixed path; keep it revalidated.
+    css_files = sorted(
+        p.relative_to(site).as_posix() for p in site.rglob('*.css')
+        if not p.relative_to(site).as_posix().startswith('app/') and p.relative_to(site).as_posix() != 'landing/plain.css'
+    )
     url_re = re.compile(r'url\((["\']?)([^)"\']+)\1\)')
     for css_rel in css_files:
         css_path = site / css_rel
@@ -163,14 +167,6 @@ def hash_assets(site):
                 return m.group(0)
             return prefix + _site_link(html_rel, raw, moved[resolved]) + suffix
         html_path.write_text(attr_re.sub(repl_html, text), 'utf-8')
-
-    if 'landing/plain.css' in moved:
-        old_plain = '/landing/plain.css'
-        new_plain = '/' + moved['landing/plain.css']
-        for js_path in sorted(app_dir.glob('*.js')):
-            js_text = js_path.read_text('utf-8')
-            if old_plain in js_text:
-                js_path.write_text(js_text.replace(old_plain, new_plain), 'utf-8')
     return moved
 
 
