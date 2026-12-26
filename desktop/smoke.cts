@@ -40,24 +40,33 @@ async function run() {
     await js(shown(selector) + '.click()')
   }
   const loaded = 'getComputedStyle(document.querySelector("#load")).display==="none"'
+  await wait('!!' + shown('#still'))
+  await act('#menu [data-do=trip]')
+  await wait('!!' + shown('#load'))
   await wait('window.__ratikkaSmoke?.startsWith("PASS")')
   console.log(await js('window.__ratikkaSmoke'), app.getGPUFeatureStatus().webgl)
   assert(await js('isSecureContext && typeof require==="undefined" && typeof process==="undefined"'))
   assert(await js(`fetch('../city/r/'+document.querySelector('meta[name=ratikka-city]').content+'/paths.rc')
     .then(async r=>r.ok && new Uint8Array(await r.arrayBuffer())[0]===31)`))
 
+  // Both files of web/materials, unpacked by WebAssembly in a worker, all under the policy of the shell.
+  await wait('JSON.parse(localStorage["ratikka.v1.trace"]).steps.some(step=>step.includes("street scans"))')
+  const scans:unknown = await js('JSON.parse(localStorage["ratikka.v1.trace"]).steps.find(step=>step.includes("street scans"))')
+  console.log(scans)
+  assert.match(String(scans), /street scans ready(?:,|$)/)
+
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
     if (direction) {
-      // The scans of real stone come with High.
       await act('#menu [data-do=settings]')
       await act('#page [data-tab=display]')
-      await wait('!!document.querySelector("#quality")')
-      await js('{const e=document.querySelector("#quality");e.value="2";e.dispatchEvent(new Event("change",{bubbles:true}))}')
+      await wait('!!document.querySelector("#graphics")')
+      await js('{const e=document.querySelector("#graphics");e.value="2";e.dispatchEvent(new Event("input",{bubbles:true}))}')
       await act('#page [data-do=close]')
+      await act('#menu [data-do=trip]')
+      await act('#screen [data-do=way][aria-pressed=false]')
     }
-    await act('#menu [data-do=trip]')
-    if (direction) await act('#screen [data-do=way][aria-pressed=false]')
+    await wait(loaded)
     await act('#screen [data-main]')
     await delay(500)
     await wait(loaded + ' && !' + shown('#menu'))
@@ -70,11 +79,6 @@ async function run() {
     await act('[data-do=home]')
     await wait(loaded + ' && !!' + shown('#menu [data-do=trip]'))
   }
-  // Both files of web/materials, unpacked by WebAssembly in a worker, all under the policy of the shell.
-  await wait('JSON.parse(localStorage["ratikka.v1.trace"]).steps.some(step=>step.includes("street scans"))')
-  const scans:unknown = await js('JSON.parse(localStorage["ratikka.v1.trace"]).steps.find(step=>step.includes("street scans"))')
-  console.log(scans)
-  assert.match(String(scans), /street scans ready$/)
   assert.deepEqual(errors, [])
 
   await js('void window.open("../data.html")')
