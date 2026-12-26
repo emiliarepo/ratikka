@@ -609,7 +609,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(settings.shadows&&sky.sun.intensity>.02)parts.add('shadows')
     return parts
   }
-  /** Real stone on phones and High. It comes after the first picture, so that no start waits for it. */
+  /** Real stone on phones, Balanced and High. It comes after the first picture, so that no start waits for it. */
   let started=false
   function fetchScans(){if(started)void loadScans(display,note,scanSet(settings.quality,pointer.matches,display.api==='WebGPU'))}
   function resize(){

@@ -95,9 +95,9 @@ On Ultra `flora.detail` paints the same picture again with single leaves and for
 
 ## Scanned ground
 
-On WebGPU phones and on High and Ultra with a mouse, paved ground takes its grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.
+On WebGPU phones, Balanced desktops and higher settings, paved ground and walls take their grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.
 
-- **Loading.** `loadScans` fetches 3.3 MB after the first picture. Phones fetch 0.76 MB and upload one array per frame. The five 512 px colour and 256 px slope layers take 2,184,800 bytes in BC7 including mipmaps, plus 262,144 bytes for wheel tracks. These figures exclude driver overhead. Until then, and wherever the fetch fails, the `scanned` uniform is 0 and the drawn ground shows. Materials that use the scans go through `steady(material, scanned)`, or parked ones keep the old look.
+- **Loading.** `loadScans` fetches 3.3 MB after the first picture. Phones and Balanced fetch 0.76 MB and upload one array per frame. The five 512 px colour and 256 px slope layers take 2,184,800 bytes in BC7 including mipmaps, plus 262,144 bytes for wheel tracks. These figures exclude driver overhead. Until then, and wherever the fetch fails, the `scanned` uniform is 0 and the drawn ground shows. Materials that use the scans go through `steady(material, scanned)`, or parked ones keep the old look.
 - **Packing.** `colour.ktx2` holds colour and height, `slope.ktx2` the slope in two channels. ETC1S ruins fine slopes, so those use UASTC at half the size.
 - **Colour.** A scan gives only grain: every layer averages .30 linear, and the city's own swatch sets the tone.
 - **Repeats.** `setts` blends two shifted samples by height along a slow pattern. Slabs pick one of the 36 scanned slabs for each slab of the city. Every scan lies slightly askew to the tiles.
