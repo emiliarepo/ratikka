@@ -37,16 +37,22 @@ export function checkSharing(data: unknown): asserts data is Sharing {
 }
 
 export function interpolate(knots: Knot[], s: number) {
-  let lo = 0, hi = knots.length - 1
-  if (s < knots[lo][0] || s > knots[hi][0]) return null
+  const last = knots.length - 1
+  const first = knots[0], end = knots[last]
+  if (s < first[0] || s > end[0]) return null
+  if (last === 1) {
+    if (s === end[0]) return end[1]
+    return first[1] + (s - first[0]) / (end[0] - first[0]) * (end[1] - first[1])
+  }
+  let lo = 0, hi = last
   while (hi - lo > 1) {
     const mid = (lo + hi) >>> 1
     if (knots[mid][0] <= s) lo = mid
     else hi = mid
   }
-  const [a, x] = knots[lo], [b, y] = knots[hi]
-  if (s === b) return y
-  return x + (s - a) / (b - a) * (y - x)
+  const a = knots[lo], b = knots[hi]
+  if (s === b[0]) return b[1]
+  return a[1] + (s - a[0]) / (b[0] - a[0]) * (b[1] - a[1])
 }
 
 /** The part of a table between two positions on its first route, with both routes moved along. */
@@ -58,6 +64,8 @@ function cut(knots: Knot[], from: number, to: number, shift: number, other: numb
     .map(([s, t]): Knot => [s + shift, t + other])
 }
 const flip = (knots: Knot[]) => knots.map(([s, t]): Knot => [t, s])
+
+const EMPTY: Knot[][] = []
 
 /** routes has the lines that use other tracks near Helsinki. They share track where the route they come from does. */
 export function createSharing(data?: unknown, routes: Record<string,Pick<RouteData,'of'|'common'|'length'>> = {}) {
@@ -87,18 +95,27 @@ export function createSharing(data?: unknown, routes: Record<string,Pick<RouteDa
 
   const derived = new Map<string,Map<string,Knot[][]>>()
   function ranges(from: string, to: string) {
+    const direct = pairs.get(from)?.get(to)
+    if (direct !== undefined) return direct
     const a = routes[from], b = routes[to]
-    if (!a?.of && !b?.of) return pairs.get(from)?.get(to) ?? []
-    const row = derived.get(from) ?? new Map<string,Knot[][]>(), known = row.get(to)
-    if (known) return known
+    if (!a?.of && !b?.of) return EMPTY
+    let row = derived.get(from)
+    if (row) {
+      const known = row.get(to)
+      if (known !== undefined) return known
+    } else derived.set(from, row = new Map<string,Knot[][]>())
     const one = a?.of ?? from, two = b?.of ?? to
     const whole = Math.min(a?.length ?? 0, b?.length ?? 0)
-    const tables: Knot[][] = one === two ? [[[0, 0], [whole, whole]]] : pairs.get(one)?.get(two) ?? []
+    const tables: Knot[][] = one === two ? [[[0, 0], [whole, whole]]] : pairs.get(one)?.get(two) ?? EMPTY
     const everything = {from: 0, to: Infinity, shift: 0}, p = a?.common ?? everything, q = b?.common ?? everything
     const result = tables.map(knots => cut(knots, p.from, p.to, 0, 0)).filter(k => k.length)
       .map(knots => flip(cut(flip(knots), q.from, q.to, q.shift, p.shift))).filter(k => k.length)
-    derived.set(from, row.set(to, result))
-    return result
+    const cached = result.length ? result : EMPTY
+    row.set(to, cached)
+    let pRow = pairs.get(from)
+    if (!pRow) pairs.set(from, pRow = new Map())
+    pRow.set(to, cached)
+    return cached
   }
 
   function map(from: string, to: string, s: number) {
