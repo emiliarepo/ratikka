@@ -1,4 +1,4 @@
-import {getItem,preferences,savePreference,type Settings} from '../preferences.js'
+import {getItem,preferences,savePreference,type Settings} from './preferences.js'
 import type {Today} from '../render/helsinki.js'
 import {Dialogs,pageKey} from './dialogs.js'
 import {Sightings} from './sightings.js'

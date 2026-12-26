@@ -54,7 +54,7 @@ import {Notebook} from './ui/notebook.js'
 import {caption} from './ui/caption.js'
 import type {Kind,Screensaver} from './screensaver/index.js'
 import type {Take} from './screensaver/part.js'
-import {getItem,putItem,savePreference,preferences,type Settings} from './preferences.js'
+import {getItem,putItem,savePreference,preferences,type Settings} from './ui/preferences.js'
 import {appearance} from './ui/appearance.js'
 import type {BootShell} from './main.js'
 

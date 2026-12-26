@@ -30,6 +30,7 @@ interface PagesStage extends CatalogueStage {
 }
 interface PagesPlayer extends DialogHost {
   stage:PagesStage
+  readonly metro?:MetroClient['world']
   playing:boolean
   start(options:StartOptions):Promise<unknown>
   open(type:Page,mode?:JourneyMode):void

@@ -9,9 +9,8 @@ import {skyNames,tell} from './title.js'
 import {roomy} from './map/roomy.js'
 import {releases} from './releases.js'
 import type {Season,Weather} from '../render/weather.js'
-import type {Score,ScoreSettings} from '../audio/score.js'
-import type {Appearance} from './appearance.js'
-import type {MetroClient} from '../scene/metro-client.js'
+import type {Score} from '../audio/score.js'
+import type {Settings} from './preferences.js'
 import {clock} from '../core/clock.js'
 import type {Session} from '../travel/session.js'
 
@@ -19,19 +18,11 @@ export type Dialog='notebook'|'settings'|'about'|'changes'|'help'
 export type Page=Dialog|'screensaver'|'trip'|'pause'|'seats'|'shift'
 type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
-type Settings=ScoreSettings & {
-  notebookNotes:boolean
-  appearance:Appearance
-  season:Season;weather:Weather;live:boolean;time:number|null;graphics:number
-  fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
-  gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
-  muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
-}
 export interface DialogHost {
   notebook:Sightings
   readonly lastSessions?:string
   hasMetro?:boolean
-  readonly metro?:MetroClient['world']
+  readonly metro?:object
   settings:Settings
   score?:Pick<Score,'request'|'current'>
   readonly today:{label:string;season:Season;weather:Weather}

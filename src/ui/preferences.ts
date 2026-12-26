@@ -1,17 +1,17 @@
-import {finite,record} from './core/rc.js'
-import {recommended,validLevel} from './render/levels.js'
-import {isAppearance,type Appearance} from './ui/appearance.js'
-import type {StageSettings} from './scene/stage.js'
-import type {ControlSettings} from './ui/controls.js'
-import type {ScoreSettings} from './audio/score.js'
+import {finite,record} from '../core/rc.js'
+import {coarsePointer,recommended,validLevel} from '../render/levels.js'
+import {isAppearance,type Appearance} from './appearance.js'
+import type {Season,Weather} from '../render/weather.js'
+import type {ControlSettings} from './controls.js'
+import type {ScoreSettings} from '../audio/score.js'
 
-export type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; fps:boolean; appearance:Appearance
-  /** Season and weather follow Helsinki until the player picks their own. */
-  live:boolean
-  inspectors:boolean
+export type Settings=ScoreSettings & ControlSettings & {
   notebookNotes:boolean
-  minimap:boolean
+  appearance:Appearance
+  season:Season;weather:Weather;live:boolean;time:number|null;graphics:number
+  fps:boolean;minimap:boolean;fov:number;reduced:boolean
+  contrast:boolean
+  muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
 }
 const flags=['muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','live','inspectors','notebookNotes','minimap'] as const
 const sizes=['fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -34,7 +34,7 @@ function readPreferences(qa:boolean){
     calls:true,voices:true,captions:true,speech:.88,
     graphics:recommended,fov:66,muted:false,
     volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-    touch:matchMedia('(pointer:coarse)').matches,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,notebookNotes:true,minimap:true
+    touch:coarsePointer,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,notebookNotes:true,minimap:true
   }
   const settings={...defaults}
   const savedPreferences=getItem('preferences')

@@ -66,7 +66,8 @@ const presets=[
 ] as const satisfies readonly Level[]
 
 // A lost graphics device can end a phone session. Limit both saved and new choices.
-export const limitedMemory=globalThis.matchMedia?.('(pointer:coarse)').matches??false
+export const coarsePointer=globalThis.matchMedia?.('(pointer:coarse)').matches??false
+export const limitedMemory=coarsePointer
 export const recommended=limitedMemory?1:3
 // Keep the phone's city, shadow maps and small scans. Spend the headroom on
 // the last picture, so dropping back releases the targets without rebuilding the city.
