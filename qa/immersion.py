@@ -90,7 +90,8 @@ SCENES = {
     'back-noon': fly(*BACK, 13),
     'back-dusk': fly(*BACK, 19.1, 'clear', 'autumn'),
     'shop-noon': fly(*SHOP, 13),
-    'shop-dusk': fly(*SHOP, 19.1, 'clear', 'autumn'),
+    # Allow the scheduled tram to pass the camera before judging the shop light.
+    'shop-dusk': fly(*SHOP, 19.1 + 15 / 3600, 'clear', 'autumn'),
     'setts-low': fly(*SETTS, 18, 'clear', 'autumn'),
     'setts-dusk': fly(*SETTS, 19.1, 'clear', 'autumn'),
     'setts-rain': fly(*SETTS, 14, 'rain', 'autumn'),
