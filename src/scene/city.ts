@@ -950,7 +950,7 @@ export class CityView {
     this.flora.depth.value=this.mobile&&this.level.shadows?1:0
     this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
-    this.blades.update(camera,this.active,this.level.deep,ctx.season)
+    this.blades.update(camera,this.active,this.level.grassReach,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile
     this.banks.update(camera.position,this.active,snowy,simple)
     this.eaves.update(camera.position,this.active,snowy,simple)
