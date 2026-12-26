@@ -76,7 +76,12 @@ async function world(short:boolean,record:boolean){
     shapes.push(mesh)
   }
   const striped:Shape=new T.Mesh<T.BufferGeometry,T.Material|T.Material[]>(box.clone(),box.groups.map((_,i)=>i%2?paints.plain:paints.shiny))
-  const crowd=new T.InstancedMesh(new T.BoxGeometry(),paints.plain,5),tram=createTram()
+  const crowd=new T.InstancedMesh(new T.BoxGeometry(),paints.plain,5),tram=createTram(),passingTram=createTram({detail:'low'})
+  for(let i=0;i<10;i++){
+    const m=new T.Mesh<T.BufferGeometry,T.Material|T.Material[]>(box,paints.lit)
+    m.position.set((i-5)*1.5,2,-4)
+    shapes.push(m)
+  }
   // Pairs of each kind that keeps more of its own than a place and some numbers. The
   // first of a pair always goes the long way, because no other shape has its shader.
   const {position,normal,uv}=box.attributes,lists=(more={})=>{
@@ -144,10 +149,11 @@ async function world(short:boolean,record:boolean){
   striped.position.set(0,5,0)
   for(let i=0;i<5;i++)crowd.setMatrixAt(i,new T.Matrix4().setPosition(i*2,8,0))
   // Its shut doors join the body after a second, as parts that have not been drawn before.
-  for(let i=0;i<60;i++)tram.update()
-  scene.add(...shapes,striped,crowd,tram.group)
+  for(let i=0;i<60;i++){tram.update();passingTram.update()}
+  passingTram.group.position.x=4
+  scene.add(...shapes,striped,crowd,tram.group,passingTram.group)
   const inner=new T.RenderTarget(64,64)
-  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,lone,people,trees,marked,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
+  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,passingTram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,lone,people,trees,marked,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
     /** Hear of each time that Three looks up its record of a draw with this material. */
     watch(material:T.Material,heard:()=>void){
       const {_objects}=display as unknown as {_objects:{get(...all:unknown[]):unknown}},{get}=_objects
@@ -202,6 +208,8 @@ function step(w:World){
   }
   w.tram.group.position.z=Math.sin(w.time)*8
   w.tram.update({speed:4,time:w.time})
+  w.passingTram.group.position.z=-Math.sin(w.time)*8
+  w.passingTram.update({speed:4,time:w.time})
   w.eye.position.x=Math.sin(w.time)
 }
 const copy=({array,itemSize,usage}:T.InstancedBufferAttribute)=>new T.InstancedBufferAttribute(array.slice(),itemSize).setUsage(usage)
