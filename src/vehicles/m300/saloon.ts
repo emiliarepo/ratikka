@@ -1,7 +1,7 @@
 import {clamp,mix,smooth} from '../../core/route.js'
 import {walkSpeed} from '../../core/stride.js'
 import {hurry} from '../../core/glide.js'
-import {createAisle,type Rider} from '../saloon/index.js'
+import {createAisle,isRider,type Rider} from '../saloon/index.js'
 import {M300_DOOR_WIDTH,M300_WIDTH,m300Side,type M300Side} from './geometry.js'
 import {nativeWalkEyeHeight} from './cab-layout.js'
 import {doorSeconds,stockGeometry,type MetroStock} from '../metro-stock.js'
@@ -27,12 +27,10 @@ function saloon(stock:MetroStock){
     eyeHeight:()=>cab.floor+nativeWalkEyeHeight,
   })
   const {roomAt,bounds}=aisle
-  function valid(v:unknown):v is Rider{
-    if(!v||typeof v!=='object')return false
-    const p=v as Partial<Rider>
-    if(![p.x,p.z,p.bearing,p.pitch].every(Number.isFinite)||Math.abs(p.pitch!)>1.35)return false
-    const z=p.z!,[a,b]=roomAt(z)
-    return z>=a&&z<=b&&Math.abs(p.x!)<=bounds(z,0)[1]
+  function valid(p:unknown):p is Rider{
+    if(!isRider(p)||Math.abs(p.pitch)>1.35)return false
+    const {x,z}=p,[a,b]=roomAt(z)
+    return z>=a&&z<=b&&Math.abs(x)<=bounds(z,0)[1]
   }
   const leadingDoor=doors.at(-1)!
   const connectedToCab=(p:Rider)=>roomAt(p.z)[0]===-limit

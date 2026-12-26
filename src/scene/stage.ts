@@ -663,14 +663,25 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // Without ground, water, a bridge or rails, a tram would drive on the sea or in the air.
   const base=(o:T.Object3D)=>within(o,city.layers.terrain,city.layers.bridges,track.railLayer,sky.water)
-  if(!limitedMemory)display.urgent=base
+  /** Is a part of this within so many metres of the eye? */
+  const ball=new T.Sphere(),eyeAt=new T.Vector3()
+  const reaches=(o:T.Object3D,metres:number)=>{
+    const bounds=!(o instanceof T.Mesh)||!o.frustumCulled?null:o instanceof T.InstancedMesh?o.boundingSphere:o.geometry.boundingSphere
+    if(!bounds)return true
+    const {center,radius}=ball.copy(bounds).applyMatrix4(o.matrixWorld)
+    return center.distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))-radius<metres
+  }
   display.own=o=>within(o,inMetro?metroNetwork?.root:fleet.player.group)
   // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only new ground far away,
   // while the distant view still stands in for it. From a tram or the street, the Metro is a part of the view like any other.
   let inMetro=false
+  // One shader built in a frame can stop the graphics process of a browser for a second. A Metro train comes past much
+  // that is far away and seen for the first time, such as roofs across the bay and the train on the other track. That
+  // appears a moment later instead.
+  if(!limitedMemory)display.urgent=o=>inMetro?reaches(o,base(o)?400:100)&&(o.frustumCulled||within(o,metroNetwork?.root)):base(o)
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
-  const eyeAt=new T.Vector3(),there=new T.Vector3()
+  const there=new T.Vector3()
   // The people aboard are drawn together, in no place of their own.
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
@@ -692,7 +703,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         plain.stone.color.set(snow?0xa9adb1:0x807d78)
         return within(o,city.layers.terrain)?plain.ground:within(o,sky.water)?plain.water:plain.stone
       },
-    }:undefined)
+    }:undefined,()=>limitedMemory||inMetro)
   city.hold=hold
   const settle=createSettle(async()=>{
     const began=performance.now()

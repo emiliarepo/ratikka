@@ -143,7 +143,15 @@ export function* espooHall(theme:EspooHall,room:Room,tile:number,westOpen=false,
     yield
     const x=end<0?0:length,w=half(x),face=x-end*.11
     if(theme==='meadow'&&westOpen){
+      // The escalators stand on the island. Keep the end closed, with
+      // pale cladding set against the dark frame beside each bore.
       solid.quad([x,0,-w],[x,0,w],[x,portalTop,w],[x,portalTop,-w],charcoal)
+      const bays=Math.round(2*w/1.2)
+      for(let j=0;j<bays;j++){
+        const a=w*(2*j/bays-1)+.018,b=w*(2*(j+1)/bays-1)-.018
+        solid.quad([face,.12,a],[face,.12,b],[face,portalTop-.08,b],[face,portalTop-.08,a],
+          0xb7b4ab,[.55,.55,.88,.88])
+      }
       continue
     }
     if(clouds&&eastOpen&&end>0){

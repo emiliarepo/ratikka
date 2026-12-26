@@ -32,7 +32,8 @@ export function createFlora() {
     const [sr,sg,sb]=seasonal(id,season,seed)
     // Red also carries the atlas cell at distance, so keep it below 2.
     const red=light*(.86+r()*.41)*sr
-    out.setRGB(level?Math.min(1.97,red)+crown[id]*2:red,light*sg,light*(.92+r()*.33)*sb)
+    const cell=level===2&&(id===7||id===14)?7:crown[id]
+    out.setRGB(level?Math.min(1.97,red)+cell*2:red,light*sg,light*(.92+r()*.33)*sb)
   }
 
   function makeTile(plants:readonly Plant[],level=0,blend:boolean|'small'=false) {

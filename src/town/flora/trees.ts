@@ -62,8 +62,8 @@ export function model(species:number):TreeModel {
     const root=spine(broad?y-.044*(1-t):y)
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))
-    const b=radius*(spruce?.23:broad?.59:.46)*(1-t*.75)
-    limbs.push([root,joint,b,b*.57,3],[joint,tip,b*.57,b*.13,3])
+    const b=radius*(spruce?.32:broad?.78:.58)*(1-t*.75)
+    limbs.push([root,joint,b,b*.69,3],[joint,tip,b*.69,b*.19,3])
     const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
     for(let j=0;j<(spruce?3:broad?4:5);j++) {
       const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
@@ -72,7 +72,7 @@ export function model(species:number):TreeModel {
       const p=tip.clone().lerp(joint,j===0?.95:.06).add(radial(yaw,w*(broad?.14:.18),(r()-.47)*h*.51))
       if(!spruce && !j) p.copy(joint)
       p.y=Math.max(0,Math.min(1,p.y))
-      if(!spruce && j) limbs.push([joint,p,b*.32,0,3])
+      if(!spruce && j) limbs.push([joint,p,b*.42,0,3])
       const angle=(r()-.5)*(birch?.76:pine?.63:1.45)
       card(p,w,h,yaw,angle,spruce?1.65+r()*1.25:(r()-.44)*(birch?.84:broad?1.28:pine?1.1:1.85),
         (.65+.38*t+.18*r())*(j?1:.78))
@@ -134,7 +134,7 @@ export function geometry(m:TreeModel,species:number) {
     n.z+=1.05*(q.z-p.z)/w
     // The centre of a dense spray has less open sky than the outer tips.
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
-    s*=.67+.42*openness
+    s*=id===4?.67+.42*openness:.35+.78*openness
     vertex(q,n.normalize(),id,u,v,s)
   }
   for(const {p,w,h,yaw,angle,tilt,shade} of m.cards) {

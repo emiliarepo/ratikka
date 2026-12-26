@@ -40,8 +40,8 @@ function bridge(m:StationBatch,veil:Batch){
   m.axis(k,(WEST+HOUSE)/2,HIGH-.42,BRIDGE,HOUSE-WEST,.05,2*HALF-.1,0xd8d3c9)
   for(let r=WEST+2;r<HOUSE;r+=4.2)m.axis(k,r,HIGH+TOP,BRIDGE,1.3,.05,.14,glowing)
   for(const [r,y] of COLUMNS)for(const e of [-1,1]){
-    m.post(at(r,y-.3,BRIDGE+e*1.6),.19,HIGH-y-.1,white,.19,14)
-    m.post(at(r,y-.3,BRIDGE+e*1.6),.25,.85,sleeve,.25,14)
+    m.solid.post(at(r,y-.3,BRIDGE+e*1.6),.19,HIGH-y-.1,white,.19,14)
+    m.solid.post(at(r,y-.3,BRIDGE+e*1.6),.25,.85,sleeve,.25,14)
   }
   for(const r of [52,62]){
     const h=HIGH-(HIGH-HILL)*(r-HOUSE)/30.1
@@ -76,7 +76,7 @@ function escalatorHouse(m:StationBatch,veil:Batch){
   // Legs under the upper half.
   for(const s of [25.2,31.2]){
     const h=foot+(HIGH-foot)*Math.min(1,(from-s)/(from-to))
-    for(const e of [-1,1])m.post(at(UP.r+e*1,foot,s),.12,h-foot-.4,white,.12,10)
+    for(const e of [-1,1])m.solid.post(at(UP.r+e*1,foot,s),.12,h-foot-.4,white,.12,10)
   }
 }
 
@@ -103,9 +103,9 @@ function bricks(){
 /** The roofs of the platform, and the way over the tracks in the middle. */
 export function koivukylaRoof(c:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
   // The map has a third roof over the escalators, which here is part of their house.
-  if(c.id==='w1556198355')return ()=>false
-  const blocked=platformRoof(c,koivukyla,m,root,level,true)
-  if(c.id!=='w1458098794')return blocked
+  if(c.id==='w1556198355')return
+  platformRoof(c,koivukyla,m,root,level,true)
+  if(c.id!=='w1458098794')return
   const details=group('Koivukylän ylikulku'),veil=new Batch(),glass=new Batch()
   root.add(details)
   const inWell=(s:number)=>s>18&&s<43
@@ -126,8 +126,7 @@ export function koivukylaRoof(c:Canopy,m:StationBatch,root:Group,paving:Batch,le
   details.userData.dispose=()=>{dispose();for(const item of [screen,clear,map,mat])item.dispose()}
   return (x:number,z:number)=>{
     const r=(z-k.z)*k.tx-(x-k.x)*k.tz,s=(x-k.x)*k.tx+(z-k.z)*k.tz
-    return blocked(x,z)||COLUMNS.slice(0,2).some(([q])=>Math.abs(r-q)<.5&&Math.abs(Math.abs(s-BRIDGE)-1.6)<.5)||
-      // The sides of the escalator, and the space under its upper half.
-      s>24.4&&s<START-.6&&Math.abs(Math.abs(r-UP.r)-1.12)<.35||s>24.8&&s<34.5&&Math.abs(r-UP.r)<1.4
+    // The sides of the escalator, and the space under its upper half.
+    return s>24.4&&s<START-.6&&Math.abs(Math.abs(r-UP.r)-1.12)<.35||s>24.8&&s<34.5&&Math.abs(r-UP.r)<1.4
   }
 }

@@ -4,7 +4,7 @@ type Point=readonly [number,number,number]
 
 type Box=readonly [min:Point,max:Point]
 interface Prism {vertices:readonly (readonly [number,number])[];y:readonly [number,number]}
-interface Boundary {normal:Point;offset:number}
+export interface Boundary {normal:Point;offset:number}
 const dot=(a:Point,b:Point)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const inside=(p:Point,plane:Boundary)=>dot(p,plane.normal)-plane.offset
 interface ExactMesh {
@@ -42,7 +42,7 @@ function split(poly:readonly Point[],plane:Boundary){
   return {kept,discarded}
 }
 const usable=(poly:readonly Point[])=>poly.some((b,i)=>i>0&&i<poly.length-1&&area(poly[0],b,poly[i+1])>eps)
-function subtract(poly:readonly Point[],volume:readonly Boundary[]){
+export function subtractVolume(poly:readonly Point[],volume:readonly Boundary[]){
   if(volume.some(plane=>poly.every(p=>inside(p,plane)<=eps)))return [poly]
   let middle=poly
   const side:Point[][]=[]
@@ -95,7 +95,7 @@ export function subtractShellVolumes(source:Building,boxes:readonly Box[],cx:num
     const row=(j:number):Point=>[mesh[i+j],mesh[i+j+1],mesh[i+j+2]]
     const tri=[row(0),row(3),row(6)],index=indices?.[i/9]??i/9
     const polys=scoped&&!scoped.has(index)?[tri]:
-      volumes.reduce<readonly (readonly Point[])[]>((current,box)=>current.flatMap(p=>subtract(p,box)),[tri])
+      volumes.reduce<readonly (readonly Point[])[]>((current,box)=>current.flatMap(p=>subtractVolume(p,box)),[tri])
     const unchanged=polys.length===1&&polys[0]===tri
     touched||=!unchanged
     for(const poly of polys)for(let k=1;k+1<poly.length;k++){

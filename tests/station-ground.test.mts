@@ -140,6 +140,20 @@ test('the side of one cut does not reach into the room of the next',()=>{
   assert.ok(above>100&&removed(100,96)&&!removed(100,98))
 })
 
+test('a buried lining opens only its own part of a retaining wall',()=>{
+  const p={x:96,y:0,z:96,tx:1,tz:0}
+  const hall=cutAround(p,0,0,4,20),tunnel={...cutAround(p,0,10,2,4),above:6,below:8,lined:true}
+  const faces=model([hall],m=>m.axis(p,0,5,0,4,.2,20,0xffffff))
+  const {floor,removed}=finish(fitCuts([hall,tunnel],faces,flat))
+  const mesh=new Mesh(floor.geometry(),new MeshBasicMaterial({side:DoubleSide}))
+  const hits=(y:number,z:number)=>new Raycaster(new Vector3(105,y,z),new Vector3(1,0,0),0,2).intersectObject(mesh).length>0
+  assert.ok(!removed(107,96))
+  assert.ok(!hits(7,96))
+  assert.ok(hits(5.5,96)&&hits(9,96)&&hits(7,97.5))
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+})
+
 test('a passage may run on beneath ground outside its cut',()=>{
   const p={x:96,y:0,z:96,tx:1,tz:0}
   const cuts=[cutAround(p,0,0,4,20)],faces=model(cuts,m=>{

@@ -6,6 +6,30 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.19.0',
+    date:'2026-12-26',
+    notes:[
+      'The Metro track at Kulosaari is clear again. Trains towards the city no longer pass through a stone bank at the tunnel.',
+      'Views and new streets open more smoothly, and the picture stops less often as a Metro train nears a station.',
+      'Window frames sit deeper in the walls, without blue patches around the glass. Drainpipes show on phones too.',
+      'Stone and skin keep more colour in the shade.',
+      'The walls beside Tapiola’s long escalators are clear of concrete edges.',
+      'On commuter platforms you can walk closer to roof posts and glass shelters.'
+    ]
+  },
+  {
+    version:'2.18.0',
+    date:'2026-12-26',
+    notes:[
+      'Run an errand: deliver sheet music, cinnamon buns or spare keys before time runs out. Pick one in the trip menu and choose your own way there.',
+      'Work a night shift around Nihti. Sweep the snow or grind the rails, and see how much of the track you covered.',
+      'Every so often someone needs a moment to cross the tracks. Ring the bell or wait for the way to clear.',
+      'Sunlight catches tram paint, windows and steel differently, while seats and coats stay soft. Birches and lindens let more sky through.',
+      'Metro rides need about half the graphics memory, most of all on phones.',
+      'The ground is whole again beside Kontula C and Tapiola G, and Kaitaa A has its cycle stands and shelters.'
+    ]
+  },
+  {
     version:'2.17.0',
     date:'2026-12-26',
     notes:[

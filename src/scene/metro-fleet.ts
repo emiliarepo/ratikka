@@ -1,6 +1,6 @@
 import type {Object3D,Vector3} from 'three'
 import {clamp} from '../core/route.js'
-import {complete,type Work} from '../core/works.js'
+import {complete,works,type Steps,type Work} from '../core/works.js'
 import {trainSteps,type createMetroTrain} from '../vehicles/m300/index.js'
 import {createCarriage} from '../life/metro-passengers/index.js'
 import type {DirectionId,MetroJourney} from '../travel/metro/journey.js'
@@ -18,6 +18,8 @@ export interface Car {
   riders?:ReturnType<typeof createCarriage>
   /** Metres from the eye in the last frame. */
   span:number
+  /** The shaders of its dark saloon on their way to the graphics card, or whether they are there. */
+  shading?:Steps|true
 }
 interface Making {
   near:boolean
@@ -26,6 +28,8 @@ interface Making {
   steps:Work<Car>
   /** The whole train, while it is not yet on screen. */
   made?:Car
+  /** Its shaders and pictures on their way to the graphics card. */
+  sending?:Steps
 }
 
 // Trains are on screen within SHOWN metres, and are made from SOON metres. A train this side of ABRUPT that has
@@ -63,19 +67,50 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   }
   function discard(car:Car|undefined){
     if(car&&screens?.model===car.model){screens.dispose();screens=undefined}
+    if(car?.shading&&car.shading!==true)car.shading.return()
     car?.model.dispose()
   }
   function forget(id:string){
-    discard(makings.get(id)?.made)
+    const making=makings.get(id)
+    making?.sending?.return()
+    discard(making?.made)
     makings.delete(id)
   }
-  /** Carry on with the trains that are on their way, nearest first. */
-  function work(){
+  /** Darken the saloon of the player's train by so much. In the first tunnel its shaders would stop the picture for up
+   * to a second, so they are ordered as soon as the player has a train, and it stays light until they are there. */
+  function darken(car:Car,by:number){
+    if(!car.shading){
+      const shades=quality==='high'&&car.model.saloonShades?.()
+      car.shading=shades&&works.prepare?.(shades)||true
+    }
+    // Behind the loading cover there is nothing to spare.
+    if(by&&works.settling&&car.shading!==true){car.shading.return();car.shading=true}
+    car.model.saloonLight(car.shading===true?by:0)
+  }
+  /** Carry on with the player's own train, and then with those that are on their way, nearest first. */
+  function work(own?:Car){
     const start=performance.now()
-    for(const making of [...makings.values()].sort((a,b)=>a.span-b.span))while(!making.made){
-      const step=making.steps.next()
-      if(step.done)making.made=step.value
+    while(own?.shading&&own.shading!==true){
+      const {done,value}=own.shading.next()
+      if(done)own.shading=true
+      else if(value==='wait')break
       if(performance.now()-start>=pace)return
+    }
+    for(const making of [...makings.values()].sort((a,b)=>a.span-b.span)){
+      while(!making.made){
+        const step=making.steps.next()
+        if(step.done){
+          making.made=step.value
+          making.sending=works.prepare?.(step.value.model.group)
+        }
+        if(performance.now()-start>=pace)return
+      }
+      while(making.sending){
+        const {done,value}=making.sending.next()
+        if(done)making.sending=undefined
+        else if(value==='wait')break
+        if(performance.now()-start>=pace)return
+      }
     }
   }
   function updateCars(surfaceEye?:Vector3){
@@ -120,8 +155,12 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
           making.span=span
           coming.add(id)
           const same=prior?.model.geometry.stock===stock
-          if(!right&&!below&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT)))making.made??=complete(making.steps)
-          if(!right&&making.made&&span<=SHOWN){
+          if(!right&&!below&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT))){
+            making.made??=complete(making.steps)
+            making.sending?.return()
+            making.sending=undefined
+          }
+          if(!right&&making.made&&!making.sending&&span<=SHOWN){
             discard(prior)
             car=making.made
             makings.delete(id)
@@ -163,7 +202,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       cars.delete(id)
     }
     for(const id of makings.keys())if(!coming.has(id))forget(id)
-    work()
+    work(own)
     return {own,nearest}
   }
   function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number){
@@ -186,5 +225,5 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     for(const id of makings.keys())forget(id)
     cars.clear()
   }
-  return {cars,updateCars,desk,dispose}
+  return {cars,updateCars,desk,darken,dispose}
 }
