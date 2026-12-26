@@ -61,7 +61,7 @@ export function createGround(u:GroundUniforms){
   // After rain the raised parts dry first, and water stays longest in the hollows.
   const water=smoothstep(0,.35,rain),dried=one.sub(rain).mul(.45)
   const grains=texture(u.grains.value),worn=texture(wearTexture())
-  const {noise}=createAir(u,u.grains.value)
+  const {noise,cloudSun}=createAir(u,u.grains.value)
   const land=ownTexture<GroundMaterial>(stand(RedFormat),m=>m.land)
   const edges=ownTexture<GroundMaterial>(stand(RGBAFormat),m=>m.edges!)
   const origin=ownTriple<GroundMaterial>(m=>m.origin)
@@ -547,6 +547,9 @@ export function createGround(u:GroundUniforms){
 
   const world=positionLocal
   function nearLight(light:Light){
+    const beam=cloudSun(world)
+    light.directDiffuse.mulAssign(beam)
+    light.directSpecular.mulAssign(beam)
     // The ground grid is as fine as the four-metre sky map or finer.
     // Interpolate its fill instead of binding a seventeenth fragment texture.
     light.indirectDiffuse.mulAssign(varying(Fn(()=>streetFill(u,world))()))

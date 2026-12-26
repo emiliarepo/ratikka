@@ -222,9 +222,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0
   const mirrorCamera=new T.PerspectiveCamera()
-  let sharp=false
+  let sharp=false,small=false
   /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
   function sharpen(on:boolean,reflections:boolean){
+    small=!reflections
     sharp=on
     if(!reflections)mirror.setSize(1,1)
   }
@@ -232,7 +233,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
-    mirror.setSize(sharp?1632:544,sharp?936:312)
+    mirror.setSize(sharp?1632:small?272:544,sharp?936:small?156:312)
     copyEye(mirrorCamera,camera)
     const p=mirrorCamera.position
     p.y=.4-camera.position.y

@@ -81,7 +81,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const l=openingAt(table,first.sub(1)).toVar()
     return vec2(l.x.mul(256).add(l.y),l.z.mul(256).add(l.w)).mul(16/257)
   }
-  const {noise}=createAir(u,grains),seen=texture(grains),table=ownTexture<FacadeMaterial>(blank,m=>m.openings)
+  const {noise,cloudSun}=createAir(u,grains),seen=texture(grains),table=ownTexture<FacadeMaterial>(blank,m=>m.openings)
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   // Each shop closes at its own time and leaves a dim light on.
   const trading=(shop:V2)=>mix(1,closedLight,step(hash(shop).add(.004),u.closed))
@@ -875,7 +875,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     glow.assign(vec3(0))
     rough.assign(.82)
     relief.assign(vec2(0))
-    sunShare.assign(1)
+    sunShare.assign(cloudSun(surface))
     glassShare.assign(0)
     If(house.x.greaterThanEqual(0),()=>{walls(colour)}).ElseIf(house.x.lessThan(-2.5),()=>{
       // Matt plaster. A ceiling sees the ground and never mirrors the sky.
