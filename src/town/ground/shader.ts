@@ -514,9 +514,12 @@ export function createGround(u:GroundUniforms){
       // Keep the shadows blue and take the pink cast off sunlit snow.
       // Diffuse bounce from the surrounding snow reaches shaded banks.
       // Let the fill fall away at dusk and on the compressed wheel paths.
-      const fill=vec3(.18,.212,.253).mul(one.sub(u.night)).mul(smoothstep(.3,.96,lies))
+      // Lift brightness without clipping each channel to a separate floor.
+      // In blue shade that would mostly lift red and turn the snow violet.
+      const fill=one.sub(u.night).mul(.208).mul(smoothstep(.3,.96,lies))
       const sky=light.indirectDiffuse
-      sky.assign(max(sky,fill.sub(light.directDiffuse)))
+      const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
+      sky.addAssign(deficit.mul(vec3(.64,1.05,1.57)))
       const sunlit=light.directDiffuse
       const cool=vec3(luminance(sunlit)).mul(vec3(.94,1,1.06))
       sunlit.assign(mix(sunlit,cool,smoothstep(.3,.88,lies).mul(.82)))
