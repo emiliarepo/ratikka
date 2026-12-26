@@ -1,6 +1,6 @@
 import {BackSide,Mesh,SphereGeometry,type Data3DTexture,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Loop,densityFogFactor,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
+import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
   positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
@@ -19,13 +19,29 @@ export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
   const lift=y.sub(.17).div(.1),rose=exp(lift.mul(lift).negate()).mul(float(1).sub(smoothstep(.2,.75,side))).mul(band)
   return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())))
 }
+/** At one optical depth the opposite bank retains about 60% of its contrast. */
+export function clearAir(path:Node<'float'>){
+  const square=path.mul(path).toVar()
+  return square.div(square.add(1.48))
+}
+
 /** The haze in front of everything that is far away. Cheap, because each material mixes it in. */
-export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record<'haze',Node<'float'>>)=>{
+export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record<'haze'|'sunBright'|'mist',Node<'float'>>)=>{
   const side=facing(u,positionWorld.sub(cameraPosition))
-  const depth=densityFogFactor(u.haze).toVar()
+  // Exponential fog loses virtually all contrast by the far side of
+  // a bay. Keep its near falloff but let clear air thin out over distance.
+  const path=positionView.z.mul(u.haze).toVar()
+  const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
+  const depth=mix(densityFogFactor(u.haze),clearAir(path),clear).toVar()
   const distant=smoothstep(.35,1,depth)
-  const air=mix(u.hazeTint,u.horizon,distant)
-  return fog(mix(air,u.sunside,side.mul(side).mul(side).mul(mix(.48,.85,distant))),depth)
+  // Blue light scatters first. The bright, neutral horizon lies behind
+  // the islands, so it only takes over after the last few kilometres.
+  const far=smoothstep(.75,5.6,path.negate())
+  const layer=mix(distant,far,clear)
+  const tint=u.hazeTint.mul(mix(vec3(1),vec3(.56,.71,.88),clear))
+  const air=mix(tint,u.horizon,layer)
+  const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
+  return fog(mix(air,u.sunside,side.mul(side).mul(side).mul(sun)),depth)
 }
 
 /** The parts of the air that the sky, the sea and wet ground all look up. */
