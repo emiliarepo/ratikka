@@ -153,3 +153,35 @@ def join(spans):
             break
         for i in active:
             spans[i].bound()
+
+    # At a fork the centre lines can meet outside their clipped outlines.
+    # Join the actual street ends too, within the same approach and clearance limits.
+    ends = [(span, end) for span in spans for end in (0, -1)]
+    points = [sh.Point(s.line.coords[end]) for s, end in ends]
+    nearby = sh.STRtree(points)
+    junctions = []
+    for i, (a, u) in enumerate(ends):
+        for j in nearby.query(points[i], predicate='dwithin', distance=.15):
+            b, v = ends[j]
+            if j <= i or a is b or (a.fixed and b.fixed):
+                continue
+            if a.heights[u] == a.original[u] and b.heights[v] == b.original[v]:
+                continue
+            if abs(a.original[u]-b.original[v]) <= .75:
+                junctions.append((a, u, b, v))
+    for a, _, b, _ in junctions:
+        if a.heights is a.original:
+            a.heights = a.original.copy()
+        if b.heights is b.original:
+            b.heights = b.original.copy()
+    for _ in range(16):
+        if not any(abs(a.heights[u]-b.heights[v]) > .01 for a, u, b, v in junctions):
+            break
+        for a, u, b, v in junctions:
+            y = (a.heights[u]+b.heights[v])/2
+            if not a.fixed:
+                a.heights[u] = y
+                a.bound()
+            if not b.fixed:
+                b.heights[v] = y
+                b.bound()

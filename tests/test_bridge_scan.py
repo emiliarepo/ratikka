@@ -66,3 +66,17 @@ def test_side_path_meets_the_measured_deck_without_moving_an_underpass():
     assert abs(main.heights.mean()-ramp.heights[0]) < .1
     assert ramp.heights[0] > 11.8
     np.testing.assert_array_equal(under.heights, [3, 3])
+
+
+def test_three_clipped_outlines_share_a_street_end_even_at_a_banked_limit():
+    from compiler.bridge_scan import Span, join
+
+    def approach(start, measured, banked):
+        line = sh.LineString([start, (0, 0)])
+        return Span(line, line.buffer(2, cap_style='flat').difference(sh.Point(0, 0).buffer(4)),
+                    np.array([0., line.length]), np.full(2, 10.), np.full(2, measured),
+                    .12, [False, banked], [])
+    spans = [approach((-20, 0), 10.6, True), approach((20, 0), 11., False), approach((0, 20), 11.2, False)]
+    join(spans)
+    assert np.ptp([s.heights[-1] for s in spans]) < .02
+    assert spans[0].heights[-1] <= 10.6
