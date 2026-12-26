@@ -85,7 +85,9 @@ import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
 import {farView} from './far-view.js'
 import {Neighbours} from './street.js'
-import {cityCars} from '../life/traffic/index.js'
+import type {TrafficData} from '../life/traffic/index.js'
+import {createStreets} from '../life/traffic/flow/streets.js'
+import {allRoads} from '../life/traffic/flow/roads.js'
 import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
@@ -509,14 +511,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Keep the bridge live. The first surface journey needs the regional
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
-  const streetCars=level.crowd?cityCars:1
+  async function loadStreets(data:TrafficData){
+    return createStreets(await allRoads(data,meta.bounds),data,routes,city.ground,far.land)
+  }
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars,metroTracks)
+    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,metroTracks)
     const traffic=limitedMemory?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
-    return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
+    return new Neighbours(city,routes,paths,await loadStreets(traffic),walkers,metroTracks)
   })()
   game.roads=life.traffic??undefined
   game.signals=signals.priority
@@ -529,22 +533,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const traffic=await bulkLoad(()=>read('traffic.rc'))
       if(!roads(traffic))throw Error('Invalid traffic.rc road network')
       const walkers=await bulkLoad(loadWalkers)
-      game.roads=life.installStreet(city.ground,paths,traffic,walkers)
-      void startRegion(traffic)
+      game.roads=life.installStreet(city.ground,paths,await loadStreets(traffic),walkers)
     })().finally(()=>{pendingStreet=undefined})
     await pendingStreet
-  }
-  // Region-wide traffic is an extra: read its roads after the title is up, and
-  // carry on without it if they cannot be read.
-  let regionStarted=false
-  async function startRegion(traffic:unknown){
-    if(regionStarted||typeof Worker==='undefined')return
-    regionStarted=true
-    try{
-      const {regionRoads}=await fetched(import('../life/traffic/flow/region.js'))
-      const place={ground:city.ground,far:far.land,bounds:meta.bounds,routes:paths.routes,raised:far.raised}
-      life.installRegion(await regionRoads(traffic,place,level.crowd>0),place)
-    }catch(error){console.warn('Region traffic unavailable',error)}
   }
   const scenes=createScenes(city.ground,sound)
   const marine=createMarine(boats)
@@ -818,7 +809,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       covered=false
     }
     await nextPaint()
-    if(!limitedMemory)void startRegion(earlyTraffic)
     started=true
     fetchScans()
   }
@@ -1008,7 +998,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // frame doesn't upload the entire view. The enclosed pass clears it.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
       if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
-      if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
+      if(warming&&!heavyAdvance)life.traffic?.flow.approach(game.clock,p.x,p.z,3)
       if(upload){
         stationsNear(p,()=>optics.warmStreet(quality),true)
       }

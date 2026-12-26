@@ -3,14 +3,16 @@ import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
 import type {Car,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
-import {overlaps} from '../index.js'
+import {overlaps,createTraffic,type TrafficData} from '../index.js'
 import {halves} from '../hitch.js'
-import {beyond,type Body,type Flow,type FlowCar} from './index.js'
-import {Tracks,type Track,type TrackTram} from './tracks.js'
+import {beyond,type Body,Flow,type FlowCar} from './index.js'
+import {createSite,reserveMotorway} from './site.js'
+import type {Net} from './net.js'
+import {Tracks,kerbed,type Track,type TrackTram} from './tracks.js'
 
 type Tram=Car & {flip?:boolean;doors?:number;own?:boolean}
 interface Box {x:number;y:number;z:number;tx:number;tz:number;h:number;w:number}
-interface User {id:number;p:Box;prev:Box}
+interface User {id:number;p:Box;prev:Box;speed:number}
 const half:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6},flank:Readonly<Record<string,number>>={car:.95,van:1.02,lorry:1.25,bus:1.28}
 
 /** The tracks of every tram line, one for each direction, with a point every four metres. */
@@ -37,12 +39,16 @@ export class Streets {
   private bodies:Body[]=[]
   /** Whoever else stands or walks on the roads, for the next step. */
   others:readonly Body[]=[]
-  constructor(readonly flow:Flow,private readonly routes:Record<string,Route>){
+  constructor(readonly flow:Flow,private readonly routes:Record<string,Route>,readonly cycles?:ReturnType<typeof createTraffic>){
     flow.tracks=new Tracks(tramTracks(routes))
     this.clearance=createClearance<User,Route>(routes,lengths,bodySections,overlaps,a=>a.p)
     this.room=(t,dir=1)=>{
       const front=t.s+this.half(t)
-      return Math.min(this.clearance.room(t,dir),dir>0?Math.max(0,this.flow.limit(t.key,front)-front):Infinity)
+      return Math.min(cycles?.room(t,dir)??Infinity,this.clearance.room(t,dir),dir>0?Math.max(0,this.flow.limit(t.key,front)-front):Infinity)
+    }
+    if(cycles){
+      this.room.claim=cycles.room.claim
+      this.room.yielding=cycles.room.yielding
     }
   }
   private body({key,s,stock='x54',flip}:Tram){return trainBody(this.routes[key],s,stock,flip)}
@@ -53,13 +59,21 @@ export class Streets {
     if(h===undefined)this.halfs.set(stock,h=this.body(t).spec.lengths.reduce((a,b)=>a+b)/2)
     return h
   }
+  scale(detail:number,mobile:boolean){
+    const reach=[{fast:480,street:215},{fast:720,street:290},{fast:900,street:330}][detail],scale=mobile?.75:1
+    this.flow.reach={fast:reach.fast*scale,street:reach.street*scale}
+    this.flow.strength=[.7,1,1.25][detail]*(mobile?.8:1)
+  }
+  visible(clock:number,focus:{x:number;z:number}){
+    return [...this.flow.visible(clock,focus.x,focus.z),...this.cycles?.update({dt:0,clock,focus,limit:Infinity,range:320})??[]]
+  }
   /** Who stands in front of a tram. */
-  blocker(t:Tram,dir=1){return this.clearance.blocker(t,dir)?.id}
-  begin(){this.flow.begin();this.users=[];this.clearance.refresh([])}
+  blocker(t:Tram,dir=1){const id=this.clearance.blocker(t,dir)?.id;return id===undefined?this.cycles?.blocker(t,dir):Math.floor(id/2)}
+  begin(){this.others=[];this.cycles?.around([]);this.cycles?.begin();this.flow.begin();this.users=[];this.clearance.refresh([])}
   inspect(focus:{x:number;z:number},radius:number){
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
-  advance(_dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
+  advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
     const far=(this.flow.reach.street+beyond+40)**2,near:TrackTram[]=[]
     this.bodies=[...this.others]
     for(const t of trams){
@@ -72,14 +86,29 @@ export class Streets {
       // Section by section, since a tram in a bend is anything but straight.
       // A tram driven from the other cab still follows its route forwards.
       const {parts,spec}=this.body(t),forward=t.flip?1:-1
-      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true})
+      for(const [i,b] of parts.entries())this.bodies.push({x:b.x,y:b.y,z:b.z,tx:forward*Math.sin(b.yaw),tz:forward*Math.cos(b.yaw),h:spec.lengths[i]/2,w:spec.width/2,speed,tram:true,uid:t.uid})
+    }
+    if(this.cycles){
+      this.cycles.advance(dt,trams,focus,clock)
+      for(const a of this.cycles.update({dt:0,clock,focus,limit:Infinity,range:340}))
+        this.bodies.push({id:a.id,x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.9,w:.4,speed:a.speed})
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))
     this.users=this.flow.visible(clock,focus.x,focus.z,beyond,this.flow.reach.street+beyond).flatMap(car=>covers(car).map((p,i)=>{
       const id=car.id*2+i
-      return {id,p,prev:was.get(id)??p}
+      return {id,p,prev:was.get(id)??p,speed:car.speed}
     }))
     this.clearance.refresh(this.users)
+    if(this.cycles)this.cycles.around(this.users.map(({id,p,speed})=>({...p,id,speed})))
   }
+}
+
+
+/** Only cyclists follow the separate paths. */
+export function createStreets(net:Net,data:TrafficData,routes:Record<string,Route>,ground:Parameters<typeof createSite>[0],land:Parameters<typeof createSite>[1]){
+  reserveMotorway(net,ground)
+  const flow=new Flow(net,{...createSite(ground,land),track:kerbed(data.kerbs)})
+  const cycles=createTraffic({version:data.version,modes:{cycle:data.modes.cycle}},ground,routes)
+  return new Streets(flow,routes,cycles)
 }

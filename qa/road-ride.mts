@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {readRC} from './ajot.mjs'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
-import {reversedCall} from './flow_sweep.mjs'
+import {reversedCall,trafficData} from './flow_sweep.mjs'
 import {Cab} from '../web/travel/drive.js'
 import {spacing,type RoadRoom} from '../web/travel/separation.js'
 import {Session} from '../web/travel/session.js'
@@ -13,33 +13,14 @@ import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
-import {cityCars,createTraffic,overlaps} from '../web/life/traffic/index.js'
-import type {RegionTraffic} from '../web/life/traffic/flow/region.js'
+import {overlaps} from '../web/life/traffic/index.js'
 import {Priority,validData} from '../web/travel/signals.js'
-import {finite,list,record} from '../web/core/rc.js'
+import {record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
 import {loadTiles,openRegion} from './region.mjs'
 
-type RoadData=Parameters<typeof createTraffic>[0]
-type Edge=NonNullable<RoadData['modes']['car']>[number]
-type XYZ=Edge['p'][number]
 type RoadBox=Parameters<typeof overlaps>[0]
-type ViewActor=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
-
-const xyz=(value:unknown):value is XYZ=>list(value)&&value.length===3&&value.every(finite)
-const edge=(value:unknown):value is Edge=>record(value)&&list(value.p)&&value.p.every(xyz)&&finite(value.v)&&finite(value.w)&&
-  list(value.next)&&value.next.every(next=>list(next)&&next.length===2&&Number.isInteger(next[0])&&list(next[1])&&next[1].every(xyz))
-function trafficData(value:unknown):RoadData{
-  assert.ok(record(value)&&finite(value.version)&&record(value.modes),'Invalid road traffic')
-  const modes:RoadData['modes']={}
-  for(const kind of ['car','bus','cycle'] as const){
-    const edges=value.modes[kind]
-    if(edges===undefined)continue
-    assert.ok(list(edges)&&edges.every(edge),'Invalid '+kind+' edges')
-    modes[kind]=edges
-  }
-  return {version:value.version,modes}
-}
+type ViewActor=ReturnType<typeof traffic.visible>[number]
 
 const full=process.argv.includes('--full')
 const firstLeg=process.argv.includes('--first-leg')
@@ -63,28 +44,13 @@ const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
 table.sharing=createSharing(paths.sharing)
 const meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
 const ground=new Ground(meta,paths,section)
-// Load only the surface cells requested by the uncapped road view.
-const surface=(x:number,z:number,y:number)=>{
-  const key=cellKey(x,z)
-  if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)))
-  return ground.surface(x,z,y)
-}
 const signalled=(()=>{
   if(!existsSync(join(dir,'signals.rc')))return
   const data:unknown=readRC(dir,'signals')
   assert.ok(validData(data),'Invalid signals')
   return data
 })()
-const traffic=createTraffic(roads,{surface},routes,undefined,cityCars)
-const region=process.argv.includes('--region')?(await openRegion(dir,roads,ground))():undefined
-function around(focus:{x:number;y:number;z:number},clock:number,trams:Parameters<RegionTraffic['advance']>[0]['trams']){
-  if(!region)return
-  loadTiles(dir,ground,focus.x,focus.z)
-  region.join(traffic)
-  region.advance({clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
-    actors:traffic.update({dt:0,focus,limit:Infinity,range:320})})
-  traffic.around(region.boxes,()=>region.exchange(traffic))
-}
+const traffic=(await openRegion(dir,roads,ground,routes))()
 const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.28],artic:[8.2,1.28]}
 function ride(key:string,hz:number,period:number){
   assert.ok(Object.hasOwn(table.runs,key)&&[10,15,60].includes(hz))
@@ -100,7 +66,7 @@ function ride(key:string,hz:number,period:number){
   }
   game.roads=traffic
   const signals=game.signals=signalled?new Priority(signalled.movements):undefined
-  game.roadUsers=()=>traffic.inspect(game.pose,320).map(a=>({kind:a.kind,x:a.x,z:a.z,yaw:Math.atan2(-a.tx,-a.tz),speed:a.speed}))
+  game.roadUsers=()=>traffic.visible(game.clock,game.pose)
   let before=new Map<string,{key:string;s:number}>(),obeyed=0
   // From Kuusitie, keep the full approach to Karhupuisto. Starting at the
   // park itself would seed a fresh fleet without the preceding queues.
@@ -139,7 +105,7 @@ function ride(key:string,hz:number,period:number){
       held+=1/hz
       const train={key:game.key,s:t.s,speed:t.speed,flip:t.flip,stock:game.stock}
       const road=room(train)
-      if(road<.1&&traffic.room.yielding(train)){
+      if(road<.1&&traffic.room.yielding?.(train)){
         yieldWait+=1/hz
         yielding+=1/hz
       }else if(road<.1)roadWait+=1/hz
@@ -183,7 +149,7 @@ function ride(key:string,hz:number,period:number){
     const bodies:RoadBox[]=parts.map((b,j)=>({...b,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),
       h:spec.lengths[j]/2,w:spec.width/2}))
     const current=new Map<number,ViewActor & RoadBox>()
-    for(const a of traffic.update({dt:0,focus,limit:Infinity})){
+    for(const a of traffic.visible(game.clock,focus).filter(a=>a.d<=215**2)){
       const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
       const prev=previous.get(p.id)
       // Streets allow 12 m/s. A car from a side road may arrive faster and slows down.
@@ -194,7 +160,7 @@ function ride(key:string,hz:number,period:number){
       seen.add(p.id)
       observations++
     }
-    for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id)||region?.boxes.some(b=>b.id===p.id)||region?.holds(p.id),here+' lost '+p.id)
+    for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id)||traffic.flow.holds(p.id),here+' lost '+p.id)
     previous=current
     const stop=route.stops[next]
     const reversed=reversedCall(run,game.ride?.run.uid,next===route.serviceCount-1,t.stop)
@@ -206,7 +172,7 @@ function ride(key:string,hz:number,period:number){
     }
     frames++
     if(next>last)break
-    around(focus,game.clock,[{...focus,speed:t.speed}])
+    loadTiles(dir,ground,focus.x,focus.z)
     if(t instanceof Cab){
       const gap=Math.min(route.stops[next].s-t.s,signals?.room({key:game.key,s:t.s})??Infinity)
       if((t.open&&t.doors===1)||(!t.open&&Math.abs(gap)<5&&t.speed<.05))t.toggleDoors()
@@ -214,7 +180,7 @@ function ride(key:string,hz:number,period:number){
       game.advance(1/hz,t.speed>target+.1||gap<2?{brake:1}:{power:t.speed<target-.2?1:0})
     }else game.advance(1/hz)
   }
-  if(region)console.log('region vehicles',region.flow.population)
+  console.log('road vehicles',traffic.flow.population)
   const elapsed=process.cpuUsage(cpu)
   assert.ok(seen.size>0,'empty street replay')
   console.log(JSON.stringify({key,hz,trip,frames,observations,actors:seen.size,longestHold:longest,roadWait,yieldWait,railWait,otherWait,dwell,braking,

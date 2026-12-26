@@ -12,15 +12,17 @@ import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
-import {createTraffic,overlaps} from '../web/life/traffic/index.js'
+import {loadTiles,openRegion} from './region.mjs'
+import type {Streets} from '../web/life/traffic/flow/streets.js'
+import {type TrafficData,overlaps} from '../web/life/traffic/index.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
 
-type RoadData=Parameters<typeof createTraffic>[0]
+type RoadData=TrafficData
 type Edge=NonNullable<RoadData['modes']['car']>[number]
 type XYZ=Edge['p'][number]
 type RoadBox=Parameters<typeof overlaps>[0]
-type ViewActor=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
+type ViewActor=ReturnType<Streets['visible']>[number]
 
 const xyz=(value:unknown):value is XYZ=>list(value)&&value.length===3&&value.every(finite)
 const edge=(value:unknown):value is Edge=>record(value)&&list(value.p)&&value.p.every(xyz)&&finite(value.v)&&finite(value.w)&&
@@ -34,7 +36,7 @@ export function trafficData(value:unknown):RoadData{
     assert.ok(list(edges)&&edges.every(edge),'Invalid '+kind+' edges')
     modes[kind]=edges
   }
-  return {version:value.version,modes}
+  return {...value,version:value.version,modes}
 }
 
 export function load(dir:string){
@@ -47,16 +49,9 @@ export function load(dir:string){
   table.sharing=createSharing(paths.sharing)
   const meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
   const ground=new Ground(meta,paths,section)
-  // Load only the surface cells requested by the uncapped road view.
-  const surface=(x:number,z:number,y:number)=>{
-    const key=cellKey(x,z)
-    if(ground.keys.has(key)&&!ground.tiles.has(key))ground.tiles.set(key,hydrate(readRC(dir,'tiles/'+key)))
-    return ground.surface(x,z,y)
-  }
-  const traffic=createTraffic(roads,{surface},routes)
-  const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
-  return {routes,table,ground,roads,traffic,sizes}
+  return {routes,table,ground,roads,dir}
 }
+const sizes={bus:[6,1.28],car:[2.25,.95],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.25],artic:[8.2,1.28]}
 type World=ReturnType<typeof load>
 interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean;board?:boolean}
 export function reversedCall(run:{reverses?:boolean;next?:{uid:string}}|undefined,active:string|undefined,
@@ -78,7 +73,7 @@ export function label({key,day,seconds,index,last,mid,board}:Scenario){
 }
 
 type Link=number|string
-type Road=Pick<ReturnType<World['traffic']['inspect']>[number],'id'|'wait'|'blockedBy'>
+type Road={id:number;wait:number;blockedBy?:number|string}
 export function trace(start:Link,links:ReadonlyMap<Link,Link>){
   const chain:Link[]=[],seen=new Set<Link>()
   let at:Link|undefined=start
@@ -115,18 +110,19 @@ export class LoopWatch{
   }
 }
 
-function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolean){
-  const {routes,ground,table,traffic,sizes}=world
+function runCase(world:World,traffic:Streets,c:Scenario,hz:number,suppress:boolean,starts:boolean){
+  const {routes,ground,table,dir}=world
   const {key,index,last,day,seconds,mid}=c,route=routes[key]
   const cpu=process.cpuUsage()
   const game=new Session(routes,table,ground)
   game.roads=traffic
   const room:RoadRoom=traffic.room
   const loops=new LoopWatch()
+  const waiting=()=>[...traffic.flow.waits()].map(({id,by,x,z,wait})=>({id,blockedBy:by,x,z,wait}))
   let roadStall:unknown,stalledLoop:unknown
   function evidence(car:Car){
     const focus=routes[car.key].pose(car.s)
-    const roads=traffic.inspect(focus,Infinity)
+    const roads=waiting()
     const vehicles=game.traffic.filter(e=>{
       const p=routes[e.key].pose(e.s)
       return Math.hypot(p.x-focus.x,p.z-focus.z)<200
@@ -167,8 +163,9 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
   try{
     while(next<=last){
       const focus=game.pose,t=game.train
+      if(frames%hz===0)loadTiles(dir,ground,focus.x,focus.z)
       if(frames%hz===0&&!stalledLoop){
-        const roads=traffic.inspect(focus,Infinity)
+        const roads=waiting()
         const loop=loops.sample(roads,game.clock)
         if(loop)stalledLoop={...loop,roads:roads.filter(a=>loop.cycle.includes(a.id))}
       }
@@ -183,7 +180,7 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
         frozen++
         longest=Math.max(longest,frozen)
         if(room(train)<.1){
-          if(traffic.room.yielding(train))yieldWait++
+          if(traffic.room.yielding?.(train))yieldWait++
           else roadWait++
         }else if(game.traffic.some(e=>{
           const gap=game.separation.project(train,e,1)
@@ -203,10 +200,10 @@ function runCase(world:World,c:Scenario,hz:number,suppress:boolean,starts:boolea
       const bodies:RoadBox[]=parts.map((b,j)=>({...b,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),
         h:spec.lengths[j]/2,w:spec.width/2}))
       const current=new Map<number,ViewActor & RoadBox>()
-      for(const a of traffic.update({dt:0,focus,limit:Infinity})){
-        const [h,w]=sizes[a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
+      for(const a of traffic.visible(game.clock,focus).filter(a=>a.d<=215**2)){
+        const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
         const prev=previous.get(p.id)
-        if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=12/hz+.001,'jump '+p.id)
+        if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=Math.max(12,p.speed,prev.speed)/hz+.001,'jump '+p.id)
         assert.ok(!bodies.some(b=>overlaps(b,p)),'tram contact '+p.id)
         for(const q of current.values())if(overlaps(p,q))assert.fail('road contact '+p.id+'/'+q.id)
         current.set(p.id,p)
@@ -319,6 +316,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const starts=!!v.starts
   assert.ok(!(starts&&v.network),'Choose --starts or --network')
   const world=load('web/city')
+  const openStreets=await openRegion(world.dir,world.roads,world.ground,world.routes)
   const cases=shard(v.case?.map(parseCase)??matrix(world,!!v.network,starts),v.shard)
   for(const c of cases)assert.ok(Object.hasOwn(world.routes,c.key)&&c.last<world.routes[c.key].serviceCount,
     'Invalid direction or stop range '+label(c))
@@ -337,7 +335,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
       continue
     }
     let result:ReturnType<typeof runCase>|{failure:string}
-    try{result=runCase(world,c,hz,suppress,starts)}
+    try{result=runCase(world,openStreets(),c,hz,suppress,starts)}
     catch(error){result={failure:error instanceof Error?error.message:String(error)}}
     const json=JSON.stringify({id,command,hz,...result})
     if(file){

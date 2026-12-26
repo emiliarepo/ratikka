@@ -1,8 +1,8 @@
 # Street traffic
 
 Read this before changing cars, buses, cyclists, pedestrians, boats or how they share space with trams.
-It covers the controller on streets around tram lines. Every other road uses the
-[region-wide flow layer](region-traffic.md).
+The [regional network](region-traffic.md) drives all motor vehicles. The movement rules below
+apply to cycle paths and to the isolated vehicle fixtures used to test reservations.
 
 ## Build
 

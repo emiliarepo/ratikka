@@ -8,6 +8,7 @@ import {Timetable} from '../web/travel/service.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
+import {loadTiles,openRegion} from '../qa/region.mjs'
 import {load} from '../qa/flow_sweep.mjs'
 import {createClearance,trainBody} from '../web/life/traffic/clearance.js'
 
@@ -1076,14 +1077,15 @@ test('coincident clearance samples keep separate bodies, routes, directions and 
 })
 
 const packedCity=fileURLToPath(new URL('../web/city/',import.meta.url))
-for(const jitter of [false,true])test('Fredrikinkatu clears a shared-lane turn with '+(jitter?'jittered inputs':'continuous power'),t=>{
+for(const jitter of [false,true])test('Fredrikinkatu clears a shared-lane turn with '+(jitter?'jittered inputs':'continuous power'),async t=>{
   if(!['city.json','paths.rc','timetable.rc','traffic.rc'].every(f=>existsSync(packedCity+f))){
     t.skip('Requires the packed city');return
   }
-  const {routes,table,ground,traffic,sizes}=load(packedCity),key='3-1',route=routes[key],index=17
+  const {routes,table,ground,roads}=load(packedCity),key='3-1',route=routes[key],index=17
   if(route?.stops[index]?.name!=='Fredrikinkatu'||Math.abs(route.stops[index].s-6673.072)>.01){
     t.skip('Requires the Fredrikinkatu 1.8.1 route fixture');return
   }
+  const traffic=(await openRegion(packedCity,roads,ground,routes))()
   const session=new Session(routes,table,ground),start=63120
   session.roads=traffic
   session.start({mode:'drive',key,index,time:start})
@@ -1104,13 +1106,13 @@ for(const jitter of [false,true])test('Fredrikinkatu clears a shared-lane turn w
     }
     if(time>=18&&cab.direction<0&&!cab.reverse()){power=0;brake=1}
     if(time>=18&&cab.open&&Math.abs(cab.speed)<=.09)cab.toggleDoors()
+    loadTiles(packedCity,ground,session.pose.x,session.pose.z)
     session.advance(dt,{power,brake,emergency})
     const {parts,spec}=trainBody(route,cab.s,session.stock,cab.flip)
     const bodies=parts.map((p,j)=>({...p,h:spec.lengths[j]/2,w:spec.width/2,
       tx:-Math.sin(p.yaw),tz:-Math.cos(p.yaw)}))
-    for(const a of traffic.update({dt:0,focus:session.pose,limit:Infinity})){
-      const [h,w]=sizes[a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
-      assert.ok(!bodies.some(b=>overlaps(p,b)),'tram contact at '+session.clock+' with '+a.id)
+    for(const a of traffic.inspect(session.pose,100)){
+      assert.ok(!bodies.some(b=>overlaps(a,b)),'tram contact at '+session.clock)
       observations++
     }
   }

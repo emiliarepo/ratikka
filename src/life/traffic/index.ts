@@ -12,18 +12,15 @@ type TimedTram=Pick<Tram,'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> 
 type TramInput=Tram|TimedTram
 type Claimant=Pick<TimedTram,'uid'|'key'|'s'>
 type Look='car'|'van'|'lorry'|'artic'|'bus'
-interface VisibleRoadUser extends Planar {
+export interface VisibleRoadUser extends Planar {
   id:number;y:number;yaw:number;speed:number;braking?:boolean;d:number
 }
 type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
   {kind:'car'|'bus';type:Look;pitch?:number;bend?:number;signal?:-1|0|1;pose?:undefined}
 )
-/** A car on a lane between the two layers, where it was last drawn. */
-export interface Visitor {key:number;id:number;type:Look;half:number;s:number;v:number;wait?:number}
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
-// A vehicle of the region-wide flow layer. It keeps off tram streets, so this
-// controller only has to queue behind it.
+// A motor vehicle sharing the road with cyclists.
 export interface Foreign extends Box {id?:number;speed:number}
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
 type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'order'|'grant'
@@ -42,41 +39,24 @@ interface RoadTraffic {
   }
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
-  /** The vehicles of the other layer, which has caught up with these streets. `meet` runs once before
-      anybody here moves on again, so that whoever changes layer then loses no time and gains none. */
-  around(vehicles:readonly Foreign[],meet?:()=>void):void
-  /** Opens a lane of the flow layer into this street, or out of it. Gives how far before
-      its end cars have to stop to be out of the way, or undefined where no turn fits. */
-  open(key:number,line:Lane,into:boolean):number|undefined
-  close(key:number):void
-  /** Takes over a car from that lane, `s` metres along it, once its whole turn is clear. */
-  enter(key:number,car:Visitor):boolean
-  /** Cars that have left this street by such a lane, rear and all. */
-  leaving():Visitor[]
-  /** Gives up a car that the other layer has taken over. */
-  release(id:number):void
+  around(vehicles:readonly Foreign[]):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
 type Kind='car'|'bus'|'cycle'
 interface Edge {p:readonly XYZ[];v:number;w:number;d?:number;next:readonly (readonly [number,readonly XYZ[]])[]}
-interface TrafficData {version:number;modes:Partial<Record<Kind,readonly Edge[]>>}
+export interface TrafficData {version:number;kerbs?:unknown;modes:Partial<Record<Kind,readonly Edge[]>>}
 interface Ground {
   surface(x:number,z:number,y:number):{y:number;blocked?:boolean;missing?:boolean;kind?:string}|null|undefined
 }
 interface Profile {points:Float64Array;start:number;end:number;length:number;v:number}
 interface Ring {length:number}
-interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined;leaves?:Leave[];whole?:Road;door?:number;origin?:{road:Road;s:number}}
-// A turn into a side road from partway along a street.
-interface Leave {key:number;s:number;turn:Turn}
-interface Turn extends Profile {dest:Road;weight:number;door?:undefined;veer?:-1|0|1}
+interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined}
+interface Turn extends Profile {dest:Road;weight:number;veer?:-1|0|1}
 interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
 }
 interface Actor extends RouteState {
-  look?:Look;visitor?:boolean
-  /** The road just behind an articulated lorry, which its trailer is still on. */
-  gone?:(Road|Turn)[]
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
   /** Metres to the stop they are committed to, and to the end of the road they looked at when they chose it. */
@@ -110,8 +90,6 @@ function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
   else grid.set(key,[value])
 }
 import {bends} from './flow/rolling.js'
-import {arc,joint,type Lane} from './gates.js'
-import {cover,FRONT,hitch,PIN,REAR} from './hitch.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
 import {headOn,stranded,type Track as Ahead} from './order.js'
@@ -214,30 +192,7 @@ function random(a:{seed:number}){
   return a.seed/4294967296
 }
 // Part of a street up to a point, or from it.
-function cut(road:Road,from:number,to:number):Road{
-  const {points:p,start,end}=road,row:number[]=[]
-  const at=(s:number)=>{
-    let i=start
-    while(i+4<end&&p[i+7]<s)i+=4
-    const t=clamp((s-p[i+3])/(p[i+7]-p[i+3]||1),0,1)
-    row.push(lerp(p[i],p[i+4],t),lerp(p[i+1],p[i+5],t),lerp(p[i+2],p[i+6],t),s-from)
-  }
-  at(from)
-  for(let i=start;i<=end;i+=4)if(p[i+3]>from+.01&&p[i+3]<to-.01)row.push(p[i],p[i+1],p[i+2],p[i+3]-from)
-  at(to)
-  return {...road,points:Float64Array.from(row),start:0,end:row.length-4,length:to-from,leaves:undefined,whole:road}
-}
-function strip(rows:readonly XYZ[],v:number):Profile{
-  const points=new Float64Array(4*rows.length)
-  let length=0
-  rows.forEach((p,i)=>{
-    if(i)length+=Math.hypot(p[0]-rows[i-1][0],p[2]-rows[i-1][2])
-    points.set([p[0],p[1],p[2],length],4*i)
-  })
-  return {points,start:0,end:points.length-4,length,v}
-}
-function plan(a:RouteState,distance=40,leave=0){
-  if('look' in a&&a.look==='artic')distance+=8
+function plan(a:RouteState,distance=40){
   while(a.remaining<distance){
     const road=a.path[a.path.length-1]
     if(road.dest)throw Error('Traffic route must end on a road')
@@ -247,16 +202,8 @@ function plan(a:RouteState,distance=40,leave=0){
       if(value>score){choice=exit;score=value}
     }
     if(!choice)throw Error('Traffic road has no exit')
-    const next=choice.dest,out=leave&&a.kind!=='cycle'&&next.leaves?.length&&random(a)<leave?
-      next.leaves[Math.floor(random(a)*next.leaves.length)]:undefined
+    const next=choice.dest
     a.recent.push(next)
-    if(out){
-      const head=cut(next,0,out.s)
-      a.path.push({...choice,dest:head},head,out.turn,out.turn.dest)
-      if(a.recent.length>40)a.recent.shift()
-      a.remaining+=choice.length+head.length+out.turn.length+out.turn.dest.length
-      continue
-    }
     a.path.push(choice,next)
     if(a.recent.length>40)a.recent.shift()
     a.remaining+=choice.length+next.length
@@ -281,21 +228,7 @@ function sample(a:RouteState,offset:number){
   const p=point(a,offset),q=point(a,offset+(a.kind==='cycle'?.8:a.kind==='bus'?3:1.75))
   const d=Math.hypot(q.x-p.x,q.z-p.z)
   if(d>.1){p.tx=(q.x-p.x)/d;p.tz=(q.z-p.z)/d}
-  return 'look' in a&&a.look==='artic'?cover(p,hitched(a as Actor,offset)):p
-}
-
-// A trailer reaches back over the roads its tractor has left.
-function behind(a:Actor,offset:number){
-  let s=a.s+offset
-  if(s<0)for(const road of a.gone??[]){
-    s+=road.length
-    if(s>=0)return point({...a,path:[road],s},0)
-  }
-  return point(a,offset)
-}
-
-function hitched(a:Actor,offset:number){
-  return hitch(behind(a,offset+FRONT),behind(a,offset+PIN),behind(a,offset+REAR))
+  return p
 }
 
 // Separating axes of two oriented footprints. Unlike centre distance this lets
@@ -1847,22 +1780,7 @@ function yieldTo(a:Request,others:readonly Foreign[]){
 
 // A steady stream would keep a side road closed for good. After a while whoever can still
 // stop for a car that waits there lets it out, unless they are in its way already.
-interface Guest {sweep:readonly RoadSample[];hosts:Set<Actor>;ticks:number}
-function letOut(requests:readonly Request[],{sweep,hosts}:Guest){
-  const [mouth]=sweep,near=requests.filter(({actor:{p}})=>(p.x-mouth.x)**2+(p.z-mouth.z)**2<80**2)
-  // Someone who stands in the way has to get out of it first, so leave room for that too.
-  const ways=[...sweep,...near.filter(a=>sweep.some(q=>overlaps(a.actor.p,q,.35))).flatMap(a=>a.path.slice(0,16))]
-  for(const a of near){
-    const {p,speed}=a.actor
-    if(ways.some(q=>overlaps(p,q,.35))){hosts.delete(a.actor);continue}
-    const d=a.path.findIndex((q,i)=>i>0&&ways.some(s=>overlaps(q,s,.35)))
-    if(d<0||speed&&!hosts.has(a.actor)&&d<=brakingRange(speed))continue
-    hosts.add(a.actor)
-    if(d<a.limit)a.limit=d<=a.exit?0:d
-  }
-}
-
-function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[],leave=0,guests:Iterable<Guest>=[]){
+function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[]){
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
   // Propagate that right through the queue towards its head. Other
@@ -1905,7 +1823,6 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   work.ticks++
   arbitrate(requests,work,tracksAhead(trams,rail,clearance),clearance)
   for(const a of requests)yieldTo(a,others)
-  for(const guest of guests)letOut(requests,guest)
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
     for(let d=1;d<=horizon;d++)target=Math.min(target,Math.sqrt((path[d].v*a.factor)**2+5*d))
@@ -1957,10 +1874,8 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       while(a.s>a.path[0].length){
         a.s-=a.path[0].length
         const [road]=a.path.splice(0,1)
-        if(a.look==='artic')a.gone=[road,...a.gone??[]].slice(0,4)
       }
-      // Choose here whether to leave the street, before the order looks this far ahead.
-      plan(a,furthest+4,leave)
+      plan(a,furthest+4)
       a.p=p
       if(!a.crossing&&enters)a.lease=Math.max(a.lease,exit)
       a.crossing=enters
@@ -1981,7 +1896,6 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const roads=roadNetwork(data),rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
-  let meeting:(()=>void)|undefined
   let others:readonly Foreign[]=[],part=1
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
@@ -2050,228 +1964,9 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // position; the incoming actor can wait outside the visible ring.
     return passage.stopA<=2+brakingTravel(a.speed)
   }
-  // Lanes between this street and the side roads of the flow layer. A car belongs to
-  // that layer up to the stop line and from the moment its rear has left the
-  // junction, and to this one in between. A move is one call, before either draws.
-  // The flow layer counts metres on a lane as if its pieces were all as long as each other.
-  interface Scale {length:number;at:number[]}
-  interface Entry {scale:Scale;joints:{road:Road;turn:Turn}[]}
-  const entries=new Map<number,Entry>(),leaves=new Map<number,{scale:Scale;roads:Road[]}>()
-  const cells:Partial<Record<Kind,Grid<Road>>>={}
-  let visitors=0,fresh=13000000
-  let drawn=1 // how far into the last step everybody was drawn, which is where cars change layer
-  let lately:readonly Tram[]=[]
-  const guests=new Map<number,Guest>()
-  // The more visitors there are on the streets, the more cars turn off them.
-  const turnoff=()=>leaves.size?clamp(.3+.05*visitors,.02,.8):0
-  function streets(x:number,z:number,kind:'car'|'bus'='car'){
-    let grid=cells[kind]
-    if(!grid){
-      grid=cells[kind]=new Map()
-      for(const road of roads(kind)){
-        const seen=new Set<number>(),{points:p,start,end}=road
-        for(let i=start;i<=end;i+=4)seen.add(bin(p[i],p[i+2]))
-        for(const k of seen)add(grid,k,road)
-      }
-    }
-    const found=new Set<Road>(),k=bin(x,z)
-    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const road of grid.get(k+i+65536*j)??[])found.add(road)
-    return found
-  }
-  function scaled({x,z,length}:Lane):Scale{
-    const at=[0]
-    for(let i=1;i<x.length;i++)at.push(at[i-1]+Math.hypot(x[i]-x[i-1],z[i]-z[i-1]))
-    return {length,at}
-  }
-  const metres=({length,at}:Scale,s:number)=>{
-    const f=s/length*(at.length-1),i=clamp(Math.floor(f),0,at.length-2)
-    return at[i]+(at[i+1]-at[i])*(f-i)
-  }
-  const nominal=({length,at}:Scale,s:number)=>{
-    let i=0
-    while(i<at.length-2&&at[i+1]<s)i++
-    return (i+(s-at[i])/(at[i+1]-at[i]))*length/(at.length-1)
-  }
-  // The ground under somebody on the road, or nothing where they are not drawn.
-  // Near the end of a bridge a lane can lie a metre below the deck it belongs to.
   function shown({x,y,z}:Planar & {y:number}){
     const s=ground.surface(x,z,y)
     return s&&!s.missing&&Number.isFinite(s.y)&&Math.abs(y-s.y)<=2&&s.kind!=='platform'?s:undefined
-  }
-  // Lays a path on the ground. False where a car on it would hit something.
-  function lay(rows:readonly [number,number,number][]){
-    let seen=true
-    for(const p of rows){
-      const s=ground.surface(p[0],p[2],p[1])
-      if(!s||!Number.isFinite(s.y)||Math.abs(s.y-p[1])>1.6)continue
-      if(s.blocked||s.kind==='platform')seen=false
-      p[1]=s.y
-    }
-    return seen
-  }
-  function open(key:number,lane:Lane,into:boolean){
-    close(key)
-    const {x,y,z,length}=lane,scale=scaled(lane)
-    const n=x.length-1,line=Array.from({length:n+1},(_,i):[number,number,number]=>[x[i],y[i],z[i]]),i=into?n:0,j=into?n-1:1
-    const d=Math.hypot(x[i]-x[j],z[i]-z[j])||1,p=line[i]
-    // Both ways out of the side road's end, seen from there.
-    const ux=(x[i]-x[j])/d,uz=(z[i]-z[j])/d,joints:{road:Road;turn:Turn;s:number;score:number}[]=[]
-    if(!(length>9)||!Number.isFinite(p[1]))return
-    lay(line)
-    let clear=0
-    for(const road of streets(p[0],p[2])){
-      const {points:q,start,end}=road
-      let best:{score:number;s:number;q:XYZ;vx:number;vz:number}|undefined
-      for(let k=start;k<end;k+=4){
-        const dx=q[k+4]-q[k],dz=q[k+6]-q[k+2],l=Math.hypot(dx,dz)
-        if(!l)continue
-        for(let s=0;s<l;s+=1){
-          const at:XYZ=[q[k]+dx*s/l,q[k+1]+(q[k+5]-q[k+1])*s/l,q[k+2]+dz*s/l],sign=into?1:-1
-          // Cars pass here, so nobody may wait with their nose in the lane.
-          const across=Math.abs((at[0]-p[0])*uz-(at[2]-p[2])*ux),along=(at[0]-p[0])*ux+(at[2]-p[2])*uz
-          if(into&&across<2.6&&along<2&&along>-14&&Math.abs(at[1]-p[1])<1.6&&Math.abs(dx*ux+dz*uz)<.8*l)clear=Math.max(clear,2-along)
-          if(Math.abs(at[1]-p[1])>1.6||q[k+3]+s<3||q[k+3]+s>road.length-3)continue
-          const score=joint(p[0],p[2],ux,uz,at[0],at[2],sign*dx/l,sign*dz/l)
-          if(score<(best?.score??Infinity))best={score,s:q[k+3]+s,q:at,vx:dx/l,vz:dz/l}
-        }
-      }
-      if(!best)continue
-      const curve=into?arc(p,ux,uz,best.q,best.vx,best.vz):arc(best.q,best.vx,best.vz,p,-ux,-uz)
-      if(!lay(curve))continue
-      const turn=Math.abs(ux*best.vx+uz*best.vz)>.84?9:4.2
-      joints.push({road,s:best.s,score:best.score,turn:{...strip(curve,Math.min(road.v,turn)),weight:road.demand,dest:road}})
-    }
-    // A bus that comes at a slant would stop behind that car, which waits for the bus, and neither would go.
-    // Only from nearly straight behind does the car drive off first.
-    if(into)for(const road of streets(p[0],p[2],'bus'))for(const {points:q,start,end} of [road,...road.exits])for(let k=start;k<end;k+=4){
-      const dx=q[k+4]-q[k],dz=q[k+6]-q[k+2],l=Math.hypot(dx,dz),dot=(dx*ux+dz*uz)/(l||1)
-      if(!l||dot<-.8||dot>.94)continue
-      for(let s=0;s<l;s+=1){
-        const x=q[k]+dx*s/l-p[0],z=q[k+2]+dz*s/l-p[2],along=x*ux+z*uz
-        if(Math.abs(x*uz-z*ux)<2.6&&along<2&&along>-14&&Math.abs(q[k+1]+(q[k+5]-q[k+1])*s/l-p[1])<1.6)clear=Math.max(clear,2-along)
-      }
-    }
-    if(!joints.length||clear>length-8)return
-    if(into){
-      // The turn starts on the last metres of the side road, where the car is.
-      const back:XYZ[]=line.slice(0,-1)
-      entries.set(key,{scale,joints:joints.map(({road,s,turn})=>{
-        const curve:XYZ[]=[]
-        for(let k=turn.start;k<=turn.end;k+=4)curve.push([turn.points[k],turn.points[k+1],turn.points[k+2]])
-        return {road,turn:{...strip([...back,...curve],turn.v),weight:turn.weight,dest:cut(road,s,road.length)}}
-      })})
-      return clear
-    }
-    // The lane goes on for as long as a car might have to wait for a place on it.
-    const last=line[n],prev=line[n-1],e=Math.hypot(last[0]-prev[0],last[2]-prev[2])||1
-    const far:XYZ=[last[0]+(last[0]-prev[0])/e*400,last[1],last[2]+(last[2]-prev[2])/e*400]
-    const side:Road={...strip([...line,far],8),w:joints[0].road.w,demand:1,exits:[],capacity:1,door:key}
-    side.exits.push({...strip([far,line[0]],8),weight:1,dest:side})
-    leaves.set(key,{scale,roads:joints.map(({road,s,turn})=>{
-      (road.leaves??=[]).push({key,s,turn:{...turn,dest:side}})
-      return road
-    })})
-    return 0
-  }
-  function close(key:number){
-    entries.delete(key)
-    guests.delete(key)
-    for(const road of leaves.get(key)?.roads??[])road.leaves=road.leaves?.filter(l=>l.key!==key)
-    leaves.delete(key)
-  }
-  // A driver out of sight who was about to turn off stays on the street instead.
-  function stay(a:Actor){
-    const i=a.path.findIndex(road=>road.door!==undefined)
-    if(i<0)return
-    const head=a.path.slice(0,i-1).reverse().find((road):road is Road=>!road.dest),road=head?.whole??a.recent.at(-1)
-    if(!road)return
-    a.path=[road];a.s=Math.min(head&&a.path.includes(head)?a.s:road.length/2,road.length);a.remaining=road.length-a.s
-    plan(a)
-    a.p=a.prev=sample(a,0)
-  }
-  function enter(key:number,car:Visitor){
-    const entry=entries.get(key)
-    if(!entry||!actors||!active)return false
-    const {joints}=entry,{turn,road}=joints[car.id%joints.length]
-    const kind=car.half>4?'bus':'car',s=metres(entry.scale,car.s)+(1-drawn)*car.v*step
-    const a:Actor={id:car.id,kind,look:car.type,visitor:true,h:car.half,w:kind==='bus'?1.28:car.type==='van'?1.02:.97,s,path:[turn,turn.dest],recent:[road],
-      remaining:turn.length+turn.dest.length-s,seed:Math.imul(car.id,0x9e3779b1)>>>0,wait:0,factor:.9,speed:car.v,lease:0,
-      p:undefined as unknown as RoadSample,prev:undefined as unknown as RoadSample}
-    if(s>turn.length-1)return false
-    // The whole turn is looked at below, and on a wide junction it is longer than the usual
-    // 40 m. It can also arrive faster than anyone drives along these streets.
-    const span=turn.length-s+a.h+1
-    plan(a,Math.max(40,span+4,brakingRange(car.v)+4))
-    a.p=sample(a,0)
-    a.prev=sample(a,-Math.min(s,car.v*step))
-    // On ground that has not loaded yet, the car would not be drawn any more.
-    if(!shown(a.p))return false
-    // Whoever queues behind on the same road follows, and does not hold the turn up.
-    const {p:own}=a,behind=(b:Actor)=>b.p.tx*own.tx+b.p.tz*own.tz>.8&&(b.p.x-own.x)*own.tx+(b.p.z-own.z)*own.tz<-1&&
-      Math.abs((b.p.x-own.x)*own.tz-(b.p.z-own.z)*own.tx)<2
-    const about=active.filter(b=>(b.p.x-own.x)**2+(b.p.z-own.z)**2<60**2),hosts=guests.get(key)?.hosts
-    // Nobody gets past somebody who has stopped to let this car out.
-    const stopped=about.filter(b=>b.speed<1&&hosts?.has(b)),ends=new Map<Actor,number>()
-    const near=about.filter(b=>!behind(b)&&!stopped.includes(b))
-    if(stopped.length)for(const b of near)for(let d=1;d<38;d+=2)if(stopped.some(c=>overlaps(sample(b,d),c.p))){ends.set(b,d);break}
-    if(about.some(b=>overlaps(a.p,b.p,.3))||lately.some(t=>intersectsTrain(a.p,t,clearance)))return false
-    // Somebody moving now may keep their speed, set off or stop. The whole turn has to be clear of all three.
-    // Ask for twenty seconds at a time, and never in front of a tram.
-    if((car.wait??0)%40>20&&!lately.some(t=>(t.x-own.x)**2+(t.z-own.z)**2<120**2)){
-      const sweep=Array.from({length:Math.ceil(span)},(_,d)=>sample(a,d))
-      guests.set(key,{sweep,hosts:hosts??new Set(),ticks:10})
-    }else guests.delete(key)
-    for(let time=0,d=0,v=car.v;d<span;time+=.25){
-      const p=sample(a,d)
-      for(const b of near){
-        const speeds=b.speed>2?[b.speed,Math.min(b.p.v,b.speed+1.5*time)]:[0,Math.min(b.p.v*.8,1.5*time)]
-        for(const w of speeds){
-          const along=w*time*(w===b.speed?1:.6)
-          // Nor may anyone get here so soon after it that it has to give way halfway across.
-          for(const at of [along,along+w*headway])if(at<(ends.get(b)??Math.min(60,b.remaining-4))&&overlaps(p,sample(b,at),.5))return false
-        }
-      }
-      v=Math.min(turn.v,v+1.6*.25);d+=v*.25
-    }
-    const grid:Grid<Actor>=new Map()
-    for(const b of active)insert(grid,b)
-    const close=neighbours(grid,a).filter(b=>!behind(b)),wish=request(a,close,lately,reservations(lately,clearance),rail,clearance,grid,undefined,false)
-    if(wish.limit<=Math.min(span,wish.horizon)||close.some(b=>trapsPair(a,b,sample,overlaps))||!placements(active)(a)||
-      wakesIntoCircle(a,active,tracksAhead(lately,rail,clearance)))return false
-    guests.delete(key)
-    // It would stop for the place where the other layer still has it.
-    others=others.filter(b=>b.id!==car.id)
-    a.forecast=undefined
-    actors.push(a)
-    region=undefined
-    active=[...active===actors?actors:[...active,a]].sort((b,c)=>b.id-c.id)
-    visitors++
-    clearance.refresh(active)
-    return true
-  }
-  function leaving(){
-    const out:Visitor[]=[]
-    if(leaves.size||visitors)for(const a of active??[]){
-      const key=a.path[0].door
-      const scale=key!==undefined&&a.s>a.h+1?leaves.get(key)?.scale:undefined
-      if(key!==undefined&&scale)out.push({key,id:a.id,type:a.look??(a.kind==='bus'?'bus':'car'),half:a.h,s:nominal(scale,a.s-(1-drawn)*a.speed*step),v:a.speed})
-    }
-    return out
-  }
-  function release(id:number){
-    const i=actors?.findIndex(a=>a.id===id)??-1
-    if(!actors||i<0)return
-    const [a]=actors.splice(i,1)
-    region=undefined
-    active=active?.filter(b=>b!==a)
-    visitors--
-    // Somebody else, out of sight, sets out in place of one of our own.
-    if(!a.visitor){
-      const like=actors.filter(b=>b.sleeping&&b.kind===a.kind)
-      const b=like[a.seed%like.length]
-      if(b)actors.push({...b,id:fresh++,path:[...b.path],recent:[...b.recent],seed:(b.seed^a.seed)>>>0,look:undefined})
-    }
-    clearance.refresh(active??[])
   }
   // Feed the perimeter without running distant steering, collisions or
   // crossing forecasts. Stagger one second of route travel over ten ticks.
@@ -2307,25 +2002,21 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   }
   function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
     centre=focus
-    // Small fleets skip distance culling, but still need admission when
-    // first placed or waiting for their crossing to clear.
-    const local=actors.length>=320?focus:undefined
+    // Even a small cycle fleet spans the whole city. Keep isolated replay fixtures active.
+    const local=actors.length>=320||(!starts&&!data.modes.car&&!data.modes.bus)?focus:undefined
     if(!local&&active?.length===actors.length)return actors
     if(moving)phase=(phase+1)%10
     // Leave out the same drivers at the same hour, evenly along each street.
     // Those of a small fleet have nowhere out of sight to go.
     const out=local?part:1
     const spared=(a:Actor)=>out<1&&(Math.imul(a.id,0x9e3779b1)>>>0)/2**32>=out
-    const here:Actor[]=[],waiting:Actor[]=[],gone:Actor[]=[]
+    const here:Actor[]=[],waiting:Actor[]=[]
     for(const a of local?reachable(actors,local):actors){
       const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
       // Whoever found no room at the edge of the view may not appear inside it.
       // They drive on unseen and come back at the other side.
       const unseen=moving&&a.sleeping&&!!local&&d<320**2
       if(unseen||d>(a.sleeping?335:390)**2){
-        // Out of sight a visitor is gone, and nobody is still on the way out.
-        if(a.visitor&&actors.length>=320){gone.push(a);continue}
-        if(!a.sleeping&&a.path.some(road=>road.door!==undefined))stay(a)
         a.home=spared(a)
         if(moving&&a.sleeping&&!a.home&&d<1050**2&&a.id%10===phase)coast(a)
         a.sleeping=true
@@ -2336,7 +2027,6 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       // Drivers leave for the night, and return in the morning, out of sight.
       else if(!(a.home||=spared(a)))waiting.push(a)
     }
-    for(const a of gone){actors.splice(actors.indexOf(a),1);visitors--;region=undefined}
     if(!waiting.length)return here
     // Rejoin at the edge of the view, or anywhere after a cut, once neither a moving vehicle nor
     // the current tram envelope occupies the waiting driver's slot.
@@ -2414,7 +2104,6 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     })
     claims.clear()
     departing=moving
-    lately=trains
     if(!actors){
       actors=starts?replay(roads,starts):spawn(roads,routes,trains,clearance,conflict,cars)
     }
@@ -2422,16 +2111,11 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       active=nearby(actors,focus,trains)
       clearance.refresh(active)
     }
-    if(elapsed+1e-9>=step){
-      meeting?.()
-      meeting=undefined
-    }
     while(elapsed+1e-9>=step){
       active=nearby(actors,focus,trains,true)
       const close=active===actors||!focus?trains:trains.filter(t=>
         (focus.x-t.x)**2+(focus.z-t.z)**2<820**2)
-      tick(active,close,rail,clearance,work,others,turnoff(),guests.values())
-      for(const [key,guest] of guests)if(!--guest.ticks)guests.delete(key)
+      tick(active,close,rail,clearance,work,others)
       clearance.refresh(active)
       elapsed-=step
     }
@@ -2451,10 +2135,9 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();meeting=undefined;guests.clear();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=visitors=0;part=drawn=1;clearance.refresh([]);clearance.hold(new Map())},
+    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=0;part=1;clearance.refresh([]);clearance.hold(new Map())},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
-    around(vehicles,meet){others=vehicles;meeting=meet},
-    open,close,enter,leaving,release,
+    around(vehicles){others=vehicles},
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
@@ -2467,22 +2150,16 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     update({dt,clock,focus,trams=[],limit=32,range=215}:TrafficFrame){
       if(!actors||dt)advance(dt,trams,focus,clock)
       const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
-      drawn=Math.min(u,1)
       for(const a of active??[]){
-        const {id,kind,look,prev,p,speed,braking}=a,x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
+        const {id,kind,prev,p,speed,braking}=a,x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>range**2)continue
         const s=shown({x,y:lerp(prev.y,p.y,u),z})
         if(!s)continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
         const signal=d<70**2?signalled(a):0
-        if(look==='artic'){
-          const bent=hitched(a,-(1-u)*speed*step)
-          visible.push({id,kind:'bus',type:look,...bent,y:bent.y+s.y-lerp(prev.y,p.y,u),speed,braking,signal,d})
-          continue
-        }
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
-        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,signal,type:look??kind})
+        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,signal,type:kind})
       }
       return visible.sort((a,b)=>a.d-b.d||a.id-b.id).slice(0,limit)
     }

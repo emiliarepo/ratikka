@@ -8,7 +8,7 @@ import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/
 import {build,exits,pass} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
 import {clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
-import {overlaps} from '../web/life/traffic/index.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
 const bounds=[-1000,-1000,1000,1000] as const,at=16.5*3600
@@ -33,7 +33,7 @@ const routes={
 }
 const town=[road('Main','secondary',CARS|BUSES,[[-900,0],[0,0],[100,0],[300,0],[900,0]]),road('Side','tertiary',CARS|BUSES,[[0,-900],[0,0],[0,900]]),
   road('Back','tertiary',CARS|BUSES,[[300,900],[300,0],[300,-300],[125,-300],[0,-300]]),road('Lane','tertiary',CARS|BUSES,[[-200,0],[-200,900]])]
-const net=(roads:readonly Road[])=>build(packedWays(flatWays({ways:packRoads(roads)},true)!),[],bounds)
+const net=(roads:readonly Road[])=>build(packedWays(flatWays({ways:packRoads(roads)},true)!),bounds)
 
 interface Tram {key:'1-0'|'1-1';uid:string;s:number;speed:number;doors:number;stock:'x54';born:number;next:number;wait:number}
 function drive(hz:number,seconds:number,every:number){
@@ -219,6 +219,18 @@ for(const flip of [false,true])test('a car following a stopped tram waits behind
   }
 })
 
+test('a cyclist crossing the track protects the same tram and releases it after passing',()=>{
+  const p:Point[]=[[-60,10,-100],[-60,10,100]],next:[number,Point[]][]=[[0,[p[1],[390,10,105],[390,10,-110],p[0]]]]
+  const cycles=createTraffic({version:1,modes:{cycle:[{p,next,v:4,w:1}]}},flat,routes,[{kind:'cycle',id:10,edge:0,s:101.75,speed:4}])
+  const streets=new Streets(new Flow(net(town),flat,undefined,0),routes,cycles)
+  const focus={x:-60,z:0},tram={key:'1-0',uid:'a',s:315,speed:0,stock:'x54' as const}
+  streets.advance(.1,[tram],focus,at)
+  assert.ok(streets.room(tram,1)<12)
+  for(let i=1;i<=80;i++)streets.advance(.1,[tram],focus,at+i/10)
+  assert.ok(streets.room(tram,1)>20)
+  assert.ok(cycles.update({dt:0,focus})[0].z>10)
+})
+
 test('a main road in the distance cannot hold a tram beyond the area where drivers see it',()=>{
   const main=road('Main','primary',CARS,[[-900,0],[900,0]])
   const route=line('1-0',[[-300,1.675],[300,1.675]],[0,600])
@@ -249,4 +261,16 @@ test('the front corner of a waiting bus leaves room for a tram as their paths dr
     for(const [j,b] of parts.entries())
       assert.ok(!overlaps(bus,{x:b.x,y:b.y,z:b.z,h:spec.lengths[j]/2,w:spec.width/2,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw)},.13))
   }
+})
+
+test('a small cycle fleet only plans moves near the player',()=>{
+  const p:Point[]=[[0,10,0],[0,10,300]],next:[number,Point[]][]=[[0,[p[1],[50,10,300],[50,10,0],p[0]]]]
+  const data={version:1,modes:{cycle:[{p,next,v:4,w:10}]}}
+  const demand=(x:number)=>{
+    const cycles=createTraffic(data,flat,{})
+    cycles.advance(.1,[],{x,z:100},at)
+    return cycles.profile().requests
+  }
+  assert.ok(demand(0)>0)
+  assert.equal(demand(2000),0)
 })

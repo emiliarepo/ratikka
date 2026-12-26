@@ -597,14 +597,14 @@ export class Session{
   private advanceRoads(dt:number,metroFocus?:Horizontal){
     this.signals?.update(this.clock,this,this.roadUsers)
     if(!this.roads)return
-    const trams:(Car & {flip?:boolean;doors?:number})[]=[]
+    const trams:(Car & {flip?:boolean;doors?:number;own?:boolean})[]=[]
     for(const t of this.traffic){
       if(t.uid===this.controlled||t.uid===this.displaced)continue
       trams.push(t.stock?t:{key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54'})
     }
     if(!this.walking&&!metroFocus){
       const {s,speed,flip}=this.train
-      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock})
+      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock,own:this.mode==='drive'})
     }
     this.roads.advance(dt,trams,metroFocus??this.pose,this.clock)
   }

@@ -1,22 +1,16 @@
-// The flow layer on every other road, joined to the controller of the tram streets as in the game.
-import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
 import {openFarView} from './far-land.mjs'
-import {record} from '../web/core/rc.js'
 import {cellKey,hydrate,type Ground} from '../web/town/ground/spatial.js'
-import {RegionTraffic,roadRequest} from '../web/life/traffic/flow/region.js'
-import {readRoads} from '../web/life/traffic/flow/roads.js'
+import type {Routes} from '../web/core/route.js'
+import type {TrafficData} from '../web/life/traffic/index.js'
+import {createStreets} from '../web/life/traffic/flow/streets.js'
+import {flatWays,packedWays} from '../web/life/traffic/flow/map.js'
+import {build} from '../web/life/traffic/flow/net.js'
 
-/** Reads the roads once. Each ride makes its own layer from them; phones leave out the small streets. */
-export async function openRegion(dir:string,traffic:unknown,ground:Ground,streets=true){
-  const paths=readRC(dir,'paths'),{land,raised,bounds}=await openFarView(dir)
-  assert.ok(record(paths))
-  const city={ground,far:land,raised,bounds,routes:paths.routes as Parameters<typeof roadRequest>[1]['routes']}
-  const net=await readRoads(roadRequest(traffic,city,streets),()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
-  return (seen=false)=>new RegionTraffic({...net,open:net.open.slice()},city,seen)
+export async function openRegion(dir:string,traffic:TrafficData,ground:Ground,routes:Routes){
+  const {land,bounds}=await openFarView(dir)
+  const net=build(packedWays(flatWays(traffic,true)!),bounds)
+  return ()=>createStreets({...net,open:net.open.slice()},traffic,routes,ground,land)
 }
 /** Loads the ground on which the layer places its cars. */
 export function loadTiles(dir:string,ground:Ground,x:number,z:number,reach=400){
