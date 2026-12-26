@@ -579,7 +579,7 @@ test('a foundation can bring an existing door into the vertical threshold survey
   kit.plaster.dispose()
 })
 
-test('only the walls of a house from before 1940 carry the mark for a deep cornice',()=>{
+test('wall period and rectangular panel flags preserve the pre-1940 cornice and ground line',()=>{
   const heights=new Int16Array(193**2).fill(110)
   const flags=(year:number|null,deep=true)=>{
     const mesh=buildingKit({}).build({x:-96,z:-96,h:heights,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12))),year}]},new Set(),deep)
@@ -589,10 +589,15 @@ test('only the walls of a house from before 1940 carry the mark for a deep corni
     mesh.geometry.dispose()
     return [...found]
   }
-  assert.deepEqual(flags(1939),[1024+512+block.seed])
-  for(const year of [1940,0,null])assert.deepEqual(flags(year),[512+block.seed])
+  const rectangular=8192,early=2048
+  assert.deepEqual(flags(1939),[rectangular+early+1024+512+block.seed])
+  for(const year of [0,null])assert.deepEqual(flags(year),[rectangular+512+block.seed])
+  for(const [year,period] of [[1940,1],[1959,1],[1960,2],[1989,2],[1990,3]]){
+    assert.deepEqual(flags(year),[rectangular+period*2048+512+block.seed])
+    assert.deepEqual(flags(year,false),[rectangular+period*2048+block.seed])
+  }
   // Only Ultra draws them, and nobody else carries the lines and marks that they need.
-  for(const year of [1939,1940])assert.deepEqual(flags(year,false),[block.seed])
+  assert.deepEqual(flags(1939,false),[rectangular+early+block.seed])
 })
 
 test('a phone builds no walls for what only High shows',()=>{
