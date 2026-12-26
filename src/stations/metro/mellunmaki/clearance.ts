@@ -5,8 +5,8 @@ import {alignment} from '../../tunnel/alignment.js'
 import type {MetroDirection} from '../../../travel/metro/data.js'
 
 // Keep the city height grid and collision walls. Only remove faces in the train envelope.
-const affected=new Set([37087931,37087913,37087918,35473292,27125835,35465573,6269231,35465570,
-  35361698,35361697,6269232,179138088,19854816,35323562])
+const affected=new Set([37087931,37087913,37087918,35473292,6269231,35465570,
+  6269232,179138088,19854816,35323562])
 const shells=new Map([[6269231,'bw666255535'],[35465570,'bw666255535'],
   [6269232,'bw8041408'],[179138088,'bw8041408']])
 
@@ -56,7 +56,8 @@ export function branchClearance(directions:readonly MetroDirection[],branch:'mel
   for(const d of directions){
     const world=wayOf(d)
     for(const {way,fromS,toS,kind} of d.corridorSections??[]){
-      if(!way||(branch==='vuosaari'?kind==='covered':!affected.has(way)))continue
+      // metro_room fits open ground below the rails. Cutting it again exposes the sea when the ballast is hidden.
+      if(kind==='open'||!way||(branch==='vuosaari'?kind==='covered':!affected.has(way)))continue
       const width=kind==='covered'?2.54:1.84
       for(let s=fromS;s<toS;s+=16){
         const {vertices,y}=slab(world,s,Math.min(s+16,toS),width)

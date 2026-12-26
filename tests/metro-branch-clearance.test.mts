@@ -43,3 +43,11 @@ test('ground leaves an open track in a tile of the Metro rooms, but not a tunnel
   const other=tile('34_-23',6528)
   assert.equal(openBed(other,line),other)
 })
+
+test('open track keeps its compiled bed when the train model is out of sight',()=>{
+  const line=track(25,50,[{...part('open',0,200),way:35361698}])
+  for(const branch of ['mellunmaki','vuosaari'] as const){
+    const cuts=branchClearance([line],branch)
+    assert.equal(cuts.nearTerrainFragment(0,0,192),'')
+  }
+})
