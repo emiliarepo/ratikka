@@ -45,11 +45,23 @@ export function endWall(m:Batch,p:LinePose,rise:number,tracks:LinePose[],colour=
   }
 }
 
-/** Five stone seats around the centre line of the airport platforms. */
-export function stones(m:StationBatch,p:LinePose,s:number,floor:number,colour:number){
-  for(const [d,r] of [[-.75,-.55],[-.7,.6],[.1,.05],[.8,-.6],[.85,.55]]){
-    m.solid.axis(p,r,floor+.27,s+d,.55,.42,.55,colour)
-    m.axis(p,r,floor+.03,s+d,.5,.07,.5,0x8d9294)
-  }
-  m.seats.push(xyz(p,0,floor,s))
+/** One outward-facing seat. Keep the open frame and back within the original 55 cm footprint. */
+export function airportSeat(m:StationBatch,p:LinePose,r:number,s:number){
+  const steel=0x9ca5ab,slate=0x424b53,back=-Math.sign(r)
+  m.solid.whole(()=>{
+    for(let i=-2;i<=2;i++)m.solid.axis(p,r+i*.112,.45,s,.102,.056,.55,slate)
+    for(const d of [-.19,.19]){
+      m.solid.axis(p,r,.4,s+d,.49,.05,.046,steel)
+      for(const foot of [-.19,.19])m.solid.axis(p,r+foot,.19,s+d,.046,.38,.046,steel)
+      m.solid.beam(xyz(p,r+back*.19,.39,s+d),xyz(p,r+back*.25,.87,s+d),.04,.04,steel)
+    }
+    for(const h of [.65,.8])m.solid.axis(p,r+back*(.16+(h-.39)/8),h,s,.04,.13,.55,slate)
+  })
+}
+
+/** The five places on each island face their nearest track. */
+export function platformSeats(m:StationBatch,p:LinePose,s:number,floor:number){
+  const deck={...p,y:p.y+floor}
+  for(const [d,r] of [[-.75,-.55],[-.7,.6],[.1,.05],[.8,-.6],[.85,.55]])airportSeat(m,deck,r,s+d)
+  m.seats.push(xyz(deck,0,0,s))
 }

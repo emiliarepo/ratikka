@@ -8,7 +8,7 @@ import type {RingKit} from './ring-kit.js'
 import type {Print} from './lentoasema-print.js'
 import {layFloor} from './slabs.js'
 import {StationBatch} from './station-batch.js'
-import {VAULT,enclosureSeats,endWall,frames,stones} from './vault.js'
+import {VAULT,enclosureSeats,endWall,frames,platformSeats} from './vault.js'
 
 // Photographs of 2015–2026 give the grey sprayed rock behind steel arches, the wall art, the pale band
 // with the line maps, the white ceiling with its row of lamps, the shards in the floor and the furniture.
@@ -196,7 +196,7 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   yield
 
   // From the road to the airport: a blue wall, cabinets, the long enclosure with its benches, more cabinets,
-  // black stones to sit on, the ticket machines and a second blue wall.
+  // platform seats, the ticket machines and a second blue wall.
   const box=(s:number,w:number,h:number,l:number,ink:Ink)=>m.solid.axis(pose(s),0,PLATFORM+h/2,0,w,h,l,ink)
   const sides=(name:Print,s:number,out:number,low:number,tall:number,l:number,light=1,u0=0,u1=1)=>{
     for(const side of [-1,1]){
@@ -258,11 +258,11 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   enclosure(west+42,west+42+24.6)
   yield
   cabinet(west+76,3.2)
-  stones(m,a,west+81.5,PLATFORM,black);stones(m,a,west+85,PLATFORM,black)
+  platformSeats(m,a,west+81.5,PLATFORM);platformSeats(m,a,west+85,PLATFORM)
   for(const s of [west+89.4,west+91])ticketMachine(s)
   pickup(east-29.5,1.5)
   blueWall(east-24)
-  stones(m,a,west+35,PLATFORM,black)
+  platformSeats(m,a,west+35,PLATFORM)
   // Flat prints on the floor before the airport escalators.
   for(const [name,s,r] of [['noCases',east-3.4,-1.1],['noCases',east-3.4,1.1],['useLift',east-2.6,-4.6],['useLift',east-2.6,4.6]] as const){
     const h=PLATFORM+.014,x=.62,y=.47

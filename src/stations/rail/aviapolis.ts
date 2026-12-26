@@ -8,7 +8,7 @@ import {Sheets,toned,type Corners} from './lentoasema-finish.js'
 import type {RingKit} from './ring-kit.js'
 import {layFloor} from './slabs.js'
 import {StationBatch} from './station-batch.js'
-import {VAULT,enclosureSeats,endWall,frames,stones} from './vault.js'
+import {VAULT,enclosureSeats,endWall,frames,platformSeats} from './vault.js'
 
 // Photographs of 2015–2022 give the sprayed vault behind steel arches, the white ceiling on thin rods over the
 // platform, the light boxes with red ends, the blue information walls and the shelters of pierced steel and glass.
@@ -189,8 +189,8 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
   }
   yield
 
-  // From Tikkurilantie to Aviabulevardi: a blue wall, cabinets, three shelters with their seats, a cabinet, black
-  // stones to sit on, the ticket machine and the other blue wall. They fill the platform between the escalators
+  // From Tikkurilantie to Aviabulevardi: a blue wall, cabinets, three shelters with their seats, a cabinet,
+  // platform seats, the ticket machine and the other blue wall. They fill the platform between the escalators
   // in the shares that the map gives them.
   const box=(p:LinePose,r:number,w:number,h:number,l:number,ink:Ink)=>m.solid.axis(p,r,PLATFORM+h/2,0,w,h,l,ink)
   const sides=(name:AviapolisPrint,p:LinePose,s:number,out:number,low:number,tall:number,l:number,light=1,u0=0,u1=1)=>{
@@ -254,7 +254,7 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
   yield
   for(const i of [21.7,23.6,25.5])shelter(i)
   yield
-  stones(m,at(29),-1.6,PLATFORM,black);stones(m,at(29),1.6,PLATFORM,black)
+  platformSeats(m,at(29),-1.6,PLATFORM);platformSeats(m,at(29),1.6,PLATFORM)
   const machine=at(30.3)
   box(machine,0,.72,1.95,.86,0x0b5aa8)
   sides('tickets',machine,0,.366,PLATFORM+.05,1.88,.85,1.25)
