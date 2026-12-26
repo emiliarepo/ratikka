@@ -2,6 +2,7 @@ import * as T from 'three'
 import {masonry} from '../skyline/masonry.js'
 import {sites} from './sites.js'
 
+type Walls=ReadonlyMap<string,{buildings:readonly ({id:string}&Record<string,unknown>)[]}>
 type Box=ReturnType<typeof masonry>['box']
 type Front=(box:Box,edge:number,width:number,base:number,height:number,detail:boolean)=>void
 const ink=0x263540,steel=0xa7b4b8,red=0xc82c2d
@@ -149,7 +150,7 @@ export function createJokeriNeighbours(expanded:boolean,quality:number,stream=fa
   }):[]
   return {
     group,
-    update({night}:{night:number},p:{x:number,z:number}){
+    update({night}:{night:number},p:{x:number,z:number},tiles?:Walls){
       for(const item of models){
         const {x,z}=item,d=Math.hypot(x-p.x,z-p.z)
         if(!item.live&&d<400)item.live=build(item.key)
@@ -161,7 +162,13 @@ export function createJokeriNeighbours(expanded:boolean,quality:number,stream=fa
           item.live=undefined
           continue
         }
-        node.visible=Math.hypot(x-p.x,z-p.z)<330
+        // A stepped roof can leave the old upper windows suspended over the podium.
+        const site=sites[item.key]
+        node.visible=d<330
+        if(node.visible&&item.key==='tower'&&tiles){
+          const house=tiles.get(site.cell)?.buildings.find(b=>b.id===site.id)
+          node.visible=house?.top===site.top&&house.base===site.base
+        }
         if(node.visible)glass.emissive.setHex(0xffc580).multiplyScalar(night*.16)
       }
     },
