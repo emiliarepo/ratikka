@@ -10,6 +10,7 @@ import shapely as sh
 
 from compiler import kerbside
 from compiler.geo import ORIGIN, Feature, Layer, T, pack
+from compiler.roads import Roads
 from compiler.sources.kerbside.fetch import rows
 
 ROAD_LINE = Feature('w1', sh.LineString([(4, 100), (188, 100)]), dict(highway='residential'))
@@ -138,21 +139,29 @@ def test_registers_must_be_complete():
         rows(dict(features=[feature, feature], numberMatched=2), 'points')
 
 
-@pytest.mark.parametrize('oneway, width, stands', [('no', 6., None), ('no', 9., None), ('no', 10., 1), ('yes', 6., None),
-                                                   ('yes', 6.5, -1)])
-def test_an_estimated_car_stands_at_the_kerb_or_not_at_all(oneway, width, stands):
-    # Cyclists keep right, so a one-way street has more room on its left.
-    street = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway=oneway))
-    lines = kerbside.Lines([street])
-    got = kerbside.by_the_kerb(lines, (90, 100), (1, 0), width/2, 1)
-    assert (got and got[1]) == stands
-    if got:
-        assert got[0] == pytest.approx((90, 100+stands*(width-kerbside.WIDTH)/2))
+@pytest.mark.parametrize('oneway, left, right, side', [
+    ('no', 3., 3., None), ('no', 4.5, 4.5, None), ('no', 5., 5., 1),
+    ('yes', 3., 3., None), ('yes', 3.25, 3.25, -1),
+    ('no', 3., 5., 1), ('no', 5., 3., -1),
+])
+def test_estimated_cars_use_only_the_kerb_that_leaves_room(oneway, left, right, side):
+    way = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway=oneway, width=str(left+right)))
+    survey = Layer([Feature('s1', sh.box(0, 100-left, 192, 100+right), {})])
+    street = Roads(Layer([way]), extra=({}, []), survey=survey).streets[0]
+    lines = kerbside.Lines([way])
+    got = kerbside.by_the_kerb(lines, street, (90, 100), survey)
+    if side is None:
+        assert got is None
+        return
+    centre, yaw = got
+    assert centre == pytest.approx((90, 100+side*((right if side > 0 else left)-kerbside.WIDTH/2)), abs=.01)
+    assert (cos(yaw) > 0) == (side > 0 or oneway == 'yes')
+    assert lines.spare(kerbside.footprint(centre, yaw)) >= 0
 
 
 def test_an_estimated_car_takes_the_side_with_more_room():
-    street = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway='yes'))
+    way = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway='yes', width='7'))
     beside = Feature('w2', sh.LineString([(4, 105), (188, 105)]), dict(highway='residential', oneway='yes'))
-    lines = kerbside.Lines([street, beside])
-    (_, z), side = kerbside.by_the_kerb(lines, (90, 100), (1, 0), 3.5, 1)
-    assert side == -1 and z == pytest.approx(97.375)
+    street = Roads(Layer([way]), extra=({}, [])).streets[0]
+    (_, z), _ = kerbside.by_the_kerb(kerbside.Lines([way, beside]), street, (90, 100), Layer([]))
+    assert z == pytest.approx(97.375, abs=.01)

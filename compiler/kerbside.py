@@ -116,14 +116,36 @@ class Lines:
                     for d in tree.query_nearest(shape, return_distance=True, all_matches=False)[1]), default=np.inf)
 
 
-def by_the_kerb(lines, middle, along, half, first):
-    """Place and side of an estimated car: at the kerb, where traffic has more room. None if it would be in the way."""
-    heading = atan2(along[1], along[0])
-    across = np.array([-along[1], along[0]])*(half-WIDTH/2)
-    places = {side: np.asarray(middle)+side*across for side in (first, -first)}
-    # The first side wins where both have the same room.
-    side = max(places, key=lambda n: round(lines.spare(footprint(places[n], heading)), 1))
-    return (places[side], side) if lines.spare(footprint(places[side], heading)) >= 0 else None
+def by_the_kerb(lines, street, middle, survey):
+    """Use the two surveyed kerbs separately. A narrow street may have room on only one side."""
+    at = street.line.project(sh.Point(middle))
+    (p,), (right,), (left_width,), (right_width,) = street.at([at])
+    # Residential streets keep their class width in Roads. Use the actual asphalt for parking.
+    ray = sh.LineString([p-10*right, p+10*right])
+    road = survey.union(ray)
+    if not road.is_empty:
+        section = next((part for part in sh.get_parts(road.intersection(ray)) if part.distance(sh.Point(p)) < .01), None)
+        if section is None:
+            return
+        edges = (sh.get_coordinates(section)-p) @ right
+        left_width, right_width = -edges.min(), edges.max()
+        if max(left_width, right_width) >= 10:
+            return
+    heading = atan2(-right[0], right[1])
+    places = []
+    for side, width in ((1, right_width), (-1, left_width)):
+        if width < WIDTH:
+            continue
+        centre = np.round(p+side*right*(width-WIDTH/2), 2)
+        yaw = round(heading+(pi if side < 0 and not street.oneway else 0.), 3)
+        shape = footprint(centre, yaw)
+        if not road.is_empty and not road.buffer(.02).covers(shape):
+            continue
+        spare = lines.spare(shape)
+        if spare >= 0:
+            places.append((spare, centre, yaw))
+    if places:
+        return max(places, key=lambda spot: spot[0])[1:]
 
 
 class Street:

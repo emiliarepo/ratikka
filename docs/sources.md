@@ -139,8 +139,8 @@ The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the l
 
 - Three out of four marked places hold a car, always the same ones. Bays for scooters, motorcycles and bicycles, bans and bays at a slant stay empty.
 - A car needs paved, even ground under all of it. It keeps 1.95 m from the middle of a track, 5 m from a crossing, 12 m from the sign of a stop and 2 m from a platform. It also keeps clear of walls, trees, posts, walking routes, cycle paths and the lines that cars, buses and cyclists follow.
-- Car lanes shift to what these cars and the empty bays between them leave of the road, and never lean towards a parked car. They ignore estimated cars, which leave the lanes free themselves.
-- An estimated car (`offroute-car:`) stands right at the kerb, on the side with more room, and only where 1.4 m stay free beside every line that cars and buses follow, and 0.6 m beside those of cyclists. Most residential streets without marked bays are too narrow for that, so they have none.
+- Car lanes shift to what these cars and the empty bays between them leave of the road, and never lean towards a parked car. On tiles marked `kerbParking` they also allow for estimated cars. Older tiles can put those cars in the middle of a lane.
+- An estimated car (`offroute-car:`) stands right at the kerb, on the side with more room, and only where 1.4 m stay free beside every line that cars and buses follow, and 0.6 m beside those of cyclists. On residential streets the two edges of the surveyed carriageway are measured separately. An eight-metre street can have five metres on one side of the mapped line and three on the other. Only the wider side has room. Where there is no survey the street model gives the widths.
 - Where the register places a car, estimated cars within 25 m give way.
 - Bins keep 0.95 m from the middle of a walking route and bollards 0.6 m. Both keep 1.6 m from doors. Ashtrays, recycling bins and movable barriers are skipped.
 
