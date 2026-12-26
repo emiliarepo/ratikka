@@ -9,7 +9,7 @@ import {mirrors,streaksOn,WARM} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
-import {eachLamp,pooled,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {eachLamp,nearServiceLights,pooled,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
 import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
@@ -215,7 +215,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
     ready=true
-    if(!first&&(!on||ctx.night<=.02))return off()
+    if(!first&&(!on||ctx.night<=.02&&!nearServiceLights(city,eye)))return off()
     mirror(camera,ctx)
     let count=0,glows=0
     const dark=on&&ctx.night>.02&&(ctx.below??0)<=.99
