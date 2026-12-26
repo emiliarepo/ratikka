@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,DirectionalLight,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,Scene} from 'three'
+import {BoxGeometry,DataTexture,DirectionalLight,LinearFilter,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,RedFormat,Scene} from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
-import {color} from 'three/tsl'
+import {color,texture} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Recorder,type Drawn,type Host,type Item} from '../web/render/gpu/record.js'
 
@@ -261,4 +261,38 @@ for(const [what,change] of Object.entries(brief))test('what changes for one view
   })
   assert.ok(right.length>=6)
   assert.deepEqual(seen.toSorted(),right.toSorted())
+})
+
+test('an in-place texture update uploads once and keeps steady recordings intact',async()=>{
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas),{recorder,moved}=display
+  assert.ok(recorder&&moved)
+  moved.on=false
+  display.setSize(320,180,false)
+  const scene=new Scene(),eye=new PerspectiveCamera(55,16/9,.5,300)
+  eye.position.set(16,12,48)
+  eye.lookAt(16,0,0)
+  const data=new Uint8Array(16),map=new DataTexture(data,4,4,RedFormat)
+  map.magFilter=map.minFilter=LinearFilter
+  map.needsUpdate=true
+  const material=new MeshBasicNodeMaterial()
+  material.colorNode=color(0xffffff).mul(texture(map).r)
+  steady(material,map)
+  const shapes=[0,1,2,3,4,5].map(i=>{
+    const shape=new Mesh(new BoxGeometry(2,2,2),material)
+    shape.position.set(6+i*4,1,6)
+    return shape
+  })
+  scene.add(...shapes)
+  for(let i=0;i<24;i++){display.beginFrame();display.render(scene,eye)}
+  assert.equal(recorder.repeated,6)
+  assert.equal(display.holds(map),true)
+  data.fill(200)
+  map.needsUpdate=true
+  assert.equal(display.holds(map),false)
+  display.beginFrame()
+  display.render(scene,eye)
+  assert.equal(display.holds(map),true)
+  assert.equal(recorder.repeated,6)
 })
