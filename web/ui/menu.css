@@ -57,7 +57,7 @@
  .depart{text-align:center}
 }
 @media(orientation:portrait){
- #menu{--edge:max(var(--safe-l),var(--safe-r),5.2vw);background:linear-gradient(180deg,var(--shade),#061c2380 16%,transparent 32%),linear-gradient(0deg,var(--shade-deep),var(--shade) 28%,transparent 48%)}
+ #menu{--edge:max(var(--safe-l),var(--safe-r),5.2vw);background:linear-gradient(180deg,var(--shade),color-mix(in srgb,var(--shade) 70%,transparent) 16%,transparent 32%),linear-gradient(0deg,var(--shade-deep),var(--shade) 28%,transparent 48%)}
  .brand{width:min(60vw,360px)}
  .brand p{font-size:var(--text-1)}
  .brand #now{font-size:var(--text-2);white-space:normal;width:calc(100vw - 2*var(--edge))}
