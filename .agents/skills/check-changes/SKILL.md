@@ -104,3 +104,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | The glowing mast head and its pool must coincide at Helsinki Central | `tests/yard.test.mts` checks the lamp positions in the rotated yard. Look along platforms 1 and 3–4 after dark |
 | Both hangers of a departure display meet a sloping roof | `tests/platform-fittings.test.mts` checks the drawn rods separately against the roof at each end |
 | A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |
+| A later bank must not fill a Metro tunnel mouth | Run `tests/metro-branch-clearance.test.mts` on the finished stage with the city linked. It checks the full train width at all 28 mouths, including M1 near Vuosaari branch metre 2997 |

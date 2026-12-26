@@ -95,7 +95,7 @@ export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a
   'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352',
   '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9',
   '628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530',
-  '49d32fc7fb55dd364fc464bd35a2eaaf57c60a9180faab887740f89020e3e36d']
+  'f12c67c84caa6d61f48b0ce721a6c7012b77863dbfaf514b9104de8105b6fe10']
 
 /** Keep the regional tile inventory separate from its embedded 16-station archive. */
 export async function cityFiles(revision:string,producer:string,load:(name:string)=>Promise<ArrayBuffer>){

@@ -44,7 +44,7 @@ FAR_SQUARES = '7b2e49795a45f4014d10125c92f45b2fa483adb46973c83c8b7f0c799b574cf9'
 
 # The same city with open Metro tracks: the ground, bridges and a house no longer lie on the rails.
 OPEN_METRO = '628552475ccb87f15f475d13e9e843fe2f78a7ce71fb9efbdf9897a8ce4da530'
-REGIONAL_STREETS = '49d32fc7fb55dd364fc464bd35a2eaaf57c60a9180faab887740f89020e3e36d'
+REGIONAL_STREETS = 'f12c67c84caa6d61f48b0ce721a6c7012b77863dbfaf514b9104de8105b6fe10'
 
 
 def reviewed_cities():
