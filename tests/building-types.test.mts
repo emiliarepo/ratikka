@@ -194,7 +194,7 @@ test('ground-floor openings follow the soil outside each wall',()=>{
       const start=Math.floor(Math.abs(t.getW(v))/4),spans=f.getW(v),levels=f.getZ(v)
       if(t.getX(v)<0||!start||seen.has(start))continue
       seen.add(start)
-      assert.ok(t.getY(v)>=256,'the wall carries its ground line')
+      assert.ok(t.getY(v)%1024>=256,'the wall carries its ground line')
       const step=position.getY(v)/f.getY(v)
       for(let i=0;i<spans;i++){
         const [half,sill]=data.subarray((start+i*levels)*4),line=data.subarray((start+spans*levels+i)*4,(start+spans*levels+i)*4+4)
