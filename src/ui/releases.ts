@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.26.1',
+    date:'2026-12-26',
+    notes:[
+      'On phones, the menu keeps its still picture and builds the city only when you start a journey or the screensaver. It uses far less memory.',
+      'The menu picture matches the season, light and last known weather in Helsinki. On computers, the city fades in with the same view and the tram eases into motion.',
+      'Starting the first trip uses less memory on phones.'
+    ]
+  },
+  {
     version:'2.26.0',
     date:'2026-12-26',
     notes:[
