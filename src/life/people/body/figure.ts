@@ -563,6 +563,21 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       clay.sheet(rings,true)
       clay.lid(rings[rings.length-1],[last[3],TORSO+last[0]-.006,last[4]],shade(c,.6),skin)
     }
+    if(seated){
+      // A bag lies across the thighs, independent of the rider leaning forward.
+      const lap:Skin=[bones.pelvis,bones.pelvis,0],small=bag==='crossbody'
+      const w=small?.121:.155,d=small?.058:.087,z=-.269,y=small?.173:.215
+      box([[y,w*.83,d*.78,0,z],[y-.023,w,d,0,z],[.105,w,d,0,z],[.082,w*.86,d*.82,0,z]],colour,lap)
+      if(detail){
+        box([[y-.022,w*.76,.012,0,z-d],[.118,w*.81,.017,0,z-d],[.104,w*.73,.012,0,z-d]],shade(colour,.82),lap)
+        const grip=(a:number,v:number)=>clay.vertex([.058*Math.cos(a),TORSO+y-.008+.036*Math.sin(a),z+v],strapInk,lap)
+        clay.sheet(Array.from({length:near?11:6},(_,i)=>{
+          const a=Math.PI*i/(near?10:5)
+          return [grip(a,-.009),grip(a,.009)]
+        }),false)
+      }
+      return
+    }
     const strap=(path:readonly (readonly [a:number,y:number])[],wide:number)=>{
       // Close steps along a smooth way over the cloth.
       const steps=near?4:detail?2:1,round=(a:number,b:number,c:number,d:number,t:number)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
