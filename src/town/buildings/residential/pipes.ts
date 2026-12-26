@@ -75,10 +75,10 @@ function shopHere(rows:readonly StreetRow[],x:number,z:number){
  * balconies and gateways, because only a whole strip of plain wall carries one. `placed` holds those of the tile,
  * so that two houses in a row do not hang their pipes side by side. `from` is where the trim of this house starts. */
 export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fronts:unknown,
-  solids:readonly Instance[],from:number,tubes:Tubes,placed:[number,number][]){
+  solids:readonly Instance[],from:number,tubes:Tubes,placed:[number,number][],compact=false){
   const cx=tile.x+96,cz=tile.z+96
   const tone=[zinc,black,brown,zinc,cream,zinc,black][b.seed%7]
-  if(roof)gutters(roof.shape,cx,cz,tone,tubes)
+  if(roof&&!compact)gutters(roof.shape,cx,cz,tone,tubes)
   const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
   if(!painted)return
   const before=placed.length,{storey,levels}=painted,rows=streetRows(fronts),others=tile.buildings.filter(o=>o.id!==b.id)
@@ -93,6 +93,12 @@ export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fr
       const {x,z,low,top}=spot
       placed.push([x,z])
       const at=(d:number,y:number):Point=>[x-dz*d,y,z+dx*d]
+      // Compact tiles retain the full run and its iron shoe, with no collars or eaves.
+      if(compact){
+        tube(tubes,at(OUT,low+.24),at(OUT,top-.08),RADIUS,tone)
+        tube(tubes,at(OUT,low+.26),at(OUT+.17,low+.1),RADIUS+.012,iron)
+        continue
+      }
       // Pitched roofs reach out past the wall, so the pipe bends back under them.
       const reach=roof?Math.max(OUT,roof.overhang-.02):OUT,bend=roof?top-.3-reach*.5:top-.12
       if(roof)tube(tubes,at(reach,top-.02),at(OUT,bend),RADIUS,tone)

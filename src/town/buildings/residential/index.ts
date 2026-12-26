@@ -183,7 +183,7 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
   }
 }
 
-/** Phones go without gutters and rainwater pipes. The city learns that it is on one after the kits are made, so each tile asks. */
+/** The city chooses the amount of trim when each tile is made. */
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const night=number(),glass=glazing(night)
@@ -232,9 +232,9 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(!city.mobile&&level===0&&!area&&ordinary(b)&&finite(b.seed))
         hangingBalconies({...b,seed:b.seed},styled?.finish??b,tile,record(fronts)?fronts[b.id]:undefined,solids)
       // Last, so that the pipes keep off the trim of their own house.
-      if(!city.mobile&&level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
+      if(level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
-          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},record(fronts)?fronts[b.id]:undefined,solids,lo,tubes,pipes)
+          styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},record(fronts)?fronts[b.id]:undefined,solids,lo,tubes,pipes,city.mobile)
       if(b.decorationCut){
         // The procedural trim is instanced separately from its own packed
         // building. Refuse only pieces that intersect an authored opening.
