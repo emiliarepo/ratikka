@@ -366,8 +366,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=1-sun*(1-cover)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
-    for(const car of near)car.model.saloonLight(
-      car===own&&trains==='high'&&view==='saloon'?1-light:0)
+    for(const car of near)if(car===own)fleet.darken(car,trains==='high'&&view==='saloon'?1-light:0)
+      else car.model.saloonLight(0)
     stations.animate(j.clock)
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)

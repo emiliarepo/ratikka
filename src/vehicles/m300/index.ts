@@ -105,6 +105,10 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     lighting ??= saloonLighting(cars[3].body, materials);
     lighting.update(leadingS, T.MathUtils.clamp(darkness, 0, 1));
   }
+  /** What the saloon turns into in a tunnel, to be prepared while it is still light. */
+  function saloonShades() {
+    return near ? (lighting ??= saloonLighting(cars[3].body, materials)).shades : undefined;
+  }
   function dispose() {
     lighting?.dispose();
     instruments?.dispose();
@@ -128,6 +132,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     update,
     setDestination,
     saloonLight,
+    saloonShades,
     stationLight(level: number) { lamps.value = level; },
     door,
     passengerDoorEye(index: number) {
