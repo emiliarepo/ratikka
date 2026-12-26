@@ -37,7 +37,6 @@ SPACE = dict(tram=(1.7, .3, 3.9), metro=(1.75, .3, 3.8), train=(1.75, .3, 4.4))
 # The body of a tram and half of its swing come this much closer to a crown before the tree has to go.
 TIGHT = .3
 WIDEST = max(half for half, _, _ in SPACE.values())
-FAR = 26.       # No plant this far from every track reaches into a vehicle
 MOVE = 2.       # A plant moves at most this far
 STEP = .25
 SMALLEST = .67  # Of its height for a surveyed tree. A dwarf in an avenue looks wrong
@@ -50,6 +49,9 @@ UNDERGROWTH = ('bush', 'grass', 'flower')
 # Below the crown stands a trunk.
 TRUNK = .03
 CROWNS = {kind: np.maximum(row, TRUNK) for kind, row in json.loads((ROOT/'compiler/crowns.json').read_text()).items()}
+# Bound drawn() over every seed for a 30 m tree, including the independent
+# depth stretch. The shorter undergrowth (at most 2 m) fits well inside it.
+FAR = WIDEST + 30 * 1.17 * 1.14 * 1.32 * max(row.max() for kind, row in CROWNS.items() if kind not in UNDERGROWTH)
 WORD = 2**32
 
 
