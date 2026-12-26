@@ -1,6 +1,7 @@
 import {Color,DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
 import {Fn,abs,cameraPosition,dot,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
+import {complete} from '../../../core/works.js'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {four,steady,triple} from '../../../render/gpu/nodes.js'
 import type {Shape} from '../../../render/gpu/lit.js'
@@ -24,22 +25,28 @@ const stripInk=(hex:number)=>{
 const ribbon=varying(stripInk(bandRed).or(stripInk(bandWhite)).select(1,0))
 export const litFascia=(shell:Node<'vec3'>)=>mix(shell,painted,ribbon)
 
+export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture){
+  return complete(platformLightSteps(group,frame,stone,room,tactile))
+}
+
 /** Project the luminous faces of the actual ceiling fittings onto the platform.
  * Red is irradiance, green and blue point back towards the lamps, alpha is
  * contact under seats, cabinets and bins. One texel covers about 30 cm. */
-export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture){
+export function* platformLightSteps(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture){
   const central=room==='central',western=room==='island',outside=room==='open'
   const [x,y,z]=frame.world([0,0,0]),[ux,,uz]=frame.world([frame.length,0,0]),[vx,,vz]=frame.world([0,0,across])
   const det=(ux-x)*(vz-z)-(uz-z)*(vx-x)
   const axes:[number,number,number,number]=[(vz-z)/det,(x-vx)/det,(z-uz)/det,(ux-x)/det]
   const data=new Float32Array(width*depth*4)
   const at=(a:number,b:number)=>[(a-x)*axes[0]+(b-z)*axes[1],(a-x)*axes[2]+(b-z)*axes[3]+.5]
-  let lights=0
+  // A single long fitting can cover thousands of texels. Bound both the scan and the projection.
+  let lights=0,texels=0
   for(const mesh of group.children){
     if(!(mesh instanceof Mesh&&mesh.geometry.userData.stationPanels&&!mesh.material.map&&!mesh.material.transparent))continue
     const {position:p,color:c}=mesh.geometry.attributes
     if(!p||!c)continue
     for(let i=0;i+3<p.count;i+=4){
+      if(i%4096===0)yield
       const h=p.getY(i)-y
       const light=h>2.2&&h<11&&Math.max(c.getY(i),c.getY(i+2))>1.24
       if(!light&&(h<.12||h>1.07))continue
@@ -59,21 +66,27 @@ export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,ro
       const power=Math.min(1,area*14)
       const x0=Math.max(0,Math.floor((l-reach/frame.length)*width)),x1=Math.min(width,(r+reach/frame.length)*width)
       const z0=Math.max(0,Math.floor((bottom-reach/across)*depth)),z1=Math.min(depth,(top+reach/across)*depth)
-      for(let v=z0;v<z1;v++)for(let u=x0;u<x1;u++){
-        const s=(u+.5)/width,q=(v+.5)/depth
-        const dx=(Math.max(l,Math.min(r,s))-s)*frame.length,dz=(Math.max(bottom,Math.min(top,q))-q)*across
-        const fade=Math.max(0,1-(dx*dx+dz*dz)/(reach*reach)),n=4*(u+width*v)
-        if(light){
-          const value=power*fade**3
-          data[n]+=value
-          data[n+1]+=value*dx/radius
-          data[n+2]+=value*dz/radius
-        }else data[n+3]=Math.max(data[n+3],fade**3)
+      if(x0>=x1)continue
+      for(let v=z0;v<z1;v++){
+        texels+=x1-x0
+        if(texels>=8192){yield;texels=0}
+        for(let u=x0;u<x1;u++){
+          const s=(u+.5)/width,q=(v+.5)/depth
+          const dx=(Math.max(l,Math.min(r,s))-s)*frame.length,dz=(Math.max(bottom,Math.min(top,q))-q)*across
+          const fade=Math.max(0,1-(dx*dx+dz*dz)/(reach*reach)),n=4*(u+width*v)
+          if(light){
+            const value=power*fade**3
+            data[n]+=value
+            data[n+1]+=value*dx/radius
+            data[n+2]+=value*dz/radius
+          }else data[n+3]=Math.max(data[n+3],fade**3)
+        }
       }
     }
   }
   // Some halls diffuse the whole ceiling through translucent panels.
   if(!lights&&!western)return
+  yield
   const pixels=new Uint8Array(data.length)
   for(let n=0;n<data.length;n+=4){
     const energy=data[n]

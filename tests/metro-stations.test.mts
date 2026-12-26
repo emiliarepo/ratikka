@@ -1,4 +1,4 @@
-import {platformLight} from '../web/stations/parts/platforms/illumination.js'
+import {platformLight,platformLightSteps} from '../web/stations/parts/platforms/illumination.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Mesh,Raycaster,Texture,Vector3} from 'three'
@@ -59,4 +59,29 @@ test('the floor and tactile strip share the overhead lights while the backlit ma
   done()
   clear.forEach(f=>f())
   for(const m of [stone,strip,map])m.dispose()
+})
+
+test('building platform lighting can pause between fittings without exposing a partial field',()=>{
+  const group=new Group(),world=(p:Point)=>p,lamps=new Batch(world)
+  for(let i=0;i<32;i++){
+    const x=i*3
+    lamps.quad([x,4,0],[x+2,4,0],[x+2,4,.2],[x,4,.2],0xffffff,[2,2,2,2])
+  }
+  const clear=lamps.finish(group),mesh=group.children[0]
+  assert.ok(mesh instanceof Mesh)
+  const steps=platformLightSteps(group,{world,length:96},undefined,'vault')
+  let pauses=0
+  for(;;){
+    const step=steps.next()
+    if(step.done){
+      assert.ok(step.value)
+      assert.ok('colorNode' in mesh.material)
+      step.value()
+      break
+    }
+    assert.ok(!('colorNode' in mesh.material))
+    pauses++
+  }
+  assert.ok(pauses>2)
+  clear()
 })
