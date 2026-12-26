@@ -330,3 +330,17 @@ test('glare fades over the same time at both cadences and starts fresh after a c
   }
   assert.ok(Math.abs(run(15)-run(60))<1e-8)
 })
+
+test('clear streets have cooler shade and warmer direct sun at noon and in the afternoon',()=>{
+  for(const hour of [12,17]){
+    for(const mode of [post,{...post,post:false}]){
+      sample({...day,hour},mode)
+      assert.ok(fill.color.b>fill.color.r)
+      assert.ok(sun.color.r>sun.color.b)
+      assert.ok(sun.intensity>fill.intensity)
+      const haze=u.haze.value
+      sample({...day,hour,weather:'mist'},mode)
+      assert.ok(u.haze.value>haze)
+    }
+  }
+})
