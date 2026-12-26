@@ -3,7 +3,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
-import {localSurface,type Tile} from '../ground/spatial.js'
+import {localSurface,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {rockAt} from '../ground/rock/field.js'
@@ -70,6 +70,7 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     base.mulAssign(mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry))
     // Some straw, and fresher tips.
     base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
+    base.assign(mix(base,vec3(.29,.32,.073),step(.31,kind.x).mul(.56)))
     base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
     const top=smoothstep(0,1,up).toVar()
     // Far blades are finer than a pixel. Bring them to one shade so
@@ -161,6 +162,16 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
     if(rail||gone(px,pz)||paved(px,pz))continue
+    // Wetlands share the meadow code. Only raise clusters on the
+    // low fringe touching open water, using the blades already here.
+    if(at.id===1&&at.y>.2&&at.y<.72&&tall===type[0]){
+      const u=Math.round(px-tile.x),v=Math.round(pz-tile.z),stride=SIZE+1,p=u+v*stride
+      if(u>=2&&tile.h[p-2]<0||u<=SIZE-2&&tile.h[p+2]<0||
+         v>=2&&tile.h[p-2*stride]<0||v<=SIZE-2&&tile.h[p+2*stride]<0){
+        const patch=Math.sin(px*2+pz)*Math.cos(pz*2.7-px*.4)
+        if(patch+pick*.6>.28)tall=.41+pick*.24+patch*.25
+      }
+    }
     root.set([px,at.y,pz,pick],n*4)
     kind[n*2]=tall;kind[n*2+1]=at.id
     low=Math.min(low,at.y);high=Math.max(high,at.y)
