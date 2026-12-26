@@ -36,14 +36,11 @@ class LeafLight extends PhysicalLightingModel {
     const through=saturate(dot(toLight,positionViewDirection).negate()).toVar()
     // Cells 0..4 are birch, linden, pine, spruce and shrub.
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
-    const scatter=leaf.mul(through).mul(through),soft=facing.mul(.56).add(.19)
-    let lit=vec3(facing).add(vec3(1,.79,.37).mul(scatter.mul(soft)))
-    if(this.fine){
-      // On Ultra a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
-      const thin=smoothstep(.1,.42,spray),glow=thin.mul(facing.mul(.5).add(.75))
-      // Real leaves lose some of their green to yellow and white where the sun shines through.
-      lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),leaf)).add(vec3(1.04,.72,.62).mul(scatter.mul(glow)))
-    }
+    // The thin edges of a spray pass light even when the sun is off to one side.
+    // Much less passes through a needle cluster or the dense centre of a crown.
+    const thin=smoothstep(.02,.31,spray).toVar()
+    const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(1.45).add(.24))
+    const lit=vec3(facing).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(.81,1.12,.60).mul(scatter))
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }

@@ -228,7 +228,15 @@ def pinned_html(data, commit, city):
 
 # In web/ the game has the address / for local play and checks. Players find the front page there.
 MOVES = {'web/index.html': 'web/play/index.html', 'web/landing/index.html': 'web/index.html'}
-FRONT = re.compile(r'web/landing/[a-z-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/materials/(colour\.ktx2|slope\.ktx2|LICENSE\.txt)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+FRONT = re.compile(r'web/landing/[a-z-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/materials/(LICENSE\.txt|(phone/)?(colour|slope)\.ktx2)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+
+
+def known(name):
+    """Whether a tracked file under web/ may go on the public site."""
+    return not name.startswith(('web/city/', 'web/vendor/')) and bool(
+        Path(name).suffix in {'.js', '.css', '.html', '.txt', '.ttf', '.svg'} or FRONT.fullmatch(name)
+        or name in {'web/identity/ratikka-helsinki.png', 'web/identity/apple-touch-icon.png', 'web/audio/raves/helios.mp3',
+                    'web/audio/raves/switchyard.mp3', 'web/audio/raves/orchid.mp3'})
 
 
 def assemble(destination, revision, include_city=True):
@@ -260,10 +268,7 @@ def assemble(destination, revision, include_city=True):
         for f in tracked:
             if f.endswith('/test.js') or f.startswith(('web/audio/speech/', 'web/audio/tracks/')):
                 continue
-            if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'} and not FRONT.fullmatch(f)
-                and f not in {'web/identity/ratikka-helsinki.png', 'web/identity/apple-touch-icon.png', 'web/audio/raves/helios.mp3',
-                              'web/audio/raves/switchyard.mp3', 'web/audio/raves/orchid.mp3'})
-                or f.startswith(('web/city/','web/vendor/'))):
+            if not known(f):
                 raise ValueError('Review new source type '+f)
             data = git('show',commit+':'+f)
             if not include_city and f in ('web/index.html', 'web/data.html'):

@@ -147,6 +147,7 @@ test('no way round the doors of the glass halls from Myllypuro and Puotila to th
   const branch={stations:stationsNamed('1000114','1000115','1000116','1000117')} as MetroData
   const doors=[...halls.doors,...easternScenery('vuosaari',branch,[],[],true).doors]
   assert.equal(doors.length,15)
+  assert.equal(new StreetPortals(doors,new Set(Object.keys(doorsAt)),new Set(['15-0'])).components.length,6)
   for(const door of doors){
     const {threshold,contact}=door,{point:[x,y,z],outward}=threshold,s=Math.sin(outward),c=Math.cos(outward)
     let left=0
