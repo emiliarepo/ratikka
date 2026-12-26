@@ -14,7 +14,7 @@ interface Style {post:number,seat:number
 /** A place where something may stand, with the lowest roof above it. */
 export interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number
   /** The way the platform runs, for a spot whose board people read from both sides. */
-  along?:readonly [x:number,z:number]
+  board?:{tx:number,tz:number,supports:[number,number]}
   /** A pillar stands between the board and somebody who reads it. */
   hidden?:boolean
   /** Metres from where the board hangs best. */
@@ -38,6 +38,8 @@ const OWN=160
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
 /** Metres between a departure board and the name boards. */
 const APART=9
+// Across the board, one support on the display and one on the clock.
+const rods=[-.95,.78] as const
 /** What a reader looks through: metres from a board, to each side of its middle, and between their eyes and the board. */
 const READ=[-5,5] as const,ACROSS=.9,EYES=[1.7,2.36] as const
 /** How far a board may move towards an edge of the platform when pillars stand along the middle. */
@@ -210,14 +212,21 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
         }
         if(!spot.blocked&&bounds.intersectsBox(box)&&box.intersectsTriangle(triangle))spot.blocked=true
         if(!spot.crowded&&bounds.intersectsBox(spot.hanging)&&spot.hanging.intersectsTriangle(triangle))spot.crowded=true
-        if(spot.along&&!spot.hidden&&y1>y+EYES[0]&&y0<y+EYES[1]){
-          const [a,b]=spot.along
+        if(spot.board&&!spot.hidden&&y1>y+EYES[0]&&y0<y+EYES[1]){
+          const {tx:a,tz:b}=spot.board
           for(const [from,to] of [[triangle.a,turned.a],[triangle.b,turned.b],[triangle.c,turned.c]])
             to.set((from.x-x)*b-(from.z-z)*a,from.y-y,(from.x-x)*a+(from.z-z)*b)
           view.min.set(-ACROSS,EYES[0],READ[0]);view.max.set(ACROSS,EYES[1],READ[1])
           if(view.intersectsTriangle(turned))spot.hidden=true
         }
-        if(y1>y+2.4&&x0<=x&&x1>=x&&z0<=z&&z1>=z){
+        if(spot.board&&y1>y+2.94&&x0<=x+1&&x1>=x-1&&z0<=z+1&&z1>=z-1){
+          const {tx,tz,supports}=spot.board
+          for(let j=0;j<rods.length;j++){
+            const h=under(triangle,x-tz*rods[j],z+tx*rods[j])
+            if(h!==undefined&&h>y+2.94)supports[j]=Math.min(supports[j],h)
+          }
+        }
+        if(!spot.board&&y1>y+2.4&&x0<=x&&x1>=x&&z0<=z&&z1>=z){
           const h=under(triangle,x,z)
           if(h!==undefined&&h>y+2.4)spot.roof=Math.min(spot.roof,h)
         }
@@ -279,7 +288,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       const places:Spot[]=[]
       for(const aside of ASIDE)for(const d of shifts){
         const place=spot(berth,s+d,.3,.3,1.55,aside),{tx,tz}=berth.at(s+d)
-        if(place)places.push({...place,along:[tx,tz],aside:Math.abs(aside)})
+        if(place)places.push({...place,board:{tx,tz,supports:[Infinity,Infinity]},aside:Math.abs(aside)})
         if(enough())yield
       }
       wanted.boards.push(places)
@@ -329,22 +338,26 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   const heads:Point[]=[]
   /** How near a name board hangs in the same view. Further away than this both can be read. */
   const beside=({at:[x,y,z]}:Spot)=>names.reduce((d,n)=>Math.abs(n[1]-y-2.8)<1.5?Math.min(d,Math.hypot(n[0]-x,n[2]-z)):d,APART)
+  const onPost=(o:Spot)=>!o.board||Math.max(...o.board.supports)>=o.at[1]+hang
   for(const spots of wanted.boards){
     const options=spots.toSorted((a,b)=>(a.aside??0)-(b.aside??0)||beside(b)-beside(a))
     const place=yield* choose(options,
-      o=>!o.crowded&&!o.hidden&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+hang)
+      o=>!o.crowded&&!o.hidden&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),onPost)
     if(!place)continue
-    const {berth,at:[x,y,z],roof}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
+    const {berth,at:[x,y,z],board}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     heads.push(place.at)
-    const hung=roof<y+hang
-    if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
-    else{
-      m.solid.post([x,y,z],.07,3,post)
+    if(board&&!onPost(place)){
+      for(let j=0;j<rods.length;j++){
+        const top=board.supports[j]-y
+        m.axis(q,rods[j],(2.93+top)/2,0,.045,top-2.93,.045,post)
+      }
+    }else{
+      m.solid.post([x,y,z],.07,2.93,post)
       placed.push(place.at)
     }
     m.axis(q,-.42,2.65,0,1.66,.46,.13,0x1b2c55)
     m.axis(q,.78,2.65,0,.56,.56,.13,0x22282c)
-    if(!hung)m.axis(q,.2,2.92,0,2.4,.05,.05,post)
+    m.axis(q,-.095,2.905,0,2.31,.05,.08,post)
     // Tracks on both sides of an island share a display: each face shows its nearest track.
     const other=berths.find(b=>b!==berth&&b.name===berth.name&&near(b,x,z)<12&&near(b,x,z)>1)
     for(const way of [-1,1]){

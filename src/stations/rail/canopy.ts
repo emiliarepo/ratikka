@@ -18,7 +18,7 @@ export interface Wood {
   /** Light metal of this colour around the top. */
   trim?:number
 }
-export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
+export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood,ribbed?:true}
 
 /** On the coast line the whole roof follows the grade of the platform. */
 export function slopingRoof({axis:[a,b],width}:Canopy){
@@ -64,14 +64,15 @@ export function nameBoards(name:string,p:LinePose,along:readonly number[],boards
   }
 }
 
-export function shelter({axis,name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
+export const SOFFIT=3.46
+export function shelter({axis,name,width,ribbed}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
   const {p,length:len,floor:height}=roofFrame(axis,level),{y}=p
   const iron=0x32383c,edge=0x595c5d
   const glass=new Batch(),details=group(name),half=width/2
   root.add(details)
   const box=(r:number,h:number,s:number,w:number,t:number,d:number,c:Ink)=>m.axis(p,r,h,s,w,t,d,c)
   // Low hip roof above a flat suspended soffit, with light strips at both eaves.
-  box(0,3.54,len/2,width,.16,len,iron)
+  box(0,SOFFIT+.08,len/2,width,.16,len,iron)
   for(const side of [-1,1]){
     const e=side*half
     m.quad(xyz(p,e,3.62),xyz(p,e,3.62,len),xyz(p,0,4.04,len-half),xyz(p,0,4.04,half),edge)
@@ -81,6 +82,11 @@ export function shelter({axis,name,width}:Canopy,root:Group,m:StationBatch,level
   for(const s of [0,len]){
     const apex=xyz(p,0,4.04,s===0?half:len-half)
     m.quad(xyz(p,-half,3.62,s),xyz(p,half,3.62,s),apex,apex,edge)
+  }
+  // Corrugated soffit between the lighting strips at Pasila.
+  if(ribbed){
+    const ribs=Math.floor((.91*half-.08)/.24)
+    for(let i=-ribs;i<=ribs;i++)box(i*.24,SOFFIT-.017,len/2,.055,.034,len,0x53595c)
   }
   // Posts at a stair house stand in its walls, and nothing blocks the way in.
   const houses=wells.map(well=>({well,...wellPose(well)}))
@@ -127,7 +133,10 @@ export function shelter({axis,name,width}:Canopy,root:Group,m:StationBatch,level
   }
   const mat=paint({transparent:true,opacity:.28,depthWrite:false})
   glass.add(details,mat,'Tuulensuojat')
-  if(named)nameBoards(name,p,[spacing,len/2+spacing/2,len-spacing],details,m,3.47)
+  if(named){
+    const inset=ribbed?2*spacing:spacing
+    nameBoards(name,p,[inset,len/2+spacing/2,len-inset],details,m,SOFFIT)
+  }
   const dispose=details.userData.dispose
   details.userData.dispose=()=>{dispose();mat.dispose()}
   return posts

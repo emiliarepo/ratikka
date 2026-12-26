@@ -288,14 +288,26 @@ export class Trip{
     return lines.map(line=>`<button type="button" class="line-tile" data-do="line" data-line="${line}" style="--line:${colour(line)}"
       aria-pressed="${line===this.direction.line}" aria-label="${named}Line ${line}">${line}</button>`).join('')
   }
+  private groups(metroOnly=false){
+    const groups=lineGroups(this.pages.directions)
+    return groups.filter(g=>!metroOnly||g.title==='Metro').map(({title,lines})=>
+        `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
+  }
+  /** The Metro connects last. Keep the search field, subpage and selected line intact. */
+  addMetro(){
+    if(this.form.spot||this.sub||this.query)return
+    const groups=this.pages.page.querySelector('.line-groups')
+    const trains=groups?.querySelector('[aria-label="Trains"]')
+    if(trains)trains.insertAdjacentHTML('beforebegin',this.groups(true))
+    else groups?.insertAdjacentHTML('beforeend',this.groups(true))
+  }
   private main(shifts:readonly (readonly [number,string])[]){
     if(this.query)return this.results()
     if(this.form.spot?.car)return this.card=this.vehicle(this.form.spot.car)
     const f=this.form,d=this.direction,{spot}=f
     const top=spot
       ?spot.lines.size?`<h3>${spot.from?'Ride and drive from '+esc(spot.from):'Lines here'}</h3><div class="line-tiles">${this.tiles([...spot.lines.keys()])}</div>`:''
-      :lineGroups(this.pages.directions).map(({title,lines})=>
-        `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
+      :this.groups()
     if(spot&&!spot.lines.size)return top
     const night=!spot&&nightLoop(this.pages.stage.routes['13-1'])?
       '<button class="trip-row" type="button" data-do="night" data-value="brush">'+icon('clock')+'<span>Night work · Nihti</span><b>Snow brush</b>'+icon('next')+'</button>'+
