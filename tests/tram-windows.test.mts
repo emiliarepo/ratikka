@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {HemisphereLight,Mesh,PerspectiveCamera,Scene,type BufferGeometry,type Material,type Object3D} from 'three'
+import {vec2,vec3} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
+import {sidePane} from '../web/vehicles/artic/shader.js'
 import {createTram} from '../web/vehicles/artic/index.js'
 import {createX34} from '../web/vehicles/x34/index.js'
 import {createValmet} from '../web/vehicles/valmet/index.js'
@@ -89,4 +92,15 @@ for(const stock of ['sm2','sm4','sm5','sm7'] as const)for(const detail of [0,1])
   // The body has the windows of the saloon, and the leaves of the doors those of the doors.
   assert.ok(glazed.length>1,`${glazed.length} parts with lit windows`)
   train.dispose()
+})
+
+test('sun crosses the opening between the sill, lintel and window posts of each tram',()=>{
+  const artic=vec3(1.62,1.17,2.37),valmet=vec3(2.06,1.82,2.94)
+  const admits=(height:number,z:number,room=artic)=>valueOf(sidePane(vec2(height,z),room))[0]
+  assert.equal(admits(1.45,0),1)
+  assert.equal(admits(1.45,0,valmet),0)
+  assert.equal(admits(2.7,0),0)
+  assert.equal(admits(2.7,0,valmet),1)
+  assert.equal(admits(2,.77),0)
+  assert.equal(admits(2,-.77),0)
 })
