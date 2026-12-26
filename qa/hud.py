@@ -1,5 +1,5 @@
 """Check actual station names, the single prompt and a narrow phone layout."""
-from browser import ROOT, OUT, serve, sync_playwright
+from browser import GPU, PATIENCE, ROOT, OUT, asked, serve, sync_playwright
 import argparse
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -10,13 +10,14 @@ out.mkdir(exist_ok=True,parents=True)
 
 sizes=[(320,568),(375,812),(420,912),(568,320),(912,420),(1180,820)]
 with serve(ROOT/'web') as base, sync_playwright() as pw:
-    options=dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {}
-    browser=getattr(pw,args.engine).launch(**options)
+    options=dict(channel='chromium',args=GPU) if args.engine=='chromium' else {}
+    browser=asked(getattr(pw,args.engine).launch(**options))
     page=browser.new_page(viewport=dict(width=420,height=912),is_mobile=True,has_touch=True,device_scale_factor=2)
+    page.set_default_timeout(30000*PATIENCE)
     errors=[]
     page.on('pageerror',lambda error: errors.append(str(error)))
     page.goto(base+'/?qa')
-    page.wait_for_function('window.ratikka && document.querySelector("#load").hidden',timeout=120000)
+    page.wait_for_function('window.ratikka && document.querySelector("#load").hidden',timeout=120000*PATIENCE)
     def js(code):
         return page.evaluate('async()=>{const a=ratikka,s=a.stage,g=a.game,h=a.hud;'+code+'}')
     js("await a.start({mode:'drive',key:'12-0',time:63120});s.lens.choose(g,'chase');h.refresh();g.paused=true")

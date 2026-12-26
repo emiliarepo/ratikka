@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from qa.browser import ROOT, chromium, serve, sync_playwright
+from qa.browser import PATIENCE, ROOT, chromium, serve, sync_playwright
 from qa.story import Story
 
 READY = 'window.__ratikkaSmoke?.startsWith("PASS")'
@@ -44,7 +44,7 @@ class Visit:
         self.page = browser.new_page(viewport=dict(width=1280, height=800))
         self.story = Story(self.page)
         Visit.latest = self
-        self.page.set_default_timeout(90000)
+        self.page.set_default_timeout(90000*PATIENCE)
         self.base, self.missing, self.cured, self.loads = base, None, False, 0
         self.silent, self.held = None, []
         self.page.on('request', self.count)
@@ -62,6 +62,12 @@ class Visit:
     def open(self, missing, cured=False):
         self.missing, self.cured = missing, cured
         self.page.goto(self.base+'?qa', wait_until='commit')
+
+    def again(self, button):
+        """Press a button that loads the page again, and wait for the new page."""
+        was = self.page.evaluate('performance.timeOrigin')
+        self.page.click(button)
+        self.page.wait_for_function('was=>performance.timeOrigin!==was', arg=was)
 
     def told(self, box, loads, words='A part of the game is missing'):
         """The page says so in plain words, and stays as it is."""
@@ -85,8 +91,7 @@ def check(browser, base, out, start, station, later):
         tab.open(file)
         tab.told('#problem', 2)
         tab.page.screenshot(path=out/f'never-{'start' if file == start else 'part'}.png')
-        tab.page.click('#problem button')
-        tab.page.wait_for_function('performance.now()<4000')
+        tab.again('#problem button')
         tab.told('#problem', 3)
         tab.missing = None
         tab.page.click('#problem button')
@@ -107,14 +112,15 @@ def check(browser, base, out, start, station, later):
     page.evaluate("void ratikka.action('inspect')")
     tab.told('#missing', loads)
     page.screenshot(path=out/'ride.png')
-    assert page.evaluate('ratikka.playing&&ratikka.game.clock') > clock+2, 'The ride stopped'
+    # Slow pictures slow the ride down, but it has to go on.
+    page.wait_for_function('was=>ratikka.playing&&ratikka.game.clock>was+2', arg=clock)
+    assert page.is_visible('#missing')
     page.click('#later')
     assert page.is_hidden('#missing')
     page.evaluate("void ratikka.action('inspect')")
     page.wait_for_selector('#missing', state='visible')
     tab.missing = None
-    page.click('#missing button')
-    page.wait_for_function('performance.now()<4000')
+    tab.again('#missing button')
     page.wait_for_function(READY)
     assert tab.loads == loads+1 and page.evaluate('!!ratikka.saved'), 'The ride is not saved'
     print('a ride goes on without a part, and only the button reloads', flush=True)
@@ -131,8 +137,7 @@ def silent(browser, base, start):
     assert page.is_hidden('#problem'), 'Too early'
     tab.told('#problem', 1, 'has not started yet')
     assert again not in page.inner_text('#problem')
-    page.click('#problem button')
-    page.wait_for_function('performance.now()<4000')
+    tab.again('#problem button')
     tab.told('#problem', 2, again)
     # The file comes after all.
     tab.silent = None
