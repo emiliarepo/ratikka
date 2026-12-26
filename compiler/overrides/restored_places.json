@@ -118,7 +118,7 @@
     ],
     "level": [["stair-w783692634", 11.65, 18.309]],
     "landing": [
-      [["slab-itakeskus-31", "slab-itakeskus-43"], 7154.46, -4439.19, 8.154, 2, 0.17,
+      [["slab-itakeskus-31", "slab-itakeskus-43"], 7154.46, -4439.19, 8.08, 7, 0.30,
        "the surveyed street rose through the end of line 15 at Itäkeskus"]
     ],
     "walls": true
