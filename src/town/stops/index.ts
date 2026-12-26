@@ -8,6 +8,7 @@ import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
 import {abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
+import {ink as tintOf} from '../../render/dress.js'
 import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
@@ -466,7 +467,11 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   if(side<0) group.rotation.y=Math.PI
   const display=displayPanel(1024,576,scale)
   const printedBody=new BodyMaterial(shelter==='korkeasaari'?6.6:4.23)
-  Object.assign(printedBody,{vertexColors:true,metalness:.18,roughness:.5})
+  // Brushed fittings, powder-coated frames and varnished wood share a draw.
+  printedBody.vertexColors=true
+  const cool=tintOf.b.greaterThan(tintOf.r),bright=cool.and(tintOf.g.greaterThan(.4))
+  printedBody.metalnessNode=bright.select(.68,cool.select(.32,0))
+  printedBody.roughnessNode=bright.select(.29,cool.select(.38,.72))
   const printed=rows??[{lines:[String(line)],destination,destinationSV}]
   const signMap=legible(drawnPicture(2048*scale,1024*scale,c=>drawSigns(c,name,nameSV,code,platform,printed,zone,scale)))
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
