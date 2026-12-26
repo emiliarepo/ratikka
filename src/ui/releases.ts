@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.20.0',
+    date:'2026-12-26',
+    notes:[
+      'Streets have finer asphalt, worn stone setts and polished rails, and rain pools in uneven hollows.',
+      'Daylight changed: blue skies are paler with finer clouds, grey days are evenly grey, and sunlit house fronts warm the shade across the street. Helsinki Cathedral stays white, with real shade behind its columns.',
+      'Nights are darker between the street lamps. Headlights reach farther, and lit shop windows shine on the pavement on every graphics setting.',
+      'In winter, bare trees show forked twigs with snow on the branches, and pavements have trodden paths with deeper snow beside the walls.',
+      'Choose Miniature or Retro in the screensaver to see Helsinki as a model railway or an early console game.',
+      'The picture no longer stops for a moment when your Metro train leaves a station, and the entrance signs at Huopalahti and Malmi stand clear of passing trains.'
+    ]
+  },
+  {
     version:'2.19.0',
     date:'2026-12-26',
     notes:[
