@@ -38,7 +38,7 @@ export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],sha
 }
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,6.5,wide*6.5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*6.5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,6.5,wide*10.4,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*10.4,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
@@ -291,7 +291,7 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   }
 }
 /** Concentrate street lighting under the post, leaving gaps between pools. */
-export const streetPool={reach:.86,power:1.14} as const
+export const streetPool={reach:.75,power:1.2} as const
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)

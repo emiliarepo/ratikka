@@ -1,9 +1,10 @@
+import {streetFill} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
+  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -534,6 +535,9 @@ export function createGround(u:GroundUniforms){
 
   const world=positionLocal
   function nearLight(light:Light){
+    // The ground grid is as fine as the four-metre sky map or finer.
+    // Interpolate its fill instead of binding a seventeenth fragment texture.
+    light.indirectDiffuse.mulAssign(varying(Fn(()=>streetFill(u,world))()))
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.3),()=>{
       // Keep the shadows blue and take the pink cast off sunlit snow.
@@ -559,6 +563,11 @@ export function createGround(u:GroundUniforms){
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
     })
+    // At a shallow angle, the ridges on setts and the sides of
+    // wheel tracks shield the hollow behind them from direct light.
+    const rake=u.raking.mul(max(lies,look.granite))
+    const fall=dot(look.lean,u.sunDir.xz).mul(3).sub(look.recess.mul(.3)).clamp(-.74,.44)
+    light.directDiffuse.mulAssign(fall.mul(rake).add(1))
     If(look.granite.greaterThan(0),()=>{
       // The lip facing away from the sun shields the low end of the stone.
       // Use the same filtered slope as the normal so the shadow dies with it.
