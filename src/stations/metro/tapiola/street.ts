@@ -52,7 +52,7 @@ export function streetSurface(x:number,z:number,y:number){
 
 function volumes(target:'ground'|'shell'){
   const {rooms,banks}=publicPlan()
-  const strips:{vertices:Plan[];y:readonly[number,number]}[]=rooms.filter(r=>r.waypoints[0][1]>=1).flatMap(({waypoints,half})=>
+  const strips:{vertices:Plan[];y:readonly[number,number];lined?:boolean}[]=rooms.filter(r=>r.waypoints[0][1]>=1).flatMap(({waypoints,half})=>
     waypoints.slice(1).map(([x,y,z],i)=>{
       const [a,,b]=waypoints[i],p:Plan=[a,b],q:Plan=[x,z],dir=unit(p,q)
       const [l,r]=section(p,dir,half),[u,v]=section(q,dir,half)
@@ -76,7 +76,7 @@ function volumes(target:'ground'|'shell'){
     for(let i=1;i<=count;i++){
       const d=run*i/count,[u,v]=section(add(p,axis,d),axis,1.82)
       const roof=y+escalatorHeight(d,run,h-y)+3.44
-      if(target==='shell'||roof>0)strips.push({vertices:[l,r,v,u],y:[y,roof]})
+      if(target==='shell'||roof>0)strips.push({vertices:[l,r,v,u],y:[y,roof],lined:y<0})
       l=u
       r=v
     }
@@ -85,10 +85,10 @@ function volumes(target:'ground'|'shell'){
 }
 const strips=volumes('shell')
 /** The openings in the ground, as rectangles around the strips. */
-export const groundCuts:readonly Cut[]=volumes('ground').map(({vertices,y:[above,below]})=>{
+export const groundCuts:readonly Cut[]=volumes('ground').map(({vertices,y:[above,below],lined})=>{
   const [[x,z],[u,v]]=vertices,length=Math.hypot(u-x,v-z),tx=(u-x)/length,tz=(v-z)/length
   const along=vertices.map(p=>(p[0]-x)*tx+(p[1]-z)*tz),across=vertices.map(p=>(p[1]-z)*tx-(p[0]-x)*tz)
-  return {p:{x,y:0,z,tx,tz},s:[Math.min(...along),Math.max(...along)],r:[Math.min(...across),Math.max(...across)],above,below}
+  return {p:{x,y:0,z,tx,tz},s:[Math.min(...along),Math.max(...along)],r:[Math.min(...across),Math.max(...across)],above,below,lined}
 })
 export const seaCut=footprint(strips.filter(s=>s.y[0]<0).map(s=>s.vertices),-.1,.5).water
 // Distant ground has no openings.

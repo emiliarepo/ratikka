@@ -2,7 +2,8 @@ import test from 'node:test'
 import {localSurface} from '../web/town/ground/spatial.js'
 import {plazaTile} from '../web/stations/metro/tapiola/plaza.js'
 import assert from 'node:assert/strict'
-import {Group,Mesh,Raycaster,Scene,Vector3} from 'three'
+import {finish,fitCuts,levelFaces} from '../web/stations/rail/ground-cuts.js'
+import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Scene,Vector3} from 'three'
 import {geometry,geometryDir,rideLift,walkingRoom,approach,type Ride} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/stations/metro/admission/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/stations/metro/admission/native-activation.js'
@@ -396,4 +397,32 @@ test('the street near G stays above the buried escalator, with clearance at its 
   })
   assert.ok(!cut(-7836,2,-561))
   assert.ok(cut(-7875,2,-550.2))
+})
+
+test('the fitted street leaves the linings of long escalator tunnels clear',{skip:!geometryDir},()=>{
+  const {data,ground}=geometry(['-41_-3','-42_-3','-42_-4'])
+  const room=createTapiola(data.stations.find(isTapiolaH)!,'light',publicProfile,true)
+  const [door]=bindNativeStreetDoors(TAPIOLA_DOORS,TAPIOLA_GROUP.build('light',data.stations,{vuorikatuCover:false}))
+  const faces=[room.group,door.group].map(g=>finish(levelFaces(g,groundCuts)))
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  const fills=[...ground.tiles.values()].map(tile=>new Mesh(finish(fitCuts(groundCuts,faces,tile)).floor.geometry(),material))
+  const conflicts=new Set<string>()
+  for(const {id,low:[x,y,z],high:[a,h,b],lanes} of banks){
+    if(y>=0)continue
+    const run=Math.hypot(a-x,b-z),tx=(a-x)/run,tz=(b-z)/run,half=bankWidth(lanes)/2+.065
+    for(let d=.1;d<run-.1;d+=.05){
+      const floor=y+escalatorHeight(d,run,h-y)
+      if(floor+3.47<0)continue
+      for(const side of [-1,1])for(const height of [.5,1.5,2.8,3.2]){
+        const eye=new Vector3(x+d*tx,floor+height,z+d*tz)
+        const ray=new Raycaster(eye,new Vector3(-side*tz,0,side*tx),half-.5,half-.001)
+        if(ray.intersectObjects(fills).length)conflicts.add(id+' side '+side)
+      }
+    }
+  }
+  for(const fill of fills)fill.geometry.dispose()
+  material.dispose()
+  room.dispose()
+  door.dispose()
+  assert.deepEqual([...conflicts],[])
 })

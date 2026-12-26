@@ -1,6 +1,8 @@
 import {BufferAttribute,BufferGeometry,Color,InstancedMesh,Mesh,type Material,type Object3D} from 'three'
+import {subtractVolume,type Boundary} from '../parts/access/shell-opening.js'
 import {xyz,type LinePose} from '../../render/mesh.js'
 
+type Point=readonly [number,number,number]
 type Range=readonly [from:number,to:number]
 /** A rectangle, along and across a pose, where the ground may give way to the station. */
 export interface Cut {
@@ -11,6 +13,8 @@ export interface Cut {
   above?:number
   /** Tracks run through here on a bed drawn elsewhere. Close the gaps at this height. */
   floor?:number
+  /** A lined passage keeps adjacent retaining walls out even under intact ground. */
+  lined?:boolean
 }
 export interface HeightTile {x:number,z:number,h:ArrayLike<number>}
 
@@ -290,6 +294,15 @@ function cellAt({cut:{p,s,r},rows,cols,ds,dr}:Grid,x:number,z:number){
   return i<0||j<0||i>=rows||j>=cols?-1:(i+1)*(cols+2)+j+1
 }
 
+function lining({p,s,r,above,below}:Cut):Boundary[]{
+  const along=p.x*p.tx+p.z*p.tz,across=p.z*p.tx-p.x*p.tz
+  return [
+    {normal:[p.tx,0,p.tz],offset:along+s[0]},{normal:[-p.tx,0,-p.tz],offset:-along-s[1]},
+    {normal:[-p.tz,0,p.tx],offset:across+r[0]},{normal:[p.tz,0,-p.tx],offset:-across-r[1]},
+    {normal:[0,1,0],offset:above??-Infinity},{normal:[0,-1,0],offset:-(below??Infinity)}
+  ]
+}
+
 export interface Fit {
   /** Removes the opened cells from the ground. */
   shader:string,removed(x:number,z:number):boolean,floor:Sheet,cuts:Cut[],faces:readonly Float32Array[]
@@ -315,6 +328,21 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
   }
   const removed=(x:number,z:number)=>grids.some(g=>{const cell=cellAt(g,x,z);return cell>=0&&g.open[cell]===1})
   const m=new Sheet()
+  // A buried flight can have no open cells at all. Its lining still
+  // crosses the retaining sides of a gallery cut on a different axis.
+  const linings=cuts.filter(c=>c.lined).map(c=>({...bounds(c),planes:lining(c)}))
+  function wall(x:number,z:number,u:number,v:number,foot:number,y:number,h=y){
+    const a=Math.min(foot,y),b=Math.min(foot,h)
+    let pieces:readonly (readonly Point[])[]|undefined
+    for(const {x0,x1,z0,z1,planes} of linings){
+      if(Math.max(x,u)<x0||Math.min(x,u)>x1||Math.max(z,v)<z0||Math.min(z,v)>z1)continue
+      pieces??=[[[x,a,z],[u,b,v],[u,h,v],[x,y,z]]]
+      pieces=pieces.flatMap(poly=>subtractVolume(poly,planes))
+    }
+    if(!pieces)return m.quad(x,a,z,u,b,v,u,h,v,x,y,z,true)
+    for(const poly of pieces)for(let i=1;i+1<poly.length;i+=2)
+      m.quad(...poly[0],...poly[i],...poly[i+1],...(poly[i+2]??poly[i+1]),true)
+  }
   let shader=''
   const tops:{i:number,j:number,end:number,y:number}[]=[]
   for(const grid of grids){
@@ -363,7 +391,7 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
         const ax=cx(i0,j0),az=cz(i0,j0),bx=cx(i0+e,j0+f),bz=cz(i0+e,j0+f)
         if(inside&&open[next]){
           const other=low[next]-TOUCH
-          if(other>base+.001)m.quad(ax,base,az,bx,base,bz,bx,other,bz,ax,other,az,true)
+          if(other>base+.001)wall(ax,az,bx,bz,base,other)
           continue
         }
         if(!inside&&removed(x+di*ds*p.tx-dj*dr*p.tz,z+di*ds*p.tz+dj*dr*p.tx))continue
@@ -396,16 +424,16 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
           const left=Math.max(least,ground(ux,uz)),right=Math.max(least,ground(vx,vz))
           if(Math.max(left,right)<=foot+.01)continue
           const above=Math.max(least,ground(ux+x1,uz+z1))-.02,beyond=Math.max(least,ground(vx+x1,vz+z1))-.02
-          m.quad(ux+x1,Math.min(foot,above),uz+z1,vx+x1,Math.min(foot,beyond),vz+z1,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
+          wall(ux+x1,uz+z1,vx+x1,vz+z1,foot,above,beyond)
           m.quad(ux,left-.02,uz,vx,right-.02,vz,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
           if(foot!==base)continue
           m.quad(ux,base,uz,vx,base,vz,vx+x1,base,vz+z1,ux+x1,base,uz+z1,false)
           // The floor climbs in steps. Close the end of this strip up to the next one.
           const before=low[cell-step]-TOUCH,after=low[cell+step]-TOUCH
           if(!first&&open[cell-step]&&before>base+.001)
-            m.quad(ux,base,uz,ux+x1,base,uz+z1,ux+x1,before,uz+z1,ux,before,uz,true)
+            wall(ux,uz,ux+x1,uz+z1,base,before)
           if(!last&&open[cell+step]&&after>base+.001)
-            m.quad(vx,base,vz,vx+x1,base,vz+z1,vx+x1,after,vz+z1,vx,after,vz,true)
+            wall(vx,vz,vx+x1,vz+z1,base,after)
         }
       }
     }
