@@ -62,3 +62,12 @@ test('every sketch and train in the notebook belongs to the playable catalogue',
     assert.equal(page.match(/<li><div><svg/g)?.length,rows)
   }
 })
+
+test('each train has its own silhouette even without the livery',()=>{
+  const ids=['sm2','sm4','sm5','sm7','M100','M200','M300']
+  const page=new Notebook(ids,{}).page(false,'')
+  const drawings=Array.from(page.matchAll(/<li><div>(<svg.*?<\/svg>)/gs),m=>m[1].replace(/#[\da-f]{6}/gi,''))
+  assert.equal(drawings.length,ids.length)
+  assert.equal(new Set(drawings).size,ids.length)
+  for(const drawing of drawings)assert.doesNotMatch(drawing,/NaN|undefined/)
+})
