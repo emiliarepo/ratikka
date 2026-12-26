@@ -126,9 +126,10 @@ export function saloon(b: Batch, i: number) {
       b.rod(steel, [s * 0.26, 1.075, z - 0.826], [s * 0.26, 2.262, z - 0.826], 0.018);
       b.rod(steel, [s * 0.26, 2.262, z - 0.826], [s * 0.511, 2.45, z - 0.826], 0.019);
       b.rod(steel, [s * 0.511, 2.45, z - 0.826], [s * 0.511, 2.66, z - 0.826], 0.019);
-      b.surface(0);
+      b.surface(3);
       b.box(0xf6bd33, s * 0.26, 1.467, z - 0.826, 0.06, 0.133, 0.061);
       b.box(red, s * 0.26, 1.472, z - 0.791, 0.041, 0.046, 0.017);
+      b.surface(0);
     }
   }
   for (const seat of seats)

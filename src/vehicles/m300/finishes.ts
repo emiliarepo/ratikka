@@ -51,19 +51,20 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
   const attrs = { side: T.DoubleSide, vertexColors: true };
-  const paint = new T.MeshPhongMaterial({ ...attrs, shininess: 42, specular: 0x303338 });
+  const paint = new T.MeshStandardMaterial({ ...attrs, roughness: 0.35 });
   /** How much the lamps of a platform light the train, from 0 to 1. The walls beside it have a fixed brightness. */
   const lamps = { value: 0 };
   paint.userData.stationLamps = lamps;
+  // The door seals share a plane with the paint. Keep only the upper panel at each overlap.
+  paint.userData.panels = true;
   dress(paint, {}, stationLit);
   const glass = near
-    ? new T.MeshPhongMaterial({
+    ? new T.MeshStandardMaterial({
         ...attrs,
         transparent: true,
         opacity: 0.26,
         depthWrite: false,
-        shininess: 95,
-        specular: 0x9daeae,
+        roughness: 0.16,
       })
     : paint;
   glass.forceSinglePass = true;

@@ -1,4 +1,4 @@
-import {BufferAttribute,Group,Mesh,MeshPhongMaterial} from 'three';
+import {BufferAttribute,Group,Mesh,MeshStandardMaterial} from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -25,8 +25,8 @@ function signature(group:Group,commands:unknown[][]) {
   for (const child of group.children) {
     assert.ok(child instanceof Mesh);
     const { geometry, material, receiveShadow } = child;
-    assert.ok(material instanceof MeshPhongMaterial&&material.map);
-    h.update(JSON.stringify([material.type, material.shininess, material.side,
+    assert.ok(material instanceof MeshStandardMaterial&&material.map);
+    h.update(JSON.stringify([material.type, material.roughness, material.side,
       material.map.colorSpace, material.map.anisotropy, receiveShadow]));
     for (const attr of [...Object.values(geometry.attributes), geometry.index]) {
       assert.ok(attr instanceof BufferAttribute);
@@ -48,8 +48,8 @@ test('Sm5 preserves print sheet, geometry, door motion and stock lifetime', () =
       const train = createTrain({ line: 'P', destination: 'Helsinki', number: 31, detail });
       trains.push(train);
       const shell = train.group.children[0];
-      assert.ok(shell instanceof Mesh&&shell.material instanceof MeshPhongMaterial);
-      assert.equal(signature(train.group, fixture.commands), ['3d7c2be2db15d014a77b35d4ce1c14e13ab0c4ce7a564a3c8ee07beacbbf7baf', 'fd24d356daa856a23e2c0681939be8b7009d75aeea70ec8c00dac289327e386a'][detail]);
+      assert.ok(shell instanceof Mesh&&shell.material instanceof MeshStandardMaterial);
+      assert.equal(signature(train.group, fixture.commands), ['f3fcda401db5f85259cdb23aa583def6e01f681c28b6d9152c7e7770ad4032c9', '9502a176118d6dc355adb4457490e3a4ed7aafe81063c64b7e8fb9000a7aed74'][detail]);
       train.update({ night: 1.5, leading: false, doors: 1, side: -1 });
       assert.deepEqual(Reflect.get(shell.material,'state').value.toArray(), [1, -1]);
       const position = train.group.children.slice(1).map(door => door.position.toArray());
