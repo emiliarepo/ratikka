@@ -138,6 +138,11 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // A tree's bearing depends on eye position only. Panning inside
       // the tram must not spin the crown or move its foot.
       const eye=cameraPosition.xz.sub(origin.xz).toVar(),front=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
+      // A slant and uneven shoulders vary the outline of each distant
+      // crown. Leave the stem, low plants and grass anchored.
+      const woody=step(cell,3).add(step(7,cell))
+      const shoulder=smoothstep(.22,.85,position.y).mul(woody)
+      x.addAssign(sin(phase.mul(3.1)).mul(.103).mul(shoulder))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
       // Project all slices onto one rounded envelope.
@@ -167,6 +172,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
     spray.assign(grey(bare))
     if(level){
+      // Light filters through the thinner sprays at the edge of a crown.
+      const rim=float(1).sub(smoothstep(.18,.88,texel.a))
+      const leaf=step(at.y,.5).mul(step(.25,at.y)).mul(max(u.broadleaf,step(.5,at.x)))
+      colour.mulAssign(vec3(.48,.72,.21).mul(rim.mul(leaf)).add(1))
       // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))

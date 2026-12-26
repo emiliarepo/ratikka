@@ -39,7 +39,27 @@ export function model(species:number):TreeModel {
     for(let i=0;i<4;i++) card(V(0,.5,0),width,1,i*.785,0,.15,.95)
     return {limbs,cards,width}
   }
-  const birch=id===0,pine=id===2,spruce=id===3,bush=id===4
+  if(id===4){
+    // Several stems spring from one rootstock. Each divides above the foot,
+    // leaving gaps between the high shoots and the spreading lower boughs.
+    const stump=V(0,.044,0)
+    limbs.push([V(0,0,0),stump,.055,.04,8],[stump,V(0,.14,0),.04,.024,8])
+    for(let i=0;i<13;i++){
+      const a=i*2.4+r()*.55,reach=.17+.53*r()
+      const root=radial(a,.16*r(),0),joint=radial(a,reach*.57,.17+r()*.19)
+      const height=.98-.54*reach-.17*r()
+      limbs.push([root,joint,.018,.01,4])
+      for(const side of [-1,1]){
+        const yaw=a+side*(.22+r()*.52)
+        const tip=radial(yaw,reach,height+(r()-.5)*.24)
+        limbs.push([joint,tip,.01,.002,3])
+        card(tip,.33+r()*.21,.38+r()*.2,yaw,(r()-.5)*.8,.41,.72+tip.y*.48)
+        card(tip.clone().lerp(joint,.6),.42,.43,yaw+1.6,-.4,.15,.65)
+      }
+    }
+    return {limbs,cards,width}
+  }
+  const birch=id===0,pine=id===2,spruce=id===3
   const base=profile.base||[.28,.25,.49,.09,.04][id]
   const radius=[.009,.014,.011,.011,.018][id]*profile.trunk
   const broad=birch || id===1
@@ -58,7 +78,7 @@ export function model(species:number):TreeModel {
     const y=base+t*(top-base)
     const shape=broad?Math.sin(.61+t*2.42)**.53:spruce?(1-t)**.87:Math.sin(.55+t*2.5)**(pine?.55:.68)
     const d=width*.315*shape*(.75+r()*.36)
-    const dy=(spruce?-.035:pine?.065:bush?.23:.15+profile.droop*5)*(1-t*.83)*(.68+r()*.65)
+    const dy=(spruce?-.035:pine?.065:.15+profile.droop*5)*(1-t*.83)*(.68+r()*.65)
     const root=spine(broad?y-.044*(1-t):y)
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))

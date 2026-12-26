@@ -136,7 +136,12 @@ const saloon=seen((sum,light)=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
     const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz)
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
-    const share=pow(one.sub(face),3).mul(.29).add(.075).mul(coat).mul(openSky)
+    // In shade the panorama can be several times brighter than the body.
+    // Keep the grazing reflection, with a much fainter wash straight on.
+    const share=pow(one.sub(face),3).mul(.25).add(.018).mul(coat).mul(openSky)
+    const faceLight=light.indirectDiffuse.add(light.directDiffuse)
+    const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
+    sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.13))
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
@@ -152,11 +157,13 @@ const fibre=sin(threads.mul(6.28318)).toVar()
 const nap=fibre.x.mul(fibre.y).mul(resolved).mul(step(1.5,surface)).mul(step(surface,2.5)).toVar()
 const brush=sin(place.y.mul(1720)).mul(one.sub(smoothstep(.4,1.8,length(positionView)))).mul(.095).add(1)
 const seatNormal=raised(nap.mul(.00016))
-const finish=select(surface.lessThan(1.5),.36,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
+const finish=select(surface.lessThan(1.5),.57,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
     select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))
 const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
 
 const interiorLight:typeof saloon=light=>{
+  const body=one.sub(step(1.5,surface))
+  light.indirectSpecular.mulAssign(one.sub(body.mul(.89)))
   shelter(light,inside)
   saloon(light)
 }

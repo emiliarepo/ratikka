@@ -664,13 +664,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return center.distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))-radius<metres
   }
   display.own=o=>within(o,inMetro?metroNetwork?.root:fleet.player.group)
-  // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only new ground far away,
-  // while the distant view still stands in for it. From a tram or the street, the Metro is a part of the view like any other.
   let inMetro=false
-  // One shader built in a frame can stop the graphics process of a browser for a second. A Metro train comes past much
-  // that is far away and seen for the first time, such as roofs across the bay and the train on the other track. That
-  // appears a moment later instead.
-  if(!limitedMemory)display.urgent=o=>inMetro?reaches(o,base(o)?400:100)&&(o.frustumCulled||within(o,metroNetwork?.root)):base(o)
+  // One shader built in a frame can stop the graphics process of a browser for a second. A ride comes past much that is
+  // far away and seen for the first time, such as a landmark or roofs across the bay. On a computer that appears a moment
+  // later. A gap in a tram, in the ground or in a station would be worse than a wait. From a tram or the street, the Metro
+  // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too.
+  if(!limitedMemory)display.urgent=o=>base(o)?reaches(o,within(o,city.layers.terrain,sky.water)?400:150):
+    inMetro?o.frustumCulled&&within(o,metroNetwork?.root)&&reaches(o,40):within(o,fleet.player.group)
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const there=new T.Vector3()
@@ -678,8 +678,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
-  const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||within(o,inMetro?metroNetwork?.root:undefined),
-    o=>!limitedMemory&&!city.coveredFor(o),undefined,limitedMemory?{
+  const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!limitedMemory||near(o))||limitedMemory&&within(o,inMetro?metroNetwork?.root:undefined),
+    // Ten new materials at once, as where a Metro train comes out into the streets, would be a quarter of a second of script.
+    (o,easy)=>!limitedMemory&&!city.coveredFor(o)&&(easy||!!display.urgent?.(o)),undefined,limitedMemory?{
       first:o=>within(o,city.layers.terrain,sky.water),
       unit(o){
         let top:T.Object3D|null=o
@@ -695,7 +696,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         plain.stone.color.set(snow?0xa9adb1:0x807d78)
         return within(o,city.layers.terrain)?plain.ground:within(o,sky.water)?plain.water:plain.stone
       },
-    }:undefined,()=>limitedMemory||inMetro)
+    }:undefined)
   city.hold=hold
   const settle=createSettle(async()=>{
     const began=performance.now()
@@ -1113,7 +1114,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const sunMove=lastShadowPos.distanceToSquared(sky.sun.position)
     const targetMove=lastShadowTarget.distanceToSquared(sky.sun.target.position)
     const shadowSamePos=sunMove<.0225&&targetMove<.0225
-    const shadowStatic=level.shadows&&!city.changingStreets&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
+    const shadowStatic=level.shadows&&!city.changingStreets&&game.paused&&!shadows.holes&&lastShadowPaused&&lastShadowChanged===city.changed&&
       sunMove<1e-4&&targetMove<1e-4
     // Buildings, trees and other still things are redrawn every few frames,
     // later during heavy traffic ticks and tile builds. Whatever moves is

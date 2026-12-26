@@ -48,7 +48,7 @@ const part=(v:Node<'vec4'>,i:Node<'int'>)=>(v as unknown as {element(i:Node<'int
 const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
-const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
+const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
   granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
@@ -210,10 +210,12 @@ export function createGround(u:GroundUniforms){
     const fineUV=p.mul(83/256).toVar()
     If(high,()=>{fineUV.addAssign(mineral.gb.sub(.5).mul(12/256))})
     const dx=dFdx(fineUV).toVar(),dy=dFdy(fineUV).toVar()
-    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,20,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
+    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
+    const loose=among(id,5,9,15,20).toVar()
+    look.loose.assign(select(loose,1,0))
     // A filtered texel spans about 4 mm of tar or gravel. Coarser noise
     // mixed into this layer would obscure the edges of the scanned chips.
-    const scale=select(asphalt.or(id.equal(9)),245/83,select(high.and(vegetation),26/83,1)).toVar()
+    const scale=select(asphalt,245/83,select(loose,select(id.equal(5),170/83,46/83),select(high.and(vegetation),26/83,1))).toVar()
     const fines=as4((grains.sample(fineUV.mul(scale)) as unknown as TextureNode).grad(dx.mul(scale),dy.mul(scale))).rgb.toVar()
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
@@ -314,9 +316,16 @@ export function createGround(u:GroundUniforms){
         a.assign(mix(.96,1.04,patina))
         If(high,()=>{a.mulAssign(fines.b.sub(.5).mul(.21).add(1))})
         moisture.assign(.42)
-      }).ElseIf(id.equal(9),()=>{
-        albedo.assign(base)
-        a.assign(fines.g.sub(fines.r).mul(.58).add(1))
+      }).ElseIf(loose,()=>{
+        // Metro formation is packed as stony soil. Let its crushed stone
+        // continue between the sleepers and down the banks. The finer sand
+        // and path gravel keep their map colours.
+        const bed=among(id,15,20),sand=id.equal(5)
+        const chips=fines.g.sub(fines.r).toVar()
+        const depth=select(sand,.38,select(bed,1.2,.82)).mul(near).toVar()
+        albedo.assign(mix(base,vec3(luminance(base)).mul(vec3(.47,.49,.51)),select(bed,.88,0)))
+        a.assign(clamp(chips.mul(depth).add(speck.sub(.5).mul(.26)).add(.96),.28,1.82))
+        look.lean.assign(fines.gb.sub(.5).mul(depth).mul(.78).mul(one.sub(snow)))
       })
       // The scans of real stone, where they are here. They take the place of all that was drawn above, and leave the colour of the city.
       const detail=select(high,near,one.sub(smoothstep(19,53,reach))).toVar()
@@ -395,7 +404,7 @@ export function createGround(u:GroundUniforms){
         })
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
-      If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
+      If(loose,()=>{albedo.mulAssign(mix(.83,1.14,patina))})
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
@@ -460,7 +469,7 @@ export function createGround(u:GroundUniforms){
     If(high.not().and(asphalt.not()),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
     const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried)))
     // Paving close by carries a film with the street in it instead.
-    look.soaked.assign(select(moisture.greaterThan(0).and(id.notEqual(20)),soaked(u,reach),0))
+    look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
     If(asphalt,()=>{
       look.soaked.mulAssign(look.flood.mul(.5).add(.5))
       rough.assign(mix(float(.68).sub(look.tar.mul(.18)),.11,look.flood))
@@ -563,7 +572,9 @@ export function createGround(u:GroundUniforms){
     const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
     const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
-    const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85))))
+    // Rain drains into loose ground. Neither the compact preset’s minimum
+    // sheen nor the shoreline finish should mirror the sky in dry soil.
+    const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85)))).mul(one.sub(look.loose))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{

@@ -17,11 +17,11 @@ from qa.webgpu_views import TAKE, VIEWS
 
 # Red, green and blue of the whole picture, 0 to 255, on Balanced. People only move it by a few steps.
 EXPECTED = {
-    'metro-platform': [156, 142, 133],
-    'metro-koivusaari': [105, 104, 111],
-    'metro-university-hall': [154, 141, 129],
-    'metro-sornainen': [111, 112, 107],
-    'metro-tapiola': [119, 109, 106],
+    'metro-platform': [162, 148, 139],
+    'metro-koivusaari': [109, 107, 115],
+    'metro-university-hall': [156, 143, 131],
+    'metro-sornainen': [116, 116, 112],
+    'metro-tapiola': [129, 119, 116],
 }
 NEAR = 9
 MEAN = """async view=>{

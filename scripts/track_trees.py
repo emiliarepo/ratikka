@@ -61,7 +61,10 @@ def drawn(kind, height, seed):
         chance.append(state/WORD)
     mix = ((seed % WORD) ^ 0x9e3779b9)*2654435761 % WORD
     age, form, depth = ((mix >> n & 255)/255 for n in (0, 8, 16))
-    if kind in UNDERGROWTH:
+    if kind == 'bush':
+        # The renderer thins gaps between thickets. Reserve full size at every root.
+        wide, tall, deep = .88+.39*form, .68+.58*age, .87+.38*depth
+    elif kind in UNDERGROWTH:
         wide, tall, deep = .9+.2*form, .92+.16*age, .9+.2*depth
     else:
         wide, tall, deep = .78+.4*age+.14*form, .9+.18*age, .78+.4*age+.14*depth

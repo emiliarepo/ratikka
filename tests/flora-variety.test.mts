@@ -169,3 +169,13 @@ test('hedges break the uniform skyline without changing the order of the plants'
   assert.ok(Math.max(...heights)-Math.min(...heights)>.45)
   assert.deepEqual(heights.slice().reverse(),heights.map((_,i)=>growth(bush,63-i)[1]))
 })
+
+test('shrubs have a spreading rootstock and every fork grows from a stem',()=>{
+  const {limbs}=model(species.indexOf('bush'))
+  const roots=limbs.filter(([a])=>a.y===0)
+  assert.ok(new Set(roots.map(([a])=>a.x)).size>=6)
+  for(const [a,b] of limbs){
+    assert.ok(b.y>a.y)
+    assert.ok(a.y===0||limbs.some(([,tip])=>tip.equals(a)))
+  }
+})

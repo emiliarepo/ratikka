@@ -447,11 +447,11 @@ export function wipers(parent: THREE.Group, tip: number) {
   const positions = new THREE.BufferAttribute(new Float32Array(2 * (2 * 7 + 4 + 8) * 2 * 3), 3);
   positions.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('position', positions);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, tip + 0.35), 1.6);
   const material = new THREE.MeshBasicMaterial({ color: 0x10161b, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Wipers';
   mesh.userData.tip = tip;
-  mesh.frustumCulled = false;
   parent.add(mesh);
   const indices: number[] = [];
   let previous: number | undefined;

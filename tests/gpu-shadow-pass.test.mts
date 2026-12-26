@@ -397,6 +397,28 @@ test('createCasters keeps non-casting tile houses and roofs for distant sun and 
   }
 })
 
+test('the distant sun and the rain cover never wait for a shader, and draw their map again once it is there',async()=>{
+  const {display,pipelines,reset}=await setup(),eye=new OrthographicCamera(-20,20,20,-20,1,100)
+  eye.position.set(0,30,0);eye.lookAt(0,0,0);eye.updateMatrixWorld(true)
+  const buildings=new Group(),tower=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  tower.castShadow=true
+  buildings.add(tower)
+  buildings.updateMatrixWorld(true)
+  const casters=createCasters(display,{layers:{buildings,landmarks:new Group()},active:new Map(),palette:[]}),map=lightMap(display)
+  map.setSize(64,64)
+  const picture=()=>{reset();display.beginFrame();casters.draw(map,eye,casters.all())}
+  picture()
+  assert.deepEqual([pipelines.length,display.built.length,casters.complete(map),casters.due(map)],[0,0,false,false])
+  assert.ok(display.missed>1,'a paused game goes on drawing')
+  assert.deepEqual([display.patient,display.casting],[false,undefined])
+  await new Promise(resolve=>setTimeout(resolve,20))
+  assert.equal(casters.due(map),true)
+  picture()
+  assert.deepEqual([casters.complete(map),casters.due(map),display.missed],[true,false,0])
+  casters.dispose()
+  map.dispose()
+})
+
 test('two views in one frame and a paused film camera turn do not leak culling or shadow state',async()=>{
   const {display}=await setup()
   const mainCam=new PerspectiveCamera(50,16/9,.5,200)
@@ -445,7 +467,7 @@ test('two views in one frame and a paused film camera turn do not leak culling o
   }finally{draws.restore()}
 })
 
-test('a picture that must not wait lets the shadow of what moves come later, but never that of what stands still',async()=>{
+test('a picture that must not wait lets shadows come later, and draws the kept map again for them',async()=>{
   for(const one of [false,true]){
     const {display,pipelines,reset}=await setup(),cam=new PerspectiveCamera(50,16/9,.5,200)
     cam.position.set(0,5,15);cam.lookAt(0,0,0)
@@ -465,10 +487,12 @@ test('a picture that must not wait lets the shadow of what moves come later, but
     // Even a tram right beside the eye.
     display.urgent=()=>true
     const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.depth==='depth24plus').length}
-    assert.equal(picture(),one?2:1,'the house, and what brings its shadow over')
+    assert.equal(picture(),one?1:0,'only what brings the kept map over')
     assert.ok(display.missed)
+    assert.equal(shadows.holes,true,'the house has no shadow yet')
     await new Promise(resolve=>setTimeout(resolve,20))
     assert.equal(picture(),0)
     assert.equal(display.missed,0,'the tram casts too')
+    assert.equal(shadows.holes,false,'nobody had to ask for the house again')
   }
 })
