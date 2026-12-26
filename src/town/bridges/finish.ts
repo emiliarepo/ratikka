@@ -75,6 +75,10 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   tone.assign(.5)
   recess.assign(0)
   moisture.assign(0)
+  const deck=kind==='GRAIN'||kind==='PAVERS'
+  const strip=deck?floor(uv(1).y.add(.5)):float(0)
+  const metres=deck?uv().mul(kind==='PAVERS'?3.2:3):p
+  const footprint=fwidth(metres).toVar()
   const pixel=max(fwidth(p.x),fwidth(p.y)).toVar(),albedo=painted.toVar()
   const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
   If(id.greaterThan(0),()=>{
@@ -99,11 +103,36 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       moisture.assign(.67)
     }
     albedo.mulAssign(mix(.90,1.10,stain))
-    if(kind==='PAVERS')paved()
+    if(kind==='PAVERS')moisture.assign(.22)
     else if(kind==='SECONDARY')If(among(id,6,10,11,12,13,19),paved).Else(rolled)
     else rolled()
-    const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
-    albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
+    if(deck){
+      // Long concrete pours follow the rails through bends. Filter both
+      // the transverse seals and the finer brushed finish in the distance.
+      const track=strip.equal(1),cycle=strip.equal(2)
+      const brush=grain(metres.mul(vec2(32,3))).sub(.5)
+      const seams=stripeCoverage(mod(metres.x.add(2.5),5).sub(2.5),.026,footprint.x)
+      const middle=stripeCoverage(metres.y,.036,footprint.y)
+      If(track,()=>{
+        const pour=(grains.sample(vec2(floor(metres.x.div(5)),step(0,metres.y)).add(.5).div(256)) as unknown as TextureNode).level(float(0)).r
+        const age=pour.sub(.5).mul(.17).add(brush.mul(.29)).add(patina.sub(.5).mul(.13))
+        recess.assign(max(seams,middle).mul(near))
+        albedo.mulAssign(vec3(.58,.62,.65).mul(age.mul(near).add(1)).mul(one.sub(recess.mul(.76))))
+        moisture.assign(.41)
+      }).ElseIf(cycle,()=>{
+        albedo.mulAssign(vec3(.77,.83,.86).mul(g.sub(.5).mul(.57).add(speck.sub(.5).mul(.25)).mul(near).add(1)))
+      })
+      if(kind==='PAVERS'){
+        const joints=stoneJoint(metres,footprint,vec2(.6,.4),float(.017))
+        albedo.mulAssign(one.sub(joints.mul(.71)).mul(patina.sub(.5).mul(.23).add(.86)))
+        recess.assign(joints)
+      }
+      const lie=select(cycle,.68,select(track,.81,.92))
+      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(lie.add(patina.sub(.5).mul(.08)))))
+    }else{
+      const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
+      albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
+    }
     const line=float(0).toVar()
     if(kind==='PITKA'){
       const x=abs(lane.x).toVar(),s=lane.y

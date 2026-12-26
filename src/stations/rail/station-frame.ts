@@ -1,5 +1,5 @@
 import {finite,numbers,record} from '../../core/rc.js'
-import type {Point} from '../../render/mesh.js'
+import type {LinePose,Point} from '../../render/mesh.js'
 
 export type Footprint={id:string,center:Point,dir:[number,number],width:number,length:number,bottom:number,top:number}
 
@@ -10,3 +10,7 @@ export function footprint(f:unknown):f is Footprint{
 }
 
 export function frame({center:[x,y,z],dir:[tx,tz]}:Footprint){return {x,y,z,tx,tz}}
+
+/** Metres along a way up and across it. */
+export const along=(p:LinePose,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
+export const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz

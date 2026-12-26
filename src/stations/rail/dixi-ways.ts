@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
-import {accessDeck,type Access} from './access.js'
+import {accessDeck,deckAt,type Access} from './access.js'
 import {moving,type Walker} from './moving-stair.js'
 import {railing} from './passages.js'
 import type {StationBatch} from './station-batch.js'
@@ -143,11 +143,7 @@ export function dixiWays(p:LinePose,flights:readonly Access[],m:StationBatch,gla
         const hit=belt.surface(x,z,y)
         if(hit)return hit
       }
-      for(const deck of decks){
-        const hit=deck(x,z,y)
-        if(hit)return hit
-      }
-      return null
+      return deckAt(decks,x,z,y)
     },
     advance(w:Walker,dt:number){
       clock+=dt

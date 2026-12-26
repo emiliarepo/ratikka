@@ -1,4 +1,5 @@
-import {BufferAttribute,CanvasTexture,DataTexture,DynamicDrawUsage,InstancedMesh,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,MeshPhongMaterial,DoubleSide,
+import {stationPrint} from './slabs.js'
+import {BufferAttribute,DataTexture,DynamicDrawUsage,InstancedMesh,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,MeshPhongMaterial,DoubleSide,
   RepeatWrapping,SRGBColorSpace,type Group} from 'three'
 import {Batch,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
@@ -104,10 +105,7 @@ function lettering(){
     c.lineWidth=6;c.beginPath();c.arc(w+4,y+60,20,-2.2,2.6);c.moveTo(w-4,y+30);c.lineTo(w-2,y+54);c.lineTo(w+22,y+54);c.lineTo(w+32,y+78);c.stroke();c.lineWidth=8
   }
   for(const [i,letter] of ['A','B','C'].entries())text(letter,18+i*ROW,ROW*4+77,82)
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=8
-  return map
+  return stationPrint(canvas)
 }
 
 /** Letters that tell where along a platform the coaches stop, hall end first. */

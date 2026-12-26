@@ -1,5 +1,6 @@
+import {stationPrint} from './slabs.js'
 import {initialLevel} from '../../render/levels.js'
-import {CanvasTexture,Mesh,MeshBasicMaterial,DoubleSide,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group} from 'three'
+import {Mesh,MeshBasicMaterial,DoubleSide,BufferAttribute,type Group} from 'three'
 import {Batch,group,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import type {Berth} from './berths.js'
 import {HALL_HIGH as HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departure,type Departures} from './departures.js'
@@ -31,11 +32,7 @@ function repeating(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){
   const c=canvas.getContext('2d')
   if(!c)throw Error('The floor of Pasila requires a 2D canvas context')
   draw(c)
-  const map=new CanvasTexture(canvas)
-  map.wrapS=map.wrapT=RepeatWrapping
-  map.anisotropy=8
-  map.colorSpace=SRGBColorSpace
-  return map
+  return stationPrint(canvas,true)
 }
 const stone=()=>repeating(512,1024,c=>{
   let seed=7
@@ -78,9 +75,7 @@ function writing(){
     c.fillStyle=colour;c.font='700 34px Arial';c.textAlign='center'
     c.fillText(name,x+WIDE/4,y+36,WIDE/2-24)
   })
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=8
+  const map=stationPrint(canvas)
   return {map,height:canvas.height,draw(trains:readonly Departure[],clock:number){
     drawDial(c,0,HIGH+NAMES*4,clock)
     drawHallBoard(c,trains)

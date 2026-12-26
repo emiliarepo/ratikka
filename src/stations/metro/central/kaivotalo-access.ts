@@ -1,3 +1,4 @@
+import {flightFrame,pairedEscalators} from '../../parts/access/passage.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {northBalconySeam,southBalconyB} from './east-north-balcony.js'
 import {Group} from 'three'
@@ -5,7 +6,7 @@ import {hallEdgeOpen,hallSouth,hallSouthCorner,hallSouthCornerBounds,southWell,w
 import {bMiddleZ,litBalustrades} from './compass-side-bank.js'
 import {balconyTiles,brushedPanel} from './paving.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
-import {escalatorHeight,escalatorSpeed,createEscalator} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
@@ -18,18 +19,12 @@ export const kaivotaloDoorId='n2261292458'
 const streetY=4.20
 export const kaivotaloFoot=[-308.981636,-.8,-37.687382] as const
 export const kaivotaloHead=[-308.546580,streetY,-27.659618] as const
-const dx=kaivotaloHead[0]-kaivotaloFoot[0],dz=kaivotaloHead[2]-kaivotaloFoot[2]
-export const kaivotaloRun=Math.hypot(dx,dz)
-const rise=streetY-kaivotaloFoot[1],tx=dx/kaivotaloRun,tz=dz/kaivotaloRun
+const flight=flightFrame(kaivotaloFoot,kaivotaloHead)
+const {rise,tx,tz}=flight
+export const {run:kaivotaloRun,world:kaivotaloWorld,local:kaivotaloLocal}=flight
 export const centralKaivotaloThreshold={
   point:[-308.509098,streetY,-26.133196] as Point,
   outward:[tx,tz] as const,halfWidth:1.28,
-}
-export const kaivotaloWorld=([s,y,d]:Point):Point=>
-  [kaivotaloFoot[0]+s*tx-d*tz,kaivotaloFoot[1]+y,kaivotaloFoot[2]+s*tz+d*tx]
-export function kaivotaloLocal([x,y,z]:Point):Point{
-  const a=x-kaivotaloFoot[0],b=z-kaivotaloFoot[2]
-  return [a*tx+b*tz,y-kaivotaloFoot[1],-a*tz+b*tx]
 }
 const [threshold]=kaivotaloLocal(centralKaivotaloThreshold.point)
 const streetside=threshold+1.15
@@ -75,10 +70,7 @@ export function centralKaivotaloSeaCut(lift=false){
 export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBalcony=false,openSouth=false,openHall=openSouth){
   const group=new Group(),g=new Batch(kaivotaloWorld),gallery=new Batch(q=>q)
   group.name='Rautatientori · real access B at Kaivotalo'
-  const belt=createEscalator({run:kaivotaloRun,rise,width:3.6,quality,lanes:2})
-  belt.group.position.set(...kaivotaloFoot)
-  belt.group.rotation.y=Math.atan2(-tz,tx)
-  group.add(belt.group)
+  const belt=pairedEscalators(group,flight,quality)
   const tiles=balconyTiles(),signs=concourseSigns(gallery,'Rautatientori','Järnvägstorget')
   signs.hanging([-312.08,-41.34],[0,1],galleryY,3.54,['B','Kaivopiha','Brunnsgården','↑'],'platform',2.8)
   const stone=0x9d9790,steel=0xaeb0ae,soffit=0x696968,light=0xfcf7e8,trim=0x575958
@@ -234,9 +226,7 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
       if(!centralKaivotaloContains([x,from[1],z],sharedWestBalcony))return
       const [s,,d]=kaivotaloLocal([x,from[1],z]),[,,old]=kaivotaloLocal(from)
       if(s>0&&s<kaivotaloRun&&d>=-1.8&&d<1.8){
-        if(Math.abs(Math.abs(d)-.9)>.52||Math.abs(old)<1.8&&Math.sign(d)!==Math.sign(old))return
-        const y=galleryY+escalatorHeight(s,kaivotaloRun,rise)
-        return Math.abs(y-from[1])<=.204?y:undefined
+        return belt.floor(s,d,from[1],old)
       }
       if(s>0&&s<kaivotaloRun&&d<-1.8&&d>=-1.92)return
       if(sharedWestBalcony&&s>=kaivotaloRun&&s<threshold&&d>1.91&&d<=2.25&&Math.abs(from[1]-streetY)<.18)return streetY
@@ -248,14 +238,9 @@ export function createCentralKaivotaloAccess(quality:'light'|'high',sharedWestBa
       })
     },
     obstructed(from,to){return probe.body(from,to,false)},
-    carry(p){
-      const [s,,d]=kaivotaloLocal(p)
-      if(s<=.48||s>=kaivotaloRun-.48||Math.abs(Math.abs(d)-.9)>.52)return
-      const v=escalatorSpeed(kaivotaloRun,rise)*Math.sign(d)
-      return {x:v*tx,z:v*tz}
-    },
+    carry:belt.carry,
   }
   return {group,contact,renderedFloor:probe.renderedFloor,
-    update(t:number){belt.update(t);group.updateMatrixWorld(true)},
+    update:belt.update,
     dispose(){disposers.forEach(f=>f());belt.dispose();group.removeFromParent();group.clear()}}
 }

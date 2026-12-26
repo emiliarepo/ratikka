@@ -20,9 +20,12 @@ export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
   return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())))
 }
 /** The haze in front of everything that is far away. Cheap, because each material mixes it in. */
-export const hazeTowards=(u:Rim&Record<'hazeTint',Node<'vec3'>>&Record<'haze',Node<'float'>>)=>{
+export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record<'haze',Node<'float'>>)=>{
   const side=facing(u,positionWorld.sub(cameraPosition))
-  return fog(mix(u.hazeTint,u.sunside,side.mul(side).mul(side).mul(.85)),densityFogFactor(u.haze))
+  const depth=densityFogFactor(u.haze).toVar()
+  const distant=smoothstep(.35,1,depth)
+  const air=mix(u.hazeTint,u.horizon,distant)
+  return fog(mix(air,u.sunside,side.mul(side).mul(side).mul(mix(.48,.85,distant))),depth)
 }
 
 /** The parts of the air that the sky, the sea and wet ground all look up. */
