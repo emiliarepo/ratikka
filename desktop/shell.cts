@@ -27,7 +27,7 @@ const today = ['https://opendata.fmi.fi/wfs?', 'https://rata.digitraffic.fi/api/
 const types:Readonly<Record<string,string>> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.ktx2':'image/ktx2', '.wasm':'application/wasm', '.svg':'image/svg+xml',
-  '.mp3':'audio/mpeg', '.ttf':'font/ttf', '.txt':'text/plain', '.glb':'model/gltf-binary'
+  '.mp3':'audio/mpeg', '.ttf':'font/ttf', '.woff2':'font/woff2', '.txt':'text/plain', '.glb':'model/gltf-binary'
 }
 
 function local(url:string) {

@@ -1,4 +1,7 @@
 import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
+import {Batch,footprint} from '../../render/mesh.js'
+import {contactShade} from '../../render/dress.js'
+import type {SkyUniforms} from '../../render/weather.js'
 import {random} from '../../core/random.js'
 import {atlas,type Season} from './atlas.js'
 import { seasonal, growth } from './seasons.js'
@@ -11,9 +14,10 @@ export interface FloraFrame {time?:number;season?:Season;wind?:number}
 const far=species.length-1
 const woody=(id:number)=>id<4||id>=7
 
-export function createFlora() {
+export function createFlora(sky?:SkyUniforms) {
+  const shade=contactShade()
   let season:Season='summer',fine=false
-  const models=species.map((_,i)=>model(i)),uniforms=floraUniforms()
+  const models=species.map((_,i)=>model(i)),uniforms=floraUniforms(sky)
   const map=atlas(models,()=>season,()=>fine)
   const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms))
   const near=floraMaterial(map,0,uniforms,'out')
@@ -36,11 +40,16 @@ export function createFlora() {
     out.setRGB(level?Math.min(1.97,red)+cell*2:red,light*sg,light*(.92+r()*.33)*sb)
   }
 
-  function makeTile(plants:readonly Plant[],level=0,blend:boolean|'small'=false) {
+  function makeTile(plants:readonly Plant[],level=0,blend:boolean|'small'=false,roots=false) {
     const group=new Group(), buckets=new Map<number,[Plant,number][]>()
+    const patches=roots?new Batch():undefined
     for(const plant of plants) {
       const id=species.indexOf(plant[4] as typeof species[number])
       if(id<0 || !(plant[3]>0)) continue
+      if(patches&&woody(id)){
+        const [x,y,z,h]=plant,r=Math.min(1.7,.45+h*.074)
+        footprint(patches,matrix.makeTranslation(x,y,z),r,r,.21)
+      }
       const key=level?far+level:id
       const bucket=buckets.get(key)
       if(bucket) bucket.push([plant,id])
@@ -87,9 +96,11 @@ export function createFlora() {
       }
     }
     recolour()
+    const contact=patches?.add(group,shade,'Tree roots')
     const disposeTile=()=>{
       if(!tiles.delete(group)) return
       for(const [mesh] of meshes) mesh.dispose()
+      contact?.geometry.dispose()
       group.clear()
     }
     tiles.set(group,{dispose:disposeTile,recolour})
@@ -118,7 +129,7 @@ export function createFlora() {
 
   function dispose() {
     for(const tile of [...tiles.values()]) tile.dispose()
-    for(const resource of [...shapes,...materials,near,proxy,small,map]) resource.dispose()
+    for(const resource of [...shapes,...materials,near,proxy,small,map,shade]) resource.dispose()
   }
   return {makeTile,update,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

@@ -16,3 +16,23 @@ export function askEarly<S extends Source>(source:S,names:readonly string[]):S{
     return answer?answer.catch(()=>source.checked(name)):source.checked(name)
   }}
 }
+
+/** Share verified startup reads across callers without retaining bytes after `stop()`. */
+export function dedupeReads<S extends {checked(name:string):Promise<ArrayBuffer>}>(source:S){
+  const seen=new Map<string,Promise<ArrayBuffer>>()
+  let active=true
+  return {
+    source:{...source,checked(name:string){
+      if(!active)return source.checked(name)
+      const hit=seen.get(name)
+      if(hit)return hit
+      const answer=source.checked(name).catch(error=>{seen.delete(name);throw error})
+      seen.set(name,answer)
+      return answer
+    }},
+    stop(){
+      active=false
+      seen.clear()
+    },
+  }
+}

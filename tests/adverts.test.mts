@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import {test} from 'node:test'
 import {arrange,hanging,posters,SHOWN,strong} from '../web/town/adverts/choice.js'
+import {deferAdverts,posterSheet} from '../web/town/adverts/sheet.js'
 
 const stations=['1000101','1000102','1000103','1000104','1000109'],now=Date.UTC(2026,11,24)
 
@@ -36,4 +37,31 @@ test('neighbours differ, and copies hang as far apart as they can',()=>{
   const row=Array.from({length:30},(_,i)=>[i*2,0,0] as const),chosen=arrange(row,6)
   for(const [i,a] of chosen.entries())for(const b of chosen.slice(i+1,i+6))assert.notEqual(a,b)
   assert.deepEqual(chosen,arrange(row,6))
+})
+
+test('deferAdverts holds poster fetches until released',async()=>{
+  const prevDoc=globalThis.document,prevFetch=globalThis.fetch,prevBitmap=globalThis.createImageBitmap
+  let fetches=0,hung=0
+  const ctx={scale(){},fillRect(){},drawImage(){},fillStyle:''}
+  globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>ctx})} as unknown as Document
+  globalThis.fetch=(async()=>{fetches++;return {ok:true,blob:async()=>new Blob()}}) as unknown as typeof fetch
+  globalThis.createImageBitmap=(async()=>({close(){}})) as unknown as typeof createImageBitmap
+  try{
+    deferAdverts(true)
+    const sheet=posterSheet(['aanetta'],.5)
+    sheet.ready(()=>{hung++})
+    await Promise.resolve()
+    assert.equal(fetches,0)
+    assert.equal(hung,0)
+    deferAdverts(false)
+    for(let i=0;i<10&&hung===0;i++)await new Promise(r=>setTimeout(r,5))
+    assert.equal(fetches,1)
+    assert.equal(hung,1)
+    sheet.dispose()
+  }finally{
+    deferAdverts(false)
+    globalThis.document=prevDoc
+    globalThis.fetch=prevFetch
+    globalThis.createImageBitmap=prevBitmap
+  }
 })

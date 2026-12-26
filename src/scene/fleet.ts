@@ -1,3 +1,5 @@
+import {dot,normalWorldGeometry,vec3} from 'three/tsl'
+import {tones,windowSun} from '../render/rainlight/shaders.js'
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
 import {runningTrain} from '../vehicles/commuter/service.js'
@@ -148,7 +150,11 @@ export class Fleet{
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
-    this.carriages=createLife()
+    this.carriages=createLife(undefined,light=>{
+      const side=dot(normalWorldGeometry.xz,tones.sunDir.xz).clamp(0,1).mul(windowSun)
+      light.directDiffuse.mulAssign(.46)
+      light.indirectDiffuse.mulAssign(vec3(.85,.89,.97).add(vec3(1.48,1.15,.73).mul(side)))
+    })
     // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)

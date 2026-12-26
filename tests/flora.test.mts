@@ -65,6 +65,13 @@ async function snapshot(plants:readonly Plant[]){
       assert.equal(map.version,version+1)
       await upload()
     }
+    const nearby=flora.makeTile([[4,2,1,7,'birch',3],[4,2,3,1,'grass',4]],2,true,true)
+    const roots=nearby.getObjectByName('Tree roots')
+    assert.ok(roots&&'geometry' in roots)
+    assert.equal(nearby.children.filter(c=>c.name==='Tree roots').length,1)
+    assert.equal(flora.makeTile(plants,0,true).getObjectByName('Tree roots'),undefined)
+    nearby.userData.dispose()
+    assert.equal(nearby.children.length,0)
     const after=flora.makeTile(plants,0)
     flora.dispose()
     assert.equal(after.children.length,0)

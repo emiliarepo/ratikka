@@ -4,7 +4,7 @@ import {floorBelow,reflectFloor,drawReflection,spread} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {shopPlane,mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
+import {windowSun,shopPlane,mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import type {ShopLight} from '../optics/lamps.js'
 import {tiltNear,type Sky,type Season,type Weather} from '../weather.js'
@@ -143,6 +143,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
 
   function update(ctx:Frame,quality:Level['rainlight']=1,defer=false){
     tick++
+    windowSun.value=sky.u.sunBright.value*(1-sky.u.mist.value)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}

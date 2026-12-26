@@ -28,6 +28,7 @@ export const street=probe(),pane=probe()
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
+export const windowSun=number()
 export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour(),sunside:colour(),belt:colour(),rim:triple(0,3,5),sunDir:triple(0,1,0)}
 
 type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>

@@ -61,6 +61,9 @@ CLOUDFLARE_HEADERS = """/*
 /city/city.json
   Cache-Control: public, max-age=60, must-revalidate
 
+/city/r/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /city/tiles/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -81,6 +84,90 @@ def bundle(site):
     if not tool.is_file():
         raise ValueError('Run npm run build before packaging.')
     subprocess.run(['node', str(tool), str(site)], cwd=ROOT, check=True)
+
+
+def _site_link(from_rel, source, target_rel):
+    """Preserve root-relative vs folder-relative addressing when moving a file into app/."""
+    if source.startswith('/'):
+        return '/' + target_rel
+    base = Path(from_rel).parent.as_posix()
+    rel = Path(target_rel)
+    if base in ('', '.'):
+        return './' + rel.as_posix()
+    import posixpath
+    out = posixpath.relpath(target_rel, base)
+    return out if out.startswith(('../', './')) else './' + out
+
+
+def _resolve_rel(from_rel, source):
+    import posixpath
+    if source.startswith(('http://', 'https://', 'data:', 'blob:', '#', '//')):
+        return None
+    clean = source.split('?', 1)[0].split('#', 1)[0]
+    if not clean:
+        return None
+    if clean.startswith('/'):
+        return clean.lstrip('/')
+    base = Path(from_rel).parent.as_posix()
+    return posixpath.normpath(posixpath.join('' if base == '.' else base, clean))
+
+
+def hash_assets(site):
+    """Move static fonts, icons, and stylesheets into /app/ with content-hashed names."""
+    app_dir = site / 'app'
+    app_dir.mkdir(exist_ok=True)
+    moved = {}
+
+    def stage_hashed(rel_path):
+        src = site / rel_path
+        if not src.is_file():
+            return
+        data = src.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()[:8]
+        p = Path(rel_path)
+        slug = p.stem if rel_path.startswith('identity/') else '-'.join(p.with_suffix('').parts)
+        target = f'app/{slug}-{digest}{p.suffix}'
+        (site / target).write_bytes(data)
+        src.unlink()
+        moved[rel_path] = target
+
+    # Hash fonts and static SVGs first so CSS hashes cover the hashed font URLs.
+    for rel in ('identity/fonts/Manrope.woff2', 'identity/fonts/Finlandica.woff2',
+                'identity/icon.svg', 'identity/ratikka.svg', 'identity/ratikka-dark.svg'):
+        stage_hashed(rel)
+
+    # Skip landing/plain.css because landing/index.js loads it by fixed path; keep it revalidated.
+    css_files = sorted(
+        p.relative_to(site).as_posix() for p in site.rglob('*.css')
+        if not p.relative_to(site).as_posix().startswith('app/') and p.relative_to(site).as_posix() != 'landing/plain.css'
+    )
+    url_re = re.compile(r'url\((["\']?)([^)"\']+)\1\)')
+    for css_rel in css_files:
+        css_path = site / css_rel
+        text = css_path.read_text('utf-8')
+        def repl_css(m):
+            quote, raw = m.group(1), m.group(2)
+            resolved = _resolve_rel(css_rel, raw)
+            if resolved not in moved:
+                return m.group(0)
+            # This stylesheet will itself live in app/, so point to the target from app/.
+            return f'url({quote}{_site_link("app/style.css", raw, moved[resolved])}{quote})'
+        new_text = url_re.sub(repl_css, text)
+        css_path.write_text(new_text, 'utf-8')
+        stage_hashed(css_rel)
+
+    attr_re = re.compile(r'(\b(?:href|src|srcset)=["\'])([^"\']+)(["\'])')
+    for html_path in sorted(site.rglob('*.html')):
+        html_rel = html_path.relative_to(site).as_posix()
+        text = html_path.read_text('utf-8')
+        def repl_html(m):
+            prefix, raw, suffix = m.group(1), m.group(2), m.group(3)
+            resolved = _resolve_rel(html_rel, raw)
+            if resolved not in moved:
+                return m.group(0)
+            return prefix + _site_link(html_rel, raw, moved[resolved]) + suffix
+        html_path.write_text(attr_re.sub(repl_html, text), 'utf-8')
+    return moved
 
 
 def module_sources(commit):
@@ -329,6 +416,7 @@ def assemble(destination, revision, include_city=True):
         # Older revisions address their scripts one by one.
         if b'"esbuild"' in git('show', commit+':package.json'):
             bundle(base)
+            hash_assets(base)
         put('_headers', CLOUDFLARE_HEADERS.encode())
         files = [p for p in base.rglob('*') if p.is_file()]
         size = sum(p.stat().st_size for p in files)
