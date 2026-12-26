@@ -9,7 +9,8 @@ import {mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
-import {eachLamp,eachShop,nearServiceLights,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {beamCentre,eachLamp,eachShop,nearServiceLights,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {street} from './rainlight/shaders.js'
 import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
@@ -79,7 +80,7 @@ export function addStreaks(light:Light,at:V3,level:F){
   If(flat.greaterThan(.01),()=>{
     light.directSpecular.addAssign(streaksOn(at,flat,(_ahead,use)=>{
       Loop({start:int(0),end:int(mirrorCount),type:'int'},({i}:{i:Node<'int'>})=>{use(mirrorPlace.element(i).toVar(),mirrorLight.element(i).toVar())})
-    }).mul(1.7))
+    }).mul(mix(1.7,.76,street.live)))
   })
 }
 /** For fittings of the street. */
@@ -237,7 +238,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
         // Stretch the pool along the dipped beam and across the shop front.
         // Its back edge stops at the source, rather than lighting the room behind it.
         const pane=angle>4,turn=pane?angle-WINDOW:angle,dx=Math.sin(turn),dz=Math.cos(turn)
-        const depth=reach*(pane?.39:.35),halfWidth=reach*(pane?.62:.115)
+        const depth=reach*(pane?.39:beamCentre),halfWidth=reach*(pane?.62:.115)
         axes.setXYZW(count,dz*halfWidth,-dx*halfWidth,dx*depth,dz*depth)
         place.setXYZW(count,x-cx+dx*depth,z-cz+dz*depth,pane?3:4,y-eye.y)
         watt*=pane?.5:.026

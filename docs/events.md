@@ -2,6 +2,10 @@
 
 Choose the season and time in the game. A stop can be quiet on one visit and busy on the next. For [street conversations](sound.md#when-speech-plays), approach a visible speaker with speech enabled. The [idea library](#idea-library) lists proposals separately.
 
+## Spotter’s notebook
+
+Open the notebook from the main menu or Pause. A vehicle you board or a stop you reach counts after three quarters of a second. Keep a passing vehicle in view within 55 metres, a stop within 38 metres or a street scene within 32 metres for the same time. Only scenes that are playing count. The small count on Pause can be turned off in the notebook. The browser saves the entries on this device.
+
 ## Pop-up parks
 
 Sixteen lawns across Helsinki, Espoo and Vantaa share a changing programme in every season. Starting a fresh session reshuffles the sites. Walking away and returning during a show keeps the same act.

@@ -1,10 +1,13 @@
+import type {Level} from '../levels.js'
 import {wetness} from '../wetness.js'
 import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
-import type {Sky,Season,Weather} from '../weather.js'
+import {shopPlane,mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
+import {WINDOW} from '../gpu/lamplight.js'
+import type {ShopLight} from '../optics/lamps.js'
+import {tiltNear,type Sky,type Season,type Weather} from '../weather.js'
 
 type Point={x:number; z:number}
 type Model={group:T.Object3D}
@@ -43,10 +46,38 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
   const direction=new T.Vector3(),aim=new T.Vector3(),local=new T.Vector3()
   const lastRotation=new T.Quaternion(),inverse=new T.Quaternion(),lastSide=new T.Vector3(),streetEye=new T.Vector3()
   const paneRotation=new T.Quaternion(),paneEye=new T.Vector3(),forward=new T.Vector3()
-  let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:number|undefined
+  let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:Level['rainlight']|undefined
   let tick=0
-  function draw(source:typeof street,w:number,h:number,body?:readonly T.Object3D[]|null){
-    const {probe:{target,clip},eye}=source
+  const wall=new T.Plane(),clipWall=new T.Plane()
+  // The mapped window lights are 5 cm in front of the glass. Use the
+  // nearest shop ahead only while no vehicle needs the pane picture.
+  function shopAhead(){
+    if(!city.layers.objects.visible)return false
+    const p=camera.position
+    camera.getWorldDirection(forward)
+    let best=Infinity
+    for(const {props,tile} of city.active.values()){
+      if(!props?.visible||Math.abs(tile.x+96-p.x)>110||Math.abs(tile.z+96-p.z)>110)continue
+      const shops:readonly ShopLight[]|undefined=props.userData.shops
+      if(!shops)continue
+      for(const [[x,y,z,,,,,,angle]] of shops){
+        const dx=x-p.x,dz=z-p.z,d=dx*dx+dz*dz
+        if(angle===undefined||d>14**2||Math.abs(p.y-y)>3.5)continue
+        const ahead=dx*forward.x+dz*forward.z
+        if(ahead<=0||ahead*ahead<.42*d)continue
+        const nx=Math.sin(angle-WINDOW),nz=Math.cos(angle-WINDOW)
+        if(nx*dx+nz*dz>-.15||nx*forward.x+nz*forward.z>-.12)continue
+        const score=d+3*(d-ahead*ahead)
+        if(score>=best)continue
+        best=score
+        wall.normal.set(nx,0,nz)
+        wall.constant=.05-nx*x-nz*z
+      }
+    }
+    return best<Infinity
+  }
+  function draw(source:typeof street,w:number,body?:readonly T.Object3D[]|null){
+    const {probe:{target,clip},eye}=source,h=w*9/16
     if(target.width!==w||target.height!==h){
       target.setSize(w,h)
       // Steady ground would go on reading the old one.
@@ -54,6 +85,11 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     }
     display.adopt(eye)
     eye.updateMatrixWorld()
+    if(source===pane&&shopPlane.value.w===1){
+      clipWall.copy(wall)
+      clipWall.constant-=.15
+      tiltNear(eye,clipWall.applyMatrix4(eye.matrixWorldInverse))
+    }
     clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     pass.fog=scene.fog
     pass.fogNode=scene.fogNode
@@ -61,14 +97,19 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     list.push(sun,fill,sky.sky)
     const p=eye.position
     const isStreet=source===street
-    const houseRange=isStreet?(w>1000?260:145)**2:180**2
-    const treeRange=isStreet?(w>1000?120:50)**2:65**2
+    const compact=lastQuality===0
+    const houseRange=compact?36**2:isStreet?(w>1000?260:145)**2:180**2
+    const treeRange=compact?0:isStreet?(w>1000?120:50)**2:65**2
     for(const {tile,field,house,trees,props} of city.active.values()){
       const d=Math.max(0,Math.abs(tile.x+96-p.x)-96)**2+Math.max(0,Math.abs(tile.z+96-p.z)-96)**2
-      if(!isStreet&&d<80**2&&field&&city.layers.terrain.visible)list.push(field)
+      if(!isStreet&&d<(compact?32:80)**2&&field&&city.layers.terrain.visible)list.push(field)
       if(d<houseRange&&house&&city.layers.buildings.visible)list.push(house)
       if(d<treeRange&&city.layers.trees.visible)list.push(...trees)
-      if(!isStreet&&d<46**2&&props&&city.layers.objects.visible)list.push(props)
+      if(!isStreet&&!compact&&d<46**2&&props?.visible&&city.layers.objects.visible){
+        // The shop group samples this very picture, even on a tram pass.
+        if(!props.userData.shops)list.push(props)
+        else for(const child of props.children)if(!child.userData.shops)list.push(child)
+      }
     }
     if(city.layers.landmarks.visible)for(const obj of [
       city.terminus?.group,...city.square.map(model=>model.group),city.university.group,city.ring.group,city.halli?.group,city.zoo?.group
@@ -100,7 +141,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     return result
   }
 
-  function update(ctx:Frame,quality=1,enabled=true,defer=false){
+  function update(ctx:Frame,quality:Level['rainlight']=1,defer=false){
     tick++
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
     const p=camera.position
@@ -123,9 +164,9 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     consider(fleet.player)
     for(const {train} of fleet.visible)consider(train)
     const nearest=selection.candidate?.nearest
-    const live=enabled&&quality>0
+    const live=quality!==false,compact=quality===0
     const wet=live&&wetness(ctx)>.01&&ctx.season!=='winter'
-    const high=quality>=2,ultra=quality===3
+    const high=live&&quality>=2,ultra=quality===3
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
     if(!wet)street.last=-100
@@ -138,7 +179,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       street.probe.live.value=strength
       const eye=street.eye
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
-      const streetStride=streetMoved?(ultra?1:high?3:4):10
+      const streetStride=streetMoved?(ultra?1:high?3:compact?7:4):compact?20:10
       const overdue=cut||tick-street.last>=streetStride+2
       if(strength>0&&(overdue||(!defer&&(tick-street.last>=streetStride||
           Math.hypot(p.x-eye.position.x,p.z-eye.position.z)>3.5||
@@ -146,32 +187,40 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
         streetEye.copy(p)
         lastRotation.copy(camera.quaternion)
         reflectFloor(camera,eye,floor)
-        draw(street,ultra?1280:high?384:288,ultra?720:high?216:162,nearest&&!inside?carData(nearest).body:null)
+        draw(street,ultra?1280:high?384:compact?192:288,nearest&&!inside?carData(nearest).body:null)
         drewStreet=true
       }
     }
-    const exterior=live&&!inside&&selection.candidate
-    pane.probe.live.value=exterior?1:0
-    if(!exterior){pane.last=-100;return}
+    const exterior=live&&!inside&&(!compact||distance<32**2)&&selection.candidate
+    const shop=live&&!ultra&&!exterior&&!inside&&shopAhead()
+    pane.probe.live.value=exterior||shop?1:0
+    if(!exterior&&!shop){pane.last=-100;return}
     // Never stack both planar reflection passes onto the same frame.
     if(drewStreet&&!cut)return
-    const {section}=exterior
     const eye=pane.eye
-    direction.set(1,0,0).applyQuaternion(section.quaternion)
-    local.copy(p).sub(section.position)
-    const side=local.dot(direction)
-    // Hysteresis near the tram centerline prevents the mirror normal from
-    // flipping 180 degrees back and forth as the car curves in chase views.
-    if(Math.abs(side)<.35&&lastSide.lengthSq()>.5){
-      if(direction.dot(lastSide)<0)direction.negate()
-    }else if(side<0)direction.negate()
+    let gap:number
+    if(exterior){
+      const {section}=exterior
+      direction.set(1,0,0).applyQuaternion(section.quaternion)
+      local.copy(p).sub(section.position)
+      const side=local.dot(direction)
+      // Keep the side while the camera crosses the middle of a tram.
+      if(Math.abs(side)<.35&&lastSide.lengthSq()>.5&&!shopPlane.value.w){
+        if(direction.dot(lastSide)<0)direction.negate()
+      }else if(side<0)direction.negate()
+      gap=Math.abs(side)-1.17
+    }else{
+      direction.copy(wall.normal)
+      gap=wall.distanceToPoint(p)
+    }
+    const switched=shop!==!!shopPlane.value.w||shop&&Math.abs(wall.constant-shopPlane.value.z)>.1
     // Reflect the observer at the nearest section instead of fixing an
     // environment camera to the middle of the tram. The image stays attached
     // to the street as the observer walks alongside a stopped vehicle.
     const paneMoved=paneEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(paneRotation))<.99998||
       direction.dot(lastSide)<.9999
-    const paneStride=paneMoved?(ultra?1:high?2:3):10
-    const paneOverdue=cut||tick-pane.last>=paneStride+2
+    const paneStride=paneMoved?(ultra?1:high?2:compact?5:3):compact?20:10
+    const paneOverdue=cut||switched||tick-pane.last>=paneStride+2
     if(paneOverdue||(!defer&&(tick-pane.last>=paneStride||paneEye.distanceToSquared(p)>3.2||
        Math.abs(camera.quaternion.dot(paneRotation))<.995||
        direction.dot(lastSide)<.992))){
@@ -179,8 +228,9 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       paneEye.copy(p)
       paneRotation.copy(camera.quaternion)
       mirrorNormal.value.copy(direction)
+      shopPlane.value.set(direction.x,direction.z,wall.constant,shop?1:0)
       copyEye(eye,camera)
-      eye.position.addScaledVector(direction,-2*(Math.abs(side)-1.17))
+      eye.position.addScaledVector(direction,-2*gap)
       camera.getWorldDirection(forward).reflect(direction)
       eye.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(direction)
       eye.lookAt(aim.copy(eye.position).add(forward))
@@ -189,7 +239,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       const m=eye.projectionMatrix.elements
       m[0]*=.82;m[5]*=.82;m[8]*=-1
       eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
-      draw(pane,high?480:320,high?270:180)
+      draw(pane,high?480:compact?192:320)
     }
   }
   /** Draw both pictures anew in the next frame. */

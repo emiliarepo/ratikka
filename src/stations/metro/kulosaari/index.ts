@@ -1,4 +1,5 @@
 import {exitBoard,stationName} from '../../parts/platforms/wayfinding.js'
+import {contactShadows} from '../kamppi/materials.js'
 import {Group} from 'three'
 import {Batch,stationFrame,type Station,type Point,type Obstacle} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
@@ -51,6 +52,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   // The mapped outer edge stays at deck level. Recess the supporting concrete.
   box(length/2,-1.32,0,length,1.31,6.6,concrete)
   const west=nativeA?-4:-16,east=nativeA?98:92,mid=(east+west)/2,span=east-west
+  const shade=contactShadows(world)
   const seats=[24,32,48,56,72,80]
   box(mid,3.54,0,span,.34,4.35,iron)
   deck.quad([west,3.52,-2.16],[east,3.52,-2.16],[east,3.52,2.16],[west,3.52,2.16],0xffffff)
@@ -159,6 +161,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   function bench(x:number,side:number){
     for(let i=-2;i<=2;i++)block(x+i*.49,.35)
     for(const k of [-1,1]){
+      shade.shadow(x+k*.91,0,.006,.56,.47)
       box(x+k*.91,0,0,.104,.36,.104,steel)
       box(x+k*.91,.01,0,.23,.023,.23,0x6e7478)
       box(x,.34,k*.119,2.38,.064,.05,steel)
@@ -297,7 +300,7 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   box(length-.1,.63,0,.081,.271,1.46,iron)
   label(length-.146,.648,0,0,1,1.415,.233,4)
 
-  const release=[solid.finish(group),deck.finish(group),letters.finish(group),glass.finish(group,.26)]
+  const release=[shade.finish(group),solid.finish(group),deck.finish(group),letters.finish(group),glass.finish(group,.26)]
   return {group,centre,obstacles,dispose(){
     group.removeFromParent()
     for(const free of release)free()

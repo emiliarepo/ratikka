@@ -8,7 +8,7 @@ const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
 const palettes:Record<Season,readonly string[]> = {
   summer: ['7b9f69','659461','487565','365e57','63865a','91a565'],
-  autumn: ['e9ac34','ce712d','49683f','38573d','b84e2a','bb984d'],
+  autumn: ['e9ac34','ce712d','49683f','38573d','a0733d','bb984d'],
   spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
 }
@@ -46,7 +46,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   const bare = season==='winter' && !needles
   const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
   c.lineCap='round'
-  if(bare&&fine) {
+  if(bare&&fine&&id!==4) {
     for(let i=0;i<5;i++)twig(c,256,256,i*1.26+(r()-.5)*.6,150+r()*60,4,2,id===0,r)
     return
   }
@@ -61,7 +61,11 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       line(c,u,v,x,y,2.4,bark)
       line(c,u,v,x+r()*120-60,y+55,1.8,bark)
       // A trace of snow on the upper side.
-      if(shrub&&i%2===0)line(c,u,v-3,u+(x-u)*.6,v+(y-v)*.6-3,2.6,'#e6ecf1')
+      if(shrub&&i%2===0){
+        // Snow rests in the fork and tapers along the two supporting twigs.
+        line(c,u,v-5,u+(x-u)*.53,v+(y-v)*.53-5,10,'#b4c6cf')
+        line(c,u,v-10,u+(x-u)*.38,v+(y-v)*.38-10,8,'#edf3f6')
+      }
     }
     return
   }
@@ -116,18 +120,19 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
     } else {
       const lobes=[]
       for(let i=0;i<17;i++) {
-        const a=i*2.4,d=147*Math.sqrt(i/17)
+        const a=i*2.4,d=165*Math.sqrt(i/17)
         const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
-        const w=43+37*r(),h=w*.87
+        const w=32+34*r(),h=w*(.65+r()*.45)
         lobes.push({x,y,w,h,light:1.22-y*.00116+r()*.21})
       }
       for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
-        const core=.86
+        line(c,256,300,x,y,4,'#594935')
+        const core=.61
         oval(x,y,w*core,h*core,0,tint(light*.87))
         for(let j=0;j<54;j++) {
           const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
           const u=x+w*Math.sin(a)*d,v=y+h*dy
-          const l=13+r()*11
+          const l=10+r()*11
           const angle=(r()-.5)*3
           const k=light*(.99-dy*.18+(r()-.5)*.24)
           oval(u,v,l*.59,l,angle,tint(k))
@@ -328,8 +333,8 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         if(cell<13&&!shrub) {
           const shadow=c.createLinearGradient(0,30,0,410)
           shadow.addColorStop(0,'rgba(15,44,49,0)')
-          shadow.addColorStop(.54,'rgba(15,44,49,.15)')
-          shadow.addColorStop(1,'rgba(15,44,49,.33)')
+          shadow.addColorStop(.54,'rgba(15,39,42,.22)')
+          shadow.addColorStop(1,'rgba(13,30,31,.49)')
           c.globalCompositeOperation='source-atop'
           c.fillStyle=shadow
           c.fillRect(0,0,size,size)

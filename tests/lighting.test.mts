@@ -424,3 +424,29 @@ test('overcast closes the sky and diffuses the sun without flattening broken clo
     assert.equal(u.lid.value,0)
   }
 })
+
+test('daylight separates the colour of the air between blocks from the bright horizon',()=>{
+  for(const mode of [post,{...post,post:false}]){
+    sample(day,mode)
+    const air=u.hazeTint.value,horizon=u.horizon.value
+    assert.ok(air.r<horizon.r*.7&&air.b>air.r)
+    const contrast=(metres:number)=>Math.exp(-((metres*u.haze.value)**2))
+    assert.ok(contrast(50)>.97&&contrast(300)>.55&&contrast(300)<.85)
+    sample({...day,weather:'overcast'},mode)
+    assert.ok(air.r>horizon.r*.9)
+  }
+})
+
+test('rising above the roofs clears the view even with the clock stopped',()=>{
+  const high=new Vector3(179,287,-242)
+  for(const mode of [post,{...post,post:false}]){
+    sample(day,mode)
+    const street=u.haze.value
+    sample(day,mode,high)
+    assert.ok(u.haze.value<street*.4&&u.haze.value>0)
+    sample(day,mode)
+    assert.equal(u.haze.value,street)
+    sample({...day,weather:'mist'},mode,high)
+    assert.ok(u.haze.value>street)
+  }
+})

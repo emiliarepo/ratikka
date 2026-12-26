@@ -254,7 +254,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
     const sea=onSea(p,z)
-    const part=select(sea,one.sub(smoothstep(0,.13,gap)),step(gap,0)).toVar()
+    const part=one.sub(smoothstep(0,select(sea,.13,.085),gap)).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
       If(facing.greaterThanEqual(.01),()=>{
@@ -360,7 +360,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     if(around)If(film.greaterThan(0),()=>{
       // A little more contrast around the middle, cool shade and warm light. Stations keep their own look.
       const y=luminance(out).toVar(),{share}=around
-      out.mulAssign(mix(1,y.mul(float(3).sub(y.mul(2))),share.mul(.24)))
+      out.mulAssign(mix(1,y.mul(float(3).sub(y.mul(2))),share.mul(.12)))
       out.mulAssign(mix(vec3(1),mix(vec3(.98,1,1.03),vec3(1.02,1,.975),smoothstep(.15,.8,y)),share))
     })
     return vec4(out,1)

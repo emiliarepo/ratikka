@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ShapeUtils,Vector2,Vector3} from 'three'
+import {Group,ShapeUtils,Vector2,Vector3} from 'three'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
-import {eachLamp,eachShop,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {cabBeam,eachLamp,eachShop,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
@@ -173,4 +173,22 @@ test('both lamp passes dim a closed shop and skip distant or hidden shops',()=>{
   assert.deepEqual(lit(17,140),[])
   city.layers.buildings.visible=false
   assert.deepEqual(lit(17),[])
+})
+
+test('headlights follow the leading section through a bend and up a hill',()=>{
+  const tram=new Group(),group=new Group()
+  tram.add(group)
+  tram.position.set(17,4,-3)
+  tram.rotation.y=Math.PI/2
+  group.position.z=-10
+  const body={group,length:8}
+  const [x,y,z,,,,,,turn]=cabBeam([body],1,false)
+  assert.ok(Math.abs(x-3)<1e-6&&Math.abs(z+3)<1e-6)
+  assert.equal(y,5.05)
+  assert.ok(Math.abs(turn!+Math.PI/2)<1e-6)
+  const reverse=cabBeam([body,{group:tram,length:12}],1,false,true)
+  assert.ok(Math.abs(reverse[0]-23)<1e-6)
+  group.rotation.x=Math.asin(.04)
+  const direct=cabBeam([body],1,false),pool=cabBeam([body],1,true)
+  assert.ok(Math.abs(pool[1]-direct[1]-.63)<1e-6)
 })

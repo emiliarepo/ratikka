@@ -1,10 +1,9 @@
 import {bandRed} from '../../parts/platforms/symbols.js'
 import {Group,Plane,Vector3} from 'three'
 import {Batch,kamppiWestEnd,kamppiWestInset,stationRoom,type Station,type Point} from '../../parts/platforms/frame.js'
-import {createLiftCar} from '../../parts/access/lift-car.js'
+import {createLiftCar,liftContact} from '../../parts/access/lift-car.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
-import type {StationContact} from '../../parts/access/walk-surface.js'
 import {kamppiLocal,kamppiWestLower as M,kamppiWestUpper as hall,kamppiWorld,westU,westV} from './west-fit.js'
 
 export const westShafts=[4.65,6.91] as const
@@ -39,18 +38,7 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
       destinations:['A B C · Ulos / Utgång','M · Metrolaituri / Metroplattform']})
     car.group.position.set(...kamppiWorld([0,0,0]))
     car.group.rotation.y=Math.atan2(westU,westV)
-    const c=car.contact
-    const contact:StationContact={
-      floor:(from,x,z)=>{
-        const [u,,v]=local([x,from[1],z])
-        return c.floor(local(from),u,v)
-      },
-      obstructed:(a,b)=>c.obstructed(local(a),local(b)),
-      advanceSupport:(a,dt)=>c.advanceSupport!(local(a),dt),
-      interaction:(a,apply)=>c.interaction!(local(a),apply),
-      canSave:a=>c.canSave!(local(a)),
-      ownsFloor:a=>c.ownsFloor!(local(a)),
-    }
+    const contact=liftContact(car.contact,local)
     for(const side of [-1,1])room.box(center,M,d+side*.994,depth*2,.1+upper-M,.058,0x55595a)
     return {car,contact}
   })

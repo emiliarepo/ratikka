@@ -1,10 +1,12 @@
+import {along} from './station-frame.js'
+import {frames as vaultFrames} from './vault.js'
 import type {Group} from 'three'
 import type {Sky} from '../../render/weather.js'
 import {Batch,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import type {Cut} from './ground-cuts.js'
 import {kivistoHalls} from './kivisto-hall.js'
 import {LOBBY,PAST,kivistoLobby} from './kivisto-lobby.js'
-import {along,kivistoEntries} from './kivisto-plan.js'
+import {kivistoEntries} from './kivisto-plan.js'
 import {kivistoPrints,type KivistoPrint} from './kivisto-print.js'
 import {toned} from './lentoasema-finish.js'
 import {polish,ringKit} from './ring-kit.js'
@@ -48,11 +50,7 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
   const between=(a:LinePose,b:LinePose,u:number):LinePose=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u,tx:a.tx,tz:a.tz})
   for(const [index,points] of covers.entries()){
     const hall=index===1,width=hall?WALL:BOX
-    const frames=points.map(([x,y,z],i)=>{
-      const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)]
-      const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz)
-      return {x,y,z,tx:dx/len,tz:dz/len}
-    })
+    const frames=vaultFrames(points)
     for(let i=1;i<frames.length;i++){
       const a=frames[i-1],b=frames[i],bright=hall&&i>=9&&i<=62
       m.stripe(a,b,-width,width,-.44,0x353639)

@@ -525,6 +525,9 @@ export class Display extends WebGPURenderer {
         monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
       }
       const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)+(matEpoch.get(own)??0)
+      // Street paint can be steady while two versions of the same tile share the picture.
+      // Refresh once more afterwards to put the surviving mesh back at full coverage.
+      if(object.userData.streetBlend){seen.delete(drawn);return all}
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all

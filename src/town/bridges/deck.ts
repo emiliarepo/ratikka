@@ -105,11 +105,11 @@ function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
       for(const next of sub){
         const v=prev.strips[i],w=next.strips[i]
         quad(prev.p(v.a,v.low),next.p(w.a,w.low),next.p(w.b,w.high),prev.p(v.b,v.high),
-          l.color,l.map,[prev.s/scale,v.a/scale,next.s/scale,w.a/scale,next.s/scale,w.b/scale,prev.s/scale,v.b/scale])
+          l.color,l.map,[prev.s/scale,v.a/scale,next.s/scale,w.a/scale,next.s/scale,w.b/scale,prev.s/scale,v.b/scale],light,l.kind)
         prev=next
       }
     } else quad(a.p(l.a,l.low),c.p(k.a,k.low),c.p(k.b,k.high),a.p(l.b,l.high),l.color,l.map,
-      [a.s/scale,l.a/scale,c.s/scale,k.a/scale,c.s/scale,k.b/scale,a.s/scale,l.b/scale],light)
+      [a.s/scale,l.a/scale,c.s/scale,k.a/scale,c.s/scale,k.b/scale,a.s/scale,l.b/scale],light,l.kind)
     if(i>0){
       const y=a.strips[i-1].high, z=c.strips[i-1].high
       if(y!==l.low || z!==k.low)
@@ -143,11 +143,12 @@ function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
     const z=side>0?c.strips[c.strips.length-1].high:c.strips[0].low
     const A=p(a),B=p(c)
     const bottom=crown(b)?-1.11:b.kind==='slab'?-1.27:-.94
+    // V records how much reflected light reaches each edge of the deck.
     // The closed underside alone casts the shadow of the whole deck.
-    quad(A(0,y),B(0,z),B(0,z-.32),A(0,y-.32),0xafb3b0,'hull')
-    quad(A(0,y-.32),B(0,z-.32),B(1.86,bottom),A(1.86,bottom),0x757e81,'hull')
+    quad(A(0,y),B(0,z),B(0,z-.32),A(0,y-.32),0xafb3b0,'hull',uv(0,0,1,.09))
+    quad(A(0,y-.32),B(0,z-.32),B(1.86,bottom),A(1.86,bottom),0x757e81,'hull',uv(0,.54,1,.36))
     quad(A(0,y-.23),B(0,z-.23),B(-.035,z-.27),A(-.035,y-.27),shadow)
-    quad(A(1.86,bottom),B(1.86,bottom),c.p(0,bottom),a.p(0,bottom),0x686f74,'hull')
+    quad(A(1.86,bottom),B(1.86,bottom),c.p(0,bottom),a.p(0,bottom),0x686f74,'hull',uv(0,.36,1,.08))
   }
   if(crown(b))rail(m,a,c,1,true,false)
 }

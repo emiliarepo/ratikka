@@ -168,3 +168,19 @@ test('an outbound choice cannot instantly finish at the platform it just left',(
     assert.equal(walk.finished,'platform','turning back late should still reach the platform')
   }
 })
+
+test('outdoor track finishes follow both rails and every sleeper across section breaks',async()=>{
+  const {rail,trackFace}=await import('../web/town/bridges/metro/rail.js')
+  const {Batch}=await import('../web/render/mesh.js')
+  const bed=new Batch(),ties=new Batch(),section={bed:[] as number[],ties:[] as number[]}
+  const pose=(x:number)=>({x,y:5,z:0,tx:1,tz:0})
+  for(const [a,b] of [[0,2.1],[2.1,5]] as const){
+    rail(bed,ties,pose(a),pose(b),1,a?'bridge':'bank',a,b-a,section)
+  }
+  for(const [mesh,values] of [[bed,section.bed],[ties,section.ties]] as const){
+    assert.equal(values.length,mesh.p.length/3*2)
+    for(let i=0;i<values.length;i+=2)assert.equal(values[i],mesh.p[i/2*3+2])
+  }
+  assert.equal(section.bed.filter((v,i)=>i%2&&v===trackFace.crown).length,16)
+  assert.ok(section.ties.length>0&&section.ties.every((v,i)=>!(i%2)||v===trackFace.sleeper))
+})

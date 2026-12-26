@@ -3,7 +3,7 @@ import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {stationName,metroRed,exitBoard,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,paint,terrazzo} from '../../parts/platforms/finishes.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
-import {createLiftCar} from '../../parts/access/lift-car.js'
+import {createLiftCar,liftContact} from '../../parts/access/lift-car.js'
 import {passage,section,inPassage,passageFloor,passageCarry,passageEscalators} from '../../parts/access/passage.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
 import type {DepartureScreen} from '../../parts/access/street-portal.js'
@@ -1021,7 +1021,7 @@ function transport(group:Group,quality:Quality){
       const [s,h,t]=itisLocal(p)
       return [z-t,h,s-x]
     }
-    return {car,at}
+    return {car,ride:liftContact(car.contact,at)}
   })
   const lane=(p:Point)=>{
     const [x,h,z]=itisLocal(p),q:XY=[x,z]
@@ -1034,8 +1034,8 @@ function transport(group:Group,quality:Quality){
   const contact:StationContact={
     floor(from,x,z){
       const p:Point=[x,from[1],z]
-      for(const {at,car} of cars){
-        const [u,,v]=at(p),f=car.contact.floor(at(from),u,v)
+      for(const {ride} of cars){
+        const f=ride.floor(from,x,z)
         if(f!==undefined)return f
       }
       return lane(p)?.floor
@@ -1048,20 +1048,20 @@ function transport(group:Group,quality:Quality){
       const [x,,z]=itisWorld([speed.x,0,speed.z])
       return {x:x-local.position.x,z:z-local.position.z}
     },
-    obstructed:(p,q)=>cars.some(({at,car})=>car.contact.obstructed(at(p),at(q))),
+    obstructed:(p,q)=>cars.some(({ride})=>ride.obstructed(p,q)),
     advanceSupport(p,dt){
       let support
-      for(const {at,car} of cars)support=car.contact.advanceSupport!(at(p),dt)??support
+      for(const {ride} of cars)support=ride.advanceSupport(p,dt)??support
       return support
     },
     interaction(p,apply){
-      for(const {at,car} of cars){
-        const result=car.contact.interaction!(at(p),apply)
+      for(const {ride} of cars){
+        const result=ride.interaction(p,apply)
         if(result)return result
       }
     },
-    canSave:p=>cars.every(({at,car})=>car.contact.canSave!(at(p))),
-    ownsFloor:p=>cars.some(({at,car})=>car.contains(at(p))),
+    canSave:p=>cars.every(({ride})=>ride.canSave(p)),
+    ownsFloor:p=>cars.some(({ride})=>ride.ownsFloor(p)),
   }
   return {dynamic,local,contact,update:moving.update,dispose(){
     moving.dispose()

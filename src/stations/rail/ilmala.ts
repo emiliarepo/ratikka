@@ -1,6 +1,6 @@
 import type {Group} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {platformBoard} from './platform-boards.js'
 import {trackBands} from './platform-edge.js'
@@ -56,7 +56,7 @@ function cage(m:Batch,glass:Batch,a:Point,b:Point,width:number,below:(u:number)=
 export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,root:Group){
   const decks=islands.filter(atIlmala)
   if(decks.length!==platforms.length)return
-  const paths:ReturnType<typeof accessDeck>[]=[],stairs:typeof paths=[],cuts:Cut[]=[],lifts:StationLift[]=[]
+  const paths:Walk[]=[],stairs:typeof paths=[],cuts:Cut[]=[],lifts:StationLift[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
     (steps?stairs:paths).push(accessDeck({id,width,steps,covered:false,points:points.map(([r,y,s])=>xyz(p,r,y,s))},m))
   }
@@ -233,10 +233,8 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   function surface(x:number,z:number,y:number){
     const s=along(x,z)
     if(s<-150||s>190||Math.abs(across(x,z))>40)return null
-    for(const list of [stairs,paths])for(const path of list){
-      const hit=path(x,z,y)
-      if(hit)return hit
-    }
+    const hit=deckAt(stairs,x,z,y)??deckAt(paths,x,z,y)
+    if(hit)return hit
     const r=across(x,z),off=Math.abs(r-STAIR),no={x,z,y,blocked:true,kind:'steps',id:'Ilmala'}
     if(s>5.8&&s<FOOT&&off<WALL+.12){
       const under=y<climb(s)-.7

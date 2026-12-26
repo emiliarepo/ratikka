@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createRata} from '../web/stations/rail/index.js'
+import {roofWidth} from '../web/stations/rail/pasila.js'
 import {fitEdges} from '../web/stations/rail/platform-edge.js'
 import {trains} from '../web/vehicles/train-type.js'
 import type {Point} from '../web/render/mesh.js'
@@ -18,6 +19,28 @@ test('the side of a platform moves to its track, and the end stays',()=>{
   assert.deepEqual([Math.min(...rim.map(p=>p[0])),Math.max(...rim.map(p=>p[0]))],[0,100])
   // Nothing moves without a track beside it.
   assert(fitEdges(deck,[[[-50,0,-9],[150,0,-9]]]).every(p=>p[2]>=0&&p[2]<=8))
+})
+
+test('a break in a mapped rail does not pull the platform corner around its end',()=>{
+  const deck:Point[]=[[0,1,0],[100,1,0],[100,1,8],[0,1,8],[0,1,0]]
+  const rim=fitEdges(deck,[[[1,0,-1.8],[110,0,-1.8]]])
+  assert.deepEqual(rim[0],deck[0])
+})
+
+test('the outside of a bend fits to the shared rail point in either direction',()=>{
+  const deck:Point[]=[[0,1,0],[10,1,0],[10,1,8],[0,1,8],[0,1,0]]
+  const rail:Point[]=[[-10,0,-3],[0,0,-2.5],[10,0,-3]]
+  for(const line of [rail,rail.slice().reverse()]){
+    const [corner]=fitEdges(deck,[line])
+    assert.deepEqual(corner,[0,1,1.8-2.5])
+  }
+})
+
+test('the eaves clear a train even where the tracks draw closer to the posts',()=>{
+  const axis:[Point,Point]=[[0,1,0],[0,1,160]]
+  const line=(x:number)=>({at:(s:number)=>({x:x+s/100,y:.45,z:s+80,tx:.01,tz:1})})
+  assert.equal(roofWidth(axis,6,[line(6)]),6)
+  assert.ok(Math.abs(roofWidth(axis,6,[line(5)])-4.8)<.01)
 })
 
 // City checks unpack the city in web/city.

@@ -22,7 +22,11 @@ const block=Fn(()=>{
   const strength=one.sub(smoothstep(.09,.47,span.y)),grain=fleck(floor(vec2(p.x.add(p.z),y).mul(76))),tone=fleck(floor(uv))
   const portal=one.sub(smoothstep(10.85,11.02,abs(p.x.add(47.5))))
   const ashlar=one.sub(portal.mul(step(-2,p.z)).mul(step(12.73,y))),speck=one.sub(smoothstep(.012,.042,max(span.x,span.y)))
-  const tooling=grain.sub(.5).mul(.165).mul(speck).add(ashlar.mul(tone.sub(.5).mul(.133).sub(max(line.x,line.y).mul(.21))))
+  // Catch a thin highlight on the lower lip of each recessed bed joint.
+  const lip=one.sub(smoothstep(.016,span.y.add(.048),abs(fract(uv.y).sub(.048))))
+  const chisel=lip.mul(.23).sub(max(line.x,line.y).mul(.56))
+  const basal=one.sub(smoothstep(4,6.6,y)).mul(.21)
+  const tooling=grain.sub(.5).mul(.21).mul(speck).add(ashlar.mul(tone.sub(.5).mul(.34).add(chisel))).sub(basal)
   colour.mulAssign(select(granite,strength.mul(tooling),0).add(1))
   // The four faces of the clock tower have the same coursing. Integrate
   // each joint over the pixel footprint, then converge on its mean tint.

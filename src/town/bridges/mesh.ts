@@ -1,4 +1,5 @@
 import type {Group,Material,ColorRepresentation} from 'three'
+import type {Strip} from './profile.js'
 import type {Point} from '../../core/route.js'
 import {BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
@@ -107,14 +108,17 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
 
 export function batch(name:string,group:Group,materials:Record<Part,Material>,origin:Point) {
   const parts=new Map<Part,Buffers>(), tint=new Color()
-  function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights) {
+  function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights,lane?:Strip['kind']) {
     let part=parts.get(key)
     if(!part)parts.set(key,part={pos:[],rgb:[],tex:[],lit:[]})
     const {pos,rgb,tex,lit}=part
     pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],d[0],d[1],d[2])
     if(uv)tex.push(...uv)
     if(key==='pave' || key==='grain'){
-      for(const d of light||[6,6,6,6])lit.push(d/6,.5)
+      // Handrail light varies only across U. V identifies the strip for
+      // the deck shader without adding a vertex stream or a draw call.
+      const strip=lane==='track'?1:lane==='cycle'?2:0
+      for(const d of light||[6,6,6,6])lit.push(d/6,strip)
     }
     if(key==='tower')for(const [x,y,z] of [a,b,c,d])
       tex.push(.5,Math.min(.995,Math.max(.005,(y+.39*(x-origin[0])+.27*(z-origin[2]))/136)))

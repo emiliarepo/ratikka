@@ -1,6 +1,6 @@
 import {BufferAttribute,DoubleSide,MeshBasicMaterial} from 'three'
-import {Fn,abs,cameraPosition,dot,float,floor,fract,max,mix,modelWorldMatrixInverse,normalLocal,normalize,positionLocal,reflect,select,smoothstep,step,vec2,vec4,vec3} from 'three/tsl'
-import {dress,painted} from '../../../render/dress.js'
+import {Fn,abs,cameraPosition,dot,float,floor,fract,fwidth,max,min,mix,modelWorldMatrixInverse,normalLocal,normalize,positionLocal,reflect,select,smoothstep,step,vec2,vec4,vec3} from 'three/tsl'
+import {dress,ink,painted} from '../../../render/dress.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {group,paint} from '../../../render/mesh.js'
 import {packSurface} from '../../../render/packed.js'
@@ -29,6 +29,21 @@ const view=Fn(()=>{
 })()
 const glazing=()=>steady(dress(new MeshBasicMaterial({side:DoubleSide,vertexColors:true}),{colorNode:view}))
 
+// Running bond on the red piers along Urho Kekkosen katu. Filter the
+// horizontal beds and the short vertical joints separately at oblique angles.
+const masonry=Fn(()=>{
+  const p=positionLocal,uv=vec2(p.x.add(p.z).div(.285),p.y.div(.085)).toVar()
+  const pixel=max(fwidth(uv),vec2(.0001)).toVar()
+  uv.x.addAssign(floor(uv.y).mul(.5))
+  const d=abs(fract(uv.add(.5)).sub(.5)),joint=vec2(.038,.125)
+  const cover=min(joint.div(pixel),joint.add(pixel).mul(.5).sub(d).div(pixel).clamp(0,1))
+  const lines=mix(cover,joint,smoothstep(vec2(.4),vec2(1),pixel))
+  const tone=fract(dot(floor(uv),vec2(.387,.691))).sub(.5).mul(float(1).sub(smoothstep(.22,.91,max(pixel.x,pixel.y))))
+  const clay=painted.mul(tone.mul(.55).add(.91))
+  const brick=ink.r.greaterThan(ink.g.mul(2.4)).and(ink.g.greaterThan(.08))
+  return select(brick,mix(clay,vec3(.39,.32,.26),max(lines.x,lines.y)),painted)
+})()
+
 export function createKamppi(quality=1,metroD=false){
   const root=group('Kampin keskus')
   // EPSG:3879 E 25496317.73, N 6673002.10. Local +u points towards
@@ -37,7 +52,7 @@ export function createKamppi(quality=1,metroD=false){
   root.rotation.y=Math.atan2(44.48,65.88)
   const b=new Site(quality>0),hands=narinkka(b,metroD)
   urho(b,metroD)
-  const body=paint(),glass=glazing()
+  const body=dress(paint(),{colorNode:masonry}),glass=glazing()
   const light=new MeshBasicMaterial({side:DoubleSide,vertexColors:true})
   const shell=b.shell.add(root,body,'Kamppi · tiili ja teräs',true)
   const panes=b.glass.add(root,glass,'Kamppi · lasi')

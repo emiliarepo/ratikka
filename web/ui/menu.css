@@ -63,3 +63,5 @@
  #tramdle,#foot [data-do=full]{display:none!important}
  #title-motion{position:fixed;top:max(var(--safe-t),4.4vh);right:calc(var(--edge) - 6px)}
 }
+.brand [data-do=notebook]{margin-top:var(--space-5);min-height:var(--tap);gap:var(--space-4);padding:0 var(--space-5);background:var(--night);color:var(--ivory);font-size:var(--text-2);white-space:nowrap}
+.brand [data-do=notebook]:hover{color:var(--amber)}

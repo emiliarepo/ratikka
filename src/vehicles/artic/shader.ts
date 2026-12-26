@@ -37,8 +37,8 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
       // The X34's long panes made a view-dependent Phong contribution
       // switch visibly on a small camera move. Keep the wash in reflection
       // space and leave transmission stable as the camera moves.
-      const reflected=mix(vec3(.026,.046,.069),vec3(.23,.36,.49),smoothstep(-.17,.27,ray.y))
-      sum.assign(vec3(.042,.061,.084).add(reflected.mul(daylight).mul(openSky).mul(rim.mul(.42).add(.16))))
+      const reflected=surroundings(ray,.055).mul(vec3(.78,.89,1))
+      sum.assign(vec3(.009,.016,.024).add(reflected.mul(openSky).mul(rim.mul(.48).add(.32))))
       return
     }
     // The street beside the nearest vehicle, or the sky.
@@ -83,7 +83,8 @@ const saloon=seen((sum,light)=>{
     const houses=(ray:Node<'vec3'>)=>one.sub(smoothstep(.35,.6,ray.y)).mul(one.sub(smoothstep(50,95,length(positionView))))
     a.assign(.7)
     If(calm.greaterThan(.5),()=>outer(sum,true)).Else(()=>outer(sum,false,ray=>mix(plainGlazing(ray),outside.mul(FRONTS),houses(ray))))
-    sum.assign(mix(room,sum,a))
+    // Keep the seat backs legible through the long side panes of the X34.
+    sum.assign(mix(room,sum,select(calm.greaterThan(.5),.52,a)))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
@@ -136,7 +137,11 @@ const saloon=seen((sum,light)=>{
     const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz)
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     const share=pow(one.sub(face),3).mul(.29).add(.075).mul(coat).mul(openSky)
-    sum.assign(mix(sum,surroundings(ray,.046),share))
+    // Black rubber stays dark beside the lacquer. The skirt turns under the body
+    // and catches less light from the street than the waist of the car.
+    const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
+    const skirt=smoothstep(.16,1.08,p.y).mul(.52).add(.48)
+    sum.assign(mix(sum,surroundings(ray,.046),share).mul(skirt).mul(one.sub(seal.mul(.72))))
   })
 })
 

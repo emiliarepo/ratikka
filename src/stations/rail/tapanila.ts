@@ -1,9 +1,9 @@
-import {CanvasTexture,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group,type Mesh} from 'three'
+import {BufferAttribute,type Group,type Mesh} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {roofFrame,type Canopy} from './canopy.js'
 import {glassBox} from './glass-box.js'
 import {platformBoard} from './platform-boards.js'
-import {layFloor,slabs} from './slabs.js'
+import {layFloor,slabs,stationPrint} from './slabs.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 const blue=0x244e8a,white=0xe4e6e4,dark=0x474c50,polished=0xb4babd,concrete=0xa9a8a4
@@ -25,11 +25,7 @@ function tiling(){
     c.fillStyle=`rgb(${n},${n},${n})`
     c.fillRect(i*32+1,j*32+1,30,30)
   }
-  const map=new CanvasTexture(canvas)
-  map.wrapS=map.wrapT=RepeatWrapping
-  map.anisotropy=8
-  map.colorSpace=SRGBColorSpace
-  return map
+  return stationPrint(canvas,true)
 }
 
 /** Tiles of 15 cm on upright walls along or across the platform. */

@@ -2,6 +2,7 @@ import {SRGBColorSpace} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,clamp,floor,fract,max,min,mix,mod,select,sin,smoothstep,step,texture,vec2,vec3,float} from 'three/tsl'
 import {drawnPicture} from '../../../render/drawn.js'
+import {initialLevel} from '../../../render/levels.js'
 import {speck} from '../../../render/gpu/grain.js'
 
 type F=Node<'float'>
@@ -235,7 +236,11 @@ function paint(c:CanvasRenderingContext2D){
 let sheet:TextureNode|undefined
 function goodsSheet(){
   if(sheet)return sheet
-  const map=drawnPicture(1024,ROWS*256,paint)
+  const scale=initialLevel.compact?.5:1
+  const map=drawnPicture(1024*scale,ROWS*256*scale,c=>{
+    c.scale(scale,scale)
+    paint(c)
+  })
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   return sheet=texture(map)
@@ -310,7 +315,10 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     const away=fract(p.x.div(1.3)).sub(.5).mul(1.3),down=height.sub(p.y),back=(typeof far==='number'?float(far):far).sub(1.4)
     return float(1.05).div(away.mul(away).mul(.5).add(back.mul(back).mul(.33)).add(down.mul(down).mul(.16)).add(1))
   }
-  colour.mulAssign(pool(hit,z).add(.18))
+  // Shade the inside corners and the junction between the floor and wall.
+  const edge=min(min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))
+  const corner=select(z.equal(deep),edge,min(deep.sub(z),select(z.equal(flat),min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))))
+  colour.mulAssign(pool(hit,z).add(.14).mul(smoothstep(0,.42,corner).mul(.52).add(.48)))
   const shows=(far:number,shift:F,light:number)=>{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
@@ -322,7 +330,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
       colour.assign(mix(colour,seen.rgb.mul(pool(p,far).mul(light).add(.12)),clamp(seen.a.sub(.25).mul(2),0,1)))
     })
   }
-  shows(1.75,seed.mul(3.7).add(.45),1)
+  if(!initialLevel.compact)shows(1.75,seed.mul(3.7).add(.45),1)
   shows(.5,seed,1.25)
   return colour
 }

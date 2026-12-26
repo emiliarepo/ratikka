@@ -19,3 +19,11 @@ test('signs keep their own colours through the film',()=>{
     for(const [i,want] of [r,g,b].entries())assert.ok(Math.abs(seen[i]-want)<.02,`${[r,g,b]} becomes ${seen}`)
   }
 })
+
+test('dark rail and paving remain distinct below middle grey',()=>{
+  const grey=(x:number)=>valueOf(develop(vec3(x,x,x)))[0]
+  assert.equal(grey(0),0)
+  assert.ok(grey(.025)>.016)
+  assert.ok(grey(.05)-grey(.025)>.018)
+  assert.ok(Math.abs(grey(.18)-.18)<.001)
+})

@@ -1,8 +1,9 @@
+import {across,along} from './station-frame.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {malmiHall} from './malmi.js'
-import {accessDeck} from './access.js'
+import {deckAt,platformRoutes} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
@@ -18,8 +19,6 @@ const shared=[
   {pose:pukin,ids:['w25701834','w465425217'],holes:[{r:1.2,s:19,w:2.6,l:12.4},{r:.8,s:-88.4,w:2.5,l:11.2}]},
   {pose:malmi,ids:['w479888077','w479888078'],holes:[]}
 ]
-const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
-const along=(p:LinePose,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 
 export function northPlatform(ids:string[],points:Point[]){
   const island=shared.find(i=>i.ids.some(id=>ids.includes(id)))
@@ -43,14 +42,9 @@ export function northMainRoofs(ids:Set<string>){
 }
 
 export function northMain(ids:Set<string>,m:StationBatch,root:Group){
-  const paths:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
+  const lifts:StationLift[]=[]
   const cuts:Cut[]=[]
-  function route(p:LinePose,id:string,width:number,steps:number,...line:Point[]){
-    const points=line.map(([r,y,s])=>xyz(p,r,y,s))
-    const sample=accessDeck({id,width,steps,points,covered:false},m)
-    if(steps)paths.unshift(sample)
-    else paths.push(sample)
-  }
+  const {paths,route}=platformRoutes(m)
   function car(p:LinePose,id:string,r:number,s:number,side:number,top:number,bottom:number,destinations:[string,string]){
     const [x,,z]=xyz(p,r,0,s)
     lifts.push({id,center:[x,z],direction:[side*p.tx,side*p.tz],levels:[top,bottom],destinations})
@@ -252,10 +246,8 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
   if(ids.has('w26504264'))sites.push(kapyla)
   function surface(x:number,z:number,y:number){
     if(!Number.isFinite(y)||!sites.some(p=>Math.abs(x-p.x)<190&&Math.abs(z-p.z)<190))return null
-    for(const sample of paths){
-      const hit=sample(x,z,y)
-      if(hit)return hit
-    }
+    const hit=deckAt(paths,x,z,y)
+    if(hit)return hit
     for(const {pose,holes} of active){
       if(holes.some(o=>Math.abs(across(pose,x,z)-o.r)<o.w/2&&Math.abs(along(pose,x,z)-o.s)<o.l/2))
         return {x,z,y,blocked:true,kind:'steps',id:'aukko'}

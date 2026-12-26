@@ -704,7 +704,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const over=lintel.sub(inset.y),under=inset.y.sub(sill),left=inset.x.sub(.5).add(halfW),right=halfW.sub(inset.x.sub(.5)),least=min(min(over,under),min(left,right)).toVar()
             const bed=mix(mix(trim,wall,.4).mul(.92),vec3(.74,.78,.84),snow)
             const jamb=wall.mul(select(left.lessThan(right),max(ray.x,0),max(ray.x.negate(),0)).mul(inSun).mul(.48).add(.32))
-            lining.assign(select(least.equal(over),wall.mul(.17),select(least.equal(under),bed,jamb)))
+            lining.assign(mix(lining,select(least.equal(over),wall.mul(.17),select(least.equal(under),bed,jamb)),nearby))
             // The joint against the frame is deepest in the corners. Fade it before
             // the jamb and its contact shadow fall into the same pixel.
             const gap=min(reveal.x.mul(size.x),reveal.y.mul(size.y))
@@ -713,13 +713,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             // The wall in front throws its edge onto the frame and the curtain.
             const from=inset.add(ray.mul(depth).div(size)).toVar()
             const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),lintel.sub(from.y))))
-            sunShare.mulAssign(mix(1,mix(.1,1,open),inSun.mul(inner)))
+            sunShare.mulAssign(mix(1,mix(.1,1,open),inSun.mul(inner).mul(nearby)))
             // Even without sun the head and the sides of the opening keep the sky out.
             const head=lintel.sub(y).mul(size.y),aside=halfW.sub(x).mul(size.x)
             shaded.assign(one.sub(exp(max(head,0).div(-.45)).mul(.75)).mul(one.sub(exp(max(aside,0).div(-.21)).mul(.51))))
             // The sky in the glass stays when the sun is shut out, or painted doors would turn orange in the shade.
-            mirrored.assign(mix(1,shaded,.66))
-            shaded.mulAssign(mix(1,mix(.72,1,open),inSun))
+            mirrored.assign(mix(1,shaded,nearby.mul(.66)))
+            shaded.assign(mix(1,shaded.mul(mix(1,mix(.72,1,open),inSun)),nearby))
           })
           const result=mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
           const mirror=reflected.mul(fresnel).mul(fullRow.mul(.26).add(.67)).mul(sheen)
