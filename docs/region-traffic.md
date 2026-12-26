@@ -124,7 +124,7 @@ be some distance ahead. These counts alone do not show what caused a delay.
 Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even when fewer than
 320 of them ride across the entire map. At a fork they look up to 144 m along streets with only one exit and
 take another way if the route would force them onto shared track. A
-crossing or a track on another level leaves the straight route open. Drivers allow for the distance a cyclist can cross in their 1.25 s reaction time.
+crossing or a track on another level leaves the straight route open. Drivers look 2.5 seconds along the bicycle route for a turn across their lane, allowing a reaction interval to see the turn and another to brake.
 The street controller passes cyclists’ positions to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.

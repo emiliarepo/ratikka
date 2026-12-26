@@ -1,5 +1,5 @@
 import {awake,peak,share} from './day.js'
-import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
+import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
@@ -10,7 +10,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;ahead?:{x:number;z:number;tx:number;tz:number}}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -1453,15 +1453,19 @@ export class Flow{
         if(ahead<c.half[i]&&o.speed===0&&Math.abs(dx*tz-dz*tx)>flanks[this.make[i]]+width+.15)continue
       }
       if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
-      // Include the strip a crossing cyclist covers during the driver's reaction time.
-      const sweep=o.cycle&&Math.abs(along)<.7?o.speed*reaction/2:0
+      // A bike alongside the car can turn across its lane. Project the approach
+      // onto the final heading to cover the crossing back to the bike's current side.
+      const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
+      const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
-        if(Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
+        const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
+          &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
+        if(crossing||Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
           const free=d-c.half[i]
-          if(free<gap){gap=free;lead=Math.max(0,o.speed*along);first=o}
+          if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
         s+=1.4;d+=1.4
@@ -1579,7 +1583,7 @@ export class Flow{
     // Only the cars move during these five seconds. A tram's reported speed
     // must not let a following car drive through its stationary tail.
     const live=this.bodies
-    this.bodies=live.map(body=>({...body,speed:0}))
+    this.bodies=live.map(body=>({...body,speed:0,ahead:undefined}))
     this.now=Math.floor(clock/tick+1e-6)-50;this.settle=1;this.focus={x,z}
     yield* this.refreshing()
     for(let i=0;i<50;i++){yield;this.step()}

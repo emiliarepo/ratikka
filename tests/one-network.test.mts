@@ -478,16 +478,17 @@ test('a driver waiting for a crossing takes the side street when a tram catches 
 test('a driver brakes for a cyclist about to cross and both get through',()=>{
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
   const focus={x:0,z:0}
-  for(const distance of [3,5,7,9,12])for(const speed of [4,5,6,7,8]){
+  for(const turn of [false,true])for(const distance of [3,5,7,9,12])for(const speed of [4,5,6,7,8]){
     const flow=new Flow(net([main]),flat,undefined,0)
     flow.advance(at,0,0)
     assert.ok(flow.accept(0,123,'car',860,speed))
     const {x,z}=flow.visible(at,0,0)[0]
     // The car's nose reaches the crossing just after the cyclist.
-    const cross=x+speed*distance/4+3
-    const p:Point[]=[[cross,10,-100],[cross,10,100]],next:[number,Point[]][]=[[0,[p[1],[cross+100,10,0],p[0]]]]
+    const cross=x+speed*distance/4+(turn?4:3)
+    const p:Point[]=turn?[[cross-100,10,z-2],[cross,10,z-2],[cross+1,10,z-1],[cross+1,10,100]]:[[cross,10,-100],[cross,10,100]]
+    const next:[number,Point[]][]=[[0,[p[p.length-1],[cross+100,10,0],p[0]]]]
     const cycles=createTraffic({version:1,modes:{cycle:[{p,next,v:4,w:1}]}},flat,{},
-      [{kind:'cycle',id:10,edge:0,s:100+z-distance,speed:4}])
+      [{kind:'cycle',id:10,edge:0,s:100+(turn?0:z)-distance,speed:4}])
     const streets=new Streets(flow,{},cycles)
     for(let i=1;i<=120;i++){
       streets.advance(.1,[],focus,at+i/10)
