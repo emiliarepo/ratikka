@@ -124,6 +124,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     }
     for(const a of traffic.cycles?.inspect(focus,2000)??[]){
       const other=a.blockerTramUid??(typeof a.blockedBy==='number'&&a.blockedBy>=2**31?Math.floor(a.blockedBy/2):a.blockedBy)
+      users.set(a.id,{...a,blockedBy:other})
       if(a.speed<.05&&other!==undefined)waits.set(a.id,other)
     }
     const held=new Set<string>()

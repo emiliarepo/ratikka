@@ -1008,7 +1008,14 @@ export class Flow{
   private shares(i:number){
     const c=this.cars,k=c.link[i],front=c.s[i]+c.half[i]
     const zone=this.under(i,k).find(z=>z.along&&z.from<front-1&&z.to>front-2*c.half[i]+1.5)??(this.kind[k]===TURN?this.zones[k].find(z=>z.hits.some(h=>h.same)):undefined)
-    return zone&&new Set(zone.hits.filter(h=>h.same).map(h=>h.key))
+    if(zone)return new Set(zone.hits.filter(h=>h.same).map(h=>h.key))
+    // A short merge stays a crossing for entrants. Once the whole car is on
+    // the same track it must be able to leave before the tram behind it.
+    const rear=c.s[i]-c.half[i]
+    for(const z of this.under(i,k))if(z.from<=rear&&z.to>=front){
+      const shared=z.hits.filter(h=>h.same&&h.in<=rear&&h.out>=front)
+      if(shared.length)return new Set(shared.map(h=>h.key))
+    }
   }
   // A tram behind somebody who waits at a junction cannot come before they have gone.
   private stops(){

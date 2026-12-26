@@ -30,5 +30,13 @@
     "to": "this.bodies = live;",
     "check": "tests/one-network.test.mjs",
     "fails": "cars settling behind a tram"
+  },
+  {
+    "name": "a driver already on a short merge waits for the tram behind",
+    "file": "life/traffic/flow/index.js",
+    "from": "const shared = z.hits.filter(h => h.same && h.in <= rear && h.out >= front);",
+    "to": "const shared = [];",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car already on a short shared track"
   }
 ]
