@@ -8,13 +8,12 @@ import {checkSharing} from '../travel/sharing/index.js'
 import type {fitBridges} from '../town/bridges/index.js'
 import {pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers,type WalkerBundle} from '../life/walkers/index.js'
 import type {CityParts} from './city.js'
-import type {Neighbours} from './street.js'
+import type {TrafficData as RoadNetwork} from '../life/traffic/index.js'
 import type {TrackPaths} from '../town/track/index.js'
 
 type Meta=CityParts['meta'] & {extras?:string[]}
 type FittableBridge=CityParts['paths']['bridges'][number] & Parameters<typeof fitBridges>[0][number] & NonNullable<RoutePaths['bridges']>[number]
 export type StagePaths=Omit<CityParts['paths'] & TrackPaths & RoutePaths,'bridges'> & {bridges:FittableBridge[]}
-type RoadNetwork=NonNullable<ConstructorParameters<typeof Neighbours>[3]>
 type PedestrianNetwork=WalkerBundle
 type DeckRows=NonNullable<StagePaths['bridges'][number]['surface']>
 type Crossing=StagePaths['crossings'][number]

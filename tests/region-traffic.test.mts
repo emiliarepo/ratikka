@@ -4,7 +4,6 @@ import {Flow,type Body,type FlowCar} from '../web/life/traffic/flow/index.js'
 import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
-import {readRoads} from '../web/life/traffic/flow/roads.js'
 import {halves} from '../web/life/traffic/hitch.js'
 import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
@@ -19,7 +18,7 @@ const town=()=>[
   way([1500,-320,-1500,-320],5,{oneway:true,forward:2,back:0}),
   way([-1500,0,-600,0,0,0,400,0,1500,0],4),way([0,-250,0,0,0,300,0,1500],4),way([400,0,400,300,0,300],1),way([-600,0,-600,1500],4)]
 const at=17.5*3600
-const net=(rails:number[]=[])=>build(town(),rails,bounds)
+const net=()=>build(town(),bounds)
 const box=(a:FlowCar)=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),
   h:{car:2.25,van:2.66,lorry:4.7,artic:8.2,bus:6}[a.type],w:a.type==='car'?.95:1.25})
 // A lorry with a trailer has two bodies.
@@ -121,47 +120,17 @@ test('traffic follows the hour',()=>{
   assert.ok(count(at)>4*count(3*3600))
 })
 
-test('a street with tracks in it closes, a road beside a tram line stays open',()=>{
-  const track=(x:number)=>{const rails:number[]=[];for(let z=-200;z<1500;z+=10)rails.push(x,z);return rails}
-  const street=net(track(2))
-  for(let z=100;z<1400;z+=100)assert.ok(near(street,0,z)>=20)
-  assert.ok(near(street,-800,0)<1)
-  const beside=net(track(14))
-  for(let z=100;z<1400;z+=100)assert.ok(near(beside,0,z)<1)
-  // The other layer already drives a lane along that road.
-  const lanes:number[]=[]
-  for(let z=-200;z<1500;z+=5)lanes.push(3,z,0,1)
-  const taken=build(town(),track(14),bounds,true,lanes)
-  // The side street at 300 m still reaches it, since cars can turn into that lane.
-  for(let z=100;z<1400;z+=100)if(z!==300)assert.ok(near(taken,0,z)>=20)
-  assert.ok(near(taken,0,300)<1)
-})
-
 test('roads that cross without a shared point have no junction',()=>{
   const roads=[way([-1500,0,1500,0],4),way([0,-1500,0,1500],4)]
-  assert.equal(build(roads,[],bounds).from.length,2)
-  assert.equal(build(roads,[],bounds,false).from.length,4)
-})
-
-test('nobody sets out in view for a road that only leads to a tram street',()=>{
-  // The middle of the cross street has tracks in it, so both its ends are dead ends here.
-  const rails:number[]=[]
-  for(let z=300;z<700;z+=10)rails.push(0,z)
-  const roads=[way([-1500,0,0,0,1500,0],4),way([0,0,0,250],4),way([0,250,0,750],4),way([0,750,0,1500],4)]
-  const flow=new Flow(build(roads,rails,bounds),flat)
-  for(let i=0;i<=1800;i++){
-    flow.advance(at+i/10,0,20)
-    for(const c of flow.visible(at+i/10,0,20)){
-      assert.ok(Math.abs(c.x)>8||c.z<12||c.z>270||Math.cos(c.yaw)>0,'drove into the dead end at '+c.z)
-    }
-  }
+  assert.equal(build(roads,bounds).from.length,2)
+  assert.equal(build(roads,bounds,false).from.length,4)
 })
 
 test('two motorway carriageways that join let both queues through',()=>{
   const roads=[way([-1500,0,0,0],5,{oneway:true,forward:1,back:0,daily:30000}),
     way([-1450,-400,-150,-30,0,0],5,{oneway:true,forward:1,back:0,daily:30000}),
     way([0,0,1500,0],5,{oneway:true,forward:1,back:0,daily:30000})]
-  const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>(),from={a:new Set<number>(),b:new Set<number>()}
+  const flow=new Flow(build(roads,bounds),flat),since=new Map<number,number>(),from={a:new Set<number>(),b:new Set<number>()}
   const side=new Map<number,'a'|'b'>()
   let longest=0
   for(let i=0;i<=2400;i++){
@@ -187,7 +156,7 @@ test('lanes run straight on where the paving changes from one section to the nex
   // The map cuts the road at x=0, and the second half has a lay-by along one side.
   const roads=[way([-1500,0,0,0],4,{speed:19}),way([0,0,1500,0],4,{speed:19}),way([0,0,0,-600],1)]
   const site:Site={...flat,paving:(x,z)=>Math.abs(z)<3.6||x>0&&z>0&&z<7?7:0}
-  const flow=new Flow(build(roads,[],bounds),site),known=new Map<number,number>()
+  const flow=new Flow(build(roads,bounds),site),known=new Map<number,number>()
   for(let i=0;i<=900;i++){
     flow.advance(at+i/10,0,20)
     for(const c of flow.visible(at+i/10,0,20)){
@@ -206,7 +175,7 @@ test('a road without its deck stays empty over the gap',()=>{
     way([60,0,1500,0],5,{oneway:true,forward:2,back:0})]
   const low=(x:number)=>Math.abs(x)<40?1:10
   const site:Site={...flat,relief:low,surface:x=>({y:low(x)})}
-  const flow=new Flow(build(roads,[],bounds),site)
+  const flow=new Flow(build(roads,bounds),site)
   let west=0,east=0
   for(let i=0;i<300;i++){
     flow.advance(at+i/5,0,30)
@@ -249,46 +218,6 @@ test('the interacting controller queues behind flow vehicles',()=>{
   assert.ok(stopped>130&&stopped<146,'stopped at '+stopped)
 })
 
-test('the street map is read only as far as its roads',async()=>{
-  const row=(id:number,p:number[][],name:string|null)=>[id,p,name]
-  const text='{"version":1,"layers":{"main":'+JSON.stringify([row(1,[[-900,0],[900,0]],'Kehä I'),row(2,[[900,-20],[-900,-20]],'Kehä I')])+
-    ',"bridge":[],"lane":[],"street":'+JSON.stringify([row(3,[[0,300],[0,900]],'Kuja')])+',"green":[],"buildings":'
-  let pulled=0
-  const parts=[text,'not a map']
-  const body=()=>Promise.resolve(new ReadableStream<Uint8Array>({pull(c){
-    const part=parts[pulled++]
-    if(part===undefined)c.error(Error('read too far'))
-    else c.enqueue(new TextEncoder().encode(part))
-  }},{highWaterMark:0}))
-  const request={url:'',known:new Float64Array(),rails:new Float32Array(),lanes:new Float32Array(),bounds:[-900,-900,900,900] as const,streets:true}
-  const roads=await readRoads(request,body)
-  assert.equal(roads.rank.filter(r=>r===5).length,2)
-  assert.ok(roads.rank.includes(1))
-  assert.equal(pulled,1)
-  pulled=0
-  assert.ok(!(await readRoads({...request,streets:false},body)).rank.includes(1))
-})
-
-test('the street map is read again from its start when the connection drops half way, and no road is there twice',async t=>{
-  t.mock.method(console,'warn',()=>{})
-  const text='{"version":1,"layers":{"main":[[1,[[-900,0],[900,0]],"Kehä I"]],"bridge":[],"street":[],"green":[]'
-  let calls=0
-  const body=()=>{
-    const drops=!calls++
-    let sent=false
-    return Promise.resolve(new ReadableStream<Uint8Array>({pull(c){
-      if(sent)c.error(new TypeError('Load failed'))
-      else c.enqueue(new TextEncoder().encode(drops?text.slice(0,-30):text))
-      sent=true
-    }},{highWaterMark:0}))
-  }
-  const request={url:'',known:new Float64Array(),rails:new Float32Array(),lanes:new Float32Array(),bounds:[-900,-900,900,900] as const,streets:false}
-  const roads=await readRoads(request,body)
-  assert.equal(calls,2)
-  const steady=await readRoads(request,()=>Promise.resolve(new Response(text).body!))
-  assert.equal(roads.rank.length,steady.rank.length)
-})
-
 test('surveyed directions and packed rows replace the estimates',()=>{
   const street=[[7,[[0,0],[200,0]],'Katu']] as const,none=new Set<number>()
   const known=(x0:number,x1:number)=>[{id:7,x0,z0:0,x1,z1:0,v:8}]
@@ -328,7 +257,7 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
     const [x,z]=at8(2*i),[u,v]=[Math.sign(Math.round(x)),Math.sign(Math.round(z))]
     roads.push(way([1500*u,1500*v,x,z],4,{daily:16000}))
   }
-  const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>()
+  const flow=new Flow(build(roads,bounds),flat),since=new Map<number,number>()
   const seen=new Set<number>()
   let longest=0
   for(let i=0;i<=3000;i++){
@@ -356,7 +285,7 @@ test('lorries with a trailer bend on their way round',()=>{
   // They come by motorway, which turns into a main road before the roundabout.
   roads.push(way([-1500,0,-150,0],5,{oneway:true,back:0,speed:16}),way([-150,0,-16,0],4,{oneway:true,back:0}),
     way([16,0,1500,0],4),way([0,-16,0,-1500],4),way([0,16,0,1500],4))
-  const flow=new Flow(build(roads,[],bounds),flat),bends=new Map<number,number>()
+  const flow=new Flow(build(roads,bounds),flat),bends=new Map<number,number>()
   let sharpest=0
   for(let i=0;i<=3000;i++){
     flow.advance(at+i/10,0,20)
@@ -381,7 +310,7 @@ test('cars keep off the island of a roundabout, also beside its arms',()=>{
     const d=Math.hypot(x,z)
     return d<9.5?6:d<14||Math.min(Math.abs(x),Math.abs(z))<4.5+Math.max(0,20-d)/2?7:24
   }
-  const flow=new Flow(build([...arcs,...arms],[],bounds),{...flat,paving:paved})
+  const flow=new Flow(build([...arcs,...arms],bounds),{...flat,paving:paved})
   let seen=0
   for(let i=0;i<=1800;i++){
     flow.advance(at+i/10,0,20)
@@ -397,7 +326,7 @@ test('cars keep off the island of a roundabout, also beside its arms',()=>{
 
 test('a side road gets its turn at a busy main road',()=>{
   const roads=[way([-1500,0,0,0,1500,0],4,{daily:26000}),way([0,1500,0,0],2,{daily:5000})]
-  const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>(),crossed=new Set<number>()
+  const flow=new Flow(build(roads,bounds),flat),since=new Map<number,number>(),crossed=new Set<number>()
   let longest=0
   for(let i=0;i<=3600;i++){
     flow.advance(at+i/10,0,40)

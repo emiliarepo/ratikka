@@ -33,11 +33,21 @@ export class Tracks {
     }
   }
   /** Where a point lies on tracks, as the metres along each of them. A road without a height so far counts as level with them. */
-  private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean]>,reach:number){
+  private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean][]>,reach:number){
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const [t,k] of this.cells.get(bin(x+i*reach,z+j*reach))??[]){
       const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
       const far=Math.hypot(t.x[k-1]+dx*u-x,t.z[k-1]+dz*u-z)-reach
-      if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3))out.set(t.key,[t.s[k-1]+(t.s[k]-t.s[k-1])*u,dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)])
+      if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3)){
+        // A loop can run beside itself. Keep both visits to the same street.
+        const at=t.s[k-1]+(t.s[k]-t.s[k-1])*u,same=dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)
+        const visits=out.get(t.key)
+        if(!visits)out.set(t.key,[[at,same]])
+        else{
+          const near=visits.find(([s])=>Math.abs(s-at)<6)
+          if(near){near[0]=at;near[1]=same}
+          else visits.push([at,same])
+        }
+      }
     }
     return out
   }
@@ -133,7 +143,7 @@ export class Tracks {
       if(!found.size){open=undefined;continue}
       if(!open)zones.push(open={id:++last,from:s,to:s,hits:[],along:false})
       open.to=s
-      for(const [key,[at,same]] of found){
+      for(const [key,visits] of found)for(const [at,same] of visits){
         const hit=open.hits.find(h=>h.key===key&&at>h.from-6&&at<h.to+6)
         if(hit){hit.from=Math.min(hit.from,at);hit.to=Math.max(hit.to,at);hit.same&&=same;hit.out=s}
         else open.hits.push({key,from:at,to:at,same,in:s,out:s})
@@ -165,6 +175,12 @@ const shared=(zones:Zone[])=>zones.flatMap(z=>{
   }
   return rows
 }).sort((a,b)=>a.from-b.from||Number(b.along)-Number(a.along))
+/** A car already sharing a lane may start there. A car approaching the
+ * merge needs the same stopping distance as at a crossing. */
+export function canStart(zones:readonly Zone[],s:number,half:number,speed:number){
+  const front=s+half
+  return !zones.some(z=>(!z.along||z.from>front-1)&&z.to>s-half&&z.from<front+speed*speed/3+2)
+}
 /** The least time until a tram can be at a place this far ahead of its nose. */
 export function arrival(d:number,v:number,limit:number,doors=false){
   const top=Math.max(v,limit),pull=1.3,run=(top*top-v*v)/2/pull

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createTraffic,createTrafficSteps} from '../web/life/traffic/index.js'
 import {createWalkers,createWalkersSteps} from '../web/life/walkers/index.js'
-import {drivenLanes,drivenLanesSteps} from '../web/life/traffic/flow/roads.js'
+import {createStreets,createStreetsSteps} from '../web/life/traffic/flow/streets.js'
+import {build} from '../web/life/traffic/flow/net.js'
 import {routesFrom,wholeRoutes} from '../web/core/route.js'
 
 const sampleRoute=(id:number)=>{
@@ -32,12 +33,17 @@ test('sliced street setup yields incrementally and matches synchronous setup',()
   synced.advance(.1,[],{x:0,z:0},43200)
   assert.deepEqual(step.value.inspect({x:0,z:0},200),synced.inspect({x:0,z:0},200))
 
-  const rails=new Float32Array([0,0,50,0,100,0])
-  const laneSteps=drivenLanesSteps(trafficData,rails)
-  let laneYields=0,l=laneSteps.next()
-  while(!l.done){laneYields++;l=laneSteps.next()}
-  assert.ok(laneYields>=3,'drivenLanesSteps should yield while scanning car edges')
-  assert.deepEqual(l.value,drivenLanes(trafficData,rails))
+  const setup=()=>[build([],[-1000,-1000,1000,1000]),{version:1,modes:{cycle:carEdges}},routes,
+    ground as Parameters<typeof createStreets>[3],{relief:()=>10}] as const
+  const streetSteps=createStreetsSteps(...setup())
+  let streetYields=0,l=streetSteps.next()
+  while(!l.done){streetYields++;l=streetSteps.next()}
+  assert.ok(streetYields>=20,'the street network yields during cycle setup')
+  const streets=createStreets(...setup())
+  for(const city of [l.value,streets])city.advance(.1,[],{x:0,z:0},43200)
+  const riders=streets.cycles!.inspect({x:0,z:0},1000)
+  assert.ok(riders.length)
+  assert.deepEqual(l.value.cycles!.inspect({x:0,z:0},1000),riders)
 
   const platforms=Array.from({length:80},(_,i)=>({
     track:'1-0',code:'S0',name:'Stop 0',side:1,start:90+i*.01,end:120+i*.01,width:3,s:100,
