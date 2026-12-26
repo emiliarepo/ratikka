@@ -316,7 +316,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       // Thin towards the hairline, so that it grows out of the skin.
       return Math.max(.0012,t*(far<1||!long&&!medium&&!free?1-.72*ease((v-.78)/.22):1))
     }
-    const sweep=covered||cropped||tight?0:part===9?.3:part<0?1:-1
+    const sweep=covered||cropped||tight?0:part===9?.56:part<0?1.26:-1.26
     const rows=near?long||free?12:9:detail?6:3
     if(h==='thinning')shell(strand,(a,i)=>Math.abs(a)<1.15?.158:hem(a,i),(a,v,y,i)=>Math.abs(a)<1.1?-.006:thick(a,v,y,i),near?6:3,.172,1,.02)
     else shell(strand,hem,thick,rows,.241,1.55,long||medium?.07:.02,long||medium,sweep)
@@ -326,22 +326,22 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       for(let i=0;i<many;i++){
         const a=turns[i],front=Math.abs(a)<.8,low=hem(a,i)
         if(cropped&&!front||Math.abs(a)>1.65&&i%2)continue
-        const reach=(front?.014:.023)*(1+.68*lock(i,6)),curl=.1*lock(i,7)
+        const reach=(front?.014:.023)*(1+.68*lock(i,6)),curl=.19*lock(i,7)
         const tint=shade(strand(i,.62),.82+.26*lock(i,8))
         const layer=[.06,.22,.41,.61,.73,.82,.89,.95,.98,1].map(v=>{
           const y=lerp(.24,low,v**1.55)-reach*ease((v-.81)/.19)
           const held=Math.max(y,long||medium?.07:.02)
           const turn=sweep*(.38*Math.sin(Math.PI*v)+.1*Math.sin(7*v+3*a)*v)
           const centre=a+turn+curl*v*v-.22*(a-part)*parting(a)*(1-v)
-          const width=.153*Math.sqrt(1-.992*ease((v-.65)/.35))
+          const width=(.15+.04*lock(i,5))*Math.sqrt(1-.992*ease((v-.65)/.35))
           return [-1,-.38,.26,1].map(u=>{
             const [side,back]=towards(centre+u*width,face.width)
             const p=surface(look,side,held,back)
-            const arch=(1-u*u)*(.008+.004*lock(i,9))*(1-.87*ease((v-.9)/.1))
+            const arch=(1-u*u)*(.0037+.0026*lock(i,9))*(1-.87*ease((v-.9)/.1))
             const lift=thick(a,v,y,i)+arch-.003*u*u*(1-ease((v-.85)/.15))
             const q=outward([p[0],held,back?p[2]:Math.max(p[2],-.094)],lift)
             const drop=held-y,fall=(ease((Math.abs(a)-1.7)/.9)*.052-ease((1.5-Math.abs(a))/.4)*.03)*ease(drop/.17)
-            const light=.64+.55*(1-u*u)+.4*bump(v,.39,.2)
+            const light=.8+.24*(1-u*u)+.34*bump(v,.39+.09*lock(i,5),.18)
             return clay.vertex(put([q[0]*(1+drop*.35),q[1]-drop,q[2]+fall]),shade(tint,light),hung(y))
           })
         })

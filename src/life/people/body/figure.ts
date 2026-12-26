@@ -146,7 +146,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
 
   // Trunk and sleeves share their points round the armholes.
   function top(){
-    const extra:number[]=[]
+    const extra:number[]=near&&!cut.quilt&&!furry&&look.pattern==='plain'?[.22,.16,.105,.058,.014]:[]
     const last=cut.hem,step=near?.055:detail?.1:.2
     for(let y=-.09;y>last+.05;y-=step)extra.push(y)
     // The cloth and its inside bend alike at the hem.
@@ -154,7 +154,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     // Quilt seams and the crowns between them need their own rows even
     // when the passenger is across the aisle.
     const quilting=cut.quilt&&detail?[.2625,.225,.1875,.15,.1125,.075,.0375,0,-.0375,-.075]:[]
-    const ys=[...heights[detail].filter(y=>!quilting.length||y>=.3),...quilting,...extra].filter(y=>y>last+.009)
+    const ys=[...heights[detail].filter(y=>!quilting.length||y>=.3),...quilting,...extra].filter(y=>y>last+.009).sort((a,b)=>b-a)
     ys.push(last)
     const [high,low]=holes[detail],from=ys.indexOf(high),to=ys.indexOf(low)
     const banded=look.pattern!=='plain'||look.top==='work'||look.top==='towel'
@@ -295,6 +295,19 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         return clay.vertex([p[0]*out,p[1],p[2]*out],colour,skinAt(0,y))
       })
       clay.sheet([fold(cut.collar==='shirt'?.523:.526,1,main),fold(.5,1.2,shade(main,1.05)),fold(.478,1.13,shade(main,.96))],false)
+    }
+    if(near&&cut.collar==='shirt'){
+      // Broad at the neck, turned over a ridge, pointed above the chest.
+      for(const side of [-1,1]){
+        const rows=[[.507,.08,1.39,.015],[.478,.12,1.15,.023],[.449,.29,.88,.017],[.41,.56,.58,.008]].map(([y,lo,hi,lift])=>{
+          const row=spread(lo,hi,6).map((a,i)=>{
+            const p=surface(side*a,y,lift+.006*Math.sin(i*Math.PI/5))
+            return clay.vertex(p,shade(main,[.54,1.21,1.09,1,.85,.56][i]),skinAt(p[0],y))
+          })
+          return side<0?row.reverse():row
+        })
+        clay.sheet(rows,false)
+      }
     }
     if(cut.collar==='lapel'){
       // What is worn under it shows in the opening.
@@ -690,6 +703,18 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }else{
       const side=look.bagInk%2?1:-1,hip=surface(.92,0,.033),x=side*hip[0],z=hip[2]
       box([[.05,.058,.045,x,z],[.03,.069,.056,x,z],[-.1,.07,.058,x,z],[-.13,.06,.05,x,z]],colour)
+      if(near){
+        // A rolled leather flap follows the top and the rounded corners
+        // of the bag. Its own shadow sits just below the stitched edge.
+        const flap=[[.055,.046,.73],[.041,.057,1.25],[.023,.061,1.08],[-.024,.062,.97],[-.029,.064,1.15],[-.034,.058,.43]]
+        const rows=flap.map(([y,d,tone])=>spread(-1,1,11).map(u=>{
+          const drop=.009*(1-u*u)*ease((.04-y)/.05)
+          return clay.vertex([x+u*.065,TORSO+y-drop,z-d+.021*u**4],shade(colour,tone*(1-.29*u**4)),rigid)
+        }))
+        clay.sheet(rows,false)
+        box([[.021,.011,.004,x,z-.063],[-.058,.01,.004,x,z-.064]],strapInk)
+        box([[-.013,.014,.006,x,z-.066],[-.026,.014,.006,x,z-.066]],ink(0xb19465))
+      }
       if(detail){
         const front=[[-1.1,.462],[-.8,.425],[-.45,.35],[-.1,.27],[.3,.19],[.63,.11],[.82,.044]] as const
         // Up the front, over the shoulder and down the back.
