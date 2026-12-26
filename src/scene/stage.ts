@@ -43,7 +43,7 @@ import {loadScans,lying,scanned} from '../render/materials.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
 import {headlight,type Lamp} from '../render/optics/lamps.js'
-import type {Cabin} from '../render/optics/cinema.js'
+import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
 import {createFarTrains} from '../vehicles/long-distance/index.js'
@@ -118,7 +118,7 @@ export interface StageSettings {
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
-  dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
+  cars?:CinemaFrame['cars']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
 }
@@ -1161,6 +1161,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird
+    ctx.cars=quality===3?fleet.visible:undefined
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null

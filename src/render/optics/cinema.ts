@@ -6,6 +6,7 @@ import {four,matrix,number,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {rainfall} from '../wetness.js'
+import {carMotion,type MovingCar} from './velocity.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -17,12 +18,12 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
 /** What the camera and the glass around it tell the last pass. */
 export const cinemaUniforms=()=>({
-  sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
+  motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
   // Blade: phase, period, middle angle, kind. Pane: foot, slope, unused, eye height.
   blade:four(),pane:four(),bladeArm:four(),lastClip:matrix(),smear:number(),wetGlass:number(),seconds:number(),aspect:number(1)})
 export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
@@ -168,11 +169,11 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     return c
   })
 
-  // Camera motion only. Moving vehicles keep their edges.
-  const exposed=(samples:number)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
+  // Ultra also follows the movement of each passing car.
+  const exposed=(samples:number,moving:boolean)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
     const c=look(image,uv).rgb.toVar()
     If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(moves),()=>{
-      const q=u.lastClip.mul(vec4(p,1)).toVar()
+      const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
       const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
       If(q.w.greaterThan(0).and(extent.greaterThanEqual(pixel.y.mul(.7))),()=>{
         path.mulAssign(min(1,float(.022).div(extent)))
@@ -244,6 +245,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // Hold the shutter open for a fixed time so 15 and 60 Hz streak alike.
     const cut=!(dt>0&&dt<.25)||eye.distanceToSquared(before)>9
     u.smear.value=on&&blur&&!cut&&!ctx.tracking?Math.min(1,SHUTTER/dt):0
+    u.motion.update(camera,ctx.cars,cut?0:dt)
     if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)
     before.copy(eye)

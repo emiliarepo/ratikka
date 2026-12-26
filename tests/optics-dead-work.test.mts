@@ -315,3 +315,27 @@ test('ordinary finishes read one roughness level of the sky and keep the street 
   target.dispose()
   display.dispose()
 })
+
+test('each passing section contributes its own displacement only across consecutive frames',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
+  const group=new T.Group(),entry={uid:'a'},train={sections:[{group,length:8}]}
+  const cars=[{train,entry,dist:25,stock:'x34'}]
+  group.position.z=-5
+  for(const hz of [15,60]){
+    update(camera,cars,0)
+    assert.equal(count.value,0)
+    group.position.x+=12/hz
+    update(camera,cars,1/hz)
+    assert.equal(count.value,1)
+    assert.ok(Math.abs(rows[3].x*hz+12)<1e-6)
+    entry.uid+='a'
+    group.position.x+=.1
+    update(camera,cars,1/hz)
+    assert.equal(count.value,0)
+    update(camera,[],1/hz)
+    group.position.x+=.1
+    update(camera,cars,1/hz)
+    assert.equal(count.value,0)
+  }
+})
