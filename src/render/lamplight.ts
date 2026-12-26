@@ -54,7 +54,7 @@ const lampsFar=()=>new FarLamps((_high,d,reach)=>.42*Math.max(0,1-d*d/(reach*rea
 
 /** Add the lamplight that reaches a place in the world, on a surface that faces `n`. An upright one takes a `share` of what falls on the ground.
  * `soft` holds the brightest light back, for pale concrete that would burn out. */
-export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.62),soft=0){
+export function addLamplight(light:Pick<Light,'indirectDiffuse'>,at:V3,n:V3,share=(_pool:V3):F=>float(.62),soft=0){
   const beyond=far
   if(!phone||!beyond)return
   If(area.w.greaterThan(.5),()=>{
@@ -77,7 +77,7 @@ export const lampAir=(at:V3)=>{
   return pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(area.w)
 }
 /** Add the long streaks of the lamps ahead to a wet surface. `level` is 1 where it lies flat. */
-export function addStreaks(light:Light,at:V3,level:F){
+export function addStreaks(light:Pick<Light,'directSpecular'>,at:V3,level:F){
   if(!phone)return
   const flat=smoothstep(.9,.985,level).mul(wet).toVar()
   If(flat.greaterThan(.01),()=>{

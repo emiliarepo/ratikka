@@ -1,3 +1,4 @@
+import {platformPaint} from './platform-light.js'
 import {BufferAttribute,type Group,type Mesh} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {roofFrame,type Canopy} from './canopy.js'
@@ -78,7 +79,7 @@ export function tapanilaRoof({axis,width}:Canopy,m:StationBatch,root:Group,pavin
       m.beam(wave(k),wave(k+1),.01,.06,ink)
     }
   }
-  const glass=paint({transparent:true,opacity:.3,depthWrite:false}),stones=slabs('#6a5a4e',(i,j)=>150+(i*7+j*5)%6*9,true),bricks=paint({map:stones,color:0xd3b7a0})
+  const glass=paint({transparent:true,opacity:.3,depthWrite:false}),stones=slabs('#6a5a4e',(i,j)=>150+(i*7+j*5)%6*9,true),bricks=platformPaint({map:stones,color:0xd3b7a0})
   panes.add(details,glass,'Tuulensuojat')
   const laid=paving.add(details,bricks,'Laiturikiveys')
   if(laid)layFloor(laid,p.tx,p.tz,3.6)

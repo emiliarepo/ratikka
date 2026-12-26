@@ -1,3 +1,4 @@
+import {platformPaint} from './platform-light.js'
 import {BufferAttribute,type Group} from 'three'
 import {Batch,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {LIST,WIDTH} from './departures.js'
@@ -109,7 +110,7 @@ export function* pasilaUnderpass(mouths:readonly Mouth[],root:Group,m:StationBat
     for(const side of [-1,1])box(u+side*(RAMP+.09),SOUTH-.02,FLOOR+1.5,.18,.3,3,rib)
   }
   yield
-  const map=prints(mouths),ink=paint({map}),stone=slabs('#6d6c69',(i,j)=>146+(i*7+j*5)%4*5,true,8),floor=paint({map:stone})
+  const map=prints(mouths),ink=paint({map}),stone=slabs('#6d6c69',(i,j)=>146+(i*7+j*5)%4*5,true,8),floor=platformPaint({map:stone})
   print.add(root,ink,'Alikulun opasteet')?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))
   const mesh=paving.add(root,floor,'Alikulun kiveys')
   if(mesh)layFloor(mesh,frame.tx,frame.tz,4.8)

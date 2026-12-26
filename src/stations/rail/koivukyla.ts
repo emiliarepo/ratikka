@@ -1,3 +1,4 @@
+import {platformPaint} from './platform-light.js'
 import {group,Batch,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Group} from 'three'
 import type {Canopy} from './canopy.js'
@@ -97,7 +98,7 @@ function liftHouse(m:StationBatch,glass:Batch){
 /** Red bricks with white rows across the platform. */
 function bricks(){
   const map=slabs('#7c5f55',(i,j)=>172+(i*5+j*3)%7*3,true)
-  return {map,mat:paint({map,color:0xd98f7d})}
+  return {map,mat:platformPaint({map,color:0xd98f7d})}
 }
 
 /** The roofs of the platform, and the way over the tracks in the middle. */

@@ -1,6 +1,7 @@
+import {platformPaint} from './platform-light.js'
 import {BufferAttribute,BufferGeometry,LinearMipmapLinearFilter,Mesh,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2,type Group,type Material} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-import {Batch,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
+import {Batch,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Cut} from './ground-cuts.js'
 import {roomLight} from './hall-light.js'
 import {heightOn} from './platform-ground.js'
@@ -138,7 +139,7 @@ export class TileSheets {
   }
   add(root:Group){
     for(const {clad,map,top} of this.laid.values()){
-      const plain=paint({vertexColors:false,map}),material=top===undefined?plain:roomLight(plain,top,.5,.4)
+      const plain=platformPaint({vertexColors:false,map}),material=top===undefined?plain:roomLight(plain,top,.5,.4)
       this.materials.push(material)
       clad.add(root,material,clad.name)
     }
@@ -302,9 +303,9 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:B
     return {id:room.id,pose,floor,walls:solid,posts,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
   })
   for(const {clad,rest,top} of [...closed.values(),...outdoor.values()]){
-    const light=(material:ReturnType<typeof paint>)=>{own.push(material);return top===undefined?material:roomLight(material,top+.6,.55,.6)}
-    for(const [tiles,skin] of clad)skin.add(root,light(paint({vertexColors:false,map:picture(tiles).map})),skin.name)
-    if(rest.i.length)rest.add(root,light(paint()),'Käytävän katto')
+    const light=(material:ReturnType<typeof platformPaint>)=>{own.push(material);return top===undefined?material:roomLight(material,top+.6,.55,.6)}
+    for(const [tiles,skin] of clad)skin.add(root,light(platformPaint({vertexColors:false,map:picture(tiles).map})),skin.name)
+    if(rest.i.length)rest.add(root,light(platformPaint()),'Käytävän katto')
   }
   function surface(x:number,z:number,y:number){
     let stopped:ReturnType<typeof hit>|undefined

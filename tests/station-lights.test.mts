@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {openLamps} from '../web/stations/rail/platform-fittings.js'
 import {StationBatch,glowing} from '../web/stations/rail/station-batch.js'
+import {lampField} from '../web/stations/rail/platform-light.js'
 
 test('a glowing tube lights the floor and stays out of the painted mesh',()=>{
   const station=new StationBatch()
@@ -33,4 +34,16 @@ test('lamp posts light the open ends of a platform, off its stairs and roof',()=
   assert(along[0]<-39&&along[along.length-1]>79,'they reach both ends')
   assert(along.slice(1).every((z,i)=>z-along[i]>=20))
   assert(station.solid.meets(0,along[0],1)&&!station.solid.meets(2,along[0],1))
+})
+
+test('canopy light falls off along the platform and stops above the underpass',()=>{
+  const {map}=lampField([[.5,4,.5,9.5,42,1,.9,.74]],0)
+  const {data,width}=map.image
+  assert(data)
+  const centre=(16*width+16)*4
+  assert(data[centre+2]>data[centre+2+4*4])
+  assert(data[centre+2+4*4]>0)
+  assert.equal(data[centre],0)
+  assert.equal(data[centre+2+10*4],0)
+  map.dispose()
 })

@@ -1,5 +1,6 @@
+import {platformPaint} from './platform-light.js'
 import type {Group} from 'three'
-import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
+import {Batch,group,lerp3,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck,deckAt,type Walk} from './access.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {platformBoard} from './platform-boards.js'
@@ -223,7 +224,7 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   for(const s of [-117.5,-112.8])m.axis(p,-.05,roof-.04,s,1.4,.06,.14,glowing)
   platformBoard(root,m,p,2.5,28.1,-107.62,'↑','Hakamäentie','Skogsbackavägen')
 
-  const stones=slabs('#77746c',(i,j)=>150+(i*7+j*3)%5*5,true),setts=paint({map:stones}),ground=group('Ilmala')
+  const stones=slabs('#77746c',(i,j)=>150+(i*7+j*3)%5*5,true),setts=platformPaint({map:stones}),ground=group('Ilmala')
   const laid=paving.add(ground,setts,'Laiturikiveys')
   if(laid)layFloor(laid,p.tx,p.tz,3.4)
   root.add(ground)
