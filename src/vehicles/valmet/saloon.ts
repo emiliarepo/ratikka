@@ -64,11 +64,13 @@ export function saloon(b: Batch, index: number, start: number, end: number, seat
     const p = (u: number, v: number, w: number): Vector3Tuple => (fold ? [x - w, y + v, z + u] : [x + u, y + v, z + w * facing]);
     const block = (color: number, u: number, v: number, w: number, width: number, height: number, depth: number) =>
       b.box(color, ...p(u, v, w), fold ? depth : width, height, fold ? width : depth);
-    b.surface(4);
+    b.surface(3);
     block(dark, 0, 0.24, 0.064, 0.089, 0.42, 0.094);
+    b.surface(4);
     const raised = fold && up;
     if (raised) block(steel, 0, 0.64, 0.003, 0.414, 0.42, 0.048);
     else block(steel, 0, 0.386, 0, 0.414, 0.048, 0.42);
+    b.surface(3);
     block(dark, 0, 0.714, 0.216, 0.42, 0.622, 0.058);
     b.surface(2);
     if (raised) {
@@ -112,7 +114,7 @@ export function saloon(b: Batch, index: number, start: number, end: number, seat
       const base = mid ? 0.39 : 0.91;
       b.rod(steel, [x, base, z], [x, 2.972, z], 0.019);
       b.rod(steel, [x, base, z], [x, base + 0.073, z], 0.047);
-      b.surface(5);
+      b.surface(3);
       b.box(0xffc333, x, base + 1.22, z, 0.062, 0.141, 0.073);
       b.box(0xcd2527, x - s * 0.034, base + 1.221, z, 0.024, 0.047, 0.045);
       b.surface(4);

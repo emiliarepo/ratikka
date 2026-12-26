@@ -40,7 +40,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   const panels: number[] = [];
   const buffers = new Map<Finish, Buffer>();
   const surface: number[] = [];
-  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining, 6 glass of a light model.
+  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 moulded plastic, 4 metal, 5 lining, 6 glass of a light model.
   let finishId: Surface = 0,
     pane = false;
   function buffer(color: number, type: Finish) {

@@ -91,7 +91,7 @@ const saloon=seen((sum,light)=>{
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
     sum.addAssign(rgb.mul(fill).mul(vec3(1,.96,.89)))
     // The sun map covers 74 mm per texel, wider than a key. Model
-    // diffuse cabin light on the desk, retaining a soft direct accent.
+    // diffuse cabin light on the desk and controls, retaining a soft direct accent.
     If(surface.greaterThan(2.5).and(surface.lessThan(3.5)),()=>{
       sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.8))
       sum.addAssign(rgb.mul(.035).mul(daylight))
@@ -120,8 +120,10 @@ const saloon=seen((sum,light)=>{
       const band=abs(ray.x.add(ray.y.mul(.18))).toVar()
       const strip=one.sub(smoothstep(.035,.18,abs(band.sub(.42))))
       const window=smoothstep(.28,.92,band)
-      sum.mulAssign(.52)
-      sum.addAssign(vec3(.12,.135,.15).add(vec3(.35,.39,.42).mul(window)).add(vec3(.59,.55,.46).mul(strip)).mul(brush))
+      // Compress the sun glint before adding the window and strip so their contours survive.
+      const glint=sum.div(sum.add(.45)).mul(.21)
+      const reflection=vec3(.055,.065,.078).add(vec3(.21,.24,.27).mul(window)).add(vec3(.32,.30,.25).mul(strip))
+      sum.assign(glint.add(reflection.mul(brush)))
     }).Else(()=>{
       // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
