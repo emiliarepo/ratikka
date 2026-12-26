@@ -384,13 +384,16 @@ export function createGround(u:GroundUniforms){
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
-        // All setts count as carriageway. Those of a track and those beside it often meet in square steps.
-        const pavement=select(sett.or(among(id,7,8,24,25)),0,1)
+        // Preserve the wheel paths on road and track setts.
+        const pavement=select(among(id,7,8,13,22,24,25),0,1)
         const lain=mix(...COVERED,pavement).toVar()
         If(detail.greaterThan(0),()=>{lain.assign(snowCover(p,across,down,{pavement}))})
         // Wheels sweep the tops of the setts, not their joints.
         If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
-        const cover=mix(mix(...COVERED,pavement),lain,detail).mul(snow).toVar()
+        const bank=max(drainage,clamp(occlusion.mul(4),0,1)).mul(pavement)
+        const cover=mix(mix(...COVERED,pavement),mix(lain,1,bank),detail).mul(snow).toVar()
+        // Compacted snow still veils the warm pavement beneath it.
+        albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
         albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
         // Snow fills the joints and lies nearly flat.
         look.lean.mulAssign(cover.mul(.9).oneMinus())
@@ -491,6 +494,12 @@ export function createGround(u:GroundUniforms){
   const world=positionLocal
   function nearLight(light:Light){
     const {spec,moisture,patina,near,snow:lies}=look
+    If(lies.greaterThan(.3),()=>{
+      // Keep the shadows blue and take the pink cast off sunlit snow.
+      const sunlit=light.directDiffuse
+      const cool=vec3(luminance(sunlit)).mul(vec3(.94,1,1.06))
+      sunlit.assign(mix(sunlit,cool,smoothstep(.3,.88,lies).mul(.82)))
+    })
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
     If(look.binder.greaterThan(0),()=>{
