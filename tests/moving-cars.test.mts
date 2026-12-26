@@ -36,9 +36,16 @@ test('a driven car has the size of the parked one, open windows and somebody ins
     assert.ok(a.max.distanceTo(b.max)<.02&&a.min.distanceTo(b.min)<.2)
     assert.ok(b.containsBox(c.expandByScalar(-.05)))
     assert.ok(driven.index!.count/3<2600,`${driven.index!.count/3} triangles`)
-    // The head of the driver is under the roof, on the left, and behind the windscreen.
-    const p=driven.attributes.position,ink=driven.attributes.color,skin=new T.Color(0xaa836b),head=new T.Box3()
-    for(let i=0;i<p.count;i++)if(Math.abs(ink.getX(i)-skin.r)+Math.abs(ink.getY(i)-skin.g)<1e-3)head.expandByPoint(new T.Vector3().fromBufferAttribute(p,i))
+    // The driver sits under the roof on the left, hands on the wheel.
+    const p=driven.attributes.position,ink=driven.attributes.color,skin=new T.Color(0xaa836b),head=new T.Box3(),hands=new T.Box3()
+    for(let i=0;i<p.count;i++)if(Math.abs(ink.getX(i)-skin.r)+Math.abs(ink.getY(i)-skin.g)<1e-3){
+      const point=new T.Vector3().fromBufferAttribute(p,i)
+      const seat=Math.max(shape.foot+.98,shape.front+.4)
+      if(point.z<seat-.4)hands.expandByPoint(point)
+      else head.expandByPoint(point)
+    }
+    assert.ok(hands.min.y>shape.belt&&hands.max.y<shape.roof&&hands.max.x<0)
+    assert.ok(hands.max.x-hands.min.x>.3&&hands.max.z<head.min.z)
     assert.ok(head.max.x<-.2&&head.max.y<shape.roof-.04&&head.min.y>shape.belt&&head.min.z>shape.front-.2&&head.max.z<shape.back,JSON.stringify(head))
   }
 })
