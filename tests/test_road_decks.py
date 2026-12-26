@@ -589,3 +589,23 @@ def test_a_slab_that_ends_in_the_air_gets_no_bank():
     beside = way('beside', [(0, 3), (18, 3)], highway='cycleway', bridge='yes', layer='1')
     on = way('on', [(18, 3), (40, 3)], highway='cycleway')
     assert not road_decks.hangs(Layer([bridge, stair, beside, on]), land, [bridge, beside], bridge.g, -1, 11.)
+
+
+@pytest.mark.parametrize('measured', [8., 12.])
+def test_surveyed_bank_has_a_driveable_grade_and_keeps_the_lower_road(monkeypatch, measured):
+    land = Land()
+    land.h[land.h == 4.] = 1.
+    scan = road_decks.bridge_scan.Scan(np.array([(x, z, measured) for x in range(1, 30, 2) for z in (-2, 0, 2)]))
+    monkeypatch.setattr(road_decks.bridge_scan, 'survey', lambda: scan)
+    decks = build(*APPROACH, BRIDGE, LOWER, land=land)
+    assert decks
+    for deck in decks:
+        road_decks.settle(land, deck)
+    assert land.at(15, 0) == 1.
+    for end, direction in [(0, -1), (30, 1)]:
+        top = road_decks.run(decks, [[end, 0]])[0]
+        bank = np.array([land.at(end+direction*i, 0) for i in range(22)])
+        assert abs(top-measured) <= .3
+        assert abs(bank[1]-top) < .1
+        assert bank[-1] == 10.
+        assert abs(np.diff(bank)).max() <= .121

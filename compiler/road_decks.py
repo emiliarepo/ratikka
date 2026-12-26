@@ -681,7 +681,7 @@ def apart(slabs):
 
 class Deck(Feature):
     """A crossing record with its place in the whole bridge."""
-    __slots__ = ('ends',)
+    __slots__ = ('ends', 'extra')
 
 
 def build(ways, streets, land, taken, entrances_at=()):
@@ -828,15 +828,16 @@ def profiles(slabs, ways, land):
         baseline = np.interp(at, s, y)+4*t*(1-t)*crest
         limit = STEEP[any(map(is_road, members))]
         floors = [(pos, h+depth) for pos, h in clearance]
-        measured = baseline if over is not None else bridge_scan.survey().profile(
-            line, both, at, baseline, limit, banked, floors)
-        spans.append(bridge_scan.Span(line, shape, at, baseline, measured, limit, banked, floors, over is not None))
+        spans.append(bridge_scan.Span(line, shape, at, baseline, limit, banked, floors, over is not None))
         records.append((s, y, crest, depth))
-    bridge_scan.join(spans)
-    for span, (s, y, crest, depth) in zip(spans, records):
-        if not np.array_equal(span.original, span.heights):
-            s, y, crest = span.at, span.heights, 0.
-        yield s, y, crest, depth, span.at, span.banks
+    heights = bridge_scan.fit(spans, bridge_scan.survey())
+    for span, measured, (s, y, crest, depth) in zip(spans, heights, records):
+        change = abs(measured-span.original)
+        if change.max() > .0005:
+            s, y, crest = span.at, measured, 0.
+        extra = tuple((change[i]+SEAT)/span.limit if span.banks[i] and change[i] > .0005 else 0.
+                      for i in (0, -1))
+        yield s, y, crest, depth, span.at, span.banks, extra
 
 
 def models(slabs, ways, streets, land, ground=()):
@@ -845,7 +846,7 @@ def models(slabs, ways, streets, land, ground=()):
     for n, (slab, profile) in enumerate(zip(slabs, profiles(slabs, ways, land))):
         members, line, shape, *_ = slab
         layer = max(map(level, members))
-        s, y, crest, depth, at, banked = profile
+        s, y, crest, depth, at, banked, extra = profile
 
         def height(at):
             t = np.clip(at/line.length, 0, 1)
@@ -919,6 +920,7 @@ def models(slabs, ways, streets, land, ground=()):
                     depth=depth, outline=ring[:-1].tolist(),
                     rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
                     kinds=sorted({roadclass(f) for f in on})))
+                deck.extra = extra
                 deck.ends = first and banked[0], last and banked[1]
                 deck.p['supports'] = [q for q in piers(ways, axis, piece, layer, first)
                                       if not k or piece.contains(sh.Point(q[0], q[2]))]
@@ -1090,14 +1092,16 @@ def settle(land, deck, dry=None):
     x0, z0, x1, z1 = deck.g.bounds
     west, north = land.x0, land.z0
     rows, cols = land.h.shape
-    xx, zz = np.meshgrid(np.arange(max(int(x0)-9, west), min(int(x1)+10, west+cols)),
-                         np.arange(max(int(z0)-9, north), min(int(z1)+10, north+rows)))
+    extra = getattr(deck, 'extra', (0., 0.))
+    margin = max(9, 3+int(np.ceil(max(extra))))
+    xx, zz = np.meshgrid(np.arange(max(int(x0)-margin, west), min(int(x1)+margin+1, west+cols)),
+                         np.arange(max(int(z0)-margin, north), min(int(z1)+margin+1, north+rows)))
     p = np.column_stack((xx.ravel(), zz.ravel()))
     if not len(p):
         return
     pts = sh.points(p)
     d = sh.distance(pts, deck.g)
-    keep = d < 8
+    keep = d < max(8., 2+max(extra))
     for r in land.routes:
         if r.line.distance(deck.g) < 24:
             keep &= sh.distance(pts, r.line) > 4.85
@@ -1110,12 +1114,17 @@ def settle(land, deck, dry=None):
     h, wet = land.h[k, i], land.water[k, i]
     top = grade(axis, p)-SEAT
     out = h.copy()
-    for on, past in zip(dry or deck.ends, (-along, along-axis[4])):
+    for on, past, extension in zip(dry or deck.ends, (-along, along-axis[4]), extra):
         if on:
-            # The bank meets the slab at its end and fades within 8 m on every side.
             w = smooth((past+1.5)/1.5)*smooth((8-np.maximum(d, past))/6)
             # Straight ahead the bank always meets the slab. A terrace or another street beside it keeps its height.
             w = w*np.maximum(smooth(1.5-(d-past))*smooth((5-d)/3), smooth((1.2-np.abs(top-out))/.8))
+            if extension:
+                # The two fades above multiply. Along a surveyed approach that
+                # would double its steepest grade. Use a single linear ramp.
+                ramp = np.clip(1-(past-2)/max(6., extension), 0., 1.)
+                ahead = smooth(1.5-(d-past))*smooth((past+1.5)/1.5)
+                w += ahead*(ramp-w)
             out += (top-out)*np.where(wet, 0, w)
     under = smooth((1.5-d)/1.)
     out = np.where(out > top, out+(top-out)*under, out)

@@ -30,7 +30,7 @@ def point(ident, material, x, z):
     return [ident, material, ORIGIN[0]+x, ORIGIN[1]-z]
 
 
-def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1):
+def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None):
     ground = np.full((T+2, T+2), 6, 'u1')
     ground[95:107] = 7                    # Carriageway from z=94 to z=106.
     pack(root/'tiles/0_0.rc', dict(
@@ -42,7 +42,7 @@ def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes
     paths = dict(routes={'2-0': dict(length=100., points=[[track, 5., 50+i, 0., 1.] for i in range(101)])})
     for _ in range(again):
         report = kerbside.install(paths, ['0_0'], root, Layer(ways),
-                                  Layer(nodes or [Feature('n0', sh.Point(-500, -500), {})]), source)
+                                  Layer(nodes or [Feature('n0', sh.Point(-500, -500), {})]), source, tags=tags)
     with gzip.open(root/'tiles/0_0.rc') as stream:
         return report, json.load(stream)['props']
 
@@ -184,3 +184,34 @@ def test_the_register_does_not_turn_a_pumping_station_into_a_drain():
     assert rows(dict(numberMatched=3, features=data)) == [[0, 'cover', 2, 5], [1, 'gully', 2, 5]]
     with pytest.raises(ValueError):
         rows(dict(numberMatched=4, features=data))
+
+
+def test_marked_lane_uses_only_the_permitted_side_and_stops_before_a_drive(tmp_path):
+    tags = {'w1': {'parking:right': 'lane', 'parking:left': 'no'}}
+    drive = Feature('d', sh.LineString([(64, 100), (64, 120)]), dict(highway='service'))
+    door = Feature('n', sh.Point(95, 106), dict(entrance='yes'))
+    _, props = city(tmp_path, tags=tags, ways=(ROAD_LINE, FOOTWAY, drive), nodes=(door,), again=2,
+                    bays=[bay(1, 120, 104, 20, use='Pysäköintikielto')])
+    assert len(props) > 10
+    for _, x, _, z, yaw, _, key in props:
+        assert z == pytest.approx(104.88, abs=.01) and key.startswith('bay:w1:right:')
+        shape = kerbside.footprint((x, z), yaw)
+        assert shape.distance(drive.g) >= 1.5 and shape.distance(door.g) > 1
+        assert shape.disjoint(sh.box(120, 104, 140, 106))
+    tags['w1']['parking:right:restriction'] = 'no_stopping'
+    assert city(tmp_path, tags=tags)[1] == []
+
+
+def test_a_mapped_lot_leaves_a_manoeuvring_aisle_and_private_lots_alone(tmp_path):
+    lot = Feature('w3', sh.LineString(sh.box(30, 94, 65, 106).exterior.coords), dict(amenity='parking'))
+    street = Feature('w4', sh.LineString([(0, 80), (180, 80)]), dict(highway='residential'))
+    tags = {'w3': {'parking': 'surface'}}
+    _, cars = city(tmp_path, ways=(street, lot), tags=tags)
+    assert len(cars) >= 8
+    for _, x, _, z, yaw, _, _ in cars:
+        shape = kerbside.footprint((x, z), yaw)
+        assert sh.Polygon(lot.g).covers(shape)
+        assert all(shape.distance(kerbside.footprint((u, v), a)) >= .44
+                   for _, u, _, v, a, _, _ in cars if (x, z) != (u, v))
+    tags['w3']['access'] = 'private'
+    assert not city(tmp_path, ways=(street, lot), tags=tags)[1]

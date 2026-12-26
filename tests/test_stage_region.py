@@ -100,7 +100,7 @@ def test_a_tile_where_the_map_has_grown_keeps_its_bake(tmp_path, monkeypatch):
     raw = tmp_path/'raw.rc'
     raw.write_bytes(b'')
     monkeypatch.setattr(stage, 'compact_tile', lambda data: stage.packed_json({'i': -101, 'k': -10}))
-    digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', [], []))
+    digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', [], [], None))
     assert kept == [] and stage.v2.sha((tmp_path/'out.rc').read_bytes()) == digest
 
 
@@ -146,3 +146,13 @@ def test_a_bank_that_reaches_the_kept_level_is_not_lowered_twice():
         assert fitted[:, 0].min() == 548
         assert fitted.min() >= 548 and fitted.max() <= 550
         np.testing.assert_array_equal(fitted[:, stage.FADE:], street[:, stage.FADE:])
+
+
+def test_a_small_change_under_rails_survives_on_both_sides_of_a_tile_edge():
+    beds = stage.rail_ground(dict(routes={'1-0': dict(points=[[T+.7, 5., 60.2]])}))
+    grid = np.full((T+1, T+1), 500)
+    for i in (0, 1):
+        tile = dict(i=i, k=0, hPlanes=stage.fold(grid-2), plants=[], props=[], buildings=[])
+        stage.familiar(tile, dict(hPlanes=stage.fold(grid), buildings=[]), [], bed=beds[f'{i}_0'])
+        h = stage.unpack_heights(tile['hPlanes'])
+        assert h[60, T-i*T] == 498 and h[70, T-i*T] == 500
