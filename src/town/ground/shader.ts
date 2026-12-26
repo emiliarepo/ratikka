@@ -209,7 +209,10 @@ export function createGround(u:GroundUniforms){
     const fineUV=p.mul(83/256).toVar()
     If(high,()=>{fineUV.addAssign(mineral.gb.sub(.5).mul(12/256))})
     const dx=dFdx(fineUV).toVar(),dy=dFdy(fineUV).toVar()
-    const scale=select(high.and(vegetation),26/83,1).toVar()
+    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,20,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
+    // A filtered texel spans about 4 mm of tar or gravel. Coarser noise
+    // mixed into this layer would obscure the edges of the scanned chips.
+    const scale=select(asphalt.or(id.equal(9)),245/83,select(high.and(vegetation),26/83,1)).toVar()
     const fines=as4((grains.sample(fineUV.mul(scale)) as unknown as TextureNode).grad(dx.mul(scale),dy.mul(scale))).rgb.toVar()
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
@@ -225,7 +228,6 @@ export function createGround(u:GroundUniforms){
       const drift=p.mul(.0016).add(vec2(.0028,.0011).mul(u.t.mul(max(.35,u.wind))))
       albedo.mulAssign(one.sub(partly.mul(.13).mul(smoothstep(.34,.68,grains.sample(drift).r))))
     })
-    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,20,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
     If(vegetation,()=>{
       const m=mineral.g.toVar(),turf=fines.r.toVar()
       // Unclassified verges should read as one surface from the tram.
@@ -274,7 +276,7 @@ export function createGround(u:GroundUniforms){
           polish.assign(mark.mul(close))
         })
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)),0,1).mul(near))
-        const grit=fines.b.sub(fines.g).mul(.56).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
+        const grit=fines.b.sub(fines.g).mul(.22).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
         a.assign(grit.add(1).mul(polish.mul(.22).add(1)).mul(gutter.mul(.28).add(1)))
         If(near.greaterThan(0),()=>{
@@ -301,7 +303,7 @@ export function createGround(u:GroundUniforms){
         moisture.assign(.42)
       }).ElseIf(id.equal(9),()=>{
         albedo.assign(base)
-        a.assign(fines.g.sub(fines.r).mul(.75).add(1))
+        a.assign(fines.g.sub(fines.r).mul(.58).add(1))
       })
       // The scans of real stone, where they are here. They take the place of all that was drawn above, and leave the colour of the city.
       const detail=select(high,near,one.sub(smoothstep(19,53,reach))).toVar()
@@ -333,16 +335,16 @@ export function createGround(u:GroundUniforms){
           const metres=METRES[ASPHALT],layer=float(ASPHALT)
           const at=q.add(mineral.gb.sub(.5).mul(.34)).div(metres).toVar()
           seen.assign(scan(layer,at,across.div(metres),down.div(metres)))
-          lean.assign(scanSlope(layer,at,across.div(metres),down.div(metres)).mul(.62).mul(one.sub(polish.mul(.48))))
+          lean.assign(scanSlope(layer,at,across.div(metres),down.div(metres)).mul(.75).mul(one.sub(polish.mul(.48))))
           // Cracks, tar and mended places stay from before.
           drawn.assign(vec3(a))
         })
         const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,select(asphalt,0,.6))).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
         const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
-        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,.88,select(slab,.7,1)))),detail))
+        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,1.12,select(slab,.7,1)))),detail))
         // The water line rises from the joints to the crowns. Only submerged faces lose their relief.
-        const crown=rain.mul(.32).add(patina.sub(.5).mul(.36)).add(max(polish,gutter).mul(.56))
+        const crown=rain.mul(.32).add(patina.sub(.5).mul(.36)).add(max(polish,gutter).mul(patina.mul(.64).add(.24)))
         const level=select(asphalt,crown,rain.mul(.68).add(patina.sub(.5).mul(.42)))
         const height=select(asphalt,mix(.5,seen.w,.18),seen.w.mul(one.sub(recess)))
         look.flood.assign(smoothstep(-.14,.12,level.sub(height)).mul(water).mul(one.sub(snow)).mul(detail))
