@@ -1,6 +1,6 @@
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
-import {If,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
+import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
   reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {underLamps} from '../gpu/lamplight.js'
@@ -64,6 +64,8 @@ export interface Wet {
   moisture:F;patina:F;speck:F;scatter:F
   /** Fine grain, and the brightness and joint of this stone. */
   grain:F;tone:F;recess:F;near:F
+  /** Submerged fraction and remaining slope of scanned paving. */
+  flood?:F;lean?:V2
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
@@ -77,11 +79,11 @@ export function slopeOf({high}:SkyUniforms):V3{
   return up
 }
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near,flood=float(0),lean}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
   const {high,night,rain,falling}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
-  const road=step(.5,moisture).toVar(),tile=mix(.5,tone,near).toVar(),joint=recess.mul(near)
+  const road=step(.5,moisture).toVar(),tile=mix(.5,tone,near).toVar(),joint=recess.mul(near).mul(one.sub(flood))
   // Flood shallow depressions first. Anisotropic breakup at the lip
   // gives long pools smaller islands of exposed aggregate.
   const lod=max(0,log2(max(.001,footprint.mul(8.7)))).toVar()
@@ -89,11 +91,15 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
   const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
     .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(rain).mul(.42)).toVar()
-  const pool=smoothstep(.51,.68,basin).mul(mix(.46,.79,road)).toVar()
-  const film=smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12))).toVar()
+  const pool=max(flood,smoothstep(.51,.68,basin).mul(mix(.46,.79,road))).toVar()
+  const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
   const grazing=pow(one.sub(clamp(ray.y,0,1)),3).toVar()
   const warp=fleck.mul(vec2(.015,.061)).mul(grit).toVar()
+  if(lean){
+    const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
+    warp.addAssign(slope.mul(vec2(.042,.09)).mul(grit))
+  }
   warp.y.addAssign(tile.sub(.5).mul(.021).mul(near))
   // A short expanding capillary ring refracts the sky only where
   // water collects. The cell, time offset and centre are world-locked.
@@ -110,7 +116,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // lobe uses the same guarded mirror and mips as the sharp centre.
   If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
     const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
-    const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.0012),spread)),grit.add(2.4))
+    const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.018).mul(grit),spread)),grit.mul(2).add(2.4))
     env.assign(mix(env,halo,high.mul(grit.mul(.22).add(night.mul(.21)).add(.15))))
     env.addAssign(max(halo.sub(env),vec3(0)).mul(high).mul(night).mul(film.mul(.47).add(.53)))
   })
@@ -119,7 +125,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   shine.mulAssign(high.mul(live).mul(night.mul(.22).add(.11)).mul(film).add(1))
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
-  const wet=mix(dry.mul(mix(.99,.78,film)),env.mul(vec3(.87,.95,1)),shine).toVar()
+  const wet=mix(dry.mul(mix(.99,.78,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),shine).toVar()
   // The old lamp pass brightened mirrored windows along with the ground.
   wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(1.5))
   // Only glint where the reflected sky or a window carries light.
