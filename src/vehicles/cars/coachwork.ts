@@ -129,28 +129,37 @@ export class Press {
 function section(car:Coachwork,z:number,arch:boolean):P[]{
   const {l,w,belt,foot,tail,nose,deck,axles,r,clear}=car
   // The ends are round, seen from above and from the side.
-  const near=clamp((l-Math.abs(z))/.34),round=Math.sqrt(1-(1-near)**2)
+  const near=clamp((l-Math.abs(z))/.41),round=Math.sqrt(1-(1-near)**2)
   const front=clamp((z+l)/(foot+l)),rear=clamp((l-z)/(l-tail))
   const high=(z<foot?mix(nose,belt,1-(1-front)**1.8):z>tail?mix(deck,belt,rear):belt)*(.94+.06*round)
   const archDistance=Math.min(...axles.map(a=>Math.abs(a-z)))
-  const flare=.022*clamp(1-(archDistance/(r+.25))**2)
-  const half=w*(.82+.18*round)+flare
+  const flare=.034*clamp(1-(archDistance/(r+.29))**2)
+  const half=w*(.75+.25*round)+flare
   let low=clear+.09*(1-round)
   if(arch)for(const a of axles){
     const d=Math.abs(z-a),R=r+.055
     if(d<=R+1e-6)low=Math.max(low,r+Math.sqrt(Math.max(0,R*R-d*d)))
   }
   const up=(u:number)=>mix(low,high,u)
-  return [[half-.026,low],[half-.008,up(.36)],[half,up(.7)],[half-.011,up(.75)],[half-.05,up(.9)],[half-.085,up(.97)],[half-.15,high+.008],[half*.5,high+.03],[0,high+.036]]
-    .map(([x,y]):P=>[x,y,z])
+  // A hollow below the pressed shoulder catches a long reflection down the doors.
+  const waist=clamp((high-low)/.49),ridge=high-.135*waist
+  return [[half-.032,low],[half-.009,up(.21)],[half-.024*waist,ridge-.052*waist],[half,ridge],
+    [half-.018,high-.064*waist],[half-.084,high-.007],[half*.63,high+.022],[0,high+.033]]
+    .map(([x,y]):P=>[x,y,z-Math.sign(z)*.095*(x/w)**2*(1-near)**2])
 }
 
 /** Half the outline of the cabin at a share of its height, from the middle of the windscreen to the middle of the rear window. */
 function cabin(car:Coachwork,u:number,inset=0,lift=0):P[]{
-  const {w,belt,roof,foot,front,back,tail}=car,y=mix(belt-.03,roof-.045,u)+lift
-  const x=mix(w-.1,w-(car.rails?.205:.265),u**1.45)-inset,a=mix(foot-.03,front,u)+inset*1.6,b=mix(tail+.03,back,u)-inset*1.6,m=(a+b)/2
-  return [[0,a-.07],[x*.55,a-.045],[x-.09,a+.02],[x-.012,a+.13],[x+.006,m-.02],[x+.006,m+.04],[x-.006,b-.34],[x-.018,b-.1],[x-.09,b-.015],[x*.55,b+.03],[0,b+.04]]
-    .map(([q,z]):P=>[q,y,z])
+  const {w,belt,roof,foot,front,back,tail}=car,y=mix(belt-.056,roof-.045,u)+lift
+  const x=mix(w-.1,w-(car.rails?.205:.265),u**1.24)-inset,a=mix(foot-.03,front,u)+inset*1.6-.046*Math.sin(u*Math.PI),b=mix(tail+.03,back,u)-inset*1.6+.055*Math.sin(u*Math.PI),m=(a+b)/2
+  // The sill kicks up at the quarter window and the roof rolls down at the corners.
+  const kick=car.rails?.038:car.bar?.079:.056
+  return [[0,a-.105],[x*.55,a-.072],[x-.12,a+.012],[x-.025,a+.14],[x+.009,m-.036],[x+.009,m+.052],[x-.009,b-.34],[x-.038,b-.13],[x-.13,b-.015],[x*.55,b+.052],[0,b+.078]]
+    .map(([q,z]):P=>{
+      const end=clamp((z-m)/(b-m)),roll=clamp(Math.abs((z-m)/(b-m)))
+      const crown=(.039*roll**3+.026*(q/x)**3)*u*clamp(1-lift/.056)
+      return [q,y+kick*end**2*(1-u)-crown,z]
+    })
 }
 
 const cabinRows=(car:Coachwork)=>[1,.75,.5,.25,0].map(u=>cabin(car,u))
@@ -192,30 +201,35 @@ export function coachwork(car:Coachwork,driven=false){
   const m=new Press(),{l,w,belt,roof,foot,front,back,tail,nose,deck,axles,r,clear}=car,R=r+.055
   // Sides, bonnet and boot. The lower edge runs over the wheels.
   const cuts:[number,boolean][]=[]
-  for(const d of [0,.045,.15,.34])cuts.push([-l+d,true],[l-d,true])
+  for(const d of [0,.064,.21,.41])cuts.push([-l+d,true],[l-d,true])
   for(const a of axles){
     cuts.push([a-R-.002,false],[a+R+.002,false])
     for(let i=0;i<=10;i++)cuts.push([a-R*Math.cos(i*Math.PI/10),true])
   }
-  for(const z of [foot,0,tail])if(axles.every(a=>Math.abs(z-a)>R+.02))cuts.push([z,true])
+  for(const z of [foot,(foot+tail)/2,tail])if(axles.every(a=>Math.abs(z-a)>R+.02))cuts.push([z,true])
   cuts.sort((a,b)=>a[0]-b[0])
   const sections=cuts.map(([z,arch])=>section(car,z,arch))
   m.pair(sections,white)
   for(const [row,end] of [[sections[0],-1],[sections[sections.length-1],1]] as const){
-    const ring=[...row,...row.slice(0,-1).reverse().map(([x,y,z]):P=>[-x,y,z])]
-    m.face(end<0?ring.reverse():ring,white)
+    // The bumper wraps round the corners. The bonnet shares its last row.
+    const corners=row.slice(0,6).map(([x,y,z],i):P[]=>{
+      const inset=[.03,0,.012,.008,.021,0][i]
+      return [[0,y,end*(l-inset)],[row[6][0],y,end*(l-.038-inset)],[x,y,z]]
+    })
+    corners.push([row[7],row[6],row[5]])
+    m.pair(end<0?corners.reverse():corners,white)
   }
   // Floor and wheel houses.
   m.box(0,clear+.1,0,2*w-.36,.12,2*l-.5,rubber)
   for(const a of axles){
     // They stay under the bonnet of a low car.
-    const top=Math.min(r+R+.02,...[-R,R].map(d=>section(car,a+d,false)[7][1]-.04)),foot=r-R+.22
+    const top=Math.min(r+R+.02,...[-R,R].map(d=>section(car,a+d,false)[6][1]-.04)),foot=r-R+.22
     m.box(0,(top+foot)/2,a,2*w-.42,top-foot,2*R+.02,rubber)
     if(!driven)for(const s of [-1,1])m.wheel(a,w-.012,r,s)
   }
   for(const s of [-1,1]){
     // Keep the sill behind the narrowest part of the door between the axles.
-    m.box(s*(w-.075),clear+.012,(axles[0]+axles[1])/2,.07,.1,axles[1]-axles[0]-2*R-.02,dark)
+    m.box(s*(w-.086),clear+.012,(axles[0]+axles[1])/2,.07,.1,axles[1]-axles[0]-2*R-.02,dark)
     for(const a of axles){
       const arc=(q:number,out:number)=>Array.from({length:11},(_,i):P=>[s*(w+out),r+q*Math.sin(i*Math.PI/10),a-s*q*Math.cos(i*Math.PI/10)])
       m.sheet([arc(R+(car.clad?.061:.025),.014),arc(R,.01),arc(R-.012,-.018)],car.clad?dark:white)
@@ -232,7 +246,7 @@ export function coachwork(car:Coachwork,driven=false){
   }
   m.pair(rows,white,pillar)
   // Window seals follow the curvature of the glass, including the rear quarter.
-  for(const u of [.04,.935])m.pair([cabin(car,u+.032,-.004),cabin(car,u,-.004)],rubber,k=>k>=3&&k<=6)
+  for(const u of [.101,.935])m.pair([cabin(car,u+.032,-.004),cabin(car,u,-.004)],rubber,k=>k>=3&&k<=6)
   // The roof is a little wider than the glass.
   const crown=[cabin(car,1,Math.min(.2,(back-front-.5)*.25),.056),cabin(car,1,.05,.043),cabin(car,1,.004,.022),cabin(car,.965,-.006)]
   m.pair(crown,white)
@@ -243,14 +257,28 @@ export function coachwork(car:Coachwork,driven=false){
     m.box(0,roof+.049,.16,.36,.056,.125,0xffbd30)
   }
   // Door seams, handles and mirrors.
-  const doors=car.l>2.2||car.belt>.89?[foot+.3,(foot+tail)/2+.02,axles[1]-R-.02]:[foot+.3,.45]
+  const doors=car.roof>1.3?[foot+.34,(foot+tail)/2+.02,axles[1]-R-.02]:[foot+.34,.45]
   for(const z of doors)for(const s of [-1,1]){
-    const row=section(car,z,true).slice(0,6),line=(d:number)=>row.map(([x,y]):P=>[s*(x+.003),y,z+d])
+    const upper=z===doors[doors.length-1]?.094:0
+    const line=(d:number)=>section(car,z,true).slice(0,6).map(([,y],i):P=>{
+      const along=z+d+upper*(i/5)**2
+      return [s*(section(car,along,true)[i][0]+.006),y,along]
+    })
     m.sheet(s>0?[line(-.005),line(.005)]:[line(.005),line(-.005)],dark)
   }
   for(const s of [-1,1]){
-    for(const z of doors.slice(1))m.box(s*(w-.008),belt-.15,z-.14,.03,.026,.17,chrome)
-    m.box(s*(w-.1),belt+.012,(foot+tail)/2,.02,.02,tail-foot-.3,dark)
+    for(const z of doors.slice(1)){
+      const handle=z-.13,lip=section(car,handle,true)[3][0]
+      const line=(h:number,depth:number)=>[-.092,-.069,.069,.092].map((t):P=>[s*(lip+depth-.012*(t/.092)**4),belt-.129+h*(1-.55*(t/.092)**4),handle+t])
+      m.sheet([line(.021,.006),line(-.024,.006)],dark)
+      m.sheet([line(.015,.012),line(.009,.027),line(-.008,.023)],chrome)
+    }
+    // Black trim around the front pillar finishes at the mirror foot.
+    const pillar=(offset:number)=>[0,.25,.5,.75,1].map(u=>{
+      const [x,y,z]=cabin(car,u,-.003)[3]
+      return [s*x,y,z+offset] as P
+    })
+    m.sheet([pillar(-.019),pillar(.007)],rubber)
     m.box(s*(w-.02),belt+.045,foot+.3,.14,.03,.06,dark)
     const mirror=(scale:number,z:number)=>Array.from({length:9},(_,i):P=>{
       const a=i*Math.PI/4,u=.099*Math.sin(a)*scale
@@ -264,7 +292,7 @@ export function coachwork(car:Coachwork,driven=false){
   // The face: slim lamps, a grille and a wide intake.
   const lamp=nose*.86
   for(const s of [-1,1]){
-    const light=(u:number,v:number,depth:number):P=>[s*(w-.33+u),lamp+v+.09*u,-l-.028+depth+.035*u+.54*u*u]
+    const light=(u:number,v:number,depth:number):P=>[s*(w-.33+u),lamp+v+.09*u,-l-.006+depth+.093*u+.49*u*u]
     // A swept housing, a thin upper strip and two recessed lamps.
     const edge=(v:number,depth:number)=>[-.18,-.075,.045,.145,.225].map(u=>light(u,v*(1-2*u*u),depth))
     m.sheet([edge(.063,0),edge(-.064,0)],dark)
@@ -275,9 +303,16 @@ export function coachwork(car:Coachwork,driven=false){
       m.face(ring(.033,-.006).slice(0,8),lens)
     }
   }
-  if(car.bar)m.box(0,lamp+.02,-l,w*1.02,.018,.03,lens)
-  else m.box(0,lamp-.02,-l-.002,w*.86,.1,.03,dark)
-  m.box(0,clear+.2,-l-.002,w*1.24,.13,.05,dark)
+  const intake=(y:number,width:number,h:number,colour:number)=>{
+    const row=(v:number)=>[-1,-.82,0,.82,1].map((u):P=>{
+      const x=u*width*(1-.09*v)
+      return [x,y+v*h*(1-.46*u**6),-l-.013+.047*(x/w)**2]
+    })
+    m.sheet([row(1),row(-1)],colour)
+  }
+  intake(lamp-.014,w*.48,car.bar?.014:.058,car.bar?lens:dark)
+  intake(clear+.19,w*.71,car.clad?.086:.072,dark)
+  for(const offset of [-.032,.015])intake(clear+.19+offset,w*.64,.005,chrome)
   const plate=(s:number,y:number)=>{
     const z=s*(l+.024)
     m.box(0,y,z,.49,.119,.016,rubber)
@@ -298,8 +333,13 @@ export function coachwork(car:Coachwork,driven=false){
   plate(-1,clear+.33)
   // The tail.
   const red=deck*.84
-  for(const s of [-1,1])m.box(s*(w-.32),red,l-.065,.36,.1,.13,tailLamp,s*.3)
-  for(const s of [-1,1])m.box(s*(w-.3),red+.018,l-.061,.23,.023,.138,0xeb4c32,s*.3)
+  for(const s of [-1,1]){
+    const strip=(h:number,lift:number)=>[.29,.49,.66,.76,.82].map((u):P=>[
+      s*w*u,red+h*(1-.6*u)+.14*(u-.48),l+lift-.105*u*u-.64*Math.max(0,u-.65)])
+    m.sheet([strip(.084,.014),strip(-.083,.014)],tailLamp)
+    m.sheet([strip(.062,.019),strip(.033,.019)],0xeb4c32)
+    m.sheet([strip(-.015,.018),strip(-.039,.018)],0xbf3526)
+  }
   if(car.bar)m.box(0,red+.01,l,w*1.1,.045,.03,tailLamp)
   plate(1,red-.17)
   m.box(0,clear+.16,l-.01,w*1.3,.14,.06,dark)

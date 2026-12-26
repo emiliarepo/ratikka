@@ -77,3 +77,20 @@ test('the taxi keeps its roof sign when its wheels and windows simplify',()=>{
     g.dispose()
   }
 })
+
+test('paint wraps behind the centre of both bumpers at the corners',()=>{
+  for(const car of coachworks){
+    const g=coachwork(car),{position:p,color:c}=g.attributes
+    for(const side of [-1,1]){
+      let centre=0,corner=0
+      for(let i=0;i<p.count;i++){
+        if(c.getX(i)<.999||p.getY(i)>car.belt)continue
+        const reach=side*p.getZ(i),x=Math.abs(p.getX(i))
+        if(x<.01)centre=Math.max(centre,reach)
+        if(x>car.w*.7)corner=Math.max(corner,reach)
+      }
+      assert.ok(centre>=car.l-.005&&centre-corner>.035)
+    }
+    g.dispose()
+  }
+})
