@@ -180,10 +180,14 @@ export class MetroClient {
       this.cityJourney.start(start)
       const leg=start.shift&&this.cityJourney.shiftLeg()
       a.shift=leg?new DriverShift([leg]):null
-      await this.preparePosition()
+      const sealed=this.network.sealedStart?.()
+      if(sealed){
+        a.stage.hold.end()
+        a.stage.display.idlePictures?.release()
+      }else await this.preparePosition()
       this.occupy(false)
       await this.settle()
-      await a.stage.prepareStreets()
+      await a.stage.prepareStreets(!!sealed)
     })
   }
   /** Run a train for a film. The game takes nobody aboard, and saves nothing. */
