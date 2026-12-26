@@ -40,6 +40,9 @@ async function run() {
     await js(shown(selector) + '.click()')
   }
   const loaded = 'getComputedStyle(document.querySelector("#load")).display==="none"'
+  await wait('!!' + shown('#still'))
+  await act('#menu [data-do=trip]')
+  await wait('!!' + shown('#load'))
   await wait('window.__ratikkaSmoke?.startsWith("PASS")')
   console.log(await js('window.__ratikkaSmoke'), app.getGPUFeatureStatus().webgl)
   assert(await js('isSecureContext && typeof require==="undefined" && typeof process==="undefined"'))
@@ -49,15 +52,15 @@ async function run() {
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
     if (direction) {
-      // The scans of real stone come with High.
       await act('#menu [data-do=settings]')
       await act('#page [data-tab=display]')
-      await wait('!!document.querySelector("#quality")')
-      await js('{const e=document.querySelector("#quality");e.value="2";e.dispatchEvent(new Event("change",{bubbles:true}))}')
+      await wait('!!document.querySelector("#graphics")')
+      await js('{const e=document.querySelector("#graphics");e.value="2";e.dispatchEvent(new Event("input",{bubbles:true}))}')
       await act('#page [data-do=close]')
+      await act('#menu [data-do=trip]')
+      await act('#screen [data-do=way][aria-pressed=false]')
     }
-    await act('#menu [data-do=trip]')
-    if (direction) await act('#screen [data-do=way][aria-pressed=false]')
+    await wait(loaded)
     await act('#screen [data-main]')
     await delay(500)
     await wait(loaded + ' && !' + shown('#menu'))
