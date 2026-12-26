@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 2.25.2 · 2026-12-26
+
+- On iPhones and other phones, sun shadows arrive a moment after the picture. This is meant to stop the game from closing by itself when the menu or a journey opens.
+- Night work and errands no longer start at a tap. Choose one in the trip planner, then press Drive or Walk.
+- All 24 Ring Rail stations have been looked over. At Pohjois-Haaga and Kannelmäki you wait behind glass walls instead of grey boards, and at Vehkala you can see the sky through the roof.
+- Pukinmäki has an arched concrete roof, and the roofs at Pasila, Oulunkylä and Tikkurila show their beams from below.
+- Louhela and Martinlaakso have maps of the line above the benches, and Kivistö’s exit signs are no longer hidden behind the departure boards.
+
 ## 2.25.1 · 2026-12-26
 
 - What’s new, controls, credits, settings and the spotter’s notebook open at once from the main menu, while Helsinki is still loading.
