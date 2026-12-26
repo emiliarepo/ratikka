@@ -32,6 +32,7 @@ const track=(y:number,z:number,corridorSections:unknown[])=>
 test('a tunnel opens at its mouth and stays shut inside, above and beside the track',()=>{
   const mouths=tunnelMouths([track(10,50,[part('open',0,80),part('covered',80,200)])])
   const open=(x:number,y:number,z:number)=>mouths.some(m=>m.contains([x,y,z]))
+  assert.ok(open(77.8,11,50)&&!open(77.8,9.65,50))
   assert.ok(open(81,12,50)&&open(105,12,52)&&open(81,14,48))
   assert.ok(!open(115,12,50)&&!open(75,12,50)&&!open(81,15,50)&&!open(81,12,53))
   assert.deepEqual(tunnelMouths([track(10,50,[part('covered',0,200)])]),[])
@@ -48,6 +49,14 @@ test('ground leaves an open track in a tile of the Metro rooms, but not a tunnel
   assert.equal(at(out,150,50),1100)
   const other=tile('34_-23',6528)
   assert.equal(openBed(other,line),other)
+})
+
+test('open track keeps its compiled bed when the train model is out of sight',()=>{
+  const line=track(25,50,[{...part('open',0,200),way:35361698}])
+  for(const branch of ['mellunmaki','vuosaari'] as const){
+    const cuts=branchClearance([line],branch)
+    assert.equal(cuts.nearTerrainFragment(0,0,192),'')
+  }
 })
 
 const city=process.env.RATIKKA_CITY??'web/city'
