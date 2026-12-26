@@ -136,6 +136,9 @@ def hash_assets(site):
                 'identity/icon.svg', 'identity/ratikka.svg', 'identity/ratikka-dark.svg'):
         stage_hashed(rel)
 
+    for image in sorted((site / 'identity').glob('menu-*.webp')):
+        stage_hashed('identity/' + image.name)
+
     # Skip landing/plain.css because landing/index.js loads it by fixed path; keep it revalidated.
     css_files = sorted(
         p.relative_to(site).as_posix() for p in site.rglob('*.css')

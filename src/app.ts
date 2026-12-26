@@ -1168,7 +1168,16 @@ export class Player{
   }
 }
 
-export async function start(shell?:BootShell){
+export function start(shell?:BootShell){
+  return boot(shell).catch(error=>{
+    shell?.detach()
+    shell?.clearStill()
+    get('menu').hidden=true
+    fatal(error)
+  })
+}
+
+async function boot(shell?:BootShell){
   if(shell){today=shell.today;followToday()}
   if(limitedMemory&&lessons.steps===lastStep)avoidWebGPU(tab)
   strain.foreground(!document.hidden)
@@ -1212,17 +1221,20 @@ export async function start(shell?:BootShell){
   let tenth=-1
   const load=(share:number)=>{
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
-    if(shell)shell.progress(share)
-    else progress(share)
+    if(shell)shell.share=share
+    progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace,shell?()=>shell.skipMenuScene:undefined)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa)stage.passing.chance=0
   stage.damp.before=()=>settings.live?today.wet:0
   trace.step('controls')
   shell?.detach()
-  if(shell?.muted!==undefined)settings.muted=shell.muted
+  if(shell){
+    settings.muted=shell.muted
+    settings.reduced=shell.reduced
+  }
   const player=new Player(stage)
   if(shell?.motionPaused){
     player.motionPaused=true
@@ -1233,30 +1245,13 @@ export async function start(shell?:BootShell){
   if(local&&qa)
     window.ratikka=player
   const pending=shell?.pending
-  if(pending){
-    shell.clearStill()
-    el('notice')!.hidden=true
-    if(pending==='continue'&&player.saved){
-      void player.action('continue')
-      player.frame(performance.now())
-    }else{
-      if(pending!=='continue')void player.action(pending)
-      if(shell.covering)reveal()
-      player.frame(performance.now())
-    }
-  }else if(shell){
-    if(shell.changesOpen)player.open('changes')
-    player.frame(performance.now())
-    await nextPaint()
-    await nextPaint()
-    trace.step('cover off')
-    shell.revealWorld()
-  }else{
-    player.frame(performance.now())
-    await nextPaint()
-    trace.step('cover off')
-    reveal()
-  }
+  const continuing=pending==='continue'&&player.saved
+  if(pending)void player.action(pending)
+  player.frame(performance.now())
+  await nextPaint()
+  trace.step('cover off')
+  shell?.revealWorld()
+  if(!shell||pending&&!continuing)reveal()
   ready(()=>{get('missing').hidden=false})
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
   trace.step('counting')

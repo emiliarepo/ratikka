@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync,statSync} from 'node:fs'
+import {existsSync,statSync} from 'node:fs'
 import test from 'node:test'
+import {build} from 'esbuild'
+import {nightAt} from '../web/render/helsinki.js'
 
-const mainJs=readFileSync(new URL('../web/main.js',import.meta.url),'utf8')
+test('the initial menu import graph excludes the engine and city',async()=>{
+  const {metafile}=await build({entryPoints:['web/main.js'],bundle:true,write:false,metafile:true,
+    format:'esm',plugins:[{name:'defer',setup(builder){
+      builder.onResolve({filter:/.*/},args=>args.kind==='dynamic-import'?{external:true}:undefined)
+    }}]})
+  for(const path of Object.keys(metafile.inputs))
+    assert.match(path,/^web\/(main\.js|(?:core|ui|render)\/)/,path)
+})
 
-test('main.js stays a lightweight menu shell without static 3D or city imports',()=>{
-  const staticImports=[...mainJs.matchAll(/^\s*import\s+[^;]*?from\s+['"]([^'"]+)['"]/gm)].map(m=>m[1])
-  for(const spec of staticImports){
-    assert.ok(!spec.includes('three'),'main.js must not statically import three: '+spec)
-    assert.ok(!spec.includes('app.js'),'main.js must load app.js dynamically: '+spec)
-    assert.ok(!spec.includes('scene/'),'main.js must not statically import scene/: '+spec)
-    assert.ok(!spec.includes('travel/'),'main.js must not statically import travel/: '+spec)
-    assert.ok(!spec.includes('stations/'),'main.js must not statically import stations/: '+spec)
-    assert.ok(!spec.includes('town/'),'main.js must not statically import town/: '+spec)
-  }
-  assert.match(mainJs,/import\(['"]\.\/app\.js['"]\)/)
+test('the title follows the Helsinki sun even on short winter days',()=>{
+  assert.equal(nightAt(16,'winter'),true)
+  assert.equal(nightAt(16,'summer'),false)
+  assert.equal(nightAt(23,'summer'),true)
+  assert.equal(nightAt(12,'winter'),false)
 })
 
 test('title stills exist and stay compact for mobile first load',()=>{
