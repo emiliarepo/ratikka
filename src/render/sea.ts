@@ -58,7 +58,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // Gust fronts move with the wind, leaving long patches of smooth
     // water. Rotate the returning wave field independently of the wind.
     const gust=noise(uv.mul(vec2(.051,.139)).add(phase.mul(.03))).toVar()
-    const fetch=limitedMemory?float(.52):smoothstep(.24,.74,noise(uv.mul(vec2(.043,.013)).add(swell.mul(.1)).add(vec2(.001,-.017).mul(phase)))).toVar()
+    const lanes=limitedMemory?float(.52):smoothstep(.24,.74,noise(uv.mul(vec2(.043,.013)).add(swell.mul(.1)).add(vec2(.001,-.017).mul(phase)))).toVar()
     const cross=limitedMemory?vec2(0):turn(slope(turn(uv,.403,.915).mul(.033).add(swell.mul(.054)).add(vec2(.011,-.038).mul(phase))),.403,-.915).toVar()
     // Short transverse ripples catch the sky between the longer wave fronts.
     const capillary=slope(uv.mul(vec2(.19,.32)).add(swell.mul(.025)).add(vec2(-.02,-.11).mul(phase)))
@@ -66,7 +66,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // horizon should still be legible through the reflected wave fronts.
     const short=smoothstep(12,115,d).oneMinus()
     const choppy=chop.mul(.24).add(fine.mul(.22).add(capillary.mul(.18)).mul(short))
-      .mul(gust.mul(1.32).add(.16)).mul(fetch.mul(.91).add(.53)).add(cross.mul(.135))
+      .mul(gust.mul(1.32).add(.16)).mul(lanes.mul(.91).add(.53)).add(cross.mul(.135))
       .mul(mix(1,.15,smoothstep(40,350,d)))
     const r=turn(swell.mul(mix(.083,.017,smoothstep(55,440,d))).add(choppy).mul(wind.add(.51)).mul(mix(1.26,.46,shelter)).mul(one.sub(freeze.mul(.94))),.84,.544).toVar()
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
@@ -144,10 +144,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       If(fade.greaterThan(0),()=>{shade.assign(sunVisibility.mul(fade).mul(one.sub(passes(seaShadow,q.add(vec3(0,0,towardsSun))))))})
     })
     openSky.mulAssign(one.sub(shade))
-    deep.mulAssign(one.sub(shade.mul(.83)).mul(gust.mul(.7).add(swell.y.mul(.66)).add(.41).add(fetch.mul(.43))))
+    deep.mulAssign(one.sub(shade.mul(.83)).mul(gust.mul(.7).add(swell.y.mul(.66)).add(.41).add(lanes.mul(.43))))
     // Broad broken slopes mask one another close to the horizon.
     // The undisturbed mirror still meets each bridge footing.
-    if(!limitedMemory)fresnel.mulAssign(one.sub(fetch.mul(.31).mul(smoothstep(.02,.16,v.y)).mul(one.sub(freeze))))
+    if(!limitedMemory)fresnel.mulAssign(one.sub(lanes.mul(.31).mul(smoothstep(.02,.16,v.y)).mul(one.sub(freeze))))
     const col=mix(deep.mul(mix(one.sub(cloud.mul(.33)),.054,night)),sky,fresnel).toVar()
     // Subsurface scatter through sunlit wave crests
     // and subtle wind-driven whitecap flecks on choppy water.

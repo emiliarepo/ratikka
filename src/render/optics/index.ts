@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {limitedMemory} from '../levels.js'
 import type {Display} from '../gpu/display.js'
 import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import {pair} from '../gpu/nodes.js'
@@ -213,9 +214,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         try{visibility.draw(display,disc)}
         finally{display.autoClear=autoClear}
       }
-      // On High the driver already pays for the windscreen. Drop the
-      // temporal pass there and start fresh when leaving the cab.
-      if(tier===2&&ctx.cabin?.front)history?.reset()
+      // Keep rails, wires and window edges stable through the windscreen.
+      // The history pass rejects the desk in the nearest 1.2 metres.
+      if(limitedMemory&&tier===2&&ctx.cabin?.front)history?.reset()
       else if(tier>=2)history?.draw(display,continuous)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)

@@ -231,8 +231,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
     const least=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
     // A half mip sharper preserves openings between the near shoots.
-    const scale=fine&&!level ? Math.SQRT1_2 : 1
-    const texel=texture(atlas,at).grad(least(dFdx(at)).mul(scale),least(dFdy(at)).mul(scale)).toVar()
+    const dx=least(dFdx(at)),dy=least(dFdy(at))
+    const texel=(fine&&!level
+      ? texture(atlas,at).grad(dx.mul(Math.SQRT1_2),dy.mul(Math.SQRT1_2))
+      : texture(atlas,at).grad(dx,dy)).toVar()
     // Mip filtering mixes the cutout with transparent black.
     const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
     spray.assign(grey(bare))
@@ -243,7 +245,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Each distant card already integrates many leaves in its
       // albedo. Only the outermost sprays transmit a bright rim.
       colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf)).add(1))
-      if(level===2){
+      if(level===2&&!limitedMemory){
         const top=smoothstep(.18,.93,uv().y.mul(2))
         const canopy=mix(vec3(.32,.43,.47),vec3(.69,.76,.72),top)
         colour.mulAssign(mix(vec3(1),canopy,leaf))

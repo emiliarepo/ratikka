@@ -15,7 +15,7 @@ import {createClouds} from './clouds.js'
 import {skyLight} from './sky-light.js'
 import {openSky} from './gpu/lit.js'
 import {createDome,hazeTowards} from './sky.js'
-import {airAt,beamAt,blankAir,blankBeam,streetSun} from './daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,streetDome,streetSun} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -388,27 +388,17 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
 
       }
       if(lighting?.post&&strength>0){
-        // The blue dome lights glass, the water mirror and the upward
-        // faces of stone. Keep the low horizon warm in slanting sun.
-        u.skyTop.value.lerp(color(0x235ca2),.73*clearDay)
-        u.skyMid.value.lerp(color(0x458ed0),.72*clearDay)
-        u.horizon.value.lerp(color(0xe4ded3),.29*clearDay)
-        u.cloudShade.value.lerp(color(0x6a83a1),.47*clearDay)
+        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value):0
+        streetDome(air,sun,fill,clearDay,squall)
+        u.skyTop.value.copy(air.top)
+        u.skyMid.value.copy(air.mid)
+        u.horizon.value.copy(air.away)
+        u.cloudShade.value.copy(air.cloudShade)
+        u.cloudLight.value.copy(air.cloudLight)
         const rake=u.raking.value
         const dust=strength*look.open*(1-night)*(.00076+.00125*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
-        if(season==='winter'){
-          const squall=Math.min(.67,mist*day*u.deck.value)
-          u.skyTop.value.lerp(color(0x748caa),.84*squall)
-          u.skyMid.value.lerp(color(0x88aace),1.25*squall)
-          u.cloudShade.value.lerp(color(0x8798aa),.69*squall)
-          u.cloudLight.value.lerp(color(0xfff3da),.76*squall)
-          fill.color.lerp(u.skyMid.value,1.42*squall)
-          fill.intensity*=1-.46*squall
-          sun.intensity+=.41*squall
-          sun.color.lerp(color(0xffe6c6),.58*squall)
-        }
       }
       if(webGPU(renderer)){
         const rake=u.raking.value

@@ -84,6 +84,23 @@ export function streetSun(sun:DirectionalLight,fill:HemisphereLight,clear:number
   sun.color.multiply(tint.set(0xffffff).lerp(direct,clear))
   sun.intensity*=1+.045*clear
 }
+/** Blue sky seen between buildings and the light below a snow cloud.
+ * Derive the fill from the same dome as the wet ground and the glazing. */
+export function streetDome(air:Air,sun:DirectionalLight,fill:HemisphereLight,clear:number,squall:number){
+  air.top.lerp(tint.setHex(0x235ca2),.73*clear)
+  air.mid.lerp(tint.setHex(0x458ed0),.72*clear)
+  air.away.lerp(tint.setHex(0xe4ded3),.29*clear)
+  air.cloudShade.lerp(tint.setHex(0x6a83a1),.47*clear)
+  if(squall<=0)return
+  air.top.lerp(tint.setHex(0x748caa),.84*squall)
+  air.mid.lerp(tint.setHex(0x88aace),1.25*squall)
+  air.cloudShade.lerp(tint.setHex(0x8798aa),.69*squall)
+  air.cloudLight.lerp(tint.setHex(0xfff3da),.76*squall)
+  fill.color.lerp(air.mid,1.42*squall)
+  fill.intensity*=1-.46*squall
+  sun.intensity+=.41*squall
+  sun.color.lerp(tint.setHex(0xffe6c6),.58*squall)
+}
 const otherBeam=blankBeam()
 /** Sun and shade with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function beamAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Beam){
