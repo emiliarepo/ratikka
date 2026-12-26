@@ -28,8 +28,12 @@ def capture(browser, stage, web, folder, phone, step):
                 raise ValueError(f'The page selected step {actual+1} instead of {step}')
             # Older builds still take a scenery index. Keep the new build at its startup step.
             quality = (0, 0, 1, 1, 2, 3)[step-1]
+            legacy = None
+            if actual is None:
+                legacy = dict(resolution=.75 if step == 1 else .91 if step == 2 else 1,
+                              shadows=step > 1, reflections=step >= 4, optics=step > 1)
             for name in VIEWS:
-                view = SCENES[name] | dict(graphics=step-1)
+                view = SCENES[name] | dict(graphics=step-1, legacy=legacy)
                 data = page.evaluate(TAKE, [view, quality, 60, .3])
                 save(folder/f'{name}.png', 'data:image/png;base64,' + data['pixels'])
                 print(folder.name, name, flush=True)
