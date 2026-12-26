@@ -17,10 +17,9 @@ import {overlaps} from '../web/life/traffic/index.js'
 import {Priority,validData} from '../web/travel/signals.js'
 import {record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
-import {loadTiles,openRegion} from './region.mjs'
+import {loadTiles,openRegion,roadSample} from './region.mjs'
 
 type RoadBox=Parameters<typeof overlaps>[0]
-type ViewActor=ReturnType<typeof traffic.visible>[number]
 
 const full=process.argv.includes('--full')
 const firstLeg=process.argv.includes('--first-leg')
@@ -51,7 +50,6 @@ const signalled=(()=>{
   return data
 })()
 const traffic=(await openRegion(dir,roads,ground,routes))()
-const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.28],artic:[8.2,1.28]}
 function ride(key:string,hz:number,period:number){
   assert.ok(Object.hasOwn(table.runs,key)&&[10,15,60].includes(hz))
   const day=table.runs[key].findIndex(runs=>runs.length>0)
@@ -88,7 +86,7 @@ function ride(key:string,hz:number,period:number){
   const deadline=game.ride?game.ride.run.arrive[last]+game.ride.offset+300:started+300+(route.stops[last].s-route.stops[index].s)/3
   const trip=run?.uid??'cab'
   console.log({key,hz,time,trip,uid,started,last,suppress})
-  let previous=new Map<number,ViewActor & RoadBox>(),local=game.clock,held=0,longest=0,frames=0,next=index,observations=0
+  let previous=new Map<number,ReturnType<typeof roadSample>>(),local=game.clock,held=0,longest=0,frames=0,next=index,observations=0
   let prior=game.train.s,roadWait=0,otherWait=0,dwell=0,braking=0
   let railWait=0,yieldWait=0,yielding=0
   while(next<=last){
@@ -148,14 +146,14 @@ function ride(key:string,hz:number,period:number){
     const {parts,spec}=trainBody(game.route,t.s,game.stock,t.flip)
     const bodies:RoadBox[]=parts.map((b,j)=>({...b,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),
       h:spec.lengths[j]/2,w:spec.width/2}))
-    const current=new Map<number,ViewActor & RoadBox>()
+    const current=new Map<number,ReturnType<typeof roadSample>>()
     for(const a of traffic.visible(game.clock,focus).filter(a=>a.d<=215**2)){
-      const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
+      const p=roadSample(a)
       const prev=previous.get(p.id)
       // Streets allow 12 m/s. A car from a side road may arrive faster and slows down.
       if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=Math.max(12,p.speed,prev.speed)/hz+.001,here+' jump '+p.id)
-      assert.ok(!bodies.some(b=>overlaps(b,p)),here+' tram contact '+p.id)
-      for(const q of current.values())if(overlaps(p,q))assert.fail(here+' road contact '+p.id+'/'+q.id)
+      assert.ok(!p.boxes.some(box=>bodies.some(b=>overlaps(b,box))),here+' tram contact '+p.id)
+      for(const q of current.values())if(p.boxes.some(box=>q.boxes.some(other=>overlaps(box,other))))assert.fail(here+' road contact '+p.id+'/'+q.id)
       current.set(p.id,p)
       seen.add(p.id)
       observations++

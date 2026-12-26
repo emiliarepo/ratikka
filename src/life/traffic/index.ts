@@ -1772,6 +1772,9 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
     for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,.35)){
       a.limit=d<=a.exit?0:d
+      a.solidLimit=a.independentLimit=a.limit
+      a.reason='body'
+      a.blocker=undefined
       a.actor.outside=b.id
       break
     }
@@ -1821,8 +1824,9 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   const requests=actors.map(a=>request(a,neighbours(grid,a),trams,locks,rail,clearance,grid,draining))
   work.requests+=requests.length
   work.ticks++
-  arbitrate(requests,work,tracksAhead(trams,rail,clearance),clearance)
+  // A cyclist stopped behind a car cannot take a turn that the car needs to leave.
   for(const a of requests)yieldTo(a,others)
+  arbitrate(requests,work,tracksAhead(trams,rail,clearance),clearance)
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
     for(let d=1;d<=horizon;d++)target=Math.min(target,Math.sqrt((path[d].v*a.factor)**2+5*d))

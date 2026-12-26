@@ -12,7 +12,7 @@ import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
-import {loadTiles,openRegion} from './region.mjs'
+import {loadTiles,openRegion,roadSample} from './region.mjs'
 import type {Streets} from '../web/life/traffic/flow/streets.js'
 import {type TrafficData,overlaps} from '../web/life/traffic/index.js'
 import {finite,list,record} from '../web/core/rc.js'
@@ -22,7 +22,6 @@ type RoadData=TrafficData
 type Edge=NonNullable<RoadData['modes']['car']>[number]
 type XYZ=Edge['p'][number]
 type RoadBox=Parameters<typeof overlaps>[0]
-type ViewActor=ReturnType<Streets['visible']>[number]
 
 const xyz=(value:unknown):value is XYZ=>list(value)&&value.length===3&&value.every(finite)
 const edge=(value:unknown):value is Edge=>record(value)&&list(value.p)&&value.p.every(xyz)&&finite(value.v)&&finite(value.w)&&
@@ -51,7 +50,6 @@ export function load(dir:string){
   const ground=new Ground(meta,paths,section)
   return {routes,table,ground,roads,dir}
 }
-const sizes={bus:[6,1.28],car:[2.25,.95],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.25],artic:[8.2,1.28]}
 type World=ReturnType<typeof load>
 interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean;board?:boolean}
 export function reversedCall(run:{reverses?:boolean;next?:{uid:string}}|undefined,active:string|undefined,
@@ -157,7 +155,7 @@ function runCase(world:World,traffic:Streets,c:Scenario,hz:number,suppress:boole
     time:offset+(run.depart[index]+run.arrive[index+1])/2}:{})})
   const uid=game.controlled,started=game.clock
   assert.ok(uid)
-  let previous=new Map<number,ViewActor & RoadBox>(),local=started-offset,frames=0,next=index+Number(mid)
+  let previous=new Map<number,ReturnType<typeof roadSample>>(),local=started-offset,frames=0,next=index+Number(mid)
   let frozen=0,longest=0,dwell=0,roadWait=0,railWait=0,yieldWait=0,observations=0
   let firstWait:unknown
   try{
@@ -199,13 +197,13 @@ function runCase(world:World,traffic:Streets,c:Scenario,hz:number,suppress:boole
       const {parts,spec}=trainBody(game.route,t.s,game.stock,t.flip)
       const bodies:RoadBox[]=parts.map((b,j)=>({...b,tx:-Math.sin(b.yaw),tz:-Math.cos(b.yaw),
         h:spec.lengths[j]/2,w:spec.width/2}))
-      const current=new Map<number,ViewActor & RoadBox>()
+      const current=new Map<number,ReturnType<typeof roadSample>>()
       for(const a of traffic.visible(game.clock,focus).filter(a=>a.d<=215**2)){
-        const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
+        const p=roadSample(a)
         const prev=previous.get(p.id)
         if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=Math.max(12,p.speed,prev.speed)/hz+.001,'jump '+p.id)
-        assert.ok(!bodies.some(b=>overlaps(b,p)),'tram contact '+p.id)
-        for(const q of current.values())if(overlaps(p,q))assert.fail('road contact '+p.id+'/'+q.id)
+        assert.ok(!p.boxes.some(box=>bodies.some(b=>overlaps(b,box))),'tram contact '+p.id)
+        for(const q of current.values())if(p.boxes.some(box=>q.boxes.some(other=>overlaps(box,other))))assert.fail('road contact '+p.id+'/'+q.id)
         current.set(p.id,p)
         observations++
       }

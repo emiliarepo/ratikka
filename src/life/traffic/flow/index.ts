@@ -106,6 +106,7 @@ export class Flow{
   private origins=new Map<number,number[]>()
   private cells=new Map<number,number[]>()
   private fresh=new Map<number,number>()   // roads laid before all of their ground had loaded, and how much had
+  private refit=new Set<number>()   // lanes that must empty before moving across tracks
   private laid:{e:number;d:number}[]=[]     // those with more of it now, nearest last
   private survey:Survey=new Map()
   private jam=new Map<number,number>()   // how much each direction of a road leads into a queue, 0 to 1
@@ -734,6 +735,10 @@ export class Flow{
     for(const e of added)for(const k of this.active.get(e)?.links??[])this.populate(k)
     this.ways=[]
     for(const row of this.active.values())for(const k of row.links)this.wayIn(k)
+    for(const k of this.refit)if(this.head[k]<0){
+      this.refit.delete(k)
+      this.fit(this.owner[k]>>3)
+    }
     this.laid=[...this.fresh].filter(([e,known])=>this.paved(e)>known).map(([e])=>({e,d:distance(e)})).sort((a,b)=>b.d-a.d)
   }
   // Fit a lane to the real ground once its tiles have arrived.
@@ -749,6 +754,7 @@ export class Flow{
   private unload(e:number,links:number[]){
     for(const k of links){
       for(const t of [...this.turns[k],...this.entries[k]])this.dropLink(t)
+      this.refit.delete(k)
       this.lanes.delete(this.owner[k])
       this.dropLink(k)
     }
@@ -774,7 +780,20 @@ export class Flow{
       const lane=this.owner[k],line=this.path(e,c,!!(lane&4),lane&3,a,b)
       if(line.x.length!==l.count[k]+1)continue
       const at=l.first[k]
-      l.x.set(line.x,at);l.y.set(line.y,at);l.z.set(line.z,at)
+      // Loading a tile can move a queue sideways onto a track. Keep the old
+      // alignment under those drivers until they leave, but take the new heights.
+      l.y.set(line.y,at)
+      if(this.tracks&&this.head[k]>=0){
+        const zones=this.tracks.zones(line)
+        for(let i=this.head[k];i>=0;i=this.behind[i]){
+          const s=this.cars.s[i],h=this.cars.half[i]
+          if(zones.some(z=>z.from<s+h&&z.to>s-h)&&!this.zones[k].some(z=>z.from<s+h&&z.to>s-h)){
+            this.refit.add(k)
+            break
+          }
+        }
+      }
+      if(!this.refit.has(k)){l.x.set(line.x,at);l.z.set(line.z,at)}
       for(const t of [...this.turns[k],...this.entries[k]])touched.add(t)
     }
     for(const t of touched){
@@ -1128,7 +1147,8 @@ export class Flow{
   private full(i:number,b:number,beyond=0,strict=false){
     const c=this.cars
     if(rears(this.zones[b],this.trams)-beyond<2*c.half[i]+1.5)return true
-    let need=2*c.half[i]+3.5+beyond,j=this.tail[b]
+    const alone=2*c.half[i]+3.5+beyond
+    let need=alone,j=this.tail[b]
     const behind=(j:number)=>{need+=2*c.half[j]+2.5}
     if(j<0&&!strict)return false
     for(const g of this.entries[b])for(let k=this.tail[g];k>=0;k=c.ahead[k])if(k!==i)behind(k)
@@ -1140,7 +1160,10 @@ export class Flow{
     if(!strict)return false
     // Whoever has just left it can still have their rear on it.
     const l=this.links,length=l.length[b],out=this.left[b],k=out<0?-1:c.link[out],past=k<0?-1:this.source[k]===b?c.s[out]:this.source[this.before[out]]===b?c.s[out]+l.length[this.before[out]]:-1
-    return Math.min(length-this.ends(b,c.half[i]),past<0?Infinity:length+past-c.half[out]-2.5)<need-4.3
+    // The first car can overhang the turn. Behind another vehicle still turning in,
+    // the whole queue must fit, including the gap at the stop line.
+    const room=need===alone?need-4.3:need-3.5+spare
+    return Math.min(length-this.ends(b,c.half[i]),past<0?Infinity:length+past-c.half[out]-2.5)<room
   }
   private circle(k:number){return !!(this.net.flags[this.owner[k]>>3]&RING)}
   // A full roundabout locks up, since everyone in it waits for the car ahead.

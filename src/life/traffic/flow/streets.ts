@@ -27,7 +27,7 @@ export function tramTracks(routes:Readonly<Record<string,Route>>):Track[]{
   })
 }
 /** The ground that a car covers. A lorry with a trailer covers two boxes. */
-export function covers(car:FlowCar):Box[]{
+export function covers(car:Pick<FlowCar,'x'|'y'|'z'|'yaw'|'type'>&{bend?:number}):Box[]{
   if(car.type==='artic')return halves(car).map(b=>({x:b.x,y:car.y,z:b.z,tx:b.tx,tz:b.tz,h:b.h,w:1.28}))
   return [{x:car.x,y:car.y,z:car.z,tx:-Math.sin(car.yaw),tz:-Math.cos(car.yaw),h:half[car.type],w:flank[car.type]}]
 }
@@ -74,15 +74,18 @@ export class Streets {
     return this.users.map(u=>u.p).filter(p=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
   }
   advance(dt:number,trams:readonly Tram[],focus:{x:number;z:number}={x:0,z:0},clock=0){
-    const far=(this.flow.reach.street+beyond+40)**2,near:TrackTram[]=[]
+    // A driver on a fast road can commit to a long crossing before either vehicle is in street view.
+    const forecast=(this.flow.reach.fast+beyond)**2,far=(this.flow.reach.street+beyond+40)**2,near:TrackTram[]=[]
     this.bodies=[...this.others]
     for(const t of trams){
       const route=this.routes[t.key]
       if(!/^\d/.test(t.key)||!route)continue
       const p=route.pose(t.s),speed=Math.abs(t.speed??0)
-      if((p.x-focus.x)**2+(p.z-focus.z)**2>far)continue
+      const distance=(p.x-focus.x)**2+(p.z-focus.z)**2
+      if(distance>forecast)continue
       const h=this.half(t),stops=route.stops,next=t.own?undefined:stops[route.next(t.s)]
       near.push({key:t.key,s:t.s,speed,top:14,half:h,doors:!!t.doors,...next&&next.s>t.s+4&&{halt:next.s}})
+      if(distance>far)continue
       // Section by section, since a tram in a bend is anything but straight.
       // A tram driven from the other cab still follows its route forwards.
       const {parts,spec}=this.body(t),forward=t.flip?1:-1
