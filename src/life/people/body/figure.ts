@@ -198,7 +198,9 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     clay.lid(end,arm(side,0,2,t,-.045),shade(main,.28),armSkin(side,t))
     // The arm under a short sleeve.
     if(cut.sleeve<.53){
-      const list=armRows[detail].filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
+      // Bare arms need the bend of the elbow but no rows for fabric folds.
+      const contour=near?[.075,.12,.17,.22,.265,.302,.317,.355,.41,.46,.518]:armRows[detail]
+      const list=contour.filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
       clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,0),skin,armSkin(side,t)))),true)
     }
   }
