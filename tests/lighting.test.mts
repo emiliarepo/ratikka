@@ -365,6 +365,8 @@ test('the clear sky grades into a pale horizon and direct output carries more di
   sample(day,{...post,post:false})
   assert.ok(u.haze.value>haze)
   assert.ok(u.skyTop.value.r<u.skyMid.value.r&&u.skyMid.value.r<u.horizon.value.r)
+  // Keep the summer sky pale enough for the sunlit northern horizon.
+  assert.ok(u.skyTop.value.r>u.skyTop.value.b*.07&&u.skyMid.value.r>u.skyMid.value.b*.25)
   const sky=u.skyMid.value.clone()
   sample({...day,weather:'mist'},post)
   sample(day,{...post,post:false})
@@ -383,4 +385,28 @@ test('direct output keeps more of the wall colour where there is no bounced ligh
   assert.ok(plain.r/plain.b>high.r/high.b)
   assert.ok(plain.r>high.r)
   assert.deepEqual(shade(post),high)
+})
+
+test('high clouds stay in one field for the day and vary by date',()=>{
+  const field=(hour:number,date:string)=>{
+    sample({...day,hour,date:new Date(date)},post)
+    return u.cloudField.value
+  }
+  const first=field(8.5,'2026-09-15T05:30Z')
+  assert.equal(first,field(18.5,'2026-09-15T15:30Z'))
+  assert.notEqual(first,field(8.5,'2026-09-16T05:30Z'))
+  assert.equal(first,field(8.5,'2026-09-15T05:30Z'))
+})
+
+test('September sunlight warms upper walls and a closed sky lights them from above',()=>{
+  const date=new Date('2026-09-15T10:00Z')
+  for(const hour of [8.5,18.5]){
+    sample({...day,hour,date,season:'autumn'},post)
+    assert.ok(sun.color.r>sun.color.b*2&&fill.color.b>fill.color.r)
+    assert.ok(u.lowSun.value>.7)
+  }
+  sample({...day,date,weather:'overcast'},post)
+  assert.ok(fill.color.r>fill.groundColor.r*1.7)
+  assert.ok(sun.intensity<fill.intensity)
+  assert.equal(u.falling.value,0)
 })

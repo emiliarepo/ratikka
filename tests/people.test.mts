@@ -121,7 +121,11 @@ test('a crowd takes a few draws, and nobody is drawn twice while the detail chan
   }
   life.update({time:3,people:people.slice(0,5),eye:null})
   assert.equal(new Set(corners(life.group).map(p=>p.row)).size,5)
+  const shade=life.group.getObjectByName('Foot shadows')?.children[0]
+  assert.ok(shade instanceof InstancedMesh&&shade.visible&&shade.count===5)
   life.update({time:3.1})
+  assert.equal(shade.count,0)
+  assert.equal(shade.visible,false)
   assert.ok(life.group.children.every(mesh=>!mesh.visible))
   life.dispose()
   assert.equal(life.group.children.length,0)
@@ -205,9 +209,12 @@ test('street lamps light people on the street of a phone, and nobody in a tram o
   const dressed=(...args:Parameters<typeof createLife>)=>{
     const life=createLife(...args)
     life.update({time:0,people:[person(1)],cars:[{id:5,x:3,y:0,z:0,yaw:0,speed:0}]})
-    const keys=life.group.children.map(m=>((m as Mesh).material as Material).customProgramCacheKey())
+    const keys=new Set<string>()
+    life.group.traverse(m=>{
+      if(m instanceof Mesh)keys.add((m.material as Material).customProgramCacheKey())
+    })
     life.dispose()
-    return new Set(keys)
+    return keys
   }
   assert.equal(streetLight(),undefined,'a computer has its own lamps')
   usePhoneLamps()

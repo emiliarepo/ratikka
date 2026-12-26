@@ -1,8 +1,20 @@
 import * as T from 'three'
+import type {Batch} from '../../render/mesh.js'
+
 import {bodyOf,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
 import {paintwork} from '../../vehicles/cars/paintwork.js'
 import {localSurface,type Tile} from '../ground/spatial.js'
+
+/** One patch per object, in the same frame as the post or the parked car. */
+export function footprint(batch:Batch,at:T.Matrix4,w:number,l:number,centre:number){
+  const first=batch.p.length/3
+  for(const [r,g] of [[0,0],[0,1],[1,1],[1,0]]){
+    const p=new T.Vector3((2*r-1)*w,.028,(2*g-1)*l).applyMatrix4(at)
+    batch.vertex([p.x,p.y,p.z],{r,g,b:centre})
+  }
+  batch.i.push(first,first+1,first+2,first,first+2,first+3)
+}
 
 // Cars that stand at the kerb all day. The yaw of the city data points along the street.
 const paints=[0x283544,0xe3e4df,0x454954,0xb02a23,0x0f3a68,0x9ca3a8,0x23252c,0xf0f0ec,0x35564c,0x686f76,0xb7babe,0x7a1f2b,0x1f6a8c,0xc98f2e,0x303437,0x51606e]
@@ -25,7 +37,7 @@ const STEP=4
 interface Car {at:T.Matrix4;color:number;x:number;z:number;near:boolean}
 
 /** The parked cars of a tile, with one mesh for each body, or nothing where nobody parks. */
-export function parkedCars(tile:Tile){
+export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
   for(const [type,x,y,z,yaw,,id] of tile.props){
     if(type!=='parked_car')continue
@@ -35,6 +47,7 @@ export function parkedCars(tile:Tile){
     const level=ends.some(e=>Math.abs(e-y)>.45),pitch=level?0:Math.atan2(ends[0]-ends[1],2*AXLE)
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,Math.atan2(-tx,-tz),0,'YXZ'))
       .setPosition(x,level?y:(ends[0]+ends[1])/2,z)
+    if(shade)footprint(shade,at,coachworks[shape].w+.55,coachworks[shape].l+.47,.85)
     const row=rows.get(shape),car={at,color:paints[(h>>>8)%paints.length],x,z,near:false}
     if(row)row.push(car)
     else rows.set(shape,[car])

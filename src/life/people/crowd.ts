@@ -1,4 +1,4 @@
-import {Matrix4,type Group} from 'three'
+import {Float32BufferAttribute,Matrix4,PlaneGeometry,type Group} from 'three'
 import type {Position} from '../../vehicles/saloon/index.js'
 import type {Form} from './body/clay.js'
 import {buildFigure,type Detail} from './body/figure.js'
@@ -71,6 +71,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   let hasLast=false
   let night=0,round=0,rows=0,known=0,moved=false,opening=false,fresh=true
   let helps:ReturnType<typeof aids>|undefined
+  let shade:Instance|undefined
+  function footShade(){
+    return part(32,({add})=>{
+      const plane=new PlaneGeometry(1.05,1.23).rotateX(-Math.PI/2)
+      plane.setAttribute('color',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0,1,1,0],3))
+      add(plane)
+    },'shade')
+  }
   let bike:ReturnType<typeof bicycles>|undefined
   /** Everybody of this update. Without a body they are still to be made. */
   const cast:CastEntry[]=[],castPool:CastEntry[]=[]
@@ -178,6 +186,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
+    if(!person.aboard&&pose!=='sit'&&!person.sill)(shade??=footShade())(standing(person),undefined,0,.026)
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     const {aid}=person
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
