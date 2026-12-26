@@ -22,7 +22,7 @@ def check(url, browser):
     for w, h in SIZES:
         page.set_viewport_size(dict(width=w, height=h))
         page.evaluate('document.fonts.ready')
-        shown = w > h and w > 760
+        shown = w > h and w > 760 and h > 540
         assert card.is_visible() == shown, (w, h)
         assert page.locator('#changes').is_visible(), (w, h)
         assert page.locator('#journeys [data-do=trip]').is_visible(), (w, h)

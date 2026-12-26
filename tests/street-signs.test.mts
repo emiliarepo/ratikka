@@ -6,7 +6,7 @@ import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3,type Object3D} from 
 import {buildingKit} from '../web/town/buildings/index.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
 import {createKivitalo} from '../web/town/buildings/stone/index.js'
-import {streetRows,streetSign,visibleStreetRows,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
+import {generatedRows,streetRows,streetSign,visibleStreetRows,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {replacements} from '../web/town/landmarks/replacements.js'
 
@@ -85,4 +85,27 @@ test('nothing on a house stands in front of its street sign',{skip:!existsSync(n
     assert.ok(wall>200,`${id} ${row.street?.fi} hangs on its wall`)
   }
   assert.ok(signs>10)
+})
+
+test('the belt course clears the shop lettering at Kaisaniemenkatu 4',{skip:!existsSync(new URL('tiles/0_-1.rc',city))},()=>{
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/0_-1.rc',city))).toString()))
+  const house=tile.buildings.find(b=>b.id==='b746210')
+  assert.ok(house)
+  const trim=createResidential({}).makeTile(tile,0)
+  assert.ok(trim)
+  const flat=new MeshBasicMaterial({side:DoubleSide})
+  trim.updateMatrixWorld(true)
+  trim.traverse(o=>{if(o instanceof Mesh)o.material=flat})
+  let checked=0
+  for(const {wall:[x,z,u,v],shops} of generatedRows(tile,house))for(const shop of shops){
+    const l=Math.hypot(u-x,v-z),dx=(u-x)/l,dz=(v-z)/l
+    const a=x+dx*shop.x,c=z+dz*shop.x
+    if(Math.hypot(a-52.36,c+165.16)>1)continue
+    for(const h of [2.91,3,3.1]){
+      const ray=new Raycaster(new Vector3(a-dz*2,shop.y+h,c+dx*2),new Vector3(dz,0,-dx),0,2-.26)
+      assert.equal(ray.intersectObject(trim,true).length,0)
+    }
+    checked++
+  }
+  assert.equal(checked,1)
 })

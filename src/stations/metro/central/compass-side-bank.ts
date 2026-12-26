@@ -45,8 +45,8 @@ export function litBalustrades(batch:Batch,run:number,rise:number,edges:number[]
       return [s,escalatorHeight(s,run,rise)+h,d]
     }
     const l=.81+Math.cos(i*.43)*.13,r=.81+Math.cos((i+1)*.43)*.13
-    for(const [a,b,u,v] of [[.23,.33,.31,.89],[.33,.68,.89,1.16],[.68,.88,1.16,.47]])
-      batch.quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),0x168663,[l*u,r*u,r*v,l*v])
+    for(const [a,b,u,v] of [[.23,.33,.31,.89],[.33,.62,.89,1.6],[.62,.82,1.6,.65],[.82,.88,.65,.27]])
+      batch.quad(p(i,a),p(i+1,a),p(i+1,b),p(i,b),0x119465,[l*u,r*u,r*v,l*v])
   }
 }
 
@@ -69,8 +69,8 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
     const u=escalatorHeight(a,run,rise),v=escalatorHeight(b,run,rise)
     const shade=(s:number)=>.9+.34*Math.cos(3*s)+.17*Math.sin(6.7*s)
     const p=(s:number,h:number,t:number):Point=>[s,-.03+t*(h+.22),d]
-    for(const [lo,hi,tone,r,t] of [[0,.18,0x646565,.34,1.15],[.18,.57,0xa9a6a6,.83,1.32],
-      [.57,.76,0xaea49f,1.29,.56],[.76,1,0x898581,.62,.91]]){
+    for(const [lo,hi,tone,r,t] of [[0,.18,0x646565,.34,1.15],[.18,.57,0x9c9fa5,.83,1.32],
+      [.57,.76,0xb7bac1,1.29,.56],[.76,1,0x909597,.62,.91]]){
       const l=shade(a),m=shade(b)
       batch.quad(p(a,u,lo),p(b,v,lo),p(b,v,hi),p(a,u,hi),tone,[l*r,m*r,m*t,l*t])
     }

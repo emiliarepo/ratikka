@@ -61,7 +61,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const lights=localLights(display,camera,city,{space:lampSpace,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{disc:disc.texture,raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
-    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds)
+    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds,display.api==='WebGPU')
   const visibility=new Pass('Visible sun',steps.visibility,T.NormalBlending)
   visibility.material.transparent=true
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
@@ -90,7 +90,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     space.size.value.set(w,h)
     hdr.setSize(w,h)
     range.setSize(w,h)
-    if(tier===3)history?.resize(w,h)
+    if(tier>=2)history?.resize(w,h)
     else history?.release()
     for(const [target,by] of [[lighting,scale],[raw,scale],[bright,4],[wide,8],[glow,8],[near,q],[indirect,q],[spread,far],[halo,far]] as const)fit(target,by)
     const note=(out:{value:T.Vector2},from:T.RenderTarget)=>out.value.set(from.width,from.height)
@@ -213,7 +213,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
         try{visibility.draw(display,disc)}
         finally{display.autoClear=autoClear}
       }
-      if(tier===3)history?.draw(display,continuous)
+      // On High the driver already pays for the windscreen. Drop the
+      // temporal pass there and start fresh when leaving the cab.
+      if(tier===2&&ctx.cabin?.front)history?.reset()
+      else if(tier>=2)history?.draw(display,continuous)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)
       own.field.draw(display,raw)

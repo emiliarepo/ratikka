@@ -282,6 +282,7 @@ type DisplayContent=
 export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&{wall?:true}
 export interface StreetPortal extends StreetGeometry {
   readonly departureScreens?:readonly DepartureScreen[]
+  readonly wideScreen?:{at:Point;bearing:number;width:number;height:number}
   readonly entrance:string
   readonly station:string
   readonly label:string

@@ -27,7 +27,7 @@ import {createForumCrossingStreetPortals} from './forum-crossing-street-portals.
 import {createSimonkatuDStreetPortals} from './forum-simonkatu-street-portals.js'
 
 import {createCentralEastStreetPortals} from './east-street-portals.js'
-import {centralCompassSeaCut,compassDepartures} from './mapped-bank.js'
+import {centralCompassSeaCut,compassDepartures,compassScreen} from './mapped-bank.js'
 
 export function createCentralStreetPortals(quality:'light'|'high',includeKaivotalo:boolean,includeTramIsland=false,includeSokos=false,includeLasipalatsi=false,includeSimonkatu=false,includeEast=false,includeForumCrossing=false,includeEastL=false,includeEastJ=false,includeEastQ=false):readonly StreetPortal[]{
   const station=centralStreetStation,a=centralStreetThreshold
@@ -36,6 +36,7 @@ export function createCentralStreetPortals(quality:'light'|'high',includeKaivota
     label:'A',surfaceKey:'12-0',streetName:'Asema-aukio / Stationsplatsen',
     threshold:{...a,outward:Math.atan2(a.outward[0],-a.outward[1])},
     departureScreens:includeEast?compassDepartures:undefined,
+    wideScreen:includeEast?compassScreen:undefined,
     contains:centralUpperContains,terrainCut:centralTerrainCut,
     seaCut:()=>centralSeaCut()+(includeKaivotalo?centralCompassSeaCut():''),facadeHalfWidth:4.07,replaces:['b774580']}
   const withEast=(p:readonly StreetPortal[])=>includeEast?[...p,...createCentralEastStreetPortals(quality,includeEastL,includeEastJ,includeEastQ)]:p

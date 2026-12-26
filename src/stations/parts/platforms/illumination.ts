@@ -1,0 +1,124 @@
+import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
+import {Fn,abs,dot,float,mix,normalWorldGeometry,positionWorld,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {dress,ink,painted} from '../../../render/dress.js'
+import {four,steady,triple} from '../../../render/gpu/nodes.js'
+import type {Shape} from '../../../render/gpu/lit.js'
+import type {stationFrame} from './frame.js'
+
+type Frame=ReturnType<typeof stationFrame>
+const width=512,depth=128,across=48
+type Field={map:DataTexture;origin:[number,number,number];axes:[number,number,number,number]}
+const fields=new WeakMap<Object3D,Field>()
+
+/** Project the luminous faces of the actual ceiling fittings onto the platform.
+ * Red is irradiance, green and blue point back towards the lamps, alpha is
+ * contact under seats, cabinets and bins. One texel covers about 30 cm. */
+export function platformLight(group:Group,frame:Frame,stone:Texture,central:boolean){
+  const [x,y,z]=frame.world([0,0,0]),[ux,,uz]=frame.world([frame.length,0,0]),[vx,,vz]=frame.world([0,0,across])
+  const det=(ux-x)*(vz-z)-(uz-z)*(vx-x)
+  const axes:[number,number,number,number]=[(vz-z)/det,(x-vx)/det,(z-uz)/det,(ux-x)/det]
+  const data=new Float32Array(width*depth*4)
+  const at=(a:number,b:number)=>[(a-x)*axes[0]+(b-z)*axes[1],(a-x)*axes[2]+(b-z)*axes[3]+.5]
+  let lights=0
+  for(const mesh of group.children){
+    if(!(mesh instanceof Mesh&&mesh.geometry.userData.stationPanels&&!mesh.material.map&&!mesh.material.transparent))continue
+    const {position:p,color:c}=mesh.geometry.attributes
+    if(!p||!c)continue
+    for(let i=0;i+3<p.count;i+=4){
+      const h=p.getY(i)-y
+      const light=h>2.2&&h<11&&Math.max(c.getY(i),c.getY(i+2))>1.24
+      if(!light&&(h<.12||h>1.07))continue
+      if(Math.abs(p.getY(i+2)-p.getY(i))>.085||Math.abs(p.getY(i+1)-p.getY(i))>.085)continue
+      const [a,b]=at(p.getX(i),p.getZ(i)),[d,e]=at(p.getX(i+2),p.getZ(i+2))
+      const [f,g]=at(p.getX(i+1),p.getZ(i+1)),[j,k]=at(p.getX(i+3),p.getZ(i+3))
+      const l=Math.min(a,d,f,j),r=Math.max(a,d,f,j),bottom=Math.min(b,e,g,k),top=Math.max(b,e,g,k)
+      const w=(r-l)*frame.length,t=(top-bottom)*across
+      if(!light&&(w>3.5||t>3.5||w<.08||t<.08))continue
+      const area=Math.abs((a-d)*(g-k)-(b-e)*(f-j))*Math.abs(det)*.5
+      if(area<.0001)continue
+      if(light)lights++
+      const radius=light?Math.min(3.2,h*.45):.36,reach=radius*1.9
+      const power=Math.min(1,area*14)
+      const x0=Math.max(0,Math.floor((l-reach/frame.length)*width)),x1=Math.min(width,(r+reach/frame.length)*width)
+      const z0=Math.max(0,Math.floor((bottom-reach/across)*depth)),z1=Math.min(depth,(top+reach/across)*depth)
+      for(let v=z0;v<z1;v++)for(let u=x0;u<x1;u++){
+        const s=(u+.5)/width,q=(v+.5)/depth
+        const dx=(Math.max(l,Math.min(r,s))-s)*frame.length,dz=(Math.max(bottom,Math.min(top,q))-q)*across
+        const fade=Math.max(0,1-(dx*dx+dz*dz)/(reach*reach)),n=4*(u+width*v)
+        if(light){
+          const value=power*fade**3
+          data[n]+=value
+          data[n+1]+=value*dx/radius
+          data[n+2]+=value*dz/radius
+        }else data[n+3]=Math.max(data[n+3],fade**3)
+      }
+    }
+  }
+  if(!lights)return
+  const pixels=new Uint8Array(data.length)
+  for(let n=0;n<data.length;n+=4){
+    pixels[n]=255*(1-Math.exp(-data[n]*1.65))
+    pixels[n+1]=128+110*data[n+1]/(1+data[n])
+    pixels[n+2]=128+110*data[n+2]/(1+data[n])
+    pixels[n+3]=255*data[n+3]
+  }
+  const map=new DataTexture(pixels,width,depth)
+  map.minFilter=map.magFilter=LinearFilter
+  map.needsUpdate=true
+  fields.set(group,{map,origin:[x,y,z],axes})
+  const offset=positionWorld.xz.sub(vec2(x,z))
+  const place=vec2(dot(offset,vec2(axes[0],axes[1])),dot(offset,vec2(axes[2],axes[3])).add(.5))
+  const sample=texture(map,place)
+  for(const mesh of group.children){
+    if(!(mesh instanceof Mesh&&mesh.geometry.userData.stationPanels&&mesh.material instanceof MeshBasicMaterial&&!mesh.material.transparent))continue
+    const m=mesh.material,floor=!!m.userData.platformFloor
+    if(!floor&&(central||m.map&&m.map!==stone))continue
+    const base=m.colorNode as Node<'vec3'>|undefined??painted
+    const light=Fn(()=>{
+      const end=smoothstep(0,.075,place.x.min(place.x.oneMinus()))
+      const pool=sample.r.mul(.84).add(.64).mul(end.mul(.36).add(.64))
+      const shade=floor?sample.a.mul(.68).oneMinus():float(1)
+      const inside=smoothstep(5,9,abs(positionWorld.y.sub(y))).oneMinus()
+      const wash=central?shade:mix(float(1),pool.mul(shade),inside)
+      return mix(base.mul(wash),base.mul(1.45),smoothstep(1.24,1.8,ink.g))
+    })()
+    steady(dress(m,{colorNode:light}))
+  }
+  return ()=>{fields.delete(group);map.dispose()}
+}
+
+/** One moving crowd crosses many platforms. Bind the field of the visible room. */
+export function platformPeople(){
+  const blank=new DataTexture(new Uint8Array([128,128,128,0]),1,1)
+  blank.minFilter=blank.magFilter=LinearFilter
+  blank.needsUpdate=true
+  const lamps=texture(blank),origin=triple(0,-1000,0),axes=four(1,0,0,1)
+  lamps.mergeable=false
+  const light:Shape=({indirectDiffuse})=>{
+    const p=positionWorld.sub(origin),s=vec2(dot(p.xz,axes.xy),dot(p.xz,axes.zw).add(.5))
+    const sample=lamps.sample(s).toVar()
+    const inside=abs(s.sub(.5))
+    const near=smoothstep(2.1,3,abs(p.y)).oneMinus().mul(smoothstep(.48,.5,inside.x.max(inside.y)).oneMinus())
+    const n=normalWorldGeometry
+    const facing=dot(n.xz,axes.xy.normalize().mul(sample.g.sub(.5)).add(axes.zw.normalize().mul(sample.b.sub(.5))))
+    const sky=sample.r.mul(.76).add(.55).add(facing.mul(1.6)).max(.28)
+    const below=smoothstep(-.78,.14,n.y).mul(.56).add(.44)
+    const feet=smoothstep(.04,.62,p.y).mul(.47).add(.53)
+    const lit=mix(vec3(.72,.81,1),vec3(1.12,1.01,.84),sample.r).mul(sky).mul(below).mul(feet)
+    indirectDiffuse.mulAssign(mix(vec3(1),lit,near))
+  }
+  return {light,update(rooms:readonly Object3D[]){
+    for(const room of rooms)if(room.visible){
+      const field=fields.get(room)??(room.children.length&&fields.get(room.children[0]))
+      if(field){
+        lamps.value=field.map
+        origin.value.set(...field.origin)
+        axes.value.set(...field.axes)
+        return
+      }
+    }
+    lamps.value=blank
+    origin.value.y=-1000
+  },dispose(){blank.dispose()}}
+}

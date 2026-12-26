@@ -13,7 +13,11 @@ export function bogie({ box, rod, strip, surface }: Batch, z: number, low: boole
     for (const t of [-1, 1]) {
       const p = z + 0.87 * t;
       rod(steel, [0.434 * s, 0.302, p], [0.565 * s, 0.302, p], 0.302, 'paint', low ? 10 : 24);
-      if (low) continue;
+      if (low) {
+        box(steel, 0.86 * s, 0.23, p, 0.218, 0.153, 0.269);
+        rod(dark, [0.888 * s, 0.23, p], [0.987 * s, 0.23, p], 0.069, 'paint', 8);
+        continue;
+      }
       // Carry the plinth finish over the exposed wheel arc beneath the seats.
       surface(5);
       const arch = [

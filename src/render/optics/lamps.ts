@@ -24,7 +24,7 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number]
 const beamReach=45
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
-export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,beamReach,share*510,1,.96,.84,Math.atan2(tx,tz)]
+export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=510):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
 /** Fraction of the beam reach at which the compact light map tests the height of the pool. */
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
@@ -34,11 +34,13 @@ export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],sha
   group.localToWorld(nose.set(0,1.05,sign*length/2))
   forward.set(0,0,sign).transformDirection(group.matrixWorld)
   const rise=compact?forward.y*beamReach*beamCentre:0
-  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share)
+  // The compact map spreads the beam across a long pool. On lit
+  // materials the same energy at one point would wash out wet rails.
+  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
 }
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,6.5,wide*10.4,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*10.4,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,7.5,wide*14,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,7.5,wide*16,1,.63+cool*.19,.32+cool*.3,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
@@ -271,9 +273,16 @@ const lampPicture=(display:Pick<Display,'api'|'hasFeature'|'limitedMemory'>)=>pa
   display.limitedMemory&&(display.api!=='WebGPU'||display.hasFeature('rg11b10ufloat-renderable'))?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{})
 
 type Pool=(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number)=>void
-/** For lamps drawn as round pools: puts that of a beam where it meets the road. */
-export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>
-  ahead===undefined?give(x,y,z,reach,watt,r,g,b):give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
+/** Dipped beams reach the road some way ahead. Side windows light the
+ * pavement just outside the glass, including those of a passing tram. */
+export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>{
+  if(ahead===undefined)return give(x,y,z,reach,watt,r,g,b)
+  if(ahead>4){
+    const facing=ahead-WINDOW
+    return give(x+Math.sin(facing),y,z+Math.cos(facing),reach*.73,watt*.42,r,g,b)
+  }
+  give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
+}
 /** Service lights are independent of street lighting and the clock. */
 export function nearServiceLights(city:LightCity,eye:T.Vector3){
   const close=([x,,z]:Lamp)=>Math.abs(x-eye.x)<REACH&&Math.abs(z-eye.z)<REACH
@@ -291,7 +300,7 @@ export function eachShop(city:LightCity,ctx:LightTime,eye:T.Vector3,visit:(...la
   }
 }
 /** Concentrate street lighting under the post, leaving gaps between pools. */
-export const streetPool={reach:.75,power:1.2} as const
+export const streetPool={reach:.71,power:1.68} as const
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
@@ -442,9 +451,10 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    const give=pooled(send),[,green,blue]=plain?WARM:[1,1,1]
+    const give=pooled(send),[,green,blue]=WARM
     if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,(x,y,z,reach,watt,r,g,b,ahead)=>
       ahead===undefined?give(x,y,z,reach,watt,r,g*green,b*blue):give(x,y,z,reach,watt,r,g,b,ahead))
+    if(city&&!plain)eachShop(city,ctx,camera.position,give)
     choose()
     shared.spill.value=count?1:0
     if(!count)return

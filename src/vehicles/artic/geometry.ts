@@ -2,12 +2,13 @@ import { panelSteps } from '../../render/panels.js';
 import { complete, type Work } from '../../core/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
-import { PANE } from '../saloon/glass.js';
+import { PANE, WINDSCREEN } from '../saloon/glass.js';
 
+export const desk = { height: 1.393, depth: 0.66, angle: 0.49, step: 0.39 };
 export type Batch = ReturnType<typeof batch>;
-export type Finish = keyof Materials;
+export type Finish = keyof Materials | 'windscreen';
 type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];
-type Surface = 0 | 1 | 2 | 3 | 4 | 5 | typeof PANE;
+type Surface = 0 | 1 | 2 | 3 | 4 | 5 | typeof PANE | typeof WINDSCREEN;
 interface Buffer {
   p: number[];
   c: number[];
@@ -40,12 +41,13 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
   const panels: number[] = [];
   const buffers = new Map<Finish, Buffer>();
   const surface: number[] = [];
-  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 moulded plastic, 4 metal, 5 lining, 6 glass of a light model.
+  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 moulded plastic, 4 metal, 5 lining, 6 saloon glass, 7 cab glass.
   let finishId: Surface = 0,
-    pane = false;
+    pane: Surface = 0;
   function buffer(color: number, type: Finish) {
     const plain = finishes.glass === finishes.paint;
-    pane = plain && type === 'glass';
+    pane = plain ? (type === 'windscreen' ? WINDSCREEN : type === 'glass' ? PANE : 0) : 0;
+    if (type === 'windscreen') type = 'glass';
     if (plain && (type === 'glass' || type === 'glow')) type = 'paint';
     let b = buffers.get(type);
     if (!b) {
@@ -59,7 +61,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
     b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
     if (b === buffers.get('print')) b.uv.push(u, v);
-    if (b === buffers.get('paint')) surface.push(pane ? PANE : b.hasLivery ? 1 : finishId);
+    if (b === buffers.get('paint')) surface.push(pane || (b.hasLivery ? 1 : finishId));
   }
   function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
     if (!g.index) throw Error('Tram solids require indexed geometry');
@@ -176,7 +178,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
 /** A rubber lip rolls from the square body opening into the inset glass.
  * The two strips share the paint batch, including on moving door leaves. */
 export function gasket(
-  strip: Batch['strip'], side: number, x: number, z: number, width: number, bottom: number, top: number, depth: number,
+  strip: Batch['strip'], side: number, x: number, z: number, width: number, bottom: number, top: number, depth: number, simple = false,
 ) {
   if (width < 0.24 || top - bottom < 0.24) return;
   const ring = (inset: number, radius: number, out: number): THREE.Vector3Tuple[] =>
@@ -186,7 +188,13 @@ export function gasket(
       const y = (i < 6 ? top - radius - inset : bottom + radius + inset) + radius * Math.sin(a);
       return [side * (x + out), y, z - side * along];
     });
-  const shoulder = ring(0.012, 0.062, depth);
+  // Passing stock shares one curved return with the detailed rubber lip.
+  // Leave the opening clear, even on the narrow panes of the double doors.
+  if (simple) {
+    strip(0x101c24, ring(0, 0.003, depth), ring(0.047, 0.064, 0.001));
+    return;
+  }
+  const shoulder = ring(0.012, 0.076, depth);
   strip(0x46525b, ring(0, 0.002, depth * 0.63), shoulder);
-  strip(0x0d141b, shoulder, ring(0.046, 0.045, 0.001));
+  strip(0x0d141b, shoulder, ring(0.046, 0.061, 0.001));
 }

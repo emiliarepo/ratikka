@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
-import {FloraMaterial,floraMaterial,floraUniforms} from '../web/town/flora/shader.js'
+import {float,property} from 'three/tsl'
+import {FloraMaterial,floraMaterial,floraUniforms,crownCoverage} from '../web/town/flora/shader.js'
 import {valueOf} from './tsl-value.mjs'
 
 async function snapshot(plants:readonly Plant[]){
@@ -86,20 +87,26 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'5f72884d17f545a6dd217c5c592d1915bdddeadc8eea41158bb3a762508067f9')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'5cebf76ddf42b3313a057abb4b6c66f750b6c88272d369556f9c443dea292844')
 })
 
-test('a near crown and its far stand-in share every pixel while one fades into the other',()=>{
-  const atlas=new DataTexture(),near=floraMaterial(atlas,0,floraUniforms(),'out').maskNode,far=floraMaterial(atlas,2,floraUniforms(),'in').maskNode
-  assert.ok(near&&far)
-  for(const floraFade of [0,.2,.5,.9,1]){
-    let shown=0
-    for(let x=0;x<16;x++)for(let y=0;y<16;y++){
-      const given={floraFade,screenCoordinate:[x+.5,y+.5]},[a]=valueOf(near,given),[b]=valueOf(far,given)
-      assert.equal(a+b,1)
-      shown+=b
+test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
+  const atlas=new DataTexture(),u=floraUniforms()
+  const near=floraMaterial(atlas,0,u,'out'),far=floraMaterial(atlas,2,u,'in')
+  assert.equal(near.maskNode,null)
+  assert.equal(far.maskNode,null)
+  const share=property('float','share'),light=property('float','light')
+  const cover=crownCoverage(float(1),light,share)
+  for(const light of [0,.16,.51,.98]){
+    let previous=0
+    for(let i=0;i<=100;i++){
+      const [a]=valueOf(cover,{share:i/100,light})
+      const [b]=valueOf(cover,{share:1-i/100,light})
+      assert.ok(a>=previous&&a<=1)
+      assert.ok(a>near.alphaTest||b>far.alphaTest)
+      if(!i)assert.deepEqual([a,b],[0,1])
+      previous=a
     }
-    assert.ok(Math.abs(shown/256-floraFade)<.08,`${shown/256} of the stand-in at ${floraFade}`)
   }
 })
 

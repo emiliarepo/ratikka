@@ -24,7 +24,7 @@ export function end(b: Batch, front: boolean, low: boolean) {
     b.strip(color, profile(a), profile(c));
   }
   const top = front ? 2.798 : 3.035;
-  pane(b, (u, y) => [t * u, y, depth(y)], width * 2, 1.762, top, low, 0.039, 0.096);
+  pane(b, (u, y) => [t * u, y, depth(y)], width * 2, 1.762, top, low, 0.039, 0.096, yellow, 'windscreen');
   for (const s of [-1, 1]) {
     pane(
       b,
@@ -38,6 +38,8 @@ export function end(b: Batch, front: boolean, low: boolean) {
       low,
       0.045,
       0.086,
+      yellow,
+      'windscreen',
     );
   }
   b.box(dark, 0, 0.701, t * 4.68, 1.59, 0.189, 0.52);

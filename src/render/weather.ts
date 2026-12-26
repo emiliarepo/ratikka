@@ -200,7 +200,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
+  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),coast:land.coast,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -436,6 +436,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xb4cae5),.72*blue)
         fill.intensity*=1+.39*blue
       }
+      // Keep gaps between pools of light. Snow gives more light back to
+      // the sky, so keep its existing twilight and night fill.
+      if(season!=='winter')fill.intensity*=1-.32*night*strength
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -467,7 +470,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.position.lerp(UP,below)
       }
       panorama?.update()
-      // Exposure of the High film curve. Zero keeps the neutral transform.
+      // A zero leaves exposure to the direct draw.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(1-.16*noonBeam),strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.

@@ -14,24 +14,29 @@ export function hangingBalconies(b:Building & {seed:number},shell:unknown,tile:T
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   // The shader paints far balconies by the same rule.
-  const irons=b.kind==='classic'||b.kind==='jugend'&&b.seed%251%2===0
+  const irons=b.kind==='classic'||b.kind==='jugend'||(typeof b.year==='number'&&b.year<1930)
   const depth=.8+.07*(b.seed%4),wide=1.95+.15*(b.seed%5),front=parapets[Math.floor(b.seed/3)%parapets.length]
   for(const wall of painted.walls)if(wall.upright)for(const {left,right,bottom,top,balcony} of wall.openings)if(balcony){
     const w=Math.min(wall.pitch*.85,wide),middle=(left+right)/2,y=bottom-.02
     const {x,z}=wall.at(middle,bottom),{dx,dz}=wall,box=frame(solids,x,z,dx,dz)
     if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
-    if(middle-w/2<wall.lo+.4||middle+w/2>wall.hi-.4||!wall.covers(left-.05,right+.05,y-.3,top)||
+    if(top-bottom<1.88||wall.openings.some(o=>!o.balcony&&o.top>y-.12&&o.bottom<y+1&&o.right>middle-w/2&&o.left<middle+w/2)||
+       middle-w/2<wall.lo+.4||middle+w/2>wall.hi-.4||!wall.covers(left-.05,right+.05,y-.3,top)||
        !(clearance(tile,b,x,z,dx,dz,w,depth,true)<y-.16-HEADROOM)){
       // No room for a balcony. A railing across the door keeps people in.
       const half=(right-left)/2+.06
       for(const h of [.12,.55,1])box(0,y+h,.09,half*2,.04,.04,iron)
       continue
     }
-    box(0,y-.08,depth/2,w,.16,depth,slab)
+    box(0,y-.055,depth/2,w,.11,depth,slab)
     if(!irons){
-      box(0,y+.46,depth-.04,w,.92,.08,front)
-      for(const s of [-1,1])box(s*(w/2-.04),y+.46,depth/2-.04,.08,.92,depth-.08,front)
-      box(0,y+.95,depth-.04,w+.04,.05,.12,iron)
+      box(0,y+.355,depth-.04,w,.71,.055,front)
+      for(const s of [-1,1])box(s*(w/2-.04),y+.355,depth/2-.04,.055,.71,depth-.08,front)
+      for(const s of [-1,1]){
+        box(s*(w/2-.04),y+.825,depth-.04,.035,.25,.035,iron)
+        box(s*(w/2-.04),y+.95,depth/2,.035,.04,depth,iron)
+      }
+      box(0,y+.95,depth-.04,w,.04,.05,iron)
       continue
     }
     for(const s of [-1,1])box(s*(w/2-.22),y-.3,depth*.3,.16,.3,depth*.6,stone)

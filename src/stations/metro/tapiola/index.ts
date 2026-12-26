@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {plazaFront} from './plaza.js'
 import {eastHallFront,eastPassage,liftOutline,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
 import {ainoaFloor,ainoaGallery} from './ainoa.js'
@@ -440,6 +441,10 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
   if(frontage)release.push(frontage)
   if(mall)release.push(mall.finish(group))
   release.push(island.finish(group,labels),directions.finish(group),glass.finish(group,.19))
+  if(quality==='high'){
+    const light=platformLight(group,frame,maps.stone,false)
+    if(light)release.push(light)
+  }
   function updateStreet(eye:{x:number;y:number;z:number},time:number,tiles:ReadonlyMap<string,unknown>){
     const near=Math.hypot(eye.x-H_POINT[0],eye.z-H_POINT[2])<180&&eye.y<25
     // Keep the entire public assembly while any cut station tile is loaded.

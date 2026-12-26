@@ -32,7 +32,7 @@ export type Level=Readonly<{
   deep:boolean
 }>
 
-export const levels=[
+const presets=[
   {description:'Fewer pixels and no sun shadows.',
     detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.75,sharpen:false,
     shadows:false,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,
@@ -68,7 +68,13 @@ export const levels=[
 // A lost graphics device can end a phone session. Limit both saved and new choices.
 export const limitedMemory=globalThis.matchMedia?.('(pointer:coarse)').matches??false
 export const recommended=limitedMemory?1:3
-export const maximum=limitedMemory?2:levels.length-1
+// Keep the phone's city, shadow maps and small scans. Spend the headroom on
+// the last picture, so dropping back releases the targets without rebuilding the city.
+const phoneFilm:Level={...presets[2],description:'Smoother edges, reflected light and the glow of lamps on fast phones.',
+  passes:2,grassReach:9,sharpen:false}
+export const levels:readonly Level[]=limitedMemory?[...presets.slice(0,3),phoneFilm]:presets
+export const maximum=levels.length-1
+export const startingReduction=(index:number)=>levels[index]===phoneFilm?1:0
 export const validLevel=(value:unknown):value is number=>
   typeof value==='number'&&Number.isInteger(value)&&value>=0&&value<=maximum
 

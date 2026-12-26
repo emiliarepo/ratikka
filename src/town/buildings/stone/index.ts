@@ -2,7 +2,7 @@ import * as T from 'three'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
 import {survey,type SurveyBuilding} from './survey.js'
-import {streetRows,type StreetRow} from '../shopfronts/model.js'
+import {generatedRows,streetRows,type StreetRow} from '../shopfronts/model.js'
 import {finite,record} from '../../../core/rc.js'
 import type {Building,Tile} from '../../ground/spatial.js'
 
@@ -283,7 +283,7 @@ export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:R
     if(!houses.length)return null
     const cases:DisplayCase[]=[],draws=batch(cube,material),glass=plaster&&bayGlass(plaster)
     for(const {b,bays} of houses){
-      const rows=fronts&&streetRows(fronts[b.id])
+      const rows=fronts&&(fronts[b.id]?streetRows(fronts[b.id]):generatedRows(tile,b))
       for(const bay of bays)elevation(bay,b,rows,level===0,draws,glass,cases)
     }
     const mesh=draws.finish()

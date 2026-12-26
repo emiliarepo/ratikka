@@ -75,17 +75,29 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
     const key = [speed, open, clock, stop, reverse, locked, percent, wiping, mode, state.emergency].join('/');
     if (last === key) return wiping;
     last = key;
-    c.fillStyle = '#27312d';
+    // The lip over the instruments shades the upper half of the fascia.
+    const panel = c.createLinearGradient(0, 0, 0, 320);
+    panel?.addColorStop(0, '#0f1716');
+    panel?.addColorStop(0.65, '#3e4b46');
+    panel?.addColorStop(1, '#1b2422');
+    c.fillStyle = panel;
     c.fillRect(0, 0, 1024, 320);
     const dial = (x: number, y: number, r: number, value: number, unit: string, limit: number, min = 0) => {
       const point = (v: number, k: number): [number, number] => [
         x + Math.sin(((v - min) / (limit - min) - 0.5) * 4.66) * r * k,
         y - Math.cos(((v - min) / (limit - min) - 0.5) * 4.66) * r * k * 0.875,
       ];
+      const bezel = c.createLinearGradient(x - r, y - r, x + r, y + r);
+      bezel?.addColorStop(0, '#4d5453');
+      bezel?.addColorStop(0.22, '#e1decb');
+      bezel?.addColorStop(0.47, '#5a625b');
+      bezel?.addColorStop(0.76, '#171b18');
+      bezel?.addColorStop(1, '#b3ad93');
       for (const [k, col] of [
-        [1, '#b0ac99'],
-        [0.96, '#111613'],
-      ] satisfies [number, string][]) {
+        [1, bezel],
+        [0.94, '#070a09'],
+        [0.89, '#151c19'],
+      ] satisfies [number, string | CanvasGradient][]) {
         c.fillStyle = col;
         c.beginPath();
         c.ellipse(x, y, r * k, r * k * 0.875, 0, 0, Math.PI * 2);
@@ -116,6 +128,17 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
       c.beginPath();
       c.arc(x, y, 7, 0, Math.PI * 2);
       c.fill();
+      // The windscreen shows in the upper arc of the convex dial cover.
+      const lens = c.createLinearGradient(x, y - r, x + r * 0.26, y + r);
+      lens?.addColorStop(0, 'rgba(0,0,0,.4)');
+      lens?.addColorStop(0.18, 'rgba(159,190,204,.29)');
+      lens?.addColorStop(0.44, 'rgba(185,205,209,.13)');
+      lens?.addColorStop(0.48, 'rgba(105,134,148,.025)');
+      lens?.addColorStop(1, 'rgba(4,8,7,.19)');
+      c.fillStyle = lens;
+      c.beginPath();
+      c.ellipse(x, y, r * 0.94, r * 0.82, 0, 0, Math.PI * 2);
+      c.fill();
     };
     dial(445, 158, 155, speed, 'km/h', 80);
     dial(141, 134, 132, percent, '−  %  +', 100, -100);
@@ -145,6 +168,10 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
       c.fillRect(x, y, 128, 73);
       c.fillStyle = on ? color : '#424b45';
       c.fillRect(x + 5, y + 5, 118, 63);
+      c.fillStyle = '#ffffff46';
+      c.fillRect(x + 7, y + 6, 114, 5);
+      c.fillStyle = '#00000066';
+      c.fillRect(x + 6, y + 62, 116, 5);
       label(name, x + 64, y + 37, 30, on ? '#151d16' : '#bbc4ac', 111);
     }
     map.needsUpdate = true;
