@@ -1,5 +1,4 @@
 """Independent ground tests without a city build or source downloads."""
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -7,6 +6,7 @@ import shapely as sh
 
 from compiler import landings, nelonen, ysi
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from compiler.objects import building_data, prism
 from compiler.walls import footprint
 
@@ -17,7 +17,7 @@ def test_terminal_level_precedes_rail_fitting(monkeypatch):
     monkeypatch.setattr(landings, 'Z0', z)
     monkeypatch.setattr(landings, 'X1', -1320)
     monkeypatch.setattr(landings, 'Z1', -4030)
-    ground = SimpleNamespace(h=np.full((201, 201), 27.8), water=np.zeros((201, 201), bool))
+    ground = Ground(h=np.full((201, 201), 27.8), water=np.zeros((201, 201), bool))
     outline = sh.box(-1480, -4200, -1395, -4135).exterior
     ways = Layer([Feature('w457493348', outline, {'name': 'Ilmalantori'})])
     at = lambda a, b: (b-z, a-x)

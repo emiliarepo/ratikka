@@ -131,6 +131,6 @@ def grade(city):
             d,_,_ = project_rail(routes[key],coords[corner.ravel()])
             weight[corner] *= smooth((d-4)/4)
     dry = (~wet) & (weight>0)
-    h[dry] += ((target-h)*weight)[dry]
+    city.land.put(window,np.where(dry,h+(target-h)*weight,h))
     city.surfaces = Layer([*city.surfaces,*streets])
     city.counts['surfaces'] = len(city.surfaces)

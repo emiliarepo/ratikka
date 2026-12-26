@@ -1,5 +1,4 @@
 """Fit two rail-platform flights to the packed tram passage and its terrain tile."""
-from base64 import b64decode, b64encode
 import gzip
 import json
 from pathlib import Path
@@ -8,6 +7,7 @@ import sys
 import numpy as np
 import shapely as sh
 
+from scripts.compact_tiles import heights, put_heights
 from .geo import pack
 
 # YLRE stair widths, OSM uphill axes, lower passage and upper N2000 landing.
@@ -63,7 +63,7 @@ def fit(paths, tile):
         return
     if (tile['i'], tile['k']) != (-16, -29) or steps:
         raise ValueError('Expected original Huopalahti tile')
-    h = np.frombuffer(b64decode(tile['h']), dtype='<i2').copy().reshape(193, 193)
+    h = heights(tile).copy()
     z, x = np.indices(h.shape)
     for street, way, start, end, low, high in FLIGHTS:
         recess(deck, start, end, low, high)
@@ -93,7 +93,7 @@ def fit(paths, tile):
                 tile['props'].remove(prop)
         steps.append(dict(source=[street, way], axis=[*start, *end, WIDTH, low, high, 34],
                           landing=.6, bed=[]))
-    tile['h'] = b64encode(h).decode('ascii')
+    put_heights(tile, h)
 
 
 def fit_tile(paths, tile_file):

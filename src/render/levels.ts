@@ -1,3 +1,5 @@
+import type {ScanSet} from './materials.js'
+
 type Detail=0|1|2
 export type Level=Readonly<{
   description:string
@@ -14,7 +16,7 @@ export type Level=Readonly<{
   actors:boolean
   tiles:Readonly<{radius:number;coarse:number;high:number;mid:number}>
   tileLimit:number
-  scans:'none'|'small'|'full'
+  scans:ScanSet
   lighting:'balanced'|'film'
   passes:Detail|3
   reflections:boolean
@@ -44,7 +46,7 @@ export const levels=[
   {description:'Busier streets and reflections in water.',
     detail:1,compact:false,pixels:2.1e6,ratio:1.15,resolution:1,
     shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,actors:true,
-    tiles:{radius:380,coarse:1350,high:64,mid:175},tileLimit:Infinity,scans:'none',lighting:'balanced',passes:1,
+    tiles:{radius:380,coarse:1350,high:64,mid:175},tileLimit:Infinity,scans:'small',lighting:'balanced',passes:1,
     reflections:true,mirrorStride:7,stillMirror:18,crowd:1,stations:'high',deep:false},
   {description:'Sunbeams and reflections on wet streets.',
     detail:2,compact:false,pixels:4.4e6,ratio:1.7,resolution:1,

@@ -8,10 +8,11 @@ import shapely as sh
 from compiler import road_decks
 from compiler.crossings import grade
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from scripts.train_room import place
 
 
-class Land:
+class Land(Ground):
     """Two banks at 10 m with a cutting at 4 m between x = 0 and 30."""
     def __init__(self):
         self.x0 = self.z0 = -60

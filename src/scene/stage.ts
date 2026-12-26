@@ -594,9 +594,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const cadence=createCadence()
   let adaptive=false,paced=''
   let reduction=0
-  /** Real stone for High. It comes after the first picture, so that no start waits for it. */
+  /** Real stone. It comes after the first picture, so that no start waits for it. */
   let started=false
-  function fetchScans(){if(started&&level.scans==='full')void loadScans(display,note)}
+  function fetchScans(){
+    const bank=level.scans
+    if(started)void loadScans(display,note,bank==='small'&&display.api!=='WebGPU'?'none':bank)
+  }
   function reduce(steps:number){
     if(steps===reduction)return
     reduction=steps
@@ -991,7 +994,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.platform=platform
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
-    if(lying.value&&scanned.value&&level.scans==='full')wheelTracks(city.ground.tiles,camera.position)
+    if(lying.value&&scanned.value)wheelTracks(city.ground.tiles,camera.position)
     const coarse=level.compact
     const quality=level.passes
     const p=camera.position

@@ -285,18 +285,18 @@ def dig(city, piece, name):
         k, i, y = mouths.bank(city, m, area, height)
         p = sh.points(i+mouths.terrain.X0, k+mouths.terrain.Z0)
         free = ~sh.intersects(sh.union_all([o.area.buffer(1.5) for o in piece.near]), p) if len(k) else np.zeros(0, bool)
-        land.h[k[free], i[free]] = np.maximum(land.h[k[free], i[free]], y[free])
+        land.put((k[free], i[free]), np.maximum(land.h[k[free], i[free]], y[free]))
     # Under a roof no ground may show inside the walls. The ground above the passage of a station slopes down inside it.
     sills = [mouths.strip(e.line, 0, SILL, half+mouths.SHOULDER) for e in (a, b) if e.modelled]
     rows = [cleared(land, mouths.strip(m.g, 0, m.g.length, half+mouths.SHOULDER)), mouths.cells(land, sh.union_all([piece.trench, *sills]))]
     k, i, p = (np.concatenate(q) for q in zip(*rows))
-    land.h[k, i] = np.minimum(land.h[k, i], piece.base(sh.line_locate_point(line, sh.points(p))))
+    land.put((k, i), np.minimum(land.h[k, i], piece.base(sh.line_locate_point(line, sh.points(p)))))
     mouths.record(land, m, piece.trench, lambda s: piece.base(np.asarray(s)+start), piece.room, half+mouths.SHOULDER+.2)
     outlines = {h.id: h.g.simplify(.105) for _, well, *_ in piece.wells for h in houses_near(city, well.buffer(SLOPE))}
     above = {n: mouths.ground_around(land, g) for n, g in outlines.items()}
     for (e, well, floor, _), hollow in zip(piece.wells, hollows):
         k, i, p = cleared(land, hollow.difference(passage.buffer(.05)))
-        land.h[k, i] = np.minimum(land.h[k, i], floor(sh.line_locate_point(e.line, sh.points(p)))-BELOW)
+        land.put((k, i), np.minimum(land.h[k, i], floor(sh.line_locate_point(e.line, sh.points(p)))-BELOW))
         if getattr(land, 'heights', None):
             land.heights.claim([(well, mouths.OPENING)])
     # A house beside a stairwell stays on the ground that was there, and is no taller for the pit along its wall.

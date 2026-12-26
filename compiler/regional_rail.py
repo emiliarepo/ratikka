@@ -13,7 +13,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from compiler.sources.hsl.convert import PROJECT
-from scripts.compact_tiles import planes, unpack_heights
+from scripts.compact_tiles import heights, put_heights
 from .anchors import clear_walls
 from .geo import T, pack, xz
 from .rail_profile import fit
@@ -104,10 +104,7 @@ def ground(city,index=None):
     @lru_cache(maxsize=96)
     def grid(i,k):
         with gzip.open(city/'tiles'/f'{i}_{k}.rc') as src:
-            tile=json.load(src)
-        if 'hPlanes' in tile:
-            return unpack_heights(tile['hPlanes'])
-        return np.frombuffer(b64decode(tile['h']),'<i2').reshape(T+1,T+1)
+            return heights(json.load(src))
 
     cells=set(json.loads(((index or city)/'city.json').read_text())['cells'])
 
@@ -574,8 +571,7 @@ def fit_beds(city, output, rata, decks=()):
         name='tiles/'+key+'.rc'
         with gzip.open(city/name) as src:
             tile=json.load(src)
-        grid=unpack_heights(tile['hPlanes']) if 'hPlanes' in tile else np.frombuffer(
-            b64decode(tile['h']),'<i2').reshape(T+1,T+1)
+        grid=heights(tile)
         z,x=np.mgrid[k*T:k*T+T+1,i*T:i*T+T+1]
         xy=np.stack((x,z),axis=-1)
         dist,idx=nearby.query(xy,distance_upper_bound=UNDER)
@@ -602,11 +598,7 @@ def fit_beds(city, output, rata, decks=()):
         fitted[mask]=np.rint((old+weight*delta)*100).astype('<i2')
         if np.array_equal(grid,fitted):
             continue
-        raw=b64encode(fitted.tobytes()).decode()
-        if 'hPlanes' in tile:
-            tile['hPlanes']=planes(raw)
-        else:
-            tile['h']=raw
+        put_heights(tile,fitted)
         clear_walls(i,k,fitted/100,tile.get('plants'))
         pack(output/name,tile)
 
