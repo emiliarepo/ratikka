@@ -5,11 +5,11 @@ import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,c
 import type {Display} from './gpu/display.js'
 import {SheenMaterial,type Light} from './gpu/lit.js'
 import {DEEP,FarLamps} from './gpu/far-lamps.js'
-import {mirrors,streaksOn,WARM} from './gpu/lamplight.js'
+import {mirrors,streaksOn,WARM,WINDOW} from './gpu/lamplight.js'
 import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
-import {eachLamp,nearServiceLights,pooled,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {eachLamp,eachShop,nearServiceLights,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
 import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
@@ -150,15 +150,16 @@ export function easedLamps(){
 }
 export function createLamplight(display:Display,city:LightCity,haze:Node<'float'>){
   const distant=createDistantLamps(display,city,far??=lampsFar(),haze,1500,WARM)
-  const {g,data:[place,light]}=quads('place','light')
+  const {g,data:[place,light,axes]}=quads('place','light','axes')
   const poolMaterial=new NodeMaterial()
   {
     const own=attribute<'vec4'>('place','vec4'),at=varying(positionGeometry.xy.mul(own.z)),lamp=varying(attribute<'vec4'>('light','vec4')) as unknown as V4
-    const size=varying(own.zw)
+    const size=varying(own.zw),axis=attribute<'vec4'>('axes','vec4')
+    const offset=axis.xy.mul(positionGeometry.x).add(axis.zw.mul(positionGeometry.y))
     Object.assign(poolMaterial,{lights:false,fog:false,depthTest:false,depthWrite:false,transparent:true,
       // Pools add up. The highest lamp wins the height.
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendEquationAlpha:T.MaxEquation,
-      vertexNode:vec4(own.xy.add(positionGeometry.xy.mul(own.z)).mul(2/SIDE),.5,1),
+      vertexNode:vec4(own.xy.add(offset).mul(2/SIDE),.5,1),
       fragmentNode:Fn(()=>{
         const across=dot(at,at).toVar(),reach=size.x.mul(size.x).toVar()
         Discard(across.greaterThan(reach))
@@ -226,24 +227,36 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
     camera.getWorldDirection(ahead)
     // Whole texels, so that a pool does not shimmer as the eye moves.
     const texel=SIDE/TEXELS,cx=Math.round((eye.x+ahead.x*AHEAD)/texel)*texel,cz=Math.round((eye.z+ahead.z*AHEAD)/texel)*texel
-    const give=pooled((x,y,z,reach,watt,r,g,b)=>{
+    const give=(...[x,y,z,reach,watt,r,g,b,angle]:Lamp)=>{
       const far=Math.max(Math.abs(x-cx),Math.abs(z-cz))
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
-      place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
+      if(angle===undefined){
+        axes.setXYZW(count,reach,0,0,reach)
+        place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
+      }else{
+        // Stretch the pool along the dipped beam and across the shop front.
+        // Its back edge stops at the source, rather than lighting the room behind it.
+        const pane=angle>4,turn=pane?angle-WINDOW:angle,dx=Math.sin(turn),dz=Math.cos(turn)
+        const depth=reach*(pane?.39:.35),halfWidth=reach*(pane?.62:.115)
+        axes.setXYZW(count,dz*halfWidth,-dx*halfWidth,dx*depth,dz*depth)
+        place.setXYZW(count,x-cx+dx*depth,z-cz+dz*depth,pane?3:4,y-eye.y)
+        watt*=pane?.5:.026
+      }
       light.setXYZW(count++,r,g,b,watt)
-      if(watt<=ctx.night*20)return
+      if(angle!==undefined||watt<=ctx.night*20)return
       towards.set(eye.x-x,eye.y-y,eye.z-z)
       const distance=towards.length(),share=.34*ctx.night*Math.max(0,1-distance/110)
       if(share<=0)return
       towards.multiplyScalar(Math.min(.4,distance*.4)/Math.max(distance,.01))
       haloAt.setXYZ(glows,x+towards.x,y+towards.y,z+towards.z)
       haloTint.setXYZ(glows++,r*share,g*share,b*share)
-    })
+    }
     // Street lamps burn as warm as on a computer.
     eachLamp(city,ctx,middle.set(cx,eye.y,cz),true,(x,y,z,reach,watt,r,g,b,ahead)=>
       ahead===undefined?give(x,y,z,reach,watt,r,g*WARM[1],b*WARM[2]):give(x,y,z,reach,watt,r,g,b,ahead))
+    eachShop(city,ctx,eye,give)
     if(!count&&!dark&&!first)return off()
-    place.needsUpdate=light.needsUpdate=haloAt.needsUpdate=haloTint.needsUpdate=true
+    place.needsUpdate=axes.needsUpdate=light.needsUpdate=haloAt.needsUpdate=haloTint.needsUpdate=true
     g.instanceCount=count
     glow.instanceCount=glows
     halos.visible=glows>0||first
