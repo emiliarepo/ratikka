@@ -75,10 +75,12 @@ function beam(table:typeof OPEN,degrees:number,out:Beam){
 const tint=new Color(),openSky=new Color(0xb7d8ff),paving=new Color(0x9caec9),direct=new Color(0xffedd1)
 /** The shaded side of an open street sees cool sky above and less reflected
  * light from below. The opposite side takes most of its light from the sun. */
-export function streetSun(sun:DirectionalLight,fill:HemisphereLight,clear:number){
-  fill.color.multiply(tint.set(0xffffff).lerp(openSky,clear))
-  fill.groundColor.multiply(tint.set(0xffffff).lerp(paving,clear))
-  fill.intensity*=1-.32*clear
+export function streetSun(sun:DirectionalLight,fill:HemisphereLight,clear:number,directOutput:boolean){
+  // Without a bounce grid, this is all the light a shaded wall receives.
+  const shade=directOutput?clear*.27:clear
+  fill.color.multiply(tint.set(0xffffff).lerp(openSky,shade))
+  fill.groundColor.multiply(tint.set(0xffffff).lerp(paving,shade))
+  fill.intensity*=1-.32*shade
   sun.color.multiply(tint.set(0xffffff).lerp(direct,clear))
   sun.intensity*=1+.34*clear
 }

@@ -37,9 +37,9 @@ class LeafLight extends PhongLightingModel {
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
     // The thin edges of a spray pass light even when the sun is off to one side.
     // Much less passes through a needle cluster or the dense centre of a crown.
-    const thin=smoothstep(.06,.38,spray).toVar()
+    const thin=smoothstep(.02,.31,spray).toVar()
     const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(1.45).add(.24))
-    const lit=vec3(facing).mul(mix(1,mix(.58,1.14,thin),leaf)).add(vec3(1.32,.93,.32).mul(scatter))
+    const lit=vec3(facing).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(.81,1.12,.60).mul(scatter))
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }

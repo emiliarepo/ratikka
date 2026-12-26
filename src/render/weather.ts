@@ -382,7 +382,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         }
       }
       const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
-      if(clear>0)streetSun(sun,fill,clear)
+      if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){

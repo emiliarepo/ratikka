@@ -259,7 +259,10 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // After a jump the plain light from above stands in until there are maps and a first look.
     waiting=!placed
     if(!placed){filled=[false,false];grown=0;show();return}
-    beam.value.copy(sun.color).multiplyScalar(sun.intensity)
+    // A wall sees only part of the lit pavement. The coarse ground map
+    // misses small occluders and would return nearly the entire stronger key.
+    const clear=sky.u.sunBright.value*T.MathUtils.smoothstep(sky.u.sunDir.value.y,.14,.4)*(1-snow.value)
+    beam.value.copy(sun.color).multiplyScalar(sun.intensity*(1-.46*clear))
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
     skyLight(even,sky.u,skyFill.value)
