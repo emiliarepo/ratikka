@@ -7,13 +7,11 @@ from collections import defaultdict
 from math import ceil, floor
 
 import numpy as np
-from scipy.ndimage import gaussian_filter
 import shapely as sh
 from shapely import LineString, Polygon
 from shapely.ops import substring
 
 from .geo import Feature, Layer, T, area_only, digest, parts, points_at
-from .landings import Patch, ease
 from .layout import (ASPHALT_CYCLE, CURB, GRASS, PAVE, SETT, SHRUB, SOIL,
                      TRAM, main_surface, width)
 from .railcross import at_grade
@@ -29,24 +27,6 @@ GUARDS = {
     'H0134': ('w328439984', 'w343439711'),
     'H0133': ('w328439985',),
 }
-
-
-def _grade(city):
-    # Keep the little paved paths between the two islands continuous. Only
-    # blend the footways in this triangle, leaving the nearby rock cuts alone.
-    bounds = (-2447, -2836, -2409, -2796)
-    p = Patch(city.land, bounds)
-    region = sh.box(*bounds)
-    cover = region.buffer(9)
-    axis = sh.union_all([f.g.intersection(cover) for f in city.tracks.near(region,9)])
-    stops = city.platforms.union(region, 6)
-    pavement = sh.union_all([f.g for f in city.streets.near(region)
-                             if f.get('paatyyppi') == 'Kevyt liikenne'])
-    x, z = p.x, p.z
-    edges = np.minimum.reduce([x-x.min(), x.max()-x, z-z.min(), z.max()-z])
-    w = ease(edges/4) * ease((2.5-p.distance(pavement))/2.5)
-    w *= ease((p.distance(axis)-6)/2) * ease((p.distance(stops)-2)/2)
-    p.blend(gaussian_filter(p.h, 1.65), w)
 
 
 def _trackway(city, add):
@@ -256,7 +236,6 @@ def prepare(city):
             surfaces.append(Feature('meilahti/'+key, area_only(g), dict(
                 priority=priority, material=material, path=material in (PAVE, ASPHALT_CYCLE))))
 
-    _grade(city)
     _trackway(city, add)
     _frontages(city, window, streets, ways, add)
     _strips(city, window, streets, ways, add)

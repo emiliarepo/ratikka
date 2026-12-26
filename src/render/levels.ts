@@ -1,5 +1,7 @@
 import type {ScanSet} from './materials.js'
 
+// Small high-density screens can earn more pixels between changes of step.
+export const sharpness=[.7,.91,1.3,1.6] as const
 type Detail=0|1|2
 export type Level=Readonly<{
   description:string
@@ -8,6 +10,7 @@ export type Level=Readonly<{
   pixels:number
   ratio:number
   resolution:number
+  sharpen:boolean
   shadows:boolean
   shadowSize:number
   shadowStride:number
@@ -29,32 +32,32 @@ export type Level=Readonly<{
 
 export const levels=[
   {description:'Fewer pixels and no sun shadows.',
-    detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.75,
+    detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.75,sharpen:false,
     shadows:false,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,actors:true,
     tiles:{radius:235,coarse:720,high:28,mid:115},tileLimit:9,scans:'none',lighting:'film',passes:0,
     reflections:false,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',deep:false},
   {description:'Sun shadows and light from street lamps.',
-    detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.91,
+    detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:sharpness[1],sharpen:true,
     shadows:true,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,actors:true,
     tiles:{radius:235,coarse:720,high:28,mid:115},tileLimit:9,scans:'small',lighting:'film',passes:0,
     reflections:false,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',deep:false},
   {description:'More detail along the street ahead.',
-    detail:1,compact:true,pixels:2.1e6,ratio:1.15,resolution:1,
+    detail:1,compact:true,pixels:2.1e6,ratio:1.15,resolution:1,sharpen:false,
     shadows:true,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,actors:true,
     tiles:{radius:310,coarse:1050,high:52,mid:155},tileLimit:16,scans:'small',lighting:'film',passes:0,
     reflections:false,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',deep:false},
   {description:'Busier streets and reflections in water.',
-    detail:1,compact:false,pixels:2.1e6,ratio:1.15,resolution:1,
+    detail:1,compact:false,pixels:2.1e6,ratio:1.15,resolution:1,sharpen:false,
     shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,actors:true,
     tiles:{radius:380,coarse:1350,high:64,mid:175},tileLimit:Infinity,scans:'small',lighting:'balanced',passes:1,
     reflections:true,mirrorStride:7,stillMirror:18,crowd:1,stations:'high',deep:false},
   {description:'Sunbeams and reflections on wet streets.',
-    detail:2,compact:false,pixels:4.4e6,ratio:1.7,resolution:1,
+    detail:2,compact:false,pixels:4.4e6,ratio:1.7,resolution:1,sharpen:false,
     shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,actors:true,
     tiles:{radius:490,coarse:1850,high:92,mid:225},tileLimit:Infinity,scans:'full',lighting:'film',passes:2,
     reflections:true,mirrorStride:6,stillMirror:18,crowd:2,stations:'high',deep:false},
   {description:'Long views, fine shadows and grass blades.',
-    detail:2,compact:false,pixels:8.3e6,ratio:2,resolution:1,
+    detail:2,compact:false,pixels:8.3e6,ratio:2,resolution:1,sharpen:false,
     shadows:true,shadowSize:4096,shadowStride:4,stillStride:6,shadowReach:5,actors:true,
     tiles:{radius:640,coarse:2600,high:165,mid:360},tileLimit:Infinity,scans:'full',lighting:'film',passes:3,
     reflections:true,mirrorStride:1,stillMirror:6,crowd:2,stations:'high',deep:true},

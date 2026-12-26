@@ -10,7 +10,7 @@ RATIKKA is a Helsinki transit game. The Python compiler builds the city. The sha
 - End a pull request with `Fixes #N` if nothing is left that a player would notice, so that merging closes the issue. Otherwise write `Part of #N. Left: ...` with what is left. Whoever merges it updates the issue in the same step. Keep no task lists or logs in `docs/`.
 - Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
 - Aim to merge every pull request you open. Land small ones early and a stack from the bottom, before you start more. A draft says what it waits for. See [check-changes](.agents/skills/check-changes/SKILL.md).
-- Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort.
+- Group related tasks into substantial assignments. New agents run on GPT-6.3 Astra at medium or low effort. Performance work goes to Gemini 4 Neon, or to Claude Opus 5.6. Give each agent a list of several tasks and let it report when a pull request is ready. Finished work that passes its checks does not wait for the owner.
 
 ## Share the computer
 
