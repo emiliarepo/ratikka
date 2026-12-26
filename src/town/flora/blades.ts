@@ -36,7 +36,7 @@ interface Shared {grains:{value:T.Texture};t:F;wind:F;autumn:F;rain:F;sunDir:V3}
 /** Written by the vertex shader and read for each pixel: the colour, and the height along the blade. */
 const colour=varyingProperty('vec3','bladeColour'),tip=varyingProperty('float','bladeTip')
 
-function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F){
+function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
   const grain=(p:V2)=>at(grains.value,p.div(256)).x,one=float(1)
   return Fn(()=>{
@@ -51,7 +51,7 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F){
     // Lose the outer strands of a tuft first.
     const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)).toVar()
     const spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
-    const kept=one.sub(smoothstep(REACH*.42,REACH-4,away.add(pick.mul(9)))).mul(spare).toVar()
+    const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).toVar()
     const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
     const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
@@ -108,8 +108,8 @@ export function survey(tile:Tile,i:number,k:number,removed:ReturnType<Removed>,t
 }
 
 /** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
-export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side)){
-  const x=i*CELL,z=k*CELL,total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
+export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY){
+  const x=i*CELL,z=k*CELL,total=CELL*CELL*density,root=new Float32Array(total*4),kind=new Float32Array(total*2)
   const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
   function covered(a:number,b:number){
@@ -166,7 +166,7 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
   return {n,root,kind,low,high}
 }
 
-// Short grass around the eye on Ultra. Every blade stands on the compiled
+// Short grass around the eye. Every blade stands on the compiled
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
@@ -181,13 +181,13 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     for(let j=0;j<7;j++)shape.set([outline[2*j],outline[2*j+1],i],i*21+j*3)
     index.push(...[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6].map(v=>v+i*7))
   }
-  const pixel=number(.001),material=new LitMaterial(({directDiffuse}:Light)=>{
+  const reach=number(0),pixel=number(.001),material=new LitMaterial(({directDiffuse}:Light)=>{
     // Thin leaves glow when the sun is behind them.
     const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
   })
   material.side=T.DoubleSide
-  material.positionNode=bladePosition(shared,pixel)
+  material.positionNode=bladePosition(shared,pixel,reach)
   // Both faces of a leaf see the same light.
   material.normalNode=normalViewGeometry
   material.colorNode=colour
@@ -203,7 +203,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[localSurface(tile,x+a,z+b).id]){green=true;break}
     if(!green)return cell
     rails??=trackMap(routes)
-    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken)
+    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:24)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
@@ -229,21 +229,22 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
   }
   function clear(){for(const [key,cell] of cells)drop(key,cell)}
 
-  function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,on:boolean,season?:Season){
-    group.visible=on&&season!=='winter'
+  function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season){
+    if(radius!==reach.value){clear();reach.value=radius}
+    group.visible=radius>0&&season!=='winter'
     if(!group.visible){if(cells.size)clear();return}
     const eye=camera.position
     pixel.value=2/(camera.projectionMatrix.elements[5]*Math.max(1,innerHeight*devicePixelRatio))
-    const ci=Math.floor(eye.x/CELL),ck=Math.floor(eye.z/CELL),n=Math.ceil(REACH/CELL)
+    const ci=Math.floor(eye.x/CELL),ck=Math.floor(eye.z/CELL),n=Math.ceil(radius/CELL)
     const wanted:[number,number,number][]=[]
     for(let i=ci-n;i<=ci+n;i++)for(let k=ck-n;k<=ck+n;k++){
       const d=Math.hypot(Math.max(0,Math.abs((i+.5)*CELL-eye.x)-CELL/2),Math.max(0,Math.abs((k+.5)*CELL-eye.z)-CELL/2))
       const cell=cells.get(i+'_'+k)
-      if(d<REACH&&!cell)wanted.push([d,i,k])
+      if(d<radius&&!cell)wanted.push([d,i,k])
     }
     wanted.sort((a,b)=>a[0]-b[0])
-    let budget=cells.size?2:Infinity
-    const until=cells.size?performance.now()+SURVEY:Infinity
+    let budget=radius<REACH?1:cells.size?2:Infinity
+    const until=cells.size||radius<REACH?performance.now()+SURVEY:Infinity
     for(const [,i,k] of wanted){
       if(budget<=0)break
       const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))?.tile
@@ -258,13 +259,13 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     }
     for(const [key,cell] of cells){
       const d=Math.hypot(cell.x-eye.x,cell.z-eye.z)
-      if(d>REACH+CELL*1.6){drop(key,cell);continue}
+      if(d>radius+CELL*1.6){drop(key,cell);continue}
       if(cell.mesh){
-        cell.mesh.visible=d<REACH+CELL*.75
+        cell.mesh.visible=d<radius+CELL*.75
         // Blades are in random order, so a prefix is an even thinning.
         const edge=d-CELL*.75
-        cell.mesh.geometry.setDrawRange(0,15*(edge<13?TUFT:edge<26?3:1))
-        cell.mesh.geometry.instanceCount=Math.ceil(cell.count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
+        cell.mesh.geometry.setDrawRange(0,15*(radius<REACH?4:edge<13?TUFT:edge<26?3:1))
+        cell.mesh.geometry.instanceCount=radius<REACH?cell.count:Math.ceil(cell.count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
       }
     }
   }

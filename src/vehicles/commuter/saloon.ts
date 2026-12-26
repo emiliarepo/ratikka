@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {diffuseColor,materialEmissive} from 'three/tsl'
+import {upholstery,tread as aisle,moulding,brushing,paneLight,railLight} from '../saloon/wear.js'
+import {attribute,diffuseColor,materialEmissive,select,varying,vec3} from 'three/tsl'
 import {shelter} from '../../render/gpu/lit.js'
-import {dress} from '../../render/dress.js'
+import {dress,painted} from '../../render/dress.js'
 import {passengerDisplays} from './passenger-displays.js'
 import {batch,type Batch,type Vertex} from './batch.js'
 import {lampLevel} from '../saloon/layout.js'
@@ -181,7 +182,9 @@ export function openings(room:TrainInterior,centre:number,start:number,end:numbe
 
 function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
   const {lengths,centres,doors,seats,floorAt,cabDepth}=plan
-  const b=batch(),{box,rod}=b
+  const finishes=new Map([[trim.cushion,2],[trim.cushionSide,2],[trim.fabric,2],[trim.headrest,2],
+    [trim.headrestEdge,2],[trim.partition,3],[steel,4],[trim.floor,5]])
+  const b=batch(finishes),{box,rod}=b
   const half=lengths[i]/2,centre=centres[i],end=i===0?-1:i===lengths.length-1?1:0
   deck(b,centre,half,plan,trim)
   const front=end<0?-half+cabDepth:-half,back=end>0?half-cabDepth:half
@@ -269,10 +272,16 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
   return geometry
 }
 
+const finish=varying(attribute<'float'>('finishId','float')).setInterpolation('flat','first')
+const materialTone=select(finish.equal(2),upholstery,select(finish.equal(3),moulding,
+  select(finish.equal(4),brushing,select(finish.equal(5),aisle,1))))
+const fittings=select(finish.equal(4),railLight,vec3(0))
+
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
   const surface=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,roughness:.72})
-  dress(surface,{emissiveNode:materialEmissive.mul(diffuseColor.rgb)},shelter)
+  dress(surface,{colorNode:painted.mul(materialTone),emissiveNode:materialEmissive.mul(diffuseColor.rgb).add(fittings)},shelter)
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
+  dress(divider,{colorNode:painted.add(paneLight)})
   const panels:T.BufferGeometry[]=[]
   const displays=passengerDisplays(plan)
   const rooms=sections.map(({group},i)=>{

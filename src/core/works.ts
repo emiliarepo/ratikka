@@ -103,7 +103,7 @@ export class Works {
       let job=this.active
       if(!job){
         for(const next of this.jobs)if(!job||next.left<job.left)job=next
-        if(!job)return
+        if(!job)return false
         this.active=job
       }
       job.steps??=job.make()
@@ -111,8 +111,9 @@ export class Works {
       if(step.done){
         this.jobs.delete(job)
         this.active=undefined
-      }else if(step.value==='wait')return
+      }else if(step.value==='wait')return true
     }
+    return false
   }
   /** Finish the late rooms while the loading cover is up. Shaders that take too long compile in the first frame. */
   async settle(frame:()=>void,patience=6000){
@@ -122,8 +123,8 @@ export class Works {
       while(this.late.size&&this.now()<end){
         for(const room of this.late)if(room.settled)this.late.delete(room);else room.hurry()
         if(!this.late.size)break
-        this.run(24)
-        frame()
+        const waited=this.run(80)
+        if(waited||!this.late.size)frame()
         await new Promise(resolve=>setTimeout(resolve,0))
       }
       for(const room of this.late)room.finish()

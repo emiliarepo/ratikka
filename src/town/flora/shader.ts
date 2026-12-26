@@ -135,7 +135,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       at.assign(uv().add(vec2(mod(cell,4),float(1).sub(floor(cell.mul(.25))))).mul(.25))
       // The maple occupies the empty rear quadrant of grass. Its three-layer
       // stand-in still samples the other empty grass slice for that quadrant.
-      if(level===2)at.assign(select(cell.equal(7),uv().add(vec2(1,.5)).mul(.25),at))
+      if(level===2){
+        const view=floor(fract(phase.mul(1.37)).mul(4))
+        const corner=vec2(mod(view,2),float(1).sub(floor(view.mul(.5))))
+        const local=uv().sub(vec2(.5,0)).mul(.5).add(corner.mul(.25))
+        const origin=select(cell.equal(7),vec2(1.5,.5),vec2(mod(cell,4).add(.5),1))
+        at.assign(select(cell.lessThan(4).or(cell.equal(7)),origin.add(local).mul(.25),at))
+      }
       if(level===1)at.assign(select(cell.equal(5).and(position.z.lessThan(0)),at.add(vec2(-.125,-.125)),at))
       tint.assign(vec3(own.x.sub(cell.mul(2)),own.yz))
       // Mirror the same atlas projection at both distances.
@@ -204,7 +210,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   // Cells count from the top left, and the proxies fill the lower half.
   const tile=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const cell=level===2?select(tile.equal(5).and(at.y.greaterThan(.125)),1,tile):tile
-  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7),paint,covered)
+  const m=new FloraMaterial(atlas,u,cell,level===2?uv().y.mul(2):level?fract(at.y.mul(4)):float(.7),paint,covered)
   m.side=DoubleSide
   m.alphaTest=cut
   m.positionNode=place

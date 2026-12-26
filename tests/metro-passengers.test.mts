@@ -34,7 +34,10 @@ for (const stock of ['M100','M200','M300'] as const) for (const quality of ['lig
       assert.ok(Math.abs(p.z) > 0.7, 'the aisle remains open through the full car');
       for (const eye of eyes) assert.ok(Math.hypot(eye.x - p.x, eye.z - p.z) > 0.6);
       for (const door of train.geometry.doors) assert.ok(Math.abs(p.x - door) > M300_DOOR_WIDTH / 2 + 0.2);
-      if (p.pose === 'sit') assert.ok(Math.abs(Math.sin(p.yaw)) > 0.99, 'seats face along the car');
+      if (p.pose === 'sit') {
+        assert.ok(Math.abs(Math.sin(p.yaw)) > 0.99, 'seats face along the car');
+        assert.equal(p.windowSide, Math.sign(-p.z * Math.sin(p.yaw)), 'the window is on the outside of either row');
+      }
     }
     train.update(route, 20);
     for (const [i, p] of draw().entries()) {

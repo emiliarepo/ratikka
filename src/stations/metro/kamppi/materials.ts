@@ -4,16 +4,16 @@ import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paintAhead} from '../../../render/drawn.js'
 import {batchArtwork,terrazzoPainter} from '../../parts/platforms/finishes.js'
 import {gleam} from '../../parts/platforms/gleam.js'
-import {eastGleam,islandGleam,terminalGleam,westGleam} from './gleam.js'
+import {busGleam,eastGleam,islandGleam,terminalGleam,westGleam} from './gleam.js'
 
 type World=(p:Point)=>Point
-type Surface='island'|'west'|'east'|'terminal'
+type Surface='bus'|'island'|'west'|'east'|'terminal'
 
 export function polishedFloor(group:Group,world:World,surface:Surface,exit?:Texture){
   const floor=group.children.at(-1)
   if(!(floor instanceof Mesh&&floor.material instanceof MeshBasicMaterial&&floor.material.map))return
   const [x,,z]=world([0,0,0]),[u,,v]=world([1,0,0])
-  gleam(floor.material,[u-x,v-z],surface==='west'?westGleam(exit):{island:islandGleam,east:eastGleam,terminal:terminalGleam}[surface])
+  gleam(floor.material,[u-x,v-z],surface==='west'?westGleam(exit):{bus:busGleam,island:islandGleam,east:eastGleam,terminal:terminalGleam}[surface])
 }
 
 let sharedShopImprint:{map:ReturnType<typeof batchArtwork>;refs:number}|undefined
@@ -234,7 +234,7 @@ function acquireContactShadow(){
     sharedShadow={refs:0,map:batchArtwork(128,128,c=>{
       const radial=c.createRadialGradient(64,64,0,64,64,64)
       radial.addColorStop(0,'rgba(24,21,20,.75)')
-      radial.addColorStop(.38,'rgba(28,26,27,.3)')
+      radial.addColorStop(.38,'rgba(28,26,27,.48)')
       radial.addColorStop(1,'rgba(24,21,20,0)')
       c.fillStyle=radial;c.fillRect(0,0,128,128)
     })}

@@ -144,7 +144,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const cycling=pose==='cycle',sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
-    const key=personKey(season,person,suit,sitting,rain)
+    const appearance=personKey(season,person,suit,sitting,rain)
+    const key=person.windowSide===undefined?appearance:'carriage '+appearance
     let body=bodies.get(id)
     const slot=glide?.slot??-1
     if(body&&body.seen>=round-1)known++
@@ -169,7 +170,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
     const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     // Nobody leans back on a backpack.
-    if(pose==='sit')look.bag='none'
+    if(pose==='sit'&&(person.windowSide===undefined||suited))look.bag='none'
     // A long skirt would hang into the wheels.
     if(person.aid==='chair'&&(look.bottom==='midi'||look.bottom==='skirt'))look.bottom='jeans'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'

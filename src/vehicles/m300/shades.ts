@@ -1,3 +1,4 @@
+import {moulding,brushing,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
@@ -32,7 +33,7 @@ export const paneColour=vec4(painted,select(fromOutside,grazing.mul(.28).add(.67
 const outer=seen(sum=>{
   const rise=paneView.div(dot(paneView,paneView).max(.001).sqrt()).y
   const skyline=vec3(.022,.032,.046).mul(smoothstep(0,.038,rise.add(.061).abs()).oneMinus())
-  sum.assign(select(fromOutside,sum.mul(smoothstep(-.06,.02,rise.negate()).add(.5)).add(skyline),sum))
+  sum.assign(select(fromOutside,sum.mul(smoothstep(-.06,.02,rise.negate()).add(.5)).add(skyline),sum.add(paneLight)))
 })
 
 export const glassShape:Shape=light=>{
@@ -56,7 +57,7 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const x=spot.x.abs(),y=spot.y,lamp=spot.z.mul(1.9).cos().mul(.06).add(.94)
   const open=smoothstep(.26,.8,x).oneMinus()
   const highlight=smoothstep(.01,.59,mirroredStrip.abs().sub(1.01).abs()).oneMinus()
-  const floor=base.mul(open.mul(.51).add(.33)).add(vec3(.092,.083,.066).mul(open).mul(highlight).mul(lamp))
+  const floor=base.mul(tread).mul(open.mul(.51).add(.33)).add(vec3(.092,.083,.066).mul(open).mul(highlight).mul(lamp))
   const ceiling=base.mul(x.mul(.26).add(.48))
     .add(vec3(.36,.34,.3).mul(lamp).mul(smoothstep(0,.076,x.sub(.46).abs()).oneMinus()))
   const wall=base.mul(lamp.mul(smoothstep(1.15,2.25,y).mul(.3).add(.7)))
@@ -64,7 +65,7 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const stripX=spot.x.add(reflected.x.mul(y.sub(3.19).negate()).div(reflected.y.max(.035)))
   const light=smoothstep(.02,.23,stripX.abs().sub(1.01).abs()).oneMinus()
   const edge=smoothstep(.015,.22,reflected.z.sub(.54).abs()).oneMinus()
-  const polished=wall.add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(seat.add(steel)))
+  const polished=wall.mul(select(seat.greaterThan(.1),moulding,select(steel.greaterThan(.1),brushing,1))).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(seat.add(steel)))
     .mul(steel.mul(.37).mul(smoothstep(.25,.68,reflected.x.abs())).oneMinus())
   return select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
@@ -90,5 +91,5 @@ const inPane=varying(select(at.x.abs().greaterThan(1.52).and(at.z.greaterThan(-8
 export const litPanes=seen(sum=>{
   const near=inPane.abs()
   const strip=vec2(smoothstep(.025,.085,near.x).oneMinus(),smoothstep(.004,.018,near.y).oneMinus())
-  sum.addAssign(vec3(.9,.97,1).mul(tunnel.y.mul(dot(strip,vec2(.14,.1)))))
+  sum.addAssign(paneLight.add(vec3(.9,.97,1).mul(tunnel.y.mul(dot(strip,vec2(.14,.1))))))
 })

@@ -89,7 +89,7 @@ import {cityCars} from '../life/traffic/index.js'
 import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
-import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
+import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTrafficOffThread,roads} from './scene-data.js'
 
 export interface StageSettings {
   graphics:number
@@ -247,7 +247,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   })
   async function loadWalkers(){
     const region=(await inventoryP)?.regional
-    if(region)return decodeWalkers(await region.checked('walkers.rc'))
+    if(region)return decodeWalkersOffThread(await region.checked('walkers.rc'))
     const walkers=await read('walkers.rc')
     if(!walkerNetwork(walkers))throw Error('Invalid walkers.rc pedestrian network')
     return walkers
@@ -525,9 +525,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   async function prepareStreet(){
     if(!deferredStreet||life.traffic)return
     pendingStreet??=(async()=>{
-      const traffic=await bulkLoad(()=>read('traffic.rc'))
-      if(!roads(traffic))throw Error('Invalid traffic.rc road network')
-      const walkers=await bulkLoad(loadWalkers)
+      const region=(await inventoryP)?.regional
+      const trafficP=region?region.checked('traffic.rc').then(decodeTrafficOffThread):read('traffic.rc').then(value=>{
+        if(!roads(value))throw Error('Invalid traffic.rc road network')
+        return value
+      })
+      const [traffic,walkers]=await Promise.all([trafficP,loadWalkers()])
       game.roads=life.installStreet(city.ground,paths,traffic,walkers)
       void startRegion(traffic)
     })().finally(()=>{pendingStreet=undefined})
@@ -760,13 +763,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   async function prepareEmergence(point:Parameters<typeof city.prepare>[0]){
     hold.end()
     display.idlePictures?.release()
-    await prepareStreet()
-    await Promise.all([city.prepare(point),prepareSurfaceFleet()])
+    await Promise.all([prepareStreet(),city.prepare(point),prepareSurfaceFleet()])
   }
   /** Ready the streets that a Metro ride cannot see yet, or the picture in which it leaves the tunnel would build
    * their shaders. The loading cover must be up. */
-  async function prepareStreets(){
-    await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,true)
+  async function prepareStreets(sealed=false){
+    if(!sealed)await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,true)
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
@@ -792,10 +794,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const r=routes[options.key]
       pos=r.pose(options.s??r.stops[options.index??0].s)
     }
-    if(gameMode!=='menu'){note('street life');await prepareStreet()}
+    const streetP=gameMode!=='menu'?prepareStreet():Promise.resolve()
+    const fleetP=gameMode!=='menu'?prepareSurfaceFleet():Promise.resolve()
     note('city tiles')
     // The menu opens without waiting for the far skyline to download.
-    await city.prepare(pos,report,all,gameMode==='menu'?0:undefined)
+    await Promise.all([city.prepare(pos,report,all,gameMode==='menu'?0:undefined),streetP,fleetP])
     if(gameMode!=='menu')city.halli.update({clock:options.time??game.clock})
     if(gameMode==='walk'&&!city.ground.spawn(pos.x,pos.z,options.point?51:7)){
       throw Error('Pick a pavement or a park closer to the tram line.')
@@ -804,11 +807,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')game.start(options)
     if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
-    else if(gameMode!=='menu')await prepareSurfaceFleet()
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)
-    if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
+    if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
@@ -832,6 +834,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
+    void prepareStreet()
+    void prepareSurfaceFleet()
     signals.priority?.reset()
     calls.reset()
     winter.reset()
@@ -877,6 +881,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // A connected station carries the same on-foot camera and scene across
   // its street crossing. The Metro tick already integrated the character.
   function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera,sealed=false){
+    if(!sealed){void prepareStreet();void prepareSurfaceFleet()}
     if(!game.shareWalk(clock,point,velocity))return false
     if(doorEye){
       if(camera!==doorEye)camera.copy(doorEye,false)
@@ -887,6 +892,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return true
   }
   function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full'){
+    if(surface==='full'){void prepareStreet();void prepareSurfaceFleet()}
     if(!game.shareWalk(clock,undefined,undefined,eye.position))return false
     if(camera!==eye)camera.copy(eye,false)
     frame(dt,{},true,true,surface)
@@ -998,6 +1004,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Unknown ground keeps the last answer, so a ride does not blink between tiles.
     const cover=city.cover(camera.position)
     if(cover>-Infinity)below=T.MathUtils.smoothstep(cover,6,12)
+    else if(onBoard==='sealed'||onBoard==='hidden'){below=1;rested=true}
     ctx.below=below
     // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
     const near=sheltered(camera.position.x,camera.position.z,camera.position.y)?1:metroEye&&metroNetwork?metroNetwork.platform:0
@@ -1021,6 +1028,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
+      if(warming){void prepareStreet();void prepareSurfaceFleet()}
       if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
       if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
       if(upload&&warming){
