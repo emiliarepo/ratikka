@@ -464,7 +464,7 @@ test('a picture that must not wait lets the shadow of what moves come later, but
     display.patient=true
     // Even a tram right beside the eye.
     display.urgent=()=>true
-    const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.targets?.[0]==='r8unorm').length}
+    const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.depth==='depth24plus').length}
     assert.equal(picture(),one?2:1,'the house, and what brings its shadow over')
     assert.ok(display.missed)
     await new Promise(resolve=>setTimeout(resolve,20))
