@@ -53,7 +53,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   if(bare) {
     // Leaf cards are attached to the supporting twig at their centre.
     // Twigs lie so close in a shrub that dark ones close up to a black block.
-    const shrub=id===4,bark=shrub?'#8d7867':'#604c3e'
+    const shrub=id===4,bark=shrub?'#8d7867':id===0?'#aaa89c':'#57534e'
     for(let i=0;i<5;i++) {
       const x=75+r()*362, y=40+r()*145
       const u=256+(x-256)*.45, v=210-r()*40
@@ -97,10 +97,10 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
         const a=i*2.4+r()*.43,reach=105+r()*91
         const dx=Math.sin(a)*reach*(birch?.73:1),dy=Math.cos(a)*reach
         const x=256+dx*.53,y=256+dy*.43-24
-        line(c,256,256,x,y,5,'#655039')
+        line(c,256,256,x,y,5,birch?'#aaa89c':'#504f49')
         for(const side of [-1,1]){
           const u=256+dx+side*32,v=256+dy*(birch?.86:.74)+(birch?37:-31)+side*16
-          line(c,x,y,u,v,3,'#574936')
+          line(c,x,y,u,v,3,birch?'#86867d':'#43443f')
           const shade=.68+r()*.34+(256-v)*.0011
           // Keep the tuft centres attached and the outer leaves distinct even at phone resolution.
           const n=fine?44:25
@@ -217,7 +217,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
     else if(i<7) herbs(c,i,season,r)
     else if(i===7 || i===15) {
       const white=i===7
-      c.fillStyle=white?'#e2e2d5':'#74665b'
+      c.fillStyle=white?'#e2e2d5':'#64635e'
       c.fillRect(0,0,size,size)
       for(let j=0;j<1800;j++) {
         c.fillStyle=r()<.5?'#211e1b':'#f6eddc'
@@ -239,7 +239,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
         // The far shape is darkest at its foot. A bare shrub stands there in full sight, so its wood is painted lighter towards the ground.
         const shrub=i===12&&season==='winter'
-        let bark:string|CanvasGradient=i===8?'#f4f3e7':'#584133'
+        let bark:string|CanvasGradient=i===8?'#f4f3e7':'#514e48'
         if(shrub){
           bark=c.createLinearGradient(0,Y(0),0,Y(.45))
           bark.addColorStop(0,'#f0dccb')
