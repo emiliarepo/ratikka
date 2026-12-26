@@ -13,7 +13,7 @@ import {bankWidth,islandLift} from '../web/stations/metro/tapiola/layout.js'
 import {publicWalk} from '../web/stations/metro/tapiola/public-walk.js'
 import {createTapiola} from '../web/stations/metro/tapiola/index.js'
 import {eastPassage,publicLifts,publicPlan,publicProfile} from '../web/stations/metro/tapiola/public-plan.js'
-import {approaches} from '../web/stations/metro/tapiola/street.js'
+import {approaches,groundCuts} from '../web/stations/metro/tapiola/street.js'
 import {hShaftWorld} from '../web/stations/metro/tapiola/h-shaft-optics.js'
 import {helmakujaDeck} from '../web/stations/metro/tapiola/h-deck.js'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
@@ -387,4 +387,13 @@ test('AINOA shopfront blocks the lower footprint but preserves the sloping stair
   assert.equal(localSurface(tile,-7956,-518).blocked,true)
   assert.equal(localSurface(tile,-7956,-515).blocked,false)
   assert.deepEqual(localSurface(tile,-7952,-489),localSurface(original,-7952,-489))
+})
+
+test('the street near G stays above the buried escalator, with clearance at its head',()=>{
+  const cut=(x:number,y:number,z:number)=>groundCuts.some(({p,s,r,above,below})=>{
+    const a=(x-p.x)*p.tx+(z-p.z)*p.tz,b=(z-p.z)*p.tx-(x-p.x)*p.tz
+    return a>s[0]&&a<s[1]&&b>r[0]&&b<r[1]&&y>(above??-Infinity)&&y<(below??Infinity)
+  })
+  assert.ok(!cut(-7836,2,-561))
+  assert.ok(cut(-7875,2,-550.2))
 })
