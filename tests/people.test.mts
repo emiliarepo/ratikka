@@ -113,6 +113,24 @@ test('winter clothes, hair and accessories fit together in a crowd page',()=>{
   }
 })
 
+test('a seated rider puts the bag across the thighs and takes it away on leaving',()=>{
+  const life=createLife()
+  try{
+    for(const id of [3,4,5,11]){
+      const seated=(windowSide?:number)=>{
+        const rider=person(id,{pose:'sit',seat:.493,windowSide})
+        for(let i=0;i<5;i++)life.update({time:10,season:'summer',people:[rider],eye:null})
+        return corners(life.group).filter(p=>p.bones.every(b=>b===0)&&p.at.z<-.16)
+      }
+      const lap=seated(1),{low,high}=bounds(lap)
+      assert.ok(lap.length>20)
+      assert.ok(low.y>.57&&high.y<.96&&low.z>-.48)
+      assert.ok(low.x<-.06&&high.x>.06)
+      assert.equal(seated().length,0)
+    }
+  }finally{life.dispose()}
+})
+
 test('palms meet the pole and planted soles stand on the deck',()=>{
   const life=createLife()
   for(const side of [-1,1])for(let i=0;i<24;i+=3){

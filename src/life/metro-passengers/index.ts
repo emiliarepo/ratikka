@@ -28,6 +28,7 @@ function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
       yaw: dir > 0 ? 0 : Math.PI,
       speed: 0,
       pose: 'sit',
+      windowSide: side * dir,
       seat: 0.493,
     });
   }
