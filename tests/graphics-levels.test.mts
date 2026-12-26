@@ -13,6 +13,7 @@ test('each step describes the whole picture and fits its budget',()=>{
     const {tiles,shadowSize,shadowStride,mirrorStride,pixels}=level
     assert.ok(tiles.high<tiles.mid&&tiles.mid<tiles.radius&&tiles.radius<tiles.coarse)
     assert.ok(shadowStride>0&&mirrorStride>0&&shadowSize>0)
+    if(index)assert.ok(level.grassReach>levels[index-1].grassReach)
     if(index)assert.ok(pixels>=levels[index-1].pixels)
     if(level.compact){assert.equal(level.passes,0);assert.notEqual(level.scans,'full')}
   }
