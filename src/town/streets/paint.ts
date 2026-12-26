@@ -4,7 +4,7 @@ import {ruts} from '../../render/ruts.js'
 import type {Node} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,distance,dFdx,dFdy,float,luminance,max,mix,normalWorldGeometry,normalize,positionWorld,property,select,smoothstep,vec3} from 'three/tsl'
 import type {Batch} from '../../render/mesh.js'
-import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
+import {ASPHALT,MEAN,METRES,PLASTER,SNOW,askew,lying,scan,scanSlope,scanned,setts,snowCover,surfaceWater} from '../../render/materials.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {lampLit} from '../../render/lamplight.js'
 import {localSurface} from '../ground/spatial.js'
@@ -32,7 +32,13 @@ const worn=Fn(()=>{
     const rub=scan(float(PLASTER),p.yx.div(3.3),x.yx.div(3.3),y.yx.div(3.3)).w.mul(.7).toVar(),kept=float(1).toVar(),joint=float(0).toVar(),bare=vec3(.15).toVar()
     const grit=scan(float(ASPHALT),p.div(METRES[ASPHALT]),x.div(METRES[ASPHALT]),y.div(METRES[ASPHALT])).toVar()
     rub.addAssign(grit.w.mul(.3))
-    if(!limitedMemory)wear.assign(rub)
+    if(!limitedMemory){
+      // A film of water fills the pits first. Paint retains the aggregate
+      // relief of the road even where the white binder covers its colour.
+      const relief=scanSlope(float(ASPHALT),p.div(METRES[ASPHALT]),x.div(METRES[ASPHALT]),y.div(METRES[ASPHALT]))
+      leans.assign(relief.mul(water).mul(.47))
+      wear.assign(smoothstep(.42,.73,rub.add(grit.w.sub(.5).mul(.28))))
+    }
     If(stony,()=>{
       // Paint does not reach the joints, and wheels rub it off the highest stones first.
       const {seen,slope}=setts(p,x,y),deep=smoothstep(.12,.5,seen.w).oneMinus()
@@ -48,7 +54,7 @@ const worn=Fn(()=>{
       leans.mulAssign(cover.mul(.9).oneMinus())
     })
   })
-  if(!limitedMemory)paint.mulAssign(water.mul(-.34).add(1))
+  if(!limitedMemory)paint.mulAssign(water.mul(wear.mul(-.52).sub(.26)).add(1))
   return paint
 })()
 // Paint is seen from above, whichever way round its corners go.
@@ -62,11 +68,11 @@ export function roadPaint(){
   const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   Object.assign(material,{colorNode:worn,normalNode:leaning,vertexColors:false})
   if(!limitedMemory){
-    material.roughnessNode=mix(.72,wear.mul(.19).add(.19),water)
+    material.roughnessNode=mix(.72,wear.mul(-.23).add(.37),water)
     material.emissiveNode=Fn(()=>{
       const image=vec3(0).toVar()
       If(water.greaterThan(.001),()=>{
-        image.assign(wetMarking(leans,wear).mul(water).mul(.47))
+        image.assign(wetMarking(leans,wear).mul(water))
       })
       return image
     })()
