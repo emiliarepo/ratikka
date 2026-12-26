@@ -54,12 +54,13 @@ export function model(species:number):TreeModel {
       for(const side of [-1,1]){
         const yaw=a+side*(.22+r()*.52)
         const tip=radial(yaw,reach,height+(r()-.5)*.24)
-        limbs.push([joint,tip,.011,.005,3])
+        const crook=joint.clone().lerp(tip,.63).add(radial(yaw+side*1.57,.032,0))
+        limbs.push([joint,crook,.011,.007,3],[crook,tip,.007,.005,3])
         // Woody tips survive even when a leaf spray is seen edge on.
         for(const fork of [-1,1]){
-          const end=tip.clone().add(radial(yaw+fork*.84,.069,.083+side*fork*.033))
+          const end=tip.clone().add(radial(yaw+fork*(.84+.3*Math.sin(a)),.067,.083+side*fork*.033))
           end.y=Math.min(.99,end.y)
-          limbs.push([tip,end,.005,.0015,3])
+          limbs.push([tip,end,.005,0,3])
         }
         card(tip,.33+r()*.21,.38+r()*.2,yaw,(r()-.5)*.8,.41,.72+tip.y*.48)
         card(tip.clone().lerp(joint,.6),.42,.43,yaw+1.6,-.4,.15,.65)
@@ -159,7 +160,8 @@ export function geometry(m:TreeModel,species:number) {
     if(sides!==8&&v>0&&w>.002&&Math.abs(axis.y)<(id===4?.88:.78)){
       const k=position.length/3
       for(const sign of [1,0,-1]){
-        const edge=right.clone().multiplyScalar(sign?.32:id===4?1.75:1.24).addScaledVector(side,sign*.42)
+        const rise=id===4?2.12:1.38,span=id===4?.93:.55
+        const edge=right.clone().multiplyScalar(sign?.18:rise).addScaledVector(side,sign*span)
         vertex(a.clone().addScaledVector(edge,w),right,cell,.05,.92,.93)
         vertex(b.clone().addScaledVector(edge,v),right,cell,.95,.92,.93)
       }
