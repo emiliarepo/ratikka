@@ -257,7 +257,9 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
         look.lean.assign(vec2(tuft,turf.sub(.5)).mul(.46).mul(near).mul(one.sub(snow)))
       })
-      albedo.assign(mix(albedo,albedo.mul(vec3(1.55,.88,.68)),autumn))
+      // Lit autumn turf loses the bright straw tips visible in sunlight.
+      const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
+      albedo.assign(mix(albedo,albedo.mul(straw),autumn))
       albedo.assign(mix(albedo,vec3(.865,.89,.93).mul(patina.mul(.23).add(.87)),snow))
     }).Else(()=>{
       albedo.mulAssign(mix(.83,1.16,stain).mul(wear))
@@ -449,7 +451,9 @@ export function createGround(u:GroundUniforms){
       const pressed=one.sub(smoothstep(.35,.91,lies))
       const bank=clamp(occlusion.mul(3).add(drainage),0,1)
       const form=face.mul(.37).add(ridge.mul(.18)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
-      look.drift.assign(form.mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
+      // Long wind ridges stand out on the undisturbed grassy banks.
+      const relief=select(vegetation,face.mul(.28).add(ridge.mul(.16)),0)
+      look.drift.assign(form.add(relief).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
     })
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.

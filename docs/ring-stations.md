@@ -52,6 +52,12 @@ fitted to the tracks of that model. Station compilers and
 overrides need not correct edges. Check the packed city, roofs and signs
 included, with `node qa/rail-clearance.mjs CITY`. It must list nothing.
 
+At Pasila, fit each platform side only to a rail segment beside it. A gap
+between mapped tracks at the bridge should leave the corner in place.
+Keep the canopy posts in line with the stairs and ramp, and check the eaves
+against the trains along the full roof. Double-deck trains on track 6 reach
+above the eaves at the southern end.
+
 Place entrance signs at least 2.4 m to the side of the way out. Check the
 post and both edges of the board against passing trains. The surface under
 a sign can be paved even within reach of a train. The entrance test in

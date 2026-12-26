@@ -162,3 +162,10 @@ test('the compiler knows how far every crown reaches',()=>{
     assert.deepEqual(known[name],far.map(v=>+v.toFixed(3)),name)
   })
 })
+
+test('hedges break the uniform skyline without changing the order of the plants',()=>{
+  const bush=species.indexOf('bush')
+  const heights=Array.from({length:64},(_,i)=>growth(bush,i)[1])
+  assert.ok(Math.max(...heights)-Math.min(...heights)>.45)
+  assert.deepEqual(heights.slice().reverse(),heights.map((_,i)=>growth(bush,63-i)[1]))
+})

@@ -1,19 +1,52 @@
-import {Group} from 'three'
+import {Float32BufferAttribute,Group} from 'three'
 import {lampLit} from '../../../render/lamplight.js'
 import {Batch,type LinePose} from '../../../render/mesh.js'
-import {rail} from '../../../town/bridges/metro/rail.js'
+import type {Node} from 'three/webgpu'
+import {abs,attribute,mix,positionWorld,round,smoothstep,texture,varying,vec3} from 'three/tsl'
+import {ink,raised} from '../../../render/dress.js'
+import type {DeckUniforms} from '../../../town/bridges/finish.js'
+import {rail,trackFace,type TrackSection} from '../../../town/bridges/metro/rail.js'
 import {alignment,type Direction} from '../../tunnel/alignment.js'
 import type {Station} from '../../parts/platforms/frame.js'
 import {eastRailDrawPlan} from './track-bounds.js'
 import {createItisWestApproach} from '../itakeskus/west-approach.js'
 
+function openTrack({grains,rain,snow}:DeckUniforms){
+  const mat=lampLit({vertexColors:false})
+  const section=varying(attribute<'vec2'>('trackSection','vec2'))
+  const offset=abs(section.x),face=round(section.y)
+  const bed=face.equal(trackFace.ballast),tie=face.equal(trackFace.sleeper),steel=face.equal(trackFace.crown)
+  const p=positionWorld.xz,noise=texture(grains.value)
+  const grain=(scale:number)=>(noise.sample(p.mul(scale)) as unknown as Node<'vec4'>).r.sub(.5)
+  const grit=grain(.18),patch=grain(.009)
+  // The passing wheels scour two channels. Keep a dark fastening line
+  // even where wind has covered the ties and banked up the shoulders.
+  const railGap=abs(offset.sub(.76))
+  const clear=smoothstep(.06,.32,railGap.add(patch.mul(.11)))
+  const bank=smoothstep(.9,1.55,offset)
+  const cover=bed.select(clear.mul(.62).add(.29).add(bank.mul(.08)),
+    tie.select(clear.mul(.58).add(.19),face.equal(trackFace.guard).select(.9,0))).mul(snow)
+  const wet=rain.mul(snow.oneMinus())
+  const stone=grit.mul(1.35).add(patch.mul(.48)).add(.95)
+  const concrete=grit.mul(.42).add(patch.mul(.26)).add(1)
+  const mineral=bed.or(tie)
+  const shade=clear.mul(.44).add(.56).mul(bank.mul(.28).add(1))
+  const pigment=ink.mul(mineral.select(bed.select(stone,concrete).mul(shade).mul(wet.mul(-.44).add(1)),1))
+  mat.colorNode=mix(pigment,vec3(.73,.79,.86).mul(grit.mul(.14).add(patch.mul(.16)).add(1)),cover)
+  mat.roughnessNode=mix(steel.select(.24,bed.select(.94,.77)).sub(wet.mul(steel.select(.1,.32))),.92,cover)
+  mat.normalNode=raised(grit.mul(bed.select(.018,tie.select(.003,0))).mul(cover.oneMinus()))
+  return mat
+}
 
 /** Geometry for only the new common passenger track. No terrain cutting,
  * bridge structure or fictional route through the hidden fitted tails. */
-export function createEastTracks(directions:readonly Direction[],stations:readonly Station[],high:boolean,formationView=false){
+export function createEastTracks(directions:readonly Direction[],stations:readonly Station[],high:boolean,formationView=false,weather?:DeckUniforms){
   const group=new Group(),material=lampLit(),chunks:ReturnType<typeof chunk>[]=[]
+  const open=weather?openTrack(weather):material
   group.name='Eastern Metro running rails'
-  function chunk(dir:Direction,start:number,end:number,bridge:boolean){
+  function chunk(dir:Direction,start:number,end:number,bridge:boolean,covered:boolean){
+    const finish=covered?material:open
+    const section:TrackSection|undefined=finish===material?undefined:{bed:[],ties:[]}
     const map=alignment(dir,stations),main=new Batch(),detail=new Batch()
     const pose=(s:number):LinePose=>{
       const p=map.pose(s),a=map.pose(s-.5),b=map.pose(s+.5)
@@ -26,16 +59,20 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
       const a=rows[i-1],b=rows[i]
       // Same 1,524 mm running gauge and concrete sleeper strip as the
       // existing eastbound metro. Never manufacture a cut to hide a joint.
-      rail(main,detail,pose(a),pose(b),1,bridge?'bridge':'bank',a-(dir.underpass?.[dir.id]??0),b-a)
+      rail(main,detail,pose(a),pose(b),1,bridge?'bridge':'bank',a-(dir.underpass?.[dir.id]??0),b-a,section)
     }
-    const bed=main.add(group,material,'Metro rails · '+dir.id,true)!
-    const ties=detail.add(group,material,'Metro sleepers · '+dir.id)
+    const bed=main.add(group,finish,'Metro rails · '+dir.id,true)!
+    const ties=detail.add(group,finish,'Metro sleepers · '+dir.id)
+    if(section){
+      bed.geometry.setAttribute('trackSection',new Float32BufferAttribute(section.bed,2))
+      if(ties)ties.geometry.setAttribute('trackSection',new Float32BufferAttribute(section.ties,2))
+    }
     const centre=pose((start+end)/2)
     return {bed,ties,centre,radius:(end-start)/2}
   }
   for(const plan of eastRailDrawPlan(directions)){
     const {d,a,b,s}=plan
-    chunks.push(chunk(d,a,b,s.kind==='bridge'))
+    chunks.push(chunk(d,a,b,s.kind==='bridge',s.kind==='covered'))
   }
   const itis=createItisWestApproach(directions,stations,material,formationView)
   group.add(itis.group)
@@ -51,7 +88,7 @@ export function createEastTracks(directions:readonly Direction[],stations:readon
   },dispose(){
     group.removeFromParent()
     for(const {bed,ties} of chunks){bed.userData.dispose();ties?.userData.dispose()}
-    itis.dispose();material.dispose();group.clear()
+    itis.dispose();material.dispose();if(open!==material)open.dispose();group.clear()
   }}
   return result
 }

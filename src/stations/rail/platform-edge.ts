@@ -72,7 +72,10 @@ export function fitEdges(points:readonly Point[],tracks:readonly (readonly Point
   const fit=(p:Point):Point=>{
     let best=EDGE+1,to=p
     for(const [a,b] of near){
-      const dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz||1)))
+      const dx=b[0]-a[0],dz=b[2]-a[2],t=((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(dx*dx+dz*dz||1)
+      // At a break in the map the train carries on past the last rail point.
+      // Fitting to that point would bend the platform corner into its path.
+      if(t<0||t>1)continue
       const x=a[0]+t*dx,z=a[2]+t*dz,d=Math.hypot(p[0]-x,p[2]-z)
       if(d<best&&d>EDGE/2){best=d;to=[x+(p[0]-x)/d*EDGE,p[1],z+(p[2]-z)/d*EDGE]}
     }
