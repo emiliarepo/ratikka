@@ -151,22 +151,30 @@ test('the map of the sun and shaders built ahead pass through',()=>{
   assert.deepEqual(s.frame(),['tower'])
 })
 
-test('shaders around the eye are prepared before they are seen, unless a picture is missing',()=>{
-  const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
-  map.needsUpdate=true
+test('shaders around the eye are prepared before they are seen, and a computer also sends the pictures of what is near',()=>{
+  const s=setup(),[near,away]=[0,1].map(()=>{
+    const map=new T.DataTexture(new Uint8Array(4),1,1)
+    map.needsUpdate=true
+    return map
+  })
   s.hold.begin(0)
-  const behind=s.mesh('behind'),sign=s.mesh('sign',new T.MeshBasicMaterial({map})),far=s.mesh('far')
+  const behind=s.mesh('behind'),sign=s.mesh('sign',new T.MeshBasicMaterial({map:near})),poster=s.mesh('poster',new T.MeshBasicMaterial({map:away})),far=s.mesh('far')
+  poster.position.x=300
   far.position.x=5000
   // Outside the view a renderer never offers a mesh to be drawn.
   const outside=new T.Group()
-  outside.add(behind,sign,far)
+  outside.add(behind,sign,poster,far)
   outside.traverseVisible=()=>{}
   s.scene.add(outside)
   s.scene.updateMatrixWorld()
   s.frame()
   assert.equal(s.orders.length,0,'looked around in a quiet frame')
-  s.frame()
-  assert.deepEqual([s.orders.flatMap(o=>o.shapes),s.uploaded.length,s.hold.busy],[[behind],0,false])
+  for(let i=0;i<9;i++){
+    s.frame()
+    for(const order of s.orders)order.done=true
+  }
+  assert.deepEqual(new Set(s.orders.flatMap(o=>o.shapes)),new Set([behind,sign]))
+  assert.deepEqual([s.uploaded,s.hold.busy],[[near],false])
 })
 
 test('what waits for its shader is never left out, and is compiled ahead when out of view',()=>{
@@ -319,19 +327,18 @@ test('on a phone, ground without its shader is drawn in one colour and never mak
   assert.equal(s.display.patient,false,'only while the city is drawn')
 })
 
-test('a computer only lets shaders wait while it is told to',()=>{
-  let below=false
-  const s=setup(),patient:boolean[]=[],draw=s.display.renderObject
+test('on a computer shaders wait, except when the picture cuts to another place',()=>{
+  const s=setup(()=>false,()=>true),patient:boolean[]=[],draw=s.display.renderObject
   s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
-  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,()=>false,()=>true,()=>0,undefined,()=>below)
-  hold.begin(0)
+  s.hold.begin(0)
   s.mesh('tower')
   s.frame()
-  below=true
   s.frame()
-  below=false
+  s.camera.position.x+=50
+  s.camera.updateMatrixWorld()
   s.frame()
-  assert.deepEqual(patient,[false,true,false])
+  s.frame()
+  assert.deepEqual(patient,[false,true,false,true])
   assert.equal(s.display.patient,false)
 })
 

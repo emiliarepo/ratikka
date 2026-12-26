@@ -14,6 +14,8 @@ const HALF=384,SIZE=1024,TEXEL=2*HALF/SIZE,UP=160,DOWN=60
 /** Metres to a square of the colours, squares along a side, and squares along a tile. */
 const STEP=4,ACROSS=2*HALF/STEP,TILE=48
 const NOTHING=-99
+/** How many pictures a new map waits for shapes that lack their shader. */
+const PATIENCE=120
 const ROOF=[.2,.19,.185] as const
 /** The sea is dark, but mirrors the sky. */
 const POND=[.15,.18,.18] as const
@@ -36,7 +38,7 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   const pictures=sets.map(({paint})=>new T.DataTexture(paint,ACROSS*2,ACROSS,T.RGBAFormat))
   const heights=[pictureNode(sets[0].solid.depthTexture),pictureNode(sets[0].deck.depthTexture)],tint=pictureNode(pictures[0])
   const next=new T.Vector3()
-  let shown=0,stage=-1,bridged=0
+  let shown=0,stage=-1,tries=0,bridged=0
   const read=(k:0|1,at:V2)=>{
     const q=at.sub(middle.xz).div(TEXEL).add(SIZE/2),d=(heights[k].load(ivec2(q.clamp(vec2(0),vec2(SIZE-1)))) as unknown as V4).r
     return middle.y.sub((reversed?float(1).sub(d):d).mul(UP+DOWN))
@@ -87,22 +89,28 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   function start({x,y,z}:T.Vector3){
     // Whole texels and whole squares, so that nothing shifts when the maps are drawn again.
     next.set(Math.round(x/12)*12,Math.round(y)+UP,Math.round(z/12)*12)
-    stage=0
+    stage=tries=0
   }
   /** One part of the work, so that no picture has to wait for all of it. Says when the new maps are in use. */
   function step(){
     if(stage<0)return false
     const to=1-shown,{solid,deck,paint}=sets[to]
     if(stage<2){
+      const map=stage?deck:solid
       eye.position.copy(next)
       eye.lookAt(next.x,0,next.z)
       eye.updateMatrixWorld()
       display.adopt(eye)
       const {terrain,bridges,landmarks}=city.layers,open=(o:T.Object3D)=>!!o.userData.open
       const marks=landmarks instanceof T.Object3D&&landmarks.visible?landmarks.children:[]
-      if(stage)casters.draw(deck,eye,[bridges,...marks.filter(open)])
-      else casters.draw(solid,eye,[city.layers.buildings,terrain,...marks.filter(o=>!open(o))],terrain instanceof T.Object3D?[terrain]:[])
+      if(!tries||casters.due(map)){
+        if(stage)casters.draw(deck,eye,[bridges,...marks.filter(open)])
+        else casters.draw(solid,eye,[city.layers.buildings,terrain,...marks.filter(o=>!open(o))],terrain instanceof T.Object3D?[terrain]:[])
+      }
       if(stage)bridged=[bridges,...marks.filter(open)].some(o=>o?.visible)?1:0
+      // Light through a missing roof would stay until the next maps. One lost shader must not keep them all away.
+      if(!casters.complete(map)&&++tries<PATIENCE)return false
+      tries=0
     }else if(stage===2)colour(paint)
     else{
       spread(paint)

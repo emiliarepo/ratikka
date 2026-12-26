@@ -43,6 +43,9 @@ function missing(display:Pick<Display,'holds'>,material:T.Material){
 /** An eye that moves this many metres, or turns by more than 30 degrees, from one picture to the next has jumped. */
 const JUMP=15,TURN=Math.cos(Math.PI/6)
 
+/** Metres within which a computer also gets pictures ready ahead. */
+const NEARBY=150
+
 interface Wanted {
   o:Drawn;material:T.Material;key:string;target:T.RenderTarget|null
   near:number;seen:boolean;first:boolean;order?:Order;patience:number
@@ -59,10 +62,10 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * shader as usual. What `waits` names does too, but is compiled ahead when it can be.
  * On a `phone` no frame builds a shader at all, because one can take a second there. What must not be a
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
- * once all of it can be drawn. While `patient`, no frame builds a shader for what is not `urgent` to the display. */
+ * once all of it can be drawn. A computer builds in the frame what is `urgent` to the display, and all of a picture that cuts
+ * to another place. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined,
-  patient=()=>!!phone){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
@@ -175,8 +178,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       if(drawable(o)&&o.layers.test(camera.layers)&&distance(o)<700){
         const key=shapeKey(o)
         for(const m of [o.material].flat()){
-          // A picture takes memory, so it waits until somebody looks.
-          if(m.visible&&!known.get(m)?.has(key)&&!compiled.get(m)?.has(key)&&!missing(display,m).length)want(o,m,key,false)
+          // A picture takes memory, so it waits until somebody looks. A computer has room for those that are about to be seen.
+          if(m.visible&&!known.get(m)?.has(key)&&!compiled.get(m)?.has(key)&&(!missing(display,m).length||!phone&&distance(o)<NEARBY))want(o,m,key,false)
         }
       }
       stack.push(...o.children)
@@ -251,9 +254,9 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(own){
       lacking.clear()
       target=display.getRenderTarget()
-      if(display.idle)cut=jumped(view)
+      cut=jumped(view)
     }
-    if(own&&patient())display.patient=on&&after<=0
+    if(own)display.patient=on&&after<=0&&(!!phone||!cut)
     try{render.call(display,root,view)}
     finally{if(own)display.patient=false}
     if(!own||!on)return

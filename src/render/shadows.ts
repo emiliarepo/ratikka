@@ -97,6 +97,9 @@ function carryOver(){
  * what only the picture leaves out. */
 class LayeredShadow extends ShadowNode {
   due=true
+  /** The map of what stands still lacks a shape whose shader is still being built. It is drawn again as those arrive. */
+  holes=false
+  private progress=0
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
   private standing:ReturnType<typeof carryOver>|undefined
@@ -183,20 +186,27 @@ class LayeredShadow extends ShadowNode {
     }
     const vsm=renderer.shadowMap.type===T.VSMShadowMap
     renderer.withKeep(o=>o.castShadow||vsm&&o.receiveShadow,()=>{
-      if(this.due){
+      if(this.due||this.holes&&this.progress!==this.display.progress){
+        const {missed}=this.display
         this.due=false
         shadow.updateMatrices(this.sun)
         for(const root of roots)root.visible=false
         try{
           renderer.setRenderTarget(still)
+          this.display.casting={}
           renderer.render(scene,camera)
-        }finally{for(const root of roots)root.visible=true}
+        }finally{
+          this.display.casting=undefined
+          for(const root of roots)root.visible=true
+        }
+        this.holes=this.display.missed>missed
+        this.progress=this.display.progress
         // The first pass over a new map also allocates it.
         if(allocated&&!one){
           renderer.setRenderTarget(live)
           renderer.render(this.casters,camera)
         }
-      }
+      }else if(this.holes)this.display.missed++
       this.casters.children=[...roots,...joined]
       if(one){
         this.standing??=carryOver()
@@ -255,6 +265,8 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     },
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},
+    /** Whether something that stands still has no shadow yet. A paused game must keep drawing. */
+    get holes(){return node.holes},
     /** Let go of the maps until the next frame that has shadows. */
     release(){node.release()},
   }

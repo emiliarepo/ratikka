@@ -23,14 +23,27 @@ export interface CasterCity {
  * material as Three's own sun map, so that all share their shaders. */
 export function createCasters(display:Display,city:CasterCity|undefined){
   const casters=new T.Scene(),flat=new NodeMaterial(),houses=new Set<T.Object3D>()
+  /** The maps that lack a shape whose shader is still being built, with the display's `progress` when they were drawn. */
+  const lacking=new Map<T.RenderTarget,number>()
   Object.assign(flat,{name:'ShadowMaterial',colorNode:vec4(0,0,0,1),isShadowPassMaterial:true,blending:T.NoBlending,fog:false})
   casters.matrixWorldAutoUpdate=false
   casters.overrideMaterial=flat
   return {
     /** What stands in the city, for `draw`. */
     all:()=>city?[city.layers.buildings,city.layers.bridges,city.layers.landmarks]:[],
-    /** Draws `shapes`. `whole` is for rain: what is in it counts even if it casts no shadow, and so does every mesh with
-     * `userData.roof`. */
+    /** Whether this map had all of its shapes when it was last drawn. */
+    complete:(map:T.RenderTarget)=>!lacking.has(map),
+    /** Whether this map lacks something that may be there now, so that it should be drawn again. */
+    due(map:T.RenderTarget){
+      const progress=lacking.get(map)
+      if(progress===undefined)return false
+      if(progress!==display.progress)return true
+      // Even a paused game goes on drawing until the map is complete.
+      display.missed++
+      return false
+    },
+    /** Draws `shapes`, without a wait for new shaders. `whole` is for rain: what is in it counts even if it casts no shadow,
+     * and so does every mesh with `userData.roof`. */
     draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole?:readonly T.Object3D[]){
       if(!city)return
       const roots=shapes.filter(o=>o instanceof T.Object3D),within=(o:T.Object3D|null):boolean=>!!o&&(roots.includes(o)||within(o.parent))
@@ -39,19 +52,23 @@ export function createCasters(display:Display,city:CasterCity|undefined){
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
       for(const room of whole??[])room.traverse(part=>houses.add(part))
-      const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
+      const target=display.getRenderTarget(),paint=display.getRenderObjectFunction(),{patient,casting,missed}=display
       const keep=(object:T.Object3D)=>object.castShadow||houses.has(object)||!!(whole&&object.userData.roof)
       display.setRenderObjectFunction((...drawing)=>{
         if(keep(drawing[0]))display.renderObject(...drawing)
       })
       display.setRenderTarget(map)
+      Object.assign(display,{patient:true,casting:{}})
       try{display.withKeep(keep,()=>display.render(casters,eye))}
       finally{
+        Object.assign(display,{patient,casting})
         casters.children=[]
         houses.clear()
         display.setRenderObjectFunction(paint)
         display.setRenderTarget(target)
       }
+      if(display.missed>missed)lacking.set(map,display.progress)
+      else lacking.delete(map)
     },
     dispose(){flat.dispose()},
   }
@@ -98,7 +115,7 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     const moved=wanted.distanceToSquared(centre)>STEP**2
     const turned=direction.dot(drawn)<.99999
     const built=city.changed!==changed&&age>90
-    if(!ready||(moved||turned)&&age>20||built){
+    if(!ready||(moved||turned)&&age>20||built||casters.due(map)){
       centre.copy(wanted)
       drawn.copy(direction)
       changed=city.changed??0
