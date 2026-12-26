@@ -5,6 +5,13 @@ import {createWalkers} from '../web/life/walkers/index.js'
 import {createPeople} from '../web/life/people/crowd.js'
 import {batches,transform} from '../web/life/people/kit.js'
 import {addVallila} from '../web/town/places/vallila/index.js'
+import {otherBridges} from '../web/town/bridges/raised/index.js'
+import {joinShut} from '../web/vehicles/artic/shut.js'
+import {collector} from '../web/vehicles/artic/running.js'
+import {joint as articJoint} from '../web/vehicles/artic/joint.js'
+import {wipers} from '../web/vehicles/artic/cab.js'
+import {joint as valmetJoint} from '../web/vehicles/valmet/running.js'
+import {createItavayla} from '../web/town/places/itavayla/index.js'
 import {float} from 'three/tsl'
 import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {Route} from '../web/core/route.js'
@@ -181,4 +188,110 @@ test('addVallila merges nearby crossing structures into spatial cells sharing on
   const meshes=root.children.filter((c):c is T.Mesh=>c instanceof T.Mesh)
   assert.equal(meshes.length,2,'two crossings in the same 300 m cell merge, distant crossing stays separate')
   assert.equal(meshes[0].material,meshes[1].material,'all merged cells share one paint material')
+})
+
+test('otherBridges.watch distance-culls static crossing meshes and restores them on return',()=>{
+  const bridges=otherBridges({crossings:[]})
+  const near=new T.Mesh(new T.BoxGeometry(10,4,10),new T.MeshLambertMaterial())
+  near.position.set(100,0,0)
+  const far=new T.Mesh(new T.BoxGeometry(10,4,10),new T.MeshLambertMaterial())
+  far.position.set(2500,0,0)
+  bridges.root.add(near,far)
+  bridges.watch(near,1850)
+  bridges.watch(far,1850)
+
+  bridges.update({x:0,z:0})
+  assert.equal(near.visible,true,'within range stays visible')
+  assert.equal(far.visible,false,'beyond range is hidden')
+
+  bridges.update({x:2000,z:0})
+  assert.equal(near.visible,false,'moved out of range hides near mesh')
+  assert.equal(far.visible,true,'moved into range shows far mesh')
+})
+
+test('joinShut merges transparent door glazing and restores leaves when opening',()=>{
+  const body=new T.Group(),leaf=new T.Group()
+  const glass=new T.MeshBasicMaterial({transparent:true,opacity:.7,depthWrite:false})
+  const wall=new T.Mesh(new T.BoxGeometry(1,1,.1),glass)
+  const pane=new T.Mesh(new T.BoxGeometry(.4,1,.1),glass)
+  wall.name='glass'
+  pane.name='glass'
+  leaf.add(pane)
+  body.add(wall,leaf)
+  const settle=joinShut(body,[leaf])
+  for(let i=0;i<62;i++)settle()
+  const joined=body.children.find(o=>o.userData.joined)
+  assert.ok(joined instanceof T.Mesh,'transparent door glass merges into a joined mesh')
+  assert.equal(joined.layers.mask,1)
+  assert.equal(wall.layers.mask,0)
+  assert.equal(pane.layers.mask,0)
+
+  leaf.position.x=.1
+  settle()
+  assert.equal(joined.layers.mask,0,'opening door hides joined glass')
+  assert.equal(wall.layers.mask,1,'opening door restores body glass')
+  assert.equal(pane.layers.mask,1,'opening door restores leaf glass')
+})
+
+test('collector merges pantograph links and carriage into one mesh with valid bounds',()=>{
+  const paint=new T.MeshLambertMaterial()
+  const mats={paint,glass:paint,print:paint,glow:paint,head:paint,tail:paint} as unknown as Parameters<typeof collector>[1]
+  const parent=new T.Group()
+  const move=collector(parent,mats,-1.2,false)
+  move(5.5)
+  const meshes:T.Mesh[]=[]
+  parent.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
+  assert.equal(meshes.length,1,'pantograph uses one merged mesh')
+  assert.equal(meshes[0].name,'paint')
+  assert.ok(meshes[0].geometry.boundingSphere&&Number.isFinite(meshes[0].geometry.boundingSphere.radius))
+  const pos=meshes[0].geometry.attributes.position.array
+  assert.ok(pos.every(Number.isFinite),'all vertex positions are finite')
+  const prevTop=Math.max(...Array.from({length:pos.length/3},(_,i)=>pos[i*3+1]))
+  move(4.8)
+  const nextTop=Math.max(...Array.from({length:pos.length/3},(_,i)=>pos[i*3+1]))
+  assert.ok(nextTop<prevTop-.5,'lowering wire height lowers collector geometry')
+
+  // Placing a collector alongside door leaves must keep it out of joinShut.
+  const wall=new T.Mesh(new T.BoxGeometry(1,1,1),paint),leaf=new T.Group(),pane=new T.Mesh(new T.BoxGeometry(.4,1,.1),paint)
+  leaf.add(pane)
+  parent.add(wall,leaf)
+  const settle=joinShut(parent,[leaf])
+  for(let i=0;i<62;i++)settle()
+  assert.equal(meshes[0].layers.mask,1,'collector mesh stays visible after joinShut settles')
+})
+
+test('bellows, wipers and Itäväylä enable frustum culling with finite bounding spheres',()=>{
+  const a={length:8,group:new T.Group()},b={length:8,group:new T.Group()}
+  a.group.position.z=-4;b.group.position.z=4
+  const mat=new T.MeshLambertMaterial()
+  articJoint(a,b,mat,true)()
+  const articBellows=a.group.getObjectByName('Bellows')
+  assert.ok(articBellows instanceof T.Mesh)
+  assert.equal(articBellows.frustumCulled,true)
+  assert.ok(articBellows.geometry.boundingSphere&&articBellows.geometry.boundingSphere.radius>2)
+
+  const va={length:8,group:new T.Group()},vb={length:8,group:new T.Group()}
+  va.group.position.z=-4;vb.group.position.z=4
+  valmetJoint(va,vb,{rubber:mat} as unknown as Parameters<typeof valmetJoint>[2],true)()
+  const valmetBellows=va.group.getObjectByName('Bellows')
+  assert.ok(valmetBellows instanceof T.Mesh)
+  assert.equal(valmetBellows.frustumCulled,true)
+  assert.ok(valmetBellows.geometry.boundingSphere&&valmetBellows.geometry.boundingSphere.radius>2)
+
+  const w=wipers(new T.Group(),-4)
+  w.refresh('clear',0)
+  assert.equal(w.mesh.frustumCulled,true)
+  assert.ok(w.mesh.geometry.boundingSphere&&w.mesh.geometry.boundingSphere.radius>1)
+
+  const road=[[-100,11,0,-12,0,12],[600,8.5,0,-12,0,12]] as [number,number,number,number,number,number][]
+  const spur=[[-450,11,-5,5],[-260,10.5,-5,5]] as [number,number,number,number][]
+  const highway=createItavayla({road,spur} as unknown as NonNullable<Parameters<typeof createItavayla>[0]>)
+  assert.ok(highway)
+  const inst:T.InstancedMesh[]=[]
+  highway.group.traverse(o=>{if(o instanceof T.InstancedMesh)inst.push(o)})
+  assert.equal(inst.length,6)
+  for(const mesh of inst){
+    assert.equal(mesh.frustumCulled,true)
+    assert.ok(mesh.boundingSphere&&Number.isFinite(mesh.boundingSphere.radius)&&mesh.boundingSphere.radius>100)
+  }
 })
