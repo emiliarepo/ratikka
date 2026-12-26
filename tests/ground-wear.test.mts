@@ -21,3 +21,14 @@ test('the wear of asphalt is the same each time, mostly plain, and repeats witho
   assert.ok(share(mended)>.02&&share(mended)<.15,`${share(mended)} mended`)
   assert.ok(across[0]<across[1]*3+1,`${across}`)
 })
+
+test('phone asphalt resolves small chips in a cool grey road, with the cycleway still distinct',async()=>{
+  const {ASPHALT,METRES}=await import('../web/render/materials.js')
+  const {groundColours}=await import('../web/town/ground/colours.js')
+  // At least two texels across a 4 mm aggregate chip in the compact scan.
+  assert.ok(METRES[ASPHALT]/512<=.002)
+  const [red,green,blue]=groundColours[7]
+  assert.ok(red<=green&&green<=blue&&blue<.16)
+  assert.ok(groundColours[8][0]>groundColours[8][2])
+  assert.ok(groundColours[24][1]>green)
+})
