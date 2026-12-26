@@ -1,4 +1,4 @@
-import {validLevel,levels} from '../render/levels.js'
+import {validLevel,levels} from './levels.js'
 
 const FIRST=20000,LONGEST=300000
 export interface Settled {

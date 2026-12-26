@@ -265,6 +265,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
+  readonly limitedMemory=limitedMemory
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
   /** What the graphics driver has complained about, oldest first. */
@@ -642,8 +643,8 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.surroundings=new Surroundings()
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
-  display.adjust(limitedMemory)
-  if(limitedMemory){
+  display.adjust(display.limitedMemory)
+  if(display.limitedMemory){
     const most=display.api==='WebGPU'?shadersAtOnce(asked):undefined
     display.gathers=!!most
     if(device&&most)buildFew(device,most)
