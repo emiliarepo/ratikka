@@ -6,6 +6,21 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.21.0',
+    date:'2026-12-26',
+    notes:[
+      'The spotter’s notebook in the menu fills with the vehicles, street scenes and stations you come across. What you have not found yet leaves a hint.',
+      'As you come closer to a street, trees, windows, parked cars and shadows arrive gradually instead of all at once.',
+      'Look through shop and café windows into lit rooms, by day and night and on phones too.',
+      'Wet streets and nearby tram windows reflect the houses around them from the second graphics setting upwards.',
+      'Headlights follow the track around bends and over slopes.',
+      'Rails and street detail stay visible in the shade, and people, benches and shelters stand on soft shadows.',
+      'The granite at the Central Railway Station and the brickwork at Kamppi show their blocks and courses.',
+      'Snow settles between the Metro rails from Kulosaari to Itäkeskus, and trackside shrubs carry snow and autumn colours.',
+      'At Pasila, double-deck trains no longer touch the platform roof.'
+    ]
+  },
+  {
     version:'2.20.0',
     date:'2026-12-26',
     notes:[
