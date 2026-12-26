@@ -22,8 +22,20 @@ export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
   ahead?:number]
+const beamReach=45
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
-export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*510,1,.96,.84,Math.atan2(tx,tz)]
+export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,beamReach,share*510,1,.96,.84,Math.atan2(tx,tz)]
+/** Fraction of the beam reach at which the compact light map tests the height of the pool. */
+export const beamCentre=.35
+const nose=new T.Vector3(),forward=new T.Vector3()
+/** The leading body can already be through a bend while the centre is still on the straight. */
+export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],share:number,compact:boolean,flip=false):Lamp{
+  const {group,length}=sections[flip?sections.length-1:0],sign=flip?1:-1
+  group.localToWorld(nose.set(0,1.05,sign*length/2))
+  forward.set(0,0,sign).transformDirection(group.matrixWorld)
+  const rise=compact?forward.y*beamReach*beamCentre:0
+  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share)
+}
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
   cool>.9?[x,y,z,6.5,wide*6.5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*6.5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
