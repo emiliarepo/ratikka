@@ -402,3 +402,22 @@ test('unloading a reserved turn and loading another junction leaves a driver a w
   const [car]=flow.visible(at+40,260,0)
   assert.ok(car.z < -50)
 })
+
+test('a bus can clear the tracks while the opposite tram waits for departure',()=>{
+  const side=road('Side','secondary',BUSES,[[0,-900],[0,900]])
+  const route=line('1-0',[[-300,0],[300,0]],[280,600])
+  function crossing(depart:number,own=false,s=280){
+    const flow=new Flow(net([side]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+    const tram={uid:'one',key:'1-0',s,speed:0,stock:'x54' as const,doors:0,stop:0,own,service:{run:{depart:[depart,at+150]},offset:3600}}
+    const focus={x:0,z:0}
+    streets.advance(.1,[tram],focus,at)
+    assert.ok(flow.accept(0,123,'bus',855,8))
+    for(let i=1;i<=140;i++)streets.advance(.1,[tram],focus,at+i/10)
+    return flow.visible(at+14,0,0)[0].z
+  }
+  const now=at-3600
+  assert.ok(crossing(now+90)>10,'bus passed before the scheduled departure')
+  assert.ok(crossing(now+1)<-5,'tram can leave now')
+  assert.ok(crossing(now+90,true)<-5,'the player can drive away early')
+  assert.ok(crossing(now+90,false,300)<-5,'the tram already covers the crossing')
+})
