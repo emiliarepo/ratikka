@@ -2,7 +2,7 @@ import {peak,share} from './day.js'
 import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
-import {canStart,clears,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
+import {canStart,clears,holdBehind,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
 import {complete,type Work} from '../../../core/works.js'
 import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
@@ -944,8 +944,10 @@ export class Flow{
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
       // Off the track and back onto it: the tram behind waits, if it can without braking hard.
-      if(until===undefined||!this.trams.every(t=>t.key!==hit.key||t.s-t.half>hit.to+1.5||hit.from-1.5-t.s-t.half>t.speed*t.speed/1.6+.5))return false
-      holds.push([hit.key,hit.from-1.5])
+      if(until===undefined)return false
+      const at=holdBehind(hit,this.trams)
+      if(at===undefined)return false
+      holds.push([hit.key,at])
       return true
     }
     if(!all.every(free)){this.barred[i]=2;return false}

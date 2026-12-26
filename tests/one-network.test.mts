@@ -7,7 +7,7 @@ import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {canStart,clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {canStart,clears,holdBehind,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
@@ -440,4 +440,14 @@ test('local journeys start on side streets, away from the tram lane',()=>{
   assert.ok(moving(50)>away)
   assert.equal(moving(50,BUSES),moving(900,BUSES))
   assert.ok(moving(0)<=away)
+})
+
+test('a stopped tram just short of a turn lets the car in front clear the rails',()=>{
+  const hit={key:'1-1',from:100,to:120,same:false,in:0,out:6}
+  const tram={key:'1-1',s:85.25,speed:0,top:14,half:14}
+  assert.equal(holdBehind(hit,[tram]),99.25)
+  assert.equal(holdBehind(hit,[{...tram,speed:.1}]),undefined,'still rolling')
+  assert.equal(holdBehind(hit,[{...tram,s:86}]),undefined,'already inside')
+  assert.equal(holdBehind(hit,[{...tram,s:70,speed:3}]),98.5,'can brake before the turn')
+  assert.equal(clears(hit,[tram],5),false,'a driver outside the shared lane still waits')
 })

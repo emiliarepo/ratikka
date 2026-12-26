@@ -203,6 +203,20 @@ export function reaches({s,speed,top,half,doors,halt,depart=0}:TrackTram,at:numb
   const ready=halt===s?(doors?3:0):arrival(halt-s,speed,top)+6
   return Math.max(ready,depart)+arrival(at-halt-half,0,top)
 }
+/** Where a following tram can wait for a driver already on its track to turn off.
+ * A moving tram needs braking room. One already stopped short of the turn stays put. */
+export function holdBehind(hit:Hit,trams:readonly TrackTram[]){
+  const line=hit.from-1.5
+  let at=line
+  for(const tram of trams){
+    if(tram.key!==hit.key||tram.s-tram.half>hit.to+1.5)continue
+    const front=tram.s+tram.half
+    if(line-front>tram.speed*tram.speed/1.6+.5)continue
+    if(tram.speed>0||front>=hit.from)return undefined
+    at=Math.max(at,front)
+  }
+  return at
+}
 /** Whether no tram can be at a stretch of its track within so many seconds, nor is on it now. With follow, a tram that is past the start may still be on it.
  * A tram behind somebody who stays where they are does not come either. */
 export function clears(h:Hit,trams:readonly TrackTram[],seconds:number,follow=false,stays:(by:number)=>boolean=()=>false){
