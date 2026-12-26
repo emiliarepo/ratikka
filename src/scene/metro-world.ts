@@ -364,6 +364,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     let light=own?fleet.desk(own,view,dt,previousSpeed):1
     const {daylight,cover,sight}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
+    network.roof=1-sun*(1-cover)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     for(const car of near)car.model.saloonLight(
       car===own&&trains==='high'&&view==='saloon'?1-light:0)

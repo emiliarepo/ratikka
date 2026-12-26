@@ -303,7 +303,7 @@ test('ordinary finishes read one roughness level of the sky and keep the street 
   eye.position.z=4
   display.beginFrame()
   display.setRenderTarget(target)
-  panorama.update(0)
+  panorama.update()
   assert.equal(display.getRenderTarget(),target)
   display.render(scene,eye)
   const surface=shaders.find(text=>text.includes('Roughness'))
