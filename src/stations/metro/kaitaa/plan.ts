@@ -1,4 +1,4 @@
-import type {HallFloor} from '../west/contact.js'
+import type {PanelledFloor} from '../../parts/hall/deck.js'
 import {twoLanes,type Flight} from '../../parts/hall/flights.js'
 import {doorFrame,type GlazedDoor} from '../../parts/hall/glazed-door.js'
 
@@ -12,6 +12,8 @@ export const opening={left:-5.7,right:-1.05,foot:bank.foot,shaftEnd:-6,shaftRigh
 export const underpass=-11
 export const readers=[-1.4,.85,2.44]
 export const cars=[-4.55,-2.25],depth=1.15,liftU=11.1
+export const liftBank={cars,depth,hall,platform,width:1.04,door:.75,travel:12,
+  station:'Kaitaa',destination:'Kaitaantie'}
 export const lower=liftU-depth,upper=liftU+depth
 // Project node 10130123192 onto the glazed edge. Positive distance follows
 // footway 1107073747 out to the shared path. The apron meets the packed pavement at its outer edge.
@@ -30,9 +32,9 @@ export function pavement(u:number,v:number,y:number){
   if(besideDoor(u,v))return
   return apronHeight(d)
 }
-export const floors:HallFloor[]=[
+export const floors:PanelledFloor[]=[
   {y:platform,plan:[[0,-5.7],[lower,-5.7],[lower,-1.05],[0,-1.05]],open:[1,3]},
   {y:hall,plan:[[upper,-5.7],[20.3,-5.7],[25,-14.9],[41.45,-14.9],
     entrance(0,-halfWidth),entrance(0,halfWidth),[35.55,-.25],
-    [34.4,2.75],[head,2.75],[head,-1.05],[upper,-1.05]],open:[4,8,10]},
+    [34.4,2.75],[head,2.75],[head,-1.05],[upper,-1.05]],open:[4,8,10],windows:[2,3,5,6]},
 ]

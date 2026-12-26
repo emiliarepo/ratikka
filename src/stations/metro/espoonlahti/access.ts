@@ -10,11 +10,11 @@ import type {orientedLift} from '../../parts/access/lift-car.js'
 import {islandEnd} from '../../parts/hall/axis.js'
 import {planTriangles} from '../../parts/hall/deck.js'
 import {movingStairs} from '../../parts/hall/flights.js'
-import {hallLift,hallRoom,requireStation} from '../../parts/hall/room.js'
+import {hallLift,platformLifts,hallRoom,requireStation} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {stationFrame,type Point,type Station} from '../../parts/platforms/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {piers,plaza,cars,cutOutline,depth,endPlan,foot,hall,head,opening,pavilion,platform,roof,type StreetFit} from './plan.js'
+import {piers,plaza,liftBank,cutOutline,depth,endPlan,foot,hall,head,opening,pavilion,platform,roof,type StreetFit} from './plan.js'
 import {endView} from './view.js'
 
 const id='2000110'
@@ -42,17 +42,12 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
     const view=hallView(station,defer,()=>endView(west,layout,quality))
     axis.place(view.group)
     group.add(view.group)
-    function car(u:number,w:number,local=false){
-      const cabin=hallLift(axis,u,w,{width:1.04,depth,door:.75,
-        levels:local?[high.y,hall]:[hall,platform],travel:local?5:13,glazed:true,
-        name:'Espoonlahti · Hissi',cab:'Hissikori',
-        destinations:local?['2 · '+high.label+' '+high.streetName,'1 · Change for Metro M']:['1 · Lippulaiva','M · Metro']},
-        local&&west?[dz,-dx]:undefined)
-      lifts.push(cabin)
-      group.add(cabin.group)
-    }
-    for(const w of cars)car(lift,w)
-    car(...layout.change,true)
+    const bank=platformLifts(axis,lift,liftBank)
+    const change=hallLift(axis,...layout.change,{width:1.04,depth,door:.75,
+      levels:[high.y,hall],travel:5,glazed:true,name:'Espoonlahti · Hissi',cab:'Hissikori',
+      destinations:['2 · '+high.label+' '+high.streetName,'1 · Change for Metro M']},west?[dz,-dx]:undefined)
+    lifts.push(...bank,change)
+    group.add(...bank.map(car=>car.group),change.group)
     const belt=movingStairs(layout.flights.map(flight=>({...flight,axis})))
     function floor([x,y,z]:Point){
       const [u,w]=plan(x,z)

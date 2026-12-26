@@ -94,7 +94,7 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     notice=text
     if('repaint' in tram)tram.repaint(text??destination??'')
   }
-  return {...tram,stock,pose,place,announce,get route(){return route},setRoute(next:Route){route=next}}
+  return {...tram,stock,halfWidth:isTrain(stock)?1.6:1.22,pose,place,announce,get route(){return route},setRoute(next:Route){route=next}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
   if('cabView' in tram){

@@ -1,8 +1,9 @@
 import type {orientedLift} from '../../parts/access/lift-car.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
+import type {HallFloor} from '../../parts/hall/deck.js'
 import type {Point} from '../../parts/platforms/frame.js'
 
-export interface HallFloor {y:number;plan:[number,number][];open:number[]}
+export type {HallFloor} from '../../parts/hall/deck.js'
 
 function trace({plan,open}:HallFloor,u:number,v:number){
   let inside=false,touching=false

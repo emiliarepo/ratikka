@@ -5,14 +5,15 @@ import {cutStreetShell} from '../../parts/access/shell-opening.js'
 import {islandEnd} from '../../parts/hall/axis.js'
 import {movingStairs} from '../../parts/hall/flights.js'
 import {glazedEntrance,glazedStation} from '../../parts/hall/glazed-door.js'
-import {hallLift} from '../../parts/hall/room.js'
+import {platformLifts} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
 import {hallView} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
+import {cycleShelters} from './facade.js'
 import {kaitaaView} from './view.js'
 import {apronEnd,apronWidth,besideDoor,door,flight,halfWidth,pavement,
-  bank,cars,depth,doorway,floors,hall,liftU,lower,opening,platform,readers,underpass,upper} from './plan.js'
+  bank,liftBank,doorway,floors,hall,liftU,lower,opening,platform,readers,underpass,upper} from './plan.js'
 
 const streetTile='-74_11',shell='bw989146920'
 
@@ -30,8 +31,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
   const axis=islandEnd(station),{world,local:plan,span}=axis
   const view=hallView(station,defer,()=>kaitaaView(quality,closed))
   axis.place(view.group)
-  const lifts=cars.map(v=>hallLift(axis,liftU,v,{width:1.04,depth,door:.75,levels:[hall,platform],
-    travel:12,glazed:true,name:'Kaitaa · Hissi',cab:'Hissikori',destinations:['1 · Kaitaantie','M · Metro']}))
+  const lifts=platformLifts(axis,liftU,liftBank)
   const group=new Group()
   group.add(view.group,...lifts.map(l=>l.group))
   const {centre,foot,head}=bank,belt=movingStairs([{...flight,axis}])
@@ -74,7 +74,8 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
     return Math.min(l,r)<=apronWidth&&Math.max(l,r)>=-apronWidth&&
       (closed||Math.max(Math.abs(l),Math.abs(r))>halfWidth-.32)
   }
-  function dispose(){group.removeFromParent();view.dispose();for(const lift of lifts)lift.dispose()}
+  let shelters:ReturnType<typeof cycleShelters>|undefined
+  function dispose(){group.removeFromParent();shelters?.dispose();view.dispose();for(const lift of lifts)lift.dispose()}
   function checkApproach(tile:Tile){
     const [x,,z]=streetPoint(0)
     if(tile.x!==-14208||tile.z!==2112||!tile.walls||!occupied(tile,x,z)||
@@ -112,7 +113,8 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
         sourceSha256:'32ae41be42cb9aa988c5977efa24968c01b1eef8b11ec010455a170a8d0bcc05',
         prisms:[{vertices:aperture,y:[hall-.25,hall+3.22]}]})
       checkClearance(fitted,only(fitted,true),sill)
-      return fitted
+      shelters??=cycleShelters(group,(x,z)=>localSurface(tile,x,z).y)
+      return {...fitted,walls:[...fitted.walls!,...shelters.walls]}
     }})
   return {group,walk,opening,world,streetPoint,portal,residency:view.residency,update:view.update,dispose}
 }

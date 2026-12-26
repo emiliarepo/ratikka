@@ -14,7 +14,7 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
   source.mergeable=past.mergeable=image.mergeable=false
   const settle=new Pass('Temporal edges',Fn(()=>{
     const p=eyeAt(place).toVar(),z=p.z.negate(),now=look(source,place).rgb.toVar()
-    const old=cinema.lastClip.mul(vec4(p,1)).toVar()
+    const old=cinema.lastClip.mul(vec4(cinema.motion.before(p),1)).toVar()
     const at=old.xy.div(max(old.w,.001)).mul(.5).add(.5).toVar()
     const edge=min(at,at.oneMinus())
     If(keep.greaterThan(0).and(z.greaterThan(1.2)).and(old.w.greaterThan(0)).and(min(edge.x,edge.y).greaterThan(0)),()=>{

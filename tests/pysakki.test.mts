@@ -53,6 +53,23 @@ test('nothing solid lies in one plane with the glass of a shelter',t=>{
       for(const {middle,normal} of solid)if(Math.abs(plane.distanceToPoint(middle))<.002&&Math.abs(normal.dot(plane.normal))>.999&&pane.containsPoint(middle))shared++
     }
     assert.equal(shared,0,code+' '+width)
+    if(code==='H0813'){
+      // Adjacent panes of a curved return must reflect the same direction at their seam.
+      const g=mesh('glass')!.geometry,position=g.getAttribute('position'),normal=g.getAttribute('normal')
+      const byPoint=new Map<string,Vector3>()
+      let joins=0
+      for(let i=0;i<position.count;i++){
+        const point=new Vector3().fromBufferAttribute(position,i)
+        if(Math.abs(point.z)<=3.84||Math.abs(point.z)>=4.15)continue
+        const key=point.toArray().join(','),n=new Vector3().fromBufferAttribute(normal,i),last=byPoint.get(key)
+        if(last){
+          assert.ok(last.dot(n)>.99999)
+          joins++
+        }
+        byPoint.set(key,n)
+      }
+      assert.ok(joins>=36)
+    }
     dispose()
   }
 })

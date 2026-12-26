@@ -24,8 +24,11 @@ function bytes({attributes,index}:BufferGeometry){
  * Compiles, paints and uploads what a scene is about to draw, before it is on screen. It learns from each
  * frame how the scene is drawn, because the same material needs another shader for another target.
  */
-export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarget'>,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
+export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarget'>&Partial<Pick<Display,'idlePictures'>>,scene:Scene,root:Object3D,stations:ReadonlySet<Object3D>=new Set()){
   const known=new WeakMap<BufferGeometry,Drawn['material']>()
+  /** Whether this is on the graphics card. Its pictures leave when it is far behind. */
+  const away=({material}:Drawn)=>!!display.idlePictures&&[material].flat().some(m=>display.idlePictures!.gone(m))
+  const uploaded=(o:Drawn)=>known.get(o.geometry)===o.material&&!away(o)
   let passes:Pass[]=[],turn=0
   // Underground, the streets above are drawn for their uploads only. Leave out what is not ready:
   // streets without their shaders, and station rooms on other levels or far away.
@@ -37,9 +40,9 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   const version=(o:Drawn)=>[o.material].flat().reduce((sum,m)=>sum+m.version,0)
   const compiled=(o:Drawn)=>ready.get(o.material)?.get(kind(o))===version(o)
   function late(o:Drawn,room:boolean){
-    if(!room)return !!unseen?.streets&&(!compiled(o)||drawnHere(o)&&known.get(o.geometry)!==o.material&&![...pictures(o)].every(display.holds,display))
+    if(!room)return !!unseen?.streets&&(!compiled(o)||drawnHere(o)&&!uploaded(o)&&![...pictures(o)].every(display.holds,display))
     // People share a shape, and only its shader knows where they stand. Its bounds lie elsewhere.
-    if(!unseen||o instanceof InstancedMesh||!o.frustumCulled||known.get(o.geometry)===o.material)return false
+    if(!unseen||o instanceof InstancedMesh||!o.frustumCulled||uploaded(o))return false
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
     if(!o.geometry.boundingSphere)return false
     const {center:{x,y,z},radius}=ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld),{eye,height,reach}=unseen
@@ -123,7 +126,7 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     }
   }
   function* prepare(shapes:readonly Drawn[]):Steps{
-    const fresh=shapes.filter(o=>known.get(o.geometry)!==o.material)
+    const fresh=shapes.filter(o=>!uploaded(o))
     if(!fresh.length)return
     // Painting takes many frames, and a street can be left meanwhile.
     const left=watchLeaving(fresh)
@@ -161,14 +164,15 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     group.traverse(o=>{if(drawn(o))shapes.push(o)})
     yield* prepare(shapes)
   }
-  /** The parts of these roots that lie inside a box, whether or not they are shown at the moment. */
-  function* inside(roots:readonly Object3D[],holds:(x:number,y:number,z:number,radius:number)=>boolean):Steps{
+  /** The parts of these roots that lie inside a box, whether or not they are shown at the moment. With `back`, only
+   * those whose pictures have left the graphics card. */
+  function* inside(roots:readonly Object3D[],holds:(x:number,y:number,z:number,radius:number)=>boolean,back=false):Steps{
     const shapes:Drawn[]=[],open=[...roots]
     for(let n=1;open.length;n++){
       const o=open.pop()!
       for(const child of o.children)open.push(child)
       if(n%200===0)yield
-      if(!drawn(o)||known.get(o.geometry)===o.material||o instanceof InstancedMesh)continue
+      if(!drawn(o)||(back?!away(o):uploaded(o))||o instanceof InstancedMesh)continue
       if(!o.geometry.boundingSphere){o.geometry.computeBoundingSphere();yield}
       const ball=o.geometry.boundingSphere?.clone().applyMatrix4(o.matrixWorld)
       if(ball&&holds(ball.center.x,ball.center.y,ball.center.z,ball.radius))shapes.push(o)

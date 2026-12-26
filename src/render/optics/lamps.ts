@@ -39,6 +39,8 @@ interface LightTile {
   props?:(Visible & {userData:{lamps?:readonly Lamp[];shops?:readonly ShopLight[]}})|null
 }
 export interface LightCity {
+  eastTrack?:{lamps:readonly Lamp[]}
+  metrosilta?:{lamps?:readonly Lamp[]}
   layers:{landmarks:Visible,buildings:Visible,objects:Visible}
   square:readonly {group:Visible,lamps?:readonly Lamp[]}[]
   active:ReadonlyMap<string,LightTile>
@@ -260,11 +262,21 @@ type Pool=(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number
 /** For lamps drawn as round pools: puts that of a beam where it meets the road. */
 export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>
   ahead===undefined?give(x,y,z,reach,watt,r,g,b):give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
+/** Service lights are independent of street lighting and the clock. */
+export function nearServiceLights(city:LightCity,eye:T.Vector3){
+  const close=([x,,z]:Lamp)=>Math.abs(x-eye.x)<REACH&&Math.abs(z-eye.z)<REACH
+  return city.eastTrack?.lamps.some(close)||city.metrosilta?.lamps?.some(close)
+}
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,rainfall(ctx)*.94)
   // A station deep underground has its own light.
-  if(glow<=.002||(ctx.below??0)>.99)return
+  if((ctx.below??0)>.99)return
+  if(nearServiceLights(city,eye)){
+    for(const lamp of city.eastTrack?.lamps??[])visit(...lamp)
+    for(const lamp of city.metrosilta?.lamps??[])visit(...lamp)
+  }
+  if(glow<=.002)return
   // What moves comes first, as a square of the ground has room for only so many.
   for(const lamp of ctx.dynamicLamps??[])visit(...lamp)
   for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)

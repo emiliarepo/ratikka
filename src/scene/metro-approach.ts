@@ -6,14 +6,16 @@ import {works} from '../core/works.js'
 type Eye={x:number;y:number;z:number}
 interface Stop {readonly id:string;readonly platform:readonly (readonly [number,number,number])[]}
 
-// Metres below and above the platform that can be seen from it.
-const LOW=5,HIGH=9,REACH=245
+// Metres above and below the eye, and away from it, that can be seen from a platform or a train. The eye is this far above the platform.
+const HEIGHT=10,REACH=245,EYE=[1,3]
 
 /** Prepares the stations ahead: builds deferred rooms in slices, and warms the parts that always exist. */
 export function createApproach(display:Display,scene:Scene,layer:Object3D,
                                roots:readonly (Object3D|undefined)[],stops:readonly Stop[]){
   const always=roots.filter(o=>o!==undefined),primer=createPrimer(display,scene,layer,new Set(always))
-  const done=new Set<string>()
+  // With how many pictures had left the graphics card by then. More may have to come back.
+  const done=new Map<string,number>()
+  const taken=()=>display.idlePictures?.taken??0
   const jobs=new Map<string,ReturnType<typeof works.add>>()
   works.prepare=primer.prepare
   const places=stops.map(({id,platform})=>({id,centre:[0,1,2].map(i=>platform.reduce((sum,p)=>sum+p[i],0)/platform.length)}))
@@ -38,9 +40,13 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
           if(job)works.cancel(job)
           jobs.delete(key)
         }else if(job)job.left=works.secondsTo(distance)
-        else if(riding&&distance<works.begin&&!done.has(key))jobs.set(key,works.add(function*(){
-          yield* primer.inside(always,(u,v,w,r)=>v+r>y-LOW&&v-r<y+HIGH&&Math.hypot(u-x,w-z)-r<REACH)
-          done.add(key)
+        else if(riding&&distance<works.begin&&done.get(key)!==taken())jobs.set(key,works.add(function*(){
+          const before=taken()
+          const seen=(u:number,v:number,w:number,r:number)=>v+r>y+EYE[0]-HEIGHT&&v-r<y+EYE[1]+HEIGHT&&Math.hypot(u-x,w-z)-r<REACH
+          yield* primer.inside(always,seen)
+          // The platforms were made ready when they were built.
+          yield* primer.inside([layer],seen,true)
+          done.set(key,before)
           jobs.delete(key)
         },works.secondsTo(distance)))
       }
@@ -55,7 +61,7 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
     },
     /** Call before drawing, with the eye when it is below the ground. Other levels may wait then, and the streets
      * too, unless the eye is in a street vehicle. */
-    hide(eye?:Eye,streets=true){primer.hide(eye&&{eye,height:HIGH+1,reach:REACH,streets})},
+    hide(eye?:Eye,streets=true){primer.hide(eye&&{eye,height:HEIGHT,reach:REACH,streets})},
     dispose(){
       forget()
       works.prepare=undefined

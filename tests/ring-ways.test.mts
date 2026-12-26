@@ -190,6 +190,40 @@ test('every way at the stations with many ways in is open',{skip},t=>{
   }
 })
 
+test('Tikkurila, the two east paths to track 6 and the lift to the hall',{skip},()=>{
+  const {ground,open,rata}=world()
+  // Walk the mapped turns of w1423819165, including the edge of the platform roof.
+  const path:Spot[]=[[5483.34,-13653.99],[5493.95,-13655.7],[5501.97,-13656.29],[5510.59,-13655.25]]
+  const platform:Spot=[5495.88,-13708.86],car:Spot=[5499.78,-13708.02]
+  for(const [x,z] of [...path,platform,car])open(x,z)
+  function walk(p:Position,[x,z]:Spot){
+    const dx=x-p.x,dz=z-p.z,n=Math.ceil(Math.hypot(dx,dz)/.08)
+    for(let i=0;i<n;i++)assert.ok(ground.move(p,dx/n,dz/n),'Blocked at '+p.x+', '+p.z)
+    assert.ok(Math.hypot(p.x-x,p.z-z)<.1)
+  }
+  const p={x:path[0][0],z:path[0][1],y:20.05}
+  for(const point of path.slice(1))walk(p,point)
+  assert.ok(Math.abs(p.y-19.56)<.15)
+  for(const point of path.toReversed().slice(1))walk(p,point)
+  assert.ok(Math.abs(p.y-20.05)<.15)
+
+  // w1362782177 ends inside the southern lift. Call it from the door first.
+  Object.assign(p,{x:platform[0],z:platform[1],y:20.19})
+  function operate(){
+    assert.ok(rata.lift(p,true)?.handled)
+    for(let i=0;i<8*60;i++)rata.advanceStreetLifts(p,1/60)
+  }
+  walk(p,[5498.3,-13708.34])
+  operate()
+  for(const height of [31.02,20.19]){
+    walk(p,car)
+    operate()
+    assert.ok(Math.abs(p.y-height)<.05)
+    walk(p,platform)
+    assert.ok(Math.abs(p.y-height)<.1)
+  }
+})
+
 test('nothing stands in the halls between the escalators at Lentoasema and Aviapolis',{skip},()=>{
   const {ground,open}=world(),faults:string[]=[]
   for(const {name,platform,hall,flights:[flight]} of deep)for(const back of [false,true]){

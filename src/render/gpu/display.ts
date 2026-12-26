@@ -8,7 +8,7 @@ import {forgetWithShape,type Records} from './forget.js'
 import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
-import {Idle,type Shapes} from './idle.js'
+import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
 import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
@@ -57,7 +57,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -284,6 +284,8 @@ export class Display extends WebGPURenderer {
   moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
+  /** Takes canvas pictures off the graphics card once they are far behind. */
+  idlePictures:IdlePictures|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
   /** Whether what moves is drawn into the shadow map in one pass, or in the usual two steps. Only while they are compared. */
@@ -412,6 +414,7 @@ export class Display extends WebGPURenderer {
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
     const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
     this.idle?.drawn(list)
+    this.idlePictures?.drawn(list,pass?undefined:camera)
     if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
     else direct(list)
   }
@@ -515,7 +518,7 @@ export class Display extends WebGPURenderer {
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
-    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),looked=new WeakSet<object>(),all=2
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),matEpoch=new WeakMap<Material,number>(),looked=new WeakSet<object>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
@@ -527,7 +530,7 @@ export class Display extends WebGPURenderer {
         looked.add(monitor)
         monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
       }
-      const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)
+      const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)+(matEpoch.get(own)??0)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
@@ -570,6 +573,18 @@ export class Display extends WebGPURenderer {
     const letGo=forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     this.forgetShape=letGo
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
+    if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,phone?15:30,materials=>{
+      for(const m of materials)matEpoch.set(m,(matEpoch.get(m)??0)+1)
+    })
+    const pictures=this.idlePictures
+    if(pictures){
+      const {_bindings}=this as unknown as Records,{getForRender}=_bindings
+      _bindings.getForRender=record=>{
+        const groups=getForRender.call(_bindings,record),{_sourceMaterial,material}=record as {_sourceMaterial:Material|null;material:Material}
+        pictures.bound(record,_sourceMaterial??material,groups)
+        return groups
+      }
+    }
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
@@ -605,6 +620,7 @@ export class Display extends WebGPURenderer {
     this.missed=this.missedOwn=0
     this.built.length=0
     this.idle?.step(performance.now())
+    this.idlePictures?.step(performance.now())
     this.tally?.frame()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()

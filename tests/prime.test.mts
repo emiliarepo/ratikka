@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createPrimer} from '../web/render/prime.js'
+import {createApproach} from '../web/scene/metro-approach.js'
 
 function setup(){
   const scene=new T.Scene(),layer=new T.Group(),view=new T.PerspectiveCamera()
@@ -59,4 +60,51 @@ test('a street that is left before its turn is not made ready any more',()=>{
   assert.equal(sent.length,0)
   for(const _ of primer.prepare(far));
   assert(sent.includes(far),'what is still there goes on')
+})
+
+test('all that a platform shows is ready before the train is near, also a hall above it, and again after its pictures left',()=>{
+  const scene=new T.Scene(),layer=new T.Group(),halls=new T.Group(),view=new T.PerspectiveCamera(),eye={x:-400,y:2,z:0}
+  scene.add(layer,halls)
+  const [over,street]=[12.2,40].map(y=>{
+    const o=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial())
+    o.position.y=y
+    halls.add(o)
+    o.updateMatrixWorld()
+    return o
+  })
+  const sent:T.Object3D[]=[],idlePictures={taken:0,left:false,gone(m:T.Material){return this.left&&m===over.material}}
+  const display={ahead:(_:unknown,__:unknown,shapes:T.Object3D[])=>{sent.push(...shapes);idlePictures.left=false;return {done:true,dropped:()=>false}},
+    holds:()=>true,getRenderTarget:()=>null,idlePictures}
+  const approach=createApproach(display as unknown as Parameters<typeof createApproach>[0],scene,layer,[halls],[{id:'here',platform:[[0,0,0]]}])
+  function draw(){
+    const shown:boolean[]=[]
+    approach.hide(eye)
+    ;(scene.onBeforeRender as (...args:unknown[])=>void)(display,scene,view)
+    shown.push(...[over,street].map(o=>o.layers.test(view.layers)))
+    ;(scene.onAfterRender as (...args:unknown[])=>void)(display,scene,view)
+    return shown
+  }
+  const ride=()=>{for(let i=0;i<20;i++){approach.follow(eye,true);approach.work();if(!i)draw()}}
+  draw()
+  ride()
+  assert.ok(sent.includes(over))
+  assert.ok(!sent.includes(street)||sent.indexOf(over)<sent.indexOf(street),'other levels come after it')
+  eye.x=0
+  assert.equal(draw()[0],true)
+  eye.x=-400
+  sent.length=0
+  idlePictures.left=true
+  idlePictures.taken++
+  approach.follow(eye,true)
+  approach.work()
+  for(let i=0;i<20;i++){approach.follow(eye,true);approach.work()}
+  assert.deepEqual(sent,[over])
+  // A platform that was built and made ready long ago.
+  layer.add(over)
+  sent.length=0
+  idlePictures.left=true
+  idlePictures.taken++
+  for(let i=0;i<20;i++){approach.follow(eye,true);approach.work()}
+  assert.deepEqual(sent,[over])
+  approach.dispose()
 })

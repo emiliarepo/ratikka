@@ -518,6 +518,12 @@ the hashes above. Compare the Dixi hall, aerial view and entrance
 photographs from Moodi with the two platform surveys linked above.
 
 The [exit check](#can-passengers-get-out) covers the listed ways out and nine lifts.
+
+On the east side of Tikkurila, walk [the path under the platform 6 roof](https://www.openstreetmap.org/way/1423819165)
+from Jokiniemi. [The shorter path](https://www.openstreetmap.org/way/1362782177)
+ends inside the southern lift car. Call it from the platform, ride up to the hall and return.
+The [station walks](../tests/ring-ways.test.mts) check both routes in both directions.
+
 The northern Tikkurila tunnel goes on west of r −52 in the compiled map, at the station's floor of 15.1 m, up to the stair and the
 ramp at Ratatie. At its north end the station itself builds the underpass as far as Dixi, 52 m west of the middle of the hall.
 On older maps earth fills the rest ([#711](https://github.com/emiliarepo/ratikka/issues/711)),

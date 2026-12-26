@@ -427,7 +427,7 @@ export class Player{
   }
   save(){
     // The journey that a screensaver films is not the player's.
-    if(this.loading||this.show)return
+    if(this.loading||this.show||this.game.errand)return
     if(this.metro){
       const snap=this.subway?.save()
       if(!snap)return
@@ -738,6 +738,7 @@ export class Player{
     const former=this.game.mode
     const home=options.mode==='menu'
     this.save()
+    this.game.errand=home?undefined:options.errand
     if(!home){
       this.score.scene(false)
       this.stage.sound.resume()?.catch(()=>{})
@@ -877,6 +878,10 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
+    if(this.playing&&this.game.errand?.report&&a==='transfer'){
+      this.game.errand=undefined
+      return
+    }
     if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
     const trouble=this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free?this.shift?.trouble:undefined
     if(trouble&&this.game.mode==='drive'&&troublePrompt(trouble,this.game.train.s,Math.abs(this.game.train.speed))?.action===a&&a==='transfer')return this.trouble.call()
@@ -1113,6 +1118,7 @@ export class Player{
           if(mode!==g.mode)this.transition()
           this.subway?.surface()
         }
+        g.errand?.check(m?.clock??g.clock,!m&&g.walking?g.walker:null)
         if(!this.stage.lens.bird&&!this.stage.lens.free)this.followShift(dt)
         if(!this.stage.lens.bird)this.hud.update(dt)
         if(!this.hud.node.hidden)this.minimap.update(dt)

@@ -1,7 +1,9 @@
-import type {BufferAttribute,BufferGeometry,InterleavedBufferAttribute} from 'three'
+import {CanvasTexture,type BufferAttribute,type BufferGeometry,type InterleavedBufferAttribute,type Material,type Texture} from 'three'
 
 /** Three's books on the shapes that the graphics card holds. */
 export interface Shapes {_geometries:{has(shape:BufferGeometry):boolean}}
+/** Three's books on the pictures that the graphics card holds. */
+export interface Pictures {_textures:{has(map:Texture):boolean;get(map:Texture):{initialized?:boolean;onDispose?:()=>void}}}
 /** Seconds without a drawing after which a shape is taken off the card. */
 const REST=30
 /** Milliseconds of a frame for shapes that come back. One shape comes back in any case. */
@@ -68,6 +70,135 @@ export class Idle {
       held.delete(shape)
       this.away.add(shape)
       this.letGo(shape)
+    }
+  }
+}
+
+/** Metres from where a picture was last in view before it may go. Stations ahead are made ready from 450 m. */
+const BEHIND=300
+
+/** Takes canvas pictures off the graphics card once they are out of view and far behind, so that the
+ * signs of every station on the way do not add up to hundreds of megabytes. A `drawnPicture` paints
+ * itself again for its next upload, and other canvases keep their pixels. */
+export class IdlePictures {
+  private clock=0
+  private before=NaN
+  private due=PAUSE
+  private readonly held=new Map<CanvasTexture,{at:number;x:number;z:number}>()
+  private readonly left=new WeakSet<Material>()
+  private readonly read=new WeakSet<object>()
+  /** What the shaders of a material read besides its own maps, such as the sign that shines in a floor. */
+  private readonly inShaders=new WeakMap<Material,Set<CanvasTexture>>()
+  private x=0
+  private z=0
+  /** How many pictures were taken off so far. */
+  taken=0
+  private readonly users=new WeakMap<CanvasTexture,Set<Material>>()
+  private readonly mats=new WeakMap<Material,{version:number;maps:readonly CanvasTexture[]}>()
+  constructor(
+    private readonly three:Pictures,
+    private readonly restSeconds:number,
+    private readonly onEvict:(materials:ReadonlySet<Material>)=>void,
+  ){}
+
+  /** Three opens an empty record for every picture that somebody asks about. */
+  private there(map:Texture){
+    const {_textures}=this.three
+    return _textures.has(map)&&!!_textures.get(map).initialized
+  }
+
+  private mapsOf(material:Material){
+    const cached=this.mats.get(material)
+    if(cached&&cached.version===material.version)return cached.maps
+    const maps=[...this.inShaders.get(material)??[]]
+    for(const value of Object.values(material) as unknown[]){
+      if(value instanceof CanvasTexture&&!value.isRenderTargetTexture&&!maps.includes(value))maps.push(value)
+    }
+    this.mats.set(material,{version:material.version,maps})
+    for(const map of maps){
+      let set=this.users.get(map)
+      if(!set)this.users.set(map,set=new Set())
+      if(!set.has(material)){
+        set.add(material)
+        const drop=()=>{
+          set.delete(material)
+          material.removeEventListener('dispose',drop)
+        }
+        material.addEventListener('dispose',drop)
+      }
+    }
+    return maps
+  }
+
+  /** Look once at what a drawn shape is bound to. */
+  bound(record:object,material:Material,groups:readonly object[]){
+    if(this.read.has(record))return
+    this.read.add(record)
+    for(const {bindings} of groups as readonly {bindings:readonly {texture?:unknown}[]}[])for(const {texture} of bindings){
+      if(!(texture instanceof CanvasTexture)||texture.isRenderTargetTexture||this.mapsOf(material).includes(texture))continue
+      let more=this.inShaders.get(material)
+      if(!more)this.inShaders.set(material,more=new Set())
+      more.add(texture)
+      this.mats.delete(material)
+      this.mapsOf(material)
+    }
+  }
+
+  /** Was a picture of this material taken off, and is it not back yet? */
+  gone(material:Material){
+    if(!this.left.has(material))return false
+    if(this.mapsOf(material).some(map=>map.version>0&&!this.there(map)))return true
+    this.left.delete(material)
+    return false
+  }
+
+  /** The canvas pictures of these materials are in view, from this eye. */
+  drawn(list:readonly {material:Material}[],eye?:{matrixWorld:{elements:ArrayLike<number>}}){
+    if(eye){
+      this.x=eye.matrixWorld.elements[12]
+      this.z=eye.matrixWorld.elements[14]
+    }
+    let prev:Material|undefined
+    for(let i=0;i<list.length;i++){
+      const {material}=list[i]
+      if(material===prev)continue
+      prev=material
+      const maps=this.mapsOf(material)
+      for(let j=0;j<maps.length;j++){
+        const map=maps[j]
+        if(!map.version)continue
+        const seen=this.held.get(map)
+        if(seen){seen.at=this.clock;seen.x=this.x;seen.z=this.z}
+        else this.held.set(map,{at:this.clock,x:this.x,z:this.z})
+      }
+    }
+  }
+
+  /** Call once a frame, with the time in milliseconds. */
+  step(now:number){
+    if(now>this.before)this.clock+=Math.min((now-this.before)/1000,.1)
+    this.before=now
+    if(this.clock<this.due)return
+    this.due=this.clock+PAUSE
+    this.release(this.restSeconds)
+  }
+
+  /** Take off what was not drawn for this many seconds and is far behind. All of it without a number. */
+  release(rest=0){
+    const {held,three:{_textures}}=this,cutoff=this.clock-rest
+    for(const [map,{at,x,z}] of held){
+      if(!this.there(map)){
+        held.delete(map)
+        continue
+      }
+      if(rest>0&&(at>cutoff||Math.hypot(x-this.x,z-this.z)<BEHIND))continue
+      held.delete(map)
+      _textures.get(map).onDispose?.()
+      this.taken++
+      const users=this.users.get(map)
+      if(!users?.size)continue
+      for(const material of users)this.left.add(material)
+      this.onEvict(users)
     }
   }
 }

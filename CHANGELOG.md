@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.17.0 · 2026-12-26
+
+- One Graphics slider lets you choose between a faster ride and a more detailed city. A mark shows the best setting for your device, and changes no longer restart the game.
+- Sunny days have warmer light, cooler shade and a little haze down long streets. Leaves glow where the sun shines through them.
+- Rain collects in the joints between paving stones.
+- On Ultra, wires, rails and the edges of buildings shimmer less as the tram moves.
+- The shopping centre wall no longer stands in the Metro tunnels at Itäkeskus.
+- The sea no longer shows through the ground under the stairs at Vuosaari and beside the Metro tracks in the east.
+
 ## 2.16.0 · 2026-12-26
 
 - The streets are made of real stone: setts, slabs and asphalt have their own grain and joints, on phones too.
