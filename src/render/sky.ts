@@ -127,6 +127,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     col.addAssign(glow(distSun).mul(mix(.53,1,through)))
     const disc=float(1).sub(smoothstep(.000046,.000081,distSun))
     col.addAssign(sunlight.mul(.44).mul(exp(distSun.mul(-340))).add(vec3(1,.98,.96).mul(disc).mul(6)).mul(sunBright.mul(through)))
+    col.assign(mix(col,mix(horizon,u.skyTop,smoothstep(0,.95,h)),u.lid.mul(.84)))
     const edge=rimmed(u,vec3(d.x,0,d.z),horizon).toVar()
     col.assign(mix(col,edge,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
     return vec4(mix(edge,col,smoothstep(-.034,.022,d.y)),1)
