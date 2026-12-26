@@ -159,6 +159,8 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
+    if any(p[0]=='parked_car' and p[6].startswith('offroute-car:') for p in raw['props']):
+        raw['kerbParking']=True
     if (i,k) in getattr(space.city,'verkko',{}):
         raw['verkko']=space.city.verkko[i,k]
     if (i,k) in getattr(space.city,'sompa',{}):

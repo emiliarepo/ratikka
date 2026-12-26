@@ -20,6 +20,8 @@ test('traffic does not count the road under parked cars as free',()=>{
   assert.ok(free(70,100),'a bin takes no road')
   assert.ok(free(120,100),'a guessed car, which can stand in the lane itself')
   assert.equal(site.paving(500,100),undefined)
+  const fresh=createSite({tiles:new Map([['0_0',{...tile,kerbParking:true}]])} as unknown as Ground,{relief:()=>0})
+  assert.ok(fresh.parked?.(120,100)&&fresh.paving(120,100)!==7,'a car placed on the surveyed kerb')
 })
 
 test('a lone parked car on a wide road does not end up in a lane, and other roads keep theirs',()=>{
@@ -46,12 +48,12 @@ test('a lone parked car on a wide road does not end up in a lane, and other road
 })
 
 type Prop=readonly [kind:string,x:number,y:number,z:number,yaw:number,scale:number,id:string,...unknown[]]
-interface Lot {x:number;z:number;factor:number;dim:number;ground:Uint8Array;props:readonly Prop[]}
+interface Lot {kerbParking?:boolean;x:number;z:number;factor:number;dim:number;ground:Uint8Array;props:readonly Prop[]}
 
 /** Asks about a tile in thousands of places, and compares with a look at every parked car of it. */
 function sameAsEveryCar(tile:Lot){
   const rows=new Map<string,[seat:number,x:number,z:number,yaw:number][]>()
-  for(const [kind,x,,z,yaw,,id] of tile.props)if(kind==='parked_car'&&id.startsWith('bay:')){
+  for(const [kind,x,,z,yaw,,id] of tile.props)if(kind==='parked_car'&&(id.startsWith('bay:')||tile.kerbParking===true&&id.startsWith('offroute-car:'))){
     const [,name,seat]=/^(.*):(\d+)$/.exec(id)??[]
     rows.set(name,[...rows.get(name)??[],[+seat,x,z,yaw]])
   }
