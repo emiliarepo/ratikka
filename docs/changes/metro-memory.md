@@ -1,1 +1,1 @@
-Metro stations now need less than half the graphics memory, so long Metro rides are easier on phones.
+Metro rides now need about half the graphics memory, most of all on phones.
