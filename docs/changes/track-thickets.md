@@ -1,0 +1,1 @@
+Trackside shrubs grow in uneven groups with spreading stems, olive and ochre leaves in autumn and snow caught in bare forks. Gaps between pine boughs and broadleaf sprays let light through along the line.
