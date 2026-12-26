@@ -1,3 +1,4 @@
+import {Mesh,Raycaster,Vector3} from 'three'
 import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCuts,centralLiftCuts,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
@@ -168,4 +169,21 @@ test('Sokos S to the island and back via the store, Asematunneli and Kompassi li
     bank.dispose()
     for(const d of new Map(doors.map(d=>[d.group,d])).values())d.dispose()
   }
+})
+
+test('both Sokos doors sit behind glass under one long canopy',()=>{
+  const room=createSokosWestAccess()
+  try{
+    for(const door of [E,S]){
+      const [u,v]=door.outward
+      const eye=(n:number,d:number)=>new Vector3(...apron(door,n,d))
+      for(const side of [-1,1]){
+        const face=new Raycaster(eye(2,side*1.62).add(new Vector3(0,1.53,0)),new Vector3(-u,0,-v),0,3)
+        const first=face.intersectObject(room.group)[0]
+        assert.ok(first&&first.object instanceof Mesh&&first.object.material.transparent,'glazed sidelights flank the walk')
+        const roof=new Raycaster(eye(1,side*3.5),new Vector3(0,1,0),2.85,4.2)
+        assert.ok(roof.intersectObject(room.group).length,'the canopy continues beyond both jambs')
+      }
+    }
+  }finally{room.dispose()}
 })
