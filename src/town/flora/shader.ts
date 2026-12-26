@@ -1,8 +1,10 @@
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
-  max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+  max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import type {SkyUniforms} from '../../render/weather.js'
+import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady,triple} from '../../render/gpu/nodes.js'
@@ -10,7 +12,7 @@ import {number,steady,triple} from '../../render/gpu/nodes.js'
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
-export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
+export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
   depth:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
@@ -56,6 +58,7 @@ class LeafLight extends PhysicalLightingModel {
       light.directDiffuse.mulAssign(share)
       light.indirectDiffuse.mulAssign(share)
     })
+    if(u.sky)light.indirectDiffuse.mulAssign(streetFill(u.sky,positionWorld))
     if(!this.sun)return
     // Even in rain the brightest sky is toward the sun. Keep the
     // directional component broad and let skylight reach the underside.

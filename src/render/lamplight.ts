@@ -11,6 +11,8 @@ import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
 import {beamCentre,eachLamp,eachShop,nearServiceLights,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
 import {street} from './rainlight/shaders.js'
+import {streetFill} from './street-sky.js'
+import type {SkyUniforms} from './weather.js'
 import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
@@ -39,11 +41,12 @@ const wet=number(),mirrorCount=number()
 const shower=number()
 /** Where the eye is on the ground. */
 const seat=pair()
-let phone=false
+let phone=false,daylight:SkyUniforms|undefined
 /** The street lamps beyond the map. They light the ground there exactly as they do inside it. */
 let far:FarLamps|undefined
 /** Have the materials built from now on look for lamplight. */
-export const usePhoneLamps=(on=true)=>{
+export const usePhoneLamps=(on=true,sky?:SkyUniforms)=>{
+  daylight=sky
   phone=on
   if(on)far??=lampsFar()
 }
@@ -90,8 +93,20 @@ export const fitting=(light:Light)=>{
 }
 /** Where a pool is bright, its lamp is right overhead. It then lights heads and shoulders, and only grazes the rest of a body. */
 const body=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry,pool=>float(.4).div(max(pool.r,pool.g).mul(.25).add(1)))
-/** The last word on light for whatever stands or moves on the street, on phones. */
-export const streetLight=()=>phone?body:undefined
+/** Street actors see the same sky as the ground under them. The wall
+ * opposite the sun and the pavement light the shaded side of a body. */
+export function streetLight(){
+  const sky=daylight,lamps=phone
+  if(!sky?.streetSky.value)return lamps?body:undefined
+  return (light:Light)=>{
+    const fill=streetFill(sky,positionWorld).toVar()
+    const away=dot(normalWorldGeometry,sky.sunDir).negate().clamp(0,1)
+    const below=normalWorldGeometry.y.negate().clamp(0,1)
+    const bounce=away.mul(fill.r.oneMinus().max(0)).add(below.mul(.32)).mul(sky.sunBright)
+    light.indirectDiffuse.mulAssign(fill.add(vec3(.81,.46,.22).mul(bounce)))
+    if(lamps)body(light)
+  }
+}
 
 /** A plain material of the street that takes the light too, where there is any. */
 export function lampLit(props:T.MeshStandardMaterialParameters={}){
