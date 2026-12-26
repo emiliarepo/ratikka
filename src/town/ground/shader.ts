@@ -1,3 +1,4 @@
+import {streetFill} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
@@ -525,6 +526,7 @@ export function createGround(u:GroundUniforms){
 
   const world=positionLocal
   function nearLight(light:Light){
+    light.indirectDiffuse.mulAssign(streetFill(u,world))
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.3),()=>{
       // Keep the shadows blue and take the pink cast off sunlit snow.

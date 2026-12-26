@@ -1,3 +1,4 @@
+import {streetFill} from '../../render/street-sky.js'
 import {DataTexture,DoubleSide,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
@@ -38,7 +39,7 @@ const deepLamps=(light:Light)=>{
 /** A tile of houses, with the table of the windows in its walls. */
 export class FacadeMaterial extends SheenMaterial {
   openings:Texture=blank
-  constructor(shaded=false){super(shaded?deepLamps:lamps)}
+  constructor(shaded=false,shape=deepLamps){super(shaded?shape:lamps)}
 }
 
 /** Look up one row of a table 256 wide, such as the size of a window. */
@@ -855,8 +856,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   // Every tile takes these very nodes. With a node of its own, Three would write the whole shader once more for each tile.
   const n=normalWorldGeometry
   const raisedWall=normalize(cameraViewMatrix.transformDirection(n.add(vec3(n.z.negate().mul(relief.x),relief.y,n.x.mul(relief.x))))) as Node<'vec3'>
+  const lit=(light:Light)=>{
+    light.indirectDiffuse.mulAssign(streetFill(u,surface,n))
+    deepLamps(light)
+  }
   return (openings:Texture=blank)=>{
-    const m=new FacadeMaterial(true)
+    const m=new FacadeMaterial(true,lit)
     m.openings=openings
     m.side=DoubleSide
     m.colorNode=paint
