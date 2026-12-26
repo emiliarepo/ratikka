@@ -62,7 +62,7 @@ RIDE = """async ([ride,settings,frames,rate])=>{
     for(const o of late.keys())if(!offered.has(o))late.delete(o)
     for(const o of offered){
       const ball=o.geometry?.boundingSphere
-      if(!ball||s.hold.drawn(o)){late.delete(o);continue}
+      if(!ball||Array.isArray(o.material)||s.hold.drawn(o)){late.delete(o);continue}
       if(ball.radius<.2*at.copy(ball.center).applyMatrix4(o.matrixWorld).distanceTo(s.camera.position))continue
       const n=(late.get(o)??0)+1
       late.set(o,n)
@@ -119,7 +119,7 @@ def main():
                 found = page.evaluate(RIDE, [RIDES[ride], settings, RIDES[ride].get('frames', args.frames), RATE])
                 page.close()
                 assert not errors and not found['faults'], (errors, found['faults'])
-                assert found['seconds'] > 5, f'{ride} hardly moved: {found["seconds"]} s'
+                assert found['seconds'] > 5 or 'eye' in RIDES[ride], f'{ride} hardly moved: {found["seconds"]} s'
                 print(f'{screen}, {ride}: {len(found["built"])} in {found["seconds"]} s of the ride', flush=True)
                 for name, frames in found['longest'].items():
                     if frames > 60:

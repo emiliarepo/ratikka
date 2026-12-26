@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
-import {floorBelow,reflectFloor} from '../web/render/rainlight/reflection.js'
+import {floorBelow,reflectFloor,spread} from '../web/render/rainlight/reflection.js'
 import {window} from '../web/render/optics/lamps.js'
 import {mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
@@ -16,7 +16,7 @@ function stand(){
   let target:RenderTarget|null=null,rebound=0
   const display={shadowMap:{enabled:true,autoUpdate:true,needsUpdate:false},toneMappingExposure:1,
     getRenderTarget:()=>target,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,setRenderTarget(to:RenderTarget|null){target=to},
-    adopt(){},rebind(){rebound++},render(pass:Scene){drawn.push(target);for(const object of pass.children)seen.add(object.name)}}
+    adopt(){},rebind(){rebound++},getRenderObjectFunction:()=>null,setRenderObjectFunction(){},render(pass:Scene){drawn.push(target);for(const object of pass.children)seen.add(object.name)}}
   const sky=createSky(scene,display as unknown as SkyRenderer)
   const car=new Group(),glass=new Mesh(undefined,new MeshBasicMaterial({transparent:true}))
   glass.name='glass'
@@ -136,4 +136,20 @@ test('tram mirror includes the street furniture but never the shop glass reading
   frame(3,'rain',2)
   assert.ok(seen.has('posts'))
   assert.ok(!seen.has('shop')&&!seen.has('decorations'))
+})
+
+test('a reflection takes on many new shapes over several pictures',()=>{
+  type Shown=Parameters<typeof spread>[0]
+  const shapes=[...'abcd'].map(name=>Object.assign(new Mesh(undefined,new MeshBasicMaterial()),{name})),seen=new WeakMap()
+  let clock=0,paint:((...drawing:unknown[])=>void)|null=null,drawn=''
+  const display={missed:0,getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
+    // The first drawing of each writes its shader.
+    renderObject(o:Mesh){drawn+=o.name;if(!seen.has(o))clock+=5}}
+  const picture=()=>{
+    drawn='';display.missed=0
+    spread(display as unknown as Shown,seen,()=>{for(const o of shapes)paint!(o,null,null,o.geometry,o.material)},()=>clock)
+    return [drawn,display.missed,paint]
+  }
+  assert.deepEqual(picture(),['ab',2,null])
+  assert.deepEqual(picture(),['abcd',0,null])
 })

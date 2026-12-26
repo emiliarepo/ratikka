@@ -1,4 +1,4 @@
-import {Vector3,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
+import {Vector3,type Material,type Object3D,type RenderTarget,type Scene,type PerspectiveCamera} from 'three'
 import type {Display} from '../gpu/display.js'
 import {copyEye} from '../depth.js'
 
@@ -37,4 +37,26 @@ export function drawReflection(display:Pick<Display,'shadowMap'|'getRenderTarget
     shadow.autoUpdate=auto
     shadow.needsUpdate=needs
   }
+}
+
+/** Milliseconds of script that a reflection may spend on new shaders in one picture. */
+const SCRIPT=8
+/** Draws a reflection of many new shapes over several pictures. The script for the shaders of a street that comes into view
+ * can take a quarter of a second. `seen` holds what this reflection has drawn. */
+export function spread(display:Pick<Display,'getRenderObjectFunction'|'setRenderObjectFunction'|'renderObject'|'missed'>,seen:WeakMap<Object3D,Material>,draw:()=>void,now=()=>performance.now()){
+  const before=display.getRenderObjectFunction()
+  let spent=0
+  display.setRenderObjectFunction((...drawing)=>{
+    const [object,,,,material]=drawing
+    if(seen.get(object)===material)return display.renderObject(...drawing)
+    if(spent>SCRIPT){
+      display.missed++
+      return
+    }
+    const from=now()
+    display.renderObject(...drawing)
+    seen.set(object,material)
+    spent+=now()-from
+  })
+  try{draw()}finally{display.setRenderObjectFunction(before)}
 }
