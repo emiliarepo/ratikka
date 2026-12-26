@@ -92,3 +92,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
 | Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
+| A station may close between two poster draws | `tests/adverts.test.mts` disposes a paused poster sheet and resumes the painter. No closed bitmap may reach the canvas |
