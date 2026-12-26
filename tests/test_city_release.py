@@ -12,6 +12,13 @@ from urllib.error import HTTPError
 from scripts import city_release as release, package_site, sync_city_r2 as sync
 
 
+def test_every_file_of_the_client_may_go_on_the_public_site():
+    files = package_site.git('ls-files', 'web/').decode().splitlines()
+    skipped = 'web/audio/speech/', 'web/audio/tracks/'
+    assert files and [f for f in files if not f.startswith(skipped) and not package_site.known(f)] == []
+    assert not package_site.known('web/city/city.json') and not package_site.known('web/materials/draft.png')
+
+
 def packed(obj):
     return gzip.compress(json.dumps(obj).encode(), mtime=0)
 
