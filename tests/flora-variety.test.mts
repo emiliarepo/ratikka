@@ -179,3 +179,18 @@ test('shrubs have a spreading rootstock and every fork grows from a stem',()=>{
     assert.ok(a.y===0||limbs.some(([,tip])=>tip.equals(a)))
   }
 })
+
+test('each bough grows from the rendered trunk or from another limb',()=>{
+  for(const [id,name] of species.entries()){
+    if(!trees.includes(name))continue
+    const {limbs}=model(id)
+    const trunk=limbs.filter(([,,,,sides])=>sides===8)
+    for(const [root,,,,sides] of limbs){
+      if(sides===8||limbs.some(([,tip])=>tip.equals(root)))continue
+      const segment=trunk.find(([a,b])=>root.y>=a.y&&root.y<=b.y)
+      assert.ok(segment,name)
+      const [a,b]=segment
+      assert.ok(a.clone().lerp(b,(root.y-a.y)/(b.y-a.y)).distanceTo(root)<1e-8,name)
+    }
+  }
+})

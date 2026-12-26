@@ -237,6 +237,12 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         c.globalAlpha=r()**3*(white?.94:.28)
         c.fillRect(r()*size,r()*size,white?r()*96:r()*16,white?r()*10:r()*187)
       }
+      if(season==='winter'){
+        // A narrow strip of the bark cell is reserved for the tops of boughs.
+        c.globalAlpha=1
+        c.fillStyle='#e2eaf1'
+        c.fillRect(0,size*.87,size,size*.13)
+      }
     } else {
       // Grass is flat. Its empty rear slice has room for a maple projection,
       // so compact tiles need neither another texture nor another draw.
