@@ -69,7 +69,7 @@ def asked(browser):
         browser.new_page, browser.new_context = map(without_webgpu, (browser.new_page, browser.new_context))
     return browser
 
-REFUSED = re.compile(r'GPUValidationError|Render pipeline creation failed|is invalid due to a previous error')
+REFUSED = re.compile(r'WebGPU texture budget exceeded|GPUValidationError|Render pipeline creation failed|is invalid due to a previous error')
 
 def refusals(browser):
     """Everything that the graphics card refuses in any page of a browser, once each. The game goes on
