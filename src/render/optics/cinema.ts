@@ -171,8 +171,10 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
 
   // Ultra also follows the movement of each passing car.
   const exposed=(samples:number,moving:boolean)=>Fn(([at,uv,p,z,moves]:[V2,V2,V3,F,Node<'bool'>])=>{
-    const c=look(image,uv).rgb.toVar()
-    If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(moves),()=>{
+    // Raw HDR and settled history both reserve alpha above one for
+    // lettering. It stays sharp even beyond the dashboard depth cutoff.
+    const centre=look(image,uv).toVar(),c=centre.rgb.toVar()
+    If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
       const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
       If(q.w.greaterThan(0).and(extent.greaterThanEqual(pixel.y.mul(.7))),()=>{
@@ -182,8 +184,9 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
           const s=uv.add(path.mul(float(i as unknown as Node<'int'>).add(jitter).div(samples).sub(.58))).toVar()
           // Do not drag window frames and the dashboard into the street.
           const w=step(z.mul(.4),rangeAt(s)).mul(step(0,min(s.x,s.y))).mul(step(max(s.x,s.y),1)).toVar()
-          c.addAssign(look(image,s).rgb.mul(w))
-          n.addAssign(w)
+          const sample=look(image,s).toVar(),weight=w.mul(step(sample.a,1.05))
+          c.addAssign(sample.rgb.mul(weight))
+          n.addAssign(weight)
         })
         c.divAssign(n)
       })

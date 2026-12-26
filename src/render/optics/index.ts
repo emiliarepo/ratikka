@@ -35,6 +35,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
+  hdr.texture.userData.markSigns=true
   // Metres to the surface. Depth has four samples and no filter, and dozens of taps read it.
   const range=numberPicture({type:T.FloatType,format:T.RedFormat})
   const disc=passPicture(),raw=passPicture(),lighting=passPicture(),bright=passPicture(),wide=passPicture(),glow=passPicture()
