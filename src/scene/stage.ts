@@ -610,9 +610,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(settings.shadows&&sky.sun.intensity>.02)parts.add('shadows')
     return parts
   }
-  /** Real stone for High. It comes after the first picture, so that no start waits for it. */
+  /** Real stone on phones, Balanced and High. It comes after the first picture, so that no start waits for it. */
   let started=false
-  function fetchScans(){if(started&&level.scans==='full')void loadScans(display,note)}
+  function fetchScans(){
+    const bank=level.scans
+    if(started)void loadScans(display,note,bank==='small'&&display.api!=='WebGPU'?'none':bank)
+  }
   function resize(){
     level=scenery(settings.quality,settings.ultra,mobileBoot)
     fetchScans()
@@ -1008,7 +1011,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.platform=platform
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
-    if(lying.value&&scanned.value&&level.scans==='full')wheelTracks(city.ground.tiles,camera.position)
+    if(lying.value&&scanned.value)wheelTracks(city.ground.tiles,camera.position)
     const coarse=level.compact
     const quality=settings.optics===false?0:relief.out.has('light')?1:level.passes
     const p=camera.position

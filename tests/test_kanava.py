@@ -11,6 +11,7 @@ from scipy.ndimage import map_coordinates
 
 from compiler import kanava, landings, vitoset
 from compiler.geo import CACHE, ORIGIN, ROOT, Feature, Layer, compact, read, xz
+from compiler.height_owners import Ground
 
 
 def test_subset():
@@ -62,7 +63,7 @@ def test_water_crossings(monkeypatch):
     monkeypatch.setattr(kanava,'Patch',patch)
     keep = Feature('keep',sh.Point(0,0),dict(members=['unrelated']))
     old = Layer([keep,ways.by_id[kanava.CRUSELL],ways.by_id['w28592528']])
-    land = SimpleNamespace(canals=[],height=height,sea=Layer(source('water')))
+    land = Ground(canals=[],height=height,sea=Layer(source('water')))
     city = SimpleNamespace(routes=list(rails.values()),land=land,ways=ways,
                            streets=Layer(source('streets')),crossings=old,
                            shore=SimpleNamespace(layer=old,by_way={}))

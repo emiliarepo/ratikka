@@ -1,5 +1,4 @@
 """Measured Helsinki terrain controls for the two branches north of Pasila."""
-import base64
 import gzip
 import json
 
@@ -8,6 +7,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.ops import substring
 
+from scripts.compact_tiles import heights, put_heights
 from .anchors import clear_walls
 from .geo import T, pack
 from .rail_tunnels import FACE, keep_cover
@@ -329,7 +329,7 @@ def grade(output, branches, access, spans, preserved=(), tunnels=(), bores=()):
         path = output/'tiles'/f'{i}_{k}.rc'
         with gzip.open(path) as f:
             tile = json.load(f)
-        h = np.frombuffer(base64.b64decode(tile['h']), '<i2').reshape(T+1, T+1)/100
+        h = heights(tile)/100
         z, x = np.mgrid[k*T:k*T+T+1, i*T:i*T+T+1]
         distance, idx = tree.query(np.stack((x,z), axis=-1), distance_upper_bound=8)
         target = samples[idx.clip(max=len(samples)-1), 1]-.385
@@ -340,6 +340,6 @@ def grade(output, branches, access, spans, preserved=(), tunnels=(), bores=()):
         keep_cover(tunnels, x, z, h, weight)
         h += weight*(target-h)
         carve(access, x, z, h)
-        tile['h'] = base64.b64encode(np.rint(h*100).astype('<i2')).decode()
+        put_heights(tile, np.rint(h*100).astype('<i2'))
         clear_walls(i, k, h, tile.get('plants'))
         pack(path, tile)

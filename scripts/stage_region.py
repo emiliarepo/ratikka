@@ -11,7 +11,7 @@ and rooms were fitted to the exact ground of a few tiles. Those keep LIVE's
 ground and buildings, and the ground around them eases into the new bake.
 """
 import argparse
-from base64 import b64decode, b64encode
+from base64 import b64decode
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 import gzip
@@ -31,14 +31,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler import far_view, lamp_places, short_paths  # noqa: E402
+from compiler import far_view, lamp_places, regional_ground, short_paths  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
+from compiler.height_owners import AUTHORED, SOIL, STREET, TRACK, report  # noqa: E402
 from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
-from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
+from scripts.compact_tiles import compact as compact_tile, fold, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
 FADE = 24
@@ -102,11 +103,9 @@ def ease(group, kept, fresh):
 
 
 def move(tile, after):
-    before = unpack_heights(tile['hPlanes'])
-    if np.array_equal(before, after):
+    if np.array_equal(unpack_heights(tile['hPlanes']), after):
         return False
-    tile['hPlanes'] = planes(b64encode(after.astype('<i2').tobytes()).decode())
-    reseat(tile['i'], tile['k'], before/100., after/100., tile['plants'], tile['props'])
+    regional_ground.move(tile, after.astype('<i2'))
     return True
 
 
@@ -234,10 +233,14 @@ def run(module, *args):
 
 def rails(raw, work, ring, pbf, terrain):
     """Run the railway compilers. work/ring gets the city and work/rail the newer files."""
+    ground_book.start(work, raw)
     run('ring_city', raw, work/'ring', ring, pbf, '--terrain', terrain, '--loop')
+    ground_book.write(work, 'ring_city', TRACK, work/'ring')
     run('regional_rail', pbf, work/'ring', work/'rail/paths.rc', '--beds', '--ground', raw)
+    ground_book.write(work, 'regional_rail', TRACK, work/'rail', work/'ring')
     run('under_tracks', work/'rail/paths.rc')
     run('over_tracks', pbf, work/'ring', work/'rail')
+    ground_book.write(work, 'over_tracks', TRACK, work/'rail', work/'ring')
 
 
 def trains(work, hsl, pbf, others):
@@ -258,12 +261,17 @@ def last_steps(output, cells, doors, jobs=3):
     """Everything that comes after packing, for the named tiles of a stage. Steps that take no names look at all of it."""
     print(len(rail_bridge_ends.apply(output, FROZEN)), 'railway bridges made to reach their banks', flush=True)
     print(len(under_decks.apply(output, keep=FROZEN)), 'humps cleared from the ways below bridges', flush=True)
+    ground_book.write(output, 'under_decks', STREET)
     opened, halls, decks = metro_room.apply(output, cells, FROZEN)
     print(len(opened), 'tiles opened for the Metro, houses put above it:', *halls, 'and decks under its rails:', *decks, flush=True)
+    ground_book.write(output, 'metro_room', TRACK)
     ramps, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    ground_book.write(output, 'ramp_ground', STREET)
     length, _ = retaining_walls.apply(output, cells, jobs, FROZEN, doors)
+    ground_book.write(output, 'retaining_walls', SOIL)
     # A wall can move the ground of a way, so look once more.
     more, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    ground_book.write(output, 'ramp_ground after walls', STREET)
     print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
     # Before the feet, which know a passage by the way that runs through the house.
     print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
@@ -352,7 +360,11 @@ def assemble(folders, live, output, doors):
         put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
+    ground_book.write(output, 'published places', AUTHORED)
     finish(output, cells, [(*d, SILL[1]) for d in own])
+    ground_book.write(output, 'other last steps', SOIL)
+    for line in report(ground_book.close(output)):
+        print(line, flush=True)
     # Station rooms were fitted to ground and walls, so the kept tiles take part.
     print('Plants beside tracks:', dict(track_trees.apply(output, jobs=3)), flush=True)
     if wrong := house_cuts.check(city)[1]:
@@ -398,6 +410,8 @@ def main():
         if args.hsl:
             trains(work, args.hsl.resolve(), args.pbf.resolve(), args.long_distance and args.long_distance.resolve())
             folders.insert(0, work/'coast')
+        (Path(tmp)/'stage').mkdir()
+        ground_book.carry(work, Path(tmp)/'stage')
         assemble(folders, args.live, Path(tmp)/'stage', entrances(args.pbf))
         (Path(tmp)/'stage').rename(args.output)
 

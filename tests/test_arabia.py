@@ -6,6 +6,7 @@ from shapely.ops import substring
 
 from compiler import arabia, korkeus, laiturit, layout, rail, viikonloppu
 from compiler.geo import CACHE, read, xz
+from compiler.height_owners import Ground
 from compiler.terrain import Land
 from test_kolmonen import jambs
 
@@ -123,7 +124,7 @@ def test_crossing_meshes(circuit, monkeypatch):
     monkeypatch.setattr(landings, 'X0', -600)
     monkeypatch.setattr(landings, 'Z0', -2220)
     h = np.zeros((600, 1700))
-    land = SimpleNamespace(h=h, water=np.zeros_like(h, dtype=bool))
+    land = Ground(h=h, water=np.zeros_like(h, dtype=bool))
     city = SimpleNamespace(land=land, routes=list(circuit.values()), ways=ways,
                            crossings=Layer([hame]), streets=Layer([]),
                            shore=SimpleNamespace(by_way={}), vallila_blocks=[])

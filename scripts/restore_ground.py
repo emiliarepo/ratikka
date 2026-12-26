@@ -28,11 +28,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from compiler.edges import _runs, _unpack  # noqa: E402
+from compiler.height_owners import AUTHORED  # noqa: E402
 from compiler.objects import encode  # noqa: E402
 from compiler.over_tracks import base, raise_to  # noqa: E402
-from compiler.regional_ground import reseat  # noqa: E402
+from compiler.regional_ground import move  # noqa: E402
+from scripts import ground_book  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
-from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.retaining_walls import encode as encode_shift, layers, packed, read  # noqa: E402
 from scripts.train_room import place  # noqa: E402
 
@@ -74,8 +76,7 @@ def restored(tile, old, places):
     share = np.clip(within(places, *np.meshgrid(i*T+grid, k*T+grid))/EASE, 0, 1)
     before, past = (unpack_heights(t['hPlanes']).astype(float) for t in (tile, old))
     after = np.rint(before+(past-before)*share).astype('<i2')
-    reseat(i, k, before/100, after/100, tile['plants'], tile['props'])
-    tile['hPlanes'] = fold(after)
+    move(tile, after)
     for field, x, z in (('plants', 0, 2), ('props', 1, 3)):
         inside = [[within(places, p[x], p[z]) > 0 for p in t[field]] for t in (tile, old)]
         tile[field] = [p for p, on in zip(tile[field], inside[0]) if not on]+[p for p, on in zip(old[field], inside[1]) if on]
@@ -94,8 +95,7 @@ def raised(tile, boxes):
         on = (x >= x0) & (x <= x1) & (z >= z0) & (z <= z1) & (before > above*100)
         after[on] = np.maximum(after[on], to*100)
     after = np.rint(after).astype('<i2')
-    reseat(i, k, before/100, after/100, tile['plants'], tile['props'])
-    tile['hPlanes'] = fold(after)
+    move(tile, after)
     return int((after != before).sum())
 
 
@@ -224,6 +224,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
     os.replace(part, stage/'release.json')
+    ground_book.write(stage, 'restored places', AUTHORED)
     return moved
 
 

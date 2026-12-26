@@ -8,6 +8,7 @@ import shapely as sh
 
 from compiler import etelataso as e, korkeus, landings, rail, rata, viikonloppu, ysi
 from compiler.geo import CACHE, Feature, Layer, read, xz
+from compiler.height_owners import Ground
 
 
 @pytest.fixture(scope='module')
@@ -78,7 +79,7 @@ def city(monkeypatch, inventory):
     monkeypatch.setattr(landings, 'Patch', window)
     monkeypatch.setattr(seiska, 'Patch', window)
     monkeypatch.setattr(ylitys, 'Patch', window)
-    return SimpleNamespace(ways=ways, streets=streets, land=SimpleNamespace(),
+    return SimpleNamespace(ways=ways, streets=streets, land=Ground(),
                            kansi_blocks=[])
 
 

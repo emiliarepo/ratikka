@@ -247,7 +247,7 @@ def _grade(land):
             for step in (-1, 1):
                 lower = np.roll(p.h, step, axis)
                 high = tie & np.roll(p.dry, step, axis) & (p.h>lower+.94)
-                p.h[high] = lower[high]+.94
+                p.put(np.where(high, lower+.94, p.h))
 
 
 def prepare(city):

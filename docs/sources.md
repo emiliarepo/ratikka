@@ -109,7 +109,7 @@ To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compi
 
 ## Scanned materials
 
-[`scripts/materials.py`](../scripts/materials.py) fetches five scans, checks them against the SHA-256 hashes in [`materials.json`](../scripts/materials.json) and packs them into `web/materials`. The raw pictures stay in `.local/materials`. Licences were read on 25 December 2026: [ambientCG](https://docs.ambientcg.com/license/) and [Poly Haven](https://polyhaven.com/license) both give their assets away under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+[`scripts/materials.py`](../scripts/materials.py) fetches five scans, checks them against the SHA-256 hashes in [`materials.json`](../scripts/materials.json) and packs them into `web/materials`. For the smaller textures, run the same packer with `--size 512 --out web/materials/phone`. The raw pictures stay in `.local/materials`. Licences were read on 25 December 2026: [ambientCG](https://docs.ambientcg.com/license/) and [Poly Haven](https://polyhaven.com/license) both give their assets away under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 | Layer | Scan | Width in the game |
 | --- | --- | --- |

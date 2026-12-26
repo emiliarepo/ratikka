@@ -85,7 +85,7 @@ def grade(city, pair):
             gap,_,_ = project_rail(route,uv[corner.ravel()])
             blend[corner] *= smooth((gap-4)/4)
     dry = (~city.land.water[area]) & (blend>0)
-    h[dry] += ((out-h)*blend)[dry]
+    city.land.put(area,np.where(dry,h+(out-h)*blend,h))
 
 
 def finishes(city):

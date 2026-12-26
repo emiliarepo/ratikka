@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 from compiler import kaisa
 from compiler.geo import Layer, X0, Z0
+from compiler.height_owners import Ground
 
 
 def test_fill_preserves_the_public_path_and_north_steps():
@@ -11,7 +12,7 @@ def test_fill_preserves_the_public_path_and_north_steps():
     h[-148-Z0:-125-Z0, 85-X0] = 10.5
     h[-148-Z0:-125-Z0, 91-X0] = 10.7
     h[-388-Z0, 43-X0] = 10.85
-    city = SimpleNamespace(land=SimpleNamespace(h=h), surfaces=Layer([]), counts={})
+    city = SimpleNamespace(land=Ground(h=h), surfaces=Layer([]), counts={})
     kaisa.prepare(city)
     assert h[-388-Z0, 43-X0] == np.float32(10.85)
     for z in (-393, -384, -357, -349):
@@ -25,7 +26,7 @@ def test_fill_preserves_the_public_path_and_north_steps():
 
 def test_kluuvitunneli_has_two_independent_grades():
     h = np.full((1-Z0, 192-X0), 5., dtype='float32')
-    kaisa.grade(h)
+    kaisa.grade(Ground(h=h))
     blocks = np.zeros_like(h, dtype=bool)
     kaisa.exclude(blocks)
     for x in (164, 169, 174):
