@@ -8,7 +8,7 @@ import {passageFinish} from '../../parts/access/passage-finish.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
 import {eastLevel as E,narinkkaWorld} from './east-fit.js'
-import {busBank,kamppiHallY,kamppiLocal,kamppiWorld,westU,westV} from './west-fit.js'
+import {busBank,busLights,kamppiHallY,kamppiLocal,kamppiWorld,westU,westV} from './west-fit.js'
 import {busGate,terminalSigns} from './terminal.js'
 import {hallMaterials,shopWindows} from './materials.js'
 
@@ -28,7 +28,7 @@ const faces=[-1,1] as const
 
 export function busHall(group:Group,quality:'light'|'high'){
   const art=new Batch(kamppiWorld),windows=new Batch(kamppiWorld),detail=new Batch(p=>p)
-  const textures=hallMaterials(kamppiWorld,'east')
+  const textures=hallMaterials(kamppiWorld,'bus')
   const stairs=passageFinish(detail,{stone:tile,ceiling:white,walls:0x626671,way:0x494065},height)
   stairs.finish(flight)
   const motion=passageEscalators(group,[flight],quality)
@@ -160,7 +160,7 @@ export function busHall(group:Group,quality:'light'|'high'){
   shops(right,back,north,1)
   for(let s=back+2;s<end;s+=6){
     if(quality==='high')for(let j=0;j<7;j++)art.box(s+j*.19,E+3.42,14.18,.043,.348,1.92,0x222326)
-    for(const d of [13.52,15.92])fixture(s,d,5.93,.077,.236)
+    for(const d of busLights)fixture(s,d,5.93,.077,.236)
   }
   for(let s=left+1.5;s<back;s+=2.72){
     fixture(s,14.5,2.53,.39)
