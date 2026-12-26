@@ -36,6 +36,7 @@ test('the two looks release their pictures and return the normal ride to its own
   const card=createCard()
   card.plug()
   const {Display}=await import('../web/render/gpu/display.js')
+  const {skyUniforms}=await import('../web/render/weather.js')
   const {createLook}=await import('../web/screensaver/ride/look.js')
   const adapter=await (navigator as unknown as {gpu:GPU}).gpu.requestAdapter(),display=new Display(card.canvas,await adapter!.requestDevice())
   await display.init()
@@ -47,7 +48,10 @@ test('the two looks release their pictures and return the normal ride to its own
   draw()
   const baseline=display.info.memory.textures
   for(const name of ['miniature','retro'] as const){
-    const lens=createLook({display,camera},name)
+    const u=skyUniforms()
+    u.night.value=u.dusk.value=u.rain.value=1
+    const lights=Array.from({length:24},(_,i)=>[0,1,-i,10,64,1,.8,.6] as const)
+    const lens=createLook({display,camera,city:{active:new Map([['street',{lights}]])},sky:{u}},name)
     assert.throws(()=>lens.draw(()=>{throw Error('interrupted')}),/interrupted/)
     assert.equal(display.getRenderTarget(),null)
     lens.draw(draw)
