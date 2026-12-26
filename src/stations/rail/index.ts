@@ -467,7 +467,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))
   yield
-  const western=haaga(platformIds,station,root)
+  const western=haaga(platformIds,station,root,panes,level)
   yield
   const vantaa=yield* northVantaa(platformIds,station,root,level)
   for(const [i,island] of data.islands.entries()){
