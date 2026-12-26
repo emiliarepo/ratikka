@@ -408,6 +408,7 @@ def blocks(x0, z0, x1, z1):
 def refit(city, ground, workers=1):
     """Run the rules over a finished bake lattice. Read all of it before writing."""
     from .geo import X0, X1, Z0, Z1
+    from .height_owners import SOIL
     from .spread import spread
     land = city.land
     relief = Relief(city, city.corridor.doors.values())
@@ -423,5 +424,6 @@ def refit(city, ground, workers=1):
             return np.s_[z-Z0:w-Z0, x-X0:u-X0], out[core].astype('float32')
     done = [d for d in spread(one, blocks(X0, Z0, X1, Z1), workers,
                                lost=None, at=list) if d]
-    for area, core in done:
-        land.h[area] = core
+    with land.writing('relief', SOIL):
+        for area, core in done:
+            land.put(area, core)

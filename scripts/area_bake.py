@@ -101,6 +101,9 @@ def ground(ways, store, paths, box):
     from compiler import ajotie
     ajotie.hallituskatu = lambda city, mml: None
     land.h, land.dry_bridges = terrain.dem(ways, land.sea)
+    if hasattr(land, 'writing'):
+        from compiler.height_owners import Heights
+        land.heights = Heights(land, waiting=True)
     land.culverts = relief.culverts(ways, land.sea, land.height)
     if land.culverts:
         land.water &= ~stencil(land.culverts).astype(bool)
@@ -112,13 +115,17 @@ def ground(ways, store, paths, box):
     north.condition = lambda land: None
     corridor = land.routes[:2]
     if not any(r.line.dwithin(near, 1) for r in corridor):
-        land.adjust = lambda: settle_water(land)
-    land.adjust()
+        # Away from line 12 only the water levels apply.
+        if hasattr(land, 'writing'):
+            land.bed = lambda: None
+        else:
+            land.adjust = lambda: settle_water(land)
+    land.adjust(*((' before the streets',) if hasattr(land, 'writing') else ()))
     return land
 
 
 def settle_water(land):
-    """Land.adjust away from line 12: only the water levels apply."""
+    """`Land.level_water` for a revision that has none."""
     from compiler.geo import X0, Z0
     from compiler.terrain import SEA_LEVEL
     land.h[~land.water] = np.maximum(land.h[~land.water], SEA_LEVEL+.14)
@@ -211,27 +218,27 @@ def compile_area(area, store, paths, info):
         from compiler.graded_streets import apply as road_bed
     except ImportError:  # Revisions before the graded streets
         from compiler.streets import road_bed
-    # An older revision to compare with may not book its writes.
-    booked = find_spec('compiler.height_owners')
+    # An older revision to compare with books nothing.
+    booked = hasattr(land, 'writing')
 
-    def wrote(name, owner):
-        if booked:
-            land.wrote(name, OWNERS.index(owner))
+    def lay(name, owner, work, *args):
+        if not booked:
+            return work(*args)
+        with land.writing(name, OWNERS.index(owner)):
+            return work(*args)
     if booked:
-        from compiler.height_owners import OWNERS, Heights, mapped
-        land.heights = Heights(land)
+        from compiler.height_owners import OWNERS, mapped
         land.heights.claim(mapped(city))
-    road_bed(city)
-    wrote('graded_streets', 'street')
+    lay('graded_streets', 'street', road_bed, city)
     land.adjust()
-    wrote('tram_bed', 'track')
-    raised_streets.apply(land.h, geo.X0, geo.Z0, ways, land.water)
-    wrote('raised_streets', 'authored')
+    if booked:
+        lay('raised_streets', 'authored', raised_streets.apply, land, ways)
+    else:
+        raised_streets.apply(land.h, geo.X0, geo.Z0, ways, land.water)
     info('streets on the ground')
-    city.shore = crossings.ShoreBridges(city, city.streets)
+    city.shore = lay('shore_bridges', 'street', crossings.ShoreBridges, city, city.streets)
     decks = list(dry_bridges.models(land.dry_bridges, city.streets))
-    dry_bridges.landings(land, decks)
-    wrote('dry_bridges', 'street')
+    lay('dry_bridges', 'street', dry_bridges.landings, land, decks)
     city.crossings = Layer([*city.shore.layer, *decks])
     for deck in decks:
         city.shore.by_way.update(dict.fromkeys(deck.get('members'), deck))
@@ -241,8 +248,7 @@ def compile_area(area, store, paths, info):
     a, b, c, d = geo.BOUND.bounds
     doors = {n: p for n, p in store.get('doors').items() if a <= p[0] <= c and b <= p[1] <= d}
     city.corridor = corridor.Corridor(city, doors)
-    pasila = upper_level(city)
-    wrote('pasila', 'authored')
+    pasila = lay('pasila', 'authored', upper_level, city)
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
@@ -252,28 +258,23 @@ def compile_area(area, store, paths, info):
         if find_spec('compiler.street_slabs'):
             from compiler import street_slabs
             street_slabs.prepare(city)
-            wrote('street_slabs', 'street')
-        road_decks.prepare(city)
+        lay('road_decks', 'street', road_decks.prepare, city)
         if find_spec('compiler.bridge_stairs'):
             from compiler import bridge_stairs
             bridge_stairs.prepare(city)
         known = {f.id for f in covers}
         city.crossings = Layer(f for f in city.crossings if f.id not in known)
-        wrote('road_decks', 'street')
         if find_spec('compiler.tunnel_mouths'):
             from compiler import tunnel_mouths
-            tunnel_mouths.prepare(city)
-            wrote('tunnel_mouths', 'opening')
+            lay('tunnel_mouths', 'opening', tunnel_mouths.prepare, city)
     info(len(city.crossings), 'decks')
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
-    pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
-    wrote('protect_railheads', 'track')
+    lay('protect_railheads', 'track', pointwork.protect_railheads,
+        SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
     if find_spec('compiler.house_ground'):
         from compiler import house_ground
-        house_ground.passages(city)
-        wrote('passages', 'street')
-    surface_cover.repair(city)
-    wrote('surface_cover', 'street')
+        lay('passages', 'street', house_ground.passages, city)
+    lay('surface_cover', 'street', surface_cover.repair, city)
     landcover.complete(city)
     info(len(city.surfaces), 'surfaces')
     path_gaps.complete(city)
@@ -316,7 +317,7 @@ def compile_area(area, store, paths, info):
 
 class SimpleLand:
     def __init__(self, land, routes):
-        self.h, self.water, self.routes = land.h, land.water, routes
+        self.h, self.water, self.routes, self.put = land.h, land.water, routes, getattr(land, 'put', None)
 
 
 def clip(routes, area):
@@ -422,13 +423,13 @@ def merge(staged, old, new, fade):
     from compiler.edges import _runs, _unpack
     from compiler.objects import encode
     from compiler.regional_ground import reseat
-    from scripts.compact_tiles import planes, unpack_heights
+    from scripts.compact_tiles import put_heights, unpack_heights
     i, k = staged['i'], staged['k']
     before, h0, h1 = unpack_heights(staged['hPlanes']).astype(int), grid(old), grid(new)
     after = before+np.rint((h1-h0)*fade*untouched(before, h0)).astype(int)
     report = dict(tile=f'{i}_{k}', moved=int((after != before).sum()), most=int(np.abs(after-before).max()),
                   unlike=round(100*float((np.abs(before-h0) > 2).mean()), 1))
-    staged['hPlanes'] = planes(encode(after.astype('<i2')))
+    put_heights(staged, after.astype('<i2'))
     # What stood on the ground and is the same in both runs moves with it.
     reseat(i, k, before/100., after/100., staged['plants'], staged['props'])
     for field, x, y, z in (('plants', 0, 1, 2), ('props', 1, 2, 3)):

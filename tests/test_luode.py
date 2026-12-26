@@ -8,6 +8,7 @@ from shapely import LineString, Point, box
 
 from compiler import landings, luode
 from compiler.geo import Feature, Layer, pack
+from compiler.height_owners import Ground
 from compiler.layout import ASPHALT_WALK, GRASS, SETT
 from compiler.objects import encode
 from qa import luode as audit
@@ -18,7 +19,7 @@ def _city(monkeypatch):
     monkeypatch.setattr(landings, 'X0', -3800)
     monkeypatch.setattr(landings, 'Z0', -5100)
     h = np.zeros((3800, 4000), dtype=np.float32)
-    land = SimpleNamespace(h=h, water=np.zeros(h.shape, bool))
+    land = Ground(h=h, water=np.zeros(h.shape, bool))
     routes = []
     for key, x, z, s, dx, dz in (('1-0', -120, -4740, 9138, 0, -1),
                                  ('1-1', -120, -4722, 985, 0, 1),

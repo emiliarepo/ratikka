@@ -6,6 +6,7 @@ import pytest
 
 from scripts import stage_regional as stage
 from scripts.city_release_v2 import body, canonical, sha
+from scripts.compact_tiles import planes
 
 
 def encoded(values):
@@ -14,7 +15,7 @@ def encoded(values):
 
 def test_only_interior_trench_source_samples_change():
     heights = np.full((193, 193), 530, dtype='<i2')
-    tile = {'hPlanes': stage.planes(encoded(heights))}
+    tile = {'hPlanes': planes(encoded(heights))}
     assert stage.restore_trench(tile, [[194, 532, 500], [195, 530, 511]]) == 1
     heights[1, 1] = 532
     np.testing.assert_array_equal(stage.unpack_heights(tile['hPlanes']), heights)

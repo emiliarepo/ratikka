@@ -1,5 +1,4 @@
 """Ilmala workshops and yard access on the regional city's N2000 grid."""
-import base64
 import gzip
 import json
 from functools import lru_cache
@@ -10,7 +9,7 @@ import numpy as np
 import osmium
 import shapely as sh
 
-from scripts.compact_tiles import unpack_heights
+from scripts.compact_tiles import heights
 from compiler.sources.hsl.convert import PROJECT
 from .geo import xz
 
@@ -89,9 +88,7 @@ def build_depot(pbf: Path, city: Path, lines: list):
         for b in tile['buildings']:
             if b['id'] in HALLS:
                 buildings[b['id']] = b
-        if 'hPlanes' in tile:
-            return unpack_heights(tile['hPlanes'])
-        return np.frombuffer(base64.b64decode(tile['h']), '<i2').reshape(193, 193)
+        return heights(tile)
 
     def point(x, z):
         return [round(x, 3), round(ground(grid(floor(x/192), floor(z/192)), x, z), 3), round(z, 3)]

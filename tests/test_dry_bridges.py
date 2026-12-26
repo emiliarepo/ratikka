@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -6,6 +5,7 @@ import shapely as sh
 
 from compiler.geo import Feature, Layer, X0, Z0
 from compiler.dry_bridges import landings, models, separate
+from compiler.height_owners import Ground
 
 
 def site():
@@ -36,7 +36,7 @@ def test_paired_beams_separate_surveys_and_keep_lower_crossings():
 
     upper[23, 10] = 31
     upper[37, 85] = 35
-    landings(SimpleNamespace(h=upper, water=np.zeros_like(upper, bool)), decks)
+    landings(Ground(h=upper, water=np.zeros_like(upper, bool)), decks)
     assert 33.95 < upper[23, 10] < 34
     assert 33.95 < upper[37, 85] < 34
     assert np.all(upper[16:45, 55] == 18)

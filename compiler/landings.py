@@ -45,6 +45,7 @@ class Patch:
         a,b,c,d=np.rint(region).astype(int)
         a,b,c,d=max(a,X0),max(b,Z0),min(c,X1+1),min(d,Z1+1)
         subset=np.s_[b-Z0:d-Z0,a-X0:c-X0]
+        self.area=subset
         self.h=land.h[subset]
         self.dry=~land.water[subset]
         self.x,self.z=np.meshgrid(np.arange(a,c),np.arange(b,d))
@@ -53,7 +54,10 @@ class Patch:
 
     def blend(self,target,w):
         w=np.clip(w,0.,1.)*self.dry
-        self.h+=w*(target-self.h)
+        self.put(self.h+w*(target-self.h))
+
+    def put(self,heights):
+        self.land.put(self.area,heights)
 
     def distance(self,line):
         return sh.distance(sh.points(self.pts),line).reshape(self.h.shape)

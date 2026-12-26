@@ -9,6 +9,7 @@ from compiler import raised_streets, relief
 from compiler.corridor import Corridor
 from compiler.crossings import carried
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from compiler.layout import GRASS, ROAD
 from compiler.relief import (BLOCK, HALO, SEA, Relief, Shore, banks, batters, blocks, culverts,
                              inland_level, lakes, pieces)
@@ -239,7 +240,8 @@ def test_raised_street_joins_both_junctions_and_leaves_the_plaza_below():
                   Feature(rule['deck'], sh.box(-13230, 1926, -13173, 1989).exterior, {})])
     x0, z0 = -13400, 1740
     h = np.full((400, 400), 1.9)
-    raised_streets.apply(h, x0, z0, ways)
+    dry = lambda h, x0, z0: Ground(h=h, water=np.zeros(h.shape, bool), x0=x0, z0=z0)  # noqa: E731
+    raised_streets.apply(dry(h, x0, z0), ways)
     at = lambda x, z: h[z-z0, x-x0]  # noqa: E731
     # Under the deck only the lower plaza's own +3.4 paving and bank may rise.
     assert 1.9 <= at(-13201, 1955) < 3.4 and at(-13215, 1955) == 1.9
@@ -249,10 +251,10 @@ def test_raised_street_joins_both_junctions_and_leaves_the_plaza_below():
     assert at(-13100, 1830) == 1.9
     # A window that meets only the southern approach gets the same heights.
     part = np.full((120, 120), 1.9)
-    raised_streets.apply(part, -13220, 2010, ways)
+    raised_streets.apply(dry(part, -13220, 2010), ways)
     assert np.allclose(part, h[2010-z0:2130-z0, -13220-x0:-13100-x0])
     far = np.full((50, 50), 3.)
-    raised_streets.apply(far, 0, 0, ways)
+    raised_streets.apply(dry(far, 0, 0), ways)
     assert (far == 3).all()
 
 
@@ -365,7 +367,7 @@ def test_planned_plaza_banks_dry_ground_and_leaves_water():
     wet[:, 150:] = True
     h[:, 150:] = 1.2
     source = h.copy()
-    raised_streets.plazas(h, -13250, 1870, wet)
+    raised_streets.plazas(Ground(h=h, water=wet, x0=-13250, z0=1870))
     assert np.isclose(h[1940-1870, -13190+13250], 3.37)
     assert np.abs(np.diff(h[:140, 90])).max() <= .26
     assert np.array_equal(h[150:], source[150:]) and np.array_equal(h[:, 150:], source[:, 150:])

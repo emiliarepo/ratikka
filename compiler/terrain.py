@@ -10,6 +10,7 @@ from shapely import LineString
 
 from .burn import burn
 from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, Z0, X1, Z1, Layer, Feature, registry, read
+from .height_owners import AUTHORED, SOIL, TRACK, Ground, Heights
 from .rail import alignments, bridge_sections
 
 VERTICES = Affine.translation(X0-.5,Z0-.5)
@@ -171,19 +172,14 @@ def completed_water(ways):
     return Layer(records.values()),rocks,{r['construction'] for r in corrections}
 
 
-class Land:
+class Land(Ground):
     x0,z0 = X0,Z0
-    heights = None  # height_owners.Heights during a bake
-
-    def wrote(self,name,owner):
-        """Book what changed in the ground since the last call. Changes no height."""
-        if self.heights:
-            self.heights.wrote(name,owner)
 
     def __init__(self,ways):
         self.sea,self.skerries,self.obsolete = completed_water(ways)
         self.water = stencil([f.g for f in self.sea]).astype(bool)
         self.h, self.dry_bridges = dem(ways, self.sea)
+        self.heights = Heights(self,waiting=True)
         from .relief import culverts
         # Paths over a piped brook keep their surveyed ground.
         self.culverts = culverts(ways, self.sea, self.height)
@@ -191,11 +187,13 @@ class Land:
             self.water &= ~stencil(self.culverts).astype(bool)
         self.inland = self.lakes()
         from .landings import prep
-        prep(self)
+        with self.writing('landings.prep',AUTHORED):
+            prep(self)
         from .geo import FULL
         if FULL:
             from .ysi import square
-            square(self, ways)
+            with self.writing('ysi.square',AUTHORED):
+                square(self, ways)
         self.routes = alignments(self.height,ways)
         self.bridges = bridge_sections(*self.routes[:2])
         from . import north
@@ -217,7 +215,7 @@ class Land:
             self.routes = (*self.routes,*self.jokeri.routes.values())
         self.approaches = north.approaches(ways,self.routes)
         self.sunken = north.sunken(ways,self.routes)
-        self.adjust()
+        self.adjust(' before the streets')
 
     def height(self,xy):
         p = np.atleast_2d(xy)
@@ -247,7 +245,14 @@ class Land:
                 found[i,k] = level.astype('float32')
         return found
 
-    def adjust(self):
+    def adjust(self,when=''):
+        """Lay the tram beds, then set the water and the lowest dry ground."""
+        with self.writing('tram_bed'+when,TRACK):
+            self.bed()
+        with self.writing('water'+when,SOIL):
+            self.level_water()
+
+    def bed(self):
         """Ground and deck are distinct. Condition only on-grade corridors.
         Offshore terrain remains beneath the water even directly under a track."""
         f,r = self.routes[:2]
@@ -281,15 +286,19 @@ class Land:
         deck = smooth((gap-1.6)/3.2)
         weight = smooth((16.-d)/11.5)*(1-deck)
         tr = tr+(target-tr)*weight
-        self.h[zz,xx] = tr
+        self.put((zz,xx),tr)
         from . import north
         north.condition(self)
-        self.h[~self.water] = np.maximum(self.h[~self.water],SEA_LEVEL+.14)
-        self.h[self.water] = -1.6
+
+    def level_water(self):
+        # In strips, because the whole city has 759 million points.
+        for a in range(0,len(self.h),1024):
+            rows = np.s_[a:a+1024]
+            self.put(rows,np.where(self.water[rows],-1.6,np.maximum(self.h[rows],SEA_LEVEL+.14)))
         # Ponds and upper rivers keep their own level above the sea plane.
         for (i,k),level in self.inland.items():
-            part = self.h[k*T-Z0:k*T-Z0+T+1,i*T-X0:i*T-X0+T+1]
-            np.copyto(part,level,where=np.isfinite(level))
+            part = np.s_[k*T-Z0:k*T-Z0+T+1,i*T-X0:i*T-X0+T+1]
+            self.put(part,np.where(np.isfinite(level),level,self.h[part]))
         if not np.all(np.isfinite(self.h)):
             raise ValueError('Non-finite terrain samples')
 

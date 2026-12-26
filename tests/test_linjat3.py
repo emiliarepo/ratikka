@@ -8,6 +8,7 @@ from shapely import LineString, Point, Polygon
 
 from compiler import linjat3
 from compiler.geo import Feature, Layer, X0, Z0
+from compiler.height_owners import Ground
 
 
 def _city():
@@ -15,7 +16,7 @@ def _city():
     h = np.full((1-Z0, 400-X0), .34, dtype=np.float32)
     routes = [SimpleNamespace(key='3-'+side, tree=cKDTree([[259, -1326]]))
               for side in ('0', '1')]
-    land = SimpleNamespace(h=h, water=np.zeros_like(h, dtype=bool), routes=routes)
+    land = Ground(h=h, water=np.zeros_like(h, dtype=bool), routes=routes)
     streets = Layer(Feature(key, Point(x,z), dict(alatyyppi='Tukimuuri'))
                     for key,x,z in [('s67122',242.5,-1340.5), ('s67110',176.5,-1286.5),
                                     ('s163674',299,-1714), ('s489760',298.4,-1727),

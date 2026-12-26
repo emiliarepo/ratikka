@@ -42,6 +42,21 @@ def unpack_heights(encoded):
     return signed.cumsum(axis=0, dtype='int16').cumsum(axis=1, dtype='<i2')
 
 
+def heights(tile):
+    """The centimetre grid of a tile, packed or fresh from the bake."""
+    if 'hPlanes' in tile:
+        return unpack_heights(tile['hPlanes'])
+    return np.frombuffer(b64decode(tile['h']), '<i2').reshape(SIDE, SIDE)
+
+
+def put_heights(tile, grid):
+    """The only way to change the ground of a finished tile."""
+    if 'hPlanes' in tile:
+        tile['hPlanes'] = fold(grid)
+    else:
+        tile['h'] = b64encode(np.ascontiguousarray(grid, '<i2')).decode('ascii')
+
+
 def compact(data):
     tile = json.loads(gzip.decompress(data))
     if tile.get('version') != 1 or 'hPlanes' in tile:
