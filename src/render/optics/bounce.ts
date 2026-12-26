@@ -77,12 +77,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
   }
   // By day `sky.fill` is as blue as the sky should be. At night the city keeps it dark blue, so that the lamps read as warm.
-  const {sunDir,sunside,horizon}=sky.u
+  const {sunDir,sunside,horizon,raking,sunlight}=sky.u
   const skyAt=(d:V3)=>{
     // Only the rays that reach the bright horizon carry its warmth back to a wall.
     const facing=max(0,dot(d.xz,sunDir.xz)).toVar()
     const rim=sunside.sub(horizon).max(0).mul(facing.mul(facing).mul(facing)).mul(night).mul(float(1).sub(d.y.mul(2)).clamp(0,1))
-    return skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night)).add(rim)
+    const west=sunlight.mul(raking).mul(facing.pow(4)).mul(smoothstep(.03,.46,d.y).oneMinus()).mul(2.1)
+    return west.add(skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night))).add(rim)
   }
 
   /** The points of this order: a block of the grid, or every few layers of it. */
@@ -150,7 +151,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const around=surroundings.at(off,n)
           light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
           // Homes with their lamps on.
-          light.addAssign(vec3(1,.62,.30).mul(night.mul(.1).mul(wall)))
+          light.addAssign(vec3(1,.62,.30).mul(night.mul(.23).mul(wall)))
           seen.assign(light.mul(albedo))
         })
         const parts=[d.x,d.x.negate(),d.y,d.y.negate(),d.z,d.z.negate()]

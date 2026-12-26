@@ -100,7 +100,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
   const grazing=pow(one.sub(clamp(ray.y,0,1)),3).toVar()
-  const warp=fleck.mul(vec2(.015,.061)).mul(grit).toVar()
+  const warp=fleck.mul(vec2(.012,.087)).mul(grit).toVar()
   if(lean){
     const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
     warp.addAssign(slope.mul(vec2(.042,.09)).mul(grit))
@@ -133,7 +133,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
-  const wet=mix(dry.mul(mix(.99,.78,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
+  const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
@@ -141,7 +141,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const glint=smoothstep(.952,1,alignment).pow2().mul(.48).add(smoothstep(.997,1,alignment).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
   // The old lamp pass brightened mirrored windows along with the ground.
-  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(1.5))
+  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(2.35))
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
 }

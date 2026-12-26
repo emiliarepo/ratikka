@@ -386,10 +386,19 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const dawn=grazing*(1-west)
         u.amber.value+=dawn*.37
 
-        if(lighting?.post){
-          const dust=look.fair*(1-night)*(.00083+.00135*u.raking.value)
-          u.air.value=dust+strength*(.00021+.0032*mist+.00048*night)
-          u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.55).lerp(u.sunlight.value,.42*u.raking.value)
+      }
+      if(lighting?.post){
+        const rake=u.raking.value
+        const dust=look.open*(1-night)*(.00061+.0025*rake)
+        u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
+        u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
+        // When the sun passes below the rooftops the west sky still lights the street.
+        fill.groundColor.lerp(color(0xffba79),.67*rake)
+        fill.color.lerp(color(0x9ac4ff),.52*rake)
+        fill.intensity*=1+.34*rake
+        if(season==='winter'){
+          fill.color.lerp(color(0xabc8fb),.73*mist*day)
+          fill.intensity*=1-.49*mist*day
         }
       }
       if(webGPU(renderer)){

@@ -543,7 +543,7 @@ export function createGround(u:GroundUniforms){
       const form=face.mul(.37).add(ridge.mul(.18)).add(speck.sub(.5).mul(.055)).add(bank.mul(.14)).sub(pressed.mul(.22))
       // Long wind ridges stand out on the undisturbed grassy banks.
       const relief=select(vegetation,face.mul(.28).add(ridge.mul(.16)),0)
-      look.drift.assign(form.add(relief).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
+      look.drift.assign(form.add(relief).mul(1.65).clamp(-.62,.65).mul(one.sub(smoothstep(18,42,reach))).mul(smoothstep(.3,.72,lies)).add(1))
     })
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.
@@ -688,7 +688,7 @@ export function createGround(u:GroundUniforms){
       const deficit=max(0,fill.sub(luminance(sky.add(light.directDiffuse))))
       sky.addAssign(deficit.mul(vec3(.84,1.03,1.24)))
       // Preserve relief even where snow bounce sets the whole diffuse term.
-      sky.mulAssign(look.drift)
+      sky.mulAssign(look.drift.mul(mix(vec3(1),vec3(.64,.79,1.04),u.mist.mul(lies))))
       const sunlit=light.directDiffuse
       const cool=vec3(luminance(sunlit)).mul(vec3(.94,1,1.06))
       sunlit.assign(mix(sunlit,cool,smoothstep(.3,.88,lies).mul(.82)))
@@ -737,6 +737,9 @@ export function createGround(u:GroundUniforms){
     light.indirectSpecular.addAssign(skyMid.mul(sheen).mul(broken.mul(.38).add(.065)).mul(one.sub(u.night)))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
+    // The polish of a dry stone is visible at grazing angles even in open shade.
+    const source=mix(skyMid,u.horizon,u.raking)
+    light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.165).add(.055)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
       // flashes only from its own direction, so they twinkle as the eye moves.

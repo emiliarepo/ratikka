@@ -64,7 +64,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       .mul(gust.mul(1.52).add(.16)).mul(mix(1,.15,smoothstep(40,350,d)))
     const r=turn(swell.mul(mix(.092,.022,smoothstep(55,440,d))).add(choppy).mul(wind.add(.51)).mul(mix(1.26,.46,shelter)).mul(one.sub(freeze.mul(.94))),.84,.544).toVar()
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
-    const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
+    const fresnel=pow(one.sub(c),4.6).mul(.91).add(.035).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
     If(u.showMirror.greaterThan(.5),()=>{
       const w=vMirror.w.toVar(),m=vMirror.xy.div(max(.02,w)).mul(.5).add(.5).toVar()
@@ -84,10 +84,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       // streak below in scene light.
       const image=min(look(reflection,clamp(m,0,1)).rgb,vec3(1)).toVar(),hot=amber.mul(smoothstep(.79,1,image.r)).toVar()
       image.assign(image.mul(vec3(1,one.sub(hot.mul(.21)),one.sub(hot.mul(.17)))))
-      sky.assign(mix(sky,image,valid.mul(.95)))
+      sky.assign(mix(sky,image,valid))
       openSky.assign(mix(1,smoothstep(.04,.44,image.r),valid))
     })
-    const deep=mix(vec3(.011,.072,.089),vec3(.004,.068,.078),smoothstep(.04,.51,c)).toVar()
+    const deep=mix(vec3(.008,.066,.094),vec3(.004,.105,.118),smoothstep(.04,.51,c)).toVar()
     // Clear Baltic water has a cooler, green-blue body below the
     // reflected horizon. Keep the low sun and storm palette independent.
     deep.assign(mix(deep,vec3(.009,.076,.091),clearSea.mul(gust.mul(.36).add(.56))))

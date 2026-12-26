@@ -15,8 +15,8 @@ const bell=(n:number)=>Math.exp(-n*n)
 function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInterior){
   const stone=paint(512,512,c=>{
     c.fillStyle='#fffcf8';c.fillRect(0,0,512,512)
-    c.globalAlpha=.44;c.drawImage(maps.stone.image,0,0)
-    c.globalAlpha=.16;c.fillStyle='#756969'
+    c.globalAlpha=.73;c.drawImage(maps.stone.image,0,0)
+    c.globalAlpha=.32;c.fillStyle='#756969'
     for(let i=0;i<512;i+=64){
       c.fillRect(i,0,1.3,512);c.fillRect(0,i,512,1.3)
     }

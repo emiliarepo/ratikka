@@ -76,9 +76,11 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     const projected=point.xy.add(light.xy.mul(run)).toVar()
     const shaft=highWindow(projected.x,projected.y,clerestory,run.mul(.006).add(.024))
       .mul(across).mul(windowSun).mul(smoothstep(.04,.21,light.z)).mul(abs(dot(normalWorldGeometry,tones.sunDir)))
-    const spill=sky.mul(vec3(.24,.33,.46)).mul(across).mul(smoothstep(3,10,y).mul(.66).add(.34))
+    const inset=abs(z.sub(long.v1)).min(abs(z.sub(long.v0)))
+    const floorSky=smoothstep(.1,3.8,inset).mul(.68).add(.32)
+    const spill=sky.mul(vec3(.18,.26,.38)).mul(across).mul(smoothstep(4,11,y).mul(.91).add(.25)).mul(floorSky)
     indirectDiffuse.mulAssign(diffuse.add(spill))
-    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.1,2.38,1.56)).mul(shaft))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(4.6,3.38,1.93)).mul(shaft))
     directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.4,2.35,1.26)).mul(sun))
   }
 }
@@ -113,13 +115,16 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
       const bay=fract(reflected.x.add(middle-long.u0-2.3).div(4.6).add(.5)).sub(.5).mul(4.6)
       const span=reflected.y.sub((long.v0+long.v1)/2)
       const streak=exp(bay.pow2().mul(-.28).sub(span.pow2().mul(.55)))
-      shine.assign(vec3(.39,.28,.16).mul(streak).mul(down.oneMinus()))
+      shine.assign(vec3(.72,.49,.25).mul(streak).mul(down.oneMinus()))
       if(clerestory.length){
         const travel=float(long.v1).sub(spot.y).div(max(.01,way.z))
         const x=spot.x.add(middle).add(way.x.mul(travel)),y=float(level).sub(way.y.mul(travel))
         const image=highWindow(x,y,clerestory,float(long.v1).sub(spot.y).mul(.056).add(.12))
-        const polish=texture(stone,uv()).g.mul(.72).add(.21)
-        shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus().pow2()).mul(polish).mul(.61))
+        const polish=texture(stone,uv()).g.mul(1.13).add(.09)
+        // The rough stone spreads the bright lintels below the clear image.
+        const glow=highWindow(x,y,clerestory,float(3.8))
+        shine.addAssign(pane.mul(glow).mul(step(.01,way.z)).mul(polish).mul(.21))
+        shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus()).mul(polish).mul(.91))
       }
     })
     directSpecular.addAssign(shine)
