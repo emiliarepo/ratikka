@@ -41,7 +41,7 @@ import {createDisplay,type Display} from '../render/gpu/display.js'
 import {loadScans,lying,scanned} from '../render/materials.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
-import {headlight,type Lamp} from '../render/optics/lamps.js'
+import {cabBeam,type Lamp} from '../render/optics/lamps.js'
 import type {Cabin,CinemaFrame} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
@@ -572,9 +572,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
   const tramLamps:Lamp[]=[]
-  function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean,lamps:Lamps='both'){
+  function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,braking:boolean,lamps:Lamps='both',flip=false){
     // Between two units nothing lights the track.
-    if(lamps==='both'||lamps==='front')tramLamps.push(headlight(x+tx*13.6,y+1.05,z+tz*13.6,tx,tz,beam))
+    if(lamps==='both'||lamps==='front')tramLamps.push(cabBeam(car.sections,beam,level.compact,flip))
     if(lamps==='front'||lamps==='none')return
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
@@ -1141,13 +1141,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!game.walking){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
-        pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking,game.car.lamps)
+        pushTramLamps(fleet.player,gp,beam,braking,game.car.lamps,game.car.flip)
         pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,lampmap)
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:64);i++){
         const v=fleet.visible[i]
         if(v.dist>6400)continue
-        pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2,v.entry.lamps)
+        pushTramLamps(v.train,v.pos,beam,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
         pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,lampmap)
       }
       yard.lamps(tramLamps,beam,game.clock)
