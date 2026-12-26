@@ -227,9 +227,9 @@ Compare [Vantaa’s platform photograph](https://www.vantaa.fi/fi/hankkeet/hanke
 and the [forecourt view](https://vaunut.org/kuva/55271). Myyrmäki has
 two local stair pavilions, the lower passage and two steel canopies
 with strip lights, green railings and yellow post guards. The stair
-route joins 1 to 2. The wheelchair symbol on HSL’s map does not
-describe the current game. Neither lift, the paired escalators,
-the bus interchange, artwork nor street entrances are ready.
+route joins 1 to 2. Each side has a lift and a pair of escalators.
+The passage leads towards the buses and the two northern ramps
+lead to Liesikuja. Check the Finnish and Swedish signs from below.
 Tapanila now has the southern overbridge, a through lift and stairs.
 The northern ramp leads to the underpass and the eastern footpath.
 The stair house
@@ -253,8 +253,10 @@ At Louhela the July 2026 sheet shows tracks 1 and 2 sharing an island.
 Both trains open on the right, unlike Myyrmäki. Uomatie runs beneath
 the southern approach beside the lift and stairs. See [appendix 15,
 pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_15_Louhela.pdf?sequence=16#page=5).
-Both stations have boarding surfaces only. Canopies, crossings,
-vertical access and the surrounding streets remain to be built.
+Look for the coloured glass canopy at Puistola and the timber
+soffit at Louhela. From the benches at Louhela and Martinlaakso,
+the diagram faces each track with the airport direction reversed
+on the opposite face.
 
 ### Tikkurila and Martinlaakso
 
@@ -308,8 +310,8 @@ closer to the middle of the hall. Resolve the difference before
 claiming a surveyed fit. The mezzanine and tunnel heights are estimates.
 
 The July 2026 Martinlaakso diagram places 1 and 2 on one island.
-Both trains open right. The southern lift, stairs, covered waiting
-area and bus interchange remain to be built. See the
+Both trains open right. The southern lift and stairs reach the
+passage by the bus terminal. The northern ramp leads to Kivivuorenkuja. See the
 [platform survey, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_18_Martinlaakso.pdf?sequence=19#page=5).
 
 ### Hiekkaharju and Vantaankoski
