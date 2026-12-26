@@ -174,9 +174,9 @@ export function coachGlass(car:Coachwork){
 /** What the windows show: the dashboard, the seats, and the driver on the left. */
 function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
   const seat=Math.max(foot+.98,front+.4),low=belt+.05,high=Math.min(.42,roof-belt-.14),x=w*.44
-  m.box(0,low,(foot+tail)/2,2*w-.36,.03,tail-foot-.16,dark)
+  m.box(0,low,(foot+tail)/2,2*w-.49,.03,tail-foot-.36,dark)
   m.box(0,roof-.07,(front+back)/2,2*w-.72,.02,back-front-.26,0x8d8f8c)
-  m.box(0,low+.05,foot+.32,2*w-.44,.09,.4,dark)
+  m.box(0,low+.05,foot+.39,2*w-.52,.075,.29,dark)
   for(const s of [-1,1])for(const z of back-seat>.5?[seat,Math.min(seat+.86,back-.1)]:[seat]){
     m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
@@ -349,7 +349,9 @@ export function coachwork(car:Coachwork,driven=false){
   }
   if(car.bar)m.box(0,red+.01,l,w*1.1,.045,.03,tailLamp)
   plate(1,red-.17)
-  m.box(0,clear+.16,l-.01,w*1.3,.14,.06,dark)
+  const valance=(u:number)=>[-.79,-.56,0,.56,.79].map((x):P=>[
+    w*x,clear+.147+u*.061+.081*x*x,l+.014-.091*x*x-.44*Math.max(0,Math.abs(x)-.69)])
+  m.sheet([valance(-1),valance(1)],dark)
   // The dark road under a parked car.
   if(!driven)m.face([[w,.04,-l],[-w,.04,-l],[-w,.04,l],[w,.04,l]],0x0b0c0e)
   return m.geometry()
