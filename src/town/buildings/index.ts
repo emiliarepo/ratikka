@@ -814,6 +814,10 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     // A clipped or triangular survey fragment has its own bay spacing.
     // Avoid a vertical joint that stops halfway across a storey.
     const rectangular=p&&p.spans>0&&p.area>=(p.hi-p.lo)*(p.top-p.bottom)*.98
+    // A survey can split a whole frontage into single bays. Their cell
+    // numbers all start at zero. Store a stable room key below the two
+    // occupied/brick bits of these short faces, leaving the house paint alone.
+    const room=deep&&p?.spans===1?(hash(Math.round((p.lo+cx*p.dx+cz*p.dz)*10))&255)/256:0
     const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
@@ -842,7 +846,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
       }
       dst.type[it]=p?typ:finish
       dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)+(p?.drain??0)*16384
-      dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
+      dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)+room
       slot++
     }
   }
