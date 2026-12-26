@@ -93,7 +93,7 @@ import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
 import {deferAdverts} from '../town/adverts/sheet.js'
-import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTrafficOffThread,roads} from './scene-data.js'
+import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTraffic,decodeTrafficOffThread,roads} from './scene-data.js'
 
 setPassengerPainter(paintPassengers)
 
@@ -581,11 +581,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!sliced)hurryStreet=true
     pendingStreet??=(async()=>{
       const region=(await inventoryP)?.regional
-      const trafficP=region?region.checked('traffic.rc').then(decodeTrafficOffThread):read('traffic.rc').then(value=>{
+      // A worker sends the whole road graph back by structured clone. Avoid
+      // the second copy under the phone loading cover. During a ride the
+      // worker still keeps the street download from blocking the controls.
+      const decode=limitedMemory&&!sliced?decodeTraffic:decodeTrafficOffThread
+      const trafficP=bulkLoad(()=>region?region.checked('traffic.rc').then(decode):read('traffic.rc').then(value=>{
         if(!roads(value))throw Error('Invalid traffic.rc road network')
         return value
-      })
-      const walkersP=loadWalkers()
+      }))
+      const walkersP=bulkLoad(loadWalkers)
       if(sliced){
         const traffic=await trafficP
         if(!hurryStreet)await nextPaint()
@@ -891,7 +895,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
-    else if(gameMode!=='menu')await warm(()=>frame(0,{}))
+    else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
     cadence.forgive()
     // A rehearsed frame draws neither the reflection nor the shadows.
     lastMirror=false
