@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,type Object3D} from 'three'
 import {createTrack,type TrackPaths} from '../web/town/track/index.js'
-import {networkWires} from '../web/town/track/wires/index.js'
+import {buildSupports,networkWires} from '../web/town/track/wires/index.js'
 import {lowRoofs} from '../web/town/track/wires/low-roof.js'
 import {Route,type Routes,type Point} from '../web/core/route.js'
 
@@ -122,4 +122,40 @@ test('the wire dips under a low bridge and keeps its height under a high one',()
   assert.ok(!covered({x:0,y:13,z:0}))
   // A tram on the bridge is not below it.
   assert.equal(contactHeight({x:0,y:21.5,z:0}),5.5)
+})
+
+test('a pole and a facade carry one cross-span at the measured ends',()=>{
+  const key='12-0'
+  const routes={[key]:new Route(key,{points:Array.from({length:41},(_,x):Point=>[x,2,0]),
+    length:40,first:0,last:40,speed:Array<number>(41).fill(25),stops:[]})}
+  const geometry:BufferGeometry[]=[]
+  const bases=buildSupports(routes,[{s:20,bases:[[20,2,9]],anchors:[[20,10.05,-13],[20,10.05,9]]}],
+    mesh=>{if(mesh)geometry.push(mesh.geometry)},null)
+  assert.deepEqual(bases,[[20,2,9]])
+  const positions=geometry[0].getAttribute('position')
+  const z=Array.from({length:positions.count},(_,i)=>positions.getZ(i))
+  assert.equal(Math.min(...z),-13)
+  assert.ok(Math.max(...z)<9.2)
+  geometry.forEach(g=>g.dispose())
+})
+
+test('network supports can hang from walls or the underside of a bridge',()=>{
+  const key='15-0'
+  const routes={[key]:new Route(key,{points:Array.from({length:41},(_,x):Point=>[x,2,0]),
+    length:40,first:0,last:40,speed:Array<number>(41).fill(25),stops:[]})}
+  for(const support of [{roof:8.6},{anchors:[[20,10.05,-11],[20,10.05,15]]}]){
+    const geometry:BufferGeometry[]=[]
+    buildSupports(routes,[],mesh=>{if(mesh)geometry.push(mesh.geometry)},null,undefined,undefined,
+      {shared:{[key]:[]},rows:[{contacts:[[key,20]],bases:[],...support}]})
+    const positions=geometry.at(-1)!.getAttribute('position')
+    const z=Array.from({length:positions.count},(_,i)=>positions.getZ(i))
+    if(support.roof){
+      assert.ok(Math.max(...z)<1&&Math.min(...z)>-1)
+      assert.ok(Math.abs(Math.max(...Array.from({length:positions.count},(_,i)=>positions.getY(i)))-8.6)<.01)
+    }else{
+      assert.equal(Math.min(...z),-11)
+      assert.equal(Math.max(...z),15)
+    }
+    geometry.forEach(g=>g.dispose())
+  }
 })

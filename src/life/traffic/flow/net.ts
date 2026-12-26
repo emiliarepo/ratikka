@@ -1,5 +1,4 @@
 import type {Way} from './map.js'
-import {joint} from '../gates.js'
 
 // Joined road sections and the junctions between them, packed for a transfer
 // out of the worker. Nothing here depends on the position of the player.
@@ -18,8 +17,7 @@ export interface Net {
   length:Float32Array
   at:Uint32Array          // sections meeting at each junction
   meet:Int32Array
-  rim:Uint8Array          // 1 on the edge of the region, 2 where a road meets a tram street
-  door:Uint8Array         // at the end of the line: 1 a car can turn into the tram street, 2 out of it; at the start 4 and 8.
+  rim:Uint8Array          // 1 on the edge of the region
                           // 16 and 32 where that end or start lies on the street, so only a turn leads on
 }
 /** The bit of a road for one direction, for a car or a bus. */
@@ -170,7 +168,6 @@ export function joins(net:Net,angle:number,e:number,f:number){
   return Math.abs(angle)<(into===5&&out===5?.7:into===5?.9:out===5?1.15:apart?1.9:2.25)
 }
 // Whether a section ends on the tracks of a street, where no other road carries on from it.
-export function kerbed(net:Net,e:number,last:boolean){return !!(net.door[e]&(last?16:32))}
 // Sections a driver can take from the end of this one: section and direction in turn.
 export function exits(net:Net,e:number,against:boolean,bus=false){
   const node=against?net.from[e]:net.to[e],[x,z]=heading(net,e,!against),s=against?-1:1,result:number[]=[]
@@ -178,7 +175,7 @@ export function exits(net:Net,e:number,against:boolean,bus=false){
     const f=net.meet[i]
     if(f===e)continue
     for(const back of [false,true]){
-      if((back?net.to[f]:net.from[f])!==node||!(net.open[f]&pass(back,bus))||kerbed(net,f,back)||kerbed(net,e,!against))continue
+      if((back?net.to[f]:net.from[f])!==node||!(net.open[f]&pass(back,bus)))continue
       const [u,v]=heading(net,f,back),k=back?-1:1
       if(joins(net,turn(x*s,z*s,u*k,v*k),e,f))result.push(f,back?1:0)
     }
@@ -187,7 +184,7 @@ export function exits(net:Net,e:number,against:boolean,bus=false){
 }
 
 // Estimates from the street map do not name roundabouts, so theirs can lack an arc.
-export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,exact=true,lanes:ArrayLike<number>=[]):Net{
+export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
   const rows=join(sections(ways,exact))
   const ids=new Map<number,number>(),parent:number[]=[]
   const node=(x:number,z:number)=>{
@@ -225,45 +222,8 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
   const net:Net={points:new Float32Array(2*total),first:new Uint32Array(n+1),from:new Int32Array(n),to:new Int32Array(n),
     rank:new Uint8Array(n),flags:new Uint8Array(n),open:new Uint8Array(n),forward:new Uint8Array(n),back:new Uint8Array(n),
     speed:new Float32Array(n),daily:new Float32Array(n),length:new Float32Array(n),
-    at:new Uint32Array(0),meet:new Int32Array(0),rim:new Uint8Array(0),door:new Uint8Array(n)}
-  // The interacting controller owns the streets with tracks on them and the lanes it
-  // drives beside a track. A road that only passes a tram line belongs to this layer.
-  const trams=new Set<number>(),tight=20,reach=20
-  const bins=(rows:ArrayLike<number>,size:number)=>{
-    const grid=new Map<number,number[]>()
-    for(let i=0;i<rows.length;i+=size){
-      const k=Math.floor(rows[i]/tight)+65536*Math.floor(rows[i+1]/tight),row=grid.get(k)
-      if(row)row.push(i)
-      else grid.set(k,[i])
-    }
-    return (x:number,z:number,test:(i:number)=>boolean)=>{
-      const k=Math.floor(x/tight)+65536*Math.floor(z/tight)
-      for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)if(grid.get(k+u+65536*v)?.some(test))return true
-      return false
-    }
-  }
-  const track=bins(rails,2),driven=bins(lanes,4)
-  // 0 clear of the tracks, 1 along or across them, 2 and 4 where only the start or the end touches them.
-  function shared(p:readonly number[],half:number){
-    let done=0,ends=0
-    const total=p.reduce((s,_,i)=>i>1&&i%2===0?s+Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]):s,0),stub=Math.min(24,total*.4)
-    for(let i=2;i<p.length;i+=2){
-      const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],d=Math.hypot(dx,dz)||1,m=Math.max(1,Math.ceil(d/5))
-      for(let j=0;j<=m;j++){
-        const x=p[i-2]+dx*j/m,z=p[i-1]+dz*j/m,within=(r:number)=>(q:number)=>(rails[q]-x)**2+(rails[q+1]-z)**2<r*r
-        if(!track(x,z,within(reach))||!(track(x,z,within(half))||driven(x,z,q=>(lanes[q]-x)**2+(lanes[q+1]-z)**2<64&&
-          Math.abs(lanes[q+2]*dx+lanes[q+3]*dz)>.8*d)))continue
-        const s=done+d*j/m
-        if(s<stub)ends|=2
-        else if(s>total-stub)ends|=4
-        else return 1
-      }
-      done+=d
-    }
-    return ends
-  }
+    at:new Uint32Array(0),meet:new Int32Array(0),rim:new Uint8Array(0)}
   let cursor=0
-  const touching:[number,number][]=[]
   kept.forEach((i,e)=>{
     const {p,way}=rows[i]
     net.first[e]=cursor/2
@@ -273,10 +233,7 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
     net.rank[e]=way.rank;net.speed[e]=way.speed;net.daily[e]=way.daily;net.length[e]=lengths[i]
     net.forward[e]=way.forward;net.back[e]=way.oneway?0:way.back
     net.flags[e]=(way.bridge?BRIDGE:0)|(way.ring?RING:0)|(way.oneway?ONEWAY:0)
-    const tracks=way.bridge?0:shared(p,(way.forward+(way.oneway?0:way.back))*1.7+3.2)
-    if(tracks===1||tracks&&lengths[i]<30){trams.add(net.from[e]);trams.add(net.to[e])}
-    else if(tracks)touching.push([e,tracks])
-    net.open[e]=lengths[i]<6||tracks===1||tracks&&lengths[i]<30?0:(way.open??15)&(way.oneway?5:15)
+    net.open[e]=lengths[i]<6?0:(way.open??15)&(way.oneway?5:15)
   })
   net.first[n]=total
   const count=names.size,at=net.at=new Uint32Array(count+1)
@@ -284,38 +241,13 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
   for(let i=0;i<count;i++)at[i+1]+=at[i]
   const fill=at.slice(),meet=net.meet=new Int32Array(at[count])
   for(let e=0;e<n;e++){meet[fill[net.from[e]]++]=e;if(net.to[e]!==net.from[e])meet[fill[net.to[e]]++]=e}
-  // A side road only touches the tracks where it meets the street. Anywhere else it crosses them.
-  const streets=new Set(trams)
-  for(const [e,ends] of touching)if((!(ends&2)||streets.has(net.from[e]))&&(!(ends&4)||streets.has(net.to[e])))
-    net.door[e]=(ends&2?32:0)|(ends&4?16:0)
-  else{net.open[e]=0;trams.add(net.from[e]);trams.add(net.to[e])}
   const rim=net.rim=new Uint8Array(count)
-  for(const i of trams)rim[i]=2
   for(let e=0;e<n;e++)for(const last of [false,true]){
     const i=last?net.first[e+1]-1:net.first[e],x=net.points[2*i],z=net.points[2*i+1]
     if(x<bounds[0]+120||z<bounds[1]+120||x>bounds[2]-120||z>bounds[3]-120)rim[last?net.to[e]:net.from[e]]=1
   }
-  // Side roads carry on where a car can turn into the lanes of a tram street, or out of them.
-  for(let e=0;e<n;e++)if(net.open[e])for(const last of [false,true]){
-    if(rim[last?net.to[e]:net.from[e]]!==2)continue
-    const back=Math.min(12,net.length[e]*.4),[x,z,ux,uz]=place(net,e,last?net.length[e]-back:back),s=last?1:-1
-    if(driven(x,z,q=>(lanes[q]-x)**2+(lanes[q+1]-z)**2<16&&Math.abs(lanes[q+2]*ux+lanes[q+3]*uz)>.9))continue
-    if(driven(x,z,q=>joint(x,z,ux*s,uz*s,lanes[q],lanes[q+1],lanes[q+2],lanes[q+3])<Infinity))net.door[e]|=last?1:4
-    if(driven(x,z,q=>joint(x,z,ux*s,uz*s,lanes[q],lanes[q+1],-lanes[q+2],-lanes[q+3])<Infinity))net.door[e]|=last?2:8
-  }
   prune(net)
   return net
-}
-
-// The place and heading at a distance along a road.
-function place(net:Net,e:number,s:number):[number,number,number,number]{
-  const {points:p,first}=net
-  let i=first[e]+1
-  for(;;i++){
-    const x=p[2*i-2],z=p[2*i-1],dx=p[2*i]-x,dz=p[2*i+1]-z,d=Math.hypot(dx,dz)||1
-    if(s<=d||i===first[e+1]-1)return [x+dx*Math.min(1,s/d),z+dz*Math.min(1,s/d),dx/d,dz/d]
-    s-=d
-  }
 }
 
 // A driver never enters a street with no way on, and nobody appears at its closed end.
@@ -343,9 +275,8 @@ export function prune(net:Net,seeds?:readonly number[]){
       const bit=pass(back,bus)
       if(!(net.open[e]&bit))continue
       const goal=back?net.from[e]:net.to[e],start=back?net.to[e]:net.from[e]
-      const ends=(node:number,door:number)=>rim[node]===1||rim[node]===2&&(net.rank[e]>2||!!(net.door[e]&door))
-      const onward=ends(goal,back?4:1)||exits(net,e,back,bus).length
-      let reached=ends(start,back?2:8)
+      const onward=rim[goal]===1||exits(net,e,back,bus).length
+      let reached=rim[start]===1
       for(let i=at[start];i<at[start+1]&&!reached;i++){
         const f=meet[i]
         for(const b of [false,true])if(f!==e&&net.open[f]&pass(b,bus)&&(b?net.from[f]:net.to[f])===start){

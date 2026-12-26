@@ -254,7 +254,7 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
   yield
   for(const i of [21.7,23.6,25.5])shelter(i)
   yield
-  stones(m,at(29),-1.6,PLATFORM,black);stones(m,at(29),1.6,PLATFORM,black)
+  stones(m,kit,at(29),-1.6,PLATFORM);stones(m,kit,at(29),1.6,PLATFORM)
   const machine=at(30.3)
   box(machine,0,.72,1.95,.86,0x0b5aa8)
   sides('tickets',machine,0,.366,PLATFORM+.05,1.88,.85,1.25)

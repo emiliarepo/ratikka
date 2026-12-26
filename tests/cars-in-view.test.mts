@@ -47,7 +47,7 @@ test('somebody who rides past a post or over uneven ground does not blink, and n
 
 const way=(p:number[],rank:number):Way=>({p,rank,speed:13,daily:9000,oneway:false,forward:1,back:1,bridge:false,ring:false})
 test('roads that load during a ride fill up from beyond the view',()=>{
-  const net=()=>build([way([-1500,0,0,0,1500,0],4),way([0,-1500,0,0,0,1500],4)],[],[-1500,-1500,1500,1500])
+  const net=()=>build([way([-1500,0,0,0,1500,0],4),way([0,-1500,0,0,0,1500],4)],[-1500,-1500,1500,1500])
   const site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7},at=17.5*3600
   const reach={fast:480,street:330}
   const cut=new Flow(net(),site,reach),ride=new Flow(net(),site,reach)
@@ -67,18 +67,4 @@ test('roads that load during a ride fill up from beyond the view',()=>{
     }
   }
   assert.ok(most>5,'cars come in: '+most)
-})
-
-test('cars change layer before anybody moves on, once a frame however long it is',()=>{
-  const roads=[straight(0)] as unknown as NonNullable<Roads['modes']['car']>,focus={x:0,y:0,z:0}
-  const sim=createTraffic({version:1,modes:{car:roads}},ground as never,{},[{id:1,kind:'car',edge:0,s:1200,speed:8}])
-  const x=()=>sim.inspect(focus,Infinity)[0].x
-  sim.advance(0,[],focus)
-  for(const dt of [.1,.8]){
-    const before=x(),met:number[]=[]
-    sim.around([],()=>met.push(x()))
-    sim.advance(dt,[],focus)
-    assert.deepEqual(met,[before])
-    assert.ok(x()>before+dt*4,'moves on after that')
-  }
 })

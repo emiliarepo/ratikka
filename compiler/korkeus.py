@@ -17,12 +17,20 @@ CLIMB = -487, -1850, -200, -1720  # and it is over before the last x
 ROUND = 160.     # Metres of radius in the hollow at the foot
 
 
+def on_hill(x, z):
+    a, b, c, d = CLIMB
+    return (x > a) & (x < c) & (z > b) & (z < d)
+
+
+def checked_grades(xy, slopes, ordinary):
+    """Allow the solver's 0.15 percentage point tolerance and rounding on the climb."""
+    return np.all(abs(slopes) < np.where(on_hill(*xy.T), STEEPEST + .002, ordinary))
+
+
 def limits(r):
     """The steepest climb allowed on each piece of a route."""
     x, z = (r.xy[1:]+r.xy[:-1]).T/2
-    a, b, c, d = CLIMB
-    hill = (x > a) & (x < c) & (z > b) & (z < d)
-    return np.where(hill, np.minimum(STEEPEST, .01+np.hypot(x-FOOT[0], z-FOOT[1])/ROUND), EASY)
+    return np.where(on_hill(x, z), np.minimum(STEEPEST, .01+np.hypot(x-FOOT[0], z-FOOT[1])/ROUND), EASY)
 
 
 def _surface(r, height, controls):

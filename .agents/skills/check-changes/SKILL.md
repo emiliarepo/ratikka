@@ -59,6 +59,9 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A tram waiting for its departure leaves time to cross. A player may set off early | `tests/one-network.test.mts` checks both at the same terminal. The tracks mutations remove the scheduled wait |
+| Local traffic keeps moving between departure waves without filling the tracks | `tests/region-traffic.test.mts` counts ten-second gaps and `tests/one-network.test.mts` compares side streets with shared tracks and bus lanes |
+| A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |
 | Only the start button begins night work or an errand | `qa/menu.py` selects each job with the city held back, checks the start button and returns to the original direction. |
 | A new phone scene waits for the GPU before warming sun shadows, one layer per picture | `tests/gpu-shadow-pass.test.mts` holds the queue open across a scene change, counts casters and checks the full map returns |
 | The phone menu opens without the city and the trip planner waits for Start before building streets | `qa/menu.py` intercepts the app, timetable and facades at each boundary. |
@@ -95,6 +98,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
 | At night the lamps outshine their reflections | `tests/tram-windows.test.mts` checks both directions and `tests/lamplight.test.mts` checks tail lights. In `square-night` the two headlights must stay brighter than the separate streaks on the stones |
+| Tram cross-wires end on a wall or a support | `tests/test_wire_anchors.py` checks the first wall, traffic turns and bridge heights. `tests/contact-network.test.mts` checks the mesh ends. Look across Railway Square in `square-noon` and down a narrow street |
 | Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
 | A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
 | Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
@@ -103,3 +107,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A ceiling below the tracks blocks outdoor sunlight | Compare both walls of the Pasila cycle underpass at noon and in rain. Both sides must receive the ceiling lights |
 | The glowing mast head and its pool must coincide at Helsinki Central | `tests/yard.test.mts` checks the lamp positions in the rotated yard. Look along platforms 1 and 3–4 after dark |
 | Both hangers of a departure display meet a sloping roof | `tests/platform-fittings.test.mts` checks the drawn rods separately against the roof at each end |
+| A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |
+| A later bank must not fill a Metro tunnel mouth | Run `tests/metro-branch-clearance.test.mts` on the finished stage with the city linked. It checks the full train width at all 28 mouths, including M1 near Vuosaari branch metre 2997 |
+| A shop entrance sits in the windows under the canopy | `tests/metro-central-sokos.test.mts` checks the glazed leaves, canopy on both sides, stairs and lift. Look back at E from the Lasipalatsi pavement after dark |
+| Keep the five stone seats in each airport platform group | `tests/aviapolis-shaft.test.mts` checks the solid sides, bevelled tops and walking clearance against the layout in [the Aviapolis photograph](https://commons.wikimedia.org/wiki/File:Aviapolis_railway_station_1.jpg) |

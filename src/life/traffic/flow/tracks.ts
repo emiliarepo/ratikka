@@ -6,6 +6,7 @@ export interface Track {key:string;x:ArrayLike<number>;y:ArrayLike<number>;z:Arr
 /** A tram on a track, by the middle of its body, with the most it may drive from here on. */
 export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean
   halt?:number                                    // where it stops next, if it is sure to
+  depart?:number                                  // seconds until the scheduled departure at halt
   stop?:readonly [at:number,by:number]            // where somebody stands in front of it, and who
 }
 /** A stretch of a track that a car on a lane would be in the way of, where on the lane that is, and whether both go the same way. */
@@ -16,13 +17,22 @@ export interface Zone {id:number;from:number;to:number;hits:Hit[];along:boolean}
 const reach=1.35+.95+.3      // half a tram, half a car and some room
 const cell=24
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
+const district=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
 let last=0
 type Path=Pick<Line,'x'|'y'|'z'|'length'>
 /** Finds where lanes and tracks lie on each other. */
 export class Tracks {
   private readonly cells=new Map<number,[track:Track,i:number][]>()
+  private readonly districts=new Set<number>()
+  /** Side streets that can feed the neighbourhood of a tram line. */
+  nearby(x:number,z:number){
+    const at=district(x,z)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.districts.has(at+i+65536*j))return true
+    return false
+  }
   constructor(tracks:readonly Track[]){
     for(const t of tracks)for(let i=1;i<t.x.length;i++){
+      this.districts.add(district(t.x[i],t.z[i]))
       const n=Math.ceil(Math.hypot(t.x[i]-t.x[i-1],t.z[i]-t.z[i-1])/cell)+1,seen=new Set<number>()
       for(let k=0;k<=n;k++)seen.add(bin(t.x[i-1]+(t.x[i]-t.x[i-1])*k/n,t.z[i-1]+(t.z[i]-t.z[i-1])*k/n))
       for(const k of seen){
@@ -33,11 +43,21 @@ export class Tracks {
     }
   }
   /** Where a point lies on tracks, as the metres along each of them. A road without a height so far counts as level with them. */
-  private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean]>,reach:number){
+  private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean][]>,reach:number){
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const [t,k] of this.cells.get(bin(x+i*reach,z+j*reach))??[]){
       const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
       const far=Math.hypot(t.x[k-1]+dx*u-x,t.z[k-1]+dz*u-z)-reach
-      if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3))out.set(t.key,[t.s[k-1]+(t.s[k]-t.s[k-1])*u,dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)])
+      if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3)){
+        // A loop can run beside itself. Keep both visits to the same street.
+        const at=t.s[k-1]+(t.s[k]-t.s[k-1])*u,same=dx*tx+dz*tz>.8*Math.hypot(dx,dz)*Math.hypot(tx,tz)
+        const visits=out.get(t.key)
+        if(!visits)out.set(t.key,[[at,same]])
+        else{
+          const near=visits.find(([s])=>Math.abs(s-at)<6)
+          if(near){near[0]=at;near[1]=same}
+          else visits.push([at,same])
+        }
+      }
     }
     return out
   }
@@ -133,7 +153,7 @@ export class Tracks {
       if(!found.size){open=undefined;continue}
       if(!open)zones.push(open={id:++last,from:s,to:s,hits:[],along:false})
       open.to=s
-      for(const [key,[at,same]] of found){
+      for(const [key,visits] of found)for(const [at,same] of visits){
         const hit=open.hits.find(h=>h.key===key&&at>h.from-6&&at<h.to+6)
         if(hit){hit.from=Math.min(hit.from,at);hit.to=Math.max(hit.to,at);hit.same&&=same;hit.out=s}
         else open.hits.push({key,from:at,to:at,same,in:s,out:s})
@@ -165,15 +185,37 @@ const shared=(zones:Zone[])=>zones.flatMap(z=>{
   }
   return rows
 }).sort((a,b)=>a.from-b.from||Number(b.along)-Number(a.along))
+/** A car already sharing a lane may start there. A car approaching the
+ * merge needs the same stopping distance as at a crossing. */
+export function canStart(zones:readonly Zone[],s:number,half:number,speed:number){
+  const front=s+half
+  return !zones.some(z=>(!z.along||z.from>front-1)&&z.to>s-half&&z.from<front+speed*speed/3+2)
+}
 /** The least time until a tram can be at a place this far ahead of its nose. */
 export function arrival(d:number,v:number,limit:number,doors=false){
   const top=Math.max(v,limit),pull=1.3,run=(top*top-v*v)/2/pull
   return (doors?3:0)+(d<run?(Math.sqrt(v*v+2*pull*d)-v)/pull:(top-v)/pull+(d-run)/top)
 }
 /** The same for a place on its track. A tram that stops on the way there opens its doors first. */
-export function reaches({s,speed,top,half,doors,halt}:TrackTram,at:number){
-  return halt===undefined||halt<s+.5||halt+half>at?arrival(Math.max(0,at-s-half),speed,top,doors):
-    arrival(halt-s,speed,top)+arrival(at-halt-half,0,top,true)+3
+export function reaches({s,speed,top,half,doors,halt,depart=0}:TrackTram,at:number){
+  if(halt===undefined||halt+half>at||halt<s+.5&&!(halt===s&&speed===0))return arrival(Math.max(0,at-s-half),speed,top,doors)
+  // A late tram can shorten its stop, but cannot leave ahead of its timetable.
+  const ready=halt===s?(doors?3:0):arrival(halt-s,speed,top)+6
+  return Math.max(ready,depart)+arrival(at-halt-half,0,top)
+}
+/** Where a following tram can wait for a driver already on its track to turn off.
+ * A moving tram needs braking room. One already stopped short of the turn stays put. */
+export function holdBehind(hit:Hit,trams:readonly TrackTram[]){
+  const line=hit.from-1.5
+  let at=line
+  for(const tram of trams){
+    if(tram.key!==hit.key||tram.s-tram.half>hit.to+1.5)continue
+    const front=tram.s+tram.half
+    if(line-front>tram.speed*tram.speed/1.6+.5)continue
+    if(tram.speed>0||front>=hit.from)return undefined
+    at=Math.max(at,front)
+  }
+  return at
 }
 /** Whether no tram can be at a stretch of its track within so many seconds, nor is on it now. With follow, a tram that is past the start may still be on it.
  * A tram behind somebody who stays where they are does not come either. */

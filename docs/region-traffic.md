@@ -1,8 +1,8 @@
 # Traffic across the region
 
-Two layers share the roads. The [interacting controller](traffic.md) keeps the
-streets around tram lines, where cars meet trams, stops and signals. The flow layer in
-`src/life/traffic/flow/` drives every other road near the player.
+All cars, buses and lorries follow one network in `src/life/traffic/flow/`. They keep their
+identity and their lane plan when they turn onto a tram street. [Cyclists](traffic.md) follow
+their own paths. Each controller sees the bodies on the other paths and gives trams room to pass.
 
 ## Where the roads come from
 
@@ -12,7 +12,7 @@ points where roads meet. Lines that cross without such a point pass above or bel
 medians described below, or estimates by class. The region has 42,110 roads, which add 0.78 MB.
 
 Each row is `[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in
-decimetres. Phones and Light use only the main roads. `extract.py` writes the facts and `packRoads`
+decimetres. Phones and Light draw fewer cars over a shorter distance. `extract.py` writes the facts and `packRoads`
 in `map.ts` turns them into rows. The flags are bits:
 
 | Bits | Meaning |
@@ -43,27 +43,28 @@ These four keys can be made again for a finished city in about a minute. `modes`
 node compiler/sources/traffic/roads.mjs web
 ```
 
-The result is `.local/traffic/traffic.rc`. Do not use `compile.mjs` for this. On a finished city it also
-finds lanes in the outer districts, and `modes` grows from 26,000 to 37,000 car sections.
+The result is `.local/traffic/traffic.rc`. After a ground change, run
+`node compiler/sources/traffic/compile.mjs web` instead of the second command. It surveys
+cycle circuits on the new tiles. Only `modes.cycle` is needed. The game routes cars and buses
+over the regional ways. Both the compiler and the city packer reject missing or empty cycle
+circuits.
 
-### Cities without packed roads
-
-`roads-worker.js` reads the `main`, `bridge` and `street` layers of the published street map,
-`kartta.rc`, and stops the download there: about 6.5 MB on desktop, 0.6 MB on phones and Light,
-which keep to the main roads. The map has no lanes or directions, so `map.ts` estimates them:
-
-- Motorways, unnamed links, roundabouts and divided roads run one way, in drawing order.
-- Sections already surveyed in `traffic.rc` keep their direction and speed.
-- Daily volumes of the named main roads are medians of the Digiroad traffic counts (Finnish
-  Transport Infrastructure Agency, CC BY 4.0). Itäväylä inside the city and all other roads use
-  estimates by class.
+The game needs the packed roads. The worker builds one network from the same rows on every
+device. Ship this client together with the city containing the access rules and kerbs.
 
 ## How it moves
 
 - Lanes and turns are links with evenly spaced samples. Cars are rows in flat arrays, moved ten
   times a second by the intelligent driver model in `kernel.ts` and drawn between ticks.
 - The clock decides every departure, so a time has the same traffic after Continue or a jump, and
-  the result is the same at 15 and 60 Hz.
+  the result is the same at 15 and 60 Hz. Side streets stagger departures by lane so roads with the
+  same estimated volume do not all empty at once. Near tram lines, car lanes without rails or
+  a measured count use local estimates. Two-way residential streets get one departure per
+  150 m of travel at free speed below 36 km/h, or 120 m at higher speeds. One-way residential
+  streets get one per 100 m. Slow main roads get 40% of the usual estimate. Other local lanes
+  get at least one per 100 m before the lane caps of 300 and 560 departures per hour. These
+  are tuning values for visual density. Local demand follows the tram streets' day curve,
+  with a floor of one sixth at night and full strength from a 5% share of weekday traffic. Counted roads follow the full hourly profile.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. Queues hold new departures back when an area fills up.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
@@ -75,6 +76,9 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
   road, a side road takes its turn, and traffic on the main road that is still far enough away stops
   for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
   light would.
+- When a tram is catching up to a driver blocked at a junction on shared track, the driver
+  tries another legal turn after three seconds. The turn still needs a free exit and permission
+  to cross the tracks.
 - A road whose queue reaches back to the junction before it goes before its equals.
 - Between one-way roads no driver takes a hairpin turn, and nobody goes straight back to the road
   they came from while there is another way.
@@ -89,8 +93,8 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
 
 ## Cars on tram tracks
 
-`flow/tracks.ts` and `flow/streets.ts` let the flow layer drive on tram streets too. The game still
-closes those to it, as the next section says. `qa/one_ride.mjs` rides with the flow layer alone.
+The game and `qa/one_ride.mjs` use the same street controller, including cyclists. The replay
+follows scheduled trams and checks the boxes of each tram section against both halves of a lorry.
 
 Every lane and turn knows where it lies on tracks, for cars and for long vehicles. Such a zone runs along
 a track in the direction of the trams, or it is a crossing. Where a lane leaves too little room beside the
@@ -103,6 +107,9 @@ opposite track, it moves towards its own.
   Whoever drives there already needs the way to the next junction at a time.
 - A tram waits only for somebody who leaves its track and comes back onto it, and only if it need not brake hard.
   A tram in front of a driver never waits for them.
+- A driver can cross ahead of a timetable tram that must still wait at a stop. Its earliest
+  arrival beyond that stop includes the wait until departure. A player can set off early, so
+  drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
@@ -110,38 +117,13 @@ and a road blocker once a second. The first count covers the ridden tram up to a
 all trams within 330 m, including the ridden tram and the time after arrival. A nearby blocker can still
 be some distance ahead. These counts alone do not show what caused a delay.
 
-## Between the layers
+## Cyclists
 
-The flow layer closes a section at street level that runs along or across a tram track, or that has
-a track within 20 m where the controller drives a lane along the same road. A road that only runs
-beside a tram line stays open, and so does a side road that touches the tracks only where it meets
-the street.
-
-Cars cross over where a side road meets a street the controller drives. `gates.ts` finds the turns
-that fit. Each car has one owner:
-
-- The flow layer owns it on the side road, up to the stop line and while it waits there.
-- The controller takes it once the whole turn is clear of road users and trams, and owns it through
-  the turn and along the street.
-- After 20 seconds of waiting, drivers on the street who can still stop let the car out, for up to 20
-  seconds at a time and never in front of a tram. They leave room for whoever is turning off.
-- Nobody sets off less than 1.5 seconds ahead of the next car, which would stop it halfway across.
-- A car that turns off stays with the controller until its rear has left the junction. The flow
-  layer then takes it if there is room in the lane.
-
-`exchange` in `region.ts` makes every move at the start of the next step of the streets, when both layers stand at the same time, by adding the car on one side
-and at once taking it off the other. The car keeps its ID, looks, speed and place. Visitors leave the
-controller when they fall asleep out of sight. When one of its own cars turns off, another sets out
-far away. The more visitors there are, the more cars turn off.
-
-Where no turn fits, a road ends at a gate: cars appear and leave only out of sight. While the player
-is near, drivers choose another road and nobody sets out for one that leads only to a gate.
-
-If these roads finish loading when a ride has begun, their cars drive in from beyond the view.
-Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
-The rebuilt motorway at Kalasatama keeps its own cars.
-
-A bridge without a deck in the city has no height, so its traffic is not drawn over the gap.
+Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even when fewer than
+320 of them ride across the entire map. At a fork they prefer a way off a shared track. A
+crossing or a track on another level leaves the straight route open. The street controller passes their positions to drivers
+and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
+those two groups and from any crossing already reserved.
 
 ## Drawing
 
@@ -153,8 +135,7 @@ Drivers signal from 30 m before a turn, but not where a road only bends or on th
 Within 60 m vehicles have round bodies from `src/vehicles/cars/`, with see-through windows, turning
 wheels and shadows. A lorry with a trailer is two of them. `hitch.ts`
 puts its front axle, the pin and the trailer axles on the lane, so it bends in turns, and gives the
-two bodies that other road users see. On tram streets the controller reserves the smallest box that
-holds both, which is wider in a tight turn.
+two bodies that other road users see.
 
 ## Rust and WebAssembly
 
@@ -180,10 +161,11 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs tests/*-protocol.test.mjs
+node --test tests/region-traffic.test.mjs tests/one-network.test.mjs tests/*-protocol.test.mjs
 node qa/flow_watch.mjs web/city
 node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
-node qa/road-ride.mjs web/city 12-0 60 --full --region
+node qa/road-ride.mjs web/city 12-0 60 --full
+node qa/one_ride.mjs web/city 12-0 12-1 --time=16:30
 node qa/flow-bench.mjs [scalar.wasm simd.wasm]
 ```
 
@@ -193,31 +175,3 @@ two builds instead of their times: `/usr/bin/time -l node --single-threaded` cou
 `flow_watch` stands still in the evening rush and reports the longest waits, cars that overlap by
 more than 0.1 m, jumps over 0.2 m and the time spent. Without a place it watches four busy spots for
 seven minutes. With `--grid` it covers the whole region, one shard per process.
-
-## Cars on tram streets
-
-The interacting controller draws `cityCars`, 1.5 times the surveyed number of cars, on desktop.
-Phones and the Light setting keep the surveyed number. Trams keep their times at 1.5. Average
-milliseconds per 60 Hz frame at 17:30:
-
-| Cars | Mannerheimintie | Kallio |
-| --- | --- | --- |
-| 1 | 0.19 | 0.16 |
-| 1.5 | 0.19 | 0.37 |
-| 2 | 0.33 | 0.37 |
-| 2.5 | 0.50 | 0.58 |
-
-Each tick is the fastest of three or four identical runs, on a computer busy with other work. The
-controller ticks ten times a second, so the cost falls on one frame in six: typically 1.0 ms on
-Mannerheimintie and 2.1 ms in Kallio at 1.5.
-
-Most of a tick used to go on asking whether a point is on the tracks. Services that share a street
-stack over a hundred nearly equal track boxes there, so the index encloses parallel ones in one box
-and misses them all at once. Path samples are at most a metre apart, so two that are far apart also
-rule out the next few. Both skip only work that cannot change an answer.
-
-All of the traffic is out from six in the morning until about half past six in the evening. After
-that the clock keeps some drivers at home (`awake` in
-[day.ts](../src/life/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
-beyond 320 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
-night, because the game never moves those out of sight.

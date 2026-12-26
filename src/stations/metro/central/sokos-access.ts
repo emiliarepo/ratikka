@@ -1,5 +1,5 @@
 import {contains as inPlan,projectedY} from '../../../core/triangles.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {CanvasTexture,Group,RepeatWrapping,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {arcadeWindow} from './paving.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
@@ -144,6 +144,83 @@ export function sokosSeaCut(){
   return `{${insideShader(segments[0],'inside','vSurface')}if(inside)discard;}`
 }
 export const sokosStreetSight=([x,y,z]:Point)=>y>5.3&&inPlan(x,z,fork,2)
+// Both streets meet at one mitred corner. Measure each return along its own
+// shop window so the soffit, fascia and glazing meet even on the sloping pavement.
+function storefront(group:Group,label:keyof typeof sokosEntrances,signs:ReturnType<typeof concourseSigns>,
+                    glass:Batch,g:Batch,windows:ReturnType<typeof arcadeWindow>){
+  const door=sokosEntrances[label],other=door===e?s:e
+  const [u,v]=door.outward,[a,b]=other.outward
+  const corner=(out:number)=>{
+    const [x,,z]=doorPoint(door,out,0)
+    return (out-(x-other.point[0])*a-(z-other.point[2])*b)/(u*b-v*a)
+  }
+  const end=door===e?16:-12
+  const sill=door.point[1],soffit=9.62
+  const world=([d,y,n]:Point):Point=>{
+    const [x,,z]=doorPoint(door,n,d)
+    return [x,y,z]
+  }
+  const frame=new Batch(world)
+  const bronze=0x433f39,silver=0x97978e,black=0x282825
+  const panel=(n:number,left:number,right:number,low:number,high:number,colour:number)=>
+    frame.quad([left,low,n],[right,low,n],[right,high,n],[left,high,n],colour)
+  function pane(l:number,r:number,low:number,high:number,n:number){
+    const p=(d:number,y:number)=>world([d,y,n])
+    glass.quad(p(l,low),p(r,low),p(r,high),p(l,high),0x83a4ae,[.35,.61,1.34,.94])
+  }
+  const lintel=sill+2.35
+  for(const k of [-1,1]){
+    // Fixed leaves flank a clear opening as wide as the street threshold.
+    const edge=k*door.halfWidth
+    pane(edge,k*2.15,sill+.08,lintel,-.035)
+    // Shaded reveal behind the fixed leaf, where the city wall returns.
+    panel(-.062,k*1.32,k*2.15,sill-.12,lintel,0x6a6860)
+    for(const d of [edge,k*2.15])frame.box(d,sill-.06,0,.074,2.44,.095,bronze)
+    frame.box(k*1.6,sill-.09,0,1.12,.20,.09,silver)
+    frame.box(k*1.6,sill+.9,.022,1.08,.04,.055,silver)
+    frame.box(k*1.2,sill+.79,.089,.036,.51,.045,0xd3c2a1)
+    frame.box(k*1.6,sill+1.23,.017,1.06,.029,.018,0xf3eddd,true)
+    frame.box(k*2.19,sill-.24,.11,.13,2.63,.32,bronze)
+  }
+  frame.box(0,lintel,.01,4.44,soffit-lintel,.17,black)
+  const [x,,z]=doorPoint(door,.105,0)
+  signs.face([x,z],[-u,-v],lintel+.035,4.28,.53,{letter:label,fascia:true,lift:door===s})
+  const [ix,,iz]=doorPoint(door,-.087,0)
+  signs.face([ix,iz],[u,v],lintel+.045,2.16,.33,[label,door===e?'Mannerheimintie':'Kaivokatu',
+    door===e?'Mannerheimvägen':'Brunnsgatan','↑'])
+  for(const limit of [corner(.26),end]){
+    const start=Math.sign(limit)*2.21,count=Math.ceil(Math.abs(limit-start)/1.62)
+    const bay=(d:number)=>world([d,soffit-3.3,.13])
+    windows.wall(bay(Math.max(start,limit)),bay(Math.min(start,limit)),3.3,g)
+    for(let i=0;i<count;i++){
+      const l=start+(limit-start)*i/count,r=start+(limit-start)*(i+1)/count
+      const floor=doorPoint(door,.26,(l+r)/2)[1]
+      panel(.09,l,r,floor-.76,soffit,0x293337)
+      pane(l,r,floor+.12,soffit-.12,.26)
+      frame.box(l,floor-.76,.26,.061,soffit-floor+.76,.103,bronze)
+      frame.box((l+r)/2,floor-.76,.24,Math.abs(r-l),.88,.085,0x514b45)
+      panel(.14,l,r,soffit-.41,soffit-.29,0xb7aa8b)
+    }
+  }
+  // The packed elevation runs behind the shopfront. Close the display
+  // window at its far end rather than exposing the back of the glazing.
+  frame.quad([end,sill-.8,.26],[end,sill-.8,-4],[end,soffit,-4],[end,soffit,.26],bronze)
+  // The canopy turns the corner at a single absolute height.
+  const strip=(n:number,y:number):[Point,Point]=>[[corner(n),y,n],[end,y,n]]
+  const course=(n:number,y:number,m:number,h:number,colour:number)=>{
+    const [p,q]=strip(n,y),[r,t]=strip(m,h)
+    frame.quad(p,q,t,r,colour)
+  }
+  course(-4,soffit,1.67,soffit,bronze)
+  course(1.67,soffit,1.67,soffit+.42,0x635e56)
+  course(1.67,soffit+.42,-4,soffit+.42,0x4e5050)
+  course(1.68,soffit+.39,1.68,soffit+.45,silver)
+  course(.82,soffit-.012,.89,soffit-.012,0xffedc4)
+  frame.box(end,soffit,-1.165,.045,.42,5.67,bronze)
+  for(const n of [-.54,-1.83,-3.18])frame.box(0,sill+2.56,n,1.86,.035,.16,0xfff0cc,true)
+  return frame.finish(group)
+}
+
 function sokosArtwork(group:Group,triangles:readonly number[][]){
   const cloth=typeof document==='undefined'?undefined:document.createElement('canvas')
   if(!cloth)return ()=>{}
@@ -176,10 +253,10 @@ function sokosArtwork(group:Group,triangles:readonly number[][]){
     const sign=new Batch(p=>p,texture)
     for(const door of [e,s]){
       const p=(d:number,y:number):Point=>{
-        const [x,h,z]=doorPoint(door,.81,d)
-        return [x,h+y,z]
+        const [x,,z]=doorPoint(door,1.695,d)
+        return [x,y,z]
       }
-      sign.quad(p(2.24,3.13),p(-1.04,3.13),p(-1.04,3.54),p(2.24,3.54),0xffffff)
+      sign.quad(p(1.59,9.635),p(-1.59,9.635),p(-1.59,10.025),p(1.59,10.025),0xffffff)
     }
     disposals.push(sign.finish(group),()=>texture.dispose())
   }
@@ -258,18 +335,21 @@ export function createSokosWestAccess(openForum=false){
   g.quad(ca,cb,h(fork[0],2.76),h(fork.at(-1)!,2.76),soffit)
   g.quad(stair(0,lowerY+2.72,-half),stair(0,lowerY+2.72,half),
     stair(0,lowerY+2.77,half),stair(0,lowerY+2.77,-half),soffit)
+  // Only the paving continues out to the pavement. Stop the solid room
+  // walls behind the glazed doors, including the shared corner return.
+  const jambs=[fork[0],doorPoint(e,-.08,1.30),doorPoint(e,-.08,-1.30),fork[3],
+    doorPoint(s,-.08,1.30),doorPoint(s,-.08,-1.30),fork[6]]
   const faces=ShapeUtils.triangulateShape(fork.map(([x,,z])=>new Vector2(x,z)),[])
-  for(const [a,b,c] of faces){
-    const p=fork[a],q=fork[b],r=fork[c]
-    g.quad(p,q,r,r,pale)
-    g.quad(h(p,2.76),h(q,2.76),h(r,2.76),h(r,2.76),0x676056)
-  }
+  for(const [a,b,c] of faces)g.quad(fork[a],fork[b],fork[c],fork[c],pale)
+  const ceiling=jambs.map(p=>h(p,2.76))
+  for(const [a,b,c] of ShapeUtils.triangulateShape(ceiling.map(([x,,z])=>new Vector2(x,z)),[]))
+    g.quad(ceiling[a],ceiling[b],ceiling[c],ceiling[c],0x676056)
   for(let i=0;i<fork.length;i++){
     if(i===0||i===1||i===4||i===6)continue
-    wall(fork[i],fork[(i+1)%fork.length],2.76,lining)
+    wall(jambs[i],jambs[i+1],2.76,lining)
   }
   wall(fork[0],storeLobby[0],2.76,lining)
-  wall(storeLobby[1],fork[1],2.76,lining)
+  wall(storeLobby[1],jambs[1],2.76,lining)
   wall(storeLobby[0],topJamb,2.76,metal)
   wall(storeLobby[1],storeLobby[2],2.76,lining)
   wall(storeLobby[2],storeLobby[3],2.76,metal)
@@ -309,36 +389,14 @@ export function createSokosWestAccess(openForum=false){
   hang(9.05,2,storeY,[-tz,tx],2.44,'lift',['E S','Sokos','Sokos','↑'])
   hang(-4.94,4.87,marketY,[-tz,tx],1.76,'lift','platform')
   hang(-1.3,carD,marketY,[tx,tz],1.81,['S','Sokos','Sokos','↑'],'platform')
-  for(const label of ['E','S'] as const){
-    const door=sokosEntrances[label],[a,b]=door.outward
-    signs.entrance({point:doorPoint(door,.51,0),outward:Math.atan2(a,-b),halfWidth:1.04},label)
-    const p=(n:number,d:number,y:number)=>h(doorPoint(door,n,d),y)
-    const [x,y,z]=doorPoint(door,-.082,0)
-    signs.face([x,z],[a,b],y+2.405,2.11,.296,[label,label==='E'?'Mannerheimintie':'Kaivokatu',
-      label==='E'?'Mannerheimvägen':'Brunnsgatan','↑'])
-    for(const d of [2.26,-1.06])
-      g.quad(p(.79,d,3.52),p(.79,d,3.09),p(.17,d,3.09),p(.17,d,3.52),metal)
-    g.quad(p(.79,2.26,3.09),p(.79,-1.06,3.09),p(.79,-1.06,3.56),p(.79,2.26,3.56),0x212429)
-    for(const z of [3.09,3.56])g.quad(p(.79,2.26,z),p(.17,2.26,z),p(.17,-1.06,z),p(.79,-1.06,z),metal)
-  }
+  const windows=arcadeWindow()
+  const fronts=(['E','S'] as const).map(label=>storefront(group,label,signs,glass,g,windows))
   for(const [n,[x,,z]] of route.slice(0,-1).entries()){
     const [dx,dz]=norm(route[n+1][0]-x,route[n+1][2]-z)
     const [u,h,v]=between(route[n],route[n+1],.35)
     signs.hanging([u,v],[dx,dz],h-.03,2.58,['E S','Sokos','Sokos','↑'],'platform',2.76)
   }
-  // 2025 north elevation: bronze/dark metal and shaded fixed panes. The
-  // signs do not mark the adjacent false glass as an open public door.
-  for(const e of [sokosEntrances.E,sokosEntrances.S]){
-    const p=(out:number,d:number,y:number)=>h(doorPoint(e,out,d),y)
-    for(const k of [-1,1]){
-      g.quad(p(-.03,k*1.03,.035),p(-.03,k*1.13,.035),p(-.03,k*1.13,2.40),p(-.03,k*1.03,2.40),metal)
-      glass.quad(p(.016,k*1.135,.19),p(.016,k*1.31,.19),p(.016,k*1.31,2.44),p(.016,k*1.135,2.44),0x79969a)
-    }
-    g.quad(p(0,-1.31,2.43),p(0,1.31,2.43),p(0,1.31,2.76),p(0,-1.31,2.76),0x3e3a34)
-  }
-  const dispose=[store.finish(group),shop.finish(group),trim.finish(group),signs.finish(group),g.finish(group),glass.finish(group)]
-  const mat=(group.children.at(-1) as Mesh).material as MeshBasicMaterial
-  mat.transparent=true;mat.opacity=.33;mat.depthWrite=false
+  const dispose=[...fronts,windows.finish(group),store.finish(group),shop.finish(group),trim.finish(group),signs.finish(group),g.finish(group),glass.finish(group,.33)]
   const probe=eastMeshProbe(group)
   group.add(storeLift.group)
   dispose.push(storeLift.dispose,sokosArtwork(group,faces))

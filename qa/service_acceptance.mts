@@ -12,30 +12,10 @@ import {Session} from '../web/travel/session.js'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
-import {cityCars,createTraffic} from '../web/life/traffic/index.js'
+import {openRegion} from './region.mjs'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
-import {reversedCall} from './flow_sweep.mjs'
-
-type RoadData=Parameters<typeof createTraffic>[0]
-type Edge=NonNullable<RoadData['modes']['car']>[number]
-type XYZ=Edge['p'][number]
-
-const xyz=(value:unknown):value is XYZ=>list(value)&&value.length===3&&value.every(finite)
-const edge=(value:unknown):value is Edge=>record(value)&&list(value.p)&&value.p.every(xyz)&&finite(value.v)&&finite(value.w)&&
-  list(value.next)&&value.next.every(next=>list(next)&&next.length===2&&Number.isInteger(next[0])&&list(next[1])&&next[1].every(xyz))
-function trafficData(value:unknown):RoadData{
-  assert.ok(record(value)&&finite(value.version)&&record(value.modes),'Invalid road traffic')
-  const modes:RoadData['modes']={}
-  for(const kind of ['car','bus','cycle'] as const){
-    const edges=value.modes[kind]
-    if(edges===undefined)continue
-    assert.ok(list(edges)&&edges.every(edge),'Invalid '+kind+' edges')
-    modes[kind]=edges
-  }
-  assert.ok(Object.values(modes).some(edges=>edges.length),'empty road network')
-  return {version:value.version,modes}
-}
+import {reversedCall,trafficData} from './flow_sweep.mjs'
 
 const {values,positionals:[dir='web/city',...lines]}=parseArgs({
   allowPositionals:true,options:{
@@ -71,9 +51,10 @@ const surface=(x:number,z:number,y:number)=>{
   return ground.surface(x,z,y)
 }
 
+const openStreets=await openRegion(dir,roads,ground,routes)
 function session(key:string){
   const game=new Session(routes,table,ground)
-  game.roads=createTraffic(roads,{surface},routes,undefined,cityCars)
+  game.roads=openStreets()
   for(const stop of routes[key].stops){
     const p=routes[key].pose(stop.s)
     for(const dx of [-20,0,20])for(const dz of [-20,0,20])surface(p.x+dx,p.z+dz,p.y)

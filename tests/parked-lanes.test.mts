@@ -31,7 +31,7 @@ test('a lone parked car on a wide road does not end up in a lane, and other road
     return {surface:(x,z)=>({y:0,kind:'asphalt'}),deck:()=>undefined,relief:()=>0,parked:at,
       paving:(x,z)=>at(x,z)?10:z>97&&z<109?7:10}
   }
-  const net=build([{p:[0,100,200,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[],[0,0,200,200])
+  const net=build([{p:[0,100,200,100],rank:1,speed:8,daily:500,oneway:false,forward:1,back:1,bridge:false,ring:false}],[0,0,200,200])
   const off=(site:Site,back:boolean)=>{
     const line=laneLine(net,0,course(net,0,site),back,0,0,0)
     let near=Infinity
@@ -114,7 +114,7 @@ test('the same holds for tiles of the built city',{skip:!existsSync(tiles)&&'nee
 })
 
 test('cars cross an underpass on its slab, and a road below a bridge stays below',()=>{
-  const road=(p:number[])=>build([{p,rank:3,speed:13,daily:5000,oneway:true,forward:2,back:0,bridge:false,ring:false}],[],[0,0,200,200])
+  const road=(p:number[])=>build([{p,rank:3,speed:13,daily:5000,oneway:true,forward:2,back:0,bridge:false,ring:false}],[0,0,200,200])
   // A trench 3.6 m deep with sloping banks and a paved floor, below a slab that reaches 3 m past it.
   const trench=(half:number)=>(x:number)=>10-3.6*Math.max(0,Math.min(1,(half-Math.abs(x-100))/6))
   const site=(slab:number,half:number,ground:(x:number)=>number,floor=10):Site=>{

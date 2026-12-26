@@ -11,7 +11,7 @@ import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
-import {cityCars,createTraffic} from '../web/life/traffic/index.js'
+import {type TrafficData} from '../web/life/traffic/index.js'
 import {CityView} from '../web/scene/city.js'
 import {roof} from '../web/ui/photo/roofs.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
@@ -23,14 +23,14 @@ const rates=option('rate','1,8').split(',').map(Number),hz=Number(option('hz','3
 const metres=Number(option('metres','1200')),from=Number(option('from','0')),phone=args.some(a=>a.startsWith('--phone')),quality=Number(option('phone','1')),late=Number(option('late','0'))
 const [h,m]=option('time','17:30').split(':').map(Number)
 
-const paths=readRC(dir,'paths'),roads=readRC(dir,'traffic') as Parameters<typeof createTraffic>[0]
+const paths=readRC(dir,'paths'),roads=readRC(dir,'traffic') as TrafficData
 const meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
 assert.ok(record(paths))
 const raw=routesFrom(paths)
 paths.bridges=fitBridges(bridgeFittings(paths.bridges),raw)
 const routes=dutyRoutes(raw,paths.turns),table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)
 table.sharing=createSharing(paths.sharing)
-const ground=new Ground(meta,paths,section),openLayer=await openRegion(dir,roads,ground,!phone)
+const ground=new Ground(meta,paths,section),openLayer=await openRegion(dir,roads,ground,routes)
 
 // The tiles of a phone: the real choice of what to load next, a quarter of a second for each, one built a frame.
 interface Streaming {travel:object;read:string[];desired:Map<string,object>;pending:Map<string,unknown>;loaded:Map<string,object>
@@ -89,9 +89,10 @@ function hidden(eye:Eye,a:Row){
   return false
 }
 function ride(key:string,rate:number){
-  const traffic=createTraffic(roads,ground,routes,undefined,phone?1:cityCars),game=new Session(routes,table,ground)
-  const region=openLayer(late>0),day=table.runs[key].findIndex(runs=>runs.length>0)
-  game.roads=traffic
+  const traffic=openLayer(),game=new Session(routes,table,ground),day=table.runs[key].findIndex(runs=>runs.length>0)
+  traffic.scale(phone?1:2,phone)
+  traffic.flow.seen=late>0
+  if(!late)game.roads=traffic
   game.start({mode:'ride',key,index:0,time:day*86400+h*3600+m*60})
   game.rate=rate
   const start=game.train.s,clock=game.clock,found:{what:string;at:string;d:number;row:Row}[]=[]
@@ -104,16 +105,8 @@ function ride(key:string,rate:number){
     eye=chase(game);last=game.clock
     if(tiles)tiles.frame(eye,frames/hz)
     else loadTiles(dir,ground,eye.x,eye.z)
-    const trams=game.traffic.filter(t=>t.uid!==game.controlled).map(t=>({...routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
-    const own={...game.pose,key:game.key,s:game.train.s,flip:game.train.flip,speed:game.train.speed,doors:game.train.doors}
-    region.join(traffic)
-    const actors=traffic.update({dt:0,clock:game.clock,focus:eye,trams:[...trams,own],limit:Infinity,range:320})
-    const joined=frames/hz>=late
-    if(joined)region.advance({clock:game.clock,night:0,detail:phone?1:2,mobile:phone,eye,forward:{x:eye.dx,z:eye.dz},actors,
-      trams:[...trams,own].filter(t=>(t.x-eye.x)**2+(t.z-eye.z)**2<340*340),people:[]})
-    traffic.around(region.boxes,()=>region.exchange(traffic))
-    for(const a of actors)now.set(a.id,{...a,layer:'street'})
-    if(joined)for(const a of region.flow.visible(game.clock,eye.x,eye.z))now.set(a.id,{...a,layer:'region',kind:a.type})
+    if(!game.roads&&frames/hz>=late)game.roads=traffic
+    if(game.roads)for(const a of traffic.visible(game.clock,eye))now.set(a.id,{...a,layer:a.kind==='cycle'?'cycle':'road',kind:a.type??a.kind})
     if(frames++&&Math.abs(game.train.s-start)>=from){
       const note=(what:string,row:Row,seat:Eye)=>{
         if(!inside(seat,row)||hidden(seat,row))return

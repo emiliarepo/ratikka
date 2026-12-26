@@ -6,7 +6,7 @@ import {lengths} from '../../../web/vehicles/saloon/layout.js'
 import {bodySections} from '../../../web/travel/duties.js'
 import {Route,ground,paths,out,cityHash} from './city.mjs'
 import type {GraphEdge,TrafficRecord} from './compile.mjs'
-import type {Graph} from './roads.mjs'
+import {requireCycles,type Graph} from './roads.mjs'
 import type {Routes} from '../../../web/core/route.js'
 
 type Bundle = {version: number; osm: string; city: string; modes: Record<string,TrafficRecord[]>}
@@ -18,6 +18,7 @@ type XY = [number,number,number]
 
 const rc=readFileSync(out+'traffic.rc')
 const data: Bundle=JSON.parse(gunzipSync(rc).toString())
+requireCycles(data)
 assert.equal(data.city,cityHash,'Rebuild against the active city')
 const graph: Graph=JSON.parse(readFileSync(out+'graph.json','utf8'))
 assert.equal(data.osm,graph.osm)
@@ -54,7 +55,10 @@ assert.deepEqual(sim.update({dt:0,focus,limit:0}),[])
 const nextDay={dt:0,clock:86400,focus}
 assert.ok(sim.update(nextDay).some(p=>p.id===lead.id&&p.x===lead.x))
 const blocked=createTraffic(test,{surface:()=>({y:0,blocked:true})},{})
-assert.deepEqual(blocked.update({dt:.1,focus}),[])
+// A narrow blocked strip must not make a rider blink out. An unloaded tile still hides them.
+assert.ok(blocked.update({dt:.1,focus}).length)
+const missing=createTraffic(test,{surface:()=>({y:0,missing:true})},{})
+assert.deepEqual(missing.update({dt:.1,focus}),[])
 const raised=createTraffic(test,{surface:()=>({y:.18})},{})
 assert.equal(raised.update({dt:0,focus})[0].y,.18)
 assert.throws(()=>sim.update({dt:-1,focus}),RangeError)
@@ -88,7 +92,7 @@ for(const kind of ['car','cycle']){
 }
 // The northbound bus and southbound car must actually pass each other on
 // the Koirasaaret bend. Track both identities through the whole encounter.
-if(paths.routes['11-1']){
+if(data.modes.bus&&data.modes.car&&paths.routes['11-1']){
   const traffic=createTraffic(data,ground,paths.routes as Routes),focus={x:3844,z:789}
   let pair: [number,number]|undefined,cleared=false
   for(let i=0;i<400&&!cleared;i++){
@@ -117,7 +121,9 @@ function corridorCount(route: GameRoute,sim: Simulation){
   return ids.size
 }
 const routes=Object.fromEntries(Object.entries(paths.routes).map(([k,r])=>[k,new Route(k,r,paths.bridges)]))
-for(const [name,route] of Object.entries(routes)){
+// These per-route fleet targets describe the former combined circuits. The
+// regional network has its own end-to-end ride check in qa/one_ride.mts.
+if(data.modes.car&&data.modes.bus)for(const [name,route] of Object.entries(routes)){
   const opts={focus:route.pose(300),limit:100}
   const create=()=>createTraffic(data,ground,routes)
   const a=create(),b=create()

@@ -238,7 +238,7 @@ class Standing:
         """The ways that meet a line between two places on it, as {number: where on the way}. They are as high there."""
         out = {}
         for n in self.tree.query(substring(line, first, last), predicate='dwithin', distance=.05):
-            if line.buffer(.5).covers(self.lines[n]):
+            if line.buffer(.5).covers(self.lines[n]) and not self.lines[n].is_closed:
                 continue
             nodes = sh.points(self.lines[n].coords)
             at, s = sh.distance(line, nodes), sh.line_locate_point(line, nodes)
@@ -457,9 +457,24 @@ def clear(ground, ways, rails, decks, standing, areas=None):
             for m, on in joined.items():
                 way = standing.lines[m]
                 foot = level(sh.get_coordinates(way.interpolate(on)))[0]
-                climb = substring(way, max(0, on-FAR), min(way.length, on+FAR)).buffer(standing.half[m], cap_style='flat')
-                ground.lower(rails.beside(climb, foot+ROOM), lambda p: foot+EASY*np.abs(sh.line_locate_point(way, sh.points(p))-on),
-                             standing.over(climb, way, slab, (*joined, m)))
+                start = end = on
+                if way.is_closed:
+                    # Follow both arms of a loop from the edge of the lowered road.
+                    length = way.length
+                    way = sh.LineString([*way.coords, *way.coords[1:], *way.coords[1:]])
+                    on += length
+                    way = substring(way, on-length/2, on+length/2)
+                    start = end = length/2
+                    for segment in sh.get_parts(way.intersection(area)):
+                        if segment.distance(way.interpolate(start)) < .05 and segment.length:
+                            start, end = sorted(way.project(sh.Point(segment.coords[i])) for i in (0, -1))
+                            break
+                climb = substring(way, max(0, start-FAR), min(way.length, end+FAR)).buffer(standing.half[m], cap_style='flat')
+
+                def bank(p):
+                    along = sh.line_locate_point(way, sh.points(p))
+                    return foot+EASY*np.abs(along-np.clip(along, start, end))
+                ground.lower(rails.beside(climb, foot+ROOM), bank, standing.over(climb, way, slab, (*joined, m)))
             if areas is not None:
                 areas.append(area.intersection(slab))
             at = part.interpolate(.5, normalized=True)

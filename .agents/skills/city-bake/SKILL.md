@@ -30,6 +30,10 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 5. Run `scripts/stage_region.py` with the published stage. It adds the railways, keeps the tiles that Metro rooms were fitted to and writes `release.json`. Then run both QA scripts on the new `city` folder too, because the railway steps change the ground and lift bridges.
 6. Before the long steps, run `qa/tile_edges.py STAGE/city --most 2` and `qa/bridge_room.py STAGE/city LIVE/city`. They take a minute. The first finds ground that differs between two neighbouring tiles. The second finds bridges that leave a track less room than the live city does. Repeat both on the finished city, then without `--most`.
 7. Take every `network.mjs` failure seriously. In December 2026 it was the only check that saw an earth bank across the line 15 tracks.
+8. On the final stage, after ramps, walls and restorations, link its `city` directory as `web/city`. Run
+   `sh qa/with_city.sh node --test tests/metro-branch-clearance.test.mjs tests/metro-west-clearance.test.mjs tests/metro-bore.test.mjs`.
+   Confirm that no test skipped. The network sweep does not drive the M300 through the 28 tunnel mouths.
+   If a later pass filled a cutting, run `scripts/patch_metro.py` into a fresh stage, check both branches again and compare the affected mouth in the client before pinning the new inventory.
 
 ## 3. Compare
 

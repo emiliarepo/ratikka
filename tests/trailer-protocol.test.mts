@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {cover,FRONT,halves,hitch,PIN,REAR} from '../web/life/traffic/hitch.js'
-import {createTraffic,overlaps,type RoadStart} from '../web/life/traffic/index.js'
+import {Flow} from '../web/life/traffic/flow/index.js'
+import {build} from '../web/life/traffic/flow/net.js'
+import {covers} from '../web/life/traffic/flow/streets.js'
+import {overlaps} from '../web/life/traffic/index.js'
 
-// A lorry with a trailer on tram streets, on the compiled code. The room it reserves holds the
-// tractor and the trailer at every place of every turn, it touches nobody from any place on a
-// grid, and the street gives it away only when the end of the trailer is out of the junction.
-type Point=[number,number,number]
 test('the reserved room holds both bodies at every place of a turn',()=>{
   let widest=0
   for(let radius=6;radius<=40;radius+=2)for(let angle=15;angle<=135;angle+=15)for(const side of [1,-1]){
@@ -32,53 +31,36 @@ test('the reserved room holds both bodies at every place of a turn',()=>{
   assert.ok(widest>3)
 })
 
-const line=(x0:number,x1:number,z:number,n=40):Point[]=>Array.from({length:n+1},(_,i)=>[x0+(x1-x0)*i/n,10,z])
-const bend=(x:number,z:number,s:number):Point[]=>[0,1,2,3,4].map(i=>[x+s*8*Math.sin(i*Math.PI/4),10,z*Math.cos(i*Math.PI/4)])
-const data={version:1,modes:{car:[
-  {p:line(-150,150,3.4),v:11,w:1,next:[[1,bend(150,3.4,1)]]},
-  {p:line(150,-150,-3.4),v:11,w:1,next:[[0,bend(-150,-3.4,-1)]]}] as {p:Point[];v:number;w:number;next:[number,Point[]][]}[]}}
-const lane=(x:number,z:number[])=>({x:z.map(()=>x),y:z.map(()=>10),z,length:Math.abs(z[0]-z[z.length-1])})
-const focus={x:0,z:30},into=2,out=5
-function pass(starts:RoadStart[],id:number,name:string){
-  const traffic=createTraffic(data,{surface:()=>({y:10})},{},starts)
-  traffic.advance(0,[],focus)
-  const back=traffic.open(into,lane(1.7,[90,70,50,30,14]),true)
-  assert.ok(back!==undefined)
-  traffic.open(out,lane(-1.7,[14,30,50,70,90]),false)
-  const s=76-back-8.8
-  let taken=-1,left=0
-  for(let i=0;i<900;i++){
-    const time=i/10
-    if(taken<0&&traffic.enter(into,{key:into,id,type:'artic',half:8.2,s,v:0,wait:time}))taken=time
-    traffic.around(taken<0?[{x:1.7,y:10,z:90-s,tx:0,tz:-1,h:8.2,w:1.28,speed:0}]:[])
-    const seen=traffic.update({dt:.1,focus,limit:Infinity})
-    const boxes=seen.flatMap(a=>a.type==='artic'?halves(a).map(b=>({...b,y:a.y,w:1.25,id:a.id})):
-      [{x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:2.25,w:.95,id:a.id}])
-    boxes.forEach((a,j)=>{for(let k=0;k<j;k++)if(a.id!==boxes[k].id&&overlaps(a,boxes[k]))
-      assert.fail(`${name}: ${a.id} touches ${boxes[k].id} at ${time} s`)})
-    for(const a of traffic.leaving()){
-      if(a.type==='artic'){
-        left++
-        for(const b of boxes.filter(b=>b.id===a.id)){
-          const tail=Math.min(...[-1,1].flatMap(e=>[-1,1].map(f=>b.z+b.tz*b.h*e+b.tx*1.28*f)))
-          // The side road starts 14 m from the middle of the street.
-          assert.ok(tail>14,`${name}: given away with its end at ${tail.toFixed(1)} m`)
-        }
-      }
-      traffic.release(a.id)
+
+const way=(p:number[])=>({p,rank:4,speed:11,daily:10000,oneway:false,forward:1,back:1,bridge:false,ring:false})
+const flat={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
+const net=build([way([0,900,0,0]),way([-900,0,0,0]),way([0,0,900,0])],[-1000,-1000,1000,1000])
+
+for(const hz of [15,60])test('a lorry turns onto the through road and touches nobody at '+hz+' Hz',()=>{
+  const turns=new Set<number>()
+  for(const id of [900,901,902,903])for(const offset of [30,45,60,75]){
+    const flow=new Flow(net,flat,undefined,0),at=12*3600
+    flow.advance(at,0,0)
+    assert.ok(flow.accept(0,id,'artic',845,7))
+    assert.ok(flow.accept(16,1,'car',900-offset,8))
+    const first=flow.visible(at,0,0).find(a=>a.id===id)!
+    let previous={x:first.x,z:first.z},bend=0
+    for(let i=1;i<=30*hz;i++){
+      const clock=at+i/hz
+      flow.advance(clock,0,0)
+      const cars=flow.visible(clock,0,0),truck=cars.find(a=>a.id===id)
+      assert.ok(truck,'lorry vanished in the junction')
+      assert.ok(Math.hypot(truck.x-previous.x,truck.z-previous.z)<16/hz,'lorry jumped')
+      previous={x:truck.x,z:truck.z}
+      bend=Math.max(bend,Math.abs(truck.bend))
+      assert.equal(covers(truck).length,2,'a tram must see both halves of a lorry')
+      for(const car of cars)if(car.id!==id)
+        for(const box of covers(truck))assert.ok(!overlaps(box,covers(car)[0]),'tractor or trailer touched a car')
+      if(Math.abs(truck.x)>45)break
     }
+    assert.ok(Math.abs(previous.x)>45,'lorry did not clear the junction')
+    assert.ok(bend>.1,'trailer did not bend')
+    turns.add(Math.sign(previous.x))
   }
-  assert.ok(taken>=0,name+': never got out')
-  return left
-}
-for(const id of [900,901])test('a lorry with a trailer touches nobody on its way in, along the street and out, '+(id===900?'to the left':'to the right'),()=>{
-  let left=0
-  const places=[undefined,-60,-35,-18,-8,8,22]
-  for(const a of places)for(const b of places)for(const speed of [0,8]){
-    const starts:RoadStart[]=[]
-    if(a!==undefined)starts.push({id:1,kind:'car',edge:0,s:150+a,speed})
-    if(b!==undefined)starts.push({id:2,kind:'car',edge:1,s:150+b,speed})
-    left+=pass(starts,id,`cars at ${a} and ${b}, ${speed} m/s`)
-  }
-  assert.ok(left>5,left+' lorries turned off again')
+  assert.equal(turns.size,2)
 })

@@ -20,7 +20,7 @@ function ray(angle:number,from=0,x=0){
   return [x+from*c,from*s,x+k*c,k*s]
 }
 function drive(name:string,ways:Way[],x=0,wall=false){
-  const flow=new Flow(build(ways,[],[-1000,-1000,1000,1000]),flat),waits=new Map<number,number>(),through=new Set<number>()
+  const flow=new Flow(build(ways,[-1000,-1000,1000,1000]),flat),waits=new Map<number,number>(),through=new Set<number>()
   let longest=0
   for(let i=0;i<=3000;i++){
     const clock=start+i/10

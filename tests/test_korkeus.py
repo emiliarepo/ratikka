@@ -24,6 +24,14 @@ def test_reject_missing_coverage_and_drift():
         korkeus._surface(r, lambda xy: np.ones(len(xy)), [[20, 5, 6, 8, 3, 0, 'w1']])
 
 
+@pytest.mark.parametrize('ordinary', [.0502, .051])
+def test_check_every_grade_even_on_a_route_that_climbs_helsinginkatu(ordinary):
+    xy = np.array([[-300., -1800.], [-500., -1737.]])
+    assert korkeus.checked_grades(xy, np.array([.07081, -.049]), ordinary)
+    assert not korkeus.checked_grades(xy, np.array([.07081, -.052]), ordinary)
+    assert not korkeus.checked_grades(xy, np.array([-.073, .049]), ordinary)
+
+
 def test_only_helsinginkatu_may_climb_more_than_five_percent():
     # From the end of the railway bridge up the hill, the same distance north of it, and in Ilmala.
     away = np.arange(0., 250.)

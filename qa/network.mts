@@ -3,7 +3,7 @@ import {gunzipSync} from 'node:zlib'
 import {register} from 'node:module'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {alignment,deckIndex,measurements,stations,terrain} from './headways.mjs'
+import {alignment,deckIndex,measurements,onHelsinginkatu,stations,terrain} from './headways.mjs'
 
 import {readElevations} from '../web/town/ground/elevations.js'
 import {loadWeb} from './bridge-walks.mjs'
@@ -287,7 +287,7 @@ export function scan(route:Route,paths:{bridges:readonly SpanLink[]},world:World
     const ds=Math.hypot(b[0]-a[0],b[2]-a[2])
     check('adjacentErrorMm',Math.abs(ds-route.step)*1000,s,10,i)
     // Helsinginkatu east of the railway is the one steep street, as in CLIMB of compiler/korkeus.py.
-    const hill=b[0]>-490&&b[0]<-199&&b[2]>-1850&&b[2]<-1720
+    const hill=onHelsinginkatu(b[0],b[2])
     check('adjacentGrade',Math.abs(b[1]-a[1])/ds,s,hill?.072:.051,i)
   }
   for(const p of stations(route)){

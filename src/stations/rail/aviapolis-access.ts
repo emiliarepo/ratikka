@@ -35,11 +35,6 @@ function redWall(kit:RingKit,p:Run,r:number,from:number,to:number,low:(s:number)
       [stain(a,al),stain(b,bl),stain(b,bh),stain(a,ah)])
   }
 }
-/** A block of black stone to sit on. */
-export function blackStone(m:Batch,p:LinePose,s:number,r:number){
-  m.axis(p,r,.27,s,.55,.42,.55,0x22262a)
-  m.axis(p,r,.03,s,.5,.07,.5,0x8d9294)
-}
 /** A cluster of white balloons with a warm glow at the foot, hung at different heights under a roof. */
 function balloons(m:StationBatch,p:LinePose,s:number,r:number,roof:number,low:number,count:number){
   const RINGS=5,SIDES=8
@@ -196,7 +191,6 @@ export function streetHall(root:Group,m:StationBatch,glass:Batch,kit:RingKit<Avi
     face.rotation.y=Math.atan2(-Math.sign(r)*p.tz,Math.sign(r)*p.tx)
     face.userData.dispose=()=>{words.dispose();ink.map?.dispose();ink.dispose()}
     root.add(face)
-    // Seats of black stone in front of the window.
     m.glow.axis(p,r*.55,height-.09,(back+front)/2+2,.14,.05,front-back-8,glowing)
   }
   // The back is a half tube of dark perforated metal with steel rings.

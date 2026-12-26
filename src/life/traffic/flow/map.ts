@@ -133,6 +133,7 @@ const ONEWAY=1,BRIDGE=2,RING=4,CARS=0b1001<<4,RIGHTS=0b111111<<4
 const buses=400       // vehicles a day in a street without cars
 /** One road of the source map: name, class, flags, lanes each way, km/h or 0, and its line in decimetres. */
 export type Road=readonly [string|null,string,number,number,number,number,readonly (readonly [number,number])[]]
+export const estimatedDaily=[1400,4500,7000,9000,40000] as const
 export function packRoads(roads:readonly Road[]):number[][]{
   return roads.map(([name,kind,flags,forward,back,posted,line])=>{
     const ring=!!(flags&RING),link=kind.endsWith('_link'),road=link?kind.slice(0,-5):kind,facts=!link&&name?counted[name]:undefined
@@ -142,7 +143,7 @@ export function packRoads(roads:readonly Road[]):number[][]{
     // Smaller roads get no extra lanes. Theirs are mostly for parking or turning.
     const most=ring?1:[1,2,2,3,4][rank-1],speed=posted||facts?.[1]||(large?link?60:50:40)
     const row=[rank,flags,Math.min(most,forward),Math.min(most,back),ring?Math.min(30,speed):speed,
-      flags&RIGHTS&&!(flags&CARS)?buses:facts?.[0]??[1400,4500,7000,9000,40000][rank-1]]
+      flags&RIGHTS&&!(flags&CARS)?buses:facts?.[0]??estimatedDaily[rank-1]]
     return [...row,...packLine(line)]
   })
 }

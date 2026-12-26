@@ -22,6 +22,13 @@ export interface Car {
   local?: number
   run?: FarRun & {live?: boolean}
 }
+export interface RoadTram extends Car {
+  flip?:boolean
+  doors?:number
+  own?:boolean
+  stop?:number
+  service?:{run:{depart:readonly number[]};offset:number}
+}
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
   claim?(t:Car,dir:number):void

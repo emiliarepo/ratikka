@@ -1,23 +1,14 @@
-// Ride tram lines with the flow layer alone on every road, the tram streets too. Every tram of the timetable drives.
+// Ride tram lines on the same roads as the game. Every tram of the timetable drives.
 // Lists every touch between a tram and a car, by the exact boxes of both, who stands for a minute or more, and how
 // late the tram got.
 //
 //   node qa/one_ride.mjs <city> <line-direction…> [--time=16:30] [--hz=10] [--limit=seconds]
-import {join} from 'node:path'
 import {parseArgs} from 'node:util'
-import {readRC} from './ajot.mjs'
-import {openFarView} from './far-land.mjs'
 import {load} from './flow_sweep.mjs'
-import {loadTiles} from './region.mjs'
-import {record} from '../web/core/rc.js'
+import {loadTiles,openRegion} from './region.mjs'
 import {Session} from '../web/travel/session.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
-import {Flow} from '../web/life/traffic/flow/index.js'
-import {build} from '../web/life/traffic/flow/net.js'
-import {flatWays,packedWays} from '../web/life/traffic/flow/map.js'
-import {createSite} from '../web/life/traffic/flow/site.js'
-import {kerbed} from '../web/life/traffic/flow/tracks.js'
-import {covers,Streets} from '../web/life/traffic/flow/streets.js'
+import {covers} from '../web/life/traffic/flow/streets.js'
 import {overlaps} from '../web/life/traffic/index.js'
 
 const {values,positionals:[city,...keys]}=parseArgs({allowPositionals:true,options:{
@@ -25,9 +16,7 @@ const {values,positionals:[city,...keys]}=parseArgs({allowPositionals:true,optio
 }})
 if(!city||!keys.length)throw Error('Usage: node qa/one_ride.mjs <city> <line-direction…> [--time=16:30]')
 const [hours,minutes]=values.time.split(':').map(Number),wanted=hours*3600+minutes*60,hz=Number(values.hz)
-const {routes,table,ground}=load(city),traffic:unknown=readRC(city,'traffic'),{land,bounds}=await openFarView(city)
-if(!record(traffic))throw Error('Invalid '+join(city,'traffic.rc'))
-const net=build(packedWays(flatWays(traffic,true)!),[],bounds),track=kerbed(traffic.kerbs)
+const {routes,table,ground,roads}=load(city),openStreets=await openRegion(city,roads,ground,routes)
 interface Row {seconds:number;x:number;z:number;clock:number;who:string}
 const at=(row:Row)=>row.seconds.toFixed(1)+' s at '+Math.round(row.x)+','+Math.round(row.z)+' from clock '+Math.round(row.clock)+': '+row.who
 
@@ -36,7 +25,7 @@ function ride(key:string){
   if(!runs?.length){console.log(key,'has no weekday runs');return}
   const run=runs.reduce((a,b)=>Math.abs(b.depart[0]-wanted)<Math.abs(a.depart[0]-wanted)?b:a)
   const last=routes[key].serviceCount-1,game=new Session(routes,table,ground)
-  const flow=new Flow({...net,open:net.open.slice()},{...createSite(ground,land),track}),streets=game.roads=new Streets(flow,routes)
+  const streets=game.roads=openStreets(),flow=streets.flow
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=Number(values.limit)?run.depart[0]+Number(values.limit):run.arrive[last]+900
   const touches=new Map<string,Row>(),stands=new Map<number,Row>(),holds=new Map<string,Row>(),all={touches:[] as Row[],stands:[] as Row[],holds:[] as Row[]}
@@ -85,7 +74,7 @@ function ride(key:string){
           if(arrived===undefined&&t.uid===uid)ownHeld++
         }
         let row=holds.get(t.uid)
-        if(!row){holds.set(t.uid,row={seconds:0,x:p.x,z:p.z,clock:game.clock,who:'tram '+t.key+' '+(by===undefined?'by a permit':'by '+Math.floor(by/2))});all.holds.push(row)}
+        if(!row){holds.set(t.uid,row={seconds:0,x:p.x,z:p.z,clock:game.clock,who:'tram '+t.key+' '+(by===undefined?'by a permit':'by '+by)});all.holds.push(row)}
         row.seconds+=1/hz
       }
     }
