@@ -14,5 +14,21 @@
     "to": "if (d > 0) return false; if (shared(dest))",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "cyclists take the last fork"
+  },
+  {
+    "name": "a driver sees a crossing bike only when it reaches the lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const sweep = o.cycle && Math.abs(along) < .7 ? o.speed * reaction / 2 : 0;",
+    "to": "const sweep = 0;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver brakes for a cyclist"
+  },
+  {
+    "name": "a car drives into a frozen tram during startup",
+    "file": "life/traffic/flow/index.js",
+    "from": "this.bodies = live.map(body => ({ ...body, speed: 0 }));",
+    "to": "this.bodies = live;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "cars settling behind a tram"
   }
 ]

@@ -1,5 +1,5 @@
 import {awake,peak,share} from './day.js'
-import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
+import {drive,pose,reaction,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
@@ -1453,11 +1453,13 @@ export class Flow{
         if(ahead<c.half[i]&&o.speed===0&&Math.abs(dx*tz-dz*tx)>flanks[this.make[i]]+width+.15)continue
       }
       if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
+      // Include the strip a crossing cyclist covers during the driver's reaction time.
+      const sweep=o.cycle&&Math.abs(along)<.7?o.speed*reaction/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
-        if(Math.abs(u*o.tx+w*o.tz)<o.h+.7&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
+        if(Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
           const free=d-c.half[i]
           if(free<gap){gap=free;lead=Math.max(0,o.speed*along);first=o}
           break
@@ -1574,11 +1576,15 @@ export class Flow{
   private* restarting(clock:number,x:number,z:number):Work{
     this.empty()
     this.started=true
-    // A few settled seconds sort out the junctions before anyone sees them.
+    // Only the cars move during these five seconds. A tram's reported speed
+    // must not let a following car drive through its stationary tail.
+    const live=this.bodies
+    this.bodies=live.map(body=>({...body,speed:0}))
     this.now=Math.floor(clock/tick+1e-6)-50;this.settle=1;this.focus={x,z}
     yield* this.refreshing()
     for(let i=0;i<50;i++){yield;this.step()}
     this.settle=0
+    this.bodies=live
     this.last={clock,x,z}
   }
   /** For a player underground who will soon see the street: gets the traffic going in some milliseconds of each
