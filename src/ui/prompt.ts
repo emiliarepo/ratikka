@@ -14,25 +14,25 @@ interface Offers {
   drive?:boolean
   sit?:boolean
   stand?:boolean
-  close?:boolean
-  skip?:boolean
+  /** While the doors move or lock, neither open nor closed need be true. */
+  doors?:{duty:DoorDuty,open:boolean,closed:boolean,skip?:boolean}
   exit?:boolean
-  open?:boolean
   end?:string
 }
 
 /** Trams, Metro and commuter trains differ only in what they can offer now. */
-export function choose(o:Offers):Prompt|null{
+function choose(o:Offers):Prompt|null{
   if(o.lift)return {action:'transfer',label:o.lift}
   if(o.board)return {action:'transfer',label:'Board'}
   if(o.wait)return {action:'wait',label:'Wait for '+o.wait}
   if(o.drive)return {action:'transfer',label:'Drive'}
   if(o.sit)return {action:'transfer',label:'Sit'}
   if(o.stand)return {action:'transfer',label:'Stand up'}
-  if(o.close)return {action:'doors',label:'Close doors'}
-  if(o.skip)return {action:'wait',label:'Skip the wait'}
-  if(o.exit)return {action:'transfer',label:'Step out'}
-  if(o.open)return {action:'doors',label:'Open doors'}
+  const d=o.doors
+  if(d?.open&&d.duty.departing)return {action:'doors',label:'Close doors'}
+  if(d?.skip&&(d.open||d.duty.served))return {action:'wait',label:'Skip the wait'}
+  if(o.exit&&(!d||d.open))return {action:'transfer',label:'Step out'}
+  if(d?.closed&&!d.duty.served)return {action:'doors',label:'Open doors'}
   if(o.end)return {action:'reverse',label:o.end}
   return null
 }
@@ -53,8 +53,7 @@ export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=f
     // Stand is offered when it leads somewhere. E still works between stops.
     stand:action==='stand'&&g.stop>=0&&t.doors>.78,exit:action==='exit',end})
   if(g.stop<0||Math.abs(t.speed)>=.1)return null
-  return choose({close:!!t.open&&duty.departing,skip:skip&&(!!t.open||duty.served),
-    exit:!!t.open&&action==='exit',open:closed&&!duty.served,end})
+  return choose({doors:{duty,open:!!t.open,closed,skip},exit:action==='exit',end})
 }
 
 export function metroPrompt(j:MetroJourney,duty:DoorDuty){
@@ -67,8 +66,7 @@ export function metroPrompt(j:MetroJourney,duty:DoorDuty){
   }
   const drive=j.facingControls
   if(j.mode==='ride')return choose({drive,exit:j.canAlight()})
-  const {locking}=j.manualReadout,here=j.train?.stop!==undefined&&!j.turning
-  return choose({close:here&&j.doorOpen&&duty.departing,exit:here&&j.doorOpen&&j.canAlight(),
-    open:here&&!j.doorOpen&&!locking&&!duty.served,
+  const here=j.train?.stop!==undefined&&!j.turning,open=here&&j.doorOpen
+  return choose({doors:{duty,open,closed:here&&!open&&!j.manualReadout.locking},exit:open&&j.canAlight(),
     end:j.canChangeCab?'Change ends':j.canTurn?'Turn back':undefined})
 }

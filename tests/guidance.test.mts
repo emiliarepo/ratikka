@@ -21,6 +21,9 @@ test('a stop asks for one thing at a time: open, step out, then close to leave',
   for(let i=0;i<170;i++)g.advance(1/60,{})
   assert.deepEqual(prompt(g,true),{action:'transfer',label:'Step out'})
   assert.deepEqual(prompt(g,true,true),{action:'doors',label:'Close doors'})
+  const skip=(departing:boolean)=>surfacePrompt(g,{served:true,departing},null,true)?.label
+  assert.equal(skip(false),'Skip the wait')
+  assert.equal(skip(true),'Close doors')
   assert(g.train instanceof Cab)
   g.train.toggleDoors()
   assert.equal(surfaceTrip(g).locking,true)
