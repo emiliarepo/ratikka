@@ -27,7 +27,7 @@ interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;co
 
 // Blade height in metres and share of the full density for each ground identity.
 const growth:Record<number,readonly [height:number,share:number]>={
-  0:[.21,.62],1:[.135,1],2:[.27,.42],3:[.17,.95]
+  0:[.21,.62],1:[.10,1],2:[.27,.42],3:[.17,.95]
 }
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -55,7 +55,7 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
     const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
-    const breadth=max(pick.mul(.0045).add(.0045),away.mul(pixel).mul(.7)).mul(step(.001,kept))
+    const breadth=max(pick.mul(.0055).add(.0065),away.mul(pixel).mul(.7)).mul(step(.001,kept))
     const gust=vec2(t.mul(1.15).mul(max(.3,wind)),t.mul(.42)).toVar()
     const sway=grain(p.mul(.55).sub(gust.mul(1.9))).sub(.5).mul(1.3).add(grain(p.mul(2.6).sub(gust.mul(4.6))).sub(.5).mul(.6))
     const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
@@ -144,8 +144,11 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     const at=localSurface(tile,px,pz),type=growth[at.id]
     if(!type||chance>type[1]||at.blocked||rockAt(tile,px,pz)>.35)continue
     // Keep off kerbs, where the drawn edge is smoother than these samples.
-    if(!growth[localSurface(tile,px+.3,pz).id]||!growth[localSurface(tile,px-.3,pz).id]||
-       !growth[localSurface(tile,px,pz+.3).id]||!growth[localSurface(tile,px,pz-.3).id])continue
+    const clear=(x:number,z:number)=>{
+      const id=localSurface(tile,x,z).id
+      return growth[id]||id===9&&pick>.32
+    }
+    if(!clear(px+.3,pz)||!clear(px-.3,pz)||!clear(px,pz+.3)||!clear(px,pz-.3))continue
     let tall=type[0],rail=false
     for(let s=0;s<near.length;s+=5){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
@@ -203,7 +206,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[localSurface(tile,x+a,z+b).id]){green=true;break}
     if(!green)return cell
     rails??=trackMap(routes)
-    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:24)
+    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
@@ -264,7 +267,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
         cell.mesh.visible=d<radius+CELL*.75
         // Blades are in random order, so a prefix is an even thinning.
         const edge=d-CELL*.75
-        cell.mesh.geometry.setDrawRange(0,15*(radius<REACH?4:edge<13?TUFT:edge<26?3:1))
+        cell.mesh.geometry.setDrawRange(0,15*(radius<REACH?6:edge<13?TUFT:edge<26?3:1))
         cell.mesh.geometry.instanceCount=radius<REACH?cell.count:Math.ceil(cell.count*(1-.72*T.MathUtils.smoothstep(d,8,REACH)))
       }
     }

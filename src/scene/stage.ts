@@ -589,7 +589,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
     fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
     bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
-  const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
+  const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group]
   const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group]
   const forward=new T.Vector3()
@@ -1137,7 +1137,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(drawMirror){
       stationsNear(p,()=>{
         if(portalGated)updatePortals()
-        sky.reflect(camera,mirror,true,reflective?mirrorHide:shoreHide)
+        // Quays share a tile with street props. Reflect their walls and
+        // railings, leaving the other details out of the mirror.
+        const hide=reflective?mirrorHide:shoreHide,base=hide.length
+        for(const tile of objects.children){
+          if(!tile.userData.quay)hide.push(tile)
+          else for(const child of tile.children)if(child!==tile.userData.quay)hide.push(child)
+        }
+        try{sky.reflect(camera,mirror,true,hide)}finally{hide.length=base}
       },metroEye,onTram)
     }else sky.reflect(camera,mirror,false,mirrorHide)
     if(drawMirror){

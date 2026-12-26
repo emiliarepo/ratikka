@@ -18,10 +18,11 @@ interface Around {
   grains:Texture;waves:Texture;mirror:RenderTarget;sun:DirectionalLight;renderer:SkyRenderer
   /** True where the sea stays, see land.ts. */
   keep:Keep
+  coast:(radius:number)=>F
 }
 
 /** One endless plane of water with the sky, the sun and the shore in it. */
-export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:Around){
+export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
   const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
@@ -38,6 +39,13 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
   const look3=Fn(()=>{
     const eye=cameraPosition.sub(surface).toVar(),d=length(eye).toVar(),v=eye.div(d).toVar()
     const uv=turn(surface.xz,.84,-.544).toVar(),phase=u.t.mul(wind.mul(.73).add(.35)).toVar()
+    // The local fraction of dry land estimates shelter and the width
+    // of the shallows. It is not a bathymetric survey.
+    const shelter=smoothstep(.04,.51,coast(96)).toVar()
+    const bank=coast(6).mul(.69).add(coast(12).mul(.31)).toVar()
+    const shallows=smoothstep(.014,.34,bank).toVar()
+    const rime=noise(uv.mul(1.7)).mul(.38).add(noise(uv.mul(.36)).mul(.62)).toVar()
+    const freeze=u.snow.mul(smoothstep(.08,.38,bank.add(rime.sub(.5).mul(.39)))).toVar()
     const swell=slope(uv.mul(.017).add(vec2(.006,-.027).mul(phase))).toVar()
     // A second wave direction breaks up parallel, repeating crests.
     const chop=turn(slope(turn(uv,.938,-.347).mul(.059).add(swell.mul(.038)).add(vec2(-.013,-.044).mul(phase))),.938,.347).toVar()
@@ -50,7 +58,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
     const short=smoothstep(12,115,d).oneMinus()
     const choppy=chop.mul(.235).add(fine.mul(.145).add(capillary.mul(.16)).mul(short))
       .mul(gust.mul(1.29).add(.46)).mul(mix(1,.15,smoothstep(40,350,d)))
-    const r=turn(swell.mul(mix(.125,.042,smoothstep(70,600,d))).add(choppy).mul(wind.add(.51)),.84,.544).toVar()
+    const r=turn(swell.mul(mix(.125,.042,smoothstep(70,600,d))).add(choppy).mul(wind.add(.51)).mul(mix(1.26,.46,shelter)).mul(one.sub(freeze.mul(.94))),.84,.544).toVar()
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
     const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
@@ -75,11 +83,26 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
       sky.assign(mix(sky,image,valid.mul(.95)))
       openSky.assign(mix(1,smoothstep(.04,.44,image.r),valid))
     })
-    const deep=mix(vec3(.026,.102,.127),vec3(.009,.058,.081),smoothstep(.04,.51,c)).toVar()
+    const deep=mix(vec3(.019,.071,.093),vec3(.007,.039,.055),smoothstep(.04,.51,c)).toVar()
     // Clear Baltic water has a cooler, green-blue body below the
     // reflected horizon. Keep the low sun and storm palette independent.
-    deep.assign(mix(deep,vec3(.008,.137,.155),clearSea.mul(gust.mul(.36).add(.56))))
+    deep.assign(mix(deep,vec3(.009,.076,.091),clearSea.mul(gust.mul(.36).add(.56))))
     fresnel.mulAssign(one.sub(clearSea.mul(smoothstep(.04,.44,c).mul(.17).add(.12))))
+    // A sheltered harbour keeps reflected hulls and walls legible even
+    // away from grazing incidence. Stones show through the thinner water.
+    fresnel.assign(mix(fresnel,max(fresnel,.42),shelter.mul(one.sub(shallows.mul(.63)))))
+    If(shallows.greaterThan(0),()=>{
+      // Break up the bed with two crossing bands of gravel. An offset
+      // sample shades the lee of each rock, even as the ripples move.
+      const bed=uv.add(r.mul(.66)).mul(8.7).toVar()
+      const chips=noise(turn(bed,.8,.6).mul(2.26)).toVar()
+      const height=noise(bed).mul(.68).add(chips.mul(.32)).toVar()
+      const slope=height.sub(noise(bed.add(vec2(.29,.26))))
+      const rock=smoothstep(.57,.71,height.add(rime.sub(.5).mul(.39)))
+      const face=vec3(.116,.153,.127).mul(clamp(slope.mul(2.2).add(.89),.37,1.58))
+      const fine=mix(vec3(.045,.109,.088).mul(chips.mul(.36).add(.82)),face,rock.mul(one.sub(smoothstep(6,23,d))))
+      deep.assign(mix(deep,fine.mul(rime.mul(.48).add(.76)),shallows))
+    })
     const shade=float(0).toVar()
     If(sunVisibility.greaterThan(0),()=>{
       const q=vSun.toVar(),edge=min(q,vec3(1).sub(q)).toVar(),fade=smoothstep(0,.13,min(min(edge.x,edge.y),edge.z)).toVar()
@@ -93,7 +116,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
     const crest=max(0,swell.y.mul(.7).add(chop.y.mul(.65))),sss=pow(max(0,dot(sunDir,v.negate())),3).mul(.55).add(.25)
     col.addAssign(vec3(.02,.19,.18).mul(sunBright).mul(openSky).mul(crest).mul(sss).mul(one.sub(fresnel.mul(.65))).mul(one.sub(night)))
     const foam=smoothstep(.42,.82,wind).mul(smoothstep(.34,.68,chop.y.mul(1.2).add(gust.mul(.55)))).mul(one.sub(smoothstep(40,650,d)))
-    col.assign(mix(col,mix(skyMid,vec3(.92,.95,.97),.65).mul(one.sub(night.mul(.55))),foam.mul(.28)))
+    col.assign(mix(col,mix(skyMid,vec3(.92,.95,.97),.65).mul(one.sub(night.mul(.55))),foam.mul(.28).mul(one.sub(shelter))))
     // A wide path of unresolved glints under the sun, crossed by crisp
     // individual facets. Foreshortening narrows the path toward the horizon.
     const crossSun=ref.xz.sub(sunDir.xz).add(vec2(v.z.negate(),v.x).mul(swell.y.mul(.097).add(chop.y.mul(.064)))).toVar()
@@ -103,6 +126,12 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
     If(night.greaterThan(.25),()=>{
       const moon=max(0,one.sub(dot(ref,moonPos))).toVar(),silver=exp(moon.mul(-66)).mul(.044).add(exp(moon.mul(-770)).mul(.64))
       col.addAssign(vec3(.64,.83,1).mul(silver).mul(smoothstep(.25,.94,night)).mul(one.sub(cloud)).mul(one.sub(u.mist)))
+    })
+    If(freeze.greaterThan(0),()=>{
+      const grain=noise(uv.mul(12)).toVar()
+      const slush=smoothstep(.29,.77,grain.mul(.43).add(rime.mul(.57)))
+      const ice=mix(vec3(.108,.175,.207),vec3(.71,.79,.82),slush).mul(one.sub(night.mul(.91)))
+      col.assign(mix(col,ice,freeze.mul(.92)))
     })
     col.assign(mix(col,rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon),one.sub(exp(d.mul(d).mul(u.haze).mul(u.haze).mul(-.9)))))
     return vec4(col,1)

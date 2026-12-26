@@ -41,7 +41,8 @@ interface TileDetail {
 export function decorate(city:DecorationCity,fronts:unknown,rich?:Node<'float'>){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,rich),createResidential(fronts,city),createRoofs(city),createQuays(),
+  const quays=createQuays()
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,rich),createResidential(fronts,city),createRoofs(city),quays,
     createKivitalo(fronts,city.buildings.plaster,excluded)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)
@@ -52,6 +53,7 @@ export function decorate(city:DecorationCity,fronts:unknown,rich?:Node<'float'>)
       if(!detail)continue
       if(!base)base=group('Ranta '+tile.key)
       base.add(detail)
+      if(kit===quays)base.userData.quay=detail
       // The lamps look for the light of shop windows on the tile itself.
       if(detail.userData.shops)base.userData.shops=detail.userData.shops
     }
