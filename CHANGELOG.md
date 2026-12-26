@@ -12,6 +12,7 @@
 - Cars and buses follow trams along shared streets, and wait before the tracks until there is room to clear them.
 - Parked cars no longer stand in the lane on narrow streets.
 - Tram wires end at walls or poles, even where the houses stand far apart.
+- At Rautatientori, the Metro entrances E and S stand in the shop front behind wide glass doors, under one long canopy.
 
 ## 2.26.1 · 2026-12-26
 
