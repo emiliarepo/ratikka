@@ -111,8 +111,11 @@ export function geometry(m:TreeModel,species:number) {
       const u=.03+.94*i/sides
       if(v===0)index.push(start+1+i,start,start+1+(i+1)%sides)
       else if(i<sides)quad(position.length/3)
-      vertex(a.clone().addScaledVector(n,w),n,cell,u,.97,bark(a.y))
-      if(v!==0)vertex(b.clone().addScaledVector(n,v),n,cell,u,.03,bark(b.y))
+      // Root flares share the angles and heights of the trunk rings, so their seams stay closed.
+      const flare=sides===8?.18*Math.cos(angle*4+species*.31):0
+      const girth=(y:number)=>1+flare*Math.max(0,1-y/.06)
+      vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.97,bark(a.y))
+      if(v!==0)vertex(b.clone().addScaledVector(n,v*girth(b.y)),n,cell,u,.03,bark(b.y))
     }
   }
   // One rounded envelope per species plus a smaller lobe around each twig.
