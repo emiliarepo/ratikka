@@ -15,14 +15,16 @@ export interface Coachwork {
   nose:number,deck:number
   axles:readonly [number,number],r:number,clear:number
   /** Lamps across the whole width, rails on the roof, or dark plastic round the arches. */
-  bar?:true,rails?:true,clad?:true
+  bar?:true,rails?:true,clad?:true,taxi?:true
 }
+const estate:Coachwork={l:2.39,w:.92,belt:.92,roof:1.48,foot:-1.26,front:-.42,back:1.84,tail:2.24,nose:.69,deck:.95,axles:[-1.47,1.42],r:.34,clear:.18,rails:true}
 export const coachworks:readonly Coachwork[]=[
   {l:2.13,w:.89,belt:.9,roof:1.47,foot:-1.24,front:-.44,back:1.3,tail:1.98,nose:.71,deck:.92,axles:[-1.34,1.31],r:.32,clear:.19},
   {l:2.36,w:.94,belt:1,roof:1.63,foot:-1.36,front:-.5,back:1.72,tail:2.22,nose:.86,deck:1.01,axles:[-1.47,1.41],r:.37,clear:.25,rails:true,clad:true},
   {l:2.36,w:.92,belt:.91,roof:1.44,foot:-1.24,front:-.36,back:.78,tail:1.74,nose:.67,deck:.98,axles:[-1.46,1.42],r:.34,clear:.18,bar:true},
-  {l:2.39,w:.92,belt:.92,roof:1.48,foot:-1.26,front:-.42,back:1.84,tail:2.24,nose:.69,deck:.95,axles:[-1.47,1.42],r:.34,clear:.18,rails:true},
+  estate,
   {l:2.25,w:.95,belt:.84,roof:1.28,foot:-1.02,front:-.14,back:.62,tail:1.86,nose:.6,deck:.88,axles:[-1.33,1.32],r:.35,clear:.15,bar:true},
+  {...estate,taxi:true},
 ]
 
 /** Where a pair of lamps shines: height, half the distance between them, metres from the middle, how far they turn to the side, and their size as shares of .3 by .17 m. */
@@ -36,7 +38,7 @@ export interface Wheels {axles:readonly number[];x:number;r:number;steel:boolean
 export const carWheels=({axles,w,r}:Coachwork):Wheels=>({axles,x:w-.012,r,steel:false})
 
 /** Which body a car has, by chance. Hatchbacks and estates are common, and a sports car is not. */
-const common=[0,3,1,2,0,3,1,2,3,4,0,1]
+const common=[0,3,1,2,0,3,1,2,5,4,0,1]
 export const bodyOf=(chance:number)=>common[chance%common.length]
 
 const mix=(a:number,b:number,u:number)=>a+(b-a)*u
@@ -103,16 +105,17 @@ export class Press {
       return [side*(x+out),r+q*Math.sin(a),z-side*q*Math.cos(a)]
     })
     const closed=(row:P[])=>[...row,row[0]]
-    this.sheet([closed(ring(r*.96,0)),closed(ring(r,-.03)),closed(ring(r,-.2))],rubber)
-    this.face(ring(r*.965,0),rubber)
-    this.face(ring(r*.72,.004),alloy)
-    // Five dark gaps leave five spokes.
+    this.sheet([closed(ring(r,-.2)),closed(ring(r,-.034)),closed(ring(r*.93,0))],rubber)
+    this.face(ring(r*.94,0),rubber)
+    // The lip sits proud of the tyre, with the brake disc behind the spokes.
+    this.sheet([closed(ring(r*.74,.003,16)),closed(ring(r*.66,.009,16))],alloy)
+    this.face(ring(r*.67,.001,16),dark)
     for(let i=0;i<5;i++){
-      const at=(a:number,q:number):P=>[side*(x+.008),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)],m=i*Math.PI*.4+.3
-      this.face([at(m-.1,.2),at(m-.45,.64),at(m-.15,.66),at(m+.15,.66),at(m+.45,.64),at(m+.1,.2)],rubber)
+      const at=(a:number,q:number,d:number):P=>[side*(x+d),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)],m=i*Math.PI*.4
+      this.face([at(m-.28,.14,.016),at(m-.085,.7,.006),at(m+.14,.7,.006),at(m+.28,.14,.016)],alloy)
     }
-    this.face(ring(r*.21,.012,10),chrome)
-    this.face(ring(r*.11,.014,8),dark)
+    this.face(ring(r*.2,.018,10),chrome)
+    this.face(ring(r*.105,.02,8),dark)
   }
   geometry(){
     const g=new T.BufferGeometry()
@@ -129,21 +132,23 @@ function section(car:Coachwork,z:number,arch:boolean):P[]{
   const near=clamp((l-Math.abs(z))/.34),round=Math.sqrt(1-(1-near)**2)
   const front=clamp((z+l)/(foot+l)),rear=clamp((l-z)/(l-tail))
   const high=(z<foot?mix(nose,belt,1-(1-front)**1.8):z>tail?mix(deck,belt,rear):belt)*(.94+.06*round)
-  const half=w*(.84+.16*round)
+  const archDistance=Math.min(...axles.map(a=>Math.abs(a-z)))
+  const flare=.022*clamp(1-(archDistance/(r+.25))**2)
+  const half=w*(.82+.18*round)+flare
   let low=clear+.09*(1-round)
   if(arch)for(const a of axles){
     const d=Math.abs(z-a),R=r+.055
     if(d<=R+1e-6)low=Math.max(low,r+Math.sqrt(Math.max(0,R*R-d*d)))
   }
   const up=(u:number)=>mix(low,high,u)
-  return [[half-.03,low],[half-.004,up(.18)],[half,up(.45)],[half-.012,up(.7)],[half-.018,up(.73)],[half-.05,up(.9)],[half-.085,up(.97)],[half-.15,high+.008],[half*.5,high+.03],[0,high+.036]]
+  return [[half-.016,low],[half-.017,up(.42)],[half,up(.72)],[half-.006,up(.76)],[half-.05,up(.9)],[half-.085,up(.97)],[half-.15,high+.008],[half*.5,high+.03],[0,high+.036]]
     .map(([x,y]):P=>[x,y,z])
 }
 
 /** Half the outline of the cabin at a share of its height, from the middle of the windscreen to the middle of the rear window. */
 function cabin(car:Coachwork,u:number,inset=0,lift=0):P[]{
   const {w,belt,roof,foot,front,back,tail}=car,y=mix(belt-.03,roof-.045,u)+lift
-  const x=mix(w-.1,w-.255,u**1.25)-inset,a=mix(foot-.03,front,u)+inset*1.6,b=mix(tail+.03,back,u)-inset*1.6,m=(a+b)/2
+  const x=mix(w-.1,w-(car.rails?.205:.265),u**1.45)-inset,a=mix(foot-.03,front,u)+inset*1.6,b=mix(tail+.03,back,u)-inset*1.6,m=(a+b)/2
   return [[0,a-.07],[x*.55,a-.045],[x-.09,a+.02],[x-.012,a+.13],[x+.006,m-.02],[x+.006,m+.04],[x-.006,b-.34],[x-.018,b-.1],[x-.09,b-.015],[x*.55,b+.03],[0,b+.04]]
     .map(([q,z]):P=>[q,y,z])
 }
@@ -168,10 +173,15 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
     m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
   }
-  m.box(-x,low+high*.27,seat-.16,.4,high*.55,.2,0x344452)
+  m.ball(-x,low+high*.2,seat-.16,.22,high*.38,.135,0x344452)
+  for(const s of [-1,1])m.box(-x+s*.15,low+high*.3,seat-.34,.088,.085,.31,0x344452)
   m.ball(-x,low+high*.72,seat-.2,.095,high*.31,.105,0xaa836b)
   m.ball(-x,low+high*.86,seat-.18,.102,high*.2,.112,0x37302e)
-  m.box(-x,low+.1,foot+.56,.35,.05,.05,dark)
+  const rim=(radius:number)=>Array.from({length:13},(_,i):P=>{
+    const a=i*Math.PI/6,h=radius*Math.cos(a)
+    return [-x+radius*Math.sin(a),low+.055+h,seat-.5-.42*h]
+  })
+  m.sheet([rim(.18),rim(.155)],rubber)
 }
 
 /** `driven` leaves out the glass and the wheels, which are drawn apart, and shows who sits inside. */
@@ -179,12 +189,12 @@ export function coachwork(car:Coachwork,driven=false){
   const m=new Press(),{l,w,belt,roof,foot,front,back,tail,nose,deck,axles,r,clear}=car,R=r+.055
   // Sides, bonnet and boot. The lower edge runs over the wheels.
   const cuts:[number,boolean][]=[]
-  for(const d of [0,.02,.07,.16,.34])cuts.push([-l+d,true],[l-d,true])
+  for(const d of [0,.045,.15,.34])cuts.push([-l+d,true],[l-d,true])
   for(const a of axles){
     cuts.push([a-R-.002,false],[a+R+.002,false])
     for(let i=0;i<=10;i++)cuts.push([a-R*Math.cos(i*Math.PI/10),true])
   }
-  for(const z of [foot,foot+.5,0,.5,tail-.4,tail])if(axles.every(a=>Math.abs(z-a)>R+.02))cuts.push([z,true])
+  for(const z of [foot,0,tail])if(axles.every(a=>Math.abs(z-a)>R+.02))cuts.push([z,true])
   cuts.sort((a,b)=>a[0]-b[0])
   const sections=cuts.map(([z,arch])=>section(car,z,arch))
   m.pair(sections,white)
@@ -196,15 +206,15 @@ export function coachwork(car:Coachwork,driven=false){
   m.box(0,clear+.1,0,2*w-.36,.12,2*l-.5,rubber)
   for(const a of axles){
     // They stay under the bonnet of a low car.
-    const top=Math.min(r+R+.02,...[-R,R].map(d=>section(car,a+d,false)[8][1]-.04)),foot=r-R+.22
+    const top=Math.min(r+R+.02,...[-R,R].map(d=>section(car,a+d,false)[7][1]-.04)),foot=r-R+.22
     m.box(0,(top+foot)/2,a,2*w-.42,top-foot,2*R+.02,rubber)
     if(!driven)for(const s of [-1,1])m.wheel(a,w-.012,r,s)
   }
   for(const s of [-1,1]){
     m.box(s*(w-.05),clear+.03,(axles[0]+axles[1])/2,.07,.1,axles[1]-axles[0]-2*R-.02,dark)
-    if(car.clad)for(const a of axles){
+    for(const a of axles){
       const arc=(q:number,out:number)=>Array.from({length:11},(_,i):P=>[s*(w+out),r+q*Math.sin(i*Math.PI/10),a-s*q*Math.cos(i*Math.PI/10)])
-      m.sheet([arc(R-.005,.006),arc(R+.07,.004)],dark)
+      m.sheet([arc(R+(car.clad?.061:.025),.014),arc(R,.01),arc(R-.012,-.018)],car.clad?dark:white)
     }
   }
   // Glass all round, with painted pillars at the corners.
@@ -217,42 +227,77 @@ export function coachwork(car:Coachwork,driven=false){
     m.pair(rows,dark,k=>k===DOOR)
   }
   m.pair(rows,white,pillar)
+  // Window seals follow the curvature of the glass, including the rear quarter.
+  for(const u of [.04,.935])m.pair([cabin(car,u+.032,-.004),cabin(car,u,-.004)],rubber,k=>k>=3&&k<=6)
   // The roof is a little wider than the glass.
   const crown=[cabin(car,1,Math.min(.2,(back-front-.5)*.25),.056),cabin(car,1,.05,.043),cabin(car,1,.004,.022),cabin(car,.965,-.006)]
   m.pair(crown,white)
   const top=crown[0]
   m.face([...top,...top.slice(1,-1).reverse().map(([x,y,z]):P=>[-x,y,z])].reverse(),white)
+  if(car.taxi){
+    m.box(0,roof+.017,.16,.41,.026,.16,rubber)
+    m.box(0,roof+.049,.16,.36,.056,.125,0xffbd30)
+  }
   // Door seams, handles and mirrors.
   const doors=car.l>2.2||car.belt>.89?[foot+.3,(foot+tail)/2+.02,axles[1]-R-.02]:[foot+.3,.45]
   for(const z of doors)for(const s of [-1,1]){
-    const row=section(car,z,true).slice(0,7),line=(d:number)=>row.map(([x,y]):P=>[s*(x+.003),y,z+d])
+    const row=section(car,z,true).slice(0,6),line=(d:number)=>row.map(([x,y]):P=>[s*(x+.003),y,z+d])
     m.sheet(s>0?[line(-.005),line(.005)]:[line(.005),line(-.005)],dark)
   }
   for(const s of [-1,1]){
     for(const z of doors.slice(1))m.box(s*(w-.008),belt-.15,z-.14,.03,.026,.17,chrome)
     m.box(s*(w-.1),belt+.012,(foot+tail)/2,.02,.02,tail-foot-.3,dark)
     m.box(s*(w-.02),belt+.045,foot+.3,.14,.03,.06,dark)
-    m.box(s*(w+.075),belt+.09,foot+.28,.17,.12,.09,white,s*.15)
-    m.box(s*(w+.075),belt+.09,foot+.33,.14,.09,.02,glazing,s*.15)
+    const mirror=(scale:number,z:number)=>Array.from({length:9},(_,i):P=>{
+      const a=i*Math.PI/4,u=.099*Math.sin(a)*scale
+      return [s*(w+.074+u),belt+.095+.063*Math.cos(a)*scale+.1*u,foot+z-.18*u]
+    })
+    m.sheet([mirror(0,.211),mirror(.87,.24),mirror(1,.31)],white)
+    m.sheet([mirror(1,.31),mirror(.85,.319)],rubber)
+    m.face(mirror(.85,.318).slice(0,8),glazing)
     if(car.rails)m.box(s*(w-.3),roof+.03,(front+back)/2,.03,.03,back-front-.35,chrome)
   }
   // The face: slim lamps, a grille and a wide intake.
   const lamp=nose*.86
   for(const s of [-1,1]){
-    m.box(s*(w-.33),lamp,-l+.07,.36,.1,.12,dark,-s*.3)
-    m.box(s*(w-.33),lamp-.022,-l+.057,.33,.041,.134,chrome,-s*.3)
-    m.box(s*(w-.33),lamp+.012,-l+.06,.32,.045,.13,lens,-s*.3)
+    const light=(u:number,v:number,depth:number):P=>[s*(w-.33+u),lamp+v+.09*u,-l-.028+depth+.035*u+.54*u*u]
+    // A swept housing, a thin upper strip and two recessed lamps.
+    const edge=(v:number,depth:number)=>[-.18,-.075,.045,.145,.225].map(u=>light(u,v*(1-2*u*u),depth))
+    m.sheet([edge(.063,0),edge(-.064,0)],dark)
+    m.sheet([edge(.054,-.005),edge(.034,-.005)],lens)
+    for(const centre of [-.091,.028]){
+      const ring=(r:number,d:number)=>Array.from({length:9},(_,i)=>light(centre+r*Math.sin(i*Math.PI/4),-.012+r*Math.cos(i*Math.PI/4),d))
+      m.sheet([ring(.044,-.009),ring(.033,-.006)],chrome)
+      m.face(ring(.033,-.006).slice(0,8),lens)
+    }
   }
   if(car.bar)m.box(0,lamp+.02,-l,w*1.02,.018,.03,lens)
   else m.box(0,lamp-.02,-l-.002,w*.86,.1,.03,dark)
   m.box(0,clear+.2,-l-.002,w*1.24,.13,.05,dark)
-  m.box(0,clear+.33,-l-.02,.46,.105,.02,0xe9ebe5)
+  const plate=(s:number,y:number)=>{
+    const z=s*(l+.024)
+    m.box(0,y,z,.49,.119,.016,rubber)
+    const panel=(x:number,w:number,h:number,depth:number,colour:number,offset=0)=>{
+      const point=(u:number,v:number):P=>[x+u*w,y+offset+v*h,z+s*depth]
+      m.face([point(-.5,-.5),point(.5,-.5),point(.5,.5),point(-.5,.5)],colour)
+    }
+    panel(0,.468,.102,.009,0xe9ebe5)
+    panel(s*.212,.042,.102,.01,0x294881)
+    // Block lettering remains legible without a texture or an extra draw.
+    for(const [x,letter] of [[-.144,'L'],[-.09,'T'],[-.036,'L'],[.058,'7'],[.112,'1'],[.166,'7']] as const){
+      const stem=letter==='L'?-.014:letter==='7'?.013:0
+      panel(-s*(x+stem),.012,.063,.011,dark)
+      if(letter!=='1')panel(-s*x,.04,.011,.011,dark,letter==='L'?-.027:.027)
+    }
+    panel(-s*.011,.022,.009,.011,dark)
+  }
+  plate(-1,clear+.33)
   // The tail.
   const red=deck*.84
   for(const s of [-1,1])m.box(s*(w-.32),red,l-.065,.36,.1,.13,tailLamp,s*.3)
   for(const s of [-1,1])m.box(s*(w-.3),red+.018,l-.061,.23,.023,.138,0xeb4c32,s*.3)
   if(car.bar)m.box(0,red+.01,l,w*1.1,.045,.03,tailLamp)
-  m.box(0,red-.17,l+.012,.46,.105,.02,0xe9ebe5)
+  plate(1,red-.17)
   m.box(0,clear+.16,l-.01,w*1.3,.14,.06,dark)
   // The dark road under a parked car.
   if(!driven)m.face([[w,.04,-l],[-w,.04,-l],[-w,.04,l],[w,.04,l]],0x0b0c0e)
