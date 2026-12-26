@@ -104,7 +104,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     return (.8*bump(u,.103,.022)-bump(u,.075,.016)+.66*bump(u,.036,.021))*Math.abs(side)
   }
   const surface=(a:number,y:number,lift=0)=>{
-    const wave=cut.quilt&&y<.45?cut.quilt*(1-2*Math.abs((y*(1/.075)%1+1)%1-.5)*1.7):0
+    const wave=cut.quilt&&y<.45?cut.quilt*(1-1.6*(2*Math.abs((y/.075%1+1)%1-.5))**2)*ease(Math.abs(Math.sin(a))/.21):0
     const p=trunk(look,a,y,(furry?lerp(-.012,cut.ease,ease((y+.05)/.13)):cut.ease)+lift,wave)
     if(cut.collar==='round'&&y>.385){
       const dip=.021+.046*Math.max(0,Math.cos(a))
@@ -206,7 +206,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     list.push(cut.sleeve)
     const rings:number[][]=[[...ring]]
     for(const t of list){
-      const quilt=cut.quilt?cut.quilt*(near?Math.sin(t*70):0):0,loose=cut.ease*.72+(t>.5?-cut.ease*.72+cut.cuff:0)+quilt+(near?.004*bump(t,cut.sleeve-.009,.011):0)
+      const quilt=cut.quilt?cut.quilt*(near?.6*Math.sin(t*70):0):0,loose=cut.ease*.72+(t>.5?-cut.ease*.72+cut.cuff:0)+quilt+(near?.004*bump(t,cut.sleeve-.009,.011):0)
       const colour=look.pattern==='stripes'&&t<.5&&Math.floor(t/.045)%2===0||look.pattern==='block'&&t<.1?second:
         furry?limbTone(furry,t/.57):look.top==='work'&&t>.36&&t<.46?ink(0xdfe3e2):t>.53&&look.top!=='shirt'?shade(main,.84):main
       const next=ring.map((_,k)=>{
@@ -214,7 +214,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         const pinch=near&&!furry?bump(t,.32,.073)*(.5+.5*Math.sin(139*t-2*side*Math.sin(bend))):0
         const cuff=near&&!furry?bump(t,cut.sleeve-.013,.006):0
         const under=near&&!furry?(.5-.5*Math.cos(bend))*bump(t,.15,.23):0
-        const puff=near&&cut.quilt?.22*Math.sin(t*70):0
+        const puff=near&&cut.quilt?.145*Math.sin(t*70):0
         return clay.vertex(arm(side,k,count,t,loose),shade(colour,1-.46*pinch-.32*cuff-.32*under+puff),armSkin(side,t))
       }),last=rings[rings.length-1]
       if(look.pattern!=='plain'||look.top==='work')clay.sheet([last.map(i=>clay.dye(i,colour)),next],true)
@@ -342,8 +342,23 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         clay.lid(Array.from({length:7},(_,k)=>clay.vertex([x+r*Math.sin(k*.9),c[1]+r*Math.cos(k*.9),c[2]],shade(main,.5),skinAt(0,y))).reverse(),[x,c[1],c[2]-.003],shade(main,.62),skinAt(0,y),true)
       }
     }
-    if(near&&(look.top==='jacket'||look.top==='puffer'||look.top==='parka'||look.top==='raincoat'||look.top==='coat'||look.top==='hoodie'))
-      for(const side of [-1,1])tape(side*.72-.16,side*.72+.16,look.top==='hoodie'?[.12,.02]:[.075,.06],.004,()=>shade(main,look.top==='hoodie'?.9:.62))
+    if(near&&look.top==='hoodie'){
+      for(const side of [-1,1])tape(side*.72-.16,side*.72+.16,[.12,.02],.004,()=>shade(main,.9))
+    }else if(near&&['jacket','puffer','parka','raincoat','coat'].includes(look.top)){
+      // Slant the welt from the ribs to the hip. The lip rolls over
+      // the dark pocket mouth and lies flat at both bartacks.
+      for(const side of [-1,1]){
+        const rows=[.166,.16,.15,.1125,.075,.0375,.013,.008].map((y,i)=>{
+          const a=.48+.51*(.166-y)/.158
+          const row=[[-.095,.004,.73],[-.046,.007,.32],[.008,.016,1.26],[.076,.006,.88]].map(([offset,lift,tone])=>{
+            const p=surface(side*(a+offset),y,lift*(i===0||i===7?.49:1))
+            return clay.vertex(p,shade(main,tone),skinAt(p[0],y,p[2]))
+          })
+          return side<0?row.reverse():row
+        })
+        clay.sheet(rows,false)
+      }
+    }
     if(near&&look.bag==='none'&&!look.vest&&(look.top==='shirt'||look.top==='jacket')){
       // A folded pocket shares the chest contour, with a returned top edge.
       const rows=[.354,.35,.343,.337,.30,.266,.253].map((y,i)=>spread(.20,.92,7).map(a=>{

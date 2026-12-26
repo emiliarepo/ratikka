@@ -36,9 +36,9 @@ function surface({face,age}:Look,x:number,y:number,back:boolean,direct=false):XY
   const depth=(1-Math.abs(u)**DEPTH)**(1/DEPTH)
   if(back)return [across,y,b*depth]
   const r=ridge(y)
-  const nose=y<.15&&y>.06?1.32*r[0]*face.nose*Math.exp(-((a/(r[1]*face.wings))**2))*(1+.5*(face.bridge-.5)*bump(y,.112,.014)):0
+  const nose=y<.15&&y>.06?1.12*r[0]*face.nose*Math.exp(-((a/(r[1]*face.wings))**2))*(1+.5*(face.bridge-.5)*bump(y,.112,.014)):0
   const push=nose+.011*face.nose*bump(a,.0135*face.wings,.007)*bump(y,.081,.0065)
-    -.011*bump(a,.0315,.018)*bump(y,.1135,.012)
+    -.008*bump(a,.0315,.019)*bump(y,.1135,.013)
     +(.0028+.006*face.brow)*bump(a,.028,.024)*bump(y,.1315,.0075)
     +(.003+.01*face.cheek+.004*face.round)*bump(a,.044,.017)*bump(y,.088-.012*face.round,.023)
     -(.0045*old+.003*(1-face.round)*face.cheek)*bump(a,.045,.014)*bump(y,.054,.015)
@@ -67,7 +67,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   const cols=ways[detail],near=detail===2,bald=look.hair==='bald',woman=look.form>.5
   // A blush shows on light skin and hardly on dark skin.
   const light=Math.min(1,skin[1]/.42),old=ease((look.age-46)/36)
-  const flush=blend(skin,ink(0xc4544a),.07+.31*light),deep=shade(skin,.72-.1*old)
+  const flush=blend(skin,ink(0xb54538),.09+.37*light),deep=shade(skin,.72-.1*old)
   const rough=look.beard==='stubble'?.34:look.beard==='none'?0:.55
   const tone=(x:number,y:number,back:boolean):Ink=>{
     let c=skin
@@ -87,8 +87,16 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const bridge=bump(a,0,.009)*bump(y,.102,.018)
     const jaw=1-ease((y-.002)/.036)
     const temple=ease((a-.049)/.03)
-    return shade(c,1-.34*socket-.4*nostril-.2*bump(y,.039,.006)*bump(x,0,.021)
-      -.28*jaw-.18*temple+.12*cheek+.17*bridge)
+    // A broad warm half-tone leads into the cooler plane below each
+    // cheekbone. Keep a little red light in the shaded side of the nose.
+    const hollow=bump(a,.046,.017)*bump(y,.058,.025)
+    const hairline=look.hat!=='none'?.157:look.hair==='fringe'?.145:bald?.29:.181
+    const awning=ease((y-hairline+.032)/.043)
+    const wing=bump(a,.013,.007)*bump(y,.092,.017)
+    const value=1-.29*socket-.48*nostril-.27*bump(y,.039,.006)*bump(x,0,.021)
+      -.35*jaw-.25*temple+.17*cheek+.18*bridge-.18*hollow-.29*awning-.24*wing
+    const warm=cheek*.13+wing*.07+nostril*.11+temple*.06
+    return [c[0]*(value+warm),c[1]*value,c[2]*(value-.46*warm+.08*hollow)]
   }
   // Skin.
   const rows=rowsOf[detail].map(y=>cols.map(([u,back])=>{
@@ -120,12 +128,12 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   // Hair or a cloth over the ears.
   const hidden=earless(look)||['headscarf','earflaps','towel'].includes(look.hat)
   if(detail)for(const side of [-1,1]){
-    const x=side*.0312,y=.1135,h=.0061*face.eyes,w=.0138*face.eyes,n=near?12:6
-    disc(x,y,w,h,n,.0012,.0042,ink(0xdcd2c7),ink(0xb49887))
+    const x=side*.0312,y=.1135,h=.0069*face.eyes,w=.0143*face.eyes,n=near?12:6
+    disc(x,y,w,h,n,.0012,.0042,ink(0xe9e1d7),ink(0xb59788))
     disc(x-side*.0006,y+.0002,.0064*face.eyes,h*.92,near?10:6,.0042,.0014,shade(ink(look.iris),1.1),shade(ink(look.iris),.45))
     if(near){
       disc(x-side*.0006,y+.0002,.0029,.0029,8,.0058,.0002,ink(0x0c0a0a))
-      disc(x+.0016,y+.001,.001,.001,5,.0061,0,ink(0xffffff))
+      disc(x+.0019,y+.0015,.00145,.00145,6,.0065,0,ink(0xffffff))
     }
     const segs=near?11:3
     /** An arc over the eye between two heights, in shares of half an open eye. */
@@ -134,7 +142,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       return [x+t*wide,y+h*bend*top+rise,y+h*bend*bottom+fall]
     }).sort((a,b)=>a[0]-b[0])
     // The upper lid rests on the iris. Its edge has the lashes.
-    const open=lerp(.47,.82,face.lids)-.16*old,lash=.0011+(look.form>.5?.0007:0)
+    const open=lerp(.57,.91,face.lids)-.16*old,lash=.0011+(look.form>.5?.0007:0)
     if(near){
       fold(arc(1.44,1,.0026,.001,w*1.07),.0008,.005,shade(flush,.58))
       fold(arc(1,open,.001,0,w*1.07),.005,.0063,blend(skin,flush,.3))
@@ -269,7 +277,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       const left=look.hairLeft===1?1:look.hairLeft?ease(look.hairLeft+.16*lock(i,5)+.05*lock(i,Math.round(v*4))-.35*bump(Math.abs(turns[i]),1.3,.5)):0
       // Each lock has a shaded root and a broad highlight over the curve.
       const crest=bump(v,.37+.12*Math.cos(turns[i]),.19)
-      const c=shade(blend(grey,before,left),Math.max(.18,.66+.46*lock(i)+.88*crest-.43*parting(turns[i])*Number(!free)))
+      const c=shade(blend(grey,before,left),Math.max(.18,.66+.31*lock(i)+.63*crest-.43*parting(turns[i])*Number(!free)))
       return h==='thinning'?blend(skin,c,ease(v*2.2)):cropped&&Math.abs(turns[i])>1?blend(c,skin,.22):c
     }
     const nape=tight?.045:free?.03:cropped?.045:.026
