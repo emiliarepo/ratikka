@@ -23,7 +23,7 @@ export function pylon(b:Bridge){
 // of the cable bridge cross-section, with no ramp or joint at the shared end.
 export const crown = (b:Pick<Bridge,'kind'|'left'>) => b.kind === 'cable' || (b.kind === 'passage' && b.left < 5)
 // Published cities carry the older, bluish asphalt of each deck.
-const asphalt = new Map([[0x68696d,0x75726d],[0x848588,0x84827f]])
+const asphalt = new Map([[0x68696d,0x50565f],[0x848588,0x606670]])
 export const length = (b:Pick<Bridge,'a'|'b'>) => b.b - b.a
 const fade = (u:number) => {
   const t = Math.min(1, Math.max(0, u))
@@ -79,14 +79,14 @@ export function profile(b:DeckProfile, s:number) {
     }
   }
   const paving = (to:number,h:number,color=0xb0aba2) => lane(to,'walk',color,h,h,'pave')
-  const road = (to:number) => lane(to,'road',0x75726d)
+  const road = (to:number) => lane(to,'road',0x50565f)
   const cycle = (to:number,h:number,fall=0) => lane(to,'cycle',0x995646,h,h+fall)
   if (b.kind === 'granite') {
     // Separate paved cycle strips continue onto both bridge approaches.
     lane(-9.01,'walk',0x96948f,.128,.145)
-    lane(-6.95,'cycle',0x84827f,.145,.143)
-    road(-3.15); track(3.15,0x75726d); road(6.95)
-    lane(9.01,'cycle',0x84827f,.143,.145)
+    lane(-6.95,'cycle',0x606670,.145,.143)
+    road(-3.15); track(3.15,0x50565f); road(6.95)
+    lane(9.01,'cycle',0x606670,.143,.145)
     lane(right,'walk',0x96948f,.145,.128)
   } else if (b.kind === 'slab') {
     lane(-4.2,'walk',0x92918e,-.055,0)
@@ -108,9 +108,9 @@ export function profile(b:DeckProfile, s:number) {
     const [[li,lo,lw],[ri,ro,rw]]=b.pairedPaths.map(([a,z])=>a.map((x,i)=>x+(z[i]-x)*s/length(b)))
     if(b.pairedPaths[0].every(e=>left-e[2]>.33))lane(-lw,'divider',0x98958e,.14)
     paving(-lo,.14)
-    lane(-li,'cycle',0x84827f)
+    lane(-li,'cycle',0x606670)
     road(-3.65); track(3.65,0x807f78); road(ri)
-    lane(ro,'cycle',0x84827f)
+    lane(ro,'cycle',0x606670)
     if(b.pairedPaths[1].every(e=>right-e[2]>.33)){
       paving(rw,.14); lane(right,'divider',0x98958e,.14)
     }else paving(right,.14)

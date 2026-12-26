@@ -10,7 +10,7 @@ type V4=Node<'vec4'>
 
 /** The layers, as scripts/materials.py packs them, and the metres along a side that each one shows. */
 export const SETT=0,SLAB=1,ASPHALT=2,PLASTER=3,BRICK=4
-export const METRES=[1.5,1.8,4.04,4,1.9] as const
+export const METRES=[1.5,1.8,.80,4,1.9] as const
 /** Linear brightness of every layer on average. */
 export const MEAN=.3
 
@@ -43,6 +43,14 @@ export const scanSlope=(layer:F,at:V2,x:V2,y:V2)=>{
 
 /** The scans lie a little askew, so that no row runs along the edges of the tiles. */
 export const askew=(p:V2)=>vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998)))
+/** The same worn tyre paths show through dry tar, puddles and slush. */
+export function tyrePaths(p:V2,x:V2,y:V2){
+  const offset=p.sub(rutCentre).div(rutSpan).toVar()
+  const mark=wheelMarks.sample(offset.add(.5)).level(float(0)).r
+  // Fade before the edge of the moving map, and before the tyres narrow to a pixel.
+  const close=smoothstep(27,46,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.16,.55,max(x.length(),y.length())).oneMinus())
+  return {mark,close}
+}
 /** The share of the ground that `snowCover` leaves white: ploughed carriageways, and pavements. */
 export const COVERED=[.75,.9] as const
 /** Where snow lies. `pavement` is 1 where people walk: a trodden sheet with bare islands. It is 0 on carriageways, where wheels
@@ -56,10 +64,7 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
     .add(part(ASPHALT,v=>v.div(2.6),0).mul(mix(.1,.06,pavement)))
   const soft=max(x.length(),y.length()).mul(.12).clamp(.012,.06)
   const walk=smoothstep(float(.507).sub(soft),soft.add(.507),field)
-  const offset=p.sub(rutCentre).div(rutSpan).toVar()
-  const mark=wheelMarks.sample(offset.add(.5)).level(float(0)).r
-  // Fade before the edge of the moving map, and before the tyres narrow to a pixel.
-  const close=smoothstep(27,46,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.16,.55,max(x.length(),y.length())).oneMinus())
+  const {mark,close}=tyrePaths(p,x,y)
   const road=field.sub(.54).mul(.65).add(.9).sub(mark.mul(.83)).clamp(.06,1)
   return mix(mix(COVERED[0],road,close),walk,pavement)
 }
