@@ -58,7 +58,13 @@ class LeafLight extends PhysicalLightingModel {
       light.directDiffuse.mulAssign(share)
       light.indirectDiffuse.mulAssign(share)
     })
-    if(u.sky)light.indirectDiffuse.mulAssign(streetFill(u.sky,positionWorld))
+    if(u.sky){
+      const fill=streetFill(u.sky,positionWorld).toVar()
+      light.indirectDiffuse.mulAssign(fill)
+      // Bark under a crown sees the lit ground well before it sees the sky.
+      const bark=step(6.5,mod(cell,8))
+      light.indirectDiffuse.addAssign(vec3(.056,.041,.028).mul(bark).mul(u.sky.sunBright).mul(fill))
+    }
     if(!this.sun)return
     // Even in rain the brightest sky is toward the sun. Keep the
     // directional component broad and let skylight reach the underside.

@@ -103,7 +103,10 @@ export function streetLight(){
     const away=dot(normalWorldGeometry,sky.sunDir).negate().clamp(0,1)
     const below=normalWorldGeometry.y.negate().clamp(0,1)
     const bounce=away.mul(fill.r.oneMinus().max(0)).add(below.mul(.32)).mul(sky.sunBright)
-    light.indirectDiffuse.mulAssign(fill.add(vec3(.81,.46,.22).mul(bounce)))
+    light.indirectDiffuse.mulAssign(fill.add(vec3(1.37,.78,.39).mul(bounce)))
+    light.indirectSpecular.mulAssign(fill.min(1))
+    const blocked=fill.b.oneMinus().max(0)
+    light.directDiffuse.mulAssign(blocked.mul(.69).oneMinus())
     if(lamps)body(light)
   }
 }
