@@ -281,8 +281,17 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
             const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
             line(c,left,top,right,end,thick,wood)
             if(trunk&&birch&&thick>5){
-              const side=r()<.5?1:-1
-              line(c,left+side*thick*.42,top,left-side*thick*r()*.26,top-.8,1.3+r()*2,'#514c46')
+              // Broken horizontal scars, clustered on older bark. Keep
+              // their random sequence independent of the crown above.
+              const side=r()<.5?1:-1,scar=random(Math.floor(r()*65536))
+              const count=scar()<.41?0:scar()<.54?1:3
+              for(let k=0;k<count;k++){
+                const along=scar(),cx=left+(right-left)*along,cy=top+(end-top)*along
+                const reach=thick*(.43+.46*scar()),start=cx+side*thick*.43
+                c.fillStyle=scar()<.28?'#847a6e':'#433e39'
+                c.fillRect(start,cy,-side*reach,.85+scar()*1.38)
+                if(k===0)c.fillRect(start,cy-1,-side*reach*.46,1.3)
+              }
             }else if(!trunk&&thick>2.8&&Math.abs(x-u)>Math.abs(y-t)*.64&&r()<.8){
               line(c,left,top-thick*.39,right,end-thick*.39,thick*.36,'#d7e2ea')
             }
