@@ -1,50 +1,13 @@
 // What checks ask of the graphics card. The answers mean the same on WebGPU and on the WebGL 2 fallback.
-type GraphicsPool={querySet:GPUQuerySet;currentQueryIndex:number;queryOffsets:Map<string,number>}
 type GraphicsDisplay=import('three/webgpu').WebGPURenderer&{
   readonly api:string;readonly faults:string[];readonly health:{getError():number}
   recorder?:{on:boolean;repeated:number};beginFrame():void
-  backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;trackTimestamp:boolean;timestampQueryPool:{render?:GraphicsPool|null}}
+  backend:{device?:GPUDevice;gl?:WebGL2RenderingContext;beginTimer():object|null;endTimer(timer:object|null):Promise<{delta:number}|null>;resolveTimestamps():void}
 }
 type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:number;bindings:number;uploads:number;uploaded:number}
 
 () => {
   const copy=new OffscreenCanvas(1,1),ink=copy.getContext('2d',{willReadFrequently:true})!
-  const frame=()=>new Promise(requestAnimationFrame)
-  /** From the first pass that starts to the last one that ends. Passes overlap on Apple chips, so their sum says too much. */
-  function stamps(device:GPUDevice,pool:GraphicsPool|null|undefined){
-    // The names of these are missing from TypeScript's own library.
-    const MAP_READ=1,COPY_SRC=4,COPY_DST=8,QUERY_RESOLVE=512,count=pool?.currentQueryIndex??0
-    if(!pool||!count)throw Error('Nothing was drawn')
-    const size=count*8,encoder=device.createCommandEncoder()
-    const from=device.createBuffer({size,usage:QUERY_RESOLVE|COPY_SRC})
-    const to=device.createBuffer({size,usage:COPY_DST|MAP_READ})
-    encoder.resolveQuerySet(pool.querySet,0,count,from,0)
-    encoder.copyBufferToBuffer(from,0,to,0,size)
-    device.queue.submit([encoder.finish()])
-    clear(pool)
-    return to.mapAsync(MAP_READ).then(()=>{
-      let first=0n,last=0n
-      for(const [i,at] of new BigUint64Array(to.getMappedRange()).entries()){
-        if(i%2){if(at>last)last=at}
-        else if(at&&(!first||at<first))first=at
-      }
-      from.destroy()
-      to.destroy()
-      return Number(last-first)/1e6
-    })
-  }
-  function clear(pool?:GraphicsPool|null){
-    if(!pool)return
-    pool.currentQueryIndex=0
-    pool.queryOffsets.clear()
-  }
-  async function elapsed(gl:WebGL2RenderingContext,query:WebGLQuery,disjoint:number){
-    while(!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))await frame()
-    const ms=Number(gl.getQueryParameter(query,gl.QUERY_RESULT))/1e6
-    gl.deleteQuery(query)
-    if(gl.getParameter(disjoint))throw Error('The graphics clock changed')
-    return ms
-  }
   // Three can prepare only one shader at a time.
   let turn:Promise<unknown>=Promise.resolve()
   return Object.assign(window,{graphics:{
@@ -79,24 +42,12 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
     },
     /** Milliseconds of script in `draw` and, once it is known, of graphics time. Chrome rounds WebGPU to .1 ms. */
     timed({backend}:GraphicsDisplay,draw:()=>void):{script:number;graphics:Promise<number|null>}{
-      const {device,gl}=backend,at=performance.now()
-      if(device?.features.has('timestamp-query')){
-        clear(backend.timestampQueryPool.render)
-        backend.trackTimestamp=true
-        try{draw()}finally{backend.trackTimestamp=false}
-        return {script:performance.now()-at,graphics:stamps(device,backend.timestampQueryPool.render)}
-      }
-      const timer=gl?.getExtension('EXT_disjoint_timer_query_webgl2') as {TIME_ELAPSED_EXT:number;GPU_DISJOINT_EXT:number}|null|undefined
-      const query=timer&&gl?.createQuery()
-      if(!gl||!timer||!query){
-        draw()
-        return {script:performance.now()-at,graphics:Promise.resolve(null)}
-      }
-      // `?gputime` would start a second query inside this one.
-      backend.trackTimestamp=false
-      gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
-      try{draw()}finally{gl.endQuery(timer.TIME_ELAPSED_EXT)}
-      return {script:performance.now()-at,graphics:elapsed(gl,query,timer.GPU_DISJOINT_EXT)}
+      const at=performance.now(),timer=backend.beginTimer()
+      let spent:Promise<{delta:number}|null>
+      try{draw()}finally{spent=backend.endTimer(timer)}
+      const script=performance.now()-at
+      backend.resolveTimestamps()
+      return {script,graphics:spent.then(own=>own?.delta??null)}
     },
     /** What the last frame drew and what the graphics card holds. */
     counts({info,recorder}:GraphicsDisplay){
@@ -120,7 +71,7 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
     watch(display:GraphicsDisplay){
       const {info,backend:{gl},domElement}=display,rows:Record<string,GraphicsRow>={},undo:(()=>void)[]=[]
       type Target=import('three').RenderTarget|null
-      const name=(t:Target)=>!t?'screen':t.texture.name||(t.samples?'city ':t.width===domElement.width?'full ':'')+t.width+'x'+t.height
+      const name=(t:Target)=>!t?'screen':t.texture?.name||(t.samples?'city ':t.width===domElement.width?'full ':'')+t.width+'x'+t.height
       const enter=(t:Target)=>rows[name(t)]??={draws:0,triangles:0,instanced:0,pipelines:0,bindings:0,uploads:0,uploaded:0}
       let row=enter(display.getRenderTarget())
       function wrap(owner:object,names:readonly string[],note:(args:unknown[])=>void){
