@@ -274,7 +274,7 @@ export function createFleet(glide?:Glide){
       // Use the lamp positions of the drawn body, including a turning
       // tractor. A pair of dipped beams merges on the road ahead.
       if(night>.04&&a.d<58**2){
-        const {front:[h,width,length],back:[red,,rear]}=lights[shape]
+        const {front:[h,width,length],back:[red,tail,rear]}=lights[shape]
         const power=night*(1-T.MathUtils.smoothstep(a.d,35**2,58**2))
         const f=a.yaw+bend,rise=Math.sin(pitch)
         const u=Math.sin(f),v=Math.cos(f)
@@ -283,15 +283,21 @@ export function createFleet(glide?:Glide){
         const fx=a.x-Math.sin(a.yaw)*base-u*nose,fz=a.z-Math.cos(a.yaw)*base-v*nose
         const heading=Math.atan2(-u,-v)
         for(const side of [-width,width])pools.push([fx+v*side,a.y+h+rise*length,fz-u*side,
-          29,power*62,.92,.95,1,heading])
-        pools.push([a.x+Math.sin(a.yaw)*rear,a.y+red-rise*rear,a.z+Math.cos(a.yaw)*rear,
-          a.braking?6:4,power*(a.braking?8:2.4),1,.039,.012])
+          29,power*5,.92,.95,1,heading])
+        // The body hides the rear lenses and their reflections from the front.
+        const rs=Math.sin(a.yaw),rc=Math.cos(a.yaw)
+        const seen=T.MathUtils.smoothstep((eye.x-a.x)*rs+(eye.z-a.z)*rc,-rear,rear)
+        if(seen>0)for(const side of [-tail,tail])pools.push([a.x+rs*rear+rc*side,a.y+red-rise*rear,a.z+rc*rear-rs*side,
+          a.braking?6:4,power*seen*(a.braking?1.2:.26),1,.039,.012])
       }
+      // A lens occupies a fraction of a pixel. Give it enough radiance
+      // to survive the resolve before the film pass spreads its glow.
+      const litLens=T.MathUtils.smoothstep(night,.04,.45)
       if(close){
         const {front,back}=lights[shape],glare=night>.34?1.15:1,signal=a.signal&&(now*1.5+(h&15)/16)%1<.5?a.signal:0
-        ink.set(night>.34?0xfff3cf:0xe3edf1)
+        ink.set(night>.34?0xfff3cf:0xe3edf1).multiplyScalar(1+11*litLens)
         lamp(front,x,a.y,z,a.yaw+bend,pitch,1,glare,signal)
-        ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
+        ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518).multiplyScalar(1+6*litLens)
         lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
         if(a.braking&&type==='car')third(a,shape,pitch,1)
         return
@@ -299,6 +305,7 @@ export function createFleet(glide?:Glide){
       const dir=front?1:-1,far=Math.sqrt(a.d)
       if(!front&&night<.3&&!a.braking&&far>120)return
       ink.set(front?night>.34?0xfff3cf:0xe3edf1:a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
+      ink.multiplyScalar(1+(front?11:6)*litLens)
       // A lamp glares at a distance where its glass alone would be too small to see. It starts as large as on the round body.
       const size=night>.34?Math.max(1.15,far/(reach-8)):Math.max(1,far/300),spec=lights[shape][front?'front':'back'],lit=a.yaw+(front?bend:0),blur=Math.min(1,Math.max(0,(far-reach)/90))
       if(far>420){

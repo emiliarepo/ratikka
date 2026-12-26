@@ -174,7 +174,7 @@ export class Lamplight {
   around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,use))}
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
-    const {directDiffuse:sum}=lightOf(builder)
+    const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     Fn(()=>{
       const off=p.xz.sub(this.car.xz).toVar(),{way}=this
@@ -198,7 +198,14 @@ export class Lamplight {
               near.assign(select(pane,3.5,65))
             })
             const lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
+            const oldShine=shine.toVar()
             lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+            // Dipped beams meet wet stone at grazing incidence. A point
+            // source would leave an unbounded white patch on polished slabs.
+            If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
+              const glint=shine.sub(oldShine).toVar()
+              shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
+            })
           })
         })
         // Snow and white paint keep their shape right under a lamp.

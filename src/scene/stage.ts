@@ -596,9 +596,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
   const tramLamps:Lamp[]=[]
-  function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,braking:boolean,lamps:Lamps='both',flip=false){
+  function pushTramLamps(car:typeof fleet.player,{x,y,z,tx,tz}:Session['pose'],beam:number,lampmap:boolean,braking:boolean,lamps:Lamps='both',flip=false){
     // Between two units nothing lights the track.
-    if(lamps==='both'||lamps==='front')tramLamps.push(cabBeam(car.sections,beam,level.compact,flip))
+    if(lamps==='both'||lamps==='front')tramLamps.push(cabBeam(car.sections,beam,lampmap,flip))
     if(lamps==='front'||lamps==='none')return
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
@@ -1184,13 +1184,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!game.walking){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
-        pushTramLamps(fleet.player,gp,beam,braking,game.car.lamps,game.car.flip)
+        pushTramLamps(fleet.player,gp,beam,lampmap,braking,game.car.lamps,game.car.flip)
         pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,lampmap)
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:64);i++){
         const v=fleet.visible[i]
         if(v.dist>6400)continue
-        pushTramLamps(v.train,v.pos,beam,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
+        pushTramLamps(v.train,v.pos,beam,lampmap,v.entry.speed<.2,v.entry.lamps,v.entry.flip)
         pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,lampmap)
       }
       if(life.group.visible&&life.fleet.group.visible)tramLamps.push(...life.fleet.pools)

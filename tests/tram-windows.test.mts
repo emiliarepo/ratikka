@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {HemisphereLight,Mesh,PerspectiveCamera,Scene,type BufferGeometry,type Material,type Object3D} from 'three'
+import {HemisphereLight,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,type BufferGeometry,type Material,type Object3D} from 'three'
 import {vec2,vec3} from 'three/tsl'
 import {valueOf} from './tsl-value.mjs'
 import {sidePane} from '../web/vehicles/artic/shader.js'
@@ -52,6 +52,25 @@ const trams={
   x34:(detail:'low'|'high')=>createX34({detail,number:410}),
   valmet:(detail:'low'|'high')=>createValmet({detail,number:80}),
 }
+
+for(const [name,make] of Object.entries(trams))test(`${name} lights the leading lenses at night in both directions`,()=>{
+  const tram=make('high')
+  try{
+    const lens=(name:string)=>{
+      const m=meshes(tram.group).find(o=>o.name===name)?.material
+      assert.ok(m instanceof MeshBasicMaterial)
+      return m.color
+    }
+    const front=lens('head'),back=lens('tail')
+    tram.update({night:0})
+    const day=front.g
+    tram.update({night:1})
+    assert.ok(front.g>day&&back.r>back.g)
+    const bright=front.clone()
+    tram.update({night:1,reverse:true})
+    assert.ok(back.equals(bright)&&front.r>front.g)
+  }finally{tram.dispose()}
+})
 
 for(const [name,make] of Object.entries(trams))test(`the light ${name} shows a lit saloon in its windows, at no extra draw`,async()=>{
   const near=make('high'),light=make('low')

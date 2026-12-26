@@ -199,11 +199,16 @@ test('road lights follow the car, brighten under braking and clear before daylig
   const car={id:1,x:0,y:0,z:10,yaw:0,d:100,speed:5}
   fleet.reset()
   fleet.add(car,eye,1)
-  assert.equal(fleet.pools.length,3)
-  const [left,right,tail]=fleet.pools
-  assert.ok(left[0]*right[0]<0&&left[2]<car.z&&tail[2]>car.z)
+  assert.equal(fleet.pools.length,2,'no red streak underneath an approaching car')
+  const [left,right]=fleet.pools
+  assert.ok(left[0]*right[0]<0&&left[2]<car.z)
+  const behind={...eye,z:20}
   fleet.reset()
-  fleet.add({...car,yaw:Math.PI/2,braking:true},eye,1)
+  fleet.add(car,behind,1)
+  const [,,tail,other]=fleet.pools
+  assert.ok(tail[0]*other[0]<0&&tail[2]>car.z)
+  fleet.reset()
+  fleet.add({...car,yaw:Math.PI/2,braking:true},{...eye,x:10},1)
   assert.ok(fleet.pools[0][0]<car.x&&fleet.pools[2][4]>tail[4])
   fleet.reset()
   fleet.add(car,eye,0)

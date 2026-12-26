@@ -24,7 +24,7 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
   ahead?:number]
 const beamReach=45
 /** The beam of a vehicle from its nose at x, y, z, towards tx, tz. */
-export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,beamReach,share*510,1,.96,.84,Math.atan2(tx,tz)]
+export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number,power=510):Lamp=>[x,y,z,beamReach,share*power,1,.96,.84,Math.atan2(tx,tz)]
 /** Fraction of the beam reach at which the compact light map tests the height of the pool. */
 export const beamCentre=.35
 const nose=new T.Vector3(),forward=new T.Vector3()
@@ -34,7 +34,9 @@ export function cabBeam(sections:readonly {group:T.Object3D;length:number}[],sha
   group.localToWorld(nose.set(0,1.05,sign*length/2))
   forward.set(0,0,sign).transformDirection(group.matrixWorld)
   const rise=compact?forward.y*beamReach*beamCentre:0
-  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share)
+  // The compact map spreads the beam across a long pool. On lit
+  // materials the same energy at one point would wash out wet rails.
+  return headlight(nose.x,nose.y+rise,nose.z,forward.x,forward.z,share,compact?510:40)
 }
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>

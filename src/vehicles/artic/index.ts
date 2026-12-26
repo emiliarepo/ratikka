@@ -72,7 +72,7 @@ export function* tramSteps({
     collectors: ReturnType<typeof collector>[] = [],
     joints: ReturnType<typeof joint>[] = [];
   group.name = variant + ' ' + fleetNumber;
-  const { materials, daylight, map, setService } = finishes(line, destination, fleetNumber, low, palette);
+  const { materials, daylight, map, setService, setLamps } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
   const sections: BodySection[] = [];
   for (const [i, length] of lengths.entries()) {
@@ -123,8 +123,7 @@ export function* tramSteps({
     }
     screen?.refresh(speed, f, reverse, state);
     blades?.refresh(state.weather, state.time);
-    materials.head.color.setHex(reverse ? 0xff2436 : 0xfff9ed);
-    materials.tail.color.setHex(reverse ? 0xfff9ed : 0xff2436);
+    setLamps(reverse, night);
     daylight.value = 1 - 0.91 * night;
     for (const move of collectors) move(wireHeight);
     for (const connect of joints) connect();
