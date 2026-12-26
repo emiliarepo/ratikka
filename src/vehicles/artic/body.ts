@@ -3,7 +3,7 @@ import { sectionLayout, type Seat, type Row, type Opening } from '../saloon/layo
 import type { CarSection } from './index.js';
 import type { Palette } from './livery.js';
 import * as THREE from 'three';
-import { batch, type Batch } from './geometry.js';
+import { batch, gasket, type Batch } from './geometry.js';
 import { cab } from './cab.js';
 import { fleet, sign, type Materials, type AtlasRegion } from './finishes.js';
 import { saloon } from './saloon.js';
@@ -34,6 +34,7 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
     [0.595, 1.129],
     [1.178, 2.237],
   ]) {
+    if (!low) gasket(b.strip, s, 1.194, z, w - 0.08, a, d, 0.019);
     b.strip(
       0x243b4c,
       [
@@ -48,6 +49,8 @@ function leaf(b: Batch, s: number, z: number, w: number, low: boolean) {
     );
   }
   if (!low) {
+    box(black, s * 1.21, 0.481, z, 0.008, 0.139, w - 0.076);
+    box(steel, s * 1.215, 0.418, z, 0.008, 0.019, w - 0.076);
     rod(metal, [1.209 * s, 1.156, z], [1.22 * s, 1.156, z], 0.05);
     rod(0x75edaf, [1.22 * s, 1.156, z], [1.225 * s, 1.156, z], 0.029, 'glow');
     box(metal, s * 1.126, 1.156, z, 0.04, 0.027, w - 0.04);
@@ -158,6 +161,10 @@ export function* bodySteps(
       for (let j = 0; j <= n; j++) {
         const p = start + 0.027 + ((l - 0.054) * j) / n;
         box(dark, s * 1.16, 1.766, p, 0.089, 1.218, 0.054);
+        if (!low && j < n) {
+          const pitch = (l - 0.054) / n;
+          gasket(strip, s, 1.188, p + pitch / 2, pitch - 0.05, 1.167, 2.367, 0.022);
+        }
       }
       strip(
         0x1b3746,

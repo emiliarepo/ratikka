@@ -1,5 +1,5 @@
-@font-face{font-family:Manrope;src:url(../identity/fonts/Manrope.ttf) format('truetype');font-style:normal;font-weight:200 800;font-display:swap}
-@font-face{font-family:Finlandica;src:url(../identity/fonts/Finlandica.ttf) format('truetype');font-style:normal;font-weight:400 700;font-display:swap}
+@font-face{font-family:Manrope;src:url(../identity/fonts/Manrope.woff2) format('woff2');font-style:normal;font-weight:200 800;font-display:swap}
+@font-face{font-family:Finlandica;src:url(../identity/fonts/Finlandica.woff2) format('woff2');font-style:normal;font-weight:400 700;font-display:swap}
 :root{
   --left:max(var(--safe-l),7.4vw);
   font:var(--regular) var(--text-3) var(--ui);color:var(--ivory);-webkit-font-smoothing:antialiased

@@ -287,7 +287,7 @@ export class CityView {
       this.replacements=new Set([...this.replacements,...eastShells])
     }
     this.buildings=buildingKit(weather,this.replacements,mobile)
-    this.flora=createFlora()
+    this.flora=createFlora(weather.u)
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
@@ -516,8 +516,8 @@ export class CityView {
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
   private lod(){return this.recording??this.level.tiles}
-  select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
-    this.force=false
+  select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false){
+    this.force=deferHorizon
     this.origin={x,z}
     this.generation++
     const {radius,high,mid,coarse}=this.lod()
@@ -558,8 +558,10 @@ export class CityView {
     if(this.hurried)this.renderQueue.sort((a,b)=>Number(this.active.has(a.key))-Number(this.active.has(b.key)))
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
-    this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget,this.fast)
-    this.layLand(true)
+    if(!deferHorizon){
+      this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget,this.fast)
+      this.layLand(true)
+    }
   }
   /** Shows the distant ground around the eye. In a hurry it lays now what should have been there already. */
   private layLand(hurry:boolean){
@@ -745,7 +747,7 @@ export class CityView {
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
-    const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]
+    const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
     if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
     if(level<2){
       const small=plants.filter(item=>item[3]<2.2)
@@ -825,9 +827,10 @@ export class CityView {
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
     this.preparing=true
+    const deferHorizon=patience===0&&!all
     let generation=0
     try{
-      this.select(p.x,p.z,p.tx,p.tz)
+      this.select(p.x,p.z,p.tx,p.tz,Infinity,deferHorizon)
       this.terminus.prepare(p)
       this.university.prepare(p)
       const important=[...this.desired.values()].filter(r=>all||r.distance<255)
@@ -841,6 +844,12 @@ export class CityView {
         await pause()
       }
     }finally{this.preparing=false}
+    if(deferHorizon){
+      await this.rata?.prepareTracks(p,pause)
+      if(this.generation!==generation)return
+      if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
+      return
+    }
     await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience)])
     if(this.generation!==generation)return
     this.layLand(true)

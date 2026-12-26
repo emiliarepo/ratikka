@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { batch, type Batch } from '../artic/geometry.js';
+import { batch, gasket, type Batch } from '../artic/geometry.js';
 import { fleet, sign, type Materials } from '../artic/finishes.js';
 import { equipment } from '../artic/running.js';
 import { green, yellow, seal, steel, seam, end } from './ends.js';
@@ -41,6 +41,7 @@ function door(parent: T.Group, materials: Materials, low: boolean, d: Door, move
       'glass',
     );
     if (!low) {
+      gasket(b.strip, 1, 1.164, z, 2 * u, 0.515, 2.445, 0.032);
       b.box(seal, 1.153, 1.108, z, 0.042, 0.085, width - 0.26);
       const button = z - dir * (width / 2 - 0.133);
       b.rod(0x28333a, [1.15, 1.108, button], [1.202, 1.108, button], 0.061);
@@ -79,6 +80,7 @@ function windowBay(b: Batch, i: number, s: number, a: number, c: number, low: bo
     ];
     b.strip(0x314654, edge(1.29), edge(2.538), 'glass');
     if (!low) {
+      gasket(b.strip, s, 1.186, (left + right) / 2, right - left, 1.29, 2.538, 0.014);
       b.box(0xd0d5d4, s * 1.091, 1.238, (u + v) / 2, 0.093, 0.092, v - u - 0.005);
       b.box(0xb4bdbe, s * 1.082, 2.579, (u + v) / 2, 0.104, 0.09, v - u - 0.005);
     }

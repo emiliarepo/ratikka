@@ -366,13 +366,16 @@ export class Neighbours{
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
   }
-  installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
-    traffic:Streets,walkers:Parameters<typeof createWalkers>[0]){
-    this.walkers=createWalkers(walkers,ground,this.routes,paths)
+  installTraffic(traffic:Streets){
     this.traffic=traffic
     this.windows=undefined
     this.lastClock=NaN
     return traffic
+  }
+  installWalkers(ground:Ground,paths:Parameters<typeof createWalkers>[3],walkers:Parameters<typeof createWalkers>[0]){
+    this.walkers=createWalkers(walkers,ground,this.routes,paths)
+    this.windows=undefined
+    this.lastClock=NaN
   }
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point,gait?:Gait){
     lamp.emissiveIntensity=ctx.night*2.7
