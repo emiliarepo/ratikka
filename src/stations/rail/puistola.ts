@@ -1,3 +1,4 @@
+import {platformPaint} from '../../render/platform-light.js'
 import type {Sky} from '../../render/weather.js'
 import {BufferAttribute,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
 import {boardMaterial,platformSign} from './platform-boards.js'
@@ -5,7 +6,7 @@ import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,ve
 import {drawnPicture} from '../../render/drawn.js'
 import {dress} from '../../render/dress.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {Batch,group,paint,xyz} from '../../render/mesh.js'
+import {Batch,group,xyz} from '../../render/mesh.js'
 import {roofFrame,type Canopy} from './canopy.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -101,7 +102,7 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
   })
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
-  const paving=paint({map})
+  const paving=platformPaint({map})
   // Direct light that each pane lets through, independent of the brick texture.
   const transmission=drawnPicture(cols*16,bays*3*64,(c,{width,height})=>{
     c.fillStyle='black';c.fillRect(0,0,width,height)
@@ -137,10 +138,11 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
       c.fillStyle='white';c.font='bold 124px Arial';c.textAlign='center'
       c.fillText(label,pixels/2,125,pixels-35)
     }))
-    for(const s of [step,len/2,len-step]){
+    for(const s of [posts[1],posts[Math.floor(bays/2)],posts[bays-1]]){
       m.axis(p,r,2.92,s,width,.59,.09,blue)
       if(m instanceof StationBatch)m.names.push(xyz(p,r,2.92,s))
-      for(const side of [-1,1])m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
+      const beam=top-.21-.23/2
+      for(const side of [-1,1])m.axis(p,r+side*width*.34,(3.215+beam)/2,s,.035,beam-3.215,.035,steel)
       sign(p,r,2.92,s,.05)
     }
   }

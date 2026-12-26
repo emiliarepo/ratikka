@@ -1,3 +1,4 @@
+import {traction} from '../web/town/landmarks/yard/line.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -118,4 +119,23 @@ test('station transform, opaque track troughs, supports and disposal',()=>{
   yard.update()
   yard.dispose()
   assert.equal(yard.group.children.length,0)
+})
+
+test('each mast lamp shines on the paving below its arm in the rotated yard',()=>{
+  const yard=createYard(fixture)
+  const wires=traction(yard.group,fixture)
+  assert.ok(wires.bases.length>0)
+  assert.equal(wires.lamps.length,wires.bases.length)
+  for(const [i,[x,z]] of wires.bases.entries()){
+    const [u,h,v]=wires.lamps[i]
+    const bulb=yard.group.worldToLocal(new Vector3(u,h,v))
+    assert.ok(Math.abs(bulb.x-x-.98)<.001&&Math.abs(bulb.z-z)<.001)
+    assert.ok(bulb.y>4.1&&bulb.y<9.21)
+  }
+  wires.update(0)
+  const day=wires.heads.material.color.r
+  wires.update(1)
+  assert.ok(wires.heads.material.color.r>day)
+  wires.release?.()
+  yard.dispose()
 })

@@ -200,41 +200,54 @@ test('a filming camera can hold the far side of the square without changing play
   assert.equal(level(),1)
 })
 
-test('old and new streets cover complementary pixels, then release only the old street',async()=>{
+test('street detail blends over solid ground without changing neighbouring paint',async()=>{
   const {StreetChanges}=await import('../web/scene/street.js')
-  const {Mesh,Vector2}=await import('three')
+  const {Mesh,CustomBlending,MeshBasicMaterial}=await import('three')
   const gone:unknown[]=[],streets=new StreetChanges(group=>gone.push(group))
-  const a=new Mesh(),b=new Mesh(a.geometry,a.material),other=new Mesh(a.geometry,a.material)
-  streets.prepare(a)
-  streets.prepare(b)
-  const house=new Mesh()
-  house.castShadow=true
-  const start=performance.now()
-  streets.replace('square',a,b,house)
-  for(const ms of [0,120,240,360,480]){
-    streets.update(start+ms)
-    const out:unknown=a.userData.streetBlend,into:unknown=b.userData.streetBlend
-    assert(out instanceof Vector2&&into instanceof Vector2)
-    assert.equal(house.userData.streetBlend,into)
-    assert.equal(out.x,into.y)
-    assert.equal(out.y,1)
-    assert.equal(into.x,0)
-    if(ms>0)assert(out.x>0&&out.x<1)
-    assert.equal(other.userData.streetBlend,undefined)
-    assert.equal(gone.length,0)
+  const paint=new MeshBasicMaterial(),coarse=new Mesh(undefined,paint),glass=new MeshBasicMaterial({transparent:true,opacity:.6})
+  const rich=new Mesh(coarse.geometry,[paint,glass]),original=rich.material
+  let freed=0
+  paint.addEventListener('dispose',()=>freed++)
+  for(const entering of [true,false]){
+    const start=performance.now()
+    streets.replace('square',entering?coarse:rich,entering?rich:coarse,entering)
+    const [solid,pane]=rich.material
+    assert.equal(solid.blending,CustomBlending)
+    assert.equal('maskNode' in solid,false)
+    assert.equal(coarse.material,paint)
+    assert.equal(paint.transparent,false)
+    assert.equal(glass.opacity,.6)
+    let previous=entering?0:1
+    for(const ms of [120,240,360,480]){
+      streets.update(start+ms)
+      const share=solid.blendColor.r
+      assert(share>0&&share<1)
+      assert(entering?share>previous:share<previous)
+      assert.equal(pane.opacity,.6*share)
+      previous=share
+    }
+    streets.update(start+600)
+    streets.finish('square')
+    assert.equal(rich.material,original)
+    assert.equal(freed,0)
   }
-  streets.update(start+600)
-  streets.finish('square')
-  assert.deepEqual(gone,[a])
-  assert.equal(b.userData.streetBlend,undefined)
-  assert.equal(house.userData.streetBlend,undefined)
-  assert.equal(house.castShadow,true)
-  house.castShadow=false
-  streets.replace('square',b,null,house)
-  assert.equal(house.castShadow,true)
-  assert.equal(house.userData.streetBlend,b.userData.streetBlend)
-  streets.finish('square')
-  assert.equal(house.castShadow,false)
-  assert.equal(house.userData.streetBlend,undefined)
-  assert.deepEqual(gone,[a,b])
+  assert.deepEqual(gone,[coarse,rich])
+})
+
+test('a late shader still gets the entire street transition',async()=>{
+  const {StreetChanges}=await import('../web/scene/street.js')
+  const {Mesh,MeshBasicMaterial}=await import('three')
+  const changes=new StreetChanges(()=>{}),paint=new MeshBasicMaterial(),rich=new Mesh(undefined,paint)
+  let ready=false
+  changes.replace('quay',null,rich,true,()=>ready)
+  const late=performance.now()+1200
+  changes.update(late)
+  assert.equal(rich.visible,false)
+  ready=true
+  changes.update(late+100)
+  assert.equal(rich.visible,true)
+  changes.update(late+375)
+  assert.equal(rich.material.blendColor.r,.5)
+  changes.finish('quay')
+  assert.equal(rich.material,paint)
 })

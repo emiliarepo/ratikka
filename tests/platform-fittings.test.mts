@@ -255,3 +255,24 @@ test('places are looked for a strip of platform at a time, so that no picture wa
   // A whole board used to take 1,323.
   assert(most>0&&most<600,most+' looks in one step')
 })
+
+test('both hangers of each display touch the sloping roof and the shared rail above the clock',()=>{
+  const root=new Group(),roof=new Mesh(new BoxGeometry(10,.2,200))
+  roof.position.set(middle,4.4,0)
+  roof.rotation.z=.14
+  root.add(roof)
+  const f=lit(root),vertices=f.batch.p
+  let rods=0
+  for(let i=0;i<vertices.length;i+=12){
+    const x=vertices[i],y=vertices[i+1],z=vertices[i+2]
+    if(Math.abs(Math.abs(vertices[i+3]-x)-.045)>1e-5||Math.abs(Math.abs(vertices[i+8]-z)-.045)>1e-5)continue
+    const centre=(x+vertices[i+6])/2
+    if(y>3.5){
+      const underside=4.4-.1/Math.cos(.14)+(centre-middle)*Math.tan(.14)
+      assert.ok(Math.abs(y-underside)<.001)
+      rods++
+    }else assert.ok(Math.abs(y-(.55+2.93))<.001)
+  }
+  assert.equal(rods,8)
+  f.dispose()
+})

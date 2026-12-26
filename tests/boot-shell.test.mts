@@ -9,6 +9,7 @@ test('the initial menu import graph excludes the engine and city',async()=>{
     format:'esm',plugins:[{name:'defer',setup(builder){
       builder.onResolve({filter:/.*/},args=>args.kind==='dynamic-import'?{external:true}:undefined)
     }}]})
+  assert.ok(!('web/core/route.js' in metafile.inputs))
   for(const path of Object.keys(metafile.inputs))
     assert.match(path,/^web\/(main\.js|(?:core|ui|render)\/)/,path)
 })
@@ -26,4 +27,13 @@ test('title stills exist and stay compact for mobile first load',()=>{
     assert.ok(existsSync(file),name)
     assert.ok(statSync(file).size<65_000,name+' too large: '+statSync(file).size)
   }
+})
+
+test('reading menu pages and saved sightings does not load the renderer or city',async()=>{
+  const {metafile}=await build({entryPoints:['web/ui/early.js'],bundle:true,write:false,metafile:true,
+    format:'esm',plugins:[{name:'defer',setup(builder){
+      builder.onResolve({filter:/.*/},args=>args.kind==='dynamic-import'?{external:true}:undefined)
+    }}]})
+  for(const path of Object.keys(metafile.inputs))
+    assert.doesNotMatch(path,/three\/|web\/(app\.js|scene\/|town\/|travel\/session\.js)/,path)
 })

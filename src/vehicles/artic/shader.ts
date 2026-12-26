@@ -1,3 +1,4 @@
+import {vehicleView} from '../../render/rainlight/fronts.js'
 import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
 import {upholstery,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
@@ -8,8 +9,8 @@ import type {Node} from 'three/webgpu'
 import {raised} from '../../render/dress.js'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
-import {tones,windowSun,glazing,pane,plainGlazing} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,saloonBehind,type Room} from '../saloon/glass.js'
+import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
+import {PANE,WINDSCREEN,saloonBehind,saloonReflection,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -26,13 +27,16 @@ const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const valmet=ownNumber<TramMaterial>(m=>Number(!!m.userData.valmet))
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 /** What the house fronts of a street give back of the light that falls on them. */
-const FRONTS=vec3(.52,.47,.4)
 const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
 
-// Directional sky and distant roof silhouettes when the scene has no environment map.
+// A small fixed pitch error per pane, independent of the camera.
+const paneRay=()=>{
+  const ray=cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz
+  return normalize(ray.add(vec3(0,sin(floor(place.z.mul(.61)).mul(31.7)).mul(.008),0))).toVar()
+}
 const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
   const facing=abs(dot(normalView,positionViewDirection)).toVar()
-  const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz).toVar()
+  const ray=paneRay()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
     sum.assign(vec3(.064,.103,.119).add(paneLight))
@@ -43,7 +47,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
       // The X34's long panes made a view-dependent Phong contribution
       // switch visibly on a small camera move. Keep the wash in reflection
       // space and leave transmission stable as the camera moves.
-      const reflected=surroundings(ray,.055).mul(vec3(.78,.89,1))
+      const reflected=vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(vec3(.78,.89,1))
       sum.assign(vec3(.009,.016,.024).add(reflected.mul(openSky).mul(rim.mul(.48).add(.32))))
       return
     }
@@ -188,9 +192,7 @@ const saloon=seen((sum,light)=>{
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(PANE-.5),()=>{
-    // The glass of a light model, with the saloon that would be behind it. The paint is itself drawn into
-    // the pictures of the street and may not read them, so it reflects plain house fronts under the sky.
-    // Far off they give way to the sky, as in the detailed model that is not beside a mirror.
+    // This body is in the street mirror, so use the street map here.
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
@@ -198,28 +200,16 @@ const saloon=seen((sum,light)=>{
       const desk=one.sub(smoothstep(1.48,1.63,p.y))
       room.addAssign(outside.mul(vec3(.084,.093,.092)).mul(desk))
     })
-    const houses=(ray:Node<'vec3'>)=>one.sub(smoothstep(.35,.6,ray.y)).mul(one.sub(smoothstep(50,95,length(positionView))))
-    // Mirror a receding row of bays on the nearby frontage. The paint
-    // also runs inside the street mirror, so it cannot sample that image.
-    const street=(ray:Node<'vec3'>)=>{
-      const reflected=surroundings(ray,.018)
-      const span=positionWorld.add(ray.mul(13)).toVar()
-      const bay=abs(fract(vec2(span.x.add(span.z).mul(.31),span.y.mul(.287))).sub(.5))
-      const glass=one.sub(smoothstep(.155,.205,bay.x)).mul(one.sub(smoothstep(.25,.31,bay.y)))
-      const mullion=one.sub(smoothstep(.008,.025,bay.x))
-      const pane=glass.mul(one.sub(mullion.mul(.85)))
-      const front=max(outside.mul(FRONTS),tones.horizon.mul(vec3(.39,.36,.33))).mul(one.sub(pane.mul(.86)))
-      return mix(plainGlazing(ray),mix(reflected,front,smoothstep(-.20,-.11,ray.y).mul(one.sub(smoothstep(.22,.31,ray.y)))),houses(ray))
-    }
+    const street=(ray:Node<'vec3'>)=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
     a.assign(.7)
     If(calm.greaterThan(.5),()=>{
       // The X34 has a continuous, slightly tinted glass wall. Keep its
       // reflection independent of the specular lighting on its body.
-      const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz)
+      const ray=paneRay()
       sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
     }).Else(()=>outer(sum,false,street))
-    // Keep the seat backs legible through the long side panes of the X34.
-    sum.assign(mix(room,sum,select(calm.greaterThan(.5),.52,a.mul(.78))))
+    const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
+    sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
@@ -293,7 +283,7 @@ const saloon=seen((sum,light)=>{
     })
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
-    const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz)
+    const ray=paneRay()
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.
     // Keep the grazing reflection, with a much fainter wash straight on.

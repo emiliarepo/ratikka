@@ -7,7 +7,7 @@ import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model
 import {closedShops} from '../web/render/weather.js'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
-import {cabBeam,eachLamp,eachShop,pooled,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {cabBeam,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
@@ -224,4 +224,17 @@ test('shop and tram windows spill light just outside the pane',()=>{
     assert.ok(reach>4&&power>3)
   }
   assert.equal(pools.length,2)
+})
+
+test('wet pavement can mirror a facing shop in place of a more distant street lamp',()=>{
+  const front=shopWindow(0,1.5,17,0,-1,2.4,0),back=shopWindow(0,1.5,17,0,1,2.4,0)
+  const chosen=mirroredLamps(new Vector3(0,2,0),new Vector3(0,0,1),visit=>{
+    visit(...front)
+    visit(...back)
+    for(let i=0;i<6;i++)visit(34+i,8,28,12,270,1,1,1)
+    for(let i=0;i<8;i++)visit(3,8,40+i*10,12,120,1,1,1)
+  },()=>1)
+  assert.equal(chosen.length,6)
+  assert(chosen.some(([lamp])=>lamp[8]===front[8]))
+  assert(!chosen.some(([lamp])=>lamp[8]===back[8]))
 })

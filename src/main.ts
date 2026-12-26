@@ -1,12 +1,20 @@
 import './core/arrived.js'
 import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
 import {requireNode} from './ui/art.js'
-import {MenuControls,conditions,failure,loading,skyNames} from './ui/title.js'
-import {clock,helsinkiTime} from './core/route.js'
+import {MenuControls,conditions,failure,loading,skyNames,tell} from './ui/title.js'
+import {clock,helsinkiTime} from './core/clock.js'
 import {Today,nightAt} from './render/helsinki.js'
 import type {Weather} from './render/weather.js'
 
+import type {Pages} from './ui/pages.js'
+import type {StartOptions} from './travel/session.js'
+import type {Dialog,Dialogs,DialogHost} from './ui/dialogs.js'
+import type {earlyPages} from './ui/early.js'
+
 export type {Player} from './app.js'
+
+type Planner=(host:DialogHost)=>Pages
+type Request=Dialog|'trip'
 
 export interface BootShell {
   readonly today:Today
@@ -14,6 +22,14 @@ export interface BootShell {
   readonly muted:boolean
   readonly reduced:boolean
   readonly motionPaused:boolean
+  readonly dialogs?:Dialogs
+  readonly requested?:Request
+  readonly departure?:StartOptions
+  planner(create:Planner):void
+  depart(options:StartOptions):void
+  readonly graphicsChanged:boolean
+  preload():void
+  failed(error:unknown):boolean
   share:number
   detach():void
   clearStill():void
@@ -60,34 +76,93 @@ function mountShell():BootShell{
   const rawPrefs=getItem('preferences'),prefs=plain(rawPrefs)?rawPrefs:{}
   let reduced=typeof prefs.reduced==='boolean'?prefs.reduced:matchMedia('(prefers-reduced-motion: reduce)').matches
   const legacyCustom=!('live' in prefs)&&((typeof prefs.season==='string'&&prefs.season!=='summer')||(typeof prefs.weather==='string'&&prefs.weather!=='clouds'))
-  const live=typeof prefs.live==='boolean'?prefs.live:!legacyCustom
-  const time=typeof prefs.time==='number'&&prefs.time>=0&&prefs.time<7*86400?prefs.time:null
+  let live=typeof prefs.live==='boolean'?prefs.live:!legacyCustom
+  let time=typeof prefs.time==='number'&&prefs.time>=0&&prefs.time<7*86400?prefs.time:null
   const today=new Today()
-  const season=live?today.season:prefs.season==='winter'||prefs.season==='spring'||prefs.season==='autumn'?prefs.season:'summer'
-  const weather=typeof prefs.weather==='string'&&Object.hasOwn(skyNames,prefs.weather)?prefs.weather as Weather:'clouds'
+  let season:Today['season']=live?today.season:prefs.season==='winter'||prefs.season==='spring'||prefs.season==='autumn'?prefs.season:'summer'
+  let weather=typeof prefs.weather==='string'&&Object.hasOwn(skyNames,prefs.weather)?prefs.weather as Weather:'clouds'
   let muted=prefs.muted===true,motionPaused=false
   const themeChoice:Appearance=isAppearance(prefs.appearance)?prefs.appearance:'system'
   const theme=appearance(themeChoice,matchMedia('(prefers-color-scheme: dark)'))
   document.documentElement.classList.toggle('reduce',reduced)
 
-  const hour=((time??helsinkiTime())/3600)%24
   const still=requireNode('still'),world=requireNode('world')
-  still.classList.toggle('night',nightAt(hour,season,live?new Date():undefined))
   still.hidden=false
   world.classList.add('booting')
   document.body.dataset.mode='menu'
   const menu=new MenuControls(true),saved=findSaved()
   menu.display(saved?describeSaved(saved):'')
-  const update=()=>menu.paint(muted,reduced||motionPaused,conditions({live,time,season,weather,muted,reduced},today.label))
+  const update=()=>{
+    const hour=((time??helsinkiTime())/3600)%24
+    still.classList.toggle('night',nightAt(hour,season,live?new Date():undefined))
+    menu.paint(muted,reduced||motionPaused,conditions({live,time,season,weather,muted,reduced},today.label))
+  }
   update()
   requireNode('load').hidden=true
 
   let active=true,pending:string|undefined
+  let pages:ReturnType<typeof earlyPages>|undefined,requested:Request|undefined
+  let failed=false,graphicsChanged=false,unreadable=false
+  const root=requireNode('menu')
+  let planner:Planner|undefined,trip:Pages|undefined,departure:StartOptions|undefined
+  const tripButton=root.querySelector<HTMLButtonElement>('[data-do=trip]')!
+  const tripLabel=tripButton.lastElementChild!,normal=tripLabel.textContent
+  const cancel=()=>{
+    if(requested==='trip'){
+      tripButton.removeAttribute('aria-busy')
+      tripLabel.textContent=normal
+    }
+    requested=undefined
+  }
+  const open=(action:Request)=>{
+    cancel()
+    if(action==='trip'){
+      if(!planner&&failed)return unavailable()
+      if(!pages||!planner){
+        requested=action
+        tripButton.setAttribute('aria-busy','true')
+        tripLabel.textContent='Loading lines…'
+        return
+      }
+      if(!trip){
+        trip=planner(pages.dialogs.app)
+        trip.tab=pages.dialogs.tab
+        pages.dialogs=trip
+      }
+      root.hidden=true
+      trip.show('trip')
+      return
+    }
+    if(!pages){
+      requested=action
+      if(unreadable)tell('Could not open this page. Reload to try again.')
+      return
+    }
+    root.inert=true
+    pages.dialogs.showDialog(action)
+  }
+  const close=()=>{
+    const type=pages?.dialogs.type
+    pages?.dialogs.hide()
+    root.inert=false
+    root.hidden=false
+    root.querySelector<HTMLElement>('[data-do="'+type+'"]')?.focus({preventScroll:true})
+  }
+  const unavailable=()=>tell('Helsinki could not load. Reload the game to try again.',5500,true)
   if(live)void today.refresh().then(()=>{if(active)update()})
   const onClick=(e:MouseEvent)=>{
     if(pending||!(e.target instanceof Element))return
+    if(pages?.dialogs.type){
+      const b=e.target.closest<HTMLButtonElement>('#page button')
+      if(b?.dataset.do==='close')close()
+      else if(e.target===pages.dialogs.screen||b?.dataset.do==='back'){
+        if(!pages.dialogs.back())close()
+      }else if(b)pages.dialogs.act(b.dataset.do??'',b)
+      return
+    }
     const action=e.target.closest<HTMLButtonElement>('#menu button[data-do]')?.dataset.do
     if(!action)return
+    if(action==='trip'||action==='changes'||action==='help'||action==='about'||action==='notebook'||action==='settings')return open(action)
     if(action==='full'){
       const op=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
       void op.catch(()=>{})
@@ -99,16 +174,26 @@ function mountShell():BootShell{
         reduced=false
         document.documentElement.classList.remove('reduce')
       }else motionPaused=!motionPaused
-      putItem('preferences',{...prefs,muted,reduced})
+      if(pages)Object.assign(pages.dialogs.settings,{muted,reduced})
+      putItem('preferences',{...(pages?.dialogs.settings??prefs),muted,reduced})
       update()
       return
     }
+    cancel()
+    if(failed)return unavailable()
     pending=action
     requireNode('menu').hidden=true
-    loading(action==='continue'?'Resuming your journey':action==='trip'?'Preparing trip planner':'Preparing Helsinki',true,true,shell.share)
+    loading(action==='continue'?'Resuming your journey':'Preparing Helsinki',true,true,shell.share)
   }
   const onKey=(e:KeyboardEvent)=>{
-    if(!pending&&menu.key(e.code))e.preventDefault()
+    if(pending||e.defaultPrevented||e.metaKey||e.ctrlKey)return
+    if(pages?.dialogs.type){
+      if(e.code==='Escape'||e.code==='KeyM'&&pages.dialogs.type==='trip'&&!(e.target instanceof Element&&e.target.matches('select,input'))){
+        if(e.code==='KeyM'||!pages.dialogs.back())close()
+        e.preventDefault()
+      }else pages.pageKey(e)
+    }else if(e.code==='Escape')cancel()
+    else if(menu.key(e.code))e.preventDefault()
   }
   document.addEventListener('click',onClick)
   document.addEventListener('keydown',onKey)
@@ -118,11 +203,64 @@ function mountShell():BootShell{
   }
   const shell:BootShell={
     today,share:0,
+    get departure(){return departure},
+    planner(create){
+      if(!active)return
+      planner=create
+      if(requested==='trip')open(requested)
+    },
+    depart(options){
+      if(!active||pending)return
+      if(failed)return unavailable()
+      departure=options
+      pending='depart'
+      trip?.hide()
+      loading('Preparing Helsinki',true,true,shell.share)
+    },
+    get requested(){return requested},
+    get dialogs(){return pages?.dialogs},
+    get graphicsChanged(){return graphicsChanged},
+    preload(){
+      void import('./ui/early.js').then(({earlyPages})=>{
+        if(!active)return
+        pages=earlyPages(today,(s,key)=>{
+          if(key==='graphics')graphicsChanged=true
+          muted=s.muted
+          reduced=s.reduced
+          live=s.live
+          season=s.season
+          weather=s.weather
+          time=s.time
+          theme.set(s.appearance)
+          update()
+        })
+        Object.assign(pages.dialogs.settings,{muted,reduced})
+        if(requested)open(requested)
+      }).catch(error=>{
+        unreadable=true
+        if(active&&requested)tell('Could not open this page. Reload to try again.')
+        console.error(error)
+      })
+    },
+    failed(error){
+      if(!active)return false
+      failed=true
+      window.__ratikkaSmoke='FAIL '+String(error)
+      failure(error)
+      requireNode('load').hidden=true
+      root.hidden=trip?.type==='trip'
+      if(pending||requested==='trip'||trip?.type==='trip')unavailable()
+      if(requested==='trip')cancel()
+      pending=undefined
+      return true
+    },
     get pending(){return pending},
     get muted(){return muted},
     get reduced(){return reduced},
     get motionPaused(){return motionPaused},
     detach(){
+      if(requested==='trip')tripLabel.textContent=normal
+      tripButton.removeAttribute('aria-busy')
       active=false
       theme.dispose()
       document.removeEventListener('click',onClick)
@@ -144,7 +282,7 @@ async function boot(shell?:BootShell){
     const app=await import('./app.js')
     await app.start(shell)
   }catch(error){
-    shell?.detach()
+    if(shell?.failed(error))return
     shell?.clearStill()
     requireNode('menu').hidden=true
     window.__ratikkaSmoke='FAIL '+String(error)
@@ -155,5 +293,8 @@ async function boot(shell?:BootShell){
 if(shouldBypass())void boot()
 else{
   const shell=mountShell()
-  requestAnimationFrame(()=>requestAnimationFrame(()=>void boot(shell)))
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    shell.preload()
+    void boot(shell)
+  }))
 }

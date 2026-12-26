@@ -126,3 +126,34 @@ test('sun crosses the opening between the sill, lintel and window posts of each 
   assert.equal(admits(2,.77),0)
   assert.equal(admits(2,-.77),0)
 })
+
+test('passenger profiles use the real rows and leave the X54 doorways empty',async()=>{
+  // The actual scene entry must supply the painter even if models already exist.
+  await import('../web/scene/stage.js')
+  const {profiles,ROW,WIDTH,CELL}=await import('../web/vehicles/saloon/portraits.js')
+  const {sectionLayout,lengths}=await import('../web/vehicles/saloon/layout.js')
+  const tram=trams.x54('low')
+  const lines:number[]=[]
+  tram.group.traverse(o=>{if(typeof o.userData.seating==='number')lines.push(o.userData.seating)})
+  assert.equal(lines.length,lengths.length)
+  const data=profiles.image.data!
+  for(const [section,line] of lines.entries())for(const side of [-1,1]){
+    const {rows,openings}=sectionLayout(section,lengths.length-1,-lengths[section]/2,side,false)
+    const at=(z:number)=>((line+Number(side>0))*WIDTH+Math.round(z*40)+WIDTH/2)*4
+    for(const [z,facing] of rows){
+      assert(data[at(z)+3]>0)
+      assert.equal(data[at(z)+1],facing>0?255:0)
+    }
+    for(const {z} of openings)assert.equal(data[at(z)+3],0)
+  }
+  for(let col=0;col<WIDTH/CELL;col++){
+    const top=(row:number)=>{
+      for(let y=ROW-1;y>=0;y--)for(let x=0;x<CELL;x++){
+        if(data[((row*ROW+y)*WIDTH+col*CELL+x)*4+3])return y
+      }
+      return 0
+    }
+    assert(top(0)>20&&top(1)>top(0)+20,'scene did not paint both poses for passenger '+col)
+  }
+  tram.dispose()
+})

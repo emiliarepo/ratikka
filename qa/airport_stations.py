@@ -44,7 +44,7 @@ def check(page, url, output):
                   if(!g.alight())throw Error('Alight '+key)
                   const p=g.walker,origin=[p.x,p.y,p.z],shots={}
                   async function view(label,bearing,pitch=0){
-                    p.bearing=bearing;p.pitch=pitch;s.lens.adoptSharedWalkFloor(p)
+                    p.bearing=bearing;p.pitch=pitch;s.lens.reset()
                     await s.city.prepare(g.pose)
                     s.frame(1/hz,{})
                     if(gl.getError()||s.city.failed.size)throw Error('Render '+label)

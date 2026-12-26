@@ -1,3 +1,4 @@
+import {passengerLoad} from '../../vehicles/saloon/layout.js'
 import {classicRows} from '../../vehicles/metro-classic/geometry.js'
 import {stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
 import type { StreetPerson } from '../people/index.js';
@@ -9,7 +10,7 @@ type Position = { x: number; y: number; z: number };
 type Train = ReturnType<typeof createMetroTrain>;
 
 // Coordinates relative to the middle door. Each bay has three rows either side of its centre.
-function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
+function riders(car: number, seed: number, high: boolean,stock:MetroStock,load:number) {
   const sign=car%2?1:-1
   const rows=stock==='M300'?undefined:classicRows(stock)
   const {centres,doors}=stockGeometry(stock)
@@ -35,12 +36,21 @@ function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
   const side = hash(seed + car) % 2 ? 1 : -1;
   seat(1, side, -1, true);
   seat(1, -side, -2);
+  if(load===0)return people;
   seat(-1, side, 2);
   seat(-1, -side, -3, true);
   if (high) {
     seat(-1, side, -2);
     seat(-1, -side, 1);
     if (car !== 3) seat(1, side, 3);
+  }
+  if(load===2){
+    seat(1,side,-1)
+    seat(-1,-side,-3)
+    if(high){
+      if(car!==3)seat(1,-side,2)
+      seat(-1,side,1)
+    }
   }
   if (car !== 0 && !rows) {
     // The left side of the front car is the bay for prams and wheelchairs.
@@ -60,9 +70,9 @@ function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
 }
 
 /** The passengers of one train, who sit and stand in its cars. */
-export function createCarriage(quality: 'light' | 'high', seed: number, stock:MetroStock='M300') {
+export function createCarriage(quality: 'light' | 'high', seed: number, stock:MetroStock='M300',departure=12*3600) {
   const { centres, doors } = stockGeometry(stock);
-  const cars = centres.map((_, car) => riders(car, seed, quality === 'high', stock));
+  const cars = centres.map((_, car) => riders(car, seed, quality === 'high', stock,passengerLoad(departure)));
   /** Where people sit, in the frame the walking rider uses. */
   const people = cars.flatMap((cast, car) => cast.map((p) => ({ x: p.x, z: p.z - doors[car * 3 + 1] })));
   const actors = cars.map((cast) => cast.map((p) => ({ ...p })));

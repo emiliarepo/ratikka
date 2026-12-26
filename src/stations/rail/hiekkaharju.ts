@@ -60,7 +60,10 @@ export function hiekkaharju({axis,width,name}:Canopy,m:StationBatch,root:Group,l
   for(const side of [-1,1]){
     const s=2.5+step+.4
     platformBoard(root,m,p,side*1.94,2.77,s,side*p.tz>0?'3':'4',name,'Sandkulla')
-    for(const d of [-.9,.9])m.axis(p,side*1.94+d,3.32,s,.04,.5,.04,steel)
+    for(const d of [-.9,.9]){
+      const r=side*1.94+d
+      m.beam(xyz(p,r,3.12,s),xyz(p,r,soffit(r)+.1,s),.04,.04,steel)
+    }
   }
 }
 

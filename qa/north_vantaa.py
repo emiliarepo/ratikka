@@ -30,14 +30,14 @@ WALK = """async ([name,key,hz,i])=>{
     let n=Math.ceil(Math.hypot(w.x-x,w.z-z)*hz/2.2),turns=0
     while(n>0){
       if(ground.move(w,(x-w.x)/n,(z-w.z)/n)){n--;continue}
-      // Columns, benches and the stairs of other entrances stand on Kivistö's long platform.
-      if(!hall||w.y>p.y+.2||++turns>40||!dodge(x,z))throw Error('blocked '+[across(),along(),w.y]+' toward '+[x,z])
+      // Walk around real posts and benches on the platform only.
+      if(Math.abs(w.y-p.y)>.6||++turns>40||!dodge(x,z))throw Error('blocked '+[across(),along(),w.y]+' toward '+[x,z])
       n=Math.ceil(Math.hypot(w.x-x,w.z-z)*hz/2.2)
     }
   }
   function wait(){for(let j=0;j<hz*8;j++)g.stride(1/hz,{})}
   const down=street<p.y,hall=name==='Kivistö',shaft=hall?p.lift:down?p.run-2:p.run+4
-  const start=along(),lane=Math.sign(across())*(hall?4.4:3.35),stair=hall?0:-1.25
+  const start=along(),lane=Math.sign(across())*(hall?4.4:name==='Vehkala'?4.1:3.35),stair=hall?0:-1.25
   go(at(lane,start));go(at(lane,hall?-6:-4.5));go(at(stair,hall?-6:-4.5));go(at(stair,p.run+1))
   if(Math.abs(w.y-street)>.2)throw Error('stairs '+w.y)
   const cross=hall?p.door:p.run+(down?15:7)

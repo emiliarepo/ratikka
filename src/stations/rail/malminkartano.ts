@@ -34,9 +34,16 @@ export function malminkartano([a,b]:[Point,Point],m:Batch,root:Group){
     for(const side of [-1,1]){
       const r=side*wall
       m.quad(at(r,-.6,s),at(r,3.2,s),at(r,3.2,t),at(r,-.6,t),i%2?0xb7b5af:0xc2bfb7)
+      // Pale panels after the renovation. The ribs stand in front of the joints.
+      for(let j=0;j<4;j++){
+        const u=s+j*spacing/4
+        m.beam(at(r-side*.015,.72,u),at(r-side*.015,3.2,u),.035,.035,0x93938e)
+      }
+      m.beam(at(r-side*.06,3.15,s),at(r-side*.06,3.15,t),.12,.13,metal)
       for(const h of [.72,2.88])m.beam(at(r-side*.04,h,s),at(r-side*.04,h,t),.11,.12,metal)
       if(i%4===1)sign(side,at(side*(wall-.08),2.2,s+spacing/2),Math.atan2(side*p.tz,-side*p.tx))
       const col=side*9.15
+      m.beam(at(col,.62,s),at(side*10.36,2.88,s),.1,.12,red)
       m.beam(at(col,.42,s),at(col,3.38,s),.16,.19,red)
       for(let j=0;j<4;j++){
         const point=(k:number,d:number)=>at(side*(9.15-1.03*k),3.38+.77*Math.sin(k*Math.PI/8),d)

@@ -1,6 +1,8 @@
 import {approach,clamp,kmh} from '../core/route.js'
 import type {DoorTimes} from '../vehicles/saloon/index.js'
 
+export const DOOR_DOCKING_METRES=10
+
 /** Common commands, independently of the vehicle, route or timetable. */
 export interface DriveInput {power?:number;brake?:number;emergency?:boolean}
 export type PassengerDoorCommand='moving'|'platform'|'opening'|'closing'

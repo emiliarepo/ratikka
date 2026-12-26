@@ -1,3 +1,4 @@
+import {seating} from '../saloon/portraits.js'
 import * as T from 'three';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from '../artic/shut.js';
@@ -94,6 +95,7 @@ export function* x34Steps({
     const b = batch(part, materials);
     body(b, i, part, materials, low, moves);
     yield;
+    seating(part,seats.filter(s=>s.section===i));
     if (!low) saloon(b, i);
     yield* b.finishing();
     yield;

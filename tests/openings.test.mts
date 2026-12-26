@@ -5,13 +5,25 @@ import {crest,wallCoverage,type Triangle} from '../web/town/buildings/solid/open
 import {buildingKit,inspectEntries,makeHorizon} from '../web/town/buildings/index.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
-import {readFileSync,readdirSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {hydrate,renderTriangles} from '../web/town/ground/spatial.js'
 
 function rect(x:number,y:number,u:number,v:number):Triangle[]{
   return [[[x,y],[u,y],[u,v]],[[x,y],[u,v],[x,v]]]
 }
+
+test('a rectangular wall fits across either diagonal but not beyond any edge',()=>{
+  const other:Triangle[]=[[[4,2],[0,2],[0,6]],[[4,6],[0,6],[4,2]]]
+  for(const faces of [rect(0,2,4,6),other]){
+    const fits=wallCoverage(faces)
+    assert.ok(fits(0,4,2,6))
+    assert.ok(!fits(-.1,4,2,6))
+    assert.ok(!fits(0,4.1,2,6))
+    assert.ok(!fits(0,4,1.9,6))
+    assert.ok(!fits(0,4,2,6.1))
+  }
+})
 
 test('jamb and lintel clearance crosses internal diagonals but stops at a rake',()=>{
   const tri:Triangle[]=[[[0,0],[6,0],[6,3]],[[0,0],[6,3],[0,6]]]
@@ -600,16 +612,57 @@ test('wall period and rectangular panel flags preserve the pre-1940 cornice and 
   assert.deepEqual(flags(1939,false),[rectangular+early+block.seed])
 })
 
-test('a phone builds no walls for what only High shows',()=>{
+test('phones and High record the same wall plane for glass without drawing Ultra marks',()=>{
   const h=new Int16Array(193**2).fill(110)
   const walls=(plain:boolean)=>{
     const mesh=buildingKit({},new Set(),plain).build({x:-96,z:-96,h,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12)))}]},new Set())
     assert.ok(mesh)
     const {houseInfo:info}=mesh.geometry.attributes,drawn=Array.from({length:info.count},(_,i)=>info.getY(i)).some(v=>v%1024>=512)
     mesh.geometry.dispose()
-    return [drawn,!!mesh.userData.walls]
+    assert.equal(drawn,false)
+    const {planes,walls}=mesh.userData
+    assert.ok(planes instanceof Uint8Array&&walls instanceof Uint8Array)
+    const cells=[]
+    for(let i=0;i<planes.length;i+=4)if(planes[i+3]){
+      assert.equal(walls[i+3],255)
+      assert.equal(planes[i],128)
+      const normal:number=(planes[i+1]-128)/127
+      assert.equal(Math.abs(normal),1)
+      // The centre of each four-metre square lies two metres off the wall.
+      assert.equal((planes[i+2]-128)/40,-2*normal)
+      assert.equal(planes[i+3],32+2*12)
+      cells.push(i)
+    }
+    assert.equal(cells.length,3)
+    return {planes,walls}
   }
-  // High asks for the colours of its walls, for the light they throw back. The deep marks are Ultra's.
-  assert.deepEqual(walls(false),[false,true])
-  assert.deepEqual(walls(true),[false,false])
+  assert.deepEqual(walls(true),walls(false))
+})
+
+test('surveyed returns carry a drain only in a column free of openings above the pavement',{
+  skip:!existsSync(new URL('../web/city/tiles/0_-2.rc',import.meta.url))
+},t=>{
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('../web/city/tiles/0_-2.rc',import.meta.url))).toString()))
+  const b=tile.buildings.find(o=>o.id==='b743098')
+  if(!b)return t.skip('No matching survey')
+  for(const compact of [false,true]){
+    const kit=buildingKit({},new Set(),compact),m=kit.build({...tile,buildings:[b]},new Set())
+    assert.ok(m)
+    const {houseInfo:h,fieldInfo:f}=m.geometry.attributes,data=openingData(m.geometry)
+    assert.ok(data)
+    let drains=0
+    for(let i=0;i<h.count;i+=3){
+      const column=Math.floor(h.getY(i)/16384)-1
+      if(column<0)continue
+      const levels=f.getZ(i),columns=f.getW(i),first=Math.floor(Math.abs(h.getW(i))/4)
+      assert.ok(column<columns)
+      assert.equal(h.getZ(i)>>1,0)
+      for(let j=0;j<levels;j++)assert.equal(data[4*(first+column*levels+j)],0)
+      const foot=(first+columns*levels+column)*4
+      if((data[foot]*256+data[foot+1])/65535>.58)drains++
+    }
+    assert.ok(drains>0,'the street rises above the basement')
+    m.geometry.dispose()
+    kit.plaster.dispose()
+  }
 })

@@ -1,12 +1,13 @@
 import {DataTexture,LinearFilter} from 'three'
-import {abs,dot,float,max,mix,smoothstep,texture,vec3} from 'three/tsl'
+import {abs,dot,float,max,mix,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {pair} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
 
 export interface Block {
   tile:{x:number;z:number;h:Int16Array;plants:readonly (readonly [x:number,y:number,z:number,height:number,...unknown[]])[]}
-  house?:{userData:{skyline?:Float32Array}}|null
+  lights?:readonly (readonly [number,number,number,...unknown[]])[]
+  house?:{userData:{skyline?:Float32Array;walls?:Uint8Array;planes?:Uint8Array}}|null
 }
 type V3=Node<'vec3'>
 // Four metres to a sample, matching the roof raster. Twelve extra cells
@@ -33,7 +34,10 @@ function obstruction(roofs:Float32Array,at:number,y:number){
 }
 
 export function streetSky(){
-  const pixels=new Uint8Array(SIZE*SIZE*4),map=new DataTexture(pixels,SIZE,SIZE)
+  // Three equal strips share a binding. Wall paint and top, filtered sky
+  // visibility, then wall planes. Publish all three at the same origin.
+  const strip=SIZE*SIZE*4,data=new Uint8Array(strip*3),map=new DataTexture(data,SIZE,SIZE*3)
+  const pixels=data.subarray(strip,strip*2),fronts=new Uint8Array(strip),planes=new Uint8Array(strip)
   map.magFilter=map.minFilter=LinearFilter
   map.needsUpdate=true
   const centre=pair(1e6,1e6),ground=new Float32Array(SIDE*SIDE),roof=new Float32Array(SIDE*SIDE)
@@ -55,19 +59,40 @@ export function streetSky(){
       if(!changed&&count===source.size)return
       cx=x;cz=z;row=0
       source.clear()
-      roof.fill(-99);ground.fill(0);canopy.fill(0)
+      roof.fill(-99);ground.fill(0);canopy.fill(0);fronts.fill(0);planes.fill(0)
       for(const [key,block] of active){
         const {tile,house}=block,west=(tile.x-x)/4+SIDE/2,north=(tile.z-z)/4+SIDE/2
         if(west<=-48||north<=-48||west>=SIDE||north>=SIDE)continue
         source.set(key,block)
-        const skyline=house?.userData.skyline
+        const {skyline,walls,planes:facets}=house?.userData??{}
         for(let j=Math.max(0,-north);j<48&&j+north<SIDE;j++)for(let i=Math.max(0,-west);i<48&&i+west<SIDE;i++){
           const at=(j+north)*SIDE+i+west
           ground[at]=tile.h[(4*j+2)*193+4*i+2]*.01
           roof[at]=skyline?.[48*j+i]??-99
+          const a=i+west-PAD,b=j+north-PAD,k=(48*j+i)*4
+          if(walls&&facets&&facets[k+3]&&a>=0&&b>=0&&a<SIZE&&b<SIZE){
+            const o=(b*SIZE+a)*4
+            for(let c=0;c<3;c++){fronts[o+c]=walls[k+c];planes[o+c]=facets[k+c]}
+            fronts[o+3]=facets[k+3]
+            planes[o+3]=Math.max(0,Math.min(255,32+2*ground[at]))
+          }
         }
-        for(const [u,,v,h] of tile.plants){
+        // Open cells may contain one tree or lamp. Keep its actual
+        // position inside the square, so the trunk stays put in motion.
+        function mark(u:number,y:number,v:number,h:number){
+          const a=(u-x)/4+SIZE/2,b=(v-z)/4+SIZE/2
+          if(a<0||b<0||a>=SIZE||b>=SIZE)return
+          const o=(Math.floor(b)*SIZE+Math.floor(a))*4
+          if(fronts[o+3]&&fronts[o+3]!==254)return
+          fronts[o]=(a%1)*255;fronts[o+1]=(b%1)*255
+          fronts[o+2]=Math.max(0,Math.min(255,32+2*y))
+          fronts[o+3]=h?255:254
+          planes[o]=Math.min(255,h*6)
+        }
+        for(const [u,y,v] of block.lights??[])mark(u,y,v,0)
+        for(const [u,y,v,h] of tile.plants){
           if(h<4)continue
+          mark(u,y,v,h)
           const a=Math.floor((u-x)/4)+SIDE/2,b=Math.floor((v-z)/4)+SIDE/2
           if(a<0||b<0||a>=SIDE||b>=SIDE)continue
           canopy[b*SIDE+a]=Math.max(canopy[b*SIDE+a],Math.min(1,h/13))
@@ -85,7 +110,7 @@ export function streetSky(){
     }
     if(row===SIZE){
       // Soften the steps where a diagonal wall cuts a four-metre cell.
-      pixels.set(pending)
+      data.set(fronts);pixels.set(pending);data.set(planes,strip*2)
       const stride=SIZE*4
       for(let j=1;j<SIZE-1;j++)for(let i=1;i<SIZE-1;i++){
         const at=j*stride+i*4
@@ -103,7 +128,7 @@ export function streetFill(u:SkyUniforms,p:V3,normal?:V3){
   if(!u.streetSky.value)return vec3(1)
   const {map,centre}=u.streetSky.value
   const d=(normal?p.xz.add(normal.xz.mul(4.5)):p.xz).sub(centre).toVar()
-  const t=texture(map,d.div(SIZE*4).add(.5)).level(float(0)).toVar()
+  const t=texture(map,d.div(SIZE*4).clamp(-.494,.494).mul(vec2(1,1/3)).add(.5)).level(float(0)).toVar()
   const height=max(0,p.y.sub(t.b.mul(127.5).sub(32))).toVar()
   const lower=smoothstep(1,14,height).oneMinus().toVar()
   const blocked=mix(t.g.mul(smoothstep(14,29,height).oneMinus()),t.r,lower).add(t.a.mul(.49).mul(lower)).clamp(0,1).toVar()
@@ -116,3 +141,6 @@ export function streetFill(u:SkyUniforms,p:V3,normal?:V3){
   const bounce=across.mul(u.sunBright).mul(lower).mul(smoothstep(.15,.43,blocked)).mul(smoothstep(.63,.9,blocked).oneMinus())
   return mix(vec3(1),shade.add(vec3(1.08,.54,.16).mul(bounce)),reach)
 }
+
+// The vehicle and building shaders share the same world, like the rain mirrors.
+export const streetImage=streetSky()

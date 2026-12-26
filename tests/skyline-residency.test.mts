@@ -109,6 +109,16 @@ test('the nearest far houses that show are built first, and hidden ones last',()
   assert.deepEqual(order,['2_0','4_0','-6_0','9_0','0_0'])
 })
 
+test('a skyline behind a loaded street keeps its budget until the street leaves',()=>{
+  const h=build({skyline:{'0_0':[block('home')]}},{makeTile:()=>new Group()},true)
+  h.update(96,96,new Set(['0_0']),1450,false,0)
+  assert.equal(h.root.children.length,0)
+  assert.equal(h.pump(0,1),false)
+  h.update(96,96,new Set(),1450,false,0)
+  assert.equal(h.root.children.length,1)
+  assert.equal(h.root.children[0].visible,true)
+})
+
 test('landmark fallbacks follow the active model after repeated releases',()=>{
   const data={skyline:{'0_0':[block('b881279'),block('b831889'),block('home')]}}
   const h=build(data,{makeTile(){throw Error('No canopy is expected in this fixture')}},true),city={active:new Map()}

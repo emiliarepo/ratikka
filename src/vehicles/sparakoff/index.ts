@@ -1,3 +1,4 @@
+import {seating} from '../saloon/portraits.js'
 import * as T from "three";
 import {
   batch,
@@ -13,7 +14,7 @@ import {
 import { saloon, cab } from "./inside.js";
 import type { Service, Vehicle } from "../artic/index.js";
 import type { Route } from "../../core/route.js";
-import { sparakoffSpec as spec, sparakoffSections, steps } from "./spec.js";
+import { sparakoffSpec as spec, sparakoffSections, steps, seatLayout } from "./spec.js";
 export { sparakoffSpec, sparakoffSections, floorHeight } from "./spec.js";
 const pi = Math.PI,
   sides = [-1, 1];
@@ -34,6 +35,7 @@ export function createTram({
   group.name = "HM V • 175";
   body.name = "HKL 175";
   group.add(body);
+  if(low)seating(body,seatLayout())
   const { m, map, setService, lamps } = finishes(low);
   setService(destination);
   const kit = batch(body, m),

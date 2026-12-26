@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {complete} from '../../../core/works.js'
 import {adverts} from '../../parts/adverts/index.js'
@@ -1379,6 +1380,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
   for(const b of HERTSI_BANKS)if(surface==='all'||surface==='platform'||(b.id==='C'?surface==='C':surface==='AB'))bank(b)
   resources.push(wayfinding.finish(local),fixtures.finish(local),finishSigns(group,hertsiWorld))
   for(const batch of [solid,metal,concreteWall,soffit,...textures])resources.push(batch.finish(group,batch===guard?.94:1))
+  const lamplight=surface==='all'||surface==='platform'?platformLight(group,{length:east-west,world:([x,h,z])=>hertsiWorld([west+x,h+platform,z])},floor.map,'covered',maps.stone):undefined
+  if(lamplight)resources.push(lamplight)
   if(surface==='all'||surface==='C'){
     resources.push(cPlinth.finish(group))
     group.children.at(-1)!.name='Herttoniemi C interior glazing plinth'

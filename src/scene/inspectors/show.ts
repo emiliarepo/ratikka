@@ -1,7 +1,7 @@
 import {lampLevel} from '../../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {batches,transform} from '../../life/people/kit.js'
-import {roomLight} from '../../stations/rail/hall-light.js'
+import {roomLight} from '../../render/room-light.js'
 import {keepClear} from '../../life/people/clear.js'
 import {createPeople} from '../../life/people/crowd.js'
 import type {StreetPerson} from '../../life/people/index.js'

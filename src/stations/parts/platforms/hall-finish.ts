@@ -5,7 +5,7 @@ import type {Batch,Point} from './frame.js'
 interface Room {l:number;r:number;back:number;front:number}
 export type Hole=Readonly<Room>
 
-const full=[1,1,1,1]
+const full=[1,1,1,1],bulb=[1.85,1.85,1.85,1.85]
 
 // Parts of [from,to] left after removing each covered interval.
 export function gaps(from:number,to:number,holes:readonly (readonly [number,number])[]){
@@ -42,10 +42,10 @@ export function hallCeiling(solid:Batch,{l,r,back,front}:Room,y:number,{color,jo
     const x=l+(i+.5)*d,z=back+(j+.5)*w
     if(lamp==='spot'){
       solid.box(x,y-.05,z,.34,.05,.34,0xe9e8e2)
-      solid.quad([x-.13,y-.064,z-.13],[x-.13,y-.064,z+.13],[x+.13,y-.064,z+.13],[x+.13,y-.064,z-.13],0xfffbe6,full)
+      solid.quad([x-.13,y-.064,z-.13],[x-.13,y-.064,z+.13],[x+.13,y-.064,z+.13],[x+.13,y-.064,z-.13],0xfffbe6,bulb)
     }else{
       solid.box(x,y-.09,z,1.3,.09,.2,0x9ba0a2)
-      solid.quad([x-.6,y-.104,z-.07],[x-.6,y-.104,z+.07],[x+.6,y-.104,z+.07],[x+.6,y-.104,z-.07],0xfffbe6,full)
+      solid.quad([x-.6,y-.104,z-.07],[x-.6,y-.104,z+.07],[x+.6,y-.104,z+.07],[x+.6,y-.104,z-.07],0xfffbe6,bulb)
     }
   }
 }

@@ -1,6 +1,6 @@
 import {icon,button,requireNode,write} from './art.js'
 import type {SessionSave} from '../travel/session.js'
-import {clock,helsinkiTime} from '../core/route.js'
+import {clock,helsinkiTime} from '../core/clock.js'
 import type {MetroSave} from '../travel/metro/journey.js'
 import type {IconName} from './art.js'
 import {step,type Way} from './spatial.js'

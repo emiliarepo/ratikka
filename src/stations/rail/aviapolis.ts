@@ -8,7 +8,7 @@ import {Sheets,toned,type Corners} from './lentoasema-finish.js'
 import type {RingKit} from './ring-kit.js'
 import {layFloor} from './slabs.js'
 import {StationBatch} from './station-batch.js'
-import {VAULT,endWall,frames,stones} from './vault.js'
+import {VAULT,enclosureSeats,endWall,frames,stones} from './vault.js'
 
 // Photographs of 2015–2022 give the sprayed vault behind steel arches, the white ceiling on thin rods over the
 // platform, the light boxes with red ends, the blue information walls and the shelters of pierced steel and glass.
@@ -234,6 +234,10 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
       sides('frosted',p,s,w,PLATFORM+1.13,tall-1.19,d,1.2)
     }
     for(let k=0;k<=n;k++)for(const side of [-1,1])m.axis(p,side*w,PLATFORM+tall/2,k*d-L/2,.1,tall,.1,dark)
+    for(const side of [-1,1]){
+      m.axis(p,side*w,PLATFORM+1.13,0,.08,.065,L,dark)
+      for(const h of [.09,1.13,tall])m.axis(p,0,PLATFORM+h,side*L/2,2*w,h===.09?.18:.08,.08,dark)
+    }
     m.glow.axis(p,0,PLATFORM+tall+.02,0,.12,.05,L-.6,lamp)
     m.axis(p,0,PLATFORM+tall+.08,0,2*w+.14,.05,L+.1,0x3a3f41)
     for(const way of [-1,1] as const){
@@ -241,11 +245,7 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
       kit.facing('frosted',p,way*(L/2+.01),0,PLATFORM+1.835,2*w,1.41,way,1.2)
     }
     for(const s of [-4.2,-1.4,1.4,4.2]){
-      for(const side of [-1,1]){
-        m.solid.axis(p,side*(w+.38),PLATFORM+.44,s,.5,.09,1.95,black)
-        for(const u of [-.75,.75])m.axis(p,side*(w+.38),PLATFORM+.2,s+u,.4,.4,.08,0x3a3f42)
-      }
-      m.seats.push(xyz(p,w+.38,PLATFORM,s),xyz(p,-w-.38,PLATFORM,s))
+      enclosureSeats(m,p,PLATFORM,w+.38,s,black)
     }
   }
   yield

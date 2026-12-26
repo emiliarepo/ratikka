@@ -40,15 +40,22 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   const rooms=dryRooms(),dry=number()
   const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
   const floors=list(rooms.a),ways=list(rooms.b)
-  const given=attribute<'vec4'>('seed','vec4'),seed=vec4(given.xyz,abs(given.w)),wide=step(given.w,0),box=mix(NEAR,WIDE,wide),half=box.mul(.5),one=float(1),corner=positionGeometry
+  const given=attribute<'vec4'>('seed','vec4'),seed=vec4(given.xyz,abs(given.w)),wide=step(given.w,0)
+  // Use the same flakes closer to the eye on a small screen. The far
+  // cube overlaps the near one before its edges fade out.
+  const box=phone?mix(mix(NEAR,23,flakes),mix(WIDE,49,flakes),wide):mix(NEAR,WIDE,wide)
+  const half=box.mul(.5),one=float(1),corner=positionGeometry
   const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),blurred=varyingProperty('float','rainBlurred'),across=varying(vec2(corner.x,corner.y.sub(.5)))
   const mat=new NodeMaterial()
   Object.assign(mat,{name:'Rain',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide})
   mat.vertexNode=Fn(()=>{
-    const p=seed.xyz.add(vec3(1.43,mix(11.9,1.08,flakes).negate().mul(seed.w.mul(.26).add(.83)),-.64).mul(tm)).toVar()
+    const p=(phone?seed.xyz.mul(box.div(mix(NEAR,WIDE,wide))):seed.xyz).add(vec3(1.43,mix(11.9,1.08,flakes).negate().mul(seed.w.mul(.26).add(.83)),-.64).mul(tm)).toVar()
     p.xz.addAssign(flakes.mul(.53).mul(vec2(sin(seed.y.add(tm.mul(.78))),cos(seed.z.add(tm)))))
     p.assign(mod(p.sub(cameraPosition).add(half),box).sub(half))
-    const range=length(p).toVar(),alpha=smoothstep(mix(.17,2.1,roof),mix(1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(mix(1,smoothstep(8,15,range),wide))).mul(seed.w.mul(.6).add(.36)).toVar()
+    const range=length(p).toVar()
+    const overlap=phone?mix(1,.75,flakes):float(1)
+    const outer=mix(1,smoothstep(overlap.mul(8),overlap.mul(15),range),wide)
+    const alpha=smoothstep(mix(.17,2.1,roof),mix(1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(outer)).mul(seed.w.mul(.6).add(.36)).toVar()
     const at=p.add(cameraPosition).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),ahead=mv.z.negate()
     // Most drops are beside or behind the eye, or too far off to see. They ask for no roof and no lamp, and fold up
     // outside the picture. A streak or a soft flake reaches less than 1.5 m past the middle of its drop.
@@ -111,7 +118,7 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     return place
   })()
   mat.fragmentNode=Fn(()=>{
-    const v=shown.mul(one.sub(smoothstep(mix(.15,0,blurred),.55,length(across)))).mul(mix(.50,.92,flakes)).toVar()
+    const v=shown.mul(one.sub(smoothstep(mix(.15,0,blurred),.55,length(across)))).mul(mix(.50,phone?1.18:.92,flakes)).toVar()
     const tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night).toVar()
     If(streak.greaterThan(0).and(flakes.lessThan(.5)),()=>{
       tint.assign(mix(vec3(.74,.82,.92),vec3(.21,.30,.42),night))

@@ -17,6 +17,7 @@ def regional():
     data = {n: old.get(n, b'tile') for n in v3.names(meta)}
     data.update({'trunk/' + n: old[n] for n in v3.ARCHIVE})
     data['city.json'] = v2.canonical(meta)
+    data['traffic.rc'] = v2.canonical({'modes': {'cycle': [{'w': 1}]}})
     for name, count in v3.SUPPLEMENTS.items():
         doors = [] if name in ('matinkyla.json', 'kivenlahti.json') else [{'x': 0, 'z': 0}]
         data[name] = v2.canonical({'week': '2026-12-14', 'stations': [{'id': 'station', 'entrances': doors}] * count})
@@ -144,3 +145,9 @@ def test_regional_upload_preserves_nested_keys_and_writes_marker_last(tmp_path):
         with pytest.raises(ValueError, match='Staged asset changed'):
             sync_city_r2.upload_city(city, marker, rev, {})
         store.assert_not_called()
+
+
+@pytest.mark.parametrize('modes', [{}, {'cycle': []}, {'car': [1], 'bus': [2], 'cycle': []}])
+def test_regional_package_requires_cycle_circuits(regional, modes):
+    with pytest.raises(ValueError, match='Missing cycle circuits'):
+        verify({**regional, 'traffic.rc': v2.canonical({'modes': modes})})

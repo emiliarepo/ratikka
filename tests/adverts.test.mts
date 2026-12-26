@@ -1,3 +1,4 @@
+import {paintAhead} from '../web/render/drawn.js'
 import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import {test} from 'node:test'
@@ -64,4 +65,29 @@ test('deferAdverts holds poster fetches until released',async()=>{
     globalThis.fetch=prevFetch
     globalThis.createImageBitmap=prevBitmap
   }
+})
+
+test('leaving a station between two poster draws releases the sheet and stops painting',async()=>{
+  const saved={document:globalThis.document,fetch,createImageBitmap:globalThis.createImageBitmap,matchMedia:globalThis.matchMedia}
+  let drawn=0,closed=0
+  const ctx={scale(){},fillRect(){},drawImage(image:{closed:boolean}){
+    assert.equal(image.closed,false,'a detached poster reached drawImage')
+    drawn++
+  }}
+  Object.assign(globalThis,{
+    document:{createElement:()=>({getContext:()=>ctx})},matchMedia:()=>({}),
+    fetch:async()=>new Response(new Blob()),
+    createImageBitmap:async()=>({closed:false,close(this:{closed:boolean}){this.closed=true;closed++}})
+  })
+  try{
+    const sheet=posterSheet(['aanetta','lapanen'],.5)
+    await new Promise<void>(resolve=>sheet.ready(resolve))
+    const painting=paintAhead(sheet.map)
+    painting.next()
+    assert.equal(drawn,1)
+    sheet.dispose()
+    assert.equal(closed,2)
+    for(const _ of painting){}
+    assert.equal(drawn,1)
+  }finally{Object.assign(globalThis,saved)}
 })

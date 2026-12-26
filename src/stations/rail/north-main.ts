@@ -20,6 +20,12 @@ const shared=[
   {pose:malmi,ids:['w479888077','w479888078'],holes:[]}
 ]
 
+export function mainLineBands(ids:string[]){
+  if(ids.includes('w26504264')||ids.includes('w479891318'))return [[0,.85,0xdedbd2],[.85,1.05,0xaaa9a1]] as const
+  if(shared.some(i=>i.pose!==malmi&&i.ids.some(id=>ids.includes(id))))
+    return [[0,.76,0xdedbd2],[.76,1.09,0x545353],[1.09,1.2,0xe6b948]] as const
+}
+
 export function northPlatform(ids:string[],points:Point[]){
   const island=shared.find(i=>i.ids.some(id=>ids.includes(id)))
   if(!island)return
@@ -66,11 +72,12 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
   function underpass(p:LinePose,name:string,s:number,y:number,a:number,b:number){
     route(p,name,5,0,[a,y,s],[b,y,s])
     cuts.push(cutAround(p,(a+b)/2,s,b-a,5))
+    // The stairs meet the side of the tunnel. Its roof continues across the landing.
+    m.axis(p,(a+b)/2,y+3.47,s,b-a,.28,5.25,steel)
     for(const side of [-1,1]){
       for(const [left,right] of [[a,-2.5],[3,b]]){
         const r=(left+right)/2
         m.axis(p,r,y+1.65,s+side*2.52,right-left,3.5,.2,0xb5b6b0)
-        m.axis(p,r,y+3.47,s,right-left,.28,5.25,steel)
         m.axis(p,r,y+3.3,s+side*1.4,right-left,.07,.15,glowing)
       }
     }
@@ -85,24 +92,49 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
   function canopy(p:LinePose,name:string,sv:string,r:number,a:number,b:number,y:number,slope:number,w:number,colour:number,tracks:string[]){
     const n=Math.round((b-a)/7),half=w/2
     const at=(s:number)=>y+s*slope
+    const shell=p===pukin,bay=(b-a)/n
+    const underside=(offset:number,s:number)=>shell?
+      3.6+.38*Math.abs(Math.sin(Math.PI*(s-a)/bay)):3.6+.36*Math.abs(offset)/half
     for(const side of [-1,1]){
       const e=r+side*half
-      m.quad(xyz(p,r,at(a)+3.6,a),xyz(p,e,at(a)+3.96,a),xyz(p,e,at(b)+3.96,b),xyz(p,r,at(b)+3.6,b),cream)
-      m.beam(xyz(p,e,at(a)+3.91,a),xyz(p,e,at(b)+3.91,b),.14,.28,colour)
+      if(shell){
+        // The precast concrete vaults run across the island, one arch per bay.
+        const edge=(x:number,s:number,h=0)=>xyz(p,x,at(s)+underside(0,s)+h,s)
+        for(let i=0;i<n*8;i++){
+          const u=a+i*bay/8,v=a+(i+1)*bay/8
+          m.quad(edge(r,u),edge(e,u),edge(e,v),edge(r,v),0xcac9c2)
+          m.quad(edge(r,v,.14),edge(e,v,.14),edge(e,u,.14),edge(r,u,.14),0x969892)
+          m.quad(edge(e,u),edge(e,u,.14),edge(e,v,.14),edge(e,v),cream)
+        }
+        for(const s of [a,b])m.quad(edge(r,s),edge(e,s),edge(e,s,.14),edge(r,s,.14),cream)
+      }else{
+        m.quad(xyz(p,r,at(a)+3.6,a),xyz(p,e,at(a)+3.96,a),xyz(p,e,at(b)+3.96,b),xyz(p,r,at(b)+3.6,b),cream)
+        for(const t of [.33,.8]){
+          const u=side*half*t,h=underside(u,a)-.04
+          m.beam(xyz(p,r+u,at(a)+h,a),xyz(p,r+u,at(b)+h,b),.065,.08,colour)
+        }
+        m.beam(xyz(p,e,at(a)+3.91,a),xyz(p,e,at(b)+3.91,b),.14,.28,colour)
+      }
       m.beam(xyz(p,r+side*half*.6,at(a)+3.57,a),xyz(p,r+side*half*.6,at(b)+3.57,b),.13,.09,glowing)
     }
+    m.beam(xyz(p,r,at(a)+3.51,a),xyz(p,r,at(b)+3.51,b),.44,.18,colour)
     for(let i=0;i<=n;i++){
       const s=a+(b-a)*i/n,h=at(s)
-      for(const side of [-1,1])m.beam(xyz(p,r,h+3.46,s),xyz(p,r+side*half,h+3.86,s),.18,.19,colour)
+      for(const side of [-1,1])m.beam(xyz(p,r,h+3.46,s),xyz(p,r+side*half,h+(shell?3.5:3.86),s),.18,.21,colour)
       if(p===pukin&&(s>10&&s<28||s< -79))continue
       m.solid.whole(()=>{
         m.solid.post(xyz(p,r,h-.25,s),.15,3.85,colour)
         m.solid.post(xyz(p,r,h-.25,s),.24,.55,steel)
       })
-      if(i%5===1)for(const track of tracks){
-        const offset=tracks.length===1?0:track==='3'?-1.65:1.65
-        platformBoard(root,m,p,r+offset,h+2.81,s+1,track,name,sv)
-        for(const d of [-1,1])m.axis(p,r+offset+d,h+3.38,s+1,.04,.5,.04,steel)
+      if(i%5===1&&i<n)for(const track of tracks){
+        // Keep the boards between the columns and inside the eaves on the narrower island.
+        const offset=tracks.length===1?(track==='3'?1:-1):(track==='3'?-1:1)*Math.min(1.65,half-.98)
+        const centre=s+(b-a)/(2*n),base=at(centre)
+        platformBoard(root,m,p,r+offset,base+2.81,centre,track,name,sv)
+        for(const d of [-.9,.9]){
+          const u=offset+d,top=underside(u,centre)
+          m.axis(p,r+u,base+(3.16+top)/2,centre,.04,top-3.16,.04,steel)
+        }
       }
       if(i%4===2&&i<n&&!(p===pukin&&s>4&&s<30)){
         m.solid.whole(()=>{
@@ -161,11 +193,10 @@ export function northMain(ids:Set<string>,m:StationBatch,root:Group){
     route(p,'w19835389 länteen',3.6,0,[-33,18.2,-115],[-38.4,17.66,-115])
     m.axis(p,.25,19.86,-117.52,5.55,3.54,.22,cream)
     platformBoard(root,m,p,-.2,20.23,-117.34,'↔','Ulos','Ut')
-    m.axis(p,.25,21.67,-115,5.55,.29,5.3,steel)
   }
   if(ids.has('w25701834')){
     const p=pukin
-    canopy(p,'Pukinmäki','Bocksbacka',.6,-92,93,15.9,.0055,5.25,0x82a69a,['3','4'])
+    canopy(p,'Pukinmäki','Bocksbacka',.6,-92,93,15.9,.0055,6.2,0x82a69a,['3','4'])
     well(p,.8,2.64,-91.5,-82.8,8.1,15.46)
     well(p,1.2,2.73,6.1,25.2,7.5,16.04)
     well(p,.2,4.87,94,104.5,9.85,16.4)

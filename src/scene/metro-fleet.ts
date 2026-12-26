@@ -71,7 +71,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   function* make(near:boolean,stock:MetroStock,frame:MetroFrame,direction:DirectionId,span:number):Work<Car>{
     const {trip,calls}=frame.run,nonRevenue=outOfService(frame)
     const model=yield* trainSteps({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
-    const riders=near&&!nonRevenue?createCarriage(quality,seed+calls[0].depart+direction,stock):undefined
+    const riders=near&&!nonRevenue?createCarriage(quality,seed+calls[0].depart+direction,stock,calls[0].depart):undefined
     return {model,direction,frame,near,riders,span}
   }
   function entertain({model,frame}:Car){
@@ -207,7 +207,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         car.span=span
         if(car.frame.run!==row.run||outOfService(car.frame)!==nonRevenue){
           if(car.riders&&nonRevenue)car.riders=undefined
-          if(!car.riders&&car.near&&!nonRevenue)car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction,stock)
+          if(car.near&&!nonRevenue)car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction,stock,row.run.calls[0].depart)
           car.model.setDestination(trip.line,nonRevenue?'Ei liikenteessä':trip.fi,nonRevenue?'Ej i trafik':trip.sv)
           car.direction=direction
         }

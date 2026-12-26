@@ -1,3 +1,4 @@
+import {platformPaint} from '../../render/platform-light.js'
 import {Batch,group,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Group} from 'three'
 import {roofFrame,type Canopy} from './canopy.js'
@@ -60,12 +61,14 @@ export function leinela({axis,width}:Canopy,m:StationBatch,root:Group,paving:Bat
   const signs=islandSigns('Leinelä','Lejle',root,m)
   for(const i of [1,Math.round(bays/2)+1,bays-1]){
     const s=1+(i+.5)*step,[east,,south]=xyz(p,0,0,s)
-    signs({...p,x:east,y:p.y+floor(s)-.18,z:south},BEAM+.1)
+    // These boards hang below the longitudinal steel, which stays level above the grade.
+    const bottom=BEAM-.16
+    signs({...p,x:east,z:south},bottom,bottom-.54)
   }
   const cover=paint({transparent:true,opacity:.52,depthWrite:false}),green=paint({transparent:true,opacity:.6,depthWrite:false})
   roof.add(details,cover,'Lasikatto')
   boxes.add(details,green,'Vihreät odotustilat')
-  const stones=slabs('#6d6a64',(i,j)=>142+(i*5+j*3)%7*4,true),bricks=paint({map:stones}),laid=paving.add(details,bricks,'Laiturikiveys')
+  const stones=slabs('#6d6a64',(i,j)=>142+(i*5+j*3)%7*4,true),bricks=platformPaint({map:stones}),laid=paving.add(details,bricks,'Laiturikiveys')
   if(laid)layFloor(laid,p.tx,p.tz,4)
   const clear=details.userData.dispose
   details.userData.dispose=()=>{clear();for(const item of [cover,green,stones,bricks])item.dispose()}

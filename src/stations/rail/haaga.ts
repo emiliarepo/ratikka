@@ -25,7 +25,7 @@ export function haagaRoofs(ids:Set<string>){
   return roofs
 }
 
-export function haaga(ids:Set<string>,m:StationBatch,root:Group){
+export function haaga(ids:Set<string>,m:StationBatch,root:Group,panes:Batch,level:(x:number,z:number,y:number)=>number){
   const lifts:StationLift[]=[],paths:Walk[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
@@ -36,13 +36,26 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   function lift(p:LinePose,id:string,r:number,s:number,street:number,tracks:string,exit:string,end:number){
     lifts.push(platformLift(m,p,r,s,end,{id,levels:[p.y,street],destinations:[tracks,exit]},'haaga',green))
   }
-  function seat(p:LinePose,r:number,s:number,side:number){
+  function seat(frame:LinePose,r:number,s:number,side:number,y=frame.y){
+    const p={...frame,y},colour=frame===rock?0xa9a9a0:0xb33442
     m.seats.push(xyz(p,r,0,s))
     m.solid.whole(()=>{
       for(const d of [-.8,.8])m.solid.axis(p,r,.21,s+d,.46,.42,.09,steel)
-      for(const d of [-.16,0,.16])m.solid.axis(p,r+d,.46,s,.145,.09,2.2,0xbe8053)
-      for(const h of [.72,.91])m.solid.axis(p,r+side*.24,h,s,.08,.16,2.2,0xae7247)
+      for(const d of [-.16,0,.16])m.solid.axis(p,r+d,.46,s,.145,.09,2.2,frame===hoplax?0xbe8053:colour)
+      for(const h of [.72,.91])m.solid.axis(p,r+side*.24,h,s,.08,.16,2.2,frame===hoplax?0xae7247:colour)
     })
+  }
+  // The waist rail keeps the glass solid even where the platform rises above the sill.
+  function screen(p:LinePose,r:number,a:number,b:number,low:number,high:number,colour:number){
+    const n=Math.ceil((b-a)/1.55),at=(h:number,s:number)=>xyz(p,r,h,s)
+    for(let i=0;i<n;i++){
+      const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n
+      panes.quad(at(low,s),at(high,s),at(high,t),at(low,t),0xb6ccd4)
+      if(i)m.axis(p,r,(low+high)/2,s,.067,high-low,.065,colour)
+    }
+    m.solid.axis(p,r,low+.95,(a+b)/2,.093,.069,b-a,colour)
+    for(const h of [low,high])m.axis(p,r,h,(a+b)/2,.093,.069,b-a,colour)
+    if(high-low>2)m.axis(p,r,low+1.86,(a+b)/2,.093,.069,b-a,colour)
   }
   function canopy(p:LinePose,side:number,r:number,a:number,b:number,name:string){
     const paint=p===north?green:blue
@@ -51,17 +64,31 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     const eaves=[-1,1].map(d=>r-side+d*(d===side?1.53:1.25))
     for(let i=0;i<=n;i++){
       const s=a+i*bay
-      m.solid.axis(p,r,1.66,s,.16,3.32,.16,paint)
+      m.solid.axis(p,r,1.66,s,.16,3.72,.16,paint)
       for(const edge of eaves)m.beam(xyz(p,r-side,3.31,s),xyz(p,edge,3.49,s),.13,.14,steel)
       if(i===n)break
       for(const edge of eaves){
         m.quad(xyz(p,r-side,3.4,s),xyz(p,edge,3.58,s),xyz(p,edge,3.58,s+bay),xyz(p,r-side,3.4,s+bay),0xaaa79f)
-        m.axis(p,edge,3.55,s+bay/2,.08,.2,bay,paint)
+        m.axis(p,edge,3.55,s+bay/2,.13,.28,bay,paint)
+        for(let j=1;j<5;j++){
+          const u=s+j*bay/5
+          m.beam(xyz(p,r-side,3.37,u),xyz(p,edge,3.55,u),.06,.08,steel)
+        }
       }
-      m.solid.axis(p,r,1.05,s+bay/2,.09,2.1,bay,0x82999d)
+      m.axis(p,r-side,3.28,s+bay/2,.3,.22,bay,paint)
+      m.solid.axis(p,r,.08,s+bay/2,.16,.56,bay,0x99978c)
+      // Leave space above the glass for transverse displays on the narrow platforms.
+      const named=i%4===1
+      screen(p,r,s,s+bay,.36,p===gamlas||named?3.49:2.2,paint)
+      if(p===gamlas){
+        const tint=side<0?0xaf3b45:0x245eb1
+        m.axis(p,r,2.96,s+bay/2,.023,.76,bay,tint)
+      }
       m.axis(p,r-side*1.4,3.28,s+bay/2,.16,.07,2.6,glowing)
-      if(i%4===1){
-        seat(p,r-side*.4,s+bay/2,side)
+      if(named){
+        const [x,y,z]=xyz(p,r-side*.4,0,s+bay/2)
+        seat(p,r-side*.4,s+bay/2,side,level(x,z,y))
+        m.axis(p,r-side*.09,2.44,s+bay/2,.09,.66,4.04,steel)
         sign(p,r-side*.14,2.44,s+bay/2,side,(side<0?'1   ':'2   ')+name)
       }
     }
@@ -83,10 +110,12 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
       path('Pohjois-Haaga',3,0,at(r,-8.2,h),at(r,-11,h),at(side*14,-11,h),at(side*14,0,h))
       m.axis(p,side*9.8,3.82,4,8.6,.36,31,0xb7b8b2)
       for(const s of [-10,-4,4,12,19])m.axis(p,side*13.4,(3.7+h)/2,s,.28,3.7-h,.28,green)
+      for(const s of [2.4,5.6])m.axis(p,side*12.8,3.31,s,.06,.7,.06,steel)
       sign(p,side*12.8,2.7,4,side,'↓  Asemahalli · Stationshall')
       for(const [a,b] of [[-11.4,-2.5],[2.5,19.5]]){
         const mid=(a+b)/2
-        m.axis(p,side*15.65,h+1.05,mid,.18,2.1,b-a,0x968778)
+        m.axis(p,side*15.65,h+.49,mid,.18,.98,b-a,0xa76657)
+        screen(p,side*15.65,a,b,h+.98,h+2.9,green)
         m.axis(p,side*15.65,h+2.96,mid,.22,.28,b-a,green)
         for(let s=a;s<=b;s+=2.2)m.axis(p,side*15.65,h+1.5,s,.15,3,.14,steel)
       }
@@ -98,11 +127,16 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
         m.axis(p,9.16,h+1.05,-5.45,.09,2.1,1.1,green)
         sign(p,9.24,h+2.5,-6,-1,'WC')
       }
-      for(const s of [-3,3])m.axis(p,side*4,h+2.1,s,.64,4.2,.64,0x939089)
+      // The central span links the two lower halls below the tracks.
+      m.axis(p,side*3.45,h+3.26,0,6.9,.31,6.64,0xb3b4ac)
+      for(const s of [-3,3]){
+        m.axis(p,side*4,h+1.56,s,.64,3.12,.64,0xab7266)
+        for(const y of [.15,2.91])m.axis(p,side*4,h+y,s,.72,.3,.72,steel)
+      }
     }
     if(ids.has(west?'w22889182':'w22889185')){
-      const p=gamlas,r=west?-6.42:7.54
-      canopy(p,side,r,-39,west?-25:0,'Kannelmäki · Gamlas')
+      const p=gamlas,r=west?-6.1:7.33
+      canopy(p,side,west?r:6.8,-39,west?-25:0,'Kannelmäki · Gamlas')
       canopy(p,side,r,west?-15:9,40,'Kannelmäki · Gamlas')
       const s=west?-20:4.4
       path(west?'w147151808':'w331519713',3,0,xyz(p,r-side,0,s),xyz(p,west?-15.5:20.7,west?.2:.56,s))

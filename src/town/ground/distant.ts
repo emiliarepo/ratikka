@@ -480,7 +480,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     if(job&&!reached(job.row))job=undefined
     const rows=()=>squares?byKey.values():nearby
     near=false
-    for(const row of rows())if(!row.resident&&within(row,lastDist+24)){near=whole=true;break}
+    for(const row of rows())if(!row.resident&&!lastActive?.has(row.key)&&within(row,lastDist+24)){near=whole=true;break}
     function finish(row:Cell){
       job??={row,steps:place(row)}
       while(!job.steps.next().done)if(!whole&&performance.now()>=end)return false
@@ -490,6 +490,17 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
     }
     if(job&&!finish(job.row))return {built,more:true}
     const rank=(r:Cell)=>(r.x-lastX)**2+(r.z-lastZ)**2+(lastActive?.has(r.key)?(lastDist+64)**2:0)
+    // A riding frame takes one place. Find it without sorting the whole city.
+    if(most===1){
+      let next:Cell|undefined,best=Infinity,count=0
+      for(const row of rows())if(!row.resident&&reached(row)){
+        if(built.length)return {built,more:true}
+        count++
+        const at=rank(row)
+        if(at<best){best=at;next=row}
+      }
+      return {built,more:next!==undefined&&(!finish(next)||count>1)}
+    }
     const missing=[...rows()].filter(row=>!row.resident&&reached(row)).map(row=>({row,at:rank(row)})).sort((a,b)=>a.at-b.at)
     for(const {row} of missing){
       if(built.length>=most||built.length&&performance.now()>=end||!finish(row))return {built,more:true}

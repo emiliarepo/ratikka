@@ -4,6 +4,20 @@ import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 /** Half the width of the vaults at Aviapolis and Lentoasema. */
 export const VAULT=13.5
 
+// The black seats run along both sides of the platform enclosures.
+export function enclosureSeats(m:StationBatch,p:LinePose,floor:number,r:number,s:number,colour:number){
+  for(const side of [-1,1]){
+    const seat=side*r
+    m.solid.axis(p,seat,floor+.425,s,.5,.06,1.95,colour)
+    for(const offset of [-.65,0,.65])m.axis(p,seat,floor+.47,s+offset,.49,.03,.626,0x35383a)
+    for(const u of [-.75,.75]){
+      m.axis(p,seat,floor+.19,s+u,.09,.38,.08,0x55595b)
+      for(const h of [.02,.375])m.axis(p,seat,floor+h,s+u,.4,.04,.08,0x3a3f42)
+    }
+    m.seats.push(xyz(p,seat,floor,s))
+  }
+}
+
 export function frames(points:Point[]){
   return points.map(([x,y,z],i)=>{
     const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)]

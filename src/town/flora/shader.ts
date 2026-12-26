@@ -1,7 +1,7 @@
 import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhysicalLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
-  max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+  max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {SkyUniforms} from '../../render/weather.js'
 import {streetFill} from '../../render/street-sky.js'
@@ -236,8 +236,8 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     }
     // Erode filtered leaf edges in texture space. The opaque cores overlap
     // while the branches trade places, with no stipple pinned to the screen.
-    const share=fade==='out'?shown.oneMinus():shown
-    const density=fade&&fade!=='shrub'?crownCoverage(texel.a,spray,share):texel.a
+    const share=fade==='in'?shown:shown.oneMinus()
+    const density=fade?crownCoverage(texel.a,spray,share):texel.a
     if(!fine)return vec4(bare.mul(colour),density)
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
@@ -257,9 +257,5 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   m.positionNode=place
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):raised(spray.mul(mix(.005,.028,step(6.5,mod(cell,8)))))
-  if(fade==='shrub'){
-    const threshold=fract(fract(dot(floor(screenCoordinate.xy),vec2(.06711056,.00583715))).mul(52.9829189))
-    m.maskNode=threshold.greaterThanEqual(shown)
-  }
   return steady(m,atlas)
 }

@@ -1,3 +1,5 @@
+import {lookOf} from '../../people/body/look.js'
+import {passengerLoad} from '../../../vehicles/saloon/layout.js'
 import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
@@ -175,7 +177,7 @@ export function createFleet(glide?:Glide){
   // By shape, as above. A trailer has no windows.
   const windows=new Map(([...coachworks.map((s,i):[number,()=>T.BufferGeometry]=>[i,()=>coachGlass(s)]),
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
-    .map(([shape,build])=>[shape,crowd(build(),shape<CARS?windscreen:pane,8,'windows')]))
+    .map(([shape,build])=>[shape,crowd(build(),shape<CARS||shape===BUS?windscreen:pane,8,'windows')]))
 
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
@@ -191,7 +193,8 @@ export function createFleet(glide?:Glide){
   }
   // A bus has its own light inside: hardly to be seen by day, and warm at night.
   const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()
-  const saloon=crowd(round.saloon(),inside,8,'saloon'),riders=[3,7,13].map(n=>crowd(round.riders(n),inside,4,'riders')),panels=crowd(round.litWindows(),inside,16,'lit windows')
+  const saloon=crowd(round.saloon(),inside,8,'saloon'),panels=crowd(round.litWindows(),inside,16,'lit windows')
+  const riders=[3,7,13].map(n=>crowd(round.riders(n,id=>lookOf(id,'autumn')),inside,8,'riders'))
   // At night the far side of the saloon hides the dark street behind it.
   const mist=new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,transparent:true,opacity:0,depthWrite:false}),backdrop=crowd(round.litWindows(),mist,8,'far side')
   const all=[...models.flat(),...fine,...rims,...windows.values(),under,underFar,saloon,...riders,panels,backdrop,light],near=rolling()
@@ -248,8 +251,8 @@ export function createFleet(glide?:Glide){
       if(type==='bus'){
         const lit=T.MathUtils.smoothstep(night,.12,.4)
         if(close){
-          warmth.setRGB(.38+1.5*lit,.4+1.25*lit,.42+.9*lit)
-          for(const m of [saloon,riders[(h>>>4)%3]])m.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth)
+          warmth.setRGB(.61+1.5*lit,.62+1.25*lit,.64+.9*lit)
+          for(const m of [saloon,riders[passengerLoad(now)]])m.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth)
           mist.opacity=.8*lit
           if(lit)backdrop.add(a.x,a.y,a.z,a.yaw,pitch,.93,1,warmth.setScalar(.62))
         }else if(lit>.5)panels.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth.setScalar(.24*lit))

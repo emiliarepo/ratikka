@@ -72,3 +72,10 @@ export function occupied(number:number,index:number){
   const code=index+171+number*101
   return ((Math.imul(Math.imul(code|0,1831565813)^0x62a55f57,0x45d9f3b)>>>0)%13111)/13111<=.227
 }
+
+/** The quiet hours and the two commuting peaks, in seconds since midnight. */
+export function passengerLoad(clock:number){
+  const hour=clock/3600%24
+  if(hour<6||hour>=22)return 0
+  return hour>=7&&hour<9||hour>=15&&hour<18?2:1
+}

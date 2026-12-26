@@ -3,9 +3,10 @@ import type { Print } from './type.js';
 import * as T from 'three';
 import type { Node } from 'three/webgpu';
 import {
-  If, abs, atan, attribute, cameraWorldMatrix, diffuseColor, dot, float, floor, fract, mix, normalView, positionViewDirection,
+  If, abs, atan, attribute, cameraWorldMatrix, diffuseColor, dot, float, floor, fract, mix, normalView, normalWorldGeometry, positionLocal, positionWorld, positionViewDirection,
   pow, reflect, select, sin, smoothstep, varying, vec3, vec4,
 } from 'three/tsl';
+import { addLamplight } from '../../render/lamplight.js';
 import { dress } from '../../render/dress.js';
 import { openSky, seen } from '../../render/gpu/lit.js';
 import { ownNumber, steady } from '../../render/gpu/nodes.js';
@@ -124,6 +125,13 @@ const code = varying(attribute<'float'>('finishId', 'float')),
 const coat = seen((sum) => {
   const f = abs(code).toVar(),
     print = diffuseColor.rgb as unknown as Node<'vec3'>;
+  // The roof curves away from the lamps and the skirt is below the platform.
+  const h = positionLocal.y, side = smoothstep(.67, 1.65, h).mul(smoothstep(3.28, 4.1, h).oneMinus());
+  const lamps = vec3(0).toVar();
+  addLamplight({ indirectDiffuse: lamps }, positionWorld.add(normalWorldGeometry.mul(1.3)), normalWorldGeometry, undefined, .36);
+  const glint = smoothstep(2.4, 3.02, h).mul(smoothstep(3.02, 3.46, h).oneMinus());
+  sum.mulAssign(mix(1, side.mul(.57).add(.39), night));
+  sum.addAssign(lamps.mul(side.mul(.84).add(.18)).mul(glint.mul(2.3).add(1)));
   If(f.greaterThan(0.5).and(f.lessThan(2.5)), () => {
     const eye = positionViewDirection,
       ray = cameraWorldMatrix.mul(vec4(reflect(eye.negate(), normalView), 0)).xyz.toVar(),

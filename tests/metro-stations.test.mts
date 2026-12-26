@@ -1,6 +1,7 @@
+import {platformLight} from '../web/stations/parts/platforms/illumination.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Group,Raycaster,Texture,Vector3} from 'three'
+import {Group,Mesh,Raycaster,Texture,Vector3} from 'three'
 import {Batch,stationFrame,type Station,type Point} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={
@@ -39,4 +40,23 @@ test('a tapered hall keeps one finish at each contact and closes exposed boxes',
   assert.deepEqual(levels(.9,.4),[4,0])
   assert.deepEqual(levels(2.4,2.3),[4,1,0])
   assert.deepEqual(levels(2.1,0),[4,3,1,0])
+})
+
+test('the floor and tactile strip share the overhead lights while the backlit map keeps its own colour',()=>{
+  const group=new Group(),world=(p:Point)=>p
+  const stone=new Texture(),strip=new Texture(),map=new Texture()
+  const lamps=new Batch(world)
+  lamps.quad([2,4,0],[4,4,0],[4,4,.2],[2,4,.2],0xffffff,[2,2,2,2])
+  const clear=[lamps.finish(group)]
+  for(const image of [stone,strip,map]){
+    const b=new Batch(world,image)
+    b.quad([0,0,0],[5,0,0],[5,0,1],[0,0,1],0xffffff)
+    clear.push(b.finish(group))
+  }
+  const done=platformLight(group,{world,length:6},stone,'covered',strip)
+  assert.ok(done)
+  assert.deepEqual(group.children.map(mesh=>mesh instanceof Mesh&&'colorNode' in mesh.material),[true,true,true,false])
+  done()
+  clear.forEach(f=>f())
+  for(const m of [stone,strip,map])m.dispose()
 })

@@ -81,7 +81,7 @@ export function finishes(
   const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
   const daylight = { value: 1 };
-  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, roomOf(behind));
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, roomOf(behind,fleetNumber));
   const materials = {
     paint,
     glass,

@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
@@ -583,5 +584,7 @@ export function buildItisPlatforms(group:Group,quality:'light'|'high',boarding?:
   if(slab!==b)finish.push(slab.finish(group))
   if(wall!==b)finish.push(wall.finish(group))
   finish.push(b.finish(group))
+  const lamplight=platformLight(group,{length:134,world:([x,h,z])=>itisWorld([x-46,h+y,z+10])},tile,'covered',stone)
+  if(lamplight)finish.push(lamplight)
   return ()=>{for(const drop of finish)drop()}
 }

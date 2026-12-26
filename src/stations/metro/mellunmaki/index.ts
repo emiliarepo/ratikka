@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
 import {Group} from 'three'
 import {Batch,type Obstacle,type Station} from '../../parts/platforms/frame.js'
@@ -54,6 +55,8 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       [Math.min(b.x,b.end),Math.max(b.x,b.end),b.lanes===3?-1.95:-.26,b.lanes===3?1.95:2.34],
       [b.lift-1.04,b.lift+1.04,-2.27,-.43],
     ])
+    if(y===0)floorJoints(solid,{l,r,back:back+.78,front:front-.78},.001,
+      cuts.map(([l,r,back,front])=>({l,r,back,front})),terminal?0x76584e:0x878583)
     const edges=(min:number,max:number,i:number)=>[min,...new Set(cuts.flatMap(c=>[c[i],c[i+1]])
       .filter(x=>x>min&&x<max)),max].sort((a,b)=>a-b)
     const xs=edges(l,r,0),zs=edges(back,front,2)
@@ -319,6 +322,8 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
     cars.push({dispose(){dispose();belt?.dispose()},update(clock:number){car.position.y=lift.y;belt?.update(clock)}})
   }
   const clean=[yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world)]
+  const lamplight=platformLight(group,{world,length},undefined,'covered')
+  if(lamplight)clean.push(lamplight)
   let disposed=false
   return {update(clock:number){for(const car of cars)car.update(clock)},dispose(){
     if(disposed)return

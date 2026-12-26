@@ -1,11 +1,11 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {float,floor,int,ivec2,positionWorld,texture} from 'three/tsl'
+import {float,floor,int,ivec2,positionWorld,texture,vec4} from 'three/tsl'
 import {flag,pair} from './gpu/nodes.js'
 import {openings,type Keep} from './gpu/openings.js'
 import {SIZE,type Tile} from '../town/ground/spatial.js'
 
-type Ground=Pick<Tile,'i'|'k'|'h'>
+type Ground=Pick<Tile,'i'|'k'|'h'>&Partial<Pick<Tile,'ground'|'factor'|'dim'>>
 /** Metres per cell. Tiles divide evenly, and a height sample lies on every cell corner. */
 const CELL=3
 const PER=SIZE/CELL
@@ -23,13 +23,35 @@ export function dryCells(h:ArrayLike<number>,level:number,out:Uint8Array,offset=
   }
 }
 
+// Keep the exact tunnel mask in red. The other channels count the
+// fraction of each cell occupied by sand, exposed rock or low vegetation.
+// A paved waterfront contributes to shelter but never to the seabed.
+function paintBank(tile:Ground,level:number,data:Uint8Array,offset:number,dry:Uint8Array){
+  const {h,ground,dim,factor}=tile
+  dryCells(h,level,dry)
+  for(let z=0;z<PER;z++)for(let x=0;x<PER;x++){
+    const n=(offset+z*WIDTH+x)*4
+    data[n]=dry[z*PER+x]
+    data[n+1]=data[n+2]=data[n+3]=0
+    if(!ground||!dim||!factor)continue
+    for(let b=1;b<=2;b++)for(let a=1;a<=2;a++){
+      const u=x*CELL+a,v=z*CELL+b,height=h[v*(SIZE+1)+u]
+      if(height<=level||height>level+360)continue
+      const id=ground[(v*factor+1)*dim+u*factor+1]
+      if(id===5)data[n+1]+=63
+      else if(id===4)data[n+2]+=63
+      else if(id>=1&&id<=3&&height<=level+85)data[n+3]+=63
+    }
+  }
+}
+
 /**
  * Where solid ground covers the sea. The sea is one endless plane, so without
  * this it also fills every tunnel and hall that dips below its surface. From
  * above, the sea stays whole, so it still shows through openings in the ground.
  */
 export function createLand(level:number){
-  const data=new Uint8Array(WIDTH*WIDTH),map=new T.DataTexture(data,WIDTH,WIDTH,T.RedFormat)
+  const dry=new Uint8Array(PER*PER),data=new Uint8Array(WIDTH*WIDTH*4),map=new T.DataTexture(data,WIDTH,WIDTH,T.RGBAFormat)
   map.unpackAlignment=1
   // Island cover at several radii, from the same cells as the exact
   // underground test. The atlas wraps at the world origin.
@@ -50,7 +72,7 @@ export function createLand(level:number){
     coast(radius:number){
       const uv=positionWorld.xz.div(CELL*WIDTH)
       const area=(uniforms.land.sample(uv) as unknown as TextureNode).level(float(Math.log2(radius/CELL))) as unknown as Node<'vec4'>
-      return known.select(area.r,0)
+      return known.select(area,vec4(0))
     },
     /** True where the sea stays, with the openings that stations ask for in `cuts`. */
     sea(cuts:string):Keep{
@@ -72,8 +94,8 @@ export function createLand(level:number){
         slots[n]=tile
         changed=true
         const offset=row*PER*WIDTH+col*PER
-        if(tile)dryCells(tile.h,level*100,data,offset,WIDTH)
-        else for(let r=0;r<PER;r++)data.fill(0,offset+r*WIDTH,offset+r*WIDTH+PER)
+        if(tile)paintBank(tile,level*100,data,offset,dry)
+        else for(let r=0;r<PER;r++)data.fill(0,4*(offset+r*WIDTH),4*(offset+r*WIDTH+PER))
       }
       if(changed)map.needsUpdate=true
     },

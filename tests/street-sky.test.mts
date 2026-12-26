@@ -50,3 +50,28 @@ test('unloading a neighbour replaces the whole picture once, then leaves it alon
   settle(3)
   assert.equal(sky.map.version,version+1)
 })
+
+test('panes keep the same wall, lamp and tree when the street map recentres',()=>{
+  const sky=streetSky(),east=block(0)
+  const walls=new Uint8Array(48*48*4),planes=new Uint8Array(walls.length)
+  const cell=4*(16*48+2)
+  walls.set([194,128,95,255],cell)
+  planes.set([1,128,128,82],cell)
+  const active=new Map([['0_0',{
+    tile:{...east.tile,plants:[[18,6,66,12] as const]},
+    house:{userData:{walls,planes}},lights:[[26,13,66] as const]
+  }]])
+  for(const x of [0,64,-64]){
+    for(let i=0;i<8;i++)sky.update(active,{x,z:64},1)
+    const {width,data}=sky.map.image
+    assert(data)
+    const index=4*(48*width+48+2-x/4),geometry=index+8*width*width
+    assert.deepEqual(Array.from(data.slice(index,index+4)),[194,128,95,82])
+    assert.deepEqual(Array.from(data.slice(geometry,geometry+4)),[1,128,128,44])
+    assert.equal(data[index+11],255)
+    assert.equal(data[index+19],254)
+  }
+  active.clear()
+  for(let i=0;i<8;i++)sky.update(active,{x:-64,z:64},2)
+  assert.equal(sky.map.image.data!.slice(0,96*96*4).some(Boolean),false)
+})

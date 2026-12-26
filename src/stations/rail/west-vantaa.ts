@@ -5,7 +5,7 @@ import {ringEscalators} from './moving-stair.js'
 import {orientedLift} from '../parts/access/lift-car.js'
 import {xyz,type Point} from '../../render/mesh.js'
 import {accessDeck,deckAt,type Walk} from './access.js'
-import {islandSigns} from './rail-signs.js'
+import {islandSigns,trackSigns} from './rail-signs.js'
 import type {railLift} from './lift.js'
 import {myyrmakiExit,type Myyrmaki} from './myyrmaki.js'
 import {glowing,type StationBatch} from './station-batch.js'
@@ -84,7 +84,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
       for(const y of [.12,.66,1.13])m.beam(xyz(q,edge*1.14,y),xyz(q,edge*1.14,h-a[1]+y,len),.07,.07,0x29716b)
     }
     const [sx,sy,sz]=xyz(q,0,2.72,1)
-    for(const edge of [-1,1])m.post(xyz(q,edge*1.14,-.2,1),.05,3,steel)
+    for(const edge of [-1,1])m.post(xyz(q,edge*1.14,-.2,1),.05,2.62,steel)
     board({...q,x:sx,y:sy,z:sz},name)
     board({x:sx-q.tx*.11,y:sy,z:sz-q.tz*.11,tx:-q.tx,tz:-q.tz},'↑  '+exit)
   }
@@ -93,7 +93,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     // The two narrow north platform tips have separate approaches to Liesikuja.
     for(const [track,x,z,bx,h] of [[1,-5048.585,-10302.142,-5053.5,31.45],[2,-5039.13,-10303.362,-5034.5,31.19]]){
       const a:Point=[x,34.996,z],b:Point=[bx,h,-10338]
-      northRamp(my.hall.id,a,b,'Myyrmäki · '+track,'Liesikuja · Eldstadsgränden')
+      northRamp(my.hall.id,a,b,'Myyrmäki · Myrbacka  '+track,'Liesikuja · Eldstadsgränden')
     }
     link(my.hall.id,xyz(p,0,0,1.2),xyz(p,0,0,30),3.48)
     const [x,y,z]=xyz(p,0,3.19,27.23)
@@ -127,6 +127,26 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     const at=(r:number,h:number,s:number)=>xyz(p,r,h,s)
     const rise=a.y-a.street,run=14
     const sign=islandSigns(a.name,a.sv,root,m)
+    // A double-sided line diagram fills the three blue cases above the bench.
+    const labels=['Myyrmäki','Louhela','Martinlaakso','Vantaankoski','Vehkala']
+    const diagram=trackSigns(root,a.name+' · I P',2.9,1.14,400,(c,track)=>{
+      const northRight=track===2
+      c.fillStyle='#eeeae1';c.fillRect(0,0,1024,400)
+      c.fillStyle='#132758';c.fillRect(0,0,1024,94)
+      c.fillStyle='white';c.font='bold 54px Arial';c.fillText(a.name+' · '+a.sv,30,66,964)
+      c.fillStyle='#724599';c.fillRect(0,204,1024,17)
+      c.textAlign='center'
+      for(const [i,name] of labels.entries()){
+        const x=108+(northRight?i:4-i)*202,here=name===a.name
+        c.fillStyle=here?'#d44536':'#132758'
+        c.fillRect(x-16,196,32,32)
+        c.font=here?'bold 34px Arial':'30px Arial'
+        c.fillText(name,x,i%2?164:280,196)
+      }
+      c.font='bold 39px Arial';c.fillStyle='#132758'
+      c.fillText(northRight?'←  I   Helsinki':'←  P   Lentoasema',208,368)
+      c.fillText(northRight?'P   Lentoasema  →':'I   Helsinki  →',816,368)
+    })
     const length=a.length
     m.axis(p,0,4.32,(length-16)/2,9.3,.24,length+16,steel)
     for(const side of [-1,1]){
@@ -141,7 +161,10 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
         m.solid.axis(p,0,2+h/2,s,.3,4.1-h,.36,0xb7bcb8)
         m.solid.axis(p,0,h+.1,s,.62,.32,.68,steel)
       })
-      if(i%4===0)sign({...p,x,z},4.18)
+      if(i%4===0&&s+6<length){
+        const [u,,v]=at(0,0,s+4)
+        sign({...p,x:u,z:v},4.15,3.34)
+      }
       if(i%3!==1||s+7>length)continue
       const t=s+4
       m.solid.whole(()=>{
@@ -152,7 +175,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
           m.solid.axis(p,j*.09,h+.76,t,.09,.36,2.76,steel)
         }
         m.solid.axis(p,0,h+1.62,t,.09,1.32,3,blue)
-        for(let j=-1;j<=1;j++)m.solid.axis(p,0,h+1.62,t+j*.95,.1,1.15,.88,0xe7e6dc)
+        for(const side of [-1,1])diagram(side,at(side*.052,h+1.62,t),Math.atan2(-side*p.tz,side*p.tx))
       })
     }
     // Glazed stair hall, twin handrails and a coloured ceramic dado.

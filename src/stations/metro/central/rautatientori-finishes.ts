@@ -2,6 +2,7 @@ import {Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Fn,abs,dot,float,fract,max,min,mix,positionLocal,smoothstep,vec2,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {steady} from '../../../render/gpu/nodes.js'
+import {litFascia} from '../../parts/platforms/illumination.js'
 import {carriageLight} from '../../parts/platforms/gleam.js'
 import {Batch,finishEach,type Point} from '../../parts/platforms/frame.js'
 import {adverts} from '../../parts/adverts/index.js'
@@ -145,11 +146,11 @@ export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:Pl
     const lit=painted.mul(bounce).mul(foot).add(returnGlow)
     return mix(lit,painted.mul(3.2),smoothstep(1.5,1.9,ink.g))
   })()
-  const paving=light(true),shell=light(false)
+  const paving=light(true),shell=light(false),walls=litFascia(shell)
   for(const mesh of group.children){
     if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial))continue
     const m=mesh.material
     if(m.map&&!m.userData.platformFloor&&!m.userData.lining&&m.map!==stone)continue
-    steady(dress(m,{colorNode:m.userData.platformFloor?paving:shell}))
+    steady(dress(m,{colorNode:m.userData.platformFloor?paving:m.map?shell:walls}))
   }
 }

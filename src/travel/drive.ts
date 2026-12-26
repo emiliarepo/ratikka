@@ -1,5 +1,5 @@
 import {isTrain,type TrainStock} from '../vehicles/train-type.js'
-import {driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
+import {DOOR_DOCKING_METRES,driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
 import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {interior,type Stock} from '../vehicles/stock.js'
@@ -9,7 +9,7 @@ import {x34Spec} from '../vehicles/x34/spec.js'
 import {clamp,approach,type Route,type Stop} from '../core/route.js'
 
 export const STEP=1/120
-export const DOOR_DOCKING_METRES=10
+export {DOOR_DOCKING_METRES} from './driver-controls.js'
 export class FixedClock{
   left=0
   ticks=0

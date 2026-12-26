@@ -8,7 +8,7 @@ import type {RingKit} from './ring-kit.js'
 import type {Print} from './lentoasema-print.js'
 import {layFloor} from './slabs.js'
 import {StationBatch} from './station-batch.js'
-import {VAULT,endWall,frames,stones} from './vault.js'
+import {VAULT,enclosureSeats,endWall,frames,stones} from './vault.js'
 
 // Photographs of 2015–2026 give the grey sprayed rock behind steel arches, the wall art, the pale band
 // with the line maps, the white ceiling with its row of lamps, the shards in the floor and the furniture.
@@ -238,13 +238,16 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
       sides('grating',s,w,PLATFORM+.18,tall-.62,d,1.05)
       for(const side of [-1,1])m.axis(pose(b+i*d),side*w,PLATFORM+tall/2,0,.1,tall,.1,dark)
       if(i%2)continue
-      for(const side of [-1,1]){
-        m.solid.axis(pose(s),side*(w+.36),PLATFORM+.44,0,.5,.09,1.95,black)
-        for(const u of [-.75,.75])m.axis(pose(s+u),side*(w+.36),PLATFORM+.2,0,.4,.4,.08,0x3a3f42)
-      }
-      m.seats.push(at(s,w+.36,PLATFORM),at(s,-w-.36,PLATFORM))
+      enclosureSeats(m,pose(s),PLATFORM,w+.36,0,black)
     }
-    for(let s=b;s<e-.1;s+=d*4)sides('enclosure',s+d*2,w+.058,PLATFORM+tall-.42,.44,Math.min(6.4,d*4-.05),1)
+    for(const side of [-1,1]){
+      m.axis(pose(e),side*w,PLATFORM+tall/2,0,.1,tall,.1,dark)
+      m.axis(middle,side*w,PLATFORM+tall-.22,0,.1,.44,e-b,dark)
+    }
+    for(let i=0;i<n;i+=4){
+      const span=Math.min(4,n-i)*d
+      sides('enclosure',b+i*d+span/2,w+.058,PLATFORM+tall-.42,.44,Math.min(6.4,span-.05),1)
+    }
     for(const s of [b,e])facing('grating',s+(s===b?-.01:.01),0,PLATFORM+1.2,2*w,2.1,s===b?-1:1,1)
   }
   yield

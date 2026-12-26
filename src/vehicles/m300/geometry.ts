@@ -1,15 +1,9 @@
 import type {StockGeometry} from '../metro-stock.js'
 import {Vector3} from 'three'
 
-export const M300_LENGTH=88.22
-export const M300_WIDTH=3.2
-export const M300_FLOOR=1.1
-export const M300_DOOR_WIDTH=1.3
-export const M300_LEAF_TRAVEL=.669
-export const M300_DOORS:readonly number[]=[
-  -39.31,-32.31,-25.31,-18.055,-11.055,-4.055,4.055,11.055,18.055,25.31,32.31,39.31,
-]
-export const m300CarCentres=[-33.11,-11.055,11.055,33.11] as const
+export * from './dimensions.js'
+import {M300_WIDTH,M300_FLOOR,M300_DOOR_WIDTH,M300_LEAF_TRAVEL,M300_DOORS,m300CarCentres} from './dimensions.js'
+
 export type M300Side='left'|'right'
 export interface M300Pose{x:number;y:number;z:number;tx:number;tz:number}
 export interface M300Rail {pose(s:number):M300Pose}

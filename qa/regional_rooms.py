@@ -19,9 +19,9 @@ def expose_player(page):
     def expose(route):
         response = route.fetch()
         source = response.text()
-        needle = 'const player = new Player(stage);'
+        needle = 'const player = new Player('
         assert source.count(needle) == 1
-        route.fulfill(response=response, body=source.replace(needle, 'const player = window.player = new Player(stage);'))
+        route.fulfill(response=response, body=source.replace(needle, 'const player = window.player = new Player('))
 
     page.route('**/app.js*', expose)
     page.add_init_script(TROUBLE)

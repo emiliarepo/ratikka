@@ -4,7 +4,7 @@ import {dress} from '../../render/dress.js'
 import {createPeople} from '../../life/people/crowd.js'
 import {batches,type Part} from '../../life/people/kit.js'
 import type {StreetPerson} from '../../life/people/index.js'
-import {roomLight} from '../../stations/rail/hall-light.js'
+import {roomLight} from '../../render/room-light.js'
 
 export interface Light {time:number;season?:string;night:number}
 /** Everything here is lit like the street, or evenly where there is no sky. */

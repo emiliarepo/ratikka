@@ -15,7 +15,13 @@ export function runningTrain({line,destination,detail,number}:Service & {number:
   // The desk is wider than the nose, so it shows only to whoever is inside.
   trainDesk?.visible(false)
   let rooms:ReturnType<typeof saloon>|undefined
-  function inside(visible:boolean){
+  const local=new T.Vector3()
+  function inside(visible:boolean,freeEye?:T.Vector3){
+    // A free camera can leave the saloon while the selected view is still cab.
+    if(freeEye)visible=sections.some(({group,length})=>{
+      group.worldToLocal(local.copy(freeEye))
+      return Math.abs(local.x)<1.6&&Math.abs(local.z)<length/2&&local.y>.5&&local.y<3.9
+    })
     if(visible)rooms??=saloon(sections,room,trim)
     trainDesk?.visible(visible)
     for(const shell of train.shells)shell.visible=!visible

@@ -1,6 +1,7 @@
-import {uniform} from 'three/tsl'
-import {cutOpening} from '../render/gpu/openings.js'
-import {speckle} from '../render/optics/space.js'
+import {saloonLoad} from '../vehicles/saloon/glass.js'
+import {passengerLoad} from '../vehicles/saloon/layout.js'
+import type {Node} from 'three/webgpu'
+import {materialOpacity} from 'three/tsl'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
@@ -265,65 +266,113 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
   return root
 }
 
-// Two versions of one street share the same fixed dots, including in shadows.
-// The interval belongs to the mesh because moving cars can share its paint.
-const whole=new T.Vector2(0,1),masked=new WeakSet<T.Material>()
-const interval=uniform(whole,'vec2').onObjectUpdate(({object})=>{
-  const range:unknown=object?.userData.streetBlend
-  return range instanceof T.Vector2?range:whole
-})
-const dots=speckle()
-export const streetCoverage=dots.greaterThanEqual(interval.x).and(dots.lessThan(interval.y))
 type Street=T.Object3D|null|undefined
-function coverage(group:Street,range?:T.Vector2){
+
+// A tile can share paint with other streets and even moving cars. Keep the
+// shader nodes and maps, but give this pass its own blend state and lifetime.
+// Material.clone() drops the nodes added by dress() to plain Three materials.
+function overlay(base:T.Material){
+  const copy=new T.Material(),id=copy.uuid
+  Object.assign(copy,base,{uuid:id,transparent:true,forceSinglePass:true,blendColor:new T.Color()})
+  Reflect.deleteProperty(copy,'_listeners')
+  Object.setPrototypeOf(copy,Object.getPrototypeOf(base))
+  if(base.transparent){
+    // Contact shadows have their own opacity node instead of materialOpacity.
+    const {opacityNode}=base as {opacityNode?:Node<'float'>}
+    if(opacityNode)Object.assign(copy,{opacityNode:materialOpacity.mul(opacityNode)})
+  }else{
+    // Apply coverage after cutouts and lighting, leaving alpha tests intact.
+    copy.blending=T.CustomBlending
+    copy.blendSrc=T.ConstantColorFactor
+    copy.blendDst=T.OneMinusConstantColorFactor
+  }
+  return copy
+}
+
+// Keep the simpler street solid. Only the extra detail fades, in either
+// direction, so coincident surfaces never expose sky or bare ground.
+function detail(group:Street){
+  const paints=new Map<T.Material,T.Material>(),originals=new Map<T.Mesh,T.Material|T.Material[]>()
+  function paint(base:T.Material){
+    let copy=paints.get(base)
+    if(!copy)paints.set(base,copy=overlay(base))
+    return copy
+  }
   group?.traverse(o=>{
     if(!(o instanceof T.Mesh))return
-    if(range)o.userData.streetBlend=range
-    else delete o.userData.streetBlend
+    originals.set(o,o.material)
+    o.material=Array.isArray(o.material)?o.material.map(paint):paint(o.material)
   })
+  return {
+    show(share:number){
+      for(const [base,copy] of paints){
+        if(base.transparent)copy.opacity=base.opacity*share
+        else{copy.blendColor.setScalar(share);copy.blendAlpha=share}
+      }
+    },
+    restore(){
+      for(const [mesh,material] of originals)mesh.material=material
+      for(const copy of paints.values())copy.dispose()
+    },
+  }
+}
+
+interface StreetChange {
+  start:number
+  old:Street
+  entering:boolean
+  waiting?:()=>boolean
+  layer?:ReturnType<typeof detail>
+  reveal:()=>void
 }
 
 export class StreetChanges{
-  private readonly changes=new Map<string,{start:number;old:Street;next:Street;shadow?:T.Object3D;out:T.Vector2;into:T.Vector2}>()
+  private readonly changes=new Map<string,StreetChange>()
   constructor(private readonly release:(group:Street)=>void){}
-  prepare(group:T.Object3D){
-    group.traverse(o=>{
-      if(!(o instanceof T.Mesh))return
-      const materials:T.Material[]=Array.isArray(o.material)?o.material:[o.material]
-      for(const material of materials)if(!masked.has(material)){
-        cutOpening(material,streetCoverage)
-        masked.add(material)
-      }
-    })
-  }
   get active(){return this.changes.size>0}
-  replace(key:string,old:Street,next:Street,shadow?:T.Object3D){
-    const out=new T.Vector2(0,1),into=new T.Vector2()
-    coverage(old,out)
-    coverage(next,into)
-    if(shadow){
-      shadow.userData.streetBlend=shadow.castShadow?into:out
-      shadow.castShadow=true
+  replace(key:string,old:Street,next:Street,entering:boolean,ready?:(parts:T.Object3D[])=>boolean){
+    const visible=next?.visible
+    const reveal=()=>{if(next&&visible)next.visible=true}
+    const pair:StreetChange={start:performance.now(),old,entering,reveal}
+    // Prepare the final paint first. Otherwise a phone can lose the signs
+    // again when the last blended frame gives way to the opaque street.
+    const rich=entering?next:old
+    const prepared=()=>{
+      if(!pair.layer){
+        if(next&&ready&&!ready([next])){next.visible=false;return false}
+        reveal()
+        pair.layer=detail(rich)
+        pair.layer.show(entering?0:1)
+      }
+      return !rich||!ready||ready([rich])
     }
-    this.changes.set(key,{start:performance.now(),old,next,shadow,out,into})
+    if(!prepared())pair.waiting=prepared
+    this.changes.set(key,pair)
   }
   finish(key:string){
     const pair=this.changes.get(key)
     if(!pair)return
-    if(pair.shadow){
-      pair.shadow.castShadow=pair.shadow.userData.streetBlend===pair.into
-      delete pair.shadow.userData.streetBlend
-    }
+    pair.reveal()
+    pair.layer?.restore()
     this.release(pair.old)
-    coverage(pair.next)
     this.changes.delete(key)
   }
   update(now:number){
-    for(const [key,{start,out,into}] of this.changes){
+    for(const [key,pair] of this.changes){
+      // A phone can still be uploading signs. Give them a full fade once ready.
+      if(pair.waiting){
+        if(!pair.waiting())continue
+        pair.waiting=undefined
+        pair.start=now
+      }
+      const {start,entering,layer}=pair
       // About eight pictures even at 15 Hz. A stopped tram still finishes the change.
       const t=Math.max(0,(now-start)/550)
       if(t>=1)this.finish(key)
-      else out.x=into.y=t*t*(3-2*t)
+      else{
+        const share=t*t*(3-2*t)
+        layer?.show(entering?share:1-share)
+      }
     }
   }
 }
@@ -397,6 +446,7 @@ export class Neighbours{
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point,gait?:Gait){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
+    saloonLoad.value=passengerLoad(clock)
     this.motorway?.update(clock,ctx.night,focus)
     // On Light mode or mobile (outside third-person walk), update pedestrians
     // and cars in every second frame. The frame between moves what is drawn.

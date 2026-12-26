@@ -32,6 +32,7 @@ export function helsinki(root:Group,m:Batch,routes:unknown){
     for(const d of [-1,1])m.axis(yard,r+d,(h+3.46)/2,z+3,.048,h-3.46,.048,iron)
     m.axis(yard,r,3.51,z+3,2.84,.12,.24,iron)
     m.axis(yard,r,3.435,z+3,2.6,.03,.13,light)
+    for(const d of [-1,1])m.axis(yard,r+d,3.42,z+3,.048,.06,.048,iron)
     platformBoard(root,m,yard,r,3.06,z+3,track,fi,sv)
   }
 }

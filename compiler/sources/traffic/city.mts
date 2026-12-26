@@ -8,7 +8,7 @@ import type {Paths} from '../../../web/core/route.js'
 import type {GroundMeta,Tile} from '../../../web/town/ground/spatial.js'
 
 type TrafficMeta = GroundMeta & {origin: [number,number]}
-type SurfaceTile = Pick<Tile,'h'|'blocked'|'ground'|'x'|'z'|'dim'|'factor'|'key'>
+type SurfaceTile = Pick<Tile,'i'|'k'|'shift'|'flights'|'h'|'blocked'|'ground'|'x'|'z'|'dim'|'factor'|'key'>
 
 const moduleAt=<Module,>(name: string): Promise<Module>=>import(pathToFileURL(resolve(web,name)).href)
 export const {Route,wholeRoutes}=await moduleAt<typeof import('../../../web/core/route.js')>('core/route.js')
@@ -29,8 +29,9 @@ for(const key of meta.cells){
   // Only surface channels are used. Avoid retaining the scene for every tile.
   t.buildings=[]
   delete t.edges
-  const {h,blocked,ground:ids,x,z,dim,factor}=hydrate(t)
-  surfaces.set(key,{h,blocked,ground:ids,x,z,dim,factor,key})
+  // Ground looks up the tile by its numeric cell, even when it was set by name.
+  const {i,k,h,blocked,ground:ids,x,z,dim,factor,shift,flights}=hydrate(t)
+  surfaces.set(key,{i,k,h,blocked,ground:ids,x,z,dim,factor,key,shift,flights})
 }
 export const cityHash=hash.digest('hex')
 export {web,out} from './roads.mjs'

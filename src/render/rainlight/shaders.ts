@@ -1,3 +1,4 @@
+import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
 import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
@@ -146,13 +147,10 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
 }
 
 const dim=(ray:V3)=>mix(.35,1,smoothstep(-.29,.04,ray.y))
-/** The sky alone, for glass in a shader that must not read a picture of the street. */
-export const plainGlazing=(ray:V3)=>skyAt(tones,ray).mul(dim(ray))
 /** Street and sky in the glass of a vehicle. `ray` leaves the pane at `world`. */
 export function glazing(ray:V3,world:V3){
-  // Where no picture of the street is drawn, plain house fronts stand under the sky. Glass that mirrors sky alone turns milky.
-  const fronts=smoothstep(.3,.62,ray.y).oneMinus().mul(one.sub(pane.live.mul(one.sub(shopPlane.w))))
-  const sky=mix(skyAt(tones,ray),tones.horizon.mul(vec3(.12,.11,.095)),fronts).toVar(),face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
+  const sky=vehicleView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
+  const face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
   const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs()).mul(one.sub(shopPlane.w))
   // Sample the prefiltered mip level without world-space wobble so low-res
   // planar street reflections stay steady on moving tram windows.
@@ -162,7 +160,7 @@ export function glazing(ray:V3,world:V3){
 /** Only panes in the chosen wall share its reflection. Across a corner
  * the reflected street gives way to the sky at the same hour. */
 export function shopGlazing(ray:V3,world:V3,face:V3){
-  const sky=mix(tones.horizon.mul(vec3(.12,.13,.14)),skyAt(tones,ray),smoothstep(.06,.32,ray.y)).toVar()
+  const sky=houseView(world,ray,skyAt(tones,ray),tones.sunDir).toVar()
   const offset=dot(shopPlane.xy,world.xz).add(shopPlane.z).abs()
   const onWall=shopPlane.w.mul(smoothstep(.992,.999,dot(face.xz,shopPlane.xy))).mul(one.sub(smoothstep(.15,.55,offset)))
   return mix(sky,seenIn(pane,sky,world,undefined,float(.7)),onWall)
