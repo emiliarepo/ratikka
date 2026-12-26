@@ -51,6 +51,7 @@ import type {MetroClient} from './scene/metro-client.js'
 import {Tickets} from './scene/inspectors/index.js'
 import {lines as winterLines} from './life/winter/index.js'
 import {captions as workCaptions} from './vehicles/workcars/index.js'
+import {Notebook} from './ui/notebook.js'
 import {caption} from './ui/caption.js'
 import type {Kind,Screensaver} from './screensaver/index.js'
 import type {Take} from './screensaver/part.js'
@@ -63,12 +64,13 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   /** Season and weather follow Helsinki until the player picks their own. */
   live:boolean
   inspectors:boolean
+  notebookNotes:boolean
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
+  return a==='screensaver'||a==='trip'||a==='settings'||a==='about'||a==='notebook'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
-const flags=['muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','live','inspectors','minimap'] as const
+const flags=['muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','live','inspectors','notebookNotes','minimap'] as const
 const sizes=['fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -95,7 +97,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   graphics:recommended,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:matchMedia('(pointer:coarse)').matches,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,minimap:true
+  touch:matchMedia('(pointer:coarse)').matches,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system',inspectors:true,notebookNotes:true,minimap:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -150,6 +152,8 @@ const fatal=(e:unknown)=>{
 const NOTHING={mesh:0,picture:0,canvas:0}
 export class Player{
   private readonly guard=createFrameGuard()
+  readonly notebook:Notebook
+  private noteTimer?:ReturnType<typeof setTimeout>
   stage:Stage
   game:Session
   settings:Settings
@@ -321,6 +325,7 @@ export class Player{
     stage.talk.on=talking=>this.score.speech(talking)
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
+    this.notebook=new Notebook(getItem('notebook'),stage.routes)
     this.pages=new Pages(this)
     this.menu()
     if(this.hasMetro)void this.connectMetro()
@@ -622,7 +627,7 @@ export class Player{
     this.mapNote(type)
     // Before the page, so that the map finds the room.
     this.resting=type==='trip'&&this.stage.rest()
-    const overlay=this.game.mode==='menu'&&['settings','help','about','changes','screensaver'].includes(type)
+    const overlay=this.game.mode==='menu'&&['settings','help','about','notebook','changes','screensaver'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
@@ -1132,6 +1137,18 @@ export class Player{
         g.errand?.check(m?.clock??g.clock,!m&&g.walking?g.walker:null)
         if(!this.stage.lens.bird&&!this.stage.lens.free)this.followShift(dt)
         if(!this.stage.lens.bird)this.hud.update(dt)
+        const added=free?0:this.notebook.observe(now,this.stage,m)
+        if(added){
+          putItem('notebook',[...this.notebook.found])
+          if(settings.notebookNotes){
+            const pause=this.hud.node.querySelector<HTMLElement>('[data-do=pause]')
+            if(pause){
+              clearTimeout(this.noteTimer)
+              pause.dataset.added='+'+added
+              this.noteTimer=setTimeout(()=>delete pause.dataset.added,3000)
+            }
+          }
+        }
         if(!this.hud.node.hidden)this.minimap.update(dt)
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
