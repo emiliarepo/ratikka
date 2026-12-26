@@ -38,6 +38,7 @@ from compiler.leikkaus import RESIZED  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
+from scripts import wire_anchors
 from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, ground_book, house_cuts, house_feet, house_passages, metro_room, rail_bridge_ends, ramp_ground, retaining_walls, slab_things, track_trees, train_room, under_decks  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, unpack_heights  # noqa: E402
 
@@ -387,6 +388,7 @@ def assemble(folders, live, output, doors):
     far_view.cut(city)
     files = json.loads((output/'release.json').read_bytes())['files']
     far_view.record(city, files)
+    wire_anchors.apply(city, files)
     short_paths.save(city, files)
     (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()
