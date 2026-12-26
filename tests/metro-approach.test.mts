@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {approachFloor,type Approach} from '../web/stations/parts/access/approach.js'
+import {approachCuts,approachFloor,type Approach} from '../web/stations/parts/access/approach.js'
 import {gaps} from '../web/stations/parts/platforms/hall-finish.js'
 import type {MetroData} from '../web/travel/metro/data.js'
 import {branchGame} from './fixtures/vuosaari-game.mjs'
@@ -38,4 +38,14 @@ test('Every upper door at Puotila, Rastila and Vuosaari opens onto a street deck
     const level=approachFloor(approach,...at)
     assert.ok(level!==undefined&&Math.abs(level-at[1])<.01,`${station.fi} ${d.label}`)
   }
+})
+
+test('the street continues under the high end of a flight of stairs',()=>{
+  const way:Approach={pads:[],ways:[{points:[[16,8,2],[0,0,2]],half:1.2,steps:true}]}
+  const [cut]=approachCuts(way,([x,y,z])=>[100-z,8+y,200+x])
+  assert.ok(cut.contains([98,8.1,200.5]))
+  assert.ok(cut.contains([98,12.1,208]))
+  assert.ok(!cut.contains([98,8.1,208]))
+  assert.ok(!cut.contains([98,8.1,215]))
+  assert.ok(!cut.contains([96,12.1,208]))
 })
