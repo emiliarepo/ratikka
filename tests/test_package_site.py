@@ -109,7 +109,7 @@ class PublicSitePackage(unittest.TestCase):
                 meta = {'partial': False, 'extras': extras, 'cells': []}
                 for name in (*package_site.BUNDLES, *extras):
                     (city / name).write_bytes(json.dumps(meta).encode() if name == 'city.json' else b'asset')
-                for name in package_site.VENDOR:
+                for name in ('LICENSE', 'build/three.nodes.js'):
                     path = root / 'web' / 'vendor' / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(b'vendor')
@@ -143,6 +143,7 @@ class PublicSitePackage(unittest.TestCase):
                 metadata = json.loads((dist / 'city/city.json').read_bytes())
                 self.assertEqual('metro.rc' in metadata['extras'], generated)
                 self.assertFalse(list(dist.rglob('test.js')))
+                self.assertTrue((dist / 'vendor' / 'build' / 'three.nodes.js').is_file())
                 self.assertTrue((dist / 'render' / 'sample.js').is_file())
                 self.assertEqual((dist / 'scene' / 'stage.js').read_bytes(), package_site.public_stage(stage))
                 self.assertEqual((dist / 'identity' / 'ratikka-helsinki.png').read_bytes(), b'illustration')
