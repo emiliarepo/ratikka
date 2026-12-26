@@ -326,10 +326,7 @@ export function createGround(u:GroundUniforms){
           // Sand and shade fill the joints, whatever the colour of the stones.
           const rim=smoothstep(.49,.65,seen.w).mul(one.sub(smoothstep(.65,.78,seen.w)))
           seen.rgb.mulAssign(mix(1.07,.23,recess).add(rim.mul(.17)))
-          // Skylight reaches into the joints. The highest faces on the tram
-          // bed take a smoother polish than the split edges around them.
-          const cool=mix(vec3(.74,.87,1.08),vec3(.46,.69,1.12),recess)
-          seen.rgb.mulAssign(mix(vec3(1),cool,look.granite))
+          // The highest faces on the tram bed polish smooth.
           polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
         }).ElseIf(slab,()=>{
           // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
@@ -504,8 +501,8 @@ export function createGround(u:GroundUniforms){
     const {spec,moisture,patina,near,snow:lies}=look
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
-    If(look.binder.greaterThan(0),()=>{
-      const shade=one.sub(smoothstep(.26,.65,u.sunDir.y)).mul(one.sub(lies)).mul(.86)
+    If(max(look.binder,look.granite).greaterThan(0),()=>{
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86)
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
@@ -515,7 +512,8 @@ export function createGround(u:GroundUniforms){
       // Use the same filtered slope as the normal so the shadow dies with it.
       const slope=dot(look.lean,u.sunDir.xz)
       const shade=clamp(slope.mul(1.65).sub(look.recess.mul(.64)),-.8,.34)
-      light.directDiffuse.mulAssign(shade.mul(sunBright).mul(one.sub(lies)).add(1))
+      const cool=mix(vec3(.74,.87,1.08),vec3(.46,.69,1.12),look.recess)
+      light.directDiffuse.mulAssign(mix(vec3(1),cool.mul(shade.add(1)),sunBright.mul(one.sub(lies))))
     })
     addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
