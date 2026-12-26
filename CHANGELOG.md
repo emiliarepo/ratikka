@@ -3,6 +3,8 @@
 ## 2.22.0 · 2026-12-26
 
 - Daylight follows the street: narrow streets and courtyards are darker, and open squares and upper floors brighter.
+- Shadows get softer with distance, and low sun picks out leaves, paving and plaster.
+- At night, shop windows light the pavement and bridge railings light the walkway. Tram shelters reflect the sky.
 - Trams keep their green and yellow paint when they pass into the shade.
 - Cafés have pastry cases, and clothes shops, grocers and salons each have their own look inside.
 - Bushes by the tracks grow in uneven groups, with autumn leaves and snow on bare branches. Light comes through the gaps in the trees.
