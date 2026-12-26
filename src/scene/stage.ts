@@ -1118,7 +1118,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     part('what stands and moves')
     details.update(ctx)
     track.update(camera,ctx)
-    fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt)
+    fleet.update(game,ctx,camera,true,forward,level.detail,mirror,heavyAdvance||tileBuilt,lens.free||lens.bird?camera.position:undefined)
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
     if(!menu){

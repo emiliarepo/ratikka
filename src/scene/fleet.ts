@@ -266,10 +266,10 @@ export class Fleet{
       }
     }
   }
-  update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
+  update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false,freeEye?:T.Vector3){
     const inCar=game.mode==='drive'&&!game.work||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
-    if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view))
+    if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view),inCar?freeEye:undefined)
     this.passengers.length=0
     if(inCar){
       const {car}=game

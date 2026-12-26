@@ -140,3 +140,13 @@ for(const {stock,length,cars,doors:count,raised,wc} of types){
     }
   })
 }
+
+test('a free camera outside a train sees its shell even after leaving the cab',t=>{
+  const train=runningTrain({line:'I',destination:'Helsinki',number:7,detail:'high'})
+  t.after(()=>train.dispose())
+  const shell=meshes(train.group).find(m=>m.visible)!
+  train.inside(true,new Vector3(0,2,0))
+  assert.equal(shell.visible,false)
+  train.inside(true,new Vector3(3.8,2,0))
+  assert.equal(shell.visible,true)
+})
