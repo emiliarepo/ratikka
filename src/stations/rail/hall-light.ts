@@ -1,4 +1,4 @@
-import type {Color,MeshLambertMaterial,MeshPhongMaterial,Texture} from 'three'
+import type {Color,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {If,abs,cameraViewMatrix,clamp,diffuseColor,dot,exp,float,floor,length,materialEmissive,max,mix,normalView,normalize,positionWorld,select,smoothstep,step,texture,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {dress} from '../../render/dress.js'
@@ -13,9 +13,11 @@ const shapes=new Map<string,Shape>()
 function shapeOf(level:number,fade:number,above:number){
   const name=level+'/'+fade+'/'+above,known=shapes.get(name)
   if(known)return known
-  const shape:Shape=({directDiffuse,indirectDiffuse})=>{
+  const shape:Shape=({directDiffuse,indirectDiffuse,directSpecular,indirectSpecular})=>{
     const room=float(1).sub(smoothstep(roof.sub(fade),roof,positionWorld.y)).toVar()
     directDiffuse.mulAssign(float(1).sub(room))
+    directSpecular.mulAssign(room.oneMinus())
+    indirectSpecular.mulAssign(room.oneMinus())
     indirectDiffuse.assign(mix(indirectDiffuse,diffuseColor.rgb.mul(dot(normalView,up).mul(above).add(level)),room))
   }
   shapes.set(name,shape)
@@ -28,7 +30,7 @@ function shapeOf(level:number,fade:number,above:number){
  * `shape` is how much more light comes from above than from below, and
  * `shine` is what the surface mirrors on top of that.
  */
-export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial>(material:M,top:number|{value:number},level=.52,fade=3,shape=.2,shine?:Shape){
+export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial|MeshStandardMaterial>(material:M,top:number|{value:number},level=.52,fade=3,shape=.2,shine?:Shape){
   const room:Room={roomTop:typeof top==='number'?{value:top}:top}
   const even=shapeOf(level,fade,shape),light:Shape=shine?parts=>{even(parts);shine(parts)}:even
   const dressed=dress(Object.assign(material,room),{},light)

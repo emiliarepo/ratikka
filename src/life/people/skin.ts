@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,texture,varyingProperty,vec3,vec4} from 'three/tsl'
-import {dress,ink} from '../../render/dress.js'
+import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,texture,varying,varyingProperty,vec3,vec4} from 'three/tsl'
+import {cloth,dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {speckle} from '../../render/optics/space.js'
@@ -17,8 +17,9 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** Give a material the shape and colours of people, who stand as `poses` says. */
-function posed(material:T.MeshLambertMaterial,poses:TextureNode,light?:Shape){
+function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
   const lamps=varyingProperty('float','personLamps'),fade=varyingProperty('float','personFade')
+  const shade=varyingProperty('float','personContact')
   const positionNode=Fn(()=>{
     const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
     const texel=(i:Node<'int'>)=>poses.load(ivec2(i,row)) as unknown as V4
@@ -30,10 +31,13 @@ function posed(material:T.MeshLambertMaterial,poses:TextureNode,light?:Shape){
     normalLocal.assign(turn(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n))).toVar()))
     lamps.assign(way.z)
     fade.assign(way.w)
-    return at.xyz.add(at.w.mul(turn(vec3(dot(a,q),dot(b,q),dot(c,q)).toVar())))
+    const posed=vec3(dot(a,q),dot(b,q),dot(c,q)).toVar()
+    // A raised foot loses the shade at the sole as it leaves the ground.
+    shade.assign(mix(.48,1,smoothstep(0,.14,posed.y)))
+    return at.xyz.add(at.w.mul(turn(posed)))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  return Object.assign(dress(material,{colorNode:ink.mul(ink),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  return Object.assign(dress(material,{...cloth(varying(positionGeometry.div(UNIT))),colorNode:ink.mul(ink).mul(shade),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
@@ -114,7 +118,7 @@ class Shelf {
 }
 
 export class Skins {
-  readonly material:T.MeshLambertMaterial
+  readonly material:T.MeshStandardMaterial
   /** Rows of twelve numbers for each bone, after eight for the place. */
   data=new Float32Array(0)
   private uploaded=new Float32Array(0)
@@ -124,7 +128,7 @@ export class Skins {
   private shadows=false
   constructor(group:T.Group,light?:Shape){
     // Everybody walks in one picture, which Three does not see change. It is also made anew when more people come.
-    this.material=moving(posed(new T.MeshLambertMaterial({vertexColors:true}),this.poses,light))
+    this.material=moving(posed(new T.MeshStandardMaterial({vertexColors:true,roughness:.89}),this.poses,light))
     this.material.name='People'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.poses)

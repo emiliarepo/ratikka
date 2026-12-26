@@ -1,6 +1,6 @@
 import {DoubleSide,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,type MeshBasicMaterial} from 'three'
 import type {Node} from 'three/webgpu'
-import {attribute,materialColor,materialEmissive} from 'three/tsl'
+import {abs,attribute,cross,dFdx,dFdy,dot,fwidth,length,materialColor,materialEmissive,max,normalViewGeometry,normalize,positionView,sign,sin,smoothstep,vec2} from 'three/tsl'
 import {headGlare} from './gpu/lamplight.js'
 import {GlossMaterial,LitMaterial,SheenMaterial,type Shape} from './gpu/lit.js'
 
@@ -10,6 +10,8 @@ export interface Dress {
   colorNode?:Node<'vec3'>|Node<'vec4'>
   /** Start from `materialEmissive` to keep the glow of the material. */
   emissiveNode?:Node<'vec3'>
+  normalNode?:Node<'vec3'>
+  roughnessNode?:Node<'float'>
   /** Where the surface is there at all. */
   maskNode?:Node<'bool'>
 }
@@ -41,4 +43,21 @@ export function dress<M extends Plain>(material:M,nodes:Dress,shape?:Shape){
   material.customProgramCacheKey=()=>key
   material.needsUpdate=true
   return material
+}
+
+/** Surface gradient of a height in metres. Use the already filtered height, so no extra texture reads are needed. */
+export function raised(height:Node<'float'>){
+  const n=normalViewGeometry,x=dFdx(positionView),y=dFdy(positionView)
+  const a=cross(y,n).toVar(),b=cross(n,x),area=dot(x,a).toVar()
+  const slope=a.mul(dFdx(height)).add(b.mul(dFdy(height))).mul(sign(area)).div(max(abs(area),1e-8))
+  return normalize(n.sub(slope)) as Node<'vec3'>
+}
+
+/** Cloth stays with the body in its resting pose. Fade the threads before they shrink to two pixels. */
+export function cloth(at:Node<'vec3'>){
+  const stitch=vec2(at.x.add(at.z.mul(.7)),at.y.sub(at.z.mul(.7))).mul(135)
+  const fade=smoothstep(.12,.42,length(fwidth(stitch))).oneMinus()
+  const thread=sin(stitch.mul(6.283185)).toVar()
+  const rib=thread.x.mul(thread.y).mul(fade).toVar()
+  return {normalNode:raised(rib.mul(.00014)),roughnessNode:rib.mul(.075).add(.89)}
 }

@@ -24,7 +24,7 @@ type State = 'idle' | 'move' | 'flee' | 'alert' | 'fly'
 const tau = Math.PI * 2
 const angle = (v: number) => Math.atan2(Math.sin(v), Math.cos(v))
 
-function inhabit(sample: HabitatSample) {
+export function inhabit(sample: HabitatSample) {
   return {
     ...sample, home: sample, target: sample as Point,
     state: 'idle' as State, wait: .4 + random(sample.seed + 11) * 5, phase: random(sample.seed + 12),
