@@ -4,7 +4,8 @@ import type {Ground} from '../../../town/ground/spatial.js'
 import {Flow,type Body,type Door,type FlowCar,type Offer,type Reach} from './index.js'
 import {flatWays} from './map.js'
 import type {Net} from './net.js'
-import {drivenLanes,loadRoads,surveyed,type RoadRequest} from './roads.js'
+import {complete,type Work} from '../../../core/works.js'
+import {drivenLanesSteps,loadRoads,surveyed,type RoadRequest} from './roads.js'
 import {halves} from '../hitch.js'
 import {createSite,reserveMotorway} from './site.js'
 
@@ -42,16 +43,22 @@ interface City {
 type Loose=Body & {id:number}
 
 /** What the road worker needs of one city. Phones and Light keep to the main roads. */
-export function roadRequest(traffic:unknown,{bounds,routes,raised}:Pick<City,'bounds'|'routes'|'raised'>,streets:boolean):RoadRequest{
+export const roadRequest=(...city:Parameters<typeof roadRequestSteps>):RoadRequest=>complete(roadRequestSteps(...city))
+export function* roadRequestSteps(traffic:unknown,{bounds,routes,raised}:Pick<City,'bounds'|'routes'|'raised'>,streets:boolean):Work<RoadRequest>{
   const rails:number[]=[]
   // Trams on a viaduct leave the road below them free.
   for(const [key,{points}] of Object.entries(routes))if(/^\d/.test(key))for(let i=0;i<points.length;i+=4)
     if(!raised[key]?.some(([first,end])=>i/4>=first&&i/4<end))rails.push(points[i][0],points[i][2])
+  yield
   const ways=flatWays(traffic,streets)
-  return {url:asset('kartta.rc').href,ways,known:surveyed(ways?null:traffic),
-    rails:new Float32Array(rails),lanes:drivenLanes(traffic,rails),bounds,streets}
+  yield
+  const known=surveyed(ways?null:traffic)
+  yield
+  const lanes=yield* drivenLanesSteps(traffic,rails)
+  return {url:asset('kartta.rc').href,ways,known,rails:new Float32Array(rails),lanes,bounds,streets}
 }
 export const regionRoads=(...city:Parameters<typeof roadRequest>)=>loadRoads(roadRequest(...city))
+export {loadRoads}
 
 const lengths:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6,cycle:.9}
 /** Joins the flow layer to the street: what it sees, and how it is drawn. */

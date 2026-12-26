@@ -541,9 +541,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]
   life.shops={fronts,entrances:[...metro?.stations.flatMap(s=>s.entrances)??[],...halls.flatMap(hall=>hall.streetDoors??[])]}
-  let pendingStreet:Promise<void>|undefined,streetInstalled=false
+  let pendingStreet:Promise<void>|undefined,streetInstalled=false,hurryStreet=false
+  async function paceStreet<T>(steps:Generator<unknown,T,void>,budget=6):Promise<T>{
+    let since=performance.now()
+    for(;;){
+      const step=steps.next()
+      if(step.done)return step.value
+      if(!hurryStreet&&performance.now()-since>=budget){
+        await nextPaint()
+        since=performance.now()
+      }
+    }
+  }
   async function prepareStreet(sliced=false){
     if(!deferredStreet||streetInstalled)return
+    if(!sliced)hurryStreet=true
     pendingStreet??=(async()=>{
       const region=(await inventoryP)?.regional
       const trafficP=region?region.checked('traffic.rc').then(decodeTrafficOffThread):read('traffic.rc').then(value=>{
@@ -553,34 +565,36 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const walkersP=loadWalkers()
       if(sliced){
         const traffic=await trafficP
-        await nextPaint()
-        game.roads=life.installTraffic(city.ground,traffic)
-        await nextPaint()
+        if(!hurryStreet)await nextPaint()
+        game.roads=await paceStreet(life.installTrafficSteps(city.ground,traffic))
+        if(!hurryStreet)await nextPaint()
         const walkers=await walkersP
-        await nextPaint()
-        life.installWalkers(city.ground,paths,walkers)
+        if(!hurryStreet)await nextPaint()
+        await paceStreet(life.installWalkersSteps(city.ground,paths,walkers))
         streetInstalled=true
-        await nextPaint()
-        void startRegion(traffic)
+        if(!hurryStreet)await nextPaint()
+        void startRegion(traffic,true)
       }else{
         const [traffic,walkers]=await Promise.all([trafficP,walkersP])
         game.roads=life.installStreet(city.ground,paths,traffic,walkers)
         streetInstalled=true
         void startRegion(traffic)
       }
-    })().finally(()=>{pendingStreet=undefined})
+    })().finally(()=>{pendingStreet=undefined;hurryStreet=false})
     await pendingStreet
   }
   // Region-wide traffic is an extra: read its roads after the title is up, and
   // carry on without it if they cannot be read.
   let regionStarted=false
-  async function startRegion(traffic:unknown){
+  async function startRegion(traffic:unknown,sliced=false){
     if(regionStarted||typeof Worker==='undefined')return
     regionStarted=true
     try{
-      const {regionRoads}=await fetched(import('../life/traffic/flow/region.js'))
+      const {loadRoads,regionRoads,roadRequestSteps}=await fetched(import('../life/traffic/flow/region.js'))
       const place={ground:city.ground,far:far.land,bounds:meta.bounds,routes:paths.routes,raised:far.raised}
-      life.installRegion(await regionRoads(traffic,place,level.crowd>0),place)
+      const net=sliced?await loadRoads(await paceStreet(roadRequestSteps(traffic,place,level.crowd>0))):
+        await regionRoads(traffic,place,level.crowd>0)
+      life.installRegion(net,place)
     }catch(error){console.warn('Region traffic unavailable',error)}
   }
   const scenes=createScenes(city.ground,sound)

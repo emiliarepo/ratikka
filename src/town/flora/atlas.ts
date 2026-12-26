@@ -7,7 +7,7 @@ import {drawnPicture} from '../../render/drawn.js'
 const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
 const palettes:Record<Season,readonly string[]> = {
-  summer: ['839654','718746','487565','365e57','63865a','91a565'],
+  summer: ['5b854c','4b773f','487565','365e57','63865a','91a565'],
   autumn: ['d4a543','bc782e','49683f','38573d','867537','bb984d'],
   spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
@@ -44,7 +44,10 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   const needles = id===2 || id===3
   const base = parseInt(palettes[season][id],16)
   const bare = season==='winter' && !needles
-  const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
+  // High shoots can exceed twice the base colour. Keep green from
+  // clipping before red when painting the leaves and their distant views.
+  const peak=season==='summer'&&id<2?255/(base>>8&255):Infinity
+  const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*Math.min(k,peak))).join(',')+')'
   c.lineCap='round'
   // Winter shrubs use solid forks. Thin painted tips break into dots as the
   // card turns away from the viewer, leaving the snow suspended in the air.

@@ -37,9 +37,10 @@ import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
 import {taken,type Spot} from './windows.js'
 import {UNSEEN} from './fade.js'
-import {createExchange,x54,valmet,x34,type Rolling} from './exchange.js'
+import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
+import {complete} from '../../core/works.js'
 
 function rand(n:number){
   n=Math.imul(n^(n>>>16),0x7feb352d)
@@ -261,6 +262,11 @@ export interface WalkerBundle {version:number;loops:readonly LoopSource[]}
 export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIndex>,
   ground:Parameters<typeof createExchange>[2],routes:Parameters<typeof createExchange>[0],
   paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='x34'?x34:t.stock==='valmet'?valmet:x54){
+  return complete(createWalkersSteps(bundle,ground,routes,paths,layoutFor))
+}
+export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedestrianIndex>,
+  ground:Parameters<typeof createExchange>[2],routes:Parameters<typeof createExchange>[0],
+  paths:{platforms:Parameters<typeof createExchange>[1]},layoutFor:(t:Tram)=>Layout=t=>t.stock==='x34'?x34:t.stock==='valmet'?valmet:x54){
   const index='nearby' in bundle?bundle:pedestrianIndex()
   if('loops' in bundle){
     if(bundle.version!==1)throw Error('Unsupported walkers bundle')
@@ -268,10 +274,15 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
   }
   let nearby:typeof index.nearby|undefined=index.nearby
   const calls:{line:string,x:number,z:number}[]=[]
-  for(const [key,route] of Object.entries(routes))for(const stop of route.stops??[]){
-    const {x,z}=route.pose(stop.s)
-    // 6T is still line 6.
-    calls.push({line:key.split('-')[0].replace(/(\d)[A-Z]$/,'$1'),x,z})
+  const entries=Object.entries(routes)
+  for(let i=0;i<entries.length;i++){
+    if(i>0)yield
+    const [key,route]=entries[i]
+    for(const stop of route.stops??[]){
+      const {x,z}=route.pose(stop.s)
+      // 6T is still line 6.
+      calls.push({line:key.split('-')[0].replace(/(\d)[A-Z]$/,'$1'),x,z})
+    }
   }
   let asked='',served=false
   /** Whether many lines call near a place. */
@@ -283,7 +294,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     }
     return served
   }
-  const exchange=createExchange(routes,paths.platforms,ground,rand)
+  const exchange=yield* createExchangeSteps(routes,paths.platforms,ground,rand)
   let previous=NaN,hadWalker=false,crowded=false,frame=0
   let left=new Set<number>(),outBuf=new Set<number>()
   let last=new Map<number,Visible>(),nextBuf=new Map<number,Visible>()
