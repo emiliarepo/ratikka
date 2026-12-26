@@ -5,7 +5,7 @@ export type Batch = ReturnType<typeof batch>;
 import * as T from 'three';
 
 // Flat faces with duplicated edges at material and crease boundaries.
-export function batch() {
+export function batch(finishes?: ReadonlyMap<number, number>) {
   const p: number[] = [],
     c: number[] = [],
     uv: number[] = [],
@@ -14,7 +14,7 @@ export function batch() {
     smooth: [number, Normals][] = [],
     color = new T.Color();
   let last = -1;
-  function quad(a: Vertex, b: Vertex, d: Vertex, e: Vertex, ink: number, kind = 0, [x, y, w, h]: Rect = [695, 462, 0, 0], normals?: Normals) {
+  function quad(a: Vertex, b: Vertex, d: Vertex, e: Vertex, ink: number, kind = finishes?.get(ink) ?? 0, [x, y, w, h]: Rect = [695, 462, 0, 0], normals?: Normals) {
     const i = id.length;
     if (ink !== last) color.set((last = ink));
     const { r, g, b: blue } = color;

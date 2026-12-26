@@ -1,3 +1,5 @@
+import { brushing, tread, moulding, paneLight } from "../saloon/wear.js";
+import { dress } from "../../render/dress.js";
 import * as T from "three";
 import { MeshPhongNodeMaterial } from "three/webgpu";
 import {
@@ -186,6 +188,10 @@ export function finishes(low: boolean) {
   if (!low) {
     const p = abs(positionGeometry),
       one = float(1);
+    metal.colorNode = vec3(brushing);
+    const floor = smoothstep(0.001, 0.008, abs(p.y.sub(.872))).oneMinus();
+    const booths = smoothstep(1.19,1.32,p.y).mul(smoothstep(1.97,2.1,p.y).oneMinus());
+    paint.colorNode = vec3(mix(mix(1,moulding,booths),tread,floor));
     const indoor = one
       .sub(smoothstep(1.02, 1.105, p.x))
       .mul(one.sub(smoothstep(5.85, 6.42, p.z)))
@@ -211,7 +217,7 @@ export function finishes(low: boolean) {
   });
   const pane = low
     ? Object.assign(new GlossMaterial(inside), { room: roomOf(pub) })
-    : new T.MeshPhongMaterial();
+    : dress(new T.MeshPhongMaterial(), { emissiveNode: paneLight });
   const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
