@@ -1,4 +1,5 @@
-import {Group,type MeshLambertMaterial} from 'three'
+import {ServiceLights} from '../../../render/service-lights.js'
+import {Group,type Material} from 'three'
 import {Batch} from '../../../render/mesh.js'
 import {alignment,type Direction} from '../../tunnel/alignment.js'
 import {itisFineLip,itisFormationMask} from './formation-mask.js'
@@ -20,7 +21,7 @@ export const itisWestBounds={
 } as const
 
 /** Visual only: no route, switch, structure collider or surface changes. */
-export function createItisWestApproach(dirs:readonly Direction[],stations:readonly Station[],mat:MeshLambertMaterial,formationView=false){
+export function createItisWestApproach(dirs:readonly Direction[],stations:readonly Station[],mat:Material,formationView=false){
   const [e,w]=dirs
   const west=w?.corridorSections?.find(s=>s.way===300905151)
   const east=e?.corridorSections?.find(s=>s.way===7970703)
@@ -52,7 +53,7 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
     rows.push({west:side(aw,a,sa),east:side(be,b,sb)})
   }
   const ceiling=new Batch(),walls=new Batch(),bed=new Batch(),details=new Batch()
-  const wing=new Batch()
+  const wing=new Batch(),lights=new ServiceLights()
   const slab=[0x9b9590,0x928d89],lining=[0x96928c,0x8e8a84],low=0x5d5c57,gravel=0x454541
   const provedBed:([Point,Point,Point,Point])[]=[],provedApron:typeof provedBed=[]
   for(let i=1;i<rows.length;i++){
@@ -74,7 +75,7 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
         details.beam(foot,wall,.036,.035,0x77746f)
         const p=centre(a.crown,u[inward].crown,.04),q=centre(b.crown,v[inward].crown,.04)
         p[1]-=.12;q[1]-=.12
-        details.beam(centre(p,q,.32),centre(p,q,.86),.10,.055,0xc0bca7)
+        lights.tube(centre(p,q,.32),centre(p,q,.86),.10,.055)
       }
     }
   }
@@ -144,13 +145,15 @@ export function createItisWestApproach(dirs:readonly Direction[],stations:readon
   const children=[
     ceiling.add(cover,mat,'Itis west deck underside'),walls.add(cover,mat,'Itis west concrete sides'),
     bed.add(cover,mat,'Itis west rail formation'),details.add(cover,mat,'Itis west surface joints'),
+    lights.add(cover,lights.bulbs,'Itis west service lights'),
     wing.add(cover,mat,'Itis west measured shoulder returns'),
   ]
-  return {group:cover,ground,update({x,y,z}:{x:number;y:number;z:number}){
+  return {group:cover,ground,lamps:lights.lamps,update({x,y,z}:{x:number;y:number;z:number}){
     cover.visible=Math.abs(y-6)<31&&Math.hypot(x-7222,z+4447)<315
   },dispose(){
     cover.removeFromParent()
     for(const child of children)child?.userData.dispose()
+    lights.bulbs.dispose()
     cover.clear()
   }}
 }

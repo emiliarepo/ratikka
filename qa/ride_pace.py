@@ -13,16 +13,15 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--web', type=Path, default=ROOT/'web')
 args = parser.parse_args()
 
-PREFERENCES = dict(quality=1, shadows=True, reflections=True, optics=True, resolution=.91,
-    season='summer', weather='clear', time=43200, live=False)
+PREFERENCES = dict(graphics=2, season='summer', weather='clear', time=43200, live=False)
 SETUP = """() => {
   window.drawn=()=>{const {display,sky}=ratikka.stage
-    return {width:display.domElement.width,shadow:sky.sun.shadow.intensity,mirror:sky.u.showMirror.value}}
+    return {width:display.domElement.width,shadow:sky.sun.shadow.intensity}}
   window.full=drawn();window.load=1;window.gaps=[]
   let last=0
   const spin=t=>{
     if(last)gaps.push(t-last);last=t;if(gaps.length>30)gaps.shift()
-    const d=drawn(),ms=load*(20+(d.width>full.width*.9?40:0)+(d.shadow>0?25:0)+(d.mirror?25:0)),start=performance.now()
+    const d=drawn(),ms=load*(20+(d.width>full.width*.9?40:0)+(d.shadow>0?25:0)),start=performance.now()
     while(performance.now()-start<ms);
     requestAnimationFrame(spin)
   }
@@ -43,10 +42,7 @@ def main():
         began = monotonic()
 
         def ride():
-            # A stop by the sea, where the water mirrors the scene.
-            page.evaluate("""async()=>{const r=ratikka.stage.routes['12-0']
-              const index=r.stops.findIndex(s=>{const x=r.pose(s.s).x;return x>1000&&x<3900})
-              await ratikka.start({mode:'drive',key:'12-0',index,time:43200})}""")
+            page.evaluate("ratikka.start({mode:'drive',key:'12-0',index:3,time:43200})")
             page.wait_for_function('ratikka.playing&&!ratikka.loading')
 
         def state():
@@ -65,24 +61,23 @@ def main():
             assert now['error'] == 0, (what, now)
 
         ride()
-        page.wait_for_function('ratikka.stage.sky.u.showMirror.value===1')
         page.evaluate(SETUP)
         full = page.evaluate('full')
-        assert full['shadow'] == 1 and full['mirror'] == 1, full
+        assert full['shadow'] == 1, full
         page.wait_for_timeout(1500)
         print('       full picture under load:', state(), flush=True)
-        until('all three parts out', 'd.width<full.width*.8&&d.shadow===0&&d.mirror===0')
+        until('both steps down', 'd.width<full.width*.8&&d.shadow===0')
 
         ride()
-        until('a new ride starts the same way', 'd.width<full.width*.8&&d.shadow===0&&d.mirror===0', 1)
+        until('a new ride starts the same way', 'd.width<full.width*.8&&d.shadow===0', 1)
 
         page.evaluate('load=0')
-        until('the last part is back after a good spell', 'd.shadow===1&&d.width<full.width*.8', 40)
+        until('one step is back after a good spell', 'd.shadow===1', 40)
 
         # What the player chooses is drawn at once. The guard then starts over.
-        page.evaluate("load=1;ratikka.setting('resolution',.9)")
-        until('a new choice restores the picture', 'd.width>full.width*.95&&d.shadow===1&&d.mirror===1', 3)
-        until('and slows down again', 'd.mirror===0', 20)
+        page.evaluate("load=1;ratikka.setting('graphics',1)")
+        until('a new choice is drawn at once', 'd.shadow===1', 3)
+        until('and slows down again', 'd.shadow===0', 20)
 
         # A lost graphics device does not come back. The page starts again by itself and goes on.
         with page.expect_navigation(wait_until='commit'):
@@ -91,7 +86,7 @@ def main():
         page.wait_for_function("ratikka.playing&&!ratikka.loading&&ratikka.game.mode==='drive'")
 
         saved = page.evaluate("JSON.parse(localStorage['ratikka.v1.preferences'])")
-        assert saved['shadows'] and saved['reflections'] and saved['quality'] == 1, saved
+        assert saved['graphics'] == 1, saved
 
         # The report names every change of the speed button, and the last second of play.
         page.evaluate("load=0;ratikka.start({mode:'ride',key:'12-0',index:3,time:43200})")

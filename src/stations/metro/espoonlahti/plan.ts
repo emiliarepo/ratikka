@@ -6,6 +6,8 @@ export const platform=-13.5,hall=13.2,square=22.37,solmutori=20
 export const rise=hall-platform,run=rise*Math.sqrt(3)+2*.55+1.05
 export const foot=3.5,head=foot+run,centre=-2,roof=4.19
 export const cars=[1.9,4.1],depth=1.15
+export const liftBank={cars,depth,hall,platform,width:1.04,door:.75,travel:13,
+  station:'Espoonlahti',destination:'Lippulaiva'}
 export const transfer={u:68,w:-28.8}
 export const opening={left:-5.2,right:4.8,height:roof}
 type Corner=[number,number]

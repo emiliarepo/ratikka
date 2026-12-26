@@ -1594,7 +1594,7 @@ export class Flow{
     this.last={clock,x,z}
   }
   // Drawn one tick behind, straight between the two last positions.
-  visible(clock:number,x:number,z:number,past=0):readonly FlowCar[]{
+  visible(clock:number,x:number,z:number,past=0,radius=Infinity):readonly FlowCar[]{
     const c=this.cars,l=this.links,lag=tick*(1-Math.min(1,Math.max(0,clock/tick-this.now))),out=this.shown
     let n=0
     const locate=(i:number,s:number,to:Float64Array)=>{
@@ -1623,7 +1623,8 @@ export class Flow{
       if(k<0)continue
       const s=c.s[i]-c.v[i]*lag,p=this.spot,q=this.rear,base=c.half[i]*.62
       pose(l,k,Math.max(0,s),p,0)
-      const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3,far=this.view(e)+past
+      const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3
+      const far=Math.min(radius,this.view(e)+past)
       let d=(p[0]-x)**2+(p[2]-z)**2
       if(d>(far+20)**2)continue
       const type=makes[this.make[i]]

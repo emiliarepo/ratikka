@@ -6,7 +6,7 @@ import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model
 import {closedShops} from '../web/render/weather.js'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
-import type {Lamp} from '../web/render/optics/lamps.js'
+import {eachLamp,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
@@ -148,4 +148,13 @@ test('a passing tram leaves no ghost of its lamps on the road',()=>{
   ease(tram(50),.05)
   assert.deepEqual(ease(tram(49),.05),tram(49))
   assert.deepEqual(ease([],.05),[])
+})
+
+test('deck lights stay on in clear daylight, within reach of the approach',()=>{
+  const lamp:Lamp=[0,5,0,8,35,1,.95,.84]
+  const city:LightCity={layers:{landmarks:{visible:false},objects:{visible:false},buildings:{visible:false}},
+    square:[],active:new Map(),eastTrack:{lamps:[lamp]},poles:[lamp]}
+  const found:Lamp[]=[]
+  for(const x of [0,5000])eachLamp(city,{weather:'clear',night:0,hour:12},new Vector3(x,0,0),true,(...light)=>found.push(light))
+  assert.deepEqual(found,[lamp])
 })

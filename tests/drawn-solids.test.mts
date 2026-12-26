@@ -5,6 +5,7 @@ import {Batch,type Point} from '../web/render/mesh.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {trackFrame} from '../web/stations/rail/coast-parts.js'
 import {trackFence} from '../web/stations/rail/platform-edge.js'
+import {platformRamps,ramps} from '../web/stations/rail/ramps.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {stairwell} from '../web/stations/rail/stairwell.js'
 import {woodRoofs} from '../web/stations/rail/wood-roof.js'
@@ -93,4 +94,23 @@ test('nobody walks through a fence, a frame, a bench or a stair house that is dr
   stairwell({id:'w',house:'h',points:[[0,10,0],[20,4,0]],width:3,steps:33,open:14},house,new Batch(),true)
   for(const z of [-1.6,1.6])across(house,[[0,10,z],[14,10,z]],'stair house')
   assert(!house.solid.meets(.5,0,9.9)&&house.solid.meets(14.1,0,10))
+})
+
+test('the rail beside a ramp blocks the edge but leaves the stair and foot open',()=>{
+  for(const id of ['w1418445316','w462166782']){
+    const ramp=ramps.find(r=>r.id===id)!
+    const slope=platformRamps([{ids:[ramp.deck],points:[]}],new StationBatch())
+    const {line:[a,b],top,foot,width}=ramp
+    const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
+    const at=(t:number,side:number)=>{
+      const r=side*width*.48
+      const hit=slope(a[0]+t*dx-r*dz/l,a[1]+t*dz+r*dx/l,top+t*(foot-top))
+      assert.equal(hit?.id,id)
+      return hit?.blocked
+    }
+    assert.equal(at(.1,-1),true,id)
+    assert.equal(at(.1,1),!ramp.stair,id)
+    for(const side of [-1,1])assert.equal(at(.96,side),false,id)
+    for(let i=0;i<=100;i++)assert.equal(at(i/100,0),false,id)
+  }
 })

@@ -1,4 +1,5 @@
-import {MeshBasicMaterial,type MeshLambertMaterial,type Object3D} from 'three'
+import {ServiceLights} from '../../../render/service-lights.js'
+import type {Material,Object3D} from 'three'
 import {mix,clamp} from '../../../core/route.js'
 import {Batch,xyz,type LinePose,type Point} from '../../../render/mesh.js'
 import type {Section} from './data.js'
@@ -74,7 +75,7 @@ function span(m:Batch,fine:Batch,a:Row,b:Row){
   }
 }
 
-function lining(m:Batch,fine:Batch,lights:Batch,a:Row,b:Row,side:number,end:number,i:number){
+function lining(m:Batch,fine:Batch,lights:ServiceLights,a:Row,b:Row,side:number,end:number,i:number){
   const edge=side*wall,outside=edge+side*.52
   // The north bank drops almost five metres before meeting the ballast.
   function height(p:Row){
@@ -96,12 +97,12 @@ function lining(m:Batch,fine:Batch,lights:Batch,a:Row,b:Row,side:number,end:numb
   for(const y of [.65,.84,3.55])fine.wire(xyz(a,edge-side*.05,y),xyz(b,edge-side*.05,y),.038,iron)
   if(i%3===1){
     fine.axis(a,edge-side*.06,3.14,0,.13,.28,1.72,iron)
-    lights.axis(a,edge-side*.14,3.14,0,.06,.15,1.5,0xffefcf)
+    lights.tube(xyz(a,edge-side*.14,3.14,-.75),xyz(a,edge-side*.14,3.14,.75),.06,.15)
     fine.axis(a,edge-side*.03,1.22,0,.07,.45,.16,0xe29b33)
   }
 }
 
-function buildTrack(m:Batch,fine:Batch,lights:Batch,{rows,side,near,far}:Track,end:number,kulosaariA:boolean){
+function buildTrack(m:Batch,fine:Batch,lights:ServiceLights,{rows,side,near,far}:Track,end:number,kulosaariA:boolean){
   for(let i=0;i<rows.length-1;i++){
     const a=rows[i],b=rows[i+1],bridge=a.u>=near&&a.u<far
     rail(m,fine,a,b,side,bridge?'bridge':'bank',a.u,b.u-a.u)
@@ -184,7 +185,7 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
   const [e,w]=directions.map(d=>track(mouth,d))
   if(!e||!w)return
   const south=roofEdge(e,e.exit,w.exit),north=roofEdge(w,e.exit,w.exit)
-  const m=new Batch(),fine=new Batch(),lights=new Batch()
+  const m=new Batch(),fine=new Batch(),lights=new ServiceLights()
   const [b,c]=roof(m,e,w,south,north)
   buildTrack(m,fine,lights,e,south,kulosaariA)
   buildTrack(m,fine,lights,w,north,kulosaariA)
@@ -198,16 +199,16 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
     cut(x:number,z:number,size:number){
       return x>end.x||x+size<mouth.x||z>mouth.z+6||z+size<end.z-6?'':shader
     },
-    build(root:Object3D,mat:MeshLambertMaterial){
+    build(root:Object3D,mat:Material){
       const main=m.add(root,mat,'Kulosaaren rata',true)!
       const detail=fine.add(root,mat,'Kulosaaren rata – ratapölkyt')!
-      const bulbs=new MeshBasicMaterial({vertexColors:true})
+      const {bulbs}=lights
       const lamps=lights.add(root,bulbs,'Kulosaaren alikulku')!
       const cleanup=lamps.userData.dispose
       lamps.userData.dispose=()=>{cleanup();bulbs.dispose()}
       const last=e.rows.at(-1)!
       // Keep actual builder identity: no display-name search, no new cab mesh.
-      return {update(x:number,z:number){
+      return {lamps:lights.lamps,update(x:number,z:number){
         const t=clamp((x-mouth.x)/(last.x-mouth.x),0,1)
         const d=Math.hypot(x-mix(mouth.x,last.x,t),z-mix(mouth.z,last.z,t))
         main.visible=d<2300
