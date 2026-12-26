@@ -244,7 +244,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // Hold the shutter open for a fixed time so 15 and 60 Hz streak alike.
     const cut=!(dt>0&&dt<.25)||eye.distanceToSquared(before)>9
     u.smear.value=on&&blur&&!cut&&!ctx.tracking?Math.min(1,SHUTTER/dt):0
-    if(u.smear.value)lastClip.multiplyMatrices(old,camera.matrixWorld)
+    if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)
     before.copy(eye)
 
@@ -271,6 +271,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       if(c.front)follow(c,ctx.time)
       pane.w=eye.y-c.y
     }
+    return !cut
   }
   return {update}
 }
