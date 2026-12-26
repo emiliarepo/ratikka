@@ -395,7 +395,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.horizon.value.lerp(color(0xe4ded3),.29*clearDay)
         u.cloudShade.value.lerp(color(0x6a83a1),.47*clearDay)
         const rake=u.raking.value
-        const dust=strength*look.open*(1-night)*(.00044+.00125*rake)
+        const dust=strength*look.open*(1-night)*(.00076+.00125*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
         if(season==='winter'){
@@ -427,10 +427,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // light balance applies in every season, including a bright snowfield.
       const noonBeam=webGPU(renderer)?daylight*(1-below):0
       if(noonBeam>0){
-        sun.intensity*=1+.21*noonBeam
-        fill.intensity*=1-(lighting?.post ? .09 : .28)*noonBeam
+        // The clear dome is colder than the sunlit street below it.
+        // On film, reflected light already returns the warm ground colour.
+        const hard=lighting?.post?clearDay:0
+        sun.intensity*=1+.21*noonBeam+.19*hard
+        fill.intensity*=1-.28*noonBeam
         sun.color.lerp(color(0xffebcc),.62*noonBeam)
         fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
+        fill.color.lerp(color(0x87baff),.79*hard)
+        fill.groundColor.lerp(color(0xffcd93),.32*hard)
       }
       if(webGPU(renderer)){
         // A break in the cloud has two sources of light: a warm shaft

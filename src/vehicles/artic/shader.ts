@@ -48,7 +48,7 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
       // switch visibly on a small camera move. Keep the wash in reflection
       // space and leave transmission stable as the camera moves.
       const reflected=vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir).mul(vec3(.78,.89,1))
-      sum.assign(vec3(.009,.016,.024).add(reflected.mul(openSky).mul(rim.mul(.48).add(.32))))
+      sum.assign(vec3(.009,.016,.024).add(reflected.mul(openSky).mul(rim.mul(.59).add(.35))))
       return
     }
     // The street beside the nearest vehicle, or the sky.
@@ -292,14 +292,14 @@ const saloon=seen((sum,light)=>{
     const coat=smoothstep(.035,.18,max(rgb.r,max(rgb.g,rgb.b)))
     // In shade the panorama can be several times brighter than the body.
     // Keep the grazing reflection, with a much fainter wash straight on.
-    const share=pow(one.sub(face),3).mul(.52).add(.034).mul(coat).mul(openSky)
+    const share=pow(one.sub(face),4).mul(.71).add(.048).mul(coat).mul(openSky)
     const faceLight=light.indirectDiffuse.add(light.directDiffuse)
     const shadow=one.sub(smoothstep(.04,.33,max(faceLight.x,max(faceLight.y,faceLight.z))))
     sum.addAssign(rgb.mul(shadow).mul(daylight).mul(.24))
     // Black rubber stays dark beside the lacquer. The skirt turns under the body
     // and catches less light from the street than the waist of the car.
     const seal=one.sub(smoothstep(.014,.042,max(rgb.r,max(rgb.g,rgb.b))))
-    const skirt=smoothstep(.16,1.08,p.y).mul(.52).add(.48)
+    const skirt=smoothstep(.16,1.08,p.y).mul(.68).add(.32)
     const spray=one.sub(smoothstep(.48,1.3,p.y.add(sin(p.z.mul(3.75)).mul(.064)))).mul(coat)
     const runoff=sin(p.z.mul(14).add(sin(p.z.mul(43)))).mul(.09).add(.84)
     const paint=mix(sum,sum.mul(vec3(.57,.48,.41)).add(vec3(.045,.037,.029)),spray.mul(runoff))
@@ -314,7 +314,7 @@ const resolved=one.sub(smoothstep(.10,.38,length(fwidth(threads))))
 const fibre=sin(threads.mul(6.28318)).toVar()
 const nap=fibre.x.mul(fibre.y).mul(resolved).mul(step(1.5,surface)).mul(step(surface,2.5)).toVar()
 const seatNormal=raised(nap.mul(.00016))
-const finish=select(surface.lessThan(1.5),.57,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
+const finish=select(surface.lessThan(1.5),.38,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
     select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))
 const metal=select(surface.greaterThan(3.5).and(surface.lessThan(4.5)),.82,0)
 
