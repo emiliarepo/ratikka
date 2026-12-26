@@ -59,6 +59,16 @@ export function terrazzoPainter(){
       pixels.data[p]=pixels.data[p+1]=pixels.data[p+2]=luminance[i]
       pixels.data[p+3]=255
     }
+    // The stone is ground flat. Pale aggregate and darker chips sit
+    // inside it, with no relief or shadows around the individual grains.
+    for(let i=0;i<6800;i++){
+      if(i%1024===0)yield
+      const at=Math.floor(noise()*512*512),shade=noise()<.38?93:238
+      for(const k of [at,at+1,at+512])if(k<luminance.length){
+        const p=k*4
+        pixels.data[p]=pixels.data[p+1]=pixels.data[p+2]=shade
+      }
+    }
     c.putImageData(pixels,0,0)
   }
   return {draw,drawing,noise}
@@ -92,14 +102,19 @@ export function terrazzo(){
 export function finishes(){
   const {stone,noise}=terrazzo()
   const floor=shareTexture('finishes:floor',()=>paint(512,512,c=>{
-    c.fillStyle='#b9b9b9'
+    c.fillStyle='#787772'
     c.fillRect(0,0,512,512)
     for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){
-      const v=Math.floor(243+noise()*12)
+      const v=Math.floor(224+noise()*31)
       c.fillStyle='rgb('+v+','+v+','+v+')'
       c.fillRect(x,y,63,63)
+      c.fillStyle='rgba(61,56,52,.24)'
+      c.fillRect(x,y,63,1.6)
+      c.fillRect(x,y,1.4,63)
+      c.fillStyle='rgba(255,255,255,.62)'
+      c.fillRect(x+1,y+61,62,2)
     }
-    c.globalAlpha=.11
+    c.globalAlpha=.29
     c.drawImage(stone.image,0,0)
   }))
   const tactile=shareTexture('finishes:tactile',()=>paint(128,64,c=>{

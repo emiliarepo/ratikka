@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {abs,clamp,cos,float,floor,fract,length,max,min,mix,mod,normalize,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
-import {type Finish} from '../../parts/platforms/gleam.js'
+import {carriageLight,type Finish} from '../../parts/platforms/gleam.js'
 
 export interface Aisle {floor:number;liftWall:number;liftToe:number;landing:number;upper:number;liftBack:number;apronEnd:number;wcWall:number;wcSide:number;liftR:number}
 
@@ -60,10 +60,15 @@ export const pavingGleam=(aisle:Aisle):Finish=>({place,eyeRay,map,plain})=>{
   const reflected=p.add(ray.mul(noise.mul(.32).add(2.62)))
   const liftSign=smoothstep(.05,.81,abs(reflected.x.sub(aisle.upper+.29))).oneMinus().mul(smoothstep(1.7,2.34,abs(reflected.y.add(5.76))).oneMinus())
   const wallSign=smoothstep(.04,.54,abs(reflected.y.add(12.07))).oneMinus().mul(smoothstep(2.34,2.75,abs(reflected.x.add(5.66))).oneMinus())
-  let seen:Node<'vec3'>=plain.mul(covered.mul(.71).add(.65))
+  const aisleLight=smoothstep(.35,2.4,abs(p.x.sub(4.4))).oneMinus()
+  const run=abs(mod(p.y.add(19.58),4.32).sub(2.16))
+  const wash=mix(.42,1.64,aisleLight).mul(covered).add(covered.oneMinus().mul(.56))
+  const light=smoothstep(.35,2.38,run).oneMinus().mul(smoothstep(.32,1.8,col))
+  let seen:Node<'vec3'>=plain.mul(wash)
+  seen=seen.add(vec3(.084,.073,.054).mul(light).mul(noise).mul(covered.mul(.66).add(.34)))
   seen=seen.add(vec3(.019,.028,.046).mul(seaLight).add(vec3(.079,.067,.041).mul(sun)))
   seen=seen.add(vec3(.14,.117,.072).mul(pool.add(spot.mul(.52))))
-  seen=seen.add(vec3(.23,.39,.66).mul(glass).add(vec3(.89,.82,.59).mul(lamps)).add(vec3(.63,.58,.49).mul(entry)).mul(shine.mul(noise.add(.39))))
+  seen=seen.add(vec3(.4,.65,.92).mul(glass).add(vec3(1.42,1.32,.93).mul(lamps)).add(vec3(.63,.58,.49).mul(entry)).mul(shine.mul(noise.add(.39))))
   seen=seen.add(vec3(.18,.18,.16).mul(shine).mul(metal))
   seen=seen.add(vec3(1,.51,.44).mul(shine.mul(.145)).mul(liftSign.add(wallSign)))
   return seen.mul(shade.mul(.81).add(.19).mul(mix(dots.mul(.17).add(.39),1,shadow)))
@@ -112,7 +117,7 @@ export const frostedGleam:Finish=({place,eyeRay,plain})=>{
 }
 
 /** The platform floor under its drum lamps, sign bands and benches. */
-export const platformGleam=(plinths:readonly number[]):Finish=>({place,eyeRay,plain})=>{
+export const platformGleam=(plinths:readonly number[],metres:number):Finish=>({place,eyeRay,plain})=>{
   const p=place.mul(3)
   const ray=eyeRay.xz.div(max(.06,eyeRay.y.negate()))
   const scatter=sin(p.x.mul(21)).mul(.035).add(sin(p.y.mul(18).sub(p.x.mul(7))).mul(.037))
@@ -131,7 +136,19 @@ export const platformGleam=(plinths:readonly number[]):Finish=>({place,eyeRay,pl
   sheen=sheen.add(vec3(1,.83,.56).mul(smoothstep(.05,.46,abs(abs(rail.y).sub(.8))).oneMinus()).mul(smoothstep(1.3,1.65,bench).oneMinus()))
   const lampBeam=smoothstep(5.41,7.17,abs(p.y))
   const below=length(vec2(nearest(plinths,p.x),p.y))
-  const pool=smoothstep(.55,4.2,below).oneMinus().mul(.65).add(.64)
-  const seen=plain.mul(mix(vec3(pool),vec3(1.22,1.16,.94),lampBeam))
-  return seen.add(sheen.mul(abs(normalize(eyeRay).y).oneMinus().pow2().mul(.74).add(.39)).mul(seen.r))
+  const seen=plain.mul(mix(vec3(1),vec3(1.22,1.16,.94),lampBeam))
+  // The two rows on each side have 24 lights, spaced half a bay in from the ends.
+  const pools=(at:Node<'vec2'>)=>{
+    const across=abs(at.y)
+    const dx=fract(at.x.mul(24/metres)).sub(.5).mul(metres/24)
+    return length(vec2(dx,min(abs(across.sub(3.13)),abs(across.sub(5.87)))))
+  }
+  const overhead=smoothstep(.28,2.65,pools(p)).oneMinus()
+  const centre=smoothstep(.65,5.6,below).oneMinus()
+  const ends=smoothstep(0,14,min(p.x,float(metres).sub(p.x)))
+  const wash=overhead.mul(.73).add(centre.mul(.84)).add(.66).mul(ends.mul(.46).add(.54))
+  const reflected=p.add(ray.mul(scatter.add(7.23)))
+  const spots=smoothstep(.12,1.36,pools(reflected)).oneMinus().mul(step(0,reflected.x)).mul(step(reflected.x,metres))
+  sheen=sheen.add(vec3(.19,.2,.22).mul(spots))
+  return seen.mul(wash).add(sheen.mul(abs(normalize(eyeRay).y).oneMinus().pow2().mul(.62).add(.31)).mul(seen.r)).add(carriageLight())
 }
