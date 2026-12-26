@@ -313,22 +313,33 @@ export function createGround(u:GroundUniforms){
         If(sett,()=>{
           const stones=setts(q,across,down)
           seen.assign(stones.seen)
-          lean.assign(stones.slope)
-          recess.assign(one.sub(smoothstep(.12,.5,seen.w)))
+          lean.assign(stones.slope.mul(1.48))
+          // Shade the lower shoulders as well as the gaps. A chipped
+          // rim catches light just before the stone falls into the joint.
+          recess.assign(one.sub(smoothstep(.18,.61,seen.w)))
           look.tone.assign(luminance(seen.rgb).mul(1.6))
           // Granite is red, grey and yellow. The scan has all of them, but pale, under a yellow cast that belongs to its own street.
           const light=luminance(seen.rgb).toVar()
           seen.rgb.assign(max(seen.rgb.div(vec3(1.057,1,.953)).sub(light).mul(mix(1.6,.5,recess)).add(light),0).mul(light.div(MEAN).max(.2).pow(.3)).mul(vec3(1.02,1,.97)))
           // Sand and shade fill the joints, whatever the colour of the stones.
-          seen.rgb.mulAssign(mix(1.12,.36,recess))
+          const rim=smoothstep(.49,.65,seen.w).mul(one.sub(smoothstep(.65,.78,seen.w)))
+          seen.rgb.mulAssign(mix(1.07,.23,recess).add(rim.mul(.17)))
         }).ElseIf(slab,()=>{
           // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
           const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),inner=.86/6
           const pick=floor(vec2(chance(own.add(3)),chance(own.add(51))).mul(6)),uv=pick.add(fract(cell).mul(.86).add(.07)).div(6)
           const x=across.div(size).mul(inner).toVar(),y=down.div(size).mul(inner).toVar(),layer=float(SLAB)
           seen.assign(scan(layer,uv,x,y))
-          lean.assign(look.lean.add(scanSlope(layer,uv,x,y).mul(.35)))
-          seen.rgb.mulAssign(mix(.88,1.1,chance(own.add(17))).mul(one.sub(recess.mul(.66))))
+          const face=fract(cell).sub(.5),edge=vec2(.5).sub(abs(face)).mul(size)
+          const aa=max(pixel,vec2(.001)),span=max(aa.x.div(size.x),aa.y.div(size.y))
+          const resolved=one.sub(smoothstep(.14,.68,span))
+          // Small chips expose the pale cut edge above the shadowed seam.
+          const bevel=two.sub(smoothstep(vec2(.004),aa.add(fines.r.mul(.012).add(.013)),edge))
+          const shoulder=max(bevel.x,bevel.y).mul(resolved)
+          const tilt=vec2(chance(own.add(7)),chance(own.add(9))).sub(.5)
+          lean.assign(scanSlope(layer,uv,x,y).mul(.47).add(sign(face).mul(bevel).mul(.58).add(tilt.mul(.11)).mul(resolved)))
+          const wear=shoulder.mul(.29).add(1).mul(one.sub(recess.mul(.84)))
+          seen.rgb.mulAssign(mix(.76,1.17,chance(own.add(17))).mul(wear))
         }).Else(()=>{
           // One compact texel covers 1.56 mm. Drift the scan with the broad
           // mineral field so neighbouring patches have different phases.
@@ -351,7 +362,7 @@ export function createGround(u:GroundUniforms){
         const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,select(asphalt,0,.6))).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
         const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
-        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(slab,.7,1))),detail))
+        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(slab,.93,1))),detail))
         // The water line rises from the joints to the crowns. Only submerged faces lose their relief.
         const crown=rain.mul(.32).add(patina.sub(.5).mul(.36)).add(max(polish,gutter).mul(patina.mul(.64).add(.24)))
         const level=select(asphalt,crown,rain.mul(.68).add(patina.sub(.5).mul(.42)))
