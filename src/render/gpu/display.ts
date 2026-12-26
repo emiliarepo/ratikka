@@ -57,7 +57,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -519,9 +519,15 @@ export class Display extends WebGPURenderer {
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
     const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),matEpoch=new WeakMap<Material,number>(),looked=new WeakSet<object>(),all=2
+    const textureEdition=(map:Texture)=>{
+      const data=_textures.get(map)
+      if(!data.initialized||data.isDefaultTexture||map.isRenderTargetTexture)return undefined
+      if(data.version!==map.version)_textures.updateTexture(map)
+      return data.generation
+    }
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
-      const edition=editionOf(own)
+      const edition=editionOf(own,textureEdition)
       // Three takes any node for one that changes with every object and frame.
       const monitor=drawn.getMonitor()
       if(edition!==undefined)monitor.hasNode=false
