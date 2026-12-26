@@ -403,8 +403,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.color.lerp(color(0x86b4ff),.78*rake)
         fill.intensity*=1+.48*rake
         if(season==='winter'){
-          fill.color.lerp(color(0xabc8fb),.73*mist*day)
-          fill.intensity*=1-.49*mist*day
+          const squall=Math.min(.67,mist*day*u.deck.value)
+          u.skyTop.value.lerp(color(0x748caa),.84*squall)
+          u.skyMid.value.lerp(color(0x88aace),1.25*squall)
+          u.cloudShade.value.lerp(color(0x8798aa),.69*squall)
+          u.cloudLight.value.lerp(color(0xfff3da),.76*squall)
+          fill.color.lerp(u.skyMid.value,1.42*squall)
+          fill.intensity*=1-.46*squall
+          sun.intensity+=.41*squall
+          sun.color.lerp(color(0xffe6c6),.58*squall)
         }
       }
       if(webGPU(renderer)){
@@ -471,7 +478,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       density*=1-.15*daylight-.16*clearDay
       // In HDR a near-ground layer takes over some of the distance fog.
       // Keep the full single layer for direct output and unsupported GPUs.
-      if(lighting?.post)density*=1-strength*(.11+.54*mist)
+      if(lighting?.post)density*=1-strength*(.11+.45*mist)
       // Each successive block loses a little contrast to the light of the sky.
       streetHaze=density+.00145*lowClear+(lighting?.post ? .00112 : .00142)*clear+.00042*openAir*(1-clear)
       const indoors=Math.max(below,platform*night)

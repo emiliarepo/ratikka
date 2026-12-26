@@ -1,7 +1,8 @@
+import {limitedMemory} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {lying,SNOW,surfaceWater} from '../../render/materials.js'
-import {abs,attribute,float,floor,fract,fwidth,length,positionWorld,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
+import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -74,6 +75,17 @@ const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
 const drift=smoothstep(.22,.75,abs(walk)).mul(.55).add(.29)
 const cover=mix(.22,drift.add(joint.mul(.14)),smoothstep(-.1,0,uv().x))
 platform.colorNode=mix(stone,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
+
+// Recover the tangent frame from the slab UVs at each bend. The bevel
+// turns up towards the sky on the far edge and away on the near one.
+if(!limitedMemory){
+  const slope=sign(fract(paving).sub(.5)).mul(lip).mul(coverage)
+  const dx=dFdx(paving),dy=dFdy(paving)
+  const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
+  const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
+  platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
+  platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
+}
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),coords:number[]=[],n=d.points.length-1,L=d.end-d.start

@@ -82,7 +82,9 @@ export function wetMarking(lean:V2,wear:F){
   const ray=reflect(view,vec3(0,1,0)).toVar()
   const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
   const warp=slope.mul(vec2(.018,.064)).add(vec2(.008,.045).mul(wear.sub(.5)))
-  return seenIn(street,vec3(0),positionWorld.add(ray.mul(AWAY)),warp,wear.mul(1.7).add(1.15))
+  const image=seenIn(street,vec3(0),positionWorld.add(ray.mul(AWAY)),warp,wear.mul(1.7).add(1.15))
+  const lit=smoothstep(.1,.55,max(image.r,max(image.g,image.b)))
+  return image.mul(lit.mul(underLamps.wet).mul(2.35).add(1))
 }
 /** Which way the ground faces in the world. Take it before any branch. Walls count as level, and so does everything below High. */
 export function slopeOf({high}:SkyUniforms):V3{
