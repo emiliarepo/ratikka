@@ -3,14 +3,15 @@ import {Fn,attribute,distance,instanceColor,max,min,mix,positionLocal,smoothstep
 import {SheenMaterial} from '../../render/gpu/lit.js'
 import {both,bodyPaint} from '../../render/rainlight/lacquer.js'
 import {streetLight} from '../../render/lamplight.js'
-import {alloy,chrome,glazing,lens,tailLamp} from './coachwork.js'
+import {alloy,chrome,driverShirts,driverSkin,glazing,lens,tailLamp} from './coachwork.js'
 import {glass} from './hull.js'
 import {steady} from '../../render/gpu/nodes.js'
 
 /** Lacquer for many cars at once. White takes the paint of each car. Glass, tyres and grilles keep their own colour. */
 function lacquer(){
   const coat=varyingProperty('vec3','carTint'),finish=varyingProperty('vec3','carFinish')
-  const paint=new SheenMaterial(both(streetLight(),bodyPaint(finish.x)))
+  const occupant=varyingProperty('float','carOccupant')
+  const paint=new SheenMaterial(both(streetLight(),bodyPaint(finish.x,occupant)))
   paint.side=T.DoubleSide
   paint.roughnessNode=finish.y
   paint.metalnessNode=finish.z
@@ -19,6 +20,7 @@ function lacquer(){
     // Resolve the builder's swatches before the body takes its individual
     // colour. Dark blue paint and a rubber tyre can be equally dark.
     const is=(hex:number)=>step(distance(base,vec3(...new T.Color(hex).toArray())),.0001)
+    occupant.assign(driverShirts.reduce((mask,shirt)=>max(mask,is(shirt)),is(driverSkin)))
     const pane=max(is(glazing),is(glass)),metal=max(is(alloy),is(chrome))
     const enamel=step(.999,min(base.r,min(base.g,base.b)))
     const gloss=max(pane,max(is(lens),is(tailLamp)))

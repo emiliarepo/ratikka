@@ -4,6 +4,7 @@ import * as T from 'three'
 // White surfaces take the paint of the car. The front faces -z.
 export type P=readonly [number,number,number]
 export const glazing=0x1c262d,alloy=0xa9b0b4,chrome=0x8d9498,lens=0xe9eff2,tailLamp=0x86121a
+export const driverSkin=0xaa836b,driverShirts=[0xa25732,0x33746d,0x345698] as const
 const white=0xffffff,rubber=0x15171b,dark=0x202328
 
 export interface Coachwork {
@@ -185,8 +186,8 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
     m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
   }
-  const shirt=roof>1.5?0x8c6750:roof<1.46?0x657472:0x546989,skin=0xaa836b
-  m.ball(-x,low+high*.2,seat-.16,.22,high*.38,.135,shirt)
+  const shirt=driverShirts[roof>1.5?0:roof<1.46?1:2],skin=driverSkin
+  m.ball(-x,low+high*.21,seat-.16,.225,high*.4,.135,shirt)
   const hub=low+Math.min(.055,high*.71-.2)
   for(const s of [-1,1]){
     m.box(-x+s*.15,hub+.063,seat-.34,.088,.085,.31,shirt)
@@ -208,10 +209,11 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
       const point=(u:number,v:number):P=>[-x+s*.036+u,y+h*up+v,z-.104+s*.36*u]
       m.face([point(-r,-t),point(-r,t),point(r,t),point(r,-t)],colour)
     }
-    line(.09,.013,.004,0x43312b)
-    line(.23,.018,.003,hair)
+    line(.09,.016,.005,0x352220)
+    line(.23,.021,.004,hair)
     m.face([[-x+s*.015,y-.018,z-.104],[-x,y+.018,z-.106],[-x,y-.024,z-.126]],0xc28b6c)
   }
+  m.face([[-x-.021,y-h*.39,z-.098],[-x,y-h*.345,z-.106],[-x+.021,y-h*.39,z-.098],[-x,y-h*.42,z-.106]],0x774035)
   // Diagonal belt from the driver's left shoulder down to the centre buckle.
   m.sheet([[-.17,.41,-.239],[-.103,.36,-.279],[.1,.04,-.3]].map(([u,v,q])=>
     [-.022,.022].map((k):P=>[-x+u+k,low+high*v+k*.6,seat+q])),rubber)

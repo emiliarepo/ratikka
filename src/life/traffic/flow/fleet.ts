@@ -4,7 +4,7 @@ import * as T from 'three'
 import {bodyOf,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {dress} from '../../../render/dress.js'
-import {carGlass} from '../../../render/rainlight/lacquer.js'
+import {carGlass,clearGlass} from '../../../render/rainlight/lacquer.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {paintwork} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
@@ -169,8 +169,8 @@ export function createFleet(glide?:Glide){
   const fine=[...coachworks.map((s,i)=>crowd(coachwork(s,true),paint,12,'car '+i+' close',true)),
     ...([[round.van,'van'],[round.lorry,'lorry'],[round.trailer,'trailer'],[round.bus,'bus'],[()=>round.tractor(PIN),'tractor']] as const)
       .map(([build,name])=>crowd(build(),paint,8,name+' close',true))]
-  const glazing=(opacity:number)=>dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,shininess:65,specular:0x96a6b0}),{},carGlass)
-  const pane=glazing(.66),windscreen=glazing(.22)
+  const glazing=(opacity:number,finish=carGlass)=>dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,shininess:65,specular:finish===clearGlass?0x39464d:0x96a6b0}),{},finish)
+  const pane=glazing(.66),windscreen=glazing(.08,clearGlass)
   // By shape, as above. A trailer has no windows.
   const windows=new Map(([...coachworks.map((s,i):[number,()=>T.BufferGeometry]=>[i,()=>coachGlass(s)]),
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
