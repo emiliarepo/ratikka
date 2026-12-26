@@ -31,8 +31,53 @@ export interface Stance {
 const pair=()=>[new Matrix4(),new Matrix4()] as const
 const scaleOnly=new Matrix4(),pelvis=new Matrix4(),torso=new Matrix4(),head=new Matrix4(),neck=new Matrix4()
 const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),tail=pair(),relaxed=pair()
-const world=pair(),worldFoot=pair(),phoneAt=new Matrix4(),base=new Matrix4(),worldTorso=new Matrix4(),worldPelvis=new Matrix4(),worldHead=new Matrix4()
-const stance:Stance={base,pelvis:worldPelvis,torso:worldTorso,head:worldHead,fore:world,foot:worldFoot,phone:null,stick:null,gait:0}
+const world=pair(),worldFoot=pair(),phoneAt=new Matrix4(),baseRaw=new Matrix4(),baseScaled=new Matrix4(),worldTorso=new Matrix4(),worldPelvis=new Matrix4(),worldHead=new Matrix4()
+let poseGen=0,baseGen=-1,pelvisGen=-1,torsoGen=-1,headGen=-1,foreGen=-1,footGen=-1
+let poseX=0,poseY=0,poseZ=0,poseYaw=0,rawGen=-1
+const ensureRaw=()=>{
+  if(rawGen!==poseGen){
+    rawGen=poseGen
+    transform(null,poseX,poseY,poseZ,0,poseYaw,0,1,1,1,baseRaw)
+  }
+  return baseRaw
+}
+const stance:Stance={
+  get base(){
+    if(baseGen!==poseGen){baseGen=poseGen;baseScaled.multiplyMatrices(ensureRaw(),scaleOnly)}
+    return baseScaled
+  },
+  get pelvis(){
+    if(pelvisGen!==poseGen){pelvisGen=poseGen;worldPelvis.multiplyMatrices(ensureRaw(),pelvis)}
+    return worldPelvis
+  },
+  get torso(){
+    if(torsoGen!==poseGen){torsoGen=poseGen;worldTorso.multiplyMatrices(ensureRaw(),torso)}
+    return worldTorso
+  },
+  get head(){
+    if(headGen!==poseGen){headGen=poseGen;worldHead.multiplyMatrices(ensureRaw(),head)}
+    return worldHead
+  },
+  get fore(){
+    if(foreGen!==poseGen){
+      foreGen=poseGen
+      const b=ensureRaw()
+      world[0].multiplyMatrices(b,fore[0])
+      world[1].multiplyMatrices(b,fore[1])
+    }
+    return world
+  },
+  get foot(){
+    if(footGen!==poseGen){
+      footGen=poseGen
+      const b=ensureRaw()
+      worldFoot[0].multiplyMatrices(b,foot[0])
+      worldFoot[1].multiplyMatrices(b,foot[1])
+    }
+    return worldFoot
+  },
+  phone:null,stick:null,gait:0,
+}
 
 /** Write `pose` times a shift by minus the joint, as three rows. */
 function put(out:Float32Array,at:number,bone:number,{elements:e}:Matrix4,x:number,y:number,z:number){
@@ -69,9 +114,11 @@ function halve(out:Float32Array,at:number,to:number,a:number,b:number,size:numbe
   }
 }
 
+const L_THIGH=limb(-1,'thigh')*12,R_THIGH=limb(1,'thigh')*12,L_SHIN=limb(-1,'shin')*12,R_SHIN=limb(1,'shin')*12
 /** Copy the thigh or shin that is furthest forward or back at a height below the hips. */
-function hang(out:Float32Array,at:number,to:number,part:'thigh'|'shin',down:number,way:number){
-  const y=HIP-down,[l,r]=sides.map(s=>at+limb(s,part)*12),z=(o:number)=>out[o+9]*y+out[o+11],from=(z(l)-z(r))*way>0?l:r
+function hang(out:Float32Array,at:number,to:number,lOff:number,rOff:number,down:number,way:number){
+  const y=HIP-down,l=at+lOff,r=at+rOff
+  const from=((out[l+9]*y+out[l+11])-(out[r+9]*y+out[r+11]))*way>0?l:r
   out.copyWithin(at+to*12,from,from+12)
 }
 
@@ -213,7 +260,8 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     if(goal){
       if(share<1){
         const e=fore[i].elements
-        goal=[-e[4]*.318+e[12],-e[5]*.318+e[13],-e[6]*.318+e[14]].map((v,k)=>v+(goal![k]-v)*share) as unknown as Goal
+        const fx=-e[4]*.318+e[12],fy=-e[5]*.318+e[13],fz=-e[6]*.318+e[14]
+        goal=[fx+(goal[0]-fx)*share,fy+(goal[1]-fy)*share,fz+(goal[2]-fz)*share]
       }
       reachArm(scaleOnly,torso,s,goal,h,.189/joint,relaxed[0],relaxed[1],elbowOut)
       upper[i].copy(relaxed[0]);fore[i].copy(relaxed[1])
@@ -232,10 +280,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
       stance.phone=phoneAt
     }
   }
-  for(const way of [-1,1]){
-    hang(out,at,way<0?drape.front:drape.back,'thigh',.4,way)
-    hang(out,at,way<0?drape.frontLow:drape.backLow,'shin',.7,way)
-  }
+  hang(out,at,drape.front,L_THIGH,R_THIGH,.4,-1)
+  hang(out,at,drape.frontLow,L_SHIN,R_SHIN,.7,-1)
+  hang(out,at,drape.back,L_THIGH,R_THIGH,.4,1)
+  hang(out,at,drape.backLow,L_SHIN,R_SHIN,.7,1)
   if(look.suit){
     // A tail swings against the hips. Of somebody who sits it lies beside them on the seat.
     const half=tailHalf(look.suit),long=half>.1,tight=actor.aboard||sill||grip,[x,y,z]=tailRoot
@@ -246,17 +294,10 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     put(out,at,tailBones[0],tail[0],x,y,z)
     put(out,at,tailBones[1],tail[1],x,y-half,z)
   }
-  // Where things that are drawn on their own belong, in the world.
-  transform(null,actor.x,actor.y,actor.z,0,yaw,0,1,1,1,base)
-  worldPelvis.multiplyMatrices(base,pelvis)
-  worldTorso.multiplyMatrices(base,torso)
-  worldHead.multiplyMatrices(base,head)
-  for(const i of [0,1] as const){
-    world[i].multiplyMatrices(base,fore[i])
-    worldFoot[i].multiplyMatrices(base,foot[i])
-  }
-  if(stance.phone)phoneAt.premultiply(base)
-  base.multiply(scaleOnly)
+  // Where things that are drawn on their own belong, in the world (computed lazily on access).
+  poseGen++
+  poseX=actor.x;poseY=actor.y;poseZ=actor.z;poseYaw=yaw
+  if(stance.phone)phoneAt.premultiply(ensureRaw())
   stance.gait=gait
   return stance
 }

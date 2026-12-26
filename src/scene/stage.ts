@@ -1005,7 +1005,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
-    if(scanned.value)wheelTracks(city.ground.tiles,camera.position)
+    if(scanned.value)wheelTracks(city.ground.tiles,camera.position,lying.value>0)
     const passes=level.passes
     const p=camera.position
     eastScenery?.updateTracks(p)
@@ -1098,15 +1098,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirrorStride=mirrorMoved?level.mirrorStride:level.stillMirror
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
     part('mirror and light')
-    stationsNear(p,()=>{
-      // Aboard a tram or Metro train only the halls and parts that this picture shows need to
-      // move. They follow the clock, so the first picture of the rest is right too.
-      if(portalGated){
-        if(drawMirror)updatePortals()
-        else withEscalatorView(updatePortals)
-      }
-      sky.reflect(camera,mirror,drawMirror,mirrorHide)
-    },metroEye,onTram)
+    if(drawMirror){
+      stationsNear(p,()=>{
+        if(portalGated)updatePortals()
+        sky.reflect(camera,mirror,true,mirrorHide)
+      },metroEye,onTram)
+    }else sky.reflect(camera,mirror,false,mirrorHide)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)
@@ -1168,9 +1165,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     glass.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
-      stationsNear(p,()=>surroundings.update(camera,passes===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
+      if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
+      else surroundings.update(camera,false,aboard?3.2:0,aroundHide)
       drawSealed(sealed||atStation?outdoors():[],()=>
-        stationsNear(p,()=>optics.render(ctx,passes,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram,sealed||atStation))
+        stationsNear(p,()=>{
+          // Aboard a tram or Metro train only the halls and parts that this picture shows need to
+          // move. They follow the clock, so the first picture of the rest is right too.
+          if(portalGated&&!drawMirror)withEscalatorView(updatePortals)
+          optics.render(ctx,passes,!settings.reduced&&!lens.bird&&!game.walking)
+        },metroEye,onTram,sealed||atStation))
     })
     spent.picture=performance.now()-drawBegan
     tick++

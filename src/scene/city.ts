@@ -402,6 +402,9 @@ export class CityView {
         this.junatie=createJunatie(this.ground.junatie)
         this.crossings.root.add(this.junatie.group)
       }
+      for(const child of this.crossings.root.children){
+        if(child instanceof T.Mesh)freezeTree(child)
+      }
     }
     const approach=this.eastTrack?.westFormation,prior=this.metrosilta?.terrainCut
     const near=[fit.near,this.east?.near,...this.scenery.map(station=>station.near)].flatMap(cut=>cut??[])
@@ -936,7 +939,7 @@ export class CityView {
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)
     }
-    this.terminus.update(ctx,p)
+    this.terminus.update(ctx,p,this.level.reflections?undefined:forward)
     if(this.pasila){
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2

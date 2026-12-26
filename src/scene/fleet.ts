@@ -83,10 +83,10 @@ function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:
     const shown=displayService(route,activeRun,state)
     tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
       doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:notice??shown.destination,time:ctx.time,
-      weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
+      weather:ctx.weather,clock:ctx.clock,limit:route.limitAt(s),
       wireHeight:ctx.contactHeight?.(contact)??5.5,
       nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-at)})
-    tram.group.updateMatrixWorld()
+    if(detail==='high')tram.group.updateMatrixWorld()
     return sections
   }
   /** Show this in place of the destination, until called without a text. */

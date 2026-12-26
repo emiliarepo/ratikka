@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
-import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {MeshBasicNodeMaterial,MeshStandardNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
 import {Gait} from '../web/core/gait.js'
 import {markSetts} from '../web/town/streets/paint.js'
@@ -17,6 +17,15 @@ function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
     root.traverse(mesh=>{
       if(!(mesh instanceof Mesh))return
       const {geometry,material}=mesh
+      if(mesh.name==='contact shade'){
+        assert.ok(material instanceof MeshBasicNodeMaterial&&material.transparent&&!material.depthWrite)
+        assert.equal(geometry.attributes.position.count,4)
+        geometry.computeBoundingBox()
+        const bounds=geometry.boundingBox
+        assert.ok(bounds&&bounds.min.x<7&&bounds.max.x>7&&bounds.min.z<17&&bounds.max.z>17)
+        assert.ok(bounds.min.y>3.2&&bounds.max.y<3.25)
+        return
+      }
       // Street materials that take lamplight are made of nodes, and just as plain otherwise.
       assert.ok(material instanceof MeshLambertMaterial||material instanceof MeshStandardNodeMaterial)
       // Road paint reads the colours of its corners in its own shader.
@@ -41,6 +50,8 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
       ['rack',70,3.2,80,-1.3,1,'r'],['bin',44,3.2,82,.2,1,'w']]}
   const near=streetScene(tile,0),mid=streetScene(tile,1)
   assert.ok(near&&mid)
+  assert.ok(near.getObjectByName('contact shade'))
+  assert.ok(!mid.getObjectByName('contact shade'))
   const roots=[near,mid]
   assert.equal(roots[0].userData.lamps.length,1)
   assert.equal(streetScene(tile,2),null)

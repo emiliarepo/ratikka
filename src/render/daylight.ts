@@ -46,8 +46,8 @@ const OPEN=beams([
   [-9,0x9abbee,0,0x567ac7,0x685f86,1.08,1.16],
   [-5,0x9abbee,0,0x497be0,0x495d93,1.36,1.2],
   [0,0xffa568,2.8,0x93b2e0,0xa89488,1.2,1],
-  [4,0xffbc80,4.4,0x9ab9e6,0xb29c8c,1.4,1.01],
-  [10,0xffcf9e,5,0xa0bfea,0xbda895,1.46,1.03],
+  [4,0xffab62,5.7,0x91baf1,0x968e92,1.48,1.01],
+  [10,0xffbf80,6.1,0x98bff4,0xa39ca0,1.52,1.03],
   [20,0xffe0bc,5,0xaac8f0,0xc6af9a,1.4,1.12],
   [35,0xffead0,4.8,0xb3d0f5,0xc8b39e,1.42,1.16],
   [52,0xfff1de,4.7,0xb8d5f9,0xc8b39e,1.46,1.15],
@@ -61,8 +61,8 @@ const CLOSED=beams([
   [-16,0x9abbee,0,0x89a6df,0xa68786,1.025,1.12],
   [-6,0x9abbee,0,0x7393cc,0x827a91,1.23,1.14],
   [0,0xffcda3,2.6,0xb2c6da,0xa9aab2,1.8,1.16],
-  [10,0xffe0c0,3.4,0xb8cbdc,0xb2b1b3,2.05,1.18],
-  [30,0xfff2d8,3.6,0xbed0df,0xb8b5b3,2.2,1.2],
+  [10,0xffe0c0,3.4,0xd3e4f2,0x827971,2.55,1.18],
+  [30,0xfff2d8,3.6,0xd9e8f4,0x8c8176,2.72,1.2],
 ])
 export const blankBeam=():Beam=>({sun:new Color(),sunPower:0,sky:new Color(),ground:new Color(),skyPower:0,film:1})
 function beam(table:typeof OPEN,degrees:number,out:Beam){
@@ -72,7 +72,7 @@ function beam(table:typeof OPEN,degrees:number,out:Beam){
   for(const name of ['sunPower','skyPower','film'] as const)out[name]=MathUtils.lerp(a[name],b[name],t)
   return out
 }
-const tint=new Color(),openSky=new Color(0xb7d8ff),paving=new Color(0x9caec9),direct=new Color(0xffedd1)
+const tint=new Color(),openSky=new Color(0xb7d8ff),paving=new Color(0x9caec9),direct=new Color(0xfffaf2)
 /** The shaded side of an open street sees cool sky above and less reflected
  * light from below. The opposite side takes most of its light from the sun. */
 export function streetSun(sun:DirectionalLight,fill:HemisphereLight,clear:number,directOutput:boolean){
@@ -82,7 +82,7 @@ export function streetSun(sun:DirectionalLight,fill:HemisphereLight,clear:number
   fill.groundColor.multiply(tint.set(0xffffff).lerp(paving,shade))
   fill.intensity*=1-.32*shade
   sun.color.multiply(tint.set(0xffffff).lerp(direct,clear))
-  sun.intensity*=1+.34*clear
+  sun.intensity*=1+.045*clear
 }
 const otherBeam=blankBeam()
 /** Sun and shade with the sun at `degrees`. `grey` is how far cloud covers the sky. */
@@ -113,7 +113,7 @@ function toward(out:Air,to:Air,share:number){
 /** How much of a white night a date has, from the height of the sun at its midnight, in degrees. */
 export const whiteNight=(midnight:number)=>MathUtils.smoothstep(midnight,-14,-8)
 
-const other=blankAir(),midBlue=new Color(0x9ec5ec),topBlue=new Color(0x87b0e2)
+const other=blankAir(),midBlue=new Color(0xc0ddf4),topBlue=new Color(0xb6cdf0)
 /** The air with the sun at `degrees`. `grey` is how far cloud covers the sky. */
 export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:number},out:Air,clear=0){
   read(CLEAR,degrees,out)
@@ -123,6 +123,9 @@ export function airAt(degrees:number,{midnight,grey}:{midnight:number;grey:numbe
   if(clear>0){
     out.mid.multiply(tint.set(0xffffff).lerp(midBlue,clear))
     out.top.multiply(tint.set(0xffffff).lerp(topBlue,clear))
+    // Thin haze scatters more light low in the sky.
+    out.mid.lerp(out.away,.27*clear)
+    out.top.lerp(out.mid,.12*clear)
   }
   return out
 }

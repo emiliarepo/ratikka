@@ -36,3 +36,8 @@ test('a route is measured again after others have taken its place',()=>{
   check(first)
   check(long,299_000)
 })
+test('limitAt matches pose().limit everywhere along a route',()=>{
+  const r=bend(200,.5)
+  r.speed=r.points.map((_,i)=>5+(i%17))
+  for(const s of [-5,0,.4,1,55.5,198.9,199,250])assert.equal(r.limitAt(s),r.pose(s).limit)
+})

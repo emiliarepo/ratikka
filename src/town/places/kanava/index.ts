@@ -13,6 +13,7 @@ interface Crossing {
 }
 
 export function addKanava(root:Object3D,paths:{crossings?:Crossing[]}){
+  const material=paint({side:DoubleSide})
   for(const deck of paths.crossings??[]){
     if(!deck.coping)continue
     const m=new Batch()
@@ -32,6 +33,6 @@ export function addKanava(root:Object3D,paths:{crossings?:Crossing[]}){
       m.quad(a,b,inland(b),inland(a),0xa9a399)
       m.beam(a,b,.19,.15,0xaaa79f)
     }
-    m.add(root,paint({side:DoubleSide}),'Kanava',true)
+    m.add(root,material,'Kanava',true)
   }
 }

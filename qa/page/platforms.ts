@@ -11,7 +11,7 @@ type PlatformApp={
 }
 type PlatformStop=PlatformPoint&{u:number;v:number;s:number;r:number;seen:boolean}
 
-async ({key,name,from:[u,w,floor]}:{key:string;name:string;from:[x:number,z:number,y:number]}) => {
+async ({key,name,from:[u,w,doorY]}:{key:string;name:string;from:[x:number,z:number,y:number]}) => {
   const T=await import('three')
   const {stage,game:{routes,ground}}=(window as Window&typeof globalThis&{ratikka:PlatformApp}).ratikka
   const route=routes[key],{s:middle}=route.stops.find(s=>s.name===name)!
@@ -19,6 +19,10 @@ async ({key,name,from:[u,w,floor]}:{key:string;name:string;from:[x:number,z:numb
   const step=.1,lane=.6,reach=140
   // The side of the track with the platform, as the passenger who got off found it.
   const rail=route.pose(middle),side=Math.sign((u-rail.x)*-rail.tz+(w-rail.z)*rail.tx)
+  // The door can be a carriage away from the start of the walk. Carry
+  // its height above the rail along the grade to the platform centre.
+  const door=route.pose(middle+(u-rail.x)*rail.tx+(w-rail.z)*rail.tz)
+  const floor=doorY+rail.y-door.y
   const at=(s:number,r:number)=>route.pose(s,side*r)
   const paved=(x:number,z:number,y:number)=>{
     const p=ground.surface(x,z,y)

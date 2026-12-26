@@ -49,7 +49,7 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
+  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
@@ -228,6 +228,7 @@ export function createGround(u:GroundUniforms){
       const drift=p.mul(.0016).add(vec2(.0028,.0011).mul(u.t.mul(max(.35,u.wind))))
       albedo.mulAssign(one.sub(partly.mul(.13).mul(smoothstep(.34,.68,grains.sample(drift).r))))
     })
+    look.granite.assign(select(among(id,11,13,17,22),1,0))
     look.binder.assign(select(asphalt,1,0))
     If(vegetation,()=>{
       const m=mineral.g.toVar(),turf=fines.r.toVar()
@@ -247,6 +248,14 @@ export function createGround(u:GroundUniforms){
       const dry=smoothstep(.35,.76,m.mul(.48).add(patina.mul(.32)).add(speck.mul(.20)))
       albedo.mulAssign(mix(vec3(.77,.91,1.01),vec3(1.07,1.01,.86),dry))
       If(high,()=>{albedo.mulAssign(near.mul(turf.sub(.5).mul(.11).add(fines.g.sub(.5).mul(.24))).add(1))})
+      If(id.equal(1),()=>{
+        // Short grass bends into tufts. The same filtered blade field
+        // changes its colour and the angle it presents to the light.
+        const tuft=grown(q,4.7,patina.mul(.8)).sub(.5).toVar()
+        const blades=turf.sub(.5).mul(.56).add(tuft.mul(.47))
+        albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
+        look.lean.assign(vec2(tuft,turf.sub(.5)).mul(.46).mul(near).mul(one.sub(snow)))
+      })
       albedo.assign(mix(albedo,albedo.mul(vec3(1.55,.88,.68)),autumn))
       albedo.assign(mix(albedo,vec3(.865,.89,.93).mul(patina.mul(.23).add(.87)),snow))
     }).Else(()=>{
@@ -325,6 +334,8 @@ export function createGround(u:GroundUniforms){
           // Sand and shade fill the joints, whatever the colour of the stones.
           const rim=smoothstep(.49,.65,seen.w).mul(one.sub(smoothstep(.65,.78,seen.w)))
           seen.rgb.mulAssign(mix(1.07,.23,recess).add(rim.mul(.17)))
+          // The highest faces on the tram bed polish smooth.
+          polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
         }).ElseIf(slab,()=>{
           // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
           const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),inner=.86/6
@@ -384,13 +395,16 @@ export function createGround(u:GroundUniforms){
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
-        // All setts count as carriageway. Those of a track and those beside it often meet in square steps.
-        const pavement=select(sett.or(among(id,7,8,24,25)),0,1)
+        // Preserve the wheel paths on road and track setts.
+        const pavement=select(among(id,7,8,13,22,24,25),0,1)
         const lain=mix(...COVERED,pavement).toVar()
         If(detail.greaterThan(0),()=>{lain.assign(snowCover(p,across,down,{pavement}))})
         // Wheels sweep the tops of the setts, not their joints.
         If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
-        const cover=mix(mix(...COVERED,pavement),lain,detail).mul(snow).toVar()
+        const bank=max(drainage,clamp(occlusion.mul(4),0,1)).mul(pavement)
+        const cover=mix(mix(...COVERED,pavement),mix(lain,1,bank),detail).mul(snow).toVar()
+        // Compacted snow still veils the warm pavement beneath it.
+        albedo.assign(mix(albedo,vec3(luminance(albedo)).mul(vec3(.86,.95,1.08)),snow.mul(pavement)))
         albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
         // Snow fills the joints and lies nearly flat.
         look.lean.mulAssign(cover.mul(.9).oneMinus())
@@ -477,7 +491,12 @@ export function createGround(u:GroundUniforms){
       spec.mulAssign(one.sub(snow.mul(.85)).mul(near.mul(.65).add(.35)))
     })
     If(asphalt,()=>{
-      rough.assign(mix(rough,.84,u.cloud.mul(.7).mul(one.sub(water))))
+      const worn=smoothstep(.03,.94,polish).mul(patina.mul(.55).add(.45))
+      rough.assign(mix(rough,mix(.84,.34,worn),u.cloud.mul(.7).mul(one.sub(water))))
+    })
+    If(look.granite.greaterThan(0),()=>{
+      const dry=one.sub(water).mul(one.sub(snow))
+      rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(.23)),dry))
     })
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
@@ -491,13 +510,32 @@ export function createGround(u:GroundUniforms){
   const world=positionLocal
   function nearLight(light:Light){
     const {spec,moisture,patina,near,snow:lies}=look
+    If(lies.greaterThan(.3),()=>{
+      // Keep the shadows blue and take the pink cast off sunlit snow.
+      // Diffuse bounce from the surrounding snow reaches shaded banks.
+      // Let the fill fall away at dusk and on the compressed wheel paths.
+      const fill=vec3(.18,.212,.253).mul(one.sub(u.night)).mul(smoothstep(.3,.96,lies))
+      const sky=light.indirectDiffuse
+      sky.assign(max(sky,fill.sub(light.directDiffuse)))
+      const sunlit=light.directDiffuse
+      const cool=vec3(luminance(sunlit)).mul(vec3(.94,1,1.06))
+      sunlit.assign(mix(sunlit,cool,smoothstep(.3,.88,lies).mul(.82)))
+    })
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
-    If(look.binder.greaterThan(0),()=>{
-      const shade=one.sub(smoothstep(.26,.65,u.sunDir.y)).mul(one.sub(lies)).mul(.86)
+    If(max(look.binder,look.granite).greaterThan(0),()=>{
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86)
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
+    })
+    If(look.granite.greaterThan(0),()=>{
+      // The lip facing away from the sun shields the low end of the stone.
+      // Use the same filtered slope as the normal so the shadow dies with it.
+      const slope=dot(look.lean,u.sunDir.xz)
+      const shade=clamp(slope.mul(1.65).sub(look.recess.mul(.64)),-.8,.34)
+      const cool=mix(vec3(.74,.87,1.08),vec3(.46,.69,1.12),look.recess)
+      light.directDiffuse.mulAssign(mix(vec3(1),cool.mul(shade.add(1)),sunBright.mul(one.sub(lies))))
     })
     addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()

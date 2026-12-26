@@ -39,7 +39,7 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
   }
   function survey(row:typeof rows[number]){
     row.buried.length=0
-    row.root.updateWorldMatrix(true,true)
+    row.root.updateMatrixWorld(false)
     row.root.traverse(o=>{if(o instanceof Mesh&&top(o)<row.level-.5)row.buried.push(o)})
   }
   /** The rooms with a door within `reach` metres. */

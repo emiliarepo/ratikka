@@ -46,10 +46,10 @@ export const askew=(p:V2)=>vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).a
 /** The same worn tyre paths show through dry tar, puddles and slush. */
 export function tyrePaths(p:V2,x:V2,y:V2){
   const offset=p.sub(rutCentre).div(rutSpan).toVar()
-  const mark=wheelMarks.sample(offset.add(.5)).level(float(0)).r
+  const marks=wheelMarks.sample(offset.add(.5)).level(float(0))
   // Fade before the edge of the moving map, and before the tyres narrow to a pixel.
   const close=smoothstep(27,46,p.sub(cameraPosition.xz).length()).oneMinus().mul(smoothstep(.16,.55,max(x.length(),y.length())).oneMinus())
-  return {mark,close}
+  return {mark:marks.r,tread:marks.g,close}
 }
 /** The share of the ground that `snowCover` leaves white: ploughed carriageways, and pavements. */
 export const COVERED=[.75,.9] as const
@@ -62,11 +62,10 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
   const field=part(PLASTER,v=>v.div(17),mix(.3,.5,pavement)).mul(mix(.5,.62,pavement))
     .add(part(PLASTER,v=>vec2(v.y.add(v.x.mul(.31)),v.x.sub(v.y.mul(.31))).div(fine),mix(.08,.2,pavement)).mul(mix(.4,.32,pavement)))
     .add(part(ASPHALT,v=>v.div(2.6),0).mul(mix(.1,.06,pavement)))
-  const soft=max(x.length(),y.length()).mul(.12).clamp(.012,.06)
-  const walk=smoothstep(float(.507).sub(soft),soft.add(.507),field)
-  const {mark,close}=tyrePaths(p,x,y)
+  const {mark,tread,close}=tyrePaths(p,x,y)
+  const walk=float(.94).sub(tread.mul(.54)).add(field.sub(.54).mul(.25)).clamp(.34,1)
   const road=field.sub(.54).mul(.65).add(.9).sub(mark.mul(.83)).clamp(.06,1)
-  return mix(mix(COVERED[0],road,close),walk,pavement)
+  return mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement)
 }
 /** Linear colour of trodden snow. */
 export const SNOW=[.80,.835,.89] as const
