@@ -46,9 +46,9 @@ export function joint(front: CarSection, back: CarSection, material: THREE.Mater
   geo.setIndex(indices);
   const normals = new THREE.BufferAttribute(new Float32Array(positions.array.length), 3).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('normal', normals);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.75, front.length / 2), 2.6);
   const mesh = new THREE.Mesh(geo, material);
   mesh.name = 'Bellows';
-  mesh.frustumCulled = false;
   front.group.add(mesh);
   const previous = new THREE.Matrix4(),
     matrix = new THREE.Matrix4(),

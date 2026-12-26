@@ -2,7 +2,7 @@ import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import type {Position} from '../../vehicles/saloon/index.js'
 
 interface Frame {clock?:number;time?:number;season?:string;hour?:number;night?:number;walker?:Planar|null;trains?:readonly Running[];own?:Running|null;far?:readonly AtPlatform[]}
-import {Group,Matrix4,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 'three'
+import {Box3,Group,Matrix4,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture,Vector3,type Frustum} from 'three'
 import {batches,glideInstances,transform,seed} from '../people/kit.js'
 import {Glide} from '../people/glide.js'
 import {cleared} from '../people/clear.js'
@@ -42,6 +42,7 @@ const REACH=210,LUGGAGE=45
 /** The left hand on the handle of a suitcase. */
 const holding={left:[-.35,.87,.077]} as const
 const outside=({x,z}:Planar)=>Math.hypot(Math.max(0,-400-x,x+190),Math.max(0,-560-z,z+140))
+const yardBox=new Box3(new Vector3(-405,-5,-565),new Vector3(-185,20,-135))
 /** The benches of the halls are a little higher than the seat of a figure. */
 const SEAT=.05
 const still=(p:Loiterer):ReturnType<typeof sample>=>({...world(p.u,p.v),y:under(p.u,p.v)+(p.sits?SEAT:0),yaw:p.yaw+.052,id:p.id,speed:0,pose:p.sits?'sit' as const:'wait' as const,distance:0})
@@ -58,8 +59,8 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
   const shadows=contacts(group,192),shadowOwners:number[]=[]
   let away=true,lastClock=NaN,stepTick=0
   for(const mesh of group.children)mesh.castShadow=false
-  function update(ctx:Frame,eye:Position,ahead?:Position){
-    group.visible=!!data?.pads?.length&&outside(eye)<REACH
+  function update(ctx:Frame,eye:Position,ahead?:Position,frustum?:Frustum){
+    group.visible=!!data?.pads?.length&&outside(eye)<REACH&&(!frustum||frustum.intersectsBox(yardBox))
     if(!group.visible){away=true;lastClock=NaN;return}
     const time=ctx.clock??ctx.time??0,hour=ctx.hour??12,level=demand(hour)*share,season=ctx.season??'summer'
     const elapsed=time-lastClock,tick=stepTick++

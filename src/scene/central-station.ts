@@ -1,5 +1,5 @@
 import {trains,trainStock,type TrainStock} from '../vehicles/train-type.js'
-import type {Group} from 'three'
+import type {Frustum,Group} from 'three'
 import type {Deck} from '../town/ground/spatial.js'
 import type {YardData} from '../town/landmarks/yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
@@ -132,7 +132,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)],mobile):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
   let minute=NaN,source:Signs
-  function update(ctx: StationFrame,p: StationPoint,ahead?: StationPoint){
+  function update(ctx: StationFrame,p: StationPoint,ahead?: StationPoint,frustum?: Frustum){
     const dist=Math.hypot(p.x+270,p.z+226)
     bus.group.visible=dist<850
     if(bus.group.visible)bus.update(ctx)
@@ -154,7 +154,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
           screens?.trains(signs,ctx.clock)
         }
       }
-      travellers.update(ctx,p,ahead)
+      travellers.update(ctx,p,ahead,frustum)
       for(const {pad,sm5} of stock){
         sm5.group.visible=dist<740
         if(sm5.group.visible)sm5.update({night:ctx.night,doors:1,side:pad.side,leading:true})
