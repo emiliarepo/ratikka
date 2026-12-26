@@ -101,7 +101,7 @@ for (const detail of ['high', 'low'] as const) {
         }
       });
       const high = detail === 'high';
-      assert.deepEqual([draws, triangles, car.seats.length], high ? [80, 102504, 68] : [14, 11604, 0]);
+      assert.deepEqual([draws, triangles, car.seats.length], high ? [80, 102504, 68] : [14, 16684, 0]);
       assert.deepEqual(surfaces, new Set(high ? [0, 1, 2, 3, 4, 5] : [0, 1, 6]));
       if (high) assert.deepEqual(controls, new Set([0xffbc22, 0xad2417]));
       assert.equal(!!car.group.getObjectByName('glass'), high);

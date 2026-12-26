@@ -313,18 +313,18 @@ function* slidingDoors(body: T.Group, materials: Materials, near: boolean, doors
         for(const s of sides)box(rubber,x,2.18,z+s*.184,.068,1.41,.029);
         for(const y of [1.487,1.855,2.862])box(rubber,x,y,z,.068,.036,.365);
         strip(pane,[[x,1.502,z-.17],[x,1.502,z+.17]],[[x,2.847,z-.17],[x,2.847,z+.17]],'glass');
+        gasket(strip,side,1.564,z,.34,1.502,2.847,.034,!near);
+        box(0x42474c,side*1.599,1.225,z,.006,.173,.573);
+        box(steel,side*1.599,1.117,z,.008,.024,.607);
         if (near) {
-          gasket(strip,side,1.564,z,.34,1.502,2.847,.034);
-          box(0x42474c,side*1.599,1.225,z,.006,.173,.573);
-          box(steel,side*1.599,1.117,z,.008,.024,.607);
           const inside = side*1.526;
           for(const [y,h] of [[1.292,.371],[3.004,.243]])box(0xe5e2d9,inside,y,z,.005,h,.618,'glow');
           for(const k of sides)box(0xe5e2d9,inside,2.18,z+k*.252,.005,1.4,.124,'glow');
           box(0xe5e2d9,inside,1.855,z,.006,.044,.38,'glow');
-          box(rubber,x,2.116,centre+dir*.012,.068,2.03,.02);
-          for(const [r,color] of [[.056,0xffd24f],[.037,0x0b6554]]){
-            rod(color,[x,2.15,centre+dir*.079],[side*(r>.04?1.602:1.606),2.15,centre+dir*.079],r,'paint',12);
-          }
+        }
+        box(rubber,x,2.116,centre+dir*.012,.068,2.03,.02);
+        for(const [r,color] of [[.056,0xffd24f],[.037,0x0b6554]]){
+          rod(color,[x,2.15,centre+dir*.079],[side*(r>.04?1.602:1.606),2.15,centre+dir*.079],r,'paint',near?12:8);
         }
       }
   yield* finishing();
@@ -428,10 +428,10 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
           ],
           'glass',
         );
+        gasket(strip,side,1.531,c,step-.418,1.845,2.8,.061,!near);
+        box(0x902d15,side*1.588,1.695,c,.009,.071,step-.32);
+        box(orange,side*1.59,1.731,c,.010,.038,step-.3);
         if (near) {
-          gasket(strip,side,1.531,c,step-.418,1.845,2.8,.061);
-          box(0x902d15,side*1.588,1.695,c,.009,.071,step-.32);
-          box(orange,side*1.59,1.731,c,.010,.038,step-.3);
           box(0xe0e2e2, side * 1.4655, 1.445, c, 0.023, 0.679, step, 'glow');
           if(!cabWindow){
             box(0x4c4845,side*1.57,3.076,c,.024,.218,1.27);
