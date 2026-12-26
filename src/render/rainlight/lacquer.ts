@@ -21,7 +21,7 @@ export function surroundings(ray:V3,soft:number){
  * Lacquer over the colour of a car. The view along the surface shows the street,
  * and the view straight at it shows the paint. Tyres and bumpers stay dull.
  */
-const lacquer=(straight:number,along:number,pane=false,window?:F):Shape=>seen(sum=>{
+const lacquer=(straight:number,along:number,pane=false,window?:F,occupant?:F):Shape=>seen(sum=>{
   // A pane is flat. The round corners of its frame would squeeze the whole sky into one strip of it.
   const normal=window?mix(normalView,normalFlat,window):pane?normalFlat:normalView
   const face=normalize(cameraWorldMatrix.mul(vec4(normal,0)).xyz).toVar()
@@ -31,11 +31,18 @@ const lacquer=(straight:number,along:number,pane=false,window?:F):Shape=>seen(su
   const smoothness:F=pane?float(1):mix(.15,1,smoothstep(.015,.045,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))
   const share=away.mul(away).mul(away).mul(away).mul(along).add(straight).mul(smoothness).mul(openSky).toVar()
   if(window)share.assign(mix(share,away.mul(away).mul(.42).add(.39).mul(openSky),window))
+  // Skin and cloth share the body mesh, but have no clear coat. The
+  // instrument panel returns a little light into the shadow of the roof.
+  if(occupant){
+    share.mulAssign(occupant.oneMinus())
+    sum.addAssign(diffuseColor.rgb.mul(vec3(.24,.22,.21)).mul(occupant))
+  }
   sum.assign(mix(sum,surroundings(ray,pane?.16:.03),share))
   if(pane)diffuseColor.a.assign(mix(diffuseColor.a,1,share))
 })
 /** Instanced cars have opaque panes in the body mesh. */
-export const bodyPaint=(glass:F)=>lacquer(.16,.54,false,glass)
+export const bodyPaint=(glass:F,occupant:F)=>lacquer(.16,.54,false,glass,occupant)
+export const clearGlass=lacquer(.044,.69,true)
 export const carPaint=lacquer(.115,.54),carGlass=lacquer(.26,.64,true)
 
 /** Two last words on the light of one material, in this order. */

@@ -66,6 +66,24 @@ test('a driver is visible through the windscreen above the dash',()=>{
   material.dispose()
 })
 
+test('a cab-height view sees the driver through the glass from both lanes',()=>{
+  const material=new T.MeshBasicMaterial({side:T.DoubleSide})
+  for(const car of coachworks){
+    const body=new T.Mesh(coachwork(car,true),material),glass=new T.Mesh(coachGlass(car),material)
+    const seat=Math.max(car.foot+.98,car.front+.4)
+    const target=new T.Vector3(-car.w*.44,car.belt+.05+Math.min(.42,car.roof-car.belt-.14)*.71,seat-.3)
+    for(const x of [-2,2]){
+      const cab=new T.Vector3(x,2.1,-8)
+      const ray=new T.Raycaster(cab,target.clone().sub(cab).normalize())
+      const [pane]=ray.intersectObject(glass),[face]=ray.intersectObject(body)
+      assert.ok(pane&&face&&pane.distance<face.distance&&face.point.distanceTo(target)<.05)
+    }
+    body.geometry.dispose()
+    glass.geometry.dispose()
+  }
+  material.dispose()
+})
+
 test('only the front wheels follow a bend, to the side the car turns to',()=>{
   for(const side of [-1,1]){
     const fleet=createFleet(),R=12,v=6

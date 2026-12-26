@@ -22,9 +22,22 @@ export function slabs(joint:string,tone:(i:number,j:number)=>number,bond=false,r
   let seed=7
   const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32
   for(let j=0;j<row*2;j++)for(let i=0;i<row;i++){
-    const n=tone(i,j)+random()*12-6,x=i*w+(bond&&j%2?h:0)
-    c.fillStyle=`rgb(${Math.round(n)},${Math.round(n*.955)},${Math.round(n*.89)})`
-    for(const at of x>512-w?[x,x-512]:[x])c.fillRect(at+1,j*h+1,w-1,h-1)
+    const n=tone(i,j)+random()*23-14,x=i*w+(bond&&j%2?h:0)
+    const colour=`rgb(${Math.round(n)},${Math.round(n*.955)},${Math.round(n*.89)})`
+    const chip=random()*(w-5),nick=1+random()*3
+    for(const at of x>512-w?[x,x-512]:[x]){
+      const y=j*h
+      c.fillStyle=colour
+      c.fillRect(at+1,y+1,w-1,h-1)
+      c.fillStyle='rgba(36,33,29,.36)'
+      c.fillRect(at,y,w,1.3)
+      c.fillRect(at,y,1.1,h)
+      c.fillStyle='rgba(47,39,32,.16)'
+      c.fillRect(at+1,y+1,w-1,1.6)
+      c.fillRect(at+chip,y+1,nick,1.8)
+      c.fillStyle='rgba(255,253,237,.43)'
+      c.fillRect(at+1,y+h-1,w-1,1)
+    }
   }
   return stationPrint(canvas,true)
 }
