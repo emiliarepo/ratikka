@@ -66,30 +66,45 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
 export const SNOW=[.80,.835,.89] as const
 
 /** What a renderer can unpack. */
-export interface Unpacks {isWebGPURenderer?:boolean;hasFeature(name:string):boolean}
-let asked:Promise<boolean>|undefined
+export interface Unpacks {isWebGPURenderer?:boolean;hasFeature(name:string):boolean;initTexture(map:Texture):void}
+export type ScanSet='none'|'small'|'full'
+export const scanSet=(quality:number,touch:boolean,webgpu:boolean):ScanSet=>
+  quality===2&&!touch?'full':webgpu&&(touch||quality===1)?'small':'none'
+
+let asked:Promise<boolean>|undefined,enabled=false
 const WAIT=120_000
-/** Fetch the scans once. Until they are here, and for good if they never come, streets and walls look as they do without. */
-export function loadScans(display:Unpacks,note:(step:string)=>void=()=>{}){
-  // A worker that breaks says nothing. Do not wait for it for good.
-  const late=new Promise<never>((_,fail)=>setTimeout(()=>{fail(Error('they took too long'))},WAIT))
-  return asked??=Promise.race([fetchScans(display),late]).then(()=>{note('street scans ready');return true},(fault:unknown)=>{
-    note('no street scans, '+String(fault).slice(0,120))
-    return false
-  })
+/** Keep one bank for the session, even if a mouse is connected or a setting changes. */
+export function loadScans(display:Unpacks,note:(step:string)=>void,set:ScanSet){
+  enabled=set!=='none'
+  if(set==='none'){scanned.value=0;return}
+  if(!asked){
+    const late=new Promise<never>((_,fail)=>setTimeout(()=>{fail(Error('they took too long'))},WAIT))
+    asked=Promise.race([fetchScans(display,set),late]).then(()=>{note('street scans ready');return true},(fault:unknown)=>{
+      note('no street scans, '+String(fault).slice(0,120))
+      return false
+    })
+  }
+  return asked.then(ready=>{scanned.value=Number(enabled&&ready)})
 }
-async function fetchScans(display:Unpacks){
+async function fetchScans(display:Unpacks,set:Exclude<ScanSet,'none'>){
   const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js')
   const loader=new KTX2Loader().setTranscoderPath(new URL('../vendor/basis/',import.meta.url).href).setWorkerLimit(1)
   try{
     loader.detectSupport(display as unknown as Parameters<typeof loader.detectSupport>[0])
-    const [colour,slope]=await Promise.all(['colour','slope'].map(name=>loader.loadAsync(new URL(`../materials/${name}.ktx2`,import.meta.url).href)))
+    const folder=set==='small'?'phone/':''
+    const [colour,slope]=await Promise.all(['colour','slope'].map(name=>loader.loadAsync(new URL(`../materials/${folder}${name}.ktx2`,import.meta.url).href)))
     for(const map of [colour,slope])if(!(map instanceof CompressedArrayTexture)||map.image.depth!==METRES.length)throw Error('Not the scans of this version')
     for(const [node,map,srgb] of [[colours,colour,true],[slopes,slope,false]] as const){
       // The blank one stays. It is five pixels, and a frame on its way to the graphics card may still name it.
-      node.value=dressed(map,srgb)
+      dressed(map,srgb)
+      if(set==='small'){
+        // Keep uploads off the first frame and on different turns. Only switch on the detail after both arrive.
+        map.anisotropy=2
+        await new Promise(requestAnimationFrame)
+        display.initTexture(map)
+      }
+      node.value=map
     }
-    scanned.value=1
   }finally{loader.dispose()}
 }
 

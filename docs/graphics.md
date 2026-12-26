@@ -95,13 +95,14 @@ On Ultra `flora.detail` paints the same picture again with single leaves and for
 
 ## Scanned ground
 
-On High and Ultra with a mouse, paved ground takes its grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.
+On WebGPU phones, Balanced desktops and higher settings, paved ground and walls take their grain and relief from [scans](sources.md#scanned-materials). `src/render/materials.ts` owns them.
 
-- **Loading.** `loadScans` fetches 3.3 MB after the first picture, so the start is no slower. Until then, and wherever the fetch fails, the `scanned` uniform is 0 and the drawn ground shows. Materials that use the scans go through `steady(material, scanned)`, or parked ones keep the old look.
+- **Loading.** `loadScans` fetches 3.3 MB after the first picture. Phones and Balanced fetch 0.76 MB and upload one array per frame. The five 512 px colour and 256 px slope layers take 2,184,800 bytes in BC7 including mipmaps, plus 262,144 bytes for wheel tracks. These figures exclude driver overhead. Until then, and wherever the fetch fails, the `scanned` uniform is 0 and the drawn ground shows. Materials that use the scans go through `steady(material, scanned)`, or parked ones keep the old look.
 - **Packing.** `colour.ktx2` holds colour and height, `slope.ktx2` the slope in two channels. ETC1S ruins fine slopes, so those use UASTC at half the size.
 - **Colour.** A scan gives only grain: every layer averages .30 linear, and the city's own swatch sets the tone.
 - **Repeats.** `setts` blends two shifted samples by height along a slow pattern. Slabs pick one of the 36 scanned slabs for each slab of the city. Every scan lies slightly askew to the tiles.
 - **Gradients.** Take `dFdx` and `dFdy` before any branch and pass them to `scan`. Inside a branch they are undefined and the edges of tiles show.
+- **Walls.** Brick, plaster and the stone base use height for roughness and damp patches. The slopes bend the normal in the plane of the wall. Window reveals and cornices interrupt the relief. On Light, scan reads end at 42 m for walls and 53 m for ground.
 - **Paint.** `markSetts` marks paint that lies on setts by setting its blue to 0, and `src/town/streets/paint.ts` puts the blue back. Such paint wears off high stones and skips the joints.
 - **Snow.** Ground and paint share `snowCover`, so a line never lies on top of the snow. Pavements are a trodden sheet, about 90% white. Carriageways keep a layer between the wheels. A 128 m map follows the camera in whole metres. It uses the same lane widths as road paint and leaves out decks. The ruts fade into an even layer before the map ends.
 
