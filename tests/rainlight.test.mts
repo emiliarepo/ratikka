@@ -4,7 +4,8 @@ import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type Render
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
 import {floorBelow,reflectFloor} from '../web/render/rainlight/reflection.js'
-import {mirrorNormal,pane,street} from '../web/render/rainlight/shaders.js'
+import {window} from '../web/render/optics/lamps.js'
+import {mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
 
 type Weather='rain'|'clear'
@@ -23,7 +24,8 @@ function stand(){
   const empty=new Group(),model={group:new Group()},layers={terrain:empty,buildings:empty,trees:empty,objects:empty,landmarks:empty,bridges:empty}
   const named=(name:string)=>Object.assign(new Group(),{name})
   const row=(x:number,name:string)=>({tile:{x,z:-96},field:empty,house:named(name),trees:[named('tree')]})
-  const city={active:new Map([['near',row(-96,'near')],['far',row(96,'far')]]),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
+  const props=named('decorations')
+  const city={active:new Map([['near',{...row(-96,'near'),props}],['far',{...row(96,'far'),props:empty}]]),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
   const tram={group:car,sections:[{group:new Group(),length:20}]}
   const rainlight=createRainlight(display as unknown as Parameters<typeof createRainlight>[0],scene,camera,city,sky,{player:tram,visible:[]})
   const frame=(x:number,weather:Weather='clear',quality:Level['rainlight']=3)=>{
@@ -34,7 +36,7 @@ function stand(){
     rainlight.update({weather,season:'autumn',hour:12},quality)
     return drawn
   }
-  return {frame,seen,rebound:()=>rebound}
+  return {frame,seen,props,car,rebound:()=>rebound}
 }
 
 test('the mirror in the panes keeps its side while the eye crosses the middle of the tram',()=>{
@@ -103,4 +105,35 @@ test('compact mirrors skip trees and distant blocks while keeping the nearest ho
   assert.ok(!seen.has('tree')&&!seen.has('far'))
   frame(4,'rain',3)
   assert.ok(seen.has('tree')&&seen.has('far'))
+})
+
+test('a shop borrows the compact mirror only when its glass faces the viewer and the tram is away',()=>{
+  const {frame,props,car}=stand()
+  car.visible=false
+  const shop=(z:number,n:number)=>{props.userData.shops=[[window(0,2,z,0,n,4,0),.55]]}
+  shop(-6,-1)
+  assert.deepEqual(frame(0,'clear',0),[])
+  shop(6,1)
+  assert.deepEqual(frame(0,'clear',0),[])
+  shop(-6,1)
+  assert.deepEqual(frame(0,'clear',3),[],'Ultra already captures the whole street')
+  assert.deepEqual(frame(0,'clear',0),[pane.target])
+  assert.deepEqual(shopPlane.value.toArray(),[0,1,6.05,1])
+  assert.deepEqual(frame(0,'clear',0),[])
+  car.visible=true
+  assert.deepEqual(frame(3,'clear',0),[pane.target])
+  assert.equal(shopPlane.value.w,0)
+  assert.equal(mirrorNormal.value.x,1)
+})
+
+test('tram mirror includes the street furniture but never the shop glass reading it',()=>{
+  const {frame,props,seen}=stand()
+  const glass=new Group(),posts=new Group()
+  glass.name='shop'
+  posts.name='posts'
+  props.userData.shops=glass.userData.shops=[[window(0,2,-6,0,1,4,0),.55]]
+  props.add(glass,posts)
+  frame(3,'rain',2)
+  assert.ok(seen.has('posts'))
+  assert.ok(!seen.has('shop')&&!seen.has('decorations'))
 })
