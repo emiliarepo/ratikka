@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
 import {streetScene} from '../web/scene/street.js'
-import {coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {carLights,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
@@ -114,4 +114,17 @@ test('the door seam and sill are outside the pressed side panels',()=>{
     geometry.dispose()
   }
   material.dispose()
+})
+
+test('the glowing strip stays inside the tail lens even at night',()=>{
+  for(const car of coachworks){
+    const [y,x,z,turn,width,height]=carLights(car).back
+    for(const side of [-1,1]){
+      const along=side*.15*width*1.15,u=(x+along*Math.cos(turn))/car.w
+      const centre=car.deck*.84+.14*(u-.48)
+      assert.ok(u>.29&&u<.82)
+      assert.ok(Math.abs(y-centre)+.085*height*1.15<.083*(1-.6*u))
+      assert.ok(z-along*Math.sin(turn)<car.l+.03)
+    }
+  }
 })

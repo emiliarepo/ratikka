@@ -31,7 +31,11 @@ export const coachworks:readonly Coachwork[]=[
 export type Lamps=readonly [y:number,x:number,z:number,turn:number,wide:number,high:number]
 export interface Lights {front:Lamps;back:Lamps}
 /** Where the lamps of a car are. */
-export const carLights=({l,w,nose,deck}:Coachwork):Lights=>({front:[nose*.86+.012,w-.33,l+.012,.3,1.07,.34],back:[deck*.84,w-.32,l+.01,.3,1.15,.6]})
+export const carLights=({l,w,nose,deck}:Coachwork):Lights=>({
+  front:[nose*.86+.012,w-.33,l+.012,.3,1.07,.34],
+  // Leave the curved ends of the lens visible even with night glare.
+  back:[deck*.84+.017,w*.61,l-.005,.22,.71,.19],
+})
 /** Wheels of a body: along it, half the width at the tyre, the radius, and whether they are steel ones. */
 export interface Wheels {axles:readonly number[];x:number;r:number;steel:boolean}
 
