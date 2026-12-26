@@ -6,6 +6,20 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.16.0',
+    date:'2026-12-26',
+    notes:[
+      'The streets are made of real stone: setts, slabs and asphalt have their own grain and joints, on phones too.',
+      'Snow lies thick, trodden on pavements and shaped by wheels on the streets.',
+      'Clear days have warm sun on one side of the street and cool shade on the other. In today’s season and weather, shadows have their real length.',
+      'The sky follows the sun: clear blue by day, deep blue after sunset, and light all night around midsummer. Distant streets and shores take its colour.',
+      'Autumn evenings bring warm windows and amber pools under old lamps.',
+      'Brick, plaster and granite show their grain, and windows sit deeper in the walls.',
+      'Sun glare fades gently when a mast crosses the windscreen, and long street decks stay lit in the middle.',
+      'Music takes about 30 MB less memory while it plays.'
+    ]
+  },
+  {
     version:'2.15.1',
     date:'2026-12-26',
     notes:[
