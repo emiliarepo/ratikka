@@ -105,11 +105,11 @@ function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
       for(const next of sub){
         const v=prev.strips[i],w=next.strips[i]
         quad(prev.p(v.a,v.low),next.p(w.a,w.low),next.p(w.b,w.high),prev.p(v.b,v.high),
-          l.color,l.map,[prev.s/scale,v.a/scale,next.s/scale,w.a/scale,next.s/scale,w.b/scale,prev.s/scale,v.b/scale])
+          l.color,l.map,[prev.s/scale,v.a/scale,next.s/scale,w.a/scale,next.s/scale,w.b/scale,prev.s/scale,v.b/scale],light,l.kind)
         prev=next
       }
     } else quad(a.p(l.a,l.low),c.p(k.a,k.low),c.p(k.b,k.high),a.p(l.b,l.high),l.color,l.map,
-      [a.s/scale,l.a/scale,c.s/scale,k.a/scale,c.s/scale,k.b/scale,a.s/scale,l.b/scale],light)
+      [a.s/scale,l.a/scale,c.s/scale,k.a/scale,c.s/scale,k.b/scale,a.s/scale,l.b/scale],light,l.kind)
     if(i>0){
       const y=a.strips[i-1].high, z=c.strips[i-1].high
       if(y!==l.low || z!==k.low)
