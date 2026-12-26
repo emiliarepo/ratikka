@@ -583,11 +583,10 @@ export function createGround(u:GroundUniforms){
       const {mark,close}=tyrePaths(p,across,down)
       const crust=grown(p,13).sub(.5).mul(.29).add(grown(p,5).sub(.5).mul(.44))
       const weight=mark.add(crust.mul(.39)).toVar()
-      const trough=smoothstep(.22,.62,weight)
-      const bank=one.sub(smoothstep(.016,.14,abs(weight.sub(.17))))
-      const broken=bank.mul(.29).sub(trough.mul(.35)).add(crust.mul(.72))
+      const trough=smoothstep(.39,.57,weight)
+      const bank=one.sub(smoothstep(.015,.095,abs(weight.sub(.325))))
+      const broken=bank.mul(.29).sub(trough.mul(.155)).add(crust.mul(.72))
       look.drift.assign(one.add(broken.mul(snow).mul(close)))
-      albedo.mulAssign(one.sub(trough.mul(close).mul(.33).mul(snow)))
     })
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
@@ -850,6 +849,12 @@ export function createGround(u:GroundUniforms){
       const id=material(ivec2(clamp(floor(uv.div(8).add(.5)),vec2(0),extent.div(8))).add(ivec2(...shift)).mod(int(wrap))).toVar()
       const base=select(inland(id),vec3(.09,.127,.10),swatch(id)).toVar()
       If(id.lessThan(3.5).or(id.equal(14)),()=>{base.assign(mix(base,base.mul(vec3(1.42,.90,.70)),autumn))})
+      if(!initialLevel.compact){
+        // Wet rock and sand follow the waterline, even beyond the last
+        // detailed tile. A broad drying band breaks up the distant bank.
+        const wet=smoothstep(.12,1.1,world.y.add(noise(world.xz.mul(.13)).mul(.72))).oneMinus()
+        base.mulAssign(mix(vec3(1),vec3(.29,.34,.41),wet))
+      }
       base.assign(mix(base,vec3(.77,.8,.82),snow.mul(.64)))
       base.mulAssign(noise(world.xz.mul(.018)).mul(.24).add(.88).mul(noise(world.xz.mul(.08)).mul(.36).add(.78)))
       return select(length(b).greaterThan(0),perimeter(world.xz,(p,scale)=>noise(p.mul(scale))),base)

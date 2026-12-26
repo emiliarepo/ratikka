@@ -237,13 +237,19 @@ test('deciduous crowns divide at secondary leaders above the trunk',()=>{
   for(const [id,name] of species.entries()){
     if(crown[id]>=2)continue
     const {limbs}=model(id)
-    const forks=new Map<object,number>()
-    for(const [root,,,,sides] of limbs){
+    // Follow the wood from each terminal twig to the trunk. A side
+    // shoot forks once. A leader supporting another branch forks again.
+    const parent=new Map<object,object>(),children=new Map<object,number>()
+    for(const [a,b,,,sides] of limbs){
       if(sides===8)continue
-      forks.set(root,(forks.get(root)??0)+1)
+      parent.set(b,a)
+      children.set(a,(children.get(a)??0)+1)
     }
-    // A primary joint carries the outer limb and three short shoots.
-    // Additional branches at a joint carry the crown above it.
-    assert.ok([...forks.values()].some(count=>count>4),name)
+    const forks=limbs.filter(([,b])=>!children.has(b)).map(([,tip])=>{
+      let count=0
+      for(let p=parent.get(tip);p;p=parent.get(p))if((children.get(p)??0)>1)count++
+      return count
+    })
+    assert.ok(Math.max(...forks)>=3,name)
   }
 })
