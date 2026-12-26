@@ -297,7 +297,7 @@ export class Trip{
         `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
     if(spot&&!spot.lines.size)return top
     const jobs=spot?'':errands(this.pages.stage.routes).map(task=>
-      `<button class="trip-row" type="button" data-do="errand" data-value="${task.key}">${icon('clock')}<span>${esc(task.item)} · ${task.minutes} min<br>${esc(task.from)} → ${esc(task.to)}</span>${icon('next')}</button>`).join('')
+      `<button class="trip-row" type="button" data-do="errand" data-value="${task.key}">${icon('clock')}<span>${esc(task.item)} · ${task.minutes} min<small>${esc(task.from)} → ${esc(task.to)}</small></span>${icon('next')}</button>`).join('')
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
     const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
