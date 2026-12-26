@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {UniformNode} from 'three/webgpu'
-import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {Fn,abs,attribute,float,floor,fract,fwidth,length,max,min,mix,mod,positionLocal,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
 import {grain,speck} from '../../../render/gpu/grain.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
@@ -42,7 +42,10 @@ function masonry(snow:UniformNode<'float',number>){
     const edge=float(.5).sub(abs(fract(cell).sub(.5))).mul(span).toVar()
     const joint=min(edge.x,edge.y.add(cap))
     const seam=one.sub(smoothstep(.004,footprint.mul(.45).add(.012),joint)).mul(one.sub(smoothstep(.018,.15,footprint)))
-    const tint=speck(floor(cell)).sub(.5),stain=grain(p.mul(vec2(2.7,.48))).toVar(),chips=grain(p.mul(68)).sub(.5)
+    // Height is constant across the coping. Sample its grain in plan,
+    // keeping the joints aligned with the vertical faces.
+    const texturePoint=mix(p,positionLocal.xz,cap).toVar()
+    const tint=speck(floor(cell)).sub(.5),stain=grain(texturePoint.mul(vec2(2.7,.48))).toVar(),chips=grain(texturePoint.mul(68)).sub(.5)
     const dry=smoothstep(.22,.74,p.y.add(stain.sub(.5).mul(.14)))
     const base=attribute<'vec3'>('color','vec3').mul(tint.mul(mix(.16,.33,stone)).add(1).add(stain.sub(.5).mul(.22))
       .add(chips.mul(.38).mul(one.sub(smoothstep(.008,.045,footprint)))).sub(seam.mul(.53))).mul(mix(vec3(.32,.39,.33),vec3(1),dry))
@@ -55,7 +58,19 @@ function masonry(snow:UniformNode<'float',number>){
     const lip=one.sub(smoothstep(.05,.42,depth))
     const panel=one.sub(smoothstep(.012,.065,edge.x.add(footprint.mul(.18))))
     const shade=lip.mul(.54).add(drip.mul(.42)).add(panel.mul(.25)).add(.15)
-    const face=mix(base,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
+    // Keep the coping in the same courses as the blocks below. The narrow
+    // dark green band follows mean water level, never the top of a block.
+    const fine=one.sub(smoothstep(.018,.09,footprint))
+    const pits=grain(texturePoint.mul(23)).sub(.5).mul(fine).toVar()
+    const chipped=joint.add(pits.mul(.024)).toVar()
+    const rim=one.sub(smoothstep(.012,.04,chipped)).mul(fine)
+    const glint=one.sub(smoothstep(.002,.016,abs(chipped.sub(.045)))).mul(fine)
+    const masonry=base.mul(one.add(tint.mul(.34)).add(pits.mul(.45)).sub(rim.mul(.33)).add(glint.mul(.26)))
+    const mark=p.y.add(stain.sub(.5).mul(.21)).add(pits.mul(.087)).sub(rim.mul(.06)).toVar()
+    const moss=one.sub(smoothstep(.20,.39,mark))
+    const salt=one.sub(smoothstep(.013,.087,abs(mark.sub(.46))))
+    const quay=masonry.mul(mix(vec3(.34,.63,.24),vec3(1),one.sub(moss))).add(salt.mul(.039))
+    const face=mix(quay,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
     return mix(face,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
   })()
   return steady(mat)

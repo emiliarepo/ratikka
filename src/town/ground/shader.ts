@@ -503,6 +503,17 @@ export function createGround(u:GroundUniforms){
     // Saturated shoreline band and a narrow, wet granite edge.
     const rocky=rockLook.cover
     wet.assign(one.sub(smoothstep(.21,.89,world.y)))
+    If(id.equal(5).and(world.y.lessThan(.96)),()=>{
+      // A receding wave leaves saturated sand below a narrow line of
+      // washed-up grains. Keep the line tied to sea level on every tile.
+      const level=world.y.add(patina.sub(.5).mul(.12)).add(speck.mul(.024)).toVar()
+      const wash=one.sub(smoothstep(.31,.59,level)).mul(one.sub(snow)).toVar()
+      const line=one.sub(smoothstep(.008,.045,abs(level.sub(.53)))).mul(one.sub(snow))
+      wet.assign(wash)
+      albedo.mulAssign(mix(vec3(1.13,1.10,1.04),vec3(.69,.65,.59),wash).mul(one.sub(line.mul(.28))))
+      rough.assign(mix(.9,.26,wash))
+      spec.assign(wash.mul(.58))
+    })
     if(kind!=='edges')If(vegetation.and(wet.greaterThan(.01)).and(rocky.lessThan(.5)),()=>{
       albedo.assign(mix(albedo,swatch(float(4)).mul(patina.mul(.24).add(.82)),wet.mul(.72)))
     })
