@@ -26,6 +26,7 @@ const track=(y:number,z:number,corridorSections:unknown[])=>
 test('a tunnel opens at its mouth and stays shut inside, above and beside the track',()=>{
   const mouths=tunnelMouths([track(10,50,[part('open',0,80),part('covered',80,200)])])
   const open=(x:number,y:number,z:number)=>mouths.some(m=>m.contains([x,y,z]))
+  assert.ok(open(77.8,11,50)&&!open(77.8,9.65,50))
   assert.ok(open(81,12,50)&&open(105,12,52)&&open(81,14,48))
   assert.ok(!open(115,12,50)&&!open(75,12,50)&&!open(81,15,50)&&!open(81,12,53))
   assert.deepEqual(tunnelMouths([track(10,50,[part('covered',0,200)])]),[])
