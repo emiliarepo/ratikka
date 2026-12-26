@@ -14,14 +14,29 @@ export interface HallGloss {
   /** The picture of the floor, and metres for one repeat of it. */
   stone:Texture
   tile:number
+  passage:number
   floor:number;middle:number;half:number;from:number;to:number
+  clerestory:readonly (readonly [number,number])[]
   window:{half:number;low:number;arch:number;light:Color}
   rings:{first:number;step:number;height:number}
 }
 
+// Signed distance to the nearest opening above the doors in the long hall.
+// The same missing bays at the arch interrupt both sunlight and reflections.
+function highWindow(x:Node<'float'>,y:Node<'float'>,bays:HallGloss['clerestory'],blur:Node<'float'>){
+  let edge:Node<'float'>=float(100)
+  for(const [a,b] of bays)edge=min(edge,abs(x.sub((a+b)/2)).sub((b-a)/2))
+  const border=max(edge,abs(y.sub(11.05)).sub(1.85))
+  // The vertical divisions run from jamb to jamb in each opening.
+  const bar=abs(fract(y.sub(9.2).div(.925).add(.5)).sub(.5))
+  const upright=abs(fract(edge.div(.91).add(.5)).sub(.5))
+  const bars=smoothstep(.032,.096,min(bar,upright)).mul(.88).add(.12)
+  return smoothstep(blur.negate(),blur,border).oneMinus().mul(mix(bars,1,smoothstep(.04,.23,blur)))
+}
+
 /** Light entering the arched window is clipped by the actual head, sill and
  * glazing bars. Use the same projection on plaster, furnishings and stone. */
-export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}:HallGloss,origin:readonly [number,number]):Shape{
+export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,clerestory}:HallGloss,origin:readonly [number,number]):Shape{
   const sky=colour(window.light)
   const long=rooms.long
   return ({indirectDiffuse,directDiffuse})=>{
@@ -39,7 +54,7 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}
       return smoothstep(.034,width.add(.068),abs(fract(at.add(.5)).sub(.5))).mul(.93).add(.07)
     }
     const opening=smoothstep(blur.negate(),blur,edge).oneMinus().mul(bars(hit.x.mul(8/window.half))).mul(bars(hit.y.sub(9).div(.95)))
-    const sun=opening.mul(windowSun).mul(inside).mul(smoothstep(.04,.21,light.z)).mul(abs(dot(normalWorldGeometry,tones.sunDir)))
+    const sun=opening.mul(windowSun).mul(inside).mul(smoothstep(.04,.21,light.z)).mul(max(0,dot(normalWorldGeometry,tones.sunDir)))
     const bay=(at:Node<'float'>,first:number,pitch:number,count:number)=>
       at.sub(clamp(floor(at.sub(first).div(pitch).add(.5)),0,count-1).mul(pitch).add(first))
     const row=bay(z,rings.first,rings.step,3)
@@ -59,19 +74,49 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings}
     const view=inside.mul(vault).mul(away.mul(.62).add(.18)).oneMinus()
     const diffuse=vec3(.18,.16,.17).add(sky.mul(vec3(.17,.21,.26)).mul(daylight).mul(view))
       .add(vec3(1,.72,.44).mul(falloff)).mul(contact)
-    indirectDiffuse.mulAssign(diffuse)
+    const across=smoothstep(long.v0-.1,long.v0+.3,z).mul(smoothstep(long.v1,long.v1+.3,z).oneMinus())
+    const run=float(long.v1).sub(z).max(0).div(max(.06,light.z)).toVar()
+    const projected=point.xy.add(light.xy.mul(run)).toVar()
+    const shaft=highWindow(projected.x,projected.y,clerestory,run.mul(.0048).add(.018))
+      .mul(across).mul(windowSun).mul(smoothstep(.04,.21,light.z)).mul(max(0,dot(normalWorldGeometry,tones.sunDir)))
+    const inset=abs(z.sub(long.v1)).min(abs(z.sub(long.v0)))
+    const floorSky=smoothstep(.1,3.8,inset).mul(.68).add(.32)
+    const port=highWindow(point.x,float(11),clerestory,float(1.8))
+    const pool=port.mul(exp(float(long.v1).sub(z).abs().mul(-.16))).mul(across)
+    const grazing=smoothstep(6,10,y).mul(smoothstep(11,14,y).oneMinus())
+    const spill=sky.mul(vec3(.18,.26,.38)).mul(across).mul(smoothstep(4,11,y).mul(.91).add(.25)).mul(floorSky)
+    const foot=smoothstep(.06,.81,inset.add(y.sub(level).abs())).mul(.72).add(.28)
+    const reveal=smoothstep(.2,1.25,inset).mul(.69).add(.31)
+    const upward=smoothstep(.75,.99,normalWorldGeometry.y)
+    // The lower brick facing sits behind the projecting piers. Fade
+    // mortar joints below a pixel instead of sampling a distant grille.
+    const facing=across.mul(smoothstep(.12,.2,inset).oneMinus()).mul(smoothstep(7.88,7.92,y).oneMinus()).mul(upward.oneMinus())
+    const course=y.sub(level).div(.095),joint=point.x.div(.29).add(floor(course).mul(.5))
+    const brick=vec2(joint,course)
+    const width=fwidth(vec2(point.x.div(.29),course)).clamp(.015,.48)
+    const line=abs(fract(brick.add(.5)).sub(.5))
+    const grout=smoothstep(width.negate(),width,line.sub(vec2(.019,.053)))
+    const bond=grout.x.mul(grout.y).oneMinus().mul(.36)
+    const cap=smoothstep(7.51,7.91,y)
+    const glazed=vec3(1,.74,.5).mul(bond).add(vec3(.32,.23,.14).mul(cap))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(glazed).mul(facing))
+    const bounced=sky.mul(pool).mul(grazing.add(.36)).mul(mix(reveal,1,upward))
+    indirectDiffuse.mulAssign(diffuse.add(spill).add(bounced).mul(mix(1,foot,across)))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(4.6,3.38,1.93)).mul(shaft))
     directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.4,2.35,1.26)).mul(sun))
   }
 }
 
 /** A honed stone floor. It shows the window and the lamps softly, and more so far away, without another pass. */
-export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,window,rings}:HallGloss):Shape{
+export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from,to,window,rings,clerestory}:HallGloss):Shape{
   const pane=colour(window.light)
   return ({directSpecular})=>{
     // Three clears the light where it is first used, so use it outside the branch.
     const shine=vec3(0).toVar()
     const spot=uv().mul(tile).sub(vec2(middle,0)).toVar(),way=varying(turned(axis,fromEye()))
-    If(spot.y.greaterThan(from).and(spot.y.lessThan(to+.4)).and(abs(spot.x).lessThan(half)),()=>{
+    const {arch,long}=rooms
+    const limit=clerestory.length?long.v0:from
+    If(spot.y.greaterThan(limit).and(spot.y.lessThan(to+.4)).and(abs(spot.x).lessThan(half)),()=>{
       const ray=normalize(way).toVar(),down=max(ray.y.negate(),.02).toVar()
       const mirror=down.oneMinus().pow(3).mul(.89).add(.11).mul(texture(stone,uv()).g.mul(.9).add(.55))
       const far=max(float(to).sub(spot.y),.1).toVar(),go=far.div(max(ray.z,.02)).toVar()
@@ -85,16 +130,42 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
       const lamp=exp(ring.mul(ring).mul(-.9))
       const bars=abs(fract(hit.mul(vec2(8/window.half,1/.95)).add(.5)).sub(.5))
       const panes=smoothstep(.02,.18,bars.x.min(bars.y)).mul(.46).add(.54)
-      shine.assign(mirror.mul(pane.mul(glass).mul(.085).mul(panes).add(vec3(1,.86,.62).mul(lamp).mul(1.54))))
+      const through=float(1).toVar()
+      if(clerestory.length)If(spot.y.lessThan(from),()=>{
+        // Only a ray that clears both jambs and the soffit can carry
+        // Kaivokatu's arched window into the passage and the long hall.
+        const first=max(0,float(arch.v0).sub(spot.y)).div(max(.02,ray.z))
+        const last=max(0,float(arch.v1).sub(spot.y)).div(max(.02,ray.z))
+        const side=max(abs(spot.x.add(ray.x.mul(first))),abs(spot.x.add(ray.x.mul(last))))
+        const gap=max(side.sub((arch.u1-arch.u0)/2),last.mul(down).sub(passage-level))
+        through.assign(smoothstep(-.46,.46,gap).oneMinus().mul(step(.02,ray.z)))
+      })
+      // Rough stone spreads the smaller chandelier images well before
+      // the broad window disappears at the far end of the hall.
+      const distance=smoothstep(11,38,far)
+      const glint=lamp.mul(mix(1.54,.18,distance)).mul(smoothstep(1.7,2.1,abs(ring)).oneMinus())
+      const reflected=pane.mul(glass).mul(.34).mul(mix(panes,1,distance.mul(.76))).add(vec3(1,.86,.62).mul(glint))
+      shine.assign(mirror.mul(reflected).mul(through))
     })
-    const long=rooms.long
     If(spot.y.greaterThan(long.v0).and(spot.y.lessThan(long.v1)),()=>{
       const down=max(.03,normalize(way).y.negate())
       const reflected=spot.add(way.xz.mul(float(10.75-level).div(max(.04,way.y.negate()))))
       const bay=fract(reflected.x.add(middle-long.u0-2.3).div(4.6).add(.5)).sub(.5).mul(4.6)
       const span=reflected.y.sub((long.v0+long.v1)/2)
       const streak=exp(bay.pow2().mul(-.28).sub(span.pow2().mul(.55)))
-      shine.assign(vec3(.39,.28,.16).mul(streak).mul(down.oneMinus()))
+      shine.addAssign(vec3(.72,.49,.25).mul(streak).mul(down.oneMinus()))
+      if(clerestory.length){
+        const travel=float(long.v1).sub(spot.y).div(max(.01,way.z))
+        const x=spot.x.add(middle).add(way.x.mul(travel)),y=float(level).sub(way.y.mul(travel))
+        const image=highWindow(x,y,clerestory,float(long.v1).sub(spot.y).mul(.056).add(.12))
+        const polish=texture(stone,uv()).g.pow2().mul(3.25).add(.04)
+        // The rough stone spreads the bright lintels below the clear image.
+        // Viewed down the hall, polishing stretches the window image
+        // towards the eye along the floor, across many individual slabs.
+        const glow=highWindow(x,y.add(1.7),clerestory,float(4.5))
+        shine.addAssign(pane.mul(glow).mul(step(.01,way.z)).mul(polish).mul(.94))
+        shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus()).mul(polish).mul(1.42))
+      }
     })
     directSpecular.addAssign(shine)
   }

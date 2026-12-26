@@ -15,7 +15,7 @@ import {createClouds} from './clouds.js'
 import {skyLight} from './sky-light.js'
 import {openSky} from './gpu/lit.js'
 import {createDome,hazeTowards} from './sky.js'
-import {airAt,beamAt,blankAir,blankBeam,streetSun} from './daylight.js'
+import {airAt,beamAt,blankAir,blankBeam,streetDome,streetSun} from './daylight.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -386,13 +386,26 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         const dawn=grazing*(1-west)
         u.amber.value+=dawn*.37
 
-        if(lighting?.post){
-          u.air.value=strength*(.00032+.0003*grazing+.0058*mist+.00052*night)
-          u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
-        }
+      }
+      if(lighting?.post&&strength>0){
+        const squall=season==='winter'?Math.min(.67,mist*day*u.deck.value):0
+        streetDome(air,sun,fill,clearDay,squall)
+        u.skyTop.value.copy(air.top)
+        u.skyMid.value.copy(air.mid)
+        u.horizon.value.copy(air.away)
+        u.cloudShade.value.copy(air.cloudShade)
+        u.cloudLight.value.copy(air.cloudLight)
+        const rake=u.raking.value
+        const dust=strength*look.open*(1-night)*(.00076+.00125*rake)
+        u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
+        u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
       }
       if(webGPU(renderer)){
         const rake=u.raking.value
+        // When the sun passes below the rooftops the west sky still lights the street.
+        fill.groundColor.lerp(color(0xffba79),.67*rake)
+        fill.color.lerp(color(0x86b4ff),.78*rake)
+        fill.intensity*=1+.48*rake
         sun.intensity*=1+.52*rake
         sun.color.lerp(color(0xffb964),.62*rake)
         fill.color.lerp(color(0xb9d8ff),.46*rake)
@@ -404,10 +417,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // light balance applies in every season, including a bright snowfield.
       const noonBeam=webGPU(renderer)?daylight*(1-below):0
       if(noonBeam>0){
-        sun.intensity*=1+.21*noonBeam
+        // The clear dome is colder than the sunlit street below it.
+        // On film, reflected light already returns the warm ground colour.
+        const hard=lighting?.post?clearDay:0
+        sun.intensity*=1+.21*noonBeam+.19*hard
         fill.intensity*=1-.28*noonBeam
         sun.color.lerp(color(0xffebcc),.62*noonBeam)
         fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
+        fill.color.lerp(color(0x87baff),.79*hard)
+        fill.groundColor.lerp(color(0xffcd93),.32*hard)
       }
       if(webGPU(renderer)){
         // A break in the cloud has two sources of light: a warm shaft
@@ -455,7 +473,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       density*=1-.15*daylight-.16*clearDay
       // In HDR a near-ground layer takes over some of the distance fog.
       // Keep the full single layer for direct output and unsupported GPUs.
-      if(lighting?.post)density*=1-strength*(.11+.54*mist)
+      if(lighting?.post)density*=1-strength*(.11+.45*mist)
       // Each successive block loses a little contrast to the light of the sky.
       streetHaze=density+.00145*lowClear+(lighting?.post ? .00112 : .00142)*clear+.00042*openAir*(1-clear)
       const indoors=Math.max(below,platform*night)

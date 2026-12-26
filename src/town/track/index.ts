@@ -1,7 +1,8 @@
+import {initialLevel} from '../../render/levels.js'
 import {Float32BufferAttribute} from 'three'
 import {grain,speck} from '../../render/gpu/grain.js'
 import {lying,SNOW,surfaceWater} from '../../render/materials.js'
-import {abs,attribute,float,floor,fract,fwidth,length,positionWorld,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
+import {abs,attribute,cameraViewMatrix,dFdx,dFdy,float,floor,fract,fwidth,length,normalize,positionWorld,sign,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -43,7 +44,7 @@ type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=lampHead(0xffe0b0)
 const wireFinish=paint()
-const platform=lampLit({vertexColors:false})
+let platform:ReturnType<typeof lampLit>|undefined
 // Metres across and along the raised platform, following its bends.
 // The kerb, tactile strips and side faces use a point in the slab interior.
 const paving=uv().div(vec2(.45,.6))
@@ -59,8 +60,8 @@ const slab=speck(floor(paving))
 const metres=positionWorld.xz
 const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
-const mottling=grain(metres.mul(4.5)).sub(.5).mul(.18)
-const shade=mix(1,slab.mul(.43).add(.73),smoothstep(0,.1,uv().x))
+const mottling=grain(metres.mul(4.5)).sub(.5).mul(.32)
+const shade=mix(1,slab.mul(.67).add(.55),smoothstep(0,.1,uv().x))
 // Water closes the pores before it pools in the lower joints.
 const film=smoothstep(0,.52,surfaceWater)
 const soaking=film.mul(slab.mul(.12).add(.37))
@@ -73,7 +74,22 @@ const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))
 const drift=smoothstep(.22,.75,abs(walk)).mul(.55).add(.29)
 const cover=mix(.22,drift.add(joint.mul(.14)),smoothstep(-.1,0,uv().x))
-platform.colorNode=mix(stone,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
+
+function platformFinish(){
+  const platform=lampLit({vertexColors:false})
+  platform.colorNode=mix(stone,vec3(...SNOW),lying.mul(cover).mul(abs(normalWorldGeometry.y)))
+  // Recover the tangent frame from the slab UVs at each bend. The bevel
+  // turns up towards the sky on the far edge and away on the near one.
+  if(!initialLevel.compact){
+    const slope=sign(fract(paving).sub(.5)).mul(lip).mul(coverage)
+    const dx=dFdx(paving),dy=dFdy(paving)
+    const tilted=vec2(dx.dot(slope),dy.dot(slope)).div(max(footprint.x,footprint.y))
+    const up=cameraViewMatrix.transformDirection(normalWorldGeometry)
+    platform.normalNode=normalize(up.add(vec3(tilted,0).mul(.37).mul(lying.oneMinus())))
+    platform.roughnessNode=mix(slab.mul(.26).add(.55),joint.mul(.41).add(.18),film)
+  }
+  return platform
+}
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),coords:number[]=[],n=d.points.length-1,L=d.end-d.start
@@ -128,7 +144,7 @@ function platformMesh(d:TrackPlatform){
       for(const r of [.273,.34,.407,.474])band(r,r+.019,.006,.006,0xe2d7b8)
     }
   }
-  const mesh=m.mesh(platform,'island '+d.name)
+  const mesh=m.mesh(platform??=platformFinish(),'island '+d.name)
   while(coords.length<m.p.length/3*2)coords.push(-.2,.3)
   mesh?.geometry.setAttribute('uv',new Float32BufferAttribute(coords,2))
   return mesh

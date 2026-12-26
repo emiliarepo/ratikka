@@ -15,8 +15,8 @@ const bell=(n:number)=>Math.exp(-n*n)
 function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInterior){
   const stone=paint(512,512,c=>{
     c.fillStyle='#fffcf8';c.fillRect(0,0,512,512)
-    c.globalAlpha=.44;c.drawImage(maps.stone.image,0,0)
-    c.globalAlpha=.16;c.fillStyle='#756969'
+    c.globalAlpha=.73;c.drawImage(maps.stone.image,0,0)
+    c.globalAlpha=.32;c.fillStyle='#756969'
     for(let i=0;i<512;i+=64){
       c.fillRect(i,0,1.3,512);c.fillRect(0,i,512,1.3)
     }
@@ -24,8 +24,8 @@ function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInter
   const floor=Batch.platformFloor(world,stone,([x,,z])=>[x/2.56,z/2.56],{tiles:[8,8],polish:.68})
   const fall=(x:number,z:number)=>{
     const lamps=Math.abs(z)-13.81
-    const l=.205+.27*bell(lamps/3.3)+.16*bell(lamps/1.88)
-    const gleam=.42*bell((Math.abs(lamps)-1.65)/.94)+.24*bell((Math.abs(z)-9.8)/.71)
+    const l=.14+.25*bell(lamps/3.1)+.14*bell(lamps/1.58)
+    const gleam=.31*bell((Math.abs(lamps)-1.65)/.72)+.18*bell((Math.abs(z)-9.8)/.71)
     const crossing=(bell((x-22)/7)+bell((x-84)/6))*.27
     const wall=x<west||x>east?z<0?coreHalf:liftNose(x):undefined
     const shadow=wall?bell((Math.abs(z)-wall)/.54):0

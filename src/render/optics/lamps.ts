@@ -429,10 +429,10 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
-      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w,ahead),ahead)
+      if(watt*far>.004)lamps.add(u,y,w,reach,watt*far*(ahead===undefined?1.52:1),r,g,b,mirrored(u,y,w,ahead),ahead)
     })
     eachShop(city,ctx,camera.position,(u,y,w,reach,watt,r,g,b,ahead)=>
-      lamps.add(u,y,w,reach,watt,r,g,b,mirrored(u,y,w,ahead),ahead))
+      lamps.add(u,y,w,reach,watt*1.65,r,g,b,mirrored(u,y,w,ahead),ahead))
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
@@ -473,7 +473,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     }
     centres.needsUpdate=colours.needsUpdate=true
     g.instanceCount=count
-    params.air.value=air
+    params.air.value=air*(1+wet*.62)
     if(!plain){
       params.up.value.copy(up.set(0,1,0).transformDirection(camera.matrixWorldInverse))
       params.wet.value=wet

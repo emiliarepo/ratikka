@@ -1,7 +1,8 @@
+import {initialLevel} from '../levels.js'
 import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
-import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
+import {If,cameraPosition,cameraViewMatrix,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,positionWorld,pow,
   reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {four,colour,matrix,number,triple} from '../gpu/nodes.js'
 import {openSky} from '../gpu/lit.js'
@@ -74,6 +75,21 @@ export interface Wet {
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
+
+/** Paint follows the water surface over the adjacent pavement. The white
+ * beads scatter the reflected light more widely than a flooded joint. */
+export function wetMarking(lean:V2,wear:F){
+  const view=normalize(positionWorld.sub(cameraPosition)).toVar()
+  const ray=reflect(view,vec3(0,1,0)).toVar()
+  const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
+  const warp=slope.mul(vec2(.045,.15)).add(vec2(.01,.078).mul(wear.sub(.5)))
+  const point=positionWorld.add(ray.mul(AWAY)).toVar()
+  const image=seenIn(street,vec3(0),point,warp,wear.mul(-1.6).add(2))
+  const halo=seenIn(street,image,point,warp.add(vec2(0,.044)),float(3.2))
+  const lit=smoothstep(.1,.55,max(image.r,max(image.g,image.b)))
+  const shine=wear.mul(.54).add(.23).add(pow(one.sub(clamp(ray.y,0,1)),3).mul(.22))
+  return image.add(max(halo.sub(image),vec3(0)).mul(.65)).mul(shine).mul(lit.mul(underLamps.wet).mul(2.35).add(1))
+}
 /** Which way the ground faces in the world. Take it before any branch. Walls count as level, and so does everything below High. */
 export function slopeOf({high}:SkyUniforms):V3{
   const up=vec3(0,1,0).toVar()
@@ -100,7 +116,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const film=max(flood,smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12)))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
   const grazing=pow(one.sub(clamp(ray.y,0,1)),3).toVar()
-  const warp=fleck.mul(vec2(.015,.061)).mul(grit).toVar()
+  const warp=fleck.mul(vec2(.012,.087)).mul(grit).toVar()
   if(lean){
     const slope=cameraViewMatrix.mul(vec4(lean.x,0,lean.y,0)).xy
     warp.addAssign(slope.mul(vec2(.042,.09)).mul(grit))
@@ -108,7 +124,8 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   warp.y.addAssign(tile.sub(.5).mul(.021).mul(near))
   // A short expanding capillary ring refracts the sky only where
   // water collects. The cell, time offset and centre are world-locked.
-  If(falling.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.06)),()=>{
+  // The 192-pixel phone mirror cannot resolve the ring or a second lobe.
+  if(!initialLevel.compact)If(falling.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.06)),()=>{
     const pos=p.mul(1.63).toVar(),seed=at(floor(pos).add(.5),float(0)).rgb.toVar()
     const offset=fract(pos).sub(.5).sub(seed.xy.sub(.5).mul(.43)).toVar(),age=fract(u.t.mul(1.6).add(seed.z)).toVar()
     const delta=length(offset).sub(age.mul(.28)).toVar()
@@ -119,21 +136,21 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
-  If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
+  if(!initialLevel.compact)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
     const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
     const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.018).mul(grit),spread)),grit.mul(2).add(2.4))
-    env.assign(mix(env,halo,high.mul(grit.mul(.22).add(night.mul(.21)).add(.15))))
+    env.assign(mix(env,halo,high.mul(grit.mul(.32).add(night.mul(.09)).add(.08))))
     env.addAssign(max(halo.sub(env),vec3(0)).mul(high).mul(night).mul(film.mul(.47).add(.53)))
   })
-  const shine=mix(.132,.156,road).add(grazing.mul(.21)).add(pool.mul(.255)).toVar()
-  shine.mulAssign(mix(.36,.98,film).mul(one.sub(joint.mul(.84))).mul(mix(tile.mul(.72).add(.64),1,road)))
+  const shine=mix(.132,.156,road).add(grazing.mul(.21)).add(pool.mul(.36)).toVar()
+  shine.mulAssign(mix(.18,.95,film).mul(one.sub(joint.mul(.84))).mul(mix(tile.mul(.72).add(.64),1,road)))
   shine.mulAssign(high.mul(live).mul(night.mul(.22).add(.11)).mul(film).add(1))
   // Small mirrors already spread a window across several pixels.
   // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
   shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
-  const wet=mix(dry.mul(mix(.99,.78,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),shine).toVar()
+  const wet=mix(dry.mul(mix(.94,.56,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),min(shine,.94)).toVar()
   // The sun reappears before the puddles dry. A broad reflection on
   // rough stone closes to a small bright core in still water.
   const clearing=film.mul(one.sub(falling)).mul(u.sunBright).mul(openSky)
@@ -141,7 +158,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const glint=smoothstep(.952,1,alignment).pow2().mul(.48).add(smoothstep(.997,1,alignment).mul(pool).mul(2.4))
   wet.addAssign(u.sunlight.mul(glint).mul(clearing).mul(one.sub(joint)))
   // The old lamp pass brightened mirrored windows along with the ground.
-  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(1.5))
+  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(2.35))
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
 }

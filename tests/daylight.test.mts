@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import type {Color} from 'three'
-import {airAt,beamAt,blankAir,blankBeam,type Air} from '../web/render/daylight.js'
+import {DirectionalLight,HemisphereLight,type Color} from 'three'
+import {airAt,beamAt,blankAir,blankBeam,streetDome,type Air} from '../web/render/daylight.js'
 import {sunPosition} from '../web/render/weather.js'
 
 const autumn=-33.4,midsummer=-7.5
@@ -66,4 +66,15 @@ test('the sun follows a real date, and each season has a typical day without one
   assert.ok(Math.abs(height(12.34,'2026-11-20T10:00:00Z')-10.1)<.8,'winter time')
   assert.ok(Math.abs(height(13.34,'2026-06-21T10:00:00Z')-53.3)<.5,'summer time')
   assert.equal(height(13.34),typical)
+})
+
+test('snow cloud lights open shade from the same dome without changing the daylight tables',()=>{
+  const sky=at(12,autumn,1),base=at(12,autumn,1)
+  const sun=new DirectionalLight(),fill=new HemisphereLight()
+  const before=fill.color.clone()
+  streetDome(sky,sun,fill,0,.5)
+  assert.deepEqual(fill.color,before.lerp(sky.mid,.71))
+  assert.ok(fill.intensity<1&&sun.intensity>1)
+  assert.ok(sky.mid.b>sky.mid.r)
+  assert.deepEqual(at(12,autumn,1),base)
 })

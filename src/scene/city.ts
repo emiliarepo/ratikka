@@ -511,8 +511,8 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
-  /** Only Ultra pays for walls with depth and trees with single leaves. */
-  private get deep(){return this.level.deep}
+  /** High and Ultra draw recessed walls and individual leaves on desktop. */
+  private get deep(){return !this.mobile&&this.level.passes>=2}
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
   private lod(){return this.recording??this.level.tiles}

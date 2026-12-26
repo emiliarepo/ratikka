@@ -352,6 +352,25 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     lower(long.v0,1,lobbies.map(u=>[u-lobby.half,u+lobby.half] as const))
     lower(long.v1,-1,[[arch.u0,arch.u1]])
+    if(initialLevel.stations==='high'){
+      // Return the granite lining around the opening without reducing
+      // the clear width of the passage or obscuring the wayfinding panel.
+      for(const side of [-1,1]){
+        const edge=side<0?arch.u0:arch.u1
+        box(edge+side*.13,long.v1-.065,(F+ARCH)/2,.26,.13,ARCH-F,moulding)
+        box(edge+side*.24,long.v1-.087,(F+ARCH)/2,.04,.18,ARCH-F,bronze)
+        box(edge+side*.13,long.v1-.11,F+.27,.26,.22,.54,tile)
+      }
+      box(middle,long.v1-.09,ARCH+.026,arch.u1-arch.u0+.52,.18,.052,bronze)
+      for(const [a,b] of high){
+        box((a+b)/2,long.v1-.18,9.12,b-a+.18,.36,.15,moulding)
+        box((a+b)/2,long.v1-.09,8.98,b-a,.18,.13,brick)
+      }
+      for(const [a,b] of [[long.u0,arch.u0],[arch.u1,long.u1]]){
+        box((a+b)/2,long.v1-.11,7.93,b-a,.22,.12,bronze)
+        box((a+b)/2,long.v1-.1,F+.21,b-a,.21,.42,tile)
+      }
+    }
     flat(m,long,LONG,0xcfc09a)
     // Close concrete beams, and a row of round lamps under them.
     for(let u=long.u0+1.15;u<long.u1;u+=2.3)box(u,(long.v0+long.v1)/2,LONG-.4,.55,long.v1-long.v0,.8,beam)
@@ -581,8 +600,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const stone=slabs('#524e49',(i,j)=>112+(i*5+j*3)%7*2),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
-    const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
-      window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
+    const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
+      clerestory:initialLevel.stations==='high'?high:[],window:{half:bow,low:8.1,arch:12.7,light:pane.color},rings:{first:rings[2],step:rings[1]-rings[2],height:11.4}}
     const lighting=initialLevel.stations==='high'?vaultedLight(plan,[ox,oz]):undefined,gloss=stoneGloss(plan)
     const paved=roomLight(paint({map:stone}),40,.5,3,.2,light=>{lighting?.(light);gloss(light)})
     const plain=roomLight(paint(),40,.56,3,.2,lighting),dressed=roomLight(paint({map:ribs}),40,.6,3,.2,lighting)

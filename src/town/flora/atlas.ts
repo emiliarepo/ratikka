@@ -80,7 +80,36 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       c.fill()
       c.restore()
     }
-    if(id!==4) {
+    if(fine&&id!==4){
+      // A shoot has space on either side of its stem. Dense rows of
+      // overlapping leaves fuse to one ribbon when the texture shrinks.
+      const wood=birch?'#817a6a':'#5d503b'
+      for(let i=0;i<9;i++){
+        const angle=i*2.4+r()*.43,span=136+r()*83
+        const dx=Math.cos(angle)*span*(birch?.76:1),dy=Math.sin(angle)*span
+        let x=256,y=256
+        const light=.76+r()*.39-dy*.001
+        for(let j=1;j<=6;j++){
+          const f=j/6,u=256+dx*f+Math.sin(j)*9,v=256+dy*f+(birch?48:-19)*f*f
+          line(c,x,y,u,v,3.8-.49*j,wood)
+          const side=(j%2?1:-1)*(.51+r()*.88)
+          const a=angle+side,reach=(1.34-f)*66
+          const endX=u+Math.cos(a)*reach,endY=v+Math.sin(a)*reach+(birch?23:-7)
+          line(c,x,y,endX,endY,1.7,wood)
+          const shade=light*(.67+r()*.65)
+          for(let k=0;k<14;k++){
+            const t=r(),lean=a+(k%2?1:-1)*(.42+r()*.96)
+            const length=11+r()*22
+            const px=x+(endX-x)*t+Math.cos(lean)*length
+            const py=y+(endY-y)*t+Math.sin(lean)*length
+            const l=4.2+r()*4.6
+            leaf(px,py,l*(birch?.67:.84),l*1.14,lean+1.57,tint(shade*(.66+r()*.69+t*.19)))
+          }
+          x=u
+          y=v
+        }
+      }
+    }else if(id!==4) {
       // The centre of a folded spray sits on the end of a wooden branch. Leave
       // air between its forks, with pendulous birch shoots and rising linden tips.
       const count=birch?7:8
@@ -102,10 +131,10 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
             const length=31+r()*42
             const bx=ax+Math.sin(angle)*length,by=ay+Math.cos(angle)*length*.72+(birch?34:-16)
             line(c,ax,ay,bx,by,1.55,wood)
-            const n=fine?15:11,shade=light*(.72+.54*r())
+            const n=11,shade=light*(.72+.54*r())
             for(let j=0;j<n;j++){
               const f=(j+.7)/n,lean=(j%2?1:-1)*(.51+r())+Math.atan2(ax-bx,by-ay)
-              const l=(fine?3.9:4.7)+r()*4.1
+              const l=4.7+r()*4.1
               const px=ax+(bx-ax)*f-Math.sin(lean)*l,py=ay+(by-ay)*f+Math.cos(lean)*l
               leaf(px,py,l*(birch?.65:.82),l*1.24,lean,tint(shade*(.71+r()*.54+f*.23)))
             }
@@ -380,7 +409,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           // Preserve gaps between whorls and between broadleaf sprays in the
           // flattened image. Keep the same branch anchors as the near mesh.
           if(broad||cell===10){
-            const spread=.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
+            const spread=fine?.88+.22*Math.sin(p.x*8+p.y*13+p.z*11):.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
             const size=portrait?.76+.13*Math.cos(p.z*18+p.x*25):1
             c.scale(.76*spread*size,(cell===10?.56:.78)*spread*size)
           }

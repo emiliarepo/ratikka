@@ -42,3 +42,17 @@ test('only the graphics table and controls ask for the device',()=>{
   assert.deepEqual(unexpected,[],'Use stage.level for graphics. Keep hardware limits in render/levels.ts.')
   assert.deepEqual([...allowed.keys()],[],'Remove unused device exceptions')
 })
+
+test('road paint uses the selected starting step even when imported before the stage starts',async()=>{
+  const {roadPaint}=await import('../web/town/streets/paint.js')
+  const {startGraphics}=await import('../web/render/levels.js')
+  try{
+    for(const step of [1,4]){
+      startGraphics(step)
+      const paint=roadPaint()
+      assert.equal(!!paint.emissiveNode,!levels[step].compact)
+      assert.equal(!!paint.roughnessNode,!levels[step].compact)
+      paint.dispose()
+    }
+  }finally{startGraphics(recommended)}
+})

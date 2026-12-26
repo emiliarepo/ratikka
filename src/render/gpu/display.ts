@@ -41,8 +41,11 @@ const beforeToneMapping=Fn(([wanted]:[Node<'vec3'>])=>{
 })
 
 /** Is Three about to map the tones of this very picture? */
-const straight=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({renderer})=>
-  renderer?.getRenderTarget()&&'isPostProcessingRenderTarget' in renderer.getRenderTarget()!?1:0)
+const outputMode=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({renderer})=>{
+  const target=renderer?.getRenderTarget()
+  if(target?.texture.userData.markSigns)return -1
+  return target&&'isPostProcessingRenderTarget' in target?1:0
+})
 
 /** Three maps the tones of the finished picture, and so forgets `toneMapped=false`.
  * Screens and signs keep their colours this way. Pictures for src/render/optics and
@@ -50,7 +53,13 @@ const straight=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({rendere
 class SignMaterial extends MeshBasicNodeMaterial {
   override setupOutput(builder:NodeBuilder,output:Node<'vec4'>){
     const lit=super.setupOutput(builder,output) as Node<'vec4'>
-    return this.toneMapped?lit:vec4(select(straight.greaterThan(.5),(builder.renderer.toneMapping===CustomToneMapping?beforeFilm:beforeToneMapping)(lit.rgb),lit.rgb),lit.a)
+    if(this.toneMapped)return lit
+    const direct=outputMode.greaterThan(.5)
+    const rgb=select(direct,(builder.renderer.toneMapping===CustomToneMapping?beforeFilm:beforeToneMapping)(lit.rgb),lit.rgb)
+    // An opaque printed sign or display has no transparency to preserve.
+    // Mark it above the foliage and coverage range in the raw HDR picture.
+    const alpha=this.map&&!this.transparent?select(outputMode.lessThan(0),2,lit.a):lit.a
+    return vec4(rgb,alpha)
   }
 }
 
