@@ -16,7 +16,7 @@ from east12 import ENTRANCES, decorate
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from compiler.sources.fronts.shops import shops as mapped_shops, extend
-from qa.packed_lanes import City  # use the same rendered height/occupancy evaluation as QA
+from qa.packed_lanes import City, height_bytes  # use the same rendered height/occupancy evaluation as QA
 PBF = ROOT / '.local/sources/osm/Helsinki.osm.pbf'
 OUT = ROOT / '.local/sources/fronts'
 GK = Transformer.from_crs(4326, 3879, always_xy=True)
@@ -104,7 +104,7 @@ def build(city, pbf=PBF, out=OUT):
         raw = file.read_bytes()
         hashes[file.name] = hashlib.sha256(raw).hexdigest()
         tile = json.loads(gzip.decompress(raw))
-        heights[i,k] = np.frombuffer(base64.b64decode(tile['h']),'<i2').reshape(193,193)
+        heights[i,k] = np.frombuffer(height_bytes(tile),'<i2').reshape(193,193)
         for b in tile['buildings']:
             if b['id'] in ids and not b.get('landmark'):
                 buildings[b['id']] = (b, np.array([i,k])*192+96)
