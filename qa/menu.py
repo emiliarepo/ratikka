@@ -86,6 +86,28 @@ def check_early_pages(browser, url):
     page.close()
 
 
+def check_jobs(page):
+    find=page.locator
+    for sub, mode in [('night','drive'), ('errand','walk')]:
+        row=find('[data-sub='+sub+']')
+        row.tap()
+        start=find('[data-do=launch][data-mode='+mode+']')
+        assert start.is_disabled()
+        choices=find('[data-do='+sub+']')
+        assert choices.count()>=2
+        for button in choices.all():
+            button.tap()
+            assert button.get_attribute('aria-pressed')=='true'
+            assert start.is_enabled() and find('#load').is_hidden()
+        if sub=='night':
+            assert '02:00' in find('#page').inner_text() and 'Line 13' in find('#page').inner_text()
+            find('[data-do=off]').tap()
+        else:
+            page.keyboard.press('Escape')
+        assert row.evaluate('el=>el===document.activeElement')
+        assert find('[data-do=way][data-value="12-1"]').get_attribute('aria-pressed')=='true'
+
+
 def check_early_trip(browser, url, launch):
     """Hold the facades until the player has used the planner."""
     page = browser.new_page(viewport=dict(width=390, height=844) if launch else dict(width=1280, height=800),
@@ -119,6 +141,7 @@ def check_early_trip(browser, url, launch):
     find('[data-do=stop][data-value="1"]').click()
     assert find('[data-do=way][data-value="12-1"]').get_attribute('aria-pressed')=='true'
     if launch:
+        check_jobs(page)
         go(page,'drive',touch=True)
         assert find('#load').is_visible()
         assert find('#percent').inner_text()!='0%'

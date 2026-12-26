@@ -31,7 +31,8 @@ import type {LineDirection} from './catalogue.js'
 import type {Season,Weather} from '../../render/weather.js'
 import type {MetroClient} from '../../scene/metro-client.js'
 
-type Sub=''|'from'|'when'|'vehicle'|'shift'
+type Sub=''|'from'|'when'|'vehicle'|'shift'|'night'|'errand'
+const tools=[['brush','Snow brush'],['grind','Rail grinder']] as const
 /** Somewhere chosen by name or on the map. The point is set where only a walk can start exactly. */
 export interface Spot {name:string; note:string; point:Location|null; lines:Map<string,Call[]>; from:string
   /** A vehicle on its way, to board where it is now. */
@@ -99,6 +100,7 @@ export class Trip{
   private readonly initialKey:string
   private readonly stock:RollingStock
   private sub:Sub=''
+  private job?:StartOptions & {time:number}
   private query=''
   private draft:Sky|null=null
   private before:Pick<Form,'key'|'index'|'trips'>|null=null
@@ -128,7 +130,7 @@ export class Trip{
   }
   private get paused(){return this.pages.app.metro?.journey.clock??this.g.clock}
   /** The map goes on from the paused trip until the player picks another time. */
-  private get following(){return this.running&&!this.form.real&&this.form.time===this.paused}
+  private get following(){return !this.job&&this.running&&!this.form.real&&this.form.time===this.paused}
   private get live(){return this.following&&!this.pages.app.metro}
   /** Trams and trains in service around the paused trip, where the map shows them now. */
   private get cars(){
@@ -154,7 +156,10 @@ export class Trip{
     if(this.all.count!==directions.length)this.all={count:directions.length,places:places(directions)}
     return this.all.places
   }
-  get time(){return this.form.real?helsinkiTime():this.form.time===undefined?helsinkiTime():this.form.time+(this.following?this.passed:0)}
+  get time(){
+    if(this.job)return this.job.time
+    return this.form.real||this.form.time===undefined?helsinkiTime():this.form.time+(this.following?this.passed:0)
+  }
 
   /** Start the page from a known stop, such as the platform of a Metro line. */
   private from(line:MetroLine,index:number,time:number){
@@ -177,7 +182,7 @@ export class Trip{
     this.rows=this.offered=undefined
     this.onward=this.running&&!app.metro?new Onward(this.pages.stage.table,g.clock,g.separation,[g.controlled,g.displaced]):undefined
     if(!this.running)this.left=null
-    this.sub='';this.query='';this.before=null;this.plan=null;this.draft=null
+    this.sub='';this.job=undefined;this.query='';this.before=null;this.plan=null;this.draft=null
     f.spot=null
     if(!this.running){
       f.real=settings.time===null
@@ -228,8 +233,10 @@ export class Trip{
     if(this.sub){
       const from=this.sub
       this.sub=''
-      this.render('keep')
-      this.pages.page.querySelector<HTMLElement>('[data-sub="'+from+'"]')?.focus({preventScroll:true})
+      const frame=this.job?'line':'keep'
+      this.job=undefined
+      this.render(frame)
+      this.pages.page.querySelector<HTMLElement>('[data-sub="'+from+'"]')?.focus()
       return true
     }
     if(this.query){
@@ -256,14 +263,14 @@ export class Trip{
     const {page,screen,map}=this.pages,f=this.form,d=this.direction,{spot}=f
     const [first,last]=boarding(d)
     const shifts=this.shifts()
-    if(!shifts.some(([n])=>n===f.trips))f.trips=0
+    if(!this.job&&!shifts.some(([n])=>n===f.trips))f.trips=0
     if(!f.trips||!this.troubled)f.trouble=false
     // A shift begins where the vehicle's trip does.
     f.index=f.trips?first:clamp(f.index,first,last)
     screen.className='mapped trip'
     requireNode('atlas').hidden=false
     page.classList.toggle('deep',!!this.sub)
-    page.classList.toggle('spot',!!spot&&!this.sub)
+    page.classList.toggle('spot',!!spot&&!this.sub||this.sub==='night'||this.sub==='errand')
     page.innerHTML=this.sub?this.subpage(shifts):this.head(spot?spot.name:this.running?'Change trip':'Choose a trip',spot?.note??'',!spot)+
       '<div class="scroll">'+this.main(shifts)+'</div>'+this.footer()
     const input=page.querySelector('#trip-find')
@@ -277,7 +284,8 @@ export class Trip{
         page.querySelector<HTMLButtonElement>('.trip-found button')?.click()
       }
     }
-    map.show({key:f.key,selection:this.selection(),point:spot?.point??(spot?null:this.person)??this.selection(),frame,network:true})
+    const selection=this.selection()
+    map.show({key:this.job?.key??f.key,selection,point:this.job?selection:spot?.point??(spot?null:this.person)??selection,frame,network:true})
     this.update()
   }
   private head(title:string,over:string,searching=false){
@@ -309,11 +317,8 @@ export class Trip{
       ?spot.lines.size?`<h3>${spot.from?'Ride and drive from '+esc(spot.from):'Lines here'}</h3><div class="line-tiles">${this.tiles([...spot.lines.keys()])}</div>`:''
       :this.groups()
     if(spot&&!spot.lines.size)return top
-    const night=!spot&&nightLoop(this.pages.stage.routes['13-1'])?
-      '<button class="trip-row" type="button" data-do="night" data-value="brush">'+icon('clock')+'<span>Night work · Nihti</span><b>Snow brush</b>'+icon('next')+'</button>'+
-      '<button class="trip-row" type="button" data-do="night" data-value="grind">'+icon('clock')+'<span>Night work · Nihti</span><b>Rail grinder</b>'+icon('next')+'</button>':''
-    const jobs=spot?'':errands(this.pages.stage.routes).map(task=>
-      `<button class="trip-row" type="button" data-do="errand" data-value="${task.key}">${icon('clock')}<span>${esc(task.item)} · ${task.minutes} min<small>${esc(task.from)} → ${esc(task.to)}</small></span>${icon('next')}</button>`).join('')
+    const night=!spot&&nightLoop(this.pages.stage.routes['13-1'])?row('night','clock','Night work','Off'):''
+    const jobs=!spot&&errands(this.pages.stage.routes).length?row('errand','walk','Errand','Off'):''
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
     const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
@@ -326,8 +331,7 @@ export class Trip{
       (spot?'':row('from','pin','From',clean(d.stops[f.index].name)))+
       row('when','clock','When',this.when())+
       (d.metro?'':row('vehicle','drive','Vehicle',model(labels[stock])+' '+number))+
-      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+night+
-      (jobs?'<h3>Errands</h3>'+jobs:'')+
+      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+night+jobs+
       `</div><p id="trip-next" class="hint">${this.next=this.departures()}</p>`
   }
   private vehicle(car:VehicleRow){
@@ -336,14 +340,16 @@ export class Trip{
       (stops.length?'<h3>Next stops</h3><ol class="trip-stops">'+stops.map(s=>`<li><span>${esc(clean(s.name))}</span><time>${clock(s.time)}</time></li>`).join('')+'</ol>':'')+
       (seats?`<p class="hint">${taken} of ${seats} seats taken</p>`:'')
   }
-  private footer(){
+  private footer(jobMode?:'drive'|'walk'){
     if(this.query)return ''
     const f=this.form,{spot}=f
-    const offer=verbs.filter(([mode])=>spot?.car?mode==='ride':mode==='walk'?spot?.ground!==null:!spot||spot.lines.size>0)
+    const offer=verbs.filter(([mode])=>jobMode?mode===jobMode:
+      spot?.car?mode==='ride':mode==='walk'?spot?.ground!==null:!spot||spot.lines.size>0)
     if(!offer.length)return ''
     const wish=f.trips?'drive':f.mode,main=offer.some(([mode])=>mode===wish)?wish:offer[0][0]
+    const disabled=jobMode&&!this.job?'disabled':''
     return '<div class="trip-go">'+offer.map(([mode,label,glyph])=>
-      `<button type="button" data-do="launch" data-mode="${mode}" ${mode===main?'data-main':''}>${icon(glyph)}${mode==='drive'&&f.trips?'Start shift':label}</button>`).join('')+'</div>'
+      `<button type="button" data-do="launch" data-mode="${mode}" ${mode===main?'data-main':''} ${disabled}>${icon(glyph)}${!jobMode&&mode==='drive'&&f.trips?'Start shift':label}</button>`).join('')+'</div>'
   }
   private when(){
     const {time}=this
@@ -351,6 +357,16 @@ export class Trip{
   }
   private subpage(shifts:readonly (readonly [number,string])[]){
     const f=this.form,d=this.direction,over='Line '+d.line
+    if(this.sub==='night'||this.sub==='errand'){
+      const night=this.sub==='night'
+      const options=night?tools.map(([id,name])=>choice(`data-do="night" data-value="${id}"`,this.job?.work===id,icon('drive'),name)):
+        errands(this.pages.stage.routes).map(task=>{
+          const selected=this.job?.key===task.key
+          return `<button class="trip-row" type="button" data-do="errand" data-value="${task.key}" aria-pressed="${selected}">${icon(selected?'check':'walk')}<span>${esc(task.item)} · ${task.minutes} min<small>${esc(task.from)} → ${esc(task.to)}</small></span></button>`
+        })
+      return this.head(night?'Night work':'Errand',night?'Line 13 · Nihti · 02:00':'On foot · 12:00')+
+        '<div class="scroll">'+choice('data-do="off"',!this.job,icon('reset'),'Off')+options.join('')+'</div>'+this.footer(night?'drive':'walk')
+    }
     if(this.sub==='from'){
       const [first,last]=boarding(d)
       return this.head('Start from',over+' '+wayLabel(d))+'<div class="scroll">'+
@@ -411,6 +427,12 @@ export class Trip{
   }
 
   private selection(){
+    if(this.job){
+      const {key}=this.job,{stops}=this.pages.stage.routes[key]
+      const index=this.job.index??stops.length-2,stop=stops[index]
+      checkStop(stop)
+      return {key,index,x:stop.x,z:stop.z}
+    }
     const {key,index,spot}=this.form
     if(spot?.point)return spot.point
     const stop=this.direction.stops[index]
@@ -419,7 +441,7 @@ export class Trip{
   /** A tap on the map. A stop on the chosen line only moves the start. */
   pick(p:Location|StopSelection){
     const f=this.form
-    this.sub='';this.query=''
+    this.sub='';this.job=undefined;this.query=''
     if('key' in p){
       const d=this.pages.directions.find(o=>o.key===p.key)
       if(!d?.ride)return
@@ -464,7 +486,7 @@ export class Trip{
   board({uid}:Pick<ActiveRun,'uid'>,frame:'local'|'keep'='keep'){
     const car=this.cars.find(c=>c.entry.uid===uid)
     if(!car)return
-    this.sub='';this.query=''
+    this.sub='';this.job=undefined;this.query=''
     this.visit({...this.spotOf(car),lines:new Map(),from:''},undefined,frame)
   }
   private enter(id:string,frame:'local'|'keep'='local'){
@@ -550,7 +572,7 @@ export class Trip{
   update(){
     const t=this.time,{live}=this
     this.drive()
-    this.pages.map.update({key:this.form.key,delivery:this.g.errand?.task.target,player:this.person,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
+    this.pages.map.update({key:this.job?.key??this.form.key,delivery:this.job?this.job.errand?.task.target:this.g.errand?.task.target,player:this.person,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
     if(this.now)write('conditions',this.conditions)
     const when=this.pages.page.querySelector('[data-sub=when] b'),next=this.pages.page.querySelector('#trip-next')
     if(when&&when.textContent!==this.when())when.textContent=this.when()
@@ -609,9 +631,9 @@ export class Trip{
     this.again(n.id)
   }
   /** Draw the page again and leave the player where they were. */
-  private again(id:string){
+  private again(id:string,frame:'keep'|'local'='keep'){
     const {page}=this.pages,place=page.querySelector('.scroll')?.scrollTop??0
-    this.render('keep')
+    this.render(frame)
     page.querySelector('.scroll')?.scrollTo(0,place)
     page.querySelector<HTMLElement>(id.startsWith('[')?id:'#'+id)?.focus({preventScroll:true})
   }
@@ -619,14 +641,17 @@ export class Trip{
     const f=this.form,value=node.dataset.value??'',same=`[data-do="${action}"][data-value="${value}"]`
     if(action==='night'&&(value==='brush'||value==='grind')){
       const key='13-1',loop=nightLoop(this.pages.stage.routes[key])
-      if(loop)void this.pages.app.start({key,mode:'drive',view:'chase',work:value,s:loop.from,time:2*3600})
+      if(loop)this.job={key,mode:'drive',view:'chase',work:value,s:loop.from,time:2*3600}
+      this.again(same,'local')
     }else if(action==='errand'){
       const task=errands(this.pages.stage.routes).find(t=>t.key===value)
       if(task){
         const errand=new Errand(task)
-        void this.pages.app.start({mode:'walk',key:task.key,index:task.index,time:errand.time,errand})
+        this.job={mode:'walk',key:task.key,index:task.index,time:errand.time,errand}
+        this.again(same,'local')
       }
-    }else if(action==='sub'){
+    }else if(action==='off')this.back()
+    else if(action==='sub'){
       this.sub=node.dataset.sub as Sub
       this.render('keep')
       this.start()
@@ -693,6 +718,7 @@ export class Trip{
       await app.start(options)
       if(app.playing)this.left=left
     }
+    if(this.job){void go(this.job);return}
     const car=f.spot?.car
     if(car){
       const {uid}=car.entry,clock=this.time,now=this.cars.find(c=>c.entry.uid===uid)
