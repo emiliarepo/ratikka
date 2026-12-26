@@ -293,10 +293,10 @@ def build(limit=None,workers=3):
     lay('protect_railheads',TRACK,protect_railheads,city.land)
     if SOUTH:
         from . import vanhahalli
-        quay_steps=lay('vanhahalli',AUTHORED,vanhahalli.prepare,city)
+        quay_steps=vanhahalli.steps(city.streets,city.land.sea)
     from . import sompa
     lay('sompa',AUTHORED,sompa.prepare,city)
-    lay('meilahti',AUTHORED,meilahti.prepare,city)
+    meilahti.prepare(city)
     if FULL:
         from . import luode
         lay('luode',AUTHORED,luode.prepare,city)
