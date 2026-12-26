@@ -21,9 +21,9 @@ const legWidth=curve([[-.08,.088,.092,.1],[-.16,.083,.088,.092],[-.26,.073,.079,
   [-.6,.052,.048,.068],[-.7,.043,.041,.053],[-.8,.036,.037,.042],[-.88,.037,.039,.043]])
 const armWidth=curve([[0,.049,.055],[-.08,.05,.054],[-.17,.045,.049],[-.27,.039,.042],[-.31,.038,.041],[-.37,.04,.044],[-.44,.037,.041],[-.52,.029,.035],[-.577,.024,.031]])
 
-const angles=[[0,62,90,118,180],[0,32,62,90,118,148,180],[0,17,34,51,70,90,110,129,146,163,180]]
+const angles=[[0,62,90,118,180],[0,32,62,90,118,148,180],[0,14,28,42,56,70,90,110,124,138,152,166,180]]
 const full=(half:readonly number[])=>[...half,...half.slice(1,-1).reverse().map(a=>360-a)].map(a=>a*Math.PI/180)
-const heights=[[.5,.448,.385,.3,.14,.02],[.503,.478,.448,.385,.3,.22,.12,.05,-.01],[.507,.494,.478,.463,.448,.432,.412,.385,.36,.33,.3,.25,.19,.13,.08,.035,-.005,-.04]]
+const heights=[[.5,.448,.385,.3,.14,.02],[.503,.478,.448,.385,.3,.22,.12,.05,-.01],[.507,.494,.478,.463,.448,.432,.412,.385,.36,.345,.33,.3,.25,.19,.13,.08,.035,-.005,-.04]]
 const holes=[[.448,.3],[.448,.3],[.448,.3]] as const
 const legRows=[[.44,.82],[.17,.33,.44,.55,.7,.82],[.14,.2,.27,.34,.385,.42,.455,.49,.535,.6,.68,.76,.81]]
 const armRows=[[.31,.56],[.14,.25,.31,.37,.47,.56],[.12,.17,.22,.265,.289,.302,.317,.333,.355,.41,.46,.48,.5,.518,.536,.565]]
@@ -181,12 +181,12 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     return [side*joints+c*x+q*slant,TORSO+SHOULDER+q*x-c*slant,z]
   }
   function sleeve(side:number,ring:readonly number[]){
-    const count=ring.length,list=[.004,.04,...near?[.075]:[],...armRows[detail]].filter(t=>t<cut.sleeve-.02)
-    if(near&&cut.sleeve>.05)list.push(cut.sleeve-.013)
+    const count=ring.length,list=[.004,...near?[.019,.04,.058,.075,.096]:[.04],...armRows[detail]].filter(t=>t<cut.sleeve-.02)
+    if(near&&cut.sleeve>.05)list.push(cut.sleeve-.013,cut.sleeve-.005)
     list.push(cut.sleeve)
     const rings:number[][]=[[...ring]]
     for(const t of list){
-      const quilt=cut.quilt?cut.quilt*(near?Math.sin(t*70):0):0,loose=cut.ease*.72+(t>.5?-cut.ease*.72+cut.cuff:0)+quilt+(near&&t===cut.sleeve-.013?.004:0)
+      const quilt=cut.quilt?cut.quilt*(near?Math.sin(t*70):0):0,loose=cut.ease*.72+(t>.5?-cut.ease*.72+cut.cuff:0)+quilt+(near?.004*bump(t,cut.sleeve-.009,.011):0)
       const colour=look.pattern==='stripes'&&t<.5&&Math.floor(t/.045)%2===0||look.pattern==='block'&&t<.1?second:
         furry?limbTone(furry,t/.57):look.top==='work'&&t>.36&&t<.46?ink(0xdfe3e2):t>.53&&look.top!=='shirt'?shade(main,.84):main
       const next=ring.map((_,k)=>clay.vertex(arm(side,k,count,t,loose),colour,armSkin(side,t))),last=rings[rings.length-1]
@@ -198,7 +198,9 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     clay.lid(end,arm(side,0,2,t,-.045),shade(main,.28),armSkin(side,t))
     // The arm under a short sleeve.
     if(cut.sleeve<.53){
-      const list=armRows[detail].filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
+      // Bare arms need the bend of the elbow but no rows for fabric folds.
+      const contour=near?[.075,.12,.17,.22,.265,.302,.317,.355,.41,.46,.518]:armRows[detail]
+      const list=contour.filter(t=>t>cut.sleeve+.02),bare=[cut.sleeve-.03,...list,.577]
       clay.sheet(bare.map(t=>ring.map((_,k)=>clay.vertex(arm(side,k,count,t,0),skin,armSkin(side,t)))),true)
     }
   }
@@ -396,7 +398,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const rings=ts.map((t,i)=>turn.map(a=>{
         const cuff=near&&bottom==='shorts'&&first?bump(t,end,.065):0
         const rise=cuff*(.004*Math.cos(a+.6)+.003*Math.sin(3*a))
-        const fold=cuff*(.006*Math.sin(5*a+side)+.004*bump(t,end-.016,.008))
+        const fold=cuff*(.003*Math.sin(4*a+side)+.004*bump(t,end-.01,.012)-.003*bump(t,end,.005))
         const dye=bottom==='work'?paint(((ts[i-1]??t)+t)/2):paint(t)
         return clay.vertex(at(side,a,t-rise,extra(t)+fold),dye,legSkin(side,t))
       }))
@@ -427,7 +429,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         const t=k/(between+1)
         mid.push(clay.vertex([0,TORSO-.095-.012*Math.sin(Math.PI*t),lerp(b[2],f[2],t)*.8],shade(colour,.6),[limb(-1,'hip'),limb(1,'hip'),.5]))
       }
-      if(near&&bottom==='shorts')ts.push(end-.016)
+      if(near&&bottom==='shorts')ts.push(end-.018,end-.009,end-.003)
       ts.push(end)
       if(near)ts.unshift(.1)
       for(const side of [-1,1]){
