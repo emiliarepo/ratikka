@@ -42,6 +42,8 @@ These come from defects that kept returning.
 
 A letter on the HSL plan can cover several doors, and one door can serve several letters. Tapiola's F and I share a place on the plan but keep separate lifts. Kalasatama has two A doors, north and south.
 
+Kaitaa and Kivenlahti use the same floor outlines for walking and drawing the hall. Mark open edges, windows and guards in the plan. The hall builder leaves openings clear and divides solid edges into panels. The station supplies the finishes. Both stations and Espoonlahti describe their platform lifts in the plan. Espoonlahti's transfer lift has a separate route and door direction.
+
 ### Walls at the street doors
 
 - What a station draws within 14 m of a street door stops people on the street. [door-walls.ts](../src/stations/parts/access/door-walls.ts) reads the finished models once near each door, so write no collision for them by hand.

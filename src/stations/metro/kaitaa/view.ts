@@ -1,6 +1,6 @@
 import {Group} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
-import {layDeck} from '../../parts/hall/deck.js'
+import {panelledHall} from '../../parts/hall/deck.js'
 import {flightModel} from '../../parts/hall/flights.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -41,31 +41,16 @@ export function* kaitaaView(quality:'light'|'high',closed=false){
       c.fillText('WC',90,h*.77,844)
     }
   })
-  for(const {plan,y,open} of floors){
-    yield
-    const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    layDeck(plan,at,roof,solid,0xbab5af,solid,dark)
-    for(let i=0;i<plan.length;i++){
-      yield
-      if(open.includes(i))continue
-      const j=(i+1)%plan.length
-      const [x,,z]=at(i),[u,,v]=at(j)
-      const glazed=y===hall&&(i===2||i===3||i===5||i===6)
-      const count=Math.ceil(Math.hypot(u-x,v-z)/(glazed?1.55:2.4))
-      const p=(n:number,h:number):Point=>[x+(u-x)*n/count,y+h,z+(v-z)*n/count]
-      for(let n=0;n<count;n++){
-        const face=(batch:Batch,a:number,b:number,color:number)=>
-          batch.quad(p(n,a),p(n+1,a),p(n+1,b),p(n,b),color,[.62,.65,1,1])
-        face(solid,0,.15,dark)
-        if(glazed){
-          face(glass,.15,roof,0x7094a1)
-          for(const h of [1.02,2.52,roof-.12])face(solid,h,h+.085,dark)
-        }else face(solid,.15,roof,n%2?concrete:0xcec9bf)
-        const [a,,b]=p(n,0),w=glazed?.105:.018
-        solid.box(a,y,b,w,roof,w,glazed?dark:0x858481)
-      }
-    }
-  }
+  yield* panelledHall(floors,roof,solid,0xbab5af,solid,dark,{wall:2.4,glass:1.55},
+    ({y,window:glazed,n,x:a,z:b,face})=>{
+      face(solid,0,.15,dark)
+      if(glazed){
+        face(glass,.15,roof,0x7094a1)
+        for(const h of [1.02,2.52,roof-.12])face(solid,h,h+.085,dark)
+      }else face(solid,.15,roof,n%2?concrete:0xcec9bf)
+      const w=glazed?.105:.018
+      solid.box(a,y,b,w,roof,w,glazed?dark:0x858481)
+    })
   // The island crosswalk passes under the shaft before the lift lobby.
   const {run,rise,centre,foot}=bank
   const {shaftEnd}=opening
