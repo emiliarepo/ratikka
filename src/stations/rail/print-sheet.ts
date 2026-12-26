@@ -33,6 +33,7 @@ export type Tools<N extends string>={
   /** The line with its stations, the first of them being this one. */
   line(name:N,stops:readonly string[],letter:string):void,
   /** The long and the short face of a blue information wall. */
+  ticketMachine(cell:N,zones:readonly [string,string,string,string]):void,
   infoWall(face:N,end:N,names:readonly (readonly [string,x:number,size:number])[]):void,
   numbers(cells:readonly (readonly [N,string])[]):void
 }
@@ -160,6 +161,22 @@ function tools<N extends string>(c:CanvasRenderingContext2D,cells:Record<N,Cell>
       signSymbol(c,'tickets',44,160,72);signSymbol(c,'access',44,250,72)
     })
   }
+  const ticketMachine=(cell:N,zones:readonly [string,string,string,string])=>at(cell,'#0b5aa8',w=>{
+    c.fillStyle='#f3f6f8';c.fillRect(14,16,w-28,84)
+    c.fillStyle='#0b5aa8'
+    text('HSL',26,58,40,undefined,'bold');text('Liput · Biljetter',26,88,22,w-52)
+    c.fillStyle='#0b1418';c.fillRect(24,122,w-48,170)
+    c.fillStyle='#e8f1f7';c.fillRect(32,130,w-64,154)
+    // Tickets by zone on the screen.
+    for(const [k,ink] of ['#0b84c6','#64be14','#8c4799','#dc0451'].entries()){
+      c.fillStyle=ink;c.beginPath();c.roundRect(42+k%2*74,166+Math.floor(k/2)*56,64,46,8);c.fill()
+      c.fillStyle='white';text(zones[k],52+k%2*74,196+Math.floor(k/2)*56,20,46,'bold')
+    }
+    c.fillStyle='#0b2d4d';text('Valitse vyöhykkeet',42,152,17)
+    c.fillStyle='#101517';c.fillRect(140,320,60,70);c.fillRect(30,334,84,12)
+    c.fillStyle='#f0f3f0';c.fillRect(150,330,40,24)
+    c.fillStyle='#64be14';c.fillRect(60,410,106,40)
+  })
   const numbers=(list:readonly (readonly [N,string])[])=>{
     for(const [name,n] of list)at(name,SIGN,w=>{
       c.fillStyle='white';c.textAlign='center'
@@ -167,5 +184,5 @@ function tools<N extends string>(c:CanvasRenderingContext2D,cells:Record<N,Cell>
       c.textAlign='left'
     })
   }
-  return {c,at,text,three,way,trains,line,infoWall,numbers}
+  return {c,at,text,three,way,trains,line,ticketMachine,infoWall,numbers}
 }
