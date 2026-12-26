@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: now, ref: 9c07a71683bee71dc66cef5bcfffde033c1ef4f2}
+          - {name: now, ref: f812191dee0fb93c175f89090afec9af2cf82d53}
           - {name: before, ref: 16a3b663f5c1d178822f5b4271ad03e2f4c0018c}
     env:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
