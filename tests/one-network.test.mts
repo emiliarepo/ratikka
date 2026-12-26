@@ -456,3 +456,21 @@ test('a stopped tram just short of a turn lets the car in front clear the rails'
   assert.equal(holdBehind(hit,[{...tram,s:70,speed:3}]),98.5,'can brake before the turn')
   assert.equal(clears(hit,[tram],5),false,'a driver outside the shared lane still waits')
 })
+
+test('a driver waiting for a crossing takes the side street when a tram catches up',()=>{
+  function leave(follow:boolean){
+    const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','residential',CARS,[[0,0],[0,900]])]
+    const routes={'1-0':line('1-0',[[-300,1.75],[300,1.75]],[0,600]),'2-0':line('2-0',[[40,-300],[40,300]],[0,600])}
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,routes)
+    const trams=[{uid:'across',key:'2-0',s:300,speed:0,stock:'x54' as const,doors:1}]
+    if(follow)trams.push({uid:'behind',key:'1-0',s:240,speed:0,stock:'x54' as const,doors:0})
+    const focus={x:0,z:0}
+    streets.advance(.1,trams,focus,at)
+    assert.ok(flow.accept(0,34,'car',866,5))
+    for(let i=1;i<=150;i++)streets.advance(.1,trams,focus,at+i/10)
+    const [car]=flow.visible(at+15,0,0)
+    return car
+  }
+  assert.ok(leave(false).x<0,'waits for the tram across the main road')
+  assert.ok(leave(true).z>10,'clears the track before the following tram has waited fifteen seconds')
+})

@@ -1291,7 +1291,14 @@ export class Flow{
           if(this.held[i]>=0&&this.held[i]!==k&&l.length[k]-lap<2*half+5)this.release(i)
           // Nobody overtakes the queue: the car in front gets its turn first.
           const front=c.ahead[i],ready=front<0||this.held[front]>=0&&this.source[this.held[front]]===k||this.open(front,k)
-          if(this.wait[i]>14+(this.id[i]&7)&&first&&(this.barred[i]&&this.barred[i]!==2||this.barred[i]&&this.wait[i]>45||this.circle(k)&&this.full(i,this.goal[cur])))cur=this.detour(i,k,cur)
+          // Give the normal turn three seconds. If a tram is catching up, try
+          // another legal exit now. It still needs the same grant below.
+          if(first){
+            const blocked=this.barred[i],wait=this.wait[i]
+            const urgent=blocked&&wait>3&&this.pressed.has(i)
+            const stuck=wait>14+(this.id[i]&7)&&(blocked&&(blocked!==2||wait>45)||this.circle(k)&&this.full(i,this.goal[cur]))
+            if(urgent||stuck)cur=this.detour(i,k,cur)
+          }
           if(this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
           else press=Math.max(press,term(v,rest,0))
         }

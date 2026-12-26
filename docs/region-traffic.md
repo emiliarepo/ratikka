@@ -73,6 +73,9 @@ device. Ship this client together with the city containing the access rules and 
   road, a side road takes its turn, and traffic on the main road that is still far enough away stops
   for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
   light would.
+- When a tram is catching up to a driver blocked at a junction on shared track, the driver
+  tries another legal turn after three seconds. The turn still needs a free exit and permission
+  to cross the tracks.
 - A road whose queue reaches back to the junction before it goes before its equals.
 - Between one-way roads no driver takes a hairpin turn, and nobody goes straight back to the road
   they came from while there is another way.
