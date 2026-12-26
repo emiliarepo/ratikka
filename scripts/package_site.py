@@ -61,6 +61,9 @@ CLOUDFLARE_HEADERS = """/*
 /city/city.json
   Cache-Control: public, max-age=60, must-revalidate
 
+/city/r/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /city/tiles/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -69,6 +72,27 @@ CLOUDFLARE_HEADERS = """/*
 
 /adverts/*
   Cache-Control: public, max-age=86400
+
+/identity/*
+  Cache-Control: public, max-age=86400
+
+/identity/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/prints/*
+  Cache-Control: public, max-age=86400
+
+/materials/*
+  Cache-Control: public, max-age=86400
+
+/vendor/*
+  Cache-Control: public, max-age=86400
+
+/ui/*
+  Cache-Control: public, max-age=3600
+
+/landing/*
+  Cache-Control: public, max-age=3600
 
 /app/*
   Cache-Control: public, max-age=31536000, immutable

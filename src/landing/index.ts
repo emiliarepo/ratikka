@@ -220,6 +220,48 @@ async function start(){
 
   void Promise.all(['620 15px Finlandica','700 17px Finlandica'].map(font=>document.fonts.load(font))).then(wake)
   const later=(work:()=>void)=>{if('requestIdleCallback' in window)requestIdleCallback(work,{timeout:1500});else setTimeout(work,300)}
+  const prefetched=new Set<string>()
+  function prefetch(href:string,as?:string){
+    const url=new URL(href,location.href)
+    if(url.origin!==location.origin||prefetched.has(url.href))return
+    prefetched.add(url.href)
+    const link=document.createElement('link')
+    link.rel='prefetch'
+    link.href=url.href
+    if(as)link.as=as
+    document.head.append(link)
+  }
+  let warmedPlay=false
+  function warmPlay(){
+    if(warmedPlay)return
+    const net=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection
+    if(net?.saveData)return
+    warmedPlay=true
+    prefetch('/play/','document')
+    void fetch('/play/',{credentials:'same-origin'}).then(r=>r.ok?r.text():'').then(html=>{
+      if(!html)return
+      const doc=new DOMParser().parseFromString(html,'text/html')
+      const base=new URL('/play/',location.href)
+      for(const link of doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]:not([data-later])')){
+        const href=link.getAttribute('href')
+        if(href)prefetch(new URL(href,base).href,'style')
+      }
+      let preloads=0
+      for(const link of doc.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="image"],link[rel="modulepreload"]')){
+        if(link.rel==='modulepreload'&&++preloads>10)continue
+        const href=link.getAttribute('href')
+        if(href)prefetch(new URL(href,base).href,link.rel==='modulepreload'?'script':'image')
+      }
+      for(const script of doc.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')){
+        const src=script.getAttribute('src')
+        if(src)prefetch(new URL(src,base).href,'script')
+      }
+    }).catch(()=>{/* Prefetch is optional. */})
+  }
+  for(const play of all('a.play',HTMLAnchorElement)){
+    play.addEventListener('pointerenter',warmPlay,{once:true,passive:true})
+    play.addEventListener('touchstart',warmPlay,{once:true,passive:true})
+  }
   later(()=>{
     void fetch('/landing/detail.json').then(async answer=>{
       if(!answer.ok)return
@@ -228,6 +270,7 @@ async function start(){
       wake()
     }).catch(()=>{/* The lines and the shore are enough to find the way. */})
     void import('../ui/releases.js').then(({releases})=>{requireNode('version').textContent=releases[0].version})
+    warmPlay()
   })
 }
 

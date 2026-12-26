@@ -26,7 +26,7 @@ NOTICES = ('data.html', 'identity/fonts/finlandica-LICENSE.txt',
            'identity/fonts/manrope-LICENSE.txt', 'materials/LICENSE.txt', 'vendor/LICENSE')
 # The front page is for finding the game, which a download has already done.
 WEB_ONLY = re.compile(r'_headers|index\.html|news\.html|landing/(?!page\.css).*')
-COMPRESSED = {'.rc', '.mp3', '.webp', '.ktx2', '.png', '.ogg', '.opus'}
+COMPRESSED = {'.rc', '.mp3', '.webp', '.ktx2', '.png', '.ogg', '.opus', '.woff2'}
 # GitHub refuses larger release assets.
 LIMIT = 2_000_000_000
 
