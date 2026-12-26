@@ -30,10 +30,11 @@ sys.path.insert(0, str(ROOT))
 
 from compiler.crossings import grade  # noqa: E402
 from compiler.edges import repaint  # noqa: E402
-from compiler.geo import GEODATA  # noqa: E402
-from compiler.layout import PAVE, SETT, SOIL, STONE  # noqa: E402
+from compiler.geo import Feature, GEODATA  # noqa: E402
+from compiler.layout import PAVE, SETT, SOIL, STONE, TRAM  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.regional_rail import above  # noqa: E402
+from compiler.vallila import span  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import planes, unpack_heights  # noqa: E402
 from scripts.ramp_ground import mapped  # noqa: E402
@@ -213,10 +214,46 @@ def under(deck, rail):
     return out
 
 
+def missing_decks(city, crossings):
+    """The branches and the original Kulosaari bridge have their own structures in the client."""
+    trunk = city/'trunk/metro.rc'
+    if not trunk.exists():
+        return
+    # entranceDeck in the Siilitie station model carries these two ways over its doors.
+    carried = {'w6268482', 'w35696427'}
+    carried.update(way for deck in crossings for way in deck.get('members') or ())
+    for row in read(trunk)['directions']:
+        p = np.asarray(row['points'], float)
+        for part in row['corridorSections']:
+            if part['kind'] != 'bridge':
+                continue
+            way = f"w{part['way']}"
+            a, b = part['fromS'], part['toS']
+            if way in carried or row['bridge'][0] <= (a+b)/2 <= row['bridge'][1]:
+                continue
+            s = np.r_[a, p[(p[:, 0] > a) & (p[:, 0] < b), 0], b]
+            xy = np.column_stack([np.interp(s, p[:, 0], p[:, n]) for n in (1, 3)])
+            y = np.interp(s, p[:, 0], p[:, 2])-DECK
+            line = sh.LineString(xy)
+            # Leave 40 cm outside the 1.57 m ballast shoulder for the railing.
+            slab = line.simplify(.02).buffer(1.97, cap_style='flat', join_style='mitre')
+            distance = np.r_[0., np.linalg.norm(np.diff(xy, axis=0), axis=1).cumsum()]
+
+            def height(points):
+                return np.interp(sh.line_locate_point(line, sh.points(points)), distance, y)
+
+            delta = xy[-1]-xy[0]
+            length = np.linalg.norm(delta)
+            axis = [*xy[0], *(delta/length), length, y[0], y[-1], 0.]
+            yield span('metro-'+way, '', slab, axis, .9, [(TRAM, way, slab)],
+                       [Feature(way, line, {})], True, height).p
+            carried.add(way)
+
+
 def apply(stage, names=None, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Write the changed tiles and decks into a stage.
 
-    Returns the lowered points of each tile, the houses that went up and the decks that went down."""
+    Returns the lowered points of each tile, the houses that went up and the decks fitted under the tracks."""
     stage = Path(stage)
     city, rail = stage/'city', tracks(stage/'city')
     release = json.loads((stage/'release.json').read_bytes())
@@ -266,14 +303,16 @@ def apply(stage, names=None, keep=(), source=GEODATA/'osm/features.jsonl'):
         else:
             tile.pop('barriers', None)
         put(name, packed(tile))
-    lower = {deck['way']: new for deck in mine if (new := under(deck, rail))}
-    if lower:
-        paths['crossings'] = [lower.get(d['way'], d) for d in paths['crossings']]
+    # A fitted mesh already follows the vertical profile. Flattening it onto the axis would leave gaps.
+    lower = {deck['way']: new for deck in mine if not deck['way'].startswith('metro-') and (new := under(deck, rail))}
+    added = list(missing_decks(city, paths['crossings']))
+    if lower or added:
+        paths['crossings'] = [lower.get(d['way'], d) for d in paths['crossings']]+added
         put('paths.rc', packed(paths))
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
     os.replace(part, stage/'release.json')
-    return dict(lowered), sorted(raised), sorted(lower)
+    return dict(lowered), sorted(raised), sorted([*lower, *(d['way'] for d in added)])
 
 
 if __name__ == '__main__':
