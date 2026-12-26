@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
-import {riders} from '../web/vehicles/cars/heavy.js'
+import {bus,busGlass,riders} from '../web/vehicles/cars/heavy.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {bends} from '../web/life/traffic/flow/rolling.js'
@@ -135,6 +135,18 @@ test('indicators blink on their own side, at both ends, and brake lights shine b
   show(fleet,9.1,car())
   assert.equal(red(),0)
   fleet.dispose()
+})
+
+test('a person at the kerb can see into both halves of each bus door',()=>{
+  const material=new T.MeshBasicMaterial({side:T.DoubleSide})
+  const body=new T.Mesh(bus(),material),panes=new T.Mesh(busGlass(),material)
+  for(const z of [-5,-.3,4.35])for(const offset of [-.3,.3]){
+    const ray=new T.Raycaster(new T.Vector3(2,1.65,z+offset),new T.Vector3(-1,0,0),0,1)
+    assert.ok(ray.intersectObject(panes).length)
+    assert.equal(ray.intersectObject(body).length,0)
+    ray.ray.origin.z=z
+    assert.ok(ray.intersectObject(body).length,'the centre seal separates the two panes')
+  }
 })
 
 test('every vehicle near the viewer has its own body, one dark road for each half, and windows',()=>{
