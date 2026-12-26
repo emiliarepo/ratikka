@@ -781,8 +781,6 @@ export class Player{
         this.endShift()
         await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
         this.resumeShift(home?undefined:options.shift)
-        await nextPaint()
-        this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
         else {this.play();started=true;this.underWay()}

@@ -178,3 +178,13 @@ test('longer work on a finished model is done in steps before it shows, also whe
   rushed.it.visit(NEED-1,true)
   assert.deepEqual([done.length,done[1]===rushed.group,!!rushed.it.live],[2,true,true])
 })
+
+test('settle skips redundant frames while CPU build steps run without waiting',async()=>{
+  const b=bench(),slow=room(b,undefined,200)
+  slow.it.visit(NEED-1,true,true)
+  let frames=0
+  await b.works.settle(()=>{frames++})
+  assert.equal(slow.log.built,1)
+  assert.ok(slow.it.live)
+  assert.equal(frames,1)
+})

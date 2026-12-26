@@ -517,6 +517,7 @@ export class CityView {
   recording?:Level['tiles']
   private lod(){return this.recording??this.level.tiles}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
+    this.force=false
     this.origin={x,z}
     this.generation++
     const {radius,high,mid,coarse}=this.lod()
@@ -590,7 +591,7 @@ export class CityView {
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
     // What was left behind while it loaded takes no place, or a fast train would wait for tiles it has passed.
-    const limit=(this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
+    const limit=(this.preparing?6:this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
     while(this.pending.size-Math.min(left,4)<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
@@ -796,14 +797,14 @@ export class CityView {
         break
       }
       this.renderQueue.splice(i,1)
-      if((tile&&(this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
+      if((tile&&(!this.preparing&&this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
     }
     if(this.loadQueue.length)this.pump()
     if(this.terrain.arrived())this.layLand(false)
     if(this.terrain.prepare(Math.max(.25,timeBudget-(performance.now()-start))))this.busy=true
     if(this.changed!==previous){
       this.busy=true
-      this.horizon.flush(this.mobile)
+      if(!this.preparing)this.horizon.flush(this.mobile)
       this.budget.peak=Math.max(this.budget.peak,performance.now()-start)
     }else if((this.horizon.begun||this.stepCount%(this.mobile?8:4)===0)&&(unfinished||performance.now()-start<timeBudget)){
       if(this.horizon.pump(Math.min(this.mobile?.4:.65,Math.max(.25,timeBudget-(performance.now()-start))),1,this.fast))this.busy=true
@@ -823,27 +824,26 @@ export class CityView {
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
-    this.select(p.x,p.z,p.tx,p.tz)
-    this.terminus.prepare(p)
-    this.university.prepare(p)
-    const important=[...this.desired.values()].filter(r=>all||r.distance<255)
-    const generation=this.generation
     this.preparing=true
-    try{for(;;){
-      if(this.generation!==generation)return
-      this.process(14)
-      const complete=important.filter(v=>this.active.has(v.key)||this.failed.has(v.key)).length
-      progress(complete/Math.max(1,important.length))
-      if(complete===important.length)break
-      await pause()
-    }}finally{this.preparing=false}
-    await this.rata?.prepareTracks(p,pause)
-    if(this.generation!==generation)return
-    await this.terrain.ready()
+    let generation=0
+    try{
+      this.select(p.x,p.z,p.tx,p.tz)
+      this.terminus.prepare(p)
+      this.university.prepare(p)
+      const important=[...this.desired.values()].filter(r=>all||r.distance<255)
+      generation=this.generation
+      for(;;){
+        if(this.generation!==generation)return
+        this.process(40)
+        const complete=important.filter(v=>this.active.has(v.key)||this.failed.has(v.key)).length
+        progress(complete/Math.max(1,important.length))
+        if(complete===important.length)break
+        await pause()
+      }
+    }finally{this.preparing=false}
+    await Promise.all([this.rata?.prepareTracks(p,pause),this.terrain.ready(),this.horizon.ready(patience)])
     if(this.generation!==generation)return
     this.layLand(true)
-    await this.horizon.ready(patience)
-    if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
     this.horizon.pump(18,this.mobile?12:24)
     this.horizon.flush(this.mobile)
