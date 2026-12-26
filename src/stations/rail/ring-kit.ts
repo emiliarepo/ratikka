@@ -1,12 +1,12 @@
 import type {Group,MeshLambertMaterial,Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {cameraPosition,materialEmissive,normalize,positionWorld,vec3} from 'three/tsl'
-import {dress,painted} from '../../render/dress.js'
+import {contactShade,dress,painted} from '../../render/dress.js'
 import type {Work} from '../../core/works.js'
-import {paint,xyz,type LinePose} from '../../render/mesh.js'
+import {Batch,paint,xyz,type LinePose} from '../../render/mesh.js'
 import {rockFinish} from '../metro/finnoo/rock.js'
 import {adverts} from '../parts/adverts/index.js'
-import {CAST,PIERCED,Sheets,castConcrete,chips,piercedMetal} from './lentoasema-finish.js'
+import {CAST,PIERCED,Sheets,castConcrete,chips,granite,piercedMetal} from './lentoasema-finish.js'
 import type {PrintSheet} from './print-sheet.js'
 import {slabs} from './slabs.js'
 import type {StationBatch} from './station-batch.js'
@@ -29,6 +29,7 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
   const rock:Texture=keep(yield* rockFinish())
   yield
   const cast=new Sheets(...CAST),pierced=new Sheets(...PIERCED),rough=new Sheets(4.2,2.1),floor=new Sheets(CHIPS,CHIPS),tiles=new Sheets(TILES,TILES),print=new Sheets()
+  const seats=new Sheets(),shade=new Batch()
   const posters=adverts(p=>p,'4')
   const polished=polish(pictured(chips()))
   const prints=keep(sheet.material())
@@ -37,7 +38,7 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
   const surfaces=[[cast,pictured(concrete),'betoni'],[pierced,pictured(holes),'reikälevyt'],
     [rough,keep(paint({map:rock})),'käytävien kallio'],[floor,polished,'lattiat'],[tiles,pictured(slabs('#6d6c69',(i,j)=>158+(i*7+j*5)%6*4,false,4)),'laatat'],[print,prints,'opasteet']] as const
   let takeDown:(()=>void)|undefined
-  return {cast,pierced,rough,floor,tiles,print,rock,concrete,holes,posters,printed:sheet.printed,
+  return {seats,shade,cast,pierced,rough,floor,tiles,print,rock,concrete,holes,posters,printed:sheet.printed,
     /** An upright print. `way` tells whether its front looks back along the line or on along it. */
     facing(name:N,p:LinePose,s:number,r:number,h:number,w:number,tall:number,way:-1|1,light=1){
       const d=-way*w/2
@@ -51,6 +52,10 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
     },
     *hang(root:Group):Work<void>{
       for(const [sheets,material,name] of surfaces)yield* sheets.hang(root,material,title+' '+name)
+      if(seats.p.length){
+        yield* seats.hang(root,polish(pictured(granite()),.16),title+' istuinkivet')
+        shade.add(root,keep(contactShade()),title+' istuinkivien varjot')
+      }
       const steps=posters.finishing(root)
       for(;;){
         const step=steps.next()

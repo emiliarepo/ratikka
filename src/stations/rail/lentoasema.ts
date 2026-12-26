@@ -258,11 +258,11 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   enclosure(west+42,west+42+24.6)
   yield
   cabinet(west+76,3.2)
-  stones(m,a,west+81.5,PLATFORM,black);stones(m,a,west+85,PLATFORM,black)
+  stones(m,kit,a,west+81.5,PLATFORM);stones(m,kit,a,west+85,PLATFORM)
   for(const s of [west+89.4,west+91])ticketMachine(s)
   pickup(east-29.5,1.5)
   blueWall(east-24)
-  stones(m,a,west+35,PLATFORM,black)
+  stones(m,kit,a,west+35,PLATFORM)
   // Flat prints on the floor before the airport escalators.
   for(const [name,s,r] of [['noCases',east-3.4,-1.1],['noCases',east-3.4,1.1],['useLift',east-2.6,-4.6],['useLift',east-2.6,4.6]] as const){
     const h=PLATFORM+.014,x=.62,y=.47

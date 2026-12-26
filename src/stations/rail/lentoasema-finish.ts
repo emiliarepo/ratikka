@@ -123,6 +123,22 @@ export const chips=()=>repeating(drawnPicture(512,512,c=>{
   c.globalAlpha=1
 }))
 
+/** Fine mineral grains under the soft white streak of a ceiling lamp. */
+export const granite=()=>repeating(drawnPicture(256,256,c=>{
+  const random=dice(53),pixels=c.createImageData(256,256)
+  for(let i=0;i<pixels.data.length;i+=4){
+    const value=42+random()*21+(random()<.045?random()*98:0)
+    pixels.data.set([value,value+4,value+9,255],i)
+  }
+  c.putImageData(pixels,0,0)
+  const lamp=c.createLinearGradient(0,0,256,32)
+  lamp.addColorStop(0,'rgba(229,236,255,0)')
+  lamp.addColorStop(.4,'rgba(229,236,255,.17)')
+  lamp.addColorStop(.75,'rgba(229,236,255,0)')
+  c.fillStyle=lamp
+  c.fillRect(0,0,256,256)
+}))
+
 /** Along the hall and across it, from its first point. */
 function hallPlace({x,z,tx,tz}:LinePose){
   const off=positionWorld.xz.sub(vec2(x,z)).toVar()
