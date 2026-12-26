@@ -70,10 +70,10 @@ def test_a_bay_across_the_kerb_holds_cars_side_by_side(tmp_path):
 
 
 def test_bans_scooters_and_slanting_bays_stay_empty(tmp_path):
-    uses = ['Pysäköintikielto', 'Sähköpotkulauta', 'Moottoripyörä', 'Polkupyörä']
+    uses = ['Pysäköintikielto', 'Sähköpotkulauta', 'Moottoripyörä', 'Polkupyörä', 'Taxi', 'Inva', 'Kuormauspaikka']
     bays = [bay(n, 20+n*20, 103.7, 10, use=use) for n, use in enumerate(uses)]
     report, props = city(tmp_path, bays=[*bays, bay(9, 120, 103.7, 12, setting='vinottain')])
-    assert not props and report['bay for something else'] == 4
+    assert not props and report['bay for something else'] == len(uses)
 
 
 @pytest.mark.parametrize('case', ['rails', 'crossing', 'lane', 'route', 'post', 'pavement edge', 'stop', 'platform',
@@ -215,3 +215,13 @@ def test_a_mapped_lot_leaves_a_manoeuvring_aisle_and_private_lots_alone(tmp_path
                    for _, u, _, v, a, _, _ in cars if (x, z) != (u, v))
     tags['w3']['access'] = 'private'
     assert not city(tmp_path, ways=(street, lot), tags=tags)[1]
+
+
+def test_a_wide_bay_uses_its_spare_width_without_moving_a_car_out_of_a_narrow_one(tmp_path):
+    _, cars = city(tmp_path, bays=[bay(1, 50, 102.5, 6.2, 2.6), bay(2, 70, 102.1, 6.2), bay(3, 90, 103.7, 6.2)])
+    assert [p[6] for p in cars] == ['bay:1.0:0', 'bay:3.0:0']
+    moved, unchanged = cars
+    assert 103.8 < moved[3] <= 105.1-kerbside.WIDTH/2
+    assert unchanged[3] == pytest.approx(104.75)
+    for _, x, _, z, yaw, *_ in cars:
+        assert kerbside.Lines([ROAD_LINE]).spare(kerbside.footprint((x, z), yaw)) >= 0

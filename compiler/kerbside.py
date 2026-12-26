@@ -23,8 +23,7 @@ from .streetlamps import City, Spots, closer, read_tile
 
 SOURCE = CACHE/'kerbside/kerbside.json'
 # Bays that a car may use. Scooter racks, bans and motorcycle bays stay empty.
-CARS = {'', 'Sähköauto', 'Taxi', 'Taxi, lataus', 'Taksi', 'Kuormauspaikka', 'Inva', 'CD', 'Virka-auto',
-        'henkilöauto, pakettiauto', 'Valtioneuvosto', 'Kaupunginkanslia'}
+CARS = {'', 'henkilöauto, pakettiauto'}
 LENGTH, WIDTH = 4.3, 1.75       # The drawn car, with its bumpers.
 PITCH = 6.2                     # One bay along a kerb.
 ACROSS = 2.5                    # One bay at a right angle to it.
@@ -77,7 +76,7 @@ def allowed(tags, side):
         if ('left' if side == 'right' else 'right') in fields:
             continue
         if ('orientation' in fields and v != 'parallel' or 'restriction' in fields or 'conditional' in fields
-                or v in ('no', 'no_stopping', 'no_parking', 'private', 'loading_only', 'disabled')):
+                or v in ('no', 'no_stopping', 'no_parking', 'private', 'loading_only', 'disabled', 'customers', 'residents', 'permit')):
             return False
     return True
 
@@ -100,21 +99,29 @@ def lane_places(way, tags):
 def at_edge(street, p, heading, sign):
     """Find the first edge of the continuous carriageway in the finished tile."""
     normal = np.array([-sin(heading), cos(heading)])*sign
-    for distance in np.arange(0., 10., .25):
-        q = p+distance*normal
-        block = street.block(q)
-        if block is None:
-            return
-        if block.at(*q)[2] not in CARRIAGEWAY:
-            if distance >= 3.25:
-                return p+(distance-WIDTH/2-.25)*normal
-            return
+    along = np.array([cos(heading), sin(heading)])
+    # At a bend or a stepped raster edge, the shallowest section limits the whole car.
+    distance = 10.
+    for offset in (0., -LENGTH/2, LENGTH/2):
+        for d in np.arange(0., distance, .25):
+            q = p+offset*along+d*normal
+            block = street.block(q)
+            if block is None:
+                return
+            if block.at(*q)[2] not in CARRIAGEWAY:
+                if d < 3.25:
+                    return
+                distance = d
+                break
+    if distance < 10.:
+        return p+(distance-WIDTH/2-.25)*normal
 
 
 def parking_rows(way, tags):
     """Perpendicular rows along the straight kerbs of mapped surface car parks."""
     if (tags.get('parking') != 'surface' or tags.get('access') not in (None, 'yes', 'permissive')
-            or any(tags.get(k) in ('no', 'private') for k in ('motor_vehicle', 'motorcar', 'vehicle'))
+            or any(tags.get(k) not in (None, 'yes', 'permissive') for k in ('motor_vehicle', 'motorcar', 'vehicle'))
+            or any('conditional' in key for key in tags)
             or tags.get('location') in ('underground', 'rooftop') or not way.g.is_ring or not main_surface(way)):
         return
     area = sh.Polygon(way.g)
@@ -176,6 +183,20 @@ def stalls(ident, setting, polygon):
         p = middle+along*(n-(count-1)/2)*(length/count)
         heading = atan2(along[1], along[0])+(pi/2 if right_angle else 0)
         yield p, heading, f'bay:{ident}:{n}'
+
+
+def within_bay(lines, paint, p, heading):
+    """Use the room on the kerb side of a wide bay when its centre crowds a moving lane."""
+    spare = lines.spare(footprint(p, heading))
+    if -.9 < spare < 0:
+        normal = np.array([-sin(heading), cos(heading)])
+        # Leave room for centimetre packing and the rounded heading.
+        for side in (1, -1):
+            q = np.round(p+side*(.03-spare)*normal, 2)
+            shape = footprint(q, round(heading, 3))
+            if paint.covers(shape.buffer(.05)) and lines.spare(shape) >= 0:
+                return q
+    return p
 
 
 def footprint(p, heading, length=LENGTH, width=WIDTH):
@@ -402,13 +423,16 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
             polygon = sh.Polygon(xz(ring)).buffer(0)
             if polygon.is_empty:
                 continue
+            paint = polygon.buffer(.35)
             for p, heading, key in stalls(f'{ident}.{n}', setting, polygon):
                 # A bay that bends has corners of its box outside the paint.
-                if polygon.buffer(.35).intersection(footprint(p, heading)).area < .97*LENGTH*WIDTH:
+                if paint.intersection(footprint(p, heading)).area < .97*LENGTH*WIDTH:
                     report['bay too bent or small'] += 1
                 elif digest(key) % 4 >= FULL:
                     report['bay left free'] += 1
                 else:
+                    if not setting.startswith('kohtisuor'):
+                        p = within_bay(street.lines, polygon, p, heading)
                     places.append((p, heading, key, 0))
     reserved = sh.STRtree(reserved)
     for f in ways:
@@ -450,6 +474,9 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
         occupied_bays.setdefault((i, k), []).append((shape, aisle))
         street.cars.add(*p)
         # Most face the way that traffic on their side goes, and some do not.
+        if not street.road:
+            put('parked_car', p, y, heading, key)
+            continue
         nearest = street.road.nearest(sh.Point(p))
         s = nearest.g.project(sh.Point(p))
         (ax, az), (bx, bz) = (nearest.g.interpolate(v).coords[0] for v in (max(0, s-1), s+1))

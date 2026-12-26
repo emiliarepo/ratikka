@@ -127,3 +127,14 @@ def test_a_partial_survey_does_not_move_the_far_bank():
     y = fit(deck(length=30))
     assert y[1] > 11.5
     np.testing.assert_array_equal(y[-3:], [10., 10., 10.])
+
+
+def test_a_long_apron_holds_the_end_even_when_its_returns_scatter():
+    line = sh.LineString([(0, 0), (40, 0)])
+    span = Span(line, sh.box(0, -4, 120, 4), np.array([0., 20., 40.]),
+                np.full(3, 10.), .12, (True, True), [])
+    # Beyond the last point the deck uses its end height. The last short,
+    # level section does not represent that whole sloping apron.
+    returns = deck(11., length=40)+[(x, z, 10.+(70-x)*.05) for x in range(41, 120, 2) for z in (-2, 0, 2)]
+    y, = solve([span], Scan(np.array(returns)))
+    assert y[0] > 10.7 and y[-1] < 10.6

@@ -31,6 +31,17 @@ class Scan:
         points = self.points[nearby]
         return points[sh.contains_xy(area, points[:, 0], points[:, 1])]
 
+    def slabs(self, span):
+        """Median error over a whole slab, including the apron beyond its last centre-line point."""
+        points = self.inside(span.area)
+        along = span.line.project(sh.points(points[:, :2]))
+        error = points[:, 2]-np.interp(along, span.at, span.original)
+        for a, b in zip(span.at, span.at[1:]):
+            inside = (along >= a) & (along <= b) & (abs(error) < 4.5)
+            if inside.sum() >= 4:
+                x = np.median(along[inside])
+                yield x, np.interp(x, span.at, span.original)+np.median(error[inside])
+
     def sections(self, span):
         """One observed height per eight metres, split at every bend or change of grade."""
         points = self.inside(span.area)
@@ -170,6 +181,12 @@ def fit(spans, scan):
                 climb = max(abs(h-s.original[i-1]), (s.at[i]-s.at[i-1])*s.limit)
                 model.within([(j, 1), (j-1, -1)], 0., climb)
         if n in observations:
+            # Reserve 8 cm of the half-metre tolerance for crossfall and packing.
+            # Keep sound slabs fixed within their old error. At a shared joint a
+            # deficient slab must still yield to track clearance and grade limits.
+            for x, target in scan.slabs(s):
+                old = abs(np.interp(x, s.at, s.original)-target)
+                model.within(row(n, x), target, min(old, .42), 0. if old <= .42 else 4.)
             for i in range(1, len(s.at)-1):
                 # Prevent a sawtooth crest when the observations fall halfway between joints.
                 t = (s.at[i]-s.at[i-1])/(s.at[i+1]-s.at[i-1])
