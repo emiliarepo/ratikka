@@ -1,7 +1,7 @@
 type Limb=[Vector3,Vector3,number,number,number]
 interface Card {p:Vector3;w:number;h:number;yaw:number;angle:number;tilt:number;shade:number}
 export interface TreeModel {limbs:Limb[];cards:Card[];width:number}
-import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Int8BufferAttribute, Vector3 } from 'three'
 import { random } from '../../core/random.js'
 
 const V=(x:number,y:number,z:number)=>new Vector3(x,y,z)
@@ -125,7 +125,14 @@ export function model(species:number):TreeModel {
 export function geometry(m:TreeModel,species:number) {
   const id=crown[species]
   const position:number[]=[],normal:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[]
-  function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number) {
+  // Four signed bytes on the shared mesh. The first three point back to the
+  // supporting twig, the last varies the fullness of whole clusters together.
+  const sprig:number[]=[]
+  function vertex(p:Vector3,n:Vector3,cell:number,u:number,v:number,s:number,tip?:Vector3) {
+    if(tip){
+      const offset=(v:number)=>Math.round(Math.max(-1,Math.min(1,v*3))*127)
+      sprig.push(offset(tip.x-p.x),offset(tip.y-p.y),offset(tip.z-p.z),Math.round(127*Math.sin(tip.x*8+tip.y*13+tip.z*11)))
+    }else sprig.push(0,0,0,0)
     position.push(...p)
     normal.push(...n)
     uv.push((cell%4+u)/4,1-(Math.floor(cell/4)+v)/4)
@@ -188,7 +195,7 @@ export function geometry(m:TreeModel,species:number) {
     // The centre of a dense spray has less open sky than the outer tips.
     const openness=Math.min(1,(q.x*q.x+q.z*q.z)/(r*r)+q.y*q.y)
     s*=id===4?.67+.42*openness:.35+.78*openness
-    vertex(q,n.normalize(),id,u,v,s)
+    vertex(q,n.normalize(),id,u,v,s,id<4?p:undefined)
   }
   // Smaller sprays cross the edge of a cluster. Keep them inside its reach.
   if(id<5)for(let i=0;i<m.cards.length;i+=id===4?2:4){
@@ -226,7 +233,9 @@ export function geometry(m:TreeModel,species:number) {
     }
     if(curved) leaf(p,p,w,h,shade*.96,.5,.5)
   }
-  return buffers(position,normal,uv,color,index)
+  const mesh=buffers(position,normal,uv,color,index)
+  mesh.setAttribute('sprig',new Int8BufferAttribute(sprig,4,true))
+  return mesh
 }
 
 export function distant(layered:boolean) {

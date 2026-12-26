@@ -337,7 +337,10 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           c.rotate(-angle)
           // Preserve gaps between whorls and between broadleaf sprays in the
           // flattened image. Keep the same branch anchors as the near mesh.
-          if(broad||cell===10)c.scale(.76,cell===10?.56:.78)
+          if(broad||cell===10){
+            const spread=.8+.15*Math.sin(p.x*8+p.y*13+p.z*11)
+            c.scale(.76*spread,(cell===10?.56:.78)*spread)
+          }
           c.globalAlpha=Math.min(1,.55+shade*.5)
           c.drawImage(canvas,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
