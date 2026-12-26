@@ -103,3 +103,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A ceiling below the tracks blocks outdoor sunlight | Compare both walls of the Pasila cycle underpass at noon and in rain. Both sides must receive the ceiling lights |
 | The glowing mast head and its pool must coincide at Helsinki Central | `tests/yard.test.mts` checks the lamp positions in the rotated yard. Look along platforms 1 and 3–4 after dark |
 | Both hangers of a departure display meet a sloping roof | `tests/platform-fittings.test.mts` checks the drawn rods separately against the roof at each end |
+| A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |

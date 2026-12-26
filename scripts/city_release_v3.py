@@ -154,6 +154,12 @@ def verify_v3(read, revision, *, deep=False, expected_app=None):
                    'The short paths differ from paths.rc')
     v2.require(metro['week'] == '2026-12-14', 'Mixed regional service')
     check_service(meta, paths, timetable, network, service)
+    # The road network drives motor vehicles, but a city with no surveyed
+    # cycle circuits would silently lose every cyclist.
+    traffic = v2.body(exact('traffic.rc'))
+    modes = traffic.get('modes') if isinstance(traffic, dict) else None
+    cycles = modes.get('cycle') if isinstance(modes, dict) else None
+    v2.require(isinstance(cycles, list) and cycles, 'Missing cycle circuits in traffic.rc')
     for name in sorted(files.keys() - seen):
         if deep or not name.startswith('tiles/'):
             exact(name)
