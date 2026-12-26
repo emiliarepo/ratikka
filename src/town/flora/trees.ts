@@ -64,9 +64,7 @@ export function model(species:number):TreeModel {
     const tip=root.clone().add(radial(a+.16,d,dy))
     const b=radius*(spruce?.23:broad?.59:.46)*(1-t*.75)
     limbs.push([root,joint,b,b*.57,3],[joint,tip,b*.57,b*.13,3])
-    // Give each bough a distinct outline without changing its number of triangles.
-    const spread=broad?.89+.14*Math.sin(i*1.7+species):1
-    const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)*spread
+    const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
     for(let j=0;j<(spruce?3:broad?4:5);j++) {
       const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
       const w=[.236,.29,.238,.152,.56][id]*scale*profile.reach
