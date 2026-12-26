@@ -169,3 +169,47 @@ test('hedges break the uniform skyline without changing the order of the plants'
   assert.ok(Math.max(...heights)-Math.min(...heights)>.45)
   assert.deepEqual(heights.slice().reverse(),heights.map((_,i)=>growth(bush,63-i)[1]))
 })
+
+test('shrubs have a spreading rootstock and every fork grows from a stem',()=>{
+  const {limbs}=model(species.indexOf('bush'))
+  const roots=limbs.filter(([a])=>a.y===0)
+  assert.ok(new Set(roots.map(([a])=>a.x)).size>=6)
+  for(const [a,b] of limbs){
+    assert.ok(b.y>a.y)
+    assert.ok(a.y===0||limbs.some(([,tip])=>tip.equals(a)))
+  }
+})
+
+test('each bough grows from the rendered trunk or from another limb',()=>{
+  for(const [id,name] of species.entries()){
+    if(!trees.includes(name))continue
+    const {limbs}=model(id)
+    const trunk=limbs.filter(([,,,,sides])=>sides===8)
+    for(const [root,,,,sides] of limbs){
+      if(sides===8||limbs.some(([,tip])=>tip.equals(root)))continue
+      const segment=trunk.find(([a,b])=>root.y>=a.y&&root.y<=b.y)
+      assert.ok(segment,name)
+      const [a,b]=segment
+      assert.ok(a.clone().lerp(b,(root.y-a.y)/(b.y-a.y)).distanceTo(root)<1e-8,name)
+    }
+  }
+})
+
+test('sprays contract around their own twig without moving the supporting wood',()=>{
+  for(const name of ['birch','linden','spruce','pine','maple'] as const){
+    const id=species.indexOf(name),tree=model(id),g=geometry(tree,id),{position,sprig}=g.attributes
+    assert.equal(sprig.count,position.count)
+    assert.equal(sprig.getX(0),0)
+    const size=crown[id]<2?5:4,start=position.count-tree.cards.length*size
+    for(const [i,{p}] of tree.cards.entries()){
+      for(let j=0;j<size;j++){
+        const k=start+i*size+j
+        assert.equal(sprig.getW(k),sprig.getW(start+i*size))
+        assert.ok(Math.abs(position.getX(k)+sprig.getX(k)/3-p.x)<.002)
+        assert.ok(Math.abs(position.getY(k)+sprig.getY(k)/3-p.y)<.002)
+        assert.ok(Math.abs(position.getZ(k)+sprig.getZ(k)/3-p.z)<.002)
+      }
+    }
+    g.dispose()
+  }
+})

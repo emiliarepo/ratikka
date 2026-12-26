@@ -6,7 +6,7 @@ import {groundMeta,levelPaths} from '../town/ground/spatial.js'
 import {checkTurns} from '../travel/duties.js'
 import {checkSharing} from '../travel/sharing/index.js'
 import type {fitBridges} from '../town/bridges/index.js'
-import {pedestrianIndex,type WalkerBundle} from '../life/walkers/index.js'
+import {pedestrianIndex,pedestrianIndexFromPacked,type PackedWalkers,type WalkerBundle} from '../life/walkers/index.js'
 import type {CityParts} from './city.js'
 import type {TrafficData as RoadNetwork} from '../life/traffic/index.js'
 import type {TrackPaths} from '../town/track/index.js'
@@ -151,4 +151,182 @@ export async function decodeWalkers(bytes:ArrayBuffer):Promise<ReturnType<typeof
     append(text)
     return index
   }finally{await reader.cancel()}
+}
+
+export async function decodeTraffic(bytes:ArrayBuffer):Promise<RoadNetwork>{
+  const source=new Uint8Array(bytes)
+  const value:unknown=source[0]===31
+    ?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+    :JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+  if(!roads(value))throw Error('Invalid traffic.rc road network')
+  return value
+}
+
+function runStreetWorker<R>(name:string,fn:string,bytes:ArrayBuffer):Promise<R>|null{
+  if(typeof Worker==='undefined')return null
+  const script=URL.createObjectURL(new Blob([`(${fn})()`],{type:'text/javascript'}))
+  let worker:Worker
+  try{worker=new Worker(script,{name})}
+  catch{URL.revokeObjectURL(script);return null}
+  return new Promise<R>((resolve,reject)=>{
+    const done=()=>{worker.terminate();URL.revokeObjectURL(script)}
+    worker.onmessage=({data}:{data:{ok:true;value:R}|{ok:false;error:string}})=>{
+      done()
+      if(data.ok)resolve(data.value)
+      else reject(Error(data.error))
+    }
+    worker.onerror=event=>{
+      event.preventDefault()
+      done()
+      reject(Error(event.message||'Street decode worker failed'))
+    }
+    worker.postMessage(bytes,[bytes])
+  })
+}
+
+// Self-contained worker entry points (no module imports, so import-map bare
+// specifiers like 'three' are never pulled into a Web Worker).
+export function walkersWorkerMain(){
+  const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
+  const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+  const mark=(v:unknown)=>v===undefined||typeof v==='boolean'||finite(v)
+  const loopPoint=(v:unknown)=>Array.isArray(v)&&finite(v[0])&&finite(v[1])&&finite(v[2])&&
+    (v[3]===undefined||finite(v[3]))&&mark(v[4])&&mark(v[5])
+  const valid=(v:unknown):v is {version:1;loops:{points:readonly (readonly [number,number,number,(number|undefined)?,(number|boolean|undefined)?,(number|boolean|undefined)?])[];hot?:boolean;busy?:number}[]}=>
+    rec(v)&&v.version===1&&Array.isArray(v.loops)&&v.loops.every(l=>
+      rec(l)&&(l.hot===undefined||typeof l.hot==='boolean')&&(l.busy===undefined||finite(l.busy))&&
+      Array.isArray(l.points)&&l.points.every(loopPoint))
+  const bin=(x:number,z:number)=>Math.floor(x/128)+4096*Math.floor(z/128)
+  function parts(buffer:ArrayBuffer){
+    const source=new Uint8Array(buffer)
+    let cursor=0
+    return new ReadableStream<Uint8Array<ArrayBuffer>>({
+      pull(controller){
+        if(cursor===source.length)return controller.close()
+        const part=source.subarray(cursor,cursor+65536)
+        cursor+=part.length
+        controller.enqueue(part)
+      },
+    })
+  }
+  async function decode(bytes:ArrayBuffer){
+    const stream=parts(bytes)
+    const decoded=new Uint8Array(bytes)[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream
+    const reader=decoded.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
+    const batches:{coords:Float64Array<ArrayBuffer>;bits:Uint8Array<ArrayBuffer>}[]=[]
+    const spans:{batch:number;start:number;end:number;seed:number;hot?:boolean;busy?:number}[]=[]
+    const cells=new Map<number,number[]>()
+    let text=''
+    function append(batchText:string){
+      const value:unknown=JSON.parse(batchText)
+      if(!valid(value))throw Error('Invalid walkers.rc pedestrian network')
+      const loops=value.loops,size=loops.reduce((n,l)=>n+l.points.length,0)
+      const coords=new Float64Array(size*2),bits=new Uint8Array(size),batch=batches.length
+      batches.push({coords,bits})
+      let end=0
+      for(const {points,hot,busy} of loops){
+        const start=end,keys=new Set<number>()
+        let seed=2166136261
+        for(let i=0;i<points.length;i++){
+          const a=points[i],b=points[(i+1)%points.length]
+          coords[2*end]=a[0];coords[2*end+1]=a[1]
+          bits[end++]=(a[4]?1:0)|(a[5]?2:0)
+          seed=Math.imul(seed^a[2],16777619)
+          for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
+        }
+        const id=spans.length
+        spans.push({batch,start,end,seed,hot,busy})
+        for(const key of keys){
+          const group=cells.get(key)
+          if(group)group.push(id)
+          else cells.set(key,[id])
+        }
+      }
+    }
+    try{
+      for(;;){
+        const {value,done}=await reader.read()
+        if(done)break
+        for(let at=0;at<value.length;at+=131072){
+          text+=decoder.decode(value.subarray(at,at+131072),{stream:true})
+          if(text.length<131072)continue
+          const end=text.lastIndexOf('},{')
+          if(end<0)continue
+          append(text.slice(0,end+1)+']}')
+          text='{"version":1,"loops":['+text.slice(end+2)
+        }
+      }
+      text+=decoder.decode()
+      append(text)
+    }finally{await reader.cancel()}
+    const count=spans.length
+    const spanBatch=new Int32Array(count),spanStart=new Int32Array(count),spanEnd=new Int32Array(count)
+    const spanSeed=new Int32Array(count),spanHot=new Uint8Array(count),spanBusy=new Float32Array(count)
+    for(let i=0;i<count;i++){
+      const s=spans[i]
+      spanBatch[i]=s.batch;spanStart[i]=s.start;spanEnd[i]=s.end;spanSeed[i]=s.seed
+      spanHot[i]=s.hot===undefined?0:s.hot?2:1
+      spanBusy[i]=s.busy===undefined?NaN:s.busy
+    }
+    let total=0
+    for(const group of cells.values())total+=group.length
+    const cellKeys=new Int32Array(cells.size),cellOffsets=new Int32Array(cells.size+1),cellSpans=new Int32Array(total)
+    let c=0,at=0
+    for(const [key,group] of cells){
+      cellKeys[c]=key;cellOffsets[c++]=at
+      for(let i=0;i<group.length;i++)cellSpans[at++]=group[i]
+    }
+    cellOffsets[c]=at
+    const packed:PackedWalkers={batches,spanBatch,spanStart,spanEnd,spanSeed,spanHot,spanBusy,cellKeys,cellOffsets,cellSpans}
+    const transfer:ArrayBuffer[]=[spanBatch.buffer,spanStart.buffer,spanEnd.buffer,spanSeed.buffer,spanHot.buffer,
+      spanBusy.buffer,cellKeys.buffer,cellOffsets.buffer,cellSpans.buffer]
+    for(const b of batches)transfer.push(b.coords.buffer,b.bits.buffer)
+    return {packed,transfer}
+  }
+  self.onmessage=async({data:bytes}:MessageEvent<ArrayBuffer>)=>{
+    try{
+      const {packed,transfer}=await decode(bytes)
+      postMessage({ok:true,value:packed},{transfer})
+    }catch(error){
+      postMessage({ok:false,error:error instanceof Error?error.message:String(error)})
+    }
+  }
+}
+
+export function trafficWorkerMain(){
+  const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)
+  const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
+  const point=(v:unknown)=>Array.isArray(v)&&v.length===3&&finite(v[0])&&finite(v[1])&&finite(v[2])
+  const edge=(v:unknown)=>rec(v)&&Array.isArray(v.p)&&v.p.every(point)&&finite(v.v)&&finite(v.w)&&Array.isArray(v.next)&&
+    v.next.every(link=>Array.isArray(link)&&link.length===2&&Number.isInteger(link[0])&&Array.isArray(link[1])&&link[1].every(point))
+  const valid=(v:unknown)=>{
+    if(!rec(v)||v.version!==1||!rec(v.modes))return false
+    const modes=v.modes
+    return ['car','bus','cycle'].every(k=>{
+      const e=modes[k]
+      return e===undefined||Array.isArray(e)&&e.every(edge)
+    })
+  }
+  self.onmessage=async({data:bytes}:MessageEvent<ArrayBuffer>)=>{
+    try{
+      const source=new Uint8Array(bytes)
+      const value:unknown=source[0]===31
+        ?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+        :JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+      if(!valid(value))throw Error('Invalid traffic.rc road network')
+      postMessage({ok:true,value})
+    }catch(error){
+      postMessage({ok:false,error:error instanceof Error?error.message:String(error)})
+    }
+  }
+}
+
+export async function decodeWalkersOffThread(bytes:ArrayBuffer):Promise<ReturnType<typeof pedestrianIndex>>{
+  const job=runStreetWorker<PackedWalkers>('RC walkers',walkersWorkerMain.toString(),bytes)
+  return job?pedestrianIndexFromPacked(await job):decodeWalkers(bytes)
+}
+
+export function decodeTrafficOffThread(bytes:ArrayBuffer):Promise<RoadNetwork>{
+  const job=runStreetWorker<RoadNetwork>('RC traffic',trafficWorkerMain.toString(),bytes)
+  return job??decodeTraffic(bytes)
 }

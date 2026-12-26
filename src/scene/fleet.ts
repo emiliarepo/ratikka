@@ -198,7 +198,9 @@ export class Fleet{
       tmp.set(seat.x,seat.floor??.38,seat.z)
       body.localToWorld(tmp)
       // Grade adds a tiny world-space vertical correction through localToWorld.
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit',towel})
+      const turn=seat.yaw??(seat.facing===1?0:Math.PI)
+      const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
+      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel})
     }
   }
 
@@ -221,6 +223,19 @@ export class Fleet{
       this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn,towel:this.current===this.heated})
     }
     if(this.passengers.length||this.hadPassengers){
+      if(ahead&&this.passengers.length){
+        // Every rider vertex stays within 1.15 m horizontally and [0, 2.15 m] vertically of its floor anchor.
+        const reach=1.15*Math.hypot(ahead.x,ahead.z)+Math.max(0,2.15*ahead.y)
+        let anyAhead=false
+        for(const {x,y,z} of this.passengers){
+          if((x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z>= -reach){anyAhead=true;break}
+        }
+        if(!anyAhead){
+          this.carriages.group.visible=false
+          return
+        }
+      }
+      this.carriages.group.visible=true
       this.carriages.setLamps(lampLevel(ctx.night))
       this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
         // Nobody reaches farther than 2.5 m from the point they stand or sit on.

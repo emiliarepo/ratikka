@@ -67,32 +67,86 @@ export function equipment({ box, rod }: Batch, a: number, b: number, low: boolea
   }
 }
 export function collector(parent: THREE.Group, materials: Materials, z: number, folded: boolean) {
-  const links: THREE.Group[] = [];
-  const pole = (color: number, r: number) => {
-    const g = new THREE.Group(),
-      b = batch(g, materials);
-    b.rod(color, [0, 0, 0], [0, 1, 0], r);
-    b.finish();
-    parent.add(g);
-    links.push(g);
-  };
-  pole(dark, 0.062);
-  for (let i = 0; i < 2; i++) pole(alloy, 0.032);
-  const carriage = new THREE.Group(),
-    b = batch(carriage, materials);
-  for (const t of [-1, 1]) {
-    b.rod(dark, [-0.65, -0.022, t * 0.154], [0.65, -0.022, t * 0.154], 0.022);
-    b.rod(steel, [-0.71, -0.063, t * 0.154], [0.71, -0.063, t * 0.154], 0.025);
-    for (const s of [-1, 1]) {
-      b.rod(steel, [s * 0.66, -0.057, t * 0.154], [s * 0.918, -0.236, t * 0.154], 0.019);
-      b.rod(steel, [s * 0.32, -0.081, t * 0.154], [s * 0.32, -0.169, 0], 0.024);
-    }
+  interface Part {
+    pos: Float32Array;
+    norm: Float32Array;
+    offset: number;
+    count: number;
   }
-  b.rod(steel, [-0.412, -0.16, 0], [0.412, -0.16, 0], 0.032);
-  b.finish();
-  parent.add(carriage);
+  const templates: { pos: Float32Array; norm: Float32Array; col: Float32Array; surf: Uint8Array; idx: ArrayLike<number> }[] = [];
+  const capture = (build: (b: Batch) => void) => {
+    const tmp = new THREE.Group(),
+      b = batch(tmp, materials);
+    build(b);
+    b.finish();
+    const mesh = tmp.children[0];
+    if (!(mesh instanceof THREE.Mesh) || !(mesh.geometry instanceof THREE.BufferGeometry) || !mesh.geometry.index)
+      throw Error('Expected collector mesh');
+    const g = mesh.geometry,
+      index = g.index;
+    if (!index) throw Error('Expected indexed collector mesh');
+    templates.push({
+      pos: new Float32Array(g.attributes.position.array),
+      norm: new Float32Array(g.attributes.normal.array),
+      col: new Float32Array(g.attributes.color.array),
+      surf: new Uint8Array(g.attributes.surfaceId.array),
+      idx: Array.from(index.array),
+    });
+    g.dispose();
+  };
+  capture(b => b.rod(dark, [0, 0, 0], [0, 1, 0], 0.062));
+  for (let i = 0; i < 2; i++) capture(b => b.rod(alloy, [0, 0, 0], [0, 1, 0], 0.032));
+  capture(b => {
+    for (const t of [-1, 1]) {
+      b.rod(dark, [-0.65, -0.022, t * 0.154], [0.65, -0.022, t * 0.154], 0.022);
+      b.rod(steel, [-0.71, -0.063, t * 0.154], [0.71, -0.063, t * 0.154], 0.025);
+      for (const s of [-1, 1]) {
+        b.rod(steel, [s * 0.66, -0.057, t * 0.154], [s * 0.918, -0.236, t * 0.154], 0.019);
+        b.rod(steel, [s * 0.32, -0.081, t * 0.154], [s * 0.32, -0.169, 0], 0.024);
+      }
+    }
+    b.rod(steel, [-0.412, -0.16, 0], [0.412, -0.16, 0], 0.032);
+  });
+  const total = templates.reduce((n, t) => n + t.pos.length / 3, 0);
+  const pos = new Float32Array(total * 3),
+    norm = new Float32Array(total * 3),
+    col = new Float32Array(total * 3),
+    surf = new Uint8Array(total),
+    indices: number[] = [];
+  const parts: Part[] = [];
+  let offset = 0;
+  for (const t of templates) {
+    const count = t.pos.length / 3;
+    col.set(t.col, offset * 3);
+    surf.set(t.surf, offset);
+    norm.set(t.norm, offset * 3);
+    for (let i = 0; i < t.idx.length; i++) indices.push(offset + t.idx[i]);
+    parts.push({ pos: t.pos, norm: t.norm, offset, count });
+    offset += count;
+  }
+  const geo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(pos, 3);
+  const normAttr = new THREE.BufferAttribute(norm, 3);
+  if (!folded) {
+    posAttr.setUsage(THREE.DynamicDrawUsage);
+    normAttr.setUsage(THREE.DynamicDrawUsage);
+  }
+  geo.setAttribute('position', posAttr);
+  geo.setAttribute('normal', normAttr);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('surfaceId', new THREE.BufferAttribute(surf, 1));
+  geo.setIndex(indices);
+  const holder = new THREE.Group();
+  holder.name = 'Collector';
+  const mesh = new THREE.Mesh(geo, materials.paint);
+  mesh.name = 'paint';
+  mesh.castShadow = mesh.receiveShadow = true;
+  holder.add(mesh);
+  parent.add(holder);
   const axis = new THREE.Vector3(0, 1, 0),
-    v = new THREE.Vector3();
+    v = new THREE.Vector3(),
+    p = new THREE.Vector3(),
+    q = new THREE.Quaternion();
   let last: number | undefined;
   return (height: number) => {
     if (folded) height = 3.96;
@@ -100,14 +154,40 @@ export function collector(parent: THREE.Group, materials: Materials, z: number, 
     last = height;
     const dy = (height - 0.16 - 3.49) / 2;
     const elbow = z - Math.sqrt(Math.max(0.04, 1.67 ** 2 - dy ** 2));
-    carriage.position.set(0, height, z);
-    links.forEach((g, i) => {
+    for (let i = 0; i < 3; i++) {
+      const part = parts[i];
       const x = i === 0 ? 0 : i === 1 ? 0.311 : -0.311;
-      g.position.set(0, 3.49, i ? elbow : z);
-      if (i) g.position.y += dy;
+      const ox = 0,
+        oy = 3.49 + (i ? dy : 0),
+        oz = i ? elbow : z;
       v.set(x, dy, i ? z - elbow : elbow - z);
-      g.scale.y = v.length();
-      g.quaternion.setFromUnitVectors(axis, v.normalize());
-    });
+      const len = v.length();
+      q.setFromUnitVectors(axis, v.normalize());
+      const srcP = part.pos,
+        srcN = part.norm;
+      for (let j = 0; j < part.count; j++) {
+        const k = j * 3,
+          d = (part.offset + j) * 3;
+        p.set(srcP[k], srcP[k + 1] * len, srcP[k + 2]).applyQuaternion(q);
+        pos[d] = p.x + ox;
+        pos[d + 1] = p.y + oy;
+        pos[d + 2] = p.z + oz;
+        p.set(srcN[k], srcN[k + 1], srcN[k + 2]).applyQuaternion(q);
+        norm[d] = p.x;
+        norm[d + 1] = p.y;
+        norm[d + 2] = p.z;
+      }
+    }
+    const carriage = parts[3];
+    for (let j = 0; j < carriage.count; j++) {
+      const k = j * 3,
+        d = (carriage.offset + j) * 3;
+      pos[d] = carriage.pos[k];
+      pos[d + 1] = carriage.pos[k + 1] + height;
+      pos[d + 2] = carriage.pos[k + 2] + z;
+    }
+    posAttr.needsUpdate = true;
+    normAttr.needsUpdate = true;
+    geo.computeBoundingSphere();
   };
 }

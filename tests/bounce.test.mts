@@ -10,16 +10,16 @@ type Given=Parameters<typeof createBounce>
 const whole=WIDE*WIDE*HIGH/64
 
 function setup(){
-  let maps=0,points=0
+  let maps=0,points=0,lacks=false,due=false
   const surroundings=new Surroundings()
   const display={surroundings,adopt(){},compute(node:{name:string},size?:number[]){if(node.name==='Surroundings'&&size)points+=size[0]*size[1]*size[2]/whole}}
   const sky={u:skyUniforms(),sun:new DirectionalLight(),fill:new HemisphereLight()}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
-    {draw(){maps++}} as unknown as Given[3],{sun,distantSun:sun,distant:new Matrix4()} as unknown as Given[4])
+    {draw(){maps++},complete:()=>!lacks,due:()=>due} as unknown as Given[3],{sun,distantSun:sun,distant:new Matrix4()} as unknown as Given[4])
   assert.ok(bounce)
   const eye=new PerspectiveCamera()
-  return {surroundings,city,eye,step(fine=true){
+  return {surroundings,city,eye,lack(shape:boolean,arrived=false){lacks=shape;due=arrived},step(fine=true){
     maps=points=0
     bounce.update(eye,1,fine)
     return {maps,points,share:surroundings.share.value}
@@ -55,6 +55,23 @@ test('no picture carries more than one map or one look around, also after a jump
     assert.ok(maps<=1&&points<.5&&share===1)
   }
   assert.equal(drawn,8,'two maps for every 40 m of a ride')
+})
+
+test('a map that lacks a roof is drawn again once the roof can be, and is not used before',()=>{
+  const {step,lack}=setup(),maps=(count:number)=>Array.from({length:count},()=>step().maps).reduce((a,b)=>a+b)
+  lack(true)
+  assert.equal(maps(30),1,'nothing new has arrived')
+  assert.equal(step().share,0)
+  lack(false,true)
+  assert.equal(maps(60),2,'the same once more, and the other one')
+  assert.equal(step().share,1)
+})
+
+test('a map waits only so long for a shape whose shader is lost',()=>{
+  const {step,lack}=setup()
+  lack(true)
+  for(let i=0;i<400;i++)step()
+  assert.equal(step().share,1)
 })
 
 test('a cream wall stays cream in the shade under a grey sky',()=>{

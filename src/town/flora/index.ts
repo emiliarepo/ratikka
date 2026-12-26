@@ -66,10 +66,13 @@ export function createFlora() {
         const g=growth(id,seed)
         const base=h*(.84+r()*.33)*(level?models[id].width:1)
         // Consume the same samples at every level to preserve tree colour.
-        const w=base*g[0],d=base*(.86+r()*.28)*g[2]
+        // Neighbours share growing conditions. Leave low gaps between thickets
+        // without moving a mapped root or adding instances to a tile.
+        const patch=id===4?.73+.19*Math.sin(x*.52+z*.31)+.08*Math.sin(z*.93-x*.24):1
+        const w=base*g[0]*patch,d=base*(.86+r()*.28)*g[2]*patch
         const angle=r()*Math.PI*2
         const a=level?0:angle
-        matrix.makeRotationY(a).scale(scale.set(w,h*g[1],level?w:d)).setPosition(x,y,z)
+        matrix.makeRotationY(a).scale(scale.set(w,h*g[1]*patch,level?w:d)).setPosition(x,y,z)
         mesh.setMatrixAt(i,matrix)
       }
       mesh.computeBoundingSphere()

@@ -11,7 +11,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](surveys.md#line-12-municipal-data), [selected LoD2 models](surveys.md#textured-buildings), [façade estimates](surveys.md#building-colours), [REDI and Kalasatama](landmark-evidence.md#redi-and-kalasatama), [Junatie and Kulosaarensilta](track-evidence.md#junatie-and-kulosaarensilta), [metro viaducts](bridges.md). CC BY 4.0. |
 | City of Helsinki 3D city model, finest level | Upright walls for about 8,000 houses | [Helsinki 3D LoD2 buildings](https://kartta.hel.fi/3d/), Helsingin kaupunki, Kaupunkimittauspalvelut, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Tileset](https://kartta.hel.fi/3d/datasource-data/16fc3fd5-df6d-4f48-bfd5-9aeee430a02f/tileset.json), read 22 December 2026: 7,217 leaves, 154,723,660 bytes. SHA-256 over the sorted leaf names and hashes `76fbf9cdd46c7aef3f6532f24d25e8262a8619fc7aadf8ee1af04614361d548c`. [The compiler step](../compiler/leikkaus.py) writes both to its manifest. |
 | City of Helsinki street lamps | [Poles, hanging lamps and wall lamps](#street-lamps) | YLRE_Katuosat_piste and YLRE_Viherosat_piste, CC BY 4.0. Helsinki only. Lamps with IDs starting `estimated-` are not surveyed. |
-| City of Helsinki kerbs | [Parking bays, litter bins and bollards](#kerbs) | Pysakointipaikat_alue and YLRE_Katuosat_piste, CC BY 4.0. Helsinki only. Which bays are taken is made up. |
+| City of Helsinki kerbs | [Parking bays, street furniture and drains](#kerbs) | Pysakointipaikat_alue and YLRE_Katuosat_piste, CC BY 4.0. Helsinki only. Which bays are taken is made up. |
 | City of Helsinki junction register | [Hopealaakso](commuter-rail.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](surveys.md#ground-and-public-infrastructure) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](bridges.md). Technical references only. |
@@ -57,6 +57,10 @@ The [National Museum](landmark-evidence.md#national-museum-of-finland-from-manne
 Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) are with the vehicles. Photographs from [Suomen Raitiotieseura](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/tyovaunut/hkl-2010-2012/), Flickr and the press were only looked at. None is stored in the repository or copied into a texture, and the models carry no maker's or operator's marks.
 
 ## Streets on a hall
+
+For road bridges, [the deck survey](../compiler/sources/bridge_scan/build.py) uses class 17 of the City of Helsinki laser scan of June 2021, CC BY 4.0. The [survey specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) defines the classes. The measurements cover ten 500 m sheets around Malmi and Porkkalankatu (`681500a–d`, `682500a,c` and `672495a–d`). Each [sheet](../compiler/overrides/bridge_scan/) records the SHA-256 of its LAZ file and one observed point at the median height of each 2 m cell with at least eight returns. Coordinates are local metres and N2000 heights.
+
+Run `python compiler/sources/bridge_scan/build.py compiler/overrides/bridge_scan 681500b` with laspy and lazrs to reproduce a sheet. The script downloads one LAZ file at a time and checks the recorded hash before replacing measurements. Use `--list CITY` instead of a sheet name to find missing quarter sheets from the road outlines in a compiled city. Check coverage first, as the city extends beyond the Helsinki survey. Run `python qa/bridge_heights.py CITY --before OLD_CITY` to compare the median signed error of each slab with four or more cells. The check includes the ends of the bridge.
 
 `compiler/sources/slabs/build.py FOLDER CITY STORE` measures `compiler/overrides/street_slabs.json`. It needs `laspy` and `lazrs`, and downloads two sheets of the city's laser scan of June 2021 by City of Helsinki, CC BY 4.0. [The specification](https://kartta.hel.fi/avoindata/dokumentit/2021_Laserpisteet_kuvaus.pdf) lists the classes. The script reads ground (2) and bridge decks (17).
 
@@ -131,9 +135,13 @@ The compiler reads storeys, floor area, construction year and cladding. See [bui
 
 [`compiler/sources/roofs/fetch.py`](../compiler/sources/roofs/fetch.py) reads the buildings of the [City of Espoo's 3D city model](https://kartat.espoo.fi/) from its open WFS, `https://kartat.espoo.fi/teklaogcweb/wfs.ashx`, layer `bldg:building_lod2`, in EPSG:3879 and N2000 heights. The licence is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Espoo. It asks for 1,683 squares of 500 m and keeps the lowest wall, the mean and the highest part of the roof, its spread and the outline of each building. The model itself is not kept. The copy of 25 December 2026 has 59,926 buildings, 18 MB, and SHA-256 `3735b6d6837075b77fd4083697e5cf7b8572eac0bf3fdb4ee631d99c159e93fb`. Delete the file to fetch a newer one.
 
+For stepped roofs, run `.venv/bin/python -m compiler.sources.roofs.parts .local/espoo compiler/overrides/espoo_roofs.json` after fetching those heights. It downloads the 500 m squares with roofs at least 25 m high and a spread of at least 8 m. The 26 December 2026 extract from the same City of Espoo WFS contains 115 candidate profiles and the SHA-256 hashes of all 85 source sheets. The key is the SHA-256 of the survey outline in the height file. A changed outline therefore needs a fresh profile. Raw CityGML stays outside Git.
+
 ## Kerbs
 
 [`compiler/sources/kerbside/fetch.py`](../compiler/sources/kerbside/fetch.py) caches the City of Helsinki's [parking bays](https://hri.fi/data/fi/dataset/helsingin-pysakointipaikat) and the litter bins and bollards of its [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri). Both are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The copy of 23 December 2026 has 8,754 bays, 8,985 bins and barriers, and SHA-256 `45230319491e33e6d091c7fe617ee33ed1183d9fb43841aeca71adef11738af4`.
+
+Run `.venv/bin/python -m compiler.sources.kerbside.utilities` to refresh the **Kaivot** and **Jakokaappi** points from the same register. The 26 December 2026 extract in EPSG:3879 yielded 43,035 usable points after excluding pumps and unknown fittings. The SHA-256 of `utilities.json` was `def704afdb85c4f39fae8a0152089c5845174293501b02ae70da55594a25c9e9`. The adjacent manifest records the query, retrieval time and CC BY 4.0 attribution.
 
 The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the lamps.
 
@@ -143,6 +151,7 @@ The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the l
 - An estimated car (`offroute-car:`) stands right at the kerb, on the side with more room, and only where 1.4 m stay free beside every line that cars and buses follow, and 0.6 m beside those of cyclists. On residential streets the two edges of the surveyed carriageway are measured separately. An eight-metre street can have five metres on one side of the mapped line and three on the other. Only the wider side has room. Where there is no survey the street model gives the widths.
 - Where the register places a car, estimated cars within 25 m give way.
 - Bins keep 0.95 m from the middle of a walking route and bollards 0.6 m. Both keep 1.6 m from doors. Ashtrays, recycling bins and movable barriers are skipped.
+- A cabinet needs room for both doors and a clear walking route. Manholes and gullies follow the paved surface and stay off platforms, bridge decks, tracks and crossings.
 
 To fill the kerbs of a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.kerbside` with the line profile and geodata of that bake.
 

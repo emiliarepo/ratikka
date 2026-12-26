@@ -34,16 +34,3 @@ def grade(land):
     x, z = np.meshgrid(np.arange(160, 224), np.arange(-1637, -1563))
     area = np.s_[-1637-Z0:-1563-Z0, 160-X0:224-X0]
     land.put(area, lower_slopes(x, z, land.h[area]))
-
-
-def clear_steps(plants):
-    """Suppress only generated undergrowth in the footprint of the east flight."""
-    def on_steps(row):
-        if len(row) != 6 or row[4] not in ('bush', 'grass', 'flower'):
-            return False
-        dx, dz = row[0]-190.36, row[2]+1581.05
-        u = .99854235*dx - .05397376*dz
-        v = .05397376*dx + .99854235*dz
-        return 17.9 < u < 26.4 and abs(v+32.75) < 2.15
-
-    return [p for p in plants if not on_steps(p)]

@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {readSceneData} from '../web/scene/scene-data.js'
+import {gunzipSync,gzipSync} from 'node:zlib'
+import {readSceneData,decodeWalkers,decodeWalkersOffThread,decodeTrafficOffThread,walkersWorkerMain,trafficWorkerMain} from '../web/scene/scene-data.js'
+import {pedestrianIndexFromPacked,type PackedWalkers} from '../web/life/walkers/index.js'
 
 function bundle(){
   const points=[[0,0,0],[50,0,0]]
@@ -38,4 +39,45 @@ test('installed city payload agrees with the renderer input contracts',{skip:!fi
   assert.ok(scene.meta.cells.length)
   assert.ok(scene.paths.platforms.length)
   assert.ok(scene.walkers.loops.length)
+})
+
+test('packed pedestrian index round-trip and off-thread fallbacks match direct decode',async()=>{
+  const [,,roads,]=bundle()
+  const loops=[
+    {hot:true,points:[[10,10,5,0,1,false],[140,10,7,0,0,true],[140,140,9,0,0,false]]},
+    {busy:0.65,points:[[20,25,11,0,0,false],[40,25,13,0,1,true],[30,45,17,0,0,false]]},
+    {hot:false,points:[[-200,-200,19],[ -180,-200,23],[-190,-180,29]]},
+  ]
+  const rawWalkers=gzipSync(Buffer.from(JSON.stringify({version:1,loops})))
+  const rawBuf=rawWalkers.buffer.slice(rawWalkers.byteOffset,rawWalkers.byteOffset+rawWalkers.byteLength)
+  const direct=await decodeWalkers(rawBuf)
+  const restored=pedestrianIndexFromPacked(direct.pack().packed)
+  const offThread=await decodeWalkersOffThread(rawBuf)
+  for(const p of [{x:25,z:25},{x:135,z:12},{x:-190,z:-190}]){
+    const norm=(idx:typeof direct)=>[...idx.nearby(p)].map(l=>({
+      xy:[...l.xy],flags:[...l.flags],length:l.length,actors:l.actors,rush:l.rush(),
+    }))
+    assert.deepEqual(norm(restored),norm(direct))
+    assert.deepEqual(norm(offThread),norm(direct))
+    assert.deepEqual(restored.ways(p.x,p.z,40),direct.ways(p.x,p.z,40))
+    assert.deepEqual(offThread.ways(p.x,p.z,40),direct.ways(p.x,p.z,40))
+  }
+  const rawTraffic=gzipSync(Buffer.from(JSON.stringify(roads)))
+  const trafficBuf=rawTraffic.buffer.slice(rawTraffic.byteOffset,rawTraffic.byteOffset+rawTraffic.byteLength)
+  assert.deepEqual(await decodeTrafficOffThread(trafficBuf),roads)
+  // Execute the serialized self-contained worker bodies directly in isolation.
+  async function execWorker<R>(fn:()=>void,bytes:ArrayBuffer):Promise<R>{
+    const selfBox:{onmessage?:(e:{data:ArrayBuffer})=>Promise<void>}={}
+    let reply:{ok:true;value:R}|{ok:false;error:string}|undefined
+    const runner=new Function('self','postMessage',`(${fn.toString()})()`) as (s:typeof selfBox,pm:(m:typeof reply)=>void)=>void
+    runner(selfBox,msg=>{reply=msg})
+    assert.ok(selfBox.onmessage)
+    await selfBox.onmessage({data:bytes})
+    assert.ok(reply&&reply.ok,reply&&!reply.ok?reply.error:'no reply')
+    return reply.value
+  }
+  const wPacked=await execWorker<PackedWalkers>(walkersWorkerMain,rawBuf)
+  assert.deepEqual(wPacked,direct.pack().packed)
+  const tDecoded=await execWorker<typeof roads>(trafficWorkerMain,trafficBuf)
+  assert.deepEqual(tDecoded,roads)
 })

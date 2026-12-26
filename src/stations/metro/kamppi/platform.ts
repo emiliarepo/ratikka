@@ -24,8 +24,8 @@ function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInter
   const floor=Batch.platformFloor(world,stone,([x,,z])=>[x/2.56,z/2.56])
   const fall=(x:number,z:number)=>{
     const lamps=Math.abs(z)-13.81
-    const l=.344+.18*bell(lamps/3.3)+.11*bell(lamps/1.88)
-    const gleam=.16*bell((Math.abs(lamps)-1.65)/.84)+.14*bell((Math.abs(z)-9.8)/.71)
+    const l=.205+.27*bell(lamps/3.3)+.16*bell(lamps/1.88)
+    const gleam=.42*bell((Math.abs(lamps)-1.65)/.94)+.24*bell((Math.abs(z)-9.8)/.71)
     const crossing=(bell((x-22)/7)+bell((x-84)/6))*.27
     const wall=x<west||x>east?z<0?coreHalf:liftNose(x):undefined
     const shadow=wall?bell((Math.abs(z)-wall)/.54):0

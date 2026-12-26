@@ -1,7 +1,7 @@
 import {opastinsilta} from './opastinsilta.js'
 import {railings} from './railings.js'
 import {deckFinish,studyWeather,type DeckUniforms} from '../finish.js'
-import {BackSide,BufferAttribute,Mesh,type MeshLambertMaterial} from 'three'
+import {BackSide,BufferAttribute,Mesh,type MeshLambertMaterial,type Object3D} from 'three'
 import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh.js'
 import {packSurface} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
@@ -49,8 +49,13 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
       }
       slab.i.push(j,j+1,j+2)
       if(kind===12)continue
-      for(const k of [i+6,i+3,i])slab.vertex(base(point(k),depth),0x6a6c68)
-      coords.push(0,0,0,0,0,0,0,0,0)
+      // Continue the deck axes on the underside. A negative lane marks
+      // sheltered concrete, separate from the untextured posts and fascia.
+      for(const k of [i+6,i+3,i]){
+        slab.vertex(base(point(k),depth),0x999c9d)
+        const a=pts[k]-x,b=pts[k+2]-z
+        coords.push(b*u-a*v,a*u+b*v,-1)
+      }
       slab.i.push(j+3,j+4,j+5)
     }
   }
@@ -138,6 +143,18 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
       slab:resident(()=>slabMesh(deck,mat),slabRange),
       fine:resident(()=>details(deck,fittings),fineRange)}
   })
+  const watched:{mesh:Mesh,x:number,z:number,r:number,range:number}[]=[]
+  function watch(object:Object3D,range:number){
+    object.updateWorldMatrix(true,true)
+    object.traverse(o=>{
+      if(!(o instanceof Mesh))return
+      if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+      const s=o.geometry.boundingSphere
+      if(!s)return
+      const c=s.center.clone().applyMatrix4(o.matrixWorld)
+      watched.push({mesh:o,x:c.x,z:c.z,r:s.radius,range})
+    })
+  }
   // There are thousands of them, and all distances here are far longer than this.
   const step=8,last={x:Infinity,z:Infinity}
   function update({x,z}:{x:number,z:number}){
@@ -149,6 +166,9 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
       if(slab)slab.castShadow=dist<145
       item.fine(dist)
     }
+    for(const item of watched){
+      item.mesh.visible=Math.hypot(x-item.x,z-item.z)-item.r<item.range
+    }
   }
-  return {root,update,deckMaterial:mat}
+  return {root,update,watch,deckMaterial:mat}
 }

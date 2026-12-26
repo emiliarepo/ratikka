@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,texture,varying,varyingProperty,vec3,vec4} from 'three/tsl'
-import {cloth,dress,ink} from '../../render/dress.js'
+import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,smoothstep,texture,varyingProperty,vec3,vec4} from 'three/tsl'
+import {dress,ink} from '../../render/dress.js'
 import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {speckle} from '../../render/optics/space.js'
@@ -37,13 +37,13 @@ function posed(material:T.MeshStandardMaterial,poses:TextureNode,light?:Shape){
     return at.xyz.add(at.w.mul(turn(posed)))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  return Object.assign(dress(material,{...cloth(varying(positionGeometry.div(UNIT))),colorNode:ink.mul(ink).mul(shade),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
+  return Object.assign(dress(material,{colorNode:ink.mul(ink).mul(shade),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb),maskNode:speckle().lessThan(fade)},light),{positionNode})
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
 /** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
  * No mesh has more points than sixteen bits can name. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2400,faces:3200,pages:[12,27],few:[6,6]},{vertices:6100,faces:8400,pages:[4,8],few:[2,2]}]
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2530,faces:3470,pages:[12,25],few:[6,6]},{vertices:9100,faces:13100,pages:[4,7],few:[2,1]}]
 
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {

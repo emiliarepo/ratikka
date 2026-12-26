@@ -1,6 +1,6 @@
 import {BackSide,Mesh,SphereGeometry,type Data3DTexture,type Texture} from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Loop,densityFogFactor,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
+import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,pow,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
   positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
@@ -19,13 +19,29 @@ export const rimmed=(rim:Rim,d:Node<'vec3'>,col:Node<'vec3'>)=>{
   const lift=y.sub(.17).div(.1),rose=exp(lift.mul(lift).negate()).mul(float(1).sub(smoothstep(.2,.75,side))).mul(band)
   return mix(mix(col,rim.belt,rose),rim.sunside,pow(side,reach).mul(exp(y.mul(climb).negate())))
 }
+/** At one optical depth the opposite bank retains about 60% of its contrast. */
+export function clearAir(path:Node<'float'>){
+  const square=path.mul(path).toVar()
+  return square.div(square.add(1.48))
+}
+
 /** The haze in front of everything that is far away. Cheap, because each material mixes it in. */
-export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record<'haze',Node<'float'>>)=>{
+export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record<'haze'|'sunBright'|'mist',Node<'float'>>)=>{
   const side=facing(u,positionWorld.sub(cameraPosition))
-  const depth=densityFogFactor(u.haze).toVar()
+  // Exponential fog loses virtually all contrast by the far side of
+  // a bay. Keep its near falloff but let clear air thin out over distance.
+  const path=positionView.z.mul(u.haze).toVar()
+  const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
+  const depth=mix(densityFogFactor(u.haze),clearAir(path),clear).toVar()
   const distant=smoothstep(.35,1,depth)
-  const air=mix(u.hazeTint,u.horizon,distant)
-  return fog(mix(air,u.sunside,side.mul(side).mul(side).mul(mix(.48,.85,distant))),depth)
+  // Blue light scatters first. The bright, neutral horizon lies behind
+  // the islands, so it only takes over after the last few kilometres.
+  const far=smoothstep(.75,5.6,path.negate())
+  const layer=mix(distant,far,clear)
+  const tint=u.hazeTint.mul(mix(vec3(1),vec3(.56,.71,.88),clear))
+  const air=mix(tint,u.horizon,layer)
+  const sun=mix(.48,.85,distant).mul(float(1).sub(clear.mul(.73).mul(far.oneMinus())))
+  return fog(mix(air,u.sunside,side.mul(side).mul(side).mul(sun)),depth)
 }
 
 /** The parts of the air that the sky, the sea and wet ground all look up. */
@@ -45,7 +61,21 @@ export function createAir(u:SkyUniforms,grains:Texture){
     return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
   })
-  return {noise,gradient,glow}
+  // Project the broad gaps in the bank onto the city from 900 metres.
+  // High already projects its volume. The smaller levels use the same
+  // grain as the sky, at the same scale and with the same wind.
+  const cloudSun=(point:Node<'vec3'>)=>{
+    const share=float(1).toVar()
+    If(u.film.equal(0).and(u.cloud.greaterThan(.25)).and(u.cloud.lessThan(.9)),()=>{
+      const toSun=u.sunDir.xz.div(max(.12,u.sunDir.y).add(.125))
+      const base=point.xz.div(900).add(toSun).mul(.266).add(vec2(.00091,.00036).mul(u.cloudPhase)).add(vec2(.33,.72))
+      const gap=noise(base.mul(6)).mul(.72).add(noise(base.mul(19)).mul(.28))
+      const broken=smoothstep(.25,.55,u.cloud).mul(smoothstep(.63,.9,u.cloud).oneMinus())
+      share.subAssign(smoothstep(.31,.66,gap).oneMinus().mul(broken).mul(.65))
+    })
+    return share
+  }
+  return {noise,gradient,glow,cloudSun}
 }
 
 export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clouds?:Clouds){
@@ -83,7 +113,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       const seen=clouds.look(d).toVar(),share=max(seen.a,.001),sunny=seen.r.div(share).toVar(),open=seen.g.div(share).toVar()
       const rim=sunlight.mul(sunBright).mul(exp(distSun.mul(-6.5)).mul(.42).add(.09)).toVar()
       const scatter=vec3(.39,.135,.038).mul(amber).mul(exp(distSun.mul(-5)))
-      const tint=mix(u.cloudShade.mul(open.mul(.55).add(.62)),u.cloudLight.mul(1.08),sunny).add(rim.mul(sunny)).add(scatter.mul(sunny.mul(.58).add(.42)))
+      const tint=mix(u.cloudShade.mul(open.mul(.85).add(.32)),u.cloudLight.mul(1.08),sunny).add(rim.mul(sunny).mul(seen.a.oneMinus().mul(2).add(1))).add(scatter.mul(sunny.mul(.58).add(.42)))
       // Far clouds take the colour of the air in front of them.
       const near=exp(seen.b.div(share).mul(-CLOUD_FAR/24000)),shown=seen.a.mul(smoothstep(.001,.05,h)).toVar()
       col.assign(mix(col,mix(col,tint,near),shown))
@@ -97,7 +127,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       const erosion=noise(base.mul(116)).sub(.5).mul(.065).add(noise(base.mul(284)).sub(.5).mul(.034))
       // Rain and snow fall from a closed deck, which opens as they stop. Soft patches of light stand in for the gaps.
       const shut=u.deck
-      const patches=smoothstep(.25,.75,noise(base.mul(5)).mul(.7).add(noise(base.mul(19)).mul(.3))).mul(.7).add(.15).toVar()
+      const patches=smoothstep(.25,.75,noise(base.mul(6)).mul(.7).add(noise(base.mul(19)).mul(.3))).mul(.7).add(.15).toVar()
       const cover=amber.mul(.037).add(.565).add(erosion).sub(cloud.sub(.59).mul(.46)).sub(shut.mul(.55))
         .add(noise(base.mul(6)).sub(.5).mul(.14)).toVar()
       const light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z)
@@ -117,7 +147,8 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
         const a=smoothstep(-.017,.09,thick).mul(.79).toVar()
         const shade=density(p.add(light.mul(.058)))
         const lit=mix(smoothstep(-.106,.198,shape.sub(shade).add(f.mul(.16)).sub(thick.mul(.65))),patches,shut).toVar()
-        const tint=mix(u.cloudShade,u.cloudLight,lit).add(rim.mul(lit)).add(scatter.mul(lit.mul(.58).add(.42)))
+        const silver=smoothstep(.015,.11,thick).oneMinus().mul(lit).mul(shut.oneMinus())
+        const tint=mix(u.cloudShade.mul(mix(.62,1,shut)),u.cloudLight,lit).add(rim.mul(lit.add(silver.mul(3)))).add(scatter.mul(lit.mul(.58).add(.42)))
         bank.addAssign(tint.mul(veil.mul(a)))
         veil.mulAssign(float(1).sub(a))
       })

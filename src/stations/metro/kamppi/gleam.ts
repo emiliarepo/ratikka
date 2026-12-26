@@ -1,9 +1,9 @@
 import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {abs,atan,clamp,cos,dot,exp,float,length,max,min,mix,mod,normalize,pow,reflect,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {abs,atan,clamp,cos,dot,exp,float,floor,length,max,min,mix,mod,normalize,pow,reflect,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {type Finish,type Sight} from '../../parts/platforms/gleam.js'
 import {gekkoCove} from './east-fit.js'
-import {westBank,westOffset,westToe} from './west-fit.js'
+import {busLights,westBank,westOffset,westToe} from './west-fit.js'
 
 type F=Node<'float'>
 const spot=(d:F,s:number)=>exp(d.mul(d).div(-s*s))
@@ -25,9 +25,9 @@ export const islandGleam:Finish=sight=>{
   const az=abs(hit.y)
   let span:Node<'float'>=band(hit.x,0,120).mul(select(hit.y.lessThan(0),band(hit.x,16.5,81),1))
   span=span.mul(smoothstep(6.7,9,min(abs(deck.y),abs(hit.y))).mul(step(0,deck.y.mul(hit.y))))
-  const ceiling=spot(abs(az.sub(13.81)).sub(1.67),.33)
+  const ceiling=spot(abs(az.sub(13.81)).sub(1.67),.49)
   const run=cos(hit.x.mul(4.189)).mul(.28).mul(exp(abs(ray.x).mul(-.12))).add(.72)
-  lamps=lamps.add(vec3(.39,.42,.49).mul(span.mul(run)).mul(ceiling.add(spot(az.sub(13.81),2.4).mul(.24))))
+  lamps=lamps.add(vec3(.67,.69,.76).mul(span.mul(run)).mul(ceiling.add(spot(az.sub(13.81),2.4).mul(.24))))
   const soffit=deck.add(ray.mul(3.45))
   const head=band(soffit.y,-4.78,4.78).mul(band(soffit.x,8.74,13.95))
   lamps=lamps.add(vec3(.67,.62,.56).mul(head).mul(spot(soffit.x.sub(13.62),.36).mul(pow(abs(cos(soffit.y.mul(1.487))),18)).add(.24)))
@@ -87,8 +87,32 @@ export const westGleam=(exit?:Texture):Finish=>sight=>{
   const access=spot(deck.x.add(6.74),.71).mul(band(deck.y,-12,2.34)).mul(pow(abs(cos(deck.y.sub(1.97).mul(.47))),26))
   const column=spot(wall.x.add(6.74),.41).mul(band(wall.y,-12,2.34)).mul(pow(abs(cos(wall.y.sub(1.97).mul(.47))),34))
   lamps=lamps.add(vec3(.35,.32,.29).mul(column))
-  let seen:Node<'vec3'>=sight.plain.mul(row.mul(.09).add(1.03).add(spot(deck.y.add(8.23),3.8).mul(.11)).mul(dark.mul(.48).oneMinus().sub(access.mul(.2))))
+  // The downlights pool on the floor directly beneath each fitting.
+  // Their reflections, unlike the pools, move with the eye.
+  const pools=spot(mod(deck.x.add(15.37),2.44).sub(1.22),.93).mul(band(deck.x,-15,-.2))
+    .mul(spot(mod(deck.y.add(13.58),1.58).sub(.79),.83)).mul(band(deck.y,-12.1,7.74))
+  const seen=sight.plain.mul(pools.mul(.88).add(.68).add(spot(deck.y.add(8.23),3.8).mul(.11)).mul(dark.mul(.48).oneMinus().sub(access.mul(.2))))
   return seen.add(lamps.mul(gloss).mul(1.28))
+}
+
+/** The bus gates use the west hall axes. The two strips above the aisle
+ * light the floor at their feet and appear in it one ceiling height away. */
+export const busGleam:Finish=sight=>{
+  const {deck,ray,grain,gloss}=mirrored(sight,2)
+  // Half-metre slabs break up the reflection. The floor stays still
+  // while the apparent position of the ceiling shifts with the eye.
+  const tile=floor(deck.mul(2))
+  const polish=sin(dot(tile,vec2(17.31,9.79)))
+  const hit=deck.add(ray.mul(3.48)).add(vec2(0,polish.mul(.14)))
+  const [a,b]=busLights
+  const strips=(d:F,width:number)=>spot(d.sub(a),width).add(spot(d.sub(b),width))
+  const pool=strips(deck.y,1.3).mul(.65).add(.48)
+  const reach=length(sight.eyeRay)
+  const angle=abs(normalize(sight.eyeRay).y)
+  const fade=smoothstep(3,19,reach).oneMinus().mul(smoothstep(.04,.31,angle))
+  const reflection=strips(hit.y,.68).mul(.41).add(strips(hit.y,1.42).mul(.14))
+  const sheen=reflection.mul(fade).mul(polish.mul(.34).add(.78)).mul(grain.mul(1.7))
+  return sight.plain.mul(pool).add(vec3(1,.96,.89).mul(sheen).mul(gloss))
 }
 
 /** The east hall with the oval ceiling of the escalators. */

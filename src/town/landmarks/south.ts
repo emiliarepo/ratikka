@@ -1,3 +1,4 @@
+import type {Node} from 'three/webgpu'
 import {createKansallinen} from './kansallinen/index.js'
 import {createOodi} from './civic/oodi.js'
 import {createMusiikkitalo} from './civic/musiikkitalo.js'
@@ -33,7 +34,7 @@ type Building={group:Group,dispose():void}
 
 // Ground queries remain available independently of visual detail. Retire
 // nearby street models beyond their visible radius with a margin for turns.
-export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown,parts:StationParts=new Set()){
+export function createSouth(root:Group,ground:Ground,quality:number,mobile:boolean,street?:unknown,parts:StationParts=new Set(),sun?:Node<'vec3'>){
   // Only the terminals have level-aware geometry. A separate deck must
   // remain walkable above a ground-only hospital footprint.
   ground.southBlocks=(x,z,y,deck)=>terminalBlocks(x,z,y)||portBlocks(x,z,y)||(!deck&&hospitalBlocks(x,z))
@@ -62,7 +63,7 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
     return {draw,retire}
   }
   // The two churches are also distant skyline features.
-  const cathedral=createTuomiokirkko(quality),church=createKallio()
+  const cathedral=createTuomiokirkko(quality,sun),church=createKallio()
   root.add(cathedral.group,church.group)
   const sites=[
     site(-777.3,-561.3,1650,()=>createKansallinen(mobile?0:quality),(b,c)=>b.update(c.night)),

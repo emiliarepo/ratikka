@@ -21,12 +21,14 @@ export type Level=Readonly<{
   scans:ScanSet
   lighting:'balanced'|'film'
   passes:Detail|3
+  shore:boolean
   reflections:boolean
   rainlight:false|Detail|3
   mirrorStride:number
   stillMirror:number
   crowd:Detail
   stations:'light'|'high'
+  grassReach:number
   deep:boolean
 }>
 
@@ -35,32 +37,32 @@ export const levels=[
     detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:.75,sharpen:false,
     shadows:false,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,
     tiles:{radius:235,coarse:720,high:28,mid:115},tileLimit:9,scans:'none',lighting:'film',passes:0,
-    reflections:false,rainlight:false,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',deep:false},
+    shore:false,reflections:false,rainlight:false,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',grassReach:0,deep:false},
   {description:'Sun shadows and light from street lamps.',
     detail:0,compact:true,pixels:1.17e6,ratio:1,resolution:sharpness[1],sharpen:true,
     shadows:true,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,
     tiles:{radius:235,coarse:720,high:28,mid:115},tileLimit:9,scans:'small',lighting:'film',passes:0,
-    reflections:false,rainlight:0,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',deep:false},
+    shore:true,reflections:false,rainlight:0,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',grassReach:6,deep:false},
   {description:'More detail along the street ahead.',
     detail:1,compact:true,pixels:2.1e6,ratio:1.15,resolution:1,sharpen:true,
     shadows:true,shadowSize:1024,shadowStride:12,stillStride:12,shadowReach:12,
     tiles:{radius:310,coarse:1050,high:52,mid:155},tileLimit:16,scans:'small',lighting:'film',passes:0,
-    reflections:false,rainlight:0,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',deep:false},
-  {description:'Busier streets and reflections in water.',
+    shore:true,reflections:false,rainlight:0,mirrorStride:9,stillMirror:20,crowd:0,stations:'light',grassReach:8,deep:false},
+  {description:'Busier streets and more detail in reflections.',
     detail:1,compact:false,pixels:2.1e6,ratio:1.15,resolution:1,sharpen:true,
     shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,
     tiles:{radius:380,coarse:1350,high:64,mid:175},tileLimit:Infinity,scans:'small',lighting:'balanced',passes:1,
-    reflections:true,rainlight:1,mirrorStride:7,stillMirror:18,crowd:1,stations:'high',deep:false},
+    shore:true,reflections:true,rainlight:1,mirrorStride:7,stillMirror:18,crowd:1,stations:'high',grassReach:11,deep:false},
   {description:'Sunbeams and reflections on wet streets.',
     detail:2,compact:false,pixels:4.4e6,ratio:1.7,resolution:1,sharpen:false,
     shadows:true,shadowSize:2048,shadowStride:4,stillStride:6,shadowReach:5,
     tiles:{radius:490,coarse:1850,high:92,mid:225},tileLimit:Infinity,scans:'full',lighting:'film',passes:2,
-    reflections:true,rainlight:2,mirrorStride:6,stillMirror:18,crowd:2,stations:'high',deep:false},
+    shore:true,reflections:true,rainlight:2,mirrorStride:6,stillMirror:18,crowd:2,stations:'high',grassReach:15,deep:false},
   {description:'Long views, fine shadows and grass blades.',
     detail:2,compact:false,pixels:8.3e6,ratio:2,resolution:1,sharpen:false,
     shadows:true,shadowSize:4096,shadowStride:4,stillStride:6,shadowReach:5,
     tiles:{radius:640,coarse:2600,high:165,mid:360},tileLimit:Infinity,scans:'full',lighting:'film',passes:3,
-    reflections:true,rainlight:3,mirrorStride:1,stillMirror:6,crowd:2,stations:'high',deep:true},
+    shore:true,reflections:true,rainlight:3,mirrorStride:1,stillMirror:6,crowd:2,stations:'high',grassReach:46,deep:true},
 ] as const satisfies readonly Level[]
 
 // A lost graphics device can end a phone session. Limit both saved and new choices.

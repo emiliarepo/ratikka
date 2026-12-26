@@ -219,6 +219,52 @@ function paint(c:CanvasRenderingContext2D){
       disc(209,180,15,steel,19)
       disc(209,180,13,'#cfe0e6',17)
       rect(207,198,4,8,steel)
+    },
+    // The last three cells of the sheet are alternate displays.
+    ()=>{
+      // Bakery case with sloping glass and two rows of rolls.
+      rect(16,177,192,75,wood)
+      rect(16,114,192,64,'#94b7bbaa')
+      for(const y of [145,174]){
+        rect(16,y,192,4,cream)
+        for(let x=32;x<200;x+=28){
+          disc(x,y-7,12,pick('#b36b32','#e6ac58','#deb879'),7)
+          for(const d of [-4,1,6])rect(x+d,y-11,2,6,cream)
+        }
+      }
+      for(const x of [16,204])rect(x,111,4,67,steel)
+      rect(13,110,198,5,dark)
+      rect(12,178,200,7,dark)
+      for(let x=25;x<206;x+=12)rect(x,186,3,65,'#593e2e')
+      lampOver(96,46,'#416c61')
+      plant(218,129,24)
+      rect(208,144,20,108,'#704125')
+    },
+    ()=>{
+      // A rail of coats with shoes displayed underneath.
+      for(const x of [26,226])rect(x,68,5,184,dark)
+      rect(26,68,205,5,steel)
+      for(let x=45;x<222;x+=22){
+        rect(x,72,2,14,steel)
+        const coat=pick('#274656','#b78555','#964738','#dbcfb3'),hem=151+rand()*39
+        shape(coat,[x-13,92],[x,83],[x+13,92],[x+10,hem],[x-11,hem])
+        rect(x-9,94,4,hem-94,'#171b2544')
+        disc(x,211,12,dark,5)
+      }
+      rect(25,216,205,6,wood)
+    },
+    ()=>{
+      // A low produce stand and a tall potted plant.
+      rect(34,176,154,76,'#523723')
+      for(const y of [151,183,215]){
+        for(let i=0;i<16;i++)disc(45+i*9,y-rand()*12,7,pick('#c55231','#d9aa41','#87ad4e'))
+        rect(31,y,160,20,wood)
+        rect(38,y+7,146,4,dark)
+      }
+      rect(205,196,31,56,'#9b5736')
+      rect(219,110,4,89,wood)
+      plant(214,124,33)
+      plant(220,162,20)
     }
   ]
   c.clearRect(0,0,1024,ROWS*256)
@@ -276,7 +322,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   If(is(1).or(is(5)),()=>{wall.assign(vec3(.66,.60,.53))}).ElseIf(is(2),()=>{wall.assign(vec3(.62,.66,.58))})
     .ElseIf(is(4),()=>{wall.assign(vec3(.38,.47,.36))}).ElseIf(is(6),()=>{wall.assign(vec3(.175,.115,.075))}).ElseIf(is(7),()=>{wall.assign(vec3(.74,.79,.77))})
     .ElseIf(is(8),()=>{wall.assign(vec3(.27,.36,.40))})
-  wall.mulAssign(seed.mul(.35).add(.8))
+  wall.mulAssign(mix(vec3(.64,.83,.88),vec3(1.16,.94,.73),seed))
   const colour=wall.toVar()
   If(z.equal(flat),()=>{
     // Boards below, plaster and lamps above.
@@ -297,9 +343,14 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     const things=mix(wall,mix(wall.mul(.75).add(tint.mul(.25)),tint,fine),select(stocked,gap.mul(.92),0)).toVar()
     things.mulAssign(float(1).sub(smoothstep(.1,.02,fract(row)).mul(.4).mul(fine)))
     If(is(0).or(is(5)).or(is(6)),()=>{
-      const board=hit.y.greaterThan(1.45).and(hit.y.lessThan(2.15)).and(abs(fract(hit.x.div(2.6)).sub(.5)).lessThan(.36))
+      // One menu over the counter per room, with a timber cupboard beside it.
+      const centre=width.mul(seed.mul(.46).add(.27)),along=hit.x.sub(centre)
+      const board=hit.y.greaterThan(1.39).and(hit.y.lessThan(2.24)).and(abs(along).lessThan(.94))
       const words=step(.62,fract(hit.y.mul(13))).mul(step(.4,speck(vec2(floor(hit.x.mul(23)),floor(hit.y.mul(13)))))).mul(step(.07,fract(hit.y.mul(13).div(4)).sub(.2))).mul(one(wide.mul(18)))
-      things.assign(select(board,mix(vec3(.035,.05,.045),vec3(.62,.60,.52),words.mul(.42)),wall))
+      const panel=mix(vec3(.035,.05,.045),vec3(.62,.60,.52),words.mul(.42))
+      const mirror=mix(vec3(.19,.28,.3),vec3(.64,.71,.72),smoothstep(-.75,.65,along.add(hit.y).sub(1.8)))
+      const shelves=abs(along).greaterThan(1.27).and(hit.y.lessThan(2.42))
+      things.assign(select(board,select(is(5),mirror,panel),select(shelves,things.mul(.72),wall)))
       things.assign(select(hit.y.lessThan(1.06),mix(vec3(.20,.105,.055),vec3(.55,.50,.42),step(1,hit.y)),things))
     }).ElseIf(is(1),()=>{
       const hung=hit.y.greaterThan(speck(vec2(floor(run),5)).mul(.35).add(.62)).and(hit.y.lessThan(1.62))
@@ -322,8 +373,13 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   const shows=(far:number,shift:F,light:number)=>{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
-      const cell=vec2(fract(p.x.div(DRAWN).add(shift)),p.y.div(DRAWN)).clamp(.006,.994)
-      const uv=vec2(mod(trade,4).add(cell.x).mul(.25),float(ROWS-1).sub(floor(trade.div(4))).add(cell.y).div(ROWS))
+      // Each bay keeps a single drawing, even when two panes look into it.
+      const bay=p.x.div(DRAWN).add(shift).toVar(),index=floor(bay)
+      const alternate=mod(index.add(floor(seed.mul(4))),2).equal(1)
+      const kind=select(alternate.and(trade.lessThan(3)),trade.add(9),trade).toVar()
+      const flip=fract(index.mul(.381966).add(seed)).lessThan(.5).and(is(8).not())
+      const cell=vec2(select(flip,float(1).sub(fract(bay)),fract(bay)),p.y.div(DRAWN)).clamp(.006,.994)
+      const uv=vec2(mod(kind,4).add(cell.x).mul(.25),float(ROWS-1).sub(floor(kind.div(4))).add(cell.y).div(ROWS))
       const lod=pixel.mul((far*.35+1)/DRAWN)
       const thing=(goodsSheet().sample(uv) as unknown as TextureNode).grad(vec2(lod.mul(.25),0),vec2(0,lod.div(ROWS))) as unknown as Node<'vec4'>
       const seen=thing.toVar()

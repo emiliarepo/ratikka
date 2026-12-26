@@ -1,6 +1,6 @@
 import type {Level} from '../levels.js'
 import {wetness} from '../wetness.js'
-import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
+import {floorBelow,reflectFloor,drawReflection,spread} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
@@ -29,7 +29,7 @@ function material(object:T.Object3D){
 }
 
 export function createRainlight(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
-  const eyes=(probe:Probe)=>({probe,eye:new T.PerspectiveCamera(),last:-100})
+  const eyes=(probe:Probe)=>({probe,eye:new T.PerspectiveCamera(),last:-100,seen:new WeakMap<T.Object3D,T.Material>()})
   const street=eyes(streetProbe),pane=eyes(paneProbe),cars=new WeakMap<Car,CarData>()
   for(const {probe} of [street,pane]){
     probe.viewer.value=camera.position
@@ -121,7 +121,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     // Nobody misses a shape in a blurred picture for a moment. Its shader would stop the whole game for that long.
     const {patient}=display
     display.patient='all'
-    try{drawReflection(display,pass,eye,target)}finally{display.patient=patient}
+    try{spread(display,source.seen,()=>{drawReflection(display,pass,eye,target)})}finally{display.patient=patient}
     source.last=tick
   }
 

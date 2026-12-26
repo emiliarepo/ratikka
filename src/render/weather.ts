@@ -1,3 +1,4 @@
+import {streetSky} from './street-sky.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
@@ -167,7 +168,8 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
   shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
 /** Everything about the sky that a shader may read. */
-export const skyUniforms=()=>({
+export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
+  streetSky:{value:local},
   sunDir:triple(0,1,0),
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
   /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
@@ -176,7 +178,7 @@ export const skyUniforms=()=>({
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
-  high:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
+  high:number(),raking:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
@@ -189,7 +191,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
     grains:{value:noiseTexture()},
-    ...skyUniforms()
+    ...skyUniforms(webGPU(renderer)?streetSky():undefined)
   }
 
   const sun=new T.DirectionalLight(0xffefd7,2.22)
@@ -220,9 +222,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   scene.add(sky,water,sun,sun.target,fill)
   let last='',streetHaze=0
   const mirrorCamera=new T.PerspectiveCamera()
-  let sharp=false
+  let sharp=false,small=false
   /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
   function sharpen(on:boolean,reflections:boolean){
+    small=!reflections
     sharp=on
     if(!reflections)mirror.setSize(1,1)
   }
@@ -230,7 +233,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
-    mirror.setSize(sharp?1632:544,sharp?936:312)
+    mirror.setSize(sharp?1632:small?272:544,sharp?936:small?156:312)
     copyEye(mirrorCamera,camera)
     const p=mirrorCamera.position
     p.y=.4-camera.position.y
@@ -357,6 +360,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       clearSea.value=clearDay
       u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
       u.canopyLight.value.set(1.34-.06*clearDay,1.36-.04*clearDay,1.38-.46*clearDay)
+      // The summer sunset uses a different exposure curve, but the
+      // physical angle of sunlight on the street stays the same.
+      u.raking.value=bright*(1-high)*(1-mist)*smooth((h+.02)/.10)
       const grazing=u.lowSun.value=strength*bright*(1-high)*(1-mist)
       fill.position.set(0,1,0)
       u.air.value=0
@@ -399,9 +405,24 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
+      if(webGPU(renderer)){
+        const rake=u.raking.value
+        sun.intensity*=1+.52*rake
+        sun.color.lerp(color(0xffb964),.62*rake)
+        fill.color.lerp(color(0xb9d8ff),.46*rake)
+      }
       sun.intensity*=1-.8*lid
       const lowClear=look.open*grazing*smooth((h+.01)/.1)
       if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+      // Meter the open street by sun height and cloud cover. The same
+      // light balance applies in every season, including a bright snowfield.
+      const noonBeam=webGPU(renderer)?daylight*(1-below):0
+      if(noonBeam>0){
+        sun.intensity*=1+.21*noonBeam
+        fill.intensity*=1-.28*noonBeam
+        sun.color.lerp(color(0xffebcc),.62*noonBeam)
+        fill.color.lerp(color(0xb9d7ff),.45*noonBeam)
+      }
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -434,7 +455,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       }
       panorama?.update()
       // Exposure of the High film curve. Zero keeps the neutral transform.
-      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film,strength),ROOM.develop,indoors)
+      const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film*(1-.16*noonBeam),strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.
       renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)

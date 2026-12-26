@@ -113,12 +113,29 @@ function sampleInto(loop:Loop,s:number,dir:number,out:Sample){
   out.cross=flags[lo]&crossing
   return out
 }
+export interface PackedWalkers {
+  batches: readonly {coords: Float64Array<ArrayBuffer>; bits: Uint8Array<ArrayBuffer>}[]
+  spanBatch: Int32Array<ArrayBuffer>
+  spanStart: Int32Array<ArrayBuffer>
+  spanEnd: Int32Array<ArrayBuffer>
+  spanSeed: Int32Array<ArrayBuffer>
+  spanHot: Uint8Array<ArrayBuffer>
+  spanBusy: Float32Array<ArrayBuffer>
+  cellKeys: Int32Array<ArrayBuffer>
+  cellOffsets: Int32Array<ArrayBuffer>
+  cellSpans: Int32Array<ArrayBuffer>
+}
+
 export function pedestrianIndex(){
   interface Span {coords:Float64Array;bits:Uint8Array;start:number;end:number;seed:number;hot?:boolean;busy?:number}
   const cells=new Map<number,Span[]>()
+  const batches:{coords:Float64Array<ArrayBuffer>;bits:Uint8Array<ArrayBuffer>}[]=[]
+  const spans:(Span&{batch:number})[]=[]
   function append(loops:readonly LoopSource[]){
     const size=loops.reduce((n,l)=>n+l.points.length,0)
     const coords=new Float64Array(size*2),bits=new Uint8Array(size)
+    const batch=batches.length
+    batches.push({coords,bits})
     let end=0
     for(const {points,hot,busy} of loops){
       const start=end,keys=new Set<number>()
@@ -130,12 +147,58 @@ export function pedestrianIndex(){
         seed=Math.imul(seed^a[2],16777619)
         for(let j=0;j<=4;j++)keys.add(bin(a[0]+(b[0]-a[0])*j/4,a[1]+(b[1]-a[1])*j/4))
       }
-      const span={coords,bits,start,end,seed,hot,busy}
+      const span={coords,bits,start,end,seed,hot,busy,batch}
+      spans.push(span)
       for(const key of keys){
         const group=cells.get(key)
         if(group)group.push(span)
         else cells.set(key,[span])
       }
+    }
+  }
+  function pack():{packed:PackedWalkers;transfer:ArrayBuffer[]}{
+    const count=spans.length,ids=new Map<Span,number>()
+    const spanBatch=new Int32Array(count),spanStart=new Int32Array(count),spanEnd=new Int32Array(count)
+    const spanSeed=new Int32Array(count),spanHot=new Uint8Array(count),spanBusy=new Float32Array(count)
+    for(let i=0;i<count;i++){
+      const s=spans[i]
+      ids.set(s,i)
+      spanBatch[i]=s.batch
+      spanStart[i]=s.start
+      spanEnd[i]=s.end
+      spanSeed[i]=s.seed
+      spanHot[i]=s.hot===undefined?0:s.hot?2:1
+      spanBusy[i]=s.busy===undefined?NaN:s.busy
+    }
+    let total=0
+    for(const group of cells.values())total+=group.length
+    const cellKeys=new Int32Array(cells.size),cellOffsets=new Int32Array(cells.size+1),cellSpans=new Int32Array(total)
+    let c=0,at=0
+    for(const [key,group] of cells){
+      cellKeys[c]=key
+      cellOffsets[c++]=at
+      for(let i=0;i<group.length;i++)cellSpans[at++]=ids.get(group[i])!
+    }
+    cellOffsets[c]=at
+    const packed:PackedWalkers={batches,spanBatch,spanStart,spanEnd,spanSeed,spanHot,spanBusy,cellKeys,cellOffsets,cellSpans}
+    const transfer:ArrayBuffer[]=[spanBatch.buffer,spanStart.buffer,spanEnd.buffer,spanSeed.buffer,spanHot.buffer,
+      spanBusy.buffer,cellKeys.buffer,cellOffsets.buffer,cellSpans.buffer]
+    for(const b of batches)transfer.push(b.coords.buffer,b.bits.buffer)
+    return {packed,transfer}
+  }
+  function restore(packed:PackedWalkers){
+    const count=packed.spanBatch.length,list:Span[]=new Array(count)
+    for(let i=0;i<count;i++){
+      const {coords,bits}=packed.batches[packed.spanBatch[i]]
+      const h=packed.spanHot[i],b=packed.spanBusy[i]
+      list[i]={coords,bits,start:packed.spanStart[i],end:packed.spanEnd[i],seed:packed.spanSeed[i],
+        ...h?{hot:h===2}:{},...Number.isNaN(b)?{}:{busy:b}}
+    }
+    const {cellKeys,cellOffsets,cellSpans}=packed
+    for(let c=0;c<cellKeys.length;c++){
+      const from=cellOffsets[c],to=cellOffsets[c+1],group:Span[]=new Array(to-from)
+      for(let i=from;i<to;i++)group[i-from]=list[cellSpans[i]]
+      cells.set(cellKeys[c],group)
     }
   }
   function activate({coords,bits,start,end,seed,hot,busy}:Span):Loop{
@@ -185,7 +248,13 @@ export function pedestrianIndex(){
     }
     return found
   }
-  return {append,nearby,ways}
+  return {append,nearby,ways,pack,restore}
+}
+
+export function pedestrianIndexFromPacked(packed:PackedWalkers){
+  const index=pedestrianIndex()
+  index.restore(packed)
+  return index
 }
 
 export interface WalkerBundle {version:number;loops:readonly LoopSource[]}

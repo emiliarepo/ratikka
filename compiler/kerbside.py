@@ -42,7 +42,7 @@ CYCLING = .6                    # Half a cyclist and some air, likewise.
 STOP_SIGN = 12.                 # The law's distance from the sign of a bus or tram stop.
 PLATFORM = 2.
 CROSSING = 6.5                  # From the point on the centre line where a mapped crossing is.
-OURS = ('bay:', 'ylre-bin:', 'ylre-bollard:')
+OURS = ('bay:', 'ylre-bin:', 'ylre-bollard:', 'ylre-cabinet:', 'ylre-cover:', 'ylre-gully:')
 GUESSED = 'offroute-car:'
 BINS = ('roska-astia',)
 BOLLARDS = ('metallipollari', 'kivipollari')
@@ -280,6 +280,8 @@ def order(p):
 def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1):
     """Rewrite the affected tiles in place and return what was placed or left out."""
     report, props, register = Counter(), {}, read(source)
+    utility_file = source.with_name('utilities.json')
+    utilities = read(utility_file) if utility_file.is_file() else []
     city = City(root, cells, paths)
     street = Street(city, ways, nodes)
 
@@ -346,6 +348,41 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1):
             continue
         standing[kind].add(*p)
         put(kind, p, y, 0., key)
+
+    # Covers are flush with the road. Cabinets need the same free pavement as a bin,
+    # plus a clear strip across the full width of their doors.
+    occupied = Spots()
+    for rows in props.values():
+        for _, x, _, z, *_ in rows:
+            occupied.add(x, z)
+    for ident, kind, e, n in sorted(utilities, key=lambda row: (*order(xz(row[2:])), row[0])):
+        p = tuple(map(float, xz([e, n])))
+        block = street.block(p)
+        if block is None or occupied.within(*p, 1.1 if kind == 'cabinet' else .7):
+            continue
+        y, slope, material, blocked = block.at(*p)
+        if blocked or material not in PARKING or y < .35 or slope > .11:
+            continue
+        point = sh.Point(p)
+        if city.decks.query(point, predicate='intersects').size or city.platforms.query(point, predicate='intersects').size:
+            continue
+        if not street.road.features:
+            continue
+        road = street.road.nearest(point)
+        t = road.g.project(point)
+        start, end = [road.g.interpolate(s) for s in (max(0, t-1), t+1)]
+        yaw = atan2(end.y-start.y, end.x-start.x)
+        if kind == 'cabinet':
+            if isinstance(street.post(p, 'bin'), str) or street.cars.within(*p, 2.8):
+                continue
+            shape = footprint(p, yaw, .9, .4)
+            if not street.clear(shape, p, .35) or street.walk.touches(shape, .9) or street.in_traffic(shape, p):
+                continue
+        elif street.on_rails(point, p, 1.35) or city.around(block.key).zebras.query(
+                point, predicate='dwithin', distance=2).size:
+            continue
+        occupied.add(*p)
+        put(kind, p, y, yaw, f'ylre-{kind}:{ident}')
 
     def rewrite(key):
         tile, count = read_tile(root, key), Counter()

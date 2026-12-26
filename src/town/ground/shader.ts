@@ -1,9 +1,10 @@
+import {streetFill} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,float,floor,fract,fwidth,int,ivec2,
-  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
+  length,luminance,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,property,select,sign,smoothstep,texture,textureSize,varying,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
@@ -48,7 +49,7 @@ const part=(v:Node<'vec4'>,i:Node<'int'>)=>(v as unknown as {element(i:Node<'int
 const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
-const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
+const look={loose:hold('groundLoose'),rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
   granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),drift:hold('groundDrift'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
@@ -60,7 +61,7 @@ export function createGround(u:GroundUniforms){
   // After rain the raised parts dry first, and water stays longest in the hollows.
   const water=smoothstep(0,.35,rain),dried=one.sub(rain).mul(.45)
   const grains=texture(u.grains.value),worn=texture(wearTexture())
-  const {noise}=createAir(u,u.grains.value)
+  const {noise,cloudSun}=createAir(u,u.grains.value)
   const land=ownTexture<GroundMaterial>(stand(RedFormat),m=>m.land)
   const edges=ownTexture<GroundMaterial>(stand(RGBAFormat),m=>m.edges!)
   const origin=ownTriple<GroundMaterial>(m=>m.origin)
@@ -210,10 +211,12 @@ export function createGround(u:GroundUniforms){
     const fineUV=p.mul(83/256).toVar()
     If(high,()=>{fineUV.addAssign(mineral.gb.sub(.5).mul(12/256))})
     const dx=dFdx(fineUV).toVar(),dy=dFdy(fineUV).toVar()
-    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,20,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
+    const size=vec2(1).toVar(),slab=among(id,6,10,12,16,19).toVar(),sett=among(id,11,13,17,22).toVar(),asphalt=among(id,7,8,23,24).toVar()
+    const loose=among(id,5,9,15,20).toVar()
+    look.loose.assign(select(loose,1,0))
     // A filtered texel spans about 4 mm of tar or gravel. Coarser noise
     // mixed into this layer would obscure the edges of the scanned chips.
-    const scale=select(asphalt.or(id.equal(9)),245/83,select(high.and(vegetation),26/83,1)).toVar()
+    const scale=select(asphalt,245/83,select(loose,select(id.equal(5),170/83,46/83),select(high.and(vegetation),26/83,1))).toVar()
     const fines=as4((grains.sample(fineUV.mul(scale)) as unknown as TextureNode).grad(dx.mul(scale),dy.mul(scale))).rgb.toVar()
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
@@ -253,9 +256,10 @@ export function createGround(u:GroundUniforms){
         // Short grass bends into tufts. The same filtered blade field
         // changes its colour and the angle it presents to the light.
         const tuft=grown(q,4.7,patina.mul(.8)).sub(.5).toVar()
-        const blades=turf.sub(.5).mul(.56).add(tuft.mul(.47))
+        const tips=fines.b.sub(fines.g).mul(one.sub(smoothstep(4,16,reach)))
+        const blades=turf.sub(.5).mul(.84).add(tuft.mul(.61)).add(tips.mul(.6))
         albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
-        look.lean.assign(vec2(tuft,turf.sub(.5)).mul(.46).mul(near).mul(one.sub(snow)))
+        look.lean.assign(vec2(tuft.add(tips),turf.sub(.5)).mul(.64).mul(near).mul(one.sub(snow)))
       })
       // Lit autumn turf loses the bright straw tips visible in sunlight.
       const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
@@ -288,10 +292,10 @@ export function createGround(u:GroundUniforms){
           const {mark,close}=tyrePaths(p,across,down)
           polish.assign(mark.mul(close))
         })
-        gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)),0,1).mul(near))
-        const grit=fines.b.sub(fines.g).mul(.22).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
+        gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
+        const grit=fines.b.sub(fines.g).mul(.58).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(.22).add(1)).mul(gutter.mul(.28).add(1)))
+        a.assign(grit.add(1).mul(polish.mul(.22).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
           const old=smoothstep(.39,.57,scatter.mul(.7).add(patina.mul(.3))).toVar()
@@ -303,7 +307,8 @@ export function createGround(u:GroundUniforms){
             // Close by, a texel is wider than a crack. Keep only its dark middle there.
             const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).mul(old).toVar()
-            a.mulAssign(mended.mul(1.15).add(1).mul(line.mul(-.64).add(1)))
+            const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
+            a.mulAssign(mended.mul(1.58).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })
@@ -314,9 +319,22 @@ export function createGround(u:GroundUniforms){
         a.assign(mix(.96,1.04,patina))
         If(high,()=>{a.mulAssign(fines.b.sub(.5).mul(.21).add(1))})
         moisture.assign(.42)
-      }).ElseIf(id.equal(9),()=>{
-        albedo.assign(base)
-        a.assign(fines.g.sub(fines.r).mul(.58).add(1))
+      }).ElseIf(loose,()=>{
+        // Metro formation is packed as stony soil. Let its crushed stone
+        // continue between the sleepers and down the banks. The finer sand
+        // and path gravel keep their map colours.
+        const bed=among(id,15,20),sand=id.equal(5)
+        const chips=fines.g.sub(fines.r).toVar()
+        const depth=select(sand,.38,select(bed,1.2,1.16)).mul(near).toVar()
+        albedo.assign(mix(base,vec3(luminance(base)).mul(vec3(.47,.49,.51)),select(bed,.88,0)))
+        a.assign(clamp(chips.mul(depth).add(speck.sub(.5).mul(.26)).add(.96),.28,1.82))
+        look.lean.assign(fines.gb.sub(.5).mul(depth).mul(.78).mul(one.sub(snow)))
+        If(id.equal(9),()=>{
+          // Compacted fine gravel between loose, rain-darkened patches.
+          const pressed=smoothstep(.34,.67,mineral.b.mul(.65).add(speck.mul(.35))).mul(near)
+          albedo.mulAssign(mix(vec3(.56,.51,.46),vec3(1.08,1.04,.98),pressed).mul(one.sub(water.mul(.31))))
+          look.lean.mulAssign(one.sub(pressed.mul(.6)))
+        })
       })
       // The scans of real stone, where they are here. They take the place of all that was drawn above, and leave the colour of the city.
       const detail=select(high,near,one.sub(smoothstep(19,53,reach))).toVar()
@@ -353,8 +371,12 @@ export function createGround(u:GroundUniforms){
           const shoulder=max(bevel.x,bevel.y).mul(resolved)
           const tilt=vec2(chance(own.add(7)),chance(own.add(9))).sub(.5)
           lean.assign(scanSlope(layer,uv,x,y).mul(.47).add(sign(face).mul(bevel).mul(.58).add(tilt.mul(.11)).mul(resolved)))
-          const wear=shoulder.mul(.29).add(1).mul(one.sub(recess.mul(.84)))
-          seen.rgb.mulAssign(mix(.76,1.17,chance(own.add(17))).mul(wear))
+          // Dirt beds into the porous edge before the joint. On the high
+          // side a worn strip exposes the pale stone under the surface.
+          const rim=one.sub(smoothstep(.012,aa.x.add(.047),min(edge.x,edge.y))).mul(resolved)
+          const dirt=rim.mul(speck.mul(.53).add(.18)).mul(one.sub(shoulder))
+          const wear=shoulder.mul(.49).add(1).mul(one.sub(recess.mul(.91))).mul(one.sub(dirt))
+          seen.rgb.mulAssign(mix(.61,1.23,chance(own.add(17))).mul(wear))
         }).Else(()=>{
           // One compact texel covers 1.56 mm. Drift the scan with the broad
           // mineral field so neighbouring patches have different phases.
@@ -367,7 +389,7 @@ export function createGround(u:GroundUniforms){
             const x=askew(across).div(metres),y=askew(down).div(metres)
             const chips=scan(layer,at,x,y)
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
-            const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(1.5).add(MEAN).max(.035)
+            const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(2.15).add(MEAN).max(.035)
             seen.rgb.assign(vec3(mix(MEAN,grey,visible)))
             lean.assign(scanSlope(layer,at,x,y).mul(.75).mul(one.sub(polish.mul(.48))).mul(visible))
           })
@@ -395,7 +417,7 @@ export function createGround(u:GroundUniforms){
         })
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
-      If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
+      If(loose,()=>{albedo.mulAssign(mix(.83,1.14,patina))})
       const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // Preserve the wheel paths on road and track setts.
@@ -416,6 +438,29 @@ export function createGround(u:GroundUniforms){
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
       albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
+    })
+    // A second grain scale stays fixed to the ground. Fade it before
+    // individual grains become smaller than the footprint of a pixel.
+    const footprint=max(metre.x,metre.y).toVar()
+    const closeGrain=one.sub(smoothstep(.004,.016,footprint)).mul(one.sub(snow)).toVar()
+    If(closeGrain.greaterThan(0).and(vegetation.or(loose).or(slab).or(sett)),()=>{
+      const sharp=grown(p,157).sub(.5).toVar()
+      const amount=select(vegetation,.84,select(loose,.78,.49))
+      albedo.mulAssign(one.add(sharp.mul(amount).mul(closeGrain)))
+      If(id.equal(9),()=>{
+        // Scattered lenticular pebbles, with a bright shoulder and a
+        // narrow shadow. Keep every pebble clear of its cell boundary.
+        const cell=q.mul(23).toVar()
+        const pick=as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).rgb.toVar()
+        const at=fract(cell).sub(.5).add(pick.xy.sub(.5).mul(.27)).toVar()
+        const d=length(vec2(at.x.add(at.y.mul(pick.b.sub(.5))),at.y.mul(1.34))).toVar()
+        const radius=pick.g.mul(.15).add(.16),aa=footprint.mul(17)
+        const stone=one.sub(smoothstep(radius.sub(aa),radius.add(aa),d))
+        const rim=one.sub(smoothstep(radius,radius.add(aa).add(.08),d))
+        const light=pick.b.mul(.82).add(.81).sub(at.y.mul(2.2))
+        const relief=mix(rim.mul(-.53),light.sub(1),stone).mul(smoothstep(.32,.54,pick.r))
+        albedo.mulAssign(one.add(closeGrain.mul(relief)))
+      })
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
@@ -460,7 +505,7 @@ export function createGround(u:GroundUniforms){
     If(high.not().and(asphalt.not()),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
     const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried)))
     // Paving close by carries a film with the street in it instead.
-    look.soaked.assign(select(moisture.greaterThan(0).and(id.notEqual(20)),soaked(u,reach),0))
+    look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
     If(asphalt,()=>{
       look.soaked.mulAssign(look.flood.mul(.5).add(.5))
       rough.assign(mix(float(.68).sub(look.tar.mul(.18)),.11,look.flood))
@@ -525,6 +570,12 @@ export function createGround(u:GroundUniforms){
 
   const world=positionLocal
   function nearLight(light:Light){
+    const beam=cloudSun(world)
+    light.directDiffuse.mulAssign(beam)
+    light.directSpecular.mulAssign(beam)
+    // The ground grid is as fine as the four-metre sky map or finer.
+    // Interpolate its fill instead of binding a seventeenth fragment texture.
+    light.indirectDiffuse.mulAssign(varying(Fn(()=>streetFill(u,world))()))
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.3),()=>{
       // Keep the shadows blue and take the pink cast off sunlit snow.
@@ -545,11 +596,21 @@ export function createGround(u:GroundUniforms){
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
     If(max(look.binder,look.granite).greaterThan(0),()=>{
-      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86)
+      // A tall building can hide the sun even at noon. Keep the aggregate
+      // visible under skylight, but leave lamps and the film of rain alone.
+      const shelter=look.binder.mul(one.sub(smoothstep(.005,.046,luminance(light.directDiffuse))))
+        .mul(one.sub(u.night)).mul(one.sub(look.soaked)).mul(one.sub(lies)).toVar()
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86).max(shelter)
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
-      light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
+      sky.mulAssign(shelter.mul(.92).add(1))
+      light.indirectSpecular.mulAssign(one.sub(shade.mul(.83)))
     })
+    // At a shallow angle, the ridges on setts and the sides of
+    // wheel tracks shield the hollow behind them from direct light.
+    const rake=u.raking.mul(max(lies,look.granite))
+    const fall=dot(look.lean,u.sunDir.xz).mul(3).sub(look.recess.mul(.3)).clamp(-.74,.44)
+    light.directDiffuse.mulAssign(fall.mul(rake).add(1))
     If(look.granite.greaterThan(0),()=>{
       // The lip facing away from the sun shields the low end of the stone.
       // Use the same filtered slope as the normal so the shadow dies with it.
@@ -563,7 +624,9 @@ export function createGround(u:GroundUniforms){
     const sun=sunlight.mul(sunBright).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
     const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
-    const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85))))
+    // Rain drains into loose ground. Neither the compact preset’s minimum
+    // sheen nor the shoreline finish should mirror the sky in dry soil.
+    const strength=select(high,spec,mix(.12,.62,moisture).mul(one.sub(snow.mul(.85)))).mul(one.sub(look.loose))
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{

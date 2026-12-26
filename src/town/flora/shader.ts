@@ -39,7 +39,9 @@ class LeafLight extends PhysicalLightingModel {
     // The thin edges of a spray pass light even when the sun is off to one side.
     // Much less passes through a needle cluster or the dense centre of a crown.
     const thin=smoothstep(.02,.31,spray).toVar()
-    const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(1.45).add(.24))
+    const low=smoothstep(.04,.57,dot(toLight,up())).oneMinus()
+    const rim=low.mul(through).mul(thin).mul(2.6)
+    const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(1.45).add(.24).add(rim))
     const lit=vec3(facing).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(.81,1.12,.60).mul(scatter))
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
@@ -130,7 +132,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       at.assign(uv().add(vec2(mod(cell,4),float(1).sub(floor(cell.mul(.25))))).mul(.25))
       // The maple occupies the empty rear quadrant of grass. Its three-layer
       // stand-in still samples the other empty grass slice for that quadrant.
-      if(level===2)at.assign(select(cell.equal(7),uv().add(vec2(1,.5)).mul(.25),at))
+      if(level===2){
+        const view=floor(fract(phase.mul(1.37)).mul(4))
+        const corner=vec2(mod(view,2),float(1).sub(floor(view.mul(.5))))
+        const local=uv().sub(vec2(.5,0)).mul(.5).add(corner.mul(.25))
+        const origin=select(cell.equal(7),vec2(1.5,.5),vec2(mod(cell,4).add(.5),1))
+        at.assign(select(cell.lessThan(4).or(cell.equal(7)),origin.add(local).mul(.25),at))
+      }
       if(level===1)at.assign(select(cell.equal(5).and(position.z.lessThan(0)),at.add(vec2(-.125,-.125)),at))
       tint.assign(vec3(own.x.sub(cell.mul(2)),own.yz))
       // Mirror the same atlas projection at both distances.
@@ -138,12 +146,23 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // A tree's bearing depends on eye position only. Panning inside
       // the tram must not spin the crown or move its foot.
       const eye=cameraPosition.xz.sub(origin.xz).toVar(),front=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
+      // A slant and uneven shoulders vary the outline of each distant
+      // crown. Leave the stem, low plants and grass anchored.
+      const woody=step(cell,3).add(step(7,cell))
+      const shoulder=smoothstep(.22,.85,position.y).mul(woody)
+      x.addAssign(sin(phase.mul(3.1)).mul(.103).mul(shoulder))
+      x.mulAssign(float(1).sub(shoulder.mul(.18).mul(fract(phase.mul(1.71)))))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
       // Project all slices onto one rounded envelope.
       const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
       facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
     }else{
+      // Pull the smaller sprays inward about their own branch tips. The same
+      // corner stays on the twig at every distance, in wind and in shadow.
+      const sprig=attribute<'vec4'>('sprig','vec4')
+      const sparse=sin(phase.add(sprig.w.mul(4.3))).mul(.5).add(.5)
+      p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18)))
       p.x.addAssign(sway)
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
@@ -167,6 +186,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
     spray.assign(grey(bare))
     if(level){
+      // Light filters through the thinner sprays at the edge of a crown.
+      const rim=float(1).sub(smoothstep(.18,.88,texel.a))
+      const leaf=step(at.y,.5).mul(step(.25,at.y)).mul(max(u.broadleaf,step(.5,at.x)))
+      colour.mulAssign(vec3(.48,.72,.21).mul(rim.mul(leaf)).add(1))
       // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
@@ -184,7 +207,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   // Cells count from the top left, and the proxies fill the lower half.
   const tile=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const cell=level===2?select(tile.equal(5).and(at.y.greaterThan(.125)),1,tile):tile
-  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7),paint,covered)
+  const m=new FloraMaterial(atlas,u,cell,level===2?uv().y.mul(2):level?fract(at.y.mul(4)):float(.7),paint,covered)
   m.side=DoubleSide
   m.alphaTest=cut
   m.positionNode=place

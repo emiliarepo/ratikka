@@ -149,9 +149,6 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     built=blocks.by_tile[i,k]
     factor=space.city.corridor.factor(bounds,distance)
     plants=space.understory(i,k,bounds,space.city.corridor.planting(bounds,distance))
-    if SOUTH and (i,k)==(1,-9):
-        from . import kallio
-        plants=kallio.clear_steps(plants)
     plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
     plants=filter_paved_plants(plants,surface,i,k,factor)

@@ -6,6 +6,55 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.23.0',
+    date:'2026-12-26',
+    notes:[
+      'People nearby have real strands of hair, rounder faces and separate fingers. Their sleeves fold, and they shift their weight as they wait.',
+      'In showers, people wear raincoats.',
+      'Cars have rounder bodies, deeper wheels, new headlights and tail lights, and some are taxis.',
+      'Trees have forked branches with sky between them, and their boughs carry snow. Bushes no longer break into dots up close.',
+      'Clouds shade the streets as they pass. Bridges, ferries and buildings reflect in the water on phones too.',
+      'Sunlight brings out the columns of Helsinki Cathedral and other pale stone.',
+      'Rock cuttings look like cut granite, with drill marks and moss.',
+      'Asphalt keeps its texture in the shade, and the undersides of road bridges show their concrete.',
+      'Suburban blocks have recessed windows and balconies, joints between panels and rain streaks.',
+      'Bikes, prams and litter bins have more detail.'
+    ]
+  },
+  {
+    version:'2.22.0',
+    date:'2026-12-26',
+    notes:[
+      'Daylight follows the street: narrow streets and courtyards are darker, and open squares and upper floors brighter.',
+      'Shadows get softer with distance, and low sun picks out leaves, paving and plaster.',
+      'At night, shop windows light the pavement and bridge railings light the walkway. Tram shelters reflect the sky.',
+      'Trams keep their green and yellow paint when they pass into the shade.',
+      'Cafés have pastry cases, and clothes shops, grocers and salons each have their own look inside.',
+      'Bushes by the tracks grow in uneven groups, with autumn leaves and snow on bare branches. Light comes through the gaps in the trees.',
+      'The ground between the Metro tracks no longer shines like a puddle on dry days.',
+      'Rock cuttings and concrete walls along the tracks show cracks, seams and rain streaks.',
+      'Parked cars reflect the skyline in their windows.',
+      'On a computer, the picture stops far less often when something new comes into view.',
+      'The front page has a new trailer.'
+    ]
+  },
+  {
+    version:'2.21.0',
+    date:'2026-12-26',
+    notes:[
+      'The spotter’s notebook in the menu fills with the vehicles, street scenes and stations you come across. What you have not found yet leaves a hint.',
+      'As you come closer to a street, trees, windows, parked cars and shadows arrive gradually instead of all at once.',
+      'Look through shop and café windows into lit rooms, by day and night and on phones too. The glass reflects the street.',
+      'Wet streets and nearby tram windows reflect the houses around them from the second graphics setting upwards.',
+      'Headlights follow the track around bends and over slopes.',
+      'Rails and street detail stay visible in the shade, and people, benches and shelters stand on soft shadows.',
+      'The granite at the Central Railway Station and the brickwork at Kamppi show their blocks and courses.',
+      'Snow settles between the Metro rails from Kulosaari to Itäkeskus, and trackside shrubs carry snow and autumn colours.',
+      'Busy tram streets run faster at the lower graphics settings.',
+      'At Pasila, double-deck trains no longer touch the platform roof.'
+    ]
+  },
+  {
     version:'2.20.0',
     date:'2026-12-26',
     notes:[

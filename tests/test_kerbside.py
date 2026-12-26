@@ -165,3 +165,22 @@ def test_an_estimated_car_takes_the_side_with_more_room():
     street = Roads(Layer([way]), extra=({}, [])).streets[0]
     (_, z), _ = kerbside.by_the_kerb(kerbside.Lines([way, beside]), street, (90, 100), Layer([]))
     assert z == pytest.approx(97.375, abs=.01)
+
+
+def test_street_drains_follow_the_road_and_cabinets_leave_the_footway_open(tmp_path):
+    data = [point(1, 'cover', 49, 100), point(2, 'gully', 60, 105),
+            point(3, 'cabinet', 72, 111), point(4, 'cabinet', 83, 100),
+            point(5, 'cabinet', 91, 108), point(6, 'cover', 5, 100)]
+    (tmp_path/'utilities.json').write_text(json.dumps(data))
+    _, result = city(tmp_path, again=2)
+    assert sorted(p[6] for p in result) == ['ylre-cabinet:3', 'ylre-cover:1', 'ylre-gully:2']
+    assert all(p[2] == 5 for p in result)
+
+
+def test_the_register_does_not_turn_a_pumping_station_into_a_drain():
+    from compiler.sources.kerbside.utilities import rows
+    data = [dict(properties=dict(osan_id=i, alatyyppi='Kaivot', materiaali=m),
+                 geometry=dict(coordinates=[2, 5])) for i, m in enumerate(['Siilikaivo', 'Kitakaivo', 'Muut pumppaamot'])]
+    assert rows(dict(numberMatched=3, features=data)) == [[0, 'cover', 2, 5], [1, 'gully', 2, 5]]
+    with pytest.raises(ValueError):
+        rows(dict(numberMatched=4, features=data))

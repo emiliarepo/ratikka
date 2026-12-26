@@ -116,35 +116,56 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     const {stone,edge}=blocks(seen,q,vec3(2.3,1.25,1.9))
     // Weathered rock keeps only some joints open.
     const kept=step(mix(vec3(.62,.5,.66),vec3(.2,.12,.2),cut),stone.xyz)
-    const seam=seamOf(edge,axis,kept,mix(float(.026),.013,cut),pixel)
+    const seam=seamOf(edge,axis,kept,mix(float(.032),.041,cut),pixel)
       .mul(smoothstep(mix(.30,.36,cut),.66,mid.a.mul(.6).add(fine.a.mul(.15)).add(.12))).toVar()
-    tone.mulAssign(stone.y.sub(.5).mul(mix(.10,.42,cut)).add(1))
+    tone.mulAssign(stone.y.sub(.5).mul(mix(.12,.16,cut)).add(1))
     const height=mid.b.mul(.05).add(fine.r.mul(.012)).toVar()
-    const tilt=stone.xyz.sub(.5).mul(mix(.12,.95,cut)).toVar()
+    const tilt=stone.xyz.sub(.5).mul(mix(.09,.17,cut)).toVar()
     If(tier.greaterThan(0).and(near.mul(cut).greaterThan(.02)),()=>{
       const {stone:chip,edge:side}=blocks(seen,q.add(9).add(fine.rgb.sub(.5).mul(.05)),vec3(.62,.41,.53))
       const broken=cut.mul(step(.34,stone.w)).mul(near).toVar()
       seam.assign(max(seam,broken.mul(.5).mul(smoothstep(.4,.6,mid.r)).mul(seamOf(side,axis,step(vec3(.3),chip.xyz),float(.009),pixel))))
-      tilt.addAssign(chip.xyz.sub(.5).mul(.62).mul(broken))
-      tone.mulAssign(chip.w.sub(.5).mul(.26).mul(broken).add(1))
+      tilt.addAssign(chip.xyz.sub(.5).mul(.19).mul(broken))
+      tone.mulAssign(chip.w.sub(.5).mul(.13).mul(broken).add(1))
     })
-    If(tier.greaterThan(1).and(near.greaterThan(.02)),()=>{
-      // Feldspar, quartz and black mica, then half-round holes left by drills.
+    const steep=one.sub(smoothstep(.35,.75,n.y)).toVar()
+    const split=steep.mul(near).mul(one.sub(loose)).toVar()
+    If(split.greaterThan(.01),()=>{
+      // Two intersecting sets of fractures run through the whole face.
+      // Keep their pitch in metres and filter the narrow edges at distance.
+      const grit=tri(48)
+      const jagged=mid.r.sub(.5).mul(.18).add(fine.b.sub(.5).mul(.055)).add(grit.a.sub(.5).mul(.016))
+      const crack=(direction:V3,pitch:number,drift:F)=>{
+        const along=dot(p,direction).add(drift.mul(.87)).add(jagged)
+        return abs(fract(along.div(pitch)).sub(.5)).mul(pitch)
+      }
+      const joint=min(crack(vec3(.39,.91,-.26),.81,broad.b),crack(vec3(.78,-.34,.63),1.37,broad.g)).toVar()
+      const line=(d:F,width:number)=>one.sub(smoothstep(width*.32,pixel.add(width),d)).mul(min(1,float(width*1.6).div(pixel)))
+      const open=split.mul(smoothstep(.36,.65,mid.g.mul(.8).add(fine.g.mul(.2)))).toVar()
+      const fissure=open.mul(line(joint,.026)).toVar()
+      seam.assign(max(seam.mul(.5),fissure))
+      const damp=open.mul(line(joint,.124)).toVar()
+      const moss=damp.mul(smoothstep(.44,.67,mid.b.mul(.57).add(grit.r.mul(.43))))
+      tone.assign(mix(tone.mul(one.sub(damp.mul(.48))),vec3(.09,.105,.032),moss))
+      tone.mulAssign(grit.r.sub(grit.b).mul(.79).mul(split).add(1))
+      height.addAssign(grit.g.mul(.0055).mul(split))
+      // Half-round drill scars run vertically through several layers.
+      const bore=abs(fract(dot(p.xz,vec2(.73,.68)).div(.89)).sub(.5)).mul(.89).toVar()
+      const drilled=cut.mul(split).mul(smoothstep(.38,.62,broad.a.mul(.68).add(mid.g.mul(.32)))).toVar()
+      const groove=drilled.mul(line(bore,.046)).toVar()
+      height.subAssign(groove.mul(.028))
+      tone.mulAssign(one.sub(groove.mul(.63)).add(drilled.mul(line(abs(bore.sub(.053)),.012)).mul(.55)))
+    })
+    If(tier.greaterThan(1).and(pixel.lessThan(.03)),()=>{
       const mica=tri(131)
       const sharp=near.mul(one.sub(smoothstep(.006,.03,pixel))).toVar()
       If(pixel.lessThan(.003),()=>{mica.assign(mix(mica,tri(389),one.sub(smoothstep(.0012,.003,pixel)).mul(.5)))})
       tone.mulAssign(sharp.mul(mica.r.sub(.5).sub(smoothstep(.70,.9,mica.g).mul(.45))).add(1))
       tone.addAssign(vec3(.13,.10,.085).mul(sharp).mul(smoothstep(.72,.9,mica.b)))
       height.addAssign(mica.r.mul(.0022).mul(sharp))
-      const along=select(abs(axis.x).lessThan(abs(axis.z)),q.x,q.z)
-      const hole=abs(fract(along.div(.85).add(stone.x)).sub(.5)).mul(.85).toVar()
-      const drilled=cut.mul(step(.62,stone.z)).mul(one.sub(smoothstep(.3,.55,n.y))).mul(smoothstep(.02,.1,edge.y)).toVar()
-      height.subAssign(drilled.mul(.03).mul(sqrt(max(0,one.sub(hole.mul(hole).div(.0012))))))
-      tone.mulAssign(drilled.mul(near).mul(.35).mul(one.sub(smoothstep(.02,.04,abs(hole.sub(.036))))).add(1))
     })
     height.subAssign(seam.mul(.02))
     // Rain draws dark streaks and rust down a face.
-    const steep=one.sub(smoothstep(.35,.75,n.y)).toVar()
     const streak=fine.a.mul(.25).add(mid.a.mul(.45)).add(.12).toVar()
     If(tier.greaterThan(0).and(steep.greaterThan(.02)),()=>{
       const stretch=vec2(1.9,.13).div(256)
@@ -153,6 +174,11 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     })
     tone.mulAssign(one.sub(steep.mul(.42).mul(smoothstep(.52,.78,streak))))
     tone.assign(mix(tone,tone.mul(vec3(1.25,.86,.58)),steep.mul(cut).mul(smoothstep(.60,.82,streak.mul(.5).add(mid.a.mul(.5)))).mul(.7)))
+    // Pale quartz follows the folded bedding across the fissures. On a
+    // freshly split face the exposed band has a darker mica-rich edge.
+    const vein=bands.r.mul(.68).add(mid.g.mul(.32)).toVar()
+    const stripe=smoothstep(.56,.71,vein).sub(smoothstep(.36,.54,vein).mul(.31))
+    tone.mulAssign(stripe.mul(steep).mul(near).mul(.84).add(1))
     // Pale lichen in round spots, dark lichen in broad stains.
     If(cut.lessThanEqual(.9),()=>{
       const spots=fine.b.toVar()
@@ -163,7 +189,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     tone.mulAssign(one.sub(smoothstep(.55,.75,broad.b.mul(.6).add(mid.g.mul(.4))).mul(.34).mul(one.sub(cut.mul(.6)))))
     tone.mulAssign(one.sub(mix(.8,.62,cut).mul(seam)))
     // Undercut ledges hold shade.
-    tone.mulAssign(one.sub(cut.mul(.3).mul(near).mul(one.sub(smoothstep(0,.32,edge.y))).mul(step(.35,stone.w))))
+    tone.mulAssign(one.sub(cut.mul(.23).mul(near).mul(one.sub(smoothstep(0,.42,edge.y))).mul(step(.35,stone.w))))
     const mossy=smoothstep(.59,.70,broad.r.mul(.34).add(mid.r.mul(.22)).add(fine.b.mul(.30)).add(one.sub(weight).mul(.62)).add(n.y.mul(.13))
       .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10))).toVar()
     tone.assign(mix(tone,mix(vec3(.105,.125,.032),vec3(.17,.17,.055),mid.g).mul(fine.r.mul(.8).add(.62)),mossy.mul(.92)))
@@ -188,7 +214,10 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     const broad=tri(.5),fine=tri(19)
     const lift=abs(fract(p.y.div(1.2)).sub(.5)).mul(1.2),pixel=abs(dx.y).add(abs(dy.y)).add(.001).toVar()
     const joint=one.sub(smoothstep(.008,pixel.add(.014),lift)).mul(min(1,float(.02).div(pixel)))
-    return vec3(.36,.352,.335).mul(broad.r.mul(.30).add(fine.r.mul(.12)).add(.80)).mul(one.sub(joint.mul(.35)))
+    const stain=smoothstep(.42,.8,broad.g.mul(.75).add(fine.g.mul(.25)))
+    const jointShade=one.sub(smoothstep(.01,.11,lift)).mul(one.sub(smoothstep(.04,.18,pixel)))
+    const cast=broad.r.mul(.42).add(fine.r.mul(.22)).add(.68)
+    return vec3(.31,.305,.30).mul(cast).mul(one.sub(joint.mul(.41)).sub(jointShade.mul(.2)).sub(stain.mul(.32)))
   }
 
   const rough=float(.7).toVar()

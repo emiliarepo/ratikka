@@ -96,6 +96,9 @@ function carryOver(){
  * what only the picture leaves out. */
 class LayeredShadow extends ShadowNode {
   due=true
+  /** The map of what stands still lacks a shape whose shader is still being built. It is drawn again as those arrive. */
+  holes=false
+  private progress=0
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
   private standing:ReturnType<typeof carryOver>|undefined
@@ -133,7 +136,13 @@ class LayeredShadow extends ShadowNode {
       // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape. The floor,
       // seats and roof of a tram are level too, but they move.
       const narrow=smoothstep(.75,.95,normalWorldGeometry.y).mul(stands).mul(.6).oneMinus()
-      const ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).toVar()
+      // A second comparison, several metres nearer the sun, distinguishes
+      // the foot of a post from the shadow of a distant roof. Read the
+      // same depth texture with the same comparison sampler.
+      const probe=at.z.add(deep.mul(this.display.reversedDepthBuffer?5:-5))
+      const close=texture(depthTexture,at.xy).compare(probe) as unknown as Node<'float'>
+      const softness=mix(1.85,.78,close)
+      const ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(softness).toVar()
       // Each look also weighs its four nearest texels.
       const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
       const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
@@ -177,20 +186,27 @@ class LayeredShadow extends ShadowNode {
     }
     const vsm=renderer.shadowMap.type===T.VSMShadowMap
     renderer.withKeep(o=>o.castShadow||vsm&&o.receiveShadow,()=>{
-      if(this.due){
+      if(this.due||this.holes&&this.progress!==this.display.progress){
+        const {missed}=this.display
         this.due=false
         shadow.updateMatrices(this.sun)
         for(const root of roots)root.visible=false
         try{
           renderer.setRenderTarget(still)
+          this.display.casting={}
           renderer.render(scene,camera)
-        }finally{for(const root of roots)root.visible=true}
+        }finally{
+          this.display.casting=undefined
+          for(const root of roots)root.visible=true
+        }
+        this.holes=this.display.missed>missed
+        this.progress=this.display.progress
         // The first pass over a new map also allocates it.
         if(allocated&&!one){
           renderer.setRenderTarget(live)
           renderer.render(this.casters,camera)
         }
-      }
+      }else if(this.holes)this.display.missed++
       this.casters.children=[...roots,...joined]
       if(one){
         this.standing??=carryOver()
@@ -249,6 +265,8 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     },
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},
+    /** Whether something that stands still has no shadow yet. A paused game must keep drawing. */
+    get holes(){return node.holes},
     /** Let go of the maps until the next frame that has shadows. */
     release(){node.release()},
   }

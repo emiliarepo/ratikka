@@ -28,7 +28,7 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
     if(!wanted||!everywhere&&!inside.length){ready.value=0;return}
     const far=Math.hypot(p.x-middle.value.x,p.z-middle.value.y),level=Math.abs(p.y+UP-top.value)
     // Tiles and stops still arrive, so look again now and then.
-    if(ready.value&&far<STEP&&level<15&&++age<240)return
+    if(ready.value&&far<STEP&&level<15&&++age<240&&!casters.due(map))return
     age=0
     middle.value.set(Math.round(p.x*4)/4,Math.round(p.z*4)/4)
     top.value=p.y+UP

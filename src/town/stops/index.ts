@@ -9,7 +9,9 @@ import {stopPostInset} from '../ground/spatial.js'
 import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
-import {abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
+import {shopGlazing} from '../../render/rainlight/shaders.js'
+import {showing,streetSeen} from '../streets/furniture/shader.js'
+import {If,cameraPosition,max,modelWorldMatrixInverse,select,vec4,normalWorldGeometry,positionWorld,reflect,abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
 import {ink as tintOf} from '../../render/dress.js'
 import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
 import {fitting} from '../../render/lamplight.js'
@@ -47,11 +49,36 @@ const underLamps=(light:Light)=>{
   fitting(light)
   ceiling(light)
 }
-// Approximate sky reflection on the bent returns without a cube map.
-const skyRim=seen((sum,{indirectDiffuse})=>{
+class ShelterGlass extends SheenMaterial {
+  constructor(readonly front:number,readonly back:number,readonly island:boolean){super(skyRim)}
+}
+const frontStrip=ownNumber<ShelterGlass>(m=>m.front+(m.island?.23:.28))
+const backStrip=ownNumber<ShelterGlass>(m=>m.back-(m.island?.28:.32))
+const stripEnd=ownNumber<ShelterGlass>(m=>m.island?6.6:3.9)
+// The safety dots and the route boards have their own opaque surfaces.
+const skyRim=seen(sum=>{
   const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
-  diffuseColor.a.addAssign(edge.mul(.46))
-  sum.addAssign(vec3(.38,.47,.52).mul(edge).mul(indirectDiffuse))
+  const n=normalWorldGeometry,ray=reflect(positionWorld.sub(cameraPosition).normalize(),n).toVar()
+  const image=shopGlazing(ray,positionWorld,n).toVar()
+  If(showing.greaterThan(0).and(positionWorld.distance(cameraPosition).lessThan(90)),()=>{
+    image.assign(streetSeen(positionWorld.add(n.mul(.2)),ray))
+  })
+  // Intersect the ray in shelter coordinates with the two strips.
+  // On the island each strip rises to the fold, then falls away.
+  const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xyz.toVar()
+  const folded=stripEnd.greaterThan(4)
+  for(const x of [frontStrip,backStrip]){
+    const distance=x.sub(place.x).mul(local.x).div(max(.0001,local.x.mul(local.x))).toVar()
+    const hit=place.add(local.mul(distance)).toVar(),along=abs(hit.z).toVar()
+    const height=select(folded,float(3).sub(abs(along.sub(3.3)).mul(.39/3.3)),2.601)
+    const miss=abs(hit.y.sub(height)).toVar()
+    const band=smoothstep(.008,.045,miss).oneMinus().add(smoothstep(0,.27,miss).oneMinus().mul(.14))
+    const inside=smoothstep(0,.1,distance).mul(smoothstep(stripEnd.sub(.12),stripEnd,along).oneMinus())
+    image.addAssign(vec3(2.7,2.1,1.35).mul(band).mul(inside))
+  }
+  diffuseColor.a.addAssign(edge.mul(.56))
+  sum.mulAssign(edge.mul(-.53).add(.78))
+  sum.addAssign(image.mul(edge.mul(.68).add(.32)))
 })
 
 // All dimensions in metres. Model the right-hand platform, then turn the
@@ -307,7 +334,9 @@ function build(width:number,shelter:Shelter,side:number):Parts {
         box(back-.092,y+.19,z+off,.052,.54,.055,steel)
         for(const x of [back-.22,back-.54]) round(x,y+.12,z+off,.018,.24,steel,8)
         box(back-.38,y+.24,z+off,.406,.045,.05,steel)
-        box(back-.38,y+.267,z+off,.38,.015,.045,wood[1])
+        box(back-.38,y+.267,z+off,.34,.015,.045,wood[1])
+        for(const x of [back-.55,back-.21])round(x,y+.267,z+off,.0225,.015,wood[1],10)
+        for(let i=0;i<6;i++)round(back-.205-i*.08,y+.024,z+off,.007,.003,silver,6)
       }
     }
     for(const y of [1.01,1.84]) box(back,y,-2.88,.07,.05,1.92,steel)
@@ -321,11 +350,24 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     for(const z of [2.14,3.3]) box(back-.14,.865,z,.25,.055,.056,steel)
     const bx=back-.37
     shadow(bx,3.73,.55)
-    round(bx,.47,3.73,.201,.74,rubber,24)
+    round(bx,.397,3.73,.201,.61,rubber,24)
     for(let i=0;i<24;i++) round(bx+.20*Math.cos(i*Math.PI/12),.47,3.73+.20*Math.sin(i*Math.PI/12),.017,.69,steel,6)
-    for(const y of [.115,.823,1.01]) round(bx,y,3.73,.226,.047,steel,24)
-    round(bx,.85,3.73,.202,.012,silver)
-    round(bx,.86,3.73,.17,.012,rubber)
+    round(bx,.115,3.73,.226,.047,steel,24)
+    // Revolve the rolled lip, recessed liner and rain cap about the basket.
+    function band(r:number,y:number,r2:number,y2:number,color:ColorRepresentation){
+      const edge=(i:number,radius:number,height:number):Point=>
+        [bx+radius*Math.cos(i*Math.PI/12),height,3.73+radius*Math.sin(i*Math.PI/12)]
+      for(let i=0;i<24;i++)body.quad(edge(i+1,r,y),edge(i,r,y),edge(i,r2,y2),edge(i+1,r2,y2),color)
+    }
+    band(.201,.7,.201,.81,rubber)
+    band(.226,.8,.226,.843,steel)
+    band(.226,.843,.208,.856,steel)
+    band(.208,.856,.165,.856,silver)
+    band(.165,.856,.165,.701,rubber)
+    band(.001,.99,.226,.99,rubber)
+    band(.226,.99,.226,1.015,steel)
+    band(.226,1.015,.19,1.04,steel)
+    band(.19,1.04,.001,1.06,steel)
     for(const z of [3.54,3.92]) round(bx,.91,z,.018,.19,steel)
   }
   const contact=new BufferGeometry()
@@ -499,7 +541,7 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const wash=printedBody.wash
   let lamps:MeshBasicMaterial|undefined
   if(full) {
-    const glass=new SheenMaterial(skyRim)
+    const glass=new ShelterGlass(shelterFront(width,isIsland(code)),shelterBack(width),isIsland(code))
     Object.assign(glass,{vertexColors:true,side:DoubleSide,
       transparent:true,opacity:.26,depthWrite:false,roughness:.18,forceSinglePass:true})
     lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})

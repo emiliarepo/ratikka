@@ -1,6 +1,7 @@
 import {Float32BufferAttribute} from 'three'
-import {lying,SNOW} from '../../render/materials.js'
-import {abs,attribute,float,fract,fwidth,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
+import {grain,speck} from '../../render/gpu/grain.js'
+import {lying,SNOW,surfaceWater} from '../../render/materials.js'
+import {abs,attribute,float,floor,fract,fwidth,length,positionWorld,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -52,7 +53,21 @@ const coverage=min(vec2(.044).div(footprint),vec2(1))
 const seam=vec2(1).sub(smoothstep(vec2(.006),footprint.add(.022),edge)).mul(coverage)
 const joint=max(seam.x,seam.y)
 const lip=vec2(1).sub(smoothstep(vec2(.02),footprint.add(.052),edge))
-const stone=attribute<'vec3'>('color','vec3').mul(float(1).add(max(lip.x,lip.y).mul(.14)).sub(joint.mul(.87)))
+// The strip outside the walking surface has constant UVs. Sample its
+// grain in world metres so the tactile ribs and kerb stay continuous.
+const slab=speck(floor(paving))
+const metres=positionWorld.xz
+const pixel=length(fwidth(metres))
+const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
+const mottling=grain(metres.mul(4.5)).sub(.5).mul(.18)
+const shade=mix(1,slab.mul(.43).add(.73),smoothstep(0,.1,uv().x))
+// Water closes the pores before it pools in the lower joints.
+const film=smoothstep(0,.52,surfaceWater)
+const soaking=film.mul(slab.mul(.12).add(.37))
+const pores=grit.mul(mix(1,.09,film)).add(mottling.mul(mix(1,.38,film)))
+const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
+const face=shade.mul(soaking.oneMinus()).mul(pores.add(1))
+const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.33)).sub(meniscus.mul(.47)).sub(joint.mul(mix(.98,.75,film))))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))

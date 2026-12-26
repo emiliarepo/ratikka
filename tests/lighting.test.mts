@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {CustomToneMapping,FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {float} from 'three/tsl'
+import {valueOf} from './tsl-value.mjs'
+import {clearAir} from '../web/render/sky.js'
 import {openSky} from '../web/render/gpu/lit.js'
 import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
@@ -430,8 +433,9 @@ test('daylight separates the colour of the air between blocks from the bright ho
     sample(day,mode)
     const air=u.hazeTint.value,horizon=u.horizon.value
     assert.ok(air.r<horizon.r*.7&&air.b>air.r)
-    const contrast=(metres:number)=>Math.exp(-((metres*u.haze.value)**2))
-    assert.ok(contrast(50)>.97&&contrast(300)>.55&&contrast(300)<.85)
+    const contrast=(metres:number)=>1-valueOf(clearAir(float(metres*u.haze.value)))[0]
+    assert.ok(contrast(50)>.97&&contrast(300)>.55&&contrast(300)<.93)
+    assert.ok(contrast(1000)>.15&&contrast(1000)<contrast(300)/2)
     sample({...day,weather:'overcast'},mode)
     assert.ok(air.r>horizon.r*.9)
   }
@@ -449,4 +453,16 @@ test('rising above the roofs clears the view even with the clock stopped',()=>{
     sample({...day,weather:'mist'},mode,high)
     assert.ok(u.haze.value>street)
   }
+})
+
+test('low summer sun still rakes the street when the evening exposure takes over',()=>{
+  const display={...renderer,api:'WebGPU'},outside=createSky(new Scene(),display)
+  const rake=(hour:number,weather:Weather='clear')=>{
+    outside.update({...day,hour,weather},{position:driver},forward,post)
+    return outside.u.raking.value
+  }
+  assert.equal(rake(13),0)
+  assert.ok(rake(20.3)>.5)
+  assert.equal(outside.u.lowSun.value,0)
+  assert.ok(rake(20.3,'overcast')<.15)
 })
