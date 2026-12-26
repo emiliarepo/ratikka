@@ -17,6 +17,11 @@ export interface Zone {id:number;from:number;to:number;hits:Hit[];along:boolean}
 const reach=1.35+.95+.3      // half a tram, half a car and some room
 const cell=24
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
+// Reject a segment only when both ends lie beyond the same side of the search square.
+function outside(t:Track,k:number,x:number,z:number,r:number){
+  return t.x[k]<x-r&&t.x[k-1]<x-r||t.x[k]>x+r&&t.x[k-1]>x+r||
+    t.z[k]<z-r&&t.z[k-1]<z-r||t.z[k]>z+r&&t.z[k-1]>z+r
+}
 const district=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
 let last=0
 type Path=Pick<Line,'x'|'y'|'z'|'length'>
@@ -45,6 +50,7 @@ export class Tracks {
   /** Where a point lies on tracks, as the metres along each of them. A road without a height so far counts as level with them. */
   private at(x:number,y:number,z:number,tx:number,tz:number,out:Map<string,[number,boolean][]>,reach:number){
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const [t,k] of this.cells.get(bin(x+i*reach,z+j*reach))??[]){
+      if(outside(t,k,x,z,reach+.7))continue
       const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
       const far=Math.hypot(t.x[k-1]+dx*u-x,t.z[k-1]+dz*u-z)-reach
       if(far<.7&&(far<0||far<wider(t,k))&&!(Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-y)>=3)){
@@ -120,11 +126,13 @@ export class Tracks {
     let open:Zone|undefined
     for(let u=before?-h:0;u<=turn.length+(after?h:0);u++){
       const f=pick(u+base),r=pick(u-base),d=Math.hypot(f[0]-r[0],f[2]-r[2])||1,tx=(f[0]-r[0])/d,tz=(f[2]-r[2])/d
-      const cx=(f[0]+r[0])/2,cy=(f[1]+r[1])/2,cz=(f[2]+r[2])/2,found=new Map<string,[number,number,boolean]>(),seen=new Set<object>()
-      for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const row of this.cells.get(bin(cx+9*i,cz+9*j))??[]){
-        if(seen.has(row))continue
-        seen.add(row)
-        const [t,k]=row,n=Math.ceil(t.s[k]-t.s[k-1])||1,wide=w+wider(t,k)
+      const cx=(f[0]+r[0])/2,cy=(f[1]+r[1])/2,cz=(f[2]+r[2])/2,found=new Map<string,[number,number,boolean]>()
+      // The 18 m search fits within two cells on each axis. Visit each cell once, in order.
+      const right=Math.floor((cx+9)/cell),bottom=Math.floor((cz+9)/cell)
+      for(let i=Math.floor((cx-9)/cell);i<=right;i++)for(let j=Math.floor((cz-9)/cell);j<=bottom;j++)for(const [t,k] of this.cells.get(i+65536*j)??[]){
+        // Even the widest corner is within 8 m. A folded path can have no direction at all.
+        if((tx||tz)&&outside(t,k,cx,cz,8))continue
+        const n=Math.ceil(t.s[k]-t.s[k-1])||1,wide=w+wider(t,k)
         for(let q=0;q<=n;q++){
           const a=q/n,dx=t.x[k-1]+(t.x[k]-t.x[k-1])*a-cx,dz=t.z[k-1]+(t.z[k]-t.z[k-1])*a-cz
           if(Math.abs(dx*tx+dz*tz)>h+.35||Math.abs(dx*tz-dz*tx)>wide||Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*a-cy)>3)continue
