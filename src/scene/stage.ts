@@ -38,7 +38,7 @@ import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
-import {loadScans,lying,scanned} from '../render/materials.js'
+import {loadScans,lying,scanned,scanSet} from '../render/materials.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
 import {headlight,type Lamp} from '../render/optics/lamps.js'
@@ -609,9 +609,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(settings.shadows&&sky.sun.intensity>.02)parts.add('shadows')
     return parts
   }
-  /** Real stone for High. It comes after the first picture, so that no start waits for it. */
+  /** Real stone on phones, Balanced and High. It comes after the first picture, so that no start waits for it. */
   let started=false
-  function fetchScans(){if(started&&settings.quality===2&&!pointer.matches)void loadScans(display,note)}
+  function fetchScans(){if(started)void loadScans(display,note,scanSet(settings.quality,pointer.matches,display.api==='WebGPU'))}
   function resize(){
     const detail=settings.quality
     fetchScans()
@@ -1008,7 +1008,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.platform=platform
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
-    if(lying.value&&scanned.value&&settings.quality===2)wheelTracks(city.ground.tiles,camera.position)
+    if(lying.value&&scanned.value)wheelTracks(city.ground.tiles,camera.position)
     const coarse=pointer.matches
     const quality=settings.optics===false||(coarse&&settings.quality<2)?0:relief.out.has('light')?1:settings.ultra?3:settings.quality
     const p=camera.position

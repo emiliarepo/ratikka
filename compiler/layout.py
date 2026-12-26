@@ -8,7 +8,7 @@ import shapely as sh
 from shapely import LineString, Point, Polygon
 from shapely.ops import substring
 
-from .geo import (BOUND, CACHE, T, X0, Z0, Feature, Layer, area_only, digest, osm, parts,
+from .geo import (BOUND, CACHE, T, Feature, Layer, area_only, digest, osm, parts,
                   points_at, read, registry, xz)
 from .building_heights import building_height, estimates, mapped_heights, record
 from .rail import SETTING
@@ -290,21 +290,20 @@ class City:
         self.streets = registry('streets')
         self.buildings = self.collect_buildings()
         from . import graded_streets
-        from .height_owners import AUTHORED, STREET, TRACK, Heights, mapped
-        self.land.heights = Heights(self.land)
+        from .height_owners import AUTHORED, STREET, mapped
         self.land.heights.claim(mapped(self))
-        graded_streets.apply(self)
-        self.land.wrote('graded_streets', STREET)
+        with self.land.writing('graded_streets', STREET):
+            graded_streets.apply(self)
         self.land.adjust()
-        self.land.wrote('tram_bed', TRACK)
         from . import raised_streets
-        raised_streets.apply(self.land.h, X0, Z0, self.ways, self.land.water)
-        self.land.wrote('raised_streets', AUTHORED)
-        self.shore = ShoreBridges(self,self.streets)
+        with self.land.writing('raised_streets', AUTHORED):
+            raised_streets.apply(self.land, self.ways)
+        with self.land.writing('shore_bridges', STREET):
+            self.shore = ShoreBridges(self,self.streets)
         from .dry_bridges import landings, models
         decks = list(models(self.land.dry_bridges, self.streets))
-        landings(self.land, decks)
-        self.land.wrote('dry_bridges', STREET)
+        with self.land.writing('dry_bridges', STREET):
+            landings(self.land, decks)
         self.crossings = Layer([*self.shore.layer, *decks])
         # Only explicit members inherit the upper grade. Proximity includes lower rails.
         for deck in decks:

@@ -126,7 +126,8 @@ def prepare(city):
     # Keep terrain triangles, painted surfaces and DEM noise below the bed.
     x,z = np.meshgrid(np.arange(-390,-177), np.arange(-620,-144))
     u,v = (x+200)*C-(z+100)*S, (x+200)*S+(z+100)*C
-    h = city.land.h[-620-Z0:-144-Z0,-390-X0:-177-X0]
+    area = np.s_[-620-Z0:-144-Z0,-390-X0:-177-X0]
+    h = city.land.h[area].copy()
     west = np.where(v > -166.7,-82,np.where(v > -182.3,-90,np.where(v > -194,-104,-147)))
     east = np.where(v > -231.5,-13,8.6)
     d = np.maximum.reduce([west-u,u-east,v+53.3,-500-v])
@@ -147,6 +148,7 @@ def prepare(city):
         f = np.clip((a-v)/(a-b),0,1)
         inside = (v<=a+1.5)&(v>=b-1.5)&(u>=l+(m-l)*f-1.5)&(u<=r+(t-r)*f+1.5)
         h[inside] = 3.14
+    city.land.put(area,h)
     return dict(tracks=tracks,pads=pads,branches=branches,spans=spans,
                 supports=[[x,z,.56] for x in (-144,-127.9,-111.9,-95.8,-84)
                           for z in (-198,-226) if x != -84 or z == -198])

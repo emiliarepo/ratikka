@@ -591,15 +591,17 @@ def shave(h, was, free):
     h[thin] = low[thin]
 
 
-def shave_strips(h, cells, was, free):
-    """The same for a block of lattice points, in place."""
-    rows, cols = np.divmod(cells, h.shape[1])
+def shave_strips(land, cells, was, free):
+    """The same for a block of lattice points."""
+    rows, cols = np.divmod(cells, land.h.shape[1])
     top, left = max(rows.min()-3, 0), max(cols.min()-3, 0)
-    window = h[top:rows.max()+4, left:cols.max()+4]
+    area = np.s_[top:rows.max()+4, left:cols.max()+4]
+    window = land.h[area].copy()
     before, loose = window.copy(), np.zeros(window.shape, bool)
     before[rows-top, cols-left] = was
     loose[rows-top, cols-left] = free
     shave(window, before, loose)
+    land.put(area, window)
 
 
 def apply(city, workers=3):
@@ -613,9 +615,9 @@ def apply(city, workers=3):
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
     for cells, h, *_ in out:
-        city.land.h.flat[cells] = h
+        city.land.put(np.divmod(cells, city.land.h.shape[1]), h)
     for (cells, _, free, *_), old in zip(out, was):
-        shave_strips(city.land.h, cells, old, free)
+        shave_strips(city.land, cells, old, free)
     # The bank that a stair climbs on, with the ground that was measured there.
     banks = [(cells[up], old[up]) for (cells, h, _, stair, _), old in zip(out, was) for up in [stair & (h > old)]]
     cells, old = (np.concatenate(q) for q in zip(*banks)) if banks else (np.empty(0, int), np.empty(0, 'f4'))

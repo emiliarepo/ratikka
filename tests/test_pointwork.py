@@ -13,6 +13,7 @@ import shapely as sh
 from scipy.spatial import cKDTree
 
 from compiler.geo import Feature, GRID, LINES, Layer, ORIGIN, T, X0, Z0, read
+from compiler.height_owners import Ground, Heights
 from compiler.pointwork import (Joint, branches, clear_chords, crossings, free_intervals,
                                 occupation, protect_railheads, sample, shared_tangent, unit)
 
@@ -21,7 +22,7 @@ def test_only_high_ground_is_lowered():
     xy = np.array([[X0+4,Z0+5],[X0+5,Z0+5],[X0+6,Z0+5]])
     route = SimpleNamespace(xy=xy,tree=cKDTree(xy),tangent=np.tile([1.,0.],(3,1)),
                             station=np.arange(3),h=np.full(3,5.))
-    land = SimpleNamespace(routes=[route],h=np.full((12,12),5.2))
+    land = Ground(routes=[route],h=np.full((12,12),5.2))
     land.h[5,5] = -1.6
     protect_railheads(land)
     assert land.h[6,5] == pytest.approx(4.965)
@@ -89,6 +90,18 @@ def test_wings_on_both_heads_only_at_grade():
     assert not over[:,8:].any()
 
 
+def test_the_cut_below_crossing_rails_is_booked_as_a_pass_of_its_own():
+    # It runs after all other ground passes, and an unnamed write stops the bake.
+    xy = np.array([[X0+2.,Z0+4.],[X0+7.,Z0+4.]])
+    route = SimpleNamespace(xy=xy,h=np.full(2,4.7))
+    land = Ground(h=np.full((T+1,T+1),4.,'f4'),x0=X0,z0=Z0)
+    land.h[4,4] = 5.
+    land.heights = Heights(land)
+    crossings([route],[],SimpleNamespace(land=land,mainline=sh.LineString(xy)))
+    row = land.heights.passes[-1]
+    assert row['name'] == 'rail_crossings' and row['points'] and land.h[4,4] < 5
+
+
 def terrain_gap(grid, xy, y, step):
     """Match the two indexed triangles of web/town/ground/terrain.js at either LOD."""
     x,z = ((xy-[X0,Z0])/step).T
@@ -102,7 +115,7 @@ def terrain_gap(grid, xy, y, step):
 
 
 def test_triangle_peak_between_samples_at_both_lods():
-    land = SimpleNamespace(h=np.zeros((9,9)))
+    land = Ground(h=np.zeros((9,9)))
     land.h[4,4] = 5.
     xy = np.array([[X0+3.5,Z0+4],[X0+4.5,Z0+4]])
     clear_chords(land,xy,np.array([4.7,4.7]))

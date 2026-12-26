@@ -3,7 +3,8 @@ import numpy as np
 
 
 def lower_slopes(x, z, h):
-    """x,z are grid coordinates in local metres. h is the matching N2000 surface."""
+    """The surface h with lower slopes. x,z are its grid coordinates in local metres, h is in N2000."""
+    h = h.copy()
     dx, dz = x - 190.36, z + 1581.05
     c, s = np.cos(.054), np.sin(.054)
     u, v = c*dx-s*dz, s*dx+c*dz
@@ -25,12 +26,14 @@ def lower_slopes(x, z, h):
     ramp = 25.93 + np.clip((25.23-u)/6.82, 0., 1.)*4.18
     lower(east, np.minimum.reduce([u-20.4, v+49, -19-v]),
           np.where(abs(v+32.75) < 1.26, ramp, base))
+    return h
 
 
 def grade(land):
     from .geo import X0, Z0
     x, z = np.meshgrid(np.arange(160, 224), np.arange(-1637, -1563))
-    lower_slopes(x, z, land.h[-1637-Z0:-1563-Z0, 160-X0:224-X0])
+    area = np.s_[-1637-Z0:-1563-Z0, 160-X0:224-X0]
+    land.put(area, lower_slopes(x, z, land.h[area]))
 
 
 def clear_steps(plants):

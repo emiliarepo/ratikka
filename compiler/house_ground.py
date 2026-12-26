@@ -64,7 +64,7 @@ def level(land, houses):
     for n in range(1, count+1):
         mine = groups == n
         if (h-flat)[mine].max() > LEAST:
-            h[mine] = np.minimum(h, flat+SPARE)[mine]
+            land.put(window, np.where(mine, np.minimum(h, flat+SPARE), h))
             changed += 1
     return changed
 
@@ -119,7 +119,7 @@ def passages(city):
             free &= land.heights.owners(r, c) < PLATFORM
         # Beside the way the ground may only slope across it.
         if (old-top)[free & sh.dwithin(line, spots, .8)].max(initial=0) > LEAST:
-            land.h[r, c] = np.where(free, np.minimum(old, top+SPARE), old)
+            land.put((r, c), np.where(free, np.minimum(old, top+SPARE), old))
             changed += 1
     city.counts['passages_with_mounds'] = changed
     return changed

@@ -8,6 +8,7 @@ import shapely as sh
 
 from compiler import geo, north, terrain
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 
 R = 40
 
@@ -29,7 +30,7 @@ def small(monkeypatch):
 
 
 def bed(routes, height, **shapes):
-    land = SimpleNamespace(routes=routes, bridges=[], water=np.zeros(geo.GRID, bool), h=height*np.ones(geo.GRID), **shapes)
+    land = Ground(routes=routes, bridges=[], water=np.zeros(geo.GRID, bool), h=height*np.ones(geo.GRID), **shapes)
     north.condition(land)
     return land.h
 

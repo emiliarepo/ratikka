@@ -6,6 +6,7 @@ import numpy as np
 import shapely as sh
 
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from compiler.surface_cover import bridge_faces, crossing_faces, repair, witnesses
 from qa.surface_cover import inspect
 
@@ -17,7 +18,7 @@ def fixture():
                      dict(bridge='yes',highway='cycleway',layer='1'))
     deck = dict(way='bridge',name='sample',source='outline',members=['lane'],
                 outline=list(square.exterior.coords),faces=[[8,'lane',[-4,3,-4,4,3,-4,0,3,4]]])
-    land = SimpleNamespace(h=np.full((13,13),2.),water=np.zeros((13,13),bool))
+    land = Ground(h=np.full((13,13),2.),water=np.zeros((13,13),bool))
     land.h[6,6] = 3.13
     empty = Layer([])
     owner = Feature('survey',square,dict(paatyyppi='Silta'))

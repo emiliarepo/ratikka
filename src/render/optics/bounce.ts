@@ -99,6 +99,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const p=cell.add(.5).mul(select(far.greaterThan(.5),GAPS[1],GAPS[0])).toVar()
     const faces=Array.from({length:6},()=>vec4(0).toVar())
     const free=p.y.greaterThan(groundAt(p.xz).add(.15)).toVar()
+    const sheltered=decks.greaterThan(.5).and(deckAt(p.xz).greaterThan(p.y)).toVar()
     If(free,()=>{
       const own=fract(sin(dot(at,vec3(12.99,78.23,37.72))).mul(43758.5)).mul(6.2832).toVar()
       Loop(RAYS,({i}:{i:Node<'int'>})=>{
@@ -158,7 +159,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     })
     const o=first(at).toVar(),turns=points.element(o).w.mul(forget.oneMinus()).toVar(),next=min(turns.add(1),memory).toVar()
     faces.forEach((sum,k)=>{
-      const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001))
+      const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001)).toVar()
+      // A long covered stretch has service lighting even where no ray reaches daylight.
+      If(sheltered,()=>{now.assign(max(now,vec3(.30,.28,.245)))})
       held.assign(select(free,vec4(mix(held.rgb,now,next.reciprocal()),next),vec4(0)))
     })
   })

@@ -1,12 +1,14 @@
 """Who owns each point of the ground, and which pass wrote it last.
 
-The map decides the owner. `docs/height-order.md` holds the plan. This module measures
-and changes no height: after each pass it compares the ground with what was there before,
-and counts the points that the pass changed although a stronger owner holds them.
+The map decides the owner. `docs/height-order.md` holds the plan. `Ground.put` is the only
+way to write a height, and only inside a pass that gave its name and rank. So far it refuses
+nothing: after each pass `Heights` compares the ground with what was there before, and counts
+the points that the pass changed although a stronger owner holds them.
 
 `Heights` lives through one bake and saves its records in `heights.zip` in the folder of
 the city. They are for the stage and for people, and never go into a release.
 """
+from contextlib import contextmanager
 import hashlib
 import json
 import zipfile
@@ -23,6 +25,7 @@ SOIL, STAIR, PATH, STREET, OPENING, PLATFORM, TRACK, AUTHORED = range(len(OWNERS
 WAYS = (STAIR, PATH, STREET)
 FILE = 'heights.zip'
 FINE = 200       # Steps in a metre. A smaller change is not a write
+APART = .2       # Metres. A smaller move of an authored place says that the general rules do the same
 STEP = 1.        # Nobody walks or drives over more than this from one point to the next
 SPOT = 32        # Metres. Points this close together are one place in a report
 PATCH = 40       # Unpaved points of a street in one place that are worth a look
@@ -31,6 +34,34 @@ STRIP = 256      # Rows compared at a time
 BED = {True: 1.9, False: 2.8}  # Half the ground of a tram track and of a railway
 AROUND = 1.5     # A platform also owns this much beside it
 RAILS = ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge')
+
+
+class Ground:
+    """A lattice `h` of heights. During a bake nobody can change it except through `put`."""
+    heights = None  # Heights during a bake
+
+    def __init__(self, **fields):
+        vars(self).update(fields)
+
+    def put(self, where, values):
+        """Write heights at an index of the lattice. The pass that is open answers for them."""
+        if self.heights:
+            self.heights.touch(where)
+        flags = self.h.flags
+        locked = not flags.writeable
+        flags.writeable = True
+        self.h[where] = values
+        flags.writeable = not locked
+
+    @contextmanager
+    def writing(self, name, rank):
+        """Open the ground for one pass, and book what it changed."""
+        if not self.heights:
+            yield
+            return
+        self.heights.open(name)
+        yield
+        self.heights.wrote(name, rank)
 
 
 def fine(h):
@@ -68,7 +99,7 @@ class Tally:
     """What one pass changed, added up over parts of the city."""
     def __init__(self, name, rank):
         self.name, self.rank = name, rank
-        self.points, self.most = np.zeros(len(OWNERS), 'i8'), np.zeros(len(OWNERS))
+        self.points, self.apart, self.most = (np.zeros(len(OWNERS), t) for t in ('i8', 'i8', 'f8'))
         self.over, self.steps = [], []
 
     def add(self, was, now, owner, unit, x0, z0, edge=0):
@@ -82,17 +113,27 @@ class Tally:
             return r, c
         who, size = owner[r, c], np.abs(now[r, c].astype('i4')-was[r, c])/unit
         self.points += np.bincount(who, minlength=len(OWNERS))
+        self.apart += np.bincount(who[size > APART], minlength=len(OWNERS))
         np.maximum.at(self.most, who, size)
         # An authored place outranks all, so what it takes from others is listed instead.
         hit = (who > self.rank) if self.rank < AUTHORED else (who > SOIL) & (who < AUTHORED)
         self.over += places(r[hit], c[hit], size[hit], x0, z0)
         return r, c
 
+    def join(self, other):
+        """Add what the same pass did in other parts of the city."""
+        self.points += other.points
+        self.apart += other.apart
+        self.most = np.maximum(self.most, other.most)
+        self.over += other.over
+        self.steps += other.steps
+
     def row(self):
         def worst(rows):
             return sorted(rows, key=lambda q: -q[3])[:LISTED]
         return dict(name=self.name, owner=OWNERS[self.rank],
                     points={OWNERS[n]: int(p) for n, p in enumerate(self.points) if p},
+                    apart={OWNERS[n]: int(p) for n, p in enumerate(self.apart) if p},
                     most={OWNERS[n]: round(float(self.most[n]), 2) for n, p in enumerate(self.points) if p},
                     refused=int(self.points[self.rank+1:].sum()), places=worst(self.over),
                     stepPlaces=len(self.steps), steps=worst(self.steps))
@@ -123,8 +164,11 @@ class Packed:
         rows = np.cumsum(steps, axis=1, dtype=dtype)
         return np.vstack((rows, self.first[n+1])) if edge and n+1 < len(self.first) else rows
 
-    def size(self):
-        return sum(len(data) for *_, data in self.strips)
+    def copy(self):
+        """Another grid that shares the strips until one of the two replaces them."""
+        out = Packed()
+        out.strips, out.first = self.strips[:], self.first[:]
+        return out
 
     def all(self):
         return np.concatenate([self.get(n) for n in range(len(self.strips))])
@@ -133,25 +177,46 @@ class Packed:
 class Heights:
     """The owner and the last writer of each point of `land.h`.
 
-    The grid has 759 million points, so all is packed, and a pass opens only the strips that it changed."""
-    def __init__(self, land):
-        self.land, self.width = land, land.h.shape[1]
-        self.owner, self.writer, self.was, self.seen = Packed(), Packed(), Packed(), []
+    The grid has 759 million points, so all is packed, and a pass opens only the strips that it wrote.
+    With `waiting`, passes come before the map is read. They are counted at the first `claim`."""
+    def __init__(self, land, waiting=False):
+        self.land, self.width, self.now = land, land.h.shape[1], None
+        self.owner, self.writer, self.was, self.dirty = Packed(), Packed(), Packed(), set()
         for n, (a, b) in enumerate(self.spans()):
             for grid in (self.owner, self.writer):
                 grid.put(n, np.zeros((b-a, self.width), 'u1'))
             self.was.put(n, fine(land.h[a:b]))
-            self.seen.append(self.mark(a, b))
+        self.early = [] if waiting else None
         self.passes, self.openings, self.unpaved = [dict(name='survey', owner='soil')], [], []
+        land.h.flags.writeable = False
 
     def spans(self):
         return [(a, min(a+STRIP, len(self.land.h))) for a in range(0, len(self.land.h), STRIP)]
 
-    def mark(self, a, b):
-        return zlib.crc32(np.ascontiguousarray(self.land.h[a:b]))
+    def open(self, name):
+        if self.now:
+            raise RuntimeError(f'{name} starts inside {self.now}')
+        self.now = name
+
+    def touch(self, where):
+        """Note the strips that a write reaches."""
+        if not self.now:
+            raise RuntimeError('Name the pass that writes the ground: with land.writing(name, rank)')
+        rows = where[0] if isinstance(where, tuple) else where
+        if isinstance(rows, slice):
+            rows = np.arange(*rows.indices(len(self.land.h)))
+        elif np.asarray(rows).dtype == bool:
+            rows = np.flatnonzero(rows.reshape(len(rows), -1).any(axis=1))
+        self.dirty.update((np.unique(rows) % len(self.land.h)//STRIP).tolist())
 
     def claim(self, rows):
         """Give the ground under each (shape, owner) to that owner, unless a stronger one holds it."""
+        self.give(rows)
+        early, self.early = self.early or (), None
+        for number, name, rank, was, now in early:
+            self.passes[number] = self.count(number, name, rank, was, now)
+
+    def give(self, rows):
         from .terrain import VERTICES
         rows = sorted((q for q in rows if not q[0].is_empty), key=lambda q: q[1])
         if not rows:
@@ -176,31 +241,37 @@ class Heights:
         return int(self.owner.get(row//STRIP)[row % STRIP, col])
 
     def wrote(self, name, rank):
-        """Book every change since the last call on this pass."""
+        """Book what the open pass changed."""
         number = len(self.passes)
         if number > 255:
             raise ValueError('Too many passes for one byte')
+        was, self.was, spans = self.was, self.was.copy(), self.spans()
+        for n in self.dirty:
+            self.was.put(n, fine(self.land.h[slice(*spans[n])]))
+        self.now, self.dirty = None, set()
+        if self.early is None:
+            self.passes.append(self.count(number, name, rank, was, self.was))
+        else:
+            self.early.append((number, name, rank, was, self.was))
+            self.passes.append(None)
+
+    def count(self, number, name, rank, was, now):
         tally, spans = Tally(name, rank), self.spans()
-        marks = [self.mark(*q) for q in spans]
-        new = [m != old for m, old in zip(marks, self.seen)]
+        new = [a is not b for a, b in zip(was.strips, now.strips)]
         for n, (a, b) in enumerate(spans):
             # A change in the first row of the next strip can make a step at the seam.
             if not new[n] and not (n+1 < len(new) and new[n+1]):
                 continue
-            was, owner = self.was.get(n, True), self.owner.get(n, True)
-            now = fine(self.land.h[a:a+len(was)])
-            r, c = tally.add(was, now, owner, FINE, self.land.x0, self.land.z0+a, len(was)-(b-a))
+            old, owner = was.get(n, True), self.owner.get(n, True)
+            r, c = tally.add(old, now.get(n, True), owner, FINE, self.land.x0, self.land.z0+a, len(old)-(b-a))
             if len(r):
                 writer = self.writer.get(n)
                 writer[r, c] = number
                 self.writer.put(n, writer)
-                self.was.put(n, now[:b-a])
                 if rank == AUTHORED:
                     owner[r, c] = AUTHORED
                     self.owner.put(n, owner[:b-a])
-        self.seen = marks
-        self.passes.append(tally.row())
-        return self.passes[-1]
+        return tally.row()
 
     def bare(self, ground, wild):
         """Places where a street on the map is drawn as grass, earth or another of the `wild` surfaces."""
@@ -213,7 +284,7 @@ class Heights:
 
     def close(self):
         """No pass writes after this. The copy of the ground can go."""
-        self.was = self.seen = None
+        self.was = None
 
     def save(self, folder, keys):
         """Write the tiles `keys` of (i, k), each with the hash of its heights as packed."""

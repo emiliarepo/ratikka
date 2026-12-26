@@ -116,7 +116,7 @@ def test_a_kept_tile_opens_for_a_new_tunnel_mouth():
     assert (h[60:80, 41:45] == 560).all() and h[70, 60] == 850 and h[20, 20] == 850
 
 
-def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch):
+def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch, tmp_path):
     done = []
 
     def step(name, result):
@@ -128,6 +128,6 @@ def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch):
                              train_room=({}, {}), bridge_rails=0).items():
         monkeypatch.setattr(getattr(stage, name), 'apply', step(name, result))
     monkeypatch.setattr(stage.house_cuts, 'mend', step('house_cuts', {}))
-    stage.last_steps(None, [], [])
+    stage.last_steps(tmp_path, [], [])
     assert done == ['rail_bridge_ends', 'under_decks', 'metro_room', 'ramp_ground', 'retaining_walls', 'ramp_ground', 'house_passages', 'house_feet', 'slab_things',
                     'train_room', 'bridge_rails', 'house_cuts']
