@@ -110,12 +110,10 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     if(look.top==='towel')return y>.35?main:shade(second,(y>.3||y<-.36&&y>-.41?.78:1)-.12*bump(Math.sin(a*5),1,.5))
     if(look.top==='work'&&(y<.07&&y>.01||y<.27&&y>.21))return ink(0xdfe3e2)
     const dye=striped(y)||look.pattern==='block'&&y>.26?second:main
-    // Sleeves shade the side seam. Folds fan out from the waist to the hem.
+    // Shade the seams. The cloth surface itself follows the body normals.
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
-    const drape=Math.cos(a*6+y*8)*bump(y,.055,.26)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
-    const gather=bump(y,.082+.036*Math.cos(a*2),.032)
-    const fold=Math.max(.24,1-.56*underarm-.36*hem-.32*neck+.34*drape-.28*gather)
+    const fold=1-.46*underarm-.11*hem-.18*neck
     return cut.quilt&&near?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.58:1.07)):shade(dye,fold)
   }
 
