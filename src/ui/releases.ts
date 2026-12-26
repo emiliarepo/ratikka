@@ -6,6 +6,13 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.27.1',
+    date:'2026-12-26',
+    notes:[
+      'The front page trailer is filmed again with the latest streets, light and traffic.'
+    ]
+  },
+  {
     version:'2.27.0',
     date:'2026-12-26',
     notes:[
