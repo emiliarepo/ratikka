@@ -100,6 +100,12 @@ Other Metro trains are made in steps of a few milliseconds a frame, from 450 m a
 
 One run each on the regional city on 21 December 2026 ([#529](https://github.com/emiliarepo/ratikka/pull/529)): memory after collection was 942 MiB on line 12 and 882 MiB on M1, and the longest frame gaps were 22.7 and 22.3 ms. Repeat with `python -m qa.driving_frames PACKAGE --long`.
 
+## Detail on approach
+
+With `opencv-python-headless` installed, run `python3 qa/turn.py browser .venv/bin/python -m qa.approach STAGE rise`. Repeat for `cabtram` and `walk`. The camera advances five film frames at a time by default. Use `--step 1` for every frame or `--clip FILE` for a recorded shot. The check aligns the previous image to the current one and reports the largest local brightness change and its position at 640 × 360. Occlusion, a passing vehicle or a caption can also score highly. Inspect both frames and repeat with `--hide trees`, `--hide buildings` or `--hide objects` to isolate the layer. The last columns distinguish tile revisions from outstanding work.
+
+An offline shoot holds full detail across the opening camera move (390 m, about two tiles) and waits for street textures, queued tiles and shaders before saving. Player cameras use the distances in their graphics level.
+
 ## Tools
 
 | Question | Command |

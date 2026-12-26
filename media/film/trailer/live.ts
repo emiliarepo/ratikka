@@ -46,6 +46,7 @@ type TrailerShot=FilmShot & {
 }
 type TrailerContext={hour:number;season:string;weather:string;wet?:number;night:number;time:number}
 type TrailerCity={
+  recording?:{radius:number;coarse:number;high:number;mid:number}
   origin:{x:number;z:number}; pending:Map<string,unknown>; loaded:Map<string,unknown>
   renderQueue:unknown[]; loadQueue:unknown[]; failed:Set<string>
   select(x:number,z:number,tx?:number,tz?:number):void
@@ -67,6 +68,8 @@ type TrailerApp=RecorderApp & {
   game:{clock:number;traffic:{key:string;s:number;speed:number;run:{work?:object}}[]}
   settings:Record<string,unknown>
   stage:{
+    display:{missed:number}
+    waitForScans():Promise<void>
     act:{play?(dt:number,ctx:TrailerContext):void}
     hold:{begin():void;end():void}; scenes:{summon(id:string):void}
     camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[];people:TrailerWalker[]}
@@ -81,6 +84,7 @@ type TrailerDirector={start(shot:FilmShot):Promise<unknown>;frame(u:number,dt:nu
 async () => {
   const app=window.ratikka as TrailerApp
   const {stage}=app,{city}=stage
+  if((window as {filmDetail?:boolean}).filmDetail)city.recording={radius:640,coarse:2600,high:390,mid:520}
   // A player sees a new material a moment later. A film waits for it.
   stage.hold.end();stage.hold.begin=()=>{}
   const {director,effects}=window as Window & typeof globalThis & {director:TrailerDirector;effects?:Record<string,TrailerEffect>}
@@ -164,10 +168,15 @@ async () => {
       const d=Math.hypot(look[0]-x,look[2]-z)||1
       city.select(x,z,(look[0]-x)/d,(look[2]-z)/d)
     }
-    for(let i=0;i<4000&&(city.pending.size||city.loadQueue.length||city.loaded.size||city.renderQueue.length);i++){
+    await drain()
+  }
+  const busy=()=>city.pending.size||city.loadQueue.length||city.loaded.size||city.renderQueue.length
+  async function drain(){
+    for(let i=0;i<4000&&busy();i++){
       city.process(40)
       await new Promise(resolve=>setTimeout(resolve))
     }
+    if(busy())throw Error('Unfinished city tiles')
     if(city.failed.size)throw Error('Missing tiles '+[...city.failed].join(' '))
   }
   // A shower with clearer air. The sky sets its own haze once a second, so take a share of that.
@@ -402,6 +411,16 @@ async () => {
     if(doors)app.game.train.open=doors[1]
     director.frame(t*BEAT/shot.frames,dt)
   }
+  async function complete(t:number,dt:number){
+    expose(t,dt)
+    // A cab or a tracking shot can move the eye during the exposure itself.
+    for(let i=0;i<8&&(busy()||stage.display.missed);i++){
+      await drain()
+      if(stage.display.missed)await new Promise(resolve=>setTimeout(resolve,16))
+      expose(t,0)
+    }
+    if(busy()||city.failed.size||stage.display.missed)throw Error('Incomplete exposure at beat '+t)
+  }
   function meeting({direction,s=0,station,lead=0,stock}:NonNullable<TrailerShot['meet']>,hour:number){
     const j=app.subway?.cityJourney
     if(!j)throw Error('No Metro')
@@ -448,6 +467,7 @@ async () => {
       if(next.meet)next.hour=(meeting(next.meet,next.hour)-(next.warm??0))/3600
       if(next.passes!==undefined)next.hour=(passing(next.path!,next.hour)-next.passes-(next.warm??0))/3600
       const found=await director.start(next)
+      if(city.recording)await stage.waitForScans()
       stage.display.setPixelRatio(1)
       tractor=undefined;walker=undefined
       if(next.scene)await stageWinter(next,along)
@@ -480,18 +500,19 @@ async () => {
       if(!shot)throw Error('No shot')
       const t=i/BEAT,p=pose(t,travel[Math.min(i,travel.length-1)])
       if(p)await settle(p.eye,p.look)
+      else await drain()
       const dt=pace(t)*step/shot.fps
       const [a,b]=swing(t),[c,d]=swing(t+1/BEAT),turn=Math.hypot(a-c,b-d)
       const n=step>1?1:shot.blur?.find(b=>t>=b.from&&t<b.to)?.samples??(turn>.6?6:1)
       if(n===1){
-        expose(t,dt)
+        await complete(t,dt)
         const picture=canvas.toDataURL('image/jpeg',.95).split(',')[1]
         if(i%2===0)await feel(i)
         return picture
       }
       paper.width=canvas.width;paper.height=canvas.height
       for(let k=0;k<n;k++){
-        expose(Math.max(0,t+(k/n-.5)*.9/BEAT),dt/n)
+        await complete(Math.max(0,t+(k/n-.5)*.9/BEAT),dt/n)
         ink.globalAlpha=1/(k+1)
         ink.drawImage(canvas,0,0)
       }

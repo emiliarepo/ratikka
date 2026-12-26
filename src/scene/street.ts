@@ -1,3 +1,6 @@
+import {uniform} from 'three/tsl'
+import {cutOpening} from '../render/gpu/openings.js'
+import {speckle} from '../render/optics/space.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
@@ -202,6 +205,59 @@ export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
     if(mesh)root.add(mesh)
   }
   return root
+}
+
+// Two versions of one street share the same fixed dots, including in shadows.
+// The interval belongs to the mesh because moving cars can share its paint.
+const whole=new T.Vector2(0,1),masked=new WeakSet<T.Material>()
+const interval=uniform(whole,'vec2').onObjectUpdate(({object})=>{
+  const range:unknown=object?.userData.streetBlend
+  return range instanceof T.Vector2?range:whole
+})
+const dots=speckle(),keep=dots.greaterThanEqual(interval.x).and(dots.lessThan(interval.y))
+type Street=T.Object3D|null|undefined
+function coverage(group:Street,range?:T.Vector2){
+  group?.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    if(range)o.userData.streetBlend=range
+    else delete o.userData.streetBlend
+  })
+}
+
+export class StreetChanges{
+  private readonly changes=new Map<string,{start:number;old:Street;next:Street;out:T.Vector2;into:T.Vector2}>()
+  constructor(private readonly release:(group:Street)=>void){}
+  prepare(group:T.Object3D){
+    group.traverse(o=>{
+      if(!(o instanceof T.Mesh))return
+      const materials:T.Material[]=Array.isArray(o.material)?o.material:[o.material]
+      for(const material of materials)if(!masked.has(material)){
+        cutOpening(material,keep)
+        masked.add(material)
+      }
+    })
+  }
+  replace(key:string,old:Street,next:Street){
+    const out=new T.Vector2(0,1),into=new T.Vector2()
+    coverage(old,out)
+    coverage(next,into)
+    this.changes.set(key,{start:performance.now(),old,next,out,into})
+  }
+  finish(key:string){
+    const pair=this.changes.get(key)
+    if(!pair)return
+    this.release(pair.old)
+    coverage(pair.next)
+    this.changes.delete(key)
+  }
+  update(now:number){
+    for(const [key,{start,out,into}] of this.changes){
+      // About eight pictures even at 15 Hz. A stopped tram still finishes the change.
+      const t=Math.max(0,(now-start)/550)
+      if(t>=1)this.finish(key)
+      else out.x=into.y=t*t*(3-2*t)
+    }
+  }
 }
 
 export class Neighbours{
