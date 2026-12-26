@@ -15,6 +15,7 @@ export const releases:readonly [Release,...Release[]]=[
       'The sky follows the sun: clear blue by day, deep blue after sunset, and light all night around midsummer. Distant streets and shores take its colour.',
       'Autumn evenings bring warm windows and amber pools under old lamps.',
       'Brick, plaster and granite show their grain, and windows sit deeper in the walls.',
+      'The sky reflects in paint, metal and stone, sharpest where they are polished.',
       'Sun glare fades gently when a mast crosses the windscreen, and long street decks stay lit in the middle.',
       'Music takes about 30 MB less memory while it plays.'
     ]
