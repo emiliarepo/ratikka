@@ -119,7 +119,7 @@ To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compi
 | Plaster | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall), Poly Haven | 4 m |
 | Brick | [Brick Wall 10](https://polyhaven.com/a/brick_wall_10), Poly Haven | 1.9 m |
 
-The script evens out stains, turns green joints to sand and gives every layer the same average brightness. The city's own colours then set the tone of each street, so a scan can be changed without repainting the city.
+The script evens out stains, turns green joints to sand and gives every layer the same average brightness. The city's own colours then set the tone of each street, so a scan can be changed without repainting the city. See [scanned ground](graphics.md#scanned-ground).
 
 ## Building register
 

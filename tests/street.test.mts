@@ -6,6 +6,7 @@ import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3
 import {MeshLambertNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
 import {Gait} from '../web/core/gait.js'
+import {markSetts} from '../web/town/streets/paint.js'
 import {streetScene,Neighbours} from '../web/scene/street.js'
 
 function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
@@ -18,7 +19,9 @@ function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
       const {geometry,material}=mesh
       // Street materials that take lamplight are made of nodes, and just as plain otherwise.
       assert.ok(material instanceof MeshLambertMaterial||material instanceof MeshLambertNodeMaterial)
-      sha.update(JSON.stringify([mesh.name,mesh.castShadow,'MeshLambertMaterial',material.vertexColors]))
+      // Road paint reads the colours of its corners in its own shader.
+      const painted=material.vertexColors||material instanceof MeshLambertNodeMaterial&&!!material.colorNode
+      sha.update(JSON.stringify([mesh.name,mesh.castShadow,'MeshLambertMaterial',painted]))
       for(const attr of [...Object.values(geometry.attributes),geometry.index]){
         assert.ok(attr instanceof BufferAttribute)
         const {array}=attr
@@ -71,4 +74,13 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
   assert.equal(digest(roots,rows),'0fd4d8d77c1dfdd6f996349c26b4354eb18ae2105feb41f0bb7f4571fcd8ee15')
   crowd.life.dispose()
+})
+
+test('only paint on setts is marked, and its other colours stay',()=>{
+  const ground=new Uint8Array(194**2).fill(7)
+  for(let row=0;row<194;row++)ground.fill(22,row*194+97,(row+1)*194)
+  const tile={key:'0_0',x:0,z:0,dim:194,factor:1,h:new Int16Array(193**2),blocked:new Uint8Array(4657),ground}
+  const paint={p:[20,0,50, 150,0,50],c:[.8,.7,.6, .8,.7,.6]}
+  markSetts(paint,tile)
+  assert.deepEqual(paint.c,[.8,.7,.6, .8,.7,0])
 })
