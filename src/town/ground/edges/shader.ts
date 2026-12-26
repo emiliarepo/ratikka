@@ -69,7 +69,7 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
   const g=float(1).sub(f.x),h=float(1).sub(f.y)
   const weights=vec4(g,f.x,f.x,g).mul(vec4(h,h,f.y,f.y)).toVar()
   const occlusion=dot(weights,vec4(a.b,b.b,c.b,d.b)).mul(255/64).toVar()
-  const curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar()
+  const drainage=float(0).toVar(),curb=float(1).toVar(),second=id.toVar(),blend=float(0).toVar(),result=id.toVar()
   const code=floor(vec4(a.r,b.g,d.r,a.g).mul(255).add(.5)).toVar()
   const t=clamp(code.sub(.5).div(33),0,1).toVar()
   const count=sum(step(vec4(.001),t)).toVar(),proximity=vec4(a.a,b.a,c.a,d.a).toVar()
@@ -78,6 +78,9 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
     const ids=vec4(material(0,0),material(1,0),material(1,1),material(0,1)).toVar()
     const signs=vec4(1).sub(holds(ids,7).add(holds(ids,22)).mul(2))
     const sd=dot(weights,signs.mul(float(1).sub(proximity.mul(255/128)))).mul(.48).toVar()
+    // Give water the width of the channel beside the kerb, beyond
+    // the narrow dark line where the asphalt meets the stone.
+    drainage.assign(smoothstep(.04,.77,dot(weights,proximity).mul(255/128)))
     const strips=step(vec4(34),code),beds=step(vec4(134),code)
     const hasCurb=sum(strips.sub(beds)).greaterThan(0).toVar(),hasBed=sum(beds).greaterThan(0).toVar()
     const corner=sum(holds(ids,12).add(holds(ids,13))).greaterThan(0)
@@ -114,5 +117,5 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
       curb.addAssign(smoothstep(.42,.93,active).mul(lip.mul(.19).sub(gutter.mul(.32)).sub(joint.mul(.22))))
     })
   })
-  return {id:result,occlusion,curb,second,blend}
+  return {id:result,occlusion,curb,second,blend,drainage}
 }

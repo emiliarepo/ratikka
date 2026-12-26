@@ -49,7 +49,7 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
+  binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
@@ -174,7 +174,7 @@ export function createGround(u:GroundUniforms){
           .ElseIf(walk(id).and(road(second)),()=>{curb.assign(blend.mul(.08).add(1))})
       })
     })
-    return {id,occlusion,curb,second,blend}
+    return {id,occlusion,curb,second,blend,drainage:occlusion.mul(4)}
   }
 
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
@@ -184,7 +184,7 @@ export function createGround(u:GroundUniforms){
     const rawUV=p.sub(origin.xy).mul(origin.z).toVar(),dim=span(land).toVar()
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
-    const {id,second,blend,occlusion,curb}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
+    const {id,second,blend,occlusion,curb,drainage}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
     rough.assign(.88)
     spec.assign(0)
     look.lean.assign(vec2(0))
@@ -228,6 +228,7 @@ export function createGround(u:GroundUniforms){
       const drift=p.mul(.0016).add(vec2(.0028,.0011).mul(u.t.mul(max(.35,u.wind))))
       albedo.mulAssign(one.sub(partly.mul(.13).mul(smoothstep(.34,.68,grains.sample(drift).r))))
     })
+    look.binder.assign(select(asphalt,1,0))
     If(vegetation,()=>{
       const m=mineral.g.toVar(),turf=fines.r.toVar()
       // Unclassified verges should read as one surface from the tram.
@@ -353,10 +354,20 @@ export function createGround(u:GroundUniforms){
         const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
         albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(slab,.7,1))),detail))
         // The water line rises from the joints to the crowns. Only submerged faces lose their relief.
-        const crown=rain.mul(.32).add(patina.sub(.5).mul(.36)).add(max(polish,gutter).mul(patina.mul(.64).add(.24)))
-        const level=select(asphalt,crown,rain.mul(.68).add(patina.sub(.5).mul(.42)))
-        const height=select(asphalt,float(.5),seen.w.mul(one.sub(recess)))
-        look.flood.assign(smoothstep(-.14,.12,level.sub(height)).mul(water).mul(one.sub(snow)).mul(detail))
+        If(water.greaterThan(0),()=>{
+          const level=rain.mul(.68).add(patina.sub(.5).mul(.42))
+          const depth=level.sub(seen.w.mul(one.sub(recess))).toVar()
+          If(asphalt,()=>{
+            // The camber sheds water. Wear only biases where the broader
+            // hollows fill, so a tyre path can dry out between two pools.
+            const hollow=grown(q,.81,patina.mul(.41)).sub(.5).toVar()
+            const edge=grown(q,2.4,speck.mul(.11)).sub(.5)
+            const surface=hollow.mul(.45).add(edge.mul(.15)).add(patina.sub(.5).mul(.27)).add(speck.sub(.5).mul(.06))
+            const low=max(polish.sqrt().mul(.135),max(gutter,drainage).mul(.29))
+            depth.assign(surface.add(low).sub(.155).sub(dried.mul(.82)))
+          })
+          look.flood.assign(smoothstep(-.16,.17,depth).mul(water).mul(one.sub(snow)).mul(detail))
+        })
         look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(look.flood.mul(.94))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
@@ -410,8 +421,8 @@ export function createGround(u:GroundUniforms){
     // Paving close by carries a film with the street in it instead.
     look.soaked.assign(select(moisture.greaterThan(0).and(id.notEqual(20)),soaked(u,reach),0))
     If(asphalt,()=>{
-      look.soaked.mulAssign(look.flood.mul(.72).add(.28))
-      rough.assign(mix(float(.64).sub(look.tar.mul(.24)),.11,look.flood))
+      look.soaked.mulAssign(look.flood.mul(.5).add(.5))
+      rough.assign(mix(float(.68).sub(look.tar.mul(.18)),.11,look.flood))
     })
     look.recess.assign(recess)
     look.speck.assign(speck)
@@ -454,6 +465,9 @@ export function createGround(u:GroundUniforms){
       })
       spec.mulAssign(one.sub(snow.mul(.85)).mul(near.mul(.65).add(.35)))
     })
+    If(asphalt,()=>{
+      rough.assign(mix(rough,.84,u.cloud.mul(.7).mul(one.sub(water))))
+    })
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
     const contact=one.sub(occlusion).mul(mix(1,curb,near)).toVar()
@@ -466,6 +480,14 @@ export function createGround(u:GroundUniforms){
   const world=positionLocal
   function nearLight(light:Light){
     const {spec,moisture,patina,near,snow:lies}=look
+    // Rough binder scatters blue skylight. Keep the low sun, lamps and
+    // reflections coloured by adjusting only the indirect light under them.
+    If(look.binder.greaterThan(0),()=>{
+      const shade=one.sub(smoothstep(.26,.65,u.sunDir.y)).mul(one.sub(lies)).mul(.86)
+      const sky=light.indirectDiffuse
+      sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
+      light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
+    })
     addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar()
