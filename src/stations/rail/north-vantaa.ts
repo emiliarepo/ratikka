@@ -74,17 +74,16 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   let kivisto:(ReturnType<typeof kivistoWays> extends Generator<unknown,infer T,void>?T:never)|undefined
   const cuts:Cut[]=[]
-  const benches:LinePose[]=[]
   function seats(p:LinePose,s:number){
-    const [x,y,z]=xyz(p,0,0,s)
-    benches.push({...p,x,y,z})
-    for(const side of [-1,1]){
-      for(const end of [-1,1])m.axis(p,side*.32,.23,s+end*1.14,.11,.46,.12,0x535a5c)
-      for(let j=-2;j<=2;j++){
-        m.axis(p,side*.35,.46,s+j*.58,.56,.08,.54,0xa7abad)
-        m.axis(p,side*.12,.72,s+j*.58,.08,.53,.54,0x878e91)
+    m.solid.whole(()=>{
+      for(const side of [-1,1]){
+        for(const end of [-1,1])m.solid.axis(p,side*.32,.23,s+end*1.14,.11,.46,.12,0x535a5c)
+        for(let j=-2;j<=2;j++){
+          m.solid.axis(p,side*.35,.46,s+j*.58,.56,.08,.54,0xa7abad)
+          m.solid.axis(p,side*.12,.72,s+j*.58,.08,.53,.54,0x878e91)
+        }
       }
-    }
+    })
   }
   const steel=0x46525b,light=glowing
   /** The guard between stair and lift ends at the shaft. */
@@ -241,9 +240,6 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
   const glazing=paint({transparent:true,opacity:.32,depthWrite:false})
   glass.add(root,glazing,'Asemien lasiseinät')
   return {lifts,
-    blocked(x:number,z:number){
-      return benches.some(p=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<1.53&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<.75)
-    },
     surface(x:number,z:number,y:number){
       for(const walk of walks){
         const hit=walk(x,z,y)

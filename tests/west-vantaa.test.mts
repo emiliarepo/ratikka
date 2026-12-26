@@ -1,6 +1,7 @@
+import {StationBatch} from '../web/stations/rail/station-batch.js'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import {Batch,xyz} from '../web/render/mesh.js'
+import {xyz} from '../web/render/mesh.js'
 import type {Myyrmaki} from '../web/stations/rail/myyrmaki.js'
 import {westVantaa,islands} from '../web/stations/rail/west-vantaa.js'
 
@@ -9,7 +10,7 @@ Object.defineProperty(globalThis,'document',{configurable:true,value:{
   createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})
 }})
 for(const a of islands){
-  const root=new Group(),m=new Batch()
+  const root=new Group(),m=new StationBatch()
   const make=(ids:string[])=>westVantaa(new Set(ids),undefined,m,root,(_x,_z,y)=>y,undefined)
   assert.deepEqual(make([a.id]).roofs,[])
   const station=make([a.id,a.other])
@@ -40,7 +41,7 @@ const hall:Myyrmaki['hall']={id:'hall',center:[0,29,0],dir:[0,-1],width:18,lengt
 const my:Myyrmaki={hall,one:hall,two:hall,
   west:{...hall,id:'west',deck:34.8,stairs:[[-12,13],[-12,0]]},
   east:{...hall,id:'east',deck:34.9,stairs:[[12,-13],[12,0]]}}
-const station=westVantaa(new Set(),my,new Batch(),new Group(),(_x,_z,y)=>y,undefined)
+const station=westVantaa(new Set(),my,new StationBatch(),new Group(),(_x,_z,y)=>y,undefined)
 for(const side of [-1,1]){
   const walker={x:side*12,y:side<0?34.8:34.9,z:side*2.61}
   const top=walker.y
@@ -74,7 +75,7 @@ station.dispose()
 // Packed Uomatie lindens on either side of the south entrance.
 {
   const a=islands[0]
-  const station=(ids:string[])=>westVantaa(new Set(ids),undefined,new Batch(),new Group(),(_x,_z,y)=>y,undefined)
+  const station=(ids:string[])=>westVantaa(new Set(ids),undefined,new StationBatch(),new Group(),(_x,_z,y)=>y,undefined)
   const open=station([a.id,a.other]),absent=station([])
   for(const tree of [[-5078.06,31.58,-11188.2,12.5],[-5108.7,32.14,-11174.08,12.4],[-5106.66,31.81,-11172.7,11.2]] as const){
     assert.equal(open.keepPlant(tree),false)

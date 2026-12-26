@@ -27,7 +27,6 @@ export function haagaRoofs(ids:Set<string>){
 
 export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   const lifts:StationLift[]=[],paths:ReturnType<typeof accessDeck>[]=[]
-  const barriers:((x:number,z:number)=>boolean)[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
@@ -39,10 +38,11 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   }
   function seat(p:LinePose,r:number,s:number,side:number){
     m.seats.push(xyz(p,r,0,s))
-    for(const d of [-.8,.8])m.axis(p,r,.21,s+d,.46,.42,.09,steel)
-    for(const d of [-.16,0,.16])m.axis(p,r+d,.46,s,.145,.09,2.2,0xbe8053)
-    for(const h of [.72,.91])m.axis(p,r+side*.24,h,s,.08,.16,2.2,0xae7247)
-    barriers.push((x,z)=>Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz-r)<.49&&Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz-s)<1.3)
+    m.solid.whole(()=>{
+      for(const d of [-.8,.8])m.solid.axis(p,r,.21,s+d,.46,.42,.09,steel)
+      for(const d of [-.16,0,.16])m.solid.axis(p,r+d,.46,s,.145,.09,2.2,0xbe8053)
+      for(const h of [.72,.91])m.solid.axis(p,r+side*.24,h,s,.08,.16,2.2,0xae7247)
+    })
   }
   function canopy(p:LinePose,side:number,r:number,a:number,b:number,name:string){
     const paint=p===north?green:blue
@@ -51,24 +51,20 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     const eaves=[-1,1].map(d=>r-side+d*(d===side?1.53:1.25))
     for(let i=0;i<=n;i++){
       const s=a+i*bay
-      m.axis(p,r,1.66,s,.16,3.32,.16,paint)
+      m.solid.axis(p,r,1.66,s,.16,3.32,.16,paint)
       for(const edge of eaves)m.beam(xyz(p,r-side,3.31,s),xyz(p,edge,3.49,s),.13,.14,steel)
       if(i===n)break
       for(const edge of eaves){
         m.quad(xyz(p,r-side,3.4,s),xyz(p,edge,3.58,s),xyz(p,edge,3.58,s+bay),xyz(p,r-side,3.4,s+bay),0xaaa79f)
         m.axis(p,edge,3.55,s+bay/2,.08,.2,bay,paint)
       }
-      m.axis(p,r,1.05,s+bay/2,.09,2.1,bay,0x82999d)
+      m.solid.axis(p,r,1.05,s+bay/2,.09,2.1,bay,0x82999d)
       m.axis(p,r-side*1.4,3.28,s+bay/2,.16,.07,2.6,glowing)
       if(i%4===1){
         seat(p,r-side*.4,s+bay/2,side)
         sign(p,r-side*.14,2.44,s+bay/2,side,(side<0?'1   ':'2   ')+name)
       }
     }
-    barriers.push((x,z)=>{
-      const s=(x-p.x)*p.tx+(z-p.z)*p.tz
-      return s>a-.2&&s<b+.2&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz-r)<.28
-    })
   }
   for(const side of [-1,1]){
     const west=side<0
@@ -212,5 +208,5 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     const r=(z-hoplax.z)*hoplax.tx-(x-hoplax.x)*hoplax.tz
     return s> -20&&s<7&&r> -4.25&&r<4.9&&(r< -1.35||r>2.2||s> -13)
   }
-  return {surface,lifts,barriers,cuts,overTram}
+  return {surface,lifts,cuts,overTram}
 }

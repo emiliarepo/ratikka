@@ -1,11 +1,11 @@
 import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
-import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
+import {xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {malmiHall} from './malmi.js'
 import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 
 function frame(x:number,z:number,tx:number):LinePose{
   return {x,z,tx,tz:-Math.sqrt(1-tx*tx),y:0}
@@ -42,10 +42,9 @@ export function northMainRoofs(ids:Set<string>){
   return roofs
 }
 
-export function northMain(ids:Set<string>,m:Batch,root:Group){
+export function northMain(ids:Set<string>,m:StationBatch,root:Group){
   const paths:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const cuts:Cut[]=[]
-  const barriers:((x:number,z:number)=>boolean)[]=[]
   function route(p:LinePose,id:string,width:number,steps:number,...line:Point[]){
     const points=line.map(([r,y,s])=>xyz(p,r,y,s))
     const sample=accessDeck({id,width,steps,points,covered:false},m)
@@ -102,18 +101,20 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
       const s=a+(b-a)*i/n,h=at(s)
       for(const side of [-1,1])m.beam(xyz(p,r,h+3.46,s),xyz(p,r+side*half,h+3.86,s),.18,.19,colour)
       if(p===pukin&&(s>10&&s<28||s< -79))continue
-      m.post(xyz(p,r,h-.25,s),.15,3.85,colour)
-      m.post(xyz(p,r,h-.25,s),.24,.55,steel)
-      barriers.push((x,z)=>Math.abs(across(p,x,z)-r)<.4&&Math.abs(along(p,x,z)-s)<.4)
+      m.solid.whole(()=>{
+        m.solid.post(xyz(p,r,h-.25,s),.15,3.85,colour)
+        m.solid.post(xyz(p,r,h-.25,s),.24,.55,steel)
+      })
       if(i%5===1)for(const track of tracks){
         const offset=tracks.length===1?0:track==='3'?-1.65:1.65
         platformBoard(root,m,p,r+offset,h+2.81,s+1,track,name,sv)
         for(const d of [-1,1])m.axis(p,r+offset+d,h+3.38,s+1,.04,.5,.04,steel)
       }
       if(i%4===2&&i<n&&!(p===pukin&&s>4&&s<30)){
-        for(let j=-3;j<=3;j++)m.axis(p,r+j*.105,h+.45,s+3,.094,.065,2.5,0xa57452)
-        for(const d of [-1,1])m.axis(p,r,h+.19,s+3+d,.55,.49,.1,steel)
-        barriers.push((x,z)=>Math.abs(across(p,x,z)-r)<.67&&Math.abs(along(p,x,z)-s-3)<1.53)
+        m.solid.whole(()=>{
+          for(let j=-3;j<=3;j++)m.solid.axis(p,r+j*.105,h+.45,s+3,.094,.065,2.5,0xa57452)
+          for(const d of [-1,1])m.solid.axis(p,r,h+.19,s+3+d,.55,.49,.1,steel)
+        })
       }
     }
   }
@@ -223,7 +224,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
       route(p,'Hissi '+id,2.4,0,[r,26,92.2],[r,26,100.5])
     }
     route(p,'Pohjoispää',2.7,0,[-3.7,18.25,59],[-3.7,18.25,104],[2.3,18.25,104])
-    malmiHall(p,m,root,(r,s)=>barriers.push((x,z)=>Math.hypot(across(p,x,z)-r,along(p,x,z)-s)<.6))
+    malmiHall(p,m,root)
     // West, a passage leads round to the stair below the bridge. East, the stair goes down along the hall.
     route(p,'w152258457',2.8,0,[-25,26,83],[-25,26,94.4])
     route(p,'w383483267',2.8,0,[-23.6,26,93],[-34.1,26,93])
@@ -261,5 +262,5 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     }
     return null
   }
-  return {surface,cuts,lifts,barriers,hasCuts:cuts.length>0}
+  return {surface,cuts,lifts,hasCuts:cuts.length>0}
 }
