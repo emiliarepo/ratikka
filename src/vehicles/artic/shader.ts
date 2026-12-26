@@ -103,16 +103,6 @@ const saloon=seen((sum,light)=>{
     sum.assign(mix(room,sum,select(calm.greaterThan(.5),.52,a)))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
-    // The cab desk has its own windscreen. Seats occlude the sides of
-    // the floor while the aisle keeps the overhead light at dusk.
-    If(surface.lessThan(2.5).or(surface.greaterThan(3.5)),()=>{
-      const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
-      const under=below.mul(smoothstep(.32,.68,abs(p.x)))
-      sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
-      sum.addAssign(rgb.mul(vec3(2.9,2.38,1.64)).mul(windowLight()).mul(under.oneMinus()))
-      const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
-      sum.addAssign(rgb.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
-    })
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
@@ -157,6 +147,16 @@ const saloon=seen((sum,light)=>{
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
       const floor=step(.8,up).mul(step(p.y,1.15))
       sum.assign(mix(sum,rgb.mul(.62).mul(tread).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
+    })
+    // The cab desk has its own windscreen. Seats occlude the sides of
+    // the floor while the aisle keeps the overhead light at dusk.
+    If(surface.lessThan(2.5).or(surface.greaterThan(4.5)),()=>{
+      const below=smoothstep(windows.y.sub(.73),windows.y.sub(.21),p.y).oneMinus()
+      const under=below.mul(smoothstep(.32,.68,abs(p.x)))
+      sum.mulAssign(under.mul(.56).oneMinus().mul(.79))
+      sum.addAssign(rgb.mul(vec3(2.9,2.38,1.64)).mul(windowLight()).mul(under.oneMinus()))
+      const aisle=smoothstep(.19,1.11,abs(p.x)).oneMinus()
+      sum.addAssign(rgb.mul(vec3(.48,.4,.29)).mul(aisle).mul(one.sub(daylight)))
     })
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
