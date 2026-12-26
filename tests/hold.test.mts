@@ -14,7 +14,13 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:
     preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
-    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes,dropped:()=>false};orders.push(order);return order},
+    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){
+      let done=false,finish:()=>void
+      const ready=new Promise<void>(resolve=>{finish=resolve})
+      const order={ready,shapes,dropped:()=>false,get done(){return done},set done(value:boolean){done=value;if(value)finish()}}
+      orders.push(order)
+      return order
+    },
     initTexture(map:T.Texture){uploaded.push(map);versions.set(map,map.version)},
     renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,material:T.Material){drawn.push(o.name+(material.name&&' in '+material.name))},
     render(root:T.Scene,view:T.Camera){
@@ -313,10 +319,24 @@ test('what stands near an arriving player is ready behind the cover, and what is
   assert.deepEqual(s.frame(),['shelter'])
 })
 
+test('the next four shapes start as soon as the previous batch finishes behind the cover',async()=>{
+  const s=setup()
+  for(let i=0;i<8;i++)s.mesh('shop '+i)
+  const gathered=s.hold.gather(50)
+  assert.equal(s.orders.length,1)
+  s.orders[0].done=true
+  await new Promise<void>(resolve=>setImmediate(resolve))
+  assert.deepEqual(s.orders.map(order=>order.shapes.length),[4,4])
+  s.orders[1].done=true
+  await gathered
+  s.hold.begin(0)
+  assert.equal(s.frame().length,8)
+})
+
 test('a shader that never comes does not keep the loading cover up',async()=>{
   const s=setup()
   s.mesh('shelter')
-  const gathered=s.hold.gather(50)
+  const gathered=s.hold.gather(50,undefined,10)
   s.wait(5000)
   await gathered
   s.hold.begin(0)
