@@ -135,20 +135,20 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
       // Keep their pitch in metres and filter the narrow edges at distance.
       const grit=tri(48)
       const jagged=mid.r.sub(.5).mul(.18).add(fine.b.sub(.5).mul(.055)).add(grit.a.sub(.5).mul(.016))
-      const crack=(direction:V3,pitch:number)=>{
-        const along=dot(p,direction).add(jagged)
+      const crack=(direction:V3,pitch:number,drift:F)=>{
+        const along=dot(p,direction).add(drift.mul(.87)).add(jagged)
         return abs(fract(along.div(pitch)).sub(.5)).mul(pitch)
       }
-      const joint=min(crack(vec3(.39,.91,-.26),.81),crack(vec3(.78,-.34,.63),1.37)).toVar()
+      const joint=min(crack(vec3(.39,.91,-.26),.81,broad.b),crack(vec3(.78,-.34,.63),1.37,broad.g)).toVar()
       const line=(d:F,width:number)=>one.sub(smoothstep(width*.32,pixel.add(width),d)).mul(min(1,float(width*1.6).div(pixel)))
-      const open=split.mul(smoothstep(.24,.57,mid.g.mul(.72).add(fine.g.mul(.28)))).toVar()
+      const open=split.mul(smoothstep(.36,.65,mid.g.mul(.8).add(fine.g.mul(.2)))).toVar()
       const fissure=open.mul(line(joint,.026)).toVar()
       seam.assign(max(seam.mul(.5),fissure))
       const damp=open.mul(line(joint,.124)).toVar()
       const moss=damp.mul(smoothstep(.44,.67,mid.b.mul(.57).add(grit.r.mul(.43))))
       tone.assign(mix(tone.mul(one.sub(damp.mul(.48))),vec3(.09,.105,.032),moss))
-      tone.mulAssign(grit.r.sub(grit.b).mul(.96).mul(split).add(1))
-      height.addAssign(grit.g.mul(.009).mul(split))
+      tone.mulAssign(grit.r.sub(grit.b).mul(.79).mul(split).add(1))
+      height.addAssign(grit.g.mul(.0055).mul(split))
       // Half-round drill scars run vertically through several layers.
       const bore=abs(fract(dot(p.xz,vec2(.73,.68)).div(.89)).sub(.5)).mul(.89).toVar()
       const drilled=cut.mul(split).mul(smoothstep(.38,.62,broad.a.mul(.68).add(mid.g.mul(.32)))).toVar()
