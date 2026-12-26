@@ -1,9 +1,9 @@
+import {initialLevel} from '../../../render/levels.js'
 import {storingPanels} from '../../../render/packed.js'
 import {panelSteps} from '../../../render/panels.js'
 import {complete,type Steps} from '../../../core/works.js'
 import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
-export const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 
 export type Point=[number,number,number]
 export interface Entrance {
@@ -209,7 +209,7 @@ export class Batch {
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     yield
     yield
-    if(touch?.matches)yield* storingPanels(geometry)
+    if(initialLevel.compact)yield* storingPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty

@@ -32,13 +32,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler.edges import repaint  # noqa: E402
 from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flatten_specks, pull_teeth, straighten, trim, within  # noqa: E402
+from compiler.retaining import HALO, LIP, PAVED, SUNK, bank_cover, build, clear_houses, flatten_specks, pull_teeth, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -769,16 +770,19 @@ def finish(stage, i, k):
     ground = np.rint(fresh[inner]*100).astype('<i2')
     if np.array_equal(ground, stage.tile(i, k)[0]):
         ground = None
-    return encode(dx[inner], dz[inner]), rows, blocks, ground
+    return encode(dx[inner], dz[inner]), rows, blocks, ground, fresh[HALO-2:2-HALO, HALO-2:2-HALO]
 
 
 def convert(names):
     """For each tile its new bytes and metres of wall, or none if it stays."""
     stage, out = STAGE, []
     for name in names:
-        shift, rows, blocks, ground = finish(stage, *map(int, name.split('_')))
+        shift, rows, blocks, ground, heights = finish(stage, *map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
-        if not shift and not rows and ground is None and 'shift' not in tile:
+        cover = bank_cover(tile, heights, stage.ways, rows, EASY)
+        if cover is not None:
+            repaint(tile, cover)
+        elif not shift and not rows and ground is None and 'shift' not in tile:
             out.append(None)
             continue
         for key, value in (('shift', shift), ('retaining', rows)):

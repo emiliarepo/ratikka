@@ -11,7 +11,7 @@ const cells={
 } satisfies Record<string,Cell>
 export type KivistoPrint=keyof typeof cells
 
-export const kivistoPrints=printSheet<KivistoPrint>([2048,1200],cells,({c,at,text,way,numbers,three,infoWall})=>{
+export const kivistoPrints=printSheet<KivistoPrint>([2048,1200],cells,({c,at,text,way,numbers,three,ticketMachine,infoWall})=>{
   way('west','↑',['Vantaankoskentie','Vandaforsvägen'])
   way('middle','↑',['Topaasiaukio','Topasplatsen'])
   way('east','↑',['Keimolantie','Käinbyvägen'])
@@ -39,22 +39,7 @@ export const kivistoPrints=printSheet<KivistoPrint>([2048,1200],cells,({c,at,tex
     text('Hissi · Hiss · Lift',222,70,40,320)
   })
   infoWall('wall','wallEnd',[['Kivistö',500,84]])
-  at('tickets','#0b5aa8',w=>{
-    c.fillStyle='#f3f6f8';c.fillRect(14,16,w-28,84)
-    c.fillStyle='#0b5aa8'
-    text('HSL',26,58,40,undefined,'bold');text('Liput · Biljetter',26,88,22,w-52)
-    c.fillStyle='#0b1418';c.fillRect(24,122,w-48,170)
-    c.fillStyle='#e8f1f7';c.fillRect(32,130,w-64,154)
-    // Tickets by zone on the screen.
-    for(const [k,ink] of ['#0b84c6','#64be14','#8c4799','#dc0451'].entries()){
-      c.fillStyle=ink;c.beginPath();c.roundRect(42+k%2*74,166+Math.floor(k/2)*56,64,46,8);c.fill()
-      c.fillStyle='white';text(['BC','CD','ABC','D'][k],52+k%2*74,196+Math.floor(k/2)*56,20,46,'bold')
-    }
-    c.fillStyle='#0b2d4d';text('Valitse vyöhykkeet',42,152,17)
-    c.fillStyle='#101517';c.fillRect(140,320,60,70);c.fillRect(30,334,84,12)
-    c.fillStyle='#f0f3f0';c.fillRect(150,330,40,24)
-    c.fillStyle='#64be14';c.fillRect(60,410,106,40)
-  })
+  ticketMachine('tickets',['BC','CD','ABC','D'])
   // Dark frosted glass in steel frames. It blurs the lamps and the train across from it.
   at('panes','#3f4340',(w,h)=>{
     const sky=c.createLinearGradient(0,0,0,h)

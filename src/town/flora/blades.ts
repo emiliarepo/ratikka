@@ -1,3 +1,4 @@
+import {groundTint} from '../ground/colours.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
@@ -31,11 +32,11 @@ const growth:Record<number,readonly [height:number,share:number]>={
 type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
-interface Shared {grains:{value:T.Texture};rcTint:{value:T.Texture};t:F;wind:F;autumn:F;rain:F;sunDir:V3}
+interface Shared {grains:{value:T.Texture};t:F;wind:F;autumn:F;rain:F;sunDir:V3}
 /** Written by the vertex shader and read for each pixel: the colour, and the height along the blade. */
 const colour=varyingProperty('vec3','bladeColour'),tip=varyingProperty('float','bladeTip')
 
-function bladePosition({grains,rcTint,t,wind,autumn,rain}:Shared,pixel:F){
+function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F){
   const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
   const grain=(p:V2)=>at(grains.value,p.div(256)).x,one=float(1)
   return Fn(()=>{
@@ -60,7 +61,7 @@ function bladePosition({grains,rcTint,t,wind,autumn,rain}:Shared,pixel:F){
     const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
     const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
 
-    const base=at(rcTint.value,vec2(kind.y.add(.5).div(32),.5)).rgb.toVar()
+    const base=groundTint(kind.y).toVar()
     const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar(),m=grain(p.mul(.71)).toVar()
     base.assign(select(kind.y.lessThan(.5),base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)),
       mix(base.mul(vec3(.77,.84,.71)),base.mul(vec3(1.33,1.15,.88)),stain).mul(mix(.80,1.17,m))))

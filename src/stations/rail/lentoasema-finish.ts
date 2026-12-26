@@ -1,3 +1,4 @@
+import {initialLevel} from '../../render/levels.js'
 import {BufferAttribute,Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group,type Material,type Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {cameraPosition,dot,exp,float,fract,fwidth,materialEmissive,min,mix,normalize,positionWorld,sin,smoothstep,texture,uv,vec2,vec3} from 'three/tsl'
@@ -6,7 +7,6 @@ import {drawnPicture} from '../../render/drawn.js'
 import {dress,painted} from '../../render/dress.js'
 import {Batch,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {noise} from '../metro/finnoo/rock.js'
-import {touch} from '../parts/platforms/frame.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -183,7 +183,7 @@ export const DRAPE=[34,9.4] as const
 const folds=[0xc89a80,0xd8c6b4,0x9c6a62,0xc2beb8,0x8c9a8e,0x62666c,0xcfcbc4,0xb58372].map(c=>[c>>16,c>>8&255,c&255] as const)
 /** Folded cloth in soft lines, after the mood of the art on the walls of the real station. The folds are our own. */
 export function* drapery():Work<DataTexture>{
-  const half=touch?.matches,w=half?512:1024,h=half?256:512,cloth=new Float32Array(w*h),hue=new Float32Array(w*h)
+  const half=initialLevel.compact,w=half?512:1024,h=half?256:512,cloth=new Float32Array(w*h),hue=new Float32Array(w*h)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     if(!x&&y%6===0)yield
     const u=x/w*16,v=y/h*6

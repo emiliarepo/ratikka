@@ -182,12 +182,15 @@ test('a tram gives a car room to cross back and goes as soon as the rear is clea
   }
 })
 
-test('a driver counts the standing gap when deciding whether to wait between two tracks',()=>{
+for(const [layout,offsets] of [
+  ['before the junction',[-15,-18]],
+  ['on the exit lane without counting the turn',[12,17]]
+] as const)test('a driver allows for the standing gap '+layout,()=>{
   const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
   const crossing=(key:string,x:number)=>line(key,[[x,-300],[x,300]],[0,600])
-  for(const x of [-15,-18]){
+  for(const x of offsets){
     const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':crossing('1-0',x),'2-0':crossing('2-0',0)})
-    const tram={uid:'one',key:'2-0',s:300,speed:0,stock:'x54' as const,doors:1}
+    const tram={uid:'one',key:x<0?'2-0':'1-0',s:300,speed:0,stock:'x54' as const,doors:1}
     const focus={x:0,z:0}
     streets.advance(.1,[tram],focus,at)
     assert.ok(flow.accept(0,2,'car',830,5))
@@ -195,7 +198,8 @@ test('a driver counts the standing gap when deciding whether to wait between two
     const [car]=flow.visible(at+18,0,0)
     assert.ok(car.speed<.1)
     const clearance=covers(car)[0].h+1.35
-    assert.ok(x===-15?car.x<x-clearance:car.x>x+clearance,`car at ${car.x} beside track at ${x}`)
+    const first=Math.min(0,x),last=Math.max(0,x)
+    assert.ok(x===offsets[0]?car.x<first-clearance:car.x>first+clearance&&car.x<last-clearance,`car at ${car.x} beside track at ${x}`)
   }
 })
 

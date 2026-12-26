@@ -8,13 +8,13 @@ const PAVEMENT=10,SQUARE=4
 // Metres along a parked car and to its side: to stand clear of it, and to drive past it and the gap in front.
 const STAND=[2.15,.875] as const,PASS=[3.2,1] as const,REACH=Math.hypot(...PASS)+.01
 const parked=new WeakMap<object,ReadonlyMap<number,Cars>>(),square=(i:number,j:number)=>i*1e5+j
-/** Whether a car in a marked bay stands within these metres. Roads ask this every few decimetres, so each square
+/** Whether a car placed at the kerb stands within these metres. Roads ask this every few decimetres, so each square
  * of the tile knows the cars that can reach into it. */
-function taken(tile:{props?:readonly (readonly [string,number,number,number,number,number,string,...unknown[]])[]},x:number,z:number,[along,side]:typeof STAND|typeof PASS){
+function taken(tile:{kerbParking?:boolean;props?:readonly (readonly [string,number,number,number,number,number,string,...unknown[]])[]},x:number,z:number,[along,side]:typeof STAND|typeof PASS){
   let cars=parked.get(tile)
   if(!cars){
     const rows=new Map<string,{seat:number;x:number;z:number;c:number;s:number}[]>()
-    for(const [kind,x,,z,yaw,,id] of tile.props??[])if(kind==='parked_car'&&id.startsWith('bay:')){
+    for(const [kind,x,,z,yaw,,id] of tile.props??[])if(kind==='parked_car'&&(id.startsWith('bay:')||tile.kerbParking===true&&id.startsWith('offroute-car:'))){
       const cut=id.lastIndexOf(':'),row=id.slice(0,cut),car={seat:+id.slice(cut+1),x,z,c:Math.cos(yaw),s:Math.sin(yaw)}
       rows.get(row)?.push(car)??rows.set(row,[car])
     }

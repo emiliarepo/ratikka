@@ -1,3 +1,4 @@
+import {initialLevel} from '../../render/levels.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,type Group} from 'three'
 import {hanging} from '../adverts/choice.js'
 import {cell,posterSheet} from '../adverts/sheet.js'
@@ -9,13 +10,12 @@ export function advertCase(width:number){
   return back-front<1.1?undefined:{x:(front+back)/2,w:Math.min(1.31,back-front)}
 }
 
-const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 interface Board {sheet:ReturnType<typeof posterSheet>;material:MeshBasicMaterial;count:number;users:number;ready:boolean;waiting:Set<()=>void>}
 /** Every shelter hangs from this sheet. It goes with the last of them. */
 let shared:Board|undefined
 function board(){
   if(!shared){
-    const names=hanging('0',Date.now()),sheet=posterSheet(names,touch?.matches?.5:.75)
+    const names=hanging('0',Date.now()),sheet=posterSheet(names,initialLevel.compact?.5:.75)
     const own:Board=shared={sheet,material:new MeshBasicMaterial({map:sheet.map,toneMapped:false,color:0xf2f2f2}),
       count:names.length,users:0,ready:false,waiting:new Set()}
     sheet.ready(()=>{

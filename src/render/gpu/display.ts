@@ -1,3 +1,4 @@
+import {initialLevel,limitedMemory} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
@@ -264,6 +265,7 @@ class FilteringPipeline extends StandardDrawingPipeline {
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
+  readonly limitedMemory=limitedMemory
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
   /** What the graphics driver has complained about, oldest first. */
@@ -636,14 +638,13 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   }
   if(display.api!=='WebGPU')device?.destroy()
   note(display.api+' ready')
-  const phone=matchMedia('(pointer:coarse)').matches
-  if(display.api==='WebGPU'&&!phone){
+  if(display.api==='WebGPU'&&!initialLevel.compact){
     display.lamps=new Lamplight()
     display.surroundings=new Surroundings()
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
-  display.adjust(phone)
-  if(phone){
+  display.adjust(display.limitedMemory)
+  if(display.limitedMemory){
     const most=display.api==='WebGPU'?shadersAtOnce(asked):undefined
     display.gathers=!!most
     if(device&&most)buildFew(device,most)

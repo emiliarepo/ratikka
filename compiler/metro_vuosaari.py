@@ -14,6 +14,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 from shapely import LineString, Point, get_coordinates, line_interpolate_point
 
+from compiler import metro_fork
 from compiler.metro import EDGE, ROOT, TRAIN, compile_patterns, require, run_order
 from qa.metro_east_branches import read_tracks
 
@@ -97,7 +98,9 @@ def alignment(direction, route, ways, tags, xy, refs, calls):
     cuts = [0., *[extension[0, 0]+line.project(Point(xy[ways[w][0]])) for w in members[1:]], points[-1, 0]]
     for section, (start, end) in zip(sections, pairwise(cuts), strict=True):
         section.update(fromS=start, toS=end)
-    return dict(id=i, points=points.round(6).tolist(), stops=stops, corridorSections=sections,
+    packed = points.round(6).tolist()
+    metro_fork.fit(packed, direction['points'][0 if i else -1], i)
+    return dict(id=i, points=packed, stops=stops, corridorSections=sections,
                 limits=[[0, 80]]), edges
 
 

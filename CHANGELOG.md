@@ -1,5 +1,17 @@
 # RATIKKA changelog
 
+## 2.16.0 · 2026-12-26
+
+- The streets are made of real stone: setts, slabs and asphalt have their own grain and joints, on phones too.
+- Snow lies thick, trodden on pavements and shaped by wheels on the streets.
+- Clear days have warm sun on one side of the street and cool shade on the other. In today’s season and weather, shadows have their real length.
+- The sky follows the sun: clear blue by day, deep blue after sunset, and light all night around midsummer. Distant streets and shores take its colour.
+- Autumn evenings bring warm windows and amber pools under old lamps.
+- Brick, plaster and granite show their grain, and windows sit deeper in the walls.
+- The sky reflects in paint, metal and stone, sharpest where they are polished.
+- Sun glare fades gently when a mast crosses the windscreen, and long street decks stay lit in the middle.
+- Music takes about 30 MB less memory while it plays.
+
 ## 2.15.1 · 2026-12-26
 
 - Metro rides through deep stations ask much less of your phone or computer. The street above rests until you come near daylight.

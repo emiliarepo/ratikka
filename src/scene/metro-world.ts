@@ -160,7 +160,6 @@ export function nearDaylight({corridorSections:sections,stops}:Pick<Direction,'c
 
 export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
   fov:number
-  reflections?:boolean
   muted:boolean
   effects:number
   volume:number
@@ -396,7 +395,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     previousSpeed=(own??nearest)?.frame.speed??0
     const missed=display.missed
-    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?stage.level.detail:0,reflectedActors,fresh||works.settling)
+    floors?.update(display,stage.level.reflections?stage.level.detail:0,reflectedActors,fresh||works.settling)
     fresh=display.missed>missed
     let away=Infinity
     for(const p of stopCoords(j.route)){

@@ -82,7 +82,9 @@ def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missin
             from qa.settled_shaders import check_shaders
             check_shaders(browser, url)
             return
-        page = browser.new_page(viewport={'width': 1050, 'height': 750})
+        # These walk and count, and nobody looks at the picture. A software renderer draws a small one much sooner.
+        small = rooms or coast
+        page = browser.new_page(viewport={'width': 320, 'height': 240} if small else {'width': 1050, 'height': 750})
         page.set_default_timeout(90000)
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
@@ -102,7 +104,7 @@ def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missin
                 from qa.coast_walk import check_coast
                 check_coast(page, part)
             if rooms:
-                check_rooms(page)
+                check_rooms(page, part)
             if legacy:
                 from qa.regional_legacy import check_legacy
                 check_legacy(page, url)
@@ -134,7 +136,7 @@ if __name__ == '__main__':
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
     parser.add_argument('--coast', action='store_true', help='Walk the stations of the coast line, with their stairs and lifts')
     parser.add_argument('--shaders', action='store_true', help='On a phone page by the water, no shape may stay without its shader')
-    parser.add_argument('--part', default='1/1', help='Walk only this share of the coast line, such as 2/4')
+    parser.add_argument('--part', default='1/1', help='Only this share of --coast or --rooms, such as 2/4')
     parser.add_argument('--missing', metavar='URL_GLOB',
                         help="Block a Metro file, such as '**/stations/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()

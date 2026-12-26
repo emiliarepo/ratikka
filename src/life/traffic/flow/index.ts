@@ -891,7 +891,7 @@ export class Flow{
     // Whoever drives on the track already needs no more than the way to the next junction at once.
     const mine=this.shares(i),over=(k:number)=>this.under(i,k),seen=new Set<Zone>()
     const pass=(k:number,all:boolean)=>{
-      for(const zone of over(k))if(!seen.has(zone)&&begin+zone.from>-1&&(all||begin+zone.from<Math.max(row.length?end:begin,along)+2*h+1.5)){
+      for(const zone of over(k))if(!seen.has(zone)&&begin+zone.from>-1&&(all||begin+zone.from<Math.max(begin,end,along)+2*h+spare)){
         seen.add(zone)
         if(zone.along){run=true;along=Math.max(along,begin+zone.to);joins.push({zone,to:begin+zone.from})}
         else{row.push({zone,to:begin+zone.to});end=Math.max(end,begin+zone.to)}

@@ -5,6 +5,9 @@ inputs:
   browsers:
     description: Playwright browsers to install, or empty for none
     default: ''
+  handed:
+    description: Whether an earlier job of the run hands over the city as the artifact pinned-city
+    default: 'false'
   trunk:
     description: Also fetch the previous release that many Metro tests are pinned to
     default: 'false'
@@ -43,6 +46,20 @@ runs:
       with:
         path: .local/desktop/city
         key: city-${{ hashFiles('deploy/city.sha256') }}
+    # Many jobs that download the city at once slow each other down to five minutes.
+    - uses: actions/download-artifact@v4
+      if: steps.city.outputs.cache-hit != 'true' && inputs.handed == 'true'
+      with:
+        name: pinned-city
+        path: .local/handed
+    - name: Unpack the city of an earlier job
+      if: steps.city.outputs.cache-hit != 'true' && inputs.handed == 'true'
+      shell: bash
+      run: |
+        mkdir -p .local/desktop/city
+        tar -xf .local/handed/city.tar -C .local/desktop/city
+        rm .local/handed/city.tar
+    # Files that are there already are only checked.
     - name: Download the pinned city
       if: steps.city.outputs.cache-hit != 'true'
       shell: bash

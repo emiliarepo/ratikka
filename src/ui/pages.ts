@@ -1,3 +1,4 @@
+import {levels,maximum,recommended} from '../render/levels.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../travel/drive.js'
@@ -33,8 +34,8 @@ type Tab='world'|'display'|'control'|'sound'
 type Option=readonly [string|number,string]
 type Settings=ScoreSettings & {
   appearance:Appearance
-  season:Season;weather:Weather;live:boolean;time:number|null;quality:number;ultra:boolean;resolution:number;shadows:boolean;reflections:boolean
-  optics:boolean;fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
+  season:Season;weather:Weather;live:boolean;time:number|null;graphics:number
+  fps:boolean;minimap:boolean;fov:number;sensitivity:number;invert:boolean;touch:boolean;reduced:boolean
   gamepad?:boolean;padSpeed?:number;padInvert?:boolean;padSwap?:boolean;contrast:boolean
   muted:boolean;effects:number;calls:boolean;voices:boolean;captions:boolean;speech:number;inspectors:boolean
 }
@@ -68,7 +69,17 @@ const tabName=(name:string):name is Tab=>name==='world'||name==='display'||name=
 
 const months:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 const skies=Object.entries(skyNames) as [Weather,string][]
-const touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
+const graphicsText=(index:number)=>`${index+1} of ${maximum+1}${index===recommended?', recommended':''}. ${levels[index].description}`
+function graphicsSlider(index:number){
+  const marks=levels.slice(0,maximum+1).map((_,i)=>i===recommended?'<b>Recommended</b>':'<i></i>').join('')
+  return `<div class="graphics">
+    <label for="graphics">Graphics</label>
+    <div class="ends"><span>Faster</span><span>Nicer</span></div>
+    <input id="graphics" type="range" min="0" max="${maximum}" step="1" value="${index}" data-setting="graphics" aria-valuetext="${graphicsText(index)}">
+    <div class="marks" aria-hidden="true">${marks}</div>
+    <p id="graphics-description">${levels[index].description}</p>
+  </div>`
+}
 const select=(id:string,label:string,pairs:readonly Option[],value:string|number,attr='')=>
   `<label class="choose"><span>${label}</span><div class="drop">
     <select id="${id}" aria-label="${label}" ${attr}>${fields(pairs,value)}</select>${icon('down')}</div></label>`
@@ -256,13 +267,9 @@ export class Pages{
         button('now','Match Helsinki time','clock','text quiet'):
         ''),
       display:select('appearance','Interface theme',[['system','System'],['light','Light'],['dark','Dark']],s.appearance,'data-setting="appearance"')+
-        select('quality','Scenery',[[0,'Light'],[1,'Balanced'],[2,'High'],[3,'Ultra']],s.ultra?3:s.quality,'data-setting="quality"')+
-        slider('resolution','Render scale',55,125,5,Math.round(s.resolution*100))+
-        toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
-        (s.quality>(touch?1:0)?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
+        graphicsSlider(s.graphics)+
         (roomy()?toggle('minimap','Minimap',s.minimap):'')+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">'+(touch?'Sun shafts need High scenery on a phone or tablet, and sun shadows.':'Light skips atmospheric effects. Sun shafts need sun shadows.')+' Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
         (this.app.lastSessions?`<details class="trace"><summary>Last sessions</summary><p class="explain">If the game stopped by itself, copy this into your report. It covers up to three sessions, newest first, and stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
@@ -308,6 +315,13 @@ export class Pages{
     if(n.type!=='range')return
     const k=n.dataset.setting
     if(!k)return
+    if(k==='graphics'){
+      const index=n.valueAsNumber
+      n.setAttribute('aria-valuetext',graphicsText(index))
+      write('graphics-description',levels[index].description)
+      this.app.setting(k,index)
+      return
+    }
     write('out-'+k,n.value+n.dataset.unit)
     this.app.setting(k,Number(n.value)/(k==='fov'?1:100))
   }
@@ -315,18 +329,11 @@ export class Pages{
     if(this.type==='trip')return this.trip.change(n)
     const k=n.dataset.setting
     if(k){
-      this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:k==='quality'?Number(n.value):n.value)
+      if(n.type==='range')return
+      this.app.setting(k,n instanceof HTMLInputElement&&n.type==='checkbox'?n.checked:n.value)
       if(k==='live'){
         this.page.innerHTML=this.preferences()
         this.page.querySelector<HTMLInputElement>('[data-setting=live]')?.focus({preventScroll:true})
-      }
-      // The sun shaft switch shows only where it works.
-      if(k==='quality'){
-        const place=this.page.querySelector('.scroll')?.scrollTop??0
-        this.page.innerHTML=this.preferences()
-        this.page.querySelector('.scroll')?.scrollTo(0,place)
-        this.sessionText()
-        requireNode('quality').focus({preventScroll:true})
       }
       return
     }

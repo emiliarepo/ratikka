@@ -64,11 +64,16 @@ export function approachCuts({pads,ways}:Approach,world:(p:Point)=>Point){
   const plan=(x:number,z:number):[number,number]=>{const p=world([x,0,z]);return [p[0],p[2]]}
   const base=world([0,0,0])[1]
   const rows=pads.map(({l,r,back,front,y})=>
-    footprint([[plan(l,back),plan(r,back),plan(r,front),plan(l,front)]],base+y-.4,base+y+1.6).terrain)
+    footprint([[plan(l,back),plan(r,back),plan(r,front),plan(l,front)]],base+y-.4,base+y+1.6))
   for(const {points,half} of ways)for(let i=1;i<points.length;i++){
     const [a,b,c]=points[i-1],[d,e,f]=points[i],n=Math.hypot(d-a,f-c),u=(c-f)/n*half,v=(d-a)/n*half
-    rows.push(footprint([[plan(a-u,c-v),plan(d-u,f-v),plan(d+u,f+v),plan(a+u,c+v)]],
-      base+Math.min(b,e)-.3,base+Math.max(b,e)+1.6).terrain)
+    // The underside rises with the steps. A cut at the foot height would
+    // remove the pavement a player can see under the upper landing.
+    const start=plan(a-u,c-v),end=plan(d-u,f-v)
+    const dx=end[0]-start[0],dz=end[1]-start[1],slope=(e-b)/(dx*dx+dz*dz)
+    const low=base+b-.3
+    rows.push(footprint([[start,end,plan(d+u,f+v),plan(a+u,c+v)]],
+      b===e?low:{height:low,grade:[dx*slope,dz*slope]},base+Math.max(b,e)+1.6))
   }
   return rows
 }

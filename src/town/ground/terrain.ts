@@ -28,16 +28,7 @@ type Patch={surveyed?:boolean; col:number; row:number; origin:[number,number]; d
 /** The shape of distant ground, the text of its openings and what of that is left to a shader. */
 type Laid={shape:T.BufferGeometry; cuts:string; rest:string}
 
-// Material identities come from the compiler. These are colour swatches in sRGB,
-// not orthophotography. All procedural detail is in world metres across seams.
-const palette=[
-  0x818e70,0x788761,0x566e50,0x70825a,0x8e8983,0xd4ba8a,0xb7b3aa,0x75726d,
-  0x995646,0xb8a790,0xbbafa4,0x998e85,0xc0b7ad,0x888684,0x957641,0x8c7661,
-  0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
-  0x92918e,0x84827f,0x938f89
-]
-/** The same colours as light. */
-export const groundColours:readonly (readonly number[])[]=palette.map(v=>new T.Color(v).toArray())
+export {groundColours} from './colours.js'
 const perimeterReach=SIZE*1.5
 const indices=new Map<string,Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>>()
 // How surely each metre is rock, blended between them.
@@ -280,12 +271,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const {step}=far,nx=far.columns-1,nz=far.rows-1
-  const ints=new Uint8Array(32*4)
-  palette.forEach((v,i)=>{
-    const c=new T.Color(v)
-    ints.set([Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255],i*4)
-  })
-  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
+  const shared={...weather.u,autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
   const ground=createGround(shared)
   const skins=new WeakMap<T.Material,OwnSkin>()
   // Tiles without rock share one empty texel.
