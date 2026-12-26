@@ -136,7 +136,13 @@ class LayeredShadow extends ShadowNode {
       // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape. The floor,
       // seats and roof of a tram are level too, but they move.
       const narrow=smoothstep(.75,.95,normalWorldGeometry.y).mul(stands).mul(.6).oneMinus()
-      const ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).toVar()
+      // A second comparison, several metres nearer the sun, distinguishes
+      // the foot of a post from the shadow of a distant roof. Read the
+      // same depth texture with the same comparison sampler.
+      const probe=at.z.add(deep.mul(this.display.reversedDepthBuffer?5:-5))
+      const close=texture(depthTexture,at.xy).compare(probe) as unknown as Node<'float'>
+      const softness=mix(1.85,.78,close)
+      const ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).mul(softness).toVar()
       // Each look also weighs its four nearest texels.
       const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
       const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()

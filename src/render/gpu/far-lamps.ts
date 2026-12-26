@@ -35,12 +35,20 @@ export class LampMap {
   private x=0
   private z=0
   private readonly sum=new Float32Array(ACROSS*ACROSS*4)
-  private readonly data=new Uint16Array(ACROSS*ACROSS*4)
-  readonly picture=new DataTexture(this.data,ACROSS,ACROSS,RGBAFormat,HalfFloatType)
-  private readonly node=texture(this.picture) as TextureNode
+  private readonly data:Uint16Array
+  readonly picture:DataTexture
+  private readonly node:TextureNode
+  private readonly row:number
   readonly half:number
   /** `least` is the least reach of a lamp, for a map with large texels. */
-  constructor(private readonly texel:number,private readonly shape:Shape,private readonly least=0){
+  constructor(private readonly texel:number,private readonly shape:Shape,private readonly least=0,upper?:LampMap){
+    // Stack the two scales in one texture. Both fade to zero before
+    // the seam, even at mip level two (four texels per sample).
+    const size=ACROSS*ACROSS*4,start=upper?size:0
+    this.picture=upper?.picture??new DataTexture(new Uint16Array(2*size),ACROSS,2*ACROSS,RGBAFormat,HalfFloatType)
+    this.data=this.picture.image.data!.subarray(start,start+size) as Uint16Array
+    this.node=upper?.node??texture(this.picture) as TextureNode
+    this.row=upper ? .75 : .25
     this.half=texel*ACROSS/2
     this.picture.magFilter=LinearFilter
     this.picture.minFilter=LinearMipmapLinearFilter
@@ -75,7 +83,7 @@ export class LampMap {
   /** From -1 to 1 across the map. */
   place(at:V2){return at.sub(this.middle).div(this.half)}
   read(place:V2,level:number|F){
-    return (this.node.sample(place.mul(.5).add(.5)) as unknown as {level(i:number|F):V4}).level(level)
+    return (this.node.sample(place.mul(vec2(.5,.25)).add(vec2(.5,this.row))) as unknown as {level(i:number|F):V4}).level(level)
   }
 }
 
@@ -88,7 +96,7 @@ export class FarLamps {
   readonly wide:LampMap
   constructor(shape:Shape,texel=4){
     this.near=new LampMap(texel,shape)
-    this.wide=new LampMap(16,broad(shape),16*SPREAD)
+    this.wide=new LampMap(16,broad(shape),16*SPREAD,this.near)
   }
   /** Light that reaches `p` on a surface that faces `n`, `away` metres from the eye. `share` is how far the single lamps have faded there. */
   shine(p:V3,n:V3,away:F,share:F,use:(light:V3)=>void){

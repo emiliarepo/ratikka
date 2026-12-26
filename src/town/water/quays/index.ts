@@ -46,7 +46,17 @@ function masonry(snow:UniformNode<'float',number>){
     const dry=smoothstep(.22,.74,p.y.add(stain.sub(.5).mul(.14)))
     const base=attribute<'vec3'>('color','vec3').mul(tint.mul(mix(.16,.33,stone)).add(1).add(stain.sub(.5).mul(.22))
       .add(chips.mul(.38).mul(one.sub(smoothstep(.008,.045,footprint)))).sub(seam.mul(.53))).mul(mix(vec3(.32,.39,.33),vec3(1),dry))
-    return mix(base,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
+    // On retaining concrete the third coordinate runs down from the coping.
+    // Water follows the casting joints, then spreads out towards the foot.
+    const depth=max(0,wall.z.negate()).toVar()
+    const cast=smoothstep(.001,.02,depth)
+    const run=smoothstep(.42,.78,stain.add(one.sub(smoothstep(.02,.23,edge.x)).mul(.46)))
+    const drip=run.mul(one.sub(smoothstep(.12,stain.mul(3.7).add(.6),depth)))
+    const lip=one.sub(smoothstep(.05,.42,depth))
+    const panel=one.sub(smoothstep(.012,.065,edge.x.add(footprint.mul(.18))))
+    const shade=lip.mul(.54).add(drip.mul(.42)).add(panel.mul(.25)).add(.15)
+    const face=mix(base,base.mul(vec3(.94,.99,1.04)).mul(max(.21,one.sub(shade))),cast)
+    return mix(face,vec3(.72,.76,.81),cap.mul(snow).mul(.66))
   })()
   return steady(mat)
 }
@@ -114,7 +124,8 @@ function retain(batch:Batch,details:Batch,uv:number[],[kind,p,guard]:Retaining,l
   }
   const face=(A:Point,B:Point,C:Point,D:Point,s:number,t:number,style:number,color:Ink)=>{
     batch.quad(A,B,C,D,color)
-    uv.push(s,A[1],style,t,B[1],style,t,C[1],style,s,D[1],style)
+    const left=style||Math.min(0,A[1]-D[1]),right=style||Math.min(0,B[1]-C[1])
+    uv.push(s,A[1],left,t,B[1],right,t,C[1],style,s,D[1],style)
   }
   for(let i=0,s=0;i+1<n;i++){
     const j=i+1,t=s+Math.hypot(p[j*4]-p[i*4],p[j*4+1]-p[i*4+1]),top=p[i*4+3],next=p[j*4+3]

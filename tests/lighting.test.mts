@@ -450,3 +450,15 @@ test('rising above the roofs clears the view even with the clock stopped',()=>{
     assert.ok(u.haze.value>street)
   }
 })
+
+test('low summer sun still rakes the street when the evening exposure takes over',()=>{
+  const display={...renderer,api:'WebGPU'},outside=createSky(new Scene(),display)
+  const rake=(hour:number,weather:Weather='clear')=>{
+    outside.update({...day,hour,weather},{position:driver},forward,post)
+    return outside.u.raking.value
+  }
+  assert.equal(rake(13),0)
+  assert.ok(rake(20.3)>.5)
+  assert.equal(outside.u.lowSun.value,0)
+  assert.ok(rake(20.3,'overcast')<.15)
+})
