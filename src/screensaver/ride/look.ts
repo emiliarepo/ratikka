@@ -41,7 +41,7 @@ function streetLamps(camera:Stage['camera'],city:Street){
         i--
       }
       if(i===lamps.length)continue
-      lamps[i].set(v.x*.5+.5,v.y*.5+.5,distance,Math.max(.055,Math.min(.2,3/distance)))
+      lamps[i].set(v.x*.5+.5,v.y*.5+.5,distance,Math.max(.085,Math.min(.2,3/distance)))
       count.value=Math.min(count.value+1,lamps.length)
     }
   }
@@ -117,32 +117,32 @@ export function createLook({display,camera,city,sky:{u}}:View,style:Look){
         const far=mix(mix(320,800,gold),170,night).mul(u.mist.mul(-.4).add(1)).toVar()
         const t=clamp(z.sub(6).div(far),0,1).toVar()
         colour.assign(mix(colour,haze,t.mul(t.oneMinus().add(1)).mul(.98)))
-        const sunset=gold.mul(smoothstep(.72,.99,dot(ray,u.sunDir))).mul(up)
-        colour.assign(mix(colour,vec3(1,.49,.09),sunset.mul(.48)))
-        If(u.dusk.greaterThan(.1),()=>{
-          const warmLight=vec3(1,.87,.61).mul(u.dusk).toVar()
-          Loop({start:int(0),end:int(lights.count),type:'int'},({i}:{i:Node<'int'>})=>{
-            const lamp=lights.centres.element(i).toVar()
-            const delta=place.sub(lamp.xy).mul(vec2(size.x.div(size.y),1)).toVar()
-            const visible=step(lamp.z.sub(2.2),metres(lamp.xy)).mul(smoothstep(80,160,lamp.z).oneMinus()).toVar()
-            const a=abs(delta).div(lamp.w).toVar(),r=length(a).toVar()
-            const rays=max(0,float(1).sub(sqrt(a.x.mul(a.y)).mul(12))).mul(max(0,r.oneMinus())).toVar()
-            const diagonal=max(0,float(1).sub(sqrt(abs(a.x.mul(a.x).sub(a.y.mul(a.y)))).mul(11))).mul(max(0,float(1).sub(r.mul(2)))).toVar()
-            const glow=exp(r.mul(r).mul(-360)).mul(3).add(exp(r.mul(-5)).mul(.32))
-            colour.addAssign(warmLight.mul(visible).mul(rays.mul(rays).add(diagonal.mul(diagonal)).add(glow)))
-            const shine=exp(a.x.mul(-11)).mul(smoothstep(.3,1,a.y)).mul(smoothstep(2,5,a.y).oneMinus())
-            colour.addAssign(warmLight.mul(visible).mul(shine).mul(wet).mul(step(.8,up)).mul(step(ray.y,0)).mul(.72))
-          })
-          // Project lit windows and lamps down the wet street, below the horizon only.
-          If(ray.y.lessThan(-.025).and(wet.greaterThan(.1)).and(up.greaterThan(.8)),()=>{
-            const streak=vec3(0).toVar()
-            for(let i=1;i<=20;i++){
-              const uv=place.add(vec2(0,ray.y.mul(-i/10))).toVar()
-              const c=sample(uv).toVar()
-              streak.addAssign(min(c,3).mul(smoothstep(.22,1.1,grey(c))).mul(step(uv.y,1)))
-            }
-            colour.addAssign(streak.mul(wet).mul(night).mul(.07))
-          })
+        const sunset=gold.mul(smoothstep(.72,.99,dot(ray,u.sunDir))).mul(up).mul(step(ray.y,0))
+        colour.assign(mix(colour,vec3(1,.49,.09),sunset.mul(.32)))
+      })
+      If(u.dusk.greaterThan(.1),()=>{
+        const warmLight=vec3(1,.87,.61).mul(u.dusk).toVar()
+        Loop({start:int(0),end:int(lights.count),type:'int'},({i}:{i:Node<'int'>})=>{
+          const lamp=lights.centres.element(i).toVar()
+          const delta=place.sub(lamp.xy).mul(vec2(size.x.div(size.y),1)).toVar()
+          const visible=step(lamp.z.sub(2.2),metres(lamp.xy)).mul(smoothstep(80,160,lamp.z).oneMinus()).toVar()
+          const a=abs(delta).div(lamp.w).toVar(),r=length(a).toVar()
+          const rays=max(0,float(1).sub(sqrt(a.x.mul(a.y)).mul(9))).mul(max(0,r.oneMinus())).toVar()
+          const diagonal=max(0,float(1).sub(sqrt(abs(a.x.mul(a.x).sub(a.y.mul(a.y)))).mul(11))).mul(max(0,float(1).sub(r.mul(2)))).toVar()
+          const glow=exp(r.mul(r).mul(-310)).mul(3.8).add(exp(r.mul(-5)).mul(.32))
+          colour.addAssign(warmLight.mul(visible).mul(rays.mul(rays).add(diagonal.mul(diagonal)).add(glow)))
+          const shine=exp(a.x.mul(-11)).mul(smoothstep(.3,1,a.y)).mul(smoothstep(2,5,a.y).oneMinus())
+          colour.addAssign(warmLight.mul(visible).mul(shine).mul(wet).mul(step(.8,up)).mul(step(ray.y,0)).mul(.72))
+        })
+        // Project lit windows and lamps down the wet street, below the horizon only.
+        If(ray.y.lessThan(-.025).and(wet.greaterThan(.1)).and(up.greaterThan(.8)).and(z.lessThan(120)),()=>{
+          const streak=vec3(0).toVar()
+          for(let i=1;i<=20;i++){
+            const uv=place.add(vec2(0,ray.y.mul(-i/10))).toVar()
+            const c=sample(uv).toVar()
+            streak.addAssign(min(c,3).mul(smoothstep(.12,.75,grey(c))).mul(step(uv.y,1)))
+          }
+          colour.addAssign(streak.mul(wet).mul(night).mul(.12))
         })
       })
       const stepped=floor(sqrt(max(colour,0)).mul(24).add(mix(.5,order(cell),same))).div(24).toVar()
