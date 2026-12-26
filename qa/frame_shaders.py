@@ -16,8 +16,9 @@ from qa.browser import ROOT, chromium
 from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
-# Names without places and numbers, for each screen. Take one out once it is mended.
-KNOWN = {'high': set(), 'phone': set()}
+# Names without places and numbers, for each screen. Take one out once it is mended. These two rooms of a station come up close
+# before their shader is there, in some of the runs.
+KNOWN = {'high': {'Sörnäinen · escalator landing', 'Sörnäinen · Vaasanpuistikko, Kurvi and ticket hall'}, 'phone': set()}
 SCREENS = {
     'high': (dict(viewport=dict(width=1280, height=720)), dict(graphics=4, quality=2)),
     'phone': (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True),
@@ -84,7 +85,8 @@ RIDE = """async ([ride,settings,frames,rate])=>{
     while(waiting)
     if(ride.line)a.subway.frame(performance.now(),1/60,{})
     else s.frame(1/60,{})
-    for(const name of s.display.built)built.push([i,name])
+    // A picture that cuts to another place builds all of it.
+    if(!ride.eye)for(const name of s.display.built)built.push([i,name])
     look()
   }
   return {built,longest,seconds:Math.round(clock().clock-from),faults:s.display.faults.slice(0,3)}

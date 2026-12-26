@@ -670,7 +670,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // later. A gap in a tram, in the ground or in a station would be worse than a wait. From a tram or the street, the Metro
   // is a part of the view like any other. People share shapes that are never culled, and may come a moment later too.
   if(!limitedMemory)display.urgent=o=>base(o)?reaches(o,within(o,city.layers.terrain,sky.water)?400:150):
-    inMetro?o.frustumCulled&&reaches(o,40):within(o,fleet.player.group)
+    inMetro?o.frustumCulled&&within(o,metroNetwork?.root)&&reaches(o,40):within(o,fleet.player.group)
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const there=new T.Vector3()
