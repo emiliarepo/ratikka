@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.18.0',
+    date:'2026-12-26',
+    notes:[
+      'Run an errand: deliver sheet music, cinnamon buns or spare keys before time runs out. Pick one in the trip menu and choose your own way there.',
+      'Work a night shift around Nihti. Sweep the snow or grind the rails, and see how much of the track you covered.',
+      'Every so often someone needs a moment to cross the tracks. Ring the bell or wait for the way to clear.',
+      'Sunlight catches tram paint, windows and steel differently, while seats and coats stay soft. Birches and lindens let more sky through.',
+      'Metro rides need about half the graphics memory, most of all on phones.',
+      'The ground is whole again beside Kontula C and Tapiola G, and Kaitaa A has its cycle stands and shelters.'
+    ]
+  },
+  {
     version:'2.17.0',
     date:'2026-12-26',
     notes:[
