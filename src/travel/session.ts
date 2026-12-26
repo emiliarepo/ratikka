@@ -1,5 +1,5 @@
 import type {Errand} from './errands.js'
-import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
+import {isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
 import {MOST as MOST_UNITS,endUnit,longestReach,standsAt,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
@@ -139,10 +139,6 @@ export type SessionSave=SaveBase & (
 
 export function isTrainView(view:unknown):view is TrainView {
   return view==='cab'||view==='saloon'||view==='aisle'||view==='exterior'||view==='chase'||view==='front'
-}
-
-function isRider(p:unknown):p is Rider {
-  return record(p)&&finite(p.x)&&finite(p.z)&&finite(p.bearing)&&finite(p.pitch)
 }
 
 function isQueue(value:unknown):value is SavedCar[] {
@@ -534,7 +530,7 @@ export class Session{
         {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
       this.follow(entry,isTrainView(view)?view:'saloon',unit)
-      if(rider&&[rider.x,rider.z,rider.bearing,rider.pitch].every(Number.isFinite)){
+      if(isRider(rider)){
         this.rider=this.interior.aisle(rider.z,rider.bearing,clamp(rider.pitch,-1.48,1.45),rider.x)
       }
     }else{
