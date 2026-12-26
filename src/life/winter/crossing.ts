@@ -70,7 +70,14 @@ export class Crossing{
       return p
     }
     const x=.55+(this.end-.55)*smooth(this.progress),p=at(0,x)
-    if(!this.clear)extra.boxes.push({...p,h:1.55,w:1.45,speed:0})
+    // Keep the way to the pavement free. Give each lane back as the visitors pass.
+    if(!this.clear){
+      const steps=Math.ceil((this.end-x)/2.8)
+      for(let i=0;i<=steps;i++){
+        const point=i?at(0,x+(this.end-x)*i/steps):p
+        extra.boxes.push({...point,h:1.55,w:1.45,speed:0})
+      }
+    }
     const yaw=Math.atan2(-p.tz,p.tx)
     if(this.kind==='geese'){
       for(let i=0;i<6;i++){

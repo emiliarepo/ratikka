@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,BufferAttribute,Texture} from 'three'
+import {BoxGeometry,BufferAttribute,Group,Texture} from 'three'
 import {Cab,railAdhesion,SANDING,STEP} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
 import {createBanks,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
@@ -8,6 +8,7 @@ import {Levels} from '../web/town/ground/spatial.js'
 import {roofLip} from '../web/life/winter/roofs.js'
 import {exhales} from '../web/life/winter/breath.js'
 import {clearsSnow} from '../web/life/winter/plough.js'
+import {overlaps,type Foreign} from '../web/life/traffic/index.js'
 import {Crossing,pavement} from '../web/life/winter/crossing.js'
 import {findSite,LATERAL,ParkedCar,type Cue,type Street} from '../web/life/winter/parked.js'
 import {createPuffs} from '../web/life/winter/puffs.js'
@@ -286,4 +287,17 @@ for(const kind of ['geese','movers'] as const)for(const hz of [15,60])test(kind+
     for(let i=0;i<hz*40;i++)crossing.update(1/hz,tram)
     assert.equal(crossing.room(484,14),Infinity)
   }
+})
+
+test('street traffic waits along the crossing and gets the road back afterwards',()=>{
+  const route=line(),crossing=new Crossing(route,500,'geese',7)
+  const boxes:Foreign[]=[],streetLife={group:new Group(),wildlife:{crossing:[]},extra:{people:[],boxes}}
+  const car={...route.pose(500,4),w:.9,h:2.1}
+  crossing.draw(streetLife,street)
+  assert.ok(boxes.some(box=>overlaps(box,car)))
+  crossing.hurry()
+  crossing.update(5,{s:460,speed:0})
+  boxes.length=0
+  crossing.draw(streetLife,street)
+  assert.equal(boxes.length,0)
 })
