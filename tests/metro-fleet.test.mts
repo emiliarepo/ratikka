@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,Vector3} from 'three'
 import {metroFleet} from '../web/scene/metro-fleet.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
+import {works} from '../web/core/works.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 
 /** An eye that can stand any distance from one train on its open-air stretch. One step is made a frame. */
@@ -79,4 +80,22 @@ test('trains under a station hall come in steps, and are there on the platform',
   t.after(()=>other.dispose())
   other.updateCars(new Vector3(x+30,y+3,z))
   assert.ok([...other.cars.values()].some(car=>car.frame.run===row.run),'on the platform it is there at once')
+})
+
+test('the detail of a train waits for its shaders, but not when the train is beside the eye',{skip:!geometryDir},t=>{
+  const {fleet,look}=meet()
+  let sent=0,given=0,ready=false
+  works.prepare=function*(){
+    sent++
+    try{while(!ready)yield 'wait'}finally{given++}
+  }
+  t.after(()=>{works.prepare=undefined;fleet.dispose()})
+  look(2000)
+  look(120)
+  for(let i=0;i<400;i++)look(110-i*.1)
+  assert.ok(sent,'on its way to the graphics card')
+  assert.equal(look(60)?.near,false,'the plain train stands in for it')
+  assert.equal(look(20)?.near,true,'no longer')
+  assert.equal(given,sent,'nothing goes on being prepared')
+  ready=true
 })
