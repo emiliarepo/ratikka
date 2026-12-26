@@ -91,7 +91,7 @@ type GagApp={
     show.begin=(exit,...rest)=>{
       if(exit.kind!=='flight')throw Error('Nobody flies here')
       const {door,out}=exit,x=door.x+out.x,z=door.z+out.z,foot={x,y:ground.surface(x,z,door.y-1.1).y,z}
-      let best:{landing:GagLanding;eye:GagActor;score:number;way:number[]}|undefined
+      let best:{landing:GagLanding;eye:GagActor;close:GagActor;score:number;way:number[]}|undefined
       const seen=new Set<string>(),half=Math.tan(want.fov*Math.PI/360)
       for(let i=0;i<260;i++){
         const landing=findLanding(ground,door,foot,shot!.season)
@@ -99,6 +99,13 @@ type GagApp={
         const {soft,apex,kind}=landing,dx=soft.x-door.x,dz=soft.z-door.z,d=Math.hypot(dx,dz)
         seen.add(kind+' '+d.toFixed())
         if(kind!==want.kind||d>want.far||apex>17)continue
+        const u=dx/d,v=dz/d,close={x:soft.x+u*4.6-v*.9,y:soft.y+.75,z:soft.z+v*4.6+u*.9}
+        let clear=true
+        for(let n=0;n<12&&clear;n++){
+          const f=n/12
+          clear=openAir(ground,close.x+(soft.x-close.x)*f,close.y,close.z+(soft.z-close.z)*f)
+        }
+        if(!clear)continue
         const mid={x:door.x+dx/2,z:door.z+dz/2},top={...mid,y:door.y+apex},far=Math.max((apex+3.6)/2/half,(d+7)/2/half*9/16)
         for(let k=0;k<24;k++){
           const a=k*Math.PI/12,ex=mid.x+far*Math.cos(a),ez=mid.z+far*Math.sin(a),aside=Math.abs(Math.cos(a)*dz-Math.sin(a)*dx)/d
@@ -122,17 +129,17 @@ type GagApp={
             const f=n/24,x=eye.x+(aim.x-eye.x)*f,y=eye.y+(aim.y+.4-eye.y)*f,z=eye.z+(aim.z-eye.z)*f
             open=openAir(ground,x,y,z)&&!trees.some(p=>Math.hypot(p[0]-x,p[2]-z)<Math.max(1.2,p[3]*.32)&&y<p[1]+p[3]+.5)
           }
-          if(open)best={landing,eye,score,way:[d,apex,far,a,ex,ez]}
+          if(open)best={landing,eye,close,score,way:[d,apex,far,a,ex,ez]}
         }
       }
       if(!best)throw Error('No such throw here, only '+[...seen].sort().join(', '))
-      const {landing,eye}=best,{soft,apex}=landing,mx=(door.x+soft.x)/2,mz=(door.z+soft.z)/2
+      const {landing,eye,close}=best,{soft,apex}=landing,mx=(door.x+soft.x)/2,mz=(door.z+soft.z)/2
       const low=Math.atan((soft.y-1.3-eye.y)/Math.hypot(mx-eye.x,mz-eye.z)),pitch=low+want.fov*Math.PI/360
       const d=Math.hypot(soft.x-door.x,soft.z-door.z),u=(soft.x-door.x)/d,v=(soft.z-door.z)/d
       place=(camera,frame)=>{
         // The legs from close by, with the tram behind them.
         if(past>show.duration+.3){
-          camera.position.set(soft.x+u*4.6-v*.9,soft.y+.75,soft.z+v*4.6+u*.9)
+          camera.position.set(close.x,close.y,close.z)
           camera.lookAt(soft.x-v*.25,soft.y+.85,soft.z+u*.25)
           frame(42)
           return
