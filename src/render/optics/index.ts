@@ -75,7 +75,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     if(!own){
       const g=GRADES[tier-1],fieldBeams=!(mist&&tier>=2)
       graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,fieldBeams?g.steps:0,g.windows,g.far)),
-        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear,fieldBeams))})
+        gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear,fieldBeams,tier===3))})
     }
     return own
   }
