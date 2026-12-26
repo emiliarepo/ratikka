@@ -2,6 +2,7 @@
 
 ## 2.22.0 · 2026-12-26
 
+- Daylight follows the street: narrow streets and courtyards are darker, and open squares and upper floors brighter.
 - Trams keep their green and yellow paint when they pass into the shade.
 - Cafés have pastry cases, and clothes shops, grocers and salons each have their own look inside.
 - Bushes by the tracks grow in uneven groups, with autumn leaves and snow on bare branches. Light comes through the gaps in the trees.
