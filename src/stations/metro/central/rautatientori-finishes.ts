@@ -1,3 +1,8 @@
+import {Mesh,MeshBasicMaterial,type Group} from 'three'
+import {Fn,abs,dot,float,fract,max,min,mix,positionLocal,smoothstep,vec2,vec3} from 'three/tsl'
+import {dress,ink,painted} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
+import {carriageLight} from '../../parts/platforms/gleam.js'
 import {Batch,finishEach,type Point} from '../../parts/platforms/frame.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {paint} from '../../parts/platforms/finishes.js'
@@ -92,6 +97,9 @@ export function finishes(room:PlatformInterior){
   }
   function* finishing(){
     const dispose=yield* finishEach([tile,flute,signs,post,paving],room.group),papers=yield* ads.finishing(room.group)
+    for(const mesh of room.group.children)if(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial){
+      if(mesh.material.map===metal||mesh.material.map===ceramic)mesh.material.userData.lining=true
+    }
     return ()=>{
       papers()
       for(const d of dispose)d()
@@ -99,4 +107,43 @@ export function finishes(room:PlatformInterior){
     }
   }
   return {tile,flute,ribbon,guideBoard,advert:ads.frame,paving,finishing}
+}
+
+/** In island metres the strips run across the vault in forty equal bays.
+ * Use the nearest point of each strip, with diffuse return from the
+ * warm lining below it and a cooler wash on the rough vault above. */
+export function lightIsland(group:Group,frame:PlatformInterior['frame'],stone:PlatformInterior['maps']['stone']){
+  const [x,y,z]=frame.world([0,0,0]),[u,,v]=frame.world([1,0,0]),[a,,b]=frame.world([0,0,1])
+  const det=(u-x)*(b-z)-(v-z)*(a-x),pitch=frame.length/40
+  const light=(floor:boolean)=>Fn(()=>{
+    const offset=positionLocal.xz.sub(vec2(x,z))
+    const along=dot(offset,vec2(b-z,x-a)).div(det).toVar()
+    const across=abs(dot(offset,vec2(z-v,u-x)).div(det)).toVar()
+    const h=positionLocal.y.sub(y).toVar()
+    const dx=fract(along.div(pitch).add(.5)).sub(.5).mul(pitch)
+    const inner=min(abs(across.sub(1.93)),abs(across.sub(6.07))).sub(1.04)
+    const dz=max(0,min(inner,abs(across.sub(10.94)).sub(1.67)))
+    const rise=float(3.527).sub(h)
+    const radius=rise.abs().mul(.36).add(.36)
+    const distance=dx.pow2().add(dz.pow2())
+    const pool=radius.pow2().div(radius.pow2().add(distance)).pow2()
+    const ends=smoothstep(0,7,min(along,float(frame.length).sub(along)))
+    const aisle=smoothstep(12.9,16.9,across).oneMinus().mul(ends.mul(.63).add(.37))
+    const returnLight=mix(vec3(.22,.24,.31),vec3(.48,.37,.27),smoothstep(.15,2.4,h).oneMinus())
+    const spill=vec3(1,.93,.8).mul(pool).mul(smoothstep(-.4,.4,rise).mul(1.4).add(.33))
+    const edge=abs(across.sub(frame.half(0)-.063))
+    const strip=vec3(.57,.65,.79).div(edge.pow2().add(h.sub(2.48).pow2().mul(.25)).add(.52))
+    const bounce=returnLight.add(strip).add(spill).mul(aisle.mul(.91).add(.09))
+    if(floor)return painted.mul(bounce).mul(.59).add(carriageLight())
+    const foot=smoothstep(.02,.85,h).mul(.62).add(.38)
+    const lit=painted.mul(bounce).mul(foot)
+    return mix(lit,painted.mul(3.2),smoothstep(1.5,1.9,ink.g))
+  })()
+  const paving=light(true),shell=light(false)
+  for(const mesh of group.children){
+    if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial))continue
+    const m=mesh.material
+    if(m.map&&!m.userData.platformFloor&&!m.userData.lining&&m.map!==stone)continue
+    steady(dress(m,{colorNode:m.userData.platformFloor?paving:shell}))
+  }
 }

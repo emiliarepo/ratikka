@@ -5,6 +5,7 @@ import {interior as university} from '../../metro/university/platform.js'
 import {interior as koivusaari} from '../../metro/koivusaari/platform.js'
 import {interior as ruoholahti} from '../../metro/ruoholahti/platform.js'
 import {interior as kamppi} from '../../metro/kamppi/platform.js'
+import {lightIsland} from '../../metro/central/rautatientori-finishes.js'
 import {interior as rautatientori} from '../../metro/central/rautatientori.js'
 import {createTapiola} from '../../metro/tapiola/index.js'
 import {H_HALL_Y,H_POINT,isTapiolaH} from '../../metro/tapiola/h-route.js'
@@ -623,6 +624,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     const dispose=yield* finishEach([solid,rock,tiles,dots],group)
     if(aaltoGlass&&aaltoBoards)dispose.push(yield* aaltoGlass.finishing(group,.22),yield* aaltoBoards.finishing(group,world))
     dispose.push(yield* boards.finishing(group,world))
+    if(high&&interior===rautatientori)lightIsland(group,frame,maps.stone)
     if(opening?.length){
       const materials=new Set<Material>(),keep=outside(opening)
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
