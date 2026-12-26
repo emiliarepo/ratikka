@@ -31,59 +31,36 @@ class Scan:
         points = self.points[nearby]
         return points[sh.contains_xy(area, points[:, 0], points[:, 1])]
 
-    def profile(self, line, area, at, original, limit, banks, clearance):
-        """Read a cross section at each joint. Leave the existing span alone without a reliable deck."""
-        points = self.inside(area)
+    def sections(self, span):
+        """One observed height per eight metres, split at every bend or change of grade."""
+        points = self.inside(span.area)
         if len(points) < 4:
-            return original
-        distance = line.project(sh.points(points[:, :2]))
-        # The upper deck of an interchange can hide a lower one from above.
-        match = np.abs(points[:, 2]-np.interp(distance, at, original)) < 4.5
-        distance, heights = distance[match], points[match, 2]
-        if len(distance) < 4 or np.ptp(distance) < .45*line.length:
-            return original
-        result = original.copy()
-        for i, pos in enumerate(at):
-            near = abs(distance-pos) <= 6
-            if near.sum() < 3:
+            return
+        along = span.line.project(sh.points(points[:, :2]))
+        # In a stack the upper road hides the lower one from above. A storey
+        # of disagreement is more likely to be the other road than this one.
+        match = abs(points[:, 2]-np.interp(along, span.at, span.original)) < 4.5
+        if match.sum() < 4:
+            return
+        x, y = along[match], points[match, 2]
+        for a, b in zip(span.at, span.at[1:]):
+            inside = (x >= a) & (x <= b)
+            if inside.sum() < 3:
                 continue
-            sample = heights[near]
-            median = np.median(sample)
-            if np.median(abs(sample-median)) < .4:
-                result[i] = median
-        if np.array_equal(result, original):
-            return original
-        return constrained(at, original, result, limit, banks, clearance)
+            distance, height = x[inside], y[inside]
+            groups = (distance-a)//8
+            for group in np.unique(groups):
+                take = groups == group
+                if take.sum() < 2:
+                    continue
+                median = np.median(height[take])
+                if np.median(abs(height[take]-median)) <= .45:
+                    yield float(np.median(distance[take])), float(median)
 
 
-def constrained(at, original, result, limit, banks, clearance):
-    # settle() blends an eight-metre bank, with five metres free to climb outside
-    # the join. A junction in the air can follow the survey all the way.
-    for end, bank in zip((0, -1), banks):
-        if bank:
-            reach = limit*(5+np.abs(at-at[end]))
-            result = np.clip(result, original[end]-reach, original[end]+reach)
-    # Keep the room below the slab. Never reduce clearance at an already tight crossing.
-    for pos, minimum in clearance:
-        before = np.interp(pos, at, original)
-        after = np.interp(pos, at, result)
-        if after < min(before, minimum):
-            right = min(max(np.searchsorted(at, pos), 1), len(at)-1)
-            # Restore just the fraction of the former crest needed for clearance.
-            fraction = (min(before, minimum)-after)/(before-after)
-            targets = result+fraction*(original-result)
-            for i in (right-1, right):
-                result = np.maximum(result, targets[i]-limit*np.abs(at-at[i]))
-    # Lower isolated high samples to a grade the street can climb from both sides.
-    for indices in (range(1, len(at)), range(len(at)-2, -1, -1)):
-        for i in indices:
-            j = i-indices.step
-            result[i] = min(result[i], result[j]+limit*abs(at[i]-at[j]))
-    # A grade correction can consume the margin below an adjacent joint.
-    for pos, minimum in clearance:
-        if np.interp(pos, at, result) < min(np.interp(pos, at, original), minimum)-1e-6:
-            return original
-    return result
+# Fifteen metres of approach can follow a measured bank. The terrain pass
+# lengthens its blend only where the measured rise needs the extra room.
+APPROACH = 15.
 
 
 @dataclass
@@ -92,77 +69,139 @@ class Span:
     area: sh.Polygon
     at: np.ndarray
     original: np.ndarray
-    heights: np.ndarray
     limit: float
     banks: list
     clearance: list
     fixed: bool = False
 
-    def weights(self, point):
-        pos = self.line.project(point)
-        i = max(0, min(len(self.at)-2, np.searchsorted(self.at, pos)-1))
-        t = (pos-self.at[i])/(self.at[i+1]-self.at[i])
-        weights = np.zeros(len(self.at))
-        weights[i:i+2] = 1-t, t
-        return weights
-
-    def bound(self):
-        if not self.fixed:
-            self.heights = constrained(self.at, self.original, self.heights.copy(), self.limit, self.banks, self.clearance)
+    def weights(self, distance):
+        right = min(max(self.at.searchsorted(distance), 1), len(self.at)-1)
+        t = (distance-self.at[right-1])/(self.at[right]-self.at[right-1])
+        return ((right-1, 1-t), (right, t))
 
 
-def join(spans):
-    """Two slabs on the same level share a walking surface along their common edge."""
-    changed = {i for i, s in enumerate(spans) if not np.array_equal(s.heights, s.original)}
-    if not changed:
-        return
+class Fit:
+    """Linear constraints on the same joint heights that the compiler packs."""
+
+    def __init__(self):
+        self.bounds, self.cost, self.entries, self.rhs = [], [], [], []
+
+    def variable(self, low, high, cost=0.):
+        self.bounds.append((low, high))
+        self.cost.append(cost)
+        return len(self.cost)-1
+
+    def upper(self, terms, height):
+        self.entries.extend((len(self.rhs), i, w) for i, w in terms)
+        self.rhs.append(height)
+
+    def within(self, terms, height, margin, weight=0.):
+        """Bound the error, or charge per metre beyond the margin when given a weight."""
+        slack = [(self.variable(0., None, weight), -1.)] if weight else []
+        self.upper([*terms, *slack], margin+height)
+        self.upper([(i, -w) for i, w in terms]+slack, margin-height)
+
+    def solve(self):
+        from scipy.optimize import linprog
+        from scipy.sparse import coo_matrix
+        rows, cols, values = zip(*self.entries)
+        matrix = coo_matrix((values, (rows, cols)), shape=(len(self.rhs), len(self.cost)))
+        result = linprog(self.cost, matrix, self.rhs, bounds=self.bounds, method='highs-ds')
+        if not result.success:
+            raise ValueError(f'Bridge heights: {result.message}')
+        return result.x
+
+
+def seams(spans):
+    """Where two decks might touch, including the 0.8 m overlap added at each bank."""
     tree = sh.STRtree([s.area for s in spans])
-    # Give a measured point five times the precision of the bank estimate.
-    # Correction is proportional to variance. A rail seat is fixed.
-    mobility = [0 if span.fixed else 1 if n in changed else 5**2 for n, span in enumerate(spans)]
-    pairs = {tuple(sorted((i, j))) for i in changed
-             for j in tree.query(spans[i].area, predicate='dwithin', distance=.12) if i != j}
-    ties = []
-    for i, j in sorted(pairs):
-        a, b = spans[i], spans[j]
-        edge = a.area.boundary.intersection(b.area.buffer(.12))
-        for piece in sh.get_parts(edge):
-            if piece.length < .1:
+    for i, a in enumerate(spans):
+        for j in sorted(tree.query(a.area, predicate='dwithin', distance=1.7)):
+            if j <= i:
                 continue
-            for point in (piece.interpolate(t, normalized=True) for t in (0., .5, 1.)):
-                u, v = a.weights(point), b.weights(point)
-                if abs(a.original@u-b.original@v) > .75:
+            b = spans[j]
+            edge = a.area.boundary.intersection(b.area.buffer(.9))
+            for piece in sh.get_parts(edge):
+                if piece.length < .1:
                     continue
-                ties.append((a, u, mobility[i], b, v, mobility[j]))
-    # Clipping the outlines of a fork can leave their centre lines meeting
-    # outside every polygon. Include the joint in the same solve as the sides.
-    ends = [(i, s, end) for i, s in enumerate(spans) for end in (0, -1)]
-    points = [sh.Point(s.line.coords[end]) for _, s, end in ends]
-    nearby = sh.STRtree(points)
-    for k, (i, a, u) in enumerate(ends):
-        for other in nearby.query(points[k], predicate='dwithin', distance=.15):
-            j, b, v = ends[other]
-            if other <= k or i == j or (i not in changed and j not in changed):
-                continue
-            if abs(a.original[u]-b.original[v]) <= .75:
-                pairs.add((i, j))
-                ties.append((a, a.weights(points[k]), mobility[i], b, b.weights(points[other]), mobility[j]))
-    # Project onto each seam, then respect the approach gradients and the space
-    # below. A short ramp with no returns can follow the street it leads to.
-    active = sorted({i for pair in pairs for i in pair})
-    for _ in range(40):
-        worst = 0.
-        for a, u, wa, b, v, wb in ties:
-            delta = a.heights@u-b.heights@v
-            worst = max(worst, abs(delta))
-            if abs(delta) < .01:
-                continue
-            step = delta/(wa*(u@u)+wb*(v@v))
-            if not a.fixed:
-                a.heights = a.heights-step*wa*u
-            if not b.fixed:
-                b.heights = b.heights+step*wb*v
-        if worst < .01:
-            break
-        for i in active:
-            spans[i].bound()
+                # A long edge can cross several joints. Test it at the survey spacing.
+                for t in np.linspace(0, 1, max(3, int(piece.length/2)+1)):
+                    p = piece.interpolate(t, normalized=True)
+                    yield i, j, p, p, .05
+            overlap = a.area.intersection(b.area)
+            p = sh.shortest_line(a.area, b.area).centroid if overlap.is_empty else overlap.centroid
+            yield i, j, p, p, .05
+    # Clipping the outlines of a fork can leave its centre lines meeting outside both polygons.
+    ends = [sh.Point(s.line.coords[i]) for s in spans for i in (0, -1)]
+    for k, l in zip(*sh.STRtree(ends).query(ends, predicate='dwithin', distance=.15)):
+        if k//2 < l//2:
+            yield k//2, l//2, ends[k], ends[l], .015
+
+
+def fit(spans, scan):
+    """Fit the survey, shared edges, approaches and clearance together. The original is always feasible."""
+    observations = {n: rows for n, s in enumerate(spans) if not s.fixed and (rows := list(scan.sections(s)))}
+    if not observations:
+        return [s.original for s in spans]
+    model = Fit()
+    starts = []
+    for n, s in enumerate(spans):
+        sampled = [y for _, y in observations.get(n, ())]
+        starts.append(len(model.cost))
+        for i, h in enumerate(s.original):
+            bank = (i == 0 and s.banks[0]) or (i == len(s.at)-1 and s.banks[1])
+            reach = 0. if s.fixed else s.limit*APPROACH if bank else 4.5
+            low, high = h-reach, h+reach
+            # A flat observed deck gives no reason for a knot to overshoot it.
+            if len(sampled) >= 2 and max(sampled)-min(sampled) < .05:
+                low = max(low, min(h, min(sampled)))
+                high = min(high, max(h, max(sampled)))
+            model.variable(low, high)
+
+    def row(n, x):
+        return [(starts[n]+i, w) for i, w in spans[n].weights(x)]
+
+    for n, s in enumerate(spans):
+        for i, h in enumerate(s.original):
+            j = starts[n]+i
+            # A surveyed section outweighs the old bank estimate. Keep unobserved joints near their old grade.
+            model.within([(j, 1)], h, 0., .03 if i in (0, len(s.at)-1) else .01)
+            if i:
+                climb = max(abs(h-s.original[i-1]), (s.at[i]-s.at[i-1])*s.limit)
+                model.within([(j, 1), (j-1, -1)], 0., climb)
+        if n in observations:
+            for i in range(1, len(s.at)-1):
+                # Prevent a sawtooth crest when the observations fall halfway between joints.
+                t = (s.at[i]-s.at[i-1])/(s.at[i+1]-s.at[i-1])
+                j = starts[n]+i
+                model.within([(j, 1.), (j-1, t-1.), (j+1, -t)], 0., 0., .07)
+        for x, y in s.clearance:
+            floor = min(y, np.interp(x, s.at, s.original))
+            terms = row(n, x)
+            model.upper([(j, -w) for j, w in terms], -floor)
+            # If room is already short, protect both neighbouring joints.
+            # A crest at the centre must not lower a shoulder over the track.
+            for j, w in terms:
+                if w and floor < y:
+                    model.upper([(j, -1.)], -min(s.original[j-starts[n]], floor))
+        for x, y in observations.get(n, ()):
+            # Give an error beyond one crossfall more weight than a few centimetres of camber.
+            model.within(row(n, x), y, .24, 1.)
+            model.within(row(n, x), y, 0., .13)
+
+    for i, j, p, q, tolerance in seams(spans):
+        a, b = spans[i], spans[j]
+        x, z = a.line.project(p), b.line.project(q)
+        gap = abs(np.interp(x, a.at, a.original)-np.interp(z, b.at, b.original))
+        if gap > .75:
+            continue
+        terms = row(i, x)+[(k, -w) for k, w in row(j, z)]
+        model.within(terms, 0., max(tolerance, gap))
+        if i in observations or j in observations:
+            model.within(terms, 0., .015, .07)
+    solution = model.solve()
+    result = []
+    for start, s in zip(starts, spans):
+        heights = solution[start:start+len(s.at)]
+        result.append(s.original if max(abs(heights-s.original)) < .0005 else heights)
+    return result

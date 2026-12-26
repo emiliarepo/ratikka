@@ -81,3 +81,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
+| A measured bridge still meets a side ramp and has a driveable approach | `tests/test_bridge_scan.py` joins three clipped decks at a bank. `tests/test_road_decks.py` measures each metre of both approaches as the deck rises and falls |
