@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Mesh,Vector3,Matrix4} from 'three'
+import {DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
 import {streetScene} from '../web/scene/street.js'
 import {coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
@@ -76,4 +76,42 @@ test('the taxi keeps its roof sign when its wheels and windows simplify',()=>{
     assert.ok(Math.abs(g.boundingBox!.max.y-taxi.roof-.077)<.001)
     g.dispose()
   }
+})
+
+test('paint wraps behind the centre of both bumpers at the corners',()=>{
+  for(const car of coachworks){
+    const g=coachwork(car),{position:p,color:c}=g.attributes
+    for(const side of [-1,1]){
+      let centre=0,corner=0
+      for(let i=0;i<p.count;i++){
+        if(c.getX(i)<.999||p.getY(i)>car.belt)continue
+        const reach=side*p.getZ(i),x=Math.abs(p.getX(i))
+        if(x<.01)centre=Math.max(centre,reach)
+        if(x>car.w*.7)corner=Math.max(corner,reach)
+      }
+      assert.ok(centre>=car.l-.005&&centre-corner>.035)
+    }
+    g.dispose()
+  }
+})
+
+test('the door seam and sill are outside the pressed side panels',()=>{
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  for(const car of coachworks){
+    const geometry=coachwork(car),mesh=new Mesh(geometry,material)
+    for(const side of [-1,1]){
+      const darkAt=(z:number,y:number)=>{
+        const ray=new Raycaster(new Vector3(side*2,y,z),new Vector3(-side,0,0))
+        const hit=ray.intersectObject(mesh)[0]
+        assert.ok(hit?.face)
+        return geometry.attributes.color.getX(hit.face.a)<.1
+      }
+      const seam=car.roof>1.3?(car.foot+car.tail)/2+.02:.45
+      assert.ok(darkAt(seam,car.belt-.29),String(car.roof))
+      assert.ok(!darkAt(seam-.08,car.belt-.29))
+      assert.ok(darkAt(0,car.clear+.015))
+    }
+    geometry.dispose()
+  }
+  material.dispose()
 })
