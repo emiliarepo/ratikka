@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {FogExp2,PerspectiveCamera,Scene,Vector3} from 'three'
+import {levels} from '../web/render/levels.js'
 import {createLighting,type Lighting} from '../web/render/lighting.js'
 import {cinemaUniforms,createCinema} from '../web/render/optics/cinema.js'
 import {createSky,sunPosition,type SkyTime,type Season,type Weather,type SkyRenderer} from '../web/render/weather.js'
@@ -28,7 +29,7 @@ test('High follows live settings and never probes the city for the poster or low
   let calls=0
   const roofs={levels:{...open.levels,at(){calls++;return null}}}
   const settings:{quality:number;optics?:boolean}={quality:0}
-  const light=createLighting(roofs,settings,true)
+  const light=createLighting(roofs,()=>levels[settings.quality+2],true,()=>settings.optics!==false)
   for(const [quality,poster] of [[0,false],[2,true]] as const){
     settings.quality=quality
     assert.equal(light(driver,.02,poster),undefined)
@@ -40,11 +41,11 @@ test('High follows live settings and never probes the city for the poster or low
   settings.optics=false
   assert.equal(light(driver,.02,false)?.post,false)
   assert.equal(calls,probes)
-  assert.equal(createLighting(open,{quality:2},false)(driver,.02,false)?.post,false)
+  assert.equal(createLighting(open,()=>levels[4],false)(driver,.02,false)?.post,false)
 })
 
 test('Balanced gets the same sun and shade without the High passes or roof probes',()=>{
-  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},{quality:1},true)
+  const light=createLighting({levels:{...open.levels,at(){throw Error('roof probe')}}},()=>levels[3],true)
   for(const time of [day,{...day,hour:.8},{...day,season:'autumn' as const,hour:19.4}]){
     sample(time,post)
     const balance=()=>[sun.intensity,fill.intensity,...fill.color.toArray(),...fill.groundColor.toArray()]
@@ -56,11 +57,11 @@ test('Balanced gets the same sun and shade without the High passes or roof probe
   }
 })
 
-test('a phone gets the light balance at every tier, without the pass below High',()=>{
-  const settings={quality:0}
-  const light=createLighting(open,settings,true,()=>true)
+test('compact lighting keeps the film balance without the final pass',()=>{
+  let index=1
+  const light=createLighting(open,()=>levels[index],true)
   assert.equal(light(driver,.02,false)?.post,false)
-  settings.quality=2
+  index=4
   assert.equal(light(driver,.02,false)?.post,true)
 })
 
@@ -153,7 +154,7 @@ test('all weather and seasons keep the original night signal and exposure',()=>{
 test('roof cover and recovery are bounded and independent of simulation cadence',()=>{
   const roofs={levels:{...open.levels,secondary:(x:number)=>x>0?{y:11}:null}}
   const run=(hz:number)=>{
-    const light=createLighting(roofs,{quality:2},true)
+    const light=createLighting(roofs,()=>levels[4],true)
     const step=(x:number,y=4)=>{const result=light(new Vector3(x,y,0),1/hz,false);assert.ok(result);return {...result}}
     assert.equal(step(-4).cover,0)
     const first=step(4)

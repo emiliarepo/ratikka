@@ -20,7 +20,7 @@ const turn=()=>new Promise<void>(done=>setTimeout(done))
 
 /** The living map of the city at night. */
 export function createLights({stage,settings,subway}:Host):Part{
-  const {display,city,table}=stage,phone=matchMedia('(pointer:coarse)').matches
+  const {display,city,table}=stage,phone=stage.level.compact
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,20,90000),stop=new AbortController()
   const traffic=new Traffic(table,subway?.service??(stage.metro&&metroService(stage.metro)),settings.time??helsinkiTime())
   const houses=new Houses(phone?.55:1),lines=new Glow(network(traffic.ways),{least:.9,behind:.22})
