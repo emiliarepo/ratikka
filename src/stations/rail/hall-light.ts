@@ -14,6 +14,7 @@ export interface HallGloss {
   /** The picture of the floor, and metres for one repeat of it. */
   stone:Texture
   tile:number
+  passage:number
   floor:number;middle:number;half:number;from:number;to:number
   clerestory:readonly (readonly [number,number])[]
   window:{half:number;low:number;arch:number;light:Color}
@@ -107,13 +108,15 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
 }
 
 /** A honed stone floor. It shows the window and the lamps softly, and more so far away, without another pass. */
-export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,window,rings,clerestory}:HallGloss):Shape{
+export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from,to,window,rings,clerestory}:HallGloss):Shape{
   const pane=colour(window.light)
   return ({directSpecular})=>{
     // Three clears the light where it is first used, so use it outside the branch.
     const shine=vec3(0).toVar()
     const spot=uv().mul(tile).sub(vec2(middle,0)).toVar(),way=varying(turned(axis,fromEye()))
-    If(spot.y.greaterThan(from).and(spot.y.lessThan(to+.4)).and(abs(spot.x).lessThan(half)),()=>{
+    const {arch,long}=rooms
+    const limit=clerestory.length?long.v0:from
+    If(spot.y.greaterThan(limit).and(spot.y.lessThan(to+.4)).and(abs(spot.x).lessThan(half)),()=>{
       const ray=normalize(way).toVar(),down=max(ray.y.negate(),.02).toVar()
       const mirror=down.oneMinus().pow(3).mul(.89).add(.11).mul(texture(stone,uv()).g.mul(.9).add(.55))
       const far=max(float(to).sub(spot.y),.1).toVar(),go=far.div(max(ray.z,.02)).toVar()
@@ -127,16 +130,30 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
       const lamp=exp(ring.mul(ring).mul(-.9))
       const bars=abs(fract(hit.mul(vec2(8/window.half,1/.95)).add(.5)).sub(.5))
       const panes=smoothstep(.02,.18,bars.x.min(bars.y)).mul(.46).add(.54)
-      shine.assign(mirror.mul(pane.mul(glass).mul(.27).mul(panes).add(vec3(1,.86,.62).mul(lamp).mul(1.54))))
+      const through=float(1).toVar()
+      if(clerestory.length)If(spot.y.lessThan(from),()=>{
+        // Only a ray that clears both jambs and the soffit can carry
+        // Kaivokatu's arched window into the passage and the long hall.
+        const first=max(0,float(arch.v0).sub(spot.y)).div(max(.02,ray.z))
+        const last=max(0,float(arch.v1).sub(spot.y)).div(max(.02,ray.z))
+        const side=max(abs(spot.x.add(ray.x.mul(first))),abs(spot.x.add(ray.x.mul(last))))
+        const gap=max(side.sub((arch.u1-arch.u0)/2),last.mul(down).sub(passage-level))
+        through.assign(smoothstep(-.46,.46,gap).oneMinus().mul(step(.02,ray.z)))
+      })
+      // Rough stone spreads the smaller chandelier images well before
+      // the broad window disappears at the far end of the hall.
+      const distance=smoothstep(11,38,far)
+      const glint=lamp.mul(mix(1.54,.18,distance)).mul(smoothstep(1.7,2.1,abs(ring)).oneMinus())
+      const reflected=pane.mul(glass).mul(.34).mul(mix(panes,1,distance.mul(.76))).add(vec3(1,.86,.62).mul(glint))
+      shine.assign(mirror.mul(reflected).mul(through))
     })
-    const long=rooms.long
     If(spot.y.greaterThan(long.v0).and(spot.y.lessThan(long.v1)),()=>{
       const down=max(.03,normalize(way).y.negate())
       const reflected=spot.add(way.xz.mul(float(10.75-level).div(max(.04,way.y.negate()))))
       const bay=fract(reflected.x.add(middle-long.u0-2.3).div(4.6).add(.5)).sub(.5).mul(4.6)
       const span=reflected.y.sub((long.v0+long.v1)/2)
       const streak=exp(bay.pow2().mul(-.28).sub(span.pow2().mul(.55)))
-      shine.assign(vec3(.72,.49,.25).mul(streak).mul(down.oneMinus()))
+      shine.addAssign(vec3(.72,.49,.25).mul(streak).mul(down.oneMinus()))
       if(clerestory.length){
         const travel=float(long.v1).sub(spot.y).div(max(.01,way.z))
         const x=spot.x.add(middle).add(way.x.mul(travel)),y=float(level).sub(way.y.mul(travel))
