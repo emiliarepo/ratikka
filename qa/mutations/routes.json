@@ -54,5 +54,13 @@
     "to": "const half = 0;",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a returning cyclist leaves a moving driver braking room"
+  },
+  {
+    "name": "a driver ignores the swing of an oncoming tram",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (along < -.75 && o.h > 1 && !o.tram)",
+    "to": "if (along < -.75 && o.h > 1)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a van waits for the overhang"
   }
 ]

@@ -544,3 +544,21 @@ test('a car already on a short shared track leaves before the tram behind it',()
   assert.ok(leave(-15,880,true)>10,'a distant tram on the crossing behind the car does not hold it')
   assert.ok(leave(-15,880)>10,'the last fourteen metres are already shared')
 })
+
+test('a van waits for the overhang of an oncoming tram on a bend',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  for(const tilt of [0,.45]){
+    const flow=new Flow(net([main]),flat,undefined,0)
+    const section={x:0,y:10,z:4.675,tx:-Math.cos(tilt),tz:-Math.sin(tilt),h:4.65,w:1.2,speed:0,tram:true}
+    flow.advance(at,0,0,[section])
+    assert.ok(flow.accept(0,34,'van',860,7))
+    for(let i=1;i<=110;i++){
+      flow.advance(at+i/10,0,0,[section])
+      const [van]=flow.visible(at+i/10,0,0)
+      assert.ok(!overlaps(covers(van)[0],section))
+      if(i===110)assert.ok(tilt?van.x<0:van.x>10,'a straight section leaves room to pass')
+    }
+    for(let i=111;i<=180;i++)flow.advance(at+i/10,0,0)
+    assert.ok(flow.visible(at+18,0,0)[0].x>10,'the van leaves once the tram clears')
+  }
+})

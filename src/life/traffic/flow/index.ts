@@ -1461,7 +1461,8 @@ export class Flow{
         const width=o.w*along+o.h*Math.abs(o.tx*tz-o.tz*tx)
         if(ahead<c.half[i]&&o.speed===0&&Math.abs(dx*tz-dz*tx)>flanks[this.make[i]]+width+.15)continue
       }
-      if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
+      // An oncoming tram can swing into this lane on a bend.
+      if(along<-.75&&o.h>1&&!o.tram)continue
       // A bike alongside the car can turn across its lane. Project the approach
       // onto the final heading to cover the crossing back to the bike's current side.
       const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
