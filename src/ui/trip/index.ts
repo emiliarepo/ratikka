@@ -9,6 +9,7 @@ import {icon,write,fields,requireNode,type IconName} from '../art.js'
 import {colour} from '../map/palette.js'
 import {clean} from '../map/network.js'
 import {clock,clamp,lineKey,mod} from '../../core/route.js'
+import {nightLoop} from '../../vehicles/workcars/night-work.js'
 import {Errand,errands} from '../../travel/errands.js'
 import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
@@ -296,6 +297,9 @@ export class Trip{
       :lineGroups(this.pages.directions).map(({title,lines})=>
         `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
     if(spot&&!spot.lines.size)return top
+    const night=!spot&&nightLoop(this.pages.stage.routes['13-1'])?
+      '<button class="trip-row" type="button" data-do="night" data-value="brush">'+icon('clock')+'<span>Night work · Nihti</span><b>Snow brush</b>'+icon('next')+'</button>'+
+      '<button class="trip-row" type="button" data-do="night" data-value="grind">'+icon('clock')+'<span>Night work · Nihti</span><b>Rail grinder</b>'+icon('next')+'</button>':''
     const jobs=spot?'':errands(this.pages.stage.routes).map(task=>
       `<button class="trip-row" type="button" data-do="errand" data-value="${task.key}">${icon('clock')}<span>${esc(task.item)} · ${task.minutes} min<small>${esc(task.from)} → ${esc(task.to)}</small></span>${icon('next')}</button>`).join('')
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
@@ -310,7 +314,7 @@ export class Trip{
       (spot?'':row('from','pin','From',clean(d.stops[f.index].name)))+
       row('when','clock','When',this.when())+
       (d.metro?'':row('vehicle','drive','Vehicle',model(labels[stock])+' '+number))+
-      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+
+      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+night+
       (jobs?'<h3>Errands</h3>'+jobs:'')+
       `</div><p id="trip-next" class="hint">${this.next=this.departures()}</p>`
   }
@@ -601,7 +605,10 @@ export class Trip{
   }
   act(action:string,node:HTMLElement){
     const f=this.form,value=node.dataset.value??'',same=`[data-do="${action}"][data-value="${value}"]`
-    if(action==='errand'){
+    if(action==='night'&&(value==='brush'||value==='grind')){
+      const key='13-1',loop=nightLoop(this.pages.stage.routes[key])
+      if(loop)void this.pages.app.start({key,mode:'drive',view:'chase',work:value,s:loop.from,time:2*3600})
+    }else if(action==='errand'){
       const task=errands(this.pages.stage.routes).find(t=>t.key===value)
       if(task){
         const errand=new Errand(task)
