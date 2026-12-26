@@ -173,7 +173,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const texting=still&&!aid&&(officer?!!checking:!costume&&b%3===1)
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   const free=.05*Math.cos(time+beat)+.1*old,around=lerp(.16,.41,idle)*glance
-  const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,-.54+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):around
+  const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,(look.hat==='cap'?-.33:-.5)+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):around
   transform(torso,0,headPivot[1]-HIP,headPivot[2],nod,turn,.043*sway,1,1,1,head)
   transform(torso,0,.505,-.01,nod*.5,turn*.5,.02*sway,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
@@ -246,7 +246,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
       goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
-    }else if(texting&&s===1){goal=[.075*h,(hipY+(sitting?.27:.31))*h,-(sitting?.27:.25)*h];palm=-1.05;curl=.92;share=calm}
+    }else if(texting&&s===1){goal=[.075*h,(hipY+(sitting?.27:.31))*h,-(sitting?.27:.25)*h];palm=-1.05;curl=.74;share=calm}
     else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}

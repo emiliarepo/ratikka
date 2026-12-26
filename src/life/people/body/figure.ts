@@ -168,10 +168,10 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   /** A point of an arm at distance t below the shoulder. The first rings lie across the armhole. */
   function arm(side:number,k:number,count:number,t:number,extra:number):XYZ{
     const a=side*Math.PI/2+k*2*Math.PI/count,out=side*Math.sin(a)
-    const slant=t+(t<.2?(.2-t)/.2*(.034*(.3-out)+.012):0)
+    const slant=t+(t<.2?(.2-t)/.2*(.026*(.3-out)+.021):0)
     const s=armWidth(-t)
     // The first ring is small, so that the shoulder slopes and rounds off.
-    const cap=.76+.24*ease(t/.07)+.1*bump(t,.072,.052)*Math.max(0,out)
+    const cap=.66+.34*ease(t/.064)+.08*bump(t,.072,.052)*Math.max(0,out)
     const bulk=lerp(1,girth,.7)*lean*cap,r=s[0]*bulk+extra*cap,d=s[1]*bulk+extra
     // The sleeve bunches on the inside of the elbow and above the wrist.
     const crease=extra&&!furry?(.007*bump(t,.32,.068)+.005*bump(t,.49,.055))*Math.sin(92*t+2*Math.cos(a)):0
@@ -592,13 +592,13 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         clay.sheet([...run].reverse(),false)
       }
     }else{
-      const side=look.bagInk%2?1:-1,x=trunk(look,Math.PI/2,-.02,cut.ease)[0]
-      box([[.05,.032,.075,side*(x+.02),-.03],[.03,.04,.085,side*(x+.026),-.03],[-.1,.042,.088,side*(x+.028),-.03],[-.13,.034,.078,side*(x+.024),-.03]],colour)
+      const side=look.bagInk%2?1:-1,hip=surface(.92,0,.033),x=side*hip[0],z=hip[2]
+      box([[.05,.058,.045,x,z],[.03,.069,.056,x,z],[-.1,.07,.058,x,z],[-.13,.06,.05,x,z]],colour)
       if(detail){
-        const front=[[-1.1,.462],[-.8,.425],[-.45,.35],[-.1,.27],[.3,.19],[.75,.11],[1.25,.04]] as const
+        const front=[[-1.1,.462],[-.8,.425],[-.45,.35],[-.1,.27],[.3,.19],[.63,.11],[.82,.044]] as const
         // Up the front, over the shoulder and down the back.
         strap([...front.map(([a,y])=>[side*a,y] as const).reverse(),[-side*1.57,.48],
-          ...front.map(([a,y])=>[-side*(Math.PI+a),y] as const)],.014)
+          ...front.map(([a,y])=>[-side*(Math.PI+a),y] as const),[-side*(2*Math.PI-1.11),.035]],.014)
       }
     }
   }
