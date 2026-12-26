@@ -363,6 +363,20 @@ export function createGround(u:GroundUniforms){
           seen.rgb.mulAssign(mix(1.07,.23,recess).add(rim.mul(.17)))
           // The highest faces on the tram bed polish smooth.
           polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
+          if(!initialLevel.compact)If(high.and(among(id,13,22)).and(reach.lessThan(46)),()=>{
+            // The same mapped wheel paths that compress snow scour the
+            // tops of the setts. Grit remains lodged between the stones.
+            const {mark,tread,close}=tyrePaths(p,across,down)
+            const rolling=smoothstep(.03,.55,mark).mul(close).mul(one.sub(snow))
+            const crown=one.sub(recess).mul(rolling)
+            const bed=smoothstep(.16,.66,tread).mul(close)
+            const tar=smoothstep(.58,.93,tread).mul(close)
+            const worn=mix(vec3(.74,.79,.84),vec3(.39,.42,.45),stain)
+            seen.rgb.mulAssign(mix(vec3(1),worn,crown))
+            seen.rgb.mulAssign(one.sub(bed.mul(.19)).sub(tar.mul(.38)))
+            lean.mulAssign(one.sub(crown.mul(.55)))
+            polish.assign(max(polish,crown))
+          })
         }).ElseIf(slab,()=>{
           // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
           const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),inner=.86/6
@@ -531,6 +545,36 @@ export function createGround(u:GroundUniforms){
         })
         albedo.assign(mix(albedo,vec3(.80,.835,.89).mul(patina.mul(.2).add(.86)),spill))
         lies.assign(max(lies,spill.mul(snow)))
+      })
+    })
+    // Repairs are laid along short saw cuts. Vary their size, bearing
+    // and presence by cell and weather the seam with fixed ground grain.
+    if(!initialLevel.compact)If(high.and(among(id,7,8,13,22,24)).and(reach.lessThan(32)).and(snow.lessThan(.3)),()=>{
+      const grid=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415))).div(5.8)
+      const seed=chance(floor(grid)).toVar()
+      const local=fract(grid).sub(.5).mul(5.8).toVar()
+      const width=max(.005,footprint).toVar(),clear=one.sub(smoothstep(18,32,reach))
+      If(seed.greaterThan(.71),()=>{
+        const d=abs(local).sub(vec2(seed.mul(1.7),seed.mul(3).sub(1.84)))
+        const edge=max(d.x,d.y).add(speck.sub(.5).mul(.092)).add(fines.x.sub(.5).mul(.042))
+        const rim=one.sub(smoothstep(.01,width.add(.026),abs(edge))).mul(min(1,float(.035).div(width)))
+        const inside=one.sub(smoothstep(width.negate(),width,edge))
+        const patch=vec3(.093,.089,.083).mul(stain.mul(.45).add(.71)).mul(g.mul(.9).add(.55))
+        albedo.assign(mix(albedo,patch,inside.mul(clear).mul(.82)))
+        albedo.mulAssign(one.sub(rim.mul(clear).mul(.74)))
+        look.lean.mulAssign(one.sub(inside.mul(clear).mul(.68)))
+      })
+      // Loose road grit and windblown leaves settle along the kerb.
+      const border=max(drainage,occlusion.mul(5)).max(one.sub(curb)).clamp(0,1)
+      If(border.greaterThan(.015),()=>{
+        const dust=border.mul(clear).mul(smoothstep(.26,.64,patina.add(speck.sub(.5).mul(.42))))
+        const chip=fract(p.mul(6)).sub(.5)
+        const litter=chance(floor(p.mul(6)))
+        const leaf=length(vec2(chip.x.add(chip.y.mul(.43)),chip.y.mul(1.7))).sub(.31)
+        const visibility=one.sub(smoothstep(.012,.049,width))
+        const dry=smoothstep(.79,.94,litter).mul(one.sub(smoothstep(-.075,.075,leaf))).mul(visibility)
+        albedo.mulAssign(one.sub(dust.mul(.59)))
+        albedo.assign(mix(albedo,vec3(.43,.19,.043),dry.mul(border)))
       })
     })
     // A tyre rolls powder to either side of its compressed path. Reuse

@@ -65,3 +65,14 @@ test('a city that turns out to be on a phone gets none',()=>{
   assert.equal(kit.makeTile(tile,0),null)
   kit.dispose()
 })
+
+test('a roof ladder follows its pitch and stops at the ridge',()=>{
+  for(const turn of [0,.45,1.27]){
+    for(const {run,slope,y} of plan(gable,turn).rails){
+      assert.ok(run>5&&run<5.7)
+      assert.ok(Math.abs(slope-2/3)<.002)
+      assert.ok(y+run*slope<=22.1)
+    }
+    for(const {run} of plan(mansard,turn).rails)assert.equal(run,0)
+  }
+})

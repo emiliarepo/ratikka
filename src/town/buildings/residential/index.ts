@@ -186,9 +186,10 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 }
 
 /** The city chooses the amount of trim when each tile is made. */
-export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
+export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean;readonly level?:{passes:number}}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const flashing=flashingGeometry(),trim=sillMaterial()
+  const surround=city.mobile?undefined:windowSurround()
   const night=number(),glass=glazing(night)
   const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
@@ -196,6 +197,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
   /** The same, a house at a time. */
   function* steps(tile:Tile,level:number):Work<T.Group|null>{
     if(level>1)return null
+    const surrounds:Instance[]=[]
     const frames:Instance[]=[],solids:Instance[]=[],panes:Instance[]=[],tubes:Tubes=[],pipes:[number,number][]=[]
     const meshes:T.InstancedMesh[]=[]
     let near:ReturnType<typeof neighbours>|undefined,shape:ReturnType<typeof outlines>|undefined
@@ -237,7 +239,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&
          typeof shell.kind==='string'&&SUPPORTED_KINDS.has(shell.kind)&&finite(shell.seed)&&finite(shell.base)&&
          sashFlag({year:finite(b.year)?b.year:null,ratu:finite(b.ratu)?b.ratu:null})===1)
-        windowSills(shell,tile,rows,frames)
+        windowSills(shell,tile,rows,frames,surround&&!city.mobile&&(city.level?.passes??0)>=2?surrounds:undefined)
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
         entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
@@ -258,20 +260,20 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       }
       yield
     }
-    if(!solids.length&&!tubes.length&&!frames.length)return null
+    if(!solids.length&&!tubes.length&&!frames.length&&!surrounds.length)return null
     const group=new T.Group()
     group.name='Parvekkeet '+tile.key
-    for(const batch of [solids,panes,tubes,frames]){
+    for(const batch of [solids,panes,tubes,frames,surrounds]){
       if(!batch.length)continue
       const opaque=batch!==panes
-      const geometry=batch===frames?flashing:batch===tubes?pipe:opaque?cube:plane
-      const material=batch===frames?trim:opaque?finish:glass
+      const geometry=batch===surrounds&&surround?surround:batch===frames?flashing:batch===tubes?pipe:opaque?cube:plane
+      const material=batch===frames||batch===surrounds?trim:opaque?finish:glass
       const mesh=new T.InstancedMesh(geometry,material,batch.length)
       batch.forEach(([matrix,tint],i)=>{
         mesh.setMatrixAt(i,matrix)
         mesh.setColorAt(i,typeof tint==='number'?color.setHex(tint):tint)
       })
-      mesh.castShadow=opaque&&level===0&&batch!==frames
+      mesh.castShadow=opaque&&level===0&&batch!==frames&&batch!==surrounds
       mesh.receiveShadow=opaque
       meshes.push(mesh)
       group.add(mesh)
@@ -281,7 +283,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     return group
   }
   function update(ctx:{night?:number}){night.value=ctx.night??0}
-  function dispose(){for(const item of [cube,plane,pipe,finish,glass,flashing,trim])item.dispose()}
+  function dispose(){surround?.dispose();for(const item of [cube,plane,pipe,finish,glass,flashing,trim])item.dispose()}
   return {makeTile,steps,update,dispose}
 }
 
@@ -301,13 +303,45 @@ function flashingGeometry(){
   return g
 }
 
+// All windows share a hollow casing. Local x spans the opening and y
+// runs from the sill to the lintel. The instance supplies the true depth.
+function windowSurround(){
+  const points:number[]=[],indices:number[]=[],colors:number[]=[]
+  function face(a:number[],b:number[],c:number[],d:number[],tone:number){
+    const i=points.length/3
+    points.push(...a,...b,...c,...d)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+    for(let k=0;k<4;k++)colors.push(tone,tone,tone)
+  }
+  // Mitred inner and outer edges. The darker soffit faces down.
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
+  const rim=(width:number,height:number,z:number)=>corners.map(([x,y])=>[x*width,.5+y*height,z])
+  const back=rim(.50,.5,-.10),inner=rim(.50,.5,.75),outer=rim(.568,.561,.75),foot=rim(.568,.561,-.10)
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4
+    face(outer[i],outer[j],inner[j],inner[i],1)
+    face(inner[i],inner[j],back[j],back[i],[.9,.56,.28,.56][i])
+    face(foot[i],foot[j],outer[j],outer[i],.75)
+  }
+  const a=-.59,b=.59
+  face([a,-.065,1.12],[b,-.065,1.12],[b,0,1.12],[a,0,1.12],.82)
+  face([a,0,1.12],[b,0,1.12],[b,.009,0],[a,.009,0],1.22)
+  face([a,-.065,0],[b,-.065,0],[b,-.065,1.12],[a,-.065,1.12],.36)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
 function sillMaterial(){
-  const m=new MeshLambertNodeMaterial()
+  const m=new MeshLambertNodeMaterial({vertexColors:true})
   m.positionNode=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const centre=matrix.mul(vec4(0,0,0,1)).xyz
-    const retreat=smoothstep(23,43,length(cameraPosition.sub(centre)))
-    const edge=matrix.mul(vec4(positionGeometry.x,0,-.12,1)).xyz
+    const retreat=smoothstep(34,68,length(cameraPosition.sub(centre)))
+    const edge=matrix.mul(vec4(positionGeometry.xy,-.12,1)).xyz
     return mix(positionLocal,edge,retreat)
   })()
   return m

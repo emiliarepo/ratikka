@@ -192,6 +192,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Do not keep a GPU context resident while large mobile startup bundles
   // are being decoded and native entrance geometry is being assembled.
   const note=(step:string)=>story?.step(step)
+  // The display chooses its lamp textures at creation. Select the same
+  // budget as the materials before starting the parallel desktop load.
+  let reduction=startingReduction(settings.graphics)
+  let level=startGraphics(settings.graphics-reduction)
+  const compact=level.compact
   const displayP=limitedMemory?undefined:createDisplay(canvas,lost,note)
   progress(.08)
   // Only count the bundles in the initial download phase.
@@ -330,9 +335,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.matrixAutoUpdate=false
   updateVisibleOnly(scene)
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  let reduction=startingReduction(settings.graphics)
-  let level=startGraphics(settings.graphics-reduction)
-  const compact=level.compact
   const screen=createScreen(scene,camera,canScreen(compact))
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()

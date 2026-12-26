@@ -105,3 +105,20 @@ test('compact tiles retain the downpipes and shoes without the collars',()=>{
   assert.equal(compact%2,0)
   kit.dispose()
 })
+
+test('a compact street keeps zinc sills and omits the deep window surrounds',()=>{
+  const tile=ground([house(4)])
+  function count(mobile:boolean,passes:number){
+    const kit=createResidential(undefined,{mobile,level:{passes}})
+    const group=kit.makeTile(tile,0)
+    assert.ok(group)
+    let windows=0
+    for(const mesh of group.children)if(mesh instanceof InstancedMesh&&mesh.geometry.hasAttribute('color'))windows+=mesh.count
+    group.userData.dispose()
+    kit.dispose()
+    return windows
+  }
+  assert.equal(count(true,2),0)
+  assert.equal(count(false,0),0)
+  assert.ok(count(false,2)>0)
+})

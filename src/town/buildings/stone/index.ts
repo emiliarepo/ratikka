@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {initialLevel} from '../../../render/levels.js'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
 import {survey,type SurveyBuilding} from './survey.js'
@@ -162,7 +163,19 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   }
   for(let j=first;j<levels;j++){
     const floor=y0+h*j,sill=floor+.225*h,head=floor+h*(classic?(style===3?.812:.777):jugend?.824:office?.871:.766)
-    if(!admitted[j]||head>H-.09||sill-.23<cap)continue
+    if(head>H-.09||sill-.23<cap)continue
+    if(!admitted[j]){
+      // A sealed opening keeps the rhythm of the adjacent bays. Only
+      // complete piers can take a frame. Leave clipped wall ends alone.
+      if(!initialLevel.compact&&near&&!office&&levelEdge&&count>2&&i>0&&i<count-1&&admitted.some(Boolean)){
+        const width=w*.56
+        box(0,(sill+head)/2,width,head-sill,.036,wall.clone().multiplyScalar(.69))
+        for(const s of sides)box(s*width/2,(sill+head)/2,.106,head-sill,.121,trim)
+        box(0,head,width+.11,.12,.143,trim)
+        box(0,sill,width+.23,.12,.191,trim)
+      }
+      continue
+    }
     const r=w*(jugend||style===5?.244:style===3?.258:office?.441:style===2?.284:.301)
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){
@@ -180,7 +193,15 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
       if(hall||b.ratu===289)for(const s of sides)box(s*r*.77,(bottom+t)/2,.075,t-bottom,.068,trim)
     }
     const topY=arch?head-.175*h:head
-    for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.162:.112),trim,d-.012)
+    if(!initialLevel.compact&&!office&&!arch&&!oriel){
+      const cross=floor+h*.61
+      const sash=stone||early?0x514b44:0xe6e1d7
+      box(0,(sill+head)/2,.066,head-sill,.055,sash)
+      box(0,cross,2*r,.072,.062,sash)
+      // A sloped flashing overlaps the lower frame and shields the render.
+      box(0,sill+.018,2*r+.26,.045,.30,iron)
+    }
+    for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.232:.188),trim,d-.012)
     if(classic||jugend){
       for(const s of sides)box(s*(r-.028),(sill+topY)/2,.048,topY-sill,d+.073,frame,d-.011)
     }
@@ -190,7 +211,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
         slope((r+.05)*Math.cos(a),topY+(.175*h+.055)*Math.sin(a),(r+.05)*Math.cos(t),topY+(.175*h+.055)*Math.sin(t),.11,d+.14,trim,d-.01)
       }
     }else if(!office){
-      box(0,head+.062,2*r+.2,.126,d+.107,palace?trim:shade,d-.012)
+      box(0,head+.062,2*r+.2,.126,d+.185,palace?trim:shade,d-.012)
       if(!oriel&&(classic||b.ratu===379)&&j<=2){
         for(const s of sides)box(s*(r-.08),head+.075,.16,.22,.187,trim)
 

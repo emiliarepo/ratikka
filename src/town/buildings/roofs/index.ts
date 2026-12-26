@@ -65,10 +65,26 @@ function build({chimneys,rails,dormers}:RoofPlan,b:House,cx:number,cz:number,nea
     for(const side of [-1,1])glass(side*(width-.26)/4,y+h/2,.108,(width-.26)/2-.03,h-.3,1,lamp)
     if(near)box(0,y+h*.7,.1,width-.2,.05,.03,frames)
   })
-  if(near)for(const {x,y,z,dx,dz,width} of rails){
+  if(near)for(const rail of rails){
+    const {x,y,z,dx,dz,width,slope}=rail
     const box=frame(solids,x+cx,z+cz,dx,dz)
+    const lip=y-.45*slope
+    box(0,lip-.066,.49,width+.24,.139,.194,cap)
+    box(0,lip+.007,.574,width+.24,.033,.052,metal)
     for(const up of [.14,.3])box(0,y+up,0,width,.035,.035,cap)
     for(let i=0,n=Math.max(2,Math.round(width/2));i<=n;i++)box((i/n-.5)*(width-.04),y+.15,-.02,.035,.34,.05,cap)
+  }
+  if(!near)return
+  const access=rails.find(r=>r.run>2.4&&!dormers.some(d=>Math.abs((d.x-r.x)*r.dx+(d.z-r.z)*r.dz)<1.25))
+  if(access){
+    const {x,y,z,dx,dz,run,slope}=access
+    const box=frame(solids,x+cx,z+cz,dx,dz)
+    for(const side of [-.24,.24]){
+      // Local Z runs down the roof. Shear the long stiles with its pitch.
+      box(side,y+.17+slope*run/2,-run/2,.055,.061,run,cap)
+      solids[solids.length-1][0].elements[9]=-run*slope
+    }
+    for(let d=0;d<run;d+=.34/Math.hypot(1,slope))box(0,y+.19+d*slope,-d,.54,.041,.046,cap)
   }
 }
 

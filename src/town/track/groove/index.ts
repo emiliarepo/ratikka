@@ -97,7 +97,7 @@ export function railFinish(){
       // Sealing compound laps over the ballast shoulder in a ragged bead.
       // Measure from either pavement edge, keeping all wear off the running crown.
       const edge=min(x.sub(413),float(612).sub(x)).toVar()
-      const bead=rust.mul(12).add(grit.mul(5)).add(6).toVar()
+      const bead=rust.mul(11).add(grit.mul(5)).add(15).toVar()
       const border=edge.sub(bead).toVar()
       const shoulder=strip(413,446).add(strip(567,612)).toVar()
       const seal=one.sub(smoothstep(width.mul(-.5),width.mul(.5),border)).mul(shoulder).toVar()
@@ -105,7 +105,7 @@ export function railFinish(){
       const facing=abs(dot(positionViewDirection,normalView)).toVar()
       const sweep=one.sub(smoothstep(6,25,abs(x.sub(532).add(rust.sub(.5).mul(6)).add(facing.mul(4)))))
       const detail=one.sub(smoothstep(4,14,width)).toVar(),wear=mix(.53,sweep,detail)
-      const steel=mix(vec3(.135,.145,.151),vec3(.426,.453,.467),wear)
+      const steel=mix(vec3(.135,.145,.151),vec3(.57,.61,.64),wear)
         .mul(detail.mul(score.sub(.5).mul(.12).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1))
       const oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust).mul(grit.mul(.62).add(.69)).toVar()
       const groove=one.sub(smoothstep(0,width.add(5),abs(border))).mul(detail).toVar()
@@ -134,7 +134,7 @@ export function railFinish(){
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
       if(!initialLevel.compact)ribbon.assign(crown.mul(wear.mul(.62).add(.38)))
-      const far=vec3(.078,.074,.07).add(vec3(.29,.32,.35).mul(crown))
+      const far=vec3(.041,.038,.036).add(vec3(.41,.44,.47).mul(crown))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
@@ -147,7 +147,7 @@ export function railFinish(){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
       const glancing=smoothstep(.04,.57,ray.y).oneMinus()
-      const sheen=skyAt(tones,ray).mul(glancing.mul(.68).add(.12))
+      const sheen=skyAt(tones,ray).mul(glancing.mul(1.18).add(.21))
       light.indirectSpecular.addAssign(sheen.mul(ribbon))
     }
   })
