@@ -184,7 +184,7 @@ export class HUD{
       doors.setAttribute('aria-pressed',String(trip.doorOpen))
     }
     if(!outside)return
-    write('hud-route',work?'2012':trip.line??'')
+    write('hud-route',work?g.route.line:trip.line??'')
     write('stop-tag',work?'Night work':trip.warning||trip.status)
     writeStop(work?'Nihti':trip.name??'')
     this.node.classList.toggle('alert',!!trip.warning)

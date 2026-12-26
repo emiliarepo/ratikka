@@ -31,7 +31,7 @@ export class NightWork{
     if(this.done)return (this.elapsed>=600?'Time up':'Shift complete')+' · '+this.covered+' of '+this.marks.length+' m · '+this.percent+'%'
     if(this.to-this.previous<=4)return 'Stop to finish · '+this.percent+'%'
     if(this.elapsed>540)return 'Clear the line in '+Math.ceil(600-this.elapsed)+' s · '+this.percent+'%'
-    const guide=!this.on?'Switch on the '+this.name:this.pace>15?'Slow down':this.pace<5?'Pick up speed':'Working'
+    const guide=!this.on?'Tool off':this.pace>15?'Slow down':this.pace<5?'Pick up speed':'Working'
     return guide+' · 5–15 km/h · '+this.percent+'%'
   }
   advance(s:number,speed:number,dt=0){
