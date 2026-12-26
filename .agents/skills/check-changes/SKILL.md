@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Plaster keeps its scanned grain without black pits | The facade shader limits recess shading to brick and stone. Compare the blank wall in `street-noon` and the windows in `cab-corner-back` at phone width. |
 | A city can bring a new file without a release of the route first | `functions/city/[[path]].js` lists no names under a revision. `tests/city-release.test.mts` asks for a made-up one |
 | The files of a city are named only in `scripts/city_release_v3.py` | The client and `package_site.py` read the inventory. An unlisted file fails the packaging |
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |

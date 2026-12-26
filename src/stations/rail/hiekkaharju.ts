@@ -1,6 +1,6 @@
 import type {Group} from 'three'
-import {xyz,type LinePose} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {xyz} from '../../render/mesh.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
@@ -11,10 +11,8 @@ export const atHiekkaharju=({ids}:{ids:string[]})=>ids.some(id=>id==='w462493915
 export const brick=0x9d6a5c
 
 /** A white roof that rises to both tracks, hung with cables from the tops of its round masts. */
-export function hiekkaharju({axis:[a,b],width,name}:Canopy,m:StationBatch,root:Group,level:(x:number,z:number,y:number)=>number){
-  const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z),half=width/2
-  const p:LinePose={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
-  const height=(s:number)=>{const [u,,v]=xyz(p,0,0,s);return level(u,v,y)-y}
+export function hiekkaharju({axis,width,name}:Canopy,m:StationBatch,root:Group,level:(x:number,z:number,y:number)=>number){
+  const {p,length:len,floor:height}=roofFrame(axis,level),half=width/2
   /** Height of the underside at a distance from the middle. */
   const soffit=(r:number)=>3.32+.62*Math.abs(r)/half
   for(const side of [-1,1]){
