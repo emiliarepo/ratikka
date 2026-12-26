@@ -165,16 +165,24 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
     }
   }
   if(season==='winter') {
-    // Snow lies in cushions on the outer half of each fan, and the needles stay dark below.
-    for(const [x,y] of tips)for(let i=0;i<2;i++) {
-      const t=1-i*.22,u=256+(x-256)*t+(r()-.5)*22,v=424+(y-424)*t-6,w=10+r()*9,h=4+r()*3
+    // Several tips support one drift. Overlap lobes in a single bank,
+    // leaving a blue-grey underside and the lower needles in view.
+    const banks=id===2?[[0,3],[3,7],[7,9]]:[[1,4],[4,8]]
+    for(const [first,end] of banks){
+      const start=tips[first][0],finish=tips[end-1][0]
+      const y=Math.min(...tips.slice(first,end).map(t=>t[1]))+40
+      const w=(finish-start)*.5+43,h=29+r()*22,x=(start+finish)*.5
+      const snow=c.createLinearGradient(0,y-h,0,y+h)
+      snow.addColorStop(0,'#ffffff')
+      snow.addColorStop(.58,'#ecf3fa')
+      snow.addColorStop(1,'#93abc1')
+      c.fillStyle=snow
       c.beginPath()
-      c.ellipse(u,v,w,h,(r()-.5)*.5,0,Math.PI*2)
-      c.fillStyle='#dfe7ee'
-      c.fill()
-      c.beginPath()
-      c.ellipse(u-w*.1,v-h*.35,w*.8,h*.6,0,0,Math.PI*2)
-      c.fillStyle='#f6f9fc'
+      for(let j=-1;j<=1;j++){
+        const a=x+j*w*.52,b=y+(j?1:-1)*h*(.12+r()*.37)
+        c.moveTo(a+w*.58,b)
+        c.ellipse(a,b,w*.58,h*(1-r()*.23),0,0,Math.PI*2)
+      }
       c.fill()
     }
   }
@@ -240,7 +248,14 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         c.beginPath()
         c.rect(14,14,484,484)
         c.clip()
-        const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
+        // The tall outer sprays used to hit the top edge of the atlas.
+        // Arch their supporting branches and tips together, keeping the trunk fixed.
+        const broad=cell===8||cell===9
+        const X=(x:number)=>256+x*500/width
+        const Y=(y:number,x=0)=>{
+          const shoulder=broad?Math.max(0,y-.61)*(.12+2.2*(x/width)**2):0
+          return 498-(y-shoulder)*484
+        }
         // The far shape is darkest at its foot. A bare shrub stands there in full sight, so its wood is painted lighter towards the ground.
         const shrub=i===12&&season==='winter'
         let bark:string|CanvasGradient=i===8?'#f4f3e7':'#514e48'
@@ -250,17 +265,16 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           bark.addColorStop(1,'#816d5d')
         }
         if(layer===0||layer===3)for(const [a,b,w] of limbs)
-          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),bark)
+          line(c,X(a.x),Y(a.y,a.x),X(b.x),Y(b.y,b.x),Math.max(1,w*850/width),bark)
         for(const {p,w,h,yaw,angle,shade} of sprays) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
           c.save()
           // Match the folded broadleaf skirt and foreshorten edge-on sprays.
           // Keep some width for the raised centre of each fold.
-          const broad=cell===8||cell===9
           const inset=broad?w*.16*Math.sin(yaw):0
           const drop=cell===8?.10:cell===9?.05:0
-          c.translate(X(p.x-inset),Y(p.y-h*drop))
+          c.translate(X(p.x-inset),Y(p.y-h*drop,p.x))
           c.scale((broad?.38+.62*Math.abs(Math.cos(yaw)):1)/width,1)
           c.rotate(-angle)
           c.globalAlpha=Math.min(1,.55+shade*.5)
