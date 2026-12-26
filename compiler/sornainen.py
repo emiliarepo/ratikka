@@ -52,7 +52,7 @@ def grade(land, profiles):
     margin = np.maximum(margin, np.minimum.reduce([u+21, -16-u, v-33, 56-v]))
     tolerance = .036 * np.maximum(-margin, 0) + 12 * ease((-margin-10) / 8)
     use = patch.dry & (margin > -18)
-    patch.h[use] = np.clip(patch.h, target-tolerance, target+tolerance)[use]
+    patch.put(np.where(use, np.clip(patch.h, target-tolerance, target+tolerance), patch.h))
 
 
 def east_grade(land):
@@ -68,7 +68,7 @@ def east_grade(land):
     target = 3.15-.002*v
     tolerance = 12*ease(-margin/7)
     use = patch.dry & (margin > -7) & (u <= 222.5)
-    patch.h[use] = np.clip(patch.h, target-tolerance, target+tolerance)[use]
+    patch.put(np.where(use, np.clip(patch.h, target-tolerance, target+tolerance), patch.h))
 
     # The roof return at b882094 projects a +5 m mound through the
     # square. Exposed flanks read +3.0 to +3.2. Fade inside the block,
@@ -76,7 +76,7 @@ def east_grade(land):
     margin = np.minimum.reduce([u-134,160-u,v-70,98-v])
     use = patch.dry & (margin > -6)
     ceiling = 3.13 + .004*(150-u) + 3*ease(-margin/6)
-    patch.h[use] = np.minimum(patch.h,ceiling)[use]
+    patch.put(np.where(use, np.minimum(patch.h,ceiling), patch.h))
 
 
 # OSM junctions on the simplified retail outline. Keep their identities in

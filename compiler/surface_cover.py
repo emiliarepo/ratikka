@@ -201,5 +201,5 @@ def repair(city):
             result[model.id] = changes
     for changes in result.values():
         for (x,z),target in changes.items():
-            land.h[z-Z0,x-X0] = target
+            land.put((z-Z0,x-X0),target)
     return result

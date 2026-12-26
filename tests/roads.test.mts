@@ -131,6 +131,8 @@ test('tyres compress two paths per lane, leaving a ridge and no marks under a de
     for(const x of [centre-.78,centre+.78])assert.ok(depth(x)>100&&depth(x)<245)
   }
   assert.equal(depth(90),0)
+  // Both outer lanes get the through traffic even when the street is two-way.
+  assert.ok(depth(90.82)>165)
   tiles.set('0_0',tile({streets:[row(4,32,2,1,50,320,320)]}))
   finishTracks(tiles,at)
   assert.ok(ruts.image.data!.every(v=>v===0))

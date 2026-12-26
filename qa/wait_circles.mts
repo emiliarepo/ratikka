@@ -83,7 +83,7 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const waiting=new Map<Id,Hold>(),stuck:Hold[]=[]
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[],region=openLayer()
-  let stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,seconds=0
+  let nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,seconds=0
   for(let i=0;game.clock<limit&&game.ride;i++){
     game.advance(.1)
     // At the last stop the tram turns round and takes on its next run.
@@ -132,7 +132,11 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
     }
     for(const tram of game.traffic){
       const other=tram.speed<.05&&!tram.doors?traffic.blocker(tram):undefined
-      if(other!==undefined)waits.set(tram.uid,other)
+      if(other!==undefined){
+        waits.set(tram.uid,other)
+        const p=routes[tram.key].pose(tram.s)
+        if(Math.hypot(p.x-focus.x,p.z-focus.z)<=330)nearbyHeld++
+      }
     }
     const own=game.traffic.find(t=>t.uid===uid),holder=arrived===undefined&&own&&own.speed<.05&&!own.doors?traffic.blocker(own):undefined
     if(holder===undefined)hold=undefined
@@ -167,6 +171,7 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
   console.log(key,'arrived after',arrived===undefined?'never':Math.round(arrived)+' s','| late at most',late.toFixed(1),'s, in all',total.toFixed(1),
     's | road users drove',drove,'m a minute,',stood,'stood |',all.length,'circles, longest',most(all),'s | held for',sum(holds),
     's | waited for cars of other roads',sum(stuck),'s')
+  console.log('  HELD at one-second samples',sum(holds),'s on the ride,',nearbyHeld,'s nearby including the turnaround')
   const row=[key,values.time,arrived===undefined?'never':Math.round(arrived),late.toFixed(1),sum(holds),drove,stood,locks.filter(c=>!c.mixed).length,locks.filter(c=>c.mixed).length,most(all),sum(stuck),long.length,most(stuck)]
   return {locks,holds:holds.filter(h=>h.seconds>=60),stuck:long,row}
 }

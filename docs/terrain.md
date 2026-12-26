@@ -51,11 +51,20 @@ To try a fix on one of those places, [bake a few tiles](rebuilding.md#bake-a-few
 
 ### Which pass wrote it
 
-[`height_owners.py`](../compiler/height_owners.py) gives each point of the ground to one owner, from the map: track, platform, opening, street, path, stair or soil, in that order of strength. Authored places outrank all of them and own what they change. After each pass the bake compares the ground with what it was before and prints the passes that changed ground of a stronger owner, the authored places that took a street or a track, and the new steps over 1 m on a way. It only counts. The heights are the same as without it.
+[`height_owners.py`](../compiler/height_owners.py) gives each point of the ground to one owner, from the map: track, platform, opening, street, path, stair or soil, in that order of strength. Authored places outrank all of them and own what they change.
 
-The bake saves the owners in `heights.zip` in its own folder, with the last pass that wrote each point, the openings of the tunnels and the streets that have no paving. The file never goes into a release. When you add a pass to `bake.py`, call `wrote` with its name and rank right after it. Otherwise the next pass gets the blame.
+There is one way to write a height:
 
-To see what a step of the stage did to that ground, compare the city before and after it:
+```py
+with land.writing('my_pass', STREET):
+    land.put(points, heights)
+```
+
+The grid is locked during a bake, so any other write stops it with an error. After each pass the bake counts what changed, how much of that moved more than 0.2 m, how much a stronger owner holds, and the new steps over 1 m on a way. It only counts: the heights are the same as without it. Finished tiles change through `put_heights` in [`compact_tiles.py`](../scripts/compact_tiles.py) or `move` in [`regional_ground.py`](../compiler/regional_ground.py), and [a test](../tests/test_ground_book.py) keeps it that way.
+
+The bake saves the owners in `heights.zip` in its own folder, with the last pass that wrote each point, the openings of the tunnels and the streets that have no paving. The stage reads them and goes on counting with [`ground_book.py`](../scripts/ground_book.py), step by step, from the railway to the restored places. The counts of both are in `ground.json` beside the finished stage. Neither file goes into a release.
+
+To see what any other change did to that ground, compare the city before and after it:
 
 ```sh
 .venv/bin/python qa/height_owners.py BAKE/heights.zip BAKE BEFORE/city AFTER/city --as soil

@@ -57,14 +57,14 @@ def lower_bed(x, z, h):
     d=(x-A[0])*INLAND[0]+(z-A[1])*INLAND[1]
     use=(along>=-.15)&(along<=L+.15)&(d>=-.1)&(d<2)
     ceiling=1.932-.062*along/L-.056-np.maximum(0.,1.62-d)*.465
-    h[use]=np.minimum(h[use],ceiling[use])
+    return np.where(use,np.minimum(h,ceiling),h)
 
 
 def prepare(city):
     from .landings import Patch
     panel=steps(city.streets,city.land.sea)
     patch=Patch(city.land,(396,414,409,463))
-    lower_bed(patch.x,patch.z,patch.h)
+    patch.put(lower_bed(patch.x,patch.z,patch.h))
     return panel
 
 
