@@ -1,5 +1,19 @@
 # RATIKKA changelog
 
+## 2.27.0 · 2026-12-26
+
+- Helsinki has a new map. Paths and streets under the railways are open at Haaga, Ilmala, Laskumäki, Pasila and Tikkurila, and the path tunnel below Lahdenväylä runs from end to end.
+- Trams on lines 1 and 8 climb Helsinginkatu on the street itself, not metres below it.
+- Stairs beside bridges start at the bridge and reach the path below. More footbridges have steps, including the one to the shopping centre at Herttoniemi.
+- The dip and the bank of earth in Itäväylä at Herttoniemi are gone.
+- At Itäkeskus, Marjaniementie and the bus plaza lie on top of the Metro, and the Puotila branch passes below the Mellunmäki tracks. East of Kulosaari, the Metro crosses two streets on bridge decks.
+- At Oulunkylä, the track bridges over line 15 reach their banks.
+- Grass replaces paving on steep banks, and the grass around small houses is whole again.
+- Cars and buses follow trams along shared streets, and wait before the tracks until there is room to clear them.
+- Parked cars no longer stand in the lane on narrow streets.
+- Tram wires end at walls or poles, even where the houses stand far apart.
+- Starting the first trip uses less memory on phones.
+
 ## 2.26.0 · 2026-12-26
 
 - Windows reflect the street across from them: houses, shops and trams by day, and lit windows at night.
