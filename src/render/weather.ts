@@ -387,7 +387,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.amber.value+=dawn*.37
 
       }
-      if(lighting?.post){
+      if(lighting?.post&&strength>0){
         // The blue dome lights glass, the water mirror and the upward
         // faces of stone. Keep the low horizon warm in slanting sun.
         u.skyTop.value.lerp(color(0x235ca2),.73*clearDay)
@@ -395,13 +395,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         u.horizon.value.lerp(color(0xe4ded3),.29*clearDay)
         u.cloudShade.value.lerp(color(0x6a83a1),.47*clearDay)
         const rake=u.raking.value
-        const dust=look.open*(1-night)*(.00044+.00125*rake)
+        const dust=strength*look.open*(1-night)*(.00044+.00125*rake)
         u.air.value=dust+strength*(.00018+.0025*mist+.00042*night)
         u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.64).lerp(u.sunlight.value,.61*rake)
-        // When the sun passes below the rooftops the west sky still lights the street.
-        fill.groundColor.lerp(color(0xffba79),.67*rake)
-        fill.color.lerp(color(0x86b4ff),.78*rake)
-        fill.intensity*=1+.48*rake
         if(season==='winter'){
           const squall=Math.min(.67,mist*day*u.deck.value)
           u.skyTop.value.lerp(color(0x748caa),.84*squall)
@@ -416,6 +412,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       }
       if(webGPU(renderer)){
         const rake=u.raking.value
+        // When the sun passes below the rooftops the west sky still lights the street.
+        fill.groundColor.lerp(color(0xffba79),.67*rake)
+        fill.color.lerp(color(0x86b4ff),.78*rake)
+        fill.intensity*=1+.48*rake
         sun.intensity*=1+.52*rake
         sun.color.lerp(color(0xffb964),.62*rake)
         fill.color.lerp(color(0xb9d8ff),.46*rake)

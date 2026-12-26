@@ -1,1 +1,1 @@
-Sunlight falls through the high windows at Helsinki Central, along the façades of city streets and across the water under bridges.
+Sunlight falls through the high windows at Helsinki Central and into the recesses of street façades. Look for a passing Metro reflected in the platform, lamplight on wet crossings, finer tree crowns and tracks in fresh snow.

@@ -352,6 +352,16 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
     lower(long.v0,1,lobbies.map(u=>[u-lobby.half,u+lobby.half] as const))
     lower(long.v1,-1,[[arch.u0,arch.u1]])
+    if(initialLevel.stations==='high'){
+      for(const [a,b] of high){
+        box((a+b)/2,long.v1-.18,9.12,b-a+.18,.36,.15,moulding)
+        box((a+b)/2,long.v1-.09,8.98,b-a,.18,.13,brick)
+      }
+      for(const [a,b] of [[long.u0,arch.u0],[arch.u1,long.u1]]){
+        box((a+b)/2,long.v1-.11,7.93,b-a,.22,.12,bronze)
+        box((a+b)/2,long.v1-.1,F+.21,b-a,.21,.42,tile)
+      }
+    }
     flat(m,long,LONG,0xcfc09a)
     // Close concrete beams, and a row of round lamps under them.
     for(let u=long.u0+1.15;u<long.u1;u+=2.3)box(u,(long.v0+long.v1)/2,LONG-.4,.55,long.v1-long.v0,.8,beam)

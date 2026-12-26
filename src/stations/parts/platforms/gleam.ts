@@ -1,6 +1,7 @@
 import type {MeshBasicMaterial,Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,abs,cameraPosition,dot,float,length,max,positionWorld,smoothstep,modelWorldMatrixInverse,positionLocal,select,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,dot,float,fract,length,max,mix,positionWorld,sign,smoothstep,modelWorldMatrixInverse,positionLocal,select,uv,varying,vec2,vec3,vec4} from 'three/tsl'
+import {initialLevel} from '../../../render/levels.js'
 import {dress,painted} from '../../../render/dress.js'
 import {steady,triple} from '../../../render/gpu/nodes.js'
 
@@ -33,6 +34,10 @@ export function gleam(material:MeshBasicMaterial,axis:readonly number[],finish:F
  * Metro platforms are straight. Extend the lit length to the two cabs. */
 export const platformTrains=[0,1].map(()=>({front:triple(),rear:triple()}))
 export function carriageLight(){
+  // Project the stepped orange body, dark window band and saloon light
+  // onto polished floors. Both trains move independently of the observer.
+  const image=vec3(0).toVar()
+  const ray=positionWorld.sub(cameraPosition).toVar()
   let glow:Node<'float'>=float(0)
   for(const {front,rear} of platformTrains){
     const axis=front.xz.sub(rear.xz),span=length(axis).toVar()
@@ -41,7 +46,23 @@ export function carriageLight(){
     const side=length(offset.xz.sub(along.mul(u)))
     const end=smoothstep(8,13,max(u.sub(span),u.negate())).oneMinus()
     const spill=smoothstep(1.6,4.7,side).oneMinus().mul(smoothstep(2,4,abs(offset.y)).oneMinus())
-    glow=glow.add(spill.mul(end).mul(smoothstep(1,2,span)))
+    const present=smoothstep(1,2,span)
+    glow=glow.add(spill.mul(end).mul(present))
+    if(initialLevel.stations==='high'){
+      const across=vec2(along.y,along.x.negate())
+      const inward=dot(ray.xz,across).mul(sign(dot(offset.xz,across))).negate().toVar()
+      const travel=max(0,side.sub(1.59)).div(max(.01,inward)).toVar()
+      const x=u.add(dot(ray.xz,along).mul(travel)).toVar()
+      const y=offset.y.sub(ray.y.mul(travel)).toVar()
+      const fine=smoothstep(.04,.44,inward).mul(smoothstep(1.37,1.69,side))
+      const face=smoothstep(9.4,11.3,max(x.sub(span),x.negate())).oneMinus()
+      const body=smoothstep(.41,1.16,y).mul(smoothstep(3.29,3.98,y).oneMinus())
+      const glass=smoothstep(1.45,1.96,y).mul(smoothstep(2.53,3.08,y).oneMinus())
+      const pillar=smoothstep(.29,.48,abs(fract(x.div(3.52)).sub(.5)))
+      const band=mix(vec3(.94,.146,.025),vec3(.31,.245,.178),glass.mul(pillar.oneMinus()))
+      const angle=ray.xz.length().div(max(.2,ray.y.negate()))
+      image.addAssign(band.mul(body).mul(fine).mul(face).mul(present).mul(smoothstep(.32,4,angle)).mul(.38))
+    }
   }
-  return vec3(.34,.26,.15).mul(glow)
+  return vec3(.34,.26,.15).mul(glow).add(image)
 }
