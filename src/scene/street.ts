@@ -249,6 +249,7 @@ export class Neighbours{
     this.wheels=createTrainWheels(paths,surface)
     this.waiting=createWaiting(paths,surface,this.wheels.roomAt,routes)
     this.life=createLife(this.glide,streetLight())
+    this.life.setShadows(true)
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.fleet=createFleet(this.glide)

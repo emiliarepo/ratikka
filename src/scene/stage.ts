@@ -265,7 +265,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const pathsP=trackLoad(bulkLoad(loadPaths),4)
   const farP=trackLoad(read('horizon.rc'),.5)
-  // The title needs street life, but station construction and WebGL setup do not.
   const [cityRaw,pathsRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
     pathsP,
@@ -581,8 +580,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
   /** Light from the saloon on the street beside the car. */
-  function pushTramWindows(x:number,y:number,z:number,tx:number,tz:number,beam:number,phone:boolean){
-    if(phone){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
+  function pushTramWindows(x:number,y:number,z:number,tx:number,tz:number,beam:number,lampmap:boolean){
+    if(lampmap){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
     for(const along of [-9,0,9])for(const side of [-1,1])
       tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
@@ -608,9 +607,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function resize(){
     level=levels[Math.max(0,settings.graphics-reduction)]
     fetchScans()
-    const detail=level.detail
     const px=innerWidth*innerHeight
-    const coarse=level.compact
     city.setLevel(level)
     adaptive=canSharpen(level,devicePixelRatio,px)
     // A turned phone or a hidden address bar keeps the pace it has found.
@@ -625,15 +622,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(sky.sun.shadow.mapSize.x!==shadowRes){
       sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
     }
-    life.detail=detail
+    life.detail=level.detail
     setSmallCrowd(!level.crowd)
     sky.sharpen(level.deep,level.reflections)
-    life.mobile=coarse
-    // Moving bodies are in the map of a phone every frame anyway. See shadows.ts.
-    const actorShadows=level.actors
-    life.life.setShadows(actorShadows)
-    life.fleet.setShadows(actorShadows)
-    life.wildlife.setShadows(actorShadows)
+    life.mobile=level.compact
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
@@ -826,7 +818,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     note('first picture')
     frame(0,{})
     if(gameMode!=='menu'){
-      // A computer never leaves these out. On a phone no frame builds a shader after this.
+      // With limited memory, prepare nearby ground before the first uncovered ride frame.
       if(limitedMemory)await hold.gather(AROUND,base,12000)
       hold.begin(limitedMemory?0:undefined)
       covered=false
@@ -1014,8 +1006,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
     if(scanned.value)wheelTracks(city.ground.tiles,camera.position)
-    const coarse=level.compact
-    const quality=level.passes
+    const passes=level.passes
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
@@ -1029,7 +1020,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
       if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
       if(upload&&warming){
-        stationsNear(p,()=>optics.warmStreet(quality),true)
+        stationsNear(p,()=>optics.warmStreet(passes),true)
       }
       lastMirror=false
       lastShadowChanged=-1
@@ -1042,9 +1033,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         // No sun gets here, so nothing asks for its shadows.
         const {shadow}=sky.sun,{intensity}=shadow
         shadow.intensity=0
-        try{drawSealed(outdoors(),()=>stationsNear(p,()=>optics.render(ctx,quality),true,false,true),display.shadowMap)}
+        try{drawSealed(outdoors(),()=>stationsNear(p,()=>optics.render(ctx,passes),true,false,true),display.shadowMap)}
         finally{shadow.intensity=intensity}
-      }else drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,quality),true,false,true))
+      }else drawEnclosedMetro(scene,metroNetwork.root,sky,city.layers,display.shadowMap,()=>stationsNear(p,()=>optics.render(ctx,passes),true,false,true))
       tick++
       return
     }
@@ -1100,7 +1091,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)
-    weatherFX(ctx,game,quality,camera,vehicles)
+    weatherFX(ctx,game,passes,camera,vehicles)
     rainlight.update(ctx,level.deep?3:level.detail,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
@@ -1122,22 +1113,21 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       lastMirrorHour=ctx.hour
     }
     lastMirror=mirror
-    const shadowSamePos=lastShadowPos.distanceToSquared(sky.sun.position)<.0225&&
-      lastShadowTarget.distanceToSquared(sky.sun.target.position)<.0225
+    const sunMove=lastShadowPos.distanceToSquared(sky.sun.position)
+    const targetMove=lastShadowTarget.distanceToSquared(sky.sun.target.position)
+    const shadowSamePos=sunMove<.0225&&targetMove<.0225
     const shadowStatic=level.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
-      lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
-      lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
+      sunMove<1e-4&&targetMove<1e-4
     // Buildings, trees and other still things are redrawn every few frames,
     // later during heavy traffic ticks and tile builds. Whatever moves is
     // drawn into the map every frame. See shadows.ts.
-    // Phones wait longest, which pays for what they now draw every frame.
     const shadowStride=shadowSamePos?level.stillStride:level.shadowStride,shadowReach=level.shadowReach
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
     const shaded=level.shadows&&!((sealed||atStation)&&deep)
     sky.sun.shadow.intensity=shaded?1:0
     if(!shaded)lastShadowChanged=-1
-    const stillSkip=!shaded||shadowStatic||shadowDefer||level.shadows&&!game.paused&&lastShadowChanged===city.changed&&
-      lastShadowPos.distanceToSquared(sky.sun.position)<shadowReach**2&&tick%shadowStride!==0
+    const stillSkip=!shaded||shadowStatic||shadowDefer||!game.paused&&lastShadowChanged===city.changed&&
+      sunMove<shadowReach**2&&tick%shadowStride!==0
     display.shadowMap.autoUpdate=shaded&&!shadowStatic
     if(!stillSkip){
       shadows.refresh()
@@ -1149,19 +1139,19 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }else shadowSkipped++
     tramLamps.length=0
     const beam=ctx.night>.04?Math.max(ctx.night,rainfall(ctx)*.55):0
-    const lampmap=coarse&&level.shadows&&!quality
+    const lampmap=level.compact&&level.shadows&&!passes
     if(beam>.04&&(level.detail>=1||lampmap)){
       if(!game.walking){
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
         pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking,game.car.lamps)
-        pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,!!lampmap)
+        pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,lampmap)
       }
       for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:64);i++){
         const v=fleet.visible[i]
         if(v.dist>6400)continue
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2,v.entry.lamps)
-        pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,!!lampmap)
+        pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,lampmap)
       }
       yard.lamps(tramLamps,beam,game.clock)
       farTrains.lamps(tramLamps,beam)
@@ -1169,8 +1159,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird
-    ctx.road=quality===3?life.roadUsers:undefined
-    ctx.cars=quality===3?fleet.visible:undefined
+    ctx.road=passes===3?life.roadUsers:undefined
+    ctx.cars=passes===3?fleet.visible:undefined
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.car.s,camera.position),car:fleet.player.group,wide:isTrain(game.stock),front:game.view==='cab'||game.view==='front',outside:game.view==='front'}:null
@@ -1178,9 +1168,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     glass.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
-      stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
+      stationsNear(p,()=>surroundings.update(camera,passes===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
       drawSealed(sealed||atStation?outdoors():[],()=>
-        stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram,sealed||atStation))
+        stationsNear(p,()=>optics.render(ctx,passes,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram,sealed||atStation))
     })
     spent.picture=performance.now()-drawBegan
     tick++
