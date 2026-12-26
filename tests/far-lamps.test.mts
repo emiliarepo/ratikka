@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DataUtils} from 'three'
-import {LampMap,over} from '../web/render/gpu/far-lamps.js'
+import {FarLamps,LampMap,over} from '../web/render/gpu/far-lamps.js'
 import {lampPlaces} from '../web/render/optics/lamp-places.js'
 import {shine,streetLights} from '../web/scene/street.js'
 import type {Tile} from '../web/town/ground/spatial.js'
@@ -73,4 +73,21 @@ test('lamps on the poles of the wires stand at both ends of the arm',()=>{
   assert.equal(heads.length,2)
   assert.ok(heads.every(([x,y])=>Math.abs(x-40)<1e-6&&y>28&&y<31))
   assert.deepEqual(heads.map(([,,z])=>Math.abs(z)),[2.19,2.19])
+})
+
+test('both lamp scales share one binding and refreshing either preserves the other',()=>{
+  const {near,wide}=new FarLamps(over(2.8,30,1.4))
+  assert.equal(near.picture,wide.picture)
+  const data=near.picture.image.data!,half=data.length/2
+  for(const map of [near,wide]){
+    map.begin(0,0)
+    map.add(lamp)
+    map.end()
+  }
+  assert.ok(at(near,2,2)[0]>0)
+  assert.ok(data.subarray(half).some(Boolean))
+  near.begin(0,0)
+  near.end()
+  assert.ok(!data.subarray(0,half).some(Boolean))
+  assert.ok(data.subarray(half).some(Boolean))
 })
