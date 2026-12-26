@@ -313,7 +313,7 @@ function* furniture({frame:{world},block,solid,station,line,group}:PlatformInter
 
 export function* interior(room:PlatformInterior){
   const {floor,map,axis}=yield* paving(room)
-  const release=polished(floor,room.group,axis,platformGleam(plinths))
+  const release=polished(floor,room.group,axis,platformGleam(plinths,room.frame.length))
   for(const s of sides)yield* relief(room,s)
   yield* ceiling(room)
   const free=yield* furniture(room)
