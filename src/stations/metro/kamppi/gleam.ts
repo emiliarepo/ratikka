@@ -1,6 +1,6 @@
 import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {abs,atan,clamp,cos,dot,exp,float,length,max,min,mix,mod,normalize,pow,reflect,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {abs,atan,clamp,cos,dot,exp,float,floor,length,max,min,mix,mod,normalize,pow,reflect,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
 import {type Finish,type Sight} from '../../parts/platforms/gleam.js'
 import {gekkoCove} from './east-fit.js'
 import {busLights,westBank,westOffset,westToe} from './west-fit.js'
@@ -98,12 +98,20 @@ export const westGleam=(exit?:Texture):Finish=>sight=>{
 /** The bus gates use the west hall axes. The two strips above the aisle
  * light the floor at their feet and appear in it one ceiling height away. */
 export const busGleam:Finish=sight=>{
-  const {deck,ray,gloss}=mirrored(sight,2)
-  const hit=deck.add(ray.mul(3.48))
+  const {deck,ray,grain,gloss}=mirrored(sight,2)
+  // Half-metre slabs break up the reflection. The floor stays still
+  // while the apparent position of the ceiling shifts with the eye.
+  const tile=floor(deck.mul(2))
+  const polish=sin(dot(tile,vec2(17.31,9.79)))
+  const hit=deck.add(ray.mul(3.48)).add(vec2(0,polish.mul(.14)))
   const [a,b]=busLights
   const strips=(d:F,width:number)=>spot(d.sub(a),width).add(spot(d.sub(b),width))
   const pool=strips(deck.y,1.3).mul(.65).add(.48)
-  const sheen=strips(hit.y,.28).mul(.74).add(strips(hit.y,.85).mul(.19))
+  const reach=length(sight.eyeRay)
+  const angle=abs(normalize(sight.eyeRay).y)
+  const fade=smoothstep(3,19,reach).oneMinus().mul(smoothstep(.04,.31,angle))
+  const reflection=strips(hit.y,.68).mul(.41).add(strips(hit.y,1.42).mul(.14))
+  const sheen=reflection.mul(fade).mul(polish.mul(.34).add(.78)).mul(grain.mul(1.7))
   return sight.plain.mul(pool).add(vec3(1,.96,.89).mul(sheen).mul(gloss))
 }
 
