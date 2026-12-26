@@ -439,6 +439,29 @@ export function createGround(u:GroundUniforms){
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
       albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
     })
+    // A second grain scale stays fixed to the ground. Fade it before
+    // individual grains become smaller than the footprint of a pixel.
+    const footprint=max(metre.x,metre.y).toVar()
+    const closeGrain=one.sub(smoothstep(.004,.016,footprint)).mul(one.sub(snow)).toVar()
+    If(closeGrain.greaterThan(0).and(vegetation.or(loose).or(slab).or(sett)),()=>{
+      const sharp=grown(p,157).sub(.5).toVar()
+      const amount=select(vegetation,.84,select(loose,.78,.49))
+      albedo.mulAssign(one.add(sharp.mul(amount).mul(closeGrain)))
+      If(id.equal(9),()=>{
+        // Scattered lenticular pebbles, with a bright shoulder and a
+        // narrow shadow. Keep every pebble clear of its cell boundary.
+        const cell=q.mul(23).toVar()
+        const pick=as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).rgb.toVar()
+        const at=fract(cell).sub(.5).add(pick.xy.sub(.5).mul(.27)).toVar()
+        const d=length(vec2(at.x.add(at.y.mul(pick.b.sub(.5))),at.y.mul(1.34))).toVar()
+        const radius=pick.g.mul(.15).add(.16),aa=footprint.mul(17)
+        const stone=one.sub(smoothstep(radius.sub(aa),radius.add(aa),d))
+        const rim=one.sub(smoothstep(radius,radius.add(aa).add(.08),d))
+        const light=pick.b.mul(.82).add(.81).sub(at.y.mul(2.2))
+        const relief=mix(rim.mul(-.53),light.sub(1),stone).mul(smoothstep(.32,.54,pick.r))
+        albedo.mulAssign(one.add(closeGrain.mul(relief)))
+      })
+    })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{
       const bedAt=(at:Node<'ivec2'>)=>{

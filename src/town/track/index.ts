@@ -61,9 +61,13 @@ const pixel=length(fwidth(metres))
 const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
 const mottling=grain(metres.mul(4.5)).sub(.5).mul(.18)
 const shade=mix(1,slab.mul(.43).add(.73),smoothstep(0,.1,uv().x))
-const soaking=surfaceWater.mul(slab.mul(.21).add(.24))
-const face=shade.mul(soaking.oneMinus()).mul(grit.add(mottling).add(1))
-const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.33)).sub(joint.mul(.98)))
+// Water closes the pores before it pools in the lower joints.
+const film=smoothstep(0,.52,surfaceWater)
+const soaking=film.mul(slab.mul(.12).add(.37))
+const pores=grit.mul(mix(1,.09,film)).add(mottling.mul(mix(1,.38,film)))
+const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
+const face=shade.mul(soaking.oneMinus()).mul(pores.add(1))
+const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.33)).sub(meniscus.mul(.47)).sub(joint.mul(mix(.98,.75,film))))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
 const walk=uv().x.sub(.63).add(sin(uv().y.mul(.72)).mul(.09))

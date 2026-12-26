@@ -50,6 +50,22 @@ test('a driven car has the size of the parked one, open windows and somebody ins
   }
 })
 
+test('a driver is visible through the windscreen above the dash',()=>{
+  const material=new T.MeshBasicMaterial({side:T.DoubleSide})
+  for(const car of coachworks){
+    const body=new T.Mesh(coachwork(car,true),material),glass=new T.Mesh(coachGlass(car),material)
+    const eye=car.belt+.05+Math.min(.42,car.roof-car.belt-.14)*.71
+    const ray=new T.Raycaster(new T.Vector3(-car.w*.44+.024,eye,-4),new T.Vector3(0,0,1))
+    const [pane]=ray.intersectObject(glass),[face]=ray.intersectObject(body)
+    assert.ok(pane&&face&&pane.distance<face.distance)
+    const seat=Math.max(car.foot+.98,car.front+.4)
+    assert.ok(Math.abs(face.point.z-(seat-.31))<.035)
+    body.geometry.dispose()
+    glass.geometry.dispose()
+  }
+  material.dispose()
+})
+
 test('only the front wheels follow a bend, to the side the car turns to',()=>{
   for(const side of [-1,1]){
     const fleet=createFleet(),R=12,v=6

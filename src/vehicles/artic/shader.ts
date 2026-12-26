@@ -1,3 +1,4 @@
+import {upholstery,moulding,tread,brushing,paneLight} from '../saloon/wear.js'
 import {DoubleSide,Vector3,type Color,type MeshStandardMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraViewMatrix,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,modelWorldMatrix,normalView,normalWorldGeometry,
   normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
@@ -30,8 +31,8 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
   const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz).toVar()
   const {a}=diffuseColor
   If(frontFacing.not(),()=>{
-    sum.assign(vec3(.064,.103,.119))
-    a.assign(.105)
+    sum.assign(vec3(.064,.103,.119).add(paneLight))
+    a.assign(.14)
   }).Else(()=>{
     const rim=pow(one.sub(clamp(facing,0,1)),3).toVar()
     if(stable){
@@ -130,7 +131,7 @@ const saloon=seen((sum,light)=>{
         .add(sin(cloth.x.mul(1.7).add(sin(cloth.y.mul(.95)).mul(1.7))).mul(.055))
       // Moulded plastic grain is three times finer than the fabric; fade before Nyquist.
       const detail=one.sub(smoothstep(.08,.28,footprint.mul(3)))
-      sum.mulAssign(select(surface.lessThan(2.5),clarity.mul(weave),detail.mul(grain).mul(.22)).add(1))
+      sum.mulAssign(select(surface.lessThan(2.5),clarity.mul(weave).add(upholstery),detail.mul(grain).mul(.22).add(moulding)))
       If(surface.lessThan(2.5),()=>{
         // Double-stitched side panels, measured from the nearest seat centre.
         const u=min(abs(abs(p.x).sub(.495)),abs(abs(p.x).sub(.926))).toVar(),a=abs(u.sub(.131)).toVar()
@@ -149,13 +150,13 @@ const saloon=seen((sum,light)=>{
       // Compress the sun glint before adding the window and strip so their contours survive.
       const glint=sum.div(sum.add(.45)).mul(.21)
       const reflection=vec3(.055,.065,.078).add(vec3(.21,.24,.27).mul(window)).add(vec3(.32,.30,.25).mul(strip))
-      sum.assign(glint.add(reflection.mul(brush)))
+      sum.assign(glint.add(reflection.mul(brushing)))
     }).Else(()=>{
       // Matte flooring reflects a broad patch below each ceiling strip, never the outdoor panorama.
       const up=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
       const wash=one.sub(smoothstep(.04,.44,abs(abs(p.x).sub(.56))))
       const floor=step(.8,up).mul(step(p.y,1.15))
-      sum.assign(mix(sum,rgb.mul(.62).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
+      sum.assign(mix(sum,rgb.mul(.62).mul(tread).add(vec3(.045,.044,.04).mul(wash).mul(grazing)),floor))
     })
   }).Else(()=>{
     const face=abs(dot(normalView,positionViewDirection)).toVar()
@@ -180,7 +181,6 @@ const threads=vec2(place.x,place.y.add(place.z)).mul(172)
 const resolved=one.sub(smoothstep(.10,.38,length(fwidth(threads))))
 const fibre=sin(threads.mul(6.28318)).toVar()
 const nap=fibre.x.mul(fibre.y).mul(resolved).mul(step(1.5,surface)).mul(step(surface,2.5)).toVar()
-const brush=sin(place.y.mul(1720)).mul(one.sub(smoothstep(.4,1.8,length(positionView)))).mul(.095).add(1)
 const seatNormal=raised(nap.mul(.00016))
 const finish=select(surface.lessThan(1.5),.57,select(surface.lessThan(2.5),nap.mul(.08).add(.88),
     select(surface.lessThan(3.5),.68,select(surface.lessThan(4.5),.31,select(surface.lessThan(5.5),.78,.16)))))

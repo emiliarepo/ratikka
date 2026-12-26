@@ -204,7 +204,9 @@ export class Fleet{
       tmp.set(seat.x,seat.floor??.38,seat.z)
       body.localToWorld(tmp)
       // Grade adds a tiny world-space vertical correction through localToWorld.
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit',towel})
+      const turn=seat.yaw??(seat.facing===1?0:Math.PI)
+      const windowSide=Math.abs(Math.cos(turn))>.5?Math.sign(seat.x*Math.cos(turn)):0
+      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+turn,speed:0,pose:'sit',windowSide,towel})
     }
   }
 

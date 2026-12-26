@@ -490,7 +490,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     wheels.update(clock,eye,near,settings.season)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
-  return {journey,camera,stations,render,reset,silence,dispose,advance,attachAudio,
+  function sealedStart(){
+    const t=journey.train
+    if(!t||t.path||journey.walking)return false
+    const p=journey.route.pose(t.s)
+    const eye={x:p.x,y:p.y+2.2,z:p.z}
+    const mode=metroRideSurface(journey.route.direction,journey.route.pose,t.s,eye,{skylit})
+    return mode==='sealed'||mode==='hidden'
+  }
+  return {journey,camera,stations,render,reset,silence,dispose,advance,attachAudio,sealedStart,
     look:eyes.look,choose:eyes.choose,stepOff:eyes.stepOff,reverse:eyes.reverse,
     get inputMode(){return journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
     /** The train the player is in, as last drawn. */

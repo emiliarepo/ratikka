@@ -213,6 +213,21 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
   }
 }
 
+/** Turn both ends of each branch together with the sprays it carries. */
+function turnCrown(tree:TreeModel,view:number):TreeModel{
+  const angle=view*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle)
+  const turn=(p:TreeModel['cards'][number]['p'])=>{
+    const x=p.x*c+p.z*s,z=p.z*c-p.x*s
+    const lift=Math.max(0,p.y-.32)
+    return p.clone().set(x*(1-.18*lift*view),p.y-lift*(.08*view+.27*x/tree.width),z)
+  }
+  return {
+    width:tree.width,
+    limbs:tree.limbs.map(([a,b,w,v,n])=>[turn(a),turn(b),w,v,n]),
+    cards:tree.cards.map(q=>({...q,p:turn(q.p),yaw:q.yaw+angle})),
+  }
+}
+
 function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean) {
   for(let i=0;i<16;i++) {
     c.save()
@@ -243,16 +258,19 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
     } else {
       // Grass is flat. Its empty rear slice has room for a maple projection,
       // so compact tiles need neither another texture nor another draw.
+      // Three depth slices and a far view. The distant trees share the
+      // latter square between four bearings, each with its own silhouette.
       const ordered=[...models[i-8].cards].sort((a,b)=>a.p.z-b.p.z)
-      // Three disjoint depth slices and their flattened far silhouette.
-      // Centre owns the trunk. Leave a gutter around each 256 px projection.
-      for(let slot=0;slot<4;slot++){
+      for(let slot=0,view=0;slot<4;){
         const maple=i===13&&slot===1,layer=maple?3:slot,cell=maple?9:i
-        const {limbs,cards,width}=models[maple?7:i-8]
-        const sprays=maple?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
+        const tree=models[maple?7:i-8],views=layer===3&&cell<12?4:1
+        const {limbs,cards,width}=view?turnCrown(tree,view):tree
+        const sprays=maple||view?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
         c.save()
         c.translate(slot%2*256,Math.floor(slot/2)*256)
-        c.scale(.5,.5)
+        if(views===4)c.translate(view%2*128,Math.floor(view/2)*128)
+        const scale=views===4?.25:.5
+        c.scale(scale,scale)
         c.beginPath()
         c.rect(14,14,484,484)
         c.clip()
@@ -356,6 +374,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           c.fillRect(0,0,size,size)
         }
         c.restore()
+        if(++view===views){slot++;view=0}
       }
     }
     c.restore()
