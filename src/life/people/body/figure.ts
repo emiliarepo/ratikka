@@ -9,14 +9,15 @@ export type Detail=0|1|2
 export const hip:XYZ=[.092,.961,0],THIGH=.44,SHIN=.44,UPPER=.31,FORE=.267,ANKLE=.09
 /** How far the arms stand out while the body is modelled. */
 export const SPREAD=.3
-export const shoulderOf=({form,age,girth}:Look)=>(age<12?.158:lerp(.17,.152,form))+Math.max(0,girth-1)*.03
-const TORSO=hip[1],SHOULDER=.414
+export const shoulderOf=({form,age,girth}:Look)=>(age<12?.137:lerp(.153,.132,form))+Math.max(0,girth-1)*.03
+const TORSO=hip[1]
+export const SHOULDER=.401
 
 // Height above the hips, half width, front and back.
-const broad=curve([[.505,.062,.052,.064],[.478,.092,.066,.078],[.448,.137,.084,.094],[.4,.166,.102,.103],[.34,.171,.114,.107],[.28,.169,.115,.104],
-  [.2,.156,.11,.097],[.1,.147,.105,.092],[.02,.156,.106,.104],[-.05,.165,.105,.118],[-.11,.165,.102,.12]])
-const slender=curve([[.505,.055,.047,.057],[.478,.083,.06,.071],[.448,.123,.078,.086],[.4,.148,.096,.096],[.34,.15,.106,.098],[.28,.144,.102,.095],
-  [.2,.13,.092,.086],[.1,.127,.09,.085],[.02,.152,.098,.106],[-.05,.169,.102,.123],[-.11,.171,.101,.124]])
+const broad=curve([[.505,.062,.052,.064],[.478,.082,.062,.074],[.448,.116,.079,.089],[.4,.149,.103,.106],[.34,.162,.12,.112],[.28,.153,.116,.108],
+  [.2,.137,.107,.099],[.1,.131,.102,.091],[.02,.15,.106,.104],[-.05,.165,.105,.118],[-.11,.165,.102,.12]])
+const slender=curve([[.505,.055,.047,.057],[.478,.07,.058,.068],[.448,.1,.07,.081],[.4,.13,.09,.092],[.34,.142,.11,.1],[.28,.136,.105,.093],
+  [.2,.116,.09,.087],[.1,.113,.087,.085],[.02,.152,.098,.106],[-.05,.169,.102,.123],[-.11,.171,.101,.124]])
 const legWidth=curve([[-.08,.088,.092,.1],[-.16,.083,.088,.092],[-.26,.073,.079,.081],[-.36,.062,.066,.066],[-.44,.056,.061,.057],[-.52,.053,.052,.064],
   [-.6,.052,.048,.068],[-.7,.043,.041,.053],[-.8,.036,.037,.042],[-.88,.037,.039,.043]])
 const armWidth=curve([[0,.049,.055],[-.08,.05,.054],[-.17,.045,.049],[-.27,.039,.042],[-.31,.038,.041],[-.37,.04,.044],[-.44,.037,.041],[-.52,.029,.035],[-.577,.024,.031]])
@@ -36,8 +37,9 @@ function trunk({form,girth,belly,age}:Look,a:number,y:number,ease_:number,quilt=
   const round=1-ease((y-.44)/.05),room=ease_*(.35+.65*round)+quilt
   const chest=age>13?ease((form-.5)*3)*.024*bump(y,.315,.062)*bump(Math.abs(n),.48,.36)*Math.max(0,c)*girth:0
   const front=belly*.085*bump(y,.1,.13)*Math.max(0,c)**1.4
-  // A little squarer than an ellipse.
-  return [Math.sign(n)*Math.abs(n)**.88*(at(0)+room),TORSO+y,(c>0?-(c**.9)*(at(1)+room)-chest-front:(-c)**.9*(at(2)+room*.8))]
+  // The rib cage is rounder than the hips.
+  const hips=1-ease((y-.015)/.13),x=Math.sign(n)*Math.abs(n)**(1-.12*hips),z=Math.abs(c)**(1-.1*hips)
+  return [x*(at(0)+room),TORSO+y,c>0?-z*(at(1)+room)-chest-front:z*(at(2)+room*.8)]
 }
 /** Cloth round the hips follows both thighs. `z` tells the front of a skirt or a long coat from its back. */
 function skinAt(x:number,y:number,z=0):Skin{
@@ -67,7 +69,7 @@ const cuts:Record<Look['top'],Cut>={
   sweater:{ease:.018,hem:-.06,sleeve:.565,cuff:.008,quilt:0,collar:'round',front:'none'},
   hoodie:{ease:.023,hem:-.055,sleeve:.565,cuff:.009,quilt:0,collar:'hood',front:'none'},
   jacket:{ease:.026,hem:-.07,sleeve:.57,cuff:.013,quilt:0,collar:'high',front:'zip'},
-  puffer:{ease:.044,hem:-.085,sleeve:.57,cuff:.016,quilt:.007,collar:'high',front:'zip'},
+  puffer:{ease:.035,hem:-.085,sleeve:.57,cuff:.016,quilt:.012,collar:'high',front:'zip'},
   coat:{ease:.03,hem:-.42,sleeve:.57,cuff:.018,quilt:0,collar:'lapel',front:'buttons'},
   parka:{ease:.038,hem:-.25,sleeve:.57,cuff:.017,quilt:0,collar:'hood',front:'zip'},
   raincoat:{ease:.036,hem:-.32,sleeve:.57,cuff:.022,quilt:0,collar:'hood',front:'zip'},
@@ -95,6 +97,12 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
   const tall=!furry&&look.shoes==='boots'&&look.bottom!=='jeans'&&look.bottom!=='wide'&&look.bottom!=='work'
   const cols=full(angles[detail]),n=cols.length
   const lean=look.age<18?.88:1,joints=shoulderOf(look)
+  // Creases die out before the zip and fan out from the side seam.
+  const tuck=(a:number,y:number)=>{
+    const side=Math.sin(a),slope=.052*side+.024*Math.sin(2*a+girth)
+    const u=y-slope
+    return (.8*bump(u,.103,.022)-bump(u,.075,.016)+.66*bump(u,.036,.021))*Math.abs(side)
+  }
   const surface=(a:number,y:number,lift=0)=>{
     const wave=cut.quilt&&y<.45?cut.quilt*(1-2*Math.abs((y*(1/.075)%1+1)%1-.5)*1.7):0
     const p=trunk(look,a,y,(furry?lerp(-.012,cut.ease,ease((y+.05)/.13)):cut.ease)+lift,wave)
@@ -106,6 +114,12 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const fold=(near?.006*Math.sin(6*a+girth)*bump(y,cut.hem,.05):0)+.009*bump(y,.075,.14)*Math.sin(7*a+8*y)+.006*bump(y,.23,.09)*Math.cos(5*a-17*y)
       p[0]+=Math.sin(a)*fold
       p[2]-=Math.cos(a)*fold
+    }
+    // Cloth gathers diagonally where the torso bends over the waistband.
+    if(near&&!furry&&!cut.quilt&&y>.03&&y<.25){
+      const pleat=.012*bump(y,.095,.082)*Math.sin(72*y+2.6*Math.sin(a)+girth)+.013*Math.max(0,tuck(a,y))
+      p[0]+=Math.sin(a)*pleat
+      p[2]-=Math.cos(a)*pleat
     }
     const edge=near&&!furry&&!tucked?(.004*Math.cos(2*a+.4)+.003*Math.sin(5*a+girth*4))*bump(y,cut.hem,.066):0
     p[1]+=edge
@@ -124,8 +138,10 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     // Shade the seams. The cloth surface itself follows the body normals.
     const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
     const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
-    const fold=1-.46*underarm-.11*hem-.18*neck
-    return cut.quilt&&near?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.58:1.07)):shade(dye,fold)
+    const seam=Math.abs(Math.sin(a)),turn=near?.19*seam**4:0
+    const wrinkle=near&&!cut.quilt&&y>.03&&y<.25?.36*tuck(a,y):0
+    const fold=1-.43*underarm-.21*hem-.27*neck-turn+wrinkle
+    return cut.quilt&&detail?shade(dye,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.43:1.12)):shade(dye,fold)
   }
 
   // Trunk and sleeves share their points round the armholes.
@@ -135,7 +151,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     for(let y=-.09;y>last+.05;y-=step)extra.push(y)
     // The cloth and its inside bend alike at the hem.
     if(last<-.12)extra.push(last+.03)
-    const ys=[...heights[detail].filter(y=>y>last+.01),...extra,last]
+    // Quilt seams and the crowns between them need their own rows even
+    // when the passenger is across the aisle.
+    const quilting=cut.quilt&&detail?[.2625,.225,.1875,.15,.1125,.075,.0375,0,-.0375,-.075]:[]
+    const ys=[...heights[detail].filter(y=>!quilting.length||y>=.3),...quilting,...extra].filter(y=>y>last+.009)
+    ys.push(last)
     const [high,low]=holes[detail],from=ys.indexOf(high),to=ys.indexOf(low)
     const banded=look.pattern!=='plain'||look.top==='work'||look.top==='towel'
     const tones=banded?ys.slice(1).map((y,r)=>cols.map(a=>cloth(a,(ys[r]+y)/2))):undefined
@@ -168,11 +188,11 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     const a=side*Math.PI/2+k*2*Math.PI/count,out=side*Math.sin(a)
     const cloth=extra>0&&!furry
     const edge=cloth?(.01*Math.sin(2*a+.5)-.013*out)*bump(t,cut.sleeve,.047):0
-    const slant=t+(.038-.026*out)*ease(1-t/.19)+edge
+    const slant=t+(.036-.021*out)*ease(1-t/.19)+edge
     const s=armWidth(-t)
     // The first ring is small, so that the shoulder slopes and rounds off.
-    const cap=.55+.45*ease(t/.086)+.11*bump(t,.075,.046)*Math.max(0,out)
-    const bulk=lerp(1,girth,.7)*lean*cap,r=s[0]*bulk+extra*cap,d=s[1]*bulk+extra
+    const cap=.38+.62*ease(t/.097)+.065*bump(t,.076,.05)*Math.max(0,out)
+    const bulk=lerp(1,girth,.7)*lean*cap*(1+.18*bump(t,.18,.13)+.13*bump(t,.39,.09)),r=s[0]*bulk+extra*cap,d=s[1]*bulk+extra
     // The sleeve bunches on the inside of the elbow and above the wrist.
     const crease=cloth?(.011*bump(t,.32,.06)+.008*bump(t,.49,.048))*Math.sin(139*t+2*Math.cos(a))
       +.004*Math.sin(4*a+11*t)*bump(t,cut.sleeve,.08):0
@@ -189,7 +209,14 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       const quilt=cut.quilt?cut.quilt*(near?Math.sin(t*70):0):0,loose=cut.ease*.72+(t>.5?-cut.ease*.72+cut.cuff:0)+quilt+(near?.004*bump(t,cut.sleeve-.009,.011):0)
       const colour=look.pattern==='stripes'&&t<.5&&Math.floor(t/.045)%2===0||look.pattern==='block'&&t<.1?second:
         furry?limbTone(furry,t/.57):look.top==='work'&&t>.36&&t<.46?ink(0xdfe3e2):t>.53&&look.top!=='shirt'?shade(main,.84):main
-      const next=ring.map((_,k)=>clay.vertex(arm(side,k,count,t,loose),colour,armSkin(side,t))),last=rings[rings.length-1]
+      const next=ring.map((_,k)=>{
+        const bend=2*Math.PI*k/count
+        const pinch=near&&!furry?bump(t,.32,.073)*(.5+.5*Math.sin(139*t-2*side*Math.sin(bend))):0
+        const cuff=near&&!furry?bump(t,cut.sleeve-.013,.006):0
+        const under=near&&!furry?(.5-.5*Math.cos(bend))*bump(t,.15,.23):0
+        const puff=near&&cut.quilt?.22*Math.sin(t*70):0
+        return clay.vertex(arm(side,k,count,t,loose),shade(colour,1-.46*pinch-.32*cuff-.32*under+puff),armSkin(side,t))
+      }),last=rings[rings.length-1]
       if(look.pattern!=='plain'||look.top==='work')clay.sheet([last.map(i=>clay.dye(i,colour)),next],true)
       else clay.sheet([last,next],true)
       rings.push(next)
@@ -300,8 +327,13 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         clay.sheet(rows,false)
       }
     }else if(cut.front==='zip'){
-      tape(-.075,.075,ys,.004,()=>shade(main,.86))
-      if(near)tape(-.018,.018,ys,.0065,()=>blend(second,ink(0x9a9d9f),.5))
+      tape(-.081,.081,ys,.004,()=>shade(main,.43))
+      if(near){
+        // Folded placket either side of the teeth and a flat metal pull.
+        for(const s of [-1,1])tape(s*.092-.027,s*.092+.027,ys,.008,()=>shade(main,1.14))
+        tape(-.054,.054,[.446,.436,.408,.402],.018,k=>ink(k===1?0xe2dfd4:0x757778))
+      }
+      if(near||cut.quilt)tape(-.028,.028,ys,.009,()=>blend(second,ink(0xaaa9a1),.68))
     }else if(cut.front==='buttons'){
       tape(-.07,.07,ys,.003,()=>shade(main,look.top==='shirt'?1.08:.9))
       if(near)for(let i=0;i<(look.top==='shirt'?6:4);i++){
@@ -312,6 +344,15 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     if(near&&(look.top==='jacket'||look.top==='puffer'||look.top==='parka'||look.top==='raincoat'||look.top==='coat'||look.top==='hoodie'))
       for(const side of [-1,1])tape(side*.72-.16,side*.72+.16,look.top==='hoodie'?[.12,.02]:[.075,.06],.004,()=>shade(main,look.top==='hoodie'?.9:.62))
+    if(near&&look.bag==='none'&&!look.vest&&(look.top==='shirt'||look.top==='jacket')){
+      // A folded pocket shares the chest contour, with a returned top edge.
+      const rows=[.354,.35,.343,.337,.30,.266,.253].map((y,i)=>spread(.20,.92,7).map(a=>{
+        const p=surface(a,y,i===1?.013:.007)
+        const rise=i===6?.024*Math.abs(a-.56):0
+        return clay.vertex([p[0],p[1]+rise,p[2]],shade(main,[.54,1.23,.91,.62,.94,.9,.57][i]),skinAt(p[0],y))
+      }))
+      clay.sheet(rows,false)
+    }
     if(look.top==='uniform'||look.vest)vest()
   }
   /** The hi-vis vest of a ticket inspector. */
@@ -399,8 +440,9 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
         const cuff=near&&bottom==='shorts'&&first?bump(t,end,.065):0
         const rise=cuff*(.004*Math.cos(a+.6)+.003*Math.sin(3*a))
         const fold=cuff*(.003*Math.sin(4*a+side)+.004*bump(t,end-.01,.012)-.003*bump(t,end,.005))
+        const knee=first&&near&&!furry&&bottom!=='shorts'?bump(t,.46,.085)*Math.sin(84*t+2.3*Math.sin(a)*side):0
         const dye=bottom==='work'?paint(((ts[i-1]??t)+t)/2):paint(t)
-        return clay.vertex(at(side,a,t-rise,extra(t)+fold),dye,legSkin(side,t))
+        return clay.vertex(at(side,a,t-rise,extra(t)+fold+.009*knee),shade(dye,1+.35*knee-.32*cuff*bump(t,end-.018,.005)),legSkin(side,t))
       }))
       const all=first?[side>0?[...first]:[...first].reverse(),...rings]:rings
       if(bottom==='work')for(let i=0;i<all.length-1;i++){
