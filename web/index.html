@@ -87,9 +87,6 @@
   <script>
     // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.
     (()=>{
-      const promote=()=>document.querySelectorAll('link[data-later]').forEach(link=>{link.media='all';link.removeAttribute('data-later')})
-      if(document.readyState==='complete')promote()
-      else addEventListener('load',promote,{once:true})
       const say=text=>{
         let times=1
         // The game writes this into its own record when it starts again.
