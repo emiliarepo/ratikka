@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Group,Mesh,MeshLambertMaterial} from 'three'
+import {pasilaUnderpass} from '../web/stations/rail/pasila-underpass.js'
 import {openLamps} from '../web/stations/rail/platform-fittings.js'
 import {StationBatch,glowing} from '../web/stations/rail/station-batch.js'
 import {lampField} from '../web/stations/rail/platform-light.js'
@@ -46,4 +48,20 @@ test('canopy light falls off along the platform and stops above the underpass',(
   assert.equal(data[centre],0)
   assert.equal(data[centre+2+10*4],0)
   map.dispose()
+})
+
+test('the Pasila prints receive platform light and only the bicycle strokes cover the lane',t=>{
+  const drawing=new Proxy({},{get:()=>()=>{}})
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document')
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>drawing})}})
+  t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else Reflect.deleteProperty(globalThis,'document')})
+  const root=new Group()
+  const work=pasilaUnderpass([{u:0,tracks:'9–10'}],root,new StationBatch(),{x:0,y:0,z:0,tx:1,tz:0},(x,z,y)=>[x,y,z])
+  let step=work.next()
+  while(!step.done)step=work.next()
+  const print=root.getObjectByName('Alikulun opasteet')
+  assert.ok(print instanceof Mesh&&print.material instanceof MeshLambertMaterial)
+  assert.equal(print.material.userData.platformLight,true)
+  assert.ok(print.material.alphaTest>0)
+  step.value.dispose()
 })

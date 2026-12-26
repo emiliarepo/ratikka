@@ -1,6 +1,6 @@
 import {DataTexture,LinearFilter,Mesh,MeshLambertMaterial,Vector3,type Group,type MeshLambertMaterialParameters} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
+import {Fn,faceDirection,materialColor,abs,cameraPosition,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import {ownTexture,ownTriple} from '../../render/gpu/nodes.js'
 import {lying,surfaceWater} from '../../render/materials.js'
@@ -40,7 +40,7 @@ export function lampField(lamps:readonly Lamp[],deck:number){
   return {map,origin:new Vector3(x,deck,z),scale:new Vector3(scale/width,1/STOREY,scale/height)}
 }
 
-/** Opt in only the station's own stone, stairs and fittings. Mounted signs,
+/** Opt in only the station's own stone, stairs and fittings. Printed markings share this finish. Backlit signs,
  * glass and the lights themselves retain their separate finishes. */
 export function platformPaint(props:MeshLambertMaterialParameters={}){
   const m=paint(props)
@@ -63,8 +63,10 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:
   // Cool skylight between the warm pools, without recolouring the daytime slabs.
   const shade=mix(vec3(1),mix(vec3(.56,.64,.78),vec3(.95),pool),night)
   const glow=Fn(()=>{
-    const level=normalWorldGeometry.y
-    const light=diffuseColor.rgb.sqrt().mul(pool).mul(level.mul(.43).add(.73)).toVar()
+    // The survey polygons wind both ways. Light the side facing the viewer.
+    const normal=normalWorldGeometry.mul(faceDirection),level=normal.y
+    // Let darker brick and asphalt catch the same reflected lamps as pale stone.
+    const light=diffuseColor.rgb.sqrt().mul(pool.mul(1.2).min(.86)).mul(level.mul(.43).add(.73)).toVar()
     // A rough reflection of the row overhead, sampled where a ray from
     // the eye reaches a canopy 4 m up. Break it at the darker joints.
     const ray=positionWorld.sub(cameraPosition).toVar(),rise=max(.4,ray.y.negate())
@@ -72,11 +74,11 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:
     const bright=dot(image.sample(mirror),weights).toVar()
     const gloss=smoothstep(.012,.13,diffuseColor.g).mul(smoothstep(.9,.99,level))
     const fade=smoothstep(0,.7,ray.y.negate()).mul(smoothstep(8,38,length(ray)).oneMinus())
-    light.addAssign(bright.pow(2).mul(gloss).mul(fade).mul(mix(.12,1.35,surfaceWater.mul(smoothstep(-.8,0,p.y)))).mul(lying.oneMinus()))
+    light.addAssign(bright.pow(2).mul(gloss).mul(fade).mul(mix(.16,2.1,surfaceWater.mul(smoothstep(-.8,0,p.y)))).mul(lying.oneMinus()))
     // High receives the near lamps in the renderer. On compact levels
     // use the same local light and wet streaks as the street outside.
     const near=vec3(0).toVar()
-    addLamplight({indirectDiffuse:near},positionWorld,normalWorldGeometry,undefined,.35)
+    addLamplight({indirectDiffuse:near},positionWorld,normal,undefined,.35)
     addStreaks({directSpecular:near},positionWorld,level.mul(smoothstep(-.8,0,p.y)))
     return light.mul(vec3(1,.82,.59)).mul(night).add(near)
   })()
@@ -84,8 +86,9 @@ export function lightPlatforms(root:Group,lamps:readonly Lamp[],deck:number,sky:
     if(!(o instanceof Mesh))return
     const m=o.material
     if(m instanceof MeshLambertMaterial&&m.userData.platformLight&&!('field' in m)){
-      const pigment=m.vertexColors?painted:(materialColor as unknown as Node<'vec4'>).rgb
-      dress(Object.assign(m,{field}),{colorNode:pigment.mul(shade),emissiveNode:glow})
+      const texel=materialColor as unknown as Node<'vec4'>
+      const pigment=m.vertexColors?painted:texel.rgb
+      dress(Object.assign(m,{field}),{colorNode:m.alphaTest?vec4(pigment.mul(shade),texel.a):pigment.mul(shade),emissiveNode:glow})
     }
   })
   return ()=>field.map.dispose()
