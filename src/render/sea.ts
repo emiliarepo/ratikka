@@ -1,6 +1,6 @@
 import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,type PerspectiveCamera,type RenderTarget,type Texture} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,cameraPosition,clamp,dot,exp,float,length,max,min,mix,normalize,positionWorld,pow,reflect,select,sin,smoothstep,
+import {Fn,If,cameraPosition,clamp,dot,exp,float,floor,fract,length,max,min,mix,normalize,positionWorld,pow,reflect,select,sin,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
@@ -104,19 +104,30 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const path=depth.div(c.mul(.28).add(.72))
       const bed=uv.add(r.mul(min(.56,depth.mul(.79)))).toVar()
       const chips=noise(turn(bed,.8,.6).mul(15)).toVar()
-      const p=bed.mul(3.9).add(chips.mul(.19)).toVar()
-      const height=noise(p).mul(.78).add(chips.mul(.22)).toVar()
-      const face=clamp(height.sub(noise(p.add(vec2(.26,.31)))).mul(2.4).add(.86),.27,1.56)
-      const pebble=smoothstep(.47,.67,height.add(rime.sub(.5).mul(.3)))
-      const granite=mix(vec3(.054,.066,.049),vec3(.32,.305,.247).mul(face),pebble)
+      // Offset each stone inside a skewed patch of bed. Fade its rim
+      // before refraction can break it into glitter at grazing angles.
+      const p=bed.mul(vec2(4.2,5.8)).add(vec2(chips.mul(.16),rime.mul(1.7))).toVar()
+      p.x.addAssign(p.y.mul(.37))
+      const cell=floor(p).toVar()
+      const seed=fract(dot(fract(cell.mul(vec2(.1031,.11369))),cell.yx.add(19.19))).toVar()
+      const centre=fract(vec2(seed.mul(17),seed.mul(41))).mul(.34).add(.33)
+      const off=fract(p).sub(centre).toVar()
+      const radius=seed.mul(.22).add(.08).add(chips.mul(.062)).toVar()
+      const pebble=one.sub(smoothstep(radius.sub(.056),radius,length(off))).mul(one.sub(smoothstep(3,8,d)))
+        .mul(smoothstep(.35,.68,fract(seed.mul(9)).add(rime.sub(.5).mul(.7))))
+      const face=clamp(dot(off,vec2(-1.28,-1.62)).add(chips.mul(.38)).add(.64),.25,1.45)
+      const granite=mix(vec3(.061,.067,.041),vec3(.236,.209,.179).mul(face),pebble)
       const ripple=sin(metres.mul(26).add(rime.mul(12))).mul(.07).mul(one.sub(smoothstep(4,11,d)))
-      const sand=vec3(.63,.49,.263).mul(chips.mul(.28).add(.85).add(ripple))
+      const sand=vec3(.54,.39,.18).mul(chips.mul(.28).add(.85).add(ripple))
       const stems=noise(turn(bed,.94,.34).mul(vec2(15,2)))
       const weed=mix(vec3(.051,.046,.017),vec3(.165,.228,.064),smoothstep(.39,.73,stems.mul(.56).add(rime.mul(.44))))
-      const floor=mix(sand,granite,pebble.mul(.19)).mul(bedMix.x).add(granite.mul(bedMix.y)).add(weed.mul(bedMix.z))
-      const water=exp(vec3(-2.65,-1.23,-1.53).mul(path))
-      deep.assign(mix(deep,floor,water.mul(shallows)))
-      fresnel.mulAssign(one.sub(shallows.mul(c).mul(.62)))
+      const bottom=mix(sand,granite,pebble.mul(.19)).mul(bedMix.x).add(granite.mul(bedMix.y)).add(weed.mul(bedMix.z))
+      // Suspended matter hides the bed quickly. In the first metre
+      // the green light lasts a little longer than red or blue.
+      const water=exp(vec3(-3.85,-3.36,-5.7).mul(path))
+      deep.assign(mix(deep,vec3(.047,.063,.021),smoothstep(.004,.14,amount)))
+      deep.assign(mix(deep,bottom,water.mul(shallows)))
+      fresnel.mulAssign(one.sub(shallows.mul(c).mul(.85)))
       const wave=sin(metres.mul(4.8).add(phase.mul(3.8)).add(rime.mul(5)).add(chop.x.mul(1.2)))
       breaker.assign(smoothstep(.63,1,wave).mul(smoothstep(.16,.56,amount)).mul(bedMix.x)
         .mul(smoothstep(.21,.64,chips)).mul(one.sub(freeze)).mul(one.sub(smoothstep(12,40,d))))
@@ -129,10 +140,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     openSky.mulAssign(one.sub(shade))
     deep.mulAssign(one.sub(shade.mul(.56)).mul(gust.mul(.38).add(swell.y.mul(.31)).add(.78)))
     const col=mix(deep.mul(mix(one.sub(cloud.mul(.33)),.054,night)),sky,fresnel).toVar()
-    // Translucent Baltic turquoise subsurface scatter through sunlit wave crests
+    // Subsurface scatter through sunlit wave crests
     // and subtle wind-driven whitecap flecks on choppy water.
     const crest=max(0,swell.y.mul(.7).add(chop.y.mul(.65))),sss=pow(max(0,dot(sunDir,v.negate())),3).mul(.55).add(.25)
-    col.addAssign(vec3(.02,.19,.18).mul(sunBright).mul(openSky).mul(crest).mul(sss).mul(one.sub(fresnel.mul(.65))).mul(one.sub(night)))
+    col.addAssign(mix(vec3(.02,.19,.18),vec3(.12,.15,.046),shallows).mul(sunBright).mul(openSky).mul(crest).mul(sss).mul(one.sub(fresnel.mul(.65))).mul(one.sub(night)))
     const foam=smoothstep(.42,.82,wind).mul(smoothstep(.34,.68,chop.y.mul(1.2).add(gust.mul(.55)))).mul(one.sub(smoothstep(40,650,d)))
     col.assign(mix(col,mix(skyMid,vec3(.92,.95,.97),.65).mul(one.sub(night.mul(.55))),foam.mul(.28).mul(one.sub(shelter))))
     col.assign(mix(col,vec3(.77,.85,.82).mul(one.sub(night.mul(.92))).mul(one.sub(shade.mul(.52))),breaker.mul(.62)))
