@@ -366,3 +366,23 @@ test('weekend demand rises later, peaks around midday and repeats weekly',()=>{
   }
   assert.equal(at(0,8),at(7,8))
 })
+
+test('an estimated one-way street draws the same turns as one direction of its two-way twin',()=>{
+  function turns(oneway:boolean){
+    const roads=[way([-900,0,0,0],4),way([0,0,0,900],4,{oneway,back:oneway?0:1}),way([0,0,0,-900],4)]
+    const flow=new Flow(build(roads,[-900,-900,900,900]),flat,undefined,0),right:number[]=[]
+    for(let id=1;id<=24;id++){
+      flow.begin()
+      flow.advance(at,0,0)
+      assert.ok(flow.accept(0,id,'car',855,8))
+      for(let i=1;i<=110;i++)flow.advance(at+i/10,0,0)
+      const [car]=flow.visible(at+11,0,0)
+      assert.ok(Math.abs(car.z)>10)
+      if(car.z>0)right.push(id)
+    }
+    return right
+  }
+  const both=turns(false)
+  assert.ok(both.length>0&&both.length<24)
+  assert.deepEqual(turns(true),both)
+})

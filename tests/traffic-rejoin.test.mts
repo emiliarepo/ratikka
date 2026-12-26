@@ -268,3 +268,20 @@ test('at a fork a cyclist can leave a long shared track for a side street',()=>{
   assert.equal(ride(5),2,'a tram on a bridge leaves the straight road free')
   assert.equal(ride(0),3)
 })
+
+test('cyclists take the last fork before a chain of streets leads onto rails',()=>{
+  const points=Array.from({length:101},(_,i):Point=>[80+i,0,0])
+  const rail=new Route('1-0',{length:100,first:0,last:100,points,speed:points.map(()=>40),stops:[]})
+  const cycle:Edge[]=[
+    {w:1,p:[[-30,0,0],[0,0,0]],v:4,next:[[1,[[0,0,0],[2,0,0]]],[2,[[0,0,0],[0,0,2]]]]},
+    {w:2,p:[[2,0,0],[68,0,0]],v:4,next:[[3,[[68,0,0],[70,0,0]]]]},
+    lane(3,[[0,0,2],[0,0,100]],2,4),
+    {w:4,p:[[70,0,0],[78,0,0]],v:4,next:[[4,[[78,0,0],[80,0,0]]]]},
+    lane(5,[[80,0,0],[180,0,0]],4,4),
+  ]
+  const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{'1-0':rail},
+    [{id:1,kind:'cycle',edge:0,s:20,speed:4}])
+  const focus={x:0,z:0}
+  for(let i=0;i<80;i++)sim.advance(.1,[],focus)
+  assert.equal(sim.inspect(focus,80)[0].way,3)
+})
