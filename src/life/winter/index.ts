@@ -93,7 +93,7 @@ export function createWinter({game,life,ground,sound,half}:Parts){
           breathe(puffs,now,camera.position.x+dx*.32,camera.position.y-.13,camera.position.z+dz*.32,dx,dz,game.pace,.2)
         }
       }
-      park(cold,flows?step:0,now)
+      if(!game.work)park(cold,flows?step:0,now)
       puffs.update(now,night)
     },
     dispose(){puffs.dispose()},

@@ -5,14 +5,34 @@ import {SIZE,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*SIDE)
+const parsedStreets=new WeakMap<object,readonly Street[]>()
+
+function cachedStreets(raw:unknown):readonly Street[]{
+  if(!raw||typeof raw!=='object')return []
+  let streets=parsedStreets.get(raw)
+  if(!streets){
+    streets=readStreets(raw)
+    parsedStreets.set(raw,streets)
+  }
+  return streets
+}
 
 /** Darkest at the tyre, fading into the ridge between the wheels. Overlapping paths share the deeper rut. */
 function tyre(x:number,z:number,width:number,pressure:number){
-  for(let j=Math.max(0,Math.floor(z)-3);j<=Math.min(SIDE-1,z+3);j++)
-    for(let i=Math.max(0,Math.floor(x)-3);i<=Math.min(SIDE-1,x+3);i++){
-      const depth=1-((i+.5-x)**2+(j+.5-z)**2)/(width*width),k=j*SIDE+i
-      if(depth>0)data[k]=Math.max(data[k],255*pressure*depth*depth)
+  const j0=Math.max(0,Math.ceil(z-width-.5)),j1=Math.min(SIDE-1,Math.floor(z+width-.5))
+  const i0=Math.max(0,Math.ceil(x-width-.5)),i1=Math.min(SIDE-1,Math.floor(x+width-.5))
+  if(j0>j1||i0>i1)return
+  const inv=1/(width*width),peak=255*pressure
+  for(let j=j0;j<=j1;j++){
+    const dz=j+.5-z,dz2=dz*dz,row=j*SIDE
+    for(let i=i0;i<=i1;i++){
+      const dx=i+.5-x,depth=1-(dx*dx+dz2)*inv
+      if(depth>0){
+        const val=peak*depth*depth,k=row+i
+        if(val>data[k])data[k]=val
+      }
     }
+  }
 }
 
 interface Road {street:Street;x:number;z:number}
@@ -54,7 +74,7 @@ function* draw(roads:Road[]){
     }
     let from=1,to=influence(0)
     for(let s=0;s<street.length;s+=.125){
-      if(s%8===0)yield
+      if(s%2===0)yield
       if(Number.isInteger(s)){from=to;to=influence(s+1)}
       const p=street.at(s),a=x+p.x,b=z+p.z
       if(a< -p.left-p.right||b< -p.left-p.right||a>rutSpan+p.left+p.right||b>rutSpan+p.left+p.right)continue
@@ -66,7 +86,7 @@ function* draw(roads:Road[]){
         const use=l===lines.length-1||centre!==undefined&&l===1?1:.73
         const phase=(street.start+s)*.39+l*4.3
         const mid=(lines[l-1]+lines[l])/2+.09*Math.sin(phase*.47)
-        for(const side of [-1,1]){
+        for(let side=-1;side<=1;side+=2){
           const d=mid+side*.78
           const depth=pressure*use*(.84+.12*Math.sin(phase+side*.6)+.04*Math.sin(phase*2.7))
           const width=2.24+.38*Math.sin(phase*.76+side)
@@ -93,10 +113,15 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number){
       const key=i+'_'+k,tile=tiles.get(key)
       loaded.set(key,tile?.streets)
       if(!tile)continue
-      for(const street of readStreets(tile.streets)){
-        if(!(street.flags&DECK))roads.push({street,x:tile.x-west,z:tile.z-north})
+      const dx=tile.x-west,dz=tile.z-north
+      for(const street of cachedStreets(tile.streets)){
+        if(street.flags&DECK)continue
+        const [minX,maxX,minZ,maxZ,width]=street.bounds,margin=Math.max(16,width)
+        if(dx+maxX<-margin||dx+minX>rutSpan+margin||dz+maxZ<-margin||dz+minZ>rutSpan+margin)continue
+        roads.push({street,x:dx,z:dz})
       }
     }
+  yield
   yield* draw(roads)
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
@@ -115,7 +140,7 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:num
     }
     pending=redraw(tiles,Math.round(x),Math.round(z))
   }
-  const until=performance.now()+.85
+  const until=performance.now()+.45
   do{
     if(pending.next().done){
       pending=undefined
