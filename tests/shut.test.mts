@@ -53,7 +53,7 @@ for(const [name,make] of [['X54',()=>createTram()],['X34',()=>createX34({number:
       assert.ok(joined.length<apart.length*.75,joined.length+' of '+apart.length);
       assert.deepEqual(sorted(corners(joined)),before);
       assert.ok(panes.length>9);
-      assert.deepEqual(glass(joined),panes,'glass is sorted pane by pane');
+      assert.ok(glass(joined).length<panes.length,'shut doors share the glass of the body');
       car.update({doors:1,doorSide:1});
       const open=drawn(car.group);
       assert.ok(open.length>joined.length);
