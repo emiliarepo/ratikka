@@ -4,7 +4,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {addLamplight} from '../../render/lamplight.js'
-import {BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,scan,scanned,scanSlope} from '../../render/materials.js'
+import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,scan,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
@@ -290,9 +290,51 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       If(brick.or(stone),()=>{
         const occluded=clamp(slope.y.negate().mul(.56).add(float(.43).sub(sample.w).mul(.67)),-.12,.44)
         wall.mulAssign(one.sub(occluded.mul(strength).mul(.85)))
+        // Read joints from the scanned bond. A pale lime bed sits under
+        // the lit lower edge of the fired clay, even on a shaded street.
+        If(brick.and(stone.not()).and(homes.or(wood)),()=>{
+          const mortar=one.sub(smoothstep(.22,.45,sample.w)).mul(strength)
+          wall.assign(mix(wall,vec3(.39,.36,.31),mortar.mul(.57)))
+          wall.mulAssign(one.add(clamp(slope.y.mul(.71),-.46,.36)))
+        })
       })
       rough.assign(mix(.82,sample.w.mul(.14).add(.73),strength).sub(damp.mul(.32)))
     }).ElseIf(masonry.not().and(finer).and(style.notEqual(11)),()=>{weathered(wall,metres,n,seed,dist,headRoom.mul(3.2),rise.mul(3.2),brick.or(wood).or(newbuild))})
+    If(homes.or(wood).and(scanned.greaterThan(0)).and(dist.lessThan(48)).and(house.z.greaterThanEqual(0)).and(brick.not()).and(wp.y.greaterThan(footed)),()=>{
+      const resolved=one.sub(smoothstep(19,48,dist))
+      If(wood,()=>{
+        // Painted weatherboards overlap. Light catches the bevel above
+        // the shadow of each lap. Run the grain along the board.
+        const row=metres.y.div(.145),face=fract(row),board=hash(vec2(seed,floor(row)))
+        const aa=metre.y.div(.145),clear=one.sub(smoothstep(.18,.67,aa)).mul(resolved)
+        const gap=one.sub(smoothstep(.03,aa.add(.115),face)),lip=smoothstep(.80,.98,face)
+        const grain=noise(vec2(metres.x.mul(.95),metres.y.mul(42)).add(board.mul(11))).sub(.5)
+        wall.mulAssign(one.add(board.sub(.5).mul(.31).add(grain.mul(.19)).add(lip.mul(.34)).sub(gap.mul(.67)).mul(clear)))
+        relief.y.addAssign(lip.mul(.62).sub(gap.mul(.44)).mul(clear))
+        rough.assign(mix(.8,.56,clear))
+      }).ElseIf(homes,()=>{
+        // Aggregate is exposed on precast faces. Render keeps the scan
+        // under broad washes of lime and vertical runoff below the roof.
+        const rainwash=noise(metres.mul(vec2(.54,.083)).add(seed)).sub(.5)
+        const foot=one.sub(smoothstep(.13,1.35,rise))
+        const washout=noise(metres.mul(vec2(1.8,.18)).add(seed)).sub(.5)
+        const splash=smoothstep(.04,.31,washout).mul(foot)
+        const washed=rainwash.mul(.43).sub(splash.mul(.26)).sub(foot.mul(.1)).mul(resolved)
+        wall.mulAssign(one.add(washed))
+        If(era.greaterThanEqual(2),()=>{
+          // Use just the stone relief from the road scan. Paving would
+          // stamp its square joints across the full-height panels.
+          const scale=METRES[ASPHALT]*1.8
+          const at=metres.div(scale),a=dx.div(scale),b=dy.div(scale)
+          const grit=scan(float(ASPHALT),at,a,b).toVar()
+          const pores=grit.w.sub(.5).mul(.53).add(luminance(grit.rgb).div(MEAN).sub(1).mul(.41))
+          const aggregate=select(prefab,1,.52).mul(resolved)
+          const drain=one.sub(smoothstep(.012,.097,min(uv.x,one.sub(uv.x)))).mul(one.sub(smoothstep(.08,.57,y)))
+          wall.mulAssign(one.add(pores.sub(drain.mul(.41)).mul(aggregate)))
+          relief.addAssign(scanSlope(float(ASPHALT),at,a,b).mul(.76).mul(aggregate))
+        })
+      })
+    })
     If(house.z.lessThan(-2.5),()=>{
       wall.assign(clad(wall,metres,one,dist).mul(mix(vec3(.62,.64,.66),vec3(1),smoothstep(.10,.18,wp.y))))
     }).ElseIf(house.z.lessThan(-.5),()=>{
@@ -392,7 +434,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         const d=min(vec2(1).sub(f),f).toVar()
         const grout=mix(one.sub(smoothstep(.01,.079,min(d.x.mul(2.4),d.y))),.12,smoothstep(.003,.019,broad))
         wall.mulAssign(mix(1,hash(tile).mul(.37).add(.82).add(grout.mul(.33)),close.mul(one.sub(smoothstep(.005,.04,broad)))))
-      }).ElseIf(wood.and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
+      }).ElseIf(wood.and(scanned.equal(0)).and(wp.y.greaterThan(select(grounded,footed,-99))),()=>{
         wall.mulAssign(one.sub(close.mul(.21).mul(line(abs(fract(wp.x.mul(12)).sub(.5)),.05,dd.x.mul(5)))))
       }).ElseIf(newbuild.not().and(historic.or(civic).or(funz)),()=>{
         If(ground.or(classic),()=>{
@@ -424,7 +466,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         If(brick.not().and(era.greaterThanEqual(2)),()=>{
           const seam=max(bed,select(rectangular,vertical,0)).mul(one.sub(fade))
           const lip=line(abs(y.sub(.032)),.012,dd.y)
-          const tone=glassID.sub(.5).mul(select(prefab,.39,.18))
+          const tone=glassID.sub(.5).mul(select(prefab,.43,.21))
+          // Recessed sealant and a chamfer on the sunward edge. Use
+          // the same bay boundaries as the lower wall and the windows.
+          const bevel=vec2(select(rectangular,line(abs(uv.x.sub(.029)),.012,dd.x),0),lip)
+          relief.addAssign(bevel.mul(.54).mul(one.sub(fade)).mul(nearby))
           wall.mulAssign(one.add(select(rectangular,tone,0).add(lip.mul(.22)).sub(seam.mul(.72)).mul(nearby)))
         })
       })
