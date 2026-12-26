@@ -1,3 +1,4 @@
+import {levels} from '../web/render/levels.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CityView} from '../web/scene/city.js'
@@ -18,7 +19,7 @@ function phone():City{
   const nothing={},made:string[]=[],read:string[]=[],all=new Set<string>()
   for(let i=-20;i<40;i++)for(let k=-20;k<20;k++)all.add(i+'_'+k)
   const city=Object.create(CityView.prototype) as City
-  Object.assign(city,{travel:{x:0,z:0},fast:false,skipped:0,mobile:true,quality:0,ultra:false,origin:{x:0,z:0},force:false,generation:0,changed:0,stepCount:0,
+  Object.assign(city,{travel:{x:0,z:0},fast:false,skipped:0,level:levels[1],origin:{x:0,z:0},force:false,generation:0,changed:0,stepCount:0,
     budget:{tiles:0,peak:0},landmarks:[],ground:{keys:all,tiles:new Map()},active:new Map(),loaded:new Map(),pending:new Map(),desired:new Map(),failed:new Set(),
     renderQueue:[],loadQueue:[],unready:new Map(),horizon:{update(){},flush(){},pump(){}},terrain:{cull(){},arrived(){return false},prepare(){},distant:{children:[]}},zoo:nothing,made,read,
     fit:{tileBytes:()=>undefined},reader:{read(key:string){read.push(key);return new Promise(()=>{})}},
@@ -111,11 +112,11 @@ test('a ride that waits for its streets changes speed gently, and normal speed s
 
 test('a slow eye on a computer asks for the same tiles as before',()=>{
   const city=phone()
-  Object.assign(city,{mobile:false,travel:{x:14,z:0}})
+  Object.assign(city,{level:levels[3],travel:{x:14,z:0}})
   city.select(96,96,1,0)
   const moving=[...city.desired]
   const still=phone()
-  Object.assign(still,{mobile:false})
+  Object.assign(still,{level:levels[3]})
   still.select(96,96,1,0)
   assert.deepEqual(moving,[...still.desired])
 })
@@ -134,7 +135,7 @@ test('a tile that could not be read is asked for again after a while',()=>{
 /** Ride a real line at 8x while each tile takes a while to arrive, and tell the pace. */
 function ride(route:Route,keys:ReadonlySet<string>,mobile:boolean,latency:(at:number)=>number,{seconds=60,from=route.first,kmh=0}={}){
   const city=phone(),session=Object.assign(Object.create(Session.prototype),{mode:'ride',rate:8,most:Infinity,brake:Infinity,paused:false,move(){}}) as Session
-  Object.assign(city,{mobile,ground:{keys,tiles:new Map()}})
+  Object.assign(city,{level:levels[mobile?1:3],ground:{keys,tiles:new Map()}})
   const arrivals=new Map<string,number>(),step=1/30,paces:number[]=[]
   let s=from,known=0,holes=0,longest=0,hole=0,game=0,worst=0
   const eye=()=>route.pose(s)

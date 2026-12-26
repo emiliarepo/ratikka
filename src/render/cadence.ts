@@ -1,15 +1,7 @@
-type Options = Readonly<{
-  quality: number
-  resolution: number
-  shadows: boolean
-  reflections: boolean
-}>
+import type {Level} from './levels.js'
 
-// The 91% touch preset sits between steps of the manual scale slider.
-// A custom scale always wins. Never persist an opportunistic increase.
-export function canSharpen(settings: Options, coarse: boolean, dpr: number, area: number): boolean {
-  return coarse && settings.quality === 0 && settings.resolution === .91 &&
-    !settings.reflections && dpr >= 2 && area > 0 && area <= 450000
+export function canSharpen(level:Level,dpr:number,area:number){
+  return level.compact&&level.resolution===.91&&dpr>=2&&area>0&&area<=450000
 }
 
 /** Drawing-buffer scales, from poor to good frame rates. The second is the

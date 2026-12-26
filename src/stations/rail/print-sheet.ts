@@ -1,6 +1,6 @@
+import {initialLevel} from '../../render/levels.js'
 import {MeshBasicMaterial,DoubleSide,SRGBColorSpace} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-import {touch} from '../parts/platforms/frame.js'
 import {signSymbol} from '../parts/platforms/symbols.js'
 
 export type Cell=readonly [x:number,y:number,w:number,h:number]
@@ -48,7 +48,7 @@ export function printSheet<N extends string>(size:readonly [number,number],cells
     },
     /** Everything that is lit from behind or painted by hand. */
     material(){
-      const scale=touch?.matches?.5:.75
+      const scale=initialLevel.compact?.5:.75
       const map=drawnPicture(W*scale,H*scale,c=>{
         c.scale(scale,scale)
         draw(tools(c,cells))

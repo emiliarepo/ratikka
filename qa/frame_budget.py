@@ -37,7 +37,7 @@ SCENES = {
 LOAD = """async ([v,phone,quality])=>{
   const a=window.player,s=a.stage
   a.frame=()=>{}
-  Object.assign(a.settings,{quality:phone?0:Math.min(quality,2),ultra:!phone&&quality===3,season:v.season,weather:v.weather,resolution:1,live:false,
+  Object.assign(a.settings,{graphics:phone||quality===0?1:quality+2,quality:phone?0:Math.min(quality,2),ultra:!phone&&quality===3,season:v.season,weather:v.weather,resolution:1,live:false,
     shadows:true,optics:!phone,reflections:!phone,reduced:false,muted:true})
   s.resize()
   const until=async(test,what)=>{for(let i=0;i<3000;i++){if(test())return;await new Promise(requestAnimationFrame)}throw Error('No '+what)}
@@ -113,7 +113,7 @@ WITHOUT = """async count=>{
     return spent.sort((a,b)=>a-b)[count>>2]
   }
   const out={everything:await time()}
-  for(const cut of ['shadows','light','reflections']){
+  if(relief)for(const cut of ['shadows','light','reflections']){
     relief.out.add(cut)
     out['without '+cut]=await time()
     relief.out.delete(cut)

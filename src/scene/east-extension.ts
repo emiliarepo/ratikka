@@ -1,3 +1,4 @@
+import {limitedMemory} from '../render/levels.js'
 import {part} from '../core/part.js'
 import {localSupplement} from './west-extension.js'
 import type {MetroData,MetroDirection,MetroTrip} from '../travel/metro/data.js'
@@ -76,7 +77,7 @@ export async function combinedEasternTracks(base:MetroData,vuosaari:ArrayBuffer,
 }
 
 export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Branch|'both',meta:T,load=localSupplement,
-  defer=load!==localSupplement&&typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches){
+  defer=load!==localSupplement&&limitedMemory){
   if(name==='both'){
     const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
     const {tracks,south,north}=await combinedEasternTracks(base,v,m)

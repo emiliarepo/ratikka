@@ -1,3 +1,4 @@
+import {limitedMemory} from '../levels.js'
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,atan,attribute,clamp,cross,dot,exp,exp2,float,inverseSqrt,ivec2,length,log2,max,min,mix,normalize,positionGeometry,pow,round,
@@ -254,7 +255,7 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
 /** A phone keeps lamplight in 4 bytes a pixel, not 8, which pays for the
  * surface. Nothing reads its alpha. */
 const lampPicture=(display:Pick<Display,'api'|'hasFeature'>)=>passPicture(
-  matchMedia('(pointer:coarse)').matches&&(display.api!=='WebGPU'||display.hasFeature('rg11b10ufloat-renderable'))?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{})
+  limitedMemory&&(display.api!=='WebGPU'||display.hasFeature('rg11b10ufloat-renderable'))?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{})
 
 type Pool=(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number)=>void
 /** For lamps drawn as round pools: puts that of a beam where it meets the road. */

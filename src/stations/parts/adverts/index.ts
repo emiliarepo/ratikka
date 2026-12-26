@@ -1,5 +1,6 @@
+import {initialLevel} from '../../../render/levels.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
-import {Batch,touch,type Point} from '../platforms/frame.js'
+import {Batch,type Point} from '../platforms/frame.js'
 import type {Steps} from '../../../core/works.js'
 import {arrange,hanging,posters,type Poster} from '../../../town/adverts/choice.js'
 import {card,cell,HIGH,posterSheet,WIDE} from '../../../town/adverts/sheet.js'
@@ -30,7 +31,7 @@ export function adverts(world:(p:Point)=>Point,station:string,all=posters as rea
   /** `outdoors` receives the paper, for a place that has to dim it at night. */
   function* finishing(group:Group,outdoors?:MeshBasicMaterial[]):Steps<()=>void>{
     if(!frames.length||typeof document==='undefined')return ()=>{}
-    const names=hanging(station,now,all),sheet=posterSheet(names,touch?.matches?.5:1)
+    const names=hanging(station,now,all),sheet=posterSheet(names,initialLevel.compact?.5:1)
     const batch=new Batch(p=>p,sheet.map)
     const chosen=arrange(frames.map(({a,b})=>world(between(a,b,.5))),names.length)
     for(const [i,{a,b,h}] of frames.entries()){
