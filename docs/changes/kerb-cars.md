@@ -1,0 +1,1 @@
+Parked cars catch the skyline in their windows, with darker tyres, metal hubs and separate lamp lenses. On the platform, coats fall into folds at the waist, locks of hair catch the light and shoes have shaded soles.

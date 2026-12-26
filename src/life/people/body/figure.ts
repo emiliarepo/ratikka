@@ -111,8 +111,12 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     if(look.top==='work'&&(y<.07&&y>.01||y<.27&&y>.21))return ink(0xdfe3e2)
     if(look.pattern==='stripes'&&striped(y))return second
     if(look.pattern==='block'&&y>.26)return second
-    const fold=1-.12*bump(y,.3,.05)*bump(Math.abs(Math.sin(a)),1,.35)-.07*bump(y,-.02,.05)
-    return cut.quilt&&near?shade(main,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.8:1.03)):shade(main,fold)
+    // Sleeves shade the side seam. Folds fan out from the waist to the hem.
+    const underarm=bump(y,.3,.12)*bump(Math.abs(Math.sin(a)),1,.31)
+    const drape=Math.cos(a*8+y*5)*bump(y,.01,.23)
+    const hem=bump(y,cut.hem,.032),neck=bump(y,.46,.05)
+    const fold=1-.42*underarm-.18*hem-.23*neck+.17*drape-.14*bump(y,-.02,.05)
+    return cut.quilt&&near?shade(main,fold*(Math.abs((y/.075%1+1)%1-.5)>.4?.58:1.07)):shade(main,fold)
   }
 
   // Trunk and sleeves share their points round the armholes.
@@ -414,7 +418,8 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
       return clay.vertex([x0+n2*w*k*(1+.1*bump(c1,.62,.3))+side*.008*Math.max(0,c1),ANKLE+y,-(c1>0?c1**.72*f*k:c1*b*k)],c,skin)
     })
     const snug=(tall?1.14:.9)*lerp(1,girth,.75)*lean
-    const body=rows.map(r=>ring(r,colour))
+    // The tongue sits in shade below the ankle, the toe catches the sky.
+    const body=rows.map(([y,w,f,b])=>ring([y,w,f,b],shade(colour,.56+.74*bump(y,-.039,.021))))
     if(boots){
       const shaft:Skin=[limb(side,'shin'),limb(side,'foot'),0]
       body.unshift(...[[.15,.049,.05,.06],[.09,.047,.049,.057],[.045,.045,.049,.054]].map(([y,w,f,b],i)=>ring([y,w*snug,f*snug,b*snug],colour,[shaft[0],shaft[1],i*.3])))
@@ -426,7 +431,7 @@ export function buildFigure(look:Look,detail:Detail,omit:Omit={},seated=false):F
     }
     clay.sheet(body,true)
     clay.lid(body[0].map(i=>clay.copy(i,shade(colour,.5))),[x0,ANKLE+(boots?.13:slip?-.02:.005),0],shade(colour,.35),boots?[limb(side,'shin'),limb(side,'foot'),0]:on,true)
-    const a=ring([-.064,.053,.176,.069],sole),b=ring([-.09,.052,.174,.068],shade(sole,.8))
+    const a=ring([-.064,.053,.176,.069],sole),b=ring([-.09,.052,.174,.068],shade(sole,.46))
     clay.sheet([body[body.length-1],a,b],true)
     clay.lid(b,[x0,0,-.05],shade(sole,.6),on)
     if(near&&look.shoes==='sneakers')for(let i=0;i<4;i++){

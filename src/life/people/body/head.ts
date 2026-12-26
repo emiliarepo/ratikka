@@ -248,7 +248,9 @@ export function buildHead(clay:Clay,look:Look,detail:number){
     const strand=(i:number,v:number):Ink=>{
       // Grey comes in locks, first at the temples.
       const left=look.hairLeft===1?1:look.hairLeft?ease(look.hairLeft+.16*lock(i,5)+.05*lock(i,Math.round(v*4))-.35*bump(Math.abs(turns[i]),1.3,.5)):0
-      const c=shade(blend(grey,before,left),.92+.13*lock(i)+.1*(1-v)-.28*parting(turns[i])*Number(!free))
+      // Each lock has a shaded root and a broad highlight over the curve.
+      const crest=bump(v,.37+.12*Math.cos(turns[i]),.19)
+      const c=shade(blend(grey,before,left),.57+.36*lock(i)+.54*crest-.35*parting(turns[i])*Number(!free))
       return h==='thinning'?blend(skin,c,ease(v*2.2)):cropped&&Math.abs(turns[i])>1?blend(c,skin,.22):c
     }
     const nape=tight?.045:free?.03:cropped?.045:.026
