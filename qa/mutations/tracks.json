@@ -1,5 +1,13 @@
 [
   {
+    "name": "a tram at the terminal could leave minutes early",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "Math.max(ready, depart)",
+    "to": "ready",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a bus can clear the tracks"
+  },
+  {
     "name": "cars cross the tracks without looking for a tram",
     "file": "life/traffic/flow/index.js",
     "from": "if (clears(hit, this.trams, seconds, follow, stays))",

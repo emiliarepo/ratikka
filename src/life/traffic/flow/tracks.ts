@@ -6,6 +6,7 @@ export interface Track {key:string;x:ArrayLike<number>;y:ArrayLike<number>;z:Arr
 /** A tram on a track, by the middle of its body, with the most it may drive from here on. */
 export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean
   halt?:number                                    // where it stops next, if it is sure to
+  depart?:number                                  // seconds until the scheduled departure at halt
   stop?:readonly [at:number,by:number]            // where somebody stands in front of it, and who
 }
 /** A stretch of a track that a car on a lane would be in the way of, where on the lane that is, and whether both go the same way. */
@@ -187,9 +188,11 @@ export function arrival(d:number,v:number,limit:number,doors=false){
   return (doors?3:0)+(d<run?(Math.sqrt(v*v+2*pull*d)-v)/pull:(top-v)/pull+(d-run)/top)
 }
 /** The same for a place on its track. A tram that stops on the way there opens its doors first. */
-export function reaches({s,speed,top,half,doors,halt}:TrackTram,at:number){
-  return halt===undefined||halt<s+.5||halt+half>at?arrival(Math.max(0,at-s-half),speed,top,doors):
-    arrival(halt-s,speed,top)+arrival(at-halt-half,0,top,true)+3
+export function reaches({s,speed,top,half,doors,halt,depart=0}:TrackTram,at:number){
+  if(halt===undefined||halt+half>at||halt<s+.5&&!(halt===s&&speed===0))return arrival(Math.max(0,at-s-half),speed,top,doors)
+  // A late tram can shorten its stop, but cannot leave ahead of its timetable.
+  const ready=halt===s?(doors?3:0):arrival(halt-s,speed,top)+6
+  return Math.max(ready,depart)+arrival(at-halt-half,0,top)
 }
 /** Whether no tram can be at a stretch of its track within so many seconds, nor is on it now. With follow, a tram that is past the start may still be on it.
  * A tram behind somebody who stays where they are does not come either. */

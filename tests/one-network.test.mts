@@ -98,6 +98,8 @@ test('a stretch of track is clear only of trams that cannot come in time',()=>{
   assert.ok(clears(hit,tram(122),6),'it has passed')
   assert.ok(!clears(hit,tram(110),6),'it is still on it')
   assert.ok(clears(hit,tram(40,{halt:70}),12),'it stops before it')
+  assert.ok(clears(hit,tram(40,{halt:70,depart:50}),30),'the next stop keeps it until departure')
+  assert.ok(!clears(hit,tram(40,{halt:90,depart:50}),30),'its nose reaches the crossing before the stop')
   assert.ok(clears(hit,[{...tram(40)[0],key:'1-1'}],60),'it is on another track')
 })
 
@@ -405,8 +407,8 @@ test('unloading a reserved turn and loading another junction leaves a driver a w
 
 test('a bus can clear the tracks while the opposite tram waits for departure',()=>{
   const side=road('Side','secondary',BUSES,[[0,-900],[0,900]])
-  const route=line('1-0',[[-300,0],[300,0]],[280,600])
-  function crossing(depart:number,own=false,s=280){
+  const route=line('1-0',[[-300,0],[300,0]],[270,600])
+  function crossing(depart:number,own=false,s=270){
     const flow=new Flow(net([side]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
     const tram={uid:'one',key:'1-0',s,speed:0,stock:'x54' as const,doors:0,stop:0,own,service:{run:{depart:[depart,at+150]},offset:3600}}
     const focus={x:0,z:0}

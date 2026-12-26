@@ -1,7 +1,7 @@
 import type {Route} from '../../../core/route.js'
 import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
-import type {Car,RoadRoom} from '../../../travel/separation.js'
+import type {RoadTram as Tram,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
 import {overlaps,createTraffic,type TrafficData} from '../index.js'
 import {halves} from '../hitch.js'
@@ -10,7 +10,6 @@ import {createSite,reserveMotorway} from './site.js'
 import type {Net} from './net.js'
 import {Tracks,kerbed,type Track,type TrackTram} from './tracks.js'
 
-type Tram=Car & {flip?:boolean;doors?:number;own?:boolean}
 interface Box {x:number;y:number;z:number;tx:number;tz:number;h:number;w:number}
 interface User {id:number;p:Box;prev:Box;speed:number}
 const half:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6},flank:Readonly<Record<string,number>>={car:.95,van:1.02,lorry:1.25,bus:1.28}
@@ -83,8 +82,15 @@ export class Streets {
       const p=route.pose(t.s),speed=Math.abs(t.speed??0)
       const distance=(p.x-focus.x)**2+(p.z-focus.z)**2
       if(distance>forecast)continue
-      const h=this.half(t),stops=route.stops,next=t.own?undefined:stops[route.next(t.s)]
-      near.push({key:t.key,s:t.s,speed,top:14,half:h,doors:!!t.doors,...next&&next.s>t.s+4&&{halt:next.s}})
+      const stop=t.stop??-1,current=stop>=0&&speed===0
+      const index=current?stop:route.next(t.s),next=route.stops[index]
+      const tram:TrackTram={key:t.key,s:t.s,speed,top:14,half:this.half(t),doors:!!t.doors}
+      if(!t.own&&next&&(current||next.s>t.s+4)){
+        tram.halt=current?t.s:next.s
+        const departure=t.service?.run.depart[index]
+        if(t.service&&departure!==undefined)tram.depart=departure+t.service.offset-clock
+      }
+      near.push(tram)
       if(distance>far)continue
       // Section by section, since a tram in a bend is anything but straight.
       // A tram driven from the other cab still follows its route forwards.

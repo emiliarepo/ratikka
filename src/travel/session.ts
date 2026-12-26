@@ -23,7 +23,7 @@ import type {PlatformGround,Position,Rider} from '../vehicles/saloon/index.js'
 import type {CabSave,CabState,DriveInput} from './drive.js'
 import type {DutyRun} from './duties.js'
 import type {Route,Routes,Stop} from '../core/route.js'
-import type {Car,RoadRoom,SavedCar,TrafficEntry,TrafficTable} from './separation.js'
+import type {Car,RoadRoom,RoadTram,SavedCar,TrafficEntry,TrafficTable} from './separation.js'
 import type {Sample,Timetable} from './service.js'
 import type {Horizontal,WalkGround,WalkInput} from '../core/stride.js'
 
@@ -265,7 +265,7 @@ export class Session{
   private brake=Infinity
   clock:number
   separation:Separation
-  roads?:{begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
+  roads?:{begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly RoadTram[],focus?:{x:number,z:number},clock?:number):void}
   /** Tram signals. Timetable trams obey them, and a driver can fail to. */
   signals?:Priority
   /** Everybody on the streets nearby, for the signals to see. */
@@ -611,14 +611,15 @@ export class Session{
   private advanceRoads(dt:number,metroFocus?:Horizontal){
     this.signals?.update(this.clock,this,this.roadUsers)
     if(!this.roads)return
-    const trams:(Car & {flip?:boolean;doors?:number;own?:boolean})[]=[]
+    const trams:RoadTram[]=[]
     for(const t of this.traffic){
       if(t.uid===this.controlled||t.uid===this.displaced)continue
-      trams.push(t.stock?t:{key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:'x54'})
+      if(t.parked||t.run.through||t.run.layover){trams.push(t);continue}
+      trams.push({key:t.key,uid:t.uid,s:t.s,speed:t.speed,flip:t.flip,doors:t.doors,stock:t.stock??'x54',stop:t.stop,service:t})
     }
     if(!this.walking&&!metroFocus){
       const {s,speed,flip}=this.train
-      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock,own:this.mode==='drive'})
+      trams.push({key:this.key,uid:this.controlled??'own',s,speed,flip,doors:this.train.doors,stock:this.stock,own:this.mode==='drive',stop:this.train.stop,service:this.ride??undefined})
     }
     this.roads.advance(dt,trams,metroFocus??this.pose,this.clock)
   }
