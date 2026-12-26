@@ -80,6 +80,8 @@ Railway switches are planned from the track map once, 3 ms a frame behind the ti
 
 During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/render/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
 
+A computer does the same in the Metro for what is more than 100 m away, and for ground, water and bridges beyond 400 m, because one shader built in a frame can stop the graphics process of a browser for a second. Reflections in glass and on wet streets never wait for a shader. The detail of an oncoming train is sent to the graphics card before it takes the place of the plain model (`src/scene/metro-fleet.ts`).
+
 Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. No warm-up can cover them all. Metal gets lost in long chains of `&&`, which are branches inside branches: with the outline of a station, one shader took 34 s on a busy Mac and 1 s without it. `gpu/openings.ts` therefore joins long lists of tests without branches, and the same shader takes 1.3 s (23 December 2026).
 
 A Metro ride does not see the streets until the train leaves the tunnel. `prepareStreets` therefore readies houses, streets and trees behind the loading cover and starts holding, as a tram trip does. Without it the first picture outside built the shader of the houses. The walls of all tiles are packed alike, because small tiles in another format needed a shader of their own.

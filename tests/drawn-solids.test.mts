@@ -108,6 +108,7 @@ test('the rail beside a ramp blocks the edge but leaves the stair and foot open'
       assert.equal(hit?.id,id)
       return hit?.blocked
     }
+    if(ramp.stair)assert.equal(at(0,-1),false,id)
     assert.equal(at(.1,-1),true,id)
     assert.equal(at(.1,1),!ramp.stair,id)
     for(const side of [-1,1])assert.equal(at(.96,side),false,id)

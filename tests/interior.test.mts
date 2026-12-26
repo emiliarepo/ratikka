@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {centres,seats,doors,occupied} from '../web/vehicles/saloon/layout.js'
-import {cabEnd,sideOf} from '../web/vehicles/saloon/index.js'
+import {saloonFor} from '../web/vehicles/m300/saloon.js'
+import {cabEnd,isRider,sideOf} from '../web/vehicles/saloon/index.js'
 import {x54} from '../web/vehicles/artic/interior.js'
 import {Session,isSessionSave} from '../web/travel/session.js'
 import {routesFrom} from '../web/core/route.js'
@@ -14,6 +15,17 @@ import {Ground} from '../web/town/ground/spatial.js'
 import {section} from '../web/town/bridges/index.js'
 
 const {aisle,seatInSight,stride,portals,maxZ:limit}=x54
+test('the Metro checks room and pitch after reading the same rider as a tram',()=>{
+  const rider={x:0,z:0,bearing:0,pitch:0},metro=saloonFor('M300')
+  assert.ok(isRider(rider)&&metro.valid(rider))
+  for(const field of Object.keys(rider)){
+    const broken={...rider,[field]:Infinity}
+    assert.ok(!isRider(broken)&&!metro.valid(broken))
+  }
+  for(const outside of [{...rider,x:2},{...rider,pitch:1.4}])
+    assert.ok(isRider(outside)&&!metro.valid(outside))
+})
+
 test('all 68 seats have distinct targets and occupied cushions reject interaction',()=>{
   assert.equal(seats.length,68)
   assert.equal(doors.length,10)

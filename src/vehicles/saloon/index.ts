@@ -1,5 +1,6 @@
 // The passenger saloon shared by every tram, commuter train and Metro train. Each
 // stock supplies its own dimensions. Behaviour belongs here.
+import {finite,record} from '../../core/rc.js'
 import {clamp,type Route,type Section} from '../../core/route.js'
 import {stepWalker,type Horizontal,type Walker,type WalkInput,type WalkGround} from '../../core/stride.js'
 import {occupied as commuters,type Door,type Seat} from './layout.js'
@@ -7,6 +8,11 @@ import {occupied as commuters,type Door,type Seat} from './layout.js'
 export interface Rider extends Walker {
   pitch: number
 }
+/** A saved passenger has a position and a view. Each vehicle checks its own aisle bounds. */
+export function isRider(p:unknown):p is Rider {
+  return record(p)&&finite(p.x)&&finite(p.z)&&finite(p.bearing)&&finite(p.pitch)
+}
+
 export interface Position extends Horizontal {
   y: number
 }
