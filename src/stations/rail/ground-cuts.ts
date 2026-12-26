@@ -1,6 +1,8 @@
 import {BufferAttribute,BufferGeometry,Color,InstancedMesh,Mesh,type Material,type Object3D} from 'three'
+import {subtractVolume,type Boundary} from '../parts/access/shell-opening.js'
 import {xyz,type LinePose} from '../../render/mesh.js'
 
+type Point=readonly [number,number,number]
 type Range=readonly [from:number,to:number]
 /** A rectangle, along and across a pose, where the ground may give way to the station. */
 export interface Cut {
@@ -11,6 +13,8 @@ export interface Cut {
   above?:number
   /** Tracks run through here on a bed drawn elsewhere. Close the gaps at this height. */
   floor?:number
+  /** A lined passage keeps adjacent retaining walls out even under intact ground. */
+  lined?:boolean
 }
 export interface HeightTile {x:number,z:number,h:ArrayLike<number>}
 
@@ -112,7 +116,25 @@ export class Sheet {
   private p=new Float32Array(12*256)
   private stone=new Uint8Array(256)
   count=0
-  quad(ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number,
+  private readonly linings
+  constructor(cuts:readonly Cut[]=[]){
+    this.linings=cuts.map(c=>({...bounds(c),planes:lining(c)}))
+  }
+  quad(ax:number,ay:number,az:number,bx:number,by:number,bz:number,
+    cx:number,cy:number,cz:number,dx:number,dy:number,dz:number,stone:boolean){
+    let pieces:readonly (readonly Point[])[]|undefined
+    for(const {x0,x1,z0,z1,planes} of this.linings){
+      if(Math.max(ax,bx,cx,dx)<x0||Math.min(ax,bx,cx,dx)>x1||
+        Math.max(az,bz,cz,dz)<z0||Math.min(az,bz,cz,dz)>z1)continue
+      // The cap can slope differently on its two triangles. Keep its diagonal.
+      pieces??=[[[ax,ay,az],[bx,by,bz],[cx,cy,cz]],[[ax,ay,az],[cx,cy,cz],[dx,dy,dz]]]
+      pieces=pieces.flatMap(poly=>subtractVolume(poly,planes))
+    }
+    if(!pieces)return this.append(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,stone)
+    for(const poly of pieces)for(let i=1;i+1<poly.length;i+=2)
+      this.append(...poly[0],...poly[i],...poly[i+1],...(poly[i+2]??poly[i+1]),stone)
+  }
+  private append(ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number,
     dx:number,dy:number,dz:number,stone:boolean){
     if(this.count===this.stone.length){
       const p=new Float32Array(2*this.p.length),kinds=new Uint8Array(2*this.count)
@@ -290,6 +312,15 @@ function cellAt({cut:{p,s,r},rows,cols,ds,dr}:Grid,x:number,z:number){
   return i<0||j<0||i>=rows||j>=cols?-1:(i+1)*(cols+2)+j+1
 }
 
+function lining({p,s,r,above,below}:Cut):Boundary[]{
+  const along=p.x*p.tx+p.z*p.tz,across=p.z*p.tx-p.x*p.tz
+  return [
+    {normal:[p.tx,0,p.tz],offset:along+s[0]},{normal:[-p.tx,0,-p.tz],offset:-along-s[1]},
+    {normal:[-p.tz,0,p.tx],offset:across+r[0]},{normal:[p.tz,0,-p.tx],offset:-across-r[1]},
+    {normal:[0,1,0],offset:above??-Infinity},{normal:[0,-1,0],offset:-(below??Infinity)}
+  ]
+}
+
 export interface Fit {
   /** Removes the opened cells from the ground. */
   shader:string,removed(x:number,z:number):boolean,floor:Sheet,cuts:Cut[],faces:readonly Float32Array[]
@@ -314,7 +345,9 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
     if(grid)grids.push(grid)
   }
   const removed=(x:number,z:number)=>grids.some(g=>{const cell=cellAt(g,x,z);return cell>=0&&g.open[cell]===1})
-  const m=new Sheet()
+  // A buried flight can have no open cells at all. Its lining still
+  // crosses the retaining sides of a gallery cut on a different axis.
+  const m=new Sheet(cuts.filter(c=>c.lined))
   let shader=''
   const tops:{i:number,j:number,end:number,y:number}[]=[]
   for(const grid of grids){
