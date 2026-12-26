@@ -17,6 +17,7 @@ export const releases:readonly [Release,...Release[]]=[
       'Rails and street detail stay visible in the shade, and people, benches and shelters stand on soft shadows.',
       'The granite at the Central Railway Station and the brickwork at Kamppi show their blocks and courses.',
       'Snow settles between the Metro rails from Kulosaari to Itäkeskus, and trackside shrubs carry snow and autumn colours.',
+      'Busy tram streets run faster at the lower graphics settings.',
       'At Pasila, double-deck trains no longer touch the platform roof.'
     ]
   },
