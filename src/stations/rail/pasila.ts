@@ -1,7 +1,7 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Ink,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {pasilaHall} from './pasila-hall.js'
@@ -36,7 +36,7 @@ export function pasilaOpening(ids:string[]){
 }
 
 export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,berths:readonly Berth[]){
-  const lifts:StationLift[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:ReturnType<typeof accessDeck>[]=[]
+  const lifts:StationLift[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:Walk[]=[]
   const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(frame,x,h,-v,w,t,d,colour)
   function sign(u:number,v:number,h:number,n:string,fi:string,sv:string,roof:number){
@@ -179,11 +179,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     if(v>=-375&&v<=-368.6&&u>=-43&&u<=82&&Math.abs(y-18)<.56)return floor(18,v< -374.7)
     const tube=stairs.surface(x,z,y)
     if(tube)return tube
-    for(const walk of walks){
-      const hit=walk(x,z,y)
-      if(hit)return hit
-    }
-    return null
+    return deckAt(walks,x,z,y)
   }
   const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
     ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]

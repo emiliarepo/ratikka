@@ -86,7 +86,11 @@ function* draw(roads:Road[],winter:boolean){
         for(const side of [-1,1]){
           const phase=(street.start+s)*.45+side*2
           const d=side*((side<0?p.left:p.right)+1.35+.19*Math.sin(phase))
-          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.1+.65*Math.sin(phase*.67),ends*.92,1)
+          stamp((a+p.nx*d)*SCALE,(b+p.nz*d)*SCALE,5.1+.65*Math.sin(phase*.67),ends*.79,1)
+          // Footfalls just outside the packed path. Stagger them and
+          // let the softer margin swallow some of the impressions.
+          const step=d+side*(.57+.12*Math.cos(phase*3)+(s%1===0?.12:-.12))
+          stamp((a+p.nx*step)*SCALE,(b+p.nz*step)*SCALE,1.32,ends*(.62+.23*Math.sin(phase*1.7)),1)
         }
       }
       const pressure=weight*ends*(from+(to-from)*(s%1))

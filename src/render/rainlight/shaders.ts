@@ -112,7 +112,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
   // Without a picture of the street, the wet air lit by the lamps stands in.
-  const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(3.25))
+  const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
   If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
@@ -124,7 +124,10 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const shine=mix(.132,.156,road).add(grazing.mul(.21)).add(pool.mul(.255)).toVar()
   shine.mulAssign(mix(.36,.98,film).mul(one.sub(joint.mul(.84))).mul(mix(tile.mul(.72).add(.64),1,road)))
   shine.mulAssign(high.mul(live).mul(night.mul(.22).add(.11)).mul(film).add(1))
+  // Small mirrors already spread a window across several pixels.
+  // Keep the coloured light in the wet patches between lamp streaks.
   shine.mulAssign(mix(night.mul(.5).add(1),1,live))
+  shine.addAssign(road.mul(film).mul(live).mul(one.sub(high)).mul(.18))
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
   const wet=mix(dry.mul(mix(.99,.78,film)).mul(one.sub(flood.mul(.12))),env.mul(vec3(.87,.95,1)),shine).toVar()
   // The old lamp pass brightened mirrored windows along with the ground.

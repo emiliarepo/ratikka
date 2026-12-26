@@ -1,4 +1,5 @@
-import {AdditiveBlending,BufferAttribute,CanvasTexture,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Color,type Group,type Material} from 'three'
+import {stationPrint} from './slabs.js'
+import {AdditiveBlending,BufferAttribute,DoubleSide,MeshBasicMaterial,type Color,type Group,type Material} from 'three'
 import {steady} from '../../render/gpu/nodes.js'
 import {Batch,type Point} from '../../render/mesh.js'
 import {signSymbol,type SignSymbol} from '../parts/platforms/symbols.js'
@@ -11,10 +12,7 @@ function picture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void){
   const c=canvas.getContext('2d')
   if(!c)throw Error('The hall of Pasila requires a 2D canvas context')
   draw(c)
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=8
-  return map
+  return stationPrint(canvas)
 }
 
 /** After dark the shops, the kiosks and the fronts upstairs light the hall, as in the photograph of December 2025. */

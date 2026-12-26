@@ -1,12 +1,12 @@
 import {LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-import {paint,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
-import type {Canopy,Wood} from './canopy.js'
+import {paint,type Batch,type LinePose} from '../../render/mesh.js'
+import {slopingRoof,type Canopy,type Wood} from './canopy.js'
 import {gableRoof} from './gable-roof.js'
 import {Clad} from './passages.js'
 import {screenBench} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
-import {doorways,wellPose,type Well} from './stairwell.js'
+import {doorways,type Well} from './stairwell.js'
 
 const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93
 /** Heights above the paving: the low line of the ceiling, its high line, and the top of the edge. */
@@ -51,11 +51,9 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
   if(!roofs.length)return
   const clad=new Clad(REPEAT,1)
   for(const {roof,wells=[],shafts=[]} of roofs){
-    const {axis:[a,b],width,wood}=roof
+    const {wood}=roof
     if(wood.gable){gableRoof(roof,m,glass);continue}
-    const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
-    const at=(r:number,h:number,s:number):Point=>xyz(pose,r,a[1]+rise*s+h,s)
-    const level=(s:number)=>({...pose,y:a[1]+rise*s})
+    const {length,half,at,level}=slopingRoof(roof)
     const lean=wood.lean&&(wood.lean==='right'?1:-1)
     const back=lean?-lean*half:0,row=lean?-lean*(half-.55):0
     const face=(r:number,h:number,u:number,k:number,low:number,high:number)=>{

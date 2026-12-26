@@ -1,3 +1,4 @@
+import {flightFrame} from '../../parts/access/passage.js'
 import {Group} from 'three'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {finishWestHall,hallEdgeOpen,hallHasLowCeiling,hallLevel,hallRects,westHallSupport,type Rect} from './west-hall.js'
@@ -16,17 +17,12 @@ export const centralOId='n1003278927'
 export const centralOIdentity=[-327.733,1.30,-51.475] as const
 const oFoot=[-333.068,-.8,-51.257] as const
 const oStreet=[-321.604,4.45,-51.704] as const // y from packed pavement probe
-const dx=oStreet[0]-oFoot[0],dz=oStreet[2]-oFoot[2]
-const run=Math.hypot(dx,dz),tx=dx/run,tz=dz/run
+const flight=flightFrame(oFoot,oStreet)
+const {run,tx,tz}=flight
+export const {world:centralOWorld,local:centralOLocal}=flight
 const half=1.14,balconyY=hallLevel,landingY=centralOIdentity[1]-balconyY,topY=oStreet[1]-balconyY
 export const centralOThreshold={point:[...oStreet] as Point,outward:[tx,tz] as const,halfWidth:1}
 export const centralOApron=[oStreet[0]+tx*.86,oStreet[1]-.008,oStreet[2]+tz*.86] as const
-export const centralOWorld=([s,y,d]:Point):Point=>
-  [oFoot[0]+s*tx-d*tz,balconyY+y,oFoot[2]+s*tz+d*tx]
-export function centralOLocal([x,y,z]:Point):Point{
-  const a=x-oFoot[0],b=z-oFoot[2]
-  return [a*tx+b*tz,y-balconyY,-a*tz+b*tx]
-}
 const [upperFoot]=centralOLocal([-326.916,balconyY,-51.508])
 const [lowerHead]=centralOLocal([-328.871,balconyY,-51.454])
 // One west balcony spine is shared by O, the Sokos/Forum direction,

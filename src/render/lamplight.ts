@@ -10,6 +10,7 @@ import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
 import {beamCentre,eachLamp,eachShop,nearServiceLights,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {street} from './rainlight/shaders.js'
 import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
@@ -79,7 +80,7 @@ export function addStreaks(light:Light,at:V3,level:F){
   If(flat.greaterThan(.01),()=>{
     light.directSpecular.addAssign(streaksOn(at,flat,(_ahead,use)=>{
       Loop({start:int(0),end:int(mirrorCount),type:'int'},({i}:{i:Node<'int'>})=>{use(mirrorPlace.element(i).toVar(),mirrorLight.element(i).toVar())})
-    }).mul(1.7))
+    }).mul(mix(1.7,.76,street.live)))
   })
 }
 /** For fittings of the street. */

@@ -1,3 +1,4 @@
+import {across,along} from './station-frame.js'
 import type {Cut} from './ground-cuts.js'
 import {escalatorHeight,escalatorSpeed,escalatorSteps} from '../parts/escalator/index.js'
 import type {Group} from 'three'
@@ -16,8 +17,6 @@ import {glowing,StationBatch} from './station-batch.js'
 type Walker={x:number,y:number,z:number}
 const steel=0x9babb0,light=glowing,ink=0x1c2023
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
-const across=(p:Run,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
-const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 
 /** Escalators side by side: the way of each, and the distance between them. The first one on the left goes down. */
 export interface Bank {pitch:number,lanes:readonly {r:number,way:-1|1}[]}

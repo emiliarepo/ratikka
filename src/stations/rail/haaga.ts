@@ -2,7 +2,7 @@ import type {Cut} from './ground-cuts.js'
 import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {platformLift,type StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
@@ -26,7 +26,7 @@ export function haagaRoofs(ids:Set<string>){
 }
 
 export function haaga(ids:Set<string>,m:StationBatch,root:Group){
-  const lifts:StationLift[]=[],paths:ReturnType<typeof accessDeck>[]=[]
+  const lifts:StationLift[]=[],paths:Walk[]=[]
   function path(id:string,width:number,steps:number,...points:Point[]){
     paths.push(accessDeck({id,width,steps,points,covered:false},m))
   }
@@ -194,11 +194,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   }
   function surface(x:number,z:number,y:number){
     if(x> -2750||z> -5200||z< -9200||!Number.isFinite(y))return null
-    for(const path of paths){
-      const hit=path(x,z,y)
-      if(hit)return hit
-    }
-    return null
+    return deckAt(paths,x,z,y)
   }
   // The packed tram lining extends above rail level. Only the two upper
   // walking strips cross its walls. Keep all lower collisions and stair jambs.
