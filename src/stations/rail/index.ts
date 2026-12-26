@@ -31,7 +31,7 @@ import {airportPortals,airportTunnel,mouthFace,shortCut,tubeSections,type Airpor
 import {kivisto,kivistoBands} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
-import {accessData,accessDeck,slab,type Access} from './access.js'
+import {accessData,accessDeck,deckAt,slab,type Access} from './access.js'
 import {entranceSigns,openWays} from './entrances.js'
 import {atLeinela,leinela,leinelaBands} from './leinela.js'
 import {plainFloor} from './slabs.js'
@@ -531,10 +531,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     if(passage)return passage
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
-    for(const link of links){
-      const hit=link(x,z,y)
-      if(hit)return hit
-    }
+    const hit=deckAt(links,x,z,y)
+    if(hit)return hit
     for(const well of wells){
       const hit=well.surface(x,z,y)
       if(hit)return hit

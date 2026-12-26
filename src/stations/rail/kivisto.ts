@@ -1,3 +1,4 @@
+import {along} from './station-frame.js'
 import {frames as vaultFrames} from './vault.js'
 import type {Group} from 'three'
 import type {Sky} from '../../render/weather.js'
@@ -5,7 +6,7 @@ import {Batch,paint,xyz,type Ink,type LinePose,type Point} from '../../render/me
 import type {Cut} from './ground-cuts.js'
 import {kivistoHalls} from './kivisto-hall.js'
 import {LOBBY,PAST,kivistoLobby} from './kivisto-lobby.js'
-import {along,kivistoEntries} from './kivisto-plan.js'
+import {kivistoEntries} from './kivisto-plan.js'
 import {kivistoPrints,type KivistoPrint} from './kivisto-print.js'
 import {toned} from './lentoasema-finish.js'
 import {polish,ringKit} from './ring-kit.js'
