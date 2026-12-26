@@ -411,6 +411,8 @@ def refit(city, ground, workers=1):
     from .height_owners import SOIL
     from .spread import spread
     land = city.land
+    if land.heights:
+        land.heights.pave(ground)
     relief = Relief(city, city.corridor.doors.values())
 
     def one(block):
