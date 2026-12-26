@@ -208,7 +208,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
       const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).toVar()
-      const threshold=mix(1.05,.42,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
+      const threshold=mix(.94,.48,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }
     const d=pixel.mul(vec2(1,-1))
@@ -226,7 +226,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // gentle toe and a long shoulder instead, so bright light bleeds to white.
   const develop=(light:V3,open:F)=>{
     const raised=light.mul(u.exposure).mul(film).mul(open).toVar()
-    const c=mix(raised,vec3(luminance(raised)),float(.07).sub(smoothstep(0,.6,amber).mul(.07))).toVar()
+    const c=mix(raised,vec3(luminance(raised)),one.sub(smoothstep(0,.6,amber)).mul(.035)).toVar()
     return filmCurve(c)
   }
   // Integrate an exponentially thinning layer between eye and surface. The two
@@ -342,7 +342,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const air=through(place,z).toVar()
       c.assign(c.mul(air.w).add(air.rgb))
     })
-    const bloom=look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))
+    const bloom=look(picture('glow'),place).rgb.mul(mix(.24,high.mul(.11).add(.36),dusk))
     c.addAssign(fieldBeams?sunlight.mul(fx.y).add(bloom):bloom)
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
