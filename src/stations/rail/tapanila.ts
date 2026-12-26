@@ -1,6 +1,6 @@
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group,type Mesh} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {glassBox} from './glass-box.js'
 import {platformBoard} from './platform-boards.js'
 import {layFloor,slabs} from './slabs.js'
@@ -44,14 +44,10 @@ function layTiles({geometry}:Mesh,{tx,tz}:LinePose){
 }
 
 /** One row of polished columns under a dark ribbed roof with blue edges. */
-export function tapanilaRoof({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
-  const [x,y,z]=a,length=Math.hypot(b[0]-x,b[2]-z),half=width/2
-  const p={x,y,z,tx:(b[0]-x)/length,tz:(b[2]-z)/length},panes=new Batch(),details=group('Tapanilan katos')
+export function tapanilaRoof({axis,width}:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
+  const {p,length,floor}=roofFrame(axis,level),half=width/2
+  const panes=new Batch(),details=group('Tapanilan katos')
   root.add(details)
-  const floor=(s:number)=>{
-    const [east,,south]=xyz(p,0,0,s)
-    return level(east,south,y)-y
-  }
   const lift=(r:number)=>3.46+.16*Math.abs(r)/half
   for(const e of [-1,1]){
     m.quad(xyz(p,0,lift(0)+.1),xyz(p,e*half,lift(half)+.1),xyz(p,e*half,lift(half)+.1,length),xyz(p,0,lift(0)+.1,length),0x585d60)

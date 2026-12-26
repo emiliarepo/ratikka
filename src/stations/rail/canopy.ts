@@ -19,6 +19,16 @@ export interface Wood {
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
+/** The roof stays level. Each support reaches down to the paving at its own position. */
+export function roofFrame([a,b]:Canopy['axis'],level:(x:number,z:number,y:number)=>number){
+  const {pose,length}=wellPose({points:[a,b]}),p={...pose,y:a[1]}
+  function floor(s:number,r=0){
+    const [x,,z]=xyz(p,r,0,s)
+    return level(x,z,p.y)-p.y
+  }
+  return {p,length,floor}
+}
+
 /** Whether a canopy already keeps the rain off a stair house. */
 export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
   const {pose}=wellPose({points}),[x,,z]=xyz(pose,0,0,open/2)
@@ -61,9 +71,8 @@ export function nameBoards(name:string,p:LinePose,along:readonly number[],boards
   }
 }
 
-export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
-  const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
-  const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
+export function shelter({axis,name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
+  const {p,length:len,floor:height}=roofFrame(axis,level),{y}=p
   const iron=0x32383c,edge=0x595c5d
   const glass=new Batch(),details=group(name),half=width/2
   root.add(details)
@@ -79,10 +88,6 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch
   for(const s of [0,len]){
     const apex=xyz(p,0,4.04,s===0?half:len-half)
     m.quad(xyz(p,-half,3.62,s),xyz(p,half,3.62,s),apex,apex,edge)
-  }
-  const height=(s:number)=>{
-    const [east,,south]=xyz(p,0,0,s)
-    return level(east,south,y)-y
   }
   // Posts at a stair house stand in its walls, and nothing blocks the way in.
   const houses=wells.map(well=>({well,...wellPose(well)}))
