@@ -496,6 +496,11 @@ export function createGround(u:GroundUniforms){
     const {spec,moisture,patina,near,snow:lies}=look
     If(lies.greaterThan(.3),()=>{
       // Keep the shadows blue and take the pink cast off sunlit snow.
+      // Diffuse bounce from the surrounding snow reaches shaded banks.
+      // Let the fill fall away at dusk and on the compressed wheel paths.
+      const fill=vec3(.18,.212,.253).mul(one.sub(u.night)).mul(smoothstep(.3,.96,lies))
+      const sky=light.indirectDiffuse
+      sky.assign(max(sky,fill.sub(light.directDiffuse)))
       const sunlit=light.directDiffuse
       const cool=vec3(luminance(sunlit)).mul(vec3(.94,1,1.06))
       sunlit.assign(mix(sunlit,cool,smoothstep(.3,.88,lies).mul(.82)))
