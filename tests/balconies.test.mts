@@ -49,8 +49,8 @@ test('a balcony hangs clear of the people below, and a door without one gets a r
 
 test('close phone windows have a thin folded sill and no bars over the plaster or arch',()=>{
   const kit=createResidential(undefined,{mobile:true})
-  for(const year of [1925,null]){
-    const b=house('classic',{year}),ground={...tile(0),buildings:[b]} as unknown as Tile
+  for(const b of [house('classic',{year:1925}),house('classic',{year:null}),house('office',{facade:'brick',year:1965}),house('functional',{facade:'concrete'})]){
+    const ground={...tile(0),buildings:[b]} as unknown as Tile
     const frames=(level:number)=>kit.makeTile(ground,level)?.children.find(o=>o instanceof InstancedMesh&&o.geometry.type==='BufferGeometry')
     const mesh=frames(0)
     assert.ok(mesh instanceof InstancedMesh)
@@ -69,4 +69,12 @@ test('close phone windows have a thin folded sill and no bars over the plaster o
     assert.ok(size.y<.05&&size.z<.1)
   }
   kit.dispose()
+})
+
+test('a house from 1922 has an open balustrade even when classified as functional',()=>{
+  const parts=reach(build(house('functional',{year:1922})))
+  const sizes=parts.map(([m])=>new Vector3().setFromMatrixScale(m))
+  assert.ok(sizes.some(p=>p.x>1.5&&p.z>.7&&p.y<=.12),'thin slab')
+  assert.ok(sizes.some(p=>p.x<.03&&p.y>.85&&p.z<.03),'iron bars')
+  assert.ok(!sizes.some(p=>p.x>1&&p.y>.4),'no solid panel')
 })
