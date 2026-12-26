@@ -11,7 +11,7 @@ export const releases:readonly [Release,...Release[]]=[
     notes:[
       'The spotter’s notebook in the menu fills with the vehicles, street scenes and stations you come across. What you have not found yet leaves a hint.',
       'As you come closer to a street, trees, windows, parked cars and shadows arrive gradually instead of all at once.',
-      'Look through shop and café windows into lit rooms, by day and night and on phones too.',
+      'Look through shop and café windows into lit rooms, by day and night and on phones too. The glass reflects the street.',
       'Wet streets and nearby tram windows reflect the houses around them from the second graphics setting upwards.',
       'Headlights follow the track around bends and over slopes.',
       'Rails and street detail stay visible in the shade, and people, benches and shelters stand on soft shadows.',
