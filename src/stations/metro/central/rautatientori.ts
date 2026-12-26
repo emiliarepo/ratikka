@@ -8,6 +8,8 @@ type Surface=ReturnType<typeof finishes>
 type Plan=[number,number]
 type Block=PlatformInterior['block']
 const sides=[-1,1]
+const westSeats=[14.41,17.55,20.72],eastSeats=[90.21,93.44,112.36,115.5],middleSeats=[54.26,58,66.71,70.43,74.18]
+const seats=[...westSeats,...eastSeats,...middleSeats].map(x=>({x,z:(middleSeats.includes(x)?7.94:9.1)+.42}))
 const beam=0x594f4b,steel=0xc6c7c3,ink=0x272428,ivory=0xffefcf,clay=0xb36a48
 const pitch=3.1,grid=3.54
 const reliefs=[-1.5,-.5,.5,1.5].map(i=>({x:85.43,z:i*pitch}))
@@ -18,13 +20,26 @@ function barrier(block:Block,a:Plan,b:Plan,r=.21){
   for(let i=0;i<=n;i++)block(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r)
 }
 
-function* floor({frame:{length,half},dots}:PlatformInterior,{paving}:Surface,axis:number){
+function* floor({frame:{length,half},dots,high}:PlatformInterior,{paving}:Surface,axis:number){
   const light=([x,,z]:Point)=>{
     const d=half(x)-Math.abs(z)
     const core=(a:number,b:number,l:number,r:number)=>
       Math.exp(-((Math.max(0,a-x,x-b)/.65)**2+(Math.max(0,l-z,z-r)/.55)**2))
     const contact=Math.max(core(0,23.5,-9.1,9.1),core(30.2,36.1,-9,-4.1),core(30.2,36.1,4.1,9),
       core(46,78,-7.95,7.95),core(86,length,-9,9),core(42,45,axis-5.3,axis+5.3)*.14)
+    if(high){
+      // A low bench blocks the transverse strip above it. Project its shadow
+      // towards the wall and soften the edges over the width of the seat.
+      let shade=0
+      for(const seat of seats){
+        const dx=Math.abs(x-seat.x)
+        if(dx>2)continue
+        const dz=Math.abs(z)-seat.z
+        const penumbra=Math.max(0,dx-1.37)**2/.095+(dz+.1)**2/.23
+        shade=Math.max(shade,.87*Math.exp(-penumbra))
+      }
+      return (1-contact*.85)*(1-shade)
+    }
     const lamp=(.5+.5*Math.cos(Math.PI*2*x/pitch))**4
     const base=reliefs.reduce((shade,p)=>Math.max(shade,
       Math.exp(-(((p.x-x)/.61)**2+((p.z-z)/.61)**2))),0)
@@ -335,11 +350,11 @@ function* cores(room:PlatformInterior,surface:Surface,axis:number){
       if(side===1){
         placard(9.8,d,k,5.55,0)
         placard(17.37,d,k,7.88,-1)
-        for(const m of [14.41,17.55,20.72])benches(room,m,d)
+        for(const m of westSeats)benches(room,m,d)
       }else{
         placard(92.64,d,k,8.82,-1)
         placard(113.89,d,k,6.59,0)
-        for(const m of [90.21,93.44,112.36,115.5])benches(room,m,d)
+        for(const m of eastSeats)benches(room,m,d)
       }
     }
     const z=k*7.94
@@ -363,7 +378,7 @@ function* cores(room:PlatformInterior,surface:Surface,axis:number){
     barrier(block,[46.1,origin+k*.24],[49.61,origin+k*.24],.24)
     panel([47.62,z+k*.01],[51,z+k*.01],clay)
     box(49.27,.91,z+k*.103,3.31,.048,.045,steel)
-    for(const m of [54.26,58,66.71,70.43,74.18])benches(room,m,z)
+    for(const m of middleSeats)benches(room,m,z)
     placard(56.1,z,k,8.96,-1)
     placard(62.23,z,k,3.14,0)
     placard(70.48,z,k,11.67,-1)

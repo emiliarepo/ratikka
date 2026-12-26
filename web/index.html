@@ -40,6 +40,7 @@
   <script type="importmap">{"imports":{"three":"../vendor/build/three.webgpu.js","three/webgpu":"../vendor/build/three.webgpu.js","three/tsl":"../vendor/build/three.tsl.js","three/addons/":"../vendor/addons/"}}</script>
 </head>
 <body>
+  <div id="still" aria-hidden="true" hidden></div>
   <canvas id="world" aria-label="Helsinki tram and metro simulation" tabindex="-1"></canvas>
   <div id="wash" aria-hidden="true"></div>
   <main id="menu" hidden>
@@ -49,7 +50,7 @@
       <p id="now"></p>
       <a id="update" target="_blank" rel="noopener noreferrer" hidden></a>
     </div>
-    <nav id="journeys" aria-label="Start a journey"></nav>
+    <nav id="journeys" aria-label="Main menu"></nav>
     <div id="menu-bar">
       <a id="tramdle" class="tool text" href="https://tramdle.emiliarepo.dev/" target="_blank" rel="noopener noreferrer" aria-label="Play Tramdle, Helsinki’s daily transit puzzle">Tramdle <span aria-hidden="true">↗</span></a>
       <button id="changes" class="tool text" type="button" data-do="changes" aria-haspopup="dialog">What’s new</button>

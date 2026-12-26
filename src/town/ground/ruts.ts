@@ -115,9 +115,36 @@ function* draw(roads:Road[],winter:boolean){
   }
 }
 
+type Point={x:number;z:number}
+type Rails=(x:number,z:number,radius:number)=>Iterable<{a:Point;b:Point;s:number}>
+
+// Outside winter the footfall channel is free. Lay the concrete and its
+// expansion joints there, so they cannot float over the ground or rails.
+function* slabs(rails:Rails,x:number,z:number){
+  for(const {a,b,s} of rails(x,z,RADIUS+2)){
+    yield
+    const l=Math.hypot(b.x-a.x,b.z-a.z)
+    if(!l)continue
+    const dx=(b.x-a.x)/l,dz=(b.z-a.z)/l
+    const col=(a.x-x+RADIUS)*SCALE,row=(a.z-z+RADIUS)*SCALE
+    const endX=col+dx*l*SCALE,endZ=row+dz*l*SCALE
+    const u0=Math.max(0,Math.floor(Math.min(col,endX)-5)),u1=Math.min(SIDE,Math.ceil(Math.max(col,endX)+5))
+    const v0=Math.max(0,Math.floor(Math.min(row,endZ)-5)),v1=Math.min(SIDE,Math.ceil(Math.max(row,endZ)+5))
+    for(let v=v0;v<v1;v++)for(let u=u0;u<u1;u++){
+      const a=u+.5-col,b=v+.5-row
+      const m=(a*dx+b*dz)/SCALE,side=Math.abs(a*dz-b*dx)/SCALE
+      if(m<-.035||m>l+.035||side>1.12)continue
+      const along=(s+m)/4.5,joint=fade(1-Math.abs(along-Math.round(along))*18)
+      const edge=fade((1.12-side)*3.2),slab=142+Math.round(20*Math.sin(Math.floor(along)*37))
+      const offset=(v*SIDE+u)*2+1
+      data[offset]=Math.max(data[offset],Math.round(edge*(slab+joint*(255-slab))))
+    }
+  }
+}
+
 const loaded=new Map<string,unknown>()
 let hasTread=false
-function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean){
+function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails){
   const west=x-RADIUS,north=z-RADIUS
   loaded.clear()
   data.fill(0)
@@ -137,6 +164,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
     }
   yield
   yield* draw(roads,winter)
+  if(rails&&!winter)yield* slabs(rails,x,z)
   hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
@@ -145,15 +173,15 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
 
 // Build the next map off screen. Swap it together with its centre so no half-drawn tracks appear.
 let pending:Generator<void>|undefined
-export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false){
+export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:number},winter=false,rails?:Rails){
   if(!pending){
     const centre=rutCentre.value
-    if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&(!winter||hasTread)){
+    if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&winter===hasTread){
       let changed=false
       for(const [key,streets] of loaded)if(tiles.get(key)?.streets!==streets)changed=true
       if(!changed)return true
     }
-    pending=redraw(tiles,Math.round(x),Math.round(z),winter)
+    pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails)
   }
   const until=performance.now()+.45
   do{

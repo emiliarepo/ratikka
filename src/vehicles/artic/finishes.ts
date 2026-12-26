@@ -91,7 +91,13 @@ export function finishes(
     tail: basic(),
   };
   if (low) materials.glass = paint;
-  return { materials, daylight, map, setService };
+  function setLamps(reverse: boolean, night: number) {
+    const lit = THREE.MathUtils.smoothstep(night, 0.04, 0.45);
+    const { head, tail } = materials;
+    (reverse ? tail : head).color.setHex(0xfff9ed).multiplyScalar(1 + 15 * lit);
+    (reverse ? head : tail).color.setHex(0xff2436).multiplyScalar(1 + 4 * lit);
+  }
+  return { materials, daylight, map, setService, setLamps };
 }
 export const sign: AtlasRegion = [0, 0.658, 1, 1],
   fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],

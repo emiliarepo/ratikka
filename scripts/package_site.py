@@ -136,6 +136,9 @@ def hash_assets(site):
                 'identity/icon.svg', 'identity/ratikka.svg', 'identity/ratikka-dark.svg'):
         stage_hashed(rel)
 
+    for image in sorted((site / 'identity').glob('menu-*.webp')):
+        stage_hashed('identity/' + image.name)
+
     # Skip landing/plain.css because landing/index.js loads it by fixed path; keep it revalidated.
     css_files = sorted(
         p.relative_to(site).as_posix() for p in site.rglob('*.css')
@@ -312,7 +315,7 @@ def pinned_html(data, commit, city):
 
 # In web/ the game has the address / for local play and checks. Players find the front page there.
 MOVES = {'web/index.html': 'web/play/index.html', 'web/landing/index.html': 'web/index.html'}
-FRONT = re.compile(r'web/landing/[a-z0-9-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/materials/(LICENSE\.txt|(phone/)?(colour|slope)\.ktx2)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+FRONT = re.compile(r'web/landing/[a-z0-9-]+\.(webp|json)|web/adverts/[a-z]+\.webp|web/materials/(LICENSE\.txt|bark\.webp|(phone/)?(colour|slope)\.ktx2)|web/identity/fonts/(Manrope|Finlandica)\.woff2|web/identity/menu-(landscape|portrait)(-night)?\.webp')
 
 
 def known(name):

@@ -2,14 +2,15 @@ import {BEGIN,works,type Steps} from '../../../core/works.js'
 import {AmbientLight,Color,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,Plane,
   PerspectiveCamera,Quaternion,Scene,Vector3,RenderTarget,type Object3D,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {Fn,cameraPosition,float,mix,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
+import {Fn,abs,cameraPosition,float,fract,fwidth,length,mix,uv,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
 import type {Display} from '../../../render/gpu/display.js'
 import {matrix,number,steady} from '../../../render/gpu/nodes.js'
 import {pictureNode} from '../../../render/gpu/passes.js'
 import {dress,painted} from '../../../render/dress.js'
 import {drawReflection,reflectFloor} from '../../../render/rainlight/reflection.js'
 import {tiltNear} from '../../../render/weather.js'
-import {stationFrame,type Station} from './frame.js'
+import type {StationHall} from '../../room.js'
+import {pavingOf,stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
 import {tapiolaId} from '../../metro/tapiola/layout.js'
 import {updateVisibleOnly} from '../../../render/gpu/still.js'
@@ -19,25 +20,38 @@ type Paint=Node<'vec3'>
 /** Polished stone: the room above it, sharper from close by and stronger along the floor. */
 function mirror(image:TextureNode){
   const clip=matrix(),gloss=number(),height=number()
-  const polish=(base:Paint,map:Texture)=>Fn(()=>{
+  const polish=(base:Paint,map:Texture,tiles:readonly [number,number])=>Fn(()=>{
     const projected=clip.mul(vec4(positionWorld,1)),on=projected.xy.div(projected.w.max(.01)).mul(.5).add(.5)
     const edge=on.min(on.oneMinus())
     const valid=smoothstep(0,.062,edge.x.min(edge.y)).mul(step(.02,projected.w))
     const grazing=positionWorld.sub(cameraPosition).normalize().y.abs().oneMinus().pow2()
     const grain=(texture(map) as Node<'vec4'>).g
-    const blur=grazing.mul(.9).add(1.35).add(grain.oneMinus().mul(.5))
-    const smear=vec2(0,grazing.mul(.008).add(.012)),at=on.add(vec2(.001,.006).mul(grain.sub(.68)))
+    const run=length(positionWorld.sub(cameraPosition))
+    const distance=smoothstep(1,17,run)
+    const finish=pavingOf.get(map)
+    const tile=uv().mul(vec2(...(finish?.tiles??tiles)))
+    const row=finish?.stagger?vec2(tile.x.add(tile.y.floor().mul(.5)),tile.y):tile
+    const joint=abs(fract(row).sub(.5))
+    const seams=smoothstep(.466,.499,joint.x.max(joint.y)).mul(smoothstep(.08,.38,fwidth(tile).length()).oneMinus())
+    const wear=fract(tile.x.mul(.071).add(.27)).sub(.5).abs()
+    const polish=smoothstep(.06,.32,wear).mul(.29).add(.71).mul(seams.oneMinus())
+    const rough=1-(finish?.polish??.86)
+    const blur=distance.mul(1.34).add(.78+rough*3).add(grain.oneMinus().mul(.8))
+    const smear=vec2(0,distance.mul(.016).add(.0035)),at=on.add(vec2(.001,.006).mul(grain.sub(.68)))
     const look=(p:Node<'vec2'>)=>(image.sample(vec2(p.x,p.y.oneMinus())).level(blur) as unknown as Node<'vec4'>).rgb
     const seen=look(at).mul(.5).add(look(at.add(smear)).add(look(at.sub(smear))).mul(.25))
     const bright=smoothstep(.62,1,seen.r.min(seen.g.min(seen.b))).mul(.74).add(1)
-    const strength=gloss.mul(grazing.mul(.25).add(.075)).mul(valid).mul(grain.mul(.35).add(.72))
+    const strength=gloss.mul(grazing.mul(.43).add(.19)).mul(valid).mul(grain.mul(.47).add(.62)).mul(polish).mul(1-rough).mul(distance.mul(.56).oneMinus())
     const off=gloss.lessThanEqual(0).or(positionWorld.y.sub(height).abs().greaterThan(.018))
-    return mix(base,seen.mul(bright),select(off,float(0),strength))
+    // Even a black ceiling is darker than lit stone. Leaving bare stone at
+    // the joint would trace a white line across that dark reflection.
+    const grout=select(off,float(0),seams.mul(.62))
+    return mix(base.mul(grout.oneMinus()),seen.mul(bright),select(off,float(0),strength))
   })() as Paint
   return {clip,gloss,height,polish}
 }
 
-export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>){
+export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>,halls:readonly StationHall[]=[]){
   const target=new RenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
   const {clip,gloss,height,polish}=mirror(pictureNode(target.texture))
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
@@ -47,23 +61,50 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   // Shaders depend on the lights of their scene, so its light stays there between two pictures.
   pass.children=[ambient]
   const cut=new Plane()
-  const floors=stations.flatMap(station=>{
+  const unbind:(()=>void)[]=[]
+  const platforms=stations.flatMap(station=>{
     const room=station.id===tapiolaId?models.tapiola?.group:exactCompiledIsland(models,station)
+      ??models.group.children.find(o=>o.userData.stationId===station.id)
     if(!room)return []
-    const stone=new Set<Object3D>()
-    room.traverse(o=>{
-      if(!(o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&o.material.userData.platformFloor&&o.material.map))return
-      stone.add(o)
-      const {material:m}=o
-      if(m.map)steady(dress(m,{colorNode:polish(m.colorNode as Paint|undefined??painted,m.map)}))
-    })
-    if(!stone.size)return []
     const {centre,length,half}=stationFrame(station)
     const [x,y,z]=centre
-    return [{room,stone,x,y,z,radius:length/2+half(0)+4}]
+    return [{room,x,y,z,radius:length/2+half(0)+4,tiles:[8,8] as const,deferred:models.deferred.has(station.id)}]
+  })
+  const concourses=halls.flatMap(({group,mirror})=>{
+    if(!group||!mirror)return []
+    const [x,y,z]=mirror.centre
+    return [{room:group,x,y,z,radius:mirror.radius,tiles:mirror.tiles,deferred:false}]
+  })
+  const floors=[...platforms,...concourses].map(({room,x,y,z,radius,tiles,deferred})=>{
+    const stone=new Set<Object3D>()
+    const floor={room,stone,x,y,z,radius}
+    // Deferred rooms attach their finished group before shader preparation.
+    // The host survives an eviction. Its meshes and their bindings do not.
+    const attach=()=>room.traverse(o=>{
+      if(!(o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&o.material.userData.platformFloor&&o.material.map)||stone.has(o))return
+      stone.add(o)
+      const {material:m}=o
+      if(m.map)steady(dress(m,{colorNode:polish(m.colorNode as Paint|undefined??painted,m.map,tiles)}))
+    })
+    attach()
+    if(deferred){
+      const detach=()=>{
+        stone.clear()
+        ready.delete(floor)
+        if(last===floor)last=undefined
+        if(job&&preparing===floor){works.cancel(job);job=undefined;preparing=undefined}
+      }
+      room.addEventListener('childadded',attach)
+      room.addEventListener('childremoved',detach)
+      unbind.push(()=>{
+        room.removeEventListener('childadded',attach)
+        room.removeEventListener('childremoved',detach)
+      })
+    }
+    return floor
   })
   const position=new Vector3(),rotation=new Quaternion()
-  let last:typeof floors[number]|undefined,age=0
+  let last:typeof floors[number]|undefined,preparing:typeof last,age=0
   // The room without its lights needs shaders of its own. Build them on the way there.
   const ready=new Set<typeof floors[number]>()
   let job:ReturnType<typeof works.add>|undefined
@@ -82,10 +123,10 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   function update(display:Display,quality:number,actors:()=>Object3D[],now=false){
     const {x,y,z}=camera.position
     if(quality>0&&!now&&!job){
-      const next=floors.find(f=>!ready.has(f)&&Math.abs(y-f.y)<20&&Math.hypot(x-f.x,z-f.z)<BEGIN)
-      if(next)job=works.add(()=>build(display,next,actors),works.secondsTo(BEGIN))
+      const next=floors.find(f=>f.stone.size&&!ready.has(f)&&Math.abs(y-f.y)<20&&Math.hypot(x-f.x,z-f.z)<BEGIN)
+      if(next){preparing=next;job=works.add(()=>build(display,next,actors),works.secondsTo(BEGIN))}
     }
-    const here=quality>0&&floors.find(f=>f.room.visible&&y>f.y+.05&&y-f.y<6&&Math.hypot(x-f.x,z-f.z)<f.radius)
+    const here=quality>0&&floors.find(f=>f.stone.size&&f.room.visible&&y>f.y+.05&&y-f.y<6&&Math.hypot(x-f.x,z-f.z)<f.radius)
     if(!here||!now&&!ready.has(here)){last=undefined;gloss.value=0;return}
     const high=quality>1
     gloss.value=1-Math.max(0,y-here.y-3)/3
@@ -102,7 +143,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
     cut.normal.set(0,1,0)
     cut.constant=-here.y-.023
     tiltNear(eye,cut.applyMatrix4(eye.matrixWorldInverse))
-    const [w,h]=high?[384,216]:[256,144]
+    const [w,h]=high?[640,360]:[256,144]
     if(target.width!==w){
       target.setSize(w,h)
       display.rebind()
@@ -119,6 +160,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   }
   return {update,dispose(){
     if(job)works.cancel(job)
+    for(const release of unbind)release()
     target.dispose()
   }}
 }

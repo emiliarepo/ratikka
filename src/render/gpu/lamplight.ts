@@ -35,13 +35,14 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
 /** Makes the plain colour of a street lamp a little warmer. Chosen by eye: the lamps should still look nearly white. */
-export const WARM=[1,.98,.94] as const
+export const WARM=[1,.87,.68] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 
 /** Whether wet ground can show a lamp this far from the eye. One that shines away from it cannot. */
 export function mirrors(dx:number,dz:number,ahead?:number){
   const gap=Math.hypot(dx,dz)
+  if(ahead!==undefined&&ahead>4)ahead-=WINDOW
   return gap<=SHINE&&(ahead===undefined||dx*Math.sin(ahead)+dz*Math.cos(ahead)<=-.3*gap)
 }
 
@@ -173,7 +174,7 @@ export class Lamplight {
   around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,use))}
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
-    const {directDiffuse:sum}=lightOf(builder)
+    const {directDiffuse:sum,directSpecular:shine}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     Fn(()=>{
       const off=p.xz.sub(this.car.xz).toVar(),{way}=this
@@ -197,7 +198,14 @@ export class Lamplight {
               near.assign(select(pane,3.5,65))
             })
             const lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
+            const oldShine=shine.toVar()
             lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+            // Dipped beams meet wet stone at grazing incidence. A point
+            // source would leave an unbounded white patch on polished slabs.
+            If(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),()=>{
+              const glint=shine.sub(oldShine).toVar()
+              shine.assign(oldShine.add(glint.div(max(glint.r,max(glint.g,glint.b)).mul(3).add(1))))
+            })
           })
         })
         // Snow and white paint keep their shape right under a lamp.

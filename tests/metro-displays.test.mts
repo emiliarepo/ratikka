@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {Mesh,MeshBasicMaterial,Scene} from 'three'
+import {Group,Mesh,MeshBasicMaterial,Scene} from 'three'
 import {clock} from '../web/core/route.js'
 import {readMetro} from '../web/travel/metro/data.js'
 import {metroService,week} from '../web/travel/metro/service.js'
@@ -222,4 +222,51 @@ test('Hall boards sort both directions together or show one per portrait screen'
   }
   amberTrack.dispose()
   assert.equal(door.group.children.length,count)
+})
+
+test('the Compass screen preloads, fades on the game clock and releases both pictures on leaving',packed,async t=>{
+  const data=service(),group=new Group()
+  const at:[number,number,number]=[9000,0,9000],eye={x:at[0],y:0,z:at[2]}
+  const far={x:eye.x+120,y:0,z:eye.z}
+  const fetched:string[]=[],painted:number[]=[],closed:number[]=[]
+  const ctx={globalAlpha:1,fillRect(){},drawImage(_image:ImageBitmap,...rect:number[]){
+    if(rect.length===4){
+      assert.ok(Math.abs(rect[3]/rect[2]-.24)<.001)
+      painted.push(this.globalAlpha)
+    }
+  }}
+  const {document,fetch,createImageBitmap}=globalThis
+  t.after(()=>{Object.assign(globalThis,{document,fetch,createImageBitmap})})
+  globalThis.document={createElement:()=>({getContext:()=>ctx})} as unknown as Document
+  globalThis.fetch=async url=>{
+    fetched.push(String(url))
+    return new Response(new Blob())
+  }
+  let n=0
+  globalThis.createImageBitmap=(async()=>{
+    const i=++n
+    return {width:1600,height:384,close(){closed.push(i)}}
+  }) as unknown as typeof createImageBitmap
+  const displays=createDisplays(data,'light',[{station:'1000103',group,wideScreen:{at,bearing:0,width:8.79,height:1.72}}])
+  t.after(()=>displays.dispose())
+  displays.update(far,0)
+  assert.equal(fetched.length,0)
+  displays.update(eye,0)
+  assert.equal(group.children[0].visible,false)
+  await new Promise(resolve=>setImmediate(resolve))
+  displays.update(eye,1)
+  assert.equal(group.children[0].visible,true)
+  assert.deepEqual(fetched.map(url=>url.split('/').pop()),['laajahuomio.webp','laajamakkara.webp'])
+  displays.update(eye,9.4)
+  assert.deepEqual(painted,[1])
+  displays.update(eye,9.8)
+  displays.update(eye,9.8)
+  assert.deepEqual(painted,[1,1,1-6/15])
+  displays.update(eye,10)
+  assert.deepEqual(painted,[1,1,1-6/15,1])
+  assert.equal(closed.length,1)
+  displays.update(far,11)
+  assert.equal(group.children.length,0)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(closed.sort(),[1,2,3])
 })

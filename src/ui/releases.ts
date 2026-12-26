@@ -6,6 +6,39 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.25.0',
+    date:'2026-12-26',
+    notes:[
+      'The main menu opens at once, even on a first visit from a phone. Choose a trip while Helsinki loads, and it opens as soon as the city is ready.',
+      'The main menu is simpler: the spotter’s notebook and the screensaver are on the tram beside your trips and settings.',
+      'At Rautatientori, the shops around the compass sit under the gallery with real windows, there is more room to walk, and adverts rotate on the big screen above the gates.',
+      'Trees have finer leaves, bark and bare winter branches, and keep their shape as you come closer.',
+      'At night, headlights and lit shop windows shine on wet streets.',
+      'Metro platforms have pools of light and polished floors, and sunlight falls through the arched window of Helsinki Central.',
+      'Passing trams have reflecting windows with riders behind them, wipers and door details, and buses have proper glass.',
+      'Houses have recessed windows, sills and balcony railings. Suburban homes show painted boards, brick, render and concrete panels.',
+      'Shopping streets have more signs, awnings and lit displays, and bicycles stand in street racks.',
+      'Water darkens away from the shore, and beaches have rippled sand, pebbles and seaweed.',
+      'In the cab, daylight moves across the dials and desk, and ceiling lights take over at dusk.',
+      'People have fuller arms, sloping shoulders and clearer faces.'
+    ]
+  },
+  {
+    version:'2.24.0',
+    date:'2026-12-26',
+    notes:[
+      'Rides start faster, most of all on the Metro and on a first visit from a phone.',
+      'The main menu downloads less before it opens, and a second visit reuses what is already there.',
+      'Sunlight moves across the seats and floor when a tram turns, and seats show their fabric.',
+      'Drivers sit visibly behind the windscreens of cars. Seated passengers rest bags and hands on their laps.',
+      'Roofs have seams, felt and tiles, and snow slides off the steep ones.',
+      'Quays show worn stone and algae at the waterline, and beaches are wet at the edge.',
+      'Trees in the distance differ in shape, and grass and gravel are clearer at walking height.',
+      'Wet platforms are smooth instead of speckled. Lamps and trains light the platforms at Kamppi and Koivusaari.',
+      'Morning mist, snowy twilight and sun after rain have their own light.'
+    ]
+  },
+  {
     version:'2.23.0',
     date:'2026-12-26',
     notes:[

@@ -38,8 +38,22 @@ export function decorateShed(b:Block,tile:Tile,near:boolean,solids:Instance[],pi
       const grade=Math.max(...[-.5,0,.5].map(s=>localSurface(tile,x+dx*w*s-dz*.6,z+dz*w*s+dx*.6).y))
       return {box:frame(solids,x,z,dx,dz),grade:grade-b.base}
     }
+    // On long service walls the strip above the doors is otherwise blank.
+    // Keep the louvres below the eaves and clear of every opening.
+    const head=b.top-b.base-.34
+    if(near&&width>5&&head>2.78){
+      const at=opening((p.lo+p.hi)/2,width-.32,head-.48,head)
+      if(at&&at.grade<head-1){
+        const trim=b.tint?.fascia??boards,y=b.base+head
+        at.box(0,y-.21,.032,width-.2,.42,.071,pane)
+        for(let i=0;i<4;i++)at.box(0,y-.045-i*.108,.09,width-.2,.05,.083,metal)
+        const n=Math.ceil(width/2.5)
+        for(let i=0;i<=n;i++)at.box((i/n-.5)*(width-.19),y-.21,.095,.073,.48,.103,trim)
+        at.box(0,y+.045,.106,width-.04,.08,.23,trim)
+      }
+    }
     if(!entered){
-      const garage=width>2.9&&(row||seed%3>0),w=garage?2.4:.95,h=garage?2.1:2
+      const garage=width>2.9&&sides.length>2&&(row||seed%3>0),w=garage?2.4:.95,h=garage?2.1:2
       const n=row?Math.min(6,Math.floor(width/3.2)):1
       for(let i=0;i<n;i++){
         const at=opening(p.lo+(i+.5)*width/n,w,.05,h)

@@ -95,6 +95,7 @@ import {receivingPrefix} from './receiving.js'
 import {headOn,stranded,type Track as Ahead} from './order.js'
 import {createClearance,sight,type Hold} from './clearance.js'
 import {awake} from './flow/day.js'
+import {complete,type Work as Job} from '../../core/works.js'
 import {bodySections} from '../../travel/duties.js'
 import {lengths} from '../../vehicles/saloon/layout.js'
 // Persistent directed traffic. No Three.js, DOM, tile ownership or wall clock.
@@ -367,7 +368,8 @@ function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly
 
 // Protect crossings before the next tram is even in sight. A queue on
 // the far side must leave room for the entire vehicle to clear the rails.
-function railIndex(routes:Routes){
+const railIndex=(routes:Routes)=>complete(railIndexSteps(routes))
+function* railIndexSteps(routes:Routes){
   interface Track extends Box {s:number;body:Box}
   interface Line {key:string;tracks:Track[]}
   // Store each survey point once. Expand the 5 × 5 neighbourhood only for
@@ -380,12 +382,14 @@ function railIndex(routes:Routes){
     const line=route.points||[]
     let previous:XYZ|undefined
     for(let i=1;i<line.length-1;i++){
+      if((i&4095)===0)yield
       const [x,,z]=line[i]
       const bend=Math.abs(route.curve?.(i)??0)>.034
       if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
       previous=line[i]
       add(samples,key(x,z),index*stride+i)
     }
+    yield
   }
   // Keep the survey permanent, but bound expanded geometry as the focus moves.
   // Eviction changes only which static poses need to be reconstructed.
@@ -1893,11 +1897,13 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
 // no time at this strength, but at 2 a tick on Mannerheimintie costs twice as
 // much. Phones and the Light setting use 1.
 export const cityCars=1.5
-export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[],cars=1):RoadTraffic{
+export const createTraffic=(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[],cars=1):RoadTraffic=>
+  complete(createTrafficSteps(data,ground,routes,starts,cars))
+export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[],cars=1):Job<RoadTraffic>{
   if(data.version!==1)throw Error('Unsupported traffic network')
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
-  const roads=roadNetwork(data),rail=railIndex(routes)
+  const roads=roadNetwork(data),rail=yield* railIndexSteps(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1

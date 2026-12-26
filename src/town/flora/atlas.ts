@@ -7,8 +7,8 @@ import {drawnPicture} from '../../render/drawn.js'
 const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
 const palettes:Record<Season,readonly string[]> = {
-  summer: ['7b9f69','659461','487565','365e57','63865a','91a565'],
-  autumn: ['e9ac34','ce712d','49683f','38573d','867537','bb984d'],
+  summer: ['5b854c','4b773f','487565','365e57','63865a','91a565'],
+  autumn: ['d4a543','bc782e','49683f','38573d','867537','bb984d'],
   spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
 }
@@ -27,7 +27,7 @@ function twig(c:CanvasRenderingContext2D,x:number,y:number,angle:number,l:number
   let forks=order?3+Math.floor(r()*2):0
   for(let i=0;i<4;i++) {
     const u=x+Math.sin(angle)*l*.25,v=y-Math.cos(angle)*l*.25
-    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#75645a':'#94816f')
+    line(c,x,y,u,v,Math.max(1.5,w*(1-i*.12)),order>1?'#514d4b':'#676765')
     x=u
     y=v
     // Turn towards the ground on a birch and towards the light elsewhere.
@@ -44,25 +44,16 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   const needles = id===2 || id===3
   const base = parseInt(palettes[season][id],16)
   const bare = season==='winter' && !needles
-  const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*k)).join(',')+')'
+  // High shoots can exceed twice the base colour. Keep green from
+  // clipping before red when painting the leaves and their distant views.
+  const peak=season==='summer'&&id<2?255/(base>>8&255):Infinity
+  const tint = (k:number) => 'rgb('+[base>>16,base>>8&255,base&255].map(n=>Math.round(n*Math.min(k,peak))).join(',')+')'
   c.lineCap='round'
   // Winter shrubs use solid forks. Thin painted tips break into dots as the
   // card turns away from the viewer, leaving the snow suspended in the air.
   if(bare&&id===4)return
-  if(bare&&fine) {
-    for(let i=0;i<5;i++)twig(c,256,256,i*1.26+(r()-.5)*.6,150+r()*60,4,2,id===0,r)
-    return
-  }
   if(bare) {
-    // Leaf cards are attached to the supporting twig at their centre.
-    const bark=id===0?'#aaa89c':'#57534e'
-    for(let i=0;i<5;i++) {
-      const x=75+r()*362, y=40+r()*145
-      const u=256+(x-256)*.45, v=210-r()*40
-      line(c,256,256,u,v,5,bark)
-      line(c,u,v,x,y,2.4,bark)
-      line(c,u,v,x+r()*120-60,y+55,1.8,bark)
-    }
+    for(let i=0;i<5;i++)twig(c,256,256,i*1.26+(r()-.5)*.6,150+r()*60,4,2,id===0,r)
     return
   }
   if(!needles) {
@@ -93,23 +84,31 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       // The centre of a folded spray sits on the end of a wooden branch. Leave
       // air between its forks, with pendulous birch shoots and rising linden tips.
       const count=birch?7:8
+      const wood=birch?'#817a6a':'#5d503b'
       for(let i=0;i<count;i++){
-        const a=i*2.4+r()*.43,reach=105+r()*91
+        const a=i*2.4+r()*.6,reach=105+r()*95
         const dx=Math.sin(a)*reach*(birch?.73:1),dy=Math.cos(a)*reach
-        const x=256+dx*.53,y=256+dy*.43-24
-        line(c,256,256,x,y,5,birch?'#aaa89c':'#504f49')
+        const x=256+dx*.44,y=256+dy*.39-17
+        line(c,256,256,x,y,4,wood)
+        // Each shoot carries alternating leaves along the stem. Varying
+        // their length and pitch leaves daylight between neighbouring tips.
         for(const side of [-1,1]){
-          const u=256+dx+side*32,v=256+dy*(birch?.86:.74)+(birch?37:-31)+side*16
-          line(c,x,y,u,v,3,birch?'#86867d':'#43443f')
-          const shade=.68+r()*.34+(256-v)*.0011
-          // Keep the tuft centres attached and the outer leaves distinct even at phone resolution.
-          const n=fine?44:25
-          const seed=random(i*13+side+80)
-          for(let j=0;j<n;j++){
-            const angle=j*2.4,d=Math.sqrt((j+.5)/n)
-            const px=u+Math.sin(angle)*d*(birch?27:44),py=v+Math.cos(angle)*d*(birch?48:32)
-            const l=(fine?7:10)+seed()*7,lean=(px-u)*.026+(seed()-.5)*.8
-            leaf(px,py,l*(birch?.66:.89),l*1.18,lean,tint(shade*(.78+seed()*.53-(py-v)*.004)))
+          const u=256+dx*.83+side*29,v=256+dy*.72+(birch?31:-25)+side*16
+          line(c,x,y,u,v,2.4,wood)
+          const light=.69+r()*.45+(256-v)*.0011
+          for(let shoot=0;shoot<7;shoot++){
+            const t=.32+shoot*.11,ax=x+(u-x)*t,ay=y+(v-y)*t
+            const angle=a+(shoot%2?1:-1)*(.46+r()*.93)
+            const length=31+r()*42
+            const bx=ax+Math.sin(angle)*length,by=ay+Math.cos(angle)*length*.72+(birch?34:-16)
+            line(c,ax,ay,bx,by,1.55,wood)
+            const n=fine?15:11,shade=light*(.72+.54*r())
+            for(let j=0;j<n;j++){
+              const f=(j+.7)/n,lean=(j%2?1:-1)*(.51+r())+Math.atan2(ax-bx,by-ay)
+              const l=(fine?3.9:4.7)+r()*4.1
+              const px=ax+(bx-ax)*f-Math.sin(lean)*l,py=ay+(by-ay)*f+Math.cos(lean)*l
+              leaf(px,py,l*(birch?.65:.82),l*1.24,lean,tint(shade*(.71+r()*.54+f*.23)))
+            }
           }
         }
       }
@@ -218,8 +217,7 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   const angle=view*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle)
   const turn=(p:TreeModel['cards'][number]['p'])=>{
     const x=p.x*c+p.z*s,z=p.z*c-p.x*s
-    const lift=Math.max(0,p.y-.32)
-    return p.clone().set(x*(1-.18*lift*view),p.y-lift*(.08*view+.27*x/tree.width),z)
+    return p.clone().set(x,p.y,z)
   }
   return {
     width:tree.width,
@@ -228,7 +226,7 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   }
 }
 
-function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean) {
+function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
   for(let i=0;i<16;i++) {
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
@@ -238,15 +236,28 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
     c.clip()
     const r=random(752+i)
     if(i<5) spray(c,i,season,r,fine)
-    else if(i<7) herbs(c,i,season,r)
+    else if(i<7){if(season!=='winter')herbs(c,i,season,r)}
     else if(i===7 || i===15) {
       const white=i===7
       c.fillStyle=white?'#e2e2d5':'#64635e'
       c.fillRect(0,0,size,size)
-      for(let j=0;j<1800;j++) {
-        c.fillStyle=r()<.5?'#211e1b':'#f6eddc'
-        c.globalAlpha=r()**3*(white?.94:.28)
-        c.fillRect(r()*size,r()*size,white?r()*96:r()*16,white?r()*10:r()*187)
+      // Split ridges follow the grain. The bright lip beside each
+      // fissure also drives the relief sampled by the trunk material.
+      for(let j=0;j<(white?640:1170);j++){
+        let x=r()*size,y=r()*size
+        const w=.6+4*r()**2,drift=r()-.5
+        c.globalAlpha=.22+r()*(white?.7:.47)
+        for(let k=0;k<6;k++){
+          const u=x+(white?12*r():drift*4+r()*5-2.5),v=y+(white?r()*2-1:r()*17)
+          line(c,x+w,y-1,u+w,v-1,w*.62,white?'#fffafa':'#b0a28b')
+          line(c,x,y,u,v,w*(1-k*.13),white?'#332f2b':'#302b26')
+          x=u
+          y=v
+        }
+      }
+      if(barkPhoto){
+        c.globalAlpha=1
+        c.drawImage(barkPhoto,white?0:512,0,512,512,14,14,484,404)
       }
       // The caps disappear with the snow, leaving just the bark.
       c.clearRect(0,size*.87,size,size*.13)
@@ -263,7 +274,11 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
       const ordered=[...models[i-8].cards].sort((a,b)=>a.p.z-b.p.z)
       for(let slot=0,view=0;slot<4;){
         const maple=i===13&&slot===1,layer=maple?3:slot,cell=maple?9:i
-        const tree=models[maple?7:i-8],views=layer===3&&cell<12?4:1
+        // The lower two broadleaf views show the actual street trees.
+        // Their first boughs start much higher than those in the park.
+        const views=layer===3&&cell<12?4:1
+        const pruned=views===4&&view>=2&&cell<10
+        const tree=models[pruned?(maple?14:cell+4):maple?7:i-8]
         const {limbs,cards,width}=view?turnCrown(tree,view):tree
         const sprays=maple||view?[...cards].sort((a,b)=>a.p.z-b.p.z):ordered
         c.save()
@@ -279,7 +294,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         const broad=cell===8||cell===9
         const X=(x:number)=>256+x*500/width
         const Y=(y:number,x=0)=>{
-          const shoulder=broad?Math.max(0,y-.61)*(.12+2.2*(x/width)**2):0
+          const shoulder=broad?Math.max(0,y-.8)*(.06+1.5*(x/width)**2):0
           return 498-(y-shoulder)*484
         }
         // The far shape is darkest at its foot. A bare shrub stands there in full sight, so its wood is painted lighter towards the ground.
@@ -306,11 +321,11 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           }
           // Taper the outer limbs into their forks. Draw the forks directly
           // at projection scale so they survive a second reduction to phone size.
-          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':'#49433e'
+          const trunk=sides===8,birch=cell===8,wood=birch&&trunk?'#d7d6c9':'#424447'
           const radius=(trunk?840:565)/width
           for(let j=0;j<4;j++){
             const f=j/4,g=f+.25
-            const thick=Math.max(1.7,(w+(v-w)*f)*radius)
+            const thick=Math.max(1.35,(w+(v-w)*f)*radius)
             const left=x+(u-x)*f,top=y+(t-y)*f,right=x+(u-x)*g,end=y+(t-y)*g
             line(c,left,top,right,end,thick,wood)
             if(trunk&&birch&&thick>5){
@@ -331,7 +346,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           }
           if(!v){
             const angle=Math.atan2(u-x,y-t)*.48
-            for(const sign of [-1,1]){
+            for(const sign of (layer===3?[1]:[-1,1])){
               const dir=angle+sign*(.28+r()*.64),length=12+r()*21
               const tip=u+Math.sin(dir)*length,high=t-Math.cos(dir)*length
               line(c,u,t,tip,high,1.75,wood)
@@ -356,7 +371,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           // Preserve gaps between whorls and between broadleaf sprays in the
           // flattened image. Keep the same branch anchors as the near mesh.
           if(broad||cell===10){
-            const spread=.8+.15*Math.sin(p.x*8+p.y*13+p.z*11)
+            const spread=.88+.12*Math.sin(p.x*8+p.y*13+p.z*11)
             c.scale(.76*spread,(cell===10?.56:.78)*spread)
           }
           c.globalAlpha=Math.min(1,.55+shade*.5)
@@ -383,7 +398,23 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
 
 /** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
 export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boolean) {
-  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season(),fine()))
+  let bark:HTMLImageElement|undefined
+  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season(),fine(),bark))
+  // The painted grain is ready for first use and doubles as an offline
+  // fallback. The photographs go into the same atlas as the leaf sprays.
+  if(typeof Image!=='undefined'){
+    const photo=new Image()
+    const start=requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(!photo.onload)return
+      photo.src=new URL('../../materials/bark.webp',import.meta.url).href
+    }))
+    photo.onload=()=>{bark=photo;texture.needsUpdate=true}
+    texture.addEventListener('dispose',()=>{
+      cancelAnimationFrame(start)
+      photo.onload=null
+      bark=undefined
+    })
+  }
   texture.colorSpace=SRGBColorSpace
   return texture
 }

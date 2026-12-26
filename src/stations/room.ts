@@ -75,6 +75,8 @@ export interface StationHall {
   streetDoors?:readonly {x:number;z:number}[]
   readonly station:string
   readonly group?:Group
+  /** The centre and reach of a polished hall floor, in world metres. */
+  readonly mirror?:{centre:Readonly<Point>;radius:number;tiles:readonly [number,number]}
   /** Where people walk between the doors and the platform. */
   readonly walk?:Pick<MappedStationWalk,'contact'|'contains'>
   /** Holes that the hall needs in the ceiling of the platform. */

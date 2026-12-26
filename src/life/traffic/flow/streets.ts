@@ -1,9 +1,10 @@
+import {complete,type Work} from '../../../core/works.js'
 import type {Route} from '../../../core/route.js'
 import {lengths} from '../../../vehicles/saloon/layout.js'
 import {bodySections} from '../../../travel/duties.js'
 import type {Car,RoadRoom} from '../../../travel/separation.js'
 import {createClearance,trainBody} from '../clearance.js'
-import {overlaps,createTraffic,type TrafficData} from '../index.js'
+import {overlaps,createTrafficSteps,type createTraffic,type TrafficData} from '../index.js'
 import {halves} from '../hitch.js'
 import {beyond,type Body,Flow,type FlowCar} from './index.js'
 import {createSite,reserveMotorway} from './site.js'
@@ -109,9 +110,11 @@ export class Streets {
 
 
 /** Only cyclists follow the separate paths. */
-export function createStreets(net:Net,data:TrafficData,routes:Record<string,Route>,ground:Parameters<typeof createSite>[0],land:Parameters<typeof createSite>[1]){
+export const createStreets=(...args:Parameters<typeof createStreetsSteps>)=>complete(createStreetsSteps(...args))
+export function* createStreetsSteps(net:Net,data:TrafficData,routes:Record<string,Route>,ground:Parameters<typeof createSite>[0],land:Parameters<typeof createSite>[1]):Work<Streets>{
   reserveMotorway(net,ground)
   const flow=new Flow(net,{...createSite(ground,land),track:kerbed(data.kerbs)})
-  const cycles=createTraffic({version:data.version,modes:{cycle:data.modes.cycle}},ground,routes)
+  yield
+  const cycles=yield* createTrafficSteps({version:data.version,modes:{cycle:data.modes.cycle}},ground,routes)
   return new Streets(flow,routes,cycles)
 }

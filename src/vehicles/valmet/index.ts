@@ -169,9 +169,10 @@ export function* valmetSteps({
     seats: ValmetSeat[] = [],
     moves: Move[] = [];
   group.name = 'MLNRV II ' + number;
-  const { materials: finishesByName, map, daylight, setService } = finishes(line, destination, number, low, {
+  const { materials: finishesByName, map, daylight, setService, setLamps } = finishes(line, destination, number, low, {
     mark: 0xffffff,
   }, false, behind);
+  finishesByName.paint.userData.valmet = true;
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Cannot draw Valmet markings without a 2D context');
   ctx.save();
@@ -272,8 +273,7 @@ export function* valmetSteps({
     }
     daylight.value = 1 - 0.91 * (state.night ?? 0);
     const reverse = state.reverse ?? state.direction === -1;
-    materials.head.color.setHex(reverse ? 0xff4034 : 0xfff9ec);
-    materials.tail.color.setHex(reverse ? 0xfff9ec : 0xff2727);
+    setLamps(reverse, state.night ?? 0);
     wire(state.wireHeight ?? spec.collector.nominalHeight);
     if (screen) screen.wipe(screen.draw({ ...state, reverse, doors: open }), state.time);
     for (const connect of joints) connect();

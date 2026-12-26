@@ -1,5 +1,5 @@
 import {Color,Vector3} from 'three'
-import {Fn,If,abs,float,floor,fract,fwidth,max,min,mix,modelViewMatrix,normalize,positionGeometry,positionView,select,sin,smoothstep,step,varying,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,float,floor,fract,fwidth,length,max,min,mix,modelViewMatrix,normalize,positionGeometry,positionView,select,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {ownNumber,ownTriple} from '../../render/gpu/nodes.js'
 
@@ -12,7 +12,7 @@ export interface Behind {
   heights:readonly [seat:number,sill:number,lintel:number,lamps:number]
 }
 /** Surface code of a window pane in the paint of a light model. */
-export const PANE=6
+export const PANE=6,WINDSCREEN=7
 
 type V3=Node<'vec3'>
 type F=Node<'float'>
@@ -37,12 +37,26 @@ const row=(d:V3,x:F,far:F,light:V3)=>{
   const roll=float(1).sub(smoothstep(.08,.19,u).mul(.65))
   const welt=smoothstep(-.12,-.04,q.y.sub(heights.x)).mul(.38).add(1)
   const ink=mix(vec3(.10,.12,.14),seat.mul(roll).mul(welt),smoothstep(-.5,-.34,q.y.sub(heights.x)))
-  return vec4(ink.mul(light),back.mul(top).mul(taken).mul(step(0,t)).mul(step(t,far)))
+  // The simplified tram has no passenger mesh. Place a seated profile
+  // on the same depth plane as each occupied seat, behind its headrest.
+  const seed=fract(sin(n.mul(7.31).add(x.mul(23))).mul(18561.3)).toVar()
+  const y=q.y.sub(heights.x).sub(seed.mul(.15)).toVar()
+  const z=q.z.sub(n.mul(.8)).sub(.4).add(seed.sub(.5).mul(.17)).toVar()
+  const head=length(vec2(z.mul(.92),y.sub(.115).mul(.75)))
+  const coat=length(vec2(z,y.add(.29).mul(.58)))
+  const shape=(d:F,r:number)=>float(1).sub(smoothstep(float(r).sub(soft),soft.add(r),d))
+  const hair=smoothstep(.12,.17,y.add(z.mul(.46)))
+  const face=mix(vec3(.44,.232,.129).mul(seed.mul(.7).add(.5)),vec3(.039,.024,.017),hair)
+  const jacket=mix(vec3(.026,.05,.077),vec3(.21,.057,.032),smoothstep(.55,.65,seed))
+  const rider=max(shape(head,.113),shape(coat,.224)).mul(step(.29,seed))
+  const colour=mix(ink,mix(jacket,face,shape(head,.115)),rider)
+  return vec4(colour.mul(light),max(back.mul(top),rider).mul(taken).mul(step(0,t)).mul(step(t,far)))
 }
 /** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
  * `sky` is the light that falls in from outside and `lamp` the light of the saloon. */
-export const saloonBehind=(sky:V3,lamp:V3)=>Fn(()=>{
-  const d=normalize(sight).toVar()
+export const saloonBehind=(sky:V3,lamp:V3,mirror=false)=>Fn(()=>{
+  // The return ray from a side window crosses the real saloon in reverse.
+  const d=normalize(mirror?vec3(sight.x.negate(),sight.yz):sight).toVar()
   d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
   const side=select(d.x.greaterThan(0),float(1.08),float(-1.08)).toVar(),over=select(d.y.greaterThan(0),heights.z.add(.2),float(.36))
   const across=max(0,side.sub(place.x).div(d.x)).toVar(),up=max(0,over.sub(place.y).div(d.y)).toVar(),far=min(across,up).toVar()

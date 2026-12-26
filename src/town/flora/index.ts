@@ -37,7 +37,9 @@ export function createFlora(sky?:SkyUniforms) {
     // Red also carries the atlas cell at distance, so keep it below 2.
     const red=light*(.86+r()*.41)*sr
     const cell=level===2&&(id===7||id===14)?7:crown[id]
-    out.setRGB(level?Math.min(1.97,red)+cell*2:red,light*sg,light*(.92+r()*.33)*sb)
+    // Bit 3 selects the pruned pair within the same atlas cell.
+    const projection=level===2&&id>=12?cell+8:cell
+    out.setRGB(level?Math.min(1.97,red)+projection*2:red,light*sg,light*(.92+r()*.33)*sb)
   }
 
   function makeTile(plants:readonly Plant[],level=0,blend:boolean|'small'=false,roots=false) {
@@ -112,6 +114,7 @@ export function createFlora(sky?:SkyUniforms) {
     if(typeof time==='number'&&Number.isFinite(time)) uniforms.time.value=time
     if(typeof wind==='number'&&Number.isFinite(wind)) uniforms.wind.value=wind
     if(next && next!==season) {
+      uniforms.autumn.value=next==='autumn'?1:0
       uniforms.broadleaf.value=next==='winter'?0:1
       season=next
       map.needsUpdate=true

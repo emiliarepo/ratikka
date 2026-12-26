@@ -1,6 +1,6 @@
 import {icon,button,requireNode,write} from './art.js'
-import {helsinkiTime,type SessionSave} from '../travel/session.js'
-import {clock} from '../core/route.js'
+import type {SessionSave} from '../travel/session.js'
+import {clock,helsinkiTime} from '../core/route.js'
 import type {MetroSave} from '../travel/metro/journey.js'
 import type {IconName} from './art.js'
 import {step,type Way} from './spatial.js'
@@ -30,7 +30,7 @@ function nextPrint(){
   }
   img.src='../prints/'+image+'.svg'
 }
-export function loading(label:string,first=false,measured=true){
+export function loading(label:string,first=false,measured=true,initial=0){
   clearTimeout(timeout)
   clearInterval(rotation)
   if(!first)nextPrint()
@@ -38,7 +38,7 @@ export function loading(label:string,first=false,measured=true){
     if(!document.hidden&&!document.documentElement.classList.contains('reduce')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)nextPrint()
   },5500)
   write('state',label)
-  progress(0)
+  progress(initial)
   requireNode('load').hidden=false
   requireNode('load').classList.remove('out')
   requireNode('load').classList.toggle('indeterminate',!measured)
@@ -95,25 +95,30 @@ export function conditions({live,time,season,weather}:TitlePlayer['settings'],la
   const at=clock(time??helsinkiTime())
   return live?['Now in Helsinki '+at,label].filter(Boolean).join(' · '):[at,season,skyNames[weather].toLowerCase()].join(' · ')
 }
-export class Title{
-  private minute=0
+export class MenuControls{
   buttons:HTMLButtonElement[]=[]
   selected=0
-  constructor(private readonly app:TitlePlayer){
-    if(app.hasMetro)write('menu-title','Helsinki’s trams, Metro and trains')
-    requireNode('now').insertAdjacentHTML('afterend',button('notebook','Spotter’s notebook','notebook','tool text'))
-    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+button('screensaver','Screensaver','screen','text tool')+
+  constructor(hasMetro:boolean){
+    write('menu-title',hasMetro?'Helsinki’s trams, Metro and trains':'Helsinki tram simulator')
+    if(requireNode('foot').childElementCount)return
+    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
-  show(){
+  display(detail:string){
     requireNode('menu').hidden=false
-    const saved=this.app.saved
     const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=[
-      {key:'trip',name:'Choose a trip',glyph:'map',detail:''},{key:'settings',name:'Settings',glyph:'settings',detail:''}]
-    if(saved)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail:this.app.describe(saved)})
+      {key:'trip',name:'Choose a trip',glyph:'map',detail:''},
+      {key:'notebook',name:'Spotter’s notebook',glyph:'notebook',detail:''},
+      {key:'screensaver',name:'Screensaver',glyph:'screen',detail:''},
+      {key:'settings',name:'Settings',glyph:'settings',detail:''}]
+    if(detail)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail})
     const dock=requireNode('journeys')
     dock.style.setProperty('--n',String(actions.length))
-    dock.innerHTML=pantograph+'<i class="current"></i>'+actions.map(({key,name,glyph,detail})=>{
+    const current=dock.querySelector<HTMLButtonElement>('button.on')
+    const reuse=dock.querySelectorAll('button.depart').length===actions.length
+    const resume=dock.querySelector('small')
+    if(reuse&&resume)resume.textContent=detail
+    if(!reuse)dock.innerHTML=pantograph+'<i class="current"></i>'+actions.map(({key,name,glyph,detail})=>{
       const sub=detail?'<small>'+detail.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</small>':''
       return `<button type="button" class="depart ${sub?'resume':''}" data-do="${key}">
         <span class="line-icon">${icon(glyph)}</span><span>${name}${sub}</span></button>`
@@ -122,22 +127,20 @@ export class Title{
     this.buttons.forEach((b,i)=>{
       b.onfocus=b.onpointerenter=()=>this.select(i)
     })
-    this.select(0)
-    this.update()
+    this.select(current?Math.max(0,this.buttons.indexOf(current)):0)
   }
   select(i:number){
     this.selected=i
     requireNode('journeys').style.setProperty('--at',String(i))
     this.buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
   }
-  update(){
-    const muted=this.app.settings.muted,still=this.app.settings.reduced||this.app.stage.game.paused
+  paint(muted:boolean,still:boolean,now:string){
     const b=requireNode('foot').querySelector('[data-do="mute"]')
     if(!(b instanceof HTMLButtonElement))throw new Error('Missing mute control')
     const silent=muted
     b.setAttribute('aria-label',b.title=silent?'Enable audio':'Mute audio')
     b.innerHTML=icon(silent?'mute':'speaker')
-    write('now',conditions(this.app.settings,this.app.today.label))
+    write('now',now)
     const m=requireNode('title-motion')
     m.innerHTML=icon(still?'play':'pause')
     m.setAttribute('aria-label',m.title=still?'Play scene':'Pause scene')
@@ -148,10 +151,24 @@ export class Title{
     if(way){
       if(menu.contains(at))step(menu,way)
       else this.buttons[this.selected].focus()
-    }else if(key==='Enter'&&document.activeElement?.tagName!=='BUTTON'){
+    }else if(key==='Enter'&&!at?.matches('button,a[href]')){
       this.buttons[this.selected].click()
     }else return false
     return true
+  }
+}
+
+export class Title extends MenuControls{
+  private minute=0
+  private opening=true
+  constructor(private readonly app:TitlePlayer){super(!!app.hasMetro)}
+  show(){
+    this.display(this.app.saved?this.app.describe(this.app.saved):'')
+    this.update()
+  }
+  update(){
+    const {settings,stage,today}=this.app
+    this.paint(settings.muted,settings.reduced||stage.game.paused,conditions(settings,today.label))
   }
   tick(){
     const minute=Math.floor(Date.now()/60000)
@@ -160,7 +177,8 @@ export class Title{
       void this.app.askWeather()
     }
     const {titleTime}=this.app.stage
+    if(titleTime>=1)this.opening=false
     const elapsed=titleTime%28
-    requireNode('wash').style.opacity=this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(elapsed,28-elapsed)*1.62))
+    requireNode('wash').style.opacity=this.opening||this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(elapsed,28-elapsed)*1.62))
   }
 }

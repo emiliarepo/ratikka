@@ -62,7 +62,7 @@ export function end(b: Batch, front: boolean, low: boolean) {
   band(green, 0.82, 1.055);
   band(yellow, 1.055, 1.16);
   band(seal, 1.16, 1.45);
-  band(glass, 1.45, 2.64, -0.966, 0.966, 'glass');
+  band(glass, 1.45, 2.64, -0.966, 0.966, 'windscreen');
   band(seal, 2.64, 3.015);
   band(0xdce1df, 3.015, 3.18);
   band(0xc5cdd1, 3.18, 3.43);
@@ -75,7 +75,7 @@ export function end(b: Batch, front: boolean, low: boolean) {
     const side = (c: number, y: number, h: number, u: number, v: number, t: Finish = 'paint', d = 0) =>
       band(c, y, h, s < 0 ? -v : u, s < 0 ? -u : v, t, d);
     side(seal, 1.45, 2.64, 0.966, 1.102);
-    side(glass, 1.45, 2.64, 1.102, 1.38, 'glass');
+    side(glass, 1.45, 2.64, 1.102, 1.38, 'windscreen');
     side(seal, 1.45, 2.64, 1.38, 1.4);
     side(0x46525b, 1.196, 1.364, 0.315, 1.114, 'paint', 0.012);
     side(0x0b1217, 1.214, 1.346, 0.335, 1.095, 'paint', 0.021);
@@ -86,7 +86,6 @@ export function end(b: Batch, front: boolean, low: boolean) {
     }
     side(0xffa637, 1.248, 1.303, 0.92, 1.044, 'glow', 0.032);
     side(0xf88824, 0.61, 0.669, 1.273, 1.324, 'glow', 0.014);
-    if (low) continue;
     b.rod(0x35444b, p(s * 0.968, 1.44, -0.027), p(s * 0.968, 2.645, -0.027), 0.032);
     for (const y of [0.44, 1.003]) side(seal, y, y + 0.015, 1.08, 1.39, 'paint', 0.009);
     if (front) {
@@ -94,6 +93,15 @@ export function end(b: Batch, front: boolean, low: boolean) {
       b.box(seal, s * 1.245, 2.55, tip + 0.98, 0.106, 0.08, 0.19);
       b.box(steel, s * 1.245, 2.55, tip + 1.08, 0.063, 0.048, 0.016);
     }
+  }
+  if (low && front) {
+    // At rest on the curved screen, in the same batch as the pillars.
+    for (const x of [-0.018, 0.018]) {
+      const knee = p(x + 0.33, 1.723, 0.048);
+      b.rod(seal, p(x, 1.375, 0.048), knee, 0.011, 'paint', 5);
+      b.rod(seal, knee, p(x + 0.66, 2.071, 0.048), 0.011, 'paint', 5);
+    }
+    b.rod(seal, p(0.66, 1.451, 0.028), p(0.66, 2.361, 0.028), 0.016, 'paint', 6);
   }
   if (!low) {
     b.rod(steel, p(0, 1.276), p(0, 1.276, 0.03), 0.088, 'paint', 20);

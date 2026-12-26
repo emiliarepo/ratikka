@@ -16,7 +16,7 @@ import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
 import type {DrivenCar,Wait} from './driver-shift.js'
 import {Cab,FixedClock,STEP} from './drive.js'
-import {berth,clamp,mod} from '../core/route.js'
+import {berth,clamp,mod,helsinkiTime} from '../core/route.js'
 
 import {finite,list,record} from '../core/rc.js'
 import type {PlatformGround,Position,Rider} from '../vehicles/saloon/index.js'
@@ -219,14 +219,7 @@ function preferred(a:Nearby|SessionTraffic,b:Nearby|SessionTraffic,key:string){
   if(a.key!==b.key)return a.key===key||b.key!==key&&a.key<b.key
   return 'uid' in a?'uid' in b&&a.uid<b.uid:'index' in b&&a.index<b.index
 }
-const helsinkiClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Helsinki',weekday:'short',
-    hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})
-export function helsinkiTime(date=new Date()){
-  const values:Record<string,string>={}
-  for(const {type,value} of helsinkiClock.formatToParts(date))values[type]=value
-  const day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(values.weekday)
-  return day*DAY+Number(values.hour)*3600+Number(values.minute)*60+Number(values.second)
-}
+export {helsinkiTime} from '../core/route.js'
 export function stopPoint(route:Route,index:number){
   const stop=route.stops[index]
   if(route.vehicle==='sm5'){

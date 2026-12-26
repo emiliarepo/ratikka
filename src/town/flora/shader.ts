@@ -12,7 +12,7 @@ import {number,steady,triple} from '../../render/gpu/nodes.js'
 type F=Node<'float'>
 type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
-export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
+export const floraUniforms=(sky?:SkyUniforms)=>({sky,canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),autumn:number(),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
   depth:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
@@ -28,7 +28,7 @@ const spray=property('float','floraSpray')
 /** Leaves let some of the sun through and take most of the sky from above. */
 class LeafLight extends PhysicalLightingModel {
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean){super()}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean,private readonly projected:boolean){super()}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -40,11 +40,17 @@ class LeafLight extends PhysicalLightingModel {
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
     // The thin edges of a spray pass light even when the sun is off to one side.
     // Much less passes through a needle cluster or the dense centre of a crown.
-    const thin=smoothstep(.02,.31,spray).toVar()
+    const thin=smoothstep(.026,.275,spray).toVar()
     const low=smoothstep(.04,.57,dot(toLight,up())).oneMinus()
-    const rim=low.mul(through).mul(thin).mul(2.6)
-    const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(1.45).add(.24).add(rim))
-    const lit=vec3(facing).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(.81,1.12,.60).mul(scatter))
+    const rim=low.mul(through).mul(thin).mul(2.8)
+    const scatter=leaf.mul(mix(1,.38,needles)).mul(thin).mul(through.mul(through).mul(2.3).add(.32).add(rim))
+    const lit=vec3(facing).mul(mix(1,mix(.78,1.09,thin),leaf)).add(vec3(1.15,1.12,.52).mul(scatter)).toVar()
+    if(this.projected){
+      // A single sheet casts no shade on itself. At a low sun most of
+      // the direct beam reaches only the outer leaves and the treetop.
+      const core=smoothstep(.72,.96,this.height).oneMinus().mul(facing.oneMinus())
+      lit.mulAssign(float(1).sub(core.mul(leaf).mul(low.mul(.74).add(.2))))
+    }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }
@@ -79,6 +85,10 @@ class LeafLight extends PhysicalLightingModel {
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
       sky.mulAssign(mix(vec3(1),lift,u.depth.mul(snow.oneMinus()).mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
+    // Light bounced from the surrounding autumn leaves reaches the shaded
+    // side of the crown as well. Keep the sky on bark and evergreen needles.
+    const deciduous=step(cell,1).mul(u.autumn)
+    sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
     if(!this.fine)return
     // On Ultra the shade of a crown is green light from the leaves around it, most towards the sun.
     const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf)
@@ -91,12 +101,12 @@ const MARK=.01
 
 export class FloraMaterial extends SheenMaterial {
   private _fine=false
-  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F){
+  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F,private readonly _projected:boolean){
     super()
     this.roughnessNode=mix(.92,.57,step(_cell,4).mul(_u.broadleaf).mul(smoothstep(.04,.44,spray)))
     this.detail(false)
   }
-  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._fine)}
+  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._fine,this._projected)}
   /** Ultra shows single leaves and twigs. The rest get a shader without any of it, and pay nothing.
    * A leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
    * Alpha then says how many, and the blending puts the mark of foliage in its place. */
@@ -118,6 +128,13 @@ export class FloraMaterial extends SheenMaterial {
   }
 }
 
+// Stagger the cut by the light and shade painted into each spray, so a
+// solid clump never switches on all at once. Both ends retain full opacity.
+export function crownCoverage(alpha:F,light:F,share:F){
+  const start=saturate(light.mul(1.7)).mul(.21)
+  return alpha.mul(smoothstep(start,start.add(.42),share))
+}
+
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
@@ -137,19 +154,21 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     instanceColor.assign(vec3(1))
     if(level){
       // Red carries the atlas index in addition to the instance tint.
-      const cell=floor(own.x.mul(.5)).toVar()
+      const projection=floor(own.x.mul(.5)).toVar()
+      const cell=level===2?mod(projection,8).toVar():projection
       at.assign(uv().add(vec2(mod(cell,4),float(1).sub(floor(cell.mul(.25))))).mul(.25))
       // The maple occupies the empty rear quadrant of grass. Its three-layer
       // stand-in still samples the other empty grass slice for that quadrant.
       if(level===2){
-        const view=floor(fract(phase.mul(1.37)).mul(4))
+        const broad=cell.lessThan(2).or(cell.equal(7))
+        const view=floor(fract(phase.mul(1.37)).mul(select(broad,2,4))).add(step(8,projection).mul(2))
         const corner=vec2(mod(view,2),float(1).sub(floor(view.mul(.5))))
         const local=uv().sub(vec2(.5,0)).mul(.5).add(corner.mul(.25))
         const origin=select(cell.equal(7),vec2(1.5,.5),vec2(mod(cell,4).add(.5),1))
         at.assign(select(cell.lessThan(4).or(cell.equal(7)),origin.add(local).mul(.25),at))
       }
       if(level===1)at.assign(select(cell.equal(5).and(position.z.lessThan(0)),at.add(vec2(-.125,-.125)),at))
-      tint.assign(vec3(own.x.sub(cell.mul(2)),own.yz))
+      tint.assign(vec3(own.x.sub(projection.mul(2)),own.yz))
       // Mirror the same atlas projection at both distances.
       const x=position.x.mul(select(fract(phase).lessThan(.5),-1,1)).add(sway).toVar()
       // A tree's bearing depends on eye position only. Panning inside
@@ -159,8 +178,11 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // crown. Leave the stem, low plants and grass anchored.
       const woody=step(cell,3).add(step(7,cell))
       const shoulder=smoothstep(.22,.85,position.y).mul(woody)
-      x.addAssign(sin(phase.mul(3.1)).mul(.103).mul(shoulder))
-      x.mulAssign(float(1).sub(shoulder.mul(.18).mul(fract(phase.mul(1.71)))))
+      // Compensate for the atlas gutter and the small upright view of
+      // a tall tree when its folded branches become a single projection.
+      p.y.addAssign(shoulder.mul(.012))
+      x.addAssign(sin(phase.mul(3.1)).mul(.024).mul(shoulder))
+      x.mulAssign(float(1).sub(shoulder.mul(.055).mul(fract(phase.mul(1.71)))))
       const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
       p.assign(vec3(flat.x,p.y,flat.y))
       // Project all slices onto one rounded envelope.
@@ -171,19 +193,28 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // corner stays on the twig at every distance, in wind and in shadow.
       const sprig=attribute<'vec4'>('sprig','vec4')
       const sparse=sin(phase.add(sprig.w.mul(4.3))).mul(.5).add(.5)
-      p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18)))
+      // Each folded spray hinges about the end of its branch. The
+      // sprig offset is three times the vector from the corner to that
+      // hinge. Keep wood fixed and let the angle relax beyond the pavement.
+      const close=smoothstep(3,10,distance(origin.xz,cameraPosition.xz)).oneMinus()
+      const leaf=step(.5,uv().y).mul(step(uv().x,.5)).mul(u.broadleaf)
+      const reach=close.mul(leaf).toVar()
+      const yaw=sin(phase.add(sprig.w.mul(11))).mul(reach).mul(.19)
+      p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
+      p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
       p.x.addAssign(sway)
       // Cells 7 and 15 are bark. A crown's autumn or snow colour must not stain it.
       const bark=uv().x.greaterThan(.75).and(mod(floor(float(1).sub(uv().y).mul(4)),2).greaterThan(.5))
       tint.assign(select(bark,vec3(grey(own)),own))
     }
-    const placed=matrix.mul(vec4(p,1)).xyz
+    const placed=matrix.mul(vec4(p,1)).xyz.toVar()
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
     // Stagger neighbours without moving the outer edge beyond the resident tile.
     const span=fade==='shrub'?float(20):clamp(end.mul(.45),16,64)
     const last=fade==='shrub'?end:end.sub(fract(phase).mul(span).mul(.18))
-    shown.assign(smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)))
+    const travel=smoothstep(max(0,last.sub(span)),last,distance(origin.xz,u.eye.xz)).toVar()
+    shown.assign(travel)
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()
@@ -203,11 +234,15 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
-    if(!fine)return vec4(bare.mul(colour),texel.a)
+    // Erode filtered leaf edges in texture space. The opaque cores overlap
+    // while the branches trade places, with no stipple pinned to the screen.
+    const share=fade==='out'?shown.oneMinus():shown
+    const density=fade&&fade!=='shrub'?crownCoverage(texel.a,spray,share):texel.a
+    if(!fine)return vec4(bare.mul(colour),density)
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4)
-    const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
+    const alpha=density.mul(lost.mul(.14).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
     const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
     covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))
@@ -216,17 +251,15 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   // Cells count from the top left, and the proxies fill the lower half.
   const tile=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const cell=level===2?select(tile.equal(5).and(at.y.greaterThan(.125)),1,tile):tile
-  const m=new FloraMaterial(atlas,u,cell,level===2?uv().y.mul(2):level?fract(at.y.mul(4)):float(.7),paint,covered)
+  const m=new FloraMaterial(atlas,u,cell,level===2?uv().y.mul(2):level?fract(at.y.mul(4)):float(.7),paint,covered,level===2)
   m.side=DoubleSide
   m.alphaTest=cut
   m.positionNode=place
   // Both faces of a leaf take the same light.
-  m.normalNode=level?normalize(facing):raised(spray.mul(.006))
-  if(fade){
-    // Static screen-door coverage keeps the cutouts opaque/depth-tested
-    // and gives the near crown and its proxy complementary coverage.
+  m.normalNode=level?normalize(facing):raised(spray.mul(mix(.005,.028,step(6.5,mod(cell,8)))))
+  if(fade==='shrub'){
     const threshold=fract(fract(dot(floor(screenCoordinate.xy),vec2(.06711056,.00583715))).mul(52.9829189))
-    m.maskNode=fade==='in'?threshold.lessThan(shown):threshold.greaterThanEqual(shown)
+    m.maskNode=threshold.greaterThanEqual(shown)
   }
   return steady(m,atlas)
 }

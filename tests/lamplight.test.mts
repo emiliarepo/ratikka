@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,ShapeUtils,Vector2,Vector3} from 'three'
+import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
 import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
-import {cabBeam,eachLamp,eachShop,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {cabBeam,eachLamp,eachShop,pooled,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
@@ -191,4 +192,36 @@ test('headlights follow the leading section through a bend and up a hill',()=>{
   group.rotation.x=Math.asin(.04)
   const direct=cabBeam([body],1,false),pool=cabBeam([body],1,true)
   assert.ok(Math.abs(pool[1]-direct[1]-.63)<1e-6)
+})
+
+test('road lights follow the car, brighten under braking and clear before daylight',()=>{
+  const fleet=createFleet()
+  const car={id:1,x:0,y:0,z:10,yaw:0,d:100,speed:5}
+  fleet.reset()
+  fleet.add(car,eye,1)
+  assert.equal(fleet.pools.length,2,'no red streak underneath an approaching car')
+  const [left,right]=fleet.pools
+  assert.ok(left[0]*right[0]<0&&left[2]<car.z)
+  const behind={...eye,z:20}
+  fleet.reset()
+  fleet.add(car,behind,1)
+  const [,,tail,other]=fleet.pools
+  assert.ok(tail[0]*other[0]<0&&tail[2]>car.z)
+  fleet.reset()
+  fleet.add({...car,yaw:Math.PI/2,braking:true},{...eye,x:10},1)
+  assert.ok(fleet.pools[0][0]<car.x&&fleet.pools[2][4]>tail[4])
+  fleet.reset()
+  fleet.add(car,eye,0)
+  assert.equal(fleet.pools.length,0)
+})
+
+test('shop and tram windows spill light just outside the pane',()=>{
+  const pools:Lamp[]=[]
+  const add=pooled((...lamp)=>pools.push(lamp))
+  for(const turn of [0,4*Math.PI])add(0,2,0,7,10,1,1,1,WINDOW+Math.PI/2+turn)
+  for(const [x,,z,reach,power] of pools){
+    assert.ok(Math.abs(x-1)<.001&&Math.abs(z)<.001)
+    assert.ok(reach>4&&power>3)
+  }
+  assert.equal(pools.length,2)
 })

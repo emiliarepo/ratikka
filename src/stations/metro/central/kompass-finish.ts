@@ -2,25 +2,29 @@ import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mes
 import type {Steps} from '../../../core/works.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {compassLiftGap,eastCompassHalf,eastCompassStart} from './compass-side-bank.js'
-import {kompassPiers,kompassShopEdge,retailEdge} from './kompass-atrium.js'
+import {kompassPiers,kompassFronts,kompassShopEdge,retailEdge} from './kompass-atrium.js'
+import type {ShopRoom} from '../../parts/passage/shops.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 
 type Quality='light'|'high'
 interface Layout {end:number; floor:number; quality:Quality;through?:boolean;openings?:readonly Point[][]}
-interface Front {side:-1|1; start:number; end:number; name:string; fascia:string; interior:string; stock:readonly string[]}
+export {kompassShopEdge,kompassFronts}
 
-// Offsets from the main bank's upper comb. The HSL street routes and both
-// short escalator wells are west of these wall-bound displays.
-export const kompassFronts:readonly Front[]=[
-  {side:-1,start:3.37,end:16.42,name:'HESBURGER',fascia:'#e8e3dc',interior:'#343533',stock:['#c03e29','#97999a','#4d3e35']},
-  {side:-1,start:16.56,end:19.85,name:'R-kioski',fascia:'#e8bb39',interior:'#d1c5a1',stock:['#c05b39','#4e7481','#c4b272','#6d5440']},
-  {side:1,start:4.15,end:18.97,name:'KARKKITORI',fascia:'#2a2633',interior:'#463545',stock:['#dc875a','#a7b532','#ad557a','#6e6c89']},
-]
-export {kompassShopEdge}
+export function compassRooms(world:(p:Point)=>Point,end:number):ShopRoom[]{
+  return kompassFronts.map(({side,start,end:stop,name,trade,tone})=>{
+    const at=(s:number,depth:number):[number,number]=>{
+      const [x,,z]=world([end+s,0,side*(kompassShopEdge+depth)])
+      return [x,z]
+    }
+    const depth=trade==='cafe'?4.4:3.5
+    return {name,trade,tone,open:true,front:[at(start,0),at(stop,0)],back:[at(stop,depth),at(start,depth)]}
+  })
+}
 export const kompassFinishEdge=13.2
 export const compactCompassCentre=11.15, compactCompassRing=2.94
 const floorSkinRise=.007
 const floorFrame={from:-9,run:eastCompassStart+9,half:13.2} as const
+export const compassTiles=[floorFrame.run/.3,2*floorFrame.half/.3] as const
 type Rect=readonly [number,number,number,number]
 export function kompassFinishFloor(end:number):readonly Rect[]{
   return [[end+.005,end+eastCompassStart-.1,-13.1,13.1],[end-8.98,end+.005,-13.1,-3.7],[end-8.98,end+.005,3.7,13.1]]
@@ -48,13 +52,13 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
     c.fillStyle=fill;c.fill()
   }
   disc(r+.012,'#938571')
-  disc(r-.013,'#c2b9a8')
-  disc(2.31,'#928c80')
+  disc(r-.013,'#c5c4c3')
+  disc(2.31,'#858589')
   for(let i=0;i<8;i++){
     const a=i*Math.PI/4,b=a+Math.PI/8
     for(const sign of [-1,1]){
       shape(sign>0?'#625c52':'#81796e',point(b,2.18),point(b+sign*.085,2.30),point(b,r))
-      shape(sign>0?'#383736':'#5c5852',point(a,.63),point(a+sign*Math.PI/8,1.48),point(a,r))
+      shape(sign>0?'#3b3b40':'#626169',point(a,.63),point(a+sign*Math.PI/8,1.48),point(a,r))
     }
   }
   for(const sign of [-1,1]){
@@ -63,10 +67,10 @@ function paintCompass(c:CanvasRenderingContext2D,n:number){
     c.textAlign='center';c.font='.4px Arial';c.fillStyle='#7e7159'
     c.fillText(sign>0?'N':'S',0,sign*5.13+.14)
   }
-  disc(1.13,'#d0c6b6')
+  disc(1.13,'#cccac6')
   for(let i=0;i<4;i++){
     c.beginPath();c.moveTo(0,0);c.arc(0,0,1.13,i*Math.PI/2,i*Math.PI/2+Math.PI/4)
-    c.fillStyle='#918b7f';c.fill()
+    c.fillStyle='#89898e';c.fill()
   }
   disc(.074,'#635e57')
   disc(.056,'#ad9f88')
@@ -77,11 +81,11 @@ function floorTexture(quality:Quality){
   const n=quality==='high'?1536:768
   return texture(n,n,quality==='high',function*(c){
     c.fillStyle='#8c8276';c.fillRect(0,0,n,n)
-    const a=n*.30/floorFrame.run,b=n*.30/26.4
+    const a=n/compassTiles[0],b=n/compassTiles[1]
     for(let i=0;i<Math.ceil(n/a);i++)for(let j=0;j<Math.ceil(n/b);j++){
       if(!j&&i%8===7)yield
       const v=185+Math.round(4*Math.sin(1+i*31+j*6)*Math.cos(1+i*17-j*29))
-      c.fillStyle=`rgb(${v+6},${v},${v-14})`
+      c.fillStyle=`rgb(${v+2},${v+1},${v-2})`
       c.fillRect(i*a,j*b,a-.39,b-.39)
     }
     yield
@@ -102,9 +106,9 @@ function floorTexture(quality:Quality){
     const spill=(s:number,d:number,r:number,w:number,colour:string)=>
       glow((s-floorFrame.from)/floorFrame.run,.5-d/(2*floorFrame.half),r/floorFrame.run,w/(2*floorFrame.half),colour)
     for(const k of [-1,1]){
-      spill(11,k*10,14,4.7,'rgba(32,23,21,.48)')
-      spill(16,k*9.3,6,3,'rgba(255,215,119,.44)')
-      spill(4.5,k*9.5,4,2.8,'rgba(253,246,217,.35)')
+      spill(11,k*13,15,5.6,'rgba(32,23,21,.64)')
+      spill(13,k*12.3,8,2.4,'rgba(255,215,119,.44)')
+      spill(4.5,k*12.5,4,2.8,'rgba(253,246,217,.35)')
       spill(.9,k*10.15,3.8,2.55,'rgba(36,178,147,.35)')
       spill(20,k*4,3.92,1.27,'rgba(58,38,19,.49)')
       spill(1.7,k*4.8,1.22,2.27,'rgba(91,156,244,.52)')
@@ -118,8 +122,8 @@ function floorTexture(quality:Quality){
     }
     spill(-5,0,12,15,'rgba(17,14,20,.52)')
     spill(1.42,0,3.1,5.7,'rgba(213,234,243,.33)')
-    spill(11,0,8.5,6.7,'rgba(60,40,25,.16)')
-    spill(8,0,4.7,6,'rgba(193,219,251,.19)')
+    spill(11,0,8.5,6.7,'rgba(45,41,49,.24)')
+    spill(6,0,6.5,5,'rgba(145,182,251,.26)')
     spill(17,0,3,3.7,'rgba(255,238,203,.27)')
     for(const d of [-3.63,-1.8,0,1.8,3.63]){
       spill(1.86,d,.54,.35,'rgba(14,14,19,.87)')
@@ -168,112 +172,36 @@ function lowerFloor(group:Group,world:(p:Point)=>Point,end:number,floor:number,m
   const geo=new BufferGeometry()
   geo.setAttribute('position',new Float32BufferAttribute(p,3))
   geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  geo.setAttribute('color',new Float32BufferAttribute(new Float32Array(p.length).fill(1),3))
   geo.setIndex(index)
   const mat=new MeshBasicMaterial({map:map??null,color:map?0xffffff:0xd5cec0,side:DoubleSide,fog:false})
+  mat.userData.platformFloor=true
   const mesh=new Mesh(geo,mat);mesh.name='Kompassitaso · terrazzo skin';group.add(mesh)
   return ()=>{geo.dispose();mat.dispose()}
 }
 
-function shopTexture(quality:Quality){
-  const width=quality==='high'?1024:768,height=196,pad=4
-  return texture(width,(height+pad*2)*kompassFronts.length,quality==='high',c=>{
-    for(const [i,shop] of kompassFronts.entries()){
-      c.save();c.translate(0,i*(height+pad*2)+pad)
-      c.fillStyle=shop.interior;c.fillRect(0,-pad,width,height+pad*2)
-      const n=i===1?4:11,step=width/n
-      for(let j=0;j<n;j++){
-        const x=step*j
-        const glow=c.createLinearGradient(0,39,0,188)
-        glow.addColorStop(0,i===0?'#403b36':i===2?'#6a4958':'#fff9e0')
-        glow.addColorStop(.4,i===0?'#bb9b7f':i===2?'#553543':'#bcad90')
-        glow.addColorStop(1,i===0?'#5c4c42':i===2?'#8a6b63':'#fffdf3')
-        c.fillStyle=glow;c.fillRect(x+1,20,step-2,168)
-        c.fillStyle='#f7eacd';c.fillRect(x+step*.15,54,step*.69,3)
-        if(i===0&&j>=2&&j<=5||i!==0&&j!==0){
-          const levels=i===0?[100,126]:[89,111,135,156]
-          for(const [r,y] of levels.entries()){
-            c.fillStyle='#63594e';c.fillRect(x+step*.10,y+11,step*.79,3)
-            for(let k=0;k<8;k++){
-              const ht=5+(k*7+j*3+r*5)%9
-              c.fillStyle=shop.stock[(k+j+r)%shop.stock.length]
-              c.fillRect(x+step*(.14+.089*k),y+11-ht,step*.066,ht)
-            }
-          }
-        }
-        if(i===2){
-          c.fillStyle=j%2===0?'#bed341':'#e69b25'
-          c.fillRect(x+step*.07,157,step*.86,29)
-          c.fillStyle=j%2===0?'#d83230':'#588045'
-          c.fillRect(x+step*.043,58,step*.90,23)
-          c.fillStyle='#ffecb6'
-          c.font='bold 14px sans-serif'
-          c.textAlign='center'
-          c.fillText('KarkkiTORI',x+step*.5,75,step*.81)
-          for(let w=0;w<11;w++){
-            c.fillStyle=shop.stock[(j+w)%shop.stock.length]
-            c.fillRect(x+step*(.09+w*.075),152-w%4*3,step*.068,12)
-          }
-        }
-        if(i===0){
-          c.fillStyle='#322e2f';c.fillRect(x+7,68,step-14,31)
-          c.fillStyle='#eceadf';c.fillRect(x+8,69,step-16,3)
-          for(let k=0;k<5;k++){
-            c.fillStyle=['#d7cdb5','#b94d2f','#f4e3bf','#c69352','#efe4bb'][k]
-            c.fillRect(x+9,75+k*4,22+k*j%20,2)
-          }
-          c.fillStyle='#ce8641';c.beginPath();c.arc(x+step*.73,85,11,0,Math.PI*2);c.fill()
-          c.fillStyle='#cc271d';c.fillRect(x+step*.61,83,step*.24,4)
-          c.fillStyle='#231c19';c.fillRect(x+step*.61,87,step*.24,3)
-        }
-        if(i===0&&(j<2||j>=6)){
-          c.fillStyle='#a42e1e';c.fillRect(x+step*.11,117,step*.68,32)
-          c.fillStyle='#ddd0b6';c.fillRect(x+step*.1,113,step*.72,6)
-          c.fillStyle='#6b5144';c.fillRect(x+step*.36,149,step*.09,31)
-          c.fillRect(x+step*.2,167,step*.41,4)
-        }
-        const reflection=c.createLinearGradient(x,151,x+step,91)
-        reflection.addColorStop(0,'rgba(45,53,55,.38)')
-        reflection.addColorStop(.58,'rgba(153,168,173,.075)')
-        reflection.addColorStop(1,'rgba(227,230,218,.38)')
-        c.fillStyle=reflection;c.fillRect(x+2,38,step-4,151)
-        c.fillStyle='#424848';c.fillRect(x,36,Math.max(3,step*.029),156)
-      }
-      c.fillStyle='#514844';c.fillRect(0,187,width,9)
-      c.fillStyle=shop.fascia;c.fillRect(0,1,width,35)
-      c.fillStyle=['#a5231f','#19334e','#f6bc2b'][i]
-      c.font='800 28px sans-serif';c.textAlign='center'
-      const count=i===1?1:i===0?5:3
-      for(let j=0;j<count;j++)c.fillText(shop.name,width*(j+.5)/count,29,width*.87/count)
-      if(i===0){
-        c.fillStyle='#271f1c96';c.fillRect(0,133,width,46)
-        c.fillStyle='#f9f0e2';c.font='bold 39px sans-serif'
-        c.fillText(shop.name,width*.5,160,width*.71)
-      }
-      c.restore()
-    }
-  })
-}
-
-/** Independent visual attachment. Never feed this group into the hall's body/floor probe. */
 export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,through,openings}:Layout){
   const group=new Group()
   group.name='Rautatientori · Kompassitaso lower finish (visual only)'
-  const stoneMap=floorTexture(quality),frontMap=shopTexture(quality)
+  const stoneMap=floorTexture(quality)
   const disposeFloor=lowerFloor(group,world,end,floor,stoneMap,openings)
-  const skin=new Batch(world),front=new Batch(world,frontMap),edge=kompassFinishEdge
+  const skin=new Batch(world),edge=kompassFinishEdge
   const pan=(a:number,b:number,y:number,top:number,k:number,tone:number)=>{
     const d=k*(edge-.099)
     skin.quad([a,y,d],[b,y,d],[b,top,d],[a,top,d],tone,[.70,.73,1,1])
   }
   for(const k of [-1,1]){
-    for(let j=0;j<8;j++){
-      const lo=floor+.1+j*.383
-      for(let i=0;i<47;i++){
-        const a=end-8.84+(i+(j%2)*.5)*.618
-        const b=Math.min(a+.610,end+eastCompassStart-.14)
-        if(through&&a<end+compassLiftGap[1]&&b>end+compassLiftGap[0])continue
-        if(b>a)pan(a,b,lo,lo+.375,k,[0x948175,0x89766b,0x8f7b70,0x938075][(i+j*3)%4])
+    const gaps:[number,number][]=kompassFronts.filter(f=>f.side===k).map(({start,end})=>[start,end])
+    if(through)gaps.unshift([...compassLiftGap])
+    let from=-8.84
+    for(const [to,next] of [...gaps,[eastCompassStart-.14,eastCompassStart]]){
+      const count=Math.ceil((to-from)/1.22)
+      for(let i=0;i<count;i++){
+        const a=end+from+i*(to-from)/count,b=a+(to-from)/count
+        pan(a+.006,b-.006,floor+.09,floor+3.16,k,i%2?0x91857c:0x93867d)
+        pan(a,b,floor+.01,floor+.09,k,0x514c48)
       }
+      from=next
     }
     if(!through)skin.box(end+2,floor+.018,k*(edge-.103),21.84,.095,.028,0x534b47)
     skin.box(end+11.32,floor+3.20,k*(edge-.141),17.02,.035,.086,0xe6d7bd)
@@ -299,26 +227,6 @@ export function createKompassFinish(world:(p:Point)=>Point,{end,floor,quality,th
     skin.quad([s-.464,y-.003,d-.102],[s+.464,y-.003,d-.102],[s+.464,y-.003,d+.102],[s-.464,y-.003,d+.102],
       0xfff5dc,[1.11,1.22,1.19,1.07])
   }
-  for(const [i,shop] of kompassFronts.entries()){
-    const k=shop.side,a=end+shop.start,b=end+shop.end,d=k*(kompassShopEdge-.027)
-    skin.box((a+b)/2,floor+.035,d,b-a,2.77,.035,0x45413c)
-    skin.box((a+b)/2,floor+2.82,d-k*.04,b-a,.48,.36,0x835d4d)
-    skin.box((a+b)/2,floor+2.79,d-k*.11,b-a,.03,.14,0xffedc5)
-    for(const u of [a,b])skin.box(u,floor+.11,d+k*1.43,.056,2.63,2.91,0x574535)
-    const face=d-k*.022
-    const l=k<0?a+.067:b-.067,r=k<0?b-.067:a+.067
-    const v=(196/(204*kompassFronts.length)),offset=(kompassFronts.length-i-1)/kompassFronts.length+4/(204*kompassFronts.length)
-    front.quad([l,floor+.125,face],[r,floor+.125,face],[r,floor+2.743,face],[l,floor+2.743,face],
-      frontMap?0xffffff:[0x8f695c,0xa39773,0x896e65][i],undefined,1,v,offset)
-    const panels=i===1?4:11
-    for(let j=1;j<panels;j++){
-      const s=l+(r-l)*j/panels
-      skin.box(s,floor+.116,face,.027,2.13,.038,0x444342)
-      skin.box(s,floor+.137,face-k*.021,.014,2.09,.009,0xcac9c8)
-    }
-    skin.box((a+b)/2,floor+2.741,d,b-a,.055,.063,0x5d5653)
-    for(const s of [a,b])skin.box(s,floor+.10,d,.053,2.67,.066,0x4c4946)
-  }
-  const disposeSkin=skin.finish(group),disposeFront=front.finish(group)
-  return {group,dispose(){disposeSkin();disposeFront();disposeFloor();stoneMap?.dispose();frontMap?.dispose();group.removeFromParent();group.clear()}}
+  const disposeSkin=skin.finish(group)
+  return {group,dispose(){disposeSkin();disposeFloor();stoneMap?.dispose();group.removeFromParent();group.clear()}}
 }
