@@ -1,3 +1,4 @@
+import {streetSky} from './street-sky.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import type {Display} from './gpu/display.js'
@@ -167,7 +168,8 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
   shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
 /** Everything about the sky that a shader may read. */
-export const skyUniforms=()=>({
+export const skyUniforms=(local?:ReturnType<typeof streetSky>)=>({
+  streetSky:{value:local},
   sunDir:triple(0,1,0),
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
   /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
@@ -189,7 +191,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
     grains:{value:noiseTexture()},
-    ...skyUniforms()
+    ...skyUniforms(webGPU(renderer)?streetSky():undefined)
   }
 
   const sun=new T.DirectionalLight(0xffefd7,2.22)
