@@ -3,7 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,luminance,max,min,mix,mod,normalLocal,
   normalize,normalWorldGeometry,positionLocal,positionWorld,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {addLamplight} from '../../render/lamplight.js'
-import {BRICK,MEAN,METRES,SLAB,scan,scanned,scanSlope} from '../../render/materials.js'
+import {BRICK,MEAN,METRES,PLASTER,SLAB,scan,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
@@ -96,8 +96,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
   // Render, stone and brick as weather leaves them. P is metres along and up
   // the wall. Octaves are turned against each other to hide the noise grid,
   // and each one fades into its own average before it reaches a pixel.
-  function weathered(wall:V3,p:V2,n:V3,seed:F,dist:F,fromTop:F,rise:F,cladding:Yes){
-    const q=turn(p).add(seed.mul(3.7)).toVar(),amount=select(cladding,.55,1).toVar()
+  function weathered(wall:V3,p:V2,n:V3,seed:F,dist:F,fromTop:F,rise:F,smooth:Yes){
+    const q=turn(p).add(seed.mul(3.7)).toVar(),amount=select(smooth,.55,1).toVar()
     const broad=noise(q.mul(.31)).mul(.55).add(noise(turn(q).mul(.83).add(9)).mul(.45)).sub(.5)
     const patchy=noise(turn(p).mul(2.3).add(seed.mul(41))).mul(.6).add(noise(q.mul(5.1)).mul(.4)).sub(.5).toVar()
     wall.mulAssign(amount.mul(broad.mul(.30).add(patchy.mul(.13))).add(1))
@@ -113,8 +113,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const splash=one.sub(smoothstep(0,patchy.mul(.5).add(.62),rise)).mul(noise(q.mul(3.7)).mul(.45).add(.55))
     wall.assign(mix(wall,wall.mul(vec3(.70,.66,.60)),splash.mul(.62)))
     const close=one.sub(smoothstep(14,52,dist)).toVar()
-    If(close.greaterThan(0).and(cladding),()=>{
-      // Surface relief, lit from the side the sun is on.
+    If(close.greaterThan(0),()=>{
+      // Trowelled relief, lit from the side the sun is on.
       const way=vec2(dot(sunDir.xz,vec2(n.z.negate(),n.x)),sunDir.y).toVar(),side=way.mul(float(.42).div(max(.3,length(way)))).toVar()
       const relief=noise(p.mul(31).sub(side)).sub(noise(p.mul(31).add(side)))
         .add(noise(q.mul(13).sub(side)).sub(noise(q.mul(13).add(side))).mul(.7))
@@ -244,32 +244,30 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const footed=select(grounded,max(.05,soil.add(.11)),.168).toVar()
     const masonry=scanned.greaterThan(0).and(house.z.greaterThanEqual(0)).and(brick.or(wood.or(newbuild).not())).toVar()
     const dx=dFdx(metres).toVar(),dy=dFdy(metres).toVar()
-    const wallReach=select(finer,95,62).toVar()
+    const wallReach=select(finer,95,42).toVar()
     If(masonry.and(dist.lessThan(wallReach)),()=>{
       // Granite blocks along the pavement carry the same stone as the slabs outside.
       const stone=wp.y.lessThan(footed).and(grounded.or(office.not()))
-      const strength=one.sub(smoothstep(wallReach.mul(.44),wallReach,dist))
+      const layer=select(stone,SLAB,select(brick,BRICK,PLASTER)),size=select(stone,METRES[SLAB],select(brick,METRES[BRICK],METRES[PLASTER]))
+      const at=metres.div(size).add(vec2(seed.mul(.37),seed.mul(.73))).toVar()
+      const a=dx.div(size),b=dy.div(size),sample=scan(layer,at,a,b).toVar()
+      const strength=one.sub(smoothstep(wallReach.mul(.44),wallReach,dist)),light=luminance(sample.rgb)
+      const tone=mix(vec3(light),sample.rgb,select(brick,.32,.08)).div(MEAN)
       const broad=noise(turn(metres).mul(.11).add(seed)).sub(.5)
+      const grain=sample.w.sub(.5).mul(select(brick,.6,.28))
       const streak=noise(metres.mul(vec2(2.1,.16)).add(seed)).sub(.5)
       const runoff=smoothstep(-.04,.25,streak).mul(exp(max(0,headRoom).mul(-1.1)))
-      const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.15,1.1,rise)))
-      // Smooth render shows broad weathering and runs under the eaves.
-      // Only brick and the granite base have pits and raised edges.
-      wall.mulAssign(broad.mul(.19).sub(runoff.mul(.62)).mul(strength).add(1).mul(one.sub(damp.mul(.24))))
-      rough.assign(float(.82).sub(damp.mul(.25)))
+      const age=grain.add(streak.mul(.15)).add(broad.mul(.25)).sub(runoff.mul(.62))
+      const damp=rain.mul(one.sub(snow)).mul(strength).mul(one.sub(smoothstep(.15,1.1,rise))).mul(one.sub(sample.w.mul(.46)))
+      wall.mulAssign(mix(vec3(1),tone,select(brick,.83,.76).mul(strength)).mul(age.mul(strength).add(1)).mul(one.sub(damp.mul(.31))))
+      const slope=scanSlope(layer,at,a,b).mul(select(stone,1.36,select(brick,1.16,.52))).mul(strength).toVar()
+      relief.assign(slope)
+      // Only masonry joints trap light. Darkening pits in render makes the scan look perforated.
       If(brick.or(stone),()=>{
-        const layer=select(stone,SLAB,BRICK),size=select(stone,METRES[SLAB],METRES[BRICK])
-        const at=metres.div(size).add(vec2(seed.mul(.37),seed.mul(.73))).toVar()
-        const a=dx.div(size),b=dy.div(size),sample=scan(layer,at,a,b).toVar()
-        const tone=mix(vec3(luminance(sample.rgb)),sample.rgb,select(stone,.08,.32)).div(MEAN)
-        const grain=sample.w.sub(.5).mul(select(stone,.23,.6))
-        wall.mulAssign(mix(vec3(1),tone,select(stone,.62,.83).mul(strength)).mul(grain.mul(strength).add(1)))
-        const slope=scanSlope(layer,at,a,b).mul(select(stone,1.36,1.16)).mul(strength).toVar()
-        relief.assign(slope)
         const occluded=clamp(slope.y.negate().mul(.56).add(float(.43).sub(sample.w).mul(.67)),-.12,.44)
         wall.mulAssign(one.sub(occluded.mul(strength).mul(.85)))
-        rough.addAssign(sample.w.mul(.14).sub(.09).mul(strength))
       })
+      rough.assign(mix(.82,sample.w.mul(.14).add(.73),strength).sub(damp.mul(.32)))
     }).ElseIf(masonry.not().and(finer).and(style.notEqual(11)),()=>{weathered(wall,metres,n,seed,dist,headRoom.mul(3.2),rise.mul(3.2),brick.or(wood).or(newbuild))})
     If(house.z.lessThan(-2.5),()=>{
       wall.assign(clad(wall,metres,one,dist).mul(mix(vec3(.62,.64,.66),vec3(1),smoothstep(.10,.18,wp.y))))
