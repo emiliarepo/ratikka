@@ -95,7 +95,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
-          NEWEST: ${{ needs.version.outputs.newest }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
           previous=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | sort -V | grep -FxB1 "$TAG" | head -1)
@@ -104,7 +103,8 @@ jobs:
               printf '\n[Every change since %s](https://github.com/%s/compare/%s...%s)\n' "${previous#v}" "$GITHUB_REPOSITORY" "$previous" "$TAG"
             fi
           } > notes.md
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest="$NEWEST" \
+          # "Play offline" opens the latest release, so a version becomes that only with its downloads.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "RATIKKA ${TAG#v}" --notes-file notes.md
 
   desktop:
@@ -182,4 +182,7 @@ jobs:
           # The instructions appear together with the files. A repeated run adds them once.
           gh release view "v$VERSION" --json body --jq .body > .local/notes.md
           grep -q '^## Desktop previews' .local/notes.md || { echo; cat desktop/INSTALL.md; } >> .local/notes.md
-          gh release edit "v$VERSION" --notes-file .local/notes.md
+          # A late build of an older version must not replace a newer one.
+          latest=$(gh release view --json tagName --jq .tagName)
+          [ "$(printf '%s\n' "$latest" "v$VERSION" | sort -V | tail -1)" = "v$VERSION" ] && newest=true || newest=false
+          gh release edit "v$VERSION" --notes-file .local/notes.md --latest="$newest"

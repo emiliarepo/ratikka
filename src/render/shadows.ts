@@ -208,8 +208,9 @@ class LayeredShadow extends ShadowNode {
       }
       this.casters.overrideMaterial=scene.overrideMaterial
       renderer.setRenderTarget(live)
+      this.display.casting={below:one?this.standing?.mesh:undefined}
       try{if(this.casters.children.length)renderer.render(this.casters,camera)}
-      finally{this.casters.children=[]}
+      finally{this.casters.children=[];this.display.casting=undefined}
     },vsm?undefined:isNoShadowSubtree)
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such

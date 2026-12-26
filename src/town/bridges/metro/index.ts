@@ -258,6 +258,9 @@ export function createMetrosilta(root:Object3D,data:unknown,daylight=false,direc
 // The ramp crosses both openings between grid vertices. Keep each
 // cut inside the concrete lining, including the rail bed and soffit.
 function portalCut(p:Section,east?:(x:number,z:number,size:number)=>string){
+  // The high bank on the split-level approach reaches 7.2 m past the
+  // headwall at the outer edge of a train. Clear the last grid cell too.
+  const approach=8
   return (x:number,z:number,size:number)=>{
     if(x>p.x+10||x+size<p.x-10||z>p.z+10||z+size<p.z-10)return east?.(x,z,size)??''
     return `
@@ -265,7 +268,7 @@ function portalCut(p:Section,east?:(x:number,z:number,size:number)=>string){
       vec2 axis=vec2(${p.tx},${p.tz});
       float u=dot(bank,axis), v=dot(bank,vec2(-axis.y,axis.x));
       float h=worldPos.y-(v<0.?float(${p.y}):float(${p.south}));
-      if(u> -${throatDepth}. && u<1.75 && abs(abs(v)-float(${p.half}))<${throatHalf}-.11 && h>-.42 && h<${throatHeight}-.09)discard;
+      if(u> -${throatDepth}. && u<${approach}. && abs(abs(v)-float(${p.half}))<${throatHalf}-.11 && h>-.42 && h<${throatHeight}-.09)discard;
     `
   }
 }

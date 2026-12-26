@@ -522,7 +522,8 @@ export function createGround(u:GroundUniforms){
     if(!paint)paints.set(kind,paint=nearPaint(kind))
     return paint
   }
-  const position=facetPosition(u.grains.value,rock)
+  // One node for all tiles, or Three would write the whole shader once more for each of them.
+  const position=facetPosition(u.grains.value,rock),roughness=mix(look.rough,.9,look.snow)
   function near(map:Texture,at:Vector3,skin:{map:Texture;at:Vector3},edgeMap:Texture|null,facets:boolean){
     const m=new GroundMaterial(map,at,nearLight)
     m.rock=skin.map
@@ -530,7 +531,7 @@ export function createGround(u:GroundUniforms){
     m.edges=edgeMap
     m.colorNode=paintOf(facets?'facets':edgeMap?'edges':'coarse')
     m.normalNode=bentNormal
-    m.roughnessNode=mix(look.rough,.9,look.snow)
+    m.roughnessNode=roughness
     m.side=FrontSide
     if(facets){
       m.positionNode=position

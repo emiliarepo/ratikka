@@ -171,7 +171,19 @@ export function saloonLighting(body: T.Group, materials: Materials) {
   const panes = dress(materials.glass.clone(), { colorNode: painted }, litPanes);
   let dark = false;
   const fixed = body.children.filter((child): child is T.Mesh => child instanceof T.Mesh);
+  // Never in the scene. The graphics card keeps a shader for as long as a shape needs it.
+  const shades = new T.Group();
+  for (const mesh of fixed) {
+    const material = mesh.material === materials.glow ? lining : mesh.material === materials.glass ? panes : undefined;
+    if (!material) continue;
+    const shade = new T.Mesh(mesh.geometry, material);
+    shade.receiveShadow = mesh.receiveShadow;
+    shade.matrixWorld.copy(mesh.matrixWorld);
+    shades.add(shade);
+  }
   return {
+    /** Stand-ins for what changes in the dark, so that its shaders can be ready before. */
+    shades,
     update(s: number, darkness: number) {
       // All trains share these numbers, and only the one with the eye in it needs them.
       if (darkness) tunnel.value.set(s, darkness);

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {Group} from 'three'
 import {Batch,type Point} from '../web/render/mesh.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {glassBox} from '../web/stations/rail/glass-box.js'
+import {platformRoof,vantaankoski} from '../web/stations/rail/platform-roofs.js'
 import {trackFrame} from '../web/stations/rail/coast-parts.js'
 import {trackFence} from '../web/stations/rail/platform-edge.js'
 import {platformRamps,ramps} from '../web/stations/rail/ramps.js'
@@ -113,5 +115,24 @@ test('the rail beside a ramp blocks the edge but leaves the stair and foot open'
     assert.equal(at(.1,1),!ramp.stair,id)
     for(const side of [-1,1])assert.equal(at(.96,side),false,id)
     for(let i=0;i<=100;i++)assert.equal(at(i/100,0),false,id)
+  }
+})
+
+test('the glass shelter stops a walker along its frame only on its own floor',()=>{
+  const m=new StationBatch()
+  glassBox(pose,0,4,m,new Batch(),{glass:0,frame:0,wood:0})
+  for(const s of [2.5,4,5.5]){
+    assert.ok(m.solid.meets(s,.74,10))
+    assert.ok(!m.solid.meets(s,1,10))
+    assert.ok(!m.solid.meets(s,0,7))
+  }
+})
+
+test('the twin rows of steel posts leave room to walk beside each flange',()=>{
+  const m=new StationBatch()
+  platformRoof({id:'roof',name:'Vantaankoski',width:8,axis:[[0,10,0],[40,10,0]]},vantaankoski,m,new Group(),(_,__,y)=>y,false)
+  for(const side of [-1,1]){
+    assert.ok(m.solid.meets(3,side*3.35,10))
+    assert.ok(!m.solid.meets(3,side*2.9,10))
   }
 })

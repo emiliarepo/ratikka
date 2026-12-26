@@ -99,3 +99,40 @@ test('the detail of a train waits for its shaders, but not when the train is bes
   assert.equal(given,sent,'nothing goes on being prepared')
   ready=true
 })
+
+test('the dark saloon of the player’s train waits for its shaders, but not behind the loading cover',{skip:!geometryDir},t=>{
+  const {service}=geometry([])
+  let given=0,ready=false
+  works.prepare=function*(){
+    try{while(!ready)yield 'wait'}finally{given++}
+  }
+  t.after(()=>{works.prepare=undefined;works.settling=false})
+  const board=()=>{
+    const j=new MetroJourney(service,[]),fleet=metroFleet(j,new Group(),'high',2)
+    j.start({mode:'ride',index:3,direction:0,line:'M1',time:43200})
+    t.after(()=>fleet.dispose())
+    const {own}=fleet.updateCars(),dark:number[]=[],light=own!.model.saloonLight
+    own!.model.saloonLight=by=>{dark.push(by);light(by)}
+    return {fleet,own:own!,dark}
+  }
+  const {fleet,own,dark}=board()
+  fleet.darken(own,0)
+  assert.ok(own.shading&&own.shading!==true,'ordered while it is still light')
+  fleet.darken(own,.5)
+  fleet.updateCars()
+  fleet.darken(own,.5)
+  assert.deepEqual(dark,[0,0,0])
+  ready=true
+  fleet.updateCars()
+  fleet.darken(own,.5)
+  assert.equal(dark.at(-1),.5)
+  ready=false
+  const covered=board()
+  covered.fleet.darken(covered.own,0)
+  covered.fleet.updateCars()
+  const before=given
+  works.settling=true
+  covered.fleet.darken(covered.own,.5)
+  assert.deepEqual(covered.dark,[0,.5])
+  assert.equal(given,before+1,'nothing goes on being prepared')
+})

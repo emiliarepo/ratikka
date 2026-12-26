@@ -18,6 +18,8 @@ export interface Car {
   riders?:ReturnType<typeof createCarriage>
   /** Metres from the eye in the last frame. */
   span:number
+  /** The shaders of its dark saloon on their way to the graphics card, or whether they are there. */
+  shading?:Steps|true
 }
 interface Making {
   near:boolean
@@ -65,6 +67,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   }
   function discard(car:Car|undefined){
     if(car&&screens?.model===car.model){screens.dispose();screens=undefined}
+    if(car?.shading&&car.shading!==true)car.shading.return()
     car?.model.dispose()
   }
   function forget(id:string){
@@ -73,9 +76,26 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     discard(making?.made)
     makings.delete(id)
   }
-  /** Carry on with the trains that are on their way, nearest first. */
-  function work(){
+  /** Darken the saloon of the player's train by so much. In the first tunnel its shaders would stop the picture for up
+   * to a second, so they are ordered as soon as the player has a train, and it stays light until they are there. */
+  function darken(car:Car,by:number){
+    if(!car.shading){
+      const shades=quality==='high'&&car.model.saloonShades?.()
+      car.shading=shades&&works.prepare?.(shades)||true
+    }
+    // Behind the loading cover there is nothing to spare.
+    if(by&&works.settling&&car.shading!==true){car.shading.return();car.shading=true}
+    car.model.saloonLight(car.shading===true?by:0)
+  }
+  /** Carry on with the player's own train, and then with those that are on their way, nearest first. */
+  function work(own?:Car){
     const start=performance.now()
+    while(own?.shading&&own.shading!==true){
+      const {done,value}=own.shading.next()
+      if(done)own.shading=true
+      else if(value==='wait')break
+      if(performance.now()-start>=pace)return
+    }
     for(const making of [...makings.values()].sort((a,b)=>a.span-b.span)){
       while(!making.made){
         const step=making.steps.next()
@@ -182,7 +202,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       cars.delete(id)
     }
     for(const id of makings.keys())if(!coming.has(id))forget(id)
-    work()
+    work(own)
     return {own,nearest}
   }
   function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number){
@@ -205,5 +225,5 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     for(const id of makings.keys())forget(id)
     cars.clear()
   }
-  return {cars,updateCars,desk,dispose}
+  return {cars,updateCars,desk,darken,dispose}
 }

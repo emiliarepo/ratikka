@@ -140,6 +140,7 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     assert.equal(j.train!.stop,i+1)
     assert(!j.alight())
     assert.equal(prompt(),'Open doors')
+    assert.equal(metroPrompt(j,{served:true,departing:false}),null,'do not reopen after serving the stop')
     command('doors')
     j.advance(1.7,{brake:1})
     j.advance(30,{brake:1})

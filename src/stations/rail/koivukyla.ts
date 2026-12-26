@@ -103,9 +103,9 @@ function bricks(){
 /** The roofs of the platform, and the way over the tracks in the middle. */
 export function koivukylaRoof(c:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
   // The map has a third roof over the escalators, which here is part of their house.
-  if(c.id==='w1556198355')return ()=>false
-  const blocked=platformRoof(c,koivukyla,m,root,level,true)
-  if(c.id!=='w1458098794')return blocked
+  if(c.id==='w1556198355')return
+  platformRoof(c,koivukyla,m,root,level,true)
+  if(c.id!=='w1458098794')return
   const details=group('Koivukylän ylikulku'),veil=new Batch(),glass=new Batch()
   root.add(details)
   const inWell=(s:number)=>s>18&&s<43
@@ -126,8 +126,7 @@ export function koivukylaRoof(c:Canopy,m:StationBatch,root:Group,paving:Batch,le
   details.userData.dispose=()=>{dispose();for(const item of [screen,clear,map,mat])item.dispose()}
   return (x:number,z:number)=>{
     const r=(z-k.z)*k.tx-(x-k.x)*k.tz,s=(x-k.x)*k.tx+(z-k.z)*k.tz
-    return blocked(x,z)||
-      // The sides of the escalator, and the space under its upper half.
-      s>24.4&&s<START-.6&&Math.abs(Math.abs(r-UP.r)-1.12)<.35||s>24.8&&s<34.5&&Math.abs(r-UP.r)<1.4
+    // The sides of the escalator, and the space under its upper half.
+    return s>24.4&&s<START-.6&&Math.abs(Math.abs(r-UP.r)-1.12)<.35||s>24.8&&s<34.5&&Math.abs(r-UP.r)<1.4
   }
 }
