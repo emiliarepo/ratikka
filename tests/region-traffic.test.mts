@@ -339,3 +339,30 @@ test('a side road gets its turn at a busy main road',()=>{
   assert.ok(crossed.size>10,crossed.size+' cars came out')
   assert.ok(longest<60,'a car stood for '+longest.toFixed(0)+' s')
 })
+
+test('neighbouring streets keep moving between departure waves',()=>{
+  const roads=Array.from({length:16},(_,i)=>way([-1500,20*i-150,1500,20*i-150],1,{speed:10,daily:1400}))
+  const flow=new Flow(build(roads,bounds),flat),counts=Array<number>(12).fill(0)
+  const passed=new Set<number>()
+  for(let i=0;i<1200;i++){
+    const clock=16*3600+i/10
+    flow.advance(clock,0,0)
+    for(const car of flow.visible(clock,0,0))if(Math.abs(car.x)<1&&!passed.has(car.id)){
+      passed.add(car.id)
+      counts[Math.floor(i/100)]++
+    }
+  }
+  assert.ok(counts.every(n=>n>0),'vehicles passing every ten seconds: '+counts.join(', '))
+})
+
+test('weekend demand rises later, peaks around midday and repeats weekly',()=>{
+  const at=(day:number,hour:number)=>share((day*24+hour)*3600)
+  for(const day of [5,6]){
+    assert.ok(at(day,8)<at(0,8))
+    assert.ok(at(day,12)>at(day,8))
+    assert.ok(at(day,12)>at(day,17))
+    assert.equal(at(day,12),at(day-7,12))
+    assert.ok(Math.abs(at(day,24)-at(day,24-1/3600))<.0001)
+  }
+  assert.equal(at(0,8),at(7,8))
+})

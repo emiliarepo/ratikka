@@ -55,7 +55,10 @@ assert.deepEqual(sim.update({dt:0,focus,limit:0}),[])
 const nextDay={dt:0,clock:86400,focus}
 assert.ok(sim.update(nextDay).some(p=>p.id===lead.id&&p.x===lead.x))
 const blocked=createTraffic(test,{surface:()=>({y:0,blocked:true})},{})
-assert.deepEqual(blocked.update({dt:.1,focus}),[])
+// A narrow blocked strip must not make a rider blink out. An unloaded tile still hides them.
+assert.ok(blocked.update({dt:.1,focus}).length)
+const missing=createTraffic(test,{surface:()=>({y:0,missing:true})},{})
+assert.deepEqual(missing.update({dt:.1,focus}),[])
 const raised=createTraffic(test,{surface:()=>({y:.18})},{})
 assert.equal(raised.update({dt:0,focus})[0].y,.18)
 assert.throws(()=>sim.update({dt:-1,focus}),RangeError)

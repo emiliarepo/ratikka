@@ -7,13 +7,13 @@ import type {Site} from '../web/life/traffic/flow/lanes.js'
 import {flatWays,packRoads,packedWays,type Road} from '../web/life/traffic/flow/map.js'
 import {build,exits,pass} from '../web/life/traffic/flow/net.js'
 import {covers,Streets,tramTracks} from '../web/life/traffic/flow/streets.js'
-import {canStart,clears,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
+import {canStart,clears,holdBehind,rears,Tracks} from '../web/life/traffic/flow/tracks.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const flat:Site={surface:()=>({y:10}),deck:()=>undefined,relief:()=>10,paving:()=>7}
 const bounds=[-1000,-1000,1000,1000] as const,at=16.5*3600
 const [CARS,BUSES]=[0b1001<<4,0b10010<<4]
-const road=(name:string,kind:string,flags:number,line:[number,number][]):Road=>[name,kind,flags,1,1,40,line.map(([x,z])=>[x*10,z*10])]
+const road=(name:string,kind:string,flags:number,line:[number,number][],speed=40):Road=>[name,kind,flags,1,1,speed,line.map(([x,z])=>[x*10,z*10])]
 /** A line through these corners, with a point every two metres. */
 function line(key:string,corners:readonly [number,number][],stops:readonly number[]){
   const points:Point[]=[]
@@ -98,6 +98,8 @@ test('a stretch of track is clear only of trams that cannot come in time',()=>{
   assert.ok(clears(hit,tram(122),6),'it has passed')
   assert.ok(!clears(hit,tram(110),6),'it is still on it')
   assert.ok(clears(hit,tram(40,{halt:70}),12),'it stops before it')
+  assert.ok(clears(hit,tram(40,{halt:70,depart:50}),30),'the next stop keeps it until departure')
+  assert.ok(!clears(hit,tram(40,{halt:90,depart:50}),30),'its nose reaches the crossing before the stop')
   assert.ok(clears(hit,[{...tram(40)[0],key:'1-1'}],60),'it is on another track')
 })
 
@@ -401,4 +403,74 @@ test('unloading a reserved turn and loading another junction leaves a driver a w
   }
   const [car]=flow.visible(at+40,260,0)
   assert.ok(car.z < -50)
+})
+
+test('a bus can clear the tracks while the opposite tram waits for departure',()=>{
+  const side=road('Side','secondary',BUSES,[[0,-900],[0,900]])
+  const route=line('1-0',[[-300,0],[300,0]],[270,600])
+  function crossing(depart:number,own=false,s=270){
+    const flow=new Flow(net([side]),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+    const tram={uid:'one',key:'1-0',s,speed:0,stock:'x54' as const,doors:0,stop:0,own,service:{run:{depart:[depart,at+150]},offset:3600}}
+    const focus={x:0,z:0}
+    streets.advance(.1,[tram],focus,at)
+    assert.ok(flow.accept(0,123,'bus',855,8))
+    for(let i=1;i<=140;i++)streets.advance(.1,[tram],focus,at+i/10)
+    return flow.visible(at+14,0,0)[0].z
+  }
+  const now=at-3600
+  assert.ok(crossing(now+90)>10,'bus passed before the scheduled departure')
+  assert.ok(crossing(now+1)<-5,'tram can leave now')
+  assert.ok(crossing(now+90,true)<-5,'the player can drive away early')
+  assert.ok(crossing(now+90,false,300)<-5,'the tram already covers the crossing')
+})
+
+test('local journeys start on side streets, away from the tram lane',()=>{
+  function moving(z:number,flags=CARS|BUSES,kind='residential',speed=40,name='Lane'){
+    const lane=road(name,kind,flags,[[-900,0],[900,0]],speed)
+    const flow=new Flow(net([lane]),flat)
+    flow.tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-900,z],[900,z]],[0,1800])}))
+    const seen=new Set<number>()
+    for(let i=0;i<1200;i++){
+      flow.advance(at+i/10,0,0)
+      for(const car of flow.visible(at+i/10,0,0))if(car.speed>1&&Math.abs(car.x)<100)seen.add(car.id)
+    }
+    return seen.size
+  }
+  const away=moving(900)
+  assert.ok(away>0)
+  assert.ok(moving(50)>away)
+  assert.equal(moving(50,BUSES),moving(900,BUSES))
+  assert.ok(moving(0)<=away)
+  const main=(z:number,speed:number,name?:string)=>moving(z,CARS|BUSES,'primary',speed,name)
+  assert.ok(main(50,30)<main(900,30))
+  assert.ok(main(50,40)>main(900,40))
+  assert.equal(main(50,40,'Mannerheimintie'),main(900,40,'Mannerheimintie'))
+})
+
+test('a stopped tram just short of a turn lets the car in front clear the rails',()=>{
+  const hit={key:'1-1',from:100,to:120,same:false,in:0,out:6}
+  const tram={key:'1-1',s:85.25,speed:0,top:14,half:14}
+  assert.equal(holdBehind(hit,[tram]),99.25)
+  assert.equal(holdBehind(hit,[{...tram,speed:.1}]),undefined,'still rolling')
+  assert.equal(holdBehind(hit,[{...tram,s:86}]),undefined,'already inside')
+  assert.equal(holdBehind(hit,[{...tram,s:70,speed:3}]),98.5,'can brake before the turn')
+  assert.equal(clears(hit,[tram],5),false,'a driver outside the shared lane still waits')
+})
+
+test('a driver waiting for a crossing takes the side street when a tram catches up',()=>{
+  function leave(follow:boolean){
+    const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','residential',CARS,[[0,0],[0,900]])]
+    const routes={'1-0':line('1-0',[[-300,1.75],[300,1.75]],[0,600]),'2-0':line('2-0',[[40,-300],[40,300]],[0,600])}
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,routes)
+    const trams=[{uid:'across',key:'2-0',s:300,speed:0,stock:'x54' as const,doors:1}]
+    if(follow)trams.push({uid:'behind',key:'1-0',s:240,speed:0,stock:'x54' as const,doors:0})
+    const focus={x:0,z:0}
+    streets.advance(.1,trams,focus,at)
+    assert.ok(flow.accept(0,34,'car',866,5))
+    for(let i=1;i<=150;i++)streets.advance(.1,trams,focus,at+i/10)
+    const [car]=flow.visible(at+15,0,0)
+    return car
+  }
+  assert.ok(leave(false).x<0,'waits for the tram across the main road')
+  assert.ok(leave(true).z>10,'clears the track before the following tram has waited fifteen seconds')
 })

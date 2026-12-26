@@ -17,6 +17,7 @@ export const releases:readonly [Release,...Release[]]=[
       'At Oulunkylä, the track bridges over line 15 reach their banks.',
       'Grass replaces paving on steep banks, and the grass around small houses is whole again.',
       'Cars and buses follow trams along shared streets, and wait before the tracks until there is room to clear them.',
+      'More cars drive on the streets beside the tram lines, most of them at rush hour and few at night.',
       'Parked cars no longer stand in the lane on narrow streets.',
       'Tram wires end at walls or poles, even where the houses stand far apart.',
       'At Rautatientori, the Metro entrances E and S stand in the shop front behind wide glass doors, under one long canopy.',

@@ -1,5 +1,21 @@
 [
   {
+    "name": "a tram already stopped behind a car needs braking distance",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "tram.speed > 0 || front >= hit.from",
+    "to": "true",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram just short of a turn"
+  },
+  {
+    "name": "a tram at the terminal could leave minutes early",
+    "file": "life/traffic/flow/tracks.js",
+    "from": "Math.max(ready, depart)",
+    "to": "ready",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a bus can clear the tracks"
+  },
+  {
     "name": "cars cross the tracks without looking for a tram",
     "file": "life/traffic/flow/index.js",
     "from": "if (clears(hit, this.trams, seconds, follow, stays))",

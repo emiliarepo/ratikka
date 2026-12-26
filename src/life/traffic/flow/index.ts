@@ -1,8 +1,9 @@
-import {peak,share} from './day.js'
+import {awake,peak,share} from './day.js'
 import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
+import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
-import {canStart,clears,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
+import {canStart,clears,holdBehind,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
 import {complete,type Work} from '../../../core/works.js'
 import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
@@ -501,10 +502,29 @@ export class Flow{
 
   // Every lane has a fixed row of departures, close enough for its busiest hour.
   // Quieter hours leave some of them out, so a departure keeps its driver.
-  private slots(e:number){
-    const {net}=this,lanes=net.forward[e]+net.back[e],most=net.rank[e]===5?1650:net.rank[e]>2?560:300
+  private slots(link:number){
+    const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e],most=net.rank[e]===5?1650:net.rank[e]>2?560:300
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
-    return {rate:Math.min(most,busy*peak)/3600,part:Math.min(1,share(this.now*tick)/peak)}
+    // Only replace the map's default estimates on car lanes beside the tracks.
+    // Measured roads, bus lanes and shared rails keep their own demand.
+    const l=this.links,i=l.first[link],clock=this.now*tick,rank=net.rank[e]
+    const local=rank<5&&net.daily[e]===estimatedDaily[rank-1]&&(this.rights[e]&pass(!!(lane&4)))&&
+      !this.zones[link].length&&this.tracks?.nearby(l.x[i],l.z[i])
+    let hourly=busy*peak
+    if(local){
+      const slow=net.speed[e]<10,metres=net.speed[e]*this.strength*3600
+      if(rank===1)hourly=metres/(!net.back[e]?100:slow?150:120)
+      else if(rank===4&&slow)hourly*=.4
+      else hourly=Math.max(hourly,metres/100)
+    }
+    // Even in the quietest hour there are local trips, about one in six.
+    const part=local?Math.max(1/6,awake(clock)):Math.min(1,share(clock)/peak)
+    return {rate:Math.min(most,hourly)/3600,part}
+  }
+  // Otherwise all streets with the same daily count go quiet together between departures.
+  private departure(lane:number,m:number){
+    const phase=this.net.rank[lane>>3]>2?0:.58*unit(hash(lane,0,9))
+    return m+phase+.42*unit(hash(lane,m,2))
   }
   private draw(lane:number,m:number){
     const e=lane>>3,rank=this.net.rank[e],h=hash(lane,m,1),r=unit(hash(h,7)),outer=(lane&3)===0||rank<5
@@ -584,13 +604,13 @@ export class Flow{
 
   // Cars at the places the clock gives them, as if they had driven here all along.
   private populate(link:number){
-    const lane=this.owner[link],e=lane>>3,l=this.links,length=l.length[link],{rate:q,part}=this.slots(e)
+    const lane=this.owner[link],e=lane>>3,l=this.links,length=l.length[link],{rate:q,part}=this.slots(link)
     if(q<=0||this.dead(lane))return
     const lap=this.ends(link,6),end=length-Math.max(3,lap&&lap+8)
     const crossed=this.turns[link].some(t=>this.clash[t].length)
     const v=this.net.speed[e]*.9,t=this.now*tick,last=Math.floor((t+1/q)*q)
     for(let m=last;m>=0;m--){
-      const s=v*(t-(m+.42*unit(hash(lane,m,2)))/q)
+      const s=v*(t-this.departure(lane,m)/q)
       if(s>length)break
       if(s<3||s>end||unit(hash(lane,m,6))>part)continue
       pose(l,link,s,this.spot,0)
@@ -611,7 +631,7 @@ export class Flow{
       total+=daily[from>>1]
       if(!this.active.has(from>>1))missing+=daily[from>>1]
     }
-    const {rate,part}=this.slots(e),share=(total?missing/total:1)*part*(1-(this.jam.get(key)??0))
+    const {rate,part}=this.slots(link),share=(total?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
   }
   private feed({link,rate:q,share}:{link:number;rate:number;share:number}){
@@ -619,7 +639,7 @@ export class Flow{
     if(!part)return
     const t=this.now*tick,m=Math.floor(t*q)
     for(const k of [m-1,m]){
-      const start=(k+.42*unit(hash(lane,k,2)))/q
+      const start=this.departure(lane,k)/q
       if(k<0||start>t||start<=t-tick||unit(hash(lane,k,6))>part)continue
       const at=l.first[link]
       const s=Math.min(9,l.length[link]*.3),v=Math.min(net.speed[e]*.85,l.v[at])
@@ -933,8 +953,10 @@ export class Flow{
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
       // Off the track and back onto it: the tram behind waits, if it can without braking hard.
-      if(until===undefined||!this.trams.every(t=>t.key!==hit.key||t.s-t.half>hit.to+1.5||hit.from-1.5-t.s-t.half>t.speed*t.speed/1.6+.5))return false
-      holds.push([hit.key,hit.from-1.5])
+      if(until===undefined)return false
+      const at=holdBehind(hit,this.trams)
+      if(at===undefined)return false
+      holds.push([hit.key,at])
       return true
     }
     if(!all.every(free)){this.barred[i]=2;return false}
@@ -1274,7 +1296,14 @@ export class Flow{
           if(this.held[i]>=0&&this.held[i]!==k&&l.length[k]-lap<2*half+5)this.release(i)
           // Nobody overtakes the queue: the car in front gets its turn first.
           const front=c.ahead[i],ready=front<0||this.held[front]>=0&&this.source[this.held[front]]===k||this.open(front,k)
-          if(this.wait[i]>14+(this.id[i]&7)&&first&&(this.barred[i]&&this.barred[i]!==2||this.barred[i]&&this.wait[i]>45||this.circle(k)&&this.full(i,this.goal[cur])))cur=this.detour(i,k,cur)
+          // Give the normal turn three seconds. If a tram is catching up, try
+          // another legal exit now. It still needs the same grant below.
+          if(first){
+            const blocked=this.barred[i],wait=this.wait[i]
+            const urgent=blocked&&wait>3&&this.pressed.has(i)
+            const stuck=wait>14+(this.id[i]&7)&&(blocked&&(blocked!==2||wait>45)||this.circle(k)&&this.full(i,this.goal[cur]))
+            if(urgent||stuck)cur=this.detour(i,k,cur)
+          }
           if(this.held[i]<0&&ready&&this.grant(i,cur,rest)){this.held[i]=cur;this.won[i]=this.now;this.users[cur]++}
           else press=Math.max(press,term(v,rest,0))
         }

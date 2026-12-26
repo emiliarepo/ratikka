@@ -6,6 +6,7 @@ export interface Track {key:string;x:ArrayLike<number>;y:ArrayLike<number>;z:Arr
 /** A tram on a track, by the middle of its body, with the most it may drive from here on. */
 export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean
   halt?:number                                    // where it stops next, if it is sure to
+  depart?:number                                  // seconds until the scheduled departure at halt
   stop?:readonly [at:number,by:number]            // where somebody stands in front of it, and who
 }
 /** A stretch of a track that a car on a lane would be in the way of, where on the lane that is, and whether both go the same way. */
@@ -16,13 +17,22 @@ export interface Zone {id:number;from:number;to:number;hits:Hit[];along:boolean}
 const reach=1.35+.95+.3      // half a tram, half a car and some room
 const cell=24
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
+const district=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
 let last=0
 type Path=Pick<Line,'x'|'y'|'z'|'length'>
 /** Finds where lanes and tracks lie on each other. */
 export class Tracks {
   private readonly cells=new Map<number,[track:Track,i:number][]>()
+  private readonly districts=new Set<number>()
+  /** Side streets that can feed the neighbourhood of a tram line. */
+  nearby(x:number,z:number){
+    const at=district(x,z)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(this.districts.has(at+i+65536*j))return true
+    return false
+  }
   constructor(tracks:readonly Track[]){
     for(const t of tracks)for(let i=1;i<t.x.length;i++){
+      this.districts.add(district(t.x[i],t.z[i]))
       const n=Math.ceil(Math.hypot(t.x[i]-t.x[i-1],t.z[i]-t.z[i-1])/cell)+1,seen=new Set<number>()
       for(let k=0;k<=n;k++)seen.add(bin(t.x[i-1]+(t.x[i]-t.x[i-1])*k/n,t.z[i-1]+(t.z[i]-t.z[i-1])*k/n))
       for(const k of seen){
@@ -187,9 +197,25 @@ export function arrival(d:number,v:number,limit:number,doors=false){
   return (doors?3:0)+(d<run?(Math.sqrt(v*v+2*pull*d)-v)/pull:(top-v)/pull+(d-run)/top)
 }
 /** The same for a place on its track. A tram that stops on the way there opens its doors first. */
-export function reaches({s,speed,top,half,doors,halt}:TrackTram,at:number){
-  return halt===undefined||halt<s+.5||halt+half>at?arrival(Math.max(0,at-s-half),speed,top,doors):
-    arrival(halt-s,speed,top)+arrival(at-halt-half,0,top,true)+3
+export function reaches({s,speed,top,half,doors,halt,depart=0}:TrackTram,at:number){
+  if(halt===undefined||halt+half>at||halt<s+.5&&!(halt===s&&speed===0))return arrival(Math.max(0,at-s-half),speed,top,doors)
+  // A late tram can shorten its stop, but cannot leave ahead of its timetable.
+  const ready=halt===s?(doors?3:0):arrival(halt-s,speed,top)+6
+  return Math.max(ready,depart)+arrival(at-halt-half,0,top)
+}
+/** Where a following tram can wait for a driver already on its track to turn off.
+ * A moving tram needs braking room. One already stopped short of the turn stays put. */
+export function holdBehind(hit:Hit,trams:readonly TrackTram[]){
+  const line=hit.from-1.5
+  let at=line
+  for(const tram of trams){
+    if(tram.key!==hit.key||tram.s-tram.half>hit.to+1.5)continue
+    const front=tram.s+tram.half
+    if(line-front>tram.speed*tram.speed/1.6+.5)continue
+    if(tram.speed>0||front>=hit.from)return undefined
+    at=Math.max(at,front)
+  }
+  return at
 }
 /** Whether no tram can be at a stretch of its track within so many seconds, nor is on it now. With follow, a tram that is past the start may still be on it.
  * A tram behind somebody who stays where they are does not come either. */
