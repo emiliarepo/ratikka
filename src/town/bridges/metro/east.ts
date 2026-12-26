@@ -190,14 +190,17 @@ export function eastLine(mouth:Section,directions:readonly EastDirection[],kulos
   buildTrack(m,fine,lights,e,south,kulosaariA)
   buildTrack(m,fine,lights,w,north,kulosaariA)
   const end=e.rows.find(p=>p.u===cutEnd)!
+  // The tracks meet the slanting portal at different distances. Allow the
+  // same bed half-width as at the branch mouths, but keep the ballast below.
+  const start=mouth.x-2.4,bed=Math.min(mouth.y,mouth.south)-.3
   const shader=`
-    if(worldPos.x>${mouth.x} && worldPos.x<${end.x} &&
+    if(worldPos.x>${start} && worldPos.x<${end.x} && (worldPos.x>${mouth.x} || worldPos.y>${bed}) &&
        worldPos.z<(${boundary(e)}) && worldPos.z>(${boundary(w)}) &&
        (worldPos.y<8.27 || worldPos.x>${b[0]}+(worldPos.z- (${b[2]}))*${(c[0]-b[0])/(c[2]-b[2])}))discard;
   `
   return {
     cut(x:number,z:number,size:number){
-      return x>end.x||x+size<mouth.x||z>mouth.z+6||z+size<end.z-6?'':shader
+      return x>end.x||x+size<start||z>mouth.z+6||z+size<end.z-6?'':shader
     },
     build(root:Object3D,mat:Material){
       const main=m.add(root,mat,'Kulosaaren rata',true)!
