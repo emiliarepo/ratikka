@@ -94,7 +94,7 @@ export class Streets {
     if(this.cycles){
       this.cycles.advance(dt,trams,focus,clock)
       for(const a of this.cycles.update({dt:0,clock,focus,limit:Infinity,range:340}))
-        this.bodies.push({id:a.id,x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.9,w:.4,speed:a.speed})
+        this.bodies.push({id:a.id,x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.9,w:.4,speed:a.speed,cycle:true})
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))

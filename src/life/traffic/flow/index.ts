@@ -9,7 +9,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -1409,6 +1409,9 @@ export class Flow{
       const dx=o.x-x,dz=o.z-z
       if(dx*dx+dz*dz>(range+o.h)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       const along=o.tx*tx+o.tz*tz
+      // A cyclist following the car through a merge waits for its rear to leave.
+      // Braking for that cyclist as well would hold both of them here.
+      if(o.cycle&&along>.7&&dx*tx+dz*tz<0&&dx*o.tx+dz*o.tz<0)continue
       if(along<-.75&&o.h>1)continue        // oncoming traffic keeps to its own side
       let link=k,s=c.s[i],d=0
       while(d<range){

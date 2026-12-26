@@ -142,5 +142,13 @@
     "to": "need - 4.3",
     "check": "tests/one-network.test.mjs",
     "fails": "a lorry still turning into a short lane"
+  },
+  {
+    "name": "a driver waits for a following cyclist",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (o.cycle && along > .7",
+    "to": "if (false && along > .7",
+    "check": "tests/one-network.test.mjs",
+    "fails": "after a merge a driver waits for a cyclist ahead"
   }
 ]
