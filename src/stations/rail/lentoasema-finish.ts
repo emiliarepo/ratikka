@@ -70,9 +70,15 @@ export const castConcrete=()=>repeating(drawnPicture(512,512,c=>{
       c.beginPath();c.arc(x+u,y+v,r*k/5,0,7);c.fill()
     }
   }
+  // Water stains collect at the bottom of each shutter. A narrower
+  // dark line follows the raised edge of the next pour.
+  for(const seam of [256,512])for(let i=0;i<16;i++){
+    c.fillStyle='rgba(75,69,57,.019)'
+    c.fillRect(0,seam-i*3,512,i*3)
+  }
   // Runs of water down the boards.
   for(let i=0;i<46;i++){
-    c.fillStyle=`rgba(${random()<.5?'60,64,66':'250,250,246'},${.03+.05*random()})`
+    c.fillStyle=`rgba(${random()<.5?'60,64,66':'250,250,246'},${.06+.09*random()})`
     c.fillRect(random()*512,random()*380,1+random()*5,60+random()*190)
   }
   for(const at of [0,256]){

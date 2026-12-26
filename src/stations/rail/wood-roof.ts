@@ -27,9 +27,16 @@ function picture(){
     c.fillStyle='#5e3a1f'
     c.fillRect(0,0,256,256)
     for(let i=0;i<32;i++)for(let j=0;j<2;j++){
-      const n=random()*26-13
+      const n=random()*47-19
       c.fillStyle=`rgb(${Math.round(190+n)},${Math.round(125+n*.8)},${Math.round(72+n*.6)})`
-      c.fillRect(j*128,i*8+1,127,6)
+      const x=j*128,y=i*8
+      c.fillRect(x,y+1,127,6.6)
+      c.fillStyle='rgba(255,229,182,.41)'
+      c.fillRect(x,y+1,127,1)
+      for(let k=0;k<6;k++){
+        c.fillStyle=k%2?'rgba(75,37,18,.27)':'rgba(255,220,168,.21)'
+        c.fillRect(x+random()*68,y+1+random()*5,18+random()*40,.5+random())
+      }
     }
     c.fillStyle='#1c2023'
     c.fillRect(0,256,256,256)
