@@ -59,6 +59,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A tram waiting for its departure leaves time to cross. A player may set off early | `tests/one-network.test.mts` checks both at the same terminal. The tracks mutations remove the scheduled wait |
+| Local traffic keeps moving between departure waves without filling the tracks | `tests/region-traffic.test.mts` counts ten-second gaps and `tests/one-network.test.mts` compares side streets with shared tracks and bus lanes |
 | Each WebGPU stage leaves one of sixteen sampled textures free | `qa/page/graphics.ts` counts the bindings across every pipeline layout. `qa.browser` fails at 16. Include the live High title and detailed ground with shadows, lamps and station cuts. |
 | Compact mirrors leave out trees and distant blocks | `tests/rainlight.test.mts` checks the objects submitted on a mirror refresh at both compact and Ultra settings. |
 | Plaster keeps its scanned grain without black pits | The facade shader limits recess shading to brick and stone. Compare the blank wall in `street-noon` and the windows in `cab-corner-back` at phone width. |

@@ -54,7 +54,10 @@ device. Ship this client together with the city containing the access rules and 
 - Lanes and turns are links with evenly spaced samples. Cars are rows in flat arrays, moved ten
   times a second by the intelligent driver model in `kernel.ts` and drawn between ticks.
 - The clock decides every departure, so a time has the same traffic after Continue or a jump, and
-  the result is the same at 15 and 60 Hz.
+  the result is the same at 15 and 60 Hz. Side streets stagger departures by lane so roads with the
+  same estimated volume do not all empty at once. Near tram lines, residential car lanes without
+  tracks or a measured count also take local trips. At the busiest hour the extra demand is one
+  car per 140 m at free speed, subject to the same limit of 300 departures per lane per hour.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. Queues hold new departures back when an area fills up.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
@@ -94,6 +97,9 @@ opposite track, it moves towards its own.
   Whoever drives there already needs the way to the next junction at a time.
 - A tram waits only for somebody who leaves its track and comes back onto it, and only if it need not brake hard.
   A tram in front of a driver never waits for them.
+- A driver can cross ahead of a timetable tram that must still wait at a stop. Its earliest
+  arrival beyond that stop includes the wait until departure. A player can set off early, so
+  drivers leave room for that even with the doors open.
 - Trams count from as far away as they could matter, section by section.
 
 For comparisons, both `qa/wait_circles.mjs` and `qa/one_ride.mjs` sample stopped trams with closed doors
@@ -104,7 +110,8 @@ be some distance ahead. These counts alone do not show what caused a delay.
 ## Cyclists
 
 Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even when fewer than
-320 of them ride across the entire map. The street controller passes their positions to drivers
+320 of them ride across the entire map. At a fork they prefer a way off a shared track. A
+crossing or a track on another level leaves the straight route open. The street controller passes their positions to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.
 
