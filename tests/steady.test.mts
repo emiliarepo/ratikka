@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createSteady,settled,type Settled} from '../web/core/steady.js'
+import {createSteady,settled,type Settled} from '../web/render/steady.js'
 
 function phone(draw:(level:number,at:number,frame:number)=>number,index=2){
   const changes:number[]=[],saves:Settled[]=[]
