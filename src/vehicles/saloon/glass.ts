@@ -33,7 +33,10 @@ const row=(d:V3,x:F,far:F,light:V3)=>{
   const back=float(1).sub(smoothstep(float(.18).sub(soft),soft.add(.18),u))
   const top=float(1).sub(smoothstep(float(-.03).sub(soft),soft.add(.03),q.y.add(u.mul(u).mul(1.4)).sub(heights.x)))
   const taken=step(.36,fract(sin(n.mul(12.99).add(x.mul(7))).mul(43758.5)))
-  const ink=mix(vec3(.10,.12,.14),seat,smoothstep(-.5,-.34,q.y.sub(heights.x)))
+  // The headrest catches light at the top and the aisle side rolls into shadow.
+  const roll=float(1).sub(smoothstep(.08,.19,u).mul(.65))
+  const welt=smoothstep(-.12,-.04,q.y.sub(heights.x)).mul(.38).add(1)
+  const ink=mix(vec3(.10,.12,.14),seat.mul(roll).mul(welt),smoothstep(-.5,-.34,q.y.sub(heights.x)))
   return vec4(ink.mul(light),back.mul(top).mul(taken).mul(step(0,t)).mul(step(t,far)))
 }
 /** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
