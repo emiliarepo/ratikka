@@ -77,7 +77,10 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       list.push(obj)
     }
     if(body)list.push(...body)
-    drawReflection(display,pass,eye,target)
+    // Nobody misses a shape in a blurred picture for a moment. Its shader would stop the whole game for that long.
+    const {patient}=display
+    display.patient='all'
+    try{drawReflection(display,pass,eye,target)}finally{display.patient=patient}
     source.last=tick
   }
 
