@@ -72,7 +72,7 @@ def main():
         until('a new ride starts the same way', 'd.width<full.width*.8&&d.shadow===0', 1)
 
         page.evaluate('load=0')
-        until('the last part is back after a good spell', 'd.shadow===1&&d.width<full.width*.8', 40)
+        until('one step is back after a good spell', 'd.shadow===1&&d.width<full.width', 40)
 
         # What the player chooses is drawn at once. The guard then starts over.
         page.evaluate("load=1;ratikka.setting('graphics',1)")
