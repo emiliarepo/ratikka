@@ -140,9 +140,9 @@ def test_registers_must_be_complete():
 
 
 @pytest.mark.parametrize('oneway, left, right, side', [
-    ('no', 3., 3., None), ('no', 4.5, 4.5, None), ('no', 5., 5., 1),
-    ('yes', 3., 3., None), ('yes', 3.25, 3.25, -1),
-    ('no', 3., 5., 1), ('no', 5., 3., -1),
+    ('no', 3., 3., None), ('no', 4.5, 4.5, None), ('no', 5., 5., None), ('no', 5.25, 5.25, 1),
+    ('yes', 3., 3., None), ('yes', 3.25, 3.25, None), ('yes', 3.5, 3.5, -1),
+    ('no', 3., 5.25, 1), ('no', 5.25, 3., -1),
 ])
 def test_estimated_cars_use_only_the_kerb_that_leaves_room(oneway, left, right, side):
     way = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway=oneway, width=str(left+right)))
@@ -164,7 +164,7 @@ def test_an_estimated_car_takes_the_side_with_more_room():
     beside = Feature('w2', sh.LineString([(4, 105), (188, 105)]), dict(highway='residential', oneway='yes'))
     street = Roads(Layer([way]), extra=({}, [])).streets[0]
     (_, z), _ = kerbside.by_the_kerb(kerbside.Lines([way, beside]), street, (90, 100), Layer([]))
-    assert z == pytest.approx(97.375, abs=.01)
+    assert z == pytest.approx(96.5+kerbside.WIDTH/2, abs=.01)
 
 
 def test_street_drains_follow_the_road_and_cabinets_leave_the_footway_open(tmp_path):
@@ -194,7 +194,7 @@ def test_marked_lane_uses_only_the_permitted_side_and_stops_before_a_drive(tmp_p
                     bays=[bay(1, 120, 104, 20, use='Pysäköintikielto')])
     assert len(props) > 10
     for _, x, _, z, yaw, _, key in props:
-        assert z == pytest.approx(104.88, abs=.01) and key.startswith('bay:w1:right:')
+        assert z == pytest.approx(106-kerbside.WIDTH/2-.25, abs=.01) and key.startswith('bay:w1:right:')
         shape = kerbside.footprint((x, z), yaw)
         assert shape.distance(drive.g) >= 1.5 and shape.distance(door.g) > 1
         assert shape.disjoint(sh.box(120, 104, 140, 106))
@@ -218,10 +218,10 @@ def test_a_mapped_lot_leaves_a_manoeuvring_aisle_and_private_lots_alone(tmp_path
 
 
 def test_a_wide_bay_uses_its_spare_width_without_moving_a_car_out_of_a_narrow_one(tmp_path):
-    _, cars = city(tmp_path, bays=[bay(1, 50, 102.5, 6.2, 2.6), bay(2, 70, 102.1, 6.2), bay(3, 90, 103.7, 6.2)])
+    _, cars = city(tmp_path, bays=[bay(1, 50, 102.5, 6.2, 3.0), bay(2, 70, 102.1, 6.2), bay(3, 90, 103.7, 6.2)])
     assert [p[6] for p in cars] == ['bay:1.0:0', 'bay:3.0:0']
     moved, unchanged = cars
-    assert 103.8 < moved[3] <= 105.1-kerbside.WIDTH/2
+    assert 103.8 < moved[3] <= 105.5-kerbside.WIDTH/2
     assert unchanged[3] == pytest.approx(104.75)
     for _, x, _, z, yaw, *_ in cars:
         assert kerbside.Lines([ROAD_LINE]).spare(kerbside.footprint((x, z), yaw)) >= 0

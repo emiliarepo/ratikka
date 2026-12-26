@@ -24,7 +24,8 @@ from .streetlamps import City, Spots, closer, read_tile
 SOURCE = CACHE/'kerbside/kerbside.json'
 # Bays that a car may use. Scooter racks, bans and motorcycle bays stay empty.
 CARS = {'', 'henkilöauto, pakettiauto'}
-LENGTH, WIDTH = 4.3, 1.75       # The drawn car, with its bumpers.
+LENGTH, WIDTH = 4.86, 1.90      # Largest bumpers and body in vehicles/cars/coachwork.ts.
+MIRRORS = 2.25                  # Full width at the mirrors for passing traffic.
 PITCH = 6.2                     # One bay along a kerb.
 ACROSS = 2.5                    # One bay at a right angle to it.
 FULL = 3                        # Out of four bays, this many are taken.
@@ -144,7 +145,7 @@ def parking_rows(way, tags):
             kerb = a+at*along
             # The whole bay and the manoeuvring aisle behind it must fit.
             if area.covers(footprint(kerb+5.25*inward, heading, 10., ACROSS)):
-                yield kerb+2.5*inward, heading, key, None
+                yield kerb+2.7*inward, heading, key, None
 
 
 def kind_of(material):
@@ -187,14 +188,14 @@ def stalls(ident, setting, polygon):
 
 def within_bay(lines, paint, p, heading):
     """Use the room on the kerb side of a wide bay when its centre crowds a moving lane."""
-    spare = lines.spare(footprint(p, heading))
+    spare = lines.spare(footprint(p, heading, width=MIRRORS))
     if -.9 < spare < 0:
         normal = np.array([-sin(heading), cos(heading)])
         # Leave room for centimetre packing and the rounded heading.
         for side in (1, -1):
             q = np.round(p+side*(.03-spare)*normal, 2)
             shape = footprint(q, round(heading, 3))
-            if paint.covers(shape.buffer(.05)) and lines.spare(shape) >= 0:
+            if paint.covers(shape.buffer(.05)) and lines.spare(footprint(q, round(heading, 3), width=MIRRORS)) >= 0:
                 return q
     return p
 
@@ -254,7 +255,7 @@ def by_the_kerb(lines, street, middle, survey):
         shape = footprint(centre, yaw)
         if not road.is_empty and not road.buffer(.02).covers(shape):
             continue
-        spare = lines.spare(shape)
+        spare = lines.spare(footprint(centre, yaw, width=MIRRORS))
         if spare >= 0:
             places.append((spare, centre, yaw))
     if places:
@@ -340,7 +341,7 @@ class Street:
                 heights.append(y)
         if max(heights)-min(heights) > .45:
             return 'not on open street'
-        if self.doors.within(*p, 3.5):
+        if self.doors.within(*p, 3.8):
             return 'by a door'
         if self.on_rails(shape, p, RAIL):
             return 'by the rails'
@@ -352,7 +353,8 @@ class Street:
         if (self.platforms.query(shape, predicate='dwithin', distance=PLATFORM).size
                 or self.stops.query(shape, predicate='dwithin', distance=STOP_SIGN).size):
             return 'by a stop'
-        if self.in_traffic(shape, p) or self.drives.query(shape, predicate='dwithin', distance=1.5).size:
+        if self.in_traffic(footprint(p, heading, width=MIRRORS), p) or self.drives.query(
+                shape, predicate='dwithin', distance=1.5).size:
             return 'in a traffic lane'
         if self.walk.touches(shape, .6):
             return 'on a walking route'
