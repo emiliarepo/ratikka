@@ -4,7 +4,13 @@ import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {add,normal,passage,type Plan,type Section} from '../../parts/access/passage.js'
 import {arcadeWindow} from './paving.js'
 
-export const kompassShopEdge=10.14
+export const kompassShopEdge=13.095
+export const galleryEdge=12.48
+export const kompassFronts=[
+  {side:-1,start:3.64,end:14.42,name:'HESBURGER',trade:'cafe',tone:0xb72d25},
+  {side:-1,start:15.16,end:19.68,name:'R-kioski',trade:'kiosk',tone:0xd9a51c},
+  {side:1,start:4.15,end:14.18,name:'KARKKITORI',trade:'sweets',tone:0x37242a},
+] as const
 export const eastCompassHalf=4.8
 export const retailLintel=2.46
 export const retailEdge=9.95
@@ -114,10 +120,10 @@ export function citycenterArcade(group:Group,frame:Batch,foot:Plan,axis:Plan){
   return {sections,dispose(){disposers.forEach(f=>f());signMap?.dispose()}}
 }
 
-const pitch=.96,westAxis=4.12,row=6*pitch
+const pitch=1.44,westAxis=4.12,row=4*pitch
 export const kompassPiers=[
   {x:westAxis,d:row,seat:false},
-  {x:westAxis+12*pitch,d:row,seat:true},
+  {x:westAxis+8*pitch,d:row,seat:true},
 ] as const
 
 export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boolean){
@@ -126,37 +132,29 @@ export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boo
     const at=(a:number,b:number):Point=>[x+r*a,level+h,z+t*b]
     batch.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),tone)
   }
-  square(end+5.5,0,14.5,13.2,.32,0x292422)
-  const cell=(i:number)=>i*pitch,primary=(i:number)=>i%3===0
-  for(let i=-13;i<=16;i++){
-    const x=end+westAxis+cell(i)
-    for(let j=-13;j<=13;j++){
-      const d=cell(j),cross=primary(i)&&primary(j)
-      const pier=Math.min(Math.abs(i),Math.abs(i-12))<=1&&Math.abs(Math.abs(j)-6)<=1
-      if(pier){
-        if(cross)square(x,d,1.44,1.44,-.018,0x8c785f)
-        continue
+  square(end+5.5,0,14.5,13.2,.32,0x202126)
+  // The concrete has a pale underside and dark reveals towards the mesh.
+  for(let i=-9;i<=11;i++){
+    const x=end+westAxis+i*pitch
+    for(let j=-9;j<=9;j++){
+      const d=j*pitch
+      if((i===0||i===8)&&Math.abs(j)===4){
+        square(x,d,1.08,1.08,-.035,0xb9b8b2)
+      }else if((i===-6||i===-2||i===3||i===9)&&Math.abs(j)<8&&Math.abs(j)!==4){
+        square(x,d,.139,.587,.135,0x454749)
+        square(x,d,.097,.56,.11,0xfffef3)
       }
-      if(primary(i)&&(i<2||i>11||Math.abs(j)>6)){
-        square(x,d,.40,.41,.069,0xfffcde)
-        square(x,d,.40,.036,.063,0xd3c5a4)
-        square(x,d,.40,.011,.058,0xf5ebca)
-      }else if(cross&&j!==0&&Math.abs(j)<=6){
-        const point=(k:number,r:number,h:number):Point=>[x+Math.cos(k*Math.PI/6)*r,level+h,d+Math.sin(k*Math.PI/6)*r]
-        for(let k=0;k<12;k++){
-          batch.quad(point(k,.21,.044),point(k+1,.21,.044),point(k+1,.165,.04),point(k,.165,.04),0x6a6158)
-          batch.quad(point(k,.165,.04),point(k+1,.165,.04),point(k+1,0,.04),point(k,0,.04),0xfffdee)
-        }
-      }else if(high)for(let k=-3;k<=3;k++)square(x+k*.109,d,.012,.405,.306,0x423e37)
     }
   }
-  for(let i=-13;i<=16;i++){
-    const x=end+westAxis+cell(i-.5),main=(i+1)%3===0
-    batch.box(x,level+(main?0:.027),0,main?.204:.165,.292,26.4,main?0xa18b69:0x958265)
+  for(let i=-8;i<=11;i++){
+    const x=end+westAxis+(i-.5)*pitch,main=i%4===0
+    batch.box(x,level+(main?0:.022),0,main?.31:.228,.32,26.4,0x979797)
+    square(x,0,main?.155:.114,13.2,main?-.002:.02,0xbdbdb8)
   }
-  for(let j=-13;j<=14;j++){
-    const main=(j+1)%3===0
-    batch.box(end+5.5,level+(main?-.002:.028),cell(j-.5),29,.292,main?.204:.165,main?0xa89576:0x97876d)
+  for(let j=-8;j<=9;j++){
+    const d=(j-.5)*pitch,main=j%4===0
+    batch.box(end+5.5,level+(main?.004:.026),d,29,.31,main?.31:.228,0x8e8d8a)
+    square(end+5.5,d,14.5,main?.155:.114,main?.002:.024,0xb9b9b6)
   }
   for(const {x,d,seat} of kompassPiers)for(const side of [-1,1]){
     const count=high?28:16,z=d*side,cx=end+x
@@ -169,7 +167,7 @@ export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boo
       }
     }
     strip(0,.17,.506,0x9b9586)
-    strip(.17,roof-.31,.488,0xb6a28d)
+    strip(.17,roof-.31,.488,0xbdbebb)
     for(const h of [.9,1,roof-.54]){
       const r=h>2?.69:.535
       strip(h,h+.026,r,0x6a655b)
@@ -196,11 +194,11 @@ export function kompassRoof(batch:Batch,end:number,y:number,roof:number,high:boo
       batch.box(cx+k*.94,y,z,.42,.25,.216,0x9e9485)
       batch.box(cx,y,z+k*.94,.216,.25,.42,0x9e9485)
     }
-    strip(.23,.317,1.23,0xb0a491)
+    strip(.23,.317,1.23,0x969591)
     strip(.317,.327,1.23,0x645c51)
-    strip(.327,.436,1.23,0xc0b29f)
+    strip(.327,.436,1.23,0xb8b8b6)
     strip(.23,.436,.74,0x6f645d)
-    strip(.436,.451,1.23,0xdfd7c6,.742)
+    strip(.436,.451,1.23,0xd3d3cf,.742)
   }
 }
 

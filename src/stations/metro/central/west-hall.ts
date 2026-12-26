@@ -1,6 +1,7 @@
 import {asematunneliColumn} from './kompass-atrium.js'
 import {centralBankAt,centralBankRun,centralBankWorld} from './bank-frame.js'
 import {balconyRail,type balconyTiles} from './paving.js'
+import type {concourseSigns} from '../../parts/access/concourse-signs.js'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
 
 export type Rect=readonly [x0:number,x1:number,z0:number,z1:number]
@@ -84,7 +85,7 @@ export function hallEdgeOpen(x:number,z:number){
 /** Rooms with their own low ceiling. The rest stands under the Compass coffers. */
 export const hallHasLowCeiling=(x:number,z:number)=>x<seam||z<northWell.far
 
-export function finishWestHall(art:Batch,glass:Batch,tiles:ReturnType<typeof balconyTiles>,ceiling:number){
+export function finishWestHall(art:Batch,glass:Batch,tiles:ReturnType<typeof balconyTiles>,ceiling:number,signs:ReturnType<typeof concourseSigns>){
   const up=([x,z]:XZ,h=0):Point=>[x,hallLevel+h,z]
   for(const [a,b,c,d] of shoulders){
     tiles.floor.quad(up(a),up(b),up(c),up(d),0xe4e1df)
@@ -135,14 +136,15 @@ export function finishWestHall(art:Batch,glass:Batch,tiles:ReturnType<typeof bal
   fascia([seam,southWell.far],[mouth.x,southWell.far])
   fascia([mouth.x,southWell.far],[mouth.x,mouth.north])
   asematunneliColumn(art,up([mouth.x+.4,mouth.north+.42]),2.88,16)
-  // Free-standing screens along the deck, clear of both walking lines.
   for(const [x,z] of [[-307.6,-66.85],[-306.9,-56]]){
-    art.box(x,hallLevel,z,.13,2.16,1.42,0x17191d)
+    art.box(x,hallLevel,z,.16,2.13,1.42,0x202226)
+    art.box(x,hallLevel,z,.35,.1,1.54,0x48484a)
     for(const k of [-1,1]){
-      const p=(h:number,d:number):Point=>[x+k*.071,hallLevel+h,z+d]
-      for(const d of [-.33,.33]){
-        art.quad(p(.24,d-.3),p(.24,d+.3),p(2.03,d+.3),p(2.03,d-.3),0x2f9c93,[1.25,1.25,.45,.45])
-      }
+      const at:XZ=[x+k*.086,z]
+      signs.face(at,[-k,0],hallLevel+1.58,1.33,.51,'platform')
+      signs.face(at,[-k,0],hallLevel+1.08,1.33,.44,['A','Asema-aukio','Stationsplatsen',k<0?'←':'→'])
+      signs.face(at,[-k,0],hallLevel+.6,1.33,.44,['B','Kaivopiha','Brunnsgården',k<0?'→':'←'])
     }
   }
+  for(const z of [-65.2,-54.4])signs.hanging([-309,z],[1,0],hallLevel,3.54,'platform','name',2.92)
 }

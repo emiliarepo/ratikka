@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Box3,Raycaster,Vector3,type Group} from 'three';
 import {createKompassFinish,kompassFinishFloor,kompassFronts,kompassShopEdge,compactCompassCentre,compactCompassRing} from '../web/stations/metro/central/kompass-finish.js';
-import {eastCompassStart} from '../web/stations/metro/central/compass-side-bank.js';
 import {centralBankWorld,centralBankRun,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js';
 
 const end=37.94, floor=17.8;
@@ -16,7 +15,7 @@ test('lower Kompass finish adds no collision contract and never spans the main b
         const art=createKompassFinish(p=>p,{end,floor,quality});
         try {
             assert.deepEqual(Object.keys(art).sort(),['dispose','group']);
-            assert.equal(art.group.children.length,3, 'should be three batched visual meshes, not a draw per shop or tile');
+            assert.equal(art.group.children.length,2);
             const bounds=new Box3().setFromObject(art.group);
             assert.ok(bounds.min.x>=end-9&&Math.abs(bounds.max.x-end-20)<.13);
             assert.ok(bounds.min.y>=floor-1e-4);
@@ -31,23 +30,31 @@ test('lower Kompass finish adds no collision contract and never spans the main b
         assert.equal(art.group.children.length,0);
     }
 });
-test('photo-backed lower shopfronts are on the correct walls, beyond both moving combs',()=>{
+test('the Compass aisle reaches recessed shops with glass beside an open doorway',()=>{
     const [hesburger,kiosk,candy]=kompassFronts;
     assert.equal(hesburger.side,-1);
     assert.equal(kiosk.side,-1);
     assert.equal(candy.side,1);
-    assert.ok(kompassFronts.every(f=>end+f.start>39.6&&f.end<eastCompassStart));
-    const art=createKompassFinish(p=>p,{end,floor,quality:'light'});
+    const stage=createMappedCentralBank('light',true,new Set(['A','B']),true);
     try {
-        const fromRose:Point=[end+compactCompassCentre,floor+1.6,0];
-        const span=cast(art.group,fromRose,[0,0,1],14)[0].distance+cast(art.group,fromRose,[0,0,-1],14)[0].distance;
-        assert.ok(Math.abs(span-eastCompassStart)<1,'shopfronts and opposing stair banks should frame a square');
+        stage.group.updateMatrixWorld(true);
         for(const shop of kompassFronts){
-            const x=end+(shop.start+shop.end)/2;
-            assert.equal(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],kompassShopEdge-.22).length,0);
-            assert.ok(cast(art.group,[x,floor+1.6,0],[0,0,shop.side],kompassShopEdge).length>0);
+            const at=(t:number,d:number,h=0)=>centralBankWorld([centralBankRun+shop.start+(shop.end-shop.start)*t,floor+h,shop.side*d]);
+            const across=point(...at(0,1)).sub(point(...at(0,0))).toArray();
+            const look=(t:number)=>cast(stage.group,at(t,8,1.6),across,11);
+            const glass=look(.1);
+            assert.ok(Math.abs(glass[0].distance+8-kompassShopEdge)<.001);
+            assert.ok(glass.some(hit=>hit.distance+8>kompassShopEdge+2));
+            assert.ok(look(.5)[0].distance+8>kompassShopEdge+.5,'open doorway');
+            for(const d of [9.8,10.14,11,12,12.76]){
+                const p=at(.5,d),q=at(.5,d+.1);
+                assert.ok(!stage.contact.obstructed(p,q));
+                assert.ok(Math.abs((stage.contact.floor(p,q[0],q[2])??Infinity)-p[1])<.01);
+            }
+            const p=at(.5,12.86),q=at(.5,13.04);
+            assert.equal(stage.contact.floor(p,q[0],q[2]),undefined);
         }
-    } finally {art.dispose()}
+    } finally {stage.dispose()}
 });
 
 test('the Compass lies midway across the uninterrupted terrazzo between the two stair banks',()=>{
@@ -75,7 +82,7 @@ test('the Compass lies midway across the uninterrupted terrazzo between the two 
         // Above original player route only; no decorative face in the
         // A/B passes or the actual moving escalator/comb and no extra
         // per-coffer meshes in the shipping room.
-        assert.equal(skin.group.children.length,3);
+        assert.equal(skin.group.children.length,2);
         assert.equal(artRay([end-1,floor+2,0],[0,-1,0],2).length,0);
         assert.equal(artRay([end-.2,floor+2,-4],[.7,0,-.35],2.8).length,0);
         for(const d of [-6.3,6.3]){

@@ -5,7 +5,7 @@ import {complete,type Steps} from '../../../core/works.js'
 import {add,dist,mix,normal,sub,unit,type Plan} from '../access/passage.js'
 
 /** Lit rooms behind glass, for shops that nobody enters. */
-export type Trade='cafe'|'bakery'|'juice'|'sushi'|'clothes'|'flowers'|'phones'|'pharmacy'|'beauty'|'cobbler'|'kiosk'|'grocer'
+export type Trade='sweets'|'cafe'|'bakery'|'juice'|'sushi'|'clothes'|'flowers'|'phones'|'pharmacy'|'beauty'|'cobbler'|'kiosk'|'grocer'
 export interface ShopRoom {
   /** On the lit sign. No real company. */
   name:string
@@ -18,10 +18,12 @@ export interface ShopRoom {
   back:readonly Plan[]
   /** Fewer and larger goods, for a room that is one of many. */
   simple?:boolean
+  open?:boolean
 }
 interface Look {wall:number;floor:number;lamp:number;goods:readonly number[]}
 const wood=0x8a6243,pale=0xd9d2c4,ink=0x17181b,steel=0xb9bcbc
 const looks:Record<Trade,Look>={
+  sweets:{wall:0xffe6ae,floor:0xdfbd8b,lamp:0xfff6dc,goods:[0xf6bf17,0xe6462d,0xf887ab,0x94b644,0x85355e,0xff8224]},
   cafe:{wall:0x7d5a43,floor:0x6d4c38,lamp:0xffd9a0,goods:[0xe9e2d2,0xb98a56,0x7a4a2c]},
   bakery:{wall:0xb58d63,floor:0x7a5a41,lamp:0xffd596,goods:[0xc98a45,0xe0ae66,0xa8672f,0xd99b52]},
   juice:{wall:0xe3d9a8,floor:0xb9b3a3,lamp:0xfff2c9,goods:[0xe8902c,0xd23f2e,0x7eb13c,0xf0c838]},
@@ -268,7 +270,16 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
       around(levels)
       serve()
       // Low shelves between the glass and the back wall.
-      if(trade!=='cobbler')for(const p of spots(2.6,1.25)){
+      if(trade==='sweets'){
+        for(const [a,b] of [[.14,wide*.31],[wide*.69,wide-.14]]){
+          window.block(a,b,.02,.54,.12,.58,0xf6c223)
+          for(let x=a;x<b-.22;x+=.25)for(let i=0;i<4;i++){
+            const y=.54+i*.19,d=.13+i*.13
+            window.block(x,x+.24,y,y+.16,d,d+.2,pick(look.goods))
+            window.block(x,x+.24,y+.16,y+.18,d-.01,d+.2,0xfff2d4)
+          }
+        }
+      }else if(trade!=='cobbler')for(const p of spots(2.6,1.25)){
         const [u,v]=facing(...show,mid),low=framed(batch,add(p,unit(...show),-.8),add(p,unit(...show),.8),[-u,-v])
         shelves(low,look,[.2,.55,.9],.26,0,1.6)
         low.quad(0,1.6,.1,1.3,-.01,0xdad7cf)
@@ -279,15 +290,19 @@ export function shopRooms(base:number,top:number,rich=true,glass=2.5,frame=ink){
   /** The frames and signs go into `art`. Call `solid` before the walls are measured and `finish` after it. */
   function solid(art:Batch,group:Group){
     const panes=new Batch(p=>p)
-    for(const {front,back} of rooms){
-      const mid=centre([...front,...back]),show=longest(edges(front))
-      for(const e of edges(front)){
+    for(const {front,back,open} of rooms){
+      const mid=centre([...front,...back]),bays=edges(front),show=longest(bays)
+      for(const e of bays){
         const f=framed(art,...e,facing(...e,mid)),pane=framed(panes,...e,facing(...e,mid)),n=Math.max(1,Math.round(f.length/BAY)),w=f.length/n
         // Two leaves with handles stand in the middle of the longest side.
         const door=e===show&&n>1?Math.floor((n-1)/2):-9
         f.block(0,f.length,0,.02,-.03,.1,0x6d6a66)
         for(let i=0;i<n;i++){
-          const leaf=i===door||i===door+1,s=i*w,t=s+w
+          const leaf=i===door||i===door+1&&(!open||n%2===0),s=i*w,t=s+w
+          if(open&&leaf){
+            if(i===door)f.block(s-.025,s+.025,0,GLASS,-.03,.07,frame)
+            continue
+          }
           if(!leaf)f.block(s,t,.02,.16,-.02,.06,frame)
           f.block(s-.025,s+.025,0,GLASS,-.03,.07,frame)
           if(leaf){

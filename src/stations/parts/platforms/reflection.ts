@@ -9,6 +9,7 @@ import {pictureNode} from '../../../render/gpu/passes.js'
 import {dress,painted} from '../../../render/dress.js'
 import {drawReflection,reflectFloor} from '../../../render/rainlight/reflection.js'
 import {tiltNear} from '../../../render/weather.js'
+import type {StationHall} from '../../room.js'
 import {stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
 import {tapiolaId} from '../../metro/tapiola/layout.js'
@@ -19,7 +20,7 @@ type Paint=Node<'vec3'>
 /** Polished stone: the room above it, sharper from close by and stronger along the floor. */
 function mirror(image:TextureNode){
   const clip=matrix(),gloss=number(),height=number()
-  const polish=(base:Paint,map:Texture)=>Fn(()=>{
+  const polish=(base:Paint,map:Texture,tiles:readonly [number,number])=>Fn(()=>{
     const projected=clip.mul(vec4(positionWorld,1)),on=projected.xy.div(projected.w.max(.01)).mul(.5).add(.5)
     const edge=on.min(on.oneMinus())
     const valid=smoothstep(0,.062,edge.x.min(edge.y)).mul(step(.02,projected.w))
@@ -27,7 +28,7 @@ function mirror(image:TextureNode){
     const grain=(texture(map) as Node<'vec4'>).g
     const run=length(positionWorld.sub(cameraPosition))
     const distance=smoothstep(1,17,run)
-    const tile=uv().mul(8),joint=abs(fract(tile).sub(.5))
+    const tile=uv().mul(vec2(...tiles)),joint=abs(fract(tile).sub(.5))
     const seams=smoothstep(.41,.5,joint.x.max(joint.y)).mul(smoothstep(.08,.38,fwidth(tile).length()).oneMinus())
     const wear=fract(tile.x.mul(.071).add(.27)).sub(.5).abs()
     const polish=smoothstep(.06,.32,wear).mul(.29).add(.71).mul(seams.mul(.68).oneMinus())
@@ -43,7 +44,7 @@ function mirror(image:TextureNode){
   return {clip,gloss,height,polish}
 }
 
-export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>){
+export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>,halls:readonly StationHall[]=[]){
   const target=new RenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
   const {clip,gloss,height,polish}=mirror(pictureNode(target.texture))
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
@@ -54,24 +55,32 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   pass.children=[ambient]
   const cut=new Plane()
   const unbind:(()=>void)[]=[]
-  const floors=stations.flatMap(station=>{
+  const platforms=stations.flatMap(station=>{
     const room=station.id===tapiolaId?models.tapiola?.group:exactCompiledIsland(models,station)
       ??models.group.children.find(o=>o.userData.stationId===station.id)
     if(!room)return []
-    const stone=new Set<Object3D>()
     const {centre,length,half}=stationFrame(station)
     const [x,y,z]=centre
-    const floor={room,stone,x,y,z,radius:length/2+half(0)+4}
+    return [{room,x,y,z,radius:length/2+half(0)+4,tiles:[8,8] as const,deferred:models.deferred.has(station.id)}]
+  })
+  const concourses=halls.flatMap(({group,mirror})=>{
+    if(!group||!mirror)return []
+    const [x,y,z]=mirror.centre
+    return [{room:group,x,y,z,radius:mirror.radius,tiles:mirror.tiles,deferred:false}]
+  })
+  const floors=[...platforms,...concourses].map(({room,x,y,z,radius,tiles,deferred})=>{
+    const stone=new Set<Object3D>()
+    const floor={room,stone,x,y,z,radius}
     // Deferred rooms attach their finished group before shader preparation.
     // The host survives an eviction. Its meshes and their bindings do not.
     const attach=()=>room.traverse(o=>{
       if(!(o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&o.material.userData.platformFloor&&o.material.map)||stone.has(o))return
       stone.add(o)
       const {material:m}=o
-      if(m.map)steady(dress(m,{colorNode:polish(m.colorNode as Paint|undefined??painted,m.map)}))
+      if(m.map)steady(dress(m,{colorNode:polish(m.colorNode as Paint|undefined??painted,m.map,tiles)}))
     })
     attach()
-    if(models.deferred.has(station.id)){
+    if(deferred){
       const detach=()=>{
         stone.clear()
         ready.delete(floor)
@@ -85,7 +94,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
         room.removeEventListener('childremoved',detach)
       })
     }
-    return [floor]
+    return floor
   })
   const position=new Vector3(),rotation=new Quaternion()
   let last:typeof floors[number]|undefined,preparing:typeof last,age=0

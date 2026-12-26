@@ -283,7 +283,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
   const approach=createApproach(stage.display,stage.scene,layer,
     [...interiors,stage.city.eastTrack?.group,stage.city.eastLining?.group],data.stations)
-  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations):undefined
+  const floors=stage.level.reflections?platformReflections(camera,data.stations,stations,halls):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
     if(stage.level.detail>1)actors.push(crowd.group)
