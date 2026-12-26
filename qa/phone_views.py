@@ -62,8 +62,13 @@ SHOOT = """async ([place,look,pixels])=>{
   const p=route.pose(at),x=p.x-p.tz*place.right,z=p.z+p.tx*place.right,ax=p.x+p.tx*along-p.tz*aside,az=p.z+p.tz*along+p.tx*aside,d=Math.hypot(ax-x,az-z)
   await s.city.prepare({x,z,tx:(ax-x)/d,tz:(az-z)/d},()=>{},true)
   s.lens.fly({x,y:p.y+5,z,pitch:0,yaw:Math.atan2(x-ax,z-az),fov:62})
-  // WebGPU links its shaders between frames.
-  for(let i=0;i<50;i++){s.frame(1/60,{});await new Promise(requestAnimationFrame)}
+  // The eye has jumped here, and a phone leaves out what is new until its shader is there.
+  const from=performance.now()
+  for(let i=0;i<50||s.hold.busy||s.display.missed;i++){
+    if(performance.now()-from>30000)throw Error('Something is still left out of the picture')
+    s.frame(1/60,{})
+    await new Promise(requestAnimationFrame)
+  }
   s.frame(0,{})
   const {domElement:canvas,info}=s.display
   return {picture:canvas.toDataURL('image/png').split(',')[1],api:s.display.api,size:[canvas.width,canvas.height],draws:info.render.drawCalls,
