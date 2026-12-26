@@ -57,6 +57,33 @@ test('the ground is in every picture, also while its shader is being built ahead
   assert.equal(display.missed,1,'only the tree')
 })
 
+test('a patient picture builds only what is urgent, and a patient reflection nothing at all',async()=>{
+  bePage()
+  const card=createCard()
+  card.plug()
+  const {Display}=await import('../web/render/gpu/display.js')
+  const adapter=await (navigator as unknown as {gpu:GPU}).gpu.requestAdapter(),display=new Display(card.canvas,await adapter!.requestDevice())
+  await display.init()
+  display.adjust()
+  const scene=new Scene(),camera=new PerspectiveCamera(),near=new Mesh(new BoxGeometry(),new MeshBasicMaterial()),far=new Mesh(new BoxGeometry(),new MeshBasicMaterial({transparent:true}))
+  camera.position.z=5
+  scene.add(near,far)
+  display.beginFrame();display.render(new Scene(),camera)
+  display.urgent=o=>o===near
+  card.slow(new Promise(()=>{}))
+  const shapes=()=>card.take().filter(note=>note.includes('uint16 36')).length
+  const picture=()=>{shapes();display.beginFrame();display.render(scene,camera);return shapes()}
+  display.patient='all'
+  assert.equal(picture(),0)
+  assert.equal(display.missed,2)
+  display.patient=true
+  assert.equal(picture(),1)
+  assert.equal(display.missed,1)
+  assert.equal(display.built.length,1)
+  assert.equal(picture(),1)
+  assert.equal(display.built.length,0,'asked for once')
+})
+
 const together=async(draw:()=>void)=>{draw();return false}
 test('a shader that never comes does not keep the cover up',async()=>{
   let now=0,pictures=0
