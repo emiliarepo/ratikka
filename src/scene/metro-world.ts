@@ -160,7 +160,6 @@ export function nearDaylight({corridorSections:sections,stops}:Pick<Direction,'c
 
 export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>> {
   fov:number
-  quality:number
   reflections?:boolean
   muted:boolean
   effects:number
@@ -235,9 +234,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
                             caption:(line:string|null)=>void,seed:number,stage:Stage){
   const network=vacant(stage,data)
   const layer=network.root,camera=stage.camera
-  const trains=settings.quality>0?'high':'light'
+  const trains=stage.level.detail>0?'high':'light'
   // Every station's signs and boards are built at once. Phones take the small ones.
-  const quality=matchMedia('(pointer:coarse)').matches?'light':trains
+  const quality=stage.level.stations
   const street=stage.streetAccess,{halls,eastScenery:branch,westRooms}=stage
   const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,halls,stage.sourceEast?.room)
   if(branch){
@@ -282,10 +281,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   // Under cover the streets wait until they were drawn once. The rails and lining east of Kulosaari must not.
   const approach=createApproach(stage.display,stage.scene,layer,
     [...interiors,stage.city.eastTrack?.group,stage.city.eastLining?.group],data.stations)
-  const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
+  const floors=stage.level.detail>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
-    if(settings.quality>1)actors.push(crowd.group)
+    if(stage.level.detail>1)actors.push(crowd.group)
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
   }
@@ -397,7 +396,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     previousSpeed=(own??nearest)?.frame.speed??0
     const missed=display.missed
-    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
+    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?stage.level.detail:0,reflectedActors,fresh||works.settling)
     fresh=display.missed>missed
     let away=Infinity
     for(const p of stopCoords(j.route)){
