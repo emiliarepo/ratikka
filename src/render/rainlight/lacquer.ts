@@ -1,6 +1,6 @@
 import type {Node} from 'three/webgpu'
 import {atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,vec3,vec4} from 'three/tsl'
-import {seen,type Shape} from '../gpu/lit.js'
+import {openSky,seen,type Shape} from '../gpu/lit.js'
 import {skyAt,tones} from './shaders.js'
 
 type F=Node<'float'>
@@ -8,7 +8,7 @@ type V3=Node<'vec3'>
 
 /** What a car stands among: the sky, a row of roofs, the walls below it and the road.
  * `soft` blurs the roofs. A flat pane close by would show them as one hard line. */
-function surroundings(ray:V3,soft:number){
+export function surroundings(ray:V3,soft:number){
   // Whole turns, so that the row closes behind the car. It slides along as the car moves.
   const turn=atan(ray.x,ray.z),slide=positionWorld.x.add(positionWorld.z).mul(.09)
   const roofs=sin(turn.mul(5).add(slide)).mul(.045).add(sin(turn.mul(13).sub(slide.mul(1.7))).mul(.022)).add(.2)
@@ -28,11 +28,11 @@ const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
   const away=float(1).sub(clamp(dot(eye,face).negate(),0,1)).toVar()
   const ray=reflect(eye,face).toVar()
   const smoothness:F=pane?float(1):mix(.15,1,smoothstep(.015,.045,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))
-  const share=away.mul(away).mul(away).mul(away).mul(along).add(straight).mul(smoothness).toVar()
+  const share=away.mul(away).mul(away).mul(away).mul(along).add(straight).mul(smoothness).mul(openSky).toVar()
   sum.assign(mix(sum,surroundings(ray,pane?.16:.03),share))
   if(pane)diffuseColor.a.assign(mix(diffuseColor.a,1,share))
 })
-export const carPaint=lacquer(.075,.5),carGlass=lacquer(.2,.6,true)
+export const carPaint=lacquer(.115,.54),carGlass=lacquer(.26,.64,true)
 
 /** Two last words on the light of one material, in this order. */
 export const both=(first:Shape|undefined,then:Shape):Shape=>first?light=>{first(light);then(light)}:then

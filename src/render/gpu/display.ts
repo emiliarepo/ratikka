@@ -57,7 +57,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -297,8 +297,11 @@ export class Display extends WebGPURenderer {
   own:((shape:Object3D)=>boolean)|undefined
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
   urgent:((shape:Object3D)=>boolean)|undefined
-  /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
-  patient=false
+  /** Frames must not wait for a shader now, except for what is `urgent`, or for `all`. A shape without one is left out,
+   * and `missed` counts it. */
+  patient:boolean|'all'=false
+  /** Must the frame build this now? */
+  private pressing(o:Object3D){return o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o)}
   /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
    * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
   kept:{again():void;whole():boolean}|undefined
@@ -519,9 +522,15 @@ export class Display extends WebGPURenderer {
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
     const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),matEpoch=new WeakMap<Material,number>(),looked=new WeakSet<object>(),all=2
+    const textureEdition=(map:Texture)=>{
+      const data=_textures.get(map)
+      if(!data.initialized||data.isDefaultTexture||map.isRenderTargetTexture)return undefined
+      if(data.version!==map.version)_textures.updateTexture(map)
+      return data.generation
+    }
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
-      const edition=editionOf(own)
+      const edition=editionOf(own,textureEdition)
       // Three takes any node for one that changes with every object and frame.
       const monitor=drawn.getMonitor()
       if(edition!==undefined)monitor.hasNode=false
@@ -541,8 +550,10 @@ export class Display extends WebGPURenderer {
       // One that failed never comes.
       if(!pipeline||backend.get(pipeline).error)return false
       // Asked for once more without a list for promises, it is there on return.
-      if(!this.gathered&&(drawn.object instanceof QuadMesh||this.urgent?.(drawn.object))){
-        backend.createRenderPipeline(drawn,null)
+      if(!this.gathered&&this.pressing(drawn.object)){
+        const {patient}=this
+        this.patient=false
+        try{backend.createRenderPipeline(drawn,null)}finally{this.patient=patient}
         if(isReady.call(_pipelines,drawn))return true
       }
       this.missed++
@@ -552,7 +563,7 @@ export class Display extends WebGPURenderer {
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
       if(!links&&!this.preparing&&!this.gathered)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
-      const orders=links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null),before=orders?.length
+      const orders=links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)&&!this.pressing((drawn as {pipeline:object}&Drawn).object)?[]:null),before=orders?.length
       createRenderPipeline.call(backend,drawn,orders)
       for(const order of orders?.slice(before)??[]){
         this.progress++

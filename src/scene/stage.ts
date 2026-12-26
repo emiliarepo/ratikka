@@ -383,7 +383,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     data:nativeCenter,root:new T.Group(),
     surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext,aboard?:boolean)=>void)|undefined,
     /** How near the eye is to a platform, from 0 to 1. */
-    platform:0,
+    platform:0,roof:0,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -654,14 +654,25 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // Without ground, water, a bridge or rails, a tram would drive on the sea or in the air.
   const base=(o:T.Object3D)=>within(o,city.layers.terrain,city.layers.bridges,track.railLayer,sky.water)
-  if(!limitedMemory)display.urgent=base
+  /** Is a part of this within so many metres of the eye? */
+  const ball=new T.Sphere(),eyeAt=new T.Vector3()
+  const reaches=(o:T.Object3D,metres:number)=>{
+    const bounds=!(o instanceof T.Mesh)||!o.frustumCulled?null:o instanceof T.InstancedMesh?o.boundingSphere:o.geometry.boundingSphere
+    if(!bounds)return true
+    const {center,radius}=ball.copy(bounds).applyMatrix4(o.matrixWorld)
+    return center.distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))-radius<metres
+  }
   display.own=o=>within(o,inMetro?metroNetwork?.root:fleet.player.group)
   // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only new ground far away,
   // while the distant view still stands in for it. From a tram or the street, the Metro is a part of the view like any other.
   let inMetro=false
+  // One shader built in a frame can stop the graphics process of a browser for a second. A Metro train comes past much
+  // that is far away and seen for the first time, such as roofs across the bay and the train on the other track. That
+  // appears a moment later instead.
+  if(!limitedMemory)display.urgent=o=>inMetro?reaches(o,base(o)?400:100)&&(o.frustumCulled||within(o,metroNetwork?.root)):base(o)
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
-  const eyeAt=new T.Vector3(),there=new T.Vector3()
+  const there=new T.Vector3()
   // The people aboard are drawn together, in no place of their own.
   const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
@@ -683,7 +694,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         plain.stone.color.set(snow?0xa9adb1:0x807d78)
         return within(o,city.layers.terrain)?plain.ground:within(o,sky.water)?plain.water:plain.stone
       },
-    }:undefined)
+    }:undefined,()=>limitedMemory||inMetro)
   city.hold=hold
   const settle=createSettle(async()=>{
     const began=performance.now()
@@ -772,7 +783,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.resetSpeech()
     const gameMode=options.mode
     let pos
-    if(gameMode==='menu')pos=title()
+    if(gameMode==='menu'){game.work=undefined;pos=title()}
     else if(gameMode==='walk')pos=options.point??stopPoint(routes[options.key],options.index??0)
     else{
       const r=routes[options.key]
@@ -788,6 +799,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     note('vehicles')
     if(gameMode!=='menu')game.start(options)
+    if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
     else if(gameMode!=='menu')await prepareSurfaceFleet()
     lens.free=null
@@ -940,8 +952,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       game.clock=settings.time??titleNow
     }else{
       if(!shared&&!game.paused&&!lens.free){
-        if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,ctx?.weather??settings.weather)
-        works.season=settings.season
+        if(game.train instanceof Cab)game.train.adhesion=railAdhesion(game.work?.season??settings.season,ctx?.weather??settings.weather)
+        works.season=game.work?.season??settings.season
         game.most=streetsAhead(game,at=>city.stands(at))
         const tAdv=performance.now()
         game.advance(dt,inputs)
@@ -952,10 +964,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const elapsed=step*game.tempo
     time+=elapsed
-    const {season}=settings
+    const season=game.work?.season??settings.season
     if(menu)passing.reset()
-    const turning=menu?undefined:passing.step(elapsed,settings),weather=turning?.weather??settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:settings.live?new Date:undefined,
+    const turning=menu||game.work?undefined:passing.step(elapsed,settings),weather=game.work?'clear':turning?.weather??settings.weather
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
     // The menu and pictures show each weather as it is after hours of it.
@@ -988,6 +1000,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     platform+=(near-platform)*(settled.distanceTo(camera.position)>40?1:1-Math.exp(-3*dt))
     settled.copy(camera.position)
     ctx.platform=platform
+    ctx.roof=metroEye&&metroNetwork?Math.max(near,metroNetwork.roof):near
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     lying.value=sky.u.snow.value
     if(lying.value&&scanned.value)wheelTracks(city.ground.tiles,camera.position)

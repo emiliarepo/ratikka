@@ -523,8 +523,17 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
               ledge(sill.sub(y).mul(size.y),float(.14),float(.16),stucco,line(x,halfW.add(float(.155).div(size.x)),dd.x).mul(one.sub(fade)),true)
             })
           }
+          // A folded front edge catches the sky. The projecting sill leaves a drip line
+          // below it, even when the sun is behind the house.
+          If(dist.lessThan(52).and(shop.or(entry).or(balcony).or(office).or(surveyed).not()),()=>{
+            const down=sill.sub(y).mul(size.y).toVar()
+            const span=line(x,halfW.add(float(.105).div(size.x)),dd.x).mul(one.sub(smoothstep(29,52,dist)))
+            const lip=line(abs(down.sub(.032)),.023,fine.y).mul(span)
+            const drip=line(abs(down.sub(.082)),.021,fine.y).mul(span)
+            wall.assign(mix(wall,mix(stucco,vec3(.68,.72,.74),.38),lip).mul(one.sub(drip.mul(.49))))
+          })
           const ang=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n))).toVar()
-          const depth=mix(.09,select(shop,.32,select(historic.or(civic),.29,.21)),nearby)
+          const depth=mix(.09,select(shop,.36,select(historic.or(civic),.35,.245)),nearby)
           const inset=vec2(uv.x,y).sub(ang.mul(vec2(depth).div(size))).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.016)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.015))).toVar()
@@ -644,6 +653,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const bed=mix(mix(trim,wall,.4).mul(.92),vec3(.74,.78,.84),snow)
             const jamb=wall.mul(select(left.lessThan(right),max(ray.x,0),max(ray.x.negate(),0)).mul(inSun).mul(.45).add(.56))
             lining.assign(select(least.equal(over),wall.mul(.34),select(least.equal(under),bed,jamb)))
+            // The joint against the frame is deepest in the corners. Fade it before
+            // the jamb and its contact shadow fall into the same pixel.
+            const gap=min(reveal.x.mul(size.x),reveal.y.mul(size.y))
+            const contact=one.sub(smoothstep(.012,.085,abs(gap.sub(.045)))).mul(close)
+            lining.mulAssign(one.sub(contact.mul(.43)))
             // The wall in front throws its edge onto the frame and the curtain.
             const from=inset.add(ray.mul(depth).div(size)).toVar()
             const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),lintel.sub(from.y))))
@@ -716,7 +730,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const bevel=one.sub(fade).mul(crown)
           const axis=select(edge.x.lessThan(edge.y),vec2(sign(uv.x.sub(.5)),0),vec2(0,sign(y.sub(.5))))
           relief.assign(mix(relief,axis.mul(.68),bevel).mul(one.sub(inner)))
-          rough.assign(mix(rough,.24,pane))
+          // Only the pane has a polished finish. Paint on the sash stays matte.
+          rough.assign(mix(rough,.24,aperture))
           wall.assign(mix(result,wall.mul(.79),fade.mul(.75)))
         }
       })
@@ -768,14 +783,15 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     }).Else(()=>{roofs(colour)})
     return colour
   })()
+  // Every tile takes these very nodes. With a node of its own, Three would write the whole shader once more for each tile.
+  const n=normalWorldGeometry
+  const raisedWall=normalize(cameraViewMatrix.transformDirection(n.add(vec3(n.z.negate().mul(relief.x),relief.y,n.x.mul(relief.x))))) as Node<'vec3'>
   return (openings:Texture=blank)=>{
     const m=new FacadeMaterial(true)
     m.openings=openings
     m.side=DoubleSide
     m.colorNode=paint
-    const n=normalWorldGeometry
-    const offset=vec3(n.z.negate().mul(relief.x),relief.y,n.x.mul(relief.x))
-    m.normalNode=normalize(cameraViewMatrix.transformDirection(n.add(offset))) as Node<'vec3'>
+    m.normalNode=raisedWall
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true

@@ -246,7 +246,7 @@ export class Fleet{
     }
   }
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
-    const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
+    const inCar=game.mode==='drive'&&!game.work||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
     if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view))
     this.passengers.length=0

@@ -66,7 +66,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
     return
   }
   if(!needles) {
-    // Overlapping lobes keep a continuous core even when the spray is minified.
+    // Keep a dense middle for the smallest mips, with gaps between the outer tufts.
     const birch=id===0
     function oval(x:number,y:number,w:number,h:number,a:number,color:string) {
       c.beginPath()
@@ -108,17 +108,18 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
     }
     const lobes=[]
     for(let i=0;i<(fine?0:17);i++) {
-      const a=i*2.4,d=147*Math.sqrt(i/17)
+      const a=i*2.4,d=(id===4?147:174)*Math.sqrt(i/17)
       const x=256+Math.sin(a)*d,y=256+Math.cos(a)*d
-      const w=43+37*r(),h=birch?w*1.24:w*.87
+      const w=(43+37*r())*(id===4?1:1-d/510),h=birch?w*1.24:w*.87
       lobes.push({x,y,w:birch?w*.72:w,h,light:1.22-y*.00116+r()*.21})
     }
     for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
-      oval(x,y,w*.86,h*.86,0,tint(light*.87))
+      const core=id===4?.86:.54
+      oval(x,y,w*core,h*core,0,tint(light*.87))
       for(let j=0;j<54;j++) {
         const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
         const u=x+w*Math.sin(a)*d,v=y+h*dy
-        const l=(birch?9:13)+r()*11
+        const l=(birch?7:id===1?10:13)+r()*11
         const angle=(r()-.5)*(birch?1.5:3)
         const k=light*(.99-dy*.18+(r()-.5)*.24)
         oval(u,v,l*.59,l,angle,tint(k))

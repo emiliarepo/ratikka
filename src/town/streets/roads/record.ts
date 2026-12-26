@@ -21,6 +21,7 @@ export interface Street {
   speed:number
   start:number
   length:number
+  bounds:readonly [minX:number,maxX:number,minZ:number,maxZ:number,width:number]
   cuts:Cut[]
   marks:Mark[]
   turns:Turn[]
@@ -47,9 +48,16 @@ export function readStreet(row:unknown):Street{
   const n=flat.length/4,p=new Float64Array(n*7)
   // x, z, left, right, station, then a unit normal.
   const last=[0,0,0,0]
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,width=0
   for(let i=0;i<n;i++){
     for(let j=0;j<4;j++)p[i*7+j]=(last[j]+=flat[i*4+j])*.01
-    if(i)p[i*7+4]=p[i*7-3]+Math.hypot(p[i*7]-p[i*7-7],p[i*7+1]-p[i*7-6])
+    const x=p[i*7],z=p[i*7+1],w=p[i*7+2]+p[i*7+3]
+    if(x<minX)minX=x
+    if(x>maxX)maxX=x
+    if(z<minZ)minZ=z
+    if(z>maxZ)maxZ=z
+    if(w>width)width=w
+    if(i)p[i*7+4]=p[i*7-3]+Math.hypot(x-p[i*7-7],z-p[i*7-6])
   }
   for(let i=0;i<n;i++){
     const a=Math.max(0,i-1)*7,b=Math.min(n-1,i+1)*7
@@ -76,7 +84,7 @@ export function readStreet(row:unknown):Street{
     return [row[0]*.1,row[1]*.1,...row.slice(2)]
   }
   if(turns!==undefined&&!list(turns))throw Error('Bad RC street turns')
-  return {kind,rank:code,flags,lanes,forward,speed,start:start*.1,length,at,
+  return {kind,rank:code,flags,lanes,forward,speed,start:start*.1,length,bounds:[minX,maxX,minZ,maxZ,width],at,
     cuts:triples(row[7]).map(([a,b,bits])=>[a*.1,b*.1,bits]),
     marks:triples(row[8]).map(([type,s,sign])=>[type,s*.1,sign]),
     turns:(turns??[]).map(lanesOf)}

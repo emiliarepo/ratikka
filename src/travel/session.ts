@@ -1,5 +1,6 @@
+import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
-import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
+import {isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
 import {MOST as MOST_UNITS,endUnit,longestReach,standsAt,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
@@ -84,7 +85,9 @@ export interface Train extends Partial<CabState & Sample>,Unit {
   brake:number
 }
 
+
 export interface StartOptions {
+  work?:Tool
   errand?:Errand
   stock?:Stock
   assignment?:Assignment
@@ -139,10 +142,6 @@ export type SessionSave=SaveBase & (
 
 export function isTrainView(view:unknown):view is TrainView {
   return view==='cab'||view==='saloon'||view==='aisle'||view==='exterior'||view==='chase'||view==='front'
-}
-
-function isRider(p:unknown):p is Rider {
-  return record(p)&&finite(p.x)&&finite(p.z)&&finite(p.bearing)&&finite(p.pitch)
 }
 
 function isQueue(value:unknown):value is SavedCar[] {
@@ -252,6 +251,7 @@ const AT_SIGNAL=25,NEAR_PLATFORM=150
 /** Seconds of the city that one frame of a fast ride makes up for at most. */
 const MOST=.8
 export class Session{
+  work?:NightWork
   errand?:Errand
   stock:Stock='x54'
   assignment?:Assignment
@@ -454,14 +454,17 @@ export class Session{
   startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
     this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
   }
-  private begin({mode,key,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
+  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
+    const loop=work&&mode==='drive'?nightLoop(route):undefined
+    this.work=work&&loop?new NightWork(work,loop.from,loop.to):undefined
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
     const fromTitle=this.mode==='menu'
     // A map jump to a live tram keeps that session's delayed chart.
     if(!queue&&rideId&&time===this.clock)queue=this.separation.save()
     this.key=key
+    this.lastBellTime=undefined
     this.clock=finite(time)?time:helsinkiTime()
     this.separation=new Separation(this.table,this.clock,queue)
     this.rate=1
@@ -534,7 +537,7 @@ export class Session{
         {key,run,offset,uid:run.vehicle??run.uid,time:this.clock}:this.table.ride(key,index,this.clock)
       this.clock=entry.time
       this.follow(entry,isTrainView(view)?view:'saloon',unit)
-      if(rider&&[rider.x,rider.z,rider.bearing,rider.pitch].every(Number.isFinite)){
+      if(isRider(rider)){
         this.rider=this.interior.aisle(rider.z,rider.bearing,clamp(rider.pitch,-1.48,1.45),rider.x)
       }
     }else{
@@ -725,7 +728,7 @@ export class Session{
   }
   turnBack(){
     const t=this.train,link=this.table.turns?.[this.key]
-    if(this.mode!=='drive'||!(t instanceof Cab)||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
+    if(this.work||this.mode!=='drive'||!(t instanceof Cab)||!link||!this.atEnd||Math.abs(t.speed)>.02)return false
     const next=this.routes[this.onward??link.to]
     if(!next)return false
     // Keep an early stop exactly where the driver braked, including a partial
@@ -1034,7 +1037,7 @@ export class Session{
     finally{this.roads=roads}
   }
   advance(real:number,input:JourneyInput={}){
-    if(this.paused||this.mode==='menu')return
+    if(this.paused||this.mode==='menu'||this.work?.done)return
     this.ease(real)
     const rate=this.tempo
     // A frame that takes too long makes the ride slower, or the next one would have still more to do.
@@ -1069,7 +1072,8 @@ export class Session{
             if(!open&&!doors&&room<=speed*speed/1.8+speed*1.6+40&&(!this.held||room<AT_SIGNAL))this.held='signal'
             if(signals.passed(before,{key,s}))this.passSignal()
           }
-          this.shift.sample(step,this.train,this.route)
+          this.work?.advance(s,speed,step)
+          if(!this.work)this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)
           this.parked?.cab.step(step)

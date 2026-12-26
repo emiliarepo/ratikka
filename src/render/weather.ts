@@ -11,6 +11,7 @@ import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
 import {skyLight} from './sky-light.js'
+import {openSky} from './gpu/lit.js'
 import {createDome,hazeTowards} from './sky.js'
 import {airAt,beamAt,blankAir,blankBeam,streetSun} from './daylight.js'
 
@@ -32,6 +33,8 @@ export interface SkyTime {
   below?:number
   /** How much the eye is used to the bright lamps of a platform, from 0 to 1. Counts after dark. */
   platform?:number
+  /** Physical cover closes reflections before the eye adapts to a lit hall or a tunnel. */
+  roof?:number
 }
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
@@ -263,7 +266,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   }
 
   const LOOK=['cloud','mist','fair','open'] as const
-  function update({time,hour,season,date,weather,wet,turning,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,date,weather,wet,turning,wind=.57,below=0,platform=0,roof=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
@@ -278,6 +281,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
+    openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
     const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?.balanced?3:lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x,sunDay(season,date).declination.toFixed(3)].join(' ')
     if(last!==key){
@@ -409,7 +413,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xcfcac2),below)
         fill.position.lerp(UP,below)
       }
-      panorama?.update(below)
+      panorama?.update()
       // Exposure of the High film curve. Zero keeps the neutral transform.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film,strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0

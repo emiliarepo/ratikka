@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {diffuseColor,materialEmissive} from 'three/tsl'
-import {dress} from '../../render/dress.js'
+import {diffuseColor,materialEmissive,positionGeometry,varying} from 'three/tsl'
+import {cloth,dress} from '../../render/dress.js'
 import {both,carGlass,carPaint} from '../../render/rainlight/lacquer.js'
 import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
@@ -8,6 +8,7 @@ import type {Shape} from '../../render/gpu/lit.js'
 export const pi = Math.PI
 export const sides = [-1, 1]
 export const V = THREE.Vector3
+const fabric=cloth(varying(positionGeometry))
 const white = 0xffffff
 const up = new V(0, 1, 0)
 const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new V(), scale = new V()
@@ -130,9 +131,9 @@ export function batches(group:THREE.Group,glide?:Glide,light?:Shape,open=false) 
   let shadows=true
   const materials={
     // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-    cloth:dress(new THREE.MeshLambertMaterial({vertexColors:true}),{emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
-    paint:dress(new THREE.MeshPhongMaterial({vertexColors:true,shininess:40,specular:0x57595c}),{},open?both(light,carPaint):light),
-    glass:dress(new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,shininess:65,specular:0x96a6b0}),{},open?carGlass:undefined),
+    cloth:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9}),{...fabric,emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
+    paint:dress(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36}),{},open?both(light,carPaint):light),
+    glass:dress(new THREE.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,roughness:.16}),{},open?carGlass:undefined),
     lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {

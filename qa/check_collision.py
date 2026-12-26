@@ -23,14 +23,11 @@ canopy.ts 1
 coast-parts.ts 1
 haaga.ts 2
 hiekkaharju.ts 1
-koivukyla.ts 1
-leinela.ts 1
 myyrmaki.ts 1
 north-main.ts 3
 north-vantaa.ts 1
-platform-roofs.ts 1
 puistola.ts 2
-tapanila.ts 2
+tapanila.ts 1
 west-vantaa.ts 2
 '''
 

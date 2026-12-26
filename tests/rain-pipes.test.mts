@@ -95,10 +95,13 @@ test('gutters hang under the level eaves of a pitched roof only',()=>{
   assert.ok(roofs>5,`${roofs} roofs`)
 })
 
-test('a city that turns out to be on a phone gets none',()=>{
+test('compact tiles retain the downpipes and shoes without the collars',()=>{
   const city={mobile:false},kit=createResidential(undefined,city),tile=ground([house(3)])
-  const hung=()=>kit.makeTile(tile,0)?.children.some(o=>o instanceof InstancedMesh&&o.geometry instanceof CylinderGeometry)??false
-  assert.ok(hung())
+  const hung=()=>kit.makeTile(tile,0)?.children.reduce((n,o)=>n+(o instanceof InstancedMesh&&o.geometry instanceof CylinderGeometry?o.count:0),0)??0
+  const full=hung()
   city.mobile=true
-  assert.ok(!hung())
+  const compact=hung()
+  assert.ok(compact>0&&compact<full)
+  assert.equal(compact%2,0)
+  kit.dispose()
 })
