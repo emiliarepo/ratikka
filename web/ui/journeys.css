@@ -181,3 +181,6 @@ body[data-mode=menu] #screen:not(.mapped){backdrop-filter:none;-webkit-backdrop-
 .graphics .marks b{color:var(--jade);font-weight:var(--strong);display:flex;justify-content:center;padding-top:9px}
 .graphics .marks b:before{top:0;background:var(--jade);height:7px}
 .graphics p{margin-top:var(--space-3);min-height:2.6em;font-weight:var(--regular);line-height:1.3}
+#page .looks{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
+#page .looks button{display:block;height:auto;margin:0;padding:var(--space-5);text-align:left;background:var(--raised);border-radius:var(--round-3)}
+#page .looks button:is(:hover,:focus-visible){background:var(--hover)}

@@ -656,12 +656,12 @@ export class Player{
   async screensaver(kind:Kind){
     if(this.show||this.game.mode!=='menu')return
     this.calm()
-    await this.loadJourney(kind==='ride'?'Finding a tram':'Lighting the city',async()=>{
+    await this.loadJourney(kind!=='lights'?'Finding a tram':'Lighting the city',async()=>{
       const {Screensaver}=await part(import('./screensaver/index.js'))
       this.input.clear()
       this.pages.hide()
       hideMenu()
-      if(kind==='ride'){
+      if(kind!=='lights'){
         this.score.scene(false)
         this.stage.sound.resume()?.catch(()=>{})
         this.stage.sound.start().then(()=>this.score.attach(this.stage.sound.context())).catch(()=>{})
@@ -906,6 +906,8 @@ export class Player{
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='film-ride')return this.screensaver('ride')
+    if(a==='film-miniature')return this.screensaver('miniature')
+    if(a==='film-retro')return this.screensaver('retro')
     if(a==='film-lights')return this.screensaver('lights')
     if(a==='continue'){
       const saved=this.saved

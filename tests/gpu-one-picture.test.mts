@@ -30,3 +30,35 @@ test('a shape in the mirror and in the picture of a phone keeps its one shader',
   assert.ok(first>0)
   assert.equal(shaders,first,'Three throws the shader of one picture away for the other')
 })
+
+test('the two looks release their pictures and return the normal ride to its own target',async()=>{
+  bePage()
+  const card=createCard()
+  card.plug()
+  const {Display}=await import('../web/render/gpu/display.js')
+  const {createLook}=await import('../web/screensaver/ride/look.js')
+  const adapter=await (navigator as unknown as {gpu:GPU}).gpu.requestAdapter(),display=new Display(card.canvas,await adapter!.requestDevice())
+  await display.init()
+  display.adjust()
+  const scene=new Scene(),camera=new PerspectiveCamera()
+  camera.position.z=5
+  scene.add(new Mesh(new BoxGeometry(),new MeshBasicMaterial()))
+  const draw=()=>{display.beginFrame();display.render(scene,camera)}
+  draw()
+  const baseline=display.info.memory.textures
+  for(const name of ['miniature','retro'] as const){
+    const lens=createLook({display,camera},name)
+    assert.throws(()=>lens.draw(()=>{throw Error('interrupted')}),/interrupted/)
+    assert.equal(display.getRenderTarget(),null)
+    lens.draw(draw)
+    const active=display.info.memory.textures
+    assert.ok(active>baseline)
+    for(let i=0;i<8;i++)lens.draw(draw)
+    assert.equal(display.info.memory.textures,active)
+    lens.dispose()
+    draw()
+    assert.equal(display.getRenderTarget(),null)
+    assert.equal(display.info.memory.textures,baseline)
+  }
+  display.dispose()
+})
