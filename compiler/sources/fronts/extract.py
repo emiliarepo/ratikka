@@ -1,4 +1,4 @@
-"""Join a reviewed set of OSM nodes to the compiled line 12 wall planes."""
+"""Fit reviewed line 12 fronts first, then match other shops to the packed walls."""
 import argparse
 import base64
 import gzip
@@ -15,7 +15,8 @@ from east12 import ENTRANCES, decorate
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from qa.packed_lanes import City  # use the same rendered height/occupancy evaluation as QA
+from compiler.sources.fronts.shops import shops as mapped_shops, extend
+from qa.packed_lanes import City, height_bytes  # use the same rendered height/occupancy evaluation as QA
 PBF = ROOT / '.local/sources/osm/Helsinki.osm.pbf'
 OUT = ROOT / '.local/sources/fronts'
 GK = Transformer.from_crs(4326, 3879, always_xy=True)
@@ -103,7 +104,7 @@ def build(city, pbf=PBF, out=OUT):
         raw = file.read_bytes()
         hashes[file.name] = hashlib.sha256(raw).hexdigest()
         tile = json.loads(gzip.decompress(raw))
-        heights[i,k] = np.frombuffer(base64.b64decode(tile['h']),'<i2').reshape(193,193)
+        heights[i,k] = np.frombuffer(height_bytes(tile),'<i2').reshape(193,193)
         for b in tile['buildings']:
             if b['id'] in ids and not b.get('landmark'):
                 buildings[b['id']] = (b, np.array([i,k])*192+96)
@@ -166,10 +167,11 @@ def build(city, pbf=PBF, out=OUT):
                 raise ValueError(f'Overlapping shop fronts on {key}')
         records.setdefault(key,[]).append(row)
     east = decorate(records, buildings, tags, packed, plane)
+    added = extend(packed, records, mapped_shops(pbf))
     out.mkdir(exist_ok=True,parents=True)
     with pbf.open('rb') as f:
         osm_hash = hashlib.file_digest(f, 'sha256').hexdigest()
-    metadata = dict(osm=osm_hash, tiles=hashes, east12=east,
+    metadata = dict(osm=osm_hash, addedShops=added, tiles=hashes, east12=east,
                     attribution='© OpenStreetMap contributors (ODbL), City of Helsinki (CC BY 4.0)')
     for stem,value in [('fronts',records),('sources',metadata)]:
         (out/f'{stem}.json').write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n')

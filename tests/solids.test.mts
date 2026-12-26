@@ -23,13 +23,16 @@ const prop=(kind:string,x:number,z:number,yaw=0)=>({props:[[kind,x,0,z,yaw,1]]} 
 const nearest=(path:{x:number;z:number}[],x:number,z:number)=>Math.min(...path.map(p=>Math.hypot(p.x-x,p.z-z)))
 
 for(const hz of [15,60,120]){
-  for(const [kind,least] of [['light',.34],['bin',.44],['bollard',.31]] as const)
+  for(const [kind,least] of [['light',.34],['bin',.44],['bollard',.31],['cabinet',.38]] as const)
     for(const x of [0,.1,-.2])test(`${hz} Hz: goes round a ${kind} met at ${x} m from the middle`,()=>{
       const path=walk(hz,4,prop(kind,0,-3),{x})
       assert.ok(nearest(path,0,-3)>=least)
       assert.ok(path.at(-1)!.z<-6,`stopped at ${path.at(-1)!.z}`)
       for(const {moved} of path)assert.ok(moved<=2.2/hz*1.35)
     })
+  for(const kind of ['cover','gully'])test(`${hz} Hz: walks straight over a ${kind}`,()=>{
+    assert.deepEqual(walk(hz,4,prop(kind,0,-3)),walk(hz,4,prop('bin',9,-3)))
+  })
   test(`${hz} Hz: goes round a bench met head on, and never through the seat`,()=>{
     for(const x of [0,.01,.1,-.05,.3]){
       const path=walk(hz,5,prop('seat',0,-3),{x})
