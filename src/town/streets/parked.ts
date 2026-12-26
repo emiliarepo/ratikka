@@ -37,7 +37,15 @@ export function parkedCars(tile:Tile,shade?:Batch){
     const level=ends.some(e=>Math.abs(e-y)>.45),pitch=level?0:Math.atan2(ends[0]-ends[1],2*AXLE)
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,Math.atan2(-tx,-tz),0,'YXZ'))
       .setPosition(x,level?y:(ends[0]+ends[1])/2,z)
-    if(shade)footprint(shade,at,coachworks[shape].w+.55,coachworks[shape].l+.47,.85)
+    if(shade){
+      const {w,l,axles}=coachworks[shape]
+      footprint(shade,at,w+.77,l+.61,.79)
+      const wheel=new T.Matrix4()
+      for(const axle of axles)for(const side of [-1,1]){
+        wheel.makeTranslation(side*(w-.08),0,axle).premultiply(at)
+        footprint(shade,wheel,.57,.69,.36)
+      }
+    }
     const row=rows.get(shape),car={at,color:paints[(h>>>8)%paints.length],x,z,near:false}
     if(row)row.push(car)
     else rows.set(shape,[car])

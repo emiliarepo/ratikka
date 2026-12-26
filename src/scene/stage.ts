@@ -179,7 +179,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let level=startGraphics(settings.graphics)
   const compact=level.compact
   const screen=createScreen(scene,camera,canScreen(compact))
-  usePhoneLamps(compact)
   // Do not keep a GPU context resident while large mobile startup bundles
   // are being decoded and native entrance geometry is being assembled.
   const note=(step:string)=>story?.step(step)
@@ -374,6 +373,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(compact)installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
+  usePhoneLamps(compact,sky.u)
   const shadows=createShadows(display,sky.sun,screen.restore)
   const streetAccess=portals?{portals,doors}:undefined
   let metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{

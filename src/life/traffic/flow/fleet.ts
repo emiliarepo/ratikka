@@ -3,7 +3,7 @@ import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
 import {bodyOf,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
-import {dress} from '../../../render/dress.js'
+import {contactShade,dress} from '../../../render/dress.js'
 import {carGlass,clearGlass} from '../../../render/rainlight/lacquer.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {paintwork} from '../../../vehicles/cars/paintwork.js'
@@ -178,13 +178,15 @@ export function createFleet(glide?:Glide){
 
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
-  const gloom=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  const gloom=contactShade()
+  const patch=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
+  patch.setAttribute('color',new T.Float32BufferAttribute([0,0,.85,1,0,.85,0,1,.85,1,1,.85],3))
   // Further away the open space under a body is all in the dark.
   const dark=new T.MeshBasicMaterial({color:0x0b0c0e}),[under,underFar]=([[gloom,'dark road'],[dark,'dark road far']] as const)
-    .map(([material,name])=>crowd(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,32,name))
+    .map(([material,name])=>crowd(material===gloom?patch:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,32,name))
   function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number,close:boolean){
-    const l=(from+to)/2,h=close?.03:.05,trim=close?.4:.12
-    ;(close?under:underFar).add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,2*w-trim,1,plain,to-from-(close?.5:0))
+    const l=(from+to)/2,h=close?.03:.05,width=close?2*w+.96:2*w-.12
+    ;(close?under:underFar).add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,width,1,plain,to-from+(close?.92:0))
   }
   // A bus has its own light inside: hardly to be seen by day, and warm at night.
   const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()

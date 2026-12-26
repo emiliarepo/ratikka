@@ -287,7 +287,7 @@ export class CityView {
       this.replacements=new Set([...this.replacements,...eastShells])
     }
     this.buildings=buildingKit(weather,this.replacements,mobile)
-    this.flora=createFlora()
+    this.flora=createFlora(weather.u)
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
@@ -745,7 +745,7 @@ export class CityView {
     if(this.rata)plants=plants.filter(this.rata.keepPlant)
     const tall=plants.filter(item=>item[3]>=2.2)
     const blended=level===0&&this.lod().high>34
-    const groups=tall.length?[this.flora.makeTile(tall,2,blended)]:[]
+    const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
     if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
     if(level<2){
       const small=plants.filter(item=>item[3]<2.2)
