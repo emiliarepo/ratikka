@@ -411,3 +411,23 @@ test('a cell whose ground is looked up over several frames grows the same grass'
   assert.equal(parts.n,whole.n)
   assert.deepEqual(parts.root,whole.root)
 })
+
+test('reed clumps straddle the low meadow bank but leave inland turf short',()=>{
+  const dim=196,h=new Int16Array(193**2).fill(34)
+  const tile={key:'0_0',i:0,k:0,x:0,z:0,dim,factor:1,h,ground:new Uint8Array(dim*dim).fill(1),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const inland=sow(tile,1,1,[],()=>null)
+  for(let z=0;z<193;z++)h.fill(-160,z*193+24,(z+1)*193)
+  const {root,kind,n}=sow(tile,1,1,[],()=>null)
+  let water=0,bank=0,gap=0
+  for(let j=0;j<n;j++){
+    assert(inland.kind[2*j]<.31)
+    if(kind[2*j]>.31){
+      assert(root[4*j]>21)
+      if(root[4*j+1]<0)water++
+      else bank++
+    }else if(root[4*j]>22&&root[4*j]<23)gap++
+  }
+  assert(water>0&&bank>0&&gap>0)
+  assert(n<=inland.n)
+})

@@ -1,5 +1,6 @@
+import {platformPaint} from '../../render/platform-light.js'
 import type {Group} from 'three'
-import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
+import {Batch,group,lerp3,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {accessDeck,deckAt,type Walk} from './access.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {platformBoard} from './platform-boards.js'
@@ -149,6 +150,8 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
     for(const h of [.55,1.05])m.beam(at(0,h),at(n,h),.05,.05,steel)
   }
   for(let r=west+2.5;r<10;r+=5)m.axis(p,r,23.32,near-.4,2.2,.12,.1,glowing)
+  // A lintel carries both faces outside the end of the passage ceiling.
+  m.axis(p,-1.37,23.16,-12.895,5.6,.18,.28,steel)
   platformBoard(root,m,{...p,tx:-p.tx,tz:-p.tz},1.37,22.72,12.95,'↑','Ilmala','Raiteet 3–4 · Hakamäentie')
   platformBoard(root,m,p,-1.37,22.72,-12.84,'↔','Ilmalanrinne','Ulos · Ut')
 
@@ -223,7 +226,7 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   for(const s of [-117.5,-112.8])m.axis(p,-.05,roof-.04,s,1.4,.06,.14,glowing)
   platformBoard(root,m,p,2.5,28.1,-107.62,'↑','Hakamäentie','Skogsbackavägen')
 
-  const stones=slabs('#77746c',(i,j)=>150+(i*7+j*3)%5*5,true),setts=paint({map:stones}),ground=group('Ilmala')
+  const stones=slabs('#77746c',(i,j)=>150+(i*7+j*3)%5*5,true),setts=platformPaint({map:stones}),ground=group('Ilmala')
   const laid=paving.add(ground,setts,'Laiturikiveys')
   if(laid)layFloor(laid,p.tx,p.tz,3.4)
   root.add(ground)

@@ -73,7 +73,7 @@ A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It i
 
 Use `platformLift` in `station-lifts.ts` for a framed shaft. Both landings are absolute heights, even when the station draws from platform level. The same description positions the car and its enclosure. Use `directionBoard` for one-line blue signs and `ticketMachine` on a print sheet for the ticket screen. Each station supplies the four zone labels in reading order.
 
-`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. A display hangs only where nothing stands in front of it for 5 m on either side, up to 1.4 m from the middle of the platform when a row of columns runs there. Lamp posts stand only where there is no roof and no other lamp. Koivukylä and Rekola have only the K and T trains, which take nobody along yet, so `openLamps` lights the open ends of their platforms, and they get no other furniture. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains or trains of the coast line call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Both rods must reach a roof. Each is measured against the drawn underside at its own position. A display hangs only where nothing stands in front of it for 5 m on either side, up to 1.4 m from the middle of the platform when a row of columns runs there. Lamp posts stand only where there is no roof and no other lamp. Koivukylä and Rekola have only the K and T trains, which take nobody along yet, so `openLamps` lights the open ends of their platforms, and they get no other furniture. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains or trains of the coast line call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
 
 ## Can passengers get out
 
@@ -95,11 +95,11 @@ The layout notes below cover all 24 stations. The local overlay has
 boarding platforms in both directions. Street connections and step-free
 journeys still need individual checks.
 
-- **Helsinki**. Tracks 1–3 are on the Kaisaniemenpuisto side and 12–19 on
-  the Elielinaukio side. The two local departures use 1 and 17 and arrivals
-  use 2 and 18. The feed gives a range or no exact track here. These are
-  assigned berths within the appropriate banks. The [local journey check](#helsinki-and-pasila)
-  covers the two street approaches and the terminal crossing.
+- **Helsinki**. The I trains leave from 3–4 and the P trains from 18–19.
+  The timetable assigns the track. Run `qa.station_exits STAGE Helsinki`
+  to check the actual departure platform, the concourse and the streets
+  on both sides. The older scripted terminal crossing assumes the former
+  track assignments.
 - **Pasila**. The map shows five paired islands and single-sided track 11.
   I uses 2 and 10 and P uses 11 and 1. The same check covers the
   upper concourse, Pasilansilta frontage and northern passage.
@@ -179,7 +179,9 @@ remain estimates.
   on w16156873 and w25701820. Fit rail height between the abutments,
   avoiding terrain samples on the lower roadway. The [survey photos,
   pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_26_Pukinm%C3%A4ki.pdf?sequence=27#page=5)
-  show paving, a contrasting edge strip and columns.
+  show paving, a contrasting edge strip and columns. Check the concrete
+  arches along the platform from below. At Savela and Eskolantie the
+  stairs enter from the side of the tunnel. Its roof crosses the landing.
 - The September 2026 Kannelmäki sheet marks the station bridge closed
   for construction. It distinguishes a longer accessible detour from
   a shorter route with stairs. Retain the side platforms, P on 1 and
@@ -225,9 +227,9 @@ Compare [Vantaa’s platform photograph](https://www.vantaa.fi/fi/hankkeet/hanke
 and the [forecourt view](https://vaunut.org/kuva/55271). Myyrmäki has
 two local stair pavilions, the lower passage and two steel canopies
 with strip lights, green railings and yellow post guards. The stair
-route joins 1 to 2. The wheelchair symbol on HSL’s map does not
-describe the current game. Neither lift, the paired escalators,
-the bus interchange, artwork nor street entrances are ready.
+route joins 1 to 2. Each side has a lift and a pair of escalators.
+The passage leads towards the buses and the two northern ramps
+lead to Liesikuja. Check the Finnish and Swedish signs from below.
 Tapanila now has the southern overbridge, a through lift and stairs.
 The northern ramp leads to the underpass and the eastern footpath.
 The stair house
@@ -251,8 +253,10 @@ At Louhela the July 2026 sheet shows tracks 1 and 2 sharing an island.
 Both trains open on the right, unlike Myyrmäki. Uomatie runs beneath
 the southern approach beside the lift and stairs. See [appendix 15,
 pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_15_Louhela.pdf?sequence=16#page=5).
-Both stations have boarding surfaces only. Canopies, crossings,
-vertical access and the surrounding streets remain to be built.
+Look for the coloured glass canopy at Puistola and the timber
+soffit at Louhela. From the benches at Louhela and Martinlaakso,
+the diagram faces each track with the airport direction reversed
+on the opposite face.
 
 ### Tikkurila and Martinlaakso
 
@@ -306,8 +310,8 @@ closer to the middle of the hall. Resolve the difference before
 claiming a surveyed fit. The mezzanine and tunnel heights are estimates.
 
 The July 2026 Martinlaakso diagram places 1 and 2 on one island.
-Both trains open right. The southern lift, stairs, covered waiting
-area and bus interchange remain to be built. See the
+Both trains open right. The southern lift and stairs reach the
+passage by the bus terminal. The northern ramp leads to Kivivuorenkuja. See the
 [platform survey, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_18_Martinlaakso.pdf?sequence=19#page=5).
 
 ### Hiekkaharju and Vantaankoski

@@ -1,7 +1,8 @@
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import {xyz} from '../web/render/mesh.js'
+import {haaga} from '../web/stations/rail/haaga.js'
+import {Batch,xyz} from '../web/render/mesh.js'
 import type {Myyrmaki} from '../web/stations/rail/myyrmaki.js'
 import {westVantaa,islands} from '../web/stations/rail/west-vantaa.js'
 
@@ -82,5 +83,20 @@ station.dispose()
     assert.equal(absent.keepPlant(tree),true)
   }
   assert.equal(open.keepPlant([-5110.6,32.41,-11183.41,10.4]),true)
+}
+
+// The eastern Kannelmäki platform climbs past the sill. A walker meets glass but can leave through the gap.
+{
+  const m=new StationBatch(),glass=new Batch()
+  const p={x:-3800.71,z:-7764.3,y:24.56,tx:-.841,tz:-Math.sqrt(1-.841**2)}
+  haaga(new Set(['w22889185']),m,new Group(),glass,()=>p.y+.15)
+  assert.ok(glass.i.length>0)
+  const blocked=(r:number,s:number)=>{
+    const [x,y,z]=xyz(p,r,.15,s)
+    return m.solid.meets(x,z,y)
+  }
+  assert.ok(blocked(7.33,34))
+  assert.ok(!blocked(5.5,34))
+  assert.ok(!blocked(7.33,4.4))
 }
 Reflect.deleteProperty(globalThis,'document')

@@ -1,4 +1,4 @@
-import {M300_DOORS,M300_LENGTH,M300_LEAF_TRAVEL,M300_DOOR_WIDTH,m300CarCentres} from './m300/geometry.js'
+import {M300_DOORS,M300_LENGTH,M300_LEAF_TRAVEL,M300_DOOR_WIDTH,m300CarCentres} from './m300/dimensions.js'
 import {m300CabLayout} from './m300/cab-layout.js'
 
 export const lineStock={M1:['M100','M300','M200'],M2:['M300']} as const

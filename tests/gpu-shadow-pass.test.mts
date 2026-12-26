@@ -496,3 +496,53 @@ test('a picture that must not wait lets shadows come later, and draws the kept m
     assert.equal(shadows.holes,false,'nobody had to ask for the house again')
   }
 })
+
+test('phone sun waits for finished pictures, warms one layer at a time and forgets an old scene',async()=>{
+  const {display,passes,reset}=await setup()
+  const scene=new Scene(),sun=new DirectionalLight(),eye=new PerspectiveCamera(50,1,.5,200)
+  eye.position.z=10
+  sun.position.set(5,10,5)
+  sun.castShadow=true
+  scene.add(sun)
+  const shadows=createShadows(display,sun)
+  for(let i=0;i<36;i++){
+    const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+    box.castShadow=box.receiveShadow=true
+    scene.add(box)
+    if(i%2)shadows.moving.add(box)
+  }
+  const {seen,clear}=watchDraws(display)
+  const done:(()=>void)[]=[],notes:string[]=[]
+  display.drawn=()=>new Promise(resolve=>done.push(resolve))
+  const frame=()=>{
+    reset()
+    display.beginFrame()
+    clear()
+    sun.shadow.intensity=shadows.starting?0:1
+    display.render(scene,eye)
+    if(shadows.starting)assert.ok(seen.shadow.size<=8)
+    shadows.submitted()
+    return passes.length
+  }
+  const finish=async()=>{for(const resolve of done.splice(0))resolve();await Promise.resolve()}
+  const begin=()=>shadows.start(step=>notes.push(step))
+  begin()
+  const plain=frame()
+  for(let i=0;i<6;i++)assert.equal(frame(),plain)
+  begin()
+  await finish()
+  for(let i=0;i<4;i++){assert.equal(frame(),plain);await finish()}
+  assert.equal(frame(),plain+1)
+  assert.equal(frame(),plain)
+  await finish()
+  for(let i=0;i<20&&shadows.starting;i++){
+    assert.equal(frame(),plain+1)
+    await finish()
+  }
+  assert.equal(shadows.starting,false)
+  assert.ok(notes.some(s=>s.includes('still')&&s.includes('submitted')))
+  assert.ok(notes.some(s=>s.includes('moving')&&s.includes('done')))
+  assert.ok(frame()>plain)
+  assert.equal(seen.shadow.size,36)
+  assert.equal(sun.shadow.intensity,1)
+})

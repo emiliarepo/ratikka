@@ -14,7 +14,7 @@ import type {Berth} from './berths.js'
 import type {Room} from './pasila-plan.js'
 import type {Departures} from './departures.js'
 import {wellPose} from './stairwell.js'
-import {shelter,type Canopy} from './canopy.js'
+import {SOFFIT,shelter,type Canopy} from './canopy.js'
 import type {StationLift} from './station-lifts.js'
 
 const c=Math.cos(.233),s=Math.sin(.233)
@@ -136,7 +136,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     // The roof begins before the doors, on its line to the northern ramp.
     const a=point(x+(north-x)*(start+164.4)/-153.6,start,24.08-(start+164.4)*.0034),b=point(north,-318,24.6)
     const width=roofWidth([a,b],tracks==='11'?5.4:6.25,berths)
-    const roof:Canopy={name:'Pasila · Böle',id,width,axis:[a,b]},posts=shelter(roof,root,m,level)
+    const roof:Canopy={name:'Pasila · Böle',ribbed:true,id,width,axis:[a,b]},posts=shelter(roof,root,m,level)
     roofs.push({roof,posts})
     const [cx,,cz]=point(car,head-1.24,0)
     lifts.push({id:'Böle '+tracks,center:[cx,cz],direction:[s,c],levels:[top,level(cx,cz,24)],
@@ -144,8 +144,9 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     letters.push({u:x,v:0,h:27.05})
     yield
     sign(step,head+(head===FRONT?2.6:4.4),34.86,tracks,'Pasila','Böle',36.8)
-    sign(x,start-3,26.88,tracks,'Asemahalli','Stationshall',27.47)
-    sign(north,-309,27.31,tracks,'Ratapihantie','Bangårdsvägen',27.99)
+    const soffit=a[1]+SOFFIT
+    sign(x,start-3,soffit-.66,tracks,'Asemahalli','Stationshall',soffit)
+    sign(north,-309,soffit-.48,tracks,'Ratapihantie','Bangårdsvägen',soffit)
     const foot=point(north,-330,24.65),end=point(north,-368.6,18)
     walks.push(accessDeck({id,points:[foot,end],steps:0,width:3.3,covered:false},m))
     yield

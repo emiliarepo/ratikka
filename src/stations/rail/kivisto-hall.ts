@@ -1,7 +1,7 @@
 import type {Group} from 'three'
 import {paint,xyz,type Batch} from '../../render/mesh.js'
 import type {number} from '../../render/gpu/nodes.js'
-import {eveningLight} from './hall-light.js'
+import {eveningLight} from '../../render/room-light.js'
 import {DAY} from './kivisto-lobby.js'
 import {DOOR,HALF,kivistoEntries,type KivistoEntry} from './kivisto-plan.js'
 import type {KivistoPrint} from './kivisto-print.js'

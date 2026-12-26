@@ -16,6 +16,8 @@ export const setback=1
 export const soffit=-3
 // The walls and the ceiling inside a passage at street level.
 export const vault=-4
+// The top of a buried storey at pavement height.
+export const deck=-5
 
 /** Return zero for the regular façade, one for a complete upper storey,
  * and a negative finish for unglazed metalwork.

@@ -1,20 +1,34 @@
-import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
-import {Fn,abs,dot,float,mix,normalWorldGeometry,positionWorld,smoothstep,texture,vec2,vec3} from 'three/tsl'
+import {Color,DataTexture,LinearFilter,Mesh,MeshBasicMaterial,type Group,type Object3D,type Texture} from 'three'
+import {Fn,abs,cameraPosition,dot,float,length,max,mix,modelWorldMatrixInverse,normalWorldGeometry,positionLocal,positionWorld,smoothstep,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {dress,ink,painted} from '../../../render/dress.js'
 import {four,steady,triple} from '../../../render/gpu/nodes.js'
 import type {Shape} from '../../../render/gpu/lit.js'
+import {tones} from '../../../render/rainlight/shaders.js'
+import {bandRed,bandWhite} from './symbols.js'
 import type {stationFrame} from './frame.js'
 
-type Frame=ReturnType<typeof stationFrame>
+type Frame=Pick<ReturnType<typeof stationFrame>,'world'|'length'>
+type Room='diffuse'|'central'|'vault'|'island'|'covered'|'open'
+
 const width=512,depth=128,across=48
 type Field={map:DataTexture;origin:[number,number,number];axes:[number,number,number,number]}
 const fields=new WeakMap<Object3D,Field>()
 
+// Full-light fascia and the printed name plates share the same two inks.
+// Identify them before interpolation, while the authored colours are exact.
+const stripInk=(hex:number)=>{
+  const delta=ink.sub(vec3(...new Color(hex).toArray()))
+  return dot(delta,delta).lessThan(1e-10)
+}
+const ribbon=varying(stripInk(bandRed).or(stripInk(bandWhite)).select(1,0))
+export const litFascia=(shell:Node<'vec3'>)=>mix(shell,painted,ribbon)
+
 /** Project the luminous faces of the actual ceiling fittings onto the platform.
  * Red is irradiance, green and blue point back towards the lamps, alpha is
  * contact under seats, cabinets and bins. One texel covers about 30 cm. */
-export function platformLight(group:Group,frame:Frame,stone:Texture,central:boolean){
+export function platformLight(group:Group,frame:Frame,stone:Texture|undefined,room:Room,tactile?:Texture){
+  const central=room==='central',western=room==='island',outside=room==='open'
   const [x,y,z]=frame.world([0,0,0]),[ux,,uz]=frame.world([frame.length,0,0]),[vx,,vz]=frame.world([0,0,across])
   const det=(ux-x)*(vz-z)-(uz-z)*(vx-x)
   const axes:[number,number,number,number]=[(vz-z)/det,(x-vx)/det,(z-uz)/det,(ux-x)/det]
@@ -38,7 +52,10 @@ export function platformLight(group:Group,frame:Frame,stone:Texture,central:bool
       const area=Math.abs((a-d)*(g-k)-(b-e)*(f-j))*Math.abs(det)*.5
       if(area<.0001)continue
       if(light)lights++
-      const radius=light?Math.min(3.2,h*.45):.36,reach=radius*1.9
+      // Small pendant lamps have tighter beams than continuous fittings.
+      const broad=outside||room==='covered'
+      const spread=broad?.69:western&&area<.1?.32:.45
+      const radius=light?Math.min(broad?4.6:3.2,h*spread):.36,reach=radius*1.9
       const power=Math.min(1,area*14)
       const x0=Math.max(0,Math.floor((l-reach/frame.length)*width)),x1=Math.min(width,(r+reach/frame.length)*width)
       const z0=Math.max(0,Math.floor((bottom-reach/across)*depth)),z1=Math.min(depth,(top+reach/across)*depth)
@@ -55,10 +72,12 @@ export function platformLight(group:Group,frame:Frame,stone:Texture,central:bool
       }
     }
   }
-  if(!lights)return
+  // Some halls diffuse the whole ceiling through translucent panels.
+  if(!lights&&!western)return
   const pixels=new Uint8Array(data.length)
   for(let n=0;n<data.length;n+=4){
-    pixels[n]=255*(1-Math.exp(-data[n]*1.65))
+    const energy=data[n]
+    pixels[n]=255*(western?energy/(energy+1.25):1-Math.exp(-energy*1.65))
     pixels[n+1]=128+110*data[n+1]/(1+data[n])
     pixels[n+2]=128+110*data[n+2]/(1+data[n])
     pixels[n+3]=255*data[n+3]
@@ -67,23 +86,58 @@ export function platformLight(group:Group,frame:Frame,stone:Texture,central:bool
   map.minFilter=map.magFilter=LinearFilter
   map.needsUpdate=true
   fields.set(group,{map,origin:[x,y,z],axes})
-  const offset=positionWorld.xz.sub(vec2(x,z))
+  // Survey coordinates are local to the station mesh, including at Kalasatama.
+  const offset=positionLocal.xz.sub(vec2(x,z))
   const place=vec2(dot(offset,vec2(axes[0],axes[1])),dot(offset,vec2(axes[2],axes[3])).add(.5))
   const sample=texture(map,place)
   for(const mesh of group.children){
     if(!(mesh instanceof Mesh&&mesh.geometry.userData.stationPanels&&mesh.material instanceof MeshBasicMaterial&&!mesh.material.transparent))continue
     const m=mesh.material,floor=!!m.userData.platformFloor
-    if(!floor&&(central||m.map&&m.map!==stone))continue
+    // Direction boards, maps and adverts have their own lit faces. Tactile
+    // bands are part of the platform even when they use a separate texture.
+    if(!floor&&m.map!==tactile&&(central||m.map&&m.map!==stone))continue
     const base=m.colorNode as Node<'vec3'>|undefined??painted
     const light=Fn(()=>{
       const end=smoothstep(0,.075,place.x.min(place.x.oneMinus()))
-      const pool=sample.r.mul(.84).add(.64).mul(end.mul(.36).add(.64))
-      const shade=floor?sample.a.mul(.68).oneMinus():float(1)
-      const inside=smoothstep(5,9,abs(positionWorld.y.sub(y))).oneMinus()
-      const wash=central?shade:mix(float(1),pool.mul(shade),inside)
-      return mix(base.mul(wash),base.mul(1.45),smoothstep(1.24,1.8,ink.g))
+      const h=positionLocal.y.sub(y)
+      const paving=smoothstep(.04,.18,abs(h)).oneMinus()
+      const contact=paving.mul(sample.a).mul(.68).oneMinus()
+      const power=sample.r.toVar()
+      const ends=end.mul(.36).add(.64)
+      const source=smoothstep(1.24,1.8,ink.g)
+      if(central||room==='vault'||room==='diffuse'){
+        const inside=smoothstep(5,9,abs(h)).oneMinus()
+        // Broad white reflectors return light to the gaps between fittings.
+        const beam=room==='diffuse'?power.mul(.4).add(.95):power.mul(.84).add(.64)
+        const wash=central?contact:mix(float(1),beam.mul(ends).mul(contact),inside)
+        return mix(base.mul(wash),base.mul(1.45),source)
+      }
+      const acrossRoom=abs(place.y.sub(.5)).mul(across)
+      const aisle=smoothstep(1.4,8,acrossRoom).oneMinus()
+      const fill=western?.79:outside?.36:.42
+      const bounce=aisle.mul(western?.06:.14).add(fill)
+      const light=power.mul(western?.55:.64).add(bounce).mul(ends)
+      const tint=western?mix(vec3(.98,.99,1),vec3(1.04,1.01,.96),power):mix(vec3(.87,.91,1),vec3(1.06,1.01,.91),power)
+      const face=base.mul(tint).mul(light).mul(contact)
+      // The platform throws a little light back over the rails and lower wall.
+      const rail=smoothstep(5,8,acrossRoom).mul(smoothstep(0,3.8,abs(h)).oneMinus())
+      const lit=western?face:face.add(vec3(.026,.023,.02).mul(rail))
+      // Reflect the ceiling field at the height of the fittings. Near grazing
+      // angles a rough floor loses the image before it reaches the horizon.
+      const ray=positionWorld.sub(cameraPosition),rise=max(.5,ray.y.negate())
+      const local=modelWorldMatrixInverse.mul(vec4(ray,0)).xz
+      const shift=vec2(dot(local,vec2(axes[0],axes[1])),dot(local,vec2(axes[2],axes[3])))
+      const projected=place.add(shift.mul(float(western?5.8:3.65).div(rise)))
+      const edge=projected.min(projected.oneMinus())
+      const valid=smoothstep(0,.04,edge.x.min(edge.y))
+      const sheen=sample.sample(projected).r.pow(2).mul(valid).mul(smoothstep(.06,.46,base.g))
+        .mul(smoothstep(9,34,length(ray)).oneMinus()).mul(paving).mul(contact)
+      const reflection=vec3(.31,.28,.23).mul(sheen)
+      const night=outside?smoothstep(-.12,.24,tones.sunDir.y).oneMinus().mul(.8).add(.2):float(1)
+      const blend=night.mul(smoothstep(5,8,abs(h)).oneMinus())
+      return mix(base,mix(lit.add(reflection),base.mul(1.65),source),blend)
     })()
-    steady(dress(m,{colorNode:light}))
+    steady(dress(m,{colorNode:m.map?light:litFascia(light)}))
   }
   return ()=>{fields.delete(group);map.dispose()}
 }

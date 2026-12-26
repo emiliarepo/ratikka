@@ -59,6 +59,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Only the start button begins night work or an errand | `qa/menu.py` selects each job with the city held back, checks the start button and returns to the original direction. |
+| A new phone scene waits for the GPU before warming sun shadows, one layer per picture | `tests/gpu-shadow-pass.test.mts` holds the queue open across a scene change, counts casters and checks the full map returns |
 | The phone title keeps What’s new, Controls, Credits and sound directly below the tram | `qa/menu.py` opens a saved journey in the title shell at 320 × 568 and in short landscape, checks logo clearance and requires 44 px targets. |
 | A split client commit includes the exports its imports use | When other client edits remain, compile the committed source in isolation before pushing. Run `tsc --noEmit` on an archive of `HEAD` with the project dependencies available. |
 | Each WebGPU stage leaves one of sixteen sampled textures free | `qa/page/graphics.ts` counts the bindings across every pipeline layout. `qa.browser` fails at 16. Include the live High title and detailed ground with shadows, lamps and station cuts. |
@@ -73,6 +75,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
 | Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
+| Footways over buried structures keep their paving and real roofs keep their felt | `tests/roof.test.mts` checks both heights. Compare the paving in front of KATTOHAIKARA and the base of the Hobby Point wall, on phone and High. |
+| Windows reflect the street across them as the camera moves | `tests/openings.test.mts` checks the same wall planes on phones and High. `tests/street-sky.test.mts` checks that walls, trees and lamps stay put when the map recentres. |
 | Windows and the rooms behind them take the size of a bay from the table, never from neighbouring pixels | `facade.ts` keeps the size from the pixels inside the branch for walls without windows. `tests/openings.test.mts` checks the table for every wall |
 | The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |
 | What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, rejects hand-written platform collision checks without exceptions |
@@ -84,8 +88,18 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Snow stays between the wheels and under elevated roads | `tests/roads.test.mts` checks both tyre paths, lane centres and a deck after its tile loads |
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
+| Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
+| Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
 | At night the lamps outshine their reflections | `tests/tram-windows.test.mts` checks both directions and `tests/lamplight.test.mts` checks tail lights. In `square-night` the two headlights must stay brighter than the separate streaks on the stones |
 | Tram cross-wires end on a wall or a support | `tests/test_wire_anchors.py` checks the first wall, traffic turns and bridge heights. `tests/contact-network.test.mts` checks the mesh ends. Look across Railway Square in `square-noon` and down a narrow street |
+| Station paint must not cover the floor with unlit rectangles | `tests/station-lights.test.mts` checks the Pasila print material. Check the bicycle lane, maps and track numbers in daylight and rain on phone and High |
+| A free camera leaving a commuter cab must see the outside of the train | `tests/commuter-types.test.mts` takes the eye through the side of the car and checks the shell becomes visible |
+| Street detail arrives without screen dots | `tests/streaming.test.mts` checks both directions over a solid street and a late shader. Check the bins from line 12 and a bicycle on foot during the change |
+| A station may close between two poster draws | `tests/adverts.test.mts` disposes a paused poster sheet and resumes the painter. No closed bitmap may reach the canvas |
+| The red and white Metro strip continues through name boards without a brightness step | Compare the near end of the right-hand strip at Rautatientori and Espoonlahti on phone and High. Keep the fascia in the same full-light inks as the signs |
+| A ceiling below the tracks blocks outdoor sunlight | Compare both walls of the Pasila cycle underpass at noon and in rain. Both sides must receive the ceiling lights |
+| The glowing mast head and its pool must coincide at Helsinki Central | `tests/yard.test.mts` checks the lamp positions in the rotated yard. Look along platforms 1 and 3–4 after dark |
+| Both hangers of a departure display meet a sloping roof | `tests/platform-fittings.test.mts` checks the drawn rods separately against the roof at each end |

@@ -590,12 +590,15 @@ export function createGround(u:GroundUniforms){
       // A low crest has a long sunward slope and a steep lee. Distort
       // the wind rows slowly, then break them where the waves reach.
       const level=world.y.add(patina.sub(.5).mul(.16)).add(speck.mul(.024)).toVar()
-      const wash=one.sub(smoothstep(.31,.59,level)).mul(one.sub(snow)).toVar()
+      // The last dry samples often share the compiler's 34 cm floor.
+      // Their interpolated slope still finds the drop to open water.
+      const lip=smoothstep(.075,.52,length(normalLocal.xz).add(speck.sub(.5).mul(.12)))
+      const wash=one.sub(smoothstep(.31,.59,level)).mul(lip.mul(.81).add(.19)).mul(one.sub(snow)).toVar()
       const visible=one.sub(smoothstep(.014,.064,footprint)).mul(one.sub(snow)).mul(one.sub(smoothstep(1.2,1.9,level)))
       const phase=q.x.mul(27).add(mineral.g.mul(15)).add(sin(q.y.mul(2.7)).mul(.72)).add(scatter.mul(6)).toVar()
       const crest=sin(phase).sub(sin(phase.mul(2)).mul(.4)).mul(.155).mul(visible).mul(one.sub(wash.mul(.74)))
       wet.assign(wash)
-      albedo.mulAssign(mix(vec3(1.08,1.06,1.03),vec3(.69,.65,.59),wash).mul(one.add(crest)))
+      albedo.mulAssign(mix(vec3(1.08,1.06,1.03),vec3(.44,.39,.33),wash).mul(one.add(crest)))
       // Broken ribbons of wrack hold pebbles along the last high-water mark.
       const ridge=one.sub(smoothstep(.018,.138,abs(level.sub(.5).add(mineral.r.sub(.5).mul(.22)))))
       const weed=smoothstep(.42,.64,speck.mul(.28).add(scatter.mul(.4)).add(fines.r.mul(.32))).mul(ridge).mul(one.sub(snow))

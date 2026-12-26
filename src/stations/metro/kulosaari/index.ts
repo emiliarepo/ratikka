@@ -1,3 +1,4 @@
+import {platformLight} from '../../parts/platforms/illumination.js'
 import {exitBoard,stationName} from '../../parts/platforms/wayfinding.js'
 import {contactShadows} from '../kamppi/materials.js'
 import {Group} from 'three'
@@ -301,6 +302,8 @@ export function createKulosaari(station:Station,quality:'light'|'high',nativeA=f
   label(length-.146,.648,0,0,1,1.415,.233,4)
 
   const release=[shade.finish(group),solid.finish(group),deck.finish(group),letters.finish(group),glass.finish(group,.26)]
+  const lamplight=platformLight(group,{world,length},floor,'open')
+  if(lamplight)release.push(lamplight)
   return {group,centre,obstacles,dispose(){
     group.removeFromParent()
     for(const free of release)free()

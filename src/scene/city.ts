@@ -59,7 +59,7 @@ import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
-import {StreetChanges,streetCoverage,streetLights} from './street.js'
+import {StreetChanges,streetLights} from './street.js'
 import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
@@ -694,24 +694,21 @@ export class CityView {
     const blend=this.recording?undefined:this.streets
     if(house){
       if(house!==old){
-        if(blend)house.material.maskShadowNode=streetCoverage
         this.layers.buildings.add(house)
         freezeTree(house)
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
       }
-      house.castShadow=level===0
+      house.castShadow=level<2
       house.receiveShadow=level<2
     }
-    if(blend&&props)blend.prepare(props)
-    if(blend&&row&&row.level!==level&&!this.preparing){
-      const shadow=house&&house===old&&(row.level===0||level===0)?house:undefined
-      blend.replace(tile.key,row.props,props,shadow)
-    }
-    else remove(row?.props)
     if(props){
       this.layers.objects.add(props)
       freezeTree(props)
     }
+    if(blend&&row&&row.level!==level&&!this.preparing){
+      blend.replace(tile.key,row.props,props,level<row.level,this.hold?.ready)
+    }
+    else remove(row?.props)
     if(row){
       if(row.house!==house)remove(row.house)
       row.field.removeFromParent()

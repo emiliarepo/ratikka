@@ -1,5 +1,6 @@
+import {platformPaint} from '../../render/platform-light.js'
 import {BufferAttribute,type Group} from 'three'
-import {Batch,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
+import {Batch,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {LIST,WIDTH} from './departures.js'
 import {layFloor,slabs,stationPrint} from './slabs.js'
 import type {Clock} from './stair-vault.js'
@@ -43,7 +44,8 @@ function prints(mouths:readonly Mouth[]){
   c.strokeStyle='#6d6a70';c.lineWidth=15;c.beginPath();c.moveTo(270,top);c.lineTo(236,top+MAP);c.stroke()
   c.fillStyle='#c8342c';c.beginPath();c.arc(252,top+190,13,0,7);c.fill()
   // The bicycle lies across the way, as riders see it.
-  c.fillStyle=red;c.fillRect(PRINT/2,top,PRINT/2,MAP)
+  // Leave the lane visible through the gaps between strokes. Keep a gutter at the map edge.
+  c.clearRect(PRINT/2,top,PRINT/2,MAP)
   c.strokeStyle='#ecebe5';c.lineWidth=19
   for(const x of [630,906]){c.beginPath();c.arc(x,top+250,72,0,7);c.stroke()}
   c.beginPath();c.moveTo(630,top+250);c.lineTo(704,top+128);c.lineTo(846,top+128);c.lineTo(758,top+250);c.lineTo(704,top+128)
@@ -74,7 +76,7 @@ export function* pasilaUnderpass(mouths:readonly Mouth[],root:Group,m:StationBat
   for(let u=WEST+10;u<EAST-4;u+=BIKES)for(const way of [-1,1]){
     // Traffic keeps right, so whoever rides east has the southern half.
     const v=MIDDLE+way*.78,at=(a:number,b:number)=>point(u-way*b*.62,v+way*a*.62,FLOOR+.009)
-    picture([at(1,-1),at(-1,-1),at(-1,1),at(1,1)],[PRINT/2,ROW*3,PRINT/2,MAP])
+    picture([at(1,-1),at(-1,-1),at(-1,1),at(1,1)],[PRINT/2+12,ROW*3+12,PRINT/2-24,MAP-24])
   }
   yield
   // Ribbed concrete, with smooth bays for the maps across from each ramp.
@@ -109,7 +111,7 @@ export function* pasilaUnderpass(mouths:readonly Mouth[],root:Group,m:StationBat
     for(const side of [-1,1])box(u+side*(RAMP+.09),SOUTH-.02,FLOOR+1.5,.18,.3,3,rib)
   }
   yield
-  const map=prints(mouths),ink=paint({map}),stone=slabs('#6d6c69',(i,j)=>146+(i*7+j*5)%4*5,true,8),floor=paint({map:stone})
+  const map=prints(mouths),ink=platformPaint({map,alphaTest:.5}),stone=slabs('#6d6c69',(i,j)=>146+(i*7+j*5)%4*5,true,8),floor=platformPaint({map:stone})
   print.add(root,ink,'Alikulun opasteet')?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))
   const mesh=paving.add(root,floor,'Alikulun kiveys')
   if(mesh)layFloor(mesh,frame.tx,frame.tz,4.8)

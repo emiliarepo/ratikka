@@ -1,3 +1,4 @@
+import {lookOf} from '../web/life/people/body/look.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -194,7 +195,7 @@ test('buses are lit inside at night, near and far, and carry passengers',()=>{
   assert.deepEqual([look(.8,90*90).far,look(0,90*90).far],[1,0])
   fleet.dispose()
   for(const n of [3,7,13]){
-    const g=riders(n)
+    const g=riders(n,id=>lookOf(id,'autumn'))
     g.computeBoundingBox()
     assert.ok(Math.abs(g.boundingBox!.max.x)<1.2&&g.boundingBox!.max.y<2.3&&g.boundingBox!.min.y>.9)
     assert.ok(g.index!.count/3<2100)
@@ -263,4 +264,23 @@ test('the sides of far cars and buses face sideways, so their paint is lit like 
     }
     assert.ok(sides>1,name)
   }
+})
+
+test('buses share one rider batch at each hour and fill up for both peaks',()=>{
+  const fleet=createFleet()
+  function count(hour:number){
+    fleet.reset(hour*3600)
+    for(let id=0;id<6;id++)fleet.add(car({id,type:'bus',d:400}),eye,0)
+    fleet.flush()
+    const active=fleet.group.children.filter(m=>m.visible&&m.name==='riders')
+    assert.equal(active.length,1)
+    const [group]=active
+    assert(group instanceof T.InstancedMesh)
+    assert.equal(group.count,6)
+    return group.geometry.index!.count
+  }
+  const night=count(23),noon=count(12),peak=count(8)
+  assert(night<noon&&noon<peak)
+  assert.equal(peak,count(16))
+  fleet.dispose()
 })
