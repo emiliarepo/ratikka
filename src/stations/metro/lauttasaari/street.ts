@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {random} from '../../../core/random.js'
 import {clockHands} from '../sornainen/kurvi-bank.js'
 import {westPanels} from '../west/panels.js'
@@ -64,14 +65,7 @@ function strip(a:XY,b:XY,w:number,v=w):Area{
 const disk=(c:XY,rx:number,rz=rx,side=32):Area=>Array.from({length:side},(_,i)=>[
   c[0]+rx*Math.cos(i*2*Math.PI/side),c[1]+rz*Math.sin(i*2*Math.PI/side),
 ])
-function contains(area:Area,[x,z]:XY){
-  let value=false
-  for(let i=0,j=area.length-1;i<area.length;j=i++){
-    const [a,b]=area[i],[c,d]=area[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)value=!value
-  }
-  return value
-}
+const contains=(area:Area,[x,z]:XY)=>inPlan(x,z,area)
 const inside=(l:BuildingLevel,p:XY)=>l.add.some(a=>contains(a,p))&&!l.holes.some(a=>contains(a,p))
 function edges(level:BuildingLevel){
   return [...level.add,...level.holes].flatMap(a=>a.map((p,i)=>[p,a[(i+1)%a.length]] as [XY,XY]))

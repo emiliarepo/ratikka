@@ -11,7 +11,8 @@ on:
 # Only the newest merge matters.
 concurrency:
   group: deploy-beta
-  cancel-in-progress: true
+  # Let a running deploy finish. GitHub keeps only the newest one waiting, so merges close together cannot starve the beta.
+  cancel-in-progress: false
 
 permissions:
   contents: read

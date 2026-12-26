@@ -65,7 +65,6 @@ declare module 'three/webgpu' {
   interface ShadowNode {
     shadow:T.DirectionalLightShadow
     shadowMap:T.RenderTarget|null
-    setupRenderTarget(shadow:T.LightShadow,builder:NodeBuilder):{shadowMap:T.RenderTarget;depthTexture:T.DepthTexture}
     updateShadow(frame:NodeFrame):void
     renderShadow(frame:NodeFrame):void
     setupShadowCoord(builder:NodeBuilder,place:Node):Node
@@ -110,13 +109,6 @@ class LayeredShadow extends ShadowNode {
   private moves(object:T.Object3D){
     for(let o:T.Object3D|null=object;o;o=o.parent)if(this.moving.has(o))return true
     return false
-  }
-  /** Only the depth is ever read. The picture that has to come along with it
-   * takes a quarter of the memory in one channel. */
-  override setupRenderTarget(shadow:T.LightShadow,builder:NodeBuilder){
-    const made=super.setupRenderTarget(shadow,builder)
-    made.shadowMap.texture.format=T.RedFormat
-    return made
   }
   /** Three moves the lookup along the normal of the pixel, which bends with a
    * pattern and turns around on the back of a sheet. Shadows then flicker on moving
@@ -208,8 +200,9 @@ class LayeredShadow extends ShadowNode {
       }
       this.casters.overrideMaterial=scene.overrideMaterial
       renderer.setRenderTarget(live)
+      this.display.casting={below:one?this.standing?.mesh:undefined}
       try{if(this.casters.children.length)renderer.render(this.casters,camera)}
-      finally{this.casters.children=[]}
+      finally{this.casters.children=[];this.display.casting=undefined}
     },vsm?undefined:isNoShadowSubtree)
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such

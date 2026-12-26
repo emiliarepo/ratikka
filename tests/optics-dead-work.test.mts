@@ -9,7 +9,7 @@ import {Lamplight,WINDOW,mirrors} from '../web/render/gpu/lamplight.js'
 import {four,number,triple} from '../web/render/gpu/nodes.js'
 import {Pass,lightMap,passPicture,pictureNode} from '../web/render/gpu/passes.js'
 import {cinemaUniforms} from '../web/render/optics/cinema.js'
-import {localLights,sightline,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+import {localLights,sightline,streetPool,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
 import {createMist} from '../web/render/optics/mist.js'
 import {createSpace} from '../web/render/optics/space.js'
 import {createSteps,opticsUniforms,stepSizes} from '../web/render/optics/steps.js'
@@ -226,7 +226,8 @@ test('sightline and localLights.light produce identical Lamplight data while ski
     if(Math.abs(eye.x-row.tile.x-96)>276||Math.abs(eye.z-row.tile.z-96)>276)continue
     for(const [u,y,w,reach,watt,r,g,b,ahead] of row.lights){
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-eye.x,w-eye.z),120,180)
-      if(watt*far>.004)expected.add(u,y,w,reach,watt*far,r,g,b,open(eye,u,y,w),ahead)
+      const power=watt*streetPool.power*far
+      if(power>.004)expected.add(u,y,w,reach*streetPool.reach,power,r,g,b,open(eye,u,y,w),ahead)
     }
   }
   for(const row of active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of row.house.userData.shops){
@@ -308,8 +309,11 @@ test('ordinary finishes read one roughness level of the sky and keep the street 
   display.render(scene,eye)
   const surface=shaders.find(text=>text.includes('Roughness'))
   assert.ok(surface)
-  assert.equal(surface.match(/textureSampleLevel\(/g)?.length,1)
-  assert.match(surface,/textureSampleLevel\(.*Roughness/)
+  // Three also reads the two-channel DFG lookup at level zero.
+  const reads=surface.split('\n').filter(line=>line.includes('textureSampleLevel('))
+  assert.equal(reads.length,2)
+  assert.ok(reads.some(line=>/,\s*0\.0\s*\)\.xy/.test(line)))
+  assert.ok(reads.some(line=>line.includes('Roughness')))
   display.setRenderTarget(null)
   panorama.dispose()
   target.dispose()
@@ -336,6 +340,27 @@ test('each passing section contributes its own displacement only across consecut
     update(camera,[],1/hz)
     group.position.x+=.1
     update(camera,cars,1/hz)
+    assert.equal(count.value,0)
+  }
+})
+
+test('road motion tracks each passing body across changes of order and drops stale poses',async()=>{
+  const {carMotion}=await import('../web/render/optics/velocity.js')
+  const {update,count,rows}=carMotion(),camera=new T.PerspectiveCamera()
+  const car={id:1,type:'car' as const,x:0,y:0,z:-5,yaw:Math.PI/2,d:25}
+  const parked={...car,id:2,x:3},cycle={...car,id:3,type:undefined}
+  for(const hz of [15,60]){
+    update(camera,[],0,[car,parked,cycle])
+    assert.equal(count.value,0)
+    const next={...car,x:12/hz}
+    update(camera,[],1/hz,[parked,next,{...cycle,x:1/hz}])
+    assert.equal(count.value,1)
+    assert.ok(Math.abs(rows[3].x*hz+12)<1e-6)
+    assert.ok(Math.abs(rows[1].x-1)<1e-6)
+    update(camera,[],1/hz,[])
+    update(camera,[],1/hz,[car])
+    assert.equal(count.value,0)
+    update(camera,[],1/hz,[{...car,x:10}])
     assert.equal(count.value,0)
   }
 })

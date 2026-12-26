@@ -123,7 +123,8 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - `shadowMap.render`, `customDepthMaterial` and global `clippingPlanes` are gone. Shadows go through the node in [shadows.ts](../src/render/shadows.ts), and cuts need a `ClippingGroup`.
 - The shadow uses the `positionNode`, `maskNode` and colour alpha of the material itself. `frame.material` is then the shadow's own material, so `nodes.ts` looks at the object instead.
-- Three paints the whole colour of a material into the shadow to learn its alpha. `Display` skips that without `alphaTest` or a mask.
+- Three paints the whole colour of a transparent material into the shadow to learn its alpha. `Display` skips that without `alphaTest`, and gives all shapes with the same mask one shader.
+- The sun map has only a depth. Its target has no `texture`.
 - After a change to a texture that all materials share, call `display.rebind()`. Three otherwise keeps the destroyed one: `Destroyed texture used in a submit`.
 
 **Pictures of the city from another eye**
@@ -140,7 +141,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 **Buffers and textures**
 
-- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats. It also widens a `Float16BufferAttribute` to 32 bits and then reads it as halves, so walls turn magenta. `render/packed.ts` avoids that.
+- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats. Half floats need the browser's `Float16Array`: `Float16BufferAttribute` falls back to whole floats without it. `render/packed.ts` then leaves the light of a station as it is.
 - At most eight vertex buffers. An `InstancedMesh` needs room for its matrix among them.
 - Derivatives: take `fwidth`, `dFdx` and `dFdy` before any `If` that can differ within a triangle. Inside one they are undefined where its two sides meet, and single pixels along kerbs flicker in a picture that stands still. The shaders of `main` did the same and got away with it. Three turns the browser's own warning off. If the value belongs to one side only, work it out for both, as `filling` in `town/ground/shader.ts` does. Branches on a uniform or on a number of the whole triangle are safe.
 - A plain texture read inside such a branch is no better, because it measures its own derivatives to choose a mipmap. Give it `.level()` or `.grad()`, as `grown` in `town/ground/shader.ts` does.
@@ -148,11 +149,13 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Three would record a render bundle for every smaller copy of every picture, about 700 by the end of a start. `render/gpu/mipmaps.ts` draws them plainly instead. WebKit makes a Metal indirect command buffer of each bundle, and with them the graphics chip of GitHub's virtual Macs hung when the page was reloaded after a ride: in 13 of 16 runs, and in none of 11 with plain draws. Whether real Macs and iPhones do that is not known. Our own recordings (`record.ts`) alone did not cause it.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
-- Two `compileAsync` at once mix up their state inside Three. Call it through `display.alone` or `display.ahead`.
+- Call `compileAsync` through `display.alone` or `display.ahead`, which fill one order at a time.
 - The fallback asks about a program until it is linked, also after it was deleted. `keepWhileLinking` deletes it afterwards.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
-- Three keeps one node for `map` for all materials and fills it in as it builds. A shader is therefore built without a pause, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
 - A frame that needs a new shader builds it with the blocking call, and Chrome builds those one after the other. The first start of version 2.11 needed about 110. Behind the loading cover draw with `display.together`, which orders all that a picture lacks at once, and wait with `untilWhole`. That gives up when no shader is ordered and none arrives for eight seconds, so one lost shader does not hold every journey up. Maps that are kept from one frame to the next can have holes from such a picture: draw them again in `display.kept`. Phones still build theirs in the frame.
+- Three fills new buffers with `writeBuffer` since 0.188. The phone no longer needs a wrapper around `createBuffer` to avoid waiting for earlier shaders in Safari.
+- The `repeat` and `offset` of a texture count only where its node has no place of its own. With `sample(uv())` Three ignores them since 0.188, and all shop signs lost their names. Leave the place out, or use `textureMatrix`.
+- Three keeps one node for `map` for all materials and fills it in as it builds. A shader has to be built in one go, as Three does since 0.188, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
 - Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
 - `src/render/gpu` replaces and calls private parts of Three, so its version is pinned. `tests/gpu-three.test.mts` names each of them and fails when one is missing or the version changes.

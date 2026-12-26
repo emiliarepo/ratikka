@@ -1,6 +1,6 @@
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
-import {isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
+import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
 import {MOST as MOST_UNITS,endUnit,longestReach,standsAt,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
@@ -196,7 +196,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
   const forward=value.stock!==undefined&&value.stock!=='x54'&&!isTrain(value.stock)
   if(value.mode==='walk'){
     const p=value.point,parked=value.parked
-    if((value.view!=='walk'&&value.view!=='follow')||!record(p)||!finite(p.y)||!isRider(p))return false
+    if((value.view!=='walk'&&value.view!=='follow')||!isPedestrian(p))return false
     if(parked!==null){
       if(!record(parked)||!knownRoute(parked.key,routes)||!finite(parked.number)||
         !isSavedCab(parked.cab,routes[parked.key]))return false
@@ -680,38 +680,52 @@ export class Session{
     return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},run.stock?{stock:run.stock}:{},{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
-  private scheduledVehicle(t:TrafficEntry):{stock:Stock|SceneryStock,number:number}|undefined{
-    if(t.run.work)return {stock:t.run.work.stock,number:numberFor(t)}
-    // The rider's actual stock can differ from the chart's default fleet.
-    // Road reservations and timetable separation must use the same body.
-    if(this.mode==='ride'&&t.uid===this.controlled)
-      return {stock:this.stock,number:this.firstNumber}
-    // Keep the selected car's paint and number while its driver or rider
-    // walks on the platform. Other duties keep their own model and identity.
-    const assignment=this.assignment
-    const line=this.routes[t.key].line
-    if(this.routes[t.key].far)return {stock:'kauko',number:numberFor(t)}
-    if(this.routes[t.key].vehicle==='sm5'){
-      const type=stockOf(this.routes[t.key],t.run)
-      return {stock:type,number:trains[type].unit(numberFor(t))}
-    }
+  private scheduledStock(t:TrafficEntry):Stock|SceneryStock{
+    if(t.run.work)return t.run.work.stock
+    if(this.mode==='ride'&&t.uid===this.controlled)return this.stock
+    const route=this.routes[t.key]
+    if(route.far)return 'kauko'
+    if(route.vehicle==='sm5')return stockOf(route,t.run)
+    const assignment=this.assignment,line=route.line
     if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
-      return {stock:this.stock,number:this.number}
-    if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {stock:'sparakoff',number:175}
+      return this.stock
+    if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return 'sparakoff'
     if(shortPlatforms(line)){
       const serial=numberFor(t)-638
-      if(mod(serial,5)===0&&supportsX54(t.key,this.routes))
-        return {stock:'x54',number:638+mod(Math.floor(serial/5),10)}
-      if(mod(serial,3)!==0)return {stock:'x34',number:403+mod(serial,70)}
-      return {stock:'valmet',number:71+mod(Math.floor(serial/3),42)}
+      if(mod(serial,5)===0&&supportsX54(t.key,this.routes))return 'x54'
+      return mod(serial,3)!==0?'x34':'valmet'
     }
+    return 'x54'
   }
   /** A run of the timetable with the vehicle that makes it. */
   dress(t:TrafficEntry):SessionTraffic{
-    const vehicle=this.scheduledVehicle(t)
-    return vehicle?{...t,stock:vehicle.stock,number:vehicle.number}:t
+    if(t.run.work)return {...t,stock:t.run.work.stock,number:numberFor(t)}
+    // The rider's actual stock can differ from the chart's default fleet.
+    // Road reservations and timetable separation must use the same body.
+    if(this.mode==='ride'&&t.uid===this.controlled)
+      return {...t,stock:this.stock,number:this.firstNumber}
+    // Keep the selected car's paint and number while its driver or rider
+    // walks on the platform. Other duties keep their own model and identity.
+    const route=this.routes[t.key]
+    if(route.far)return {...t,stock:'kauko',number:numberFor(t)}
+    if(route.vehicle==='sm5'){
+      const type=stockOf(route,t.run)
+      return {...t,stock:type,number:trains[type].unit(numberFor(t))}
+    }
+    const assignment=this.assignment,line=route.line
+    if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
+      return {...t,stock:this.stock,number:this.number}
+    if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {...t,stock:'sparakoff',number:175}
+    if(shortPlatforms(line)){
+      const serial=numberFor(t)-638
+      if(mod(serial,5)===0&&supportsX54(t.key,this.routes))
+        return {...t,stock:'x54',number:638+mod(Math.floor(serial/5),10)}
+      if(mod(serial,3)!==0)return {...t,stock:'x34',number:403+mod(serial,70)}
+      return {...t,stock:'valmet',number:71+mod(Math.floor(serial/3),42)}
+    }
+    return t
   }
-  private stockFor=(t:TrafficEntry)=>this.scheduledVehicle(t)?.stock??'x54'
+  private stockFor=(t:TrafficEntry)=>this.scheduledStock(t)
   /** Runs before trains are placed, so that the timetable can follow the real ones. */
   beforeTraffic?:(clock:number)=>void
   refresh(){

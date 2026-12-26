@@ -1,3 +1,4 @@
+import './fixtures/halves.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -8,8 +9,8 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 /** What src/render/gpu replaces or calls inside Three, and which file of ours does. */
 const PRIVATE={
-  'display.ts':['_getShadowNodes()','_renderObjects()','_beginPreCompile()','_finishPreCompile()','_updateCamera()','_nodes.nodeFrame.update()',
-    '_nodes.needsRefresh()','_pipelines.isReady()','_pipelines.get()','_nodes.getOutputNode()','_nodes.getForRenderAsync()','_textures.get()','_textures.updateTexture()',
+  'display.ts':['_getShadowNodes()','_renderObjects()','_precompilationState','_updateCamera()','_nodes.nodeFrame.update()',
+    '_nodes.needsRefresh()','_pipelines.isReady()','_pipelines.get()','_nodes.getOutputNode()','_textures.get()','_textures.updateTexture()',
     'backend.device.destroy()','backend.get()','backend.createNodeBuilder()','backend.createRenderPipeline()','backend.destroyPipeline()'],
   'record.ts':['_currentRenderContext','_currentRenderBundle','_currentRenderObjectFunction','_handleObjectFunction','renderObject()','_renderObjectDirect()',
     '_nodes.updateBefore()','_nodes.updateForRender()','_nodes.updateAfter()','_geometries.updateForRender()','_bindings.updateForRender()',
@@ -27,8 +28,8 @@ const advice='src/render/gpu relies on private parts of Three. After an upgrade 
 
 test('Three is pinned to the version whose private parts we know',()=>{
   const {dependencies}=JSON.parse(readFileSync('package.json','utf8')) as {dependencies:Record<string,string>}
-  assert.equal(dependencies.three,'0.187.0',advice)
-  assert.equal(REVISION,'187',advice)
+  assert.equal(dependencies.three,'0.188.0',advice)
+  assert.equal(REVISION,'188',advice)
 })
 
 async function start(){
@@ -60,8 +61,18 @@ test('the packed light of a station reaches WebGPU as half floats',async()=>{
   packStationLighting(new Mesh(geometry,new MeshBasicMaterial()))
   const {attributeUtils}=display.backend as unknown as {attributeUtils:{createAttribute(a:object,use:number):void;_getVertexFormat(a:object):string}},{color}=geometry.attributes
   attributeUtils.createAttribute(color,32)
-  assert.equal(color.array.constructor,Uint16Array)
+  assert.equal(color.array.constructor.name,'Float16Array')
   assert.equal(attributeUtils._getVertexFormat(color),'float16x4')
+})
+
+test('a browser without half floats keeps the light of a station as it is',()=>{
+  const geometry=new BufferGeometry(),light=new BufferAttribute(new Float32Array(3*600).fill(.5),3)
+  geometry.setAttribute('color',light)
+  const own=globalThis.Float16Array
+  Reflect.deleteProperty(globalThis,'Float16Array')
+  try{packStationLighting(new Mesh(geometry,new MeshBasicMaterial()))}
+  finally{Object.assign(globalThis,{Float16Array:own})}
+  assert.equal(geometry.attributes.color,light)
 })
 
 test('small whole numbers stay small when they fill four bytes, and the shader still reads whole numbers',async()=>{

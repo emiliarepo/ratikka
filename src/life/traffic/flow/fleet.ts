@@ -157,7 +157,6 @@ export function createFleet(glide?:Glide){
         }
       },
       step(){if(glide)glideInstances(mesh,owners,glide)},
-      setShadows(on:boolean){mesh.castShadow=shade&&on},
       dispose(){mesh.dispose();geometry.dispose()},
     }
   }
@@ -288,7 +287,6 @@ export function createFleet(glide?:Glide){
       if(!front&&a.braking&&type==='car'&&blur<1)third(a,shape,pitch,1-blur)
     },
     flush(){for(const m of all)m.flush();near.finish()},
-    setShadows(on:boolean){for(const m of all)m.setShadows(on)},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
     dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},

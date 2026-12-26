@@ -14,29 +14,6 @@ export function uploadChanges({_attributes}:Uploads){
   }
 }
 
-/** Three fills a new buffer through `getMappedRange`. Safari asks its graphics process for that and waits for the answer,
- * which comes only after all shaders that were ordered before, also those that are being built ahead. On an iPhone one
- * takes up to a second. `writeBuffer` does not wait. The buffer outlives the numbers, so it must not hold on to them. */
-export function sendWithoutWaiting(device:Pick<GPUDevice,'createBuffer'|'queue'>){
-  const {createBuffer}=device,copyTo=8
-  device.createBuffer=wanted=>{
-    if(!wanted.mappedAtCreation)return createBuffer.call(device,wanted)
-    const {size,usage,label}=wanted
-    let numbers:ArrayBuffer|undefined=new ArrayBuffer(size)
-    const buffer=createBuffer.call(device,{size,usage:usage|copyTo,...(label===undefined?{}:{label})})
-    return Object.assign(buffer,{
-      getMappedRange(){
-        if(!numbers)throw Error('These numbers are sent')
-        return numbers
-      },
-      unmap(){
-        if(numbers)device.queue.writeBuffer(buffer,0,numbers)
-        numbers=undefined
-      }
-    })
-  }
-}
-
 export interface Widening {attributeUtils:{createAttribute(list:BufferAttribute|InterleavedBufferAttribute,usage:number):void}}
 
 /** Three widens whole numbers of 8 and 16 bits to 32 for WebGPU, which takes them as they are

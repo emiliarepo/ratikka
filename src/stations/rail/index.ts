@@ -42,7 +42,7 @@ import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
-import {shelter,underCanopy,type Canopy,type RoofBlocks} from './canopy.js'
+import {shelter,underCanopy,type Canopy} from './canopy.js'
 import {advertCases,posterLight} from './advert-cases.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../../render/mesh.js'
 import {StationBatch} from './station-batch.js'
@@ -423,19 +423,23 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   yield
   // Stations with a roof of their own. The others share one.
+  const barriers:((x:number,z:number)=>boolean)[]=[]
   const styled=(c:Canopy,named:boolean,wells?:readonly Well[])=>{
+    if(c.name==='Koivukylä'){
+      const escalator=koivukylaRoof(c,station,root,paving,level)
+      if(escalator)barriers.push(escalator)
+      return
+    }
     const look=looks[c.name]
     return c===coloured?puistola(c,root,station,paving,level,sky):
       c.name==='Leinelä'?leinela(c,station,root,paving,level):
       c.name==='Tapanila'?tapanilaRoof(c,station,root,paving,level):
       c.name==='Hiekkaharju'?hiekkaharju(c,station,root,level):
-      c.name==='Koivukylä'?koivukylaRoof(c,station,root,paving,level):
       look?platformRoof(c,look,station,root,level,named,wells):shelter(c,root,station,level,named,wells)
   }
-  const barriers:RoofBlocks[]=[],stands:Parameters<typeof advertCases>[0][number][]=[]
+  const stands:Parameters<typeof advertCases>[0][number][]=[]
   for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
-    const blocks=styled(i.canopy,!mainCanopy(i.canopy),i.wells)
-    if(blocks)barriers.push(blocks)
+    styled(i.canopy,!mainCanopy(i.canopy),i.wells)
     yield
   }
   const panes=new Batch()
@@ -443,9 +447,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   for(const i of data.islands)for(const roof of i.roofs??[]){
     if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
     else{
-      const blocks:RoofBlocks|void=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
-      if(blocks)barriers.push(blocks)
-      stands.push({roof,posts:blocks?.posts??[],wells:i.wells,shafts:i.shafts})
+      const posts=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
+      stands.push({roof,posts:posts??[],wells:i.wells,shafts:i.shafts})
     }
     yield
   }
@@ -454,7 +457,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
     stairwell(well,station,panes,underCanopy(well,[...i.canopy?[i.canopy]:[],...i.roofs??[]]),tiled[i.canopy?.name??'']))??[])
   yield
-  if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
+  if(data.myyrmaki)myyrmaki(data.myyrmaki,station,root)
   yield
   const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi,data.dixiWest)
   for(const [i,{seams=[]}] of joinIslands(data.islands).entries()){
@@ -466,7 +469,6 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))
   yield
   const western=haaga(platformIds,station,root)
-  barriers.push(...western.barriers)
   yield
   const vantaa=yield* northVantaa(platformIds,station,root)
   for(const [i,island] of data.islands.entries()){
@@ -478,7 +480,6 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   yield
   const north=northMain(platformIds,station,root)
-  barriers.push(...north.barriers)
   yield
   const concourse=data.dixi&&data.dixiFlights&&(yield* dixi(data.dixi,data.dixiFlights,station,root,data.berths))
   if(concourse)barriers.push(concourse.blocked)
@@ -510,13 +511,12 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
-  if(bole){barriers.push(...bole.barriers);stands.push(...bole.roofs)}
+  if(bole)stands.push(...bole.roofs)
   const papers=advertCases(stands,station,level,west.posters)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...hill?.lifts??[],...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[]),...west.lifts],data.lift&&railLift(data.lift))
   yield
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
-  barriers.push(vantaa.blocked,...car.barriers)
   const cuts=[...car.cuts,...cave?.cuts??[],...covers?.cuts??[],...mouths?.cuts??[],...eastern.cuts,...hill?.cuts??[],...north.cuts,
     ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[],...west.cuts,...wells.map(w=>w.cut)]
   if(cave)barriers.push(cave.blocked)

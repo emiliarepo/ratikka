@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler.layout import PAVE, ROAD
+from compiler.layout import ASPHALT_WALK, ASPHALT_CYCLE, PAVE, ROAD
 from scripts import retaining_walls as rw
 from scripts.compact_tiles import fold, unpack_heights
 
@@ -423,7 +423,8 @@ def test_only_a_bridge_needs_level_ground_at_its_end(stage):
 
 
 @pytest.mark.parametrize('factor', (1, 3))
-def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor):
+@pytest.mark.parametrize('finish', (PAVE, ASPHALT_WALK, ASPHALT_CYCLE))
+def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor, finish):
     from base64 import b64decode
     from compiler.layout import CONCRETE, GRASS
 
@@ -435,7 +436,7 @@ def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor
     x = np.arange(193)
     h = np.broadcast_to(3000 - 5*x - 40*np.clip(x-30, 0, 10), (193, 193))
     n = 192*factor+2
-    paint = np.full((n, n), PAVE, 'u1')
+    paint = np.full((n, n), finish, 'u1')
     paint[130*factor:] = CONCRETE
     paint[150*factor:] = ROAD
     tile.update(hPlanes=fold(h), factor=factor, ground=b64encode(paint).decode())
@@ -444,7 +445,7 @@ def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor
     result = rw.read(path)
     ground = np.frombuffer(b64decode(result['ground']), 'u1').reshape(n, n)[1:-1:factor, 1:-1:factor]
     assert ground[20, 35] == ground[140, 35] == GRASS
-    assert ground[20, 20] == ground[40, 35] == ground[70, 35] == ground[110, 35] == PAVE
+    assert ground[20, 20] == ground[40, 35] == ground[70, 35] == ground[110, 35] == finish
     assert ground[160, 35] == ROAD
 
 

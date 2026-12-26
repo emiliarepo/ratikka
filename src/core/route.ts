@@ -171,6 +171,12 @@ export class Route {
     }
   }
 
+  /** Speed limit at `s`, without computing a full pose. */
+  limitAt(s: number): number {
+    const t=clamp(s/this.step,0,this.points.length-1)
+    return this.speed[Math.round(t)]
+  }
+
   /** True when `pose(s)` is certainly farther than `reach` from a place, at a fraction of its price.
    * The metre to spare covers rounding. Beyond the ends it leaves the answer to `pose`. */
   beyond(s: number,x: number,z: number,reach: number){

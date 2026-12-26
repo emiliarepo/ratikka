@@ -422,7 +422,7 @@ export class Lens{
   private parked(g:Session,p:Position):Polygon[]{
     return g.others.flatMap(t=>{
       const route=g.routes[t.key]
-      if(t.uid===g.controlled||isScenery(t.stock)||Math.abs(t.speed??0)>.5||!route)return []
+      if(t.uid===g.controlled||isScenery(t.stock)||Math.abs(t.speed??0)>.5||!route||route.beyond(t.s,p.x,p.z,100))return []
       const {x,y,z}=route.pose(t.s)
       if(Math.abs(y-p.y)>8||Math.hypot(x-p.x,z-p.z)>100)return []
       return interior(t.stock).outline(route,t,{x,z},1).map(({ring})=>ring)

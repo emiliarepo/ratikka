@@ -56,6 +56,7 @@ test('legacy paths and invalid tables', () => {
   assert.equal(sharing.owner('12-0',0),true)
   assert.equal(sharing.map('12-0','12-1',0),null)
   assert.deepEqual(sharing.ranges('12-0','12-1'),[])
+  assert.equal(sharing.ranges('12-0','12-1'),sharing.ranges('13-0','13-1'),'empty ranges reuse one shared array')
   assert.throws(() => createSharing({version:2,spans:[]}),/version/)
   assert.throws(() => createSharing({version:1,spans:[
     {owner:'a',other:'b',knots:[[0,0],[1,0]]},

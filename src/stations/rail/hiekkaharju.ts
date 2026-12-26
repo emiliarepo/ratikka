@@ -1,6 +1,6 @@
 import type {Group} from 'three'
-import {xyz,type LinePose} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {xyz} from '../../render/mesh.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
@@ -11,10 +11,8 @@ export const atHiekkaharju=({ids}:{ids:string[]})=>ids.some(id=>id==='w462493915
 export const brick=0x9d6a5c
 
 /** A white roof that rises to both tracks, hung with cables from the tops of its round masts. */
-export function hiekkaharju({axis:[a,b],width,name}:Canopy,m:StationBatch,root:Group,level:(x:number,z:number,y:number)=>number){
-  const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z),half=width/2
-  const p:LinePose={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
-  const height=(s:number)=>{const [u,,v]=xyz(p,0,0,s);return level(u,v,y)-y}
+export function hiekkaharju({axis,width,name}:Canopy,m:StationBatch,root:Group,level:(x:number,z:number,y:number)=>number){
+  const {p,length:len,floor:height}=roofFrame(axis,level),half=width/2
   /** Height of the underside at a distance from the middle. */
   const soffit=(r:number)=>3.32+.62*Math.abs(r)/half
   for(const side of [-1,1]){
@@ -26,14 +24,15 @@ export function hiekkaharju({axis:[a,b],width,name}:Canopy,m:StationBatch,root:G
     for(const f of [.27,.52,.77])m.beam(at(e*f,.04,0),at(e*f,.04,len),.07,.1,rib)
   }
   m.axis(p,0,3.31,len/2,.46,.2,len,white)
-  const bays=Math.round((len-5)/6.4),step=(len-5)/bays,posts:number[]=[],benches:number[]=[]
+  const bays=Math.round((len-5)/6.4),step=(len-5)/bays
   for(let i=0;i<=bays;i++){
     const s=2.5+step*i,h=height(s)
-    posts.push(s)
-    m.post(xyz(p,0,h-.05,s),.17,6.35-h,white,.17,14)
-    m.post(xyz(p,0,6.3,s),.17,.05,rib,.01,14)
-    m.post(xyz(p,0,h,s),.215,1.02,steel,.215,14)
-    m.post(xyz(p,0,h+1.02,s),.215,.03,steel,.17,14)
+    m.solid.whole(()=>{
+      m.solid.post(xyz(p,0,h-.05,s),.17,6.35-h,white,.17,14)
+      m.solid.post(xyz(p,0,6.3,s),.17,.05,rib,.01,14)
+      m.solid.post(xyz(p,0,h,s),.215,1.02,steel,.215,14)
+      m.solid.post(xyz(p,0,h+1.02,s),.215,.03,steel,.17,14)
+    })
     for(const side of [-1,1]){
       m.beam(xyz(p,0,3.33,s),xyz(p,side*half*.97,soffit(half)-.02,s),.17,.2,white)
       for(const d of [-1.7,1.7])m.wire(xyz(p,side*.15,6.05,s),xyz(p,side*half*.86,soffit(half*.86)+.2,s+d),.022,cable)
@@ -48,23 +47,20 @@ export function hiekkaharju({axis:[a,b],width,name}:Canopy,m:StationBatch,root:G
     }
     if(i%2!==1)continue
     const centre=s+step/2,ground=height(centre)
-    benches.push(centre)
     m.seats.push(xyz(p,0,ground,centre))
-    for(let j=-4;j<=4;j++)m.axis(p,j*.062,ground+.46,centre,.044,.035,2.1,red)
-    for(const d of [-.85,.85]){
-      m.axis(p,0,ground+.42,centre+d,.54,.05,.05,red)
-      for(const r of [-.22,.22])m.axis(p,r,ground+.2,centre+d,.05,.42,.05,red)
-    }
+    m.solid.whole(()=>{
+      for(let j=-4;j<=4;j++)m.solid.axis(p,j*.062,ground+.46,centre,.044,.035,2.1,red)
+      for(const d of [-.85,.85]){
+        m.solid.axis(p,0,ground+.42,centre+d,.54,.05,.05,red)
+        for(const r of [-.22,.22])m.solid.axis(p,r,ground+.2,centre+d,.05,.42,.05,red)
+      }
+    })
   }
   // Departure boards hang under the inner half of the roof.
   for(const side of [-1,1]){
     const s=2.5+step+.4
     platformBoard(root,m,p,side*1.94,2.77,s,side*p.tz>0?'3':'4',name,'Sandkulla')
     for(const d of [-.9,.9])m.axis(p,side*1.94+d,3.32,s,.04,.5,.04,steel)
-  }
-  return (u:number,v:number)=>{
-    const r=Math.abs((v-z)*p.tx-(u-x)*p.tz),s=(u-x)*p.tx+(v-z)*p.tz
-    return r<.5&&posts.some(q=>Math.abs(s-q)<.5)||r<.6&&benches.some(q=>Math.abs(s-q)<1.3)
   }
 }
 

@@ -1,3 +1,4 @@
+import {contains} from '../../core/triangles.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,lerp3,type Point,type Batch,type LinePose} from '../../render/mesh.js'
@@ -63,12 +64,7 @@ function around(points:readonly Point[]):Box{
 function onPlatform({points}:Platform,{x0,x1,z0,z1}:Box,x:number,y:number,z:number){
   // Most platforms of a station are nowhere near, and their outlines are long.
   if(x<x0||x>x1||z<z0||z>z1)return false
-  let inside=false
-  for(let i=0,j=points.length-1;i<points.length;j=i++){
-    const [a,,b]=points[i],[c,,d]=points[j]
-    if(b>z!==d>z&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
-  }
-  return inside&&points.some(p=>Math.abs(p[1]-y)<.4&&Math.hypot(p[0]-x,p[2]-z)<60)
+  return contains(x,z,points,2)&&points.some(p=>Math.abs(p[1]-y)<.4&&Math.hypot(p[0]-x,p[2]-z)<60)
 }
 
 /** Edges where the next platform goes on within this distance have no kerb or warning stripe. */

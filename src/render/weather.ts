@@ -172,7 +172,7 @@ export const skyUniforms=()=>({
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
   /** The edge of the sky below the sun, the rose band opposite it, and how strong that band, how narrow the warm side and how low its light is. */
   sunside:colour(),belt:colour(),rim:triple(0,3,5),
-  t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
+  t:number(),cloudPhase:number(),cloudField:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),lid:number(),snow:number(),
   sunBright:number(),haze:number(),hazeTint:colour(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
@@ -280,6 +280,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     // Keep cloud travel on its own shared clock: neither scene time jumps
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
+    // A repeatable patch of the high cloud field for each calendar day.
+    u.cloudField.value=date?Math.floor(date.getTime()/864e5)%256:0
     u.cover.value=lighting?.cover??0
     openSky.value=1-Math.max(below,roof,u.cover.value)
     u.adaptation.value=lighting?.adaptation??0
@@ -308,7 +310,19 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const amber=u.amber.value=dusk*(1-grey)*(1-mist)
       const bright=u.sunBright.value=smooth((h+.047)/.097)*(1-.94*grey)
       const degrees=Math.asin(h)*DEGREES,skyState={midnight:LATITUDE-90+sunDay(season,date).declination*DEGREES,grey}
-      airAt(degrees,skyState,air)
+      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
+      airAt(degrees,skyState,air,clear)
+      // A low unbroken stratus layer lights the city from the whole sky.
+      // Keep the gaps in broken cloud and the darker underside of rain clouds.
+      const lid=u.lid.value=smooth((cloud-.65)/.28)*(1-u.deck.value)*smooth((h+.03)/.2)
+      if(lid>0){
+        air.top.lerp(color(0xacb4ba),lid)
+        air.mid.lerp(color(0xc3c8cb),lid)
+        air.away.lerp(color(0xd0d2d3),lid)
+        air.near.lerp(air.away,lid)
+        air.cloudShade.lerp(air.top,lid)
+        air.cloudLight.lerp(air.away,lid)
+      }
       u.skyTop.value.copy(air.top)
       u.skyMid.value.copy(air.mid)
       u.horizon.value.copy(air.away)
@@ -385,7 +399,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
-      const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
+      sun.intensity*=1-.8*lid
+      const lowClear=look.open*grazing*smooth((h+.01)/.1)
       if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
@@ -401,7 +416,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       // Each successive block loses a little contrast to the light of the sky.
-      fog.density=u.haze.value=density+.00165*clear
+      fog.density=u.haze.value=density+.00145*lowClear+(lighting?.post ? .00165 : .0021)*clear
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.

@@ -1,6 +1,6 @@
 import {CanvasTexture,RepeatWrapping,SRGBColorSpace,BufferAttribute,type Group,type Mesh} from 'three'
 import {Batch,group,lerp3,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {glassBox} from './glass-box.js'
 import {platformBoard} from './platform-boards.js'
 import {layFloor,slabs} from './slabs.js'
@@ -44,14 +44,10 @@ function layTiles({geometry}:Mesh,{tx,tz}:LinePose){
 }
 
 /** One row of polished columns under a dark ribbed roof with blue edges. */
-export function tapanilaRoof({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
-  const [x,y,z]=a,length=Math.hypot(b[0]-x,b[2]-z),half=width/2
-  const p={x,y,z,tx:(b[0]-x)/length,tz:(b[2]-z)/length},panes=new Batch(),details=group('Tapanilan katos')
+export function tapanilaRoof({axis,width}:Canopy,m:StationBatch,root:Group,paving:Batch,level:(x:number,z:number,y:number)=>number){
+  const {p,length,floor}=roofFrame(axis,level),half=width/2
+  const panes=new Batch(),details=group('Tapanilan katos')
   root.add(details)
-  const floor=(s:number)=>{
-    const [east,,south]=xyz(p,0,0,s)
-    return level(east,south,y)-y
-  }
   const lift=(r:number)=>3.46+.16*Math.abs(r)/half
   for(const e of [-1,1]){
     m.quad(xyz(p,0,lift(0)+.1),xyz(p,e*half,lift(half)+.1),xyz(p,e*half,lift(half)+.1,length),xyz(p,0,lift(0)+.1,length),0x585d60)
@@ -151,8 +147,7 @@ export function tapanilaHouse(p:LinePose,ramp:LinePose,rampLength:number,m:Stati
   const wide=6.2,roof=(a:number,b:number)=>m.beam(at(0,roofAt(a)+.09,a),at(0,roofAt(b)+.09,b),wide,.18,white)
   roof(-50.6,-60);roof(-60,-81);roof(-81,END-.4)
   for(const s of [-54,-58,-66,-72,-78,-85.6])m.beam(at(-1,roofAt(s-.6)-.08,s-.6),at(-1,roofAt(s+.6)-.08,s+.6),.16,.07,glowing)
-  const columns=[-52,-57]
-  for(const s of columns)for(const e of [-1,1])m.post(at(e*WALL,LOW-.1,s),.09,3.4,blue,.09,12)
+  for(const s of [-52,-57])for(const e of [-1,1])m.solid.post(at(e*WALL,LOW-.1,s),.09,3.4,blue,.09,12)
 
   // The ramp to the underpass: tiles, windows and a glass vault on blue hoops.
   const slope=(s:number)=>21.58-4.16*s/rampLength,from=.05,to=rampLength-2.6,n=28,R=1.46
@@ -222,7 +217,7 @@ export function tapanilaHouse(p:LinePose,ramp:LinePose,rampLength:number,m:Stati
   })
   /** Walls and columns, by metres across and along the tracks. */
   return (r:number,s:number,y:number)=>{
-    if(s<-50&&s>-66&&y<LOW+1)return Math.abs(Math.abs(r)-WALL)<.3&&(s<-61.7||columns.some(q=>Math.abs(s-q)<.3))||Math.abs(r-.15)<.12&&s<-61.9
+    if(s<-50&&s>-66&&y<LOW+1)return Math.abs(Math.abs(r)-WALL)<.3&&s<-61.7||Math.abs(r-.15)<.12&&s<-61.9
     if(s<-82&&s>-93&&y>HIGH-1)return r>1.95-Math.max(0,END-s)*.12&&r<2.7||Math.abs(r+WALL)<.3&&(s>-84||Math.abs(s-END)<.3)||r<-2.7&&blocks(BRIDGE,r,s,true)
     return s>88&&s<153&&y<21.5&&r<-26&&blocks(WEST,r,s,true)
   }

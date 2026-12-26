@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.19.0 · 2026-12-26
+
+- The Metro track at Kulosaari is clear again. Trains towards the city no longer pass through a stone bank at the tunnel.
+- Views and new streets open more smoothly, and the picture stops less often as a Metro train nears a station.
+- Window frames sit deeper in the walls, without blue patches around the glass. Drainpipes show on phones too.
+- Stone and skin keep more colour in the shade.
+- The walls beside Tapiola’s long escalators are clear of concrete edges.
+- On commuter platforms you can walk closer to roof posts and glass shelters.
+
 ## 2.18.0 · 2026-12-26
 
 - Run an errand: deliver sheet music, cinnamon buns or spare keys before time runs out. Pick one in the trip menu and choose your own way there.

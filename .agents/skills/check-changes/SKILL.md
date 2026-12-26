@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Plaster keeps its scanned grain without black pits | The facade shader limits recess shading to brick and stone. Compare the blank wall in `street-noon` and the windows in `cab-corner-back` at phone width. |
 | A city can bring a new file without a release of the route first | `functions/city/[[path]].js` lists no names under a revision. `tests/city-release.test.mts` asks for a made-up one |
 | The files of a city are named only in `scripts/city_release_v3.py` | The client and `package_site.py` read the inventory. An unlisted file fails the packaging |
 | A new pinned city brings its reviewers and baselines in the same pull request | `python3 -m qa.check_city`, in CI |
@@ -70,8 +71,10 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
 | Windows and the rooms behind them take the size of a bay from the table, never from neighbouring pixels | `facade.ts` keeps the size from the pixels inside the branch for walls without windows. `tests/openings.test.mts` checks the table for every wall |
 | The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |
-| What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, fails on a new check written by hand. Its list may only shrink |
+| What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, rejects hand-written platform collision checks without exceptions |
 | A Metro room keeps its doors where the release list has them, or the game leaves the room out | `tests/metro-central-railway-frontage.test.mts` compares point, direction and width of every door of Asematunneli |
 | Stairs arrive on the level that the plan shows. A step on a plan is never left out as flat floor | `tests/metro-central-asematunneli-east.test.mts` walks J, K and L to the higher floor and over the steps |
 | A measured average never makes a tower lower than both its top and its storeys | `whole_roof` in `compiler/building_heights.py` chooses. `tests/test_building_heights.py` holds towers above and below their storeys |
 | Snow stays between the wheels and under elevated roads | `tests/roads.test.mts` checks both tyre paths, lane centres and a deck after its tile loads |
+| Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
+| A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |

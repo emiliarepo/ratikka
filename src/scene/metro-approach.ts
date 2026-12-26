@@ -32,6 +32,7 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
       works.covered=riding
       works.follow(eye)
       primer.turn()
+      if(!riding&&!jobs.size)return
       // Street and tunnel need different shaders. In the street, only a walker near a station sees one.
       const where=riding?'below ':'above '
       for(const {id,centre:[x,y,z]} of places){

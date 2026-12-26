@@ -60,7 +60,7 @@ export function wildlifeRenderer() {
   group.name = 'City wildlife'
   const material = dress(new T.MeshLambertMaterial({vertexColors:true}), {}, streetLight())
   const ripple = new T.MeshBasicMaterial({color:0xc2e0dc, transparent:true, opacity:.28, depthWrite:false})
-  const batches: T.InstancedMesh[] = [], casters: T.InstancedMesh[] = []
+  const batches: T.InstancedMesh[] = []
   function batch(name: string, geo: T.BufferGeometry, cast: boolean, surface: T.Material = material) {
     const mesh = new T.InstancedMesh(geo, surface, maxVisible)
     mesh.name = name
@@ -73,7 +73,6 @@ export function wildlifeRenderer() {
     mesh.castShadow = cast
     group.add(mesh)
     batches.push(mesh)
-    if (cast) casters.push(mesh)
     return mesh
   }
   function model(def: AnimalRigDef) {
@@ -128,7 +127,6 @@ export function wildlifeRenderer() {
         b.instanceMatrix.needsUpdate = true
       }
     },
-    setShadows(enabled: boolean) { for (const mesh of casters) mesh.castShadow = enabled },
     dispose() {
       for (const mesh of batches) {
         mesh.dispose()

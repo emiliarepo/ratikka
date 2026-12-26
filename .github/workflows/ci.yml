@@ -74,17 +74,39 @@ jobs:
             --test-reporter=./qa/test_summary.mjs --test-reporter-destination="$GITHUB_STEP_SUMMARY" \
             tests/*.test.mjs
 
+  # A new Three.js can bring files that only the packaging misses, and then neither the beta nor a release can ship.
+  package:
+    name: Package the client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install and compile
+        run: npm ci && node scripts/vendor.mjs
+
+      - name: Package without a city
+        run: python3 scripts/package_site.py --no-city --out "$RUNNER_TEMP/site"
+
   # Main asks for this name. A job that is skipped would count as passed, so it always runs and reads the results.
   client-and-hygiene:
     name: Build, Typecheck & Hygiene
-    needs: [hygiene, client-tests]
+    needs: [hygiene, client-tests, package]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Everything above passed
         env:
-          RESULTS: ${{ needs.hygiene.result }} ${{ needs.client-tests.result }}
-        run: test "$RESULTS" = "success success"
+          RESULTS: ${{ needs.hygiene.result }} ${{ needs.client-tests.result }} ${{ needs.package.result }}
+        run: test "$RESULTS" = "success success success"
 
   python-tests:
     name: Python QA & Compiler Unit Tests

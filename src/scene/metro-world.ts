@@ -366,8 +366,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const sun=clamp((daylight+26)/32,0,1)
     network.roof=1-sun*(1-cover)
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
-    for(const car of near)car.model.saloonLight(
-      car===own&&trains==='high'&&view==='saloon'?1-light:0)
+    for(const car of near)if(car===own)fleet.darken(car,trains==='high'&&view==='saloon'?1-light:0)
+      else car.model.saloonLight(0)
     stations.animate(j.clock)
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
@@ -476,11 +476,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     updateCars(eye)
     approach.follow(eye,false)
     // Trains to the airport and trams under a hill run in tunnels of their own.
-    const buried=aboard&&stage.city.ground.surface(eye.x,eye.z).y-eye.y>12
+    const buried=aboard&&stage.city.cover(eye)>12
     approach.hide(buried?eye:undefined,false)
-    const near=[...cars.values()].filter(car=>car.near)
+    const near=cars.size?[...cars.values()].filter(car=>car.near):[]
     // The player on foot keeps out of the trains wherever they run outdoors.
-    stage.game.passing=stage.game.walking?near.map(({frame,direction,model})=>{
+    stage.game.passing=stage.game.walking&&near.length?near.map(({frame,direction,model})=>{
       const {centres,length}=model.geometry
       return trainCars(frame.path??journey.routeFor(direction,frame.run),frame.s,frame.speed,centres,length/centres.length,M300_WIDTH)
     }):[]

@@ -79,7 +79,7 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'3cce0a4806ae8e280f48c2799c6051f974bf3431c094ebf65052e56e5fcf276a')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'8265b55bffb692109974e06a3bd30c02fb9ad7318ccdbcf5e6a8aa33287e27e8')
 })
 
 test('a near crown and its far stand-in share every pixel while one fades into the other',()=>{
@@ -88,7 +88,7 @@ test('a near crown and its far stand-in share every pixel while one fades into t
   for(const floraFade of [0,.2,.5,.9,1]){
     let shown=0
     for(let x=0;x<16;x++)for(let y=0;y<16;y++){
-      const given={floraFade,ScreenNode:[x+.5,y+.5]},[a]=valueOf(near,given),[b]=valueOf(far,given)
+      const given={floraFade,screenCoordinate:[x+.5,y+.5]},[a]=valueOf(near,given),[b]=valueOf(far,given)
       assert.equal(a+b,1)
       shown+=b
     }

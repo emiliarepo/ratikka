@@ -3,7 +3,9 @@ import {test} from 'node:test'
 import * as T from 'three'
 import {createWalkers} from '../web/life/walkers/index.js'
 import {createPeople} from '../web/life/people/crowd.js'
-import {batches} from '../web/life/people/kit.js'
+import {batches,transform} from '../web/life/people/kit.js'
+import {addVallila} from '../web/town/places/vallila/index.js'
+import {float} from 'three/tsl'
 import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {Route} from '../web/core/route.js'
 
@@ -153,4 +155,30 @@ test('createPeople produces byte-for-byte identical pose and geometry buffers ac
   const a=run(),b=run()
   assert.deepEqual(a.poseData,b.poseData,'pose texture bytes are deterministic and byte-for-byte equal')
   assert.deepEqual(a.ranges,b.ranges,'page visibility, draw ranges, and index buffers are byte-for-byte equal')
+})
+
+test('transform rigid-body fast path matches Three Euler XYZ compose to machine epsilon',()=>{
+  const p=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler(),sc=new T.Vector3(1,1,1)
+  const par=new T.Matrix4().compose(new T.Vector3(3,-2,5),new T.Quaternion().setFromEuler(new T.Euler(.3,-.7,.5)),new T.Vector3(.9,1.1,.95))
+  for(const [rx,ry,rz] of [[0,0,0],[.5,0,0],[0,-.8,0],[0,0,1.1],[.3,-.6,.9],[-1.2,2.1,-.4]] as const){
+    for(const parent of [null,par]){
+      const got=transform(parent,1.2,-.5,.8,rx,ry,rz)
+      const ref=new T.Matrix4().compose(p.set(1.2,-.5,.8),q.setFromEuler(e.set(rx,ry,rz)),sc)
+      if(parent)ref.premultiply(parent)
+      for(let i=0;i<16;i++)assert.ok(Math.abs(got.elements[i]-ref.elements[i])<1e-12)
+    }
+  }
+})
+
+test('addVallila merges nearby crossing structures into spatial cells sharing one material',()=>{
+  const root=new T.Group()
+  const wall=(x:number,z:number):[[number,number,number],[number,number,number],number]=>[[x,6,z],[x+10,6,z],1]
+  addVallila(root,{crossings:[
+    {way:'w1',name:'A',depth:1,walls:[wall(10,10)]},
+    {way:'w2',name:'B',depth:1,walls:[wall(50,40)]},
+    {way:'w3',name:'C',depth:1,walls:[wall(650,10)]},
+  ]},float(0))
+  const meshes=root.children.filter((c):c is T.Mesh=>c instanceof T.Mesh)
+  assert.equal(meshes.length,2,'two crossings in the same 300 m cell merge, distant crossing stays separate')
+  assert.equal(meshes[0].material,meshes[1].material,'all merged cells share one paint material')
 })

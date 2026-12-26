@@ -5,7 +5,7 @@ import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../../parts/access/inclined-lift.js'
 import {glazedLeaf,type orientedLift} from '../../parts/access/lift-car.js'
-import {flightModel,movingStairs} from '../../parts/hall/flights.js'
+import {placeFlights} from '../../parts/hall/flights.js'
 import {hallLift,hallRoom,requireStation} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {servedLift} from '../../parts/access/vertical-lift.js'
@@ -94,13 +94,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
     group.add(car.group)
     return car
   })
-  const banks=flights.map(flight=>{
-    const bank=flightModel(flight,quality,'metal')
-    flight.axis.place(bank.group)
-    group.add(bank.group)
-    return bank
-  })
-  const belt=movingStairs(flights)
+  const {banks,belt}=placeFlights(group,flights,quality)
   // Keep a body clear of the portal's solid cheek at A.
   function behindCheek(x:number,y:number,z:number){
     if(closed||y<A-.6||y>A+.6)return false

@@ -535,7 +535,8 @@ def bank_cover(tile, heights, ways, walls, limit):
     at = (np.arange(n)-.5)/f + 1.5
     near = maximum_filter(steep, 3)
     cells = at.round().astype(int)
-    z, x = np.nonzero(near[np.ix_(cells, cells)] & np.isin(old, (PAVE, STONE, SETT, CONCRETE)))
+    paving = np.isin(old, (PAVE, STONE, SETT, CONCRETE, ASPHALT_WALK, ASPHALT_CYCLE))
+    z, x = np.nonzero(near[np.ix_(cells, cells)] & paving)
     keep = map_coordinates(slope, [at[z], at[x]], order=1) > limit
     z, x = z[keep], x[keep]
     if not len(x):

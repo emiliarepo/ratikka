@@ -1,3 +1,4 @@
+import {contains,projectedY} from '../web/core/triangles.js'
 import {test,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs'
@@ -76,4 +77,16 @@ test('missing interior ground is reported but does not fail aligned landings',t=
   assert.equal(result.status,0)
   assert.ok(result.rows.some(r=>r.h.some(s=>s.missing>0)))
   assert.ok(result.rows.every(r=>r.h.every(s=>s.missingAtLanding===0)))
+})
+
+test('plans and raised floors agree at a concave edge and ignore the height of the vertices',()=>{
+  const plan=[[0,0],[4,0],[4,1],[1,1],[1,4],[0,4]]
+  const floor=plan.map(([x,z])=>[x,10+x,z])
+  for(const [x,z,expected] of [[0,0,true],[1,1,false],[.99,2,true],[3,2,false],[4,0,false]] as const){
+    assert.equal(contains(x,z,plan),expected)
+    assert.equal(contains(x,z,floor,2),expected)
+  }
+  assert.equal(projectedY(floor[0],floor[1],-1,2),10)
+  assert.equal(projectedY(floor[0],floor[1],2,2),12)
+  assert.equal(projectedY(floor[0],floor[1],5,2),14)
 })

@@ -1,6 +1,6 @@
+import type {Pedestrian} from '../../web/travel/session.js'
 import {clamp} from '../../web/core/route.js'
 import {runSpeed,walkSpeed,type WalkInput} from '../../web/core/stride.js'
-import type {MetroWalker} from '../../web/travel/metro/journey.js'
 import type {PassageLayout} from '../../web/stations/parts/passage/layout.js'
 
 export const kompassStation='1000103'
@@ -18,7 +18,7 @@ export function kompassFramePosition(route:PassageLayout,p:{x:number;z:number}):
   const a=route.sample(route.hall!.end),x=p.x-a.x,z=p.z-a.z
   return {u:x*Math.sin(a.bearing)-z*Math.cos(a.bearing),v:x*Math.cos(a.bearing)+z*Math.sin(a.bearing)}
 }
-function place(route:PassageLayout,p:MetroWalker,{u,v}:Pad){
+function place(route:PassageLayout,p:Pedestrian,{u,v}:Pad){
   const a=route.sample(route.hall!.end),s=Math.sin(a.bearing),c=Math.cos(a.bearing)
   p.x=a.x+u*s+v*c;p.z=a.z-u*c+v*s;p.y=a.y
 }
@@ -56,12 +56,12 @@ export function kompassStep(from:Pad,to:Pad):Pad & {gate?:Gate}{
 
 export class KompassWalk{
   private pose:Pad
-  constructor(readonly frame:PassageLayout,person:MetroWalker,from:Gate){
+  constructor(readonly frame:PassageLayout,person:Pedestrian,from:Gate){
     const q=kompassFramePosition(frame,person)
     this.pose=from==='metro'?{u:-.065,v:q.v}:{u:sideLip-.17,v:q.v}
     place(frame,person,this.pose)
   }
-  step(person:MetroWalker,input:WalkInput,dt:number){
+  step(person:Pedestrian,input:WalkInput,dt:number){
     person.bearing+=(input.turn??0)*dt
     const a=person.bearing-this.frame.sample(this.frame.hall!.end).bearing
     const f=input.forward??0,r=input.right??0

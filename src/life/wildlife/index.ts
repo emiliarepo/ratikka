@@ -64,5 +64,5 @@ export function createWildlife(city: Ground, lines: readonly Line[]) {
     for(const a of crossing)renderer.draw(a,light)
     renderer.flush()
   }
-  return {group: renderer.group, crossing, update, setShadows: renderer.setShadows, dispose: renderer.dispose}
+  return {group: renderer.group, crossing, update, dispose: renderer.dispose}
 }

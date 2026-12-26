@@ -18,6 +18,8 @@ export interface Car {
   riders?:ReturnType<typeof createCarriage>
   /** Metres from the eye in the last frame. */
   span:number
+  /** The shaders of its dark saloon on their way to the graphics card, or whether they are there. */
+  shading?:Steps|true
 }
 interface Making {
   near:boolean
@@ -43,6 +45,27 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   const cars=new Map<string,Car>()
   const makings=new Map<string,Making>()
   let last:{x:number;z:number}|undefined
+  // Sampled track anchors [x, y, z, deepBore] so surface cameras far from open-air or shallow Metro tracks skip timetable scans.
+  const anchors:number[]=[]
+  const ANCHOR_STEP=100,ANCHOR_REACH2=(SOON+ANCHOR_STEP)**2
+  for(const group of journey.service.corridors)for(const route of group){
+    const bore=route.direction.bore,tapiolaS=route.tapiola>=0?route.stops[route.tapiola]?.s:undefined
+    for(let s=0;s<=route.length+ANCHOR_STEP;s+=ANCHOR_STEP){
+      const at=Math.min(s,route.length),p=route.place(at)
+      const nearTapiola=tapiolaS!==undefined&&Math.abs(at-tapiolaS)<350
+      const deep=bore&&!nearTapiola&&at>bore[0]+310&&at<bore[1]-310?1:0
+      anchors.push(p.x,p.y,p.z,deep)
+    }
+  }
+  const trackAnchors=new Float32Array(anchors)
+  function nearSurfaceMetro(eye:Vector3){
+    const ex=eye.x,ey=eye.y,ez=eye.z
+    for(let i=0;i<trackAnchors.length;i+=4){
+      const dx=trackAnchors[i]-ex,dz=trackAnchors[i+2]-ez
+      if(dx*dx+dz*dz<=ANCHOR_REACH2&&(!trackAnchors[i+3]||ey-trackAnchors[i+1]<=15))return true
+    }
+    return false
+  }
   /** The screens work in the train that the player rides. */
   let screens:{model:Car['model'];run:MetroFrame['run'];boarded:number;show:TrainScreens['show'];dispose():void}|undefined
   function* make(near:boolean,stock:MetroStock,frame:MetroFrame,direction:DirectionId,span:number):Work<Car>{
@@ -65,6 +88,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   }
   function discard(car:Car|undefined){
     if(car&&screens?.model===car.model){screens.dispose();screens=undefined}
+    if(car?.shading&&car.shading!==true)car.shading.return()
     car?.model.dispose()
   }
   function forget(id:string){
@@ -73,9 +97,26 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     discard(making?.made)
     makings.delete(id)
   }
-  /** Carry on with the trains that are on their way, nearest first. */
-  function work(){
+  /** Darken the saloon of the player's train by so much. In the first tunnel its shaders would stop the picture for up
+   * to a second, so they are ordered as soon as the player has a train, and it stays light until they are there. */
+  function darken(car:Car,by:number){
+    if(!car.shading){
+      const shades=quality==='high'&&car.model.saloonShades?.()
+      car.shading=shades&&works.prepare?.(shades)||true
+    }
+    // Behind the loading cover there is nothing to spare.
+    if(by&&works.settling&&car.shading!==true){car.shading.return();car.shading=true}
+    car.model.saloonLight(car.shading===true?by:0)
+  }
+  /** Carry on with the player's own train, and then with those that are on their way, nearest first. */
+  function work(own?:Car){
     const start=performance.now()
+    while(own?.shading&&own.shading!==true){
+      const {done,value}=own.shading.next()
+      if(done)own.shading=true
+      else if(value==='wait')break
+      if(performance.now()-start>=pace)return
+    }
     for(const making of [...makings.values()].sort((a,b)=>a.span-b.span)){
       while(!making.made){
         const step=making.steps.next()
@@ -100,6 +141,9 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     // After a jump nothing may come into view late.
     const jumped=!last||Math.hypot(viewpoint.x-last.x,viewpoint.z-last.z)>60
     last={x:viewpoint.x,z:viewpoint.z}
+    if(surfaceEye&&!train&&!cars.size&&!makings.size&&!nearSurfaceMetro(surfaceEye)){
+      return {own:undefined,nearest:undefined}
+    }
     let nearest:Car|undefined,own:Car|undefined,distance=Infinity
     for(const direction of [0,1] as const){
       for(const row of journey.frames(direction)){
@@ -182,7 +226,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       cars.delete(id)
     }
     for(const id of makings.keys())if(!coming.has(id))forget(id)
-    work()
+    work(own)
     return {own,nearest}
   }
   function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number){
@@ -205,5 +249,5 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     for(const id of makings.keys())forget(id)
     cars.clear()
   }
-  return {cars,updateCars,desk,dispose}
+  return {cars,updateCars,desk,darken,dispose}
 }

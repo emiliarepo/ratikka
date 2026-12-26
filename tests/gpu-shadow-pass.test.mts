@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,FloatType,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Object3D} from 'three'
+import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,DoubleSide,FloatType,FrontSide,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,OrthographicCamera,PerspectiveCamera,RedFormat,Scene,VSMShadowMap,type Object3D,type Side} from 'three'
 import type {Node} from 'three/webgpu'
 import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
 import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
@@ -443,4 +443,32 @@ test('two views in one frame and a paused film camera turn do not leak culling o
     assert.equal(draws.seen.main.has(behind),true,'film camera turn brings previously culled mesh into main view')
     assert.equal(draws.seen.shadow.has(behind),true,'sunset shift draws newly lit caster in shadow pass')
   }finally{draws.restore()}
+})
+
+test('a picture that must not wait lets the shadow of what moves come later, but never that of what stands still',async()=>{
+  for(const one of [false,true]){
+    const {display,pipelines,reset}=await setup(),cam=new PerspectiveCamera(50,16/9,.5,200)
+    cam.position.set(0,5,15);cam.lookAt(0,0,0)
+    const sun=new DirectionalLight(0xffffff,2)
+    sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+    const cast=(side:Side)=>{
+      const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial({side}))
+      box.castShadow=box.receiveShadow=true
+      return box
+    }
+    // Another side to draw needs another shader.
+    const scene=new Scene(),tram=cast(DoubleSide),shadows=createShadows(display,sun)
+    scene.add(sun,cast(FrontSide),tram)
+    shadows.moving.add(tram)
+    display.shadowTurns={one}
+    display.patient=true
+    // Even a tram right beside the eye.
+    display.urgent=()=>true
+    const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.depth==='depth24plus').length}
+    assert.equal(picture(),one?2:1,'the house, and what brings its shadow over')
+    assert.ok(display.missed)
+    await new Promise(resolve=>setTimeout(resolve,20))
+    assert.equal(picture(),0)
+    assert.equal(display.missed,0,'the tram casts too')
+  }
 })

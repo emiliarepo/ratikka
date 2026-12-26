@@ -1,3 +1,4 @@
+import type {Group} from 'three'
 import type {Point} from '../platforms/frame.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {HallAxis} from './axis.js'
@@ -49,4 +50,15 @@ export function flightModel({u,v,low,run,rise,up:[a,b],lanes}:Flight,quality:'li
   model.group.position.set(u-b*mirror*inset,low,v*mirror+a*inset)
   model.group.rotation.y=Math.atan2(-b*mirror,a)
   return model
+}
+
+/** Place the moving stair models in the same hall axes as their steps. */
+export function placeFlights(group:Group,flights:readonly (Flight&{readonly axis:HallAxis})[],quality:'light'|'high'){
+  const banks=flights.map(flight=>{
+    const bank=flightModel(flight,quality,'metal')
+    flight.axis.place(bank.group)
+    group.add(bank.group)
+    return bank
+  })
+  return {banks,belt:movingStairs(flights)}
 }

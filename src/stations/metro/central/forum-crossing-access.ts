@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
@@ -113,13 +114,6 @@ export const forumCrossingRoute={
   h:[h.high,h.low,h.at(-1.31,0,0),Hsocket,Hmid,Hlong,Hbend,Hend,[-411.25,2.56,.08]] as Point[],
   toF:[-413.8,2.55,.43] as Point,
 }
-const pointIn=(p:readonly Point[],x:number,z:number)=>{
-  let inside=false
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-    const [a,,b]=p[i],[c,,d]=p[j];if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
-  }
-  return inside
-}
 function isNearDoor(e:Portal,p:Point,lo:number,hi:number){
   const [ax,,az]=e.point,[u,v]=e.outward,a=p[0]-ax,b=p[2]-az,o=a*u+b*v,d=-a*v+b*u
   return o>=lo&&o<=hi&&Math.abs(d)<e.halfWidth+.023&&Math.abs(p[1]-e.point[1]-o*e.grade)<.31
@@ -129,8 +123,8 @@ export const forumCrossingContains=(p:Point)=>{
   const [x,y,z]=p,[s,,a]=g.local(p),[t,,b]=h.local(p)
   if(s>-.06&&s<g.run+.064&&Math.abs(a)<gw+.02&&Math.abs(y-g.low[1]-gStep(s))<.32)return true
   if(t>=-.02&&t<=h.run+.015&&Math.abs(b)<hw+.02&&Math.abs(y-h.low[1]-h.rise*t/h.run)<.34)return true
-  if(Math.abs(y-fY(x,z))<.30&&pointIn(gLobby,x,z))return true
-  if(layer.some(r=>Math.min(...r.map(q=>q[1]))-.22<y&&Math.max(...r.map(q=>q[1]))+.22>y&&pointIn(r,x,z)))return true
+  if(Math.abs(y-fY(x,z))<.30&&inPlan(x,z,gLobby,2))return true
+  if(layer.some(r=>Math.min(...r.map(q=>q[1]))-.22<y&&Math.max(...r.map(q=>q[1]))+.22>y&&inPlan(x,z,r,2)))return true
   return doors.some(e=>isNearDoor(e,p,-.1,.25))
 }
 export function createForumCrossingAccess(quality:'light'|'high'='light'){

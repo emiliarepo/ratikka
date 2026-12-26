@@ -2,8 +2,10 @@ import {createWakeLock} from './wake.js'
 import {createPadPress} from './pad.js'
 import type {Host,Part,Take} from './part.js'
 
-export type Kind='lights'|'ride'
+export type Kind='lights'|'ride'|'miniature'|'retro'
 const parts:Record<Kind,(host:Host)=>Promise<Part>>={
+  miniature:async host=>(await import('./ride/look.js')).styledRide(host,'miniature'),
+  retro:async host=>(await import('./ride/look.js')).styledRide(host,'retro'),
   lights:async host=>(await import('./lights/index.js')).createLights(host),
   ride:async host=>(await import('./ride/index.js')).createRide(host),
 }

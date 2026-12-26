@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {Group} from 'three'
 import {centralBankLocal,centralBankRun,centralBankWorld} from './bank-frame.js'
 import {eastDoorway,inHallSouthCorner,southDoorway,southShops} from './west-hall.js'
@@ -151,14 +152,7 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
   }
   function contains([x,y,z]:Point){
     if(Math.abs(y-a.y)>.26)return false
-    return cells.some(poly=>{
-      let inside=false
-      for(let i=0,j=poly.length-1;i<poly.length;j=i++){
-        const [l,,b]=poly[i],[r,,d]=poly[j]
-        if((b>z)!==(d>z)&&x<(r-l)*(z-b)/(d-b)+l)inside=!inside
-      }
-      return inside
-    })
+    return cells.some(poly=>inPlan(x,z,poly,2))
   }
   return {group,contact,contains,water:dry.water,renderedFloor:probe.renderedFloor,midpoints,
     dispose(){releaseWindow();releaseGlass();disposeSigns();disposeFinish();dispose();group.removeFromParent();group.clear()}}
