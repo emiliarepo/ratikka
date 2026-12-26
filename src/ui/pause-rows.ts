@@ -21,6 +21,7 @@ export function pauseNavigation({display,changeTrip,choices,diagram,home}:PauseR
     (choices?.seats?row('seats','Choose a seat','ride','K'):'')+
     (choices?.takeControls?row('take','Take the controls','cabin','Q'):'')+
     (choices?.bird?'<div class="pair">'+row('bird','Bird','bird','G')+row('photo','Photo','lens','N')+'</div>':'')+
+    (display.kind==='shortcuts'?row('notebook','Spotter’s notebook','notebook'):'')+
     row('help','Controls','key')+
     row('home',home==='plain'?'Return to main menu':'Save and return to menu','alight')+
     '</nav></div>'
