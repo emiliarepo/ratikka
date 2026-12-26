@@ -249,3 +249,22 @@ for(const hz of [15,60])test('opposing cyclists pass the Korppaanmäki bend at '
     assert.ok(east.x>-2957&&west.z < -3665,JSON.stringify({s,east,west}))
   }
 })
+
+test('at a fork a cyclist can leave a long shared track for a side street',()=>{
+  function ride(height:number){
+    const points=Array.from({length:161},(_,i):Point=>[i-40,height,0])
+    const rail=new Route('1-0',{length:160,first:0,last:160,points,speed:points.map(()=>40),stops:[]})
+    const cycle:Edge[]=[
+      {w:1,p:[[-30,0,0],[0,0,0]],v:4,next:[[1,[[0,0,0],[2,0,0]]],[2,[[0,0,0],[0,0,2]]]]},
+      lane(2,[[2,0,0],[100,0,0]],1,4),
+      lane(3,[[0,0,2],[0,0,100]],2,4),
+    ]
+    const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{'1-0':rail},
+      [{id:1,kind:'cycle',edge:0,s:20,speed:4}])
+    const focus={x:0,z:0}
+    for(let i=0;i<80;i++)sim.advance(.1,[],focus)
+    return sim.inspect(focus,80)[0].way
+  }
+  assert.equal(ride(5),2,'a tram on a bridge leaves the straight road free')
+  assert.equal(ride(0),3)
+})
