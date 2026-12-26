@@ -97,7 +97,7 @@ export function* x34Steps({
     yield* b.finishing();
     yield;
     const leaves = part.children.filter(o => o.name === 'Door');
-    if (!low && leaves.length) settle.push(joinShut(part, leaves));
+    if (leaves.length) settle.push(joinShut(part, leaves));
     sections.push({ length, group: part });
   }
   yield;

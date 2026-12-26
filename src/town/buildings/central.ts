@@ -1,4 +1,4 @@
-import {Group, Mesh} from 'three'
+import {Group, Mesh, type Frustum} from 'three'
 import {SIZE, type Ground} from '../ground/spatial.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import {packSurface} from '../../render/packed.js'
@@ -15,7 +15,7 @@ interface Model {
 interface Platforms extends NonNullable<Ground['terminus']> {
   stock:readonly {pad:{track:number},sm5:{group:Group}}[]
   models:readonly Model[]
-  update(ctx:Frame,p:Eye,ahead?:Eye):void
+  update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum):void
   dispose():void
 }
 
@@ -62,11 +62,11 @@ export function centralStation(mobile:boolean,build:()=>{models:Model[],platform
     facades.select(distance)
     return distance
   }
-  function update(ctx:Frame,p:Eye,ahead?:Eye){
+  function update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum){
     group.visible=prepare(p)<2260
     if(!group.visible)return
     for(const item of facades.get().models)item.update(ctx)
-    detail.current?.update(ctx,p,ahead)
+    detail.current?.update(ctx,p,ahead,frustum)
   }
   // Ground.spawn can run before the first frame of a jump, and remote map
   // probes need the exact same supports and wing walls as a local walker.

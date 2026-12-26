@@ -1,4 +1,4 @@
-import {Color,DoubleSide,DynamicDrawUsage,InstancedMesh,Matrix4,MeshBasicMaterial,MeshPhongMaterial,Vector3} from 'three'
+import {Box3,Color,DoubleSide,DynamicDrawUsage,InstancedMesh,Matrix4,MeshBasicMaterial,MeshPhongMaterial,Sphere,Vector3} from 'three'
 import {Batch,group,linePose,type Point} from '../../../render/mesh.js'
 import {frame,type Junatie} from '../junatie/surface.js'
 import {course,type Lane} from './course.js'
@@ -59,13 +59,20 @@ export function createItavayla(model:Junatie|undefined){
   root.position.set(frame.x,0,frame.z)
   root.rotation.y=-frame.angle
   const {sample,duration}=course(model)
+  const box=new Box3(),probe=new Vector3()
+  for(let t=0;t<duration;t+=2)for(const lane of [0,1,2] as const){
+    const p=sample(t,lane)
+    box.expandByPoint(probe.set(p.u,p.y,p.v))
+  }
+  box.expandByScalar(5)
+  const bounds=box.getBoundingSphere(new Sphere())
   const enamel=new MeshPhongMaterial({vertexColors:true,side:DoubleSide,shininess:35})
   const lights=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
   const sets=[false,true].map(wagon=>vehicle(wagon).map((batch,i)=>{
     const mat=i===2?lights:enamel
     const mesh=new InstancedMesh(batch.mesh(mat,'car')!.geometry,mat,count)
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-    mesh.frustumCulled=false
+    mesh.boundingSphere=bounds
     mesh.castShadow=i===0
     mesh.receiveShadow=i!==2
     root.add(mesh)
