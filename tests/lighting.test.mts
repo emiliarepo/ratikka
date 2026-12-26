@@ -436,3 +436,17 @@ test('daylight separates the colour of the air between blocks from the bright ho
     assert.ok(air.r>horizon.r*.9)
   }
 })
+
+test('rising above the roofs clears the view even with the clock stopped',()=>{
+  const high=new Vector3(179,287,-242)
+  for(const mode of [post,{...post,post:false}]){
+    sample(day,mode)
+    const street=u.haze.value
+    sample(day,mode,high)
+    assert.ok(u.haze.value<street*.4&&u.haze.value>0)
+    sample(day,mode)
+    assert.equal(u.haze.value,street)
+    sample({...day,weather:'mist'},mode,high)
+    assert.ok(u.haze.value>street)
+  }
+})
