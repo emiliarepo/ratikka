@@ -116,7 +116,7 @@ VIEWS = {**SCENES, 'line12-clouds': fly([160, 60, 10], [60, 90, -250], 64, 14, '
          'metro-keilaniemi-hall': stand('Keilaniemi', [-6455, -0.54, -701], [-6423, -1.4, -725]),
          'metro-koivusaari': stand('Koivusaari', [-5162, -28.34, 685], [-5130, -29, 696]),
          'metro-koivusaari-hall': stand('Koivusaari', [-5012, 1.96, 730], [-5030, 1.6, 735]),
-         'metro-ruoholahti': stand('Ruoholahti', [-1715, -20.34, 742], [-1750, -21.8, 742]),
+         'metro-ruoholahti': stand('Ruoholahti', [-1732.74, -20.34, 757.95], [-1687.86, -20.6, 754.7]),
          'metro-ruoholahti-hall': stand('Ruoholahti', [-1748, 5.36, 747], [-1766, 4.6, 746]),
          'metro-university': stand('Helsingin yliopisto', [114, -20.34, -254], [104, -20.6, -236]),
          'metro-university-hall': stand('Helsingin yliopisto', [88, 1.26, -178], [89, 0.4, -215]),
@@ -136,7 +136,7 @@ START = ['line12-cab', 'line12-outside']
 TAKE = """async ([v,quality,lights])=>{
   const a=window.player,s=a.stage
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:lights,reflections:lights,reduced:true})
+  Object.assign(a.settings,{live:false,quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:lights,reflections:lights,reduced:true})
   s.resize()
   const t=performance.now()
   if(a.subway?.world)a.subway.end()
