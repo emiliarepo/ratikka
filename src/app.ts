@@ -505,6 +505,7 @@ export class Player{
       this.changed=`${name} ${before} to ${settings[name as keyof Settings]}`
       this.note('changing '+this.changed)
     }
+    if(['live','season','time','weather'].includes(name))this.stage.releaseMenuLight()
     if(name==='live'&&settings.live)void this.askWeather()
     graphics.choose(name)
     if(name==='appearance')theme.set(settings.appearance)
@@ -1199,7 +1200,7 @@ async function boot(shell?:BootShell){
     data=>shell?.planner(host=>new Pages({
       ...host,metro:undefined,stage:{...data,game:data.preview()},playing:false,bests:bests(),
       start:async options=>shell.depart(options),
-    })))
+    })),shell?.light)
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa)stage.passing.chance=0

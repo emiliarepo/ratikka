@@ -3,7 +3,7 @@ import {appearance,isAppearance,type Appearance} from './ui/appearance.js'
 import {requireNode} from './ui/art.js'
 import {MenuControls,conditions,failure,loading,skyNames,tell} from './ui/title.js'
 import {clock,helsinkiTime} from './core/clock.js'
-import {Today,nightAt} from './render/helsinki.js'
+import {Today,menuLight} from './render/helsinki.js'
 import type {Weather} from './render/weather.js'
 
 import type {Pages} from './ui/pages.js'
@@ -18,6 +18,7 @@ type Request=Dialog|'trip'
 
 export interface BootShell {
   readonly today:Today
+  readonly light:ReturnType<typeof menuLight>
   readonly pending:string|undefined
   readonly muted:boolean
   readonly reduced:boolean
@@ -79,6 +80,7 @@ function mountShell():BootShell{
   let live=typeof prefs.live==='boolean'?prefs.live:!legacyCustom
   let time=typeof prefs.time==='number'&&prefs.time>=0&&prefs.time<7*86400?prefs.time:null
   const today=new Today()
+  today.onObservation=sky=>putItem('lastSky',sky)
   let season:Today['season']=live?today.season:prefs.season==='winter'||prefs.season==='spring'||prefs.season==='autumn'?prefs.season:'summer'
   let weather=typeof prefs.weather==='string'&&Object.hasOwn(skyNames,prefs.weather)?prefs.weather as Weather:'clouds'
   let muted=prefs.muted===true,motionPaused=false
@@ -87,14 +89,16 @@ function mountShell():BootShell{
   document.documentElement.classList.toggle('reduce',reduced)
 
   const still=requireNode('still'),world=requireNode('world')
+  const last=getItem('lastSky')
+  const sky=typeof last==='string'&&Object.hasOwn(skyNames,last)?last as Weather:'overcast'
+  const light=menuLight((time??helsinkiTime())/3600%24,season,live?sky:weather,live?new Date():undefined)
+  still.className=[innerWidth<innerHeight?'portrait':'landscape',light.season,light.light].join(' ')
   still.hidden=false
   world.classList.add('booting')
   document.body.dataset.mode='menu'
   const menu=new MenuControls(true),saved=findSaved()
   menu.display(saved?describeSaved(saved):'')
   const update=()=>{
-    const hour=((time??helsinkiTime())/3600)%24
-    still.classList.toggle('night',nightAt(hour,season,live?new Date():undefined))
     menu.paint(muted,reduced||motionPaused,conditions({live,time,season,weather,muted,reduced},today.label))
   }
   update()
@@ -202,7 +206,7 @@ function mountShell():BootShell{
     still.hidden=true
   }
   const shell:BootShell={
-    today,share:0,
+    today,light,share:0,
     get departure(){return departure},
     planner(create){
       if(!active)return
@@ -268,10 +272,10 @@ function mountShell():BootShell{
     },
     clearStill,
     revealWorld(){
-      if(reduced)return clearStill()
+      if(pending)return clearStill()
       world.classList.add('fading')
       world.classList.remove('booting')
-      setTimeout(clearStill,480)
+      setTimeout(clearStill,1900)
     },
   }
   return shell

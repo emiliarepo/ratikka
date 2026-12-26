@@ -10,10 +10,18 @@ def check_shell(browser, url):
     page = browser.new_page(viewport=dict(width=320, height=568), has_touch=True, reduced_motion='reduce')
     page.route('**/app.js', lambda route: route.fulfill(
         content_type='text/javascript', body='export function start(shell){window.shell=shell}'))
+    page.clock.set_fixed_time(datetime(2026, 7, 14, 10, tzinfo=timezone.utc))
+    page.route('https://opendata.fmi.fi/**', lambda route: route.fulfill(
+        headers={'Access-Control-Allow-Origin': '*'}, body='<BsWfs:Time>2026-07-14T09:50:00Z</BsWfs:Time>'
+        '<BsWfs:ParameterName>n_man</BsWfs:ParameterName><BsWfs:ParameterValue>0</BsWfs:ParameterValue>'))
+    images=[]
+    page.on('request', lambda r: images.append(r.url) if '/menu-' in r.url and r.url.endswith('.webp') else None)
     page.add_init_script("""localStorage.setItem('ratikka.v1.session',JSON.stringify({
         kind:'metro',mode:'ride',time:43200,stationName:'Helsingin yliopisto · Helsingfors universitet'}))""")
     page.goto(url)
     page.wait_for_function('window.shell !== undefined')
+    page.wait_for_function('JSON.parse(localStorage.getItem("ratikka.v1.lastSky"))==="clear"')
+    assert page.locator('#still').get_attribute('class')=='portrait summer grey'
     assert page.locator('#journeys button').evaluate_all('bs=>bs.map(b=>b.dataset.do)') == [
         'continue', 'trip', 'notebook', 'screensaver', 'settings']
     for w,h in [(320,568),(568,320),(844,390),(1280,800)]:
@@ -37,6 +45,10 @@ def check_shell(browser, url):
                 assert dock['y']+dock['height'] <= box['y'],(w,action,box)
             else:
                 assert box['y']==pause['y'],(w,action,box)
+    assert len(images)==1 and images[0].endswith('menu-portrait-grey.webp'),images
+    page.reload()
+    page.wait_for_function('window.shell !== undefined')
+    assert page.locator('#still').get_attribute('class')=='landscape summer day'
     page.locator('#journeys [data-do=trip]').focus()
     page.keyboard.press('ArrowRight')
     page.keyboard.press('Enter')

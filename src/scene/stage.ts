@@ -183,7 +183,7 @@ export interface PlannerData {
   preview():Session
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,opening?:Pick<SkyTime,'hour'|'season'|'weather'>){
   deferAdverts(true)
   try{
   const scene=new T.Scene()
@@ -669,7 +669,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const settled=new T.Vector3(Infinity,0,0)
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
-  const damp=createWetness(),passing=createPassing()
+  const damp=createWetness(),passing=createPassing(),menuSky=createPassing()
+  let openingAge=0
+  function releaseMenuLight(){opening=undefined}
   const cadence=createCadence()
   let adaptive=false,paced=''
   /** Real stone. It comes after the first picture, so that no start waits for it. */
@@ -867,7 +869,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
-    if(gameMode!=='menu'){fetchLamps();deferAdverts(false)}
+    if(gameMode!=='menu'){releaseMenuLight();fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
     else if(gameMode==='walk')pos=options.point??stopPoint(routes[options.key],options.index??0)
@@ -1041,7 +1043,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     let heavyAdvance=false
     if(menu){
       if(!settings.reduced){
-        titleTime=mod(titleTime+step,84)
+        // Keep the camera parked through the still's fade, then ease up to cruising speed.
+        openingAge+=step
+        const speed=opening?T.MathUtils.smoothstep(openingAge,1.8,4):1
+        titleTime=mod(titleTime+step*speed,84)
         game.train.s=titleStart+(titleTime%28)*8.15
       }
       if(time-titleRead>10){titleRead=time;titleNow=helsinkiTime()}
@@ -1060,14 +1065,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const elapsed=step*game.tempo
     time+=elapsed
-    const season=game.work?.season??settings.season
+    const light=menu?opening:undefined
+    const season=light?.season??game.work?.season??settings.season
     if(menu)passing.reset()
-    const turning=menu||game.work?undefined:passing.step(elapsed,settings),weather=game.work?'clear':turning?.weather??settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
+    const chosen=light&&openingAge<4?light.weather:settings.weather
+    const turning=light?menuSky.step(elapsed,{weather:chosen,season,live:true}):
+      menu||game.work?undefined:passing.step(elapsed,settings)
+    const weather=game.work?'clear':turning?.weather??chosen
+    ctx={time,contactHeight:track.clearances.height,hour:light?.hour??mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:!light&&!game.work&&settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
     // The menu and pictures show each weather as it is after hours of it.
-    if(menu)damp.reset()
+    if(menu&&!light)damp.reset()
     ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=(lens.bird??lens.operator)?.sky
     if(preview)Object.assign(ctx,preview,{date:undefined,wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
@@ -1144,6 +1153,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
+    // Make the distant shore visible under the fade without blocking a departure on downloads.
+    if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan
     for(const hall of halls)hall.resident?.(city.ground.tiles)
     const tileBuilt=city.busy
@@ -1328,7 +1339,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
     deferAdverts(false)
     throw error
