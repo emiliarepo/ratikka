@@ -784,6 +784,9 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     const ribbed=!p&&Math.abs(ny)<.993
     const angle=ribbed?Math.round(Math.atan2(nx,nz)*32)/32:0
     const acrossX=ribbed?Math.cos(angle):0,acrossZ=ribbed?-Math.sin(angle):0
+    // A clipped or triangular survey fragment has its own bay spacing.
+    // Avoid a vertical joint that stops halfway across a storey.
+    const rectangular=p&&p.spans>0&&p.area>=(p.hi-p.lo)*(p.top-p.bottom)*.98
     const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
@@ -811,7 +814,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)
+      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0)+(p?era*2048:0)+(rectangular?8192:0)
       dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
