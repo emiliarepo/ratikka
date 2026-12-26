@@ -49,8 +49,13 @@ function slabMesh(d:Deck,mat:MeshLambertMaterial){
       }
       slab.i.push(j,j+1,j+2)
       if(kind===12)continue
-      for(const k of [i+6,i+3,i])slab.vertex(base(point(k),depth),0x6a6c68)
-      coords.push(0,0,0,0,0,0,0,0,0)
+      // Continue the deck axes on the underside. A negative lane marks
+      // sheltered concrete, separate from the untextured posts and fascia.
+      for(const k of [i+6,i+3,i]){
+        slab.vertex(base(point(k),depth),0x999c9d)
+        const a=pts[k]-x,b=pts[k+2]-z
+        coords.push(b*u-a*v,a*u+b*v,-1)
+      }
       slab.i.push(j+3,j+4,j+5)
     }
   }

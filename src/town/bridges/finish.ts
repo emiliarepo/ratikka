@@ -175,6 +175,23 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
   albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
   albedo.mulAssign(one.sub(rain.mul(.18).mul(step(.01,moisture))))
+  if(kind==='SECONDARY'){
+    const span=max(fwidth(lane.xy),vec2(.001)).toVar()
+    If(id.lessThan(0),()=>{
+      // Shuttering follows the span. Water collects at the sheet joints,
+      // and the narrower board impressions fade first with distance.
+      const sheet=vec2(1.2,2.4),cell=floor(lane.xy.div(sheet))
+      const local=mod(lane.xy,sheet).toVar(),edge=min(local,sheet.sub(local)).toVar()
+      const seam=max(stripeCoverage(edge.x,.03,span.x),stripeCoverage(edge.y,.024,span.y))
+      const board=stripeCoverage(mod(lane.x.add(.075),.15).sub(.075),.009,span.x)
+      const pour=(grains.sample(mod(cell,256).add(.5).div(256)) as unknown as TextureNode).level(float(0)).r
+      const damp=one.sub(smoothstep(.02,.23,min(edge.x,edge.y))).mul(speck.mul(.43).add(.15))
+      const mottling=patina.sub(.5).mul(.4).add(speck.sub(.5).mul(.34)).add(g.sub(.5).mul(.57))
+      const face=pour.sub(.5).mul(.34).add(mottling).add(1).max(.38)
+      const form=one.sub(seam.mul(.66)).mul(one.sub(board.mul(.42))).mul(one.sub(damp))
+      albedo.assign(painted.mul(mix(1,face.mul(form),near)))
+    })
+  }
   return albedo
 })()
 
