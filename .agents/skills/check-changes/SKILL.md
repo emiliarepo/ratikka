@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |
 | Only the start button begins night work or an errand | `qa/menu.py` selects each job with the city held back, checks the start button and returns to the original direction. |
 | A new phone scene waits for the GPU before warming sun shadows, one layer per picture | `tests/gpu-shadow-pass.test.mts` holds the queue open across a scene change, counts casters and checks the full map returns |
 | The phone title keeps What’s new, Controls, Credits and sound directly below the tram | `qa/menu.py` opens a saved journey in the title shell at 320 × 568 and in short landscape, checks logo clearance and requires 44 px targets. |
