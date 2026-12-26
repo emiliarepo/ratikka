@@ -61,7 +61,7 @@ import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
-import {askEarly} from '../core/early.js'
+import {askEarly,dedupeReads} from '../core/early.js'
 import {part as fetched} from '../core/part.js'
 import {patiently} from '../core/patient.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
@@ -89,6 +89,7 @@ import {cityCars} from '../life/traffic/index.js'
 import {decorate} from '../town/buildings/decoration.js'
 import type {RideSurface} from './metro-world.js'
 import {createTrack} from '../town/track/index.js'
+import {deferAdverts} from '../town/adverts/sheet.js'
 import {readWorld,walkerNetwork,decodeWalkersOffThread,decodeTrafficOffThread,roads} from './scene-data.js'
 
 export interface StageSettings {
@@ -170,6 +171,8 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
 const metroFiles=['trunk/release.json','trunk/city.json','trunk/metro.rc','trunk/metro-world.rc','matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
 
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>){
+  deferAdverts(true)
+  try{
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
   // forces Three to multiply even the frozen city meshes again.
@@ -214,7 +217,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
   })
-  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).then(r=>r.regional?{...r,regional:askEarly(r.regional,metroFiles)}:r).catch(error=>{
+  let stopRegional:(()=>void)|undefined
+  const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).then(r=>{
+    if(!r.regional)return r
+    const deduped=dedupeReads(askEarly(r.regional,metroFiles))
+    stopRegional=deduped.stop
+    return {...r,regional:deduped.source}
+  }).catch(error=>{
     metroUnavailable=true
     console.warn('Metro release unavailable',error)
     return undefined
@@ -281,7 +290,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // the outer rooms and rails on approach, on every device. The native
   // trunk rooms below stay eager on desktop, where one takes several frames.
   const onApproach=limitedMemory||!!installed
-  const trunkFiles=installed?await (await fetched(import('./west-extension.js'))).archivedFiles(installed.checked):await releaseP
+  const rawTrunk=installed?await (await fetched(import('./west-extension.js'))).archivedFiles(installed.checked):await releaseP
+  const dedupedTrunk=rawTrunk?dedupeReads(rawTrunk):undefined
+  const trunkFiles=dedupedTrunk?.source
   if(installed&&trunkFiles)metro=await activateReleasedEast(trunkFiles)
   const exactManifest=eastAsset(metro,'city.json')
   const {meta,paths}=readWorld(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,pathsRaw)
@@ -465,6 +476,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(root)packStationLighting(root)
     }
   }
+  dedupedTrunk?.stop()
+  stopRegional?.()
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   function showDepartures(source:Departures){
@@ -474,9 +487,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   showDepartures(timetabled(table))
   const track=createTrack(rails,paths,table,{mobile:compact})
   city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
-  if(meta.extras?.includes('lamps.rc'))void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
-    // Without it only the streets of loaded tiles are lit.
-    .catch(error=>console.warn('Lamp places unavailable',error))
+  let lampsStarted=false
+  const fetchLamps=()=>{
+    if(lampsStarted||!meta.extras?.includes('lamps.rc'))return
+    lampsStarted=true
+    void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
+      // Without it only the streets of loaded tiles are lit.
+      .catch(error=>console.warn('Lamp places unavailable',error))
+  }
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
@@ -763,6 +781,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   async function prepareEmergence(point:Parameters<typeof city.prepare>[0]){
     hold.end()
     display.idlePictures?.release()
+    fetchLamps()
+    deferAdverts(false)
     await Promise.all([prepareStreet(),city.prepare(point),prepareSurfaceFleet()])
   }
   /** Ready the streets that a Metro ride cannot see yet, or the picture in which it leaves the tunnel would build
@@ -787,6 +807,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     const gameMode=options.mode
+    if(gameMode!=='menu'){fetchLamps();deferAdverts(false)}
     let pos
     if(gameMode==='menu'){game.work=undefined;pos=title()}
     else if(gameMode==='walk')pos=options.point??stopPoint(routes[options.key],options.index??0)
@@ -831,6 +852,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!limitedMemory)void startRegion(earlyTraffic)
     started=true
     fetchScans()
+    fetchLamps()
+    deferAdverts(false)
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
@@ -1232,6 +1255,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+  }catch(error){
+    deferAdverts(false)
+    throw error
+  }
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>

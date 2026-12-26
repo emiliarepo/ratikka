@@ -166,3 +166,11 @@ class ModuleSources(unittest.TestCase):
         with patch.object(package_site, 'git', return_value=tree+b'src/unexpected.js\n'):
             with self.assertRaisesRegex(ValueError, 'Unexpected source type'):
                 list(package_site.module_sources('HEAD'))
+
+    def test_headers_cache_versioned_city_and_woff2_fonts(self):
+        self.assertIn('/city/r/*\n  Cache-Control: public, max-age=31536000, immutable', package_site.CLOUDFLARE_HEADERS)
+        self.assertIn('/identity/fonts/*\n  Cache-Control: public, max-age=31536000, immutable', package_site.CLOUDFLARE_HEADERS)
+        html = (package_site.ROOT / 'web/index.html').read_text()
+        self.assertIn('Manrope.woff2', html)
+        self.assertIn('Finlandica.woff2', html)
+        self.assertNotIn('.ttf', html)

@@ -16,6 +16,15 @@ export function cell(i:number){
 }
 
 const file=(name:Poster)=>new URL('../../adverts/'+name+'.webp',import.meta.url)
+let held=false
+const queued:Array<()=>void>=[]
+
+/** Hold poster image fetches until boot has shown the menu (or a journey begins). */
+export function deferAdverts(on:boolean){
+  held=on
+  if(!on)while(queued.length)queued.shift()!()
+}
+
 async function picture(name:Poster,scale:number,signal:AbortSignal){
   const response=await fetch(file(name),{signal})
   if(!response.ok)throw Error('No poster '+name)
@@ -47,8 +56,10 @@ export function posterSheet(names:readonly Poster[],scale:number){
   }
   function ready(hang:()=>void){
     const done=()=>{if(!leaving.signal.aborted)hang()}
-    if(typeof createImageBitmap!=='function')done()
-    else load().then(done,()=>{blank=true;done()})
+    if(typeof createImageBitmap!=='function'){done();return}
+    const start=()=>{if(!leaving.signal.aborted)load().then(done,()=>{blank=true;done()})}
+    if(held)queued.push(start)
+    else start()
   }
   return {map,ready,dispose(){
     leaving.abort()
