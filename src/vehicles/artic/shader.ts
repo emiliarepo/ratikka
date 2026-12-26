@@ -68,18 +68,21 @@ const coat=Fn(()=>{
 
 const inside=step(1.5,surface).mul(step(surface,PANE-.5))
 // Project the sun into the rotating section. Each vehicle supplies its own
-// sill and lintel heights. Soften the mullions towards the end of the car.
+// sill and lintel heights. The repeated mullions use a common pitch.
 const localSun=varying(vec4(tones.sunDir,0).mul(modelWorldMatrix).xyz)
+export function sidePane(at:Node<'vec2'>,heights:Node<'vec3'>){
+  const lower=smoothstep(heights.y.sub(.09),heights.y.add(.09),at.x)
+  const upper=smoothstep(heights.z.sub(.1),heights.z.add(.1),at.x).oneMinus()
+  const frame=smoothstep(.018,.11,abs(fract(at.y.div(1.54)).sub(.5)))
+  return lower.mul(upper).mul(frame)
+}
 const windowLight=Fn(()=>{
   const side=abs(localSun.x).max(.06)
   const travel=float(1.13).sub(place.x.mul(sign(localSun.x))).div(side).toVar()
   const at=place.yz.add(localSun.yz.mul(travel))
-  const lower=smoothstep(windows.y.sub(.09),windows.y.add(.09),at.x)
-  const upper=smoothstep(windows.z.sub(.1),windows.z.add(.1),at.x).oneMinus()
-  const frame=smoothstep(.018,.11,abs(fract(at.y.div(1.54)).sub(.5)))
   const reach=smoothstep(3,6,travel).oneMinus().mul(smoothstep(.06,.32,side))
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
-  return lower.mul(upper).mul(frame).mul(reach).mul(facing).mul(windowSun).mul(openSky)
+  return sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky)
 })
 const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
