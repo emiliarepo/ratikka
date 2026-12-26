@@ -3,7 +3,7 @@ import {CanvasTexture,type BufferAttribute,type BufferGeometry,type InterleavedB
 /** Three's books on the shapes that the graphics card holds. */
 export interface Shapes {_geometries:{has(shape:BufferGeometry):boolean}}
 /** Three's books on the pictures that the graphics card holds. */
-export interface Pictures {_textures:{has(map:Texture):boolean;get(map:Texture):{onDispose?:()=>void}}}
+export interface Pictures {_textures:{has(map:Texture):boolean;get(map:Texture):{initialized?:boolean;onDispose?:()=>void}}}
 /** Seconds without a drawing after which a shape is taken off the card. */
 const REST=30
 /** Milliseconds of a frame for shapes that come back. One shape comes back in any case. */
@@ -101,6 +101,12 @@ export class IdlePictures {
     private readonly onEvict:(materials:ReadonlySet<Material>)=>void,
   ){}
 
+  /** Three opens an empty record for every picture that somebody asks about. */
+  private there(map:Texture){
+    const {_textures}=this.three
+    return _textures.has(map)&&!!_textures.get(map).initialized
+  }
+
   private mapsOf(material:Material){
     const cached=this.mats.get(material)
     if(cached&&cached.version===material.version)return cached.maps
@@ -141,7 +147,7 @@ export class IdlePictures {
   /** Was a picture of this material taken off, and is it not back yet? */
   gone(material:Material){
     if(!this.left.has(material))return false
-    if(this.mapsOf(material).some(map=>map.version>0&&!this.three._textures.has(map)))return true
+    if(this.mapsOf(material).some(map=>map.version>0&&!this.there(map)))return true
     this.left.delete(material)
     return false
   }
@@ -181,7 +187,7 @@ export class IdlePictures {
   release(rest=0){
     const {held,three:{_textures}}=this,cutoff=this.clock-rest
     for(const [map,{at,x,z}] of held){
-      if(!_textures.has(map)){
+      if(!this.there(map)){
         held.delete(map)
         continue
       }

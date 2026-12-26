@@ -57,7 +57,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}

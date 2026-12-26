@@ -145,20 +145,13 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
       rows.set(key,{plate,index,height})
       return {edge,h,index,length}
     })
-    const list=[...rows.values()]
-    const natural=list.map(r=>Math.max(16,Math.min(192,r.height)))
-    const rawSum=natural.reduce((a,b)=>a+b,0)
-    const shrink=rawSum>4096?4096/rawSum:1
-    const packed=natural.map(h=>Math.max(16,Math.floor(h*shrink)))
-    const offsets:number[]=[]
-    let totalH=0
-    for(const rh of packed){offsets.push(totalH);totalH+=rh}
-    const map=batchArtwork(1024,totalH,function*(c){
-      for(const {plate,index,height} of list){
-        const rh=packed[index]
+    const n=rows.size
+    const band=Math.min(192,Math.floor(4096/n))
+    const map=batchArtwork(1024,band*n,function*(c){
+      for(const {plate,index,height} of rows.values()){
         c.save()
-        c.translate(0,totalH-offsets[index]-rh)
-        c.scale(1,rh/height)
+        c.translate(0,(n-index-1)*band)
+        c.scale(1,band/height)
         c.beginPath()
         c.rect(0,0,1024,height)
         c.clip()
@@ -169,12 +162,11 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
     })
     const panels=new Batch(p=>p,map)
     for(const {edge,h,index,length} of signs){
-      const y0=offsets[index],rh=packed[index]
-      const offset=(y0+1)/totalH,vSpan=(rh-2)/totalH
+      const offset=(index+1/band)/n
       let u=0
       for(let j=1;j<edge.length;j++){
         const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
-        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,vSpan,offset,u)
+        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
         u=end
       }
     }
