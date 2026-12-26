@@ -276,10 +276,13 @@ function snowed(snow:Node<'float'>){
 }
 
 export function addVallila(root:Object3D,paths:unknown,snow:Node<'float'>){
+  const CELL=300,material=paint(),cells=new Map<string,Batch>()
   for(const d of crossingRows(paths)){
     if(!record(d)||!list(d.walls)||!d.walls.length)continue
     if(!surfaceDeck(d))throw new Error('Bad RC crossing scenery '+d.way)
-    const m=new Batch()
+    const [wx,,wz]=d.walls[0][0],key=Math.floor(wx/CELL)+'_'+Math.floor(wz/CELL)
+    let m=cells.get(key)
+    if(!m)cells.set(key,m=new Batch())
     panels(m,d)
     for(const [a,b,...hangers] of d.suspension||[]){
       for(const p of [a,b])m.post(p,.095,6.53,0x535e5e,.068)
@@ -328,6 +331,6 @@ export function addVallila(root:Object3D,paths:unknown,snow:Node<'float'>){
         m.i.push(j,j+1,j+2)
       }
     }
-    m.add(root,paint(),d.name+' • rakenteet',true)
   }
+  for(const [key,m] of cells)m.add(root,material,'Vallila • rakenteet '+key,true)
 }

@@ -10,6 +10,7 @@ function below(p:Vertex,h:number):Point{
 // Luminaires use an unlit material. The baked gradient avoids adding a
 // per-pixel light to every scene material for each fixture in the bore.
 export function addPassageLights(root:Object3D,paths:unknown){
+  const lining=paint(),lamp=new MeshBasicMaterial({vertexColors:true})
   for(const d of crossingRows(paths)){
     if(!record(d)||d.lining===undefined)continue
     if(!rows(d.lining,rim)||d.lining.length!==2||
@@ -48,7 +49,7 @@ export function addPassageLights(root:Object3D,paths:unknown){
           shell.beam(below(p,5.88),below(q,5.88),.12,.18,0x28655f)
       }
     }
-    shell.add(root,paint(),'Tunnel lining')
-    lamps.add(root,new MeshBasicMaterial({vertexColors:true}),'Tunnel lights')
+    shell.add(root,lining,'Tunnel lining')
+    lamps.add(root,lamp,'Tunnel lights')
   }
 }

@@ -83,7 +83,7 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
   const station=centralStation(mobile,()=>{
     const front=createEliel(data?.supports||[])
     return {models:[createAsema(!!data&&!!trains),createTeatteri(),front],
-      platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,front,trains,stands,()=>signs)}
+      platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,mobile,front,trains,stands,()=>signs)}
   })
   return Object.assign(station,{
     /** Every track sign shows its next train from here. */
@@ -96,7 +96,7 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
 }
 type Signs=((clock:number)=>TrackSigns)|undefined
 
-function createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
+function createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
   const yard=data?createYard(data,!!central):null,roof=createLaiturikatos()
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof],stands=[...timetable]
@@ -129,10 +129,10 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   const screens=boards?createConcourseScreens():null
   if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
-  const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)]):null
+  const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)],mobile):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
   let minute=NaN,source:Signs
-  function update(ctx: StationFrame,p: StationPoint){
+  function update(ctx: StationFrame,p: StationPoint,ahead?: StationPoint){
     const dist=Math.hypot(p.x+270,p.z+226)
     bus.group.visible=dist<850
     if(bus.group.visible)bus.update(ctx)
@@ -154,7 +154,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
           screens?.trains(signs,ctx.clock)
         }
       }
-      travellers.update(ctx,p)
+      travellers.update(ctx,p,ahead)
       for(const {pad,sm5} of stock){
         sm5.group.visible=dist<740
         if(sm5.group.visible)sm5.update({night:ctx.night,doors:1,side:pad.side,leading:true})

@@ -88,7 +88,7 @@ export function createTrainWheels(paths:unknown,surface:(x:number,z:number,y:num
     const active=new Set<string>()
     for(const t of trams){
       const {stock}=t,route=routes[t.key]
-      if(!isTrain(stock)||stock==='sm2'||!route)continue
+      if(!isTrain(stock)||stock==='sm2'||!route||route.beyond(t.s,eye.x,eye.z,NEAR+60))continue
       const at=bayFrame(route,t.s,stock,t.flip)
       if(!near(at))continue
       const uid=t.uid??t.key,key=hash([...uid].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,7))
