@@ -1,4 +1,5 @@
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
+import type {Errand} from './errands.js'
 import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
@@ -87,6 +88,7 @@ export interface Train extends Partial<CabState & Sample>,Unit {
 
 export interface StartOptions {
   work?:Tool
+  errand?:Errand
   stock?:Stock
   assignment?:Assignment
   mode:JourneyMode
@@ -254,6 +256,7 @@ const AT_SIGNAL=25,NEAR_PLATFORM=150
 const MOST=.8
 export class Session{
   work?:NightWork
+  errand?:Errand
   stock:Stock='x54'
   assignment?:Assignment
   routes:Routes

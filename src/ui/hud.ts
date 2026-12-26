@@ -156,6 +156,7 @@ export class HUD{
     const work=drive&&!m?g.work:undefined
     const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
     if(work)this.offer({action:'transfer',label:work.done?'End shift':(work.on?'Switch off ':'Switch on ')+work.name})
+    else if(g.errand?.report)this.offer({action:'transfer',label:'Finish errand'})
     else this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
@@ -166,7 +167,7 @@ export class HUD{
     const shift=this.app.shift
     this.scorecard(shift||work?null:trip?.card??null)
     const wait=m?m.drivenCar()?.held?'traffic':undefined:g.waiting
-    const status=work?work.status:shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
+    const status=work?work.status:g.errand?g.errand.status:shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
       !outside&&trip?.last?'Last stop':m?'':this.explain(wait)
     present(get('shift'),!!status)
     if(status)write('shift',status)
