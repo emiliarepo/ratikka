@@ -222,9 +222,11 @@ export class Fleet{
     }
     if(this.passengers.length||this.hadPassengers){
       if(ahead&&this.passengers.length){
+        // Every rider vertex stays within 1.15 m horizontally and [0, 2.15 m] vertically of its floor anchor.
+        const reach=1.15*Math.hypot(ahead.x,ahead.z)+Math.max(0,2.15*ahead.y)
         let anyAhead=false
         for(const {x,y,z} of this.passengers){
-          if((x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z>= -0.9){anyAhead=true;break}
+          if((x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z>= -reach){anyAhead=true;break}
         }
         if(!anyAhead){
           this.carriages.group.visible=false
