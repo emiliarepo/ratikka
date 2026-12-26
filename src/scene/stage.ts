@@ -1050,6 +1050,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       winter.update(step,ctx,camera)
       life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
         crowd:level.crowd},camera.position)
+      const delivery=game.errand
+      if(delivery&&!delivery.report){
+        const {x,y,z,bearing}=delivery.task.target
+        if(Math.hypot(x-camera.position.x,z-camera.position.z)<65)
+          life.guests=[...life.guests,{x,y,z,id:985321,yaw:bearing,speed:0,pose:'wait'}]
+      }
     }else life.guests=[]
     // Whoever is in the present picture stays there.
     if(!foreseeing)life.update(game,ctx,camera,forward,lens.gait)
