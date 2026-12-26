@@ -88,6 +88,31 @@ for(const level of [0,1,2] as const)test(`every body at level ${level} is whole 
   }
 })
 
+test('bare hands keep four separate fingertips in both street views',()=>{
+  const look={...lookOf(24,'summer'),gloves:undefined}
+  for(const level of [1,2] as const){
+    const {index,skin}=buildFigure(look,level)
+    for(const side of [-1,1]){
+      const fingers=limb(side,'fingers'),parts=new Map<number,Set<number>>()
+      for(let i=0;i<index.length;i+=3){
+        const face=index.subarray(i,i+3)
+        if(!face.every(v=>skin[4*v+1]===fingers&&skin[4*v+2]===65535))continue
+        const part=new Set<number>()
+        for(const v of face)for(const point of parts.get(v)??[v])part.add(point)
+        for(const point of part)parts.set(point,part)
+      }
+      assert.equal(new Set(parts.values()).size,4)
+    }
+  }
+})
+
+test('winter clothes, hair and accessories fit together in a crowd page',()=>{
+  for(const level of [1,2] as const)for(const hat of ['none','pompom'] as const){
+    const form=buildFigure({...lookOf(45,'winter'),hat,hair:'braids',glasses:'round',bag:'backpack',scarf:0xff9988,top:'parka',pattern:'plain'},level)
+    assert.ok(form.vertices<=rooms[level].vertices&&form.index.length<=rooms[level].faces*3)
+  }
+})
+
 test('palms meet the pole and planted soles stand on the deck',()=>{
   const life=createLife()
   for(const side of [-1,1])for(let i=0;i<24;i+=3){
@@ -166,6 +191,10 @@ test('a crowd that comes into sight is made one body at a time, the closest firs
   assert.equal(count(),12)
   assert.ok(points()>plain*1.3)
   life.dispose()
+})
+
+test('the last person in every crowd page fits a 16-bit index',()=>{
+  for(const {vertices,pages,few} of rooms)for(const size of [...pages,...few])assert.ok(vertices*size<=65536)
 })
 
 test('phones and Light keep a full street of people within three and a half megabytes',()=>{
