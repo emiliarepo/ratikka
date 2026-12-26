@@ -145,7 +145,7 @@ const at=(street:Street)=>{const p=street.at(street.length/2);return p.left+p.ri
 
 function kerbs(tile:RoadTile,street:Street,batch:Sink){
   for(const [bit,sign] of [[CUT_LEFT,-1],[CUT_RIGHT,1]] as const)for(const [a,b] of open(street,bit)){
-    const n=Math.max(1,Math.ceil((b-a)/6))
+    const n=Math.max(1,Math.ceil((b-a)/1.8))
     const profile=(s:number)=>{
       const p=street.at(s),d=sign<0?-p.left:p.right
       const v=(q:number,h:number):Vertex=>{
@@ -158,14 +158,16 @@ function kerbs(tile:RoadTile,street:Street,batch:Sink){
       // Mapped pavements already have a kerb in the ground, and a wall beside the street needs none.
       return {on:p.y===undefined&&paved.has(inside)&&(outside<4||outside===14)&&
         Math.abs(level(d+sign*.23)-level(d-sign*.8))<.4,
-        a:v(d-sign*.02,-.02),b:v(d,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
+        a:v(d-sign*.02,-.02),lip:v(d,.086),b:v(d+sign*.024,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
     }
     let p=profile(a)
     for(let i=1;i<=n;i++){
       const q=profile(a+(b-a)*i/n)
       if(p.on&&q.on){
-        batch.quad(p.a,p.b,q.b,q.a,kerb)
-        batch.quad(p.b,p.c,q.c,q.b,kerb)
+        const stone=[kerb,0xb0aca3,0xbcbab1,0xb6b0a7][i%4]
+        batch.quad(p.a,p.lip,q.lip,q.a,stone)
+        batch.quad(p.lip,p.b,q.b,q.lip,0xd1cdc4)
+        batch.quad(p.b,p.c,q.c,q.b,stone)
         batch.quad(p.c,p.d,q.d,q.c,kerb)
       }
       p=q

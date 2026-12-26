@@ -49,21 +49,26 @@ import {createVaihto} from '../life/tripla/index.js'
 import {unitId,unitsOf} from '../vehicles/commuter/coupling.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
-const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
+const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
 const pore=lampLit(),contact=contactShade()
 const stripe=roadPaint()
 const lamp=lampHead(0xffdd9d)
 
 function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){
-    m.axis(p,.057,.189,z,.363,.42,.06,dark)
+    m.axis(p,.057,.037,z,.418,.074,.095,dark)
+    for(const x of [-.094,.208])m.beam(xyz(p,x,.053,z),xyz(p,.057,.372,z),.063,.062,dark)
     m.axis(p,.047,.374,z,.543,.039,.08,trim)
     m.beam(xyz(p,-.194,.337,z),xyz(p,-.264,.81,z),.045,.055,dark)
     m.beam(xyz(p,-.204,.591,z),xyz(p,.19,.59,z),.052,.043,steel)
     m.beam(xyz(p,.19,.591,z),xyz(p,.21,.376,z),.039,.042,dark)
   }
-  for(let i=0;i<5;i++)m.axis(p,-.17+i*.102,.436,0,.088,.055,1.844,wood)
-  for(let i=0;i<3;i++)m.axis(p,-.184-i*.019,.563+i*.116,0,.061,.101,1.844,wood)
+  for(let i=0;i<5;i++){
+    const x=-.17+i*.102,y=.426+.002*(i-1)**2
+    m.axis(p,x,y,0,.088,.055,1.844,wood[i])
+    for(const z of [-.691,.691])m.post(xyz(p,x,y+.027,z),.009,.004,steel,.008,5)
+  }
+  for(let i=0;i<3;i++)m.axis(p,-.184-i*.019,.563+i*.116,0,.061,.101,1.844,wood[4-i])
 }
 function rack(p:LinePose,m:Batch){
   for(const z of [-.8,0,.8]){
@@ -73,10 +78,17 @@ function rack(p:LinePose,m:Batch){
 }
 function bin(p:LinePose,m:Batch){
   m.post(xyz(p,0,-.08),.126,.31,trim)
-  m.post(xyz(p,0,.15),.204,.63,0x334f49,.22)
+  m.post(xyz(p,0,.15),.194,.61,0x203330,.207,12)
+  for(let i=0;i<16;i++){
+    const edge=(a:number,h:number,r:number)=>xyz(p,r*Math.cos(a),h,r*Math.sin(a))
+    const a=i*Math.PI/8,b=a+.33
+    m.quad(edge(a,.169,.205),edge(b,.169,.205),edge(b,.751,.222),edge(a,.751,.222),0x46665d)
+  }
+  m.post(xyz(p,0,.134),.208,.037,0x38504c,.208,16)
   m.post(xyz(p,0,.75),.223,.048,0x889189)
-  m.post(xyz(p,0,.79),.196,.131,trim)
-  m.post(xyz(p,0,.922),.233,.077,0x314b48,.02)
+  m.post(xyz(p,0,.79),.123,.131,trim)
+  for(const x of [-.187,.187])m.axis(p,x,.852,0,.041,.148,.062,steel)
+  m.post(xyz(p,0,.922),.233,.077,0x314b48,.093,16)
 }
 function cabinet(p:LinePose,m:Batch){
   m.axis(p,0,.065,0,.38,.27,.8,0x535857)
@@ -128,8 +140,13 @@ function signal(p:LinePose,m:Batch,l:Batch){
   m.axis(p,0,2.77,0,.321,.91,.263,0x162529)
   for(let i=0;i<3;i++){
     const color=i===0?0xc9482c:0x282e2e
-    m.axis(p,0,3.048-i*.283,.137,.178,.178,.046,color)
-    m.axis(p,0,3.169-i*.283,.17,.228,.027,.169,dark)
+    const y=3.048-i*.283
+    const lens=(j:number,r:number,d:number)=>xyz(p,r*Math.cos(j*Math.PI/6),y+r*Math.sin(j*Math.PI/6),d)
+    for(let j=0;j<12;j++){
+      m.quad(lens(j,.123,.133),lens(j+1,.123,.133),lens(j+1,.097,.159),lens(j,.097,.159),trim)
+      m.quad(lens(j,.097,.159),lens(j+1,.097,.159),lens(j+1,0,.178),lens(j,0,.178),color)
+      if(j<6)m.quad(lens(j,.121,.137),lens(j+1,.121,.137),lens(j+1,.121,.28),lens(j,.121,.28),dark)
+    }
   }
   m.axis(p,-.054,1.23,0,.123,.179,.124,0xf4c227)
 }
