@@ -1,3 +1,4 @@
+import {scenery} from '../render/levels.js'
 import {hydrate} from '../town/ground/spatial.js'
 import type {MetroData} from '../travel/metro/data.js'
 import {eastAccess,eastAsset,decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -59,7 +60,7 @@ import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {streetLights} from './street.js'
-import {freezeStaticSubtree,markNoShadowSubtree} from '../render/gpu/still.js'
+import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
@@ -133,11 +134,6 @@ export function layer(scene:T.Object3D,name:string){
   return g
 }
 
-const LODS=[
-  {radius:235,coarse:720,high:28,mid:115},
-  {radius:380,coarse:1350,high:64,mid:175},
-  {radius:490,coarse:1850,high:92,mid:225}
-]
 /** Metres. Ground that is missing closer than this is built in the next frame, however busy that is. */
 const NEAR=96
 /** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
@@ -150,12 +146,6 @@ const TURN=3,MOST=8
 const FAST=45
 /** Metres. New ground closer than this never waits for its shader. */
 const FAR=200
-const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
-const MOBILE_LODS=[
-  {radius:235,coarse:720,high:28,mid:115},
-  {radius:310,coarse:1050,high:52,mid:155},
-  {radius:440,coarse:1700,high:85,mid:215}
-]
 function remove(obj:T.Object3D|null|undefined){
   if(!obj)return
   obj.removeFromParent()
@@ -331,13 +321,15 @@ export class CityView {
     this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
-    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
+    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
     markNoShadowSubtree(terrain)
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
     screen?.behind(buildings)
     this.layers.buildings.add(this.horizon.root)
+    markStaticLayer(this.horizon.root)
     markNoShadowSubtree(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
+    markStaticLayer(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
     this.terminus.group.userData.open=true
@@ -509,7 +501,8 @@ export class CityView {
   private preparing=false
   /** Only Ultra pays for walls with depth and trees with single leaves. */
   private get deep(){return this.ultra&&!this.mobile}
-  private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
+  private get level(){return scenery(this.quality,this.ultra,this.mobile)}
+  private lod(){return this.level.tiles}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
     this.generation++
@@ -537,7 +530,7 @@ export class CityView {
       // Keep street detail ahead of the look-ahead and eviction margins.
       const close=fast?NEAR/2:mid
       wanted.sort((a,b)=>Number(b.distance<close)-Number(a.distance<close)||a.score-b.score)
-      wanted.splice([9,16,25][this.quality])
+      wanted.splice(this.level.tileLimit)
     }else wanted.sort((a,b)=>a.score-b.score)
     this.desired=new Map(wanted.map(r=>[r.key,r]))
     for(const [key,row] of this.active)if(!this.desired.has(key))this.evict(key,row)

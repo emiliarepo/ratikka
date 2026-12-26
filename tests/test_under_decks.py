@@ -16,7 +16,7 @@ AXIS = [90., 60., 1., 0., 20., 16., 16., 0.]
 @pytest.fixture
 def clear(tmp_path):
     """Runs the step on a tile where a bank crosses the way at x 100. Returns its heights in metres before and after."""
-    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=(), trains=()):
+    def run(ways, tracks=(), deck=True, crest=15., keep=(), notch=None, floor=(), trains=(), extra=()):
         z = np.arange(193.)
         h = np.maximum(10., crest-np.maximum(0, np.abs(z-60)-4))[:, None]*np.ones(193)
         if notch:
@@ -35,7 +35,7 @@ def clear(tmp_path):
         far = dict(points=[[-500., 0., float(n), 0, 1] for n in range(3)])
         put('paths.rc', dict(routes={'12-0': far, **{f't{n}': dict(points=t) for n, t in enumerate(tracks)}},
                              rata=dict(lines=[dict(points=t) for t in trains]),
-                             crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9'])] if deck else []))
+                             crossings=[dict(way='w9', outline=outline, axis=AXIS, depth=.6, members=['w9']), *extra] if deck else []))
         (tmp_path/'release.json').write_text(json.dumps(dict(format=3, files=files)))
         source = tmp_path/'features.jsonl'
         source.write_text(''.join(json.dumps([name, tags, [(25497000+x, 6673000-z) for x, z in points]])+'\n'
@@ -209,3 +209,31 @@ def test_a_footbridge_along_the_edge_of_a_deck_leaves_the_path_below_open(clear)
     edge = ('w2', {'highway': 'footway', 'bridge': 'yes', 'layer': '1'}, [(109.5, 50), (109.5, 70)])
     _, _, after = clear([('w1', PATH, [(107.5, 20), (107.5, 100)]), edge])
     assert after[57:64, 107:109] == pytest.approx(10, abs=.05)
+
+
+SIDE = [('w9', dict(PATH, bridge='yes', layer='1'), [(90, 60), (100, 60), (110, 60)]), ('w1', PATH, [(100, 60), (100, 53)]),
+        ('w2', {'highway': 'steps'}, [(100, 53), (100, 39)]), ('w3', PATH, [(100, 39), (100, 20)])]
+
+
+def test_a_stair_beside_a_bridge_runs_from_its_slab_to_the_path_below(clear):
+    # The survey shows no landing, and a heap where the foot of the stair is.
+    _, _, after = clear(SIDE, crest=10., notch=np.s_[38:42, 98:103])
+    way = after[36:54, 100]
+    assert after[53:55, 100] == pytest.approx(16, abs=.1) and way[:2] == pytest.approx(10, abs=.05)
+    assert np.diff(way).min() >= 0 and np.diff(way).max() < .5
+    assert after[57:, 100] == pytest.approx(10)  # below the bridge
+
+
+def test_a_way_from_the_side_of_a_bridge_without_a_stair_to_climb_keeps_its_ground(clear):
+    level = [*SIDE[:2], ('w2', {'highway': 'steps'}, [(100, 53), (100, 10)]), ('w3', PATH, [(100, 10), (100, 4)])]
+    apart = [('w9', dict(PATH, bridge='yes', layer='1'), [(90, 60), (110, 60)]), *SIDE[1:]]
+    for ways in (SIDE[:2], level, apart):
+        _, before, after = clear(ways, crest=10.)
+        assert np.array_equal(after, before)
+
+
+def test_a_flight_with_its_own_treads_keeps_the_ground_below_it(clear):
+    flight = dict(way='stair-w2', source='stair', members=['w2'], depth=.3,
+                  outline=[[99, 39], [101, 39], [101, 53], [99, 53]], axis=[100., 39., 0., 1., 14., 10., 16., 0.])
+    _, before, after = clear(SIDE, crest=10., extra=[flight])
+    assert np.array_equal(after, before)

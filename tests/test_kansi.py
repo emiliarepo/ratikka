@@ -89,7 +89,7 @@ def test_clearance_and_walks(district):
         const g=new Ground({cells:[],materials:['pavement'],sea:.2},data)
         for(const [key,h] of Object.entries(data.cells)){
           const [i,k]=key.split('_').map(Number)
-          g.tiles.set(key,{key,x:i*192,z:k*192,h,ground:new Uint8Array(195*195),
+          g.tiles.set(key,{key,i,k,x:i*192,z:k*192,h,ground:new Uint8Array(195*195),
                            blocked:[],factor:1,dim:195,walls:data.walls})
         }
         const wires=kansiWires(data)

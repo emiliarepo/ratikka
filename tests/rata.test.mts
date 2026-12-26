@@ -10,6 +10,8 @@ const data:unknown=process.argv.includes('--live')?JSON.parse(readFileSync(0,'ut
   footbridge:[[-457,14.86,-1320],[-385,15.57,-1318]],
   points:[],islands:[],spans:[],portals:[]
 }
+const context={fillRect(){},fillText(){}}
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
 const m=createRata({rata:data})
 assert.ok(m)
 assert.equal(m.surface(-422,-1319,6),null)
@@ -211,8 +213,6 @@ const stations=createRata({rata:{
 assert.ok(stations)
 assert.ok(stations.shells.has('broof-5000')&&stations.roofs.has('broof-5000'))
 const empty=stations.group.children.length
-const context={fillRect(){},fillText(){}}
-Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
 try{
   for(const x of [0,5000,10000,0]){
     assert.equal(stations.surface(x,8,6)?.blocked,true)

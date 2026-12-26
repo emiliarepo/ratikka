@@ -104,12 +104,55 @@ def followed(ways, modes):
                     yield line
 
 
+class Lines:
+    """The lines that cars, buses and cyclists follow."""
+    def __init__(self, ways):
+        self.cars = sh.STRtree(list(followed(ways, ('car', 'bus'))))
+        self.cycling = sh.STRtree(list(followed(ways, ('cycle',))))
+
+    def spare(self, shape):
+        """Metres that a thing here leaves beyond what traffic needs. Below zero it is in the way."""
+        return min((d-need for tree, need in ((self.cars, LANE), (self.cycling, CYCLING))
+                    for d in tree.query_nearest(shape, return_distance=True, all_matches=False)[1]), default=np.inf)
+
+
+def by_the_kerb(lines, street, middle, survey):
+    """Use the two surveyed kerbs separately. A narrow street may have room on only one side."""
+    at = street.line.project(sh.Point(middle))
+    (p,), (right,), (left_width,), (right_width,) = street.at([at])
+    # Residential streets keep their class width in Roads. Use the actual asphalt for parking.
+    ray = sh.LineString([p-10*right, p+10*right])
+    road = survey.union(ray)
+    if not road.is_empty:
+        section = next((part for part in sh.get_parts(road.intersection(ray)) if part.distance(sh.Point(p)) < .01), None)
+        if section is None:
+            return
+        edges = (sh.get_coordinates(section)-p) @ right
+        left_width, right_width = -edges.min(), edges.max()
+        if max(left_width, right_width) >= 10:
+            return
+    heading = atan2(-right[0], right[1])
+    places = []
+    for side, width in ((1, right_width), (-1, left_width)):
+        if width < WIDTH:
+            continue
+        centre = np.round(p+side*right*(width-WIDTH/2), 2)
+        yaw = round(heading+(pi if side < 0 and not street.oneway else 0.), 3)
+        shape = footprint(centre, yaw)
+        if not road.is_empty and not road.buffer(.02).covers(shape):
+            continue
+        spare = lines.spare(shape)
+        if spare >= 0:
+            places.append((spare, centre, yaw))
+    if places:
+        return max(places, key=lambda spot: spot[0])[1:]
+
+
 class Street:
     """What stands and moves around a place."""
     def __init__(self, city, ways, nodes):
         self.city = city
-        self.lanes = sh.STRtree(list(followed(ways, ('car', 'bus'))))
-        self.cycling = sh.STRtree(list(followed(ways, ('cycle',))))
+        self.lines = Lines(ways)
         self.platforms = sh.STRtree([f.g for f in ways if 'platform' in (
             f.get('public_transport'), f.get('highway'), f.get('railway'))])
         self.stops = sh.STRtree([f.g for f in nodes if f.get('highway') == 'bus_stop' or f.get('railway') == 'tram_stop'
@@ -139,8 +182,7 @@ class Street:
         """Whether anybody who passes on the road would touch it."""
         if any(lane.distance(shape) < LANE for b in self.blocks(p) for lane in b.lanes):
             return True
-        if (self.lanes.query(shape, predicate='dwithin', distance=LANE).size
-                or self.cycling.query(shape, predicate='dwithin', distance=CYCLING).size):
+        if self.lines.spare(shape) < 0:
             return True
         return any(f.g.distance(shape) < (ONE_WAY if f.get('oneway') == 'yes' else PASSING)
                    for f in self.road.near(shape, PASSING) if f.get('highway') != 'service')

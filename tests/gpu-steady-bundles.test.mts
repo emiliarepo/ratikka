@@ -217,3 +217,13 @@ test('static hall-light materials are steady while dynamic roomLight ceilings st
   assert.equal(editionOf(movable),undefined)
   assert.notEqual(editionOf(evening),undefined)
 })
+
+test('the sky reaches WebGPU finishes even without the street lamp grid',async()=>{
+  const {display}=await setup()
+  const scene=new Scene()
+  assert.ok(!display.lamps)
+  const sky=createSky(scene,display)
+  assert.ok(scene.environmentNode)
+  sky.sky.material.dispose()
+  display.dispose()
+})

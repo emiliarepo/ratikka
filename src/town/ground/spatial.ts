@@ -61,6 +61,7 @@ export interface Tile extends WallTile, Record<string,unknown> {
   edges?:Uint8Array<ArrayBuffer>
   buildings:Building[]
   props:Prop[]
+  kerbParking?:boolean
   plants:Plant[]
   bedrock?:Bedrock|null
   /** Ground points moved sideways onto the line of a wall: metres east and south by lattice index. */
