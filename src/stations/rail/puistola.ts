@@ -4,15 +4,14 @@ import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,ve
 import {drawnPicture} from '../../render/drawn.js'
 import {dress} from '../../render/dress.js'
 import {steady} from '../../render/gpu/nodes.js'
-import {Batch,group,paint,xyz,type LinePose} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import {Batch,group,paint,xyz} from '../../render/mesh.js'
+import {roofFrame,type Canopy} from './canopy.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 // The replacement roof has long coloured strips between much narrower steel ribs.
 // Use one layout for glazing and the daylight pattern on the original platform faces.
 export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level:(x:number,z:number,y:number)=>number,sky?:Sky){
-  const [a,b]=roof.axis,[x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
-  const p:LinePose={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
+  const {p,length:len,floor:height}=roofFrame(roof.axis,level),{x,y,z}=p
   const groupRoot=group('Puistola · Parkstad'),glass=new Batch()
   root.add(groupRoot)
   const blue=0x203960,steel=0x687785,half=roof.width/2
@@ -36,7 +35,7 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
     posts.push(s)
     m.axis(p,0,top-.21,s,roof.width,.23,.15,blue)
     for(const side of [-1,1]){
-      const r=side*1.78,[u,,v]=xyz(p,r,0,s),h=level(u,v,y)-y
+      const r=side*1.78,h=height(s,r)
       m.solid.axis(p,r,(top-.3+h)/2,s,.16,top-.3-h,.18,blue)
       m.axis(p,r,h+.11,s,.31,.22,.33,0x939498)
       m.axis(p,r,top-.33,s,.34,.12,.31,steel)
@@ -52,7 +51,7 @@ export function puistola(roof:Canopy,root:Group,m:StationBatch,floor:Batch,level
   for(const bay of [2,6,10,14]){
     if(bay>=bays)continue
     const s=(posts[bay]+posts[bay+1])/2
-    const [u,,v]=xyz(p,0,0,s),h=level(u,v,y)-y
+    const h=height(s)
     m.solid.whole(()=>{
       for(const end of [-1,1]){
         const along=s+end*1.72
