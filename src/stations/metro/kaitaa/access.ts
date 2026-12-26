@@ -5,14 +5,14 @@ import {cutStreetShell} from '../../parts/access/shell-opening.js'
 import {islandEnd} from '../../parts/hall/axis.js'
 import {movingStairs} from '../../parts/hall/flights.js'
 import {glazedEntrance,glazedStation} from '../../parts/hall/glazed-door.js'
-import {hallLift} from '../../parts/hall/room.js'
+import {platformLifts} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
 import {hallView} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
 import {apronEnd,apronWidth,besideDoor,door,flight,halfWidth,pavement,
-  bank,cars,depth,doorway,floors,hall,liftU,lower,opening,platform,readers,underpass,upper} from './plan.js'
+  bank,liftBank,doorway,floors,hall,liftU,lower,opening,platform,readers,underpass,upper} from './plan.js'
 
 const streetTile='-74_11',shell='bw989146920'
 
@@ -30,8 +30,7 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
   const axis=islandEnd(station),{world,local:plan,span}=axis
   const view=hallView(station,defer,()=>kaitaaView(quality,closed))
   axis.place(view.group)
-  const lifts=cars.map(v=>hallLift(axis,liftU,v,{width:1.04,depth,door:.75,levels:[hall,platform],
-    travel:12,glazed:true,name:'Kaitaa · Hissi',cab:'Hissikori',destinations:['1 · Kaitaantie','M · Metro']}))
+  const lifts=platformLifts(axis,liftU,liftBank)
   const group=new Group()
   group.add(view.group,...lifts.map(l=>l.group))
   const {centre,foot,head}=bank,belt=movingStairs([{...flight,axis}])

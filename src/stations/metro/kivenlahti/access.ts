@@ -6,13 +6,13 @@ import {islandEnd} from '../../parts/hall/axis.js'
 import {movingStairs} from '../../parts/hall/flights.js'
 import {planTriangles} from '../../parts/hall/deck.js'
 import {glazedEntrance,glazedStation} from '../../parts/hall/glazed-door.js'
-import {hallLift} from '../../parts/hall/room.js'
+import {platformLifts} from '../../parts/hall/room.js'
 import {hallView} from '../west/registration.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {apronEnd,apronHeight,apronWidth,canopyDepth,door,entrance,facade,doorway,halfWidth,vestibule,
-  back,banks,barriers,cars,columns,columnV,depth,floors,front,hall,liftU,middle,opening,platform,readers,readerV} from './plan.js'
+  back,banks,barriers,cars,columns,columnV,liftBank,floors,front,hall,liftU,middle,opening,platform,readers,readerV} from './plan.js'
 import {kivenlahtiView} from './view.js'
 
 const id='2000111',streetTile='-90_8',shell='bw925828083',canopy='bw1125017139'
@@ -57,13 +57,8 @@ function buildAccess(station:Station,quality:'light'|'high',closed:boolean,defer
   const view=hallView(station,defer,()=>kivenlahtiView(quality,exterior)),group=new Group()
   group.add(view.group)
   axis.place(group)
-  const lifts=cars.map(v=>{
-    const car=hallLift(axis,liftU,v,{width:1.23,depth,door:.8,levels:[hall,platform],
-      travel:20,glazed:true,name:'Kivenlahti · Hissi',cab:'Hissikori',
-      destinations:['1 · Kivenlahdentori','M · Metro']})
-    group.attach(car.group)
-    return car
-  })
+  const lifts=platformLifts(axis,liftU,liftBank)
+  for(const car of lifts)group.attach(car.group)
   const belt=movingStairs(banks.map(bank=>({...bank,axis})))
   function pavement(u:number,v:number,y:number){
     const {d,lateral}=doorway(u,v)
