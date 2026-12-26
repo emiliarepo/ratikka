@@ -386,7 +386,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         }
       }
       const clear=lighting&&season!=='winter'?look.open*smooth((h-.14)/.26):0
-      if(clear>0)streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+      if(clear>0){
+        streetSun(sun,fill,clear,renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+        // The blue overhead deepens away from the much paler horizon.
+        u.skyMid.value.multiply(color(0xffffff).lerp(color(0x9ec5ec),clear))
+        u.skyTop.value.multiply(color(0xffffff).lerp(color(0x87b0e2),clear))
+      }
       // Wet air scatters the lamps of the city. The air of the light pass does that on High.
       if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
         for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
@@ -401,7 +406,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       // Each successive block loses a little contrast to the light of the sky.
-      fog.density=u.haze.value=density+.00165*clear
+      fog.density=u.haze.value=density+(lighting?.post ? .00165 : .0021)*clear
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.

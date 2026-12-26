@@ -54,6 +54,17 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     const d=normalize(varying(positionGeometry)).toVar()
     const h=max(0,d.y).toVar(),distSun=max(0,float(1).sub(dot(d,sunDir))).toVar()
     const col=gradient(d).toVar()
+    // A few high streaks in otherwise clear air. Stretch the grain along
+    // the wind and let perspective draw the bands together at the horizon.
+    If(cloud.lessThan(.36).and(sunDir.y.greaterThan(.08)),()=>{
+      const p=d.xz.div(max(h,.045)).add(vec2(.00091,.00036).mul(u.cloudPhase))
+      const q=vec2(p.x.add(p.y.mul(.4)),p.y.sub(p.x.mul(.4))).toVar()
+      const wave=noise(q.mul(1.7)).sub(.5)
+      const band=q.mul(vec2(1.4,6)).add(vec2(0,wave)).toVar()
+      const streak=noise(band).mul(.57).add(noise(band.mul(3.2)).mul(.28)).add(noise(band.mul(9)).mul(.15))
+      const veil=smoothstep(.53,.82,streak).mul(smoothstep(.035,.22,h)).mul(smoothstep(.08,.38,sunDir.y))
+      col.assign(mix(col,u.cloudLight,veil.mul(.52).mul(smoothstep(.23,.36,cloud).oneMinus())))
+    })
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
       const uv=d.xz.div(h.add(1)).mul(690).toVar(),point=fract(uv).sub(.5)

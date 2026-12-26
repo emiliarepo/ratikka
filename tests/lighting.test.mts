@@ -359,6 +359,18 @@ test('clear streets have cooler shade and warmer direct sun at noon and in the a
   }
 })
 
+test('the clear sky grades into a pale horizon and direct output carries more distance haze',()=>{
+  sample(day,post)
+  const haze=u.haze.value
+  sample(day,{...post,post:false})
+  assert.ok(u.haze.value>haze)
+  assert.ok(u.skyTop.value.r<u.skyMid.value.r&&u.skyMid.value.r<u.horizon.value.r)
+  const sky=u.skyMid.value.clone()
+  sample({...day,weather:'mist'},post)
+  sample(day,{...post,post:false})
+  assert.deepEqual(u.skyMid.value,sky)
+})
+
 test('direct output keeps more of the wall colour where there is no bounced light',()=>{
   const direct={...post,post:false}
   const own=createSky(new Scene(),{...renderer,toneMapping:CustomToneMapping})
