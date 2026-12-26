@@ -8,7 +8,7 @@ const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
 const palettes:Record<Season,readonly string[]> = {
   summer: ['7b9f69','659461','487565','365e57','63865a','91a565'],
-  autumn: ['e9ac34','ce712d','49683f','38573d','a0733d','bb984d'],
+  autumn: ['e9ac34','ce712d','49683f','38573d','867537','bb984d'],
   spring: ['a6bc55','92b847','527447','406547','89a840','8fb64f'],
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
 }
@@ -53,7 +53,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   if(bare) {
     // Leaf cards are attached to the supporting twig at their centre.
     // Twigs lie so close in a shrub that dark ones close up to a black block.
-    const shrub=id===4,bark=shrub?'#8d7867':id===0?'#aaa89c':'#57534e'
+    const shrub=id===4,bark=shrub?'#474b49':id===0?'#aaa89c':'#57534e'
     for(let i=0;i<5;i++) {
       const x=75+r()*362, y=40+r()*145
       const u=256+(x-256)*.45, v=210-r()*40
@@ -63,8 +63,8 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       // A trace of snow on the upper side.
       if(shrub&&i%2===0){
         // Snow rests in the fork and tapers along the two supporting twigs.
-        line(c,u,v-5,u+(x-u)*.53,v+(y-v)*.53-5,10,'#b4c6cf')
-        line(c,u,v-10,u+(x-u)*.38,v+(y-v)*.38-10,8,'#edf3f6')
+        line(c,u,v-5,u+(x-u)*.53,v+(y-v)*.53-5,22,'#adc3cd')
+        line(c,u,v-10,u+(x-u)*.38,v+(y-v)*.38-10,15,'#edf3f6')
       }
     }
     return
@@ -127,7 +127,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       }
       for(const {x,y,w,h,light} of lobes.sort((a,b)=>b.y-a.y)) {
         line(c,256,300,x,y,4,'#594935')
-        const core=.61
+        const core=.44
         oval(x,y,w*core,h*core,0,tint(light*.87))
         for(let j=0;j<54;j++) {
           const a=j*2.4,d=Math.sqrt(r()),dy=Math.cos(a)*d
@@ -266,8 +266,8 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         let bark:string|CanvasGradient=i===8?'#f4f3e7':'#514e48'
         if(shrub){
           bark=c.createLinearGradient(0,Y(0),0,Y(.45))
-          bark.addColorStop(0,'#f0dccb')
-          bark.addColorStop(1,'#816d5d')
+          bark.addColorStop(0,'#626667')
+          bark.addColorStop(1,'#454542')
         }
         const bare=broad&&season==='winter'
         if(layer===0||layer===3)for(const [a,b,w,v,sides] of limbs){
@@ -325,6 +325,9 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           c.translate(X(p.x-inset),Y(p.y-h*drop,p.x))
           c.scale((broad?.38+.62*Math.abs(Math.cos(yaw)):1)/width,1)
           c.rotate(-angle)
+          // Preserve gaps between whorls and between broadleaf sprays in the
+          // flattened image. Keep the same branch anchors as the near mesh.
+          if(broad||cell===10)c.scale(.76,cell===10?.56:.78)
           c.globalAlpha=Math.min(1,.55+shade*.5)
           c.drawImage(canvas,cell%4*512,Math.floor((cell-8)/4)*512,512,512,-250*w,-250*h,500*w,500*h)
           c.restore()
