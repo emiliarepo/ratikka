@@ -85,6 +85,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Snow stays between the wheels and under elevated roads | `tests/roads.test.mts` checks both tyre paths, lane centres and a deck after its tile loads |
 | Clear summer skies keep a pale lower half and a deeper blue above | `tests/lighting.test.mts` checks the balance of red and blue in both bands and the gradient towards the horizon |
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
+| Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |

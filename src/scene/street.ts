@@ -1,3 +1,5 @@
+import {saloonLoad} from '../vehicles/saloon/glass.js'
+import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
 import {materialOpacity} from 'three/tsl'
 import {lampLit,streetLight} from '../render/lamplight.js'
@@ -464,6 +466,7 @@ export class Neighbours{
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point,gait?:Gait){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
+    saloonLoad.value=passengerLoad(clock)
     this.motorway?.update(clock,ctx.night,focus)
     // On Light mode or mobile (outside third-person walk), update pedestrians
     // and cars in every second frame. The frame between moves what is drawn.

@@ -10,7 +10,7 @@ import {raised} from '../../render/dress.js'
 import {surroundings} from '../../render/rainlight/lacquer.js'
 import {SheenMaterial,openSky,seen,shelter} from '../../render/gpu/lit.js'
 import {tones,windowSun,glazing,pane,skyAt} from '../../render/rainlight/shaders.js'
-import {PANE,WINDSCREEN,saloonBehind,type Room} from '../saloon/glass.js'
+import {PANE,WINDSCREEN,saloonBehind,saloonReflection,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -208,9 +208,8 @@ const saloon=seen((sum,light)=>{
       const ray=paneRay()
       sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
     }).Else(()=>outer(sum,false,street))
-    // Keep the seat backs legible through the long side panes of the X34.
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
-    sum.assign(mix(room,sum,select(calm.greaterThan(.5),rim.mul(.24).add(.46),a.mul(.78))))
+    sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)

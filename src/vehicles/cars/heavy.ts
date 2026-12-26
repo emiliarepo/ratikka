@@ -1,3 +1,4 @@
+import {lookOf} from '../../life/people/body/look.js'
 import {Press,type Lights,type P,type Wheels} from './coachwork.js'
 
 // Round bodies of vans, buses and lorries, for when they are close. The wheels are apart, so that they can turn.
@@ -228,18 +229,30 @@ export function saloon(){
 }
 /** Passengers on some of the seats, and one who stands when there are many. */
 export function riders(many:number){
-  const m=new Press(),coats=[0x7a2f35,0x33475f,0x5c6b4a,0xb8a888,0x27292e,0x8a5a2e,0x4d3f66],hairs=[0x37302e,0x6b4a2c,0xb99a62,0x8c8c8a]
-  const sit=(k:number,x:number,y:number,z:number)=>{
-    m.box(x,y+.28,z,.38,.52,.24,coats[k%7])
-    m.ball(x,y+.7,z,.095,.13,.105,k%5?0xc79a7c:0x76503a)
-    m.ball(x,y+.77,z+.02,.103,.085,.115,hairs[k%4])
+  const m=new Press()
+  function person(id:number,x:number,y:number,z:number,standing=false){
+    const look=lookOf(id,'autumn'),h=look.height,w=.148*look.girth
+    // Rings around the shoulders, jaw and crown. The head leans towards
+    // the aisle or the window. Keep each shoulder within its own seat.
+    function rings(ink:number,rows:number[][],sides=6){
+      m.sheet(rows.map(([up,width,depth,along,across=0])=>Array.from({length:sides+1},(_,i):P=>{
+        const angle=i*2*Math.PI/sides
+        return [x+across+width*Math.sin(angle),y+h*up,z+along+depth*Math.cos(angle)]
+      })),ink)
+    }
+    const lean=standing?0:-.045,turn=.027*(id%3-1)
+    rings(look.topInk,[[.01,w*.8,.105,0],[.32,w,.122,lean],[.46,w+.038,.102,lean],[.52,.083,.073,lean]])
+    for(const side of [-1,1])rings(look.topInk,[[.11,.041,.045,lean-.112,side*w],[.23,.049,.048,lean,side*(w+.025)],[.44,.048,.062,lean,side*w]],5)
+    const face=lean-.035
+    rings(look.skin,[[.48,.052,.054,lean],[.56,.055,.088,face-.02,turn],[.66,.092,.112,face,turn],[.749,.077,.089,face,turn]])
+    rings(look.hat==='none'?look.hairInk:look.hatInk,[[.59,.074,.061,face+.058,turn],[.69,.097,.12,face,turn],[.78,.081,.099,face,turn],[.81,0,0,face,turn]])
   }
   for(let k=0;k<many;k++){
     // Steps of 11 through 32 places reach each of them once.
-    const place=(k*11+many)%32,side=place&1?1:-1
-    sit(k*3+many,side*(place&2?.95:.53),.92+raised(benches[place>>2]),benches[place>>2]+.06)
+    const place=(k*11+3)%32,side=place&1?1:-1,z=benches[place>>2]
+    person(k*3+17,side*(place&2?.95:.53),.92+raised(z),z+.06)
   }
-  if(many>9)sit(many,-.3,1.22,.2)
+  if(many>9)person(73,-.17,1.26,.2,true)
   return gleaming(m)
 }
 /** The lit windows of a bus too far away to look into. Seen from inside, they are the bright far side of a near one. */

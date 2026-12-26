@@ -264,3 +264,22 @@ test('the sides of far cars and buses face sideways, so their paint is lit like 
     assert.ok(sides>1,name)
   }
 })
+
+test('buses share one rider batch at each hour and fill up for both peaks',()=>{
+  const fleet=createFleet()
+  function count(hour:number){
+    fleet.reset(hour*3600)
+    for(let id=0;id<6;id++)fleet.add(car({id,type:'bus',d:400}),eye,0)
+    fleet.flush()
+    const active=fleet.group.children.filter(m=>m.visible&&m.name==='riders')
+    assert.equal(active.length,1)
+    const [group]=active
+    assert(group instanceof T.InstancedMesh)
+    assert.equal(group.count,6)
+    return group.geometry.index!.count
+  }
+  const night=count(23),noon=count(12),peak=count(8)
+  assert(night<noon&&noon<peak)
+  assert.equal(peak,count(16))
+  fleet.dispose()
+})
