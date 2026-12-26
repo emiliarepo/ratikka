@@ -29,6 +29,10 @@ export async function startGame(){
     location:Object.assign(new URL(base),{reload:noop}),localStorage:store(),sessionStorage:store(),addEventListener:noop,removeEventListener:noop,
     matchMedia:()=>({matches:false,addEventListener:noop,removeEventListener:noop}),
     requestAnimationFrame:(paintNow:(time:number)=>void)=>{if(!over)setTimeout(()=>{paintNow(performance.now())},0);return 1},
+    // Three reports file reads even when the caller has no progress listener.
+    ProgressEvent:globalThis.ProgressEvent??class extends Event{
+      constructor(type:string,init:ProgressEventInit){super(type,init);Object.assign(this,init)}
+    },
     HTMLElement:class{},HTMLCanvasElement:class{},HTMLImageElement:class{},
     Image:class{addEventListener(kind:string,done:()=>void){if(kind==='load')queueMicrotask(done)}decode(){return Promise.resolve()}},
     createImageBitmap:()=>Promise.resolve({width:64,height:64,close:noop})})
