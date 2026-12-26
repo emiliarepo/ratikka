@@ -9,6 +9,7 @@ import {icon,write,fields,requireNode,type IconName} from '../art.js'
 import {colour} from '../map/palette.js'
 import {clean} from '../map/network.js'
 import {clock,clamp,lineKey,mod} from '../../core/route.js'
+import {Errand,errands} from '../../travel/errands.js'
 import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
 import {checkStop,type Location} from '../map/data.js'
@@ -295,6 +296,8 @@ export class Trip{
       :lineGroups(this.pages.directions).map(({title,lines})=>
         `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
     if(spot&&!spot.lines.size)return top
+    const jobs=spot?'':errands(this.pages.stage.routes).map(task=>
+      `<button class="trip-row" type="button" data-do="errand" data-value="${task.key}">${icon('clock')}<span>${esc(task.item)} · ${task.minutes} min<br>${esc(task.from)} → ${esc(task.to)}</span>${icon('next')}</button>`).join('')
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
     const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
@@ -308,6 +311,7 @@ export class Trip{
       row('when','clock','When',this.when())+
       (d.metro?'':row('vehicle','drive','Vehicle',model(labels[stock])+' '+number))+
       (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+
+      (jobs?'<h3>Errands</h3>'+jobs:'')+
       `</div><p id="trip-next" class="hint">${this.next=this.departures()}</p>`
   }
   private vehicle(car:VehicleRow){
@@ -530,7 +534,7 @@ export class Trip{
   update(){
     const t=this.time,{live}=this
     this.drive()
-    this.pages.map.update({key:this.form.key,player:this.person,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
+    this.pages.map.update({key:this.form.key,delivery:this.g.errand?.task.target,player:this.person,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
     if(this.now)write('conditions',this.conditions)
     const when=this.pages.page.querySelector('[data-sub=when] b'),next=this.pages.page.querySelector('#trip-next')
     if(when&&when.textContent!==this.when())when.textContent=this.when()
@@ -597,7 +601,13 @@ export class Trip{
   }
   act(action:string,node:HTMLElement){
     const f=this.form,value=node.dataset.value??'',same=`[data-do="${action}"][data-value="${value}"]`
-    if(action==='sub'){
+    if(action==='errand'){
+      const task=errands(this.pages.stage.routes).find(t=>t.key===value)
+      if(task){
+        const errand=new Errand(task)
+        void this.pages.app.start({mode:'walk',key:task.key,index:task.index,time:errand.time,errand})
+      }
+    }else if(action==='sub'){
       this.sub=node.dataset.sub as Sub
       this.render('keep')
       this.start()

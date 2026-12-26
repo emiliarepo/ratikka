@@ -154,7 +154,8 @@ export class HUD{
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
     const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
-    this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
+    if(g.errand?.report)this.offer({action:'transfer',label:'Finish errand'})
+    else this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
     // Cab and saloon displays already show the trip. Only outside cameras need it.
@@ -164,7 +165,7 @@ export class HUD{
     const shift=this.app.shift
     this.scorecard(shift?null:trip?.card??null)
     const wait=m?m.drivenCar()?.held?'traffic':undefined:g.waiting
-    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
+    const status=g.errand?g.errand.status:shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
       !outside&&trip?.last?'Last stop':m?'':this.explain(wait)
     present(get('shift'),!!status)
     if(status)write('shift',status)
