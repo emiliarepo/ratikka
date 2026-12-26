@@ -446,3 +446,30 @@ def test_paving_stops_at_a_bank_but_follows_a_ramp_and_stair(stage, ways, factor
     assert ground[20, 35] == ground[140, 35] == GRASS
     assert ground[20, 20] == ground[40, 35] == ground[70, 35] == ground[110, 35] == PAVE
     assert ground[160, 35] == ROAD
+
+
+@pytest.mark.parametrize('factor', (1, 3))
+def test_grass_needs_twelve_square_metres_unless_the_bank_continues_over_the_edge(factor):
+    from compiler.layout import GRASS
+
+    n = 192*factor+2
+    paint = np.full((n, n), ROAD, 'u1')
+    for start, width in [(0, 2), (25, 3), (40, 4)]:
+        paint[10*factor+1:13*factor+1, start*factor+1:(start+width)*factor+1] = PAVE
+    tile = dict(i=0, k=0, factor=factor, ground=b64encode(paint).decode())
+    heights = np.broadcast_to(np.arange(197, dtype=float), (197, 197))
+    ground = rw.bank_cover(tile, heights, rw.Ways([], []), [], rw.EASY)
+    assert ground[11*factor+1, 26*factor+1] == PAVE
+    assert ground[11*factor+1, 41*factor+1] == ground[11*factor+1, 1] == GRASS
+
+
+def test_grass_follows_a_diagonal_slope_inside_a_metre_square():
+    from compiler.layout import GRASS
+
+    z, x = np.indices((197, 197))
+    heights = 10 + .5*np.maximum(x+z-104, 0)
+    paint = np.full((578, 578), PAVE, 'u1')
+    tile = dict(i=0, k=0, factor=3, ground=b64encode(paint).decode())
+    ground = rw.bank_cover(tile, heights, rw.Ways(), [], rw.EASY)
+    edge = (ground[145:157] == GRASS).argmax(axis=1)
+    assert np.all(np.diff(edge) == -1)
