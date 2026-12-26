@@ -9,7 +9,7 @@ import {Session} from '../web/travel/session.js'
 const places=new Map<string,readonly [number,number]>([
   ['Bulevardi',[-857,869]],['Tehtaankatu',[-222,1314]],['Fredrikinkatu',[-974,-69]],
   ['Kruunuvuorenkatu',[1132,403]],['Aleksanterinkatu',[478,84]],
-  ['Kontula',[7626,-7347]],['Itäkeskus',[7341,-4472]],['Länsiväylä',[-3386,817]],
+  ['Kontula',[7626,-7347]],['Itäkeskus',[7341,-4472]],['Länsiväylä',[-3485,536]],
 ])
 const {values,positionals:[city,...names]}=parseArgs({allowPositionals:true,options:{
   day:{type:'string',default:'0'},time:{type:'string',default:'08:00'},seconds:{type:'string',default:'120'}
