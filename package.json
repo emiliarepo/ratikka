@@ -1,6 +1,6 @@
 {
   "name": "ratikka",
-  "version": "2.16.0",
+  "version": "2.17.0",
   "description": "A Helsinki tram and metro simulator and offline city compiler",
   "private": true,
   "type": "module",

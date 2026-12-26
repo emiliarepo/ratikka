@@ -76,6 +76,10 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
     }
   }
   if(branch.surroundings)group.add(groundMesh(branch.surroundings))
-  else Object.assign(doors[0],branchClearance(directions,'vuosaari',joined))
+  else{
+    // All doors of a station belong to one owner, so they must open the same buildings.
+    const clearance=branchClearance(directions,'vuosaari',joined)
+    for(const d of doors)if(d.group===doors[0].group)Object.assign(d,clearance)
+  }
   return {group,updateTracks,doors,walks:mapped,obstacles,update(){for(const r of rooms)r.update(0)}}
 }
