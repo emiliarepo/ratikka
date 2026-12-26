@@ -34,7 +34,12 @@ def test_the_paving_comes_back_from_the_tiles_of_an_older_bake(tmp_path, monkeyp
     assert (paving(tmp_path, ['-1_0', '0_0'])[:-1, :-1] == want).all()
 
 
-def test_a_bake_of_another_area_is_refused(tmp_path):
+def test_a_bake_of_another_area_is_refused(tmp_path, monkeypatch):
+    extent = geo.CACHE/'extent'
+    if not (extent/'manifest.json').is_file():
+        pytest.skip('Requires the regional extent manifest')
+    monkeypatch.setenv('RATIKKA_LINES', ','.join((*geo.CENTRAL, '15')))
+    monkeypatch.setenv('RATIKKA_GEODATA', str(extent))
     (tmp_path/'city.json').write_text(json.dumps(dict(bounds=[0, 0, T, T], cells=['0_0'])))
     run = subprocess.run([sys.executable, str(ROOT/'scripts/ground_bake.py'), str(tmp_path), str(tmp_path/'out')],
                          capture_output=True, text=True, cwd=ROOT)
