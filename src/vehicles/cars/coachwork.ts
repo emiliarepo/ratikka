@@ -3,7 +3,8 @@ import * as T from 'three'
 // The body of a car as one mesh: pressed sides with open wheel arches, a cabin of glass and alloy wheels.
 // White surfaces take the paint of the car. The front faces -z.
 export type P=readonly [number,number,number]
-const white=0xffffff,glass=0x1c262d,rubber=0x15171b,dark=0x202328,alloy=0xa9b0b4,chrome=0x8d9498
+export const glazing=0x1c262d,alloy=0xa9b0b4,chrome=0x8d9498,lens=0xe9eff2,tailLamp=0x86121a
+const white=0xffffff,rubber=0x15171b,dark=0x202328
 
 export interface Coachwork {
   /** Half length, half width, and the heights of the window line and the roof. */
@@ -110,7 +111,8 @@ export class Press {
       const at=(a:number,q:number):P=>[side*(x+.008),r+q*r*Math.sin(a),z-side*q*r*Math.cos(a)],m=i*Math.PI*.4+.3
       this.face([at(m-.1,.2),at(m-.45,.64),at(m-.15,.66),at(m+.15,.66),at(m+.45,.64),at(m+.1,.2)],rubber)
     }
-    this.face(ring(r*.1,.012,8),dark)
+    this.face(ring(r*.21,.012,10),chrome)
+    this.face(ring(r*.11,.014,8),dark)
   }
   geometry(){
     const g=new T.BufferGeometry()
@@ -210,7 +212,10 @@ export function coachwork(car:Coachwork,driven=false){
   if(driven){
     inside(m,car)
     m.pair(rows,dark,k=>k===DOOR)
-  }else m.pair(rows,glass,k=>!pillar(k))
+  }else{
+    m.pair(rows,glazing,k=>k!==DOOR&&!pillar(k))
+    m.pair(rows,dark,k=>k===DOOR)
+  }
   m.pair(rows,white,pillar)
   // The roof is a little wider than the glass.
   const crown=[cabin(car,1,Math.min(.2,(back-front-.5)*.25),.056),cabin(car,1,.05,.043),cabin(car,1,.004,.022),cabin(car,.965,-.006)]
@@ -228,23 +233,25 @@ export function coachwork(car:Coachwork,driven=false){
     m.box(s*(w-.1),belt+.012,(foot+tail)/2,.02,.02,tail-foot-.3,dark)
     m.box(s*(w-.02),belt+.045,foot+.3,.14,.03,.06,dark)
     m.box(s*(w+.075),belt+.09,foot+.28,.17,.12,.09,white,s*.15)
-    m.box(s*(w+.075),belt+.09,foot+.33,.14,.09,.02,glass,s*.15)
+    m.box(s*(w+.075),belt+.09,foot+.33,.14,.09,.02,glazing,s*.15)
     if(car.rails)m.box(s*(w-.3),roof+.03,(front+back)/2,.03,.03,back-front-.35,chrome)
   }
   // The face: slim lamps, a grille and a wide intake.
   const lamp=nose*.86
   for(const s of [-1,1]){
     m.box(s*(w-.33),lamp,-l+.07,.36,.1,.12,dark,-s*.3)
-    m.box(s*(w-.33),lamp+.012,-l+.06,.32,.045,.13,0xe9eff2,-s*.3)
+    m.box(s*(w-.33),lamp-.022,-l+.057,.33,.041,.134,chrome,-s*.3)
+    m.box(s*(w-.33),lamp+.012,-l+.06,.32,.045,.13,lens,-s*.3)
   }
-  if(car.bar)m.box(0,lamp+.02,-l,w*1.02,.018,.03,0xe9eff2)
+  if(car.bar)m.box(0,lamp+.02,-l,w*1.02,.018,.03,lens)
   else m.box(0,lamp-.02,-l-.002,w*.86,.1,.03,dark)
   m.box(0,clear+.2,-l-.002,w*1.24,.13,.05,dark)
   m.box(0,clear+.33,-l-.02,.46,.105,.02,0xe9ebe5)
   // The tail.
   const red=deck*.84
-  for(const s of [-1,1])m.box(s*(w-.32),red,l-.065,.36,.1,.13,0x86121a,s*.3)
-  if(car.bar)m.box(0,red+.01,l,w*1.1,.045,.03,0x86121a)
+  for(const s of [-1,1])m.box(s*(w-.32),red,l-.065,.36,.1,.13,tailLamp,s*.3)
+  for(const s of [-1,1])m.box(s*(w-.3),red+.018,l-.061,.23,.023,.138,0xeb4c32,s*.3)
+  if(car.bar)m.box(0,red+.01,l,w*1.1,.045,.03,tailLamp)
   m.box(0,red-.17,l+.012,.46,.105,.02,0xe9ebe5)
   m.box(0,clear+.16,l-.01,w*1.3,.14,.06,dark)
   // The dark road under a parked car.
