@@ -49,7 +49,7 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
+  granite:hold('groundGranite'),binder:hold('groundBinder'),flood:hold('groundFlood'),near:hold('groundNear'),snow:hold('groundSnow'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
   soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
   /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
@@ -228,6 +228,7 @@ export function createGround(u:GroundUniforms){
       const drift=p.mul(.0016).add(vec2(.0028,.0011).mul(u.t.mul(max(.35,u.wind))))
       albedo.mulAssign(one.sub(partly.mul(.13).mul(smoothstep(.34,.68,grains.sample(drift).r))))
     })
+    look.granite.assign(select(among(id,11,13,17,22),1,0))
     look.binder.assign(select(asphalt,1,0))
     If(vegetation,()=>{
       const m=mineral.g.toVar(),turf=fines.r.toVar()
@@ -325,6 +326,8 @@ export function createGround(u:GroundUniforms){
           // Sand and shade fill the joints, whatever the colour of the stones.
           const rim=smoothstep(.49,.65,seen.w).mul(one.sub(smoothstep(.65,.78,seen.w)))
           seen.rgb.mulAssign(mix(1.07,.23,recess).add(rim.mul(.17)))
+          // The highest faces on the tram bed polish smooth.
+          polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
         }).ElseIf(slab,()=>{
           // Each slab of the city shows one of the 36 in the scan, without its edge. The joints are the city's own.
           const row=q.div(size),cell=vec2(row.x.add(fract(floor(row.y).mul(.5))),row.y).toVar(),own=floor(cell).toVar(),inner=.86/6
@@ -477,7 +480,12 @@ export function createGround(u:GroundUniforms){
       spec.mulAssign(one.sub(snow.mul(.85)).mul(near.mul(.65).add(.35)))
     })
     If(asphalt,()=>{
-      rough.assign(mix(rough,.84,u.cloud.mul(.7).mul(one.sub(water))))
+      const worn=smoothstep(.03,.94,polish).mul(patina.mul(.55).add(.45))
+      rough.assign(mix(rough,mix(.84,.34,worn),u.cloud.mul(.7).mul(one.sub(water))))
+    })
+    If(look.granite.greaterThan(0),()=>{
+      const dry=one.sub(water).mul(one.sub(snow))
+      rough.assign(mix(rough,mix(.52,.9,recess).sub(polish.mul(.23)),dry))
     })
     // Use the ground grid's existing contact mask. Deepen the foot of
     // walls and kerbs without another lookup or another shadow map.
@@ -493,11 +501,19 @@ export function createGround(u:GroundUniforms){
     const {spec,moisture,patina,near,snow:lies}=look
     // Rough binder scatters blue skylight. Keep the low sun, lamps and
     // reflections coloured by adjusting only the indirect light under them.
-    If(look.binder.greaterThan(0),()=>{
-      const shade=one.sub(smoothstep(.26,.65,u.sunDir.y)).mul(one.sub(lies)).mul(.86)
+    If(max(look.binder,look.granite).greaterThan(0),()=>{
+      const shade=max(look.granite.mul(.73),one.sub(smoothstep(.26,.65,u.sunDir.y))).mul(one.sub(lies)).mul(.86)
       const sky=light.indirectDiffuse
       sky.assign(mix(sky,vec3(luminance(sky)).mul(vec3(1.03,1.02,1.01)),shade))
       light.indirectSpecular.mulAssign(one.sub(shade.mul(.73)))
+    })
+    If(look.granite.greaterThan(0),()=>{
+      // The lip facing away from the sun shields the low end of the stone.
+      // Use the same filtered slope as the normal so the shadow dies with it.
+      const slope=dot(look.lean,u.sunDir.xz)
+      const shade=clamp(slope.mul(1.65).sub(look.recess.mul(.64)),-.8,.34)
+      const cool=mix(vec3(.74,.87,1.08),vec3(.46,.69,1.12),look.recess)
+      light.directDiffuse.mulAssign(mix(vec3(1),cool.mul(shade.add(1)),sunBright.mul(one.sub(lies))))
     })
     addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
