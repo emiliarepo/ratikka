@@ -7,7 +7,8 @@ interface Point {x:number;y:number;z:number}
 /** A place on the roof, with the way along it. The slope falls to the right of that, towards (-dz,dx). */
 export interface Spot extends Point {dx:number;dz:number;width:number}
 export interface Dormer extends Spot {/** Metres from the front back into the slope. */depth:number}
-export interface RoofPlan {chimneys:Spot[];rails:Spot[];dormers:Dormer[]}
+export interface Eave extends Spot {slope:number;run:number}
+export interface RoofPlan {chimneys:Spot[];rails:Eave[];dormers:Dormer[]}
 interface Face {points:readonly [Point,Point,Point];nx:number;ny:number;nz:number}
 
 /** Metres. The front of a dormer, and how far apart they stand. */
@@ -88,7 +89,18 @@ export function roofPlan(b:Pick<Building,'tri'> & {base:number;seed:number}):Roo
     if(height(mid.x,mid.z)>y-1.2)return
     const p=at(.5,-.45),up=height(p.x,p.z),want=y+slope*.45
     if(Math.abs(up-want)>.12)return
-    plan.rails.push({x:p.x,y:up,z:p.z,dx,dz,width:w-.3})
+    // Follow the surveyed roof until the ridge, a dormer or a change
+    // of pitch. Check both stiles of a service ladder.
+    let run=0
+    if(w>6&&slope>.3&&slope<1.2)for(let i=1;i<=24;i++){
+      const d=i*.33
+      if(![-.26,.26].every(side=>{
+        const q=at(.5+side/w,-.45-d)
+        return Math.abs(height(q.x,q.z)-up-slope*d)<.09
+      }))break
+      run=d
+    }
+    plan.rails.push({x:p.x,y:up,z:p.z,dx,dz,width:w-.3,slope,run})
   }
 
   function dormers(){

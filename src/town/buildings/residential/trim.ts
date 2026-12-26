@@ -90,9 +90,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
   }
 }
 
-// A thin metal sill below a window, never a border around the glass.
+// Cut the casing back to a zinc sill where the wall cannot take a full surround.
 // The doors and shopfronts have their own thresholds and glazing.
-export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[]){
+export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[],surrounds?:Instance[]){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   let reserved=-Infinity
@@ -111,7 +111,10 @@ export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instanc
         bottom-h*.07<reserved||h>painted.storey*.87)continue
       if(!wall.covers(left-.06,right+.06,bottom-.055,bottom+.01))continue
       const {x,z}=wall.at((left+right)/2,bottom)
-      frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
+      if(surrounds&&w<2.8&&h<3&&w*1.18<wall.pitch&&bottom-.065*h>reserved&&
+        wall.covers(left-w*.09,right+w*.09,bottom-h*.065,top+h*.061)){
+        frame(surrounds,x,z,wall.dx,wall.dz)(0,bottom,0,w,h,.235,0xbfb8ab)
+      }else frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
     }
   }
 }

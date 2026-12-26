@@ -23,7 +23,7 @@ import type {Work} from '../../core/works.js'
 export interface DecorationCity {
   replacements?:Set<string>
   mobile?:boolean
-  quality?:number
+  level?:{passes:number}
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
   customTile?:((tile:Tile,level:0|1|2)=>Work<Object3D|null>)|null
 }
