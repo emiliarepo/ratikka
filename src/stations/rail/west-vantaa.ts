@@ -1,17 +1,16 @@
 import type {Cut} from './ground-cuts.js'
 import {directionBoard} from './platform-boards.js'
 import type {Group} from 'three'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
+import {ringEscalators} from './moving-stair.js'
 import {orientedLift} from '../parts/access/lift-car.js'
 import {xyz,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import type {railLift} from './lift.js'
 import {myyrmakiExit,type Myyrmaki} from './myyrmaki.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 type Position={x:number,y:number,z:number}
-type Walk=ReturnType<typeof accessDeck>
 const steel=0x46525b,blue=0x1f447c,light=glowing
 // Local north points up the island. The head of the stairs is beyond the
 // shared deck so neither a solid platform nor a train bed crosses the flight.
@@ -26,7 +25,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     level:(x:number,z:number,y:number)=>number,old:Pick<ReturnType<typeof railLift>,'lift'|'contact'|'surface'|'canSave'|'advanceStreetLifts'|'dispose'>|undefined){
   const walks:Walk[]=[],cars:ReturnType<typeof orientedLift>[]=[],roofs:string[]=[]
   const cuts:Cut[]=[]
-  const banks:ReturnType<typeof createEscalator>[]=[],rides:((walker:Position,dt:number)=>void)[]=[]
+  const belts=ringEscalators(root,walks,80)
   // Reserve only passages installed by this station overlay.
   const clearances:((x:number,z:number,radius:number)=>boolean)[]=[]
   function reserve(x:number,z:number,tx:number,tz:number,length:number,halfWidth:number){
@@ -108,35 +107,8 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     lift(xyz(p,0,0,-2.61),p,wing.center[1],'Myyrmäki · Myrbacka','Raide '+track,'Asematunneli',true)
     const lower={...p,y:wing.center[1]}
     const start=1.86,run=len-start-1.08,rise=p.y-lower.y
-    const bank=createEscalator({run,rise,width:2.48,quality:'light'})
-    bank.group.position.set(...xyz(lower,-2.36,0,start))
-    bank.group.rotation.y=Math.atan2(-p.tz,p.tx)
-    root.add(bank.group)
-    banks.push(bank)
+    belts.add(wing.id,lower,-2.36,start,run,rise,'pair')
     cuts.push({p,s:[-1.5,len],r:[-3.72,.92]})
-    const speed=escalatorSpeed(run,rise)
-    const height=(s:number)=>lower.y+escalatorHeight(s,run,rise)
-    function lane(x:number,z:number,y:number){
-      const s=(x-p.x)*p.tx+(z-p.z)*p.tz-start
-      if(s<0||s>run)return
-      const r=(z-p.z)*p.tx-(x-p.x)*p.tz+2.36
-      if(Math.abs(r)>1.24||Math.abs(height(s)-y)>.62)return
-      return {s,r}
-    }
-    walks.push((x,z,y)=>{
-      const hit=lane(x,z,y)
-      if(!hit)return null
-      const edge=Math.abs(hit.r)
-      return {x,z,y:height(hit.s),blocked:edge<.16||edge>1.09,kind:'steps',id:wing.id,object:lower}
-    })
-    rides.push((walker,dt)=>{
-      const hit=lane(walker.x,walker.z,walker.y)
-      if(!hit||Math.abs(hit.r)<.16||Math.abs(hit.r)>1.09)return
-      const ds=Math.sign(hit.r)*speed*dt
-      walker.x+=ds*p.tx
-      walker.z+=ds*p.tz
-      walker.y=height(hit.s+ds)
-    })
     link(wing.id,xyz(lower,-2.36,0,.1),xyz(lower,-2.36,0,start),2.48)
     link(wing.id,xyz(p,-2.36,0,len-1.08),xyz(p,-2.36,0,len),2.48)
     link(wing.id,xyz(lower,0,0,-1.62),xyz(lower),1.8)
@@ -279,8 +251,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     canSave(p:Position){return near(p.x,p.z)?.contact.canSave?.(point(p))!==false&&old?.canSave(p)!==false},
     advanceStreetLifts(p:Position,dt:number){
       clock+=dt
-      for(const bank of banks)if(Math.abs(p.z-bank.group.position.z)<80)bank.update(clock)
-      for(const ride of rides)ride(p,dt)
+      belts.advance(p,dt,clock)
       old?.advanceStreetLifts(p,dt)
       for(const car of cars){
         const y=car.contact.advanceSupport?.(point(p),dt)
@@ -296,12 +267,8 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:StationBatch,
     surface(x:number,z:number,y:number){
       const c=near(x,z)?.contact,h=c?.floor([x,y,z],x,z)
       if(h!==undefined)return {x,y:h,z,blocked:false,kind:'lift',object:c}
-      for(const walk of walks){
-        const hit=walk(x,z,y)
-        if(hit)return hit
-      }
-      return old?.surface(x,z,y)
+      return deckAt(walks,x,z,y)??old?.surface(x,z,y)
     },
-    dispose(){for(const bank of banks)bank.dispose();for(const car of cars)car.dispose();old?.dispose()}
+    dispose(){belts.dispose();for(const car of cars)car.dispose();old?.dispose()}
   }
 }

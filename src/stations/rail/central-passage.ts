@@ -1,7 +1,7 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type Ink} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing} from './station-batch.js'
@@ -31,7 +31,7 @@ export function centralOpening(u:number,v:number){
 }
 
 export function centralPassage(root:Group,m:Batch){
-  const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
+  const walks:Walk[]=[],lifts:StationLift[]=[]
   const wall=0xc6c0b3,ink=0x284c62,steel=0x43525b
   const box=(x:number,z:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(yard,x,h,-z,w,t,d,colour)
@@ -126,10 +126,8 @@ export function centralPassage(root:Group,m:Batch){
   }
   function surface(x:number,z:number,y:number){
     if(x< -325||x> -200||z< -370||z> -270||!Number.isFinite(y))return null
-    for(const walk of walks){
-      const hit=walk(x,z,y)
-      if(hit)return hit
-    }
+    const hit=deckAt(walks,x,z,y)
+    if(hit)return hit
     if(Math.abs(y-floor)>.52)return null
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
     if(v>=north&&v<=south&&Math.abs(u-axis(v))<1.88||rooms.some(([l,r,n,b])=>u>=l&&u<=r&&v>=n&&v<=b))

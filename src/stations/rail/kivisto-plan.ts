@@ -1,3 +1,4 @@
+import {across,along} from './station-frame.js'
 import type {LinePose} from '../../render/mesh.js'
 
 /** One of the three ways up. It starts at the foot of the stairs, and distances count from there towards the lifts. */
@@ -19,9 +20,6 @@ export const kivistoEntries=[
 
 /** Half the width of a hall, and half the width of its doors. */
 export const HALF=3.3,DOOR=2.1
-/** Places along a way up and across it. */
-export const along=(p:LinePose,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
-export const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 
 /** Where the walls of a glass hall stop a walker in the street. */
 export function hallStops(p:KivistoEntry,x:number,z:number,y:number){

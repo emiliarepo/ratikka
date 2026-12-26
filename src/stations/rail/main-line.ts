@@ -1,8 +1,9 @@
+import {across,along} from './station-frame.js'
 import {contains} from '../../core/triangles.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,lerp3,type Point,type Batch,type LinePose} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {deckAt,platformRoutes} from './access.js'
 import type {Canopy} from './canopy.js'
 import {brick} from './hiekkaharju.js'
 import {platformBoard} from './platform-boards.js'
@@ -15,8 +16,6 @@ const parkNorth={x:5063.823,y:0,z:-11963.769,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const sand={x:5742,y:0,z:-14905,tx:.224,tz:-Math.sqrt(1-.224**2)}
 const moss={x:4593,y:0,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
 const steel=0x46525b,blue=0x244e8a,white=0xe0ded4,light=glowing
-const along=(p:LinePose,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
-const across=(p:LinePose,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 /** The openings of the two stairs west of the tracks at Puistola. */
 const parkPits=[{r:-24.95,s:[-12.35,10.2]},{r:-47.4,s:[-12.35,5.3]}] as const
 const at=(p:LinePose,r:number,h:number,s:number)=>{const [x,y,z]=xyz(p,r,h,s);return {x,y,z}}
@@ -138,17 +137,12 @@ export function mainLineRoofs(canopies:Canopy[]){
 
 export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boolean,westStair=false){
   const lifts:StationLift[]=[]
-  const paths:ReturnType<typeof accessDeck>[]=[]
   const cuts:Cut[]=[]
   const relevant=canopies.filter(mainCanopy)
   let house:ReturnType<typeof tapanilaHouse>|undefined
   const hasPark=canopies.some(c=>c.id==='w58530742')
   const hasSand=relevant.some(c=>c.name==='Hiekkaharju')
-  function path(p:LinePose,id:string,width:number,steps:number,...points:Point[]){
-    const deck=accessDeck({id,width,steps,covered:false,points:points.map(([r,y,s])=>xyz(p,r,y,s))},m)
-    if(steps)paths.unshift(deck)
-    else paths.push(deck)
-  }
+  const {paths,route:path}=platformRoutes(m)
   function lift(p:LinePose,id:string,r:number,s:number,top:number,bottom:number,end:number){
     lifts.push(platformLift(m,p,r,s,end,{id,levels:[top,bottom],
       destinations:p===park?['Raiteet 3–4','Alikulku']:p===tik?[r< -10?'Raiteet 2–3':'Raiteet 4–5','Alikulku']:p===sand?['Raiteet 3–4','Alikulku']:['Ylikulku','Raiteet 3–4']},'main',p===sand?white:blue))
@@ -394,10 +388,8 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
       (!hasPark||Math.abs(x-park.x)>105||Math.abs(z-park.z)>320)&&
       (!hasDixi||Math.abs(x-tik.x)>130||Math.abs(z-tik.z)>220))return null
     if(house?.(across(moss,x,z),along(moss,x,z),y))return {x,z,y,blocked:true,kind:'steps',id:'Tapanila'}
-    for(const path of paths){
-      const hit=path(x,z,y)
-      if(hit)return hit
-    }
+    const hit=deckAt(paths,x,z,y)
+    if(hit)return hit
     if(hasPark&&y>16.4&&parkPits.some(o=>Math.abs(across(park,x,z)-o.r)<1.4&&along(park,x,z)>o.s[0]&&along(park,x,z)<o.s[1]))
       return {x,z,y,blocked:true,kind:'steps',id:'Puistola'}
     if(hasDixi&&y>17.6&&Math.abs(across(tik,x,z)-pit.r)<1.3&&along(tik,x,z)>pit.start&&along(tik,x,z)<pit.end)

@@ -1,7 +1,7 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {Batch,paint,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import {accessDeck} from './access.js'
+import {accessDeck,deckAt,type Walk} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
@@ -71,7 +71,7 @@ export function northIsland(island:Island,islands:Island[]){
 
 type Walker={x:number,y:number,z:number}
 export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
-  const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
+  const walks:Walk[]=[],lifts:StationLift[]=[]
   let kivisto:(ReturnType<typeof kivistoWays> extends Generator<unknown,infer T,void>?T:never)|undefined
   const cuts:Cut[]=[]
   function seats(p:LinePose,s:number){
@@ -241,10 +241,8 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group){
   glass.add(root,glazing,'Asemien lasiseinät')
   return {lifts,
     surface(x:number,z:number,y:number){
-      for(const walk of walks){
-        const hit=walk(x,z,y)
-        if(hit)return hit
-      }
+      const hit=deckAt(walks,x,z,y)
+      if(hit)return hit
       // Glass closes the openings in the platform at the sides and the end of the stairs.
       if(pits.some(p=>{
         const s=(x-p.x)*p.tx+(z-p.z)*p.tz,r=(z-p.z)*p.tx-(x-p.x)*p.tz

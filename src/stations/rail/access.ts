@@ -1,7 +1,7 @@
 import {finite,list,numbers,record} from '../../core/rc.js'
 import type {Lift} from './lift.js'
 import {clamp} from '../../core/route.js'
-import {xyz,type Batch,type Point} from '../../render/mesh.js'
+import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {glowing,StationBatch} from './station-batch.js'
 
 /** The stone of the platforms. */
@@ -90,4 +90,27 @@ export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:
     }
     return null
   }
+}
+
+export type Walk=ReturnType<typeof accessDeck>
+
+/** Overlapping stairs and landings prefer the first surface in the station plan. */
+export function deckAt(walks:readonly Walk[],x:number,z:number,y:number){
+  for(const walk of walks){
+    const hit=walk(x,z,y)
+    if(hit)return hit
+  }
+  return null
+}
+
+/** The main line draws routes in plan order but tests the newest stair first. */
+export function platformRoutes(m:StationBatch){
+  const paths:Walk[]=[]
+  function route(p:LinePose,id:string,width:number,steps:number,...line:Point[]){
+    const points=line.map(([r,y,s])=>xyz(p,r,y,s))
+    const deck=accessDeck({id,width,steps,points,covered:false},m)
+    if(steps)paths.unshift(deck)
+    else paths.push(deck)
+  }
+  return {paths,route}
 }
