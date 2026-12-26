@@ -270,13 +270,15 @@ export function* dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group,berths:r
     for(const s of [-l+8,l-8]){
       const track=f===d.roof23?'2–3':f===d.roof45?'4–5':'6'
       platformBoard(root,m,q,0,3.05,s,track,'Tikkurila','Dickursby')
-      for(const x of [-1,1])m.axis(q,x,3.7,s,.05,.66,.05,iron)
+      for(const x of [-1,1])m.axis(q,x,(3.4+f.bottom)/2,s,.05,f.bottom-3.4,.05,iron)
     }
     for(let j=0;j<=8;j++){
       const s=(l-3)*(j/4-1)
       // Keep posts and seats off the southern stair and lift landings.
       if((q.x-p.x)*p.tx+(q.z-p.z)*p.tz+s< -113)continue
       m.axis(q,0,1.72,s,.26,4.55,.29,iron)
+      m.axis(q,0,f.bottom-.09,s,f.width-.24,.18,.16,iron)
+      for(const side of [-1,1])m.beam(xyz(q,0,f.bottom-.77,s),xyz(q,side*Math.min(1.38,r-.3),f.bottom-.16,s),.085,.105,iron)
       barrier(f,0,s,.26,.29)
       if(j===2||j===5){
         // The ramp of w1423819165 comes up on the other side of this post.

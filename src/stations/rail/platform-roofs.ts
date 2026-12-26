@@ -97,7 +97,7 @@ export function platformRoof({axis,width,name}:Canopy,look:Look,m:StationBatch,r
     if(i%3!==1||i===bays||[-1.7,0,1.7].some(d=>kept(0,mid+d)))continue
     glassBox(p,floor(mid),mid,m,panes,look.box)
   }
-  if(named)nameBoards(name,p,signs.map(s=>s+step*.3),details,m,Math.min(middle,edge)-.12)
+  if(named)nameBoards(name,p,signs.map(s=>s+step*.3),details,m,under(.675)+(look.ceiling==='glass'?.1:0))
   const cover=paint({transparent:true,opacity:look.opacity??.5,depthWrite:false}),clear=paint({transparent:true,opacity:.34,depthWrite:false})
   glass.add(details,cover,'Lasikatto')
   panes.add(details,clear,'Odotustilat')

@@ -24,7 +24,7 @@ JOURNEY = """async ([key,hz,stop])=>{
   if(!g.alight())throw Error('Alight '+key)
   const p=g.walker,origin=local(p)
   async function view(label,bearing,pitch=0){
-    p.bearing=bearing-angle;p.pitch=pitch;s.lens.adoptSharedWalkFloor(p)
+    p.bearing=bearing-angle;p.pitch=pitch;s.lens.reset()
     await s.city.prepare(g.pose)
     s.frame(1/hz,{})
     if(gl.getError()||s.city.failed.size)throw Error('Render '+label)
