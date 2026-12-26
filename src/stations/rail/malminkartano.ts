@@ -1,6 +1,7 @@
 import type {Cut} from './ground-cuts.js'
-import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
-import {group,xyz,type Batch,type Point} from '../../render/mesh.js'
+import {trackSigns} from './rail-signs.js'
+import type {Group} from 'three'
+import {xyz,type Batch,type Point} from '../../render/mesh.js'
 import {glowing} from './station-batch.js'
 
 // Traficom station survey, appendix 17, pp. 5–7. The rock lining is
@@ -11,33 +12,14 @@ export function malminkartano([a,b]:[Point,Point],m:Batch,root:Group){
   const wall=10.4,red=0x792e34,metal=0x858790
   const at=(r:number,h:number,s:number)=>xyz(p,r,h+(b[1]-y)*s/len,s)
   const bays=Math.round(len/6),spacing=len/bays
-  const signs=group('Malminkartano · Malmgård')
-  root.add(signs)
-  const panel=new PlaneGeometry(3.2,.72)
-  const labels=[1,2].map(track=>{
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=230
-    const c=canvas.getContext('2d')!
-    c.fillStyle='#122963'
-    c.fillRect(0,0,1024,230)
-    c.fillStyle='white'
-    c.font='bold 158px Arial'
+  const sign=trackSigns(root,'Malminkartano · Malmgård',3.2,.72,230,(c,track)=>{
     c.fillText(String(track),54,174)
     c.fillRect(194,24,4,182)
     c.font='bold 87px Arial'
     c.fillText('Malminkartano',238,103)
     c.font='72px Arial'
     c.fillText('Malmgård',238,190)
-    const map=new CanvasTexture(canvas)
-    map.colorSpace=SRGBColorSpace
-    return new MeshBasicMaterial({map})
   })
-  signs.userData.dispose=()=>{
-    for(const label of labels){label.map?.dispose();label.dispose()}
-    panel.dispose()
-    signs.clear()
-  }
   const arch=(j:number,s:number)=>{
     const angle=Math.PI*j/20
     const irregular=.074*Math.sin(s*3.1+j*11.83)
@@ -53,12 +35,7 @@ export function malminkartano([a,b]:[Point,Point],m:Batch,root:Group){
       const r=side*wall
       m.quad(at(r,-.6,s),at(r,3.2,s),at(r,3.2,t),at(r,-.6,t),i%2?0xb7b5af:0xc2bfb7)
       for(const h of [.72,2.88])m.beam(at(r-side*.04,h,s),at(r-side*.04,h,t),.11,.12,metal)
-      if(i%4===1){
-        const face=new Mesh(panel,labels[side<0?0:1])
-        face.rotation.y=Math.atan2(side*p.tz,-side*p.tx)
-        face.position.set(...at(side*(wall-.08),2.2,s+spacing/2))
-        signs.add(face)
-      }
+      if(i%4===1)sign(side,at(side*(wall-.08),2.2,s+spacing/2),Math.atan2(side*p.tz,-side*p.tx))
       const col=side*9.15
       m.beam(at(col,.42,s),at(col,3.38,s),.16,.19,red)
       for(let j=0;j<4;j++){

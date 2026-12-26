@@ -20,6 +20,14 @@ export interface Wood {
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
+/** On the coast line the whole roof follows the grade of the platform. */
+export function slopingRoof({axis:[a,b],width}:Canopy){
+  const {pose,length}=wellPose({points:[a,b]}),rise=(b[1]-a[1])/length
+  const at=(r:number,h:number,s:number)=>xyz(pose,r,a[1]+rise*s+h,s)
+  const level=(s:number)=>({...pose,y:a[1]+rise*s})
+  return {length,half:width/2,at,level}
+}
+
 /** The roof stays level. Each support reaches down to the paving at its own position. */
 export function roofFrame([a,b]:Canopy['axis'],level:(x:number,z:number,y:number)=>number){
   const {pose,length}=wellPose({points:[a,b]}),p={...pose,y:a[1]}

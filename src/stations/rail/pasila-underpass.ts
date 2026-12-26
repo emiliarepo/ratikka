@@ -1,7 +1,7 @@
-import {BufferAttribute,CanvasTexture,SRGBColorSpace,type Group} from 'three'
+import {BufferAttribute,type Group} from 'three'
 import {Batch,paint,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {LIST,WIDTH} from './departures.js'
-import {layFloor,slabs} from './slabs.js'
+import {layFloor,slabs,stationPrint} from './slabs.js'
 import type {Clock} from './stair-vault.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
@@ -49,10 +49,7 @@ function prints(mouths:readonly Mouth[]){
   c.beginPath();c.moveTo(630,top+250);c.lineTo(704,top+128);c.lineTo(846,top+128);c.lineTo(758,top+250);c.lineTo(704,top+128)
   c.moveTo(630,top+250);c.lineTo(758,top+250);c.moveTo(906,top+250);c.lineTo(832,top+80);c.lineTo(884,top+66)
   c.moveTo(704,top+128);c.lineTo(690,top+92);c.moveTo(662,top+90);c.lineTo(722,top+90);c.stroke()
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=8
-  return map
+  return stationPrint(canvas)
 }
 
 /** The way under the tracks at the north end of the platforms, from the photograph in docs/ring-stations.md. */
