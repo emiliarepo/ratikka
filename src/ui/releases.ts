@@ -6,6 +6,21 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.24.0',
+    date:'2026-12-26',
+    notes:[
+      'Rides start faster, most of all on the Metro and on a first visit from a phone.',
+      'The main menu downloads less before it opens, and a second visit reuses what is already there.',
+      'Sunlight moves across the seats and floor when a tram turns, and seats show their fabric.',
+      'Drivers sit visibly behind the windscreens of cars. Seated passengers rest bags and hands on their laps.',
+      'Roofs have seams, felt and tiles, and snow slides off the steep ones.',
+      'Quays show worn stone and algae at the waterline, and beaches are wet at the edge.',
+      'Trees in the distance differ in shape, and grass and gravel are clearer at walking height.',
+      'Wet platforms are smooth instead of speckled. Lamps and trains light the platforms at Kamppi and Koivusaari.',
+      'Morning mist, snowy twilight and sun after rain have their own light.'
+    ]
+  },
+  {
     version:'2.23.0',
     date:'2026-12-26',
     notes:[

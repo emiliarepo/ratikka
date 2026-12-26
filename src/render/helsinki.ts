@@ -8,6 +8,27 @@ export function seasonNow(date=new Date()):Season{
 /** The sky to draw when nobody can tell us the real one. */
 export const usualSky:Readonly<Record<Season,Weather>>={spring:'clouds',summer:'clouds',autumn:'overcast',winter:'overcast'}
 
+const helsinki=new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',timeZoneName:'longOffset'})
+type SunDay=Readonly<{declination:number;noon:number}>
+const TYPICAL:Readonly<Record<Season,SunDay>>={spring:{declination:.151,noon:13.34},summer:{declination:.39,noon:13.34},autumn:{declination:-.062,noon:13.34},winter:{declination:-.395,noon:12.34}}
+let hourOf=NaN,real=TYPICAL.summer
+/** How high the sun climbs and when it stands in the south. Without a real date, each season has a typical day. */
+export function sunDay(season:Season,date?:Date):SunDay{
+  if(!date)return TYPICAL[season]
+  const hour=Math.floor(date.getTime()/36e5)
+  if(hour!==hourOf){
+    const day=(date.getTime()-Date.UTC(date.getUTCFullYear(),0,1))/864e5
+    real={declination:-.4091*Math.cos(2*Math.PI*(day+10)/365.25),noon:helsinki.format(date).includes('+03')?13.34:12.34}
+    hourOf=hour
+  }
+  return real
+}
+export function nightAt(hour:number,season:Season,date?:Date){
+  const {declination,noon}=sunDay(season,date)
+  const latitude=60.17*Math.PI/180
+  return Math.sin(latitude)*Math.sin(declination)+Math.cos(latitude)*Math.cos(declination)*Math.cos((hour-noon)*Math.PI/12)<0
+}
+
 export interface Observation {weather:Weather;label:string;time:number;rained?:number}
 const FRESH=2*3600e3,EVERY=30*60e3,DAMP=30*60e3,PATIENCE=6000
 // Kaisaniemi, the weather station beside the Central Railway Station.

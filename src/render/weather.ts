@@ -1,3 +1,4 @@
+import {sunDay} from './helsinki.js'
 import {streetSky} from './street-sky.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
@@ -70,21 +71,6 @@ export function closedShops(hour:number){
 // The apparent sun is evaluated at 60.17°N, 24.94°E with the regional time
 // zone and four representative solar declinations. Clock and season are free.
 const LATITUDE=60.17,DEGREES=180/pi
-const helsinki=new Intl.DateTimeFormat('en',{timeZone:'Europe/Helsinki',timeZoneName:'longOffset'})
-type SunDay=Readonly<{declination:number;noon:number}>
-const TYPICAL:Readonly<Record<Season,SunDay>>={spring:{declination:.151,noon:13.34},summer:{declination:.39,noon:13.34},autumn:{declination:-.062,noon:13.34},winter:{declination:-.395,noon:12.34}}
-let hourOf=NaN,real=TYPICAL.summer
-/** How high the sun climbs and when it stands in the south. Without a real date, each season has a typical day. */
-function sunDay(season:Season,date?:Date):SunDay{
-  if(!date)return TYPICAL[season]
-  const hour=Math.floor(date.getTime()/36e5)
-  if(hour!==hourOf){
-    const day=(date.getTime()-Date.UTC(date.getUTCFullYear(),0,1))/864e5
-    real={declination:-.4091*Math.cos(2*pi*(day+10)/365.25),noon:helsinki.format(date).includes('+03')?13.34:12.34}
-    hourOf=hour
-  }
-  return real
-}
 export function sunPosition(hour:number,season:Season,out=v3(0,0,0),date?:Date){
   const {declination:decl,noon}=sunDay(season,date),phi=LATITUDE/DEGREES
   const h=(hour-noon)*pi/12

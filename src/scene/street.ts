@@ -386,13 +386,22 @@ export class Neighbours{
     this.motorway=createItavayla(city.ground.junatie)
     if(this.motorway)this.group.add(this.motorway.group)
   }
-  installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
-    roads:Parameters<typeof createTraffic>[0],walkers:Parameters<typeof createWalkers>[0]):ReturnType<typeof createTraffic>{
+  installTraffic(ground:Ground,roads:Parameters<typeof createTraffic>[0]):ReturnType<typeof createTraffic>{
     const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
-    this.walkers=createWalkers(walkers,ground,this.routes,paths)
     this.traffic=traffic
     this.windows=undefined
     this.lastClock=NaN
+    return traffic
+  }
+  installWalkers(ground:Ground,paths:Parameters<typeof createWalkers>[3],walkers:Parameters<typeof createWalkers>[0]){
+    this.walkers=createWalkers(walkers,ground,this.routes,paths)
+    this.windows=undefined
+    this.lastClock=NaN
+  }
+  installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
+    roads:Parameters<typeof createTraffic>[0],walkers:Parameters<typeof createWalkers>[0]):ReturnType<typeof createTraffic>{
+    const traffic=this.installTraffic(ground,roads)
+    this.installWalkers(ground,paths,walkers)
     return traffic
   }
   // Every road beyond the tram streets, once the street map has been read.

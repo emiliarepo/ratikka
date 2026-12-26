@@ -541,18 +541,33 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   game.signals=signals.priority
   game.roadUsers=()=>life.roadUsers??[]
   life.shops={fronts,entrances:[...metro?.stations.flatMap(s=>s.entrances)??[],...halls.flatMap(hall=>hall.streetDoors??[])]}
-  let pendingStreet:Promise<void>|undefined
-  async function prepareStreet(){
-    if(!deferredStreet||life.traffic)return
+  let pendingStreet:Promise<void>|undefined,streetInstalled=false
+  async function prepareStreet(sliced=false){
+    if(!deferredStreet||streetInstalled)return
     pendingStreet??=(async()=>{
       const region=(await inventoryP)?.regional
       const trafficP=region?region.checked('traffic.rc').then(decodeTrafficOffThread):read('traffic.rc').then(value=>{
         if(!roads(value))throw Error('Invalid traffic.rc road network')
         return value
       })
-      const [traffic,walkers]=await Promise.all([trafficP,loadWalkers()])
-      game.roads=life.installStreet(city.ground,paths,traffic,walkers)
-      void startRegion(traffic)
+      const walkersP=loadWalkers()
+      if(sliced){
+        const traffic=await trafficP
+        await nextPaint()
+        game.roads=life.installTraffic(city.ground,traffic)
+        await nextPaint()
+        const walkers=await walkersP
+        await nextPaint()
+        life.installWalkers(city.ground,paths,walkers)
+        streetInstalled=true
+        await nextPaint()
+        void startRegion(traffic)
+      }else{
+        const [traffic,walkers]=await Promise.all([trafficP,walkersP])
+        game.roads=life.installStreet(city.ground,paths,traffic,walkers)
+        streetInstalled=true
+        void startRegion(traffic)
+      }
     })().finally(()=>{pendingStreet=undefined})
     await pendingStreet
   }
@@ -905,7 +920,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // A connected station carries the same on-foot camera and scene across
   // its street crossing. The Metro tick already integrated the character.
   function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera,sealed=false){
-    if(!sealed){void prepareStreet();void prepareSurfaceFleet()}
+    void prepareStreet(true)
+    void prepareSurfaceFleet()
     if(!game.shareWalk(clock,point,velocity))return false
     if(doorEye){
       if(camera!==doorEye)camera.copy(doorEye,false)
@@ -1052,7 +1068,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
-      if(warming){void prepareStreet();void prepareSurfaceFleet()}
+      if(warming){void prepareStreet(true);void prepareSurfaceFleet()}
       if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
       if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
       if(upload&&warming){
@@ -1209,6 +1225,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     glass.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
+      if(sealed&&!onBoard&&tick%12===0)stationsNear(p,()=>optics.warmStreet(passes),true)
       if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
       else surroundings.update(camera,false,aboard?3.2:0,aroundHide)
       drawSealed(sealed||atStation?outdoors():[],()=>
@@ -1253,7 +1270,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
   // A desktop has room to fetch the street ahead of the first journey.
-  if(deferredStreet&&!limitedMemory)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
+  if(deferredStreet&&!limitedMemory)setTimeout(()=>void prepareStreet(true).catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
   async function waitForScans(){
