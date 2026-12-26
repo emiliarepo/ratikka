@@ -2,7 +2,7 @@ import {requireNode} from '../ui/art.js'
 import {colour,painter,type Placed,type Square} from './draw.js'
 import {clamp,last,phase,pictures,sign,stations,steps,type Chart} from './trip.js'
 
-const film='/film/trailer-6'
+const film='/film/trailer-7'
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),theme=matchMedia('(prefers-color-scheme:dark)')
 const all=<T extends Element>(query:string,kind:new()=>T)=>[...document.querySelectorAll(query)].filter((node):node is T=>node instanceof kind)
 
