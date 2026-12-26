@@ -116,9 +116,9 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     const {stone,edge}=blocks(seen,q,vec3(2.3,1.25,1.9))
     // Weathered rock keeps only some joints open.
     const kept=step(mix(vec3(.62,.5,.66),vec3(.2,.12,.2),cut),stone.xyz)
-    const seam=seamOf(edge,axis,kept,mix(float(.026),.013,cut),pixel)
+    const seam=seamOf(edge,axis,kept,mix(float(.032),.041,cut),pixel)
       .mul(smoothstep(mix(.30,.36,cut),.66,mid.a.mul(.6).add(fine.a.mul(.15)).add(.12))).toVar()
-    tone.mulAssign(stone.y.sub(.5).mul(mix(.10,.42,cut)).add(1))
+    tone.mulAssign(stone.y.sub(.5).mul(mix(.19,.62,cut)).add(1))
     const height=mid.b.mul(.05).add(fine.r.mul(.012)).toVar()
     const tilt=stone.xyz.sub(.5).mul(mix(.12,.95,cut)).toVar()
     If(tier.greaterThan(0).and(near.mul(cut).greaterThan(.02)),()=>{
@@ -153,6 +153,11 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     })
     tone.mulAssign(one.sub(steep.mul(.42).mul(smoothstep(.52,.78,streak))))
     tone.assign(mix(tone,tone.mul(vec3(1.25,.86,.58)),steep.mul(cut).mul(smoothstep(.60,.82,streak.mul(.5).add(mid.a.mul(.5)))).mul(.7)))
+    // Pale quartz follows the folded bedding across the fissures. On a
+    // freshly split face the exposed band has a darker mica-rich edge.
+    const vein=bands.r.mul(.68).add(mid.g.mul(.32)).toVar()
+    const stripe=smoothstep(.56,.71,vein).sub(smoothstep(.36,.54,vein).mul(.31))
+    tone.mulAssign(stripe.mul(steep).mul(near).mul(.84).add(1))
     // Pale lichen in round spots, dark lichen in broad stains.
     If(cut.lessThanEqual(.9),()=>{
       const spots=fine.b.toVar()
@@ -163,7 +168,7 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     tone.mulAssign(one.sub(smoothstep(.55,.75,broad.b.mul(.6).add(mid.g.mul(.4))).mul(.34).mul(one.sub(cut.mul(.6)))))
     tone.mulAssign(one.sub(mix(.8,.62,cut).mul(seam)))
     // Undercut ledges hold shade.
-    tone.mulAssign(one.sub(cut.mul(.3).mul(near).mul(one.sub(smoothstep(0,.32,edge.y))).mul(step(.35,stone.w))))
+    tone.mulAssign(one.sub(cut.mul(.55).mul(near).mul(one.sub(smoothstep(0,.42,edge.y))).mul(step(.35,stone.w))))
     const mossy=smoothstep(.59,.70,broad.r.mul(.34).add(mid.r.mul(.22)).add(fine.b.mul(.30)).add(one.sub(weight).mul(.62)).add(n.y.mul(.13))
       .add(seam.mul(.10).mul(one.sub(cut))).sub(cut.mul(.10))).toVar()
     tone.assign(mix(tone,mix(vec3(.105,.125,.032),vec3(.17,.17,.055),mid.g).mul(fine.r.mul(.8).add(.62)),mossy.mul(.92)))
@@ -188,7 +193,10 @@ export function rockPainter(grains:Texture,rock:RockMap,{pattern,face,loose}:Roc
     const broad=tri(.5),fine=tri(19)
     const lift=abs(fract(p.y.div(1.2)).sub(.5)).mul(1.2),pixel=abs(dx.y).add(abs(dy.y)).add(.001).toVar()
     const joint=one.sub(smoothstep(.008,pixel.add(.014),lift)).mul(min(1,float(.02).div(pixel)))
-    return vec3(.36,.352,.335).mul(broad.r.mul(.30).add(fine.r.mul(.12)).add(.80)).mul(one.sub(joint.mul(.35)))
+    const stain=smoothstep(.42,.8,broad.g.mul(.75).add(fine.g.mul(.25)))
+    const jointShade=one.sub(smoothstep(.01,.11,lift)).mul(one.sub(smoothstep(.04,.18,pixel)))
+    const cast=broad.r.mul(.42).add(fine.r.mul(.22)).add(.68)
+    return vec3(.31,.305,.30).mul(cast).mul(one.sub(joint.mul(.41)).sub(jointShade.mul(.2)).sub(stain.mul(.32)))
   }
 
   const rough=float(.7).toVar()

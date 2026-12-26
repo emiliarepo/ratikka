@@ -1,7 +1,7 @@
-import {DataTexture,RGBAFormat,type Material,type Plane} from 'three'
+import type {Material,Plane} from 'three'
 import type {Node,NodeMaterial} from 'three/webgpu'
 import {Fn,If,abs,bool,cameraPosition,clamp,cos,cross,dFdx,dFdy,dot,float,floor,int,ivec2,max,min,mix,normalize,positionWorld,select,sin,smoothstep,sqrt,
-  texture,uint,vec2,vec3,vec4} from 'three/tsl'
+  buffer,uint,vec2,vec3} from 'three/tsl'
 
 // Stations, tunnels and lifts tell where the ground, the sea and their walls give
 // way in a few lines of text: `{vec2 p=worldPos.xz-vec2(1.,2.);if(p.x>0.&&p.y<3.)discard;}`.
@@ -165,18 +165,21 @@ function together(tests:readonly Any[],any=false):Any{
 /** The parts of `a&&b&&c`. */
 const chain=(e:Expr,op:string):Expr[]=>e.kind==='binary'&&e.op===op?[...chain(e.a,op),...chain(e.b,op)]:[e]
 
-/** A shader copies an array to every pixel before it looks up one entry. A small picture stays put.
- * All tables of a text share it, since WebGL 2 may read no more than 16 pictures in a shader. */
+/** The station cut shares a fragment stage with detailed ground. Keep its
+ * bits in a uniform buffer, four 32-bit words to each aligned row, so a
+ * station does not need an extra sampled texture. */
 function bitTables(tables:readonly (readonly number[])[]){
-  const values=tables.flat(),starts=tables.map((_,n)=>tables.slice(0,n).reduce((sum,t)=>sum+t.length,0))
-  const width=Math.min(values.length,256),height=Math.ceil(values.length/width),bytes=new Uint8Array(width*height*4)
-  values.forEach((v,i)=>new DataView(bytes.buffer).setUint32(i*4,v,true))
-  const map=new DataTexture(bytes,width,height,RGBAFormat)
-  map.needsUpdate=true
-  return starts.map(start=>(at:Any)=>{
-    const i=int(at as unknown as Node<'float'>).add(int(start)),texel=vec4(texture(map).load(ivec2(i.mod(int(width)),i.div(int(width)))) as unknown as Node<'vec4'>).mul(255).add(.5).toVar()
-    const byte=(v:Node<'float'>,shift:number)=>uint(v).shiftLeft(uint(shift))
-    return byte(texel.x,0).bitOr(byte(texel.y,8)).bitOr(byte(texel.z,16)).bitOr(byte(texel.w,24)) as unknown as Any
+  const values=tables.flat(),words=new Uint32Array(4*Math.ceil(values.length/4))
+  words.set(values)
+  const rows=buffer(words,'uvec4',words.length/4) as unknown as {element(i:Node<'int'>):{element(j:Node<'int'>):Node<'uint'>}}
+  let next=0
+  return tables.map(table=>{
+    const start=next
+    next+=table.length
+    return (at:Any)=>{
+      const i=int(at as unknown as Node<'float'>).add(int(start)).toVar()
+      return rows.element(i.div(int(4))).element(i.mod(int(4))) as unknown as Any
+    }
   })
 }
 
