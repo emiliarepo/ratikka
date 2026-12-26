@@ -4,7 +4,7 @@ import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseC
   max,min,mix,mod,modelViewMatrix,normalView,normalize,output,positionGeometry,positionWorld,property,positionViewDirection,referenceAttribute,saturate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import type {SkyUniforms} from '../../render/weather.js'
-import {limitedMemory} from '../../render/levels.js'
+import {initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {raised} from '../../render/dress.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
@@ -204,7 +204,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const yaw=sin(phase.add(sprig.w.mul(11))).mul(reach).mul(.19)
       p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
       p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
-      if(!limitedMemory){
+      if(!initialLevel.compact){
         // Bend the wood together with its leaves. Contract one side of the
         // crown without increasing the radius used for track clearance.
         const side=dot(position.xz,vec2(sin(phase),sin(phase.add(1.57))))
@@ -245,7 +245,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Each distant card already integrates many leaves in its
       // albedo. Only the outermost sprays transmit a bright rim.
       colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf)).add(1))
-      if(level===2&&!limitedMemory){
+      if(level===2&&!initialLevel.compact){
         const top=smoothstep(.18,.93,uv().y.mul(2))
         const canopy=mix(vec3(.32,.43,.47),vec3(.69,.76,.72),top)
         colour.mulAssign(mix(vec3(1),canopy,leaf))

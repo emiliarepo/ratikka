@@ -1,4 +1,4 @@
-import {limitedMemory} from '../levels.js'
+import {initialLevel} from '../levels.js'
 import {houseView,vehicleView} from './fronts.js'
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
@@ -125,7 +125,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   // A short expanding capillary ring refracts the sky only where
   // water collects. The cell, time offset and centre are world-locked.
   // The 192-pixel phone mirror cannot resolve the ring or a second lobe.
-  if(!limitedMemory)If(falling.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.06)),()=>{
+  if(!initialLevel.compact)If(falling.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.06)),()=>{
     const pos=p.mul(1.63).toVar(),seed=at(floor(pos).add(.5),float(0)).rgb.toVar()
     const offset=fract(pos).sub(.5).sub(seed.xy.sub(.5).mul(.43)).toVar(),age=fract(u.t.mul(1.6).add(seed.z)).toVar()
     const delta=length(offset).sub(age.mul(.28)).toVar()
@@ -136,7 +136,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const env=seenIn(street,skyAt(u,ray).mul(openSky).mul(mix(night.mul(.5).add(.61),.61,live)),shown,warp,grit.mul(mix(1.45,3.25,high)))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
-  if(!limitedMemory)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
+  if(!initialLevel.compact)If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
     const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
     const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.018).mul(grit),spread)),grit.mul(2).add(2.4))
     env.assign(mix(env,halo,high.mul(grit.mul(.32).add(night.mul(.09)).add(.08))))

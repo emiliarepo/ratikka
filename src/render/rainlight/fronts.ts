@@ -1,6 +1,6 @@
 import {Break,Fn,If,Loop,abs,cameraPosition,dot,float,floor,fract,length,max,min,mix,select,sign,sin,smoothstep,texture,vec2,vec3} from 'three/tsl'
 import type {Node} from 'three/webgpu'
-import {limitedMemory} from '../levels.js'
+import {initialLevel} from '../levels.js'
 import {streetImage} from '../street-sky.js'
 import {four,number} from '../gpu/nodes.js'
 
@@ -42,16 +42,16 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
   const road=sky.mul(vec3(.13,.135,.14))
   const result=mix(road,sky,smoothstep(-.11,.055,r.y)).toVar()
   const range=length(p.sub(cameraPosition)).toVar()
-  // On the phone a distant window is only a few pixels wide. Fade its
+  // On compact steps a distant window is only a few pixels wide. Fade its
   // street detail to the sky before marching cells for another block.
-  const limit=limitedMemory?68:106
+  const limit=initialLevel.compact?68:106
   If(range.lessThan(limit).and(r.y.lessThan(.91)),()=>{
     const a=p.xz.sub(centre).div(4).add(48).toVar()
     const way=sign(r.xz).toVar(),stride=float(4).div(max(abs(r.xz),vec2(.0001))).toVar()
     const cell=floor(a).toVar(),next=abs(cell.add(way.mul(.5).add(.5)).sub(a)).mul(stride).toVar()
     const reach=float(72).toVar(),light=vec3(0).toVar()
     const image=vec3(result).toVar()
-    Loop(limitedMemory?12:17,()=>{
+    Loop(initialLevel.compact?12:17,()=>{
       If(max(abs(cell.x.sub(47.5)),abs(cell.y.sub(47.5))).greaterThan(47.5),()=>{Break()})
       const uv=cell.add(.5).div(vec2(96,288)).toVar()
       const paint=texture(map,uv).level(float(0)).toVar(),code=paint.a.mul(255).toVar()
@@ -134,7 +134,7 @@ const opposite=(vehicles:boolean)=>Fn(([p,r,sky,sun]:[V3,V3,V3,V3])=>{
         })
       })
     }
-    result.assign(mix(result,image.add(light),one.sub(smoothstep(limitedMemory?41:68,limit,range))))
+    result.assign(mix(result,image.add(light),one.sub(smoothstep(initialLevel.compact?41:68,limit,range))))
   })
   return result
 })

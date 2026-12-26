@@ -1,4 +1,4 @@
-import {limitedMemory} from '../../render/levels.js'
+import {initialLevel} from '../../render/levels.js'
 import {streetFill} from '../../render/street-sky.js'
 import {groundTint} from './colours.js'
 import {ruts} from '../../render/ruts.js'
@@ -535,7 +535,7 @@ export function createGround(u:GroundUniforms){
     })
     // A tyre rolls powder to either side of its compressed path. Reuse
     // the paired lane marks, including where they merge at intersections.
-    if(!limitedMemory)If(snow.greaterThan(.1).and(high).and(reach.lessThan(35)).and(among(id,7,8,13,22,24,25)),()=>{
+    if(!initialLevel.compact)If(snow.greaterThan(.1).and(high).and(reach.lessThan(35)).and(among(id,7,8,13,22,24,25)),()=>{
       const {mark,close}=tyrePaths(p,across,down)
       const crust=grown(p,13).sub(.5).mul(.29).add(grown(p,5).sub(.5).mul(.44))
       const weight=mark.add(crust.mul(.39)).toVar()
@@ -548,7 +548,7 @@ export function createGround(u:GroundUniforms){
     // Adjacent steps share a winding centre line. Each sole has a
     // compressed toe and heel with a raised lip of displaced powder.
     // Work in metres so unloading a tile never moves a trail.
-    if(!limitedMemory)If(lies.greaterThan(.49).and(reach.lessThan(18)).and(high).and(among(id,6,7,9,10,11,12,16,19,23)),()=>{
+    if(!initialLevel.compact)If(lies.greaterThan(.49).and(reach.lessThan(18)).and(high).and(among(id,6,7,9,10,11,12,16,19,23)),()=>{
       const wide=max(length(across),length(down)).toVar()
       const steps=(direction:V2,pitch:number)=>{
         const along=dot(p,direction).toVar()
@@ -773,7 +773,7 @@ export function createGround(u:GroundUniforms){
     light.directSpecular.mulAssign(strength)
     light.indirectSpecular.mulAssign(strength.mul(one.sub(look.soaked)))
     // The polish of a dry stone is visible at grazing angles even in open shade.
-    const source=limitedMemory?skyMid:mix(skyMid,u.horizon,u.raking.mul(.82))
+    const source=initialLevel.compact?skyMid:mix(skyMid,u.horizon,u.raking.mul(.82))
     light.indirectSpecular.addAssign(source.mul(sheen).mul(broken.mul(.43).add(.084)).mul(one.sub(u.night)))
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.04).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one

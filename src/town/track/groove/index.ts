@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,clamp,dot,float,fwidth,max,min,mix,normalize,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
-import {limitedMemory} from '../../../render/levels.js'
+import {initialLevel} from '../../../render/levels.js'
 import {tones,skyAt} from '../../../render/rainlight/shaders.js'
 import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
@@ -85,7 +85,7 @@ export function railFinish(){
     const strip=(left:number,right:number)=>clamp(min(x.add(width.mul(.5)),right).sub(max(x.sub(width.mul(.5)),left)).div(width),0,1)
     const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
     gloss.assign(1)
-    if(!limitedMemory)ribbon.assign(0)
+    if(!initialLevel.compact)ribbon.assign(0)
     If(ink.b.lessThan(-1.5),()=>{
       // Bitumen seam below the shoulder, darkening into the pavement.
       colour.assign(vec3(.047,.036,.031).mul(mix(1,.32,smoothstep(11,43,x))).mul(grit.mul(.62).add(.69)))
@@ -133,7 +133,7 @@ export function railFinish(){
       // light. Filter its coverage instead of losing it to the dark web.
       // Projected coverage of polished metal survives beyond the
       // distance where the scratches and the normal map disappear.
-      if(!limitedMemory)ribbon.assign(crown.mul(wear.mul(.62).add(.38)))
+      if(!initialLevel.compact)ribbon.assign(crown.mul(wear.mul(.62).add(.38)))
       const far=vec3(.078,.074,.07).add(vec3(.29,.32,.35).mul(crown))
       colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
@@ -143,7 +143,7 @@ export function railFinish(){
   const material=new SheenMaterial(light=>{
     addLamplight(light,positionWorld,vec3(0,1,0))
     light.directSpecular.mulAssign(gloss)
-    if(!limitedMemory){
+    if(!initialLevel.compact){
       const view=normalize(positionWorld.sub(cameraPosition))
       const ray=vec3(view.x,abs(view.y),view.z)
       const glancing=smoothstep(.04,.57,ray.y).oneMinus()

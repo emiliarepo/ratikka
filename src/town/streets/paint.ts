@@ -1,4 +1,4 @@
-import {limitedMemory} from '../../render/levels.js'
+import {initialLevel} from '../../render/levels.js'
 import {soaked,wetMarking} from '../../render/rainlight/shaders.js'
 import {ruts} from '../../render/ruts.js'
 import type {Node} from 'three/webgpu'
@@ -23,7 +23,7 @@ const worn=Fn(()=>{
   // White paint has .845 of its red as blue. As a lower bound that also mends corners between marked and unmarked, and leaves zinc its blue.
   const paint=vec3(raw.xy,raw.z.max(raw.x.mul(.845))).toVar()
   leans.assign(vec3(0).xy)
-  if(!limitedMemory){
+  if(!initialLevel.compact){
     water.assign(soaked({rain:surfaceWater,snow:lying},distance(cameraPosition,positionWorld)))
     wear.assign(.5)
   }
@@ -32,7 +32,7 @@ const worn=Fn(()=>{
     const rub=scan(float(PLASTER),p.yx.div(3.3),x.yx.div(3.3),y.yx.div(3.3)).w.mul(.7).toVar(),kept=float(1).toVar(),joint=float(0).toVar(),bare=vec3(.15).toVar()
     const grit=scan(float(ASPHALT),p.div(METRES[ASPHALT]),x.div(METRES[ASPHALT]),y.div(METRES[ASPHALT])).toVar()
     rub.addAssign(grit.w.mul(.3))
-    if(!limitedMemory){
+    if(!initialLevel.compact){
       // A film of water fills the pits first. Paint retains the aggregate
       // relief of the road even where the white binder covers its colour.
       const relief=scanSlope(float(ASPHALT),p.div(METRES[ASPHALT]),x.div(METRES[ASPHALT]),y.div(METRES[ASPHALT]))
@@ -54,7 +54,7 @@ const worn=Fn(()=>{
       leans.mulAssign(cover.mul(.9).oneMinus())
     })
   })
-  if(!limitedMemory)paint.mulAssign(water.mul(wear.mul(-.52).sub(.26)).add(1))
+  if(!initialLevel.compact)paint.mulAssign(water.mul(wear.mul(-.52).sub(.26)).add(1))
   return paint
 })()
 // Paint is seen from above, whichever way round its corners go.
@@ -67,7 +67,7 @@ const leaning=Fn(()=>{
 export function roadPaint(){
   const material=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   Object.assign(material,{colorNode:worn,normalNode:leaning,vertexColors:false})
-  if(!limitedMemory){
+  if(!initialLevel.compact){
     material.roughnessNode=mix(.72,wear.mul(-.23).add(.37),water)
     material.emissiveNode=Fn(()=>{
       const image=vec3(0).toVar()

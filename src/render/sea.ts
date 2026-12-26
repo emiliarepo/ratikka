@@ -2,7 +2,7 @@ import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,t
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,cameraPosition,clamp,dot,exp,float,floor,fract,length,max,min,mix,normalize,positionWorld,pow,reflect,select,sin,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
-import {limitedMemory} from './levels.js'
+import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
@@ -58,8 +58,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // Gust fronts move with the wind, leaving long patches of smooth
     // water. Rotate the returning wave field independently of the wind.
     const gust=noise(uv.mul(vec2(.051,.139)).add(phase.mul(.03))).toVar()
-    const lanes=limitedMemory?float(.52):smoothstep(.24,.74,noise(uv.mul(vec2(.043,.013)).add(swell.mul(.1)).add(vec2(.001,-.017).mul(phase)))).toVar()
-    const cross=limitedMemory?vec2(0):turn(slope(turn(uv,.403,.915).mul(.033).add(swell.mul(.054)).add(vec2(.011,-.038).mul(phase))),.403,-.915).toVar()
+    const lanes=initialLevel.compact?float(.52):smoothstep(.24,.74,noise(uv.mul(vec2(.043,.013)).add(swell.mul(.1)).add(vec2(.001,-.017).mul(phase)))).toVar()
+    const cross=initialLevel.compact?vec2(0):turn(slope(turn(uv,.403,.915).mul(.033).add(swell.mul(.054)).add(vec2(.011,-.038).mul(phase))),.403,-.915).toVar()
     // Short transverse ripples catch the sky between the longer wave fronts.
     const capillary=slope(uv.mul(vec2(.19,.32)).add(swell.mul(.025)).add(vec2(-.02,-.11).mul(phase)))
     // Short ripples disappear before the swell. Beyond the quay the
@@ -147,7 +147,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     deep.mulAssign(one.sub(shade.mul(.83)).mul(gust.mul(.7).add(swell.y.mul(.66)).add(.41).add(lanes.mul(.43))))
     // Broad broken slopes mask one another close to the horizon.
     // The undisturbed mirror still meets each bridge footing.
-    if(!limitedMemory)fresnel.mulAssign(one.sub(lanes.mul(.31).mul(smoothstep(.02,.16,v.y)).mul(one.sub(freeze))))
+    if(!initialLevel.compact)fresnel.mulAssign(one.sub(lanes.mul(.31).mul(smoothstep(.02,.16,v.y)).mul(one.sub(freeze))))
     const col=mix(deep.mul(mix(one.sub(cloud.mul(.33)),.054,night)),sky,fresnel).toVar()
     // Subsurface scatter through sunlit wave crests
     // and subtle wind-driven whitecap flecks on choppy water.

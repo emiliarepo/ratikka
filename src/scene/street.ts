@@ -51,7 +51,7 @@ import {createWaiting} from '../stations/rail/waiting.js'
 import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=[0xac7348,0xc58b57,0xb3794b,0xad7040,0xbe8855],trim=0x152022
 const pore=lampLit(),contact=contactShade()
-const stripe=roadPaint()
+let markings:ReturnType<typeof roadPaint>|undefined
 const lamp=lampHead(0xffdd9d)
 
 function seat(p:LinePose,m:Batch){
@@ -201,6 +201,7 @@ export const shine:Shine=(mount,size,x,y,z,yaw)=>mount!=='post'?hangingLight(mou
 export const streetScene=(tile:Tile,level:number)=>complete(streetSteps(tile,level))
 /** The same in steps. */
 export function* streetSteps(tile:Tile,level:number):Work<T.Group|null>{
+  const stripe=markings??=roadPaint()
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
   if(level>1){
     // Distant tiles keep only motorway edge lines and noise walls.
