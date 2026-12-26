@@ -1,7 +1,7 @@
 import {Float32BufferAttribute} from 'three'
-import {speck} from '../../render/gpu/grain.js'
-import {lying,MEAN,scan,scanned,SLAB,SNOW,surfaceWater} from '../../render/materials.js'
-import {abs,attribute,dFdx,dFdy,float,floor,fract,luminance,positionWorld,fwidth,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
+import {grain,speck} from '../../render/gpu/grain.js'
+import {lying,SNOW,surfaceWater} from '../../render/materials.js'
+import {abs,attribute,float,floor,fract,fwidth,length,positionWorld,max,min,mix,normalWorldGeometry,sin,smoothstep,uv,vec2,vec3} from 'three/tsl'
 import {createSharing,type Sharing} from '../../travel/sharing/index.js'
 import {covered,contactHeight} from '../places/vallila/index.js'
 import {kansiWires} from '../ground/decks/index.js'
@@ -56,12 +56,13 @@ const lip=vec2(1).sub(smoothstep(vec2(.02),footprint.add(.052),edge))
 // The strip outside the walking surface has constant UVs. Sample its
 // grain in world metres so the tactile ribs and kerb stay continuous.
 const slab=speck(floor(paving))
-const at=positionWorld.xz.div(1.8)
-const flecks=scan(float(SLAB),at,dFdx(at),dFdy(at))
-const grit=luminance(flecks.rgb).sub(MEAN).mul(1.6).clamp(-.26,.28).mul(scanned)
+const metres=positionWorld.xz
+const pixel=length(fwidth(metres))
+const grit=grain(metres.mul(83)).sub(.5).mul(.78).mul(float(1).sub(smoothstep(.004,.016,pixel)))
+const mottling=grain(metres.mul(4.5)).sub(.5).mul(.18)
 const shade=mix(1,slab.mul(.43).add(.73),smoothstep(0,.1,uv().x))
 const soaking=surfaceWater.mul(slab.mul(.21).add(.24))
-const face=shade.mul(soaking.oneMinus()).mul(grit.add(1))
+const face=shade.mul(soaking.oneMinus()).mul(grit.add(mottling).add(1))
 const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.33)).sub(joint.mul(.98)))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
