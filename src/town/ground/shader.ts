@@ -248,6 +248,14 @@ export function createGround(u:GroundUniforms){
       const dry=smoothstep(.35,.76,m.mul(.48).add(patina.mul(.32)).add(speck.mul(.20)))
       albedo.mulAssign(mix(vec3(.77,.91,1.01),vec3(1.07,1.01,.86),dry))
       If(high,()=>{albedo.mulAssign(near.mul(turf.sub(.5).mul(.11).add(fines.g.sub(.5).mul(.24))).add(1))})
+      If(id.equal(1),()=>{
+        // Short grass bends into tufts. The same filtered blade field
+        // changes its colour and the angle it presents to the light.
+        const tuft=grown(q,4.7,patina.mul(.8)).sub(.5).toVar()
+        const blades=turf.sub(.5).mul(.56).add(tuft.mul(.47))
+        albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
+        look.lean.assign(vec2(tuft,turf.sub(.5)).mul(.46).mul(near).mul(one.sub(snow)))
+      })
       albedo.assign(mix(albedo,albedo.mul(vec3(1.55,.88,.68)),autumn))
       albedo.assign(mix(albedo,vec3(.865,.89,.93).mul(patina.mul(.23).add(.87)),snow))
     }).Else(()=>{

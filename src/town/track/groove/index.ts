@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionWorld,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {addLamplight} from '../../../render/lamplight.js'
 import {SheenMaterial} from '../../../render/gpu/lit.js'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
@@ -124,12 +125,18 @@ export function railFinish(){
       part(vec3(.095,.108,.122),strip(559,563).mul(detail))
       colour.mulAssign(one.sub(wet.mul(float(.28).sub(crown.mul(.22)))))
       part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
-      colour.assign(mix(colour,vec3(.108,.105,.1),smoothstep(14,52,width)))
+      // Even at a grazing angle the running face catches a ribbon of
+      // light. Filter its coverage instead of losing it to the dark web.
+      const far=vec3(.078,.074,.07).add(vec3(.29,.32,.35).mul(crown))
+      colour.assign(mix(colour,far,smoothstep(14,52,width)))
       gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(seal.mul(wet).mul(.23)).add(.018).mul(detail))
     })
     return colour
   })()
-  const material=new SheenMaterial(light=>{light.directSpecular.mulAssign(gloss)})
+  const material=new SheenMaterial(light=>{
+    addLamplight(light,positionWorld,vec3(0,1,0))
+    light.directSpecular.mulAssign(gloss)
+  })
   // The steel of porcelain(), whose vertex colours hold millimetres here.
   Object.assign(material,{side:T.DoubleSide,roughnessNode:mix(.82,.26,gloss.mul(2).clamp()),metalnessNode:gloss.mul(2).clamp(),colorNode:paint})
   steady(material)
