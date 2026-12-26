@@ -1,7 +1,7 @@
 import {initialLevel,limitedMemory} from '../levels.js'
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type ArrayCamera,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,Quaternion,Vector3,type ArrayCamera,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
@@ -17,7 +17,7 @@ import {avoidsWebGPU,askForDevice,buildFew,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 import {nearView} from './precise.js'
-import {staticBoundsOf} from './still.js'
+import {staticBoundsOf,staticLayerOf,syncStaticLayer,type StaticEntry,type StaticLayer} from './still.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */
@@ -98,19 +98,162 @@ export interface Order {
 
 const shadowMasks=new WeakMap<Node,Node>()
 
+/** Camera translation (m) and rotation (rad) margin for reusing a flat candidate list.
+ * Any sphere outside the frustum by more than `M_POS + M_ROT * dist(c, P0)` is guaranteed
+ * to stay outside for every pose within this margin. */
+const M_POS=8,M_POS2=M_POS*M_POS,M_ROT=.06,COS_HALF_ROT=Math.cos(M_ROT/2)
+const camPos=new Vector3(),camScale=new Vector3(),camQuat=new Quaternion()
+
+interface ViewCache {
+  version:number
+  px:number;py:number;pz:number
+  qx:number;qy:number;qz:number;qw:number
+  m0:number;m5:number;m8:number;m9:number;m10:number;m14:number
+  candidates:StaticEntry[]
+}
+
 /** Leaves out objects that a depth pass cannot draw before Three tests them
- * against the camera frustum or adds them to the render list, and skips whole
+ * against the camera frustum or adds them to the render list, skips whole
  * frozen static containers whose combined sphere lies outside the frustum or
- * whose branch is known to hold no matching casters. */
+ * whose branch is known to hold no matching casters, and projects static layers
+ * through a flat, margin-cached visibility list. */
 class FilteringPipeline extends StandardDrawingPipeline {
   keep:((object:Object3D)=>boolean)|null=null
   skipBranch:((object:Object3D)=>boolean)|null=null
+  private readonly caches=new WeakMap<Camera,WeakMap<StaticLayer,ViewCache>>()
+  private p0x=0;private p0y=0;private p0z=0;private p0d=0
+  private p1x=0;private p1y=0;private p1z=0;private p1d=0
+  private p2x=0;private p2y=0;private p2z=0;private p2d=0
+  private p3x=0;private p3y=0;private p3z=0;private p3d=0
+  private p4x=0;private p4y=0;private p4z=0;private p4d=0
+  private p5x=0;private p5y=0;private p5z=0;private p5d=0
+  private zm2=0;private zm6=0;private zm10=0;private zm14=0
+  private cx=0;private cy=0;private cz=0
+  private qx=0;private qy=0;private qz=0;private qw=1
+  private m0=0;private m5=0;private m8=0;private m9=0;private m10=0;private m14=0
+
+  override begin(camera:Camera,renderContext:Parameters<StandardDrawingPipeline['begin']>[1]){
+    super.begin(camera,renderContext)
+    const [p0,p1,p2,p3,p4,p5]=this._frustum.planes
+    this.p0x=p0.normal.x;this.p0y=p0.normal.y;this.p0z=p0.normal.z;this.p0d=p0.constant
+    this.p1x=p1.normal.x;this.p1y=p1.normal.y;this.p1z=p1.normal.z;this.p1d=p1.constant
+    this.p2x=p2.normal.x;this.p2y=p2.normal.y;this.p2z=p2.normal.z;this.p2d=p2.constant
+    this.p3x=p3.normal.x;this.p3y=p3.normal.y;this.p3z=p3.normal.z;this.p3d=p3.constant
+    this.p4x=p4.normal.x;this.p4y=p4.normal.y;this.p4z=p4.normal.z;this.p4d=p4.constant
+    this.p5x=p5.normal.x;this.p5y=p5.normal.y;this.p5z=p5.normal.z;this.p5d=p5.constant
+    const ps=this._projScreenMatrix.elements
+    this.zm2=ps[2];this.zm6=ps[6];this.zm10=ps[10];this.zm14=ps[14]
+    camera.matrixWorld.decompose(camPos,camQuat,camScale)
+    this.cx=camPos.x;this.cy=camPos.y;this.cz=camPos.z
+    this.qx=camQuat.x;this.qy=camQuat.y;this.qz=camQuat.z;this.qw=camQuat.w
+    const pm=camera.projectionMatrix.elements
+    this.m0=pm[0];this.m5=pm[5];this.m8=pm[8];this.m9=pm[9];this.m10=pm[10];this.m14=pm[14]
+  }
+  private inFrustum(x:number,y:number,z:number,r:number){
+    const neg=-r
+    return this.p0x*x+this.p0y*y+this.p0z*z+this.p0d>=neg
+      &&this.p1x*x+this.p1y*y+this.p1z*z+this.p1d>=neg
+      &&this.p2x*x+this.p2y*y+this.p2z*z+this.p2d>=neg
+      &&this.p3x*x+this.p3y*y+this.p3z*z+this.p3d>=neg
+      &&this.p4x*x+this.p4y*y+this.p4z*z+this.p4d>=neg
+      &&this.p5x*x+this.p5y*y+this.p5z*z+this.p5d>=neg
+  }
+  private inMargin(x:number,y:number,z:number,r:number){
+    const dx=x-this.cx,dy=y-this.cy,dz=z-this.cz
+    const neg=-(r+M_POS+M_ROT*Math.sqrt(dx*dx+dy*dy+dz*dz))
+    return this.p0x*x+this.p0y*y+this.p0z*z+this.p0d>=neg
+      &&this.p1x*x+this.p1y*y+this.p1z*z+this.p1d>=neg
+      &&this.p2x*x+this.p2y*y+this.p2z*z+this.p2d>=neg
+      &&this.p3x*x+this.p3y*y+this.p3z*z+this.p3d>=neg
+      &&this.p4x*x+this.p4y*y+this.p4z*z+this.p4d>=neg
+      &&this.p5x*x+this.p5y*y+this.p5z*z+this.p5d>=neg
+  }
+  private emit(entry:StaticEntry,camera:Camera,camMask:number,layerOrder:number,sortObjects:boolean,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4],keep:((object:Object3D)=>boolean)|null){
+    const {object}=entry
+    if(!object.visible||(object.layers.mask&camMask)===0)return
+    if(keep&&!keep(object))return
+    const {ancestors}=entry
+    if(ancestors){
+      for(let i=0;i<ancestors.length;i++)if(!ancestors[i].visible)return
+    }
+    if(object.frustumCulled){
+      if(entry.customIntersects){
+        if(this.isCulled(object,camera))return
+      }else if(!this.inFrustum(entry.cx,entry.cy,entry.cz,entry.r))return
+    }
+    const {geometry,material}=object
+    const z=sortObjects?this.zm2*entry.zx+this.zm6*entry.zy+this.zm10*entry.zz+this.zm14:0
+    const order=entry.groupOrder??layerOrder
+    if(Array.isArray(material)){
+      const {groups}=geometry
+      for(let i=0;i<groups.length;i++){
+        const group=groups[i],groupMaterial=group.materialIndex!==undefined?material[group.materialIndex]:undefined
+        if(groupMaterial&&groupMaterial.visible)this.pushRenderItem(renderList,object,geometry,groupMaterial,order,z,group,clippingContext)
+      }
+    }else if(material.visible){
+      this.pushRenderItem(renderList,object,geometry,material,order,z,null,clippingContext)
+    }
+  }
+  private projectLayer(object:Object3D,layer:StaticLayer,camera:Camera,groupOrder:number,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4]){
+    if(layer.dirty||layer.childCount!==object.children.length)syncStaticLayer(object)
+    const layerOrder=object.layers.test(camera.layers)?object.renderOrder:groupOrder
+    const camMask=camera.layers.mask,sortObjects=this.renderer!.sortObjects===true,{keep}=this
+    if(!keep){
+      let byLayer=this.caches.get(camera)
+      if(!byLayer)this.caches.set(camera,byLayer=new WeakMap())
+      let cache=byLayer.get(layer)
+      const dx=cache?this.cx-cache.px:Infinity,dy=cache?this.cy-cache.py:0,dz=cache?this.cz-cache.pz:0
+      const dot=cache?Math.abs(this.qx*cache.qx+this.qy*cache.qy+this.qz*cache.qz+this.qw*cache.qw):0
+      if(!cache||cache.version!==layer.version||dx*dx+dy*dy+dz*dz>M_POS2||dot<COS_HALF_ROT
+        ||cache.m0!==this.m0||cache.m5!==this.m5||cache.m8!==this.m8||cache.m9!==this.m9||cache.m10!==this.m10||cache.m14!==this.m14){
+        const candidates:StaticEntry[]=layer.unbounded.slice()
+        const {cells}=layer
+        for(let i=0;i<cells.length;i++){
+          const cell=cells[i]
+          if(!this.inMargin(cell.cx,cell.cy,cell.cz,cell.r))continue
+          const {entries}=cell
+          for(let j=0;j<entries.length;j++){
+            const entry=entries[j]
+            if(this.inMargin(entry.cx,entry.cy,entry.cz,entry.r))candidates.push(entry)
+          }
+        }
+        if(!cache)byLayer.set(layer,cache={version:layer.version,px:this.cx,py:this.cy,pz:this.cz,qx:this.qx,qy:this.qy,qz:this.qz,qw:this.qw,
+          m0:this.m0,m5:this.m5,m8:this.m8,m9:this.m9,m10:this.m10,m14:this.m14,candidates})
+        else{
+          cache.version=layer.version;cache.px=this.cx;cache.py=this.cy;cache.pz=this.cz
+          cache.qx=this.qx;cache.qy=this.qy;cache.qz=this.qz;cache.qw=this.qw
+          cache.m0=this.m0;cache.m5=this.m5;cache.m8=this.m8;cache.m9=this.m9;cache.m10=this.m10;cache.m14=this.m14
+          cache.candidates=candidates
+        }
+      }
+      const {candidates}=cache
+      for(let i=0;i<candidates.length;i++)this.emit(candidates[i],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,null)
+    }else{
+      const {unbounded,cells}=layer
+      for(let i=0;i<unbounded.length;i++)this.emit(unbounded[i],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,keep)
+      for(let i=0;i<cells.length;i++){
+        const cell=cells[i]
+        if(!this.inFrustum(cell.cx,cell.cy,cell.cz,cell.r))continue
+        const {entries}=cell
+        for(let j=0;j<entries.length;j++)this.emit(entries[j],camera,camMask,layerOrder,sortObjects,renderList,clippingContext,keep)
+      }
+    }
+    const {dynamic}=layer
+    for(let i=0;i<dynamic.length;i++)super.project(dynamic[i],camera,layerOrder,renderList,clippingContext)
+  }
   override project(object:Object3D,camera:Camera,groupOrder:number,renderList:unknown,clippingContext:Parameters<StandardDrawingPipeline['project']>[4]){
     if(!object.visible)return
     if(this.skipBranch?.(object))return
-    if(this._bundleDepth===0&&object.frustumCulled&&!(camera as ArrayCamera).isArrayCamera){
-      const sphere=staticBoundsOf(object)
-      if(sphere&&!this._frustum.intersectsSphere(sphere))return
+    if(this._bundleDepth===0&&!(camera as ArrayCamera).isArrayCamera){
+      const layer=staticLayerOf(object)
+      if(layer&&object.frustumCulled&&!(clippingContext as {cacheKey?:string}|null)?.cacheKey){
+        this.projectLayer(object,layer,camera,groupOrder,renderList,clippingContext)
+        return
+      }
+      if(object.frustumCulled){
+        const sphere=staticBoundsOf(object)
+        if(sphere&&!this._frustum.intersectsSphere(sphere))return
+      }
     }
     super.project(object,camera,groupOrder,renderList,clippingContext)
   }
