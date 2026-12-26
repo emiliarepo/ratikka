@@ -1,8 +1,7 @@
-import {xyz,type Batch,type Point} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import type {Batch} from '../../render/mesh.js'
+import {slopingRoof,type Canopy} from './canopy.js'
 import {screenBench} from './glass-box.js'
 import {glowing,type StationBatch} from './station-batch.js'
-import {wellPose} from './stairwell.js'
 
 const red=0xb5483f,cream=0xd9cfb8,board=0xc3b79e,steel=0x4b5663,concrete=0x9d9a93
 /** Heights above the paving: under the edge, and under the ridge. */
@@ -13,10 +12,8 @@ const BAY=5,RAFTERS=4,BENCH=4
 const PAIR=.42
 
 /** A low red sheet-metal roof on cream timber rafters, which stand on pairs of steel posts. */
-export function gableRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch){
-  const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
-  const at=(r:number,h:number,s:number):Point=>xyz(pose,r,a[1]+rise*s+h,s)
-  const level=(s:number)=>({...pose,y:a[1]+rise*s})
+export function gableRoof(roof:Canopy,m:StationBatch,glass:Batch){
+  const {length,half,at,level}=slopingRoof(roof)
   /** The underside of the boards. */
   const under=(r:number)=>RIDGE-(RIDGE-EAVE)*Math.abs(r)/half
   for(const e of [-1,1]){

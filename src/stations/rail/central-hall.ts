@@ -12,7 +12,7 @@ import type {Work} from './ground-cuts.js'
 import {finish} from './ground-cuts.js'
 import {roomLight,stoneGloss} from './hall-light.js'
 import {wideShow} from '../../town/adverts/wide-show.js'
-import {slabs} from './slabs.js'
+import {slabs,stationPrint} from './slabs.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 const yard={x:-200,y:0,z:-100,tx:-Math.sin(.052),tz:-Math.cos(.052)}
@@ -52,9 +52,7 @@ function writing(){
   }
   shops.forEach(([name,ink],i)=>line(name,shopCell(i),'#1b1512',ink))
   signs.forEach((text,i)=>line(text,signCell(i),'#14305c','#ffffff'))
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=8
+  const map=stationPrint(canvas)
   return {map,draw(trains:Parameters<typeof drawHallBoard>[1],clock:number){
     drawHallBoard(c,trains)
     drawDial(c,0,HALL_HIGH,clock)
