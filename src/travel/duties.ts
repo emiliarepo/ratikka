@@ -450,12 +450,18 @@ export class DutyTable extends Timetable{
   }
 
   at(time: number){
-    const entries=super.at(time)
     const active: ActiveDuty[]=[]
-    for(const e of entries){
-      const run: DutyRun=e.run
-      if(run.next&&time-e.offset>=arrival(run))continue
-      active.push(Object.assign(e,identity(run)))
+    const entries=this.activeEntries(time)
+    for(let i=0;i<entries.length;i++){
+      const {key,chart,offset}=entries[i],run=entries[i].run as DutyRun
+      const t=time-offset
+      const end=run.depart[run.depart.length-1]
+      if(end===undefined)throw Error('Missing departure for '+run.id)
+      if(t < -60 || t>86400+21600 || run.absent || t<run.arrive[0] || t>end)continue
+      if(run.next&&t>=arrival(run))continue
+      const {vehicle:uid,number,flip}=run
+      if(uid===undefined||number===undefined||flip===undefined)throw Error('Unassigned duty '+run.uid)
+      active.push(chart.sampleInto(run,t,{s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,until:0,active:true,key,run,offset,uid,number,flip}))
     }
     return active
   }

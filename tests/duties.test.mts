@@ -298,3 +298,30 @@ test('interlined duties enter a common terminal approach in departure order',()=
   for(const i of [2,3,4])assert.ok(second.arrive[i]>=first.depart[i]+22)
   assert.equal(t.at(1600).find(e=>e.uid===second.vehicle)?.doors,1)
 })
+
+test('active duty window updates immediately on changed() and wraps midnight',()=>{
+  const week='2026-12-07',routes:Routes={}
+  routes['1-0']=new Route('1-0',{line:'1',length:140,first:20,last:120,
+    points:Array.from({length:141},(_,x):Point=>[x,0,0]),speed:Array(141).fill(30),
+    stops:[{s:20,side:1,code:'A'},{s:120,side:1,code:'B'}]})
+  const t=new DutyTable(routes,{week,routes:{'1-0':[
+    {date:'2026-12-13',trip_id:'late',departures:[86370,86420],arrivals:[86370,86420]},
+    {date:week,trip_id:'early',departures:[400,450],arrivals:[400,450]}
+  ]}},{})
+  const late=t.runs['1-0'][6][0],early=t.runs['1-0'][0][0]
+  // Query around Sunday midnight and week wrap (day 6 -> day 0).
+  assert.equal(t.at(6*day+86390).find(e=>e.run===late)?.run,late)
+  assert.equal(t.at(7*day+10).find(e=>e.run===late)?.run,late)
+  assert.equal(t.at(10).find(e=>e.run===late)?.run,late)
+  // Warm window at t=410 where `early` is running, then mutate `early` and call changed().
+  const before=t.at(410).find(e=>e.run===early)
+  assert.ok(before&&before.speed>0)
+  early.start+=120
+  early.depart=early.depart.map(v=>v+120)
+  early.arrive=early.arrive.map(v=>v+120)
+  t.changed(early)
+  // Now at t=410 `early` should no longer be moving (or not active yet if outside lead).
+  const after=t.at(410).find(e=>e.run===early)
+  assert.ok(!after||after.speed===0)
+  assert.ok(t.at(530).find(e=>e.run===early)?.speed!>0)
+})

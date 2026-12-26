@@ -191,20 +191,21 @@ export class RunSection {
     return (this.t[i]+(this.t[i+1]-this.t[i])*(d-i))*duration/this.minimum
   }
 
-  at(elapsed: number,duration: number){
+  atInto<T extends {s: number; speed: number; acceleration: number}>(elapsed: number,duration: number,out: T): T{
     const scale=this.minimum/duration
     const t=clamp(elapsed*scale,0,this.minimum)
     const i=clamp(upperBound(this.t,t)-1,0,this.t.length-2)
     const dt=t-this.t[i],v=this.v[i]
     const a=(this.v[i+1]-v)/(this.t[i+1]-this.t[i])
-    return {s:this.start+i*this.ds+dt*(v+.5*dt*a),speed:(v+dt*a)*scale,acceleration:a*scale*scale}
+    out.s=this.start+i*this.ds+dt*(v+.5*dt*a)
+    out.speed=(v+dt*a)*scale
+    out.acceleration=a*scale*scale
+    return out
   }
-}
 
-// Use one field order for moving, dwelling and laying-over cars. These
-// objects are read repeatedly while comparing every scheduled approach.
-function moving({s,speed,acceleration}:Pick<Sample,'s'|'speed'|'acceleration'>):Sample{
-  return {s,speed,acceleration,doors:0,doorSide:1,stop:-1,until:0,active:true}
+  at(elapsed: number,duration: number){
+    return this.atInto(elapsed,duration,{s:0,speed:0,acceleration:0})
+  }
 }
 
 export class RunningChart {
@@ -330,32 +331,51 @@ export class RunningChart {
     const steps=run.layover,i=steps?.findLastIndex(step=>step.start<=t)??-1
     return !!steps&&i>=0&&i+1<steps.length&&t>=steps[i].start+steps[i].leg.minimum
   }
-  sample(run: BoundRun,t: number): Sample{
+  sampleInto<T extends Sample>(run: BoundRun,t: number,out: T): T{
     if(run.through){
       const {leg,duration}=run.through,elapsed=t-run.start
-      const end=t>=run.arrive[0]&&t<=lastDeparture(run)
-      return {...moving(elapsed<duration?leg.at(elapsed,duration):{s:leg.start+leg.length,speed:0,acceleration:0}),active:end}
+      if(elapsed<duration)leg.atInto(elapsed,duration,out)
+      else{out.s=leg.start+leg.length;out.speed=0;out.acceleration=0}
+      out.doors=0;out.doorSide=1;out.stop=-1;out.until=0
+      out.active=t>=run.arrive[0]&&t<=lastDeparture(run)
+      return out
     }
-    const i=clamp(upperBound(run.arrive,t)-1,0,this.legs.length)
+    const legs=this.legs,n=legs.length
+    const i=clamp(upperBound(run.arrive,t)-1,0,n)
     const until=run.depart[i]-t
     const active=t>=run.arrive[0]&&t<=lastDeparture(run)
+    const stop=this.route.stops[i]
     // At the edge of the map a train keeps the speed of the track beside it.
-    if(this.route.stops[i].edge&&(until>=0||i===this.legs.length)){
-      const leg=this.legs[i?i-1:0]
-      return {...moving(leg.at(i?leg.minimum:0,leg.minimum)),active}
+    if(stop.edge&&(until>=0||i===n)){
+      const leg=legs[i?i-1:0]
+      leg.atInto(i?leg.minimum:0,leg.minimum,out)
+      out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=active
+      return out
     }
-    if(until>=0 || i===this.legs.length){
-      const doors=this.route.stops[i].closed?0:clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
-      return {s:this.route.stops[i].s,speed:0,acceleration:0,doors,doorSide:this.route.stops[i].side,stop:i,until,active}
+    if(until>=0 || i===n){
+      const doors=stop.closed?0:clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
+      out.s=stop.s;out.speed=0;out.acceleration=0
+      out.doors=doors;out.doorSide=stop.side;out.stop=i;out.until=until;out.active=active
+      return out
     }
-    if(run.layover&&i===this.legs.length-1){
-      const step=run.layover.findLast(step=>step.start<=t)
+    if(run.layover&&i===n-1){
+      const steps=run.layover
+      let step:LayoverStep|undefined
+      for(let k=steps.length-1;k>=0;k--)if(steps[k].start<=t){step=steps[k];break}
       if(!step)throw Error('Missing layover step for '+run.id)
       const {leg,start}=step
-      if(t>=start+leg.minimum)return moving({s:leg.start+leg.length,speed:0,acceleration:0})
-      return moving(leg.at(t-start,leg.minimum))
+      if(t>=start+leg.minimum){out.s=leg.start+leg.length;out.speed=0;out.acceleration=0}
+      else leg.atInto(t-start,leg.minimum,out)
+      out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=true
+      return out
     }
-    return moving(this.legs[i].at(-until,run.arrive[i+1]-run.depart[i]))
+    legs[i].atInto(-until,run.arrive[i+1]-run.depart[i],out)
+    out.doors=0;out.doorSide=1;out.stop=-1;out.until=0;out.active=true
+    return out
+  }
+
+  sample(run: BoundRun,t: number): Sample{
+    return this.sampleInto(run,t,{s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,until:0,active:true})
   }
 }
 
@@ -372,6 +392,8 @@ export class Timetable {
   // Linked duties can extend a terminal stay after the base table is
   // constructed. Index on first use, keeping the original tie order.
   private activeWindows = new WeakMap<Run[],{start:number,runs:Run[]}>()
+  private readonly routeKeys: string[]
+  private flatWindow?: {start:number; entries:readonly {key:string; chart:RunningChart; run:Run; offset:number}[]}
 
   private candidates(day:Run[],time:number){
     const start=Math.floor(time/300)*300
@@ -383,9 +405,28 @@ export class Timetable {
     return window.runs
   }
 
+  protected activeEntries(time: number){
+    const start=Math.floor(time/300)*300
+    if(this.flatWindow?.start===start)return this.flatWindow.entries
+    const current=Math.floor(start/DAY)
+    const entries:{key:string; chart:RunningChart; run:Run; offset:number}[]=[]
+    for(const key of this.routeKeys){
+      const chart=this.charts[key],week=this.runs[key]
+      for(let d=current-1;d<=current+1;d++){
+        const offset=d*DAY,lo=start-offset
+        if(lo+300<= -60||lo>DAY+21600)continue
+        const list=this.candidates(week[mod(d,7)],lo)
+        for(let i=0;i<list.length;i++)entries.push({key,chart,run:list[i],offset})
+      }
+    }
+    this.flatWindow={start,entries}
+    return entries
+  }
+
   constructor(routes: Routes,data: unknown){
     const source=scheduleFrom(data,routes)
     this.routes=routes
+    this.routeKeys=Object.keys(routes)
     this.week=source.week
     const week=Date.parse(this.week+'T00:00:00Z')
     for(const [key,route] of Object.entries(routes)){
@@ -418,22 +459,19 @@ export class Timetable {
   /** Call this after changing the times of a run. */
   changed(run: Run){
     this.activeWindows.delete(this.runs[run.key][run.day])
+    this.flatWindow=undefined
     const line=lineKey(this.routes,run.key)+'/'
     for(const id of this.boards.keys())if(id.startsWith(line))this.boards.delete(id)
   }
 
   at(time: number): ActiveRun[]{
-    const current=Math.floor(time/DAY),all: ActiveRun[]=[]
-    for(const key of Object.keys(this.routes)){
-      for(const d of [current-1,current,current+1]){
-        const offset=d*DAY,t=time-offset
-        if(t < -60 || t>DAY+21600)continue
-        for(const run of this.candidates(this.runs[key][mod(d,7)],t)){
-          if(run.absent||t<run.arrive[0]||t>lastDeparture(run))continue
-          const {s,speed,acceleration,doors,doorSide,stop,until,active}=this.charts[key].sample(run,t)
-          all.push({s,speed,acceleration,doors,doorSide,stop,until,active,key,run,offset,uid:run.uid})
-        }
-      }
+    const all: ActiveRun[]=[]
+    const entries=this.activeEntries(time)
+    for(let i=0;i<entries.length;i++){
+      const {key,chart,run,offset}=entries[i]
+      const t=time-offset
+      if(t < -60 || t>DAY+21600 || run.absent || t<run.arrive[0] || t>lastDeparture(run))continue
+      all.push(chart.sampleInto(run,t,{s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,until:0,active:true,key,run,offset,uid:run.uid}))
     }
     return all
   }
