@@ -10,6 +10,22 @@ export function boardMaterial(width:number,height:number,draw:(c:CanvasRendering
   return new MeshBasicMaterial({map})
 }
 
+/** All copies of a double-sided sign on one platform share one panel and one painted face. */
+export function platformSign(root:Group,width:number,height:number,material:MeshBasicMaterial){
+  const panel=new PlaneGeometry(width,height)
+  let first=true
+  return (p:LinePose,r:number,h:number,s:number,offset:number)=>{
+    for(const side of [-1,1]){
+      const face=new Mesh(panel,material)
+      face.position.set(...xyz(p,r,h,s+side*offset))
+      face.rotation.y=Math.atan2(side*p.tx,side*p.tz)
+      if(first)face.userData.dispose=()=>{panel.dispose();material.dispose();material.map?.dispose()}
+      first=false
+      root.add(face)
+    }
+  }
+}
+
 const directionPanels={
   wide:{width:4,height:.64,pixels:164,font:84,baseline:113,limit:975},
   compact:{width:3.04,height:.57,pixels:192,font:92,baseline:130,limit:955},
@@ -46,13 +62,6 @@ export function platformBoard(root:Group,m:Batch,p:LinePose,r:number,h:number,s:
     c.fillText(sv,202,164,544)
   })
   if(m instanceof StationBatch)m.names.push(xyz(p,r,h,s))
-  const panel=new PlaneGeometry(2.64,.66)
   m.axis(p,r,h,s,2.68,.7,.1,0x29354a)
-  for(const side of [-1,1]){
-    const face=new Mesh(panel,material)
-    face.position.set(...xyz(p,r,h,s+side*.052))
-    face.rotation.y=Math.atan2(side*p.tx,side*p.tz)
-    if(side===1)face.userData.dispose=()=>{panel.dispose();material.dispose();material.map?.dispose()}
-    root.add(face)
-  }
+  platformSign(root,2.64,.66,material)(p,r,h,s,.052)
 }
