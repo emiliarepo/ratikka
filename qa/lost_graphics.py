@@ -16,7 +16,7 @@ STEPS = "JSON.parse(localStorage['ratikka.v1.trace']).steps"
 RIDING = "window.ratikka?.playing&&!ratikka.loading&&!window.__dead"
 STATE = """()=>{const {game,stage,settings}=ratikka
   return {api:stage.display.api,mode:game.mode,key:game.key,s:Math.round(game.train?.s??0),drawn:stage.display.shadowMap.enabled,
-    chosen:settings.shadows,losses:localStorage['ratikka.v1.losses']}}"""
+    chosen:settings.graphics,losses:localStorage['ratikka.v1.losses']}}"""
 
 
 def main():
@@ -44,7 +44,7 @@ def main():
             assert (now['mode'], now['key']) == ('ride', '12-0'), now
             assert any(told in s for s in steps), steps
             assert turn or now['drawn'] is False, 'the first step down on a phone leaves the shadows out'
-            assert now['chosen'], 'the player chose shadows, and that must stay'
+            assert now['chosen'] == before['chosen'], 'the level the player chose must stay'
             if turn:
                 assert abs(now['s']-before['s']) < 80, 'the ride did not go on where it was'
             page.wait_for_timeout(4000)
