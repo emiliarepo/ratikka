@@ -299,7 +299,7 @@ export class Display extends WebGPURenderer {
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Skip draws while their shaders build. With 'all', even urgent shapes can wait. */
   patient:boolean|'all'=false
-  /** The shadows of what moves are being drawn, anew in every frame. One may come a moment late, but not what lies `below` them all. */
+  /** Shadows are being drawn. One may come a moment late, but not what lies `below` those of all that moves. */
   casting:{below?:Object3D}|undefined
   /** Must the frame build this now? */
   private pressing(o:Object3D){return this.casting?o===this.casting.below:o instanceof QuadMesh||this.patient!=='all'&&!!this.urgent?.(o)}
@@ -308,7 +308,7 @@ export class Display extends WebGPURenderer {
   kept:{again():void;whole():boolean}|undefined
   /** Goes up with every shader that is ordered and every one that arrives, whoever asked for it. */
   progress=0
-  /** The shapes that this frame built a shader for. On a phone, one can take a second. */
+  /** The shapes that this frame itself built a shader for, and not those that it only ordered. On a phone, one can take a second. */
   readonly built:string[]=[]
   /** Whether `together` orders all shaders at once. A phone may not hold so many, and draws as usual there. */
   gathers=true
@@ -550,9 +550,9 @@ export class Display extends WebGPURenderer {
     }
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
-      if(!links&&!this.preparing&&!this.gathered)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
-      const {object,material}=drawn as {pipeline:object}&Drawn,kept='isShadowPassMaterial' in material&&!this.casting
-      const orders=links??this.gathered??(this.patient&&!kept&&!this.pressing(object)?[]:null),before=orders?.length
+      const {object}=drawn as {pipeline:object}&Drawn
+      const orders=links??this.gathered??(this.patient&&!this.pressing(object)?[]:null),before=orders?.length
+      if(!orders&&!this.preparing)this.built.push(nameOf(drawn as {pipeline:object}&Drawn)+(this.casting?' / shadow':''))
       createRenderPipeline.call(backend,drawn,orders)
       for(const order of orders?.slice(before)??[]){
         this.progress++
