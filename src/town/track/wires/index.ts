@@ -7,14 +7,15 @@ type Route={key:string,step:number,length:number,points:readonly unknown[],pose(
 type Routes=Readonly<Partial<Record<string,Route>>>
 type XZ=Pick<LinePose,'x'|'z'>
 type Clearance={height(p:LinePose):number,covered(p:LinePose):boolean}
-type Pole={bases:Point[],median?:boolean}
+type Anchors=[Point,Point]
+type Pole={bases:Point[],median?:boolean,anchors?:Anchors,roof?:number}
 type LegacyPole=Pole & ({s:number,reverse?:number|null}|{s?:null,reverse:number})
 type Contact=[key:string,distance:number]
 type NetworkPole=Pole & {contacts:Contact[]}
 type SharedRun=[start:number,end:number,owner:string,ownerStart:number,ownerEnd:number]
 type Shared=Record<string,SharedRun[]>
 type PointAt=(key:string,s:number)=>Point
-type PolePart=[pose:LinePose,contacts:Point[],bases:Point[],median:boolean|undefined]
+type PolePart=[pose:LinePose,contacts:Point[],pole:Pole]
 type Segment=[a:Point,b:Point,i:number,j:number,messenger:boolean]
 type CurveRow={s:number,p:Point,i:number}
 type ContactMesh=Mesh<BufferGeometry,Material> & {userData:{dispose:()=>void}}
@@ -29,6 +30,8 @@ function rows<T>(value:unknown,read:(row:unknown)=>row is T):value is T[]{
 function base(value:unknown):value is Point{return numbers(value)&&value.length===3}
 function poleRecord(value:unknown):value is Record<string,unknown>&Pole{
   return record(value)&&rows(value.bases,base)&&(value.median===undefined||typeof value.median==='boolean')
+    &&(value.roof===undefined||finite(value.roof))
+    &&(value.anchors===undefined||rows(value.anchors,base)&&value.anchors.length===2)
 }
 function legacyPole(value:unknown):value is LegacyPole{
   return poleRecord(value)&&(value.s==null?finite(value.reverse):
@@ -90,24 +93,28 @@ function mast(m:Batch,lamps:Batch,base:Point,pose:LinePose,top:number,median?:bo
 const ARM=2.19
 const topOf=(contacts:Point[],median?:boolean)=>Math.max(...contacts.map(p=>p[1]))+.88+(median?3.28:1.08)
 /** The heads of the lamps on such poles. */
-const headsOf=([pose,contacts,bases,median]:PolePart):Point[]=>!median?[]:
+const headsOf=([pose,contacts,{bases,median}]:PolePart):Point[]=>!median?[]:
   bases.flatMap(([x,y,z])=>[-ARM,ARM].map(side=>xyz({...pose,x,y,z},side,topOf(contacts,median)-y-.05)))
 
-function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],bases:Point[],median?:boolean){
+function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],{bases,median,anchors,roof}:Pole){
+  if(roof!==undefined){
+    for(const pt of contacts)if(roof>pt[1])m.beam(pt,level(pt,roof),.032,.032,iron)
+    return
+  }
   const y=Math.max(...contacts.map(p=>p[1]))+.88,top=topOf(contacts,median)
-  for(const base of bases)mast(m,lamps,base,pose,top,median)
+  for(const base of bases)mast(m,lamps,base,pose,anchors?anchors[0][1]+.12:top,median)
   // Hang from the actual straight span even where the tracks curve apart.
   const hang=(pt:Point,a:Point,b:Point)=>{
     const dx=b[0]-a[0],dz=b[2]-a[2]
     const t=((pt[0]-a[0])*dx+(pt[2]-a[2])*dz)/(dx*dx+dz*dz)
     m.beam(pt,lerp3(a,b,t),.032,.032,iron)
   }
-  if(bases.length===2){
+  if(!anchors&&bases.length===2){
     const [a,b]=bases.map(p=>level(p,y))
     m.wire(a,b,.022,iron)
     for(const base of bases)m.wire(level(base,top-.12),lerp3(a,b,.5),.015,collar)
     for(const pt of contacts)hang(pt,a,b)
-  }else if(bases.length===1){
+  }else if(!anchors&&bases.length===1){
     const [base]=bases
     const distance=(p:Point)=>Math.hypot(p[0]-base[0],p[2]-base[2])
     const far=contacts.reduce((a,b)=>distance(a)>distance(b)?a:b)
@@ -118,12 +125,13 @@ function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],bases:Poi
     }
     for(const pt of contacts)hang(pt,level(base,y),level(median?pt:far,y))
   }else{
-    // Existing street suspension on the central loop.
+    // Earlier cities have no measured ends.
     const centre=level(contacts[0],y)
-    for(const sign of [-1,1])m.wire(xyz(pose,sign*24,8.05),centre,.018,iron)
+    const ends=anchors??[xyz(pose,-24,8.05),xyz(pose,24,8.05)]
+    for(const end of ends)m.wire(end,centre,.018,iron)
     for(const pt of contacts){
       const offset=(pt[2]-centre[2])*pose.tx-(pt[0]-centre[0])*pose.tz
-      hang(pt,centre,xyz(pose,offset<0?-24:24,8.05))
+      hang(pt,centre,ends[offset<0?0:1])
     }
   }
 }
@@ -138,7 +146,7 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
     heads.push(...parts.flatMap(headsOf))
     function build(emit:ContactEmit<Layer>){
       const m=new Batch(),lamps=new Batch()
-      for(const [pose,contacts,bases,median] of parts)suspension(m,lamps,pose,contacts,bases,median)
+      for(const part of parts)suspension(m,lamps,...part)
       emit(batchMesh(m,finish,'traction poles',true),layer,mid,735)
       emit(batchMesh(lamps,lights,'pole lights'),layer,mid,580)
     }
@@ -158,7 +166,7 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
     i+=slice.length
     const mid=legacyPose(slice[Math.floor(slice.length/2)])
     for(const row of slice){
-      const {s,reverse,bases,median}=row,pose=legacyPose(row),points:Point[]=[]
+      const {s,reverse,bases}=row,pose=legacyPose(row),points:Point[]=[]
       if(s!=null){
         const fwd=routeFor(routes,'12-0')
         points.push(point?point(fwd.key,s):attachment(fwd,s))
@@ -168,7 +176,7 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
         const q=point?point(back.key,reverse):attachment(back,reverse)
         if(!point||!points.length||Math.hypot(points[0][0]-q[0],points[0][2]-q[2])>.25)points.push(q)
       }
-      parts.push([pose,points,bases,median])
+      parts.push([pose,points,row])
       poleMap.push(...bases)
     }
     supports(mid,parts)
@@ -185,7 +193,7 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
         if(Math.hypot(pose.x-mid.x,pose.z-mid.z)>150)break
         if(clearances?.covered(pose)){i++;continue}
         const contacts=row.contacts.map(([key,s])=>point(key,s))
-        parts.push([pose,contacts,row.bases,row.median])
+        parts.push([pose,contacts,row])
         poleMap.push(...row.bases)
         i++
       }
