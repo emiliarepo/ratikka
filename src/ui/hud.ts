@@ -153,18 +153,20 @@ export class HUD{
       if(!trip.doorOpen)duty.departing=false
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
+    const work=drive&&!m?g.work:undefined
     const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
-    this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
+    if(work)this.offer({action:'transfer',label:work.done?'End shift':(work.on?'Switch off ':'Switch on ')+work.name})
+    else this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
     // Cab and saloon displays already show the trip. Only outside cameras need it.
     const outside=!!trip&&!['cab','saloon','aisle'].includes(view)
     present(get('hud-station'),outside&&!!trip.name)
-    present(get('gauge'),outside&&drive)
+    present(get('gauge'),!!work||outside&&drive)
     const shift=this.app.shift
-    this.scorecard(shift?null:trip?.card??null)
+    this.scorecard(shift||work?null:trip?.card??null)
     const wait=m?m.drivenCar()?.held?'traffic':undefined:g.waiting
-    const status=shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
+    const status=work?work.status:shift&&drive&&!shift.done?shiftStatus(shift,m?.clock??g.clock,wait,trouble&&troubleOrder(trouble,g.train.s)):
       !outside&&trip?.last?'Last stop':m?'':this.explain(wait)
     present(get('shift'),!!status)
     if(status)write('shift',status)
@@ -175,17 +177,17 @@ export class HUD{
     button.setAttribute('aria-label',button.title)
     const doors=document.getElementById('touch-doors')
     if(doors instanceof HTMLButtonElement&&trip){
-      present(doors,trip.here)
+      present(doors,!work&&trip.here)
       doors.disabled=trip.locking&&!trouble?.jammed
       doors.setAttribute('aria-label',trouble?.jammed?'Open doors':trip.doorLabel)
       doors.setAttribute('aria-pressed',String(trip.doorOpen))
     }
     if(!outside)return
-    write('hud-route',trip.line??'')
-    write('stop-tag',trip.warning||trip.status)
-    writeStop(trip.name??'')
+    write('hud-route',work?'2012':trip.line??'')
+    write('stop-tag',work?'Night work':trip.warning||trip.status)
+    writeStop(work?'Nihti':trip.name??'')
     this.node.classList.toggle('alert',!!trip.warning)
-    this.progress.style.transform='scaleX('+trip.progress+')'
+    this.progress.style.transform='scaleX('+(work?work.covered/work.marks.length:trip.progress)+')'
     if(!drive)return
     const t=g.train
     this.node.classList.toggle('fast',trip.over)

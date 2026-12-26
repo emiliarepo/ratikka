@@ -779,7 +779,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.resetSpeech()
     const gameMode=options.mode
     let pos
-    if(gameMode==='menu')pos=title()
+    if(gameMode==='menu'){game.work=undefined;pos=title()}
     else if(gameMode==='walk')pos=options.point??stopPoint(routes[options.key],options.index??0)
     else{
       const r=routes[options.key]
@@ -795,6 +795,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     note('vehicles')
     if(gameMode!=='menu')game.start(options)
+    if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
     else if(gameMode!=='menu')await prepareSurfaceFleet()
     lens.free=null
@@ -944,8 +945,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       game.clock=settings.time??titleNow
     }else{
       if(!shared&&!game.paused&&!lens.free){
-        if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,ctx?.weather??settings.weather)
-        works.season=settings.season
+        if(game.train instanceof Cab)game.train.adhesion=railAdhesion(game.work?.season??settings.season,ctx?.weather??settings.weather)
+        works.season=game.work?.season??settings.season
         game.most=streetsAhead(game,at=>city.stands(at))
         const tAdv=performance.now()
         game.advance(dt,inputs)
@@ -956,10 +957,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const elapsed=step*game.tempo
     time+=elapsed
-    const {season}=settings
+    const season=game.work?.season??settings.season
     if(menu)passing.reset()
-    const turning=menu?undefined:passing.step(elapsed,settings),weather=turning?.weather??settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:settings.live?new Date:undefined,
+    const turning=menu||game.work?undefined:passing.step(elapsed,settings),weather=game.work?'clear':turning?.weather??settings.weather
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
     // The menu and pictures show each weather as it is after hours of it.
@@ -1046,6 +1047,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The inside of a commuter train is made when somebody first looks.
     if(limitedMemory&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
     if(!menu){
+      if(game.work)fleet.player.group.visible=false
       yard.update(game,ctx,camera,level.detail,level.compact)
       farTrains.update(game,ctx.night,camera,level.detail,level.compact)
       winter.update(step,ctx,camera)

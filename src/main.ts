@@ -427,7 +427,7 @@ export class Player{
   }
   save(){
     // The journey that a screensaver films is not the player's.
-    if(this.loading||this.show)return
+    if(this.loading||this.show||this.game.work)return
     if(this.metro){
       const snap=this.subway?.save()
       if(!snap)return
@@ -877,6 +877,15 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
+    if(this.playing&&this.game.work&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free){
+      const work=this.game.work
+      if(a==='transfer'){
+        if(work.done)return this.start({mode:'menu'})
+        work.on=!work.on
+        return
+      }
+      if(a==='doors'||a==='leave')return
+    }
     if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
     const trouble=this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free?this.shift?.trouble:undefined
     if(trouble&&this.game.mode==='drive'&&troublePrompt(trouble,this.game.train.s,Math.abs(this.game.train.speed))?.action===a&&a==='transfer')return this.trouble.call()

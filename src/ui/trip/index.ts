@@ -9,6 +9,7 @@ import {icon,write,fields,requireNode,type IconName} from '../art.js'
 import {colour} from '../map/palette.js'
 import {clean} from '../map/network.js'
 import {clock,clamp,lineKey,mod} from '../../core/route.js'
+import {nightLoop} from '../../vehicles/workcars/night-work.js'
 import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
 import {checkStop,type Location} from '../map/data.js'
@@ -295,6 +296,9 @@ export class Trip{
       :lineGroups(this.pages.directions).map(({title,lines})=>
         `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
     if(spot&&!spot.lines.size)return top
+    const night=!spot&&nightLoop(this.pages.stage.routes['13-1'])?
+      '<button class="trip-row" type="button" data-do="night" data-value="brush">'+icon('clock')+'<span>Night work · Nihti</span><b>Snow brush</b>'+icon('next')+'</button>'+
+      '<button class="trip-row" type="button" data-do="night" data-value="grind">'+icon('clock')+'<span>Night work · Nihti</span><b>Rail grinder</b>'+icon('next')+'</button>':''
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
     const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
@@ -307,7 +311,7 @@ export class Trip{
       (spot?'':row('from','pin','From',clean(d.stops[f.index].name)))+
       row('when','clock','When',this.when())+
       (d.metro?'':row('vehicle','drive','Vehicle',model(labels[stock])+' '+number))+
-      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+
+      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]+(f.trouble?' · trouble':''):'Off'):'')+plan+left+night+
       `</div><p id="trip-next" class="hint">${this.next=this.departures()}</p>`
   }
   private vehicle(car:VehicleRow){
@@ -597,7 +601,10 @@ export class Trip{
   }
   act(action:string,node:HTMLElement){
     const f=this.form,value=node.dataset.value??'',same=`[data-do="${action}"][data-value="${value}"]`
-    if(action==='sub'){
+    if(action==='night'&&(value==='brush'||value==='grind')){
+      const key='13-1',loop=nightLoop(this.pages.stage.routes[key])
+      if(loop)void this.pages.app.start({key,mode:'drive',view:'chase',work:value,s:loop.from,time:2*3600})
+    }else if(action==='sub'){
       this.sub=node.dataset.sub as Sub
       this.render('keep')
       this.start()
