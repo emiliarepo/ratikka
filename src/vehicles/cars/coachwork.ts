@@ -185,16 +185,39 @@ function inside(m:Press,{w,belt,roof,foot,front,tail,back}:Coachwork){
     m.box(s*x,low+high*.3,z,.44,high*.6,.11,0x34353a)
     m.box(s*x,low+high*.78,z+.02,.24,high*.28,.08,0x34353a)
   }
-  m.ball(-x,low+high*.2,seat-.16,.22,high*.38,.135,0x344452)
+  const shirt=roof>1.5?0x8c6750:roof<1.46?0x657472:0x546989,skin=0xaa836b
+  m.ball(-x,low+high*.2,seat-.16,.22,high*.38,.135,shirt)
+  const hub=low+Math.min(.055,high*.71-.2)
   for(const s of [-1,1]){
-    m.box(-x+s*.15,low+.118,seat-.34,.088,.085,.31,0x344452)
-    m.ball(-x+s*.15,low+.13,seat-.531,.038,.053,.046,0xaa836b)
+    m.box(-x+s*.15,hub+.063,seat-.34,.088,.085,.31,shirt)
+    m.ball(-x+s*.15,hub+.075,seat-.531,.038,.053,.046,skin)
   }
-  m.ball(-x,low+high*.72,seat-.2,.095,high*.31,.105,0xaa836b)
-  m.ball(-x,low+high*.86,seat-.18,.102,high*.2,.112,0x37302e)
+  // The face sits forward of the headrest, clear of the roof even in the coupe.
+  const z=seat-.213,y=low+high*.71,h=Math.min(.124,high*.31)
+  const oval=(up:number,r:number,d:number,forward=0)=>Array.from({length:9},(_,i):P=>{
+    const a=i*Math.PI/4
+    return [-x-r*Math.sin(a),y+h*up,z+d*Math.cos(a)-forward]
+  })
+  m.sheet([oval(.76,.074,.079),oval(.16,.095,.102),oval(-.48,.083,.086,.013),
+    oval(-.85,.052,.059,.03),oval(-.93,.047,.05),oval(-1.6,.062,.059)],skin)
+  const hair=roof<1.47?0x694837:0x342825
+  m.sheet([oval(1.09,0,0),oval(.92,.077,.085),oval(.54,.101,.109),
+    oval(.25,.099,.098,-.009).map(([u,v,w]):P=>[u,v+.061*Math.cos((w-z)*14+1.4),w])],hair)
+  for(const s of [-1,1]){
+    const line=(up:number,r:number,t:number,colour:number)=>{
+      const point=(u:number,v:number):P=>[-x+s*.036+u,y+h*up+v,z-.104+s*.36*u]
+      m.face([point(-r,-t),point(-r,t),point(r,t),point(r,-t)],colour)
+    }
+    line(.09,.013,.004,0x43312b)
+    line(.23,.018,.003,hair)
+    m.face([[-x+s*.015,y-.018,z-.104],[-x,y+.018,z-.106],[-x,y-.024,z-.126]],0xc28b6c)
+  }
+  // Diagonal belt from the driver's left shoulder down to the centre buckle.
+  m.sheet([[-.17,.41,-.239],[-.103,.36,-.279],[.1,.04,-.3]].map(([u,v,q])=>
+    [-.022,.022].map((k):P=>[-x+u+k,low+high*v+k*.6,seat+q])),rubber)
   const rim=(radius:number)=>Array.from({length:13},(_,i):P=>{
     const a=i*Math.PI/6,h=radius*Math.cos(a)
-    return [-x+radius*Math.sin(a),low+.055+h,seat-.5-.42*h]
+    return [-x+radius*Math.sin(a),hub+h,seat-.5-.42*h]
   })
   m.sheet([rim(.18),rim(.155)],rubber)
 }
