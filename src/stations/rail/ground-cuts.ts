@@ -116,7 +116,25 @@ export class Sheet {
   private p=new Float32Array(12*256)
   private stone=new Uint8Array(256)
   count=0
-  quad(ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number,
+  private readonly linings
+  constructor(cuts:readonly Cut[]=[]){
+    this.linings=cuts.map(c=>({...bounds(c),planes:lining(c)}))
+  }
+  quad(ax:number,ay:number,az:number,bx:number,by:number,bz:number,
+    cx:number,cy:number,cz:number,dx:number,dy:number,dz:number,stone:boolean){
+    let pieces:readonly (readonly Point[])[]|undefined
+    for(const {x0,x1,z0,z1,planes} of this.linings){
+      if(Math.max(ax,bx,cx,dx)<x0||Math.min(ax,bx,cx,dx)>x1||
+        Math.max(az,bz,cz,dz)<z0||Math.min(az,bz,cz,dz)>z1)continue
+      // The cap can slope differently on its two triangles. Keep its diagonal.
+      pieces??=[[[ax,ay,az],[bx,by,bz],[cx,cy,cz]],[[ax,ay,az],[cx,cy,cz],[dx,dy,dz]]]
+      pieces=pieces.flatMap(poly=>subtractVolume(poly,planes))
+    }
+    if(!pieces)return this.append(ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,stone)
+    for(const poly of pieces)for(let i=1;i+1<poly.length;i+=2)
+      this.append(...poly[0],...poly[i],...poly[i+1],...(poly[i+2]??poly[i+1]),stone)
+  }
+  private append(ax:number,ay:number,az:number,bx:number,by:number,bz:number,cx:number,cy:number,cz:number,
     dx:number,dy:number,dz:number,stone:boolean){
     if(this.count===this.stone.length){
       const p=new Float32Array(2*this.p.length),kinds=new Uint8Array(2*this.count)
@@ -327,22 +345,9 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
     if(grid)grids.push(grid)
   }
   const removed=(x:number,z:number)=>grids.some(g=>{const cell=cellAt(g,x,z);return cell>=0&&g.open[cell]===1})
-  const m=new Sheet()
   // A buried flight can have no open cells at all. Its lining still
   // crosses the retaining sides of a gallery cut on a different axis.
-  const linings=cuts.filter(c=>c.lined).map(c=>({...bounds(c),planes:lining(c)}))
-  function wall(x:number,z:number,u:number,v:number,foot:number,y:number,h=y){
-    const a=Math.min(foot,y),b=Math.min(foot,h)
-    let pieces:readonly (readonly Point[])[]|undefined
-    for(const {x0,x1,z0,z1,planes} of linings){
-      if(Math.max(x,u)<x0||Math.min(x,u)>x1||Math.max(z,v)<z0||Math.min(z,v)>z1)continue
-      pieces??=[[[x,a,z],[u,b,v],[u,h,v],[x,y,z]]]
-      pieces=pieces.flatMap(poly=>subtractVolume(poly,planes))
-    }
-    if(!pieces)return m.quad(x,a,z,u,b,v,u,h,v,x,y,z,true)
-    for(const poly of pieces)for(let i=1;i+1<poly.length;i+=2)
-      m.quad(...poly[0],...poly[i],...poly[i+1],...(poly[i+2]??poly[i+1]),true)
-  }
+  const m=new Sheet(cuts.filter(c=>c.lined))
   let shader=''
   const tops:{i:number,j:number,end:number,y:number}[]=[]
   for(const grid of grids){
@@ -391,7 +396,7 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
         const ax=cx(i0,j0),az=cz(i0,j0),bx=cx(i0+e,j0+f),bz=cz(i0+e,j0+f)
         if(inside&&open[next]){
           const other=low[next]-TOUCH
-          if(other>base+.001)wall(ax,az,bx,bz,base,other)
+          if(other>base+.001)m.quad(ax,base,az,bx,base,bz,bx,other,bz,ax,other,az,true)
           continue
         }
         if(!inside&&removed(x+di*ds*p.tx-dj*dr*p.tz,z+di*ds*p.tz+dj*dr*p.tx))continue
@@ -424,16 +429,16 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
           const left=Math.max(least,ground(ux,uz)),right=Math.max(least,ground(vx,vz))
           if(Math.max(left,right)<=foot+.01)continue
           const above=Math.max(least,ground(ux+x1,uz+z1))-.02,beyond=Math.max(least,ground(vx+x1,vz+z1))-.02
-          wall(ux+x1,uz+z1,vx+x1,vz+z1,foot,above,beyond)
+          m.quad(ux+x1,Math.min(foot,above),uz+z1,vx+x1,Math.min(foot,beyond),vz+z1,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
           m.quad(ux,left-.02,uz,vx,right-.02,vz,vx+x1,beyond,vz+z1,ux+x1,above,uz+z1,true)
           if(foot!==base)continue
           m.quad(ux,base,uz,vx,base,vz,vx+x1,base,vz+z1,ux+x1,base,uz+z1,false)
           // The floor climbs in steps. Close the end of this strip up to the next one.
           const before=low[cell-step]-TOUCH,after=low[cell+step]-TOUCH
           if(!first&&open[cell-step]&&before>base+.001)
-            wall(ux,uz,ux+x1,uz+z1,base,before)
+            m.quad(ux,base,uz,ux+x1,base,uz+z1,ux+x1,before,uz+z1,ux,before,uz,true)
           if(!last&&open[cell+step]&&after>base+.001)
-            wall(vx,vz,vx+x1,vz+z1,base,after)
+            m.quad(vx,base,vz,vx+x1,base,vz+z1,vx+x1,after,vz+z1,vx,after,vz,true)
         }
       }
     }

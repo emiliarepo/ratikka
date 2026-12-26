@@ -413,6 +413,12 @@ test('the fitted street leaves the linings of long escalator tunnels clear',{ski
     for(let d=.1;d<run-.1;d+=.05){
       const floor=y+escalatorHeight(d,run,h-y)
       if(floor+3.47<0)continue
+      for(const side of [-1,1]){
+        const edge=side*(half-.01)
+        const bottom=new Vector3(x+d*tx-edge*tz,floor,z+d*tz+edge*tx)
+        const vertical=new Raycaster(bottom,new Vector3(0,1,0),.15,3.4)
+        if(vertical.intersectObjects(fills).length)conflicts.add(id+' cap '+side)
+      }
       for(const side of [-1,1])for(const height of [.5,1.5,2.8,3.2]){
         const eye=new Vector3(x+d*tx,floor+height,z+d*tz)
         const ray=new Raycaster(eye,new Vector3(-side*tz,0,side*tx),half-.5,half-.001)
