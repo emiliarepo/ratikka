@@ -7,7 +7,7 @@ import {createApproach} from '../web/scene/metro-approach.js'
 function setup(){
   const scene=new T.Scene(),layer=new T.Group(),view=new T.PerspectiveCamera()
   scene.add(layer)
-  const renderer:Parameters<typeof createPrimer>[0]={ahead:()=>({done:false,dropped:()=>false}),holds:()=>false,getRenderTarget:()=>null}
+  const renderer:Parameters<typeof createPrimer>[0]={ahead:()=>({done:false,ready:new Promise<void>(()=>{}),dropped:()=>false}),holds:()=>false,getRenderTarget:()=>null}
   const mesh=(parent:T.Object3D,x=0)=>{
     const o=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
     o.position.x=x
@@ -51,7 +51,7 @@ test('people underground stay, though the numbers of their shape say nothing abo
 
 test('a street that is left before its turn is not made ready any more',()=>{
   const {primer,drawn,far,cab,renderer}=setup(),sent:T.Object3D[]=[]
-  renderer.ahead=(_scene,_view,shapes)=>{sent.push(...shapes);return {done:true,dropped:()=>false}}
+  renderer.ahead=(_scene,_view,shapes)=>{sent.push(...shapes);return {done:true,ready:Promise.resolve(),dropped:()=>false}}
   drawn()
   const steps=primer.prepare(cab)
   steps.next()
@@ -73,7 +73,7 @@ test('all that a platform shows is ready before the train is near, also a hall a
     return o
   })
   const sent:T.Object3D[]=[],idlePictures={taken:0,left:false,gone(m:T.Material){return this.left&&m===over.material}}
-  const display={ahead:(_:unknown,__:unknown,shapes:T.Object3D[])=>{sent.push(...shapes);idlePictures.left=false;return {done:true,dropped:()=>false}},
+  const display={ahead:(_:unknown,__:unknown,shapes:T.Object3D[])=>{sent.push(...shapes);idlePictures.left=false;return {done:true,ready:Promise.resolve(),dropped:()=>false}},
     holds:()=>true,getRenderTarget:()=>null,idlePictures}
   const approach=createApproach(display as unknown as Parameters<typeof createApproach>[0],scene,layer,[halls],[{id:'here',platform:[[0,0,0]]}])
   function draw(){
