@@ -166,7 +166,7 @@ const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 // are retained only if their key is still wanted after fast travel.
 export class CityView {
   scene:T.Scene
-  private readonly blendStreets?:boolean
+  private readonly streets?:StreetChanges
   meta:Meta
   paths:Paths
   ground:Ground
@@ -250,7 +250,7 @@ export class CityView {
   private readonly regional?:MetroData
 
   constructor({scene,blendStreets,meta,paths,horizon,weather,level,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
-    this.blendStreets=blendStreets
+    if(blendStreets)this.streets=new StreetChanges(remove)
     this.level=level
     const {detail:quality,compact:mobile}=level
     this.screen=screen
@@ -627,10 +627,9 @@ export class CityView {
       this.unready.delete(key)
     }
   }
-  private readonly streets=new StreetChanges(remove)
-  get changingStreets(){return this.streets.active}
+  get changingStreets(){return this.streets?.active??false}
   evict(key:string,row:Active){
-    this.streets.finish(key)
+    this.streets?.finish(key)
     this.unready.delete(key)
     for(const obj of [...row.extra,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
@@ -681,8 +680,8 @@ export class CityView {
       this.layers.buildings.add(group)
       freezeTree(group)
     }
-    this.streets.finish(tile.key)
-    const blend=this.blendStreets&&!this.recording
+    this.streets?.finish(tile.key)
+    const blend=this.recording?undefined:this.streets
     if(house){
       if(house!==old){
         if(blend)house.material.maskShadowNode=streetCoverage
@@ -693,10 +692,10 @@ export class CityView {
       house.castShadow=level===0
       house.receiveShadow=level<2
     }
-    if(blend&&props)this.streets.prepare(props)
+    if(blend&&props)blend.prepare(props)
     if(blend&&row&&row.level!==level&&!this.preparing){
       const shadow=house&&house===old&&(row.level===0||level===0)?house:undefined
-      this.streets.replace(tile.key,row.props,props,shadow)
+      blend.replace(tile.key,row.props,props,shadow)
     }
     else remove(row?.props)
     if(props){
@@ -906,7 +905,7 @@ export class CityView {
       this.skipped=0
       this.process()
     }
-    this.streets.update(now)
+    this.streets?.update(now)
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
