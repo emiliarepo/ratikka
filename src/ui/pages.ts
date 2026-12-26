@@ -392,7 +392,9 @@ function screensaverPage(){
     ['film-lights','City of lights','Every tram and train as a light in the night','valot'],
   ]
   return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
-    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
+    `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`+
+    (action==='film-ride'?'<div class="looks"><button data-do="film-miniature">Miniature<small>A model railway in soft focus</small></button>'+
+    '<button data-do="film-retro">Retro<small>Pixel clouds and starry lamps</small></button></div>':'')).join('')+
     '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
 }
 

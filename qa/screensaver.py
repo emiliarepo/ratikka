@@ -327,6 +327,7 @@ def main():
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
     parser.add_argument('--near', help='Begin with a vehicle that reaches this stop within a kilometre')
+    parser.add_argument('--look', choices=['ride', 'miniature', 'retro'], default='ride')
     parser.add_argument('--soak', type=float, default=0, help='Only run on for so many seconds, as fast as it goes, and tell what stays in memory')
     parser.add_argument('--steps', choices=['picture', 'sound'], help='With --video, film in fixed steps: every frame of the picture, or in another run the sound')
     parser.add_argument('--pace', type=float, default=0, help='Only measure the frames for so many seconds, and explain the slow ones')
@@ -384,7 +385,7 @@ def main():
         page.evaluate(DICE, args.seed)
         if args.steps:
             page.evaluate(HOLD)
-        page.click('[data-do=film-ride]')
+        page.click(f'[data-do=film-{args.look}]')
         try:
             page.wait_for_function('ratikka.show&&!ratikka.loading', timeout=70000)
         except PlaywrightTimeout:
