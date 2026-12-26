@@ -7,7 +7,7 @@ With --cover it only rides the Metro without a ticket while the next station is 
 from argparse import ArgumentParser
 from pathlib import Path
 
-from qa.browser import chromium
+from qa.browser import PATIENCE, chromium
 from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
@@ -119,7 +119,7 @@ def cover(page):
         assert page.evaluate('patrol.phase') == phase, page.evaluate('patrol.phase')
         print('the inspectors stay while', phase, flush=True)
     # The next platform is the end of the ride, with the player on it.
-    page.wait_for_function('player.metro.journey.walking&&!player.tickets.patrol', timeout=60000)
+    page.wait_for_function('player.metro.journey.walking&&!player.tickets.patrol', timeout=60000*PATIENCE)
     print('the player is seen out at', page.evaluate('player.metro.journey.station.fi'), flush=True)
     # Another journey does start without them.
     page.evaluate('player.tickets.summoned=true')
@@ -142,7 +142,7 @@ def main():
     args = parser.parse_args()
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 480, 'height': 320})
-        page.set_default_timeout(120000)
+        page.set_default_timeout(120000*PATIENCE)
         expose_player(page)
         page.goto(url)
         page.wait_for_function('window.player?.subway?.cityJourney')

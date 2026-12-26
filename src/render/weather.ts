@@ -10,6 +10,7 @@ import {falling,rainfall,wetness} from './wetness.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
+import {skyLight} from './sky-light.js'
 import {createDome,hazeTowards} from './sky.js'
 import {airAt,beamAt,blankAir,blankBeam} from './daylight.js'
 
@@ -176,6 +177,7 @@ export const skyUniforms=()=>({
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
+const webGPU=(renderer:SkyRenderer):renderer is Display=>'api' in renderer&&renderer.api==='WebGPU'
 /** Only WebGPU on a computer walks through the clouds. */
 const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<Display>).lamps
 
@@ -201,6 +203,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   // The distance takes the colour of the sky behind it, so it is warm towards the sun and blue away from it.
   scene.fogNode=hazeTowards(u)
   const banks=cloudTexture(),clouds=bodied(renderer)?createClouds(renderer,u,banks):undefined,sky=createDome(u,u.grains.value,banks,clouds)
+  const panorama=webGPU(renderer)?skyLight(renderer,u,u.grains.value):undefined
+  if(panorama){
+    scene.environmentNode=panorama.environment
+    sky.material.addEventListener('dispose',panorama.dispose)
+  }
   const land=createLand(SEA)
   const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
   water.name='Itämeri'
@@ -399,6 +406,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         fill.groundColor.lerp(color(0xcfcac2),below)
         fill.position.lerp(UP,below)
       }
+      panorama?.update(below)
       // Exposure of the High film curve. Zero keeps the neutral transform.
       const develop=mix(mix(mix(1.3-.3*amber,1.12,night),light.film,strength),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0

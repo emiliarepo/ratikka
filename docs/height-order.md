@@ -123,23 +123,21 @@ Every eighth point that the wall step moves lies on a way. Its steps are counted
 
 | Bake | Steps | Goes away, by a rough count of lines |
 | ---: | --- | --- |
-| 1 | 2 and 3, with the authored writes below | First tram bed and first water 10, `lower_tracks` and `keep_cover` with their lists 60, `protect_railheads` 15, authored writes 40 |
+| 1 | 2 and 3 | First tram bed and first water 10, `lower_tracks` and `keep_cover` with their lists 60, `protect_railheads` 15 |
 | 2 | 4 and 5 | `ramp_ground.py` 200, the late lift in `train_room.py` 100, in `retaining_walls.py` about 110, second ramps 5 |
 | 3 | 6 and 7 | One place at a time, the restored places and `restore_ground.py` 240 |
 
 Steps 2 and 3 stop almost all refused writes of the bake and the railway, and the counts then show at once whether something else relied on them. Steps 4 and 5 rewrite the solver around ramps and walls and need fixed rails first. One bake for all four is possible, but a fault would be harder to trace.
 
-Few authored places already match the general rules within 0.2 m. In the inner city these moved almost nothing further than that, so their ground part can go with the first bake:
+Few authored places already match the general rules within 0.2 m. The writes of `vanhahalli` and `meilahti` are gone: without them 215 points of the inner city change, none by more than 8 cm. Three more move little, but have to wait:
 
-| Pass | Points | Moved more than 0.2 m |
-| --- | ---: | ---: |
-| `vanhahalli` | 1 | 0 |
-| `meilahti` | 114 | 0 |
-| `north.canals` | 997 | 8 |
-| `surface_cover` | 3 | 1 |
-| `decks.cut` | 1859 | 91 |
+| Pass | Points | Moved more than 0.2 m | Waits for |
+| --- | ---: | ---: | --- |
+| `north.canals` | 997 | 8, up to 0.55 m | The bank at the end of Hiekkasilta |
+| `surface_cover` | 3 | 1 | Decks that keep the ground below them |
+| `decks.cut` | 1859 | 91 | The same |
 
-`surface_cover` and `decks.cut` keep ground from showing through a deck, where centimetres count, so they go only when the decks do that themselves. The modules also build steps, railings and paving, which stay. `yard.forecourts`, `toivo`, `bridge_paths` and `decks.profiles` never write at all. The other authored places in the inner city each move between 80 and 67,526 points by more than 0.2 m. They need the later steps, or stay authored.
+For the last two, centimetres count. All these modules also build steps, railings and paving, which stay. `yard.forecourts`, `toivo`, `bridge_paths` and `decks.profiles` never write at all. The other authored places in the inner city each move between 80 and 67,526 points by more than 0.2 m. They need the later steps, or stay authored.
 
 ## Open questions
 

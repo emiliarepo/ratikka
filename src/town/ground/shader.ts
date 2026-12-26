@@ -322,7 +322,8 @@ export function createGround(u:GroundUniforms){
         a.assign(smoothstep(.49,.76,fines.g).mul(.35).add(speck.sub(.5).mul(.24)).add(.92))
       })
       // The scans of real stone, where they are here. They take the place of all that was drawn above, and leave the colour of the city.
-      const real=high.and(scanned.greaterThan(0)).and(near.greaterThan(0)).and(slab.or(sett).or(asphalt)).toVar()
+      const detail=select(high,near,one.sub(smoothstep(19,53,reach))).toVar()
+      const real=scanned.greaterThan(0).and(detail.greaterThan(0)).and(slab.or(sett).or(asphalt)).toVar()
       If(real,()=>{
         const seen=vec4(MEAN,MEAN,MEAN,1).toVar(),lean=vec2(0).toVar(),drawn=vec3(1).toVar()
         If(sett,()=>{
@@ -354,18 +355,19 @@ export function createGround(u:GroundUniforms){
         const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,.6)).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
         const plain=base.mul(scatter.sub(.5).mul(.16).add(patina.sub(.5).mul(.14)).add(1))
-        albedo.assign(mix(albedo.mul(a),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,.55,select(slab,.7,1)))),near))
-        look.lean.assign(lean.mul(near).mul(1.25).mul(one.sub(rain.mul(one.sub(snow)).mul(.6))))
+        albedo.assign(mix(albedo.mul(mix(1,a,near)),plain.mul(drawn).mul(mix(vec3(1),tone,select(asphalt,.55,select(slab,.7,1)))),detail))
+        look.lean.assign(lean.mul(detail).mul(1.25).mul(one.sub(rain.mul(one.sub(snow)).mul(.6))))
       }).Else(()=>{albedo.mulAssign(mix(1,a,near))})
       If(among(id,5,9,15),()=>{albedo.mulAssign(mix(.83,1.14,patina))})
-      const trodden=high.and(scanned.greaterThan(0)).and(slab.or(sett).or(asphalt)).toVar()
+      const trodden=scanned.greaterThan(0).and(slab.or(sett).or(asphalt)).toVar()
       If(trodden.and(snow.greaterThan(0)),()=>{
         // All setts count as carriageway. Those of a track and those beside it often meet in square steps.
         const pavement=select(sett.or(among(id,7,8,24,25)),0,1)
-        const lain=snowCover(p,across,down,{pavement}).toVar()
+        const lain=mix(...COVERED,pavement).toVar()
+        If(detail.greaterThan(0),()=>{lain.assign(snowCover(p,across,down,{pavement}))})
         // Wheels sweep the tops of the setts, not their joints.
         If(sett,()=>{lain.assign(max(lain,recess.mul(.7)))})
-        const cover=mix(mix(...COVERED,pavement),lain,near).mul(snow).toVar()
+        const cover=mix(mix(...COVERED,pavement),lain,detail).mul(snow).toVar()
         albedo.assign(mix(albedo,vec3(...SNOW).mul(speck.mul(.05).add(g.mul(.07)).add(.86)),cover))
         // Snow fills the joints and lies nearly flat.
         look.lean.mulAssign(cover.mul(.9).oneMinus())
@@ -535,8 +537,8 @@ export function createGround(u:GroundUniforms){
 
   const bentNormal=Fn(()=>{
     const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),flat=normalize(normalViewGeometry).toVar()
-    // Only the finer paving of High leans its stones.
-    If(high,()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
+    // Relief comes from the fine pavement joints or a scanned stone.
+    If(high.or(scanned.greaterThan(0)),()=>{flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz)))})
     return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
   const paints=new Map<string,Node<'vec3'>>()

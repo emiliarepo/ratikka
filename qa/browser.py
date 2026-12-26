@@ -91,6 +91,9 @@ GPU = (['--enable-gpu', '--use-angle=metal'] if os.uname().sysname == 'Darwin' e
         '--use-vulkan=swiftshader', '--use-angle=swiftshader'] if os.environ.get('CI') else
        ['--enable-gpu', '--enable-unsafe-webgpu', '--enable-features=Vulkan'])
 
+# How much longer a machine without a graphics card may take for the same steps.
+PATIENCE = 4 if os.environ.get('CI') and os.uname().sysname != 'Darwin' else 1
+
 @contextmanager
 def chromium():
     with sync_playwright() as pw:

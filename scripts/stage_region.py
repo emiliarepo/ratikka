@@ -98,7 +98,11 @@ def ease(group, kept, fresh):
         held[at(key)] = True
     distance, (z, x) = distance_transform_edt(~held, return_indices=True)
     fade = np.where((new == -160) & ~held, 0, 1-smooth(distance/FADE))
-    out = np.rint(new+delta[z, x]*fade).astype('<i2')
+    # A shifted wall can put the edge at the top of a bank in one bake and at its foot
+    # in the other. Count the climb already made towards the kept level only once.
+    change = delta[z, x]
+    climbed = np.clip(new-new[z, x], np.minimum(change, 0), np.maximum(change, 0))
+    out = np.rint(new+(change-climbed)*fade).astype('<i2')
     return {key: out[at(key)] for key in grids if key not in group}
 
 
