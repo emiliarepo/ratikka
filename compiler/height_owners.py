@@ -182,6 +182,7 @@ class Heights:
     def __init__(self, land, waiting=False):
         self.land, self.width, self.now = land, land.h.shape[1], None
         self.owner, self.writer, self.was, self.dirty = Packed(), Packed(), Packed(), set()
+        self.paving = Packed()  # The material at each point, as the relief read it
         for n, (a, b) in enumerate(self.spans()):
             for grid in (self.owner, self.writer):
                 grid.put(n, np.zeros((b-a, self.width), 'u1'))
@@ -282,6 +283,10 @@ class Heights:
         self.unpaved = sorted(found, key=lambda q: -q[2])
         return len(found)
 
+    def pave(self, ground):
+        for n, (a, b) in enumerate(self.spans()):
+            self.paving.put(n, ground[a:b])
+
     def close(self):
         """No pass writes after this. The copy of the ground can go."""
         self.was = None
@@ -291,17 +296,18 @@ class Heights:
         from .geo import T
         from .objects import centimetres
         path, open_strips = folder/FILE, {}
+        grids = [self.owner, self.writer, *([self.paving] if self.paving.strips else [])]
         with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as out:
             out.writestr('passes.json', json.dumps(dict(owners=OWNERS, passes=self.passes, openings=self.openings,
                                                         unpaved=self.unpaved), separators=(',', ':')))
             for i, k in sorted(keys, key=lambda q: q[::-1]):
                 z, x = k*T-self.land.z0, i*T-self.land.x0
                 need = range(z//STRIP, (z+T)//STRIP+1)
-                open_strips = {n: open_strips.get(n) or (self.owner.get(n), self.writer.get(n)) for n in need}
+                open_strips = {n: open_strips.get(n) or [q.get(n) for q in grids] for n in need}
                 rows = np.s_[z-need[0]*STRIP:z-need[0]*STRIP+T+1]
-                parts = [np.concatenate([q[part][:, x:x+T+1] for q in open_strips.values()])[rows] for part in (0, 1)]
+                parts = [np.concatenate([q[part][:, x:x+T+1] for q in open_strips.values()])[rows] for part in range(len(grids))]
                 out.writestr(f'{i}_{k}', digest(centimetres(self.land.h[z:z+T+1, x:x+T+1])) +
-                             parts[0].tobytes()+parts[1].tobytes())
+                             b''.join(q.tobytes() for q in parts))
         return path.stat().st_size
 
 
@@ -323,7 +329,13 @@ class Saved:
         data = self.file.read(name) if name in self.file.NameToInfo else b''
         if not data or encoded is not None and data[:32] != digest(encoded):
             return np.full((side, side), AUTHORED, 'u1'), np.zeros((side, side), 'u1')
-        return np.frombuffer(data, 'u1', offset=32).reshape(2, side, side)
+        return np.frombuffer(data, 'u1', offset=32).reshape(-1, side, side)[:2]
+
+    def paving(self, name):
+        """The material at each point, as the relief read it. None in a bake that did not save it yet."""
+        from .geo import T
+        planes = np.frombuffer(self.file.read(name), 'u1', offset=32).reshape(-1, T+1, T+1)
+        return planes[2] if len(planes) > 2 else None
 
 
 def on_ground(f):
