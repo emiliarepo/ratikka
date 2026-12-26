@@ -101,14 +101,14 @@ export class MenuControls{
   constructor(hasMetro:boolean){
     write('menu-title',hasMetro?'Helsinki’s trams, Metro and trains':'Helsinki tram simulator')
     if(requireNode('foot').childElementCount)return
-    requireNode('now').insertAdjacentHTML('afterend',button('notebook','Spotter’s notebook','notebook','tool text'))
-    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+button('screensaver','Screensaver','screen','text tool')+
-      button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
+    requireNode('foot').innerHTML=(document.fullscreenEnabled?button('full','Full screen','full'):'')+button('mute','Mute audio','speaker')
   }
   display(detail:string){
     requireNode('menu').hidden=false
     const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=[
-      {key:'trip',name:'Choose a trip',glyph:'map',detail:''},{key:'settings',name:'Settings',glyph:'settings',detail:''}]
+      {key:'trip',name:'Choose a trip',glyph:'map',detail:''},
+      {key:'notebook',name:'Spotter’s notebook',glyph:'notebook',detail:''},
+      {key:'settings',name:'Settings',glyph:'settings',detail:''}]
     if(detail)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail})
     const dock=requireNode('journeys')
     dock.style.setProperty('--n',String(actions.length))
@@ -149,7 +149,7 @@ export class MenuControls{
     if(way){
       if(menu.contains(at))step(menu,way)
       else this.buttons[this.selected].focus()
-    }else if(key==='Enter'&&document.activeElement?.tagName!=='BUTTON'){
+    }else if(key==='Enter'&&!at?.matches('button,a[href]')){
       this.buttons[this.selected].click()
     }else return false
     return true
