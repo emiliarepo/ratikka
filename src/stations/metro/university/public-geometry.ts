@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {paint,polished} from '../../parts/platforms/finishes.js'
 import {brushedSteel} from './finishes.js'
 import {universityInterior} from './interior.js'
@@ -47,14 +48,6 @@ function path(start:Point,end:Point):Path{
 const rect=(p:Path,s:number,t:number,left:number,right:number)=>[
   xy(p.point(s,left)),xy(p.point(t,left)),xy(p.point(t,right)),xy(p.point(s,right)),
 ]
-function inside(p:XY,ring:readonly XY[]){
-  let result=false
-  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-    const [a,b]=ring[i],[c,d]=ring[j]
-    if((b>p[1])!==(d>p[1])&&p[0]<(c-a)*(p[1]-b)/(d-b)+a)result=!result
-  }
-  return result
-}
 const orientation=(r:readonly XY[])=>Math.sign(r.reduce((sum,p,i)=>{
   const q=r[(i+1)%r.length]
   return sum+p[0]*q[1]-q[0]*p[1]
@@ -382,7 +375,7 @@ function floorDetails(q:Batch,metal:Batch,fine:boolean){
     const s=bankPath.along([x,z])
     if((Math.abs(s+3.32)<.62||Math.abs(s-gate)<.59)&&Math.abs(x-90)<6)continue
     if(Math.hypot((x-86.32)/3.75,(z+178.4)/5.14)<1.31)continue
-    if(![[-.42,0],[0,-.34],[.42,0],[0,.34]].every(([u,v])=>inside([x+u,z+v],universityHallPlan)))continue
+    if(![[-.42,0],[0,-.34],[.42,0],[0,.34]].every(([u,v])=>inPlan(x+u,z+v,universityHallPlan)))continue
     const id=Math.round((x-83)/1.65)+Math.round((z+233)/1.94)
     if(id%2){
       if(fine){
@@ -409,7 +402,7 @@ function floorDetails(q:Batch,metal:Batch,fine:boolean){
     }
   }
 }
-const matching=(bay:Bay,p:XY)=>inside(p,bay.ring)
+const matching=(bay:Bay,p:XY)=>inPlan(p[0],p[1],bay.ring)
 function stepKaisa(q:Batch){
   const y=aY
   for(const [l,r] of [aSections.slice(0,2),aSections.slice(2)]){
@@ -654,7 +647,7 @@ export function createUniversityPublicGeometry(quality:'high'|'light',kaisa=fals
       return levels.platform
   }
   const main:StationContact={
-    ownsFloor:([x,y,z])=>Math.abs(y-levels.platform)<.03&&inside([x,z],landing),
+    ownsFloor:([x,y,z])=>Math.abs(y-levels.platform)<.03&&inPlan(x,z,landing),
     floor:(from,x,z)=>support(from,x,z)??mesh.contact(from,x,z,support),
     obstructed:(a,b)=>mesh.body(a,b)||rails.body(a,b,false),
     carry:([x,y,z])=>{

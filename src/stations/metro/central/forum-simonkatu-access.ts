@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {createLiftCar} from '../../parts/access/lift-car.js'
 import {joinStationContact} from '../../parts/access/street-portal.js'
@@ -59,14 +60,6 @@ const lowerLift:Point[]=[liftJoinA,liftJoinB,[-446.18,floor1,1.11],[-450.25,floo
   at(carS-carDepth,floor1,carD+.96),at(carS-carDepth,floor1,carD-.96),[-447.38,floor1,4.06],liftBend]
 
 const HALLS=[leg,hall,lowerLift]
-const polyIn=(p:readonly Point[],x:number,z:number)=>{
-  let state=false
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-    const [a,,b]=p[i],[c,,d]=p[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)state=!state
-  }
-  return state
-}
 function clip(poly:readonly Point[],dist:(p:Point)=>number){
   const out:Point[]=[]
   for(let i=0;i<poly.length;i++){
@@ -99,8 +92,8 @@ export function simonkatuDContains(p:Point){
   const [x,y,z]=p,[a,b]=flight(p)
   if(Math.abs(a-carS)<=carDepth+.02&&Math.abs(b-carD)<=carWidth+.02&&y>=floor1-.18&&y<=simonkatuDLift.upper[1]+.18)return true
   if(a>=-.018&&a<=run+.018&&Math.abs(b)<half+.02&&Math.abs(y-(floor1+rise*a/run))<.33)return true
-  if(Math.abs(y-floor1)<.35&&(HALLS.some(q=>polyIn(q,x,z))||lasipalatsiDJoinFoot(x,z)!==undefined))return true
-  return Math.abs(y-floor0(x,z))<.31&&(upperFloors.some(q=>polyIn(q,x,z))||
+  if(Math.abs(y-floor1)<.35&&(HALLS.some(q=>inPlan(x,z,q,2))||lasipalatsiDJoinFoot(x,z)!==undefined))return true
+  return Math.abs(y-floor0(x,z))<.31&&(upperFloors.some(q=>inPlan(x,z,q,2))||
     doors.some(e=>Math.abs(inward(e,p))<.49&&Math.abs((x-e.point[0])*-e.outward[1]+(z-e.point[2])*e.outward[0])<e.halfWidth))
 }
 export const simonkatuDRoute={

@@ -7,10 +7,14 @@ export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse'|'ti
 /** What the driver has done at this stop, remembered until the vehicle moves. */
 export interface DoorDuty {served:boolean;departing:boolean}
 
+function onFoot(lift:string|undefined,board:()=>boolean,wait:()=>'tram'|'train'|undefined):Prompt|null{
+  if(lift)return {action:'transfer',label:lift}
+  if(board())return {action:'transfer',label:'Board'}
+  const vehicle=wait()
+  return vehicle?{action:'wait',label:'Wait for '+vehicle}:null
+}
+
 interface Offers {
-  lift?:string
-  board?:boolean
-  wait?:'tram'|'train'
   drive?:boolean
   sit?:boolean
   stand?:boolean
@@ -22,9 +26,6 @@ interface Offers {
 
 /** Trams, Metro and commuter trains differ only in what they can offer now. */
 function choose(o:Offers):Prompt|null{
-  if(o.lift)return {action:'transfer',label:o.lift}
-  if(o.board)return {action:'transfer',label:'Board'}
-  if(o.wait)return {action:'wait',label:'Wait for '+o.wait}
   if(o.drive)return {action:'transfer',label:'Drive'}
   if(o.sit)return {action:'transfer',label:'Sit'}
   if(o.stand)return {action:'transfer',label:'Stand up'}
@@ -38,13 +39,10 @@ function choose(o:Offers):Prompt|null{
 }
 
 export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=false){
-  if(g.walking){
-    const lift=(g.railLift?.()??street)?.label
-    if(lift)return choose({lift})
-    if(g.boardable())return choose({board:true})
+  if(g.walking)return onFoot((g.railLift?.()??street)?.label,()=>!!g.boardable(),()=>{
     const near=g.nearby(11)
-    return choose({wait:near?.stop.code?g.routes[near.key].vehicle==='sm5'?'train':'tram':undefined})
-  }
+    return near?.stop.code?g.routes[near.key].vehicle==='sm5'?'train':'tram':undefined
+  })
   const t=g.train,action=g.interaction()
   const closed='interlock' in t?!t.open&&t.doors===0&&!t.interlock:t.doors===0
   const next=g.atEnd&&closed?g.continuation():null
@@ -58,12 +56,8 @@ export function surfacePrompt(g:Session,duty:DoorDuty,street?:Prompt|null,skip=f
 
 export function metroPrompt(j:MetroJourney,duty:DoorDuty){
   if(j.crossing)return null
-  if(j.walking){
-    const lift=j.lift()?.label
-    if(lift)return choose({lift})
-    if(j.canBoard())return choose({board:true})
-    return choose({wait:!j.aboveMappedPlatform&&j.next(j.nearerTrack())?'train':undefined})
-  }
+  if(j.walking)return onFoot(j.lift()?.label,()=>j.canBoard(),
+    ()=>!j.aboveMappedPlatform&&j.next(j.nearerTrack())?'train':undefined)
   const drive=j.facingControls
   if(j.mode==='ride')return choose({drive,exit:j.canAlight()})
   const here=j.train?.stop!==undefined&&!j.turning,open=here&&j.doorOpen

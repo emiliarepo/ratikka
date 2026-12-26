@@ -1,4 +1,4 @@
-"""Move files by the tables in docs/cleanup-plan.md and rewrite every path to them.
+"""Move files by the December 2026 move tables and rewrite every path to them.
 
     python3 scripts/move.py apply STAGE      # rename, rewrite, git add
     python3 scripts/move.py prove STAGE --before REV --after REV

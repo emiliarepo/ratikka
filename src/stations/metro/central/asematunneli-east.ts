@@ -1,3 +1,4 @@
+import {contains as inPlan} from '../../../core/triangles.js'
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,texture,uv} from 'three/tsl'
@@ -100,15 +101,7 @@ const northSide=(openL:boolean,openJ:boolean):readonly XY[]=>[
 ].filter(p=>openJ||p!==jWest&&p!==jEast) as XY[]
 interface Room {upper:readonly XY[];lower:readonly XY[]}
 const roomOf=(openL:boolean,openJ=false,city=false):Room=>({upper:upperFloor(northSide(openL,openJ)),lower:lowerFloor(city)})
-const inside=(p:readonly XY[],x:number,z:number)=>{
-  let state=false
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-    const [a,b]=p[i],[c,d]=p[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)state=!state
-  }
-  return state
-}
-const onRoom=({upper,lower}:Room,x:number,z:number)=>inside(lower,x,z)||inside(upper,x,z)||onAscent(x,z)
+const onRoom=({upper,lower}:Room,x:number,z:number)=>inPlan(x,z,lower)||inPlan(x,z,upper)||onAscent(x,z)
 /** Whether somebody can stand here, clear of the walls and columns of the whole passage. */
 const wholeRoom=roomOf(true,true,true)
 export function onAsemaFloor(x:number,z:number){
@@ -497,7 +490,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   }
   // Between them, channels with long lamps run from north to south.
   for(const x of lampRows)for(let z=172;z<696;z+=31){
-    if(!inside(room.lower,x,z)||!inside(room.lower,x,z+25)||covered(x,z,.9)||covered(x,z+25,.9))continue
+    if(!inPlan(x,z,room.lower)||!inPlan(x,z+25,room.lower)||covered(x,z,.9)||covered(x,z+25,.9))continue
     bar([x,z-3],[x,z+28],.2,roomCeiling-.02,.13,0x8f867a,.9)
     lamp([x,z],[x,z+21],.105,roomCeiling-.165)
     lights.push([x,z+10])
@@ -509,7 +502,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   for(let x=712;x<830;x+=40)lamp([x,489],[x+22,489],.1,roomCeiling-.15)
   // On the higher floor the lamps lie across the way to the stairs, in staggered rows.
   for(const [row,z] of [100,132,168,184,200].entries())for(let x=238+row%2*22;x<745;x+=44){
-    if(!inside(room.upper,x,z)||!inside(room.upper,x+26,z))continue
+    if(!inPlan(x,z,room.upper)||!inPlan(x+26,z,room.upper))continue
     lamp([x,z],[x+26,z],.1,upperCeiling-.15)
     lights.push([x+13,z])
   }

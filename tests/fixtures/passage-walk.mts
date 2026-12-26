@@ -1,8 +1,8 @@
+import type {Pedestrian} from '../../web/travel/session.js'
 import {isTapiolaH,tapiolaH} from '../../web/stations/metro/tapiola/h-route.js'
 import {runSpeed,walkSpeed,type WalkInput} from '../../web/core/stride.js'
 import {clamp} from '../../web/core/route.js'
 import {KompassWalk,kompassDoors,kompassStation} from './kompass-walk.mjs'
-import type {MetroWalker} from '../../web/travel/metro/journey.js'
 import {harbourMouth} from '../../web/stations/metro/ruoholahti/junction.js'
 import type {TicketHall} from '../../web/stations/parts/passage/hall.js'
 import type {PassageLayout as Layout} from '../../web/stations/parts/passage/layout.js'
@@ -65,7 +65,7 @@ export class PassageWalk {
   private startOffset:number
   private compass?:KompassWalk
 
-  constructor(public route:Layout,public entrance:string,readonly inbound:boolean,p:MetroWalker,
+  constructor(public route:Layout,public entrance:string,readonly inbound:boolean,p:Pedestrian,
               private readonly localRoute?:(entrance:string)=>Layout|undefined,
               private readonly steadyLook=false,
               private readonly permittedKeilaStreet?:string){
@@ -159,7 +159,7 @@ export class PassageWalk {
     const t=phase.time
     return {y:this.route.sample(this.s).y,door:t<dwell?1-t/dwell:t>span-dwell?(t-span+dwell)/dwell:0}
   }
-  step(p:MetroWalker,input:WalkInput,dt:number){
+  step(p:Pedestrian,input:WalkInput,dt:number){
     if(this.reached)return
     if(this.compass){
       const gate=this.compass.step(p,input,dt)
@@ -296,7 +296,7 @@ export class PassageWalk {
     if(nextS===0&&distance<0){this.finalStreet=hub?.a;this.reached='street'}
     if(nextS===this.route.length&&distance>0)this.reached='platform'
   }
-  private stepKeila(p:MetroWalker,input:WalkInput,dt:number){
+  private stepKeila(p:Pedestrian,input:WalkInput,dt:number){
     const plan=this.route.keila!,link=plan.link
     const a=this.sideLeg?link.side(this.s,this.offset):plan.sample(this.s,this.offset)
     p.bearing+=(input.turn??0)*dt
@@ -385,7 +385,7 @@ export class PassageWalk {
     }
     Object.assign(p,pointPosition(q))
   }
-  private stepSide(p:MetroWalker,input:WalkInput,dt:number){
+  private stepSide(p:Pedestrian,input:WalkInput,dt:number){
     const hub=this.route.harbour!,L=hub.sideLength
     const prev=hub.side(this.s,this.offset)
     p.bearing+=(input.turn??0)*dt

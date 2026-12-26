@@ -1,5 +1,6 @@
+import type {Pedestrian} from '../../web/travel/session.js'
 /** Walks a Metro entrance in the running game: street, door, way down, train, and all the way back. */
-import type {MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
+import type {MetroJourney} from '../../web/travel/metro/journey.js'
 import type {MetroService} from '../../web/travel/metro/service.js'
 import {Displaced,board,follow,getOff,onStreet,scout,through,type Door,type OnFoot,type Point,type Way} from './metro-walks.mjs'
 
@@ -17,12 +18,12 @@ interface World {
 interface Game {
   playing:boolean
   loading:boolean
-  readonly game:{readonly routes:Record<string,{vehicle?:string;line:string;stops:readonly {s:number;name?:string}[];pose(s:number):{x:number;y:number;z:number}}>;walker:MetroWalker|null;clock:number;walking:boolean;startOnFoot(time:number,at:MetroWalker):void;advance(dt:number,input:object):void}
+  readonly game:{readonly routes:Record<string,{vehicle?:string;line:string;stops:readonly {s:number;name?:string}[];pose(s:number):{x:number;y:number;z:number}}>;walker:Pedestrian|null;clock:number;walking:boolean;startOnFoot(time:number,at:Pedestrian):void;advance(dt:number,input:object):void}
   readonly stage:{
     readonly display:{readonly domElement:HTMLCanvasElement}
     readonly gl:{isContextLost():boolean;getError():number}
     readonly hold:{readonly busy:unknown}
-    readonly city:{readonly failed:{size:number};readonly ground:{move(p:MetroWalker,dx:number,dz:number):boolean;surface(x:number,z:number,y?:number):{y:number;blocked?:boolean}}}
+    readonly city:{readonly failed:{size:number};readonly ground:{move(p:Pedestrian,dx:number,dz:number):boolean;surface(x:number,z:number,y?:number):{y:number;blocked?:boolean}}}
     prepareEmergence(at:{x:number;z:number;tx:number;tz:number}):Promise<unknown>
     frame(dt:number,input:object):void
   }
@@ -35,10 +36,10 @@ interface Game {
     settle():Promise<unknown>
   }
 }
-interface Shot {name:string;inside:boolean;pose:MetroWalker}
+interface Shot {name:string;inside:boolean;pose:Pedestrian}
 type Save=(name:string,picture:string)=>Promise<void>
 
-const spot=(p:MetroWalker):Point=>[p.x,p.y,p.z]
+const spot=(p:Pedestrian):Point=>[p.x,p.y,p.z]
 const far=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
 
 /** The rest of a way from the place on it that is nearest to here. */
@@ -54,7 +55,7 @@ function rest(way:Way,here:Point,reverse:boolean):Way{
 
 /** Put somebody on the street and finish the station there, as the game does behind its loading cover. What it draws is
  * solid, so nobody looks for a way before it stands. */
-async function emerge({game,stage,subway}:Game,at:MetroWalker){
+async function emerge({game,stage,subway}:Game,at:Pedestrian){
   game.startOnFoot(43200,{...at})
   stage.frame(0,{})
   await subway.settle()
@@ -64,7 +65,7 @@ type Ground=Game['stage']['city']['ground']
 /** The places outside the door where somebody can stand, nearest first and the middle before the sides. */
 function pavementsAt(ground:Ground,{at:[x,y,z],outward:t}:Row){
   const s=Math.sin(t),c=Math.cos(t)
-  return [.4,.7,1,1.4,1.9,2.5,3.1].flatMap(k=>[0,1,-1].map((side):MetroWalker=>({x:x+k*s+side*c,y,z:z-k*c+side*s,bearing:t,pitch:0}))).filter(p=>{
+  return [.4,.7,1,1.4,1.9,2.5,3.1].flatMap(k=>[0,1,-1].map((side):Pedestrian=>({x:x+k*s+side*c,y,z:z-k*c+side*s,bearing:t,pitch:0}))).filter(p=>{
     const under=ground.surface(p.x,p.z,p.y)
     if(under.blocked||Math.abs(under.y-y)>.6)return false
     p.y=under.y
@@ -125,7 +126,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   if(threshold.kind!=='walk')throw Error('the way ends in a lift')
   // The pavement starts where the way leaves the station. At Finnoo A that is 19 metres before the door on the map.
   // Go on a little, or the pavement could lead along the wall behind the line of the door.
-  const [gx,gy,gz]=threshold.path.at(-1)!,past:MetroWalker={x:gx,y:gy,z:gz,bearing:t,pitch:0}
+  const [gx,gy,gz]=threshold.path.at(-1)!,past:Pedestrian={x:gx,y:gy,z:gz,bearing:t,pitch:0}
   for(let i=0;i<8;i++)if(!ground.move(past,.05*Math.sin(t),-.05*Math.cos(t)))break
   const places=[past,...pavementsAt(ground,row)]
   await emerge(a,places[0])
