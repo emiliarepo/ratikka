@@ -24,7 +24,9 @@ import {
   freezeStaticSubtree,
   isNoShadowSubtree,
   markNoShadowSubtree,
+  markStaticLayer,
   staticBoundsOf,
+  staticLayerOf,
   updateVisibleOnly,
 } from '../web/render/gpu/still.js'
 
@@ -408,6 +410,163 @@ test('moving an ancestor of a frozen static subtree invalidates its cached bound
     display.beginFrame()
     display.render(scene,cam)
     assert.deepEqual(draws.main,['moved-a','moved-b'],'moved block draws in its new position')
+  }finally{
+    draws.restore()
+  }
+})
+
+test('marked static layer flat margin-cached visibility matches stock Three across camera moves, layer masks, dynamic shadows and structural edits',async()=>{
+  const display=await makeDisplay()
+  const mat=new MeshLambertMaterial(),box=new BoxGeometry(3,3,3)
+
+  function build(indexed:boolean){
+    const scene=new Scene(),layer=new Group()
+    layer.name='buildings'
+    scene.matrixAutoUpdate=false
+    updateVisibleOnly(scene)
+    scene.add(layer)
+    if(indexed)markStaticLayer(layer)
+    const meshes:Mesh[]=[],groups:Group[]=[]
+    for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++){
+      const tile=new Group()
+      tile.name=`tile_${gx}_${gz}`
+      tile.position.set(gx*140,0,gz*140)
+      const m=new Mesh(box,mat)
+      m.name=`house_${gx}_${gz}`
+      m.position.set(5,1.5,-4)
+      m.castShadow=(gx+gz)%2===0
+      tile.add(m)
+      layer.add(tile)
+      if(indexed)freezeStaticSubtree(tile,{dynamicShadow:true})
+      meshes.push(m)
+      groups.push(tile)
+    }
+    // Dynamic child inside the same layer still updates and draws.
+    const mover=new Mesh(box,mat)
+    mover.name='dynamic-mover'
+    mover.position.set(0,1.5,-30)
+    layer.add(mover)
+    // Unbounded mesh inside a frozen tile always stays visible.
+    const sky=new Mesh(box,mat)
+    sky.name='unbounded-tile'
+    sky.position.set(0,1.5,400)
+    sky.frustumCulled=false
+    layer.add(sky)
+    if(indexed)freezeStaticSubtree(sky)
+    return {scene,layer,meshes,groups,mover}
+  }
+
+  const fast=build(true),stock=build(false)
+  const cam=new PerspectiveCamera(55,16/9,.5,600)
+  const draws=recordDraws(display)
+
+  const poses:readonly [number,number,number,number,number,number][]=[
+    [0,3,0,0,3,-100],
+    // Small moves inside the 8 m / 0.06 rad camera margin (must reuse cache and stay identical).
+    [2,3,-2,2,3,-102],
+    [4,3,-4,4.5,3,-104],
+    [-3,3,2,-2,3,-98],
+    // Large jump and rotation outside the margin.
+    [120,4,90,-100,4,-200],
+    [-150,10,-80,150,0,150],
+    [0,3,0,0,3,100],
+  ]
+
+  try{
+    for(const [px,py,pz,tx,ty,tz] of poses){
+      cam.position.set(px,py,pz)
+      cam.lookAt(tx,ty,tz)
+      cam.updateMatrixWorld(true)
+
+      draws.clear()
+      display.beginFrame()
+      display.render(fast.scene,cam)
+      const got=[...draws.main].sort()
+
+      draws.clear()
+      display.beginFrame()
+      display.render(stock.scene,cam)
+      const want=[...draws.main].sort()
+
+      assert.deepEqual(got,want,`flat visibility matches stock at (${px},${pz})->(${tx},${tz})`)
+    }
+
+    // Hiding a mesh via layers.mask (as screen.ts does) or visible flag takes effect immediately inside a cached margin.
+    cam.position.set(0,3,0)
+    cam.lookAt(0,3,-100)
+    cam.updateMatrixWorld(true)
+    const targetIdx=fast.meshes.findIndex(m=>m.name==='house_0_-1')
+    fast.meshes[targetIdx].layers.mask=0
+    stock.meshes[targetIdx].layers.mask=0
+    draws.clear()
+    display.beginFrame()
+    display.render(fast.scene,cam)
+    const hiddenGot=[...draws.main].sort()
+    draws.clear()
+    display.beginFrame()
+    display.render(stock.scene,cam)
+    assert.deepEqual(hiddenGot,[...draws.main].sort(),'layers.mask=0 hides mesh immediately even on cache hit')
+    assert.ok(!hiddenGot.includes('house_0_-1'))
+    fast.meshes[targetIdx].layers.mask=1
+    stock.meshes[targetIdx].layers.mask=1
+
+    // Dynamic add/remove invalidates the static layer automatically.
+    const addedFast=new Mesh(box,mat),addedStock=new Mesh(box,mat)
+    addedFast.name=addedStock.name='fresh-tile'
+    addedFast.position.set(0,1.5,-50)
+    addedStock.position.set(0,1.5,-50)
+    fast.layer.add(addedFast)
+    freezeStaticSubtree(addedFast)
+    stock.layer.add(addedStock)
+    draws.clear()
+    display.beginFrame()
+    display.render(fast.scene,cam)
+    const addedGot=[...draws.main].sort()
+    draws.clear()
+    display.beginFrame()
+    display.render(stock.scene,cam)
+    assert.deepEqual(addedGot,[...draws.main].sort(),'newly added frozen mesh appears immediately')
+    assert.ok(addedGot.includes('fresh-tile'))
+
+    // Dynamic shadow toggling works under withKeep.
+    const shadowIdx=fast.meshes.findIndex(m=>m.name==='house_0_-1')
+    fast.meshes[shadowIdx].castShadow=true
+    stock.meshes[shadowIdx].castShadow=true
+    const keep=(o:Object3D)=>o.castShadow
+    draws.clear()
+    display.beginFrame()
+    display.withKeep(keep,()=>display.render(fast.scene,cam))
+    const shadowGot=[...draws.main].sort()
+    draws.clear()
+    display.beginFrame()
+    display.withKeep(keep,()=>display.render(stock.scene,cam))
+    assert.deepEqual(shadowGot,[...draws.main].sort(),'withKeep shadow pass matches stock with dynamic castShadow')
+    assert.ok(shadowGot.includes('house_0_-1'))
+
+    // Moving dynamic child updates without walking frozen children.
+    assert.equal(staticLayerOf(fast.layer)?.dynamic.length,1,'only the non-frozen child remains dynamic')
+    fast.mover.position.set(10,1.5,-30)
+    fast.scene.updateMatrixWorld()
+    assert.equal(fast.mover.matrixWorld.elements[12],10,'dynamic child inside static layer updates its world matrix')
+
+    // Adding a child asynchronously inside an already-frozen subtree (such as stop shelter adverts)
+    // invalidates its frozen snapshot and draws the new child on the next frame.
+    const tileIdx=fast.groups.findIndex(g=>g.name==='tile_0_-1')
+    const lateFast=new Mesh(box,mat),lateStock=new Mesh(box,mat)
+    lateFast.name=lateStock.name='late-advert'
+    lateFast.position.set(2,1.5,-2)
+    lateStock.position.set(2,1.5,-2)
+    fast.groups[tileIdx].add(lateFast)
+    stock.groups[tileIdx].add(lateStock)
+    draws.clear()
+    display.beginFrame()
+    display.render(fast.scene,cam)
+    const lateGot=[...draws.main].sort()
+    draws.clear()
+    display.beginFrame()
+    display.render(stock.scene,cam)
+    assert.deepEqual(lateGot,[...draws.main].sort(),'late child added inside frozen subtree draws identically to stock')
+    assert.ok(lateGot.includes('late-advert'),'late child is drawn immediately')
   }finally{
     draws.restore()
   }

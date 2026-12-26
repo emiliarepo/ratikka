@@ -60,7 +60,7 @@ import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import {streetLights} from './street.js'
-import {freezeStaticSubtree,markNoShadowSubtree} from '../render/gpu/still.js'
+import {freezeStaticSubtree,markNoShadowSubtree,markStaticLayer} from '../render/gpu/still.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
@@ -321,13 +321,15 @@ export class CityView {
     this.terminus=createTerminus(paths.yard,quality,mobile,centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
-    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
+    for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])markStaticLayer(layer)
     markNoShadowSubtree(terrain)
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
     screen?.behind(buildings)
     this.layers.buildings.add(this.horizon.root)
+    markStaticLayer(this.horizon.root)
     markNoShadowSubtree(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
+    markStaticLayer(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
     // One can walk or ride under parts of these. The rest are solid houses.
     this.terminus.group.userData.open=true

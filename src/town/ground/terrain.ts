@@ -5,6 +5,7 @@ import {SIZE,type Shift,type Tile} from './spatial.js'
 import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
 import {flag,number} from '../../render/gpu/nodes.js'
+import {freezeStaticSubtree,markStaticLayer} from '../../render/gpu/still.js'
 import {facets} from './rock/facets.js'
 import {openingAt} from '../../render/gpu/openings.js'
 import {carve,type Sheet} from './carve.js'
@@ -308,6 +309,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
+  markStaticLayer(distant)
   const horizonMap=arrayTexture(far.picture,far.wrap,far.wrap)
   const distantGround=ground.far(mask,vec2(x1-x,z1-z),far.shift,far.wrap)
   const materials=new Map<string,GroundMaterial>()
@@ -444,9 +446,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         mesh.userData.cuts=cuts
         mesh.renderOrder=10
         mesh.userData.origin=origin
-        mesh.updateMatrixWorld(true)
-        mesh.matrixAutoUpdate=false
         distant.add(mesh)
+        freezeStaticSubtree(mesh)
       }
       if(patch.mesh)patch.mesh.visible=d2<limit**2
     }
