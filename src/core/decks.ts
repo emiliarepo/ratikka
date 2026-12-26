@@ -1,4 +1,5 @@
 // How much platform a train has before and after its stopping place, measured on the map.
+import {contains} from './triangles.js'
 import {list,numbers,record} from './rc.js'
 import type {Route} from './route.js'
 
@@ -18,12 +19,7 @@ function island(points:readonly unknown[]):Floor|undefined{
   const west=Math.min(...xs),east=Math.max(...xs),north=Math.min(...zs),south=Math.max(...zs)
   return (x,z)=>{
     if(x<west||x>east||z<north||z>south)return false
-    let inside=false
-    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-      const [a,b]=ring[i],[c,d]=ring[j]
-      if(b>z!==d>z&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
-    }
-    return inside
+    return contains(x,z,ring)
   }
 }
 function yard(spans:readonly unknown[]):Floor{

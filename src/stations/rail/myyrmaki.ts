@@ -22,8 +22,7 @@ export function myyrmakiExit(d:Myyrmaki){
 
 export function myyrmaki(d:Myyrmaki,m:StationBatch,root:Group){
   const concrete=0xa9a7a3,steel=0x424953,glass=0x527080,light=glowing,yellow=0xf9bd29
-  const hall=frame(d.hall),posts:[number,number][]=[]
-  const benches:((x:number,z:number)=>boolean)[]=[]
+  const hall=frame(d.hall)
   m.axis(hall,0,4.35,0,d.hall.width,.66,d.hall.length,concrete)
   // Lower passage follows the transverse mapped footway between both stairs.
   const [x,z]=d.west.stairs[1],[east,south]=d.east.stairs[1]
@@ -133,30 +132,30 @@ export function myyrmaki(d:Myyrmaki,m:StationBatch,root:Group){
       m.axis(q,0,h-.23,s,width,.22,.21,steel)
       if(Math.abs(s)<20)continue
       const floor=platform+.0021*s
-      m.axis(q,x,(h+floor)/2-.09,s,.24,h-floor+.18,.31,steel)
-      const [px,,pz]=xyz(q,x,0,s)
-      posts.push([px,pz])
-      for(const edge of [-1,1]){
-        m.axis(q,x+.39*edge,floor+.26,s,.055,.52,.06,yellow)
-        for(const y of [.09,.52])m.axis(q,x,floor+y,s+.28*edge,.82,.055,.055,yellow)
-        m.axis(q,x+.39*edge,floor+.52,s,.055,.055,.6,yellow)
-      }
+      m.solid.whole(()=>{
+        m.solid.axis(q,x,(h+floor)/2-.09,s,.24,h-floor+.18,.31,steel)
+        for(const edge of [-1,1]){
+          m.solid.axis(q,x+.39*edge,floor+.26,s,.055,.52,.06,yellow)
+          for(const y of [.09,.52])m.solid.axis(q,x,floor+y,s+.28*edge,.82,.055,.055,yellow)
+          m.solid.axis(q,x+.39*edge,floor+.52,s,.055,.055,.6,yellow)
+        }
+      })
     }
     // Steel seats with concrete end supports between the guarded columns.
     for(const s of [-38,38]){
       const x=side*(w-.69),floor=platform+.0021*s
-      for(const end of [-1,1])m.axis(q,x,floor+.19,s+end*1.04,.56,.47,.21,concrete)
-      for(let j=0;j<7;j++){
-        m.axis(q,x+side*(j-3)*.07,floor+.446,s,.061,.056,2.38,0x939fa5)
-        m.axis(q,x+side*(.21+j*.012),floor+.52+j*.067,s,.05,.058,2.38,0x9aa9ae)
-      }
-      for(const offset of [-1.17,-.39,.39,1.17]){
-        m.axis(q,x,floor+.67,s+offset,.45,.05,.042,steel)
-        m.axis(q,x-side*.19,floor+.54,s+offset,.046,.26,.042,steel)
-      }
+      m.solid.whole(()=>{
+        for(const end of [-1,1])m.solid.axis(q,x,floor+.19,s+end*1.04,.56,.47,.21,concrete)
+        for(let j=0;j<7;j++){
+          m.solid.axis(q,x+side*(j-3)*.07,floor+.446,s,.061,.056,2.38,0x939fa5)
+          m.solid.axis(q,x+side*(.21+j*.012),floor+.52+j*.067,s,.05,.058,2.38,0x9aa9ae)
+        }
+        for(const offset of [-1.17,-.39,.39,1.17]){
+          m.solid.axis(q,x,floor+.67,s+offset,.45,.05,.042,steel)
+          m.solid.axis(q,x-side*.19,floor+.54,s+offset,.046,.26,.042,steel)
+        }
+      })
       m.seats.push(xyz(q,x,floor,s))
-      benches.push((east,south)=>Math.abs((east-q.x)*q.tx+(south-q.z)*q.tz-s)<1.43&&
-        Math.abs((south-q.z)*q.tx-(east-q.x)*q.tz-x)<.53)
     }
     const canvas=document.createElement('canvas')
     canvas.width=1024
@@ -187,6 +186,4 @@ export function myyrmaki(d:Myyrmaki,m:StationBatch,root:Group){
       }
     }
   }
-  return (x:number,z:number)=>Math.abs(z-hall.z)<60&&
-    (posts.some(([a,b])=>Math.hypot(x-a,z-b)<.61)||benches.some(block=>block(x,z)))
 }

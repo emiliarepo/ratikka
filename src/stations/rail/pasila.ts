@@ -13,7 +13,7 @@ import type {Walker} from './moving-stair.js'
 import type {Berth} from './berths.js'
 import type {Room} from './pasila-plan.js'
 import type {Departures} from './departures.js'
-import {shelter,type Canopy,type RoofBlocks} from './canopy.js'
+import {shelter,type Canopy} from './canopy.js'
 import type {StationLift} from './station-lifts.js'
 
 const c=Math.cos(.233),s=Math.sin(.233)
@@ -36,7 +36,7 @@ export function pasilaOpening(ids:string[]){
 }
 
 export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,berths:readonly Berth[]){
-  const lifts:StationLift[]=[],barriers:RoofBlocks[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:ReturnType<typeof accessDeck>[]=[]
+  const lifts:StationLift[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:ReturnType<typeof accessDeck>[]=[]
   const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(frame,x,h,-v,w,t,d,colour)
   function sign(u:number,v:number,h:number,n:string,fi:string,sv:string,roof:number){
@@ -119,9 +119,8 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     const x=tracks==='11'?-27.3:(step+car)/2
     // The roof begins before the doors, on its line to the northern ramp.
     const a=point(x+(north-x)*(start+164.4)/-153.6,start,24.08-(start+164.4)*.0034),b=point(north,-318,24.6)
-    const roof:Canopy={name:'Pasila · Böle',id,width:tracks==='11'?5.4:6.25,axis:[a,b]},blocks=shelter(roof,root,m,level)
-    barriers.push(blocks)
-    roofs.push({roof,posts:blocks.posts??[]})
+    const roof:Canopy={name:'Pasila · Böle',id,width:tracks==='11'?5.4:6.25,axis:[a,b]},posts=shelter(roof,root,m,level)
+    roofs.push({roof,posts})
     const [cx,,cz]=point(car,head-1.24,0)
     lifts.push({id:'Böle '+tracks,center:[cx,cz],direction:[s,c],levels:[top,level(cx,cz,24)],
       destinations:['Asemahalli','Raide '+tracks]})
@@ -188,7 +187,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
   }
   const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
     ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]
-  return {surface,cuts,barriers,roofs,lifts,screens:[...stairs.screens,...underpass.screens],approach:stairs.approach,ride(p:Walker,dt:number){stairs.ride(p,dt);hall.ride(p,dt)},show(on:boolean){hall.show(on)},
+  return {surface,cuts,roofs,lifts,screens:[...stairs.screens,...underpass.screens],approach:stairs.approach,ride(p:Walker,dt:number){stairs.ride(p,dt);hall.ride(p,dt)},show(on:boolean){hall.show(on)},
     update(clock:number,departures?:Departures){hall.update(clock,departures);stairs.update(clock)},
     dispose(){hall.dispose();south.dispose();stairs.dispose();underpass.dispose()}}
 }

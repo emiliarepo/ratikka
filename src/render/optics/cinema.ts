@@ -6,7 +6,7 @@ import {four,matrix,number,triple} from '../gpu/nodes.js'
 import {look,pictureNode} from '../gpu/passes.js'
 import type {Sky,SkyTime} from '../weather.js'
 import {rainfall} from '../wetness.js'
-import {carMotion,type MovingCar} from './velocity.js'
+import {carMotion,type MovingCar,type RoadBody} from './velocity.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -18,7 +18,7 @@ type V3=Node<'vec3'>
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
   /** The camera hangs before the windscreen, with no glass around it. */
   outside?:boolean}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
 /** What the camera and the glass around it tell the last pass. */
@@ -245,7 +245,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     // Hold the shutter open for a fixed time so 15 and 60 Hz streak alike.
     const cut=!(dt>0&&dt<.25)||eye.distanceToSquared(before)>9
     u.smear.value=on&&blur&&!cut&&!ctx.tracking?Math.min(1,SHUTTER/dt):0
-    u.motion.update(camera,ctx.cars,cut?0:dt)
+    u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road)
     if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)
     before.copy(eye)

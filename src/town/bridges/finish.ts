@@ -78,10 +78,8 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   const pixel=max(fwidth(p.x),fwidth(p.y)).toVar(),albedo=painted.toVar()
   const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
   If(id.greaterThan(0),()=>{
-    // Match the ground's aggregate grain and warm asphalt/stone tone across abutments.
+    // Match the grain and broad changes of binder age on the banks.
     const stain=scatter.add(patina).mul(.5).toVar()
-    const filling=grain(p.mul(.5).add(grain(p.mul(1.63)).mul(.2))).toVar()
-    const blotch=grain(p.mul(.135).add(patina.mul(.3))).toVar()
     const paved=()=>{
       const small=among(id,11,13).toVar()
       const size=select(small,select(id.equal(13),vec2(.206,.115),vec2(.163,.129)),
@@ -96,39 +94,26 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       moisture.assign(select(small,.27,.22))
     }
     const rolled=()=>{
-      const grit=mix(g.mul(.30).add(.87),1,smoothstep(.015,.052,pixel))
-      const clumps=speck.mul(.24).add(.89).mul(patina.mul(.19).add(.91))
-      albedo.mulAssign(mix(1,filling.mul(.20).add(.86).mul(grit).mul(clumps),near))
-      albedo.mulAssign(vec3(1.025,1.01,.98))
+      const grit=g.sub(.5).mul(.7).mul(one.sub(smoothstep(.008,.04,pixel)))
+      albedo.mulAssign(grit.mul(near).add(1))
       moisture.assign(.67)
     }
-    albedo.mulAssign(mix(.85,1.15,stain).mul(mix(mix(.75,1.26,g),mix(.82,1.19,speck),.39)))
+    albedo.mulAssign(mix(.90,1.10,stain))
     if(kind==='PAVERS')paved()
     else if(kind==='SECONDARY')If(among(id,6,10,11,12,13,19),paved).Else(rolled)
     else rolled()
-    albedo.mulAssign(mix(.80,1.15,blotch))
     const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
     albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
     const line=float(0).toVar()
     if(kind==='PITKA'){
       const x=abs(lane.x).toVar(),s=lane.y
-      // Both banks are asphalt across the rails. Carry the bank's grain
-      // through the expansion joint before easing into quieter deck wear.
-      const bank=one.sub(smoothstep(.15,6,min(s,float(75).sub(s))))
-      const grit=mix(g.mul(.36).add(.85),1,smoothstep(.015,.056,pixel))
-      const clumps=speck.mul(.28).add(.87).mul(patina.mul(.21).add(.9))
-      const aggregate=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39)
-      const apron=painted.mul(mix(.83,1.16,stain).mul(aggregate)).toVar()
-      apron.mulAssign(mix(1,filling.mul(.22).add(.85).mul(mix(1,grit.mul(clumps),near)),near))
-      apron.mulAssign(mix(.77,1.17,blotch))
-      albedo.assign(mix(albedo,apron,bank))
       const dx=beside.x,ds=beside.y
       // The centre divider and lane lines share the rail bed's depth.
       line.assign(stripeCoverage(x.sub(.105),.10,dx))
       line.addAssign(stripeCoverage(x.sub(3.25),.10,dx).mul(brokenLine(s,ds)))
       line.addAssign(stripeCoverage(x.sub(6.73),.10,dx).add(stripeCoverage(x.sub(8.97),.08,dx)))
       const track=abs(x.sub(5)).sub(.79).toVar()
-      albedo.mulAssign(one.sub(exp(track.mul(track).mul(-10)).mul(patina.mul(.7).add(.65)).mul(.105)))
+      albedo.mulAssign(one.add(exp(track.mul(track).mul(-10)).mul(patina.mul(.7).add(.65)).mul(.105)))
       albedo.mulAssign(one.sub(exp(abs(x.sub(6.95)).mul(-4)).mul(.24)))
     }
     if(kind==='SECONDARY')If(id.equal(31),()=>{
@@ -143,7 +128,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       line.addAssign(stripeCoverage(x.sub(.57),.10,dx))
       line.mulAssign(smoothstep(2,9,s).mul(one.sub(smoothstep(184,193,s))))
       const wheel=abs(abs(x.sub(4.32)).sub(1.9)).sub(.79).toVar()
-      albedo.mulAssign(one.sub(exp(wheel.mul(wheel).mul(-9)).mul(.09)))
+      albedo.mulAssign(one.add(exp(wheel.mul(wheel).mul(-9)).mul(.09)))
     })
     albedo.assign(mix(albedo,vec3(.76,.74,.66).mul(speck.mul(.26).add(.76)),clamp(line,0,1)))
   })

@@ -1,5 +1,5 @@
 import {complete,type Steps} from '../core/works.js'
-import {BufferAttribute, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
+import {BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
 // linear colour together in one 16-byte stride. WebGPU has no format of three
@@ -79,15 +79,16 @@ export function packStationLighting(root:Object3D){
       color.count<512||color.normalized||color.usage!==StaticDrawUsage||
       !(color.array instanceof Float32Array))return
     const values=color.array
+    // A browser without halves keeps the numbers it has.
+    if(typeof Float16Array==='undefined')return
     // WebGPU has no format for three halves, so an alpha of one comes along.
-    const packed=new Float16BufferAttribute(color.count*4,4)
-    // For `false` Three takes the halves for whole numbers and widens them. Green is then lost on WebGPU.
-    Object.assign(packed,{normalized:0})
-    for(let i=0;i<values.length;i+=3){
+    const halves=new Uint16Array(color.count*4),half=DataUtils.toHalfFloat
+    for(let i=0,j=0;i<values.length;i+=3,j+=4){
       const r=values[i],g=values[i+1],b=values[i+2]
       if(!(Math.max(Math.abs(r),Math.abs(g),Math.abs(b))<=65504))return
-      packed.setXYZW(i/3,r,g,b,1)
+      halves[j]=half(r);halves[j+1]=half(g);halves[j+2]=half(b);halves[j+3]=half(1)
     }
+    const packed=new Float16BufferAttribute(halves.buffer,4)
     geometry.setAttribute('color',packed)
     storeCold(packed)
   })
@@ -120,9 +121,8 @@ const scratch=new Uint8Array(256*1024)
 function storeCold(attribute:BufferAttribute){
   const a=attribute.array
   if(a.byteLength<8192||a.byteOffset||a.buffer.byteLength!==a.byteLength)return
-  if(!(a instanceof Float32Array||a instanceof Uint16Array||a instanceof Uint32Array))return
-  const words=a instanceof Float32Array?new Uint32Array(a.buffer):a
-  const width=words.BYTES_PER_ELEMENT
+  if(!(a instanceof Float32Array||a instanceof Uint16Array||a instanceof Uint32Array||typeof Float16Array!=='undefined'&&(a as object) instanceof Float16Array))return
+  const width=a.BYTES_PER_ELEMENT,words=width===2?new Uint16Array(a.buffer):new Uint32Array(a.buffer)
   recent.fill(-256)
   const bytes=a.byteLength<=scratch.length?scratch:new Uint8Array(a.byteLength)
   let n=0,last=0
@@ -140,16 +140,18 @@ function storeCold(attribute:BufferAttribute){
     last=value
   }
   if(n>=a.byteLength*.85)return
-  lazyArray(attribute,bytes.slice(0,n),words.length,a instanceof Float32Array,width)
+  lazyArray(attribute,bytes.slice(0,n),words.length,a.constructor as Kind,width)
   if(a.buffer instanceof ArrayBuffer){
     const buffer:ArrayBuffer & {transfer?:(size:number)=>ArrayBuffer}=a.buffer
     buffer.transfer?.(0)
   }
 }
 
+type Kind=new(buffer:ArrayBuffer)=>BufferAttribute['array']
+
 // Keep the BufferAttribute identity, count and upload callbacks. First CPU
 // access or WebGL upload replaces the accessor and releases the compact copy.
-function lazyArray(attribute:BufferAttribute,bytes:Uint8Array,length:number,float:boolean,width:number){
+function lazyArray(attribute:BufferAttribute,bytes:Uint8Array,length:number,Kind:Kind,width:number){
   function install(value:BufferAttribute['array']){
     Object.defineProperty(attribute,'array',{value,writable:true,configurable:true,enumerable:true})
     return value
@@ -166,6 +168,6 @@ function lazyArray(attribute:BufferAttribute,bytes:Uint8Array,length:number,floa
         words[i]=value
       }
     }
-    return install(float?new Float32Array(words.buffer):words)
+    return install(new Kind(words.buffer))
   }})
 }

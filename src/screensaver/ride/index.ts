@@ -1,3 +1,4 @@
+import type {createLook} from './look.js'
 import type {Host,Part} from '../part.js'
 import {clamp,mix} from '../../core/route.js'
 import {helsinkiTime,isTrainView,type Session,type SessionTraffic} from '../../travel/session.js'
@@ -43,7 +44,8 @@ export function services(game:Pick<Session,'routes'|'dress'>,table:Pick<DutyTabl
 }
 
 /** The game drives by itself and films itself. */
-export function createRide(host:Host,random:()=>number=Math.random):Part{
+export function createRide(host:Host,look?:ReturnType<typeof createLook>):Part{
+  const random=Math.random
   const {stage,settings}=host
   const {game,lens,routes,table,city}=stage
   const set=createScenery(game,table,city.ground,lens.clearance,tracks(Object.values(stage.paths.routes)))
@@ -239,6 +241,14 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     if(seconds&&(shown===false||train.ended||ride>length&&train.shot.age>4))leaving=true
   }
 
+  function draw(seconds:number){
+    if(below)film(below,seconds)
+    else{
+      stage.frame(seconds,{})
+      if(seconds)direct(seconds)
+    }
+  }
+
   lens.operator=operator
   return {
     ready:move(),
@@ -247,11 +257,8 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
       dark=clamp(dark+(leaving?seconds:-seconds)/FADE,0,1)
       curtain.style.opacity=String(dark)
       if(leaving&&dark===1)return change()
-      if(below)film(below,seconds)
-      else{
-        stage.frame(seconds,{})
-        if(seconds)direct(seconds)
-      }
+      if(look)look.draw(()=>draw(seconds))
+      else draw(seconds)
     },
     caption(){
       if(leaving||moving||ride<1.2||ride>9)return
@@ -270,6 +277,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
       over=true
       lens.operator=undefined
       curtain.remove()
+      look?.dispose()
       await moving
       below?.end()
     },

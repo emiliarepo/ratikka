@@ -4,7 +4,8 @@ Run python -m qa.frame_shaders STAGE [--web web] [--rides 4 12 M1 train] [--scre
 STAGE holds release.json beside city/. Each ride starts on a page of its own, because a shader is built once.
 The ride moves on by frames and not by the clock, and each frame waits for the shaders that were ordered before it. So a busy
 computer finds the same as an idle one: what no frame orders ahead.
-Fails on a name that is not in KNOWN.
+Fails on a name that is not in KNOWN, and when something large in view stays left out for more than a second. For the ride
+`church` the eye jumps to Helsinki Cathedral.
 """
 import argparse
 import re
@@ -23,7 +24,8 @@ SCREENS = {
               dict(graphics=2, quality=1)),
 }
 RIDES = {'4': dict(key='4-0', index=8), '12': dict(key='12-0', index=0), 'train': dict(key='P-0', index=0),
-         'M1': dict(line='M1', direction=1, index=0, station='Kalasatama')}
+         'M1': dict(line='M1', direction=1, index=0, station='Kalasatama'),
+         'church': dict(key='4-0', index=8, eye=[365, 12, 65], to=[345, 30, -56], frames=300)}
 # Frames of a sixtieth of a second at eight times the speed: four minutes of the timetable.
 FRAMES, RATE = 1800, 8
 RIDE = """async ([ride,settings,frames,rate])=>{
@@ -49,16 +51,43 @@ RIDE = """async ([ride,settings,frames,rate])=>{
     made.then(done,done)
     return made
   }
+  // Frames for which something large was left out: how many one after the other, and the longest of them by name.
+  const late=new Map(),longest={},draw=s.display.renderObject,at=s.camera.position.clone()
+  let offered=new Set()
+  s.display.renderObject=(...args)=>{
+    if(args[1]===s.scene&&!args[1].overrideMaterial&&args[2]===s.camera)offered.add(args[0])
+    draw(...args)
+  }
+  function look(){
+    for(const o of late.keys())if(!offered.has(o))late.delete(o)
+    for(const o of offered){
+      const ball=o.geometry?.boundingSphere
+      if(!ball||s.hold.drawn(o)){late.delete(o);continue}
+      if(ball.radius<.2*at.copy(ball.center).applyMatrix4(o.matrixWorld).distanceTo(s.camera.position))continue
+      const n=(late.get(o)??0)+1
+      late.set(o,n)
+      let named=o
+      while(named&&!named.name)named=named.parent
+      const name=named?.name??o.type
+      longest[name]=Math.max(longest[name]??0,n)
+    }
+    offered=new Set()
+  }
   const clock=()=>a.metro?.journey??a.game,from=clock().clock,built=[]
   clock().rate=rate
+  if(ride.eye){
+    const [x,y,z]=ride.eye,[u,v,w]=ride.to
+    s.lens.fly({x,y,z,pitch:Math.atan2(v-y,Math.hypot(u-x,w-z)),yaw:Math.atan2(x-u,z-w),fov:62})
+  }
   for(let i=0;i<frames;i++){
     do await tick()
     while(waiting)
     if(ride.line)a.subway.frame(performance.now(),1/60,{})
     else s.frame(1/60,{})
     for(const name of s.display.built)built.push([i,name])
+    look()
   }
-  return {built,seconds:Math.round(clock().clock-from),faults:s.display.faults.slice(0,3)}
+  return {built,longest,seconds:Math.round(clock().clock-from),faults:s.display.faults.slice(0,3)}
 }"""
 
 
@@ -87,11 +116,15 @@ def main():
                 expose_player(page)
                 page.goto(url, wait_until='commit')
                 page.wait_for_function('window.player?.subway?.cityJourney')
-                found = page.evaluate(RIDE, [RIDES[ride], settings, args.frames, RATE])
+                found = page.evaluate(RIDE, [RIDES[ride], settings, RIDES[ride].get('frames', args.frames), RATE])
                 page.close()
                 assert not errors and not found['faults'], (errors, found['faults'])
-                assert found['seconds'] > args.frames/60, f'{ride} hardly moved: {found["seconds"]} s'
+                assert found['seconds'] > 5, f'{ride} hardly moved: {found["seconds"]} s'
                 print(f'{screen}, {ride}: {len(found["built"])} in {found["seconds"]} s of the ride', flush=True)
+                for name, frames in found['longest'].items():
+                    if frames > 60:
+                        print(f'  left out for {frames} frames: {name}', flush=True)
+                        fresh.add(f'{screen}: {name} was left out for {frames} frames')
                 names = Counter(plain(name) for _, name in found['built'])
                 first = {}
                 for frame, name in found['built']:
@@ -101,7 +134,7 @@ def main():
                     print(f'  {"new  " if new else "known"} {times} x {name}, first in frame {first[name][0]} as {first[name][1]}', flush=True)
                     if new:
                         fresh.add(f'{screen}: {name}')
-    assert not fresh, 'Frames built shaders that they did not before:\n'+'\n'.join(sorted(fresh))
+    assert not fresh, 'New since the last time:\n'+'\n'.join(sorted(fresh))
 
 
 if __name__ == '__main__':

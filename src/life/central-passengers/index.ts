@@ -2,8 +2,9 @@ import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import type {Position} from '../../vehicles/saloon/index.js'
 
 interface Frame {clock?:number;time?:number;season?:string;hour?:number;night?:number;walker?:Planar|null;trains?:readonly Running[];own?:Running|null;far?:readonly AtPlatform[]}
-import {Group,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 'three'
-import {batches,transform,seed} from '../people/kit.js'
+import {Group,Matrix4,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 'three'
+import {batches,glideInstances,transform,seed} from '../people/kit.js'
+import {Glide} from '../people/glide.js'
 import {cleared} from '../people/clear.js'
 import {createPeople} from '../people/crowd.js'
 import {clear,createFlow,demand,local,loiterers,sample,sitters,under,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
@@ -45,22 +46,34 @@ const outside=({x,z}:Planar)=>Math.hypot(Math.max(0,-400-x,x+190),Math.max(0,-56
 const SEAT=.05
 const still=(p:Loiterer):ReturnType<typeof sample>=>({...world(p.u,p.v),y:under(p.u,p.v)+(p.sits?SEAT:0),yaw:p.yaw+.052,id:p.id,speed:0,pose:p.sits?'sit' as const:'wait' as const,distance:0})
 
-export function createTravellers(terminus:Station,data:StationData|null|undefined,stands:readonly Stand[]=[],share=1){
+const scratch=new Matrix4()
+
+export function createTravellers(terminus:Station,data:StationData|null|undefined,stands:readonly Stand[]=[],share=1,mobile=false){
   const group=new Group()
   group.name='Matkustajat'
-  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters()],pool=batches(group)
-  const people=createPeople(group,pool.part),luggage=cases(pool)
+  const glide=mobile?new Glide():undefined
+  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters()],pool=batches(group,glide)
+  const people=createPeople(group,pool.part,glide),luggage=cases(pool)
   const colors=[0xba5336,0x366779,0x494257,0xc0995b,0x667759]
-  const shadows=contacts(group,192)
-  let away=true
+  const shadows=contacts(group,192),shadowOwners:number[]=[]
+  let away=true,lastClock=NaN,stepTick=0
   for(const mesh of group.children)mesh.castShadow=false
-  function update(ctx:Frame,eye:Position){
+  function update(ctx:Frame,eye:Position,ahead?:Position){
     group.visible=!!data?.pads?.length&&outside(eye)<REACH
-    if(!group.visible){away=true;return}
+    if(!group.visible){away=true;lastClock=NaN;return}
+    const time=ctx.clock??ctx.time??0,hour=ctx.hour??12,level=demand(hour)*share,season=ctx.season??'summer'
+    const elapsed=time-lastClock,tick=stepTick++
+    if(glide&&(tick&1)===1&&!away&&elapsed>0&&elapsed<=1){
+      people.step()
+      pool.step()
+      if(shadows.count)glideInstances(shadows,shadowOwners,glide)
+      return
+    }
+    lastClock=time
+    glide?.begin(elapsed,(tick&1)===0)
     pool.reset()
     people.begin(ctx.night)
     shadows.count=0
-    const time=ctx.clock??ctx.time??0,hour=ctx.hour??12,level=demand(hour)*share,season=ctx.season??'summer'
     flow.update({clock:time,hour,eye,walker:ctx.walker,trains:ctx.trains,own:ctx.own,far:ctx.far})
     // As the hours pass, these come and go only where nobody is near enough to notice.
     for(const p of others)if(p.shown!==p.rank<level){
@@ -68,18 +81,23 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
       if(away||Math.hypot(x-eye.x,z-eye.z)>170)p.shown=!p.shown
     }
     away=false
-    function draw(bag:boolean,a:ReturnType<typeof sample>){
-      if(cleared(a.x,a.y,a.z))return
-      if(shadows.count<shadows.instanceMatrix.count)shadows.setMatrixAt(shadows.count++,transform(null,a.x,a.y+.018,a.z,0,a.yaw))
+    function draw(bag:boolean,raw:ReturnType<typeof sample>){
+      if(cleared(raw.x,raw.y,raw.z))return
+      const a=glide?glide.place('person',raw):raw
+      if(shadows.count<shadows.instanceMatrix.count){
+        shadowOwners[shadows.count]=glide?.slot??-1
+        shadows.setMatrixAt(shadows.count++,transform(null,a.x,a.y+.018,a.z,0,a.yaw,0,1,1,1,scratch))
+      }
       if(bag&&(eye.x-a.x)**2+(eye.z-a.z)**2<LUGGAGE**2){
         const x=a.x-.36*Math.cos(a.yaw),z=a.z+.36*Math.sin(a.yaw),{u,v}=local(x,z)
         if(clear(terminus,u,v)&&!(ctx.walker&&(ctx.walker.x-x)**2+(ctx.walker.z-z)**2<.65)){
-          luggage(transform(null,x,a.y,z,0,a.yaw),colors[seed(a.id)%colors.length])
+          luggage(transform(null,x,a.y,z,0,a.yaw,0,1,1,1,scratch),colors[seed(a.id)%colors.length])
           a.hands=holding
         }
       }
       a.lamps=.3
-      people.draw(a,time,season,a.distance,eye)
+      const unseen=!!ahead&&(a.x-eye.x)*ahead.x+(a.y-eye.y)*ahead.y+(a.z-eye.z)*ahead.z<-2.5
+      people.draw(a,time,season,a.distance,eye,unseen)
     }
     for(const p of flow.people)draw(p.bag,sample(p))
     for(const p of others)if(p.shown)draw(p.bag,still(p))

@@ -1,6 +1,6 @@
 # Carry an open branch across the folder moves
 
-On 22 December 2026 most files moved, as the [cleanup plan](cleanup-plan.md) describes. A plain `git merge` of the new `main` into an older branch stops at dozens of files. One command moves your branch in the same way first, then merges. It takes about a minute.
+On 22 December 2026 most files moved. A plain `git merge` of the new `main` into an older branch stops at dozens of files. One command moves your branch in the same way first, then merges. It takes about a minute.
 
 1. Commit your work. Merge the last `main` before the moves and solve its conflicts, still under the old names:
 

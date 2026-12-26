@@ -1,3 +1,4 @@
+import {contains as inPlan,projectedY} from '../../../core/triangles.js'
 import {bandRed,metroRed} from '../../parts/platforms/symbols.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
@@ -57,22 +58,10 @@ const ribbons=lasipalatsiFSpine.map(([x,y,z],i)=>{
 const point=(p:readonly number[]):Point=>[p[0],p[1],p[2]]
 const segments=ribbons.slice(1).map((b,i)=>[point(ribbons[i][0]),point(b[0]),point(b[1]),point(ribbons[i][1])])
 export const lasipalatsiSokosFootprints=segments.slice(2)
-const inside=(p:readonly Point[],x:number,z:number)=>{
-  let state=false
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-    const [a,,b]=p[i],[c,,d]=p[j]
-    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)state=!state
-  }
-  return state
-}
-function floorAt(x:number,z:number,i:number){
-  const [a,b]=lasipalatsiFSpine.slice(i,i+2),u=b[0]-a[0],v=b[2]-a[2]
-  return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,((x-a[0])*u+(z-a[2])*v)/(u*u+v*v)))
-}
 export function lasipalatsiFContains(p:Point){
   const [s,y,d]=local(p),[x,h,z]=p
   if(s>=-.018&&s<=run+1.14&&Math.abs(d)<half+.06&&Math.abs(y-rise*Math.max(0,Math.min(1,s/run)))<.34)return true
-  return segments.some((p,i)=>inside(p,x,z)&&Math.abs(h-floorAt(x,z,i))<.32)
+  return segments.some((p,i)=>inPlan(x,z,p,2)&&Math.abs(h-projectedY(lasipalatsiFSpine[i],lasipalatsiFSpine[i+1],x,z))<.32)
 }
 export const lasipalatsiFStreetSight=(p:Point)=>local(p)[0]>run-1.6
 export function lasipalatsiFTerrainCut(x?:number,z?:number,size=0){

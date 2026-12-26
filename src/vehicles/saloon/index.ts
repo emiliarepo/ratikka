@@ -16,6 +16,9 @@ export function isRider(p:unknown):p is Rider {
 export interface Position extends Horizontal {
   y: number
 }
+export function isPedestrian(p:unknown):p is Rider & Position{
+  return isRider(p)&&'y' in p&&finite(p.y)
+}
 export interface DoorState {
   doorSide: number
   flip?: boolean

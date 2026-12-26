@@ -41,3 +41,19 @@ export function indexMesh(d:Mesh){
     return chosen
   }
 }
+
+/** A plan has pairs [x,z]. A floor in the city has triples [x,y,z]. */
+export function contains(x:number,z:number,ring:readonly (readonly number[])[],south:1|2=1){
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i][0],b=ring[i][south],c=ring[j][0],d=ring[j][south]
+    if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+  }
+  return inside
+}
+
+/** Height along a straight section of a walk, clamped to its ends. */
+export function projectedY(p:readonly number[],q:readonly number[],x:number,z:number){
+  const u=q[0]-p[0],v=q[2]-p[2],f=Math.max(0,Math.min(1,((x-p[0])*u+(z-p[2])*v)/(u*u+v*v)))
+  return p[1]+f*(q[1]-p[1])
+}

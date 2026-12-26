@@ -151,8 +151,7 @@ export function tapanilaHouse(p:LinePose,ramp:LinePose,rampLength:number,m:Stati
   const wide=6.2,roof=(a:number,b:number)=>m.beam(at(0,roofAt(a)+.09,a),at(0,roofAt(b)+.09,b),wide,.18,white)
   roof(-50.6,-60);roof(-60,-81);roof(-81,END-.4)
   for(const s of [-54,-58,-66,-72,-78,-85.6])m.beam(at(-1,roofAt(s-.6)-.08,s-.6),at(-1,roofAt(s+.6)-.08,s+.6),.16,.07,glowing)
-  const columns=[-52,-57]
-  for(const s of columns)for(const e of [-1,1])m.post(at(e*WALL,LOW-.1,s),.09,3.4,blue,.09,12)
+  for(const s of [-52,-57])for(const e of [-1,1])m.solid.post(at(e*WALL,LOW-.1,s),.09,3.4,blue,.09,12)
 
   // The ramp to the underpass: tiles, windows and a glass vault on blue hoops.
   const slope=(s:number)=>21.58-4.16*s/rampLength,from=.05,to=rampLength-2.6,n=28,R=1.46
@@ -222,7 +221,7 @@ export function tapanilaHouse(p:LinePose,ramp:LinePose,rampLength:number,m:Stati
   })
   /** Walls and columns, by metres across and along the tracks. */
   return (r:number,s:number,y:number)=>{
-    if(s<-50&&s>-66&&y<LOW+1)return Math.abs(Math.abs(r)-WALL)<.3&&(s<-61.7||columns.some(q=>Math.abs(s-q)<.3))||Math.abs(r-.15)<.12&&s<-61.9
+    if(s<-50&&s>-66&&y<LOW+1)return Math.abs(Math.abs(r)-WALL)<.3&&s<-61.7||Math.abs(r-.15)<.12&&s<-61.9
     if(s<-82&&s>-93&&y>HIGH-1)return r>1.95-Math.max(0,END-s)*.12&&r<2.7||Math.abs(r+WALL)<.3&&(s>-84||Math.abs(s-END)<.3)||r<-2.7&&blocks(BRIDGE,r,s,true)
     return s>88&&s<153&&y<21.5&&r<-26&&blocks(WEST,r,s,true)
   }

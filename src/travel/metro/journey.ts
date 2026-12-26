@@ -6,12 +6,12 @@ import {sotkatieSetback} from '../../stations/metro/west/layout.js'
 import {eastStation} from '../../stations/metro/admission/geometry.js'
 import {stepWalker} from '../../core/stride.js'
 import {finite} from '../../core/rc.js'
-import {isRider,walkingThroughDoor,type Rider} from '../../vehicles/saloon/index.js'
+import {isPedestrian,walkingThroughDoor,type Rider} from '../../vehicles/saloon/index.js'
 import {nativePassengerAperture} from '../../stations/metro/admission/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from '../../vehicles/m300/geometry.js'
 import {saloonFor,type Crossing} from '../../vehicles/m300/saloon.js'
 import {doorSeconds,stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
-import type {JourneyInput,Session,SessionSave} from '../session.js'
+import type {JourneyMode,Pedestrian,JourneyInput,Session,SessionSave} from '../session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from '../../stations/parts/platforms/frame.js'
 import type {Duty} from './tapiola-service.js'
 import type {DrivenCar,ShiftLeg} from '../driver-shift.js'
@@ -24,17 +24,15 @@ const doorsOpenHold=doorSeconds+.5
 // The trains behind wait until then.
 const terminusStay=180
 
-export type MetroRole='walk'|'ride'|'drive'
 export type DirectionId=0|1
 export interface MetroStart {
-  mode:MetroRole
+  mode:JourneyMode
   index:number
   direction:DirectionId
   line?:MetroFrame['run']['trip']['line']
   time:number
   entrance?:string
 }
-export type MetroWalker={x:number;y:number;z:number;bearing:number;pitch:number}
 export interface MetroTrainSave {
   stock?:MetroStock
   runId:string
@@ -83,12 +81,12 @@ export interface MappedStationWalk {
 export interface MetroSave {
   v:1
   kind:'metro'
-  mode:MetroRole
+  mode:JourneyMode
   direction:DirectionId
   station:string
   stationName:string
   time:number
-  person:MetroWalker
+  person:Pedestrian
   train?:MetroTrainSave
   holds?:SavedHold[]
   /** A driver shift in progress. Player checks and restores it. */
@@ -109,7 +107,7 @@ export function isMetroSaveLike(value:unknown):value is MetroSave{
   if(typeof value.station!=='string'||!value.station||typeof value.stationName!=='string')return false
   if(!finite(value.time)||value.time<0||value.time>1e7)return false
   const p=value.person
-  if(!plain(p)||!finite(p.y)||!isRider(p))return false
+  if(!plain(p)||!isPedestrian(p))return false
   if(value.holds!==undefined&&!isSavedHolds(value.holds))return false
   if(value.mappedCentral!==undefined&&(value.mappedCentral!==mappedRevision(value.station)||value.mode!=='walk'||
     value.eastAccess!==undefined))return false
@@ -244,11 +242,11 @@ function rideTimetableMatches(route:MetroRoute,run:MetroRun,t:MetroTrainSave,clo
 const other=(d:DirectionId):DirectionId=>d===0?1:0
 
 export class MetroJourney {
-  mode:MetroRole='walk'
+  mode:JourneyMode='walk'
   rate=1
   direction:DirectionId=0
   clock=0
-  person:MetroWalker={x:0,y:0,z:0,pitch:0,bearing:0}
+  person:Pedestrian={x:0,y:0,z:0,pitch:0,bearing:0}
   train?:MetroFrame
   station:Station
   readonly handle={power:0,brake:0}
@@ -259,7 +257,7 @@ export class MetroJourney {
   private velocity={x:0,z:0}
   private dispatch:Dispatch
   rider?:Rider
-  private transit?:{movement:Crossing;to:MetroRole|'aisle';foot?:MetroWalker}
+  private transit?:{movement:Crossing;to:JourneyMode|'aisle';foot?:Pedestrian}
   get crossing(){return this.transit?.movement}
   /** The driver's eyes on their way to the seat. The controls already answer. */
   settling?:{rider:Rider;movement:Crossing}
@@ -342,7 +340,7 @@ export class MetroJourney {
     const p=this.route.pose(this.route.stops[index].s)
     this.person.bearing=Math.atan2(p.x-this.person.x,this.person.z-p.z)
   }
-  start(options:MetroStart,street?:{person:MetroWalker;velocity:{x:number;z:number}}){
+  start(options:MetroStart,street?:{person:Pedestrian;velocity:{x:number;z:number}}){
     if(this.service.corridors.length>1){
       this.selected=options.entrance?this.service.corridors.find(pair=>pair[options.direction].stations.some(s=>s.entrances.some(e=>e.id===options.entrance))):
         options.line?this.service.forLine(options.line):this.selected
@@ -412,7 +410,7 @@ export class MetroJourney {
       },
     }
   }
-  private validMappedPose(p:MetroWalker,mapped:MappedStationWalk|undefined){
+  private validMappedPose(p:Pedestrian,mapped:MappedStationWalk|undefined){
     if(!mapped?.contains([p.x,p.y,p.z])||mapped.contact.canSave?.([p.x,p.y,p.z])===false)return false
     const q=stationStep(mapped.contact,p,p.x,p.z)
     return !!q&&Math.abs(q[1]-p.y)<.045
@@ -605,7 +603,7 @@ export class MetroJourney {
   }
   canAlight(){return !!this.platformLanding()}
   /** Leave at once for this place on the platform beside an open door. */
-  leaveTrain(foot:MetroWalker){
+  leaveTrain(foot:Pedestrian){
     if(!this.platformLanding())return false
     this.leaveControl()
     this.person={...foot}
@@ -766,7 +764,7 @@ export class MetroJourney {
     if(this.eastPlatform&&eastStation(station.id)&&!this.eastPlatform(station.id,direction,[fx,y,fz],[x,y,z]))return
     return {to:[x,y,z],mapped:false}
   }
-  move(p:MetroWalker,dx:number,dz:number){
+  move(p:Pedestrian,dx:number,dz:number){
     const step=this.stepTo(this.station,this.direction,[p.x,p.y,p.z],p.x+dx,p.z+dz)
     if(!step)return false
     const deck=step.mapped?this.mappedWalk?.platformDeckAt?.(step.to):undefined

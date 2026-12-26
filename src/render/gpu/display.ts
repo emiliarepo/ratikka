@@ -9,7 +9,7 @@ import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
-import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
@@ -55,9 +55,9 @@ class SignMaterial extends MeshBasicNodeMaterial {
 }
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
+interface Internals {_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{has(map:Texture):boolean;get(map:Texture):{version?:number;initialized?:boolean;isDefaultTexture?:boolean;generation?:number;onDispose?:()=>void};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -297,8 +297,7 @@ export class Display extends WebGPURenderer {
   own:((shape:Object3D)=>boolean)|undefined
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
   urgent:((shape:Object3D)=>boolean)|undefined
-  /** Frames must not wait for a shader now, except for what is `urgent`, or for `all`. A shape without one is left out,
-   * and `missed` counts it. */
+  /** Skip draws while their shaders build. With 'all', even urgent shapes can wait. */
   patient:boolean|'all'=false
   /** Shadows are being drawn. One may come a moment late, but not what lies `below` those of all that moves. */
   casting:{below?:Object3D}|undefined
@@ -318,13 +317,11 @@ export class Display extends WebGPURenderer {
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
   private forgetShape:((shape:Part)=>void)|undefined
-  private before:[RenderTarget|null,number,number]|undefined
   private readonly culling=new FilteringPipeline()
 
   /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
   constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
-    super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
-      powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+    super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,powerPreference:POWER})
     this.drawingPipeline=this.culling
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
@@ -458,9 +455,6 @@ export class Display extends WebGPURenderer {
     // A street can be left while its order waits.
     const left=watchLeaving(shapes),order={done:false,dropped:left.dropped}
     void this.alone(async()=>{
-      // Three keeps `target` set over several steps of a promise. In a turn of its own,
-      // nobody who waits for something else can draw a frame into it in between.
-      await new Promise(turn=>setTimeout(turn))
       const wanted=shapes.filter(o=>!order.dropped(o))
       try{if(!this.gone&&wanted.length)await this.offer(scene,view,wanted,target)}
       catch(fault){this.onError(String(fault))}
@@ -506,24 +500,13 @@ export class Display extends WebGPURenderer {
   }
   private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
   /** Three is building something ahead at this moment, and not drawing. */
-  get preparing(){return !!this.before}
-  _beginPreCompile(state:{item:unknown}){
-    // Three starts on the first shape while its caller still has a target of its own set.
-    this.before=state.item?[null,0,0]:this.target();
-    (super['_beginPreCompile' as never] as (state:{item:unknown})=>void).call(this,state)
-  }
-  /** Three would leave its own target in place, and the next frame would be drawn into that. */
-  _finishPreCompile(){
-    (super['_finishPreCompile' as never] as ()=>void).call(this)
-    if(this.before)this.setRenderTarget(...this.before)
-    this.before=undefined
-  }
+  get preparing(){return !!(this as unknown as Internals)._precompilationState}
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
-  adjust(phone=false){
-    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),matEpoch=new WeakMap<Material,number>(),looked=new WeakSet<object>(),all=2
+  adjust(lowMemory=false){
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),matEpoch=new WeakMap<Material,number>(),looked=new WeakSet<object>(),all=2
     const textureEdition=(map:Texture)=>{
       const data=_textures.get(map)
       if(!data.initialized||data.isDefaultTexture||map.isRenderTargetTexture)return undefined
@@ -573,7 +556,6 @@ export class Display extends WebGPURenderer {
         void order.then(()=>{this.progress++})
       }
     }
-    if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl&&backend.device)shrinkWithoutBundles(backend.textureUtils._getPassUtils(),backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
@@ -586,8 +568,8 @@ export class Display extends WebGPURenderer {
     }
     const letGo=forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     this.forgetShape=letGo
-    if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
-    if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,phone?15:30,materials=>{
+    if(lowMemory)this.idle=new Idle(this as unknown as Shapes,letGo)
+    if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,lowMemory?15:30,materials=>{
       for(const m of materials)matEpoch.set(m,(matEpoch.get(m)??0)+1)
     })
     const pictures=this.idlePictures
@@ -602,15 +584,6 @@ export class Display extends WebGPURenderer {
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
-    // The caller has put its target back by the time this first waits.
-    _nodes.getForRenderAsync=async drawn=>{
-      const own=this.target()
-      await undefined
-      this.setRenderTarget(...own)
-      // Three would let frames run between the steps of a build. All materials share the
-      // node of `map`, so a frame could swap the texture halfway, for one without a filter.
-      return getForRenderAsync.call(_nodes,drawn,()=>undefined)
-    }
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)

@@ -12,9 +12,9 @@ test('a frame never finds the target of a shader that is being built ahead',asyn
   const display=await createDisplay(card.canvas),scene=new T.Scene(),eye=new T.PerspectiveCamera(60,16/9,.1,900)
   const shapes=[1,2,3].map(shininess=>new T.Mesh(new T.BoxGeometry(),new T.MeshPhongMaterial({shininess,flatShading:shininess===2})))
   scene.add(...shapes)
-  const mirror=new T.RenderTarget(544,312,{depthTexture:new T.DepthTexture(544,312)}),{_nodes}=display as unknown as {_nodes:{getForRenderAsync(drawn:object):Promise<unknown>}}
-  const build=_nodes.getForRenderAsync,built:(T.RenderTarget|null)[]=[]
-  _nodes.getForRenderAsync=drawn=>{
+  const mirror=new T.RenderTarget(544,312,{depthTexture:new T.DepthTexture(544,312)}),{_nodes}=display as unknown as {_nodes:{getForRender(drawn:object):unknown}}
+  const build=_nodes.getForRender,built:(T.RenderTarget|null)[]=[]
+  _nodes.getForRender=drawn=>{
     built.push(display.getRenderTarget())
     return build.call(_nodes,drawn)
   }
@@ -45,17 +45,21 @@ test('a street that is left while its order waits or is under way takes nothing 
   assert.equal(memory.geometries,3)
   assert.ok(stays.every(o=>!first.dropped(o))&&waits.every(o=>second.dropped(o)))
   // This time it goes between two steps of the build.
-  const {_nodes}=display as unknown as {_nodes:{getForRenderAsync(drawn:object):Promise<unknown>}},build=_nodes.getForRenderAsync,goes=street()
-  _nodes.getForRenderAsync=async drawn=>{
-    const made=await build.call(_nodes,drawn)
-    leave(goes)
+  const goes=street()
+  const {_pipelines}=display as unknown as {_pipelines:{getForRender(...args:unknown[]):unknown}}
+  const build=_pipelines.getForRender
+  let leaving=goes
+  _pipelines.getForRender=function(...args){
+    const made=build.apply(this,args)
+    leave(leaving)
+    leaving=[]
     return made
   }
   await done(display.ahead(scene,eye,goes,null))
   assert.equal(memory.geometries,3)
   // The whole picture of the next camera is built in the same way.
   const last=street()
-  goes.splice(0,3,...last)
+  leaving=last
   scene.add(...last)
   await display.compileAsync(scene,eye)
   assert.equal(memory.geometries,3)

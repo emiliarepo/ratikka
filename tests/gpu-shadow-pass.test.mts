@@ -486,7 +486,7 @@ test('a picture that must not wait lets shadows come later, and draws the kept m
     display.patient=true
     // Even a tram right beside the eye.
     display.urgent=()=>true
-    const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.targets?.[0]==='r8unorm').length}
+    const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.depth==='depth24plus').length}
     assert.equal(picture(),one?1:0,'only what brings the kept map over')
     assert.ok(display.missed)
     assert.equal(shadows.holes,true,'the house has no shadow yet')

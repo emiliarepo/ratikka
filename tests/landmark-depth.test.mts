@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Raycaster,Vector3} from 'three'
+import {Group,Mesh,Raycaster,Vector3} from 'three'
 import {createRedi} from '../web/town/landmarks/redi/index.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {createTuomiokirkko} from '../web/town/landmarks/tuomiokirkko/index.js'
@@ -69,4 +69,20 @@ test('the tower cap covers the ends of the corner and intermediate mullions',()=
     singleFace(redi.group,new Vector3(x,91.2,z),new Vector3(0,1,0))
   }
   redi.dispose()
+})
+
+for(const quality of [0,1])test(`the Cathedral portico keeps light stone inside and out at detail ${quality}`,()=>{
+  const church=createTuomiokirkko(quality)
+  const shell=church.group.getObjectByName('Engel & Lohrmann')
+  assert.ok(shell instanceof Mesh)
+  const {color,position}=shell.geometry.attributes
+  let corners=0
+  for(let i=0;i<position.count;i++){
+    if(Math.abs(Math.abs(position.getX(i))-11.5)>.001||Math.abs(position.getY(i)-31.29)>.001)continue
+    if(Math.abs(Math.abs(position.getZ(i))-24.715)>.001)continue
+    assert.ok(Math.min(color.getX(i),color.getY(i),color.getZ(i))>.5,'Shade the sky light instead of tinting the wall')
+    corners++
+  }
+  assert.ok(corners>=4)
+  church.dispose()
 })

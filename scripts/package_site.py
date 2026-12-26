@@ -14,9 +14,6 @@ else:
     import city_release_v3 as v3
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ('LICENSE','build/three.core.js','build/three.tsl.js','build/three.webgpu.js',
-          'addons/loaders/KTX2Loader.js','addons/libs/ktx-parse.module.js','addons/libs/zstddec.module.js',
-          'addons/math/ColorSpaces.js','addons/utils/WorkerPool.js','basis/basis_transcoder.js','basis/basis_transcoder.wasm')
 BUNDLES = ('city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp')
 
 MARK_NAME = re.compile(rb'\bloadOperatorMark\b')
@@ -288,8 +285,10 @@ def assemble(destination, revision, include_city=True):
             put(name,data)
         for name,data in speech(commit):
             put(name,data)
-        for name in VENDOR:
-            put('vendor/'+name,(ROOT/'web/vendor'/name).read_bytes())
+        # scripts/vendor.mts follows the imports of Three.js, so what it prepared is the whole list.
+        vendor=ROOT/'web/vendor'
+        for file in sorted(f for f in vendor.rglob('*') if f.is_file()):
+            put('vendor/'+file.relative_to(vendor).as_posix(),file.read_bytes())
         if pin and not (base/'core/city-url.js').is_file():
             raise ValueError('Selected client cannot use a pinned city')
         if include_city:

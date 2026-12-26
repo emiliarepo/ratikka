@@ -1,8 +1,9 @@
 import {Vector2,Vector3,Vector4,type Color} from 'three'
 import type {Node} from 'three/webgpu'
+import {screenCoordinate} from 'three/tsl'
 
 type Value=number|boolean|readonly number[]
-/** Values for `property('float','name')` by name, and for built-in nodes by class. */
+/** Values for `property('float','name')` by name, for built-in nodes by class, and for `screenCoordinate`. */
 export type Given=Readonly<Record<string,Value>>
 interface Inner {
   constructor:{name:string};type:string;name?:string|null;value?:unknown;op?:string;method?:string;components?:string;convertTo?:string
@@ -38,6 +39,8 @@ export function valueOf(expression:Node,given:Given={}):number[]{
   }
   const solve=(n:Inner):number[]=>{
     const kind=n.constructor.name
+    // A call in Three, which knows its value only on a graphics card.
+    if(n===screenCoordinate as unknown)return numbers(given.screenCoordinate)
     if(kind==='PropertyNode'||kind in given){
       const own=given[kind==='PropertyNode'?n.name??'':kind]
       if(own===undefined)throw new Error(`Give a value for ${n.name??kind}`)
