@@ -157,15 +157,18 @@ export function geometry(m:TreeModel,species:number) {
       vertex(a.clone().addScaledVector(n,w*girth(a.y)),n,cell,u,.81,bark(a.y))
       if(v!==0)vertex(b.clone().addScaledVector(n,v*girth(b.y)),n,cell,u,.03,bark(b.y))
     }
-    if(sides!==8&&v>0&&w>.002&&Math.abs(axis.y)<(id===4?.88:.78)){
-      const k=position.length/3
-      for(const sign of [1,0,-1]){
-        const rise=id===4?2.12:1.38,span=id===4?.93:.55
-        const edge=right.clone().multiplyScalar(sign?.18:rise).addScaledVector(side,sign*span)
-        vertex(a.clone().addScaledVector(edge,w),right,cell,.05,.92,.93)
-        vertex(b.clone().addScaledVector(edge,v),right,cell,.95,.92,.93)
-      }
-      quad(k);quad(k+2)
+    // Taper a snow cap into the wood at both ends. Even the smallest
+    // forks keep a saddle of snow where the two shoots meet.
+    if(sides!==8&&w>.002&&(v>0||id===4)&&Math.abs(axis.y)<(id===4?.96:.78)){
+      const k=position.length/3,reach=id===4?Math.max(.014,w*1.6):w*.92
+      const middle=a.clone().lerp(b,v?.52:.29)
+      const snow=(p:Vector3,light:number)=>vertex(p,right,cell,.5,.92,light)
+      snow(a.clone().addScaledVector(right,w*.56),.93)
+      snow(middle.clone().addScaledVector(side,reach),.81)
+      snow(middle.clone().addScaledVector(right,reach*1.78),1.16)
+      snow(middle.clone().addScaledVector(side,-reach),.81)
+      snow(a.clone().lerp(b,v?1:.79).addScaledVector(right,v*.52),.93)
+      index.push(k,k+1,k+2,k,k+2,k+3,k+2,k+1,k+4,k+3,k+2,k+4)
     }
   }
   // One rounded envelope per species plus a smaller lobe around each twig.

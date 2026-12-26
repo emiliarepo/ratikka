@@ -233,8 +233,9 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         c.globalAlpha=r()**3*(white?.94:.28)
         c.fillRect(r()*size,r()*size,white?r()*96:r()*16,white?r()*10:r()*187)
       }
+      // The caps disappear with the snow, leaving just the bark.
+      c.clearRect(0,size*.87,size,size*.13)
       if(season==='winter'){
-        // A narrow strip of the bark cell is reserved for the tops of boughs.
         c.globalAlpha=1
         c.fillStyle='#e2eaf1'
         c.fillRect(0,size*.87,size,size*.13)
@@ -278,7 +279,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
             const thick=Math.max(1,w*850/width)
             line(c,x,y,u,t,thick,bark)
             if(shrub&&sides!==8&&Math.abs(u-x)>.4*Math.abs(t-y)){
-              line(c,x,y-thick*.45,u,t-thick*.45,thick*.55,'#e2eaf1')
+              line(c,x,y-thick*.45,u,t-thick*.45,Math.max(3,thick*1.3),'#e2eaf1')
             }
             continue
           }
