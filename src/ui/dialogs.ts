@@ -62,7 +62,7 @@ export class Dialogs<Host extends DialogHost=DialogHost>{
   /** Opened from Pause or a shift result, so Back leads there. */
   nested=false
   tab:Tab='world'
-  constructor(readonly app:Host){
+  constructor(public app:Host){
     this.settings=app.settings
     this.page=requireNode('page')
     this.screen=requireNode('screen')
@@ -87,6 +87,7 @@ export class Dialogs<Host extends DialogHost=DialogHost>{
   focus(){
     el('heading')?.focus({preventScroll:true})
   }
+  back(){return false}
   hide(){
     this.type=''
     this.screen.hidden=true

@@ -5,7 +5,7 @@ import {Sightings} from './sightings.js'
 
 export function earlyPages(today:Today,update:(s:Settings,key:string)=>void){
   const settings=preferences()
-  const dialogs=new Dialogs({
+  const dialogs:Dialogs=new Dialogs({
     today,settings,notebook:new Sightings(getItem('notebook')),hasMetro:true,
     setting(name,value){
       if(!savePreference(settings,name,value,today))return

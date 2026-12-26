@@ -25,27 +25,33 @@ interface PagesStage extends CatalogueStage {
   meta:CatalogueStage['meta'] & MapMeta
   game:Session
   table:DutyTable
-  fleet:{player:CameraCar|null}
-  lens:Pick<Lens,'choose'>
 }
-interface PagesPlayer extends DialogHost {
+interface PlannerHost extends DialogHost {
   stage:PagesStage
   readonly metro?:MetroClient['world']
   playing:boolean
   start(options:StartOptions):Promise<unknown>
-  open(type:Page,mode?:JourneyMode):void
   /** The session report hears how far the map has come. */
   mapReached?(step:string):void
+  readonly bests:Record<string,unknown>
+}
+interface PagesPlayer extends PlannerHost {
+  stage:PagesStage & {fleet:{player:CameraCar|null};lens:Pick<Lens,'choose'>}
+  open(type:Page,mode?:JourneyMode):void
   adjustClock(time:number):void
   play():void
-  readonly bests:Record<string,unknown>
 }
 const pill=(action:string,label:string,glyph:IconName='arrow')=>`<button class="confirm" data-do="${action}">${label}${icon(glyph)}</button>`
 const sec=(t:string)=>t.split(':').reduce((n,x)=>60*n+Number(x),0)*60
 
-export class Pages extends Dialogs<PagesPlayer>{
-  readonly stage:PagesStage
-  readonly g:Session
+export class Pages extends Dialogs<PlannerHost>{
+  private player?:PagesPlayer
+  get stage(){return this.app.stage}
+  get g(){return this.stage.game}
+  attach(player:PagesPlayer){
+    this.app=this.player=player
+    return this
+  }
   /** Where Back leads from the stops of the Metro line. */
   caller:'pause'|'trip'='pause'
   transit?:MetroClient
@@ -54,10 +60,8 @@ export class Pages extends Dialogs<PagesPlayer>{
   readonly map:CityMap
   finished?:FinishedShift
 
-  constructor(app:PagesPlayer){
+  constructor(app:PlannerHost){
     super(app)
-    this.stage=app.stage
-    this.g=app.stage.game
     const {meta,routes,network}=this.stage
     this.directions=catalogue(this.stage)
     this.trip=new Trip(this)
@@ -67,12 +71,12 @@ export class Pages extends Dialogs<PagesPlayer>{
       onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
       onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
       onTram:e=>{if(this.type==='trip')this.trip.board(e)},
-      onReached:step=>app.mapReached?.(step)})
+      onReached:step=>this.app.mapReached?.(step)})
   }
   installMetro(client:MetroClient,lines:MetroLine[]){
     this.transit=client
     this.directions.push(...lines.map(metroDirection))
-    if(this.type==='trip')this.trip.render('keep')
+    if(this.type==='trip')this.trip.addMetro()
   }
   get form(){return this.trip.form}
   /** How much of the map the trip panel hides, from the left and from below. */
@@ -133,7 +137,7 @@ export class Pages extends Dialogs<PagesPlayer>{
     this.focus()
   }
   /** One step back inside the open page. False when the page itself should close. */
-  back(){return this.type==='trip'&&this.trip.back()}
+  override back(){return this.type==='trip'&&this.trip.back()}
   pick(p:Location|StopSelection){
     if(this.type==='metro')this.transit?.locate(p)
     else if(this.type==='trip')this.trip.pick(p)
@@ -154,7 +158,7 @@ export class Pages extends Dialogs<PagesPlayer>{
         choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m}})
   }
   seating(){
-    const g=this.g,seats=this.stage.fleet.player?.seats??[],wide=isTrain(g.stock)
+    const g=this.g,seats=this.player?.stage.fleet.player?.seats??[],wide=isTrain(g.stock)
     type Seat=typeof seats[number] & {i:number;fold:boolean}
     const groups:Map<string,Seat[]>[]=[]
     for(let i=0;i<seats.length;i++){
@@ -190,21 +194,21 @@ export class Pages extends Dialogs<PagesPlayer>{
       tell('Use 24-hour time, such as 17:30.')
       return
     }
-    if(n.id==='set-time'&&n.value)this.app.adjustClock(Math.floor(this.g.clock/86400)*86400+sec(n.value))
+    if(n.id==='set-time'&&n.value)this.player?.adjustClock(Math.floor(this.g.clock/86400)*86400+sec(n.value))
   }
   override act(action:string,node:HTMLElement){
     if(this.type==='trip')return this.trip.act(action,node)
     if(action==='another'){
       this.trip.another()
-      this.app.open('trip','drive')
+      this.player?.open('trip','drive')
     }
     else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
     else if(action==='now'){
-      const t=helsinkiTime();requireNode('set-time',HTMLInputElement).value=clock(t);this.app.adjustClock(t)
+      const t=helsinkiTime();requireNode('set-time',HTMLInputElement).value=clock(t);this.player?.adjustClock(t)
     }else if(node.dataset.seat!=null||action==='cab'||action==='stand'){
       if(node.dataset.seat!=null)this.g.seat=Number(node.dataset.seat)
-      this.stage.lens.choose(this.g,action==='cab'?'cab':action==='stand'?'aisle':'saloon')
-      this.app.play()
+      this.player?.stage.lens.choose(this.g,action==='cab'?'cab':action==='stand'?'aisle':'saloon')
+      this.player?.play()
     }else return super.act(action,node)
     return true
   }

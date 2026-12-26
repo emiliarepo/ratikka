@@ -114,6 +114,10 @@ const fatal=(e:unknown)=>{
   failure(e)
 }
 
+function bests():Record<string,unknown>{
+  const saved=getItem('shifts')
+  return record(saved)?saved:{}
+}
 const NOTHING={mesh:0,picture:0,canvas:0}
 export class Player{
   private readonly guard=createFrameGuard()
@@ -183,10 +187,7 @@ export class Player{
     return due!==undefined&&g.mode==='drive'&&Math.abs(g.train.speed)<.02&&due-g.clock>45?due-20:null
   }
   /** Best score on each line. */
-  get bests():Record<string,unknown>{
-    const saved=getItem('shifts')
-    return record(saved)?saved:{}
-  }
+  get bests(){return bests()}
   /** The Metro trains, wherever the player is. */
   get trains(){return this.subway?.cityJourney}
   streetPrompt(){return this.subway?.streetPrompt()??null}
@@ -291,7 +292,7 @@ export class Player{
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.notebook=new Notebook(getItem('notebook'),stage.routes)
-    this.pages=new Pages(this)
+    this.pages=(shell?.dialogs instanceof Pages?shell.dialogs:new Pages(this)).attach(this)
     if(shell?.dialogs)this.pages.tab=shell.dialogs.tab
     this.menu(shell?.dialogs?.type||undefined)
     if(this.hasMetro)void this.connectMetro()
@@ -544,7 +545,7 @@ export class Player{
       this.pages.scoreButtons()
       this.opener=get('menu').querySelector('[data-do="'+open+'"]')
     }else this.pages.hide()
-    get('menu').inert=!!open
+    get('menu').inert=!!open&&open!=='trip'
     this.game.paused=!!open||this.motionPaused
     this.game.mode='menu'
     this.score.scene(true)
@@ -553,6 +554,10 @@ export class Player{
     this.awake=this.nextSeen=0
     this.marks=[5,15,30]
     this.title.show()
+    if(open==='trip'){
+      hideMenu()
+      this.resting=this.stage.rest()
+    }
     this.hud.refresh()
     this.last=0
     this.stale=true
@@ -1190,7 +1195,11 @@ async function boot(shell?:BootShell){
     if(shell)shell.share=share
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace,
+    data=>shell?.planner(host=>new Pages({
+      ...host,metro:undefined,stage:{...data,game:data.preview()},playing:false,bests:bests(),
+      start:async options=>shell.depart(options),
+    })))
   if(halted)return
   // Checks and their pictures choose every weather themselves.
   if(qa)stage.passing.chance=0
@@ -1218,13 +1227,14 @@ async function boot(shell?:BootShell){
     window.ratikka=player
   const pending=shell?.pending
   const continuing=pending==='continue'&&player.saved
-  if(pending)void player.action(pending)
+  if(shell?.departure)void player.start(shell.departure)
+  else if(pending)void player.action(pending)
   else if(shell?.requested)player.open(shell.requested)
   player.frame(performance.now())
   await nextPaint()
   trace.step('cover off')
   shell?.revealWorld()
-  if(!shell||pending&&!continuing)reveal()
+  if(!shell||pending&&!continuing&&!shell.departure)reveal()
   ready(()=>{get('missing').hidden=false})
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
   trace.step('counting')
