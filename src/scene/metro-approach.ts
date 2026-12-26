@@ -13,7 +13,9 @@ const LOW=5,HIGH=9,REACH=245
 export function createApproach(display:Display,scene:Scene,layer:Object3D,
                                roots:readonly (Object3D|undefined)[],stops:readonly Stop[]){
   const always=roots.filter(o=>o!==undefined),primer=createPrimer(display,scene,layer,new Set(always))
-  const done=new Set<string>()
+  // With how many pictures had left the graphics card by then. More may have to come back.
+  const done=new Map<string,number>()
+  const taken=()=>display.idlePictures?.taken??0
   const jobs=new Map<string,ReturnType<typeof works.add>>()
   works.prepare=primer.prepare
   const places=stops.map(({id,platform})=>({id,centre:[0,1,2].map(i=>platform.reduce((sum,p)=>sum+p[i],0)/platform.length)}))
@@ -38,9 +40,10 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
           if(job)works.cancel(job)
           jobs.delete(key)
         }else if(job)job.left=works.secondsTo(distance)
-        else if(riding&&distance<works.begin&&!done.has(key))jobs.set(key,works.add(function*(){
+        else if(riding&&distance<works.begin&&done.get(key)!==taken())jobs.set(key,works.add(function*(){
+          const before=taken()
           yield* primer.inside(always,(u,v,w,r)=>v+r>y-LOW&&v-r<y+HIGH&&Math.hypot(u-x,w-z)-r<REACH)
-          done.add(key)
+          done.set(key,before)
           jobs.delete(key)
         },works.secondsTo(distance)))
       }

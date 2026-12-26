@@ -60,7 +60,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * On a `phone` no frame builds a shader at all, because one can take a second there. What must not be a
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. A `unit`, such as a tram, appears
  * once all of it can be drawn. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>&Partial<Pick<Display,'idlePictures'>>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean;unit?(o:T.Object3D):T.Object3D|undefined}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -74,6 +74,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(keys)keys.add(key)
     else to.set(material,new Set([key]))
   }
+  /** Its pictures have left the graphics card, so it is new again. */
+  const gone=(material:T.Material)=>!!display.idlePictures?.gone(material)
   function attached(o:T.Object3D|null){
     while(o&&o!==scene)o=o.parent
     return !!o
@@ -93,9 +95,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   /** The material to draw this with now. None if it has to wait. */
   function look(o:T.Object3D,material:T.Material){
-    if(last.get(o)===material||!drawable(o))return material
+    if(!drawable(o))return material
+    const away=gone(material)
+    if(last.get(o)===material&&!away)return material
     const key=shapeKey(o)
-    if(!known.get(material)?.has(key)){
+    if(away||!known.get(material)?.has(key)){
       if(on&&after<=0&&!never(o)&&!waits(o)){
         want(o,material,key,true)
         return standIn(o,material)
@@ -283,7 +287,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       for(const m of [o.material].flat()){
         const other=standIn(o,m)
         if(other&&!known.get(other)?.has(key)&&!plain.has(key))plain.set(key,Object.assign(new T.Mesh(o.geometry,other),{receiveShadow:o.receiveShadow}))
-        if(!m.visible||known.get(m)?.has(key))continue
+        if(!m.visible||known.get(m)?.has(key)&&!gone(m))continue
         if(sampled&&missing(display,m).length){
           const sk=shaderKey(m,key),cand=wanted(o,m,key,all(o)),prev=sampled.get(sk)
           if(!prev||before(cand,prev)<0)sampled.set(sk,cand)

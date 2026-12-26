@@ -889,12 +889,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const withEscalatorView=createEscalatorView(camera)
   const thresholds=(from:readonly StreetPortal[])=>from.map(p=>p.threshold.point)
+  const at=(station:string)=>{
+    const platform=metro?.stations.find(s=>s.id===station)?.platform
+    return platform?.length?{station,middle:[0,1,2].map(i=>platform.reduce((sum,p)=>sum+p[i],0)/platform.length) as [number,number,number]}:{}
+  }
   const stationsNear=nearbyStations([
-    ...components.map(d=>({root:d.group,station:d.station,doors:thresholds(doors.filter(p=>p.group===d.group))})),
-    ...halls.flatMap(({group,station})=>group&&portals?[{root:group,station,doors:thresholds(portals.atStation(station))}]:[]),
+    ...components.map(d=>({root:d.group,...at(d.station),doors:thresholds(doors.filter(p=>p.group===d.group))})),
+    ...halls.flatMap(({group,station})=>group&&portals?[{root:group,...at(station),doors:thresholds(portals.atStation(station))}]:[]),
     ...westRooms.flatMap(room=>{
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
-      return entrances.length?[{root:room.group,station:room.station,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
+      return entrances.length?[{root:room.group,...at(room.station),doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
   ],limitedMemory)
   function updatePortals(){
@@ -1007,10 +1011,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // update has to say so before the street may rest, or the last of each would stay on.
     const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
     if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
-      // Submit streamed geometry throughout the bore so the first street
-      // frame doesn't upload the entire view. The enclosed pass clears it.
+      // The streets above stream in throughout the bore. They go to the graphics card
+      // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
-      if(warming)city.update(camera,forward,ctx,heavyAdvance)
+      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
       if(warming&&!heavyAdvance)life.region?.approach(game.clock,p)
       if(upload&&warming){
         stationsNear(p,()=>optics.warmStreet(quality),true)

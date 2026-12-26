@@ -2,12 +2,13 @@ import {InstancedMesh,Mesh,type Object3D} from 'three'
 
 type Eye={x:number;y:number;z:number}
 type Point=readonly [number,number,number]
-export interface StationSite {root:Object3D;doors:readonly Point[];station?:string}
+export interface StationSite {root:Object3D;doors:readonly Point[];station?:string;
+  /** The middle of its platform. */ middle?:Point}
 
 // A concourse is joined to its street doors by stairwells. From the pavement
 // nothing below the threshold can be seen past the first landing. A train can
 // look along the track to the next platform, even in an open cutting.
-const REACH=900,STREET=200,BELOW=450,SEALED_NEAR=220,REFRESH=45
+const REACH=900,STREET=200,BELOW=450,REFRESH=45
 // Drawing a buried hall uploads its signs, which a browser then holds several
 // times over. A phone waits until the player is close enough to look in.
 const PHONE={reach:400,street:60,aboard:25}
@@ -29,7 +30,7 @@ function top(mesh:Mesh){
 /** Station models stay mounted for walking, lifts and doors. Submit only the
  * ones that can be seen from this eye, and give every flag back afterwards. */
 export function nearbyStations(sites:readonly StationSite[],phone=false){
-  const rows=sites.map(({root,doors,station},i)=>({root,doors,station,level:Math.min(...doors.map(d=>d[1])),buried:[] as Mesh[],age:REFRESH+i}))
+  const rows=sites.map(({root,doors,station,middle},i)=>({root,doors,station,middle,level:Math.min(...doors.map(d=>d[1])),buried:[] as Mesh[],age:REFRESH+i}))
   const hidden:Object3D[]=[]
   function hide(o:Object3D){
     if(!o.visible)return
@@ -47,24 +48,20 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
   }
   function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false,sealed=false){
     const reach=phone&&!onTrack?PHONE.reach:REACH,street=phone?aboard?PHONE.aboard:PHONE.street:STREET
-    let activeStation:string|undefined
+    // Deep in the rock only the halls of the station here can be seen, and no other needs its signs yet.
+    let here:string|undefined
     if(sealed){
-      let best=SEALED_NEAR**2
-      for(const row of rows){
-        if(!row.station)continue
-        for(const [x,,z] of row.doors){
-          const d=(x-eye.x)**2+(z-eye.z)**2
-          if(d<best){best=d;activeStation=row.station}
-        }
+      let best=Infinity
+      for(const {station,middle} of rows)if(middle){
+        const d=(middle[0]-eye.x)**2+(middle[2]-eye.z)**2
+        if(d<best){best=d;here=station}
       }
     }
     for(const row of rows){
       let near=Infinity
       for(const [x,,z] of row.doors)near=Math.min(near,(x-eye.x)**2+(z-eye.z)**2)
-      if(sealed){
-        if(row.station?row.station!==activeStation:near>SEALED_NEAR**2){hide(row.root);continue}
-      }else if(near>reach**2){hide(row.root);continue}
-      if(!sealed&&near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
+      if(near>reach**2||here!==undefined&&row.station!==undefined&&row.station!==here)hide(row.root)
+      else if(near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
         // Interiors stream in and out, and lifts change floor.
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         row.buried.forEach(hide)

@@ -74,15 +74,25 @@ export class Idle {
   }
 }
 
-/** Takes drawn canvas pictures off the graphics card once they have been out of view
- * for a while, so stations and street tiles left far behind do not hold hundreds of
- * megabytes of textures. Each `drawnPicture` repaints on its next upload and regular
- * canvases still keep their pixels, so nothing is lost when the eye comes back. */
+/** Metres from where a picture was last in view before it may go. Stations ahead are made ready from 450 m. */
+const BEHIND=300
+
+/** Takes canvas pictures off the graphics card once they are out of view and far behind, so that the
+ * signs of every station on the way do not add up to hundreds of megabytes. A `drawnPicture` paints
+ * itself again for its next upload, and other canvases keep their pixels. */
 export class IdlePictures {
   private clock=0
   private before=NaN
   private due=PAUSE
-  private readonly held=new Map<CanvasTexture,number>()
+  private readonly held=new Map<CanvasTexture,{at:number;x:number;z:number}>()
+  private readonly left=new WeakSet<Material>()
+  private readonly read=new WeakSet<object>()
+  /** What the shaders of a material read besides its own maps, such as the sign that shines in a floor. */
+  private readonly inShaders=new WeakMap<Material,Set<CanvasTexture>>()
+  private x=0
+  private z=0
+  /** How many pictures were taken off so far. */
+  taken=0
   private readonly users=new WeakMap<CanvasTexture,Set<Material>>()
   private readonly mats=new WeakMap<Material,{version:number;maps:readonly CanvasTexture[]}>()
   constructor(
@@ -94,9 +104,9 @@ export class IdlePictures {
   private mapsOf(material:Material){
     const cached=this.mats.get(material)
     if(cached&&cached.version===material.version)return cached.maps
-    const maps:CanvasTexture[]=[]
+    const maps=[...this.inShaders.get(material)??[]]
     for(const value of Object.values(material) as unknown[]){
-      if(value instanceof CanvasTexture&&!value.isRenderTargetTexture)maps.push(value)
+      if(value instanceof CanvasTexture&&!value.isRenderTargetTexture&&!maps.includes(value))maps.push(value)
     }
     this.mats.set(material,{version:material.version,maps})
     for(const map of maps){
@@ -114,8 +124,34 @@ export class IdlePictures {
     return maps
   }
 
-  /** Record all canvas textures referenced by the materials drawn in this pass. */
-  drawn(list:readonly {material:Material}[]){
+  /** Look once at what a drawn shape is bound to. */
+  bound(record:object,material:Material,groups:readonly object[]){
+    if(this.read.has(record))return
+    this.read.add(record)
+    for(const {bindings} of groups as readonly {bindings:readonly {texture?:unknown}[]}[])for(const {texture} of bindings){
+      if(!(texture instanceof CanvasTexture)||texture.isRenderTargetTexture||this.mapsOf(material).includes(texture))continue
+      let more=this.inShaders.get(material)
+      if(!more)this.inShaders.set(material,more=new Set())
+      more.add(texture)
+      this.mats.delete(material)
+      this.mapsOf(material)
+    }
+  }
+
+  /** Was a picture of this material taken off, and is it not back yet? */
+  gone(material:Material){
+    if(!this.left.has(material))return false
+    if(this.mapsOf(material).some(map=>map.version>0&&!this.three._textures.has(map)))return true
+    this.left.delete(material)
+    return false
+  }
+
+  /** The canvas pictures of these materials are in view, from this eye. */
+  drawn(list:readonly {material:Material}[],eye?:{matrixWorld:{elements:ArrayLike<number>}}){
+    if(eye){
+      this.x=eye.matrixWorld.elements[12]
+      this.z=eye.matrixWorld.elements[14]
+    }
     let prev:Material|undefined
     for(let i=0;i<list.length;i++){
       const {material}=list[i]
@@ -124,7 +160,10 @@ export class IdlePictures {
       const maps=this.mapsOf(material)
       for(let j=0;j<maps.length;j++){
         const map=maps[j]
-        if(map.version>0)this.held.set(map,this.clock)
+        if(!map.version)continue
+        const seen=this.held.get(map)
+        if(seen){seen.at=this.clock;seen.x=this.x;seen.z=this.z}
+        else this.held.set(map,{at:this.clock,x:this.x,z:this.z})
       }
     }
   }
@@ -138,19 +177,22 @@ export class IdlePictures {
     this.release(this.restSeconds)
   }
 
-  /** Evict canvas textures not drawn for `rest` seconds (or all of them when `rest` is 0). */
+  /** Take off what was not drawn for this many seconds and is far behind. All of it without a number. */
   release(rest=0){
     const {held,three:{_textures}}=this,cutoff=this.clock-rest
-    for(const [map,at] of held){
+    for(const [map,{at,x,z}] of held){
       if(!_textures.has(map)){
         held.delete(map)
         continue
       }
-      if(rest>0&&at>cutoff)continue
+      if(rest>0&&(at>cutoff||Math.hypot(x-this.x,z-this.z)<BEHIND))continue
       held.delete(map)
       _textures.get(map).onDispose?.()
+      this.taken++
       const users=this.users.get(map)
-      if(users?.size)this.onEvict(users)
+      if(!users?.size)continue
+      for(const material of users)this.left.add(material)
+      this.onEvict(users)
     }
   }
 }

@@ -172,21 +172,20 @@ test('rain asks for the rooms around the eye by their doors',()=>{
   assert.deepEqual(draw.near({x:131,z:0},130),[])
 })
 
-test('a sealed underground station shows only its own rooms and hides neighbouring stations',()=>{
-  const kamppiWest=station(),kamppiEast=station(),rautatientori=station()
-  const draw=nearbyStations([
-    {root:kamppiWest.root,station:'kamppi',doors:kamppiWest.doors},
-    {root:kamppiEast.root,station:'kamppi',doors:[[110,10,0]]},
-    {root:rautatientori.root,station:'rautatientori',doors:[[360,10,0]]},
-  ])
-  let shown:boolean[]=[]
-  draw({x:40,y:-15,z:0},()=>{shown=[kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible]},true,false,true)
-  assert.deepEqual(shown,[true,true,false],'at Kamppi: both Kamppi halls stay visible, Rautatientori is hidden')
-  assert.deepEqual([kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible],[true,true,true])
-  draw({x:350,y:-15,z:0},()=>{shown=[kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible]},true,false,true)
-  assert.deepEqual(shown,[false,false,true],'at Rautatientori: only Rautatientori stays visible')
-  draw({x:900,y:-15,z:0},()=>{shown=[kamppiWest.root.visible,kamppiEast.root.visible,rautatientori.root.visible]},true,false,true)
-  assert.deepEqual(shown,[false,false,false],'deep in the bore far from any station: all halls hidden')
+test('deep under the ground only the halls of the station here are drawn, from any place on its platform',()=>{
+  const west=station(),east=station(),next=station(),shop=station()
+  const kamppi={station:'kamppi',middle:[0,-15,0]} as const,central={station:'central',middle:[500,-15,0]} as const
+  const site=({root}:ReturnType<typeof station>,x:number)=>({root,doors:[[x,10,0]] as const})
+  const draw=nearbyStations([{...site(west,-250),...kamppi},{...site(east,-240),...kamppi},{...site(next,110),...central},site(shop,30)])
+  const shown=(x:number,sealed=true)=>{
+    let seen:boolean[]=[]
+    draw({x,y:-15,z:0},()=>{seen=[west,east,next,shop].map(({root})=>root.visible)},true,false,sealed)
+    return seen
+  }
+  assert.deepEqual(shown(80),[true,true,false,true],'the far platform end, though a door of the next station is nearer')
+  assert.deepEqual(shown(420),[false,false,true,true])
+  assert.deepEqual(shown(80,false),[true,true,true,true],'where daylight gets in, all of them')
+  assert.ok([west,east,next,shop].every(({root})=>root.visible))
 })
 
 function stockWorld(root:T.Object3D,target:T.Object3D){

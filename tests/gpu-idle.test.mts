@@ -110,20 +110,47 @@ test('drawn canvas pictures leave the card after a rest and return cleanly when 
   assert.equal(display.recorder.repeated,12)
 })
 
-test('IdlePictures keeps drawn textures and evicts ones left behind',()=>{
-  const card=new Map<object,{onDispose:()=>void}>(),evicted:unknown[]=[]
-  const pics=new IdlePictures({_textures:{has:m=>card.has(m),get:m=>card.get(m)!}},30,ms=>evicted.push(...ms))
-  const make=()=>{
-    const map=new CanvasTexture({width:32,height:32} as unknown as HTMLCanvasElement)
-    map.needsUpdate=true
-    card.set(map,{onDispose:()=>card.delete(map)})
-    return new MeshBasicMaterial({map})
-  }
-  const near=make(),far=make()
+/** Pictures on a card, and an eye that looks at some of them for a while. */
+function gallery(){
+  const card=new Map<object,{onDispose:()=>void}>(),taken:unknown[]=[]
+  const pictures=new IdlePictures({_textures:{has:m=>card.has(m),get:m=>card.get(m)!}},30,ms=>taken.push(...ms))
+  const hang=(map:CanvasTexture)=>card.set(map,{onDispose:()=>card.delete(map)}),eye=new PerspectiveCamera()
   let now=0
-  pics.drawn([{material:near},{material:far}])
-  for(let i=0;i<35*60;i++){now+=1000/60;pics.step(now);pics.drawn([{material:near}])}
-  assert.equal(card.has(near.map!),true)
-  assert.equal(card.has(far.map!),false)
-  assert.deepEqual(evicted,[far])
+  return {card,taken,pictures,hang,
+    make(){
+      const map=new CanvasTexture({width:32,height:32} as unknown as HTMLCanvasElement)
+      map.needsUpdate=true
+      hang(map)
+      return new MeshBasicMaterial({map})
+    },
+    look(x:number,seconds:number,...materials:MeshBasicMaterial[]){
+      eye.position.x=x
+      eye.updateMatrixWorld()
+      for(let i=0;i<seconds*60;i++){now+=1000/60;pictures.step(now);pictures.drawn(materials.map(material=>({material})),eye)}
+    }}
+}
+
+test('pictures leave the card once they are far behind, and are known to be gone until they are back',()=>{
+  const g=gallery(),near=g.make(),far=g.make()
+  g.look(0,1,near,far)
+  g.look(200,60,near)
+  assert.ok(g.card.has(far.map!),'a hall behind the corner keeps its signs, however long the wait')
+  g.look(400,60,near)
+  assert.ok(g.card.has(near.map!)&&!g.card.has(far.map!))
+  assert.deepEqual([g.taken,g.pictures.taken],[[far],1])
+  assert.deepEqual([near,far].map(m=>g.pictures.gone(m)),[false,true])
+  g.hang(far.map as CanvasTexture)
+  assert.equal(g.pictures.gone(far),false)
+})
+
+test('a picture that only the shader of a floor reads stays as long as the floor is in view',()=>{
+  const g=gallery(),sign=g.make(),floor=g.make()
+  g.look(0,1,sign,floor)
+  g.pictures.bound({},floor,[{bindings:[{},{texture:sign.map}]}])
+  g.look(400,60,floor)
+  assert.ok(g.card.has(sign.map!))
+  g.look(900,60)
+  assert.ok(!g.card.has(sign.map!))
+  assert.ok(g.pictures.gone(floor),'and the floor has to be bound to it anew')
+  assert.ok(g.taken.includes(floor))
 })

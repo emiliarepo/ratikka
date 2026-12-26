@@ -20,9 +20,8 @@ let sharedShopImprint:{map:ReturnType<typeof batchArtwork>;refs:number}|undefine
 function acquireShopImprint(){
   if(typeof document==='undefined')return undefined
   if(!sharedShopImprint){
-    const n=6,scale=.5
-    const map=batchArtwork(768*scale,384*n*scale,c=>{
-      c.scale(scale,scale)
+    const n=6
+    const map=batchArtwork(768,384*n,c=>{
       let seed=412
       const random=()=>(seed=Math.imul(seed,16807)>>>0)/4294967296
       const ink=['#234665','#d4cda3','#60788a','#f7f2de','#293439','#cb5537','#cba35b','#9db8a1','#bfc9ce']

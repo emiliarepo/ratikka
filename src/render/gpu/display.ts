@@ -284,7 +284,7 @@ export class Display extends WebGPURenderer {
   moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
-  /** Takes drawn canvas textures off the graphics card once left far behind. */
+  /** Takes canvas pictures off the graphics card once they are far behind. */
   idlePictures:IdlePictures|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
@@ -414,7 +414,7 @@ export class Display extends WebGPURenderer {
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
     const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
     this.idle?.drawn(list)
-    this.idlePictures?.drawn(list)
+    this.idlePictures?.drawn(list,pass?undefined:camera)
     if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
     else direct(list)
   }
@@ -576,6 +576,15 @@ export class Display extends WebGPURenderer {
     if(!backend.gl)this.idlePictures=new IdlePictures(this as unknown as Pictures,phone?15:30,materials=>{
       for(const m of materials)matEpoch.set(m,(matEpoch.get(m)??0)+1)
     })
+    const pictures=this.idlePictures
+    if(pictures){
+      const {_bindings}=this as unknown as Records,{getForRender}=_bindings
+      _bindings.getForRender=record=>{
+        const groups=getForRender.call(_bindings,record),{_sourceMaterial,material}=record as {_sourceMaterial:Material|null;material:Material}
+        pictures.bound(record,_sourceMaterial??material,groups)
+        return groups
+      }
+    }
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
