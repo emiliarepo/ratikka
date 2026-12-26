@@ -870,6 +870,8 @@ export class Flow{
   }
   // Seconds until a car has driven this far, at no more than this speed.
   private takes(i:number,d:number,top:number){
+    // When renewing a crossing, the rear can already be past the first rail.
+    if(d<=0)return 0
     const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
     return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
   }

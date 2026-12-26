@@ -38,5 +38,13 @@
     "to": "const shared = [];",
     "check": "tests/one-network.test.mjs",
     "fails": "a car already on a short shared track"
+  },
+  {
+    "name": "a driver takes the square root of a negative distance behind the car",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (d <= 0)",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car already on a short shared track"
   }
 ]

@@ -517,17 +517,20 @@ test('cars settling behind a tram stop before its tail even when it reports spee
 
 test('a car already on a short shared track leaves before the tram behind it',()=>{
   const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','residential',CARS,[[0,0],[0,900]])]
-  function leave(start:number,s:number){
+  function leave(start:number,s:number,second=false){
     const route=line('7-0',[[start-300,-120],[start,1.675],[300,1.675]],[0,600])
-    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'7-0':route})
+    const crossing=line('5-1',[[-17,-300],[-17,300]],[0,600])
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'7-0':route,...second&&{'5-1':crossing}})
     const behind={uid:'behind',key:'7-0',s:305,speed:0,stock:'x54' as const,doors:0}
+    const trams=second?[behind,{...behind,uid:'far',key:'5-1',s:20}]:[behind]
     const focus={x:0,z:0}
-    streets.advance(.1,[behind],focus,at)
+    streets.advance(.1,trams,focus,at)
     assert.ok(flow.accept(0,34,'car',s,0))
-    for(let i=1;i<=150;i++)streets.advance(.1,[behind],focus,at+i/10)
+    for(let i=1;i<=150;i++)streets.advance(.1,trams,focus,at+i/10)
     return flow.visible(at+15,0,0)[0].x
   }
   assert.ok(leave(-18,880)>10,'the long shared approach clears')
   assert.ok(leave(-15,860)<-20,'a driver outside the merge waits')
+  assert.ok(leave(-15,880,true)>10,'a distant tram on the crossing behind the car does not hold it')
   assert.ok(leave(-15,880)>10,'the last fourteen metres are already shared')
 })
