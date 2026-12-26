@@ -143,7 +143,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise,shoes=footing?.feet
   // Somebody who slows down settles into the way they stand.
   const idle=rest?1:walking&&!climbing&&!shoes?1-ease(stride*2):0
-  const shift=lerp(.017*stride*Math.cos(gait),bias*(.022+.006*sway),idle)+aside/h
+  const shift=lerp(.017*stride*Math.cos(gait),bias*(.032+.006*(b%3)+.005*sway),idle)+aside/h
   // Keep both ankles within reach when one shoe is on the lower tread.
   const target=(side:number)=>{
     const lift=stride*Math.max(0,-side*Math.cos(gait))
@@ -173,7 +173,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const texting=still&&!aid&&(officer?!!checking:!costume&&b%3===1)
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   const free=.05*Math.cos(time+beat)+.1*old,around=lerp(.16,.41,idle)*glance
-  const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,-.42,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):around
+  const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,-.54+.022*sway,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):around
   transform(torso,0,headPivot[1]-HIP,headPivot[2],nod,turn,.043*sway,1,1,1,head)
   transform(torso,0,.505,-.01,nod*.5,turn*.5,.02*sway,1,1,1,neck)
   put(out,at,bones.pelvis,pelvis,0,HIP,0)
@@ -220,7 +220,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
 
     // Arms hang, swing, hold on or reach for a point.
     const swinging=.27+.15*stride+.72*run+.14*stride*Math.max(0,step)+.045*sway+.056*s*bias
-    transform(torso,s*joint,SHOULDER,0,-.14-lean*.7+(.44+.28*run)*step+.048*sway+.058*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1),1,1,1,upper[i])
+    transform(torso,s*joint,SHOULDER,0,-.14-lean*.7+(.39+.28*run)*step+.048*sway+.058*s*bias,0,s*(.1+(outer?.05:0)+look.belly*.1),1,1,1,upper[i])
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.25,curl=.25,share=1,elbowOut=sitting?.22:.45
     if(goal){curl=.35;share=reach}
@@ -246,7 +246,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.
       goal=[s*.21,(hipY+SHOULDER-.19)*h,-.303];curl=1.2;palm=0;share=grip
-    }else if(texting&&s===1){goal=[.075*h,(hipY+(sitting?.23:.27))*h,-(sitting?.27:.25)*h];palm=-1.05;curl=.7;share=calm}
+    }else if(texting&&s===1){goal=[.075*h,(hipY+(sitting?.27:.31))*h,-(sitting?.27:.25)*h];palm=-1.05;curl=.92;share=calm}
     else if(sitting){
       const way=b%5,knee=hipY*h+.105*h
       if(way===2){goal=[s*.028,knee+.012,-.27*h];palm=.9;curl=.6}

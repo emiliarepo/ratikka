@@ -38,9 +38,9 @@ function surface({face,age}:Look,x:number,y:number,back:boolean,direct=false):XY
   const r=ridge(y)
   const nose=y<.15&&y>.06?1.32*r[0]*face.nose*Math.exp(-((a/(r[1]*face.wings))**2))*(1+.5*(face.bridge-.5)*bump(y,.112,.014)):0
   const push=nose+.0062*face.nose*bump(a,.0135*face.wings,.006)*bump(y,.081,.0055)
-    -.0078*bump(a,.0315,.0155)*bump(y,.1135,.0095)
+    -.009*bump(a,.0315,.0155)*bump(y,.1135,.0095)
     +(.0016+.005*face.brow)*bump(a,.028,.024)*bump(y,.1315,.0075)
-    +(.001+.0075*face.cheek+.003*face.round)*bump(a,.044,.017)*bump(y,.088-.012*face.round,.017)
+    +(.001+.009*face.cheek+.003*face.round)*bump(a,.044,.017)*bump(y,.088-.012*face.round,.017)
     -(.0045*old+.003*(1-face.round)*face.cheek)*bump(a,.045,.014)*bump(y,.054,.015)
     +.0045*bump(a,0,.027)*bump(y,.055,.013)
     -.0035*bump(a,0,.021)*bump(y,.0365,.007)
@@ -109,7 +109,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   // Hair or a cloth over the ears.
   const hidden=earless(look)||['headscarf','earflaps','towel'].includes(look.hat)
   if(detail)for(const side of [-1,1]){
-    const x=side*.0312,y=.1135,h=.0068*face.eyes,w=.0138*face.eyes,n=near?12:6
+    const x=side*.0312,y=.1135,h=.0061*face.eyes,w=.0138*face.eyes,n=near?12:6
     disc(x,y,w,h,n,.0012,.0042,ink(0xf2eee8),ink(0xcfc4bc))
     disc(x-side*.0006,y+.0002,.0064*face.eyes,h*.92,near?10:6,.0042,.0014,shade(ink(look.iris),1.1),shade(ink(look.iris),.45))
     if(near){
@@ -195,12 +195,15 @@ export function buildHead(clay:Clay,look:Look,detail:number){
   glasses()
 
   /** A layer over the skull from the crown down to a hem. `lined` closes hair that hangs free. */
-  function shell(colour:(i:number,v:number)=>Ink,hem:(a:number,i:number)=>number,thick:(a:number,v:number,y:number,i:number)=>number,rows:number,from=.241,power=1.55,hang=.07,lined=false){
+  function shell(colour:(i:number,v:number)=>Ink,hem:(a:number,i:number)=>number,thick:(a:number,v:number,y:number,i:number)=>number,rows:number,from=.241,power=1.55,hang=.07,lined=false,sweep=0){
     const list:number[][]=[]
     for(let j=1;j<=rows+(lined?2:1);j++){
       const inner=j>rows,v=Math.min(1,j/rows)
-      list.push(rim.map((way,i)=>{
+      list.push(rim.map((direction,i)=>{
         const a=turns[i],far=Math.abs(a),low=hem(a,i)
+        // Strands sweep away from the part at the crown and curl back at the tips.
+        const turn=sweep*(.38*Math.sin(Math.PI*v)+.1*Math.sin(7*v+3*a)*v)
+        const way=sweep?towards(a+turn,face.width):direction
         const y=j>rows+1?Math.max(low,.06):from-(from-low)*v**power,held=Math.max(y,hang),p=surface(look,way[0],Math.min(.239,held),way[1])
         // The nose is not part of what lies on the skull.
         const q=outward([p[0],held,way[1]?p[2]:Math.max(p[2],-.094)],inner?-.004:thick(a,v,y,i))
@@ -263,7 +266,7 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       if(long||medium){
         if(tucked&&a<1.75)return a<.75?front:lerp(front,.118,ease((a-.75)/.55))+.004*jag
         const end=h==='bob'?.004+.012*(a>2?1:0):h==='fringe'?.02:a<1.28?(h==='long'?-.125:-.075):a<2.05?-.045:h==='long'?-.165:-.12
-        return lerp(front,end+.011*jag,ease((a-.68)/.34))
+        return lerp(front,end+.023*jag,ease((a-.68)/.34))
       }
       if(a<.98)return lerp(front,.15,ease((a-.6)/.38))
       if(a<1.5)return lerp(.15,cropped||tight?.122:.088,ease((a-.98)/.3))+.003*jag
@@ -280,8 +283,8 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       if(h==='fringe'&&far<.8&&v>.6)t+=.007
       if(long||medium){
         // Fuller beside the jaw, and turned in at the ends.
-        t+=.014*ease((.1-y)/.07)*ease((far-.75)/.4)
-        if(v>.86)t-=.009*(v-.86)/.14
+        t+=(.018+.009*tuft+.006*Math.sin(9*v+4*a))*ease((.13-y)/.1)*ease((far-.75)/.4)
+        if(v>.86)t-=.015*(v-.86)/.14
         if(tucked&&far>1.05&&far<1.75)t*=.45
       }
       t-=(long||medium?.009:.005)*parting(a)*ease((y-.13)/.05)
@@ -289,10 +292,24 @@ export function buildHead(clay:Clay,look:Look,detail:number){
       // Thin towards the hairline, so that it grows out of the skin.
       return Math.max(.0012,t*(far<1||!long&&!medium&&!free?1-.72*ease((v-.78)/.22):1))
     }
+    const sweep=covered||cropped||tight?0:part===9?.3:part<0?1:-1
     const rows=near?long||free?12:9:detail?6:3
     if(h==='thinning')shell(strand,(a,i)=>Math.abs(a)<1.15?.158:hem(a,i),(a,v,y,i)=>Math.abs(a)<1.1?-.006:thick(a,v,y,i),near?6:3,.172,1,.02)
-    else shell(strand,hem,thick,rows,.241,1.55,long||medium?.07:.02,long||medium)
+    else shell(strand,hem,thick,rows,.241,1.55,long||medium?.07:.02,long||medium,sweep)
     const steps=near?7:4,path=(f:(t:number)=>XYZ,n=steps)=>Array.from({length:n},(_,i)=>f(i/(n-1)))
+    if(near&&!covered&&(long||medium||h==='side')){
+      // Narrow locks separate from the main mass at the temples.
+      for(const side of [-1,1]){
+        const end=tucked||h==='side'?.102:h==='bob'?.015:long?-.069:.042
+        const strand=path(t=>{
+          const y=lerp(.198,end,t),a=side*(.78+.48*t+.1*Math.sin(t*5))+sweep*.16*(1-t)
+          const [u,back]=towards(a,face.width),held=Math.max(.083,y)
+          const p=outward(surface(look,u,held,back),.012+.009*Math.sin(t*3))
+          return [p[0],p[1]+y-held,p[2]-.035*t*t]
+        })
+        tube(strand,t=>.001+.009*(1-t*t),shade(locks,side===sweep?.84:1.04))
+      }
+    }
     if(h==='bun')knot(0,covered?.075:.185,covered?.115:.105,.036,shade(locks,.95))
     if(h==='ponytail'){
       const high=covered?.08:.165
