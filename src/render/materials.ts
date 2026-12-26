@@ -68,8 +68,6 @@ export const SNOW=[.80,.835,.89] as const
 /** What a renderer can unpack. */
 export interface Unpacks {isWebGPURenderer?:boolean;hasFeature(name:string):boolean;initTexture(map:Texture):void}
 export type ScanSet='none'|'small'|'full'
-export const scanSet=(quality:number,touch:boolean,webgpu:boolean):ScanSet=>
-  quality===2&&!touch?'full':webgpu&&(touch||quality===1)?'small':'none'
 
 let asked:Promise<boolean>|undefined,enabled=false
 const WAIT=120_000

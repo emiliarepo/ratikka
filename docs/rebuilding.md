@@ -80,6 +80,18 @@ Bridges change only where they reach into an area, because the script knows too 
 
 Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, straighten one that dips, or raise the ground where a bridge ends with a lip over it. Each place waits for a rule, so take it out when the rule works.
 
+### Lay only the ground of the whole region
+
+A trial shows the places that you chose. A new rule for the ground can still close a path anywhere else. So before a full bake, lay the ground of the whole region on top of the last bake:
+
+```sh
+.venv/bin/python scripts/ground_bake.py LAST_BAKE .local/ground --workers 5
+```
+
+It runs every pass that writes heights, and takes houses, paving and plants from `LAST_BAKE`. The result is a bake of its own. Give it to `stage_region.py`, then compare the stage with the published city with [`qa.world`](world-check.md). Without a compiler change it returns the heights of `LAST_BAKE`, except that a bake from before 26 December 2026 did not save the paving that the smoothing of soil reads. On top of such a bake, compare two runs of this script with each other. It cannot show new paving, new houses or moved rails.
+
+With `--streets .local/streets.bin` the first run stops when the streets are solved, about half of the time, and the same command goes on from there. The file takes several GB. Remove it when the compiler changes.
+
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 
 ## The regional city

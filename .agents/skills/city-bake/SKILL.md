@@ -9,7 +9,7 @@ The published city is immutable and players depend on it. The owner has approved
 
 ## 1. Try a few tiles
 
-Prove a compiler change on a handful of tiles before a full bake. [Bake a few tiles](../../../docs/rebuilding.md#bake-a-few-tiles) shows how to do it in minutes on top of a finished stage. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
+Prove a compiler change on a handful of tiles before a full bake. [Bake a few tiles](../../../docs/rebuilding.md#bake-a-few-tiles) shows how to do it in minutes on top of a finished stage. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Trial areas can look right while a rule breaks places elsewhere, so before a full bake also [lay the ground of the whole region](../../../docs/rebuilding.md#lay-only-the-ground-of-the-whole-region) and run `qa.world` on it. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
 
 **When several compiler changes ship together, try them together.** Changes that are good alone can close a path when they meet.
 
