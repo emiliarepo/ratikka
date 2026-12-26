@@ -68,7 +68,7 @@ export function aids(part:Part){
     for(let i=0;i<7;i++){const a=i*2*pi/7;rod(alloy,new V(),new V(0,.9*Math.sin(a),.9*Math.cos(a)),.022,.022,3)}
     rod(black,new V(-.12,0,0),new V(.12,0,0),.13)
   })
-  const pram=part(6,({rod,box,ball})=>{
+  const pram=part(6,({rod,add,ball})=>{
     for(const s of sides){
       rod(alloy,new V(s*.235,.99,-.44),new V(s*.225,.17,-1.25),.0115)
       rod(alloy,new V(s*.225,.17,-.74),new V(s*.225,.72,-.98),.0115)
@@ -76,8 +76,14 @@ export function aids(part:Part){
     }
     rod(black,new V(-.245,1,-.43),new V(.245,1,-.43),.017)
     for(const z of [-.74,-1.25])rod(alloy,new V(-.27,.17,z),new V(.27,.17,z),.011)
-    // Basket below
-    box(0x2c2f33,0,.31,-.99,.38,.13,.4)
+    // The sling hangs from a hoop strapped to the crossed stays.
+    const hoop=steps(16).map(t=>new V(.208*Math.sin(2*pi*t),.375,-.99+.233*Math.cos(2*pi*t)))
+    for(let i=1;i<hoop.length;i++)rod(black,hoop[i-1],hoop[i],.007,.007,4)
+    for(const s of sides)for(const z of [-.83,-1.05]){
+      rod(black,new V(s*Math.sqrt(1-((z+.99)/.233)**2)*.208,.375,z),new V(s*.225,.375,z),.012)
+    }
+    add(sheet([0,.72,.91,1].map(r=>hoop.map(v=>
+      [v.x*r,.235+.14*r**7,-.99+(v.z+.99)*r] as const))),0x2c2f33,0,0,0)
     // Pillow and somebody small under the hood
     ball(0xf3efe6,0,.86,-.72,.15,.055,.11)
     ball(0xf0ead8,0,.91,-.735,.068,.066,.068)
