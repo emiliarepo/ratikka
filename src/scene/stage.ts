@@ -21,7 +21,7 @@ import {cityFiles} from '../stations/metro/admission/release.js'
 import type {createTrace} from '../core/trace.js'
 import {cityRevision,cityProducer} from '../core/city-url.js'
 import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../stations/metro/admission/contract.js'
-import {canSharpen,createCadence} from '../render/cadence.js'
+import {canSharpen,createCadence,drawingRatio} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
 import {createLamplight,usePhoneLamps} from '../render/lamplight.js'
 import {lampPlaces} from '../render/optics/lamp-places.js'
@@ -617,9 +617,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const chosen=[adaptive,level.shadows].join()
     if(chosen!==paced)cadence.reset(level.shadows)
     paced=chosen
-    const {pixels:ceiling,ratio:dprCap,shadowSize:shadowRes}=level
-    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*level.resolution)
-    display.setPixelRatio(adaptive?cadence.ratio:effective)
+    const shadowRes=level.shadowSize
+    display.setPixelRatio(drawingRatio(level,devicePixelRatio,px,cadence.ratio))
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
     display.shadowMap.enabled=level.shadows
