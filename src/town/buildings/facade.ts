@@ -502,7 +502,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           const edge=vec2(halfW.sub(x),min(y.sub(sill),lintel.sub(y))).toVar()
           const inner=smoothstep(dd.x.negate(),dd.x,edge.x).mul(smoothstep(dd.y.negate(),dd.y,edge.y)).toVar()
-          const rimW=select(historic,.051,select(rhythm.greaterThan(.8),.036,.021)).toVar()
+          const plaster=historic.or(civic).and(brick.not()).toVar()
+          const rimW=select(plaster,float(.122).div(size.x),select(wood,.021,.006)).toVar()
           const outer=smoothstep(dd.x.negate(),dd.x,edge.x.add(rimW)).mul(smoothstep(dd.y.negate(),dd.y,edge.y.add(rimW.mul(.71))))
           const crown=max(0,outer.sub(inner)).toVar()
           // Keep stair bays aligned from floor to floor. All finishes stay on
@@ -527,7 +528,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           // Moulded lintels and sill caps. Relief is dark on the underside.
           const trim=select(brick,vec3(.555,.465,.37),mix(vec3(.94,.895,.807),wall,.37)).toVar()
-          If(classic.or(jugend).or(wood),()=>{
+          If(plaster.or(wood),()=>{
             const cap=line(abs(y.sub(sill).add(.038)),.015,dd.y).mul(line(x,halfW.add(.071),dd.x))
             const shadow=line(abs(y.sub(sill).add(.065)),.016,dd.y).mul(line(x,halfW.add(.058),dd.x))
             wall.assign(mix(wall,trim.mul(.91),max(cap,crown.mul(.88))))
@@ -579,7 +580,11 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           const ang=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n))).toVar()
           const setback=select(balcony,.84,select(upperBay,select(prefab,.55,.44),select(historic.or(civic),.48,.38)))
-          const depth=mix(.09,setback,nearby)
+          // Near a normal window the front of the sash is a handspan behind
+          // the render. Deep shopfronts, doors and loggias retain their setbacks.
+          const shallow=shop.or(entry).or(balcony).or(surveyed).not()
+          const closeFrame=one.sub(smoothstep(28,48,dist)).mul(select(shallow,1,0)).toVar()
+          const depth=mix(mix(.09,setback,nearby),select(plaster,.14,.115),closeFrame).toVar()
           const inset=vec2(uv.x,y).sub(ang.mul(vec2(depth).div(size))).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
@@ -710,12 +715,21 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             vertical.assign(max(over,line(abs(inset.x.sub(.5)),.024,dd.x).mul(leaves)))
             transom.assign(max(line(inset.y,.24,dd.y),line(abs(halfW.sub(abs(inset.x.sub(.5)))),.036,dd.x).mul(leaves)))
           })
-          const muntins=clamp(max(vertical,transom),0,1).mul(one.sub(fade))
+          // A ray to the glass crosses the side of a glazing bar before
+          // reaching its face at an oblique angle. Sweep its profile over
+          // the 32 mm between the two planes.
+          const travel=ang.mul(.032).div(size).mul(closeFrame).toVar()
+          const bars=max(vertical,transom).toVar()
+          const simple=historic.or(civic).and(rhythm.lessThan(.07)).and(shallow)
+          const sideBar=line(abs(sash.x.sub(.5).add(travel.x.mul(.5))),abs(travel.x).mul(.5).add(.013),dd.x)
+          const crossBar=line(abs(sash.y.sub(.61).add(travel.y.mul(.5))),abs(travel.y).mul(.5).add(.011),dd.y)
+          const barEdge=select(simple,max(sideBar,crossBar),0).toVar()
+          const muntins=clamp(max(bars,barEdge),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
           // Each house has one colour for all its frames: pale paint, green or brown, and dark metal in newer ones.
           const coat=mod(seed,11).toVar()
           const cream=vec3(.62,.54,.42),painted=select(coat.lessThan(5),select(wood.or(historic).or(civic),cream,vec3(.60,.585,.54)),select(coat.lessThan(7),vec3(.205,.105,.052),select(coat.lessThan(9),vec3(.085,.135,.105),vec3(.40,.385,.35))))
-          const frame=select(entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted)
+          const frame=select(entry.or(shop).or(tower).or(works),vec3(.064,.062,.06),painted).mul(one.sub(max(0,barEdge.sub(bars)).mul(.56)))
           const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),mirrored=float(1).toVar()
           If(dist.lessThan(138),()=>{
             // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.

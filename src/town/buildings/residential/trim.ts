@@ -63,12 +63,14 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
     if(spec.stringCourse&&levels>=2){
       const belt=b.base+storey
       band(belt-.09,belt+.09,.065,.09,spec.slabColor)
-      if(near&&!fronts)band(belt+.09,belt+.17,.115,.24,spec.trimColor)
+      if(near&&!fronts)band(belt+.09,belt+.17,.10,.215,spec.trimColor)
     }
     if(near&&levels>=3&&(b.kind==='classic'||b.kind==='jugend'||b.kind==='civic')){
       const eave=b.base+levels*storey
-      band(eave-.43,eave-.27,.07,.15,spec.slabColor)
+      band(eave-.51,eave-.41,.045,.10,spec.trimColor)
+      band(eave-.41,eave-.27,.078,.165,spec.slabColor)
       band(eave-.27,eave-.13,.15,.31,spec.trimColor)
+      band(eave-.13,eave-.055,.2,.41,spec.trimColor)
     }
     if(spec.ribbonBands)for(let j=1;j<levels;j++)
       band(b.base+storey*j-.17,b.base+storey*j+.17,.055,.07,spec.trimColor)
@@ -88,10 +90,9 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
   }
 }
 
-// One open-backed surround per aperture. The pane stays at the survey
-// plane, behind the projecting jambs. The wall shader continues the reveal
-// behind that plane, so the same windows and room lights show at every range.
-export function surrounds(b:{kind:string;seed:number;base:number;year?:number},shell:unknown,tile:Tile,fronts:unknown,batch:Instance[]){
+// A thin metal sill below a window, never a border around the glass.
+// The doors and shopfronts have their own thresholds and glazing.
+export function windowSills(shell:unknown,tile:Tile,fronts:unknown,batch:Instance[]){
   const painted=paintedWalls(shell,tile.x+96,tile.z+96,fronts,tile.h)
   if(!painted)return
   let reserved=-Infinity
@@ -100,9 +101,6 @@ export function surrounds(b:{kind:string;seed:number;base:number;year?:number},s
     for(const shop of row.shops)reserved=Math.max(reserved,shop.y+3.68)
     for(const door of row.doors)reserved=Math.max(reserved,door.y+2.7)
   }
-  const old=b.year?b.year<1940:b.kind==='classic'||b.kind==='jugend'||b.kind==='civic'
-  const metal=b.kind==='office'||b.kind==='modern'||b.kind==='waterfront'
-  const tone=old?[0xead8b8,0xe3dcca,0xd7c9ae][b.seed%3]:metal?0x777e81:0xd6d4ca
   for(const wall of painted.walls){
     if(!wall.upright)continue
     for(const {left,right,top,bottom,door,balcony,cellar} of wall.openings){
@@ -111,11 +109,9 @@ export function surrounds(b:{kind:string;seed:number;base:number;year?:number},s
       // Keep thresholds, balcony doors and the mouths of loggias open.
       if(door||balcony||cellar||w<.65||h<.75||w>3.9||h>4.5||
         bottom-h*.07<reserved||h>painted.storey*.87)continue
-      const shop=bottom<b.base+.2*painted.storey&&w>wall.pitch*.65
-      const a=w*.073,k=h*.07
-      if(!wall.covers(left-a,right+a,bottom-k,top+k))continue
-      const {x,z}=wall.at((left+right)/2,(top+bottom)/2)
-      frame(batch,x,z,wall.dx,wall.dz)(0,(top+bottom)/2,0,w,h,shop?.27:old?.21:metal?.095:.14,shop?0x514c46:tone)
+      if(!wall.covers(left-.06,right+.06,bottom-.055,bottom+.01))continue
+      const {x,z}=wall.at((left+right)/2,bottom)
+      frame(batch,x,z,wall.dx,wall.dz)(0,bottom,0,w+.12,.044,.085,0xc0c4c4)
     }
   }
 }

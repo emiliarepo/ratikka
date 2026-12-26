@@ -47,7 +47,7 @@ test('a balcony hangs clear of the people below, and a door without one gets a r
   assert.equal(parts.length,doors(b).length*3)
 })
 
-test('close phone windows have an open centre, shaded returns and a deeper sill, including on an undated house',()=>{
+test('close phone windows have a thin folded sill and no bars over the plaster or arch',()=>{
   const kit=createResidential(undefined,{mobile:true})
   for(const year of [1925,null]){
     const b=house('classic',{year}),ground={...tile(0),buildings:[b]} as unknown as Tile
@@ -62,10 +62,11 @@ test('close phone windows have an open centre, shaded returns and a deeper sill,
       const ray=new Raycaster(start,new Vector3(0,0,-1).transformDirection(matrix),0,1)
       return ray.intersectObject(mesh)[0]?.distance
     }
-    assert.equal(hit(0,0),undefined)
-    assert.ok(hit(0,-.53)<hit(.52,0))
-    assert.ok(Number.isFinite(hit(.52,0)))
-    assert.equal(hit(.6,0),undefined)
+    assert.ok(Number.isFinite(hit(0,-.53)))
+    assert.equal(hit(.52,-.53),undefined)
+    assert.equal(hit(0,3),undefined)
+    const size=new Vector3().setFromMatrixScale(matrix)
+    assert.ok(size.y<.05&&size.z<.1)
   }
   kit.dispose()
 })

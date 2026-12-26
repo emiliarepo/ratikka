@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {complete,type Work} from '../../../core/works.js'
 import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
-import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sign,sin,
+import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionGeometry,positionLocal,pow,referenceAttribute,sin,
   smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {dress as dressed} from '../../../render/dress.js'
 import {layout,slice,inside,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec} from './districts.js'
 import {sashFlag} from '../stone/survey.js'
-import {decorateWalls,eaves,surrounds} from './trim.js'
+import {decorateWalls,eaves,windowSills} from './trim.js'
 import {registerFacts} from './typology.js'
 import {finite,record} from '../../../core/rc.js'
 import type {Building,Tile} from '../../ground/spatial.js'
@@ -187,7 +187,7 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
 /** The city chooses the amount of trim when each tile is made. */
 export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
-  const surround=surroundGeometry(),trim=joinery()
+  const flashing=flashingGeometry(),trim=sillMaterial()
   const night=number(),glass=glazing(night)
   const finish=dressed(new T.MeshLambertMaterial(),{emissiveNode:vec3(1,.74,.42).mul(step(1.05,instanceColor.r)).mul(night.mul(1.6))})
   const color=new T.Color()
@@ -234,7 +234,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.decorationCut&&
          typeof shell.kind==='string'&&SUPPORTED_KINDS.has(shell.kind)&&finite(shell.seed)&&finite(shell.base)&&
          sashFlag({year:finite(b.year)?b.year:null,ratu:finite(b.ratu)?b.ratu:null})===1)
-        surrounds({kind:shell.kind,seed:shell.seed,base:shell.base,year:finite(b.year)?b.year:undefined},shell,tile,rows,frames)
+        windowSills(shell,tile,rows,frames)
       if(level===0&&ordinary(b)&&!b.landmark&&!b.sompa&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base>5)
         entrances({...b,seed:b.seed,base:b.base,top:b.top},shell,tile,rows,solids,[0xc9bfa9,0xb5afa5,0xd2c8b4][b.seed%3])
       if(level===0&&!area&&ordinary(b)&&finite(b.seed))
@@ -261,7 +261,7 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     for(const batch of [solids,panes,tubes,frames]){
       if(!batch.length)continue
       const opaque=batch!==panes
-      const geometry=batch===frames?surround:batch===tubes?pipe:opaque?cube:plane
+      const geometry=batch===frames?flashing:batch===tubes?pipe:opaque?cube:plane
       const material=batch===frames?trim:opaque?finish:glass
       const mesh=new T.InstancedMesh(geometry,material,batch.length)
       batch.forEach(([matrix,tint],i)=>{
@@ -278,52 +278,33 @@ export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean
     return group
   }
   function update(ctx:{night?:number}){night.value=ctx.night??0}
-  function dispose(){for(const item of [cube,plane,pipe,finish,glass,surround,trim])item.dispose()}
+  function dispose(){for(const item of [cube,plane,pipe,finish,glass,flashing,trim])item.dispose()}
   return {makeTile,steps,update,dispose}
 }
 
-// Local width and height are those of the glass. The projecting sill and
-// hood have end returns. The open back is buried in the original wall.
-function surroundGeometry(){
-  type Point=[number,number,number]
-  const vertices:number[]=[],tints:number[]=[],indices:number[]=[]
-  function face(a:Point,b:Point,c:Point,d:Point,tone:number){
-    const i=vertices.length/3
-    vertices.push(...a,...b,...c,...d)
-    for(let k=0;k<4;k++)tints.push(tone,tone,tone)
-    indices.push(i,i+1,i+2,i,i+2,i+3)
-  }
-  function strip(l:number,r:number,b:number,t:number,d:number,shade:number,ends:boolean){
-    const back=-.08
-    face([l,b,d],[r,b,d],[r,t,d],[l,t,d],shade)
-    face([l,b,back],[l,b,d],[l,t,d],[l,t,back],.46)
-    face([r,b,d],[r,b,back],[r,t,back],[r,t,d],.46)
-    if(ends){
-      face([l,t,d],[r,t,d],[r,t,back],[l,t,back],1)
-      face([l,b,back],[r,b,back],[r,b,d],[l,b,d],.32)
-    }
-  }
-  strip(-.556,-.495,-.5,.5,.68,.86,false)
-  strip(.495,.556,-.5,.5,.68,.86,false)
-  strip(-.571,.571,.5,.568,1,.97,true)
-  strip(-.571,.571,-.559,-.5,1.22,.84,true)
+// A sloping zinc cap folds down over the nose and returns under the sill.
+// The shader supplies the wall, reveal and sash behind this sheet.
+function flashingGeometry(){
+  const profile=[[-.12,.1],[.98,-.19],[1,-.83],[.85,-1],[-.12,-.69]]
+  const points:number[]=[],indices:number[]=[]
+  for(const x of [-.5,.5])for(const [z,y] of profile)points.push(x,y,z)
+  const n=profile.length
+  for(let i=0;i<n-1;i++)indices.push(i,i+1,i+n,i+1,i+n+1,i+n)
+  for(let i=1;i<n-1;i++)indices.push(0,i,i+1,n,n+i+1,n+i)
   const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setIndex(indices)
   g.computeVertexNormals()
   return g
 }
 
-function joinery(){
-  const m=new MeshLambertNodeMaterial({vertexColors:true})
+function sillMaterial(){
+  const m=new MeshLambertNodeMaterial()
   m.positionNode=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const centre=matrix.mul(vec4(0,0,0,1)).xyz
     const retreat=smoothstep(23,43,length(cameraPosition.sub(centre)))
-    // Fold each rail into its own edge. Recessing the entire piece
-    // through the wall would leave its ends visible at thin corners.
-    const edge=matrix.mul(vec4(sign(positionGeometry.xy).mul(.5),-.08,1)).xyz
+    const edge=matrix.mul(vec4(positionGeometry.x,0,-.12,1)).xyz
     return mix(positionLocal,edge,retreat)
   })()
   return m

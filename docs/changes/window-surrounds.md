@@ -1,1 +1,1 @@
-Nearby houses have projecting window frames, deep sills and stepped cornices. On phones you can also see balconies, entrance steps and canopies.
+From the pavement you can see recessed window frames, thin metal sills and open balcony railings on older houses.
