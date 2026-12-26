@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as THREE from 'three'
 import {profile,type DeckProfile} from '../web/town/bridges/profile.js'
+import {createBridges} from '../web/town/bridges/index.js'
 import {deckFinish,studyWeather} from '../web/town/bridges/finish.js'
 import {streetScene} from '../web/scene/street.js'
 import {groundColours} from '../web/town/ground/colours.js'
@@ -118,4 +119,22 @@ test('fallback zebra stripes stay on carriageway surfaces and never twist over k
     }
     assert.ok(maxY - minY < 0.141, `zebra quad twisted vertically by ${(maxY - minY).toFixed(3)} m`)
   }
+})
+
+test('deck faces distinguish track, cycleway and footpath without changing handrail light',()=>{
+  const bridge=createBridges([{name:'test',way:'test',kind:'slab',a:0,b:50,left:8,right:12,piers:[],
+    points:[[0,0,0,1,0],[50,0,0,1,0]],heights:[[0,0],[0,0]]}])
+  try{
+    const deck=bridge.group.getObjectByName('test / grain')
+    assert.ok(deck instanceof THREE.Mesh)
+    const field=deck.geometry.getAttribute('uv1'),tags=new Set<number>()
+    for(let i=0;i<field.count;i+=4){
+      tags.add(field.getY(i))
+      for(let j=i;j<i+4;j++){
+        assert.equal(field.getY(j),field.getY(i))
+        if(field.getY(j)!==0)assert.equal(field.getX(j),1)
+      }
+    }
+    assert.deepEqual(tags,new Set([0,1,2]))
+  }finally{bridge.dispose()}
 })
