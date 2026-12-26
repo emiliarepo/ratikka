@@ -130,3 +130,16 @@ def test_restore_a_whole_bridge_that_now_has_fewer_slabs(tmp_path):
         (folder/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=decks)).encode()))
     restore_ground.apply(stage, old/'city', [], whole=['w1'])
     assert read(stage/'city/paths.rc')['crossings'] == [beside, first, last]
+
+
+def test_a_street_meets_the_stop_but_stays_high_over_the_railway(tmp_path):
+    stage = city(tmp_path/'new', 1000, 1, [])
+    path = stage/'city/paths.rc'
+    slab = dict(way='s', source='slab', meshLevels=True, rim=[[1, 11., 0, 1]], flanks=[[[3, 11., 0, 0]]],
+                faces=[[6, 'road', [1, 11., 0, 3, 11., 0, 14, 11., 1]]])
+    path.write_bytes(gzip.compress(json.dumps(dict(crossings=[slab, dict(way='other')])).encode()))
+    restore_ground.apply(stage, stage/'city', [], landing=[(['s'], 0, 0, 10., 2., .1, 'stop')])
+    changed, other = read(path)['crossings']
+    assert changed['faces'][0][2][1::3] == [10., 10.1, 11.]
+    assert changed['rim'][0] == [1, 10., 0, 1] and changed['flanks'][0][0] == [3, 10.1, 0, 0]
+    assert other == dict(way='other')

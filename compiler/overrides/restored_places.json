@@ -61,6 +61,42 @@
       [7721, -7454, 15, "a lip closed the stairs of Itäkäytävä"],
       [1913, -5621, 21, "the carriageway of Lahdenväylä narrowed at the path tunnel"],
       [-889, -3656, 5, "the bank reached into Laskumäki"],
+      [6478, -17103, 11, "a step closed cycle path w37137225 beside the bridge"],
+      [-84, -5508, 14, "the foot of the bridge at Käpylä stood above w963475028"],
+      [-873, -5549, 11, "a bank closed footway w232177547"],
+      [-2209, 1319, 11, "a retaining wall crossed footway w819699787"],
+      [-15350, 3712, 12, "a step closed footway w958586145"],
+      [2474, -16347, 10, "a step closed w735289590"],
+      [-11217, -1314, 10, "a step closed w1068763472"],
+      [4199, -571, 9, "a wall crossed service road w1213226445"],
+      [1063, 2337, 20, "the footway w1012247636 ran into the sea in three places"],
+      [-9904, -8688, 9, "a step closed service road w430616998"],
+      [-6878, -17170, 9, "a step closed service road w1305107928"],
+      [-18204, -4568, 9, "a step closed service road w1376095573"],
+      [4810, -4615, 11, "a bank closed the way beside w127575006"],
+      [1308, -16435, 11, "two paths at the airport ended at a step"],
+      [9937, -2969, 9, "water narrowed w907698450"],
+      [-4915, 1108, 10, "a step narrowed w1135769816"],
+      [4456, -6937, 19, "the way past a house narrowed twice on w296051626"],
+      [-18971, 307, 9, "a wall narrowed w1046942312"],
+      [-12923, -5117, 9, "a wall narrowed w1282997795"],
+      [1264, -1836, 14, "the stairs from w13862100 reached into cycle path w86497422"],
+      [10467, -1300, 9, "water narrowed w73386367"],
+      [9592, -1052, 8, "a step narrowed w685855102"],
+      [2160, 3337, 9, "a step narrowed w31909929"],
+      [9625, -5658, 9, "a bank narrowed w278630178"],
+      [-8859, -4753, 10, "a step narrowed w1316357094"],
+      [6919, -4216, 10, "a step narrowed w6269006"],
+      [-3327, 784, 10, "a step narrowed w1143356568"],
+      [2445, 3328, 10, "water narrowed w298540991"],
+      [-10338, -6261, 10, "a step narrowed w1476084229"],
+      [-10326, 1493, 20, "the house bw322044146 stood above the ground"],
+      [663, -705, 10, "a bank rose in front of vehicles on w221459853"],
+      [1230, -1852, 12, "the two parts of the bridge above w367515251 met at a step"],
+      [1215, -1862, 13, "the old bank carries w1580323016 at the stairs"],
+      [1160, -1888, 11, "the steps on w28903876 grew steeper"],
+      [9833, -3914, 12, "a step closed cycle path w34843862"],
+      [-8867, -4759, 10, "a bank stood across w1316357094"],
       [-1282, -4118, 22, "a mound stood between the tracks at the south bridge of Ilmala"]
     ],
     "raise": [
@@ -70,9 +106,21 @@
       [-1321, -4203, -1313, -4196, 23.0, 23.9, "the cycle bridge at Ilmala ended 61 cm above the path"]
     ],
     "deck": ["w757927913", "w44397305/1", "w1377309219"],
-    "whole": ["w52084401"],
-    "drop": ["stair-w44397306", "stair-w158023670"],
+    "whole": [
+      "w52084401", "w13862100", "w62084000", "w83052525",
+      "w1580323016"
+    ],
+    "drop": [
+      "stair-w44397306", "stair-w158023670", "stair-w67843118", "stair-w222022610",
+      "stair-w627973111", "stair-w23025684", "stair-w31863800", "stair-w83055079",
+      "stair-w116401902", "stair-w24693559", "stair-w23253851", "slab-itakeskus-0",
+      "slab-itakeskus-1", "stair-w28931702", "stair-w116401900"
+    ],
     "level": [["stair-w783692634", 11.65, 18.309]],
+    "landing": [
+      [["slab-itakeskus-31", "slab-itakeskus-43"], 7154.46, -4439.19, 8.154, 2, 0.17,
+       "the surveyed street rose through the end of line 15 at Itäkeskus"]
+    ],
     "walls": true
   }
 }
