@@ -1,7 +1,7 @@
 import {writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {meta,ground,cityHash,out,paths} from './city.mjs'
-import {readGraph,roadKeys} from './roads.mjs'
+import {readGraph,roadKeys,requireCycles} from './roads.mjs'
 
 type Vec2 = [number,number]
 type Vec3 = [number,number,number]
@@ -169,6 +169,8 @@ function compile(kind: string,input: GraphEdge[]){
   }
   return result
 }
-const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{} as Record<string,TrafficRecord[]>,...roadKeys(graph)}
-for(const [kind,edges] of Object.entries(graph.modes))data.modes[kind]=compile(kind,edges)
+// Motor vehicles use the regional ways. Only cyclists still follow surveyed circuits.
+const cycle=compile('cycle',graph.modes.cycle)
+const data={version:1,osm:graph.osm,city:cityHash,origin:meta.origin,modes:{cycle},...roadKeys(graph)}
+requireCycles(data)
 writeFileSync(out+'traffic.rc',gzipSync(JSON.stringify(data),{level:9}))

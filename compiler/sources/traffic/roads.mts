@@ -19,8 +19,13 @@ export function readGraph(origin:unknown):Graph{
 }
 export const roadKeys=({roads,access,hours,kerbs}:Graph)=>({ways:packRoads(roads),access:packRoads(access),hours,kerbs:kerbs.map(packLine)})
 
+export function requireCycles(data:{modes?:{cycle?:unknown}}){
+  if(!Array.isArray(data.modes?.cycle)||!data.modes.cycle.length)throw Error('No cycle circuits in traffic.rc. Check the ground survey before packing the city.')
+}
+
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const old=JSON.parse(gunzipSync(readFileSync(resolve(web,'city/traffic.rc'))).toString()) as {osm:string;origin:unknown}
+  const old=JSON.parse(gunzipSync(readFileSync(resolve(web,'city/traffic.rc'))).toString()) as {osm:string;origin:unknown;modes?:{cycle?:unknown}}
+  requireCycles(old)
   const graph=readGraph(old.origin)
   if(graph.osm!==old.osm)throw Error('The city was made from another map')
   writeFileSync(out+'traffic.rc',gzipSync(JSON.stringify({...old,...roadKeys(graph)}),{level:9}))
