@@ -7,6 +7,7 @@ import {eastStation} from '../stations/metro/admission/geometry.js'
 import * as T from 'three'
 import {clamp} from '../core/route.js'
 import {stationRooms} from '../stations/parts/access/station-rooms.js'
+import {platformTrains} from '../stations/parts/platforms/gleam.js'
 import type {Point} from '../stations/parts/platforms/frame.js'
 import type {Direction} from '../stations/tunnel/alignment.js'
 import type {M300Pose} from '../vehicles/m300/index.js'
@@ -433,8 +434,16 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const west of westRooms){west.residency(eye,j.clock);west.update(eye,j.clock)}
     tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
+    const closest=[Infinity,Infinity]
+    for(const train of platformTrains)train.front.value.copy(train.rear.value)
     // By day the open sky does this. By night the lamps of the platform light the train beside it.
-    for(const {model,frame,direction} of cars.values()){
+    for(const {model,frame,direction,span} of cars.values()){
+      if(span<closest[direction]){
+        closest[direction]=span
+        const {front,rear}=platformTrains[direction]
+        front.value.copy(model.sections[0].group.position)
+        rear.value.copy(model.sections[model.sections.length-1].group.position)
+      }
       const gap=frame.path?frame.stop===undefined?Infinity:0:
         minStopGap(j.routeFor(direction,frame.run).stops,frame.s)
       model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
@@ -460,6 +469,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function dispose(){
     silence()
+    for(const train of platformTrains)train.front.value.copy(train.rear.value)
     approach.dispose()
     if(branch)stage.scene.add(branch.group)
     for(const west of westRooms){stage.scene.add(west.group);west.group.visible=true}

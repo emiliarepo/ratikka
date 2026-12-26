@@ -1,7 +1,7 @@
 import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,atan,clamp,cos,dot,exp,float,floor,length,max,min,mix,mod,normalize,pow,reflect,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
-import {type Finish,type Sight} from '../../parts/platforms/gleam.js'
+import {carriageLight,type Finish,type Sight} from '../../parts/platforms/gleam.js'
 import {gekkoCove} from './east-fit.js'
 import {busLights,westBank,westOffset,westToe} from './west-fit.js'
 
@@ -45,7 +45,9 @@ export const islandGleam:Finish=sight=>{
   lamps=lamps.add(vec3(.58,.46,.34).mul(spot(hit.x.sub(18.5),.36).add(spot(hit.x.sub(26.5),.36)).add(spot(hit.x.sub(81),.36)).add(spot(hit.x.sub(86),.36))).mul(pow(abs(cos(hit.y.mul(1.047))),32)))
   const casing=length(max(abs(deck.sub(vec2(54.5,0))).sub(vec2(22.5,8.4)),vec2(0)))
   let seen:Node<'vec3'>=sight.plain.mul(cos(deck.x.mul(4.189)).mul(.023).add(.76).mul(spot(casing,.65).mul(.4).oneMinus()))
-  return seen.add(lamps.mul(gloss))
+  const aisle=spot(abs(deck.y).sub(13.81),2.6)
+  const wash=aisle.mul(.61).add(.68).mul(band(deck.x,6,111).mul(.29).add(.71))
+  return seen.mul(wash).add(lamps.mul(gloss)).add(carriageLight())
 }
 
 /** The curved west hall. Its glass exit sign is there only in the hall itself. */
