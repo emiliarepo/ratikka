@@ -56,12 +56,12 @@ device. Ship this client together with the city containing the access rules and 
 - The clock decides every departure, so a time has the same traffic after Continue or a jump, and
   the result is the same at 15 and 60 Hz. Side streets stagger departures by lane so roads with the
   same estimated volume do not all empty at once. Near tram lines, car lanes without rails or
-  a measured count use local estimates. Below 36 km/h, residential streets get one departure
-  per 160 m of travel at free speed and main roads get 40% of the usual estimate. Faster
-  streets use 120 m on residential roads and at most 100 m between cars on main roads before
-  the lane caps of 300 and 560 departures per hour. These are tuning values for visual density.
-  Local demand follows the tram streets' day curve and reaches full strength when an hour
-  accounts for 5% of weekday traffic. Counted roads follow the full hourly profile.
+  a measured count use local estimates. Two-way residential streets get one departure per
+  150 m of travel at free speed below 36 km/h, or 120 m at higher speeds. One-way residential
+  streets get one per 100 m. Slow main roads get 40% of the usual estimate. Other local lanes
+  get at least one per 100 m before the lane caps of 300 and 560 departures per hour. These
+  are tuning values for visual density. Local demand follows the tram streets' day curve,
+  with a floor of one sixth at night and full strength from a 5% share of weekday traffic. Counted roads follow the full hourly profile.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. Queues hold new departures back when an area fills up.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section

@@ -1,6 +1,7 @@
 import {awake,peak,share} from './day.js'
 import {drive,pose,standing,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,speeds,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
+import {estimatedDaily} from './map.js'
 import {heading,joins,pass,prune,turn,RING,type Net} from './net.js'
 import {canStart,clears,holdBehind,reaches,rears,type Tracks,type TrackTram,type Zone} from './tracks.js'
 import {complete,type Work} from '../../../core/works.js'
@@ -506,15 +507,19 @@ export class Flow{
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
     // Only replace the map's default estimates on car lanes beside the tracks.
     // Measured roads, bus lanes and shared rails keep their own demand.
-    const residential=net.rank[e]===1&&net.daily[e]===1400,main=net.rank[e]===4&&net.daily[e]===9000
-    const l=this.links,i=l.first[link],clock=this.now*tick
+    const l=this.links,i=l.first[link],clock=this.now*tick,rank=net.rank[e]
+    const local=rank<5&&net.daily[e]===estimatedDaily[rank-1]&&(this.rights[e]&pass(!!(lane&4)))&&
+      !this.zones[link].length&&this.tracks?.nearby(l.x[i],l.z[i])
     let hourly=busy*peak
-    if((residential||main)&&(this.rights[e]&pass(!!(lane&4)))&&!this.zones[link].length&&this.tracks?.nearby(l.x[i],l.z[i])){
+    if(local){
       const slow=net.speed[e]<10,metres=net.speed[e]*this.strength*3600
-      if(residential)hourly=metres/(slow?160:120)
-      else hourly=slow?hourly*.4:Math.max(hourly,metres/100)
+      if(rank===1)hourly=metres/(!net.back[e]?100:slow?150:120)
+      else if(rank===4&&slow)hourly*=.4
+      else hourly=Math.max(hourly,metres/100)
     }
-    return {rate:Math.min(most,hourly)/3600,part:hourly===busy*peak?Math.min(1,share(clock)/peak):awake(clock)}
+    // Even in the quietest hour there are local trips, about one in six.
+    const part=local?Math.max(1/6,awake(clock)):Math.min(1,share(clock)/peak)
+    return {rate:Math.min(most,hourly)/3600,part}
   }
   // Otherwise all streets with the same daily count go quiet together between departures.
   private departure(lane:number,m:number){
