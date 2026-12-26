@@ -33,7 +33,7 @@ async ({key,name,time,exits,lifts,ride}:ExitsInput) => {
     s:g.routes[key].stops[index].s,view:'aisle'})
   app.loading=true
   if(!g.alight()||!g.walker)throw Error(key+' cannot get off at '+name)
-  const start={x:g.walker.x,y:g.walker.y,z:g.walker.z}
+  const arrival=g.key,start={x:g.walker.x,y:g.walker.y,z:g.walker.z}
 
   // Every step is the game's own. A place is a square of the floor on one level. The walker
   // goes on from the place closest to the exit, so it leaves most of the town alone. The answer is
@@ -117,5 +117,5 @@ async ({key,name,time,exits,lifts,ride}:ExitsInput) => {
       }
     }
   }
-  return {faults,places,seconds:(performance.now()-began)/1000,from:[start.x,start.z,start.y],boarded:g.key}
+  return {faults,places,seconds:(performance.now()-began)/1000,arrival,from:[start.x,start.z,start.y],boarded:g.key}
 }
