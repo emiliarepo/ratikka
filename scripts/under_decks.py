@@ -25,9 +25,9 @@ from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.road_decks import DRAWN, SEAT  # noqa: E402
-from compiler.regional_ground import reseat  # noqa: E402
+from compiler.regional_ground import move  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
-from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.ramp_ground import STEP, beds, rails  # noqa: E402
 from scripts.retaining_walls import TRACKSIDE, packed, read, write  # noqa: E402
 
@@ -439,8 +439,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
         after = np.rint(h*100).astype('<i2')
         if np.array_equal(before, after):
             continue
-        reseat(i, k, before/100, after/100, tile['plants'], tile['props'])
-        tile['hPlanes'] = fold(after)
+        move(tile, after)
         data = packed(tile)
         write(path, data)
         release['files'][f'tiles/{i}_{k}.rc'] = hashlib.sha256(data).hexdigest()

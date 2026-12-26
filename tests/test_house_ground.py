@@ -73,7 +73,8 @@ def through(monkeypatch):
             land.heights = height_owners.Heights(land)
             land.heights.claim(claim)
         city = SimpleNamespace(land=land, buildings=Layer([Feature('b1', HOUSE, {})]), counts={}, ways=Layer(ways))
-        return house_ground.passages(city), was, land.h
+        with land.writing('passages', height_owners.STREET):
+            return house_ground.passages(city), was, land.h
     return run
 
 

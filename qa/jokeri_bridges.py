@@ -10,6 +10,7 @@ from scipy.ndimage import map_coordinates
 
 from compiler import geo, jokeri, jokeri_bridges, jokeri_grade, jokeri_platforms, landings
 from compiler.geo import CACHE, ORIGIN, Feature, Layer, along, compact, xz
+from compiler.height_owners import Ground
 
 
 def fixture():
@@ -39,7 +40,7 @@ def build(profile, inventory, ways, sea, streets):
     def height(xy):
         return map_coordinates(h, (xy[:,1]-z0, xy[:,0]-x0), order=1)
 
-    land = SimpleNamespace(jokeri=profile, jokeri_inventory=inventory, h=h, water=water, height=height)
+    land = Ground(jokeri=profile, jokeri_inventory=inventory, h=h, water=water, height=height)
     city = SimpleNamespace(land=land, ways=ways, streets=streets, surfaces=Layer([]), crossings=Layer([]),
                            shore=SimpleNamespace(layer=Layer([]), by_way={}))
     with rasterio.open(CACHE/'extent/helsinki/raw/terrain.tif') as src:

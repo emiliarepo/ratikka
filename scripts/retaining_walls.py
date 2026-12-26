@@ -39,11 +39,11 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
 from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flatten_specks, pull_teeth, straighten, trim, within  # noqa: E402
-from compiler.regional_ground import reseat  # noqa: E402
+from compiler.regional_ground import move  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
-from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.compact_tiles import put_heights, unpack_heights  # noqa: E402
 from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
 
 T = 192
@@ -786,9 +786,7 @@ def convert(names):
             if value:
                 tile[key] = value
         if ground is not None:
-            before = unpack_heights(tile['hPlanes'])
-            reseat(tile['i'], tile['k'], before/100, ground/100, tile['plants'], tile['props'])
-            tile['hPlanes'] = fold(ground)
+            move(tile, ground)
         tile['walls'] = [w for w in tile.get('walls', []) if not w[0].startswith('rw')]+blocks
         length = sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in rows)
         out.append((packed(tile), float(length)))
@@ -836,7 +834,7 @@ def seams(city, names, jobs, keep=()):
         tile = read(city/f'tiles/{name}.rc')
         grid = layers(tile)
         grid[-1], grid[:, -1] = want
-        tile['hPlanes'] = fold(grid[..., 0])
+        put_heights(tile, grid[..., 0])
         tile['shift'] = encode(grid[..., 1]/100, grid[..., 2]/100)
         if not tile['shift']:
             del tile['shift']

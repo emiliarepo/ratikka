@@ -59,7 +59,8 @@ def foundation(land):
     # The civic square at Paanu must meet two accessible thresholds at grade.
     xs,xe,zs,ze = 1972,2134,-803,-741
     x,z = np.meshgrid(np.arange(xs,xe),np.arange(zs,ze))
-    m = land.h[zs-Z0:ze-Z0,xs-X0:xe-X0]
+    area = np.s_[zs-Z0:ze-Z0,xs-X0:xe-X0]
+    m = land.h[area]
     w=smooth((x-xs)/24)*smooth((xe-x)/24)*smooth((z-zs)/14)*smooth((ze-z)/18)
     # Keep both railheads and the cycle strips clear of this threshold.
     # Use the actual track distance rather than an axis-aligned exemption.
@@ -67,7 +68,7 @@ def foundation(land):
     rail=np.minimum.reduce([r.tree.query(pts)[0] for r in land.routes]).reshape(m.shape)
     w*=smooth((rail-2.25)/5.25)
     grade = 4.977+np.clip((2044-x)*.002,-.116,.13)
-    m += (grade-m)*w
+    land.put(area,m+(grade-m)*w)
 
 
 def safety(city):
@@ -227,130 +228,82 @@ def build(limit=None,workers=3):
     city=City()
     from .landings import finish
     from .decks import profiles,cut
-    wrote=city.land.wrote
-    finish(city)
-    wrote('landings',AUTHORED)
-    foundation(city.land)
-    wrote('foundation',AUTHORED)
-    yliopisto.grade(city.land)
-    wrote('yliopisto',AUTHORED)
+    def lay(name,rank,work,*args):
+        with city.land.writing(name,rank):
+            return work(*args)
+    lay('landings',AUTHORED,finish,city)
+    lay('foundation',AUTHORED,foundation,city.land)
+    lay('yliopisto',AUTHORED,yliopisto.grade,city.land)
     if SOUTH:
         from . import kallio,tuomiokirkko
-        kallio.grade(city.land)
-        wrote('kallio',AUTHORED)
-        tuomiokirkko.grade(city.land)
-        wrote('tuomiokirkko',AUTHORED)
+        lay('kallio',AUTHORED,kallio.grade,city.land)
+        lay('tuomiokirkko',AUTHORED,tuomiokirkko.grade,city.land)
     from . import kaisa, market
-    market.restore(city.land.h)
-    wrote('market',AUTHORED)
-    kaisa.prepare(city)
-    wrote('kaisa',AUTHORED)
+    lay('market',AUTHORED,market.restore,city.land)
+    lay('kaisa',AUTHORED,kaisa.prepare,city)
     from . import yard
-    station=yard.prepare(city)
-    wrote('yard',AUTHORED)
+    station=lay('yard',AUTHORED,yard.prepare,city)
     yard.forecourts(city)
-    wrote('yard.forecourts',AUTHORED)
     from . import north,koirasaaret,vallila,kansi,pasilansilta,sornainen,sharing,esteri
-    koirasaaret.grade(city)
-    wrote('koirasaaret',AUTHORED)
-    niemi.prepare(city)
-    wrote('niemi',AUTHORED)
-    haakon.prepare(city)
-    wrote('haakon',AUTHORED)
-    north.canals(city)
-    wrote('north.canals',AUTHORED)
-    sornainen.prepare(city)
-    wrote('sornainen',AUTHORED)
+    lay('koirasaaret',AUTHORED,koirasaaret.grade,city)
+    lay('niemi',AUTHORED,niemi.prepare,city)
+    lay('haakon',AUTHORED,haakon.prepare,city)
+    lay('north.canals',AUTHORED,north.canals,city)
+    lay('sornainen',AUTHORED,sornainen.prepare,city)
     from . import junatie
-    junatie.prepare(city)
-    wrote('junatie',AUTHORED)
+    lay('junatie',AUTHORED,junatie.prepare,city)
     from . import metrosilta
-    metro = metrosilta.prepare(city)
-    wrote('metrosilta',AUTHORED)
+    metro = lay('metrosilta',AUTHORED,metrosilta.prepare,city)
     from . import verkko
-    verkko.prepare(city)
-    wrote('verkko',AUTHORED)
-    vallila.prepare(city)
-    wrote('vallila',AUTHORED)
-    kansi.prepare(city)
-    wrote('kansi',AUTHORED)
-    pasilansilta.prepare(city)
-    wrote('pasilansilta',AUTHORED)
+    lay('verkko',AUTHORED,verkko.prepare,city)
+    lay('vallila',AUTHORED,vallila.prepare,city)
+    lay('kansi',AUTHORED,kansi.prepare,city)
+    lay('pasilansilta',AUTHORED,pasilansilta.prepare,city)
     from . import toivo
     toivo.prepare(city)
-    wrote('toivo',AUTHORED)
-    esteri.prepare(city)
-    wrote('esteri',AUTHORED)
+    lay('esteri',AUTHORED,esteri.prepare,city)
     from . import rata
-    rata.prepare(city)
-    wrote('rata',AUTHORED)
+    lay('rata',AUTHORED,rata.prepare,city)
     if SOUTH:
         from . import ylitys,linjat3,olympiaranta
-        ylitys.prepare(city)
-        wrote('ylitys',AUTHORED)
-        linjat3.prepare(city)
-        wrote('linjat3',AUTHORED)
-        olympiaranta.prepare(city)
-        wrote('olympiaranta',AUTHORED)
+        lay('ylitys',AUTHORED,ylitys.prepare,city)
+        lay('linjat3',AUTHORED,linjat3.prepare,city)
+        lay('olympiaranta',AUTHORED,olympiaranta.prepare,city)
     if FULL:
         from . import kanava,seiska,nelonen,arabia,etelataso
-        kanava.prepare(city)
-        wrote('kanava',AUTHORED)
-        seiska.prepare(city)
-        wrote('seiska',AUTHORED)
-        nelonen.prepare(city)
-        wrote('nelonen',AUTHORED)
-        arabia.prepare(city)
-        wrote('arabia',AUTHORED)
-        etelataso.prepare(city)
-        wrote('etelataso',AUTHORED)
+        lay('kanava',AUTHORED,kanava.prepare,city)
+        lay('seiska',AUTHORED,seiska.prepare,city)
+        lay('nelonen',AUTHORED,nelonen.prepare,city)
+        lay('arabia',AUTHORED,arabia.prepare,city)
+        lay('etelataso',AUTHORED,etelataso.prepare,city)
     if JOKERI:
         from . import jokeri_bridges, jokeri_passages
-        jokeri_bridges.prepare(city)
-        wrote('jokeri_bridges',STREET)
-        jokeri_passages.prepare(city)
-        wrote('jokeri_passages',STREET)
+        lay('jokeri_bridges',STREET,jokeri_bridges.prepare,city)
+        lay('jokeri_passages',STREET,jokeri_passages.prepare,city)
     from . import bridge_paths
     bridge_paths.prepare(city)
-    wrote('bridge_paths',STREET)
     if JOKERI:
         from . import bridge_stairs, road_decks, street_slabs, tunnel_mouths
         street_slabs.prepare(city)
-        wrote('street_slabs',STREET)
-        road_decks.prepare(city)
+        lay('road_decks',STREET,road_decks.prepare,city)
         bridge_stairs.prepare(city)
-        wrote('road_decks',STREET)
-        tunnel_mouths.prepare(city)
-        wrote('tunnel_mouths',OPENING)
+        lay('tunnel_mouths',OPENING,tunnel_mouths.prepare,city)
     profiles(city.land)
-    wrote('decks.profiles',AUTHORED)
-    cut(city.land)
-    wrote('decks.cut',AUTHORED)
-    protect_railheads(city.land)
-    wrote('protect_railheads',TRACK)
+    lay('decks.cut',AUTHORED,cut,city.land)
+    lay('protect_railheads',TRACK,protect_railheads,city.land)
     if SOUTH:
         from . import vanhahalli
-        quay_steps=vanhahalli.prepare(city)
-        wrote('vanhahalli',AUTHORED)
+        quay_steps=vanhahalli.steps(city.streets,city.land.sea)
     from . import sompa
-    sompa.prepare(city)
-    wrote('sompa',AUTHORED)
+    lay('sompa',AUTHORED,sompa.prepare,city)
     meilahti.prepare(city)
-    wrote('meilahti',AUTHORED)
     if FULL:
         from . import luode
-        luode.prepare(city)
-        wrote('luode',AUTHORED)
-        nelonen.approaches(city)
-        wrote('nelonen.approaches',AUTHORED)
+        lay('luode',AUTHORED,luode.prepare,city)
+        lay('nelonen.approaches',AUTHORED,nelonen.approaches,city)
     from . import house_ground,surface_cover
-    house_ground.passages(city)
-    wrote('passages',STREET)
-    repaired=surface_cover.repair(city)
-    wrote('surface_cover',STREET)
-    city.land.heights.close()
-    for line in height_owners.report(city.land.heights.passes):
-        info(line)
+    lay('passages',STREET,house_ground.passages,city)
+    repaired=lay('surface_cover',STREET,surface_cover.repair,city)
     info('Terrain vertices cleared beneath crossings',sum(map(len,repaired.values())))
     report=safety(city)
     info('Grade and platform checks',report)
@@ -396,6 +349,9 @@ def build(limit=None,workers=3):
     city.counts.update(found)
     info('Narrow paving',found)
     spaces=Space(city,workers)
+    city.land.heights.close()
+    for line in height_owners.report(city.land.heights.passes):
+        info(line)
     info('Surfaces and exclusions',city.counts)
     info('Places where a street has no paving',city.land.heights.bare(spaces.ground,(GROUND,GRASS,WOOD,SHRUB,FLOWERS,SOIL)))
     blocks=Buildings(city)

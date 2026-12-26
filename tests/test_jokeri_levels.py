@@ -7,6 +7,7 @@ import shapely as sh
 
 from compiler.crossings import grade
 from compiler.geo import Feature, Layer
+from compiler.height_owners import Ground
 from compiler.jokeri_passages import DEPTH, ROOM, banks, overhead, profile
 from compiler.road_decks import settle
 
@@ -51,7 +52,7 @@ def test_the_bank_reaches_the_end_of_the_bridge(dry, raised):
     h = np.full((40, 60), 20.)
     h[:, 11:49] = 16.
     h[:, 10] = 18.
-    land = SimpleNamespace(h=h, water=np.zeros(h.shape, bool), x0=0, z0=0, routes=[])
+    land = Ground(h=h, water=np.zeros(h.shape, bool), x0=0, z0=0, routes=[])
     deck = Feature('deck', sh.box(10, 16, 50, 24), dict(axis=[10, 20, 1, 0, 40, 20., 20., 0]))
     settle(land, deck, dry)
     assert (h[20, 10] > 19.9) == raised and h[20, 30] == 16. and h[5, 10] == 18.

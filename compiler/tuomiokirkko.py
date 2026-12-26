@@ -7,7 +7,8 @@ from .geo import X0, Z0
 def grade(land):
     # Same survey frame as src/town/landmarks/tuomiokirkko/ground.ts.
     x, z = np.meshgrid(np.arange(274, 419), np.arange(-14, 10))
-    h = land.h[-14-Z0:10-Z0, 274-X0:419-X0]
+    area = np.s_[-14-Z0:10-Z0, 274-X0:419-X0]
+    h = land.h[area]
     c, s = np.cos(.054), np.sin(.054)
     u = (x-345.16)*c - (z+56.18)*s
     v = (x-345.16)*s + (z+56.18)*c
@@ -21,4 +22,4 @@ def grade(land):
     target = np.where(west, 9.77 + .011*(a-54), 8.93 - .012*(a-54))
     mask = (a > 31.7) & (a < 66.1) & (v >= edge-1.22) & (v <= 60.35)
     target -= np.maximum(v - 56., 0.) * .043
-    h[mask] = np.minimum(h[mask], target[mask])
+    land.put(area, np.where(mask, np.minimum(h, target), h))

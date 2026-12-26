@@ -6,6 +6,7 @@ import shapely as sh
 
 from compiler import junatie as j
 from compiler.geo import Feature, Layer, X0, Z0
+from compiler.height_owners import Ground
 from compiler.sornainen import east_grade
 
 
@@ -24,7 +25,7 @@ def test_seam_planes_and_grade():
 
 def test_dem_cut_and_water():
     h = np.full((-1600-Z0,2400-X0),12.8,dtype=np.float32)
-    land = SimpleNamespace(h=h,water=np.zeros_like(h,dtype=bool))
+    land = Ground(h=h,water=np.zeros_like(h,dtype=bool))
     x,z = np.rint(j.world([301,5])).astype(int)
     land.water[z-Z0,x-X0] = True
     east_grade(land)
@@ -44,7 +45,7 @@ def test_dem_cut_and_water():
 
 def test_east_forecourt_grade():
     h = np.full((-1600-Z0,2400-X0),12.8,dtype=np.float32)
-    land = SimpleNamespace(h=h,water=np.zeros_like(h,dtype=bool))
+    land = Ground(h=h,water=np.zeros_like(h,dtype=bool))
     east_grade(land)
     j.terrain(land,j.sections(j.CONTROLS))
     for bounds in [(207,-60,216,-24),(192,38,207,52)]:

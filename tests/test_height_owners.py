@@ -44,24 +44,26 @@ def test_a_stronger_owner_keeps_its_ground_whatever_the_order(land):
 
 def test_a_pass_is_booked_and_its_heights_stay(land):
     land.heights.claim([(sh.box(-.4, 9.6, 192.4, 14.4), ho.STREET), (sh.box(49.6, -.4, 52.4, 192.4), ho.TRACK)])
-    land.h[10:20, 40:60] = 5.5
     kept = land.h.copy()
-    land.wrote('solver', ho.STREET)
+    kept[10:20, 40:60] = 5.5
+    with land.writing('solver', ho.STREET):
+        land.put(np.s_[10:20, 40:60], 5.5)
     assert (land.h == kept).all()
     row = rows(land)
     assert row['points'] == dict(soil=85, street=85, track=30)
     assert row['refused'] == 30 and sum(q[2] for q in row['places']) == 30
     assert (land.heights.writer.all()[10:20, 40:60] == 1).all() and land.heights.writer.all().sum() == 200
     # A pass that changes nothing takes nothing.
-    land.wrote('idle', ho.SOIL)
+    with land.writing('idle', ho.SOIL):
+        land.put(np.s_[10:20, 40:60], 5.5)
     assert rows(land)['points'] == {} and land.heights.writer.all().max() == 1
 
 
 def test_an_authored_place_that_spills_over_a_street_is_listed(land):
     # The hill of the Pasila bridge once covered the streets in front of a tunnel.
     land.heights.claim([(sh.box(-.4, 9.6, 192.4, 14.4), ho.STREET)])
-    land.h[12:40, 100:120] = 9
-    land.wrote('hill', ho.AUTHORED)
+    with land.writing('hill', ho.AUTHORED):
+        land.put(np.s_[12:40, 100:120], 9)
     row = rows(land)
     assert row['refused'] == 0 and row['points']['street'] == 60
     assert max(q[3] for q in row['places']) == 4 and sum(q[2] for q in row['places']) == 60
@@ -71,22 +73,57 @@ def test_an_authored_place_that_spills_over_a_street_is_listed(land):
 
 def test_a_new_step_on_a_way_is_found_once_and_an_old_one_is_not(land):
     land.heights.claim([(sh.box(-.4, 9.6, 192.4, 14.4), ho.PATH)])
-    land.h[:, 100:] = 7
-    land.wrote('wall', ho.SOIL)
+    with land.writing('wall', ho.SOIL):
+        land.put(np.s_[:, 100:], 7)
     assert sum(q[2] for q in rows(land)['steps']) == 5 and rows(land)['steps'][0][3] == 2
-    land.h += .5
-    land.wrote('lift', ho.SOIL)
+    with land.writing('lift', ho.SOIL):
+        land.put(np.s_[:], land.h+.5)
     assert rows(land)['steps'] == []
     # A step along the seam of two strips, on paving only.
-    land.h[14:] += 3
-    land.wrote('ledge', ho.SOIL)
+    with land.writing('ledge', ho.SOIL):
+        land.put(np.s_[14:], land.h[14:]+3)
     assert sum(q[2] for q in rows(land)['steps']) == N
+
+
+def test_nobody_writes_the_ground_outside_a_named_pass(land):
+    view = land.h[10:20]
+    for write in (lambda: land.h.__setitem__((3, 3), 9), lambda: view.fill(9), lambda: np.add(view, 1, out=view)):
+        with pytest.raises(ValueError, match='read-only'):
+            write()
+    with pytest.raises(RuntimeError, match='Name the pass'):
+        land.put((3, 3), 9)
+    with pytest.raises(RuntimeError, match='inside solver'), land.writing('solver', ho.STREET), land.writing('hill', ho.SOIL):
+        pass
+    assert (land.h == 5).all()
+
+
+def test_every_form_of_index_is_booked(land):
+    mask = np.zeros((N, N), bool)
+    mask[190, 7] = True
+    for where in ((4, 4), np.s_[20:22, 5:7], (np.array([30, 180]), np.array([1, 2])), mask, (np.array([[40], [41]]), np.array([3, 4])),
+                  np.s_[-3:-2, :2]):
+        before = land.h.copy()
+        with land.writing('spot', ho.SOIL):
+            land.put(where, 6)
+        assert sum(rows(land)['points'].values()) == (land.h != before).sum() > 0
+
+
+def test_a_pass_before_the_map_is_counted_once_the_owners_are_known(land):
+    land.heights = ho.Heights(land, waiting=True)
+    with land.writing('terrace', ho.AUTHORED):
+        land.put(np.s_[12:14, 100:110], 5.1)
+    with land.writing('bed', ho.TRACK):
+        land.put(np.s_[12:14, 100:105], 6)
+    land.heights.claim([(sh.box(-.4, 9.6, 192.4, 14.4), ho.STREET)])
+    _, terrace, bed = land.heights.passes
+    assert terrace['points'] == dict(street=20) and terrace['apart'] == {}
+    assert bed['points'] == bed['apart'] == dict(authored=10) and bed['refused'] == 10
 
 
 def test_the_records_come_back_and_know_other_heights(land, tmp_path):
     land.heights.claim([(sh.box(-.4, 9.6, 192.4, 14.4), ho.STREET)])
-    land.h[12, 30] = 6
-    land.wrote('solver', ho.STREET)
+    with land.writing('solver', ho.STREET):
+        land.put(np.s_[12, 30], 6)
     land.heights.save(tmp_path, [(0, 0)])
     saved = ho.Saved(tmp_path/ho.FILE)
     owner, writer = saved.tile('0_0', centimetres(land.h))
@@ -143,7 +180,8 @@ def test_a_step_of_the_stage_is_held_against_the_owners(land, tmp_path):
     for folder in folders:
         (folder/'tiles').mkdir(parents=True)
         if folder.name == 'after':
-            land.h[8:12, 60:70] = 6.5
+            with land.writing('stage', ho.SOIL):
+                land.put(np.s_[8:12, 60:70], 6.5)
         pack(folder/'tiles/0_0.rc', dict(h=centimetres(land.h)))
     tally, unknown = qa.compare(ho.Saved(tmp_path/ho.FILE), *folders, ho.SOIL)
     assert not unknown and tally.row()['points'] == dict(soil=20, path=20) and tally.row()['refused'] == 20

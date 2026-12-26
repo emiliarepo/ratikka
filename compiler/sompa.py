@@ -46,7 +46,7 @@ def promenade(city):
         weight *= np.clip((sh.distance(sh.points(x,z),g)-.55)/1.8,0,1)
     target = ref - np.clip(d,0,6)*.017
     use = (~wet) & (weight>0) & (h<target) & (ref>2.9)
-    land.h[z[use]-Z0,x[use]-X0] += ((target-h)*weight)[use]
+    land.put((z[use]-Z0,x[use]-X0),(h+(target-h)*weight)[use])
 
 
 def stairs(land,axis):
@@ -61,7 +61,8 @@ def stairs(land,axis):
     low,high = land.height(np.array([start,end]))
     first,last = 3.4,15.2
     ramp = low+(high-low)*np.clip((s-first)/(last-first),0,1)
-    land.h[z-Z0,x-X0] += (ramp-land.h[z-Z0,x-X0])*weight
+    h = land.h[z-Z0,x-X0]
+    land.put((z-Z0,x-X0),h+(ramp-h)*weight)
     count = ceil((high-low)/.17)
     points = start+np.linspace(first,last,count+1)[:,None]*t
     return np.column_stack((points[:,0],np.linspace(low,high,count+1),points[:,1])).round(3).tolist()
