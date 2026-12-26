@@ -46,5 +46,13 @@
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "a car already on a short shared track"
+  },
+  {
+    "name": "a rider returns without checking the braking distance of passing cars",
+    "file": "life/traffic/index.js",
+    "from": "const half = (step * b.speed + brakingTravel(b.speed)) / 2;",
+    "to": "const half = 0;",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a returning cyclist leaves a moving driver braking room"
   }
 ]

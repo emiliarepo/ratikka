@@ -1805,6 +1805,15 @@ function besides(p:RoadSample,b:Foreign,wait:number){
   const dot=p.tx*b.tx+p.tz*b.tz
   return Math.abs(p.y-b.y)<2.6&&dot>-.7&&(dot>.7||wait<20)
 }
+// A cyclist returning at the edge of the view must leave room for a
+// moving driver to brake. The previous position is one traffic tick old.
+function blocksReturn(p:RoadSample,b:Foreign){
+  const dx=p.x-b.x,dz=p.z-b.z
+  if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
+  if(!b.speed||dx*b.tx+dz*b.tz<=0||Math.abs(dx*b.tz-dz*b.tx)>b.w+p.h+p.w+.35)return false
+  const half=(step*b.speed+brakingTravel(b.speed))/2
+  return overlaps(p,{...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half},.35)
+}
 function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
   a.actor.outside=undefined
@@ -2082,7 +2091,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     let locks:Reservation[]|undefined,tracks:Tracks|undefined
     for(const a of waiting){
       const near=neighbours(grid,a)
-      if(near.some(b=>conflict(a,b,true))||others.some(b=>(b.x-a.p.x)**2+(b.z-a.p.z)**2<20**2&&overlaps(a.p,b,2))||
+      if(near.some(b=>conflict(a,b,true))||others.some(b=>blocksReturn(a.p,b))||
         trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
       a.prev=a.p
       a.lease=0
