@@ -45,8 +45,12 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
     const gust=noise(uv.mul(vec2(.051,.139)).add(phase.mul(.03))).toVar()
     // Short transverse ripples catch the sky between the longer wave fronts.
     const capillary=slope(uv.mul(vec2(.19,.32)).add(swell.mul(.025)).add(vec2(-.02,-.11).mul(phase)))
-    const choppy=chop.mul(.285).add(fine.mul(.145)).add(capillary.mul(.16)).mul(gust.mul(1.29).add(.46))
-    const r=turn(swell.mul(.125).add(choppy).mul(wind.add(.51)),.84,.544).toVar()
+    // Short ripples disappear before the swell. Beyond the quay the
+    // horizon should still be legible through the reflected wave fronts.
+    const short=smoothstep(12,115,d).oneMinus()
+    const choppy=chop.mul(.235).add(fine.mul(.145).add(capillary.mul(.16)).mul(short))
+      .mul(gust.mul(1.29).add(.46)).mul(mix(1,.15,smoothstep(40,350,d)))
+    const r=turn(swell.mul(mix(.125,.042,smoothstep(70,600,d))).add(choppy).mul(wind.add(.51)),.84,.544).toVar()
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
     const fresnel=pow(one.sub(c),3.8).mul(.82).add(.09).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()

@@ -61,7 +61,21 @@ export function createAir(u:SkyUniforms,grains:Texture){
     return gold.mul(sunBright).mul(amber.mul(.14).add(.07).mul(exp(v.mul(-14)))
       .add(amber.mul(1.6).add(.18).mul(exp(v.mul(-109)))))
   })
-  return {noise,gradient,glow}
+  // Project the broad gaps in the bank onto the city from 900 metres.
+  // High already projects its volume. The smaller levels use the same
+  // grain as the sky, at the same scale and with the same wind.
+  const cloudSun=(point:Node<'vec3'>)=>{
+    const share=float(1).toVar()
+    If(u.film.equal(0).and(u.cloud.greaterThan(.25)).and(u.cloud.lessThan(.9)),()=>{
+      const toSun=u.sunDir.xz.div(max(.12,u.sunDir.y).add(.125))
+      const base=point.xz.div(900).add(toSun).mul(.266).add(vec2(.00091,.00036).mul(u.cloudPhase)).add(vec2(.33,.72))
+      const gap=noise(base.mul(6)).mul(.72).add(noise(base.mul(19)).mul(.28))
+      const broken=smoothstep(.25,.55,u.cloud).mul(smoothstep(.63,.9,u.cloud).oneMinus())
+      share.subAssign(smoothstep(.31,.66,gap).oneMinus().mul(broken).mul(.65))
+    })
+    return share
+  }
+  return {noise,gradient,glow,cloudSun}
 }
 
 export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clouds?:Clouds){
@@ -99,7 +113,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       const seen=clouds.look(d).toVar(),share=max(seen.a,.001),sunny=seen.r.div(share).toVar(),open=seen.g.div(share).toVar()
       const rim=sunlight.mul(sunBright).mul(exp(distSun.mul(-6.5)).mul(.42).add(.09)).toVar()
       const scatter=vec3(.39,.135,.038).mul(amber).mul(exp(distSun.mul(-5)))
-      const tint=mix(u.cloudShade.mul(open.mul(.55).add(.62)),u.cloudLight.mul(1.08),sunny).add(rim.mul(sunny)).add(scatter.mul(sunny.mul(.58).add(.42)))
+      const tint=mix(u.cloudShade.mul(open.mul(.85).add(.32)),u.cloudLight.mul(1.08),sunny).add(rim.mul(sunny).mul(seen.a.oneMinus().mul(2).add(1))).add(scatter.mul(sunny.mul(.58).add(.42)))
       // Far clouds take the colour of the air in front of them.
       const near=exp(seen.b.div(share).mul(-CLOUD_FAR/24000)),shown=seen.a.mul(smoothstep(.001,.05,h)).toVar()
       col.assign(mix(col,mix(col,tint,near),shown))
@@ -113,7 +127,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
       const erosion=noise(base.mul(116)).sub(.5).mul(.065).add(noise(base.mul(284)).sub(.5).mul(.034))
       // Rain and snow fall from a closed deck, which opens as they stop. Soft patches of light stand in for the gaps.
       const shut=u.deck
-      const patches=smoothstep(.25,.75,noise(base.mul(5)).mul(.7).add(noise(base.mul(19)).mul(.3))).mul(.7).add(.15).toVar()
+      const patches=smoothstep(.25,.75,noise(base.mul(6)).mul(.7).add(noise(base.mul(19)).mul(.3))).mul(.7).add(.15).toVar()
       const cover=amber.mul(.037).add(.565).add(erosion).sub(cloud.sub(.59).mul(.46)).sub(shut.mul(.55))
         .add(noise(base.mul(6)).sub(.5).mul(.14)).toVar()
       const light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z)
@@ -133,7 +147,8 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
         const a=smoothstep(-.017,.09,thick).mul(.79).toVar()
         const shade=density(p.add(light.mul(.058)))
         const lit=mix(smoothstep(-.106,.198,shape.sub(shade).add(f.mul(.16)).sub(thick.mul(.65))),patches,shut).toVar()
-        const tint=mix(u.cloudShade,u.cloudLight,lit).add(rim.mul(lit)).add(scatter.mul(lit.mul(.58).add(.42)))
+        const silver=smoothstep(.015,.11,thick).oneMinus().mul(lit).mul(shut.oneMinus())
+        const tint=mix(u.cloudShade.mul(mix(.62,1,shut)),u.cloudLight,lit).add(rim.mul(lit.add(silver.mul(3)))).add(scatter.mul(lit.mul(.58).add(.42)))
         bank.addAssign(tint.mul(veil.mul(a)))
         veil.mulAssign(float(1).sub(a))
       })

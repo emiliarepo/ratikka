@@ -567,6 +567,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
     bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
   const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
+  const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group]
   const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
@@ -1047,7 +1048,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const cityBegan=performance.now()
     const reflective=level.reflections
     // Under the ground no water is in view. The first frame outside draws a new mirror.
-    const mirror=reflective&&wet&&city.cover(p)<2
+    const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
     spent.city=performance.now()-cityBegan
     for(const hall of halls)hall.resident?.(city.ground.tiles)
@@ -1104,7 +1105,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(drawMirror){
       stationsNear(p,()=>{
         if(portalGated)updatePortals()
-        sky.reflect(camera,mirror,true,mirrorHide)
+        sky.reflect(camera,mirror,true,reflective?mirrorHide:shoreHide)
       },metroEye,onTram)
     }else sky.reflect(camera,mirror,false,mirrorHide)
     if(drawMirror){
