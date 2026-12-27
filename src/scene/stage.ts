@@ -87,7 +87,7 @@ import {Fleet,INSIDE,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
 import {posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
-import {canScreen,createScreen} from '../render/screen.js'
+import {createScreen} from '../render/screen.js'
 import {createShadows} from '../render/shadows.js'
 import {wetGlass} from '../render/wet-glass.js'
 import {showers} from '../render/showers.js'
@@ -344,7 +344,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   scene.matrixAutoUpdate=false
   updateVisibleOnly(scene)
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
-  const screen=createScreen(scene,camera,canScreen(compact))
+  // A phone's city is small, and finding out what the houses hide costs as much as it saves.
+  const screen=createScreen(scene,camera,!compact)
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const talk:{on?:(talking:boolean)=>void}={}

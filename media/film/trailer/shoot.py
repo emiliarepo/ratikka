@@ -45,8 +45,7 @@ def studio(city, web, width):
             p.on('requestfailed', lambda q: log.append('request: '+q.url[-120:]+' '+str(q.failure)))
             p.on('response', lambda a: a.status >= 400 and log.append(f'{a.status} '+a.url[-120:]))
             p.add_init_script(SEEDED)
-            # `direct` draws every shape anew, so nothing keeps a shader from before an effect.
-            p.goto(url+'/?qa&direct', wait_until='domcontentloaded')
+            p.goto(url+'/?qa', wait_until='domcontentloaded')
             try:
                 p.wait_for_function('window.__ratikkaSmoke && (window.ratikka?.subway || window.__ratikkaSmoke.startsWith("FAIL"))', timeout=100_000)
             except Exception:
@@ -55,6 +54,8 @@ def studio(city, web, width):
                 p.screenshot(path=OUT/'failed.png', timeout=9000)
                 raise
             assert p.evaluate('window.__ratikkaSmoke').startswith('PASS'), p.errors
+            # Every shape is drawn anew, so nothing keeps a shader from before an effect.
+            p.evaluate('()=>{const {recorder,moved}=ratikka.stage.display;for(const kept of [recorder,moved])if(kept)kept.on=false}')
             for script in SCRIPTS:
                 p.evaluate((ROOT/script).read_text())
             return p
