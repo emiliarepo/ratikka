@@ -245,8 +245,9 @@ export class Lens{
     gait.advance(p,dt,{ahead:g.ahead,velocity:g.aside?.active?undefined:g.velocity,floor:this.floor,look:!third,cut:this.cut})
     const bike=g.bicycle,seat=bike?1.68-bike.drop*.94:1.657
     const height=gait.floor+seat,bob=bike?{
-      y:0,side:opts.reduced?0:bike.lean*.38,pitch:0,
-      roll:opts.reduced?0:-bike.lean*.18,fov:opts.reduced?0:bike.speed*.55
+      y:opts.reduced?0:bike.shake+.007*bike.effort*Math.sin(2*bike.crank),
+      side:opts.reduced?0:bike.lean*.38+.014*bike.effort*Math.sin(bike.crank),pitch:0,
+      roll:opts.reduced?0:-bike.lean*.18,fov:opts.reduced?0:Math.min(7,bike.speed*.84)
     }:headBob(gait,p.bearing,opts.reduced)
     this.back=this.cut||opts.reduced||this.back===undefined?Number(third):clamp(this.back+(third?dt:-dt)/(glide*.6),0,1)
     if(this.back!==Number(third))this.wheel=damp(this.wheel,0,12,dt)
