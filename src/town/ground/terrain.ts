@@ -4,6 +4,7 @@ import {complete,type Work} from '../../core/works.js'
 import {SIZE,type Shift,type Tile} from './spatial.js'
 import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
+import {shareShaders} from '../../render/gpu/forget.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../render/gpu/still.js'
 import {waterline} from './bank.js'
@@ -286,6 +287,9 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     const edges=relief?null:edgePicture(tile)
     const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
     material.maskNode=ground.mask(rest)
+    // Keep the few ordinary ground programs with the city. A station opening
+    // writes tile-specific shader code and must still go with its tile.
+    if(!material.maskNode)shareShaders(material,distantMaterial(''))
     if(!relief)dispose(material,land,cuts)
     if(edges)material.addEventListener('dispose',()=>edges.dispose())
     return material

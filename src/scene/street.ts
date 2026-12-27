@@ -304,6 +304,9 @@ function overlay(base:T.Material){
     if(opacityNode)Object.assign(copy,{opacityNode:materialOpacity.mul(opacityNode)})
   }else{
     // Apply coverage after cutouts and lighting, leaving alpha tests intact.
+    // Three includes enumerable numbers in the shader key as zero or nonzero.
+    // Blend alpha is a draw-time constant. The first and last frame use the same shader.
+    Object.defineProperty(copy,'blendAlpha',{enumerable:false})
     copy.blending=T.CustomBlending
     copy.blendSrc=T.ConstantColorFactor
     copy.blendDst=T.OneMinusConstantColorFactor

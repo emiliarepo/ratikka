@@ -222,6 +222,8 @@ test('street detail blends over solid ground without changing neighbouring paint
       streets.update(start+ms)
       const share=solid.blendColor.r
       assert(share>0&&share<1)
+      assert.equal(solid.blendAlpha,share)
+      assert.equal(Object.keys(solid).includes('blendAlpha'),false)
       assert(entering?share>previous:share<previous)
       assert.equal(pane.opacity,.6*share)
       previous=share
