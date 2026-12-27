@@ -1142,9 +1142,11 @@ export class Flow{
     }
     this.barred[i]=0
     for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0){
-      // Set off while the last of them are still crossing, to arrive just behind.
+      // A crossing driver can still brake before clearing the junction.
+      // Never rely on their predicted departure to enter a turn over rails.
       const d=Math.max(0,rest+this.first[t][n])
-      if(this.crossing(clash[n],this.past[t][n],(Math.sqrt(v*v+4*d)-v)/2-1.5)){
+      const by=this.under(i,t).length?0:(Math.sqrt(v*v+4*d)-v)/2-1.5
+      if(this.crossing(clash[n],this.past[t][n],by)){
         // Somebody stands there. The others need not wait for this one.
         if(this.wait[i]>20&&this.stands(clash[n]))this.barred[i]=3
         return false

@@ -224,9 +224,11 @@ for(const flip of [false,true])test('a car following a stopped tram waits behind
   streets.advance(.1,[tram],focus,at)
   assert.ok(flow.accept(0,123,'car',840,8))
   for(let i=1;i<=200;i++){
-    streets.advance(.1,i<=100?[tram]:[],focus,at+i/10)
+    if(i>100){tram.doors=0;tram.speed=5;tram.s+=tram.speed/10}
+    streets.advance(.1,[tram],focus,at+i/10)
     const [car]=flow.visible(at+i/10,0,0)
     if(i===100)assert.ok(car.x < -16 && car.speed<.1)
+    if(i===150)assert.ok(car.speed>=tram.speed,'the driver catches up when the tram pulls away')
     if(i===200)assert.ok(car.x>10)
   }
 })
@@ -583,5 +585,25 @@ for(const queued of [false,true])test('a stopped tram lets the cyclist clear '+(
     for(const car of cars)assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
     if(i===2)assert.equal(streets.blocker(tram),queued?36:34)
     if(i===100)assert.ok(cars.every(car=>car.x>5)&&bike.z>3,'the cyclist leaves the lane and the car clears the tracks')
+  }
+})
+
+test('a driver stays off the rails until the crossing car has cleared the junction',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const route=line('1-0',[[-4.7,-300],[-4.7,300]],[0,600])
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+  const focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(32,7,'car',881,3))
+  for(let i=1;i<=180;i++){
+    if(i===30)assert.ok(flow.accept(0,2,'car',880,0))
+    // The crossing driver brakes just after the second car reaches the stop line.
+    if(i===33)streets.others=[{x:-1.675,y:10,z:8,tx:0,tz:1,speed:0,h:1,w:.4}]
+    if(i===100)streets.others=[]
+    streets.advance(.1,[],focus,at+i/10)
+    if(i<30)continue
+    const car=flow.visible(at+i/10,0,0).find(a=>a.id===2)!
+    if(i<100)assert.ok(car.x+covers(car)[0].h < -4.7-1.35,'the track stays clear')
+    if(i===180)assert.ok(car.x>10,'the driver leaves when the junction clears')
   }
 })

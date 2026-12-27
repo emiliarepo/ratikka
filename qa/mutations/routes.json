@@ -102,5 +102,13 @@
     "to": "t.clearing !== undefined",
     "check": "tests/test_verify_traffic_protocol.py",
     "fails": "test_opposed_only_releases_draining_turn_past_stalled_claim"
+  },
+  {
+    "name": "a driver enters the rails on a prediction that a crossing car will clear",
+    "file": "life/traffic/flow/index.js",
+    "from": "const by = this.under(i, t).length ? 0 :",
+    "to": "const by =",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver stays off the rails until the crossing car"
   }
 ]
