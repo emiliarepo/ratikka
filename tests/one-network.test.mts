@@ -706,20 +706,22 @@ test('a driver follows the rider where the cycle path gradually merges into the 
 
 test('an oncoming cyclist allows a car to pass before turning across its lane',()=>{
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
-  for(const turn of [false,true]){
+  for(const turn of ['straight','sharp','gradual']){
     const flow=new Flow(net([main]),flat,undefined,0),focus={x:0,z:0}
-    const p:Point[]=[[78,10,3.675],[-22,10,3.675],turn?[-72,10,-96.325]:[-122,10,3.675]]
-    const next:[number,Point[]][]=[[0,[p[2],[100,10,-100],p[0]]]]
+    const p:Point[]=[[78,10,3.675],[-22,10,3.675]]
+    if(turn==='gradual')p.push([-26,10,.875])
+    p.push(turn==='straight'?[-122,10,3.675]:[-72,10,-96.325])
+    const next:[number,Point[]][]=[[0,[p[p.length-1],[100,10,-100],p[0]]]]
     const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,{},
       [{kind:'cycle',id:10,edge:0,s:92,speed:4}])
     const streets=new Streets(flow,{},bikes)
     streets.advance(.1,[],focus,at)
-    assert.ok(flow.accept(0,34,'car',860,9))
+    assert.ok(flow.accept(0,34,'car',860,turn==='gradual'?5:9))
     for(let i=1;i<=120;i++){
       streets.advance(.1,[],focus,at+i/10)
       const [car]=flow.visible(at+i/10,0,0),[bike]=bikes.inspect(focus,200)
       assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
-      if(!turn)assert.ok(bike.speed>3)
+      if(turn==='straight')assert.ok(bike.speed>3)
       if(i===120)assert.ok(car.x>0&&bike.x< -25)
     }
   }
@@ -739,7 +741,10 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
       streets.advance(.1,[],focus,at+i/10)
       const [car]=flow.visible(at+i/10,0,0)
       if(i<120&&z<2)assert.ok(car.x+2.25< -4.7-1.35)
-      if(i===119&&z===7)assert.ok(car.x>10)
+      if(i===119){
+        assert.equal(flow.cyclistAhead(2),z<2?22:undefined)
+        if(z===7)assert.ok(car.x>10)
+      }
       if(i===200)assert.ok(car.x>10)
     }
   }

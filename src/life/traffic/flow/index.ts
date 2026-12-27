@@ -1181,7 +1181,11 @@ export class Flow{
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       for(let q=0;q<=n;q+=2)for(let s=0;s<3.1;s+=1){
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
-        if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4)return true
+        if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4){
+          // A rider holding the turn can be beyond the stopped driver's braking range.
+          if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05)this.waitingForCycle.set(this.id[i],o.id)
+          return true
+        }
       }
     }
     return false
@@ -1460,7 +1464,6 @@ export class Flow{
   }
   get waitingForRider(){return !!this.waitingForCycle.size}
   private obstacles(){
-    this.waitingForCycle.clear()
     const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
@@ -1598,6 +1601,7 @@ export class Flow{
     for(const way of this.ways)this.feed(way)
     const c=this.cars
     this.stops()
+    this.waitingForCycle.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
     this.obstacles()
     drive(c,this.links,this.high,tick)

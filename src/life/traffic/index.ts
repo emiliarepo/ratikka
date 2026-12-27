@@ -1841,8 +1841,10 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
-      // A bend after they pass does not make this a crossing.
-      if(oncoming&&a.path[d].tx*b.tx+a.path[d].tz*b.tz<=-.7)break
+      // A gradual turn can move the rider a full bicycle width into the
+      // lane while the two headings are still nearly opposite.
+      const q=a.path[d]
+      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w)continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d
