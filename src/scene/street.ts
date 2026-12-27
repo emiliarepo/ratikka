@@ -544,7 +544,7 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    this.people=this.fade(this.walkers.update({clock,roads:traffic?.flow,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    this.people=this.fade(this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
     this.people.push(...cycles.slice(0,4+this.detail*3))
