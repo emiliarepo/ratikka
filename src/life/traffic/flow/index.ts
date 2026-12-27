@@ -1203,7 +1203,7 @@ export class Flow{
       // An oncoming rider can reach the bend before a driver starting
       // from rest is through it. Look as far as the approach we can see.
       const approaching=o.cycle&&o.tx*(l.x[p+1]-l.x[p])+o.tz*(l.z[p+1]-l.z[p])<0
-      if(oncomingOnly&&!approaching)continue
+      if(oncomingOnly&&(!approaching||!o.ahead))continue
       const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
       const horizon=approaching?Math.max(3,Math.min(8,Math.ceil(this.takes(i,distance,7)))):3
       // A nominally straight connection can bend across an oncoming
@@ -1215,8 +1215,8 @@ export class Flow{
         }
         return false
       }
-      for(let s=0;s<=horizon+(approaching?1:0);s++){
-        const bike=approaching&&s?o.ahead?.(s):undefined
+      for(let s=0;s<=horizon+(oncomingOnly?1:0);s++){
+        const bike=oncomingOnly&&s?o.ahead?.(s):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
           // A rider holding the turn can be beyond the stopped driver's braking range.
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05)this.waitingForCycle.set(this.id[i],o.id)
@@ -1352,7 +1352,8 @@ export class Flow{
       const rest=rem-half-setback-lap
       // A cyclist can reach the crossing after a driver reserved a sequence
       // of turns. Check again before turning across the rider or the rails.
-      if(rest>0&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur,!!this.smooth[cur]&&!this.zones[cur].length)){
+      const through=!!this.smooth[cur]&&!this.zones[cur].length
+      if(rest>0&&(this.held[i]===cur||this.claims.get(cur)===i)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through)){
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.
