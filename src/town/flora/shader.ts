@@ -246,7 +246,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const rise=matrix.mul(vec4(p.x,0,p.z,0)).y
       placed.y.subAssign(max(rise,rise.mul(position.y)))
     }
-    if(u.sky&&initialLevel.detail===2){
+    if(u.sky&&(initialLevel.detail===2||level===2)){
       // A folded spray faces many directions. Measure how far it lies
       // towards the sunlit edge of the whole crown, not its card normal.
       const height=max(.1,matrix.mul(vec4(0,1,0,0)).y)
@@ -256,7 +256,8 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const growth=fract(phase.mul(.37))
       const summer=u.broadleaf.mul(u.autumn.oneMinus())
       const foliage=level?step(at.y,.5).mul(step(.25,at.y)).mul(step(at.x,.5)):step(.75,uv().y).mul(step(uv().x,.5))
-      const leaf=mix(vec3(.39,.57,.67),vec3(.99,1,.85),sun)
+      const leaf=initialLevel.detail===2?mix(vec3(.39,.57,.67),vec3(.99,1,.85),sun)
+        :mix(vec3(.46,.72,.54),vec3(1.13,1.08,.72),sun)
       const hue=mix(vec3(.61,.79,.9),vec3(1.13,1.03,.82),growth)
       tint.mulAssign(mix(vec3(1),leaf.mul(hue),summer.mul(foliage).mul(u.sky.sunBright)))
     }
