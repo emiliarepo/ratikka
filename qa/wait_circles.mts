@@ -8,7 +8,7 @@
 import {appendFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 import {load} from './flow_sweep.mjs'
-import {loadTiles,openRegion,roadSample} from './region.mjs'
+import {loadTiles,openRegion,roadSample,reportDelays} from './region.mjs'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {overlaps} from '../web/life/traffic/index.js'
 import {roof} from '../web/ui/photo/roofs.js'
@@ -108,6 +108,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   const ahead:number[]=[]
   const contacts=new Set<string>(),nearby=new Map<string,Hold>()
   let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,moving=0,samples=0,seconds=0
+  const report=reportDelays(game,traffic)
   for(let i=0;game.clock<limit&&game.ride;i++){
     if(!(i%10))loadTiles(city,ground,game.pose.x,game.pose.z)
     game.advance(.1)
@@ -139,6 +140,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       }
     }
     if(i%10)continue
+    report()
     const users=new Map<Id,User>(rows.map(a=>[a.id,a]))
     const waits=new Map<Id,Id>(),now=new Set<string>()
     for(const a of rows)if(Math.hypot(a.x-focus.x,a.z-focus.z)<215){

@@ -29,7 +29,8 @@ test('walker identity, yielding, density and clock resets match the original sim
         const people=walkers.update({clock:start+i/30,focus,cars,walker,forward,limit:8})
         assert.ok(people.length<=8)
         count+=people.length
-        hash.update(JSON.stringify(people))
+        // Compare the original poses without the new crossing claim.
+        hash.update(JSON.stringify(people.map(({crossing,...p})=>p)))
       }
     }
     assert.ok(count>400)
