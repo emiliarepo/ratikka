@@ -60,6 +60,7 @@ interface BuildingKit {
   build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep?:boolean):Mesh|null
   /** The same, a house at a time. Finish one tile before the next. */
   steps(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep?:boolean):Work<Mesh|null>
+  entrances:WeakMap<BuildingTile,Entry[]>
   plaster:FacadeMaterial
   fronts?:unknown
 }
@@ -788,11 +789,11 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
 }
 
 const ceilingPaint=new T.Color(0xc9c4b8)
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false,entries?:Entry[]){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const shape=layout(b,cx,cz,atlas,rows,h,undefined,deep),{faces,levels,storey,typ,lanes}=shape
+  const shape=layout(b,cx,cz,atlas,rows,h,entries?e=>entries.push(e):undefined,deep),{faces,levels,storey,typ,lanes}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
@@ -1001,9 +1002,9 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const atlas=[0,0,0,0]
     recent.clear()
     let i=0
-    const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[]
+    const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[],entries:Entry[]=[]
     for(const {b,roof,plant} of dressed){
-      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep)
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
       yield
@@ -1020,6 +1021,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.renderOrder=-1
     mesh.castShadow=mesh.receiveShadow=true
     mesh.name='talot '+tile.key
+    kit.entrances.set(tile,entries)
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     yield
@@ -1028,7 +1030,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }
-  const kit:BuildingKit={steps,build:(...of)=>complete(steps(...of)),plaster}
+  const kit:BuildingKit={entrances:new WeakMap(),steps,build:(...of)=>complete(steps(...of)),plaster}
   return kit
 }
 

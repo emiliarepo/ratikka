@@ -63,6 +63,11 @@ function solids(tile:SolidTile){
  */
 export class Solids{
   private fixed:Cells=new Map()
+  private displays:Cells=new Map()
+  furnish(list:readonly Solid[]){
+    this.displays.clear()
+    for(const s of list)file(this.displays,s)
+  }
   private press=0
   private pass=0
   constructor(private readonly ground:SolidGround){}
@@ -73,6 +78,7 @@ export class Solids{
     const take=(s:Solid)=>{if(Math.abs(s.y-p.y)<1.4)list.push(s)}
     const key=cell(p.x,p.z),i=Math.floor(p.x/SIZE),k=Math.floor(p.z/SIZE)
     this.fixed.get(key)?.forEach(take)
+    this.displays.get(key)?.forEach(take)
     for(const s of this.ground.rata?.standing?.(p.x,p.z)??[])if(Math.abs(s.x-p.x)<2.5&&Math.abs(s.z-p.z)<2.5)take(s)
     // A bench can stand just over the edge of the tile that owns it.
     for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
@@ -142,6 +148,7 @@ export class Solids{
     for(let i=Math.floor((p.x-reach)/CELL);i<=Math.floor((p.x+reach)/CELL);i++)for(let k=Math.floor((p.z-reach)/CELL);k<=Math.floor((p.z+reach)/CELL);k++){
       const key=i+65536*k
       this.fixed.get(key)?.forEach(visit)
+      this.displays.get(key)?.forEach(visit)
       const tile=this.ground.tiles?.get(Math.floor((i+.5)*CELL/SIZE)+'_'+Math.floor((k+.5)*CELL/SIZE))
       if(tile)solids(tile).get(key)?.forEach(visit)
     }

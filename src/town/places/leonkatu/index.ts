@@ -130,6 +130,10 @@ export function parkedBike(p:LinePose,props:Batch,key:string){
   const square=/^w(99693699[0-3]|1075173612)-row-/.test(key)
   const seed=(Math.imul(Math.round(p.x*100),73856093)^Math.imul(Math.round(p.z*100),19349663))>>>0
   if(square?!key.endsWith('-1'):seed%7<4)return
+  bicycle(p,props,seed)
+}
+
+export function bicycle(p:LinePose,props:Batch,seed:number){
   const tube=[0xb95b36,0x487677,0x455973,0x753938,0xe6b548,0x283335][seed%6]
   const dir=seed&8?1:-1,z=dir*.25
   const at=(x:number,y:number,d=0)=>xyz(p,dir*x,y,z+d)

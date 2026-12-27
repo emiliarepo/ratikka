@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {complete} from '../web/core/works.js'
+import {pavementSites as prepare,footprintOf,sizes} from '../web/town/buildings/shopfronts/pavement.js'
+import {Solids} from '../web/town/ground/solids.js'
 import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3,type Object3D} from 'three'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
@@ -108,4 +111,53 @@ test('the belt course clears the shop lettering at Kaisaniemenkatu 4',{skip:!exi
     checked++
   }
   assert.equal(checked,1)
+})
+
+const pavementSites=(...args:Parameters<typeof prepare>)=>complete(prepare(...args))
+function pavement(width=5):Tile{
+  const ground=new Uint8Array(194**2).fill(7)
+  ground.fill(6,11*194,(11+width)*194)
+  return {version:1,i:0,k:0,key:'0_0',x:0,z:0,factor:1,dim:194,h:new Int16Array(193**2),
+    ground,blocked:new Uint8Array(4657),edgePixels:null,props:[],plants:[],buildings:[]}
+}
+const shop=(kind:string):StreetRow=>({wall:[10,10,26,10],doors:[],
+  shops:[{kind,id:'v1',name:'A',width:8,x:8,y:0}]})
+
+test('each display fits its own bay, leaves the entrance clear and yields to a narrow footway',()=>{
+  for(const [kind,piece] of Object.entries({cafe:'table',florist:'flowers',clothes:'rail',bakery:'crate',books:'board'})){
+    const row=shop(kind),sites=pavementSites(pavement(),[row],[],()=>true)
+    const display=sites.find(s=>s.kind===piece)
+    assert.ok(display,kind)
+    const [half,depth]=sizes[display.kind]
+    assert.ok(display.x-half>=14&&display.x+half<=22)
+    assert.ok(display.z+depth/2+1.8<=15)
+    assert.ok(display.x+half<21.34-1)
+    assert.ok(!pavementSites(pavement(2),[row],[],()=>true).some(s=>footprintOf(s)))
+  }
+})
+
+test('parked furniture avoids the approach to a crossing, a stair, a stop, a platform and a house entrance',()=>{
+  const row=shop('cafe'),tile=pavement()
+  const origin={x:16,z:11,tx:1,tz:0}
+  const blocked=[{...tile,crosswalks:{a:[0,0,0,[[1300,1230,2000,1230,2000,1270,1300,1270]]]}},
+    {...tile,flights:[{...origin,y:0,width:4,count:10,run:.3,landing:0,rise:.2,source:['a','b'] as const}]}]
+  for(const t of blocked)assert.ok(!pavementSites(t,[row],[],()=>true).some(s=>s.kind==='table'))
+  assert.deepEqual(pavementSites(tile,[row],[{origin,sign:{width:3}}],()=>true),[])
+  assert.deepEqual(pavementSites(tile,[row],[],()=>false),[])
+  const door={x:15.5,z:10}
+  assert.ok(pavementSites(tile,[row],[],()=>true,[door]).every(s=>!footprintOf(s)||Math.abs(s.x-door.x)>=sizes[s.kind][0]+1))
+})
+
+test('the same table makes both walkers go round it and leaves no obstacle when packed away',()=>{
+  const solids=new Solids({move:()=>true})
+  const table=pavementSites(pavement(),[shop('cafe')],[],()=>true).find(s=>s.kind==='table')!
+  const pole={x:12,y:0,z:14,r:.12}
+  solids.stand([pole])
+  solids.furnish([footprintOf(table)!])
+  assert.equal(solids.free(table),false)
+  assert.notEqual(solids.aside(table,0,1,0).z,table.z)
+  solids.furnish([])
+  assert.equal(solids.free(table),true)
+  assert.equal(solids.aside(table,0,1,0).z,table.z)
+  assert.equal(solids.free(pole),false)
 })
