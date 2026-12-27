@@ -673,10 +673,11 @@ export class Flow{
       if(!this.active.has(from>>1))missing+=daily[from>>1]
     }
     const l=this.links,p=l.first[link],end=p+l.count[link]
-    // Some short approach roads beyond street view have yet to load.
-    // Replace their missing traffic at the last unseen arterial entrance.
-    const inbound=this.arterial(e)&&!this.zones[link].length&&
-      this.unseen(l.x[p],l.z[p],e)&&!this.unseen(l.x[end],l.z[end],e)
+    // An unmeasured side street can also have only local trips, with
+    // all its approaches inside the active circle. Start them out of view.
+    const inbound=!this.zones[link].length&&this.unseen(l.x[p],l.z[p],e)&&!this.unseen(l.x[end],l.z[end],e)&&
+      (this.arterial(e)||this.net.rank[e]<=2&&daily[e]===estimatedDaily[this.net.rank[e]-1]&&
+        this.rights[e]&pass(!!(lane&4))&&this.tracks?.nearby(l.x[end],l.z[end]))
     const {rate,part}=this.slots(link),share=(total&&!inbound?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
   }
