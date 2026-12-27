@@ -38,27 +38,34 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
   function prepare(){
     if(ready)return
     // Count first, so each cell is allocated once at its final size.
-    const counts=new Map<number,number>(),filled=new Map<number,number>(),cells=new Map<number,Uint32Array>()
+    const cells=new Map<number,{count:number;at:number;rows?:Uint32Array}>()
     const id=(x:number,z:number)=>x*65536+z
+    const still=new Matrix4()
     for(const fill of [false,true])for(const [mesh,{p,index}] of meshes.entries()){
-      const n=index?.count??p.count
+      const n=index?.count??p.count,identity=meshes[mesh].matrixWorld.equals(still)
+      const xyz=identity&&'isBufferAttribute' in p&&p.itemSize===3&&p.array instanceof Float32Array&&!index?.normalized?p.array:undefined
+      const indices=index?.array
       for(let i=0;i+2<n;i+=3){
-        triangle(mesh,i)
+        // The common case is a static, untranslated float position buffer.
+        if(xyz){
+          p0.fromArray(xyz,3*(indices?indices[i]:i))
+          p1.fromArray(xyz,3*(indices?indices[i+1]:i+1))
+          p2.fromArray(xyz,3*(indices?indices[i+2]:i+2))
+        }else triangle(mesh,i)
         if(ab.subVectors(p1,p0).cross(ac.subVectors(p2,p0)).lengthSq()<1e-14)continue
         const a0=gx(Math.min(p0.x,p1.x,p2.x)),a1=gx(Math.max(p0.x,p1.x,p2.x))
         const b0=gx(Math.min(p0.z,p1.z,p2.z)),b1=gx(Math.max(p0.z,p1.z,p2.z))
         for(let x=a0;x<=a1;x++)for(let z=b0;z<=b1;z++){
           const k=id(x,z)
-          if(!fill){counts.set(k,(counts.get(k)??0)+2);continue}
           let cell=cells.get(k)
-          if(!cell){
-            cells.set(k,cell=new Uint32Array(counts.get(k)??0))
-            grid.set(key(x,z),cell)
+          if(!cell)cells.set(k,cell={count:0,at:0})
+          if(!fill){cell.count+=2;continue}
+          if(!cell.rows){
+            cell.rows=new Uint32Array(cell.count)
+            grid.set(key(x,z),cell.rows)
           }
-          const at=filled.get(k)??0
-          cell[at]=mesh
-          cell[at+1]=i
-          filled.set(k,at+2)
+          cell.rows[cell.at++]=mesh
+          cell.rows[cell.at++]=i
         }
       }
     }
