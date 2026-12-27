@@ -14,10 +14,12 @@ Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` ta
 bridge even when the new bake lost every slab. `level` lays its slabs along a line between two heights. `raise` lifts
 the ground of a box to a height where it lies above another one, for a bridge end with a lip over it. The script fails
 when the edge of a circle is steeper than both cities, so move or resize that circle.
-`houses` keeps a fitted building only on its original footprint. `landing` brings adjoining street slabs down at a stop, then limits their climb away from it.
+`houses` keeps a fitted building and its skyline together on the original footprint. `landing` brings adjoining street
+slabs down at a stop, then limits their climb away from it.
 """
 import argparse
 from base64 import b64decode
+import gzip
 import hashlib
 import json
 import math
@@ -31,7 +33,7 @@ import shapely as sh
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from compiler import lamp_places, short_paths  # noqa: E402
+from compiler import far_view, lamp_places, short_paths  # noqa: E402
 from compiler.edges import _runs, _unpack  # noqa: E402
 from compiler.height_owners import AUTHORED  # noqa: E402
 from compiler.objects import encode  # noqa: E402
@@ -188,6 +190,42 @@ def lower_landing(slabs, x, z, height, radius, grade):
                 point[1] = limit(*point[:3])
 
 
+def sky(city, key):
+    """The stage has one horizon until far_view.cut splits it into squares."""
+    horizon = read(city/'horizon.rc')
+    if horizon.get('version', 1) == 1:
+        return 'horizon.rc', horizon
+    i, k = (int(n)*T//far_view.SQUARE for n in key.split('_'))
+    name = f'skyline-{i}-{k}.rc'
+    skyline, crowns = far_view.read_skyline(gzip.decompress((city/name).read_bytes()))
+    return name, dict(skyline=skyline, crowns=crowns)
+
+
+def restore_skyline(target, source, key, house, put):
+    ident = house['id']
+    _, old = sky(source, key)
+    rows = [r for r in old['skyline'].get(key, []) if r[4] == ident]
+    for row in rows:
+        # A refined house has a separate, simpler distant shell.
+        if not row[8] or (house.get('refined') and len(row) == 11):
+            continue
+        if (not house['tri'].startswith(row[8]) or bool(len(row) > 10 and row[10]) != bool(house.get('wide'))
+                or (row[11] if len(row) > 11 else None) != house.get('cuts')):
+            raise ValueError(f'Different skyline mesh for {ident} in source city')
+    name, current = sky(target, key)
+    block = current['skyline'].setdefault(key, [])
+    if [r for r in block if r[4] == ident] == rows:
+        return
+    at = next((i for i, r in enumerate(block) if r[4] == ident), len(block))
+    block[:] = [r for r in block if r[4] != ident]
+    block[at:at] = rows
+    if name == 'horizon.rc':
+        put(name, current)
+    else:
+        (_, _, square), = far_view.skylines(current)
+        put(name, gzip.compress(square, compresslevel=9, mtime=0))
+
+
 def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=(), whole=(), landing=(), houses=(),
           finished=False):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
@@ -197,7 +235,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
     def put(name, data):
         path = stage/'city'/name
         part = path.with_suffix('.part')
-        part.write_bytes(packed(data))
+        part.write_bytes(data if isinstance(data, bytes) else packed(data))
         release['files'][name] = hashlib.sha256(part.read_bytes()).hexdigest()
         os.replace(part, path)
     cells = {(i, k) for x, z, r in places for i in range(int((x-r)//T), int((x+r)//T)+1)
@@ -226,6 +264,7 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
         current = next((b for b in tile['buildings'] if b['id'] == ident), None)
         if not old or not current or old['rings'] != current['rings']:
             raise ValueError(f'No matching footprint for {ident} in {key}')
+        restore_skyline(stage/'city', city, key, old, put)
         current.clear()
         current.update(old)
         put(name, tile)

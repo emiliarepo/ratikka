@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 
+from compiler import far_view
 from scripts import restore_ground
 from scripts.compact_tiles import fold, unpack_heights
 from scripts.retaining_walls import read
@@ -21,7 +22,7 @@ def city(folder, height, paint, plants):
                 edges=b64encode(edges.tobytes()).decode(), hPlanes=fold(np.full((193, 193), height, '<i2')),
                 blocked=b64encode(np.packbits(np.full(193*193, paint == 2, 'u1'), bitorder='little').tobytes()).decode(),
                 plants=plants, props=[])
-    data = {'tiles/0_0.rc': tile, 'paths.rc': dict(crossings=[dict(way='w1'), dict(way='w2')])}
+    data = {'horizon.rc': dict(skyline={}), 'tiles/0_0.rc': tile, 'paths.rc': dict(crossings=[dict(way='w1'), dict(way='w2')])}
     files = {}
     for name, value in data.items():
         raw = gzip.compress(json.dumps(value).encode(), mtime=0)
@@ -187,3 +188,36 @@ def test_finished_ground_keeps_the_checked_parking_and_relists_moved_lamps(tmp_p
     assert [p[2] for p in read(path)['props']] == [10, 10]
     assert read(lamps)['tiles']['0_0'] == [0, 310, 50, 300, 0]
     assert json.loads((stage/'release.json').read_bytes())['files']['lamps.rc'] == hashlib.sha256(lamps.read_bytes()).hexdigest()
+
+
+def test_restore_mesh_and_cuts_before_and_after_splitting_the_skyline(tmp_path):
+    import pytest
+    old = city(tmp_path/'old', 1000, 1, [])
+    for split in (False, True):
+        stage = city(tmp_path/str(split), 1000, 1, [])
+        for folder, mesh, cuts in ((old, 'old', [[1]]), (stage, 'new', [[2]])):
+            path = folder/'city/tiles/0_0.rc'
+            tile = read(path)
+            tile['buildings'] = [dict(id='a', rings=[], tri=mesh+'base', cuts=cuts)]
+            path.write_bytes(restore_ground.packed(tile))
+            rows = [[0, 1, 'wall', [], name, 0, 0, 1, mesh, None, False, cuts] for name in ('a', 'b')]
+            horizon = dict(skyline={'0_0': rows}, crowns={'0_0': 'AQI='})
+            if split or folder == old:
+                (_, _, square), = far_view.skylines(horizon)
+                (folder/'city/skyline-0-0.rc').write_bytes(gzip.compress(square))
+                horizon = dict(version=2)
+            (folder/'city/horizon.rc').write_bytes(restore_ground.packed(horizon))
+        houses = [('0_0', 'a', 'ground below the wall')]
+        restore_ground.apply(stage, old/'city', [], houses=houses)
+        name, result = restore_ground.sky(stage/'city', '0_0')
+        assert result['crowns'] == {'0_0': 'AQI='}
+        assert [(r[8], r[11]) for r in result['skyline']['0_0']] == [('old', [[1]]), ('new', [[2]])]
+        assert read(stage/'city/tiles/0_0.rc')['buildings'][0]['tri'] == 'oldbase'
+        assert json.loads((stage/'release.json').read_bytes())['files'][name] == hashlib.sha256(
+            (stage/'city'/name).read_bytes()).hexdigest()
+        path = old/'city/tiles/0_0.rc'
+        tile = read(path)
+        tile['buildings'][0]['cuts'] = []
+        path.write_bytes(restore_ground.packed(tile))
+        with pytest.raises(ValueError, match='Different skyline mesh'):
+            restore_ground.apply(stage, old/'city', [], houses=houses)
