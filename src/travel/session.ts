@@ -452,13 +452,13 @@ export class Session{
     const s=this.train.s
     return !this.walking&&(!this.ride?.run.next||!!this.ride.run.ends)&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
-  start(options:StartOptions){
-    this.begin(options)
+  start(options:StartOptions,deferTraffic=false){
+    return this.begin(options,undefined,deferTraffic)
   }
   startOnFoot(time:number,person:Pedestrian,previous?:Extract<SessionSave,{mode:'walk'}>){
     this.begin({key:this.key,...previous,mode:'walk',view:'walk',time},person)
   }
-  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
+  private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian,deferTraffic=false){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
     this.hire.reset()
@@ -568,10 +568,21 @@ export class Session{
     // timetable. Never import traffic from that world into a new game.
     // Transfers, map jumps, turnarounds and seat changes keep the fleet.
     if(fromTitle)this.roads?.begin?.()
+    if(deferTraffic){
+      this.traffic=[]
+      this.paused=true
+      return ()=>{
+        this.paused=false
+        this.placeTraffic()
+      }
+    }
+    this.placeTraffic()
+  }
+  private placeTraffic(){
     this.refresh()
     // The initial separation pass can reconstruct a delay. Use the same
     // held pose for the player, road occupancy and the first simulation step.
-    if(mode==='ride')this.train=this.sample()
+    if(this.mode==='ride')this.train=this.sample()
     this.advanceRoads(0)
   }
   private driverRoom():RoadRoom|undefined{
