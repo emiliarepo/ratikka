@@ -576,6 +576,8 @@ def flights(ground, ways, rails, decks, standing, rows):
             steps = flight(f'stair-{member}', sh.reverse(stair), low, top+SEAT, 2*half, [member])
             if steps is None or member in built or rails.beds.query(steps.g, predicate='intersects').size:
                 continue
+            # The ground below is shaped for these treads. Later walls must leave that slope open.
+            steps.p['onBank'] = True
             decks.append(steps.p)
             built.add(member)
             whole = sh.LineString([*way.coords, *stair.coords[1:]])

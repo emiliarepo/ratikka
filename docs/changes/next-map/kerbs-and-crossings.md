@@ -5,3 +5,5 @@ On Telakkakatu and other streets with cycleways, cars use the spare width of a m
 The cycle path across Resiinakuja now has a continuous bridge deck.
 
 Railings guard the openings on both sides of the cycle path at Resiinakuja.
+
+The steps at Soukanraitti stay clear of the bank and its retaining wall.

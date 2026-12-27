@@ -230,6 +230,7 @@ def test_a_stair_beside_a_bridge_runs_from_its_slab_to_the_path_below(clear, tmp
     _, _, after = clear(SIDE, crest=10., notch=np.s_[38:42, 98:103])
     _, steps = read(tmp_path/'city/paths.rc')['crossings']
     assert steps['source'] == 'stair' and steps['members'] == ['w2']
+    assert steps['onBank']
     triangles = np.reshape(steps['faces'][0][2], (-1, 3, 3))
     assert np.ptp(triangles[::4, :, 1], axis=1).max() == 0
     assert np.diff(triangles[::4, 0, 1]).min() > .1

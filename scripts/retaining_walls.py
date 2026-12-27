@@ -340,7 +340,8 @@ class Ways:
                 mouths.append(tuple(tunnels[name]))
         out = copy(self)
         out.mouths = mouths
-        flights = sh.union_all([sh.Polygon(deck['outline']) for deck in decks if deck.get('source') == 'stair'])
+        flights = sh.union_all([sh.Polygon(deck['outline']) for deck in decks
+                                if deck.get('source') == 'stair' and not deck.get('onBank')])
         lines = self.tree.geometries
         gone = np.zeros(len(lines), bool)
         for n in self.tree.query(flights, predicate='intersects') if not flights.is_empty else ():
