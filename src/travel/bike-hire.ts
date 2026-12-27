@@ -7,7 +7,7 @@ interface Ground {surface(x:number,z:number,y:number):{blocked:boolean;y:number}
 
 export type BikeOffer=
   | {label:'Take a bike'|'Return bike';station:Station;near:number}
-  | {label:'Get off'|'Ride bike'|'Get up'}
+  | {label:'Get off'|'Ride bike'|'Get up';full?:boolean}
 
 export function bikeTrial({hostname,search}:Pick<Location,'hostname'|'search'>){
   return ['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]'].includes(hostname)&&new URLSearchParams(search).get('bike')==='1'
@@ -27,9 +27,20 @@ export class BikeHire{
   private taught=false
   constructor(private readonly rows:readonly Station[]=stations){}
 
+  destination(p:{x:number;z:number}){
+    if(!this.active)return
+    let station:Station|undefined,best=Infinity
+    for(const row of this.rows){
+      if(row.bikes>=row.docks)continue
+      const d=(p.x-row.x)**2+(p.z-row.z)**2
+      if(d<best){station=row;best=d}
+    }
+    if(station)return {station,metres:Math.round(Math.sqrt(best))}
+  }
+
   offer(p:Place,ground:Ground):BikeOffer|undefined{
     if(this.ride?.fallen)return {label:'Get up'}
-    let nearest:Station|undefined,best=2.35,near=0
+    let nearest:Station|undefined,best=2.35,near=0,full=false
     for(const row of this.rows){
       const dx=p.x-row.x,dz=p.z-row.z
       if(Math.abs(dx)>12||Math.abs(dz)>12)continue
@@ -40,14 +51,15 @@ export class BikeHire{
       if(distance>=best)continue
       const surface=ground.surface(x,z,p.y)
       if(surface.blocked||Math.abs(surface.y-p.y)>1)continue
-      if(this.bike?row.bikes>=row.docks:!row.bikes)continue
+      if(this.bike&&row.bikes>=row.docks){full=true;continue}
+      if(!this.bike&&!row.bikes)continue
       near=along/.75+(row.docks-1)/2
       nearest=row
       best=distance
     }
     if(nearest)return {station:nearest,near,label:this.bike?'Return bike':'Take a bike'}
-    if(this.ride)return {label:'Get off'}
-    if(this.pushing)return {label:'Ride bike'}
+    if(this.ride)return {label:'Get off',full}
+    if(this.pushing)return {label:'Ride bike',full}
   }
 
   use(offer:BikeOffer,p:Place){

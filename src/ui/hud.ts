@@ -56,7 +56,7 @@ export class HUD{
       <div id="hud-tools"><button type="button" id="rate" data-do="rate"></button>${button('camera','Change view (C)','lens')}${button('trip','Map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
       <div id="gauge"><span id="drive-dir">D</span><b id="speed">0</b><span id="unit">km/h</span><span id="limit"></span>
         <div id="effort"><i id="brake"></i><i id="power"></i></div></div>
-      <div id="context" aria-live="polite"><button type="button" id="prompt" hidden><kbd id="prompt-key" aria-hidden="true"></kbd><span id="prompt-label"></span></button></div>
+      <div id="context" aria-live="polite"><button type="button" id="prompt" hidden><kbd id="prompt-key" aria-hidden="true"></kbd><span><span id="prompt-label"></span><small id="prompt-detail"></small></span></button></div>
       <i id="aim" hidden></i><div id="performance"></div>`
     this.progress=get('stop-progress')
     this.prompt=get('prompt')
@@ -106,7 +106,7 @@ export class HUD{
     const p=touch&&next?.action==='doors'?null:next
     const key=p?this.app.input.keyFor(p.action):undefined
     const show=!!p&&(touch||!!key)
-    const id=show?p.action+p.label+key+touch:''
+    const id=show?p.action+p.label+(p.detail??'')+key+touch:''
     if(id===this.shown)return
     this.shown=id
     this.offered=show?p.action:undefined
@@ -118,6 +118,7 @@ export class HUD{
     if(touch)this.prompt.removeAttribute('aria-keyshortcuts')
     else this.prompt.setAttribute('aria-keyshortcuts',key!)
     write('prompt-label',p.label)
+    write('prompt-detail',p.detail??'')
   }
 
   private waitsSince=0
@@ -141,6 +142,7 @@ export class HUD{
     if(this.node.dataset.mode!==mode)this.node.dataset.mode=mode
     if(this.node.dataset.view!==view)this.node.dataset.view=view
     this.node.classList.toggle('standing',standing)
+    this.node.classList.toggle('cycling',!!g.bicycle)
     this.node.classList.toggle('metro',!!m)
     present(get('performance'),s.fps)
 

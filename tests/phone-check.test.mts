@@ -92,6 +92,7 @@ async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(
   const answer=(path:string,body:Record<string,unknown>):unknown=>{
     if(path==='/session')return {sessionId:'1',capabilities:{}}
     const what=path.replace('/session/1','')
+    if(what===''){strike('close',phone);return null}
     if(gone)throw Error('invalid session id')
     if(what==='/url'||what==='/refresh'){
       if(state.now)state.now.ended='closed'
@@ -124,6 +125,29 @@ async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(
   const {session}=await Session.open('http://127.0.0.1:'+(server.address() as AddressInfo).port,{})
   return {session,stop(){server.closeAllConnections();server.close()}}
 }
+test('the game leaves the page before closing even if navigation fails',async()=>{
+  for(const fails of [false,true]){
+    const seen:string[]=[]
+    const {session,stop}=await pretend(what=>{
+      seen.push(what)
+      if(fails&&what.startsWith('/url'))throw Error('invalid session id')
+    })
+    try{
+      await session.close()
+      assert.deepEqual(seen,['/url about:blank','close'])
+    }finally{stop()}
+  }
+})
+
+test('a session on another device is closed without navigating it',async()=>{
+  const seen:string[]=[]
+  const {session,stop}=await pretend(what=>seen.push(what))
+  try{
+    await session.close(false)
+    assert.deepEqual(seen,['close'])
+  }finally{stop()}
+})
+
 const quick={ride:.05,shadows:.05,maps:3,pause:.01}
 
 test('a ride goes on after the page was killed, and says when',async()=>{
