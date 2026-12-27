@@ -86,3 +86,18 @@ test('a stopped rider can turn and push off again on a steep hill',()=>{
   down.run(2,{})
   assert.equal(down.bike.speed,0)
 })
+
+test('the bell opens a temporary gap ahead and never sends pedestrians into traffic',()=>{
+  const bike=new Bicycle(0),p={x:.15,z:-5}
+  const ground={surface:()=>({y:1,blocked:false,kind:'pavement'})}
+  bike.ring({x:0,y:1,z:0},10)
+  assert.equal(bike.detour(p,1,10,ground),p)
+  bike.heading=Math.PI
+  assert.ok(bike.detour(p,1,10.4,ground).x>p.x)
+  assert.equal(bike.detour(p,1,11,ground).x,1.2)
+  assert.equal(bike.detour(p,5,11,ground),p)
+  assert.equal(bike.detour({...p,z:4},1,11,ground).x,p.x)
+  for(const kind of ['asphalt','crossing','roadsetts','platform'])
+    assert.equal(bike.detour(p,1,11,{surface:()=>({y:1,blocked:false,kind})}),p)
+  assert.equal(bike.detour(p,1,13,ground),p)
+})
