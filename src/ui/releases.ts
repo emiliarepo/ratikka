@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.37.0',
+    date:'2026-12-27',
+    notes:[
+      'Three times as many cars are parked along the kerbs and in the car parks, and they keep off the tram tracks.',
+      'From the bridges you can now see the islands and the far neighbourhoods across the bay.',
+      'Bridges follow their measured heights, the roads up to them climb more gently, and Ilmala has its deck and railings back.',
+      'On phones, the street trees have fuller crowns and the grass between the rails looks freshly cut.',
+      'Trips on the Metro and the commuter trains stop for a moment less often. If a new version is still arriving, the start page tries again by itself.'
+    ]
+  },
+  {
     version:'2.36.0',
     date:'2026-12-27',
     notes:[
