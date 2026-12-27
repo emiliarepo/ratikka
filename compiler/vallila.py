@@ -3,7 +3,8 @@ import numpy as np
 import shapely as sh
 from shapely.ops import substring
 
-from .crossings import grade, lanes, triangles
+from .bridge_stairs import without_rail
+from .crossings import grade, lanes, triangles, walkway_width
 from .geo import Feature, Layer
 from .landings import Patch, ease
 from .layout import (TRAM, PAVE, CURB, GRASS, SETT, CYCLE, ASPHALT_CYCLE, ASPHALT_WALK,
@@ -30,6 +31,14 @@ def span(key, name, poly, axis, depth, partitions, members, rail, sample=None, *
     parallel = np.abs(edge@axis[2:4]) > .72*np.linalg.norm(edge, axis=1)
     rim = np.column_stack((points[:,0], height(points), points[:,1],
                            np.r_[parallel if rail else ~parallel, False]))
+    flanks = []
+    for hole in poly.interiors:
+        xy = sh.get_coordinates(hole.segmentize(1.7))
+        side = np.column_stack((xy[:, 0], height(xy), xy[:, 1], np.ones(len(xy)))).round(3).tolist()
+        for way in members:
+            if way.g.intersects(hole):
+                side = without_rail(side, way.g.buffer(walkway_width(way)/2))
+        flanks.append(side)
     faces = []
     for kind, source, shape in partitions:
         # CURB is an overlay without a soffit in the shared renderer.
@@ -40,7 +49,7 @@ def span(key, name, poly, axis, depth, partitions, members, rail, sample=None, *
         axis=list(axis), depth=depth, outline=list(poly.exterior.coords)[:-1],
         members=[f.id for f in members], faces=faces, meshLevels=True,
         kinds=sorted({f[0] for f in faces}), rim=rim.round(3).tolist(),
-        supports=[], walls=[], ties=True))
+        supports=[], walls=[], ties=True, flanks=flanks))
 
 
 def wall(deck, left, right, bottom):

@@ -3,3 +3,5 @@ More cars stand along marked kerbs and around the edges of car parks. Lamp posts
 On Telakkakatu and other streets with cycleways, cars use the spare width of a marked bay to leave the cycleway clear.
 
 The cycle path across Resiinakuja now has a continuous bridge deck.
+
+Railings guard the openings on both sides of the cycle path at Resiinakuja.

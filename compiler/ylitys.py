@@ -80,12 +80,7 @@ def _upper(city, rails, part, key, ids, direction, ya, yb, rise, depth):
     model = span(key, members[0].get('name'), poly, axis, depth,
                  [(material, street.id, poly)], members, True, lambda xy: grade(axis, xy))
     # Kansi's existing collector envelope also applies to the low west span.
-    model.p.update(kansi=[], flanks=[])
-    for hole in poly.interiors:
-        xy = sh.get_coordinates(hole.segmentize(1.7))
-        model.p['flanks'].append(np.column_stack((
-            xy[:, 0], grade(axis, xy), xy[:, 1], np.ones(len(xy)))).round(3).tolist())
-
+    model.p.update(kansi=[])
     below = [r for r in rails if r.line.intersects(poly)]
     if not below:
         raise ValueError(f'Missing tram under {key}')

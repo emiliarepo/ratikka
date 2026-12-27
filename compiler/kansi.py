@@ -252,11 +252,6 @@ def prepare(city):
             rest = rest.difference(source.g)
         faces.append((faces[0][0],key,rest))
         deck = span(key,name,poly,axis,depth,faces,members,True,lambda xy: grade(axis,xy))
-        deck.p['flanks'] = []
-        for hole in poly.interiors:
-            xy = sh.get_coordinates(hole.segmentize(1.7))
-            deck.p['flanks'].append(np.column_stack((
-                xy[:,0],grade(axis,xy),xy[:,1],np.ones(len(xy)))).round(3).tolist())
         condition(city,deck,rails)
         models.append(deck)
     owned = {k for m in models for k in [m.id,*m.get('members')]}
