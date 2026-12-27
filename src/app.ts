@@ -840,7 +840,6 @@ export class Player{
       g.clock=entry.time
       g.follow(entry,g.view)
       this.stage.lens.reset()
-      tell('Boarded at '+g.route.stops[idx].name+' · '+clock(g.clock))
     }else g.clock=t
     g.refresh()
     this.stale=true
