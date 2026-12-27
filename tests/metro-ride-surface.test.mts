@@ -28,6 +28,17 @@ test('street traffic starts before a skylit stop without opening the bore early'
   assert.equal(trafficAhead(track,1700,new Set()),false)
 })
 
+test('the first street pictures can still share road setup while the tunnel hides daylight',()=>{
+  assert.equal(trafficAhead(track,3000,new Set()),true)
+  assert.equal(trafficAhead({...track,id:1,surface:[0,1000],bore:[1000,5000]},4500,new Set()),false)
+  const inside={enclosed:true,cover:20}
+  assert.equal(view(3610,3653,track,inside),'portal')
+  assert.equal(view(3610,3653,track,{...inside,cover:6}),'full')
+  assert.equal(view(3610,3653,track,{enclosed:true}),'full')
+  assert.equal(view(3610,3653,track,{cover:20}),'full')
+  assert.equal(view(2600,2600,track,{...inside,skylit}),'full')
+})
+
 test('sealed underground stations stay sealed across cab, saloon, and exterior views while skylit halls and portals restore full outdoors',()=>{
   // West dead-end terminus (like Kivenlahti, 355 m from closed rock end bore[0] === points[0][0]) stays sealed.
   assert.equal(view(355,399),'sealed','terminus inside closed rock bore end is sealed')

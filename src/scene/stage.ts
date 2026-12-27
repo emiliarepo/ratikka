@@ -1024,8 +1024,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return true
   }
   function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full',prepareTraffic=false){
-    if(prepareTraffic)void prepareStreet(true)
-    if(surface==='full'){void prepareStreet();void prepareSurfaceFleet()}
+    if(surface==='full'||surface==='portal'){
+      void prepareStreet(surface==='portal')
+      void prepareSurfaceFleet()
+    }else if(prepareTraffic)void prepareStreet(true)
     const step=()=>game.shareWalk(clock,undefined,undefined,eye.position)
     if(!(surface!=='full'&&life.traffic?life.traffic.flow.underground(step):step()))return false
     if(camera!==eye)camera.copy(eye,false)
@@ -1059,7 +1061,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // about it. The trace names the parts of those frames, each before it begins.
   let told=0
   /** The last whole update was so deep down that nothing of the weather was left in the picture. */
-  let rested=false
+  let rested=false,streetResting=false
   function draw(paint:()=>void){
     if(!story||told>4)return paint()
     const {render}=display
@@ -1164,7 +1166,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // This far down the sun, the rain, the lamps and the wet ground have all faded out. One whole
     // update has to say so before the street may rest, or the last of each would stay on.
     const deep=(ctx.below??0)>.99,atStation=onBoard==='sealed'||onBoard==='sealed-warm'
-    if(metroNetwork&&onBoard&&onBoard!=='full'&&(!atStation||deep&&rested)){
+    if(metroNetwork&&onBoard&&onBoard!=='full'&&onBoard!=='portal'&&(!atStation||deep&&rested)){
+      streetResting=true
       // The streets above stream in throughout the bore. They go to the graphics card
       // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
@@ -1197,6 +1200,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       return
     }
     rested=deep
+    // At a portal the first full street draw is still behind rock. Give
+    // walkers the next picture instead of building both in the same one.
+    const deferLife=streetResting&&onBoard==='portal'
+    streetResting=false
     part('city')
     const cityBegan=performance.now()
     const reflective=level.reflections
@@ -1230,7 +1237,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
     }else life.guests=[]
     // Whoever is in the present picture stays there.
-    if(!foreseeing)life.update(game,ctx,camera,forward,lens.gait)
+    if(!foreseeing&&!deferLife)life.update(game,ctx,camera,forward,lens.gait)
     fleet.drawRiders(ctx,camera.position,mirror||reflective&&level.deep?undefined:forward)
     signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)

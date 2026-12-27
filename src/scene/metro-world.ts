@@ -64,8 +64,10 @@ const SEALED=10
 /** Metres before the mouth of the tunnel, or a hall with a window in its roof, where the street is drawn again. The bore bends
  * away from its mouth: from 350 m the straight line to it runs more than 50 m through rock. */
 export const PORTAL_UNSEAL=350,SKYLIT_UNSEAL=300,WARM_LEAD=150
-export type RideSurface='full'|'warm'|'hidden'|'sealed'|'sealed-warm'
+export type RideSurface='full'|'portal'|'warm'|'hidden'|'sealed'|'sealed-warm'
 export interface MetroRideSurfaceOptions {
+  /** The train is still out of sight of daylight, even if the street is already being drawn. */
+  enclosed?:boolean
   /** Underground station IDs with daylight skylights visible from the platform or train. */
   skylit?:ReadonlySet<string>
   /** Simulation time-scale multiplier (1..8); scales tile warming lead ahead of portals/skylights. */
@@ -106,7 +108,9 @@ export function skylitStations(
 
 // A first street network can need about 250 frames to load and settle on a
 // phone. At 20 m/s and ten frames a second, allow 600 m before tile warming.
-export function trafficAhead({stops}:Direction,s:number,skylit:ReadonlySet<string>){
+export function trafficAhead({stops,bore,points}:Direction,s:number,skylit:ReadonlySet<string>){
+  // Distances increase in either direction. A dead end in rock has no street to prepare.
+  if(bore&&s>bore[0]&&s<bore[1]&&bore[1]<(points.at(-1)?.[0]??0)&&bore[1]-s<PORTAL_UNSEAL+WARM_LEAD+600)return true
   return stops.some(stop=>stop.s>=s&&stop.s-s<SKYLIT_UNSEAL+WARM_LEAD+600&&skylit.has(stop.station))
 }
 
@@ -138,7 +142,8 @@ export function metroRideSurface({id,bore,surface,stops,points}:Direction,pose:(
     if(d<stopDist)stopDist=d
     if(skylit?.has(stop.station)&&d<skylitDist)skylitDist=d
   }
-  if(mouth<=PORTAL_UNSEAL||skylitDist<=SKYLIT_UNSEAL)return 'full'
+  if(skylitDist<=SKYLIT_UNSEAL)return 'full'
+  if(mouth<=PORTAL_UNSEAL)return options?.enclosed&&(options.cover??-Infinity)>=SEALED?'portal':'full'
 
   const warmLead=WARM_LEAD*Math.max(1,options?.rate??1)
   const warming=mouth<PORTAL_UNSEAL+warmLead||skylitDist<SKYLIT_UNSEAL+warmLead
@@ -455,7 +460,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
           skylit,
           rate:j.mode==='ride'?j.rate:1,
           exterior:view==='exterior',
-          cover:eyeCover,
+          cover:eyeCover,enclosed,
         })
         prepareTraffic=surfaceMode!=='full'&&!stage.game.roads&&trafficAhead(j.route.direction,j.train.s,skylit)
       }else if(eyeCover>=SEALED){
