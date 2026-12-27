@@ -7,7 +7,6 @@ import {createClearance,trainBody} from '../clearance.js'
 import {overlaps,createTrafficSteps,type createTraffic,type TrafficData} from '../index.js'
 import {halves} from '../hitch.js'
 import {beyond,type Body,Flow,type FlowCar} from './index.js'
-import {reaction} from './kernel.js'
 import {createSite,reserveMotorway} from './site.js'
 import type {Net} from './net.js'
 import {Tracks,kerbed,type Track,type TrackTram} from './tracks.js'
@@ -108,8 +107,7 @@ export class Streets {
       }):trams
       this.cycles.advance(dt,trains,focus,clock)
       // A cyclist still reacting to cars must also be visible to their drivers.
-      // Allow one reaction interval to notice a turn and one to brake.
-      this.cycles.cyclists(2*reaction,(bike,ahead)=>this.bodies.push({...bike,cycle:true,ahead}))
+      this.cycles.cyclists((bike,ahead)=>this.bodies.push({...bike,cycle:true,ahead}))
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))
