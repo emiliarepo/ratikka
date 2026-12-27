@@ -709,12 +709,18 @@ export class Flow{
   // Fewer drivers set out for a queue the longer it makes them wait, as in any
   // town. The share that stays away spreads back along the busiest ways in.
   private findJams(){
-    const jam=new Map<number,number>(),c=this.cars
+    const jam=new Map<number,number>(),queues=new Map<number,number>(),c=this.cars
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
       if(k<0||this.wait[i]<=15)continue
-      const lane=this.owner[this.kind[k]===TURN?this.source[k]:k],key=(lane>>3)*2+(lane&4?1:0)
-      jam.set(key,Math.max(jam.get(key)??0,Math.min(1,(this.wait[i]-15)/30)))
+      const lane=this.owner[this.kind[k]===TURN?this.source[k]:k]
+      queues.set(lane,Math.max(queues.get(lane)??0,Math.min(1,(this.wait[i]-15)/30)))
+    }
+    // A queue in a turning lane only removes that lane's share of
+    // capacity. The neighbouring through lanes may still be moving.
+    for(const [lane,delay] of queues){
+      const key=lane>>2
+      jam.set(key,(jam.get(key)??0)+delay/this.count(lane>>3,!!(lane&4)))
     }
     if(jam.size){
       const rows:{key:number;all:Exit[];total:number}[]=[]
@@ -928,16 +934,6 @@ export class Flow{
           (!this.onTracks(a,t)||this.arterial(this.owner[b]>>3)&&!this.zones[a].length&&!this.zones[b].length&&
             this.zones[t].every(z=>!z.along))
         this.until[t]=this.now+(through?green*2:green)
-        // Parallel through lanes take their turn together. This gives
-        // precedence only. Each lane still checks occupants and trams.
-        if(through&&this.arterial(this.owner[b]>>3)){
-          for(const k of this.active.get(this.owner[a]>>3)!.links){
-            if(k===a||(this.owner[k]&4)!==(this.owner[a]&4))continue
-            for(const u of this.turns[k])if(this.smooth[u]&&this.goal[u]!==b&&
-              this.owner[this.goal[u]]>>2===this.owner[b]>>2&&!this.clash[t].includes(u)&&
-              !this.clash[u].some(v=>this.until[v]>this.now))this.until[u]=this.until[t]
-          }
-        }
       }
     }
     return true
