@@ -977,7 +977,10 @@ export class Flow{
       // available, check the crossing here instead of claiming every junction
       // on the street. Approaching trams still have to clear every hit below.
       if(!mine){
-        const follow=b!==a&&along>=begin+2*h+spare&&l.length[b]>short&&
+        // The first car still has to secure its exit. A stopped queue is
+        // no invitation to enter, even if the far end looks clear.
+        const leader=this.tail[b]
+        const follow=b!==a&&leader>=0&&c.v[leader]>2&&along>=begin+2*h+spare&&l.length[b]>short&&
           this.zones[b].some(z=>z.along&&z.from<2*h&&z.hits.every(hit=>hit.same))
         if(!follow||!this.runs(i,b,arcs))end=Math.max(end,along)
       }
