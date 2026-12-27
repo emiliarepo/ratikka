@@ -2,7 +2,7 @@
   {
     "name": "a bus takes a roundabout across the tracks before the exit loads",
     "file": "life/traffic/flow/index.js",
-    "from": "if (u < 0 && this.circle(b))",
+    "from": "if (u < 0 && !mine && this.circle(b) && l.length[b] < 2 * h + spare)",
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "a bus waits off a roundabout crossing"
