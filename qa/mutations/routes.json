@@ -66,7 +66,7 @@
   {
     "name": "a driver ignores the first leg of a bicycle turn",
     "file": "life/traffic/flow/index.js",
-    "from": "const sweep = o.cycle && Math.abs(along) < .7 ? o.speed * reaction / 2 : 0;",
+    "from": "const sweep = o.cycle && along > -.7 ? o.speed * reaction / 2 : 0;",
     "to": "const sweep = 0;",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver brakes for a cyclist"
@@ -102,5 +102,37 @@
     "to": "t.clearing !== undefined",
     "check": "tests/test_verify_traffic_protocol.py",
     "fails": "test_opposed_only_releases_draining_turn_past_stalled_claim"
+  },
+  {
+    "name": "a driver enters the rails on a prediction that a crossing car will clear",
+    "file": "life/traffic/flow/index.js",
+    "from": "const by = this.under(i, t).length ? 0 :",
+    "to": "const by =",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a driver stays off the rails until the crossing car"
+  },
+  {
+    "name": "cars stop seeing cyclists before those cyclists stop reacting to them",
+    "file": "life/traffic/index.js",
+    "from": "if (a.kind !== 'cycle' || !shown(p))",
+    "to": "if (a.kind !== 'cycle' || !shown(p) || (centre && Math.hypot(p.x-centre.x,p.z-centre.z)>340))",
+    "check": "tests/one-network.test.mjs",
+    "fails": "drivers follow an active cyclist even at the edge"
+  },
+  {
+    "name": "a rider waits with a wheel already in the crossing lane",
+    "file": "life/traffic/index.js",
+    "from": "const stop = across ? d - 2 * p.h - 1 : d;",
+    "to": "const stop = d;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist stops short of an angled crossing"
+  },
+  {
+    "name": "a rider crosses a moving car’s braking path",
+    "file": "life/traffic/index.js",
+    "from": "const body = across && b.speed ? brakingPath(b) : b;",
+    "to": "const body = b;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a cyclist stops short of an angled crossing"
   }
 ]

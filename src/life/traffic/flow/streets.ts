@@ -107,8 +107,9 @@ export class Streets {
         return clearing===undefined?t:{...t,clearing}
       }):trams
       this.cycles.advance(dt,trains,focus,clock)
+      // A cyclist still reacting to cars must also be visible to their drivers.
       // Allow one reaction interval to notice a turn and one to brake.
-      this.cycles.cyclists(focus,340,2*reaction,(bike,ahead)=>this.bodies.push({...bike,cycle:true,ahead}))
+      this.cycles.cyclists(2*reaction,(bike,ahead)=>this.bodies.push({...bike,cycle:true,ahead}))
     }
     this.flow.advance(clock,focus.x,focus.z,this.bodies,near)
     const was=new Map(this.users.map(u=>[u.id,u.p]))

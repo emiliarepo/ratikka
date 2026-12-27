@@ -839,7 +839,10 @@ export class Flow{
     // The lane may lie elsewhere now. Cars on it are not to jump there.
     if(!this.settle)for(const {i,at} of was){
       const p=this.placed(i),d=this.drift.get(i)??[0,0,0]
-      this.drift.set(i,[d[0]+at[0]-p[0],d[1]+at[1]-p[1],d[2]+at[2]-p[2]])
+      // A missing bridge deck has no height to ease from. Carrying NaN
+      // forward would leave this car on every level for the rest of its trip.
+      const dy=Number.isFinite(at[1]+p[1])?d[1]+at[1]-p[1]:0
+      this.drift.set(i,[d[0]+at[0]-p[0],dy,d[2]+at[2]-p[2]])
     }
   }
   private placed(i:number):[number,number,number]{
@@ -1142,9 +1145,11 @@ export class Flow{
     }
     this.barred[i]=0
     for(let n=0;n<clash.length;n++)if(this.users[clash[n]]>0){
-      // Set off while the last of them are still crossing, to arrive just behind.
+      // A crossing driver can still brake before clearing the junction.
+      // Never rely on their predicted departure to enter a turn over rails.
       const d=Math.max(0,rest+this.first[t][n])
-      if(this.crossing(clash[n],this.past[t][n],(Math.sqrt(v*v+4*d)-v)/2-1.5)){
+      const by=this.under(i,t).length?0:(Math.sqrt(v*v+4*d)-v)/2-1.5
+      if(this.crossing(clash[n],this.past[t][n],by)){
         // Somebody stands there. The others need not wait for this one.
         if(this.wait[i]>20&&this.stands(clash[n]))this.barred[i]=3
         return false
@@ -1176,7 +1181,11 @@ export class Flow{
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       for(let q=0;q<=n;q+=2)for(let s=0;s<3.1;s+=1){
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
-        if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4)return true
+        if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4){
+          // A rider holding the turn can be beyond the stopped driver's braking range.
+          if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05)this.waitingForCycle.set(this.id[i],o.id)
+          return true
+        }
       }
     }
     return false
@@ -1301,6 +1310,10 @@ export class Flow{
       }
       if(this.merge[cur])press=this.zip(i,cur,rem)
       const rest=rem-half-setback-lap
+      // A cyclist can reach the crossing after a driver reserved a sequence
+      // of turns. Check the way out again before entering the rails.
+      if(rest>0&&this.zones[cur].length&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur))
+        press=Math.max(press,term(v,rest,0))
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
       if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&this.held[i]!==cur&&this.claims.get(cur)!==i){
@@ -1451,7 +1464,6 @@ export class Flow{
   }
   get waitingForRider(){return !!this.waitingForCycle.size}
   private obstacles(){
-    this.waitingForCycle.clear()
     const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
@@ -1489,7 +1501,8 @@ export class Flow{
       // onto the final heading to cover the crossing back to the bike's current side.
       // If the rider turns again after crossing, the final heading alone
       // misses the strip they cover while the driver reacts.
-      const sweep=o.cycle&&Math.abs(along)<.7?o.speed*reaction/2:0
+      // A bend can also bring a parallel rider into the lane mid-overtake.
+      const sweep=o.cycle&&along>-.7?o.speed*reaction/2:0
       const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
@@ -1499,7 +1512,9 @@ export class Flow{
         const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
           &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
         if(crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
-          const free=d-c.half[i]
+          // When the paths merge, follow the rear wheel at its current position.
+          const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
+          const free=behind-c.half[i]
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
@@ -1586,6 +1601,7 @@ export class Flow{
     for(const way of this.ways)this.feed(way)
     const c=this.cars
     this.stops()
+    this.waitingForCycle.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
     this.obstacles()
     drive(c,this.links,this.high,tick)

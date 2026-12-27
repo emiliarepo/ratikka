@@ -40,7 +40,7 @@ interface RoadTraffic {
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
-  cyclists(focus:Planar,range:number,seconds:number,visit:(bike:Foreign,ahead?:Box)=>void):void
+  cyclists(seconds:number,visit:(bike:Foreign,ahead?:Box)=>void):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -1817,8 +1817,11 @@ function blocksReturn(p:RoadSample,b:Foreign){
   const dx=p.x-b.x,dz=p.z-b.z
   if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
   if(!b.speed||dx*b.tx+dz*b.tz<=0||Math.abs(dx*b.tz-dz*b.tx)>b.w+p.h+p.w+.35)return false
+  return overlaps(p,brakingPath(b),.35)
+}
+function brakingPath(b:Foreign){
   const half=(step*b.speed+brakingTravel(b.speed))/2
-  return overlaps(p,{...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half},.35)
+  return {...b,x:b.x+half*b.tx,z:b.z+half*b.tz,h:b.h+half}
 }
 // A rider already beside a stopped car can pass within the usual safety
 // margin. Keep five centimetres clear of the actual body at every step.
@@ -1829,10 +1832,23 @@ function yieldTo(a:Request,others:readonly Foreign[]){
   const {p,wait}=a.actor,last=a.path.length-1
   a.actor.outside=undefined
   for(const b of others){
-    if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
+    if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2)continue
+    // An oncoming rider can turn across the lane before the car passes.
+    const dot=p.tx*b.tx+p.tz*b.tz
+    const oncoming=a.actor.kind==='cycle'&&dot<=-.7&&wait<20
+    if(!oncoming&&!besides(p,b,wait))continue
     const margin=alongside(p,b)?.05:.35
-    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,margin)){
-      a.limit=d<=a.exit?0:d
+    const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
+    const body=across&&b.speed?brakingPath(b):b
+    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
+      // A gradual turn can move the rider a full bicycle width into the
+      // lane while the two headings are still nearly opposite.
+      const q=a.path[d]
+      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w)continue
+      // At an angle the front wheel can already be in the lane before
+      // the rider reaches the bonnet. Leave one bicycle and one path sample.
+      const stop=across?d-2*p.h-1:d
+      a.limit=stop<=a.exit?0:stop
       a.solidLimit=a.independentLimit=a.limit
       a.reason='body'
       a.blocker=undefined
@@ -2208,10 +2224,10 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     begin(){work=counters();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=0;part=1;clearance.refresh([]);clearance.hold(new Map())},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles){others=vehicles},
-    cyclists(focus,range,seconds,visit){
+    cyclists(seconds,visit){
       for(const a of active??[]){
         const {id,p,speed}=a
-        if(a.kind!=='cycle'||(p.x-focus.x)**2+(p.z-focus.z)**2>range**2||!shown(p))continue
+        if(a.kind!=='cycle'||!shown(p))continue
         visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed},speed?sample(a,speed*seconds):undefined)
       }
     },
