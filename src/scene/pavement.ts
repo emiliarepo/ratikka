@@ -1,4 +1,4 @@
-import {inventoryRevision} from '../life/city-bikes.js'
+import {inventoryRevision} from '../travel/city-bikes.js'
 import {createRacks} from '../life/people/racks.js'
 import * as T from 'three'
 import {pavementBudget} from '../render/levels.js'

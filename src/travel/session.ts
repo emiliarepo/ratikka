@@ -1,5 +1,5 @@
-import type {Grooves} from '../life/bike-surface.js'
-import {BikeHire} from '../life/bike-hire.js'
+import type {Grooves} from './bike-surface.js'
+import {BikeHire} from './bike-hire.js'
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
 import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'

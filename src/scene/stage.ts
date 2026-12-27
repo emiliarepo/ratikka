@@ -1,4 +1,4 @@
-import {Grooves} from '../life/bike-surface.js'
+import {Grooves} from '../travel/bike-surface.js'
 import {setPassengerPainter} from '../vehicles/saloon/portraits.js'
 import {paintPassengers} from '../life/people/portraits.js'
 import {wheelTracks} from '../town/ground/ruts.js'

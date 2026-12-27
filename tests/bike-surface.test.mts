@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Grooves} from '../web/life/bike-surface.js'
+import {Grooves} from '../web/travel/bike-surface.js'
 import {Bicycle} from '../web/core/cycling.js'
 
 test('only a shallow approach to a groove on the same level catches the front tyre',()=>{

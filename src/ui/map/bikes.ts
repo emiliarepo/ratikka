@@ -1,4 +1,4 @@
-import {stations} from '../../life/city-bikes.js'
+import {stations} from '../../travel/city-bikes.js'
 import type {XY} from './data.js'
 
 /** Painted with the streets, beneath routes. The minimap worker keeps this picture as it scrolls. */

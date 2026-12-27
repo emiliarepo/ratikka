@@ -1,4 +1,4 @@
-import {bikeTrial} from './life/bike-hire.js'
+import {bikeTrial} from './travel/bike-hire.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'

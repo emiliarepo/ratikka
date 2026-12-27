@@ -3,7 +3,7 @@ import {contactShade} from '../../render/dress.js'
 import {pavementBudget} from '../../render/levels.js'
 import type {Solid} from '../../town/ground/solids.js'
 import {cellKey,localSurface,type Ground} from '../../town/ground/spatial.js'
-import {stations,occupied} from '../city-bikes.js'
+import {stations,occupied} from '../../travel/city-bikes.js'
 import {bikeFrame,cityKit} from './bike.js'
 import {type ShapeKit,shape,V,sides} from './kit.js'
 

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BikeHire,bikeTrial} from '../web/life/bike-hire.js'
+import {BikeHire,bikeTrial} from '../web/travel/bike-hire.js'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
-import {occupied,stations} from '../web/life/city-bikes.js'
+import {occupied,stations} from '../web/travel/city-bikes.js'
 
 test('take, walk the bike, ride and return at the far end of another rack',()=>{
   const a={...stations[0],x:0,z:0,yaw:0,docks:24,bikes:16}
