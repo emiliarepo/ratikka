@@ -1,3 +1,4 @@
+import type {Platform} from '../../../town/ground/spatial.js'
 import type {Way} from './map.js'
 
 // Joined road sections and the junctions between them, packed for a transfer
@@ -184,7 +185,22 @@ export function exits(net:Net,e:number,against:boolean,bus=false){
 }
 
 // Estimates from the street map do not name roundabouts, so theirs can lack an arc.
-export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
+export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:readonly Platform[]=[]):Net{
+  // A junction is crossed with a single curve. Keep the short streets
+  // around a platform so the curve cannot cut across the whole island.
+  const stops=new Map<number,Platform[]>(),block=(x:number,z:number)=>Math.floor(x/16)+65536*Math.floor(z/16)
+  for(const p of platforms)for(const [x,,z] of p.points)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const k=block(x+i*16,z+j*16),row=stops.get(k)
+      if(!row)stops.set(k,[p])
+      else if(row[row.length-1]!==p)row.push(p)
+    }
+  // The lookup square only finds candidates. A road beyond the outer
+  // lane and the platform edge cannot cut through that platform.
+  const beside=(x:number,z:number,lanes:number)=>stops.get(block(x,z))?.some(p=>{
+    const distance=1.35+p.width+3.35*lanes+2.25  // include the nose of a turning car
+    return p.points.some(([u,,v])=>(x-u)**2+(z-v)**2<=distance**2)
+  })
   const rows=join(sections(ways,exact))
   const ids=new Map<number,number>(),parent:number[]=[]
   const node=(x:number,z:number)=>{
@@ -193,10 +209,10 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
     if(id===undefined){id=parent.length;ids.set(k,id);parent.push(id)}
     return id
   }
-  const find=(i:number):number=>{while(parent[i]!==i)i=parent[i]=parent[parent[i]];return i}
+  const find=(i:number,tree=parent):number=>{while(tree[i]!==i)i=tree[i]=tree[tree[i]];return i}
   const lengths=rows.map(r=>size(r.p)),ends=rows.map(({p})=>[node(p[0],p[1]),node(p[p.length-2],p[p.length-1])])
   // One junction covers every node joined by a stretch too short to queue on.
-  const span=new Float64Array(parent.length)
+  const span=new Float64Array(parent.length),local=parent.slice(),near=new Uint8Array(parent.length)
   // Wide junctions of divided main roads leave longer stretches in the middle.
   const inner:boolean[]=new Array(rows.length).fill(false)
   // The arms of a roundabout stay apart, however short its arcs and islands are.
@@ -206,8 +222,12 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
     const a=find(ends[i][0]),b=find(ends[i][1]),short=lengths[i]<7
     if(way.ring?!exact||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
     if(!way.ring&&(ringed[a]||ringed[b])&&(!short||ringed[a]&&ringed[b]))return false
+    if(a!==b&&span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
+    const platform=stops.size&&!short&&!way.bridge&&!way.ring&&rows[i].p.some((x,j,p)=>!(j%2)&&beside(x,p[j+1],Math.max(way.forward,way.back)))
+    if(platform)near[b]=1
+    near[b]|=near[a]
+    if(short||way.bridge||way.ring)local[find(ends[i][0],local)]=find(ends[i][1],local)
     if(a===b)return true
-    if(span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
     parent[a]=b
     ringed[b]|=ringed[a]
     span[b]+=span[a]+lengths[i]
@@ -215,10 +235,17 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
   })(rows[i])
   // A stretch from a junction back to itself lies inside it. The turns cover it.
   rows.forEach(({way},i)=>{if(!way.ring&&lengths[i]<90&&find(ends[i][0])===find(ends[i][1]))inner[i]=true})
-  const kept=rows.map((_,i)=>i).filter(i=>!inner[i]),n=kept.length
+  // Road numbers seed demand, route choice and driver identity. Splitting
+  // a platform junction must not change the traffic on unrelated roads.
+  // Split the whole junction together. Leaving half of it merged can
+  // introduce a new turn across the platform from the opposite corner.
+  for(let i=0;i<parent.length;i++)if(!near[find(i)])local[i]=find(i)
+  const kept=rows.map((_,i)=>i).filter(i=>!inner[i])
+  if(stops.size)ends.forEach(([a,b],i)=>{if(inner[i]&&find(a,local)!==find(b,local))kept.push(i)})
+  const n=kept.length
   const total=kept.reduce((s,i)=>s+rows[i].p.length/2,0)
   const names=new Map<number,number>()
-  const slot=(i:number)=>{const k=find(i);let v=names.get(k);if(v===undefined)names.set(k,v=names.size);return v}
+  const slot=(i:number)=>{const k=find(i,local);let v=names.get(k);if(v===undefined)names.set(k,v=names.size);return v}
   const net:Net={points:new Float32Array(2*total),first:new Uint32Array(n+1),from:new Int32Array(n),to:new Int32Array(n),
     rank:new Uint8Array(n),flags:new Uint8Array(n),open:new Uint8Array(n),forward:new Uint8Array(n),back:new Uint8Array(n),
     speed:new Float32Array(n),daily:new Float32Array(n),length:new Float32Array(n),

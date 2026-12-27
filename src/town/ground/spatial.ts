@@ -403,12 +403,14 @@ function append<T>(map:Map<number,T[]>,key:number,item:T){
 }
 
 export class Levels{
+  readonly platforms:readonly Platform[]
   lookup=new Map<number,Segment[]>()
   crossings=new Map<number,Bounded[]>()
   meshLevels=new Map<Crossing,ReturnType<typeof indexMesh>>()
   section?:Section
   constructor(paths:unknown,section?:Section){
     if(!levelPaths(paths))throw Error('Bad RC walking geometry')
+    this.platforms=paths.platforms
     this.section=section
     for(const d of paths.crossings||[]){
       const xs=d.outline.map(p=>p[0]),zs=d.outline.map(p=>p[1])
@@ -482,6 +484,25 @@ export class Levels{
       if(t>=-.02&&t<=1.02&&Math.abs(lateral)<.27){blocked=true;break}
     }
     return {x,z,y:top,blocked,id:face?.material??19,featureId:face?.featureId,kind:'bridge',object:best,source:best.way}
+  }
+  /** Distance along a road normal to the near edge of a parallel platform. */
+  platformEdge(x:number,z:number,nx:number,nz:number,y:number){
+    const row=this.lookup.get(bin(x,z))
+    if(!row)return
+    let edge=Infinity
+    for(const seg of row){
+      if(!seg.platform)continue
+      const {a,b,obj,j,n}=seg,dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
+      const normal=(dx*nz-dz*nx)*obj.side/d
+      if(Math.abs(normal)<.75||Math.abs(a[1]-y)>2.6)continue
+      const along=((x-a[0])*dx+(z-a[2])*dz)/d
+      if(along<(j?0:-3)||along>d+(j===n-1?3:0))continue
+      const side=((z-a[2])*dx-(x-a[0])*dz)*obj.side/d
+      const near=side<1.35+obj.width/2?1.35:1.35+obj.width
+      const distance=(near-side)/normal
+      if(Math.abs(distance)<Math.abs(edge))edge=distance
+    }
+    return Number.isFinite(edge)?edge:undefined
   }
   at(x:number,z:number,near=NaN){
     const segs=this.lookup.get(bin(x,z))

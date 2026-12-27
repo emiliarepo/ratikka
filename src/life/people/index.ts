@@ -15,6 +15,7 @@ export interface StreetPerson extends MovingActor {
   grip?:number
   sill?:Sill
   aboard?:boolean
+  crossing?:boolean
   /** How far somebody who has just come into view has taken shape, from 0 to 1. */
   fade?:number
   footing?:Footing

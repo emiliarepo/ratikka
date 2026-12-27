@@ -1869,7 +1869,11 @@ function yieldTo(a:Request,others:readonly Foreign[]){
       // A gradual turn can move the rider a full bicycle width into the
       // lane while the two headings are still nearly opposite.
       const q=a.path[d]
-      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w)continue
+      // Even on a straight cycle path a turning car can point across it.
+      // Project the nose onto the rider's lateral axis. A small difference
+      // in headings stays within the width of the two vehicles.
+      if(oncoming&&q.tx*b.tx+q.tz*b.tz<=-.7&&Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2*p.w&&
+        Math.abs(q.tx*b.tz-q.tz*b.tx)*b.h<b.w+p.w)continue
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d

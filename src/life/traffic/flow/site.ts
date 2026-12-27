@@ -61,6 +61,7 @@ export function createSite(ground:Ground,far:Pick<Site,'relief'>):Site{
   return {
     surface:(x,z,y)=>ground.surface(x,z,y),
     roadDeck:ground.pasilaDeck,
+    platformEdge:(x,z,nx,nz)=>ground.levels?.platformEdge(x,z,nx,nz,far.relief(x,z)??NaN),
     deck:(x,z,y)=>ground.pasilaDeck?.(x,z)??(ground.levels.at(x,z,y)??ground.levels.secondary(x,z,y)??ground.levels.at(x,z)??ground.levels.secondary(x,z))?.y,
     parked(x,z){
       const tile=tileAt(x,z)

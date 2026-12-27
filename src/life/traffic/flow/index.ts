@@ -10,7 +10,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;ahead?:(seconds:number)=>{x:number;z:number;tx:number;tz:number}}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;ahead?:(seconds:number)=>{x:number;z:number;tx:number;tz:number}}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -127,6 +127,8 @@ export class Flow{
   private shut=new Set<number>()   // roads with no way out of the active area
   private bodies:readonly Body[]=[]
   // A tram stopped by a driver must leave that driver's cyclist an exit.
+  /** Optional per-step record of reservation decisions for ride checks. */
+  delays?:Map<number,{why:string;by?:number|string}>
   private waitingForCycle=new Map<number,number>()
   private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
@@ -190,7 +192,9 @@ export class Flow{
   private growSamples(n:number){
     for(const k of ['x','y','z','v'] as const){const b=new Float32Array(n);b.set(this.links[k]);this.links[k]=b}
   }
+  revision=0
   private addLink(kind:number,line:Line){
+    this.revision++
     if(!this.unused.length)this.growLinks(this.kind.length*2)
     const k=this.unused.pop()!,l=this.links,n=line.x.length
     const size=2**Math.ceil(Math.log2(Math.max(4,n))),row=this.blocks.get(size)
@@ -463,13 +467,23 @@ export class Flow{
   }
   // Whether a point is too close to a link to be driven side by side with it. Skips
   // the samples that lie too far along it to come that near.
-  private near(x:number,z:number,k:number){
+  // Select nearby lanes and turns once for a platform, before trying places
+  // by each door. Allow for a bus flank, the passenger and 15 cm of clearance.
+  waitingRoom(center:{x:number;z:number},radius:number){
+    const paths:number[]=[],space=1.28+.4+.15
+    for(const k of this.lanes.values()){
+      if(this.near(center.x,center.z,k,radius+space))paths.push(k)
+      for(const t of this.turns[k])if(this.near(center.x,center.z,t,radius+space))paths.push(t)
+    }
+    return (p:{x:number;y:number;z:number})=>!paths.some(k=>this.near(p.x,p.z,k,space,p.y))
+  }
+  private near(x:number,z:number,k:number,width=wide,y?:number){
     const l=this.links,n=l.count[k],h=1.2*l.length[k]/n
     for(let i=l.first[k],end=i+n;i<end;){
       const u=l.x[i],v=l.z[i],dx=l.x[i+1]-u,dz=l.z[i+1]-v,t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
       const off=Math.sqrt((x-u-t*dx)**2+(z-v-t*dz)**2)
-      if(off<wide)return true
-      i+=1+Math.floor((off-wide)/h)
+      if(off<width&&(y===undefined||Math.abs(y-l.y[i]-t*(l.y[i+1]-l.y[i]))<2.6))return true
+      i+=1+Math.max(0,Math.floor((off-width)/h))
     }
     return false
   }
@@ -836,6 +850,7 @@ export class Flow{
     if(!row)return
     const c=course(this.net,e,this.site,this.survey),l=this.links,a=this.trim(e,false),b=this.trim(e,true)
     if(!c.open)return
+    this.revision++
     row.course=c
     const touched=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
     for(const k of row.links)for(const on of [k,...this.turns[k],...this.entries[k]])if(this.head[on]>=0)
@@ -921,10 +936,19 @@ export class Flow{
     const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
     return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
   }
+  private queueBehind(i:number,id:number){
+    const c=this.cars
+    for(let j=this.behind[i];j>=0;j=this.behind[j]){
+      if(c.v[j]>=.05||c.s[i]-c.half[i]-c.s[j]-c.half[j]>=4)return false
+      if(this.id[j]===id)return true
+      i=j
+    }
+    return false
+  }
   // Tracks are for trams. A car takes them only if it is off them again before a tram can be there,
   // and never to wait on them: the way is free as far as the first place where all of it can stand.
   // Looks along a lane from a distance on, or from its end into a turn.
-  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i]){
+  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i],leaveRing=false):boolean{
     const had=this.plans.get(i)
     let arcs=had?.start===t?had.round:round
     const went=arcs
@@ -952,17 +976,44 @@ export class Flow{
       // Whoever finds no place on a lane drives over all the tracks on it.
       if(n)pass(b,true)
       if(n||!lane){
-        const u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        // A long vehicle may need several short arcs before it can
+        // stand clear of the tracks. A second lap creates no new room.
+        // Plan again via the first legal exit, checking its queue too.
+        if(n&&u>=0&&this.circle(b)&&this.circle(this.goal[u])){
+          if(!leaveRing&&turns.some(v=>this.goal[v]===this.goal[u]))return this.crosses(i,rest,at,t,round,true)
+          if(leaveRing)u=this.turns[b].find(v=>!this.circle(this.goal[v])&&this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??u
+        }
+        // A crossing can leave less than a vehicle length before the
+        // next junction. Find a loaded exit before committing the rear.
+        if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
+          u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
+          if(u<0)return this.deny(i,'unloaded crossing exit',b)
+        }
         // A short arc cannot hold the whole vehicle while its exit loads.
         // Wait before entering, but let drivers already on shared track leave.
-        if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare)return this.deny(i)
+        if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare)return this.deny(i,'unloaded roundabout exit',b)
         if(u<0)break
         begin+=l.length[b]
         // Whoever left the lane by another turn may still be in the way where the two part.
         const other=this.left[b]
         stuck||=other>=0&&other!==i&&this.parting(other,b,u)>=0
         if(n){
-          if((b!==a?this.tail[b]:!lane?-1:this.kind[c.link[i]]===LANE?c.ahead[i]:this.tail[a])>=0||this.tail[u]>=0||(this.claims.get(u)??i)!==i||this.clash[u].some((w,q)=>this.users[w]>0&&this.crossing(w,this.past[u][q]))){this.want(i,[t,...turns,u]);return this.deny(i)}
+          const queue=b!==a?this.tail[b]:!lane?-1:this.kind[c.link[i]]===LANE?c.ahead[i]:this.tail[a]
+          // A vehicle already turning into this lane will be ahead of
+          // us. Reserving its only exit would trap both drivers.
+          if(b!==a)for(const entry of this.entries[b]){
+            const ahead=this.tail[entry]
+            if(ahead>=0&&ahead!==i)return this.deny(i,'entering ahead',entry,ahead)
+          }
+          const claim=this.claims.get(u)
+          const other=queue>=0?queue:this.tail[u]>=0?this.tail[u]:claim!==undefined&&claim!==i?claim:-1
+          const clash=other<0?this.clash[u].find((w,q)=>this.users[w]>0&&this.crossing(w,this.past[u][q])):undefined
+          if(other>=0||clash!==undefined){
+            this.want(i,[t,...turns,u])
+            if(clash!==undefined)return this.deny(i,'conflicting crossing',clash,this.claims.get(clash)??this.tail[clash])
+            return this.deny(i,queue>=0?'queue before turn':'reserved turn',u,other)
+          }
           turns.push(u)
         }
         pass(u,true)
@@ -975,20 +1026,20 @@ export class Flow{
         pass(b,false)
       }
       if(!row.length&&!run)return true
-      if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i)}
+      if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i,'departing driver',b,this.left[b])}
       const stop=begin+l.length[b]-this.ends(b,h)
       // A place to stand is off the tracks, and on the lane rather than in the junction before it.
       if(!mine)end=Math.max(end,along)
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
           const u=c.ahead[i]
-          if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||rears(this.zones[a],this.trams,at)-at-end<2*h+1.5)return this.deny(i)
-        }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i)}
+          if(u>=0&&c.s[u]-c.half[u]-at-end<2*h+1.5||rears(this.zones[a],this.trams,at)-at-end<2*h+1.5)return this.deny(i,'queue or tram past crossing',a,u)
+        }else if(this.full(i,b,Math.max(0,end-begin),true)){this.want(i,[t,...turns]);return this.deny(i,'no room beyond crossing',b,this.tail[b])}
         break
       }
-      if(n===5)return this.deny(i)
+      if(n===5)return this.deny(i,'no stopping place within six links',b)
     }
-    const behind=new Set<number>(),holds:[string,number][]=[]
+    const behind=new Set<number>(),holds:[string,number][]=[],firm=new Set<number>()
     // One after the other could keep somebody there for good. Whoever could go by now is next, unless this one has waited longer.
     const stays=(by:number)=>{
       if(by===i||this.held[by]>=0)return false
@@ -1020,7 +1071,14 @@ export class Flow{
       if(until===undefined){
         const merged=h>3&&hit.same&&on===a&&this.zones[on].some(z=>z.along&&z.hits.some(r=>
           r.same&&r.key===hit.key&&r.in<=c.s[i]-h&&r.out>=c.s[i]+h))
-        if(!merged)return false
+        if(!merged){
+          // A stopped tram caught by this very queue cannot go first.
+          // Keep the crossing reserved until the head has cleared it.
+          if(c.v[i]>=.05)return false
+          const others=this.trams.filter(t=>t.key!==hit.key||t.speed!==0||t.queuedBehind===undefined||!this.queueBehind(i,t.queuedBehind))
+          if(others.length===this.trams.length||!clears(hit,others,seconds,follow,stays))return false
+          firm.add(zone.id)
+        }
       }
       // The tram behind waits only if it can do so without braking hard.
       const at=holdBehind(hit,this.trams)
@@ -1028,8 +1086,13 @@ export class Flow{
       holds.push([hit.key,at])
       return true
     }
-    if(!all.every(free)){this.barred[i]=2;return false}
-    const zones=new Set([...row,...joins].map(r=>r.zone.id)),firm=new Set(t>=0?zones:[])
+    const conflict=all.find(h=>!free(h))
+    if(conflict){
+      this.delays?.set(this.id[i],{why:'tram '+conflict.hit.key+' crossing at '+conflict.hit.from.toFixed(1)+' m'})
+      this.barred[i]=2;return false
+    }
+    const zones=new Set([...row,...joins].map(r=>r.zone.id))
+    if(t>=0)for(const id of zones)firm.add(id)
     // What is left of the way they are on already stays theirs.
     if(had?.firm.size&&(t<0||had.start!==t)&&!this.over(i,had)){
       for(const z of had.firm){zones.add(z);firm.add(z)}
@@ -1144,7 +1207,11 @@ export class Flow{
     const first=live.filter(w=>w.by.some(q=>q>=0&&this.goal[q]===a)).reduce((best:number,w)=>best<0||this.sooner(w.i,best)?w.i:best,-1)
     return live.some(w=>w.i!==first&&!this.sooner(i,w.i)&&(first<0||!this.sooner(first,w.i))&&w.by.some(q=>q===t||this.clash[t].includes(q)))
   }
-  private deny(i:number){this.barred[i]=3;return false}
+  private deny(i:number,why:string,link:number,by=-1){
+    this.delays?.set(this.id[i],{why:why+' at link '+link,by:by<0?undefined:this.id[by]})
+    this.barred[i]=3
+    return false
+  }
   // The same for tracks away from the junction ahead, on this lane or just beyond this turn. Gives how hard to brake for them.
   private tracksAhead(i:number){
     const c=this.cars,l=this.links,k=c.link[i],on=this.kind[k]===TURN?this.goal[k]:k,h=c.half[i],v=c.v[i]
@@ -1192,7 +1259,10 @@ export class Flow{
       return true
     }
     this.barred[i]=1
-    if(this.full(i,b))return false
+    if(this.full(i,b)){
+      this.delays?.set(this.id[i],{why:'full exit '+this.owner[b],by:last<0?undefined:this.id[last]})
+      return false
+    }
     if(clash.length&&this.users[t]>0&&last<0&&l.length[b]<2*c.half[i]+9)return false
     if(into&&!this.gap(b,2*c.half[i]+2.5))return false
     // On a stub shorter than itself, a bus gives a junction back with its rear still in it.
@@ -1231,14 +1301,22 @@ export class Flow{
       const a=this.source[u],j=this.head[a]
       if(j<0||this.barred[j]&&(this.goal[u]!==b||this.barred[j]>1)||this.goalOf(j)!==u)continue
       if(this.pressed.has(i)&&!this.pressed.has(j))continue
+      // The driver on the main road has already agreed to let this
+      // queue drain. Its first car must be able to take that offer.
+      if(c.v[j]<.05&&(this.wanted.get(t)?.at??-Infinity)>=this.now-1&&this.yields(j,u))continue
       const left=l.length[a]-this.ends(a,c.half[j])-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
       const other=this.rank(u)
+      let yieldTo=false
       if(other>own){
         // After a while a side road takes its chance, unless the main road has waited longer.
-        if(eta<time+1.2&&(this.wait[i]<this.patience(i,t,u)||this.wait[j]>this.wait[i]))return false
+        yieldTo=eta<time+1.2&&(this.wait[i]<this.patience(i,t,u)||this.wait[j]>this.wait[i])
       }else if(other===own){
-        if(left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&(left<rest-.01||j<i)))return false
-      }else if(this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5)return false
+        yieldTo=left<6&&(this.wait[j]>this.wait[i]+.05||Math.abs(this.wait[j]-this.wait[i])<=.05&&(left<rest-.01||j<i))
+      }else yieldTo=this.wait[j]>this.patience(j,u,t)&&this.wait[j]>this.wait[i]&&left<4&&rest>v*v/4.5
+      if(yieldTo){
+        this.delays?.set(this.id[i],{why:'yielding to turn '+u,by:this.id[j]})
+        return false
+      }
     }
     return !this.blocked(i,t)
   }
@@ -1281,6 +1359,7 @@ export class Flow{
         const bike=o.cycle&&s?o.ahead?.(s):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
           // A rider holding the turn can be beyond the stopped driver's braking range.
+          this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05)this.waitingForCycle.set(this.id[i],o.id)
           return true
         }
@@ -1380,6 +1459,9 @@ export class Flow{
     return t
   }
   private onTracks(k:number,t:number){return !!(this.zones[t].length||this.swings[t].length||this.zones[this.goal[t]].length||this.zones[k].length)}
+  // A turn granted at the stop line and one reserved before crossing
+  // the tracks give the same right of way, including at the next merge.
+  private owns(i:number,t:number){return this.held[i]===t||this.claims.get(t)===i}
   // Everything beyond the current link, and the right to enter a junction.
   private look(i:number){
     const c=this.cars,l=this.links,k=c.link[i],v=c.v[i],half=c.half[i]
@@ -1415,7 +1497,7 @@ export class Flow{
       // A cyclist can reach the crossing after a driver reserved a sequence
       // of turns. Check again before turning across the rider or the rails.
       const through=!!this.smooth[cur]&&!this.zones[cur].length
-      if(rest>0&&(this.held[i]===cur||this.claims.get(cur)===i)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through)){
+      if(rest>0&&this.owns(i,cur)&&(!through||!this.onTracks(k,cur))&&this.blocked(i,cur,through)){
         press=Math.max(press,term(v,rest,0))
         // A queue of bikes can fill a turn reserved several streets ago.
         // Keep the crossing under the car and seek a new grant for the exit.
@@ -1426,7 +1508,7 @@ export class Flow{
       }
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
-      if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&this.held[i]!==cur&&this.claims.get(cur)!==i){
+      if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&!this.owns(i,cur)){
         if(rest<v*v/3.4+v*.6+7){
           // On a stub shorter than the car the last junction has to be given up first.
           if(this.held[i]>=0&&this.held[i]!==k&&l.length[k]-lap<2*half+5)this.release(i)
@@ -1504,7 +1586,7 @@ export class Flow{
     const c=this.cars,l=this.links,own=rem+l.length[t],v=c.v[i],zone=this.zone[t],free=own-zone-c.half[i]
     if(free>160)return 0
     const bound=(j:number,u:number,d:number)=>d-this.zone[u]-c.half[j]<c.v[j]*c.v[j]/6+.5
-    const sure=bound(i,t,own),place=own-this.standing(t),granted=this.held[i]===t
+    const sure=bound(i,t,own),place=own-this.standing(t),granted=this.owns(i,t)
     // Whether the second car can still stop behind the first.
     const behind=(a:number,near:number,b:number,far:number)=>far-near-c.half[a]-c.half[b]>c.v[b]*c.v[b]/5+2
     let press=0
@@ -1512,7 +1594,11 @@ export class Flow{
       const first=bound(j,u,d),mine=d-credit===place?this.id[i]<this.id[j]:place<d-credit
       if(first&&sure?d===own?this.id[j]>this.id[i]:d>own:
         first?mine&&behind(i,own,j,d):sure?mine||!behind(j,d,i,own):mine)return
-      press=Math.max(press,term(v,own-d-c.half[j]-c.half[i],c.v[j]))
+      const brake=term(v,own-d-c.half[j]-c.half[i],c.v[j])
+      if(brake>press){
+        this.delays?.set(this.id[i],{why:'merge at turn '+t,by:this.id[j]})
+        press=brake
+      }
     }
     const joining=this.entries[this.goal[t]],mates=this.mates[t],all=joining.length+mates.length
     for(let n=0;n<all;n++){
@@ -1524,7 +1610,7 @@ export class Flow{
         const d=l.length[u]+l.length[a]-c.s[j]
         if(d>own+160)break
         // Whoever holds a grant does not wait for someone still asking for one.
-        if(this.goalOf(j)===u&&!(granted&&this.clash[u].length&&this.held[j]!==u))see(j,u,d,credit)
+        if(this.goalOf(j)===u&&!(granted&&this.clash[u].includes(t)&&!this.owns(j,u)))see(j,u,d,credit)
       }
     }
     // Falling in behind is enough, and so is stopping before the shared part.
@@ -1577,7 +1663,7 @@ export class Flow{
     const c=this.cars
     if(!this.bodies.length)return
     for(let i=0;i<this.high;i++){
-      const first=c.link[i]<0?undefined:this.meets(i)
+      const first=c.link[i]<0?undefined:this.meets(i,true)
       if(!first)continue
       // Trams are known no further out than this, so one can come upon a car that never saw it.
       if(first.tram&&this.room<1.5&&Math.hypot(this.spot[0]-this.focus.x,this.spot[2]-this.focus.z)>this.reach.street+15){this.remove(i);continue}
@@ -1586,7 +1672,7 @@ export class Flow{
     }
   }
   /** The first of the people, trams and vehicles of the other traffic layer on a car's way. Leaves how far it is and how fast it goes. */
-  private meets(i:number){
+  private meets(i:number,driving=false){
     const c=this.cars,l=this.links,k=c.link[i]
     pose(l,k,c.s[i],this.spot,0)
     const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
@@ -1598,9 +1684,11 @@ export class Flow{
       // reaction and braking. Include the approach in the distance check.
       // When both approach a bend, a rider pulling away from a stop
       // can gain 1.1 m/s each second over the two reaction intervals.
+      const person=!o.cycle&&!o.tram&&o.h<=.5
+      const waiting=person&&!o.crossing&&o.speed===0
       const along=o.tx*tx+o.tz*tz
       const gain=along<=-.7&&o.speed>0?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
-      const travel=o.cycle?reaction*(o.speed+gain):0
+      const travel=o.cycle?reaction*(o.speed+gain):o.crossing?reaction*Math.max(o.speed,1):0
       if(dx*dx+dz*dz>(range+o.h+2*travel)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
       // Braking for that cyclist as well would hold both of them here.
@@ -1631,7 +1719,20 @@ export class Flow{
         const u=o.x-this.rear[0],w=o.z-this.rear[2]
         const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
           &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
-        if(crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
+        // A person standing off the crossing has no intention to enter
+        // the lane. Check the actual side clearance in the driver's frame.
+        if(waiting){
+          const side=Math.abs(u*this.rear[5]-w*this.rear[3])
+          if(Math.abs(u*this.rear[3]+w*this.rear[5])<o.h+.7){
+            const room=side-o.w-flanks[this.make[i]]
+            if(room<.15){
+              if(d-c.half[i]<gap){gap=d-c.half[i];lead=0;first=o}
+              break
+            }
+            if(driving&&room<.4)c.cap[i]=Math.min(c.cap[i],1.4)
+          }
+        }else if(o.crossing&&Math.abs(u*this.rear[3]+w*this.rear[5])<o.h+.7&&Math.abs(u*this.rear[5]-w*this.rear[3])<o.w+flanks[this.make[i]]+.4||
+          crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
           // When the paths merge, follow the rear wheel at its current position.
           const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
           // On a bend the rider's front wheel can still point into the
@@ -1662,6 +1763,39 @@ export class Flow{
       if(lane>=0&&!(this.rights[lane>>3]&pass(!!(lane&4),this.make[i]===4)))yield this.id[i]
     }
   }
+  /** Trace a stopped driver on demand. A turn and the lane beyond it can
+   * both contain the back of a queue, even when this lane is empty. */
+  delay(id:number):{why:string;by?:number|string}|undefined{
+    const c=this.cars,i=this.id.indexOf(id)
+    if(i<0||c.link[i]<0)return
+    const k=c.link[i],l=this.links
+    if(c.v[i]>.05)return {why:'moving at '+c.v[i].toFixed(2)+' m/s'}
+    const j=c.ahead[i]
+    if(j>=0&&c.s[j]-c.s[i]-c.half[j]-c.half[i]<4)return {why:'queue',by:this.id[j]}
+    const o=this.meets(i)
+    if(o&&this.room<=standing+.5){
+      const why=o.tram?'tram':o.cycle?'cyclist':o.crossing?'person crossing':'person standing'
+      return {why:why+' at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.uid??o.id}
+    }
+    const rider=this.waitingForCycle.get(id)
+    if(rider!==undefined)return {why:'cyclist in turn',by:rider}
+    const decision=this.delays?.get(id)
+    if(decision)return decision
+    const t=this.kind[k]===TURN?k:this.toward(k,this.pick[i],this.make[i])
+    if(t<0)return {why:'no loaded exit from lane '+this.owner[k]+' towards '+this.pick[i]}
+    const b=this.goal[t]
+    for(const next of [t,b]){
+      const last=this.tail[next]
+      if(last>=0&&last!==i&&c.v[last]<.05)return {why:'queue on '+(next===t?'turn ':'exit ')+next,by:this.id[last]}
+    }
+    for(const u of this.clash[t]){
+      const claim=this.claims.get(u)??this.tail[u]
+      if(claim>=0&&claim!==i)return {why:'conflicting turn '+u,by:this.id[claim]}
+    }
+    if(this.following(i,b)<0)return {why:'no loaded way beyond exit '+this.owner[b]}
+    return {why:['junction priority','receiving lane','tram reservation','blocked exit'][this.barred[i]]+
+      ' at link '+k+' turn '+t+' exit '+this.owner[b]+' after '+this.wait[i].toFixed(1)+' s'}
+  }
   /** Who stands, and who holds them, for the checks. */
   *waits(){
     const c=this.cars
@@ -1685,7 +1819,7 @@ export class Flow{
         const next=this.kind[k]===TURN?this.goal[k]:this.goalOf(i)
         // The next road can load inside braking distance. Reaching the
         // end of the lane still gives no right to enter a rail crossing.
-        if(next>=0&&this.kind[k]===LANE&&this.held[i]!==next&&this.claims.get(next)!==i&&this.onTracks(k,next)){
+        if(next>=0&&this.kind[k]===LANE&&!this.owns(i,next)&&this.onTracks(k,next)){
           c.s[i]=l.length[k];c.v[i]=0
           break
         }
@@ -1729,6 +1863,7 @@ export class Flow{
     const c=this.cars
     this.stops()
     this.waitingForCycle.clear()
+    this.delays?.clear()
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
     this.obstacles()
     drive(c,this.links,this.high,tick)

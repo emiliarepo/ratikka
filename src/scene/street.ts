@@ -513,13 +513,13 @@ export class Neighbours{
     }
     const {traffic,extra}=this
     if(traffic){
-      const others:(Foreign&{cycle?:boolean})[]=[...extra.boxes]
+      const others:Array<Streets['others'][number]>=[...extra.boxes]
       for(const a of this.people)if((!game.bicycle||a.id!==playerId)&&!a.aboard&&a.pose!=='cycle')
-        others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed})
+        others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed,crossing:a.crossing})
       if(game.mode==='walk'&&game.walker){
         const bike=game.bicycle
         others.push(bike?{...game.walker,id:playerId,cycle:true,tx:Math.sin(bike.heading),tz:-Math.cos(bike.heading),h:.93,w:.38,speed:bike.speed}
-          :{...game.walker,tx:1,tz:0,h:.5,w:.5,speed:0})
+          :{...game.walker,tx:Math.sin(game.walker.bearing),tz:-Math.cos(game.walker.bearing),h:.5,w:.5,speed:game.pace})
       }
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
@@ -550,7 +550,7 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    this.people=this.fade(this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    this.people=this.fade(this.walkers.update({clock,roads:traffic?.flow,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>{
         const step=game.bicycle?.detour(p,y,clock,this.city.ground)??p
         return game.solids?.aside(step,y,dx,dz)??step
