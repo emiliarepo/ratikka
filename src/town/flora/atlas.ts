@@ -255,8 +255,9 @@ function turnCrown(tree:TreeModel,view:number):TreeModel{
   }
 }
 
-function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
+function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season,fine:boolean,barkPhoto?:HTMLImageElement) {
   for(let i=0;i<16;i++) {
+    if(i)yield
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
     c.beginPath()
@@ -437,6 +438,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           c.fillRect(0,0,size,size)
         }
         c.restore()
+        yield
         if(++view===views){slot++;view=0}
       }
     }
@@ -447,7 +449,16 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
 /** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
 export function atlas(models:readonly TreeModel[],season:()=>Season,fine:()=>boolean) {
   let bark:HTMLImageElement|undefined
-  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season(),fine(),bark))
+  const texture=drawnPicture(size*4,size*4,function*(c,canvas){
+    // A season change or the bark photograph can arrive between crown views.
+    // In that case clear the old drawing and finish with the current colours.
+    for(;;){
+      const when=season(),detail=fine(),photo=bark
+      yield* draw(c,canvas,models,when,detail,photo)
+      if(when===season()&&detail===fine()&&photo===bark)return
+      c.clearRect(0,0,canvas.width,canvas.height)
+    }
+  })
   // The painted grain is ready for first use and doubles as an offline
   // fallback. The photographs go into the same atlas as the leaf sprays.
   if(typeof Image!=='undefined'){
