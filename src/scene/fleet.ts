@@ -38,6 +38,7 @@ interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
 // A detailed car stands in for the simple one within DETAIL metres, and is begun LEAD metres before. One that nobody
 // has needed for FORGET seconds is dropped.
 const DETAIL=100,LEAD=45,FORGET=5
+const detailKey=(route:Route,stock:Stock,entry:SessionTraffic)=>'high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
 type Pooled=Car & {uid?:string,usedAt:number,posed?:boolean}
 type Visible={entry:SessionTraffic,stock:Stock,train:Car,pos:Pose,dist:number}
 
@@ -269,6 +270,34 @@ export class Fleet{
       }
     }
   }
+  // The Metro sees the nearest surface trams at full detail as soon as the bore
+  // opens. Use the same unfinished cars as an approach along the street.
+  prepare(game:Session,ctx:Frame,here:Position){
+    for(const entry of game.others){
+      const stock=entry.stock??'x54'
+      if(isScenery(stock)||stock==='valmet'&&!kit||game.ownsParkedCar(entry))continue
+      const route=this.routes[entry.key]
+      if(route.beyond(entry.s,here.x,here.z,DETAIL+LEAD))continue
+      const pos=route.pose(entry.s),dist=(pos.x-here.x)**2+(pos.z-here.z)**2
+      if(dist<(DETAIL+LEAD)**2)this.plan(entry,route,stock,dist,ctx.time)
+    }
+    this.forget(ctx.time)
+    if(this.makings.size)this.work(false)
+  }
+  private plan(entry:SessionTraffic,route:Route,stock:Stock,dist:number,time:number){
+    const high=detailKey(route,stock,entry)
+    if(this.pool.has(high))return
+    const making=this.makings.get(high)??{steps:this.detailed(route,numberFor(entry),stock),dist,wantedAt:time}
+    making.dist=dist
+    making.wantedAt=time
+    this.makings.set(high,making)
+  }
+  private forget(time:number){
+    for(const [key,{made,wantedAt}] of this.makings)if(Math.abs(time-wantedAt)>FORGET){
+      made?.dispose()
+      this.makings.delete(key)
+    }
+  }
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false,freeEye?:T.Vector3){
     const inCar=game.mode==='drive'&&!game.work||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
@@ -324,7 +353,7 @@ export class Fleet{
       // A view of the player's train shows its other units as well as their own.
       const own=outside&&entry.uid===(game.controlled??'own')
       const near=own||game.mode==='walk',detail=near&&dist<DETAIL**2?'high':'low'
-      const high='high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
+      const high=detailKey(route,stock,entry)
       const key=detail==='high'?high:isTrain(stock)?'low'+high.slice(4):'low/'+stock+'/'+fleetFor(route.line)
       // While city tiles delay a distant spawn, spend only a slice on it.
       // Keep one candidate outside the pool and reconsider it every frame.
@@ -338,12 +367,7 @@ export class Fleet{
         continue
       }
       if(hidden)continue
-      if(near&&detail==='low'&&dist<(DETAIL+LEAD)**2&&!this.pool.has(high)){
-        const making=this.makings.get(high)??{steps:this.detailed(route,numberFor(entry),stock),dist,wantedAt:ctx.time}
-        making.dist=dist
-        making.wantedAt=ctx.time
-        this.makings.set(high,making)
-      }
+      if(near&&detail==='low'&&dist<(DETAIL+LEAD)**2)this.plan(entry,route,stock,dist,ctx.time)
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       const uid=unitId(entry.uid,entry.unit)
@@ -390,10 +414,7 @@ export class Fleet{
       this.visible.push({entry,stock,train,pos,dist})
     }
     // Looking away for a moment loses nothing.
-    for(const [key,{made,wantedAt}] of this.makings)if(Math.abs(ctx.time-wantedAt)>FORGET){
-      made?.dispose()
-      this.makings.delete(key)
-    }
+    this.forget(ctx.time)
     // A visible car later in the list can still take the last free body.
     if(next&&this.pool.get(next.key)?.some(c=>!using.has(c)))next=undefined
     if(next!==this.approaching)this.approaching?.made?.dispose()
