@@ -61,7 +61,10 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       const u=(e.x-x)*tx+(e.z-z)*tz
       if(u>0&&u<len&&!entries.some(a=>Math.abs(a-u)<.5))entries.push(u)
     }
-    for(const shop of shops)if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
+    for(const shop of shops){
+      if(shop.store==='entry')entries.push(shop.x)
+      else if(shop.id.startsWith('v'))entries.push(shop.x+(Number(shop.id.slice(1))%5%2?1:-1)*(shop.width/2-.66))
+    }
     function place(kind:Piece,u:number,back:number){
       const [w,d]=sizes[kind],low=flat.has(kind),mid=back+d/2
       const X=x+tx*u-tz*mid,Z=z+tz*u+tx*mid
@@ -102,7 +105,8 @@ export function* pavementSites(tile:Tile,rows:readonly StreetRow[],stops:readonl
       sites.push({x:X,z:Z,y:foot.y,tx,tz,kind,seed:(seed+Math.round(u*23))>>>0})
       return true
     }
-    for(const {x:u,width,kind,id} of shops){
+    for(const {x:u,width,kind,id,store} of shops){
+      if(store)continue
       const side=Number(id.slice(1))%5%2?-1:1,offer=stock(kind)
       const start=u+side*(width*.5-sizes[offer][0]-.36)
       if(width>2*sizes[offer][0]+.72&&!place(offer,start,.41)&&offer!=='board')
