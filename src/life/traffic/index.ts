@@ -40,7 +40,7 @@ interface RoadTraffic {
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
-  cyclists(visit:(bike:Foreign,ahead?:(seconds:number)=>Box)=>void):void
+  cyclists(visit:(bike:Foreign & {waitingFor?:number},ahead?:(seconds:number)=>Box)=>void):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -2271,7 +2271,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
       for(const a of active??[]){
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
-        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed},
+        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed,waitingFor:a.outside},
           speed?time=>sample(a,Math.min(speed*time,a.remaining-1)):undefined)
       }
     },

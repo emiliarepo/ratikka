@@ -10,7 +10,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;ahead?:(seconds:number)=>{x:number;z:number;tx:number;tz:number}}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;waitingFor?:number;ahead?:(seconds:number)=>{x:number;z:number;tx:number;tz:number}}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -1624,9 +1624,10 @@ export class Flow{
       // When both approach a bend, a rider pulling away from a stop
       // can gain 1.1 m/s each second over the two reaction intervals.
       const along=o.tx*tx+o.tz*tz
-      // A pause between pedal strokes must not make the approach
-      // disappear. Turns have a separate admission check for stopped riders.
-      const gain=along<=-.7&&(o.speed>0||this.kind[k]===LANE)?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
+      // A stopped rider can set off as soon as another vehicle clears.
+      // When yielding to this driver, only the present body is in the way.
+      const yielding=!o.speed&&o.waitingFor===this.id[i]
+      const gain=along<=-.7&&(o.speed>0||!yielding&&this.kind[k]===LANE)?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
       const travel=o.cycle?reaction*(o.speed+gain):0
       if(dx*dx+dz*dz>(range+o.h+2*travel)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
@@ -1668,7 +1669,7 @@ export class Flow{
           // Between junctions only the sampled path protects the rider.
           // Stop before the interval containing the first conflict on
           // both paths. Riders test their way ahead in metre steps.
-          const space=oncoming?2*o.h+(this.kind[k]===LANE?interval+1:0):0
+          const space=oncoming&&!yielding?2*o.h+(this.kind[k]===LANE?interval+1:0):0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
