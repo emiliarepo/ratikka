@@ -95,7 +95,12 @@ test('street finishes keep a measured wall across detail levels and vary unsurve
     return tone
   }
   const survey:[string,number,string,number]=['#907361',.91,'#b5b4b1',1]
-  assert.equal(paint(25,true,survey),paint(25,false,survey))
+  // Kaisaniemenkatu 8 has a cream sample with limited support.
+  const weak:[string,number,string,number]=['#e3e1ce',.43,'#babfaa',.72]
+  for(const deep of [false,true]){
+    assert.equal(paint(25,deep,survey),0x907361)
+    assert.equal(paint(25,deep,weak),0xe3e1ce)
+  }
   const houses=Array.from({length:32},(_,i)=>paint(i,true))
   assert.ok(new Set(houses).size>=6)
   assert.equal(paint(25,true),houses[25])
