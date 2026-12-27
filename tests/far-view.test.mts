@@ -1,3 +1,4 @@
+import {hills} from '../web/town/ground/hills.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
@@ -262,4 +263,41 @@ test('terrain skirts close every gap between detail steps without hanging into r
     assert.ok(drop[41]>2)
     assert.ok(drop[60]<.0501)
   }
+})
+
+test('the shore keeps the signed map page and the optional regional grid replaces it',async()=>{
+  const sea=new Uint8Array(9*9).fill(255),h=new Int16Array(9*9).fill(420)
+  sea[0]=2
+  const far=await landOf([-32,-32,32,32],h,sea)
+  assert.deepEqual([...far.hills.slice(-4)],[24,255,127,127])
+  assert.deepEqual([...far.hills.slice(0,4)],[0,0,128,128])
+  const meta={bounds:[-32,-32,32,32]},index={version:2,step:8,square:1536,raised:{}}
+  const grid=Uint8Array.from({length:18},(_,i)=>i)
+  const load=()=>Promise.reject(Error('No file expected'))
+  const {land}=farView(meta,{...index,relief:base64(grid)},load)
+  assert.equal(land.regional,true)
+  assert.deepEqual(land.hills,grid)
+  assert.throws(()=>farView(meta,{...index,relief:base64(grid.slice(2))},load),/Invalid regional relief/)
+})
+
+test('the relief omits the centre, stays out of shadows and restores its inner ring on phone',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm()
+  const layer=hills(land,sky.u,terrainKit({bounds},land,sky))
+  const [surface,blocks]=layer.mesh.children
+  assert.ok(surface instanceof Mesh&&blocks instanceof Mesh)
+  assert.ok(!surface.castShadow&&!blocks.castShadow)
+  const grid=surface.geometry,triangles=[]
+  for(const reach of [720,1850,720]){
+    layer.update(reach,0,0)
+    const size=grid.drawRange.count
+    assert.ok(size>0&&size<grid.index!.count)
+    triangles.push(size/3)
+    const p=grid.attributes.position
+    for(let i=0;i<size;i+=6){
+      const ids=[0,1,2,5].map(j=>grid.index!.getX(i+j))
+      assert.ok(ids.some(id=>Math.hypot(p.getX(id),p.getZ(id))>=reach-96))
+    }
+  }
+  assert.equal(triangles[0],triangles[2])
+  assert.ok(triangles[1]<triangles[0])
 })

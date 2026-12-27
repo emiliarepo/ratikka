@@ -12,14 +12,14 @@ const ABREAST=4,AGAIN=5000
 
 type Area=readonly [x0:number,z0:number,x1:number,z1:number]
 export interface Land {side:number;h:Int16Array<ArrayBuffer>;ground:Uint8Array<ArrayBuffer>}
-export interface FarIndex {step:number;raised:Readonly<Record<string,readonly (readonly [first:number,end:number])[]>>}
+export interface FarIndex {step:number;relief?:string;raised:Readonly<Record<string,readonly (readonly [first:number,end:number])[]>>}
 
 export function readFarIndex(value:unknown):FarIndex{
   if(!record(value)||value.version!==2)throw Error('horizon.rc is of another version. Run: python -m compiler.far_view CITY')
   const {step,square,raised}=value
   if(!finite(step)||step<=0||SQUARE%step||square!==SQUARE||!record(raised)||
     !Object.values(raised).every(spans=>list(spans)&&spans.every(s=>list(s)&&s.length===2&&s.every(finite))))throw Error('Invalid horizon.rc')
-  return {step,raised:raised as FarIndex['raised']}
+  return {step,raised:raised as FarIndex['raised'],relief:typeof value.relief==='string'?value.relief:undefined}
 }
 
 export function readLand(value:unknown):Land{
@@ -95,10 +95,13 @@ export class FarGround{
   /** The kind of ground at every point near the player. It repeats every `wrap` points. */
   readonly picture:Uint8Array<ArrayBuffer>
   readonly wrap:number
+  /** Height, woodland cover and signed page coordinates at every fourth point. */
+  readonly hills:Uint8Array<ArrayBuffer>
+  readonly regional:boolean
   /** Goes up with every square that arrives. */
   arrivals=0
 
-  constructor(readonly bounds:Area,readonly step:number,files:ReadonlySet<string>,load:(id:string)=>Promise<Land>,private readonly across=ACROSS){
+  constructor(readonly bounds:Area,readonly step:number,files:ReadonlySet<string>,load:(id:string)=>Promise<Land>,private readonly across=ACROSS,relief?:string){
     this.count=SQUARE/step
     this.left=Math.round(bounds[0]/step)
     this.top=Math.round(bounds[1]/step)
@@ -106,6 +109,9 @@ export class FarGround{
     this.rows=Math.round((bounds[3]-bounds[1])/step)+1
     this.wrap=across*this.count
     this.picture=new Uint8Array(this.wrap**2)
+    this.regional=relief!==undefined
+    this.hills=relief===undefined?new Uint8Array((this.wrap/4)**2*4):decodeBase64(relief)
+    if(this.regional&&this.hills.length!==2*Math.ceil(this.columns/4)*Math.ceil(this.rows/4))throw Error('Invalid regional relief')
     this.land=new Residents(files,load,(id,land)=>this.paint(id,land))
   }
   /** Where the first column and row of the grid are in the picture. */
@@ -116,9 +122,17 @@ export class FarGround{
     const [i,k]=id.split('_').map(Number)
     return [Math.max(this.left,i*this.count),Math.max(this.top,k*this.count)]
   }
-  private paint(id:string,{side,ground}:Land){
+  private paint(id:string,{side,ground,h}:Land){
     const {wrap,picture}=this,[left,top]=this.corner(id),[a,b]=[left,top].map(v=>(v%wrap+wrap)%wrap)
     for(let r=0;r*side<ground.length;r++)picture.set(ground.subarray(r*side,(r+1)*side),(b+r)*wrap+a)
+    if(!this.regional)for(let r=0;r*side<ground.length;r+=4)for(let c=0;c<side;c+=4){
+      const k=r*side+c,q=(b+r)*wrap/4+a+c
+      const water=ground[k]===255||h[k]<=0
+      this.hills[q]=water?0:Math.min(255,16+Math.round(h[k]/50))
+      this.hills[q+1]=water?0:ground[k]===2?255:ground[k]===3?95:0
+      this.hills[q+2]=128+Math.floor((left+c)/wrap)
+      this.hills[q+3]=128+Math.floor((top+r)/wrap)
+    }
     this.last=undefined
     this.arrivals++
   }

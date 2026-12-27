@@ -404,11 +404,11 @@ test('clear streets have cooler shade and warmer direct sun at noon and in the a
   }
 })
 
-test('the clear sky grades into a pale horizon and direct output carries more distance haze',()=>{
+test('the clear sky grades into a pale horizon with the same clear-air density on both render paths',()=>{
   sample(day,post)
   const haze=u.haze.value
   sample(day,{...post,post:false})
-  assert.ok(u.haze.value>haze)
+  assert.equal(u.haze.value,haze)
   assert.ok(u.skyTop.value.r<u.skyMid.value.r&&u.skyMid.value.r<u.horizon.value.r)
   // Keep the summer sky pale enough for the sunlit northern horizon.
   assert.ok(u.skyTop.value.r>u.skyTop.value.b*.07&&u.skyMid.value.r>u.skyMid.value.b*.25)
@@ -476,8 +476,12 @@ test('daylight separates the colour of the air between blocks from the bright ho
     const air=u.hazeTint.value,horizon=u.horizon.value
     assert.ok(air.r<horizon.r*.7&&air.b>air.r)
     const contrast=(metres:number)=>1-valueOf(clearAir(float(metres*u.haze.value)))[0]
-    assert.ok(contrast(50)>.97&&contrast(300)>.55&&contrast(300)<.93)
-    assert.ok(contrast(1000)>.15&&contrast(1000)<contrast(300)/2)
+    // Keep a green foreground shore, a blue middle distance and a
+    // softer far skyline without a jump at the end of the mist pass.
+    const samples=[50,300,1000,2000,2600,5000,10000].map(contrast)
+    assert.ok(samples.every((v,i)=>!i||v<samples[i-1]))
+    assert.ok(contrast(300)>.96&&contrast(1000)>.8&&contrast(2000)>.55)
+    assert.ok(contrast(5000)>.15&&contrast(5000)<.4&&contrast(10000)<.1)
     sample({...day,weather:'overcast'},mode)
     assert.ok(air.r>horizon.r*.9)
   }

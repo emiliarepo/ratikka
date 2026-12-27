@@ -33,6 +33,7 @@ import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
+import {hills} from '../town/ground/hills.js'
 import {groundColours,terrainKit} from '../town/ground/terrain.js'
 import type {Screen} from '../render/screen.js'
 import type {Hold} from '../render/hold.js'
@@ -255,6 +256,7 @@ export class CityView {
   paths:Paths
   ground:Ground
   terrain:TerrainKit
+  private hills:ReturnType<typeof hills>
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
@@ -491,7 +493,8 @@ export class CityView {
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
-    this.layers.terrain.add(this.terrain.distant)
+    this.hills=hills(horizon.land,weather.u,this.terrain)
+    this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed)
@@ -623,6 +626,9 @@ export class CityView {
   }
   /** Shows the distant ground around the eye. In a hurry it lays now what should have been there already. */
   private layLand(hurry:boolean|'ahead'){
+    // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
+    // on the first open selection, even if the camera barely moved.
+    if(!this.underCover)this.hills.update(this.lod().coarse,this.origin.x,this.origin.z)
     this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
