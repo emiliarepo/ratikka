@@ -696,9 +696,10 @@ export class Flow{
     const jam=new Map<number,number>(),c=this.cars
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
-      if(k<0||this.wait[i]<=15)continue
+      if(k<0||this.wait[i]<=4)continue
       const lane=this.owner[this.kind[k]===TURN?this.source[k]:k],key=(lane>>3)*2+(lane&4?1:0)
-      jam.set(key,Math.max(jam.get(key)??0,Math.min(1,(this.wait[i]-15)/30)))
+      const delay=this.arterial(lane>>3)?15:4
+      if(this.wait[i]>delay)jam.set(key,Math.max(jam.get(key)??0,Math.min(1,(this.wait[i]-delay)/(2*delay))))
     }
     if(jam.size){
       const rows:{key:number;all:Exit[];total:number}[]=[]
@@ -972,18 +973,8 @@ export class Flow{
       if(!row.length&&!run)return true
       if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i)}
       const stop=begin+l.length[b]-this.ends(b,h)
-      // A driver joining a long lane behind traffic going the same way
-      // needs space beyond the rails for that whole queue. With that space
-      // available, check the crossing here instead of claiming every junction
-      // on the street. Approaching trams still have to clear every hit below.
-      if(!mine){
-        // The first car still has to secure its exit. A stopped queue is
-        // no invitation to enter, even if the far end looks clear.
-        const leader=this.tail[b]
-        const follow=b!==a&&leader>=0&&c.v[leader]>2&&along>=begin+2*h+spare&&l.length[b]>short&&
-          this.zones[b].some(z=>z.along&&z.from<2*h&&z.hits.every(hit=>hit.same))
-        if(!follow||!this.runs(i,b,arcs))end=Math.max(end,along)
-      }
+      // A place to stand is off the tracks, and on the lane rather than in the junction before it.
+      if(!mine)end=Math.max(end,along)
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
           const u=c.ahead[i]
@@ -1247,21 +1238,27 @@ export class Flow{
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       // An oncoming rider can reach the bend before a driver starting
       // from rest is through it. Look as far as the approach we can see.
-      const approaching=o.cycle&&o.tx*(l.x[p+1]-l.x[p])+o.tz*(l.z[p+1]-l.z[p])<0
+      const against=(j:number)=>o.tx*(l.x[j+1]-l.x[j])+o.tz*(l.z[j+1]-l.z[j])<0
+      // A driver turning left can face a rider who was originally behind.
+      const approaching=o.cycle&&(against(p)||against(p+n-1))
       if(oncomingOnly&&(!approaching||!o.ahead))continue
       const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
-      const horizon=approaching?Math.max(3,Math.min(8,Math.ceil(this.takes(i,distance,7)))):3
+      const horizon=approaching?Math.max(3,Math.min(8,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
       // A nominally straight connection can bend across an oncoming
       // cycle path. Check the planned curve as well as the tangent.
       const across=(x:number,z:number,tx:number,tz:number)=>{
-        for(let q=0;q<=n;q+=2){
-          const dx=x-l.x[p+q],dz=z-l.z[p+q]
-          if(Math.abs(dx*tx+dz*tz)<o.h+1.6&&Math.abs(dx*tz-dz*tx)<o.w+1.4)return true
+        const meets=(j:number)=>{
+          const dx=x-l.x[j],dz=z-l.z[j]
+          return Math.abs(dx*tx+dz*tz)<o.h+1.6&&Math.abs(dx*tz-dz*tx)<o.w+1.4
         }
-        return false
+        for(let q=0;q<=n;q+=2)if(meets(p+q))return true
+        // The bike path can cross just beyond the curve. Allow the
+        // driver to straighten up and clear the bend with the rear too.
+        const exit=l.first[this.goal[t]]
+        return approaching&&(meets(exit)||meets(exit+1)||meets(exit+2))
       }
       for(let s=0;s<=horizon+(oncomingOnly?1:0);s++){
-        const bike=oncomingOnly&&s?o.ahead?.(s):undefined
+        const bike=approaching&&s?o.ahead?.(s):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
           // A rider holding the turn can be beyond the stopped driver's braking range.
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05)this.waitingForCycle.set(this.id[i],o.id)

@@ -1,13 +1,5 @@
 [
   {
-    "name": "a driver needs every block empty before joining a shared lane",
-    "file": "life/traffic/flow/index.js",
-    "from": "if (!follow || !this.runs(i, b, arcs))",
-    "to": "if (true)",
-    "check": "tests/one-network.test.mjs",
-    "fails": "a driver may follow another along a shared block"
-  },
-  {
     "name": "a tram already stopped behind a car needs braking distance",
     "file": "life/traffic/flow/tracks.js",
     "from": "tram.speed > 0 || front >= hit.from",

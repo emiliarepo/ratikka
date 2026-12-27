@@ -72,7 +72,8 @@ device. Ship this client together with the city containing the access rules and 
   lane or 900 per lane on a wider carriageway. On start and after a jump the
   initial spacing uses 68% of posted speed on these roads to allow for signals.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
-  lower settings. When a queue lasts over 15 seconds, fewer drivers set off towards it.
+  lower settings. Fewer drivers set off towards a queue after four seconds of waiting,
+  or fifteen seconds on a divided arterial where a group can still clear the junction.
   Six passes spread this reduction back along the approaches. Waiting on one road
   does not cut off departures on unconnected roads.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section

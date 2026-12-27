@@ -469,24 +469,6 @@ test('a stopped tram just short of a turn lets the car in front clear the rails'
   assert.equal(clears(hit,[tram],5),false,'a driver outside the shared lane still waits')
 })
 
-test('a driver may follow another along a shared block but still waits for an approaching tram',()=>{
-  const roads=[road('Main','primary',CARS,[[-900,0],[0,0]]),road('Main','primary',CARS,[[0,0],[160,0]]),
-    road('Main','primary',CARS,[[160,0],[900,0]])]
-  const routes={'1-0':line('1-0',[[0,300],[0,1.75],[160,1.75],[160,300]],[0,755])}
-  for(const tram of [false,true]){
-    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,routes)
-    const trams=tram?[{uid:'across',key:'1-0',s:295,speed:0,stock:'x54' as const,doors:1}]:[]
-    const focus={x:0,z:0}
-    streets.advance(.1,trams,focus,at)
-    assert.ok(flow.accept(0,34,'car',866,5))
-    assert.ok(flow.accept(16,35,'car',45,5))
-    for(let i=1;i<=80;i++)streets.advance(.1,trams,focus,at+i/10)
-    const cars=flow.visible(at+8,0,0),follower=cars.find(c=>c.id===34)!,leader=cars.find(c=>c.id===35)!
-    assert.ok(leader.x>100&&leader.x<160,'the leading car still has part of the block to travel')
-    assert.ok(tram?follower.x<0:follower.x>30,'only the tram needs the junction kept clear')
-  }
-})
-
 test('a driver waiting for a crossing takes the side street when a tram catches up',()=>{
   function leave(follow:boolean){
     const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','residential',CARS,[[0,0],[0,900]])]
@@ -772,13 +754,13 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
 })
 
 test('a turning car leaves room for an oncoming bicycle on the inside of a bend',()=>{
-  for(const [rise,offset] of [[720,2],[720,5],[1170,7]]){
+  for(const [rise,offset,s] of [[720,2,80],[720,5,80],[1170,7,80],[720,7,58],[720,4,64]]){
     const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-rise]]),road('Side','residential',CARS,[[0,0],[0,900]])]
     const flow=new Flow(net(roads),flat,undefined,0),focus={x:0,z:0}
     const p:Point[]=[[100,10,1.675-offset],[-100,10,1.675-offset]]
     const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
     const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,{},
-      [{kind:'cycle',id:10,edge:0,s:80,speed:4}])
+      [{kind:'cycle',id:10,edge:0,s,speed:4}])
     const streets=new Streets(flow,{},bikes)
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,34,'car',870,4))
@@ -791,7 +773,7 @@ test('a turning car leaves room for an oncoming bicycle on the inside of a bend'
       // emergency braking. At 10 Hz a drop of 0.6 m/s is full braking.
       if(rise===1170)assert.ok(previous-car.speed<.5,'driver slows before the bend')
       previous=car.speed
-      if(i===180)assert.ok(car.x>0&&bike.x< -30)
+      if(i===180)assert.ok(car.x>0&&bike.x< (s===80?-30:-25))
     }
   }
 })
