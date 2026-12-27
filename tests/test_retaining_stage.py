@@ -515,7 +515,11 @@ def test_a_path_along_a_mapped_wall_keeps_its_level_and_the_wall():
     ways = rw.Ways([path], [1.05], walls=[wall])
     stage = SimpleNamespace(ways=ways, landings=sh.STRtree([]),
                             window=lambda i, k: (h, np.full(x.shape, PAVE), np.ones(x.shape, bool)))
-    _, _, (rows, _, _, ground) = rw.opened(stage, 0, 0)
+    _, _, (rows, dx, dz, ground) = rw.opened(stage, 0, 0)
     lines = [q-np.array([rw.HALO, rw.HALO, 0, 0]) for q in rows]
     assert not ways.lost(0, 0, h, ground, lines)
     assert any(sh.LineString(q[:, :2]).intersection(wall.buffer(.1)).length > 160 for q in lines)
+    # The walking surface meets the wall on the diagonal, including beside the path.
+    distance = x-70-.2*(z-12)
+    beside = (z > 20) & (z < 160) & (abs(distance) < .95)
+    assert np.max(abs(distance+dx-.2*dz)[beside]) < .08
