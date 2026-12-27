@@ -21,6 +21,7 @@ function mockService():MetroService{
   const run={
     id:'r1',order:0,first:0,last:2,stopCount:3,
     trip:{line:'M1' as const,fi:'S2',sv:'S2'},
+    departs:[43200,43280,43360],
     calls:[{arrive:43180,depart:43200},{arrive:43260,depart:43280},{arrive:43340,depart:43360}],
   }
   const route={

@@ -65,7 +65,8 @@ import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {isTrain} from '../vehicles/train-type.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
-import {routesFrom,mod} from '../core/route.js'
+import {Points,routesFrom,mod} from '../core/route.js'
+import {tuckAway} from '../core/tuck.js'
 import {SHORT_PATHS,fromShort} from '../core/short.js'
 import {askEarly,dedupeReads} from '../core/early.js'
 import {part as fetched} from '../core/part.js'
@@ -322,6 +323,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         const {readEasternTracks}=await fetched(import('./east-extension.js'))
         return readEasternTracks({...western.base,...western.extension},installed.checked)
       })():undefined
+      // Many releases of the same tracks stay loaded, and few builders read them again.
+      tuckAway([metro,western?.extension,pair?.tracks,pair?.south,pair?.north].flatMap(part=>part?[...part.directions,...'vuosaariDirections' in part&&part.vuosaariDirections||[]]:[]),['points'])
       onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
       if(launch)await start
       return {western,pair,meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
@@ -611,7 +614,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   async function loadStreets(data:TrafficData){
     return createStreets(await allRoads(data,meta.bounds,paths.platforms),data,routes,city.ground,far.land)
   }
-  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
+  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>Points.of(d.points.map(([,x,y,z])=>[x,y,z]))):[]
   const life=await (async()=>{
     if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,metroTracks)
     const traffic=limitedMemory?await bulkLoad(()=>read('traffic.rc')):earlyTraffic

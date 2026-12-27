@@ -69,6 +69,9 @@ test('drawing asks for the kind and borrows the numbers',()=>{
     list.array=lent
   })()
   assert.ok(isPacked(list))
+  const other=new BufferAttribute(new Float32Array(walls(4000).p),3)
+  chill(other)
+  lend(()=>{assert.equal(other.array.buffer,list.array.buffer,'one block serves every upload')})()
   // The kind can be asked for while numbers are lent, and the other way round.
   glance(()=>{lend(()=>{assert.equal(list.array.length,array.length)})();assert.equal(list.array.length,0)})()
   assert.ok(isPacked(list))

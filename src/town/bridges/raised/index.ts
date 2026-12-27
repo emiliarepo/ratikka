@@ -6,7 +6,7 @@ import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh
 import {packSurface} from '../../../render/packed.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../../render/gpu/still.js'
 import {clamp} from '../../../core/route.js'
-import {bridgeLevel} from '../../ground/spatial.js'
+import {bridgeLevel,soundDeck} from '../../ground/spatial.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
 import {crossingRows,deckAxis,optionalNumber,rim,rows,type DeckAxis} from './packed.js'
 
@@ -22,9 +22,10 @@ function support(value:unknown):value is Support{
     finite(value[4])&&(typeof value[5]==='boolean'||finite(value[5]))
 }
 function crossing(value:unknown):value is Deck{
-  return record(value)&&deckAxis(value)&&(value.name==null||typeof value.name==='string')&&
-    optionalNumber(value.depth)&&rows(value.faces,face)&&rim(value.rim)&&
-    (value.flanks===undefined||rows(value.flanks,rim))&&(value.supports===undefined||rows(value.supports,support))
+  // The ground has looked at the lists of its decks already.
+  return record(value)&&(value.name==null||typeof value.name==='string')&&
+    optionalNumber(value.depth)&&(soundDeck(value)||deckAxis(value)&&rows(value.faces,face)&&rim(value.rim)&&
+    (value.flanks===undefined||rows(value.flanks,rim)))&&(value.supports===undefined||rows(value.supports,support))
 }
 
 const surfaceColors:Record<number,number>={

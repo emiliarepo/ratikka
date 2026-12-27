@@ -1,3 +1,4 @@
+import {tuckAway} from '../../core/tuck.js'
 import {bikeDots} from './bikes.js'
 import {mapColours} from './palette.js'
 import type {Pose} from '../../core/route.js'
@@ -92,7 +93,9 @@ export function metroLayer(data:MetroData,points:readonly Approach[],contains:(x
       return {...track,path,stops,line,...(firstBoarding?{firstBoarding}:{}),key:line+'-'+track.id,destination:stops.at(-1)!.name}
     })
   })
-  return {entrances,paths:tracks.filter((_,i)=>i%2===0).map(t=>t.path),services}
+  // Thousands of points that only an open map needs.
+  tuckAway([...tracks,...services],['path'])
+  return {entrances,get paths(){return tracks.filter((_,i)=>i%2===0).map(t=>t.path)},services}
 }
 export type MetroLine=ReturnType<typeof metroLayer>['services'][number]
 export type MetroEntrance=Readonly<ReturnType<typeof metroLayer>['entrances'][number]>
@@ -234,7 +237,8 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   const labelled=new LineLabels(),signSides=new WeakMap<MetroEntrance,XY>()
   const still=matchMedia('(prefers-reduced-motion: reduce)')
   const nowhere:readonly Place[]=[]
-  let places=nowhere,placeAt=(p:Place):XY=>screen(p.x,p.z)
+  const plainly=(p:Place):XY=>screen(p.x,p.z)
+  let places=nowhere,placeAt=plainly
   function anchor(source:object,count:number,at:(i:number)=>XY,stops:MapStop[]):Place|undefined{
     let point=anchors.get(source)
     if(point===undefined){
@@ -553,6 +557,9 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
       if(shown)return
       base.width=live.width=0
       land.release()
+      // The next look draws every line anew, and until then their points only take memory.
+      lines.release()
+      placeAt=plainly
     })
   }
   function update(state:MapState){
