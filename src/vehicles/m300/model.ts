@@ -217,7 +217,7 @@ function cab(kit: Batch, d: number, near: boolean) {
   if (!near) return;
 
   box(0x525965, 0, 1.089, d * 9.39, 3, 0.03, 2.55, 'glow');
-  const cowl=0xe0e1dc,rail=0xafb6b5,deck=0x2d3033,hood=0x202327,trim=0x828684;
+  const cowl=0x9ca5a6,rail=0xafb6b5,deck=0x2d3033,hood=0x202327,trim=0x828684;
   cabLining(kit,d,8.15,10.643,3.221,0xb5b7b7);
   box(cowl,0,1.881,d*10.216,2.24,.249,.855,'glow');
   box(deck,0,2.007,d*10.074,1.62,.028,.496,'glow');

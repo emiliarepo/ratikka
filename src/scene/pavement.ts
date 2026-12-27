@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {pavementBudget} from '../render/levels.js'
+import {genericParts} from '../town/landmarks/replacements.js'
 import {paint} from '../render/mesh.js'
 import {frontage,pavementSites,footprintOf,type Piece,type Site} from '../town/buildings/shopfronts/pavement.js'
 import {wares} from '../town/buildings/shopfronts/wares.js'
@@ -41,7 +42,10 @@ export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2]
       if(!items){
         let job=jobs.get(tile)
         if(!job){
-          job=pavementSites(tile,frontage(tile,city.buildings.fronts,hidden),stops,city.banks.clearOfTracks,city.buildings.entrances.get(tile))
+          // Use the same walls as the shop windows. Landmark shells
+          // suppress the original display and its pavement goods together.
+          const parts=genericParts(tile,city.replacements)
+          job=pavementSites(tile,frontage(parts,city.buildings.fronts,hidden),stops,city.banks.clearOfTracks,city.buildings.entrances.get(tile))
           jobs.set(tile,job)
         }
         while(gap<18||performance.now()<until){

@@ -1,6 +1,8 @@
 import {createSteps} from '../streets/steps/index.js'
 import {createSompa} from '../places/sompa/index.js'
 import {createVerkko} from '../track/wire-supports/index.js'
+import {mallLights} from '../landmarks/jokeri/index.js'
+import {sites} from '../landmarks/jokeri/sites.js'
 import {genericParts,replacements} from '../landmarks/replacements.js'
 import {createKivitalo} from './stone/index.js'
 import {group} from '../../render/mesh.js'
@@ -55,6 +57,10 @@ export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
       if(kit===quays)base.userData.quay=detail
       // The lamps look for the light of shop windows on the tile itself.
       if(detail.userData.shops)base.userData.shops=detail.userData.shops
+    }
+    if(excluded.has(sites.sello.id)&&tile.buildings.some(b=>b.id===sites.sello.id)){
+      if(!base)base=group('Ranta '+tile.key)
+      base.userData.shops=[...base.userData.shops??[],...mallLights()]
     }
     return base
   }

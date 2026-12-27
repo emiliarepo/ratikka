@@ -91,8 +91,21 @@ const fronts:Record<keyof typeof sites,Front>={
     box(0,y+h/2,.03,w,h,.07,atrium?0x405963:0x363a40)
     for(let row=0;row<6;row++){
       const level=y+.28+row*3.27
-      box(0,level+1.62,.077,w-.09,atrium?3.12:1.77,.054,
-        atrium?[0x486878,0x668594,0x567986][row%3]:0x212e36,0,true)
+      // Each pair of mullions frames one room. Draw only the rooms
+      // still in use into the emissive batch, leaving the others cool.
+      const count=Math.ceil(w/(atrium?2.65:1.53)),pitch=w/count
+      for(let j=0;j<count;j+=2){
+        const span=Math.min(2,count-j)*pitch,x=j*pitch+span*.5-w*.5
+        const seed=(i*17+row*23+j*7+row*j*3)%37,lit=seed<8
+        const tint=atrium?[0x35505d,0x597786,0x435f70,0x76909b][seed%4]:0x212e36
+        box(x,level+1.62,.077,span-.045,atrium?3.12:1.77,.054,lit?0x746e5f:tint,0,lit)
+        if(detail&&span>1.3){
+          const blind=.25+seed%5*.19
+          box(x,level+(atrium?3.13:2.46)-blind/2,.112,span-.09,blind,.016,lit?0xa9a392:0x68818a)
+          if(lit)box(x,level+1.97,.127,span*.48,.065,.028,0xffedcc,0,true)
+          if(seed%3===0)box(x,level+1.03,.12,span*.68,.29,.035,0x303f44)
+        }
+      }
       box(0,level+.11,.13,w,.105,.17,atrium?steel:0x686b69)
     }
     grille(box,w,y,h,atrium?2.65:1.53,atrium?steel:ink,detail)

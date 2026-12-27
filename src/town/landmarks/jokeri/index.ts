@@ -1,3 +1,9 @@
+import {Fn,abs,attribute,cameraPosition,dot,float,floor,fract,max,mix,normalWorldGeometry,normalize,positionWorld,reflect,smoothstep,step,vec3} from 'three/tsl'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import {number} from '../../../render/gpu/nodes.js'
+import {shopGlazing,skyAt,tones} from '../../../render/rainlight/shaders.js'
+import {closedShops,closedLight} from '../../../render/weather.js'
+import {window,type ShopLight} from '../../../render/optics/lamps.js'
 import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import {masonry} from '../skyline/masonry.js'
@@ -56,12 +62,77 @@ function maunula({box}:Builder,i:number,w:number,y:number,h:number){
   box(0,y+h,.025,w,.18,.26,ink)
 }
 
+// Cold spandrels, warm rooms and white offices share one glass batch.
+// Project the room behind the pane so the back wall and ceiling fittings
+// move against the mullions when the tram goes by.
+function glazing(mall:boolean,night:ReturnType<typeof number>){
+  const material=new LitMaterial()
+  material.colorNode=vec3(.017,.027,.039)
+  material.emissiveNode=Fn(()=>{
+    const tint=attribute<'vec3'>('color','vec3')
+    const eye=normalize(cameraPosition.sub(positionWorld)),n=normalWorldGeometry
+    const facing=max(.22,dot(n,eye)).toVar()
+    const ray=reflect(eye.negate(),n)
+    const sky=mall?shopGlazing(ray,positionWorld,n):skyAt(tones,ray)
+    const back=positionWorld.sub(eye.mul(float(mall?1.65:2.1).div(facing))).toVar()
+    const along=back.x.mul(n.z).sub(back.z.mul(n.x)).toVar()
+    const shelf=fract(along.mul(.74)).toVar()
+    const level=mall?back.y.sub(sites.sello.base).div(3.55):fract(back.y.sub(sites.korona.base+.12).div((sites.korona.top-sites.korona.base-.2)/3))
+    const lamp=smoothstep(.70,.75,level).mul(smoothstep(.78,.83,level).oneMinus()).mul(step(.18,shelf))
+    const desk=smoothstep(.27,.29,level).mul(smoothstep(.32,.35,level).oneMinus())
+    // Give each display a fixed height. A few have a customer in front.
+    const bay=floor(along.mul(.74)),variation=fract(bay.mul(.618)).toVar()
+    const stock=step(.24,shelf).mul(step(level,variation.mul(.18).add(.26)))
+    const width=abs(shelf.sub(.52)).toVar()
+    const dx=width.div(.083),dy=level.sub(.465).div(.038)
+    const head=dx.mul(dx).add(dy.mul(dy))
+    const torso=smoothstep(.12,.17,width).oneMinus().mul(step(level,.436))
+    const customer=step(.82,variation).mul(max(torso,step(head,1)))
+    const room=level.clamp(0,1).mul(.39).add(.23).mul(max(stock,customer).mul(-.78).add(1)).mul(desk.mul(-.77).add(1))
+    const cool=step(tint.r,tint.b),on=step(.19,tint.r)
+    const light=mix(vec3(1,.54,.24),vec3(.8,.92,1),cool)
+    const strength=night.mul(mall?2.45:1.04).add(mall?.055:.009)
+    const reflection=sky.mul(facing.oneMinus().mul(.19).add(mall?.11:.17)).mul(night.mul(-.68).add(1))
+    return reflection.add(light.mul(strength).mul(on).mul(room.add(lamp.mul(1.65))))
+  })()
+  return material
+}
+
+const closing=.6 // 21:00 on the same clock as street shops.
+const shopBays=(i:number,w:number)=>w<3||i===0||(i>=22&&i<=36)?0:Math.ceil(w/4)
+export function mallLights(){
+  const lights:ShopLight[]=[],{ring,base}=sites.sello
+  for(const i of ring.keys()){
+    const [x,z]=ring[i],[a,b]=ring[(i+1)%ring.length],length=Math.hypot(a-x,b-z)
+    const n=shopBays(i,length)
+    if(!n)continue
+    const dx=(a-x)/length,dz=(b-z)/length
+    for(let j=0;j<n;j++){
+      const u=(j+.5)*length/n
+      lights.push([window(x+dx*u+dz*.28,base+1.6,z+dz*u-dx*.28,dz,-dx,length/n,j%4===0?1:.4),closing])
+    }
+  }
+  return lights
+}
+
 function korona({box}:Builder,i:number,w:number,y:number,h:number){
   if(i===6||i===7)return
   const n=Math.max(1,Math.round(w/2.4))
   for(let j=0;j<n;j++){
     const x=(j+.5)*w/n-w/2
-    box(x,y+h/2,.04,w/n-.07,h-.3,.045,[0x395571,0x4a6680,0x485a71,0x5b728a][(j+i)%4],0,true)
+    const width=w/n-.07
+    // Each storey spans three panes of the curved curtain wall.
+    // Keep the spandrels dark, even where an occupied room is lit.
+    for(let row=0;row<3;row++){
+      const level=y+.12+row*(h-.2)/3,step=(h-.2)/3
+      const room=Math.floor((j+(i+row)%2)/2)
+      const seed=(Math.imul(i*91+row*701+room*31,2654435761)>>>16)%41,lit=seed<18
+      box(x,level+step*.5,.04,width,step-.04,.045,[0x395571,0x4a6680,0x30475a,0x5b728a][seed%4])
+      box(x,level+step*.5,.071,width-.06,step*.59,.025,lit?(seed%3===2?0x99bbc8:0xb17146):0x304351,0,true)
+      const hem=.13+seed%5*.15
+      box(x,level+step*.8-hem/2,.091,width-.1,hem,.014,lit?0x72808b:0x637883)
+      if(seed%3===0)box(x,level+step*.29,.096,width*.72,.34,.026,ink)
+    }
     box(x-w/(2*n)+.04,y+h/2,.096,.075,h,.12,ink)
   }
   for(let j=0;j<=9;j++)box(0,y+.12+j*(h-.2)/9,.105,w,.076,.19,j%3?0x899ca8:silver)
@@ -74,11 +145,39 @@ function korona({box}:Builder,i:number,w:number,y:number,h:number){
 }
 
 function sello({box}:Builder,i:number,w:number,y:number,h:number){
-  if(w<3||i===0||(i>=22&&i<=36))return
-  const n=Math.ceil(w/4),d=w/n
+  const n=shopBays(i,w)
+  if(!n)return
+  const d=w/n
   for(let j=0;j<n;j++){
     const x=(j+.5)*d-w/2
-    box(x,y+1.72,.05,d-.13,3.93,.085,0x36575a,0,true)
+    const seed=(i*7+j*19)%31
+    const lit=seed<27
+    box(x,y+1.72,.05,d-.13,3.93,.085,lit?(seed%4?0xb37448:0x9caabb):0x304553,0,true)
+    // The top light sits behind a deep frame. Shelves and suspended
+    // fixtures break up the reflection at a pedestrian's eye level.
+    box(x,y+3.29,.125,d-.15,.59,.056,lit?0x948a77:0x5a7078)
+    box(x,y+2.96,.171,d-.04,.085,.19,ink)
+    box(x,y+.22,.15,d,.46,.23,0x55595a)
+    if(seed%4===0){
+      for(const s of [-1,1]){
+        box(x+s*d*.21,y+1.6,.146,d*.39,2.29,.08,0x273337)
+        box(x+s*d*.21,y+1.7,.193,d*.34,1.94,.035,0xb07c4a,0,true)
+        box(x+s*.18,y+1.49,.24,.046,.74,.065,silver)
+      }
+      box(x,y+2.87,.35,d*.96,.14,.65,ink)
+    }else{
+      box(x,y+1.12,.1,d*.71,.34,.041,0x273339)
+      box(x,y+2.55,.123,d*.51,.062,.047,lit?0xffe6be:0x8e9b9c,0,lit)
+      if(seed%2)box(x-d*.23,y+1.67,.132,d*.25,.93,.042,seed%3?0x846248:0x9b947f)
+    }
+    if(j%7===1){
+      box(x-d*.49,y+h*.49,.193,.14,h*.98,.18,0x4a5357)
+      for(const t of [.22,.58,.83])box(x-d*.49,y+h*t,.204,.18,.07,.208,silver)
+    }
+    if(seed%6===1){
+      box(x,y+5.33,.115,d*.59,.74,.14,ink)
+      for(let k=0;k<4;k++)box(x,y+5.06+k*.17,.196,d*.58,.07,.08,0x899190)
+    }
     box(x,y+1.72,.113,.09,3.94,.065,ink)
     box(x,y+h-3.51,.045,d-.055,6.81,.08,j%9===2?ink:j%5===1?0xadb1ad:0xd3d2c9)
   }
@@ -157,7 +256,7 @@ function vare({box}:Builder,i:number,w:number,y:number,h:number){
 }
 
 const walls={maunula,korona,sello,vare}
-function* build(group:T.Group,key:keyof typeof sites){
+function* build(group:T.Group,key:keyof typeof sites,night:ReturnType<typeof number>){
   const site:Site=sites[key]
   const {ring,base,top}=site,m=masonry(group,site.id)
   m.foundation(ring,base-1.6,top,finish[key])
@@ -169,7 +268,14 @@ function* build(group:T.Group,key:keyof typeof sites){
       walls[key](m,i,Math.hypot(u-x,v-z),base,top-base)
     })
   }
-  return m.finish()
+  const glass=m.finish()
+  if(key!=='korona'&&key!=='sello')return glass
+  const mesh=group.getObjectByName(site.id+' windows')
+  if(!(mesh instanceof T.Mesh))throw Error('Missing curtain wall')
+  const panes=glazing(key==='sello',night)
+  mesh.material=panes
+  glass.dispose()
+  return panes
 }
 
 const keys=['maunula','korona','sello','vare'] as const
@@ -179,12 +285,14 @@ export function createJokeriSites(enabled:boolean,only?:typeof keys[number]){ret
 export function* jokeriSteps(enabled:boolean,only?:typeof keys[number]){
   const group=new T.Group()
   group.name='Raide-Jokeri'
-  const panes:T.MeshLambertMaterial[]=[]
-  if(enabled)for(const key of only?[only]:keys)panes.push(yield* build(group,key))
+  const panes:(T.MeshLambertMaterial|LitMaterial)[]=[],dusk=number(),shops=number()
+  if(enabled)for(const key of only?[only]:keys)panes.push(yield* build(group,key,key==='sello'?shops:dusk))
   return {
     group,
-    update({night=0}:{night?:number}={}){
-      for(const glass of panes)glass.emissive.setHex(0xffc580).multiplyScalar(night*.27)
+    update({night=0,hour=19}:{night?:number;hour?:number}={}){
+      shops.value=night*(closedShops(hour)>closing+.004?closedLight:1)
+      dusk.value=night
+      for(const glass of panes)if(glass instanceof T.MeshLambertMaterial)glass.emissive.setHex(0xffc580).multiplyScalar(night*.27)
     },
     dispose(){
       group.removeFromParent()
