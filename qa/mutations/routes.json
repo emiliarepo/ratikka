@@ -96,6 +96,14 @@
     "fails": "a stopped tram lets the cyclist clear the head"
   },
   {
+    "name": "a tram blocks the cyclist ahead of the rider it is waiting for",
+    "file": "life/traffic/index.js",
+    "from": "let rider = actors.find(a => a.id === t.clearing);",
+    "to": "let rider = undefined;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the rider"
+  },
+  {
     "name": "a rider takes the gap a tram left for another cyclist",
     "file": "life/traffic/index.js",
     "from": "t.clearing !== undefined && t.clearing === a.actor.id",
