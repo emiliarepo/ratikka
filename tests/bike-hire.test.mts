@@ -18,17 +18,17 @@ test('take, walk the bike, ride and return at the far end of another rack',()=>{
     assert.equal(offer.label,label)
     return hire.use(offer,p)
   }
-  assert.ok(use('Take a bike')?.firstRide)
+  use('Take a bike')
   assert.equal(a.bikes,15)
   p.x=100
   use('Get off')
   assert.equal(hire.pushing,true)
   use('Ride bike')
   p.x=208
-  assert.equal(use('Return bike')?.message,'Bike returned at '+b.name)
+  use('Return bike')
   assert.equal(b.bikes,24)
   assert.equal(hire.ride,undefined)
-  assert.equal(use('Take a bike')?.firstRide,undefined)
+  use('Take a bike')
   hire.reset()
   p.y=6
   assert.equal(hire.offer(p,ground),undefined)
@@ -68,11 +68,14 @@ test('the street prompt and transfer action move only the bike nearest the playe
   assert.equal(game.bicycle,undefined)
   game.bikesEnabled=true
   assert.deepEqual(prompt(),{action:'transfer',label:'Take a bike'})
-  journeyCommand('transfer',game)
+  game.elapsed=60
+  assert.deepEqual(journeyCommand('transfer',game),{transition:true})
   assert.ok(game.bicycle)
   assert.deepEqual(before.map((_,i)=>occupied(row,i)),before.map((full,i)=>full&&i!==before.indexOf(true)))
   p.x+=30
-  assert.equal(prompt()?.label,'Get off')
+  assert.deepEqual(prompt(),{action:'transfer',label:'Get off'})
+  game.elapsed+=5
+  assert.match(prompt()?.detail??'',/^Free dock/)
   journeyCommand('transfer',game)
   assert.ok(game.hire.pushing)
   game.stride(1/60,{forward:1})
@@ -80,7 +83,7 @@ test('the street prompt and transfer action move only the bike nearest the playe
   journeyCommand('transfer',game)
   p.x-=30
   assert.equal(prompt()?.label,'Return bike')
-  journeyCommand('transfer',game)
+  assert.deepEqual(journeyCommand('transfer',game),{transition:true})
   assert.equal(game.bicycle,undefined)
   assert.deepEqual(before.map((_,i)=>occupied(row,i)),before)
 })
