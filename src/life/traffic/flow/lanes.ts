@@ -367,9 +367,9 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
   // The motion kernel advances by distance, not by the cubic parameter.
   // The coarse samples across long junctions can differ by metres.
   const step=line.length/count
-  // Keep the original curve where its samples already fit within half
-  // a metre of the distance advanced by the traffic simulation.
-  if(long&&line.x.some((x,i)=>i>0&&Math.hypot(x-line.x[i-1],line.z[i]-line.z[i-1])>step+.5)){
+  // Re-space only curves with a visible burst of speed over one interval.
+  // Allow the same 30% and half metre as the camera continuity check.
+  if(long&&line.x.some((x,i)=>i>0&&Math.hypot(x-line.x[i-1],line.z[i]-line.z[i-1])>1.3*step+.5)){
     const x=line.x.slice(),z=line.z.slice()
     let j=0,start=0,end=Math.hypot(x[1]-x[0],z[1]-z[0])
     for(let i=1;i<count;i++){
