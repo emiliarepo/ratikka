@@ -1306,6 +1306,10 @@ export class Flow{
       }
       if(this.merge[cur])press=this.zip(i,cur,rem)
       const rest=rem-half-setback-lap
+      // A cyclist can reach the crossing after a driver reserved a sequence
+      // of turns. Check the way out again before entering the rails.
+      if(rest>0&&this.zones[cur].length&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur))
+        press=Math.max(press,term(v,rest,0))
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
       if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&this.held[i]!==cur&&this.claims.get(cur)!==i){

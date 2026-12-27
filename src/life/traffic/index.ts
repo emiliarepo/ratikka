@@ -1835,12 +1835,14 @@ function yieldTo(a:Request,others:readonly Foreign[]){
     if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2)continue
     // An oncoming rider can turn across the lane before the car passes.
     const dot=p.tx*b.tx+p.tz*b.tz
-    const turns=a.actor.kind==='cycle'&&dot<=-.7&&wait<20&&a.path.some(q=>Math.abs(q.tx*b.tx+q.tz*b.tz)<.7)
-    if(!turns&&!besides(p,b,wait))continue
+    const oncoming=a.actor.kind==='cycle'&&dot<=-.7&&wait<20
+    if(!oncoming&&!besides(p,b,wait))continue
     const margin=alongside(p,b)?.05:.35
-    const across=turns||a.actor.kind==='cycle'&&Math.abs(dot)<.7
+    const across=oncoming||a.actor.kind==='cycle'&&Math.abs(dot)<.7
     const body=across&&b.speed?brakingPath(b):b
     for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],body,margin)){
+      // A bend after they pass does not make this a crossing.
+      if(oncoming&&a.path[d].tx*b.tx+a.path[d].tz*b.tz<=-.7)break
       // At an angle the front wheel can already be in the lane before
       // the rider reaches the bonnet. Leave one bicycle and one path sample.
       const stop=across?d-2*p.h-1:d

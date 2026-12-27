@@ -724,3 +724,23 @@ test('an oncoming cyclist allows a car to pass before turning across its lane',(
     }
   }
 })
+
+test('a driver checks the rail crossing again if a cyclist stops after the turn was granted',()=>{
+  const roads=[road('Main','secondary',CARS,[[-900,0],[0,0],[900,0]]),road('Side','tertiary',CARS,[[0,-900],[0,0],[0,900]])]
+  const route=line('1-0',[[-4.7,-300],[-4.7,300]],[0,600])
+  for(const z of [1.675,7]){
+    const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':route})
+    const focus={x:0,z:0}
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,2,'car',860,6))
+    for(let i=1;i<=200;i++){
+      if(i===3)streets.others=[{x:2,z,y:10,h:1,w:.38,speed:0,tx:-1,tz:0,cycle:true,id:22}]
+      if(i===120)streets.others=[]
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0)
+      if(i<120&&z<2)assert.ok(car.x+2.25< -4.7-1.35)
+      if(i===119&&z===7)assert.ok(car.x>10)
+      if(i===200)assert.ok(car.x>10)
+    }
+  }
+})
