@@ -2,6 +2,7 @@ import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
 import {materialOpacity} from 'three/tsl'
+import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
@@ -85,10 +86,25 @@ function bin(p:LinePose,m:Batch){
     m.quad(edge(a,.169,.205),edge(b,.169,.205),edge(b,.751,.222),edge(a,.751,.222),0x46665d)
   }
   m.post(xyz(p,0,.134),.208,.037,0x38504c,.208,16)
-  m.post(xyz(p,0,.75),.223,.048,0x889189)
-  m.post(xyz(p,0,.79),.123,.131,trim)
+  if(initialLevel.detail===2){
+    // Roll the rim back into the dark liner. The opening is visible
+    // both from the pavement and through a tram's side window.
+    m.post(xyz(p,0,.749),.225,.032,0x445850,.225,16)
+    m.post(xyz(p,0,.781),.225,.016,0x93a299,.217,16)
+    m.post(xyz(p,0,.797),.217,.002,0x6a8077,.172,16)
+    m.post(xyz(p,0,.799),.172,-.153,0x16201f,.158,16)
+    m.post(xyz(p,0,.646),.158,-.03,trim,0,16)
+  }else{
+    m.post(xyz(p,0,.75),.223,.048,0x889189)
+    m.post(xyz(p,0,.79),.123,.131,trim)
+  }
   for(const x of [-.187,.187])m.axis(p,x,.852,0,.041,.148,.062,steel)
-  m.post(xyz(p,0,.922),.233,.077,0x314b48,.093,16)
+  if(initialLevel.detail===2){
+    m.post(xyz(p,0,.913),0,.009,trim,.233,16)
+    m.post(xyz(p,0,.922),.233,.019,0x5b7469,.233,16)
+    m.post(xyz(p,0,.941),.233,.043,0x314b48,.133,16)
+    m.post(xyz(p,0,.984),.133,.015,0x486558,0,16)
+  }else m.post(xyz(p,0,.922),.233,.077,0x314b48,.093,16)
 }
 function cabinet(p:LinePose,m:Batch){
   m.axis(p,0,.065,0,.38,.27,.8,0x535857)

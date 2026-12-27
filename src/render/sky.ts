@@ -4,6 +4,7 @@ import {Fn,If,Loop,densityFogFactor,positionView,fog,inverseSqrt,positionWorld,p
   positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
 import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
+import {initialLevel} from './levels.js'
 
 export const moonPos=vec3(-.64,.53,-.44).normalize()
 
@@ -32,7 +33,11 @@ export const hazeTowards=(u:Rim&Record<'hazeTint'|'horizon',Node<'vec3'>>&Record
   // a bay. Keep its near falloff but let clear air thin out over distance.
   const path=positionView.z.mul(u.haze).toVar()
   const clear=u.sunBright.mul(u.mist.oneMinus()).toVar()
-  const depth=mix(densityFogFactor(u.haze),clearAir(path),clear).toVar()
+  // A line of sight to a high roof crosses less of the dense surface
+  // layer. Match the first 27 metres of the height fog in the light pass.
+  const rise=max(0,positionWorld.y.sub(cameraPosition.y))
+  const column=initialLevel.detail===2?path.mul(inverseSqrt(rise.mul(.029).add(1))):path
+  const depth=mix(densityFogFactor(u.haze),clearAir(column),clear).toVar()
   const distant=smoothstep(.35,1,depth)
   // Blue light scatters first. The bright, neutral horizon lies behind
   // the islands, so it only takes over after the last few kilometres.
@@ -159,8 +164,11 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     // A solid deck can vary in thickness without opening up blue holes.
     // The thin side of a bank takes diffuse light from the hidden sun.
     if(clouds)If(u.deck.greaterThan(.01).and(u.high.greaterThan(0)).and(h.greaterThan(.01)),()=>{
-      const q=slope.mul(.76).add(vec2(.0013,.00049).mul(u.cloudPhase))
-      const bank=noise(q).mul(.56).add(noise(q.mul(3.21)).mul(.29)).add(noise(q.mul(9.71)).mul(.15))
+      // Project onto a curved deck so the lower bank is not stretched
+      // into narrow streaks at the horizon. Rotate each finer layer.
+      const q=d.xz.div(h.mul(.55).add(.43)).mul(1.7).add(vec2(.0013,.00049).mul(u.cloudPhase)).toVar()
+      const curl=vec2(q.x.sub(q.y.mul(.78)),q.y.add(q.x.mul(.78))).toVar()
+      const bank=noise(q).mul(.56).add(noise(curl.mul(2.1)).mul(.29)).add(noise(q.mul(7.7)).mul(.15))
       const cover=smoothstep(.22,.78,bank)
       const thin=exp(distSun.mul(-1.6)).mul(.68).add(.45)
       const light=mix(u.cloudShade.mul(.52),u.cloudLight.mul(thin),cover)

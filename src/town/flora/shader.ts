@@ -205,6 +205,11 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       p.addAssign(vec3(sprig.z,0,sprig.x.negate()).mul(yaw))
       p.addAssign(sprig.xyz.mul(sparse.mul(sparse).mul(.18).add(reach.mul(.082))))
       if(!initialLevel.compact){
+        // The lower edge of a mature crown is pruned above the pavement.
+        // Pull dangling leaf tips back towards their own supporting twig.
+        const height=matrix.mul(vec4(0,1,0,0)).y
+        const skirt=smoothstep(6,10,height).mul(smoothstep(2.7,4.2,position.y.mul(height)).oneMinus())
+        p.addAssign(sprig.xyz.mul(skirt.mul(leaf).mul(.17).mul(step(0,sprig.y))))
         // Bend the wood together with its leaves. Contract one side of the
         // crown without increasing the radius used for track clearance.
         const side=dot(position.xz,vec2(sin(phase),sin(phase.add(1.57))))
@@ -217,6 +222,20 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       tint.assign(select(bark,vec3(grey(own)),own))
     }
     const placed=matrix.mul(vec4(p,1)).xyz.toVar()
+    if(u.sky&&initialLevel.detail===2){
+      // A folded spray faces many directions. Measure how far it lies
+      // towards the sunlit edge of the whole crown, not its card normal.
+      const height=max(.1,matrix.mul(vec4(0,1,0,0)).y)
+      const reach=placed.sub(origin).div(height).sub(vec3(0,.68,0))
+      const face=dot(reach,u.sky.sunDir)
+      const sun=smoothstep(-.13,.25,face)
+      const growth=fract(phase.mul(.37))
+      const summer=u.broadleaf.mul(u.autumn.oneMinus())
+      const foliage=level?step(at.y,.5).mul(step(.25,at.y)).mul(step(at.x,.5)):step(.75,uv().y).mul(step(uv().x,.5))
+      const leaf=mix(vec3(.39,.57,.67),vec3(.99,1,.85),sun)
+      const hue=mix(vec3(.61,.79,.9),vec3(1.13,1.03,.82),growth)
+      tint.mulAssign(mix(vec3(1),leaf.mul(hue),summer.mul(foliage).mul(u.sky.sunBright)))
+    }
     if(!fade)return placed
     const end=fade==='shrub'?u.shrubRadius:u.eye.y
     // Stagger neighbours without moving the outer edge beyond the resident tile.
@@ -246,9 +265,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // albedo. Only the outermost sprays transmit a bright rim.
       colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf)).add(1))
       if(level===2&&!initialLevel.compact){
+        // Seen across a bay, single trees merge into a canopy. Lower
+        // branches see the neighbouring crowns instead of the full sky.
         const top=smoothstep(.18,.93,uv().y.mul(2))
         const canopy=mix(vec3(.32,.43,.47),vec3(.69,.76,.72),top)
-        colour.mulAssign(mix(vec3(1),canopy,leaf))
+        const grove=smoothstep(190,470,distance(positionWorld,cameraPosition))
+        const shade=mix(vec3(.58,.68,.78),vec3(.26,.39,.45),smoothstep(.06,.27,spray))
+        colour.mulAssign(mix(vec3(1),canopy.mul(mix(vec3(1),shade,grove)),leaf))
       }
       // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))

@@ -286,6 +286,26 @@ test('cut rows reject out-of-order, incomplete, duplicate and foreign face numbe
   }
 })
 
+test('single-bay returns keep their own rooms across tile boundaries',()=>{
+  const keys=(tileX:number)=>{
+    const kit=buildingKit({})
+    const at=-96-tileX
+    const tri=new Int16Array([...shell(rect(at,0,at+3,12)),...shell(rect(at+3,0,at+6,12),90)])
+    const mesh=kit.build({x:tileX,z:-96,buildings:[{...block,tri}]},new Set(),true)
+    assert.ok(mesh)
+    const {houseInfo:h,fieldInfo:f}=mesh.geometry.attributes
+    const values=Array.from({length:h.count},(_,i)=>h.getZ(i))
+    assert.ok(values.every((v,i)=>f.getW(i)===1&&Math.floor(v)===0))
+    assert.equal(new Set(values.slice(0,6)).size,1)
+    assert.equal(new Set(values.slice(6)).size,1)
+    assert.notEqual(values[0],values[6])
+    mesh.geometry.dispose()
+    kit.plaster.dispose()
+    return values
+  }
+  assert.deepEqual(keys(-96),keys(96))
+})
+
 test('fitted shop and entrance masks keep their ordinals on a split wall',()=>{
   const kit=buildingKit({})
   kit.fronts={stepped:[{wall:[0,0,11,0],shops:[{x:1.375,width:1.7}],doors:[{x:9.625}]}]}
