@@ -6,7 +6,8 @@ import type {Site} from './lanes.js'
 type Cars=readonly (readonly [x:number,z:number,cos:number,sin:number])[]
 const PAVEMENT=10,SQUARE=4
 // Metres along a parked car and to its side: to stand clear of it, and to drive past it and the gap in front.
-const STAND=[2.15,.875] as const,PASS=[3.2,1] as const,REACH=Math.hypot(...PASS)+.01
+// Match the largest bumpers and body in coachwork.ts. Passing traffic also clears the mirrors.
+const STAND=[2.43,.95] as const,PASS=[3.2,1.125] as const,REACH=Math.hypot(...PASS)+.01
 const parked=new WeakMap<object,ReadonlyMap<number,Cars>>(),square=(i:number,j:number)=>i*1e5+j
 /** Whether a car placed at the kerb stands within these metres. Roads ask this every few decimetres, so each square
  * of the tile knows the cars that can reach into it. */

@@ -138,3 +138,12 @@ def test_a_long_apron_holds_the_end_even_when_its_returns_scatter():
     returns = deck(11., length=40)+[(x, z, 10.+(70-x)*.05) for x in range(41, 120, 2) for z in (-2, 0, 2)]
     y, = solve([span], Scan(np.array(returns)))
     assert y[0] > 10.7 and y[-1] < 10.6
+
+
+def test_a_shared_deck_keeps_both_approaches_while_the_middle_can_rise():
+    line = sh.LineString([(0, 0), (100, 0)])
+    span = Span(line, line.buffer(3), np.arange(0., 101., 10.), np.full(11, 10.), .12,
+                (True, True), [], shared=True)
+    heights, = solve([span], Scan(np.array(deck())))
+    np.testing.assert_allclose(heights[[0, 5, -1]], [10., 12., 10.])
+    assert abs(np.diff(heights)).max() <= 1.20001

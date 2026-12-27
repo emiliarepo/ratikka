@@ -828,7 +828,8 @@ def profiles(slabs, ways, land):
         baseline = np.interp(at, s, y)+4*t*(1-t)*crest
         limit = STEEP[any(map(is_road, members))]
         floors = [(pos, h+depth) for pos, h in clearance]
-        spans.append(bridge_scan.Span(line, shape, at, baseline, limit, banked, floors, over is not None))
+        spans.append(bridge_scan.Span(line, shape, at, baseline, limit, banked, floors, fixed=over is not None,
+                                      shared=len(members) > 1))
         records.append((s, y, crest, depth))
     heights = bridge_scan.fit(spans, bridge_scan.survey())
     for span, measured, (s, y, crest, depth) in zip(spans, heights, records):

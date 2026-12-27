@@ -84,6 +84,7 @@ class Span:
     banks: list
     clearance: list
     fixed: bool = False
+    shared: bool = False
 
     def weights(self, distance):
         right = min(max(self.at.searchsorted(distance), 1), len(self.at)-1)
@@ -161,7 +162,11 @@ def fit(spans, scan):
         starts.append(len(model.cost))
         for i, h in enumerate(s.original):
             bank = (i == 0 and s.banks[0]) or (i == len(s.at)-1 and s.banks[1])
-            reach = 0. if s.fixed else s.limit*APPROACH if bank else 4.5
+            # The centre-line ramp reaches only one approach. A deck shared by
+            # several ways must still meet the other kerbs and cycle paths.
+            reach = s.limit*APPROACH if bank else 4.5
+            if s.fixed or (bank and s.shared):
+                reach = 0.
             low, high = h-reach, h+reach
             # A flat observed deck gives no reason for a knot to overshoot it.
             if len(sampled) >= 2 and max(sampled)-min(sampled) < .05:
