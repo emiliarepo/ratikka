@@ -280,6 +280,11 @@ export function createGround(u:GroundUniforms){
     }).Else(()=>{
       albedo.mulAssign(mix(.83,1.16,stain).mul(wear))
       const a=float(1).toVar()
+      // From the cab a pixel stretches along the street. The rail bed
+      // and wheel paths stay several pixels wide after individual chips fade.
+      const daylight=one.sub(snow).mul(one.sub(water)).mul(one.sub(u.night))
+      const dry=select(among(id,7,13,22,24),daylight.mul(one.sub(smoothstep(29,45,reach))),0)
+      const grain=dry.mul(one.sub(smoothstep(14,25,reach)))
       If(slab.or(sett),()=>{
         size.assign(select(slab,select(id.equal(10),vec2(.72,.36),select(id.equal(6),vec2(.42,.42),vec2(.45,.3))),
           select(id.equal(13),vec2(.206,.115),vec2(.163,.129))))
@@ -302,14 +307,20 @@ export function createGround(u:GroundUniforms){
         const road=among(id,7,24)
         If(road.and(scanned.greaterThan(0)).and(reach.lessThan(46)),()=>{
           const {mark,tread,close}=tyrePaths(p,across,down)
-          polish.assign(mark.mul(close))
+          const span=initialLevel.compact?max(close,dry):close
+          polish.assign(mark.mul(span))
           // Rails embedded in asphalt sit in a lighter cast strip.
           // Keep the street's granite and grass beds intact.
-          const strip=smoothstep(.04,.4,tread).mul(close).mul(select(snow.greaterThan(0),0,1))
+          const strip=smoothstep(.04,.4,tread).mul(span).mul(select(snow.greaterThan(0),0,1))
           // On compact GPUs read the stain directly from the existing channel.
           if(initialLevel.compact){
-            const joint=smoothstep(.65,.94,tread)
-            base.assign(mix(base,vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(joint.mul(.54))),strip))
+            // The centre of the casting stays grey. Brake dust settles
+            // under the shoulders and tar darkens its expansion joints.
+            const dust=smoothstep(.52,.79,tread).mul(speck.mul(.32).add(.84))
+            const concrete=mix(vec3(.116,.123,.131),vec3(.073,.068,.064),dust)
+            const joint=smoothstep(.78,.96,tread)
+            const casting=vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(smoothstep(.65,.94,tread).mul(.54)))
+            base.assign(mix(base,mix(casting,concrete.mul(one.sub(joint.mul(.16))),dry),strip))
           }else{
             const dust=smoothstep(.40,.79,tread).mul(speck.mul(.32).add(.84))
             const concrete=mix(vec3(.165,.154,.139),vec3(.058,.041,.032),dust)
@@ -373,7 +384,8 @@ export function createGround(u:GroundUniforms){
         const seen=vec4(MEAN,MEAN,MEAN,1).toVar(),lean=vec2(0).toVar(),drawn=vec3(1).toVar()
         If(sett,()=>{
           // Keep the narrow axis of a grazing footprint on the granite.
-          const stones=setts(q,across.mul(.74),down.mul(.74))
+          const focus=initialLevel.compact?mix(.74,.38,grain):.74
+          const stones=setts(q,across.mul(focus),down.mul(focus))
           seen.assign(stones.seen)
           lean.assign(stones.slope.mul(1.76))
           // Shade the lower shoulders as well as the gaps. A chipped
@@ -388,7 +400,18 @@ export function createGround(u:GroundUniforms){
           seen.rgb.mulAssign(mix(1.13,.11,recess).add(rim.mul(.33)))
           // The highest faces on the tram bed polish smooth.
           polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
-          if(!initialLevel.compact)If(high.and(among(id,13,22)).and(reach.lessThan(46)),()=>{
+          if(initialLevel.compact)If(dry.greaterThan(0),()=>{
+            // One filtered track sample covers both tyre rubber on the
+            // crowns and the tar strip at the embedded rail.
+            const {mark,tread}=tyrePaths(p,across,down)
+            const crown=one.sub(recess).mul(smoothstep(.05,.69,mark)).mul(dry)
+            const tar=smoothstep(.5,.8,tread).mul(dry)
+            const bevel=dot(lean,u.sunDir.xz).clamp(-.28,.28)
+            const joint=smoothstep(.28,.65,recess).mul(.56)
+            seen.rgb.mulAssign(one.add(bevel.sub(joint).mul(grain)).mul(one.sub(crown.mul(.41))).mul(one.sub(tar.mul(.28))))
+            polish.assign(max(polish,crown))
+          })
+          else If(high.and(among(id,13,22)).and(reach.lessThan(46)),()=>{
             // The same mapped wheel paths that compress snow scour the
             // tops of the setts. Grit remains lodged between the stones.
             const {mark,tread,close}=tyrePaths(p,across,down)
@@ -434,7 +457,10 @@ export function createGround(u:GroundUniforms){
           // form a repeating grid. The street supplies its own slow variation.
           const visible=one.sub(smoothstep(12,37,reach))
           If(reach.lessThan(37),()=>{
-            const x=askew(across).div(metres),y=askew(down).div(metres)
+            // Preserve narrow chips where a phone pixel runs a long
+            // way along the road but only millimetres across it.
+            const focus=initialLevel.compact?mix(1,.36,grain):1
+            const x=askew(across).mul(focus).div(metres),y=askew(down).mul(focus).div(metres)
             const chips=scan(layer,at,x,y)
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
             const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(3.25).add(MEAN).max(.035)
@@ -443,6 +469,12 @@ export function createGround(u:GroundUniforms){
           })
           // Cracks, tar and mended places stay from before.
           drawn.assign(vec3(a))
+          if(initialLevel.compact)If(dry.greaterThan(0),()=>{
+            const tyre=smoothstep(.025,.68,polish)
+            const fleck=speck.sub(.5).mul(.28).add(stain.sub(.5).mul(.24))
+            const binder=vec3(.76,.80,.85).mul(one.add(fleck).sub(tyre.mul(.29)))
+            drawn.mulAssign(mix(vec3(1),binder,dry))
+          })
         })
         const tone=mix(vec3(luminance(seen.rgb)),seen.rgb,select(sett,1,select(asphalt,0,.6))).div(MEAN)
         // Asphalt is calm. From standing height its stones are a fine grey, not a pattern.
