@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.32.0',
+    date:'2026-12-27',
+    notes:[
+      'Daylight falls into the cab. Sun moves across the controls as you turn, and street lamps light the desk after dark.',
+      'On a phone held upright, trams show more of the street above the gauges.',
+      'On phones, Helsinki starts loading while you choose a trip, so you can ride sooner.',
+      'Brake dust gathers beside the rails, and wet rails reflect the street.'
+    ]
+  },
+  {
     version:'2.31.0',
     date:'2026-12-27',
     notes:[

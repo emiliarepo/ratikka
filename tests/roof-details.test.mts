@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {Box3} from 'three'
 import assert from 'node:assert/strict'
 import {DORMER,roofPlan} from '../web/town/buildings/roofs/plan.js'
 import {createRoofs} from '../web/town/buildings/roofs/index.js'
@@ -51,7 +52,13 @@ test('flat roofs keep clear, and so do sheds, landmarks and far tiles',()=>{
   assert.deepEqual(plan(flat),{chimneys:[],rails:[],dormers:[]})
   const kit=createRoofs(),house={id:'b1',mesh:true,kind:'jugend',base:0,top:22,seed:5,tri:hall(gable as unknown as [number,number][]),rings:[]}
   const tile=(extra:object)=>({x:0,z:0,key:'0_0',buildings:[{...house,...extra}]}) as unknown as Tile
-  assert.ok(kit.makeTile(tile({}),0)&&kit.makeTile(tile({}),1))
+  const near=kit.makeTile(tile({}),0),middle=kit.makeTile(tile({}),1)
+  assert.ok(near&&middle)
+  // From a distance the coping stands in for the chimney pots.
+  const peak=new Box3().setFromObject(near).max.y
+  assert.ok(peak>23&&Math.abs(peak-new Box3().setFromObject(middle).max.y)<.06)
+  near.userData.dispose()
+  middle.userData.dispose()
   assert.equal(kit.makeTile(tile({}),2),null)
   for(const extra of [{mesh:false},{kind:'small'},{landmark:'kirkko'},{top:5}])assert.equal(kit.makeTile(tile(extra),0),null)
   kit.dispose()

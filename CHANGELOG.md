@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 2.32.0 · 2026-12-27
+
+- Daylight falls into the cab. Sun moves across the controls as you turn, and street lamps light the desk after dark.
+- On a phone held upright, trams show more of the street above the gauges.
+- On phones, Helsinki starts loading while you choose a trip, so you can ride sooner.
+- Brake dust gathers beside the rails, and wet rails reflect the street.
+
 ## 2.31.0 · 2026-12-27
 
 - Flower shops, cafés and second-hand shops put flowers, tables and clothes out on the pavement, among bicycles, bins and grit boxes.

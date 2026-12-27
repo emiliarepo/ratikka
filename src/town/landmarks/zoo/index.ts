@@ -1,3 +1,5 @@
+import {complete} from '../../../core/works.js'
+import {normalSteps} from '../../../render/panels.js'
 import * as THREE from 'three'
 type XZ = readonly [x: number,z: number]
 type Point = readonly [x: number,y: number,z: number]
@@ -37,7 +39,13 @@ const top = (x: number) => 13.193+(x-ridge)*(x<ridge ? .127 : -.0398)
 const metal=0x443b34, bronze=0x756353, pine=0xe0bb90, dark=0x302620
 const edges = (ring: readonly XZ[]) => ring.map((a,i): [XZ,XZ]=>[a,ring[(i+1)%ring.length]])
 
-export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
+export function createZoo(options:{ground?:Ground}={}) {
+  return complete(zooSteps(options))
+}
+
+export function* zooSteps({ground=()=>5}:{ground?:Ground}={}) {
+  // A tile can leave during construction. Sample both foundations together.
+  const foundations=[hall,security].map(ring=>ring.map(point=>ground(...point)))
   const group=new THREE.Group()
   group.name='Paanu · Korkeasaari'
   group.position.set(2050,0,-770)
@@ -96,6 +104,7 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
       ctx.font=i===0?'bold 112px Georgia, serif':'bold 100px Arial, sans-serif'
       ctx.fillText(s,512,128*i+65,995)
     })
+    yield
     lettering=batch({map:new THREE.CanvasTexture(canvas),alphaTest:.39})
   }
   // A low-cost, original sky/treeline reflection, shared by every pane.
@@ -108,6 +117,7 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
     if(!garden)throw new TypeError('Canvas 2D context unavailable')
     garden.fillStyle='#ced29c';garden.fillRect(0,0,256,256)
     for(let i=0;i<6800;i++){
+      if(i%512===0)yield
       garden.fillStyle=['#a69b71','#b7c087','#788358','#d6bf86'][i%4]
       garden.globalAlpha=.16+rand()*.41
       garden.fillRect(rand()*256,rand()*256,rand()*7,rand()*5)
@@ -126,11 +136,13 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
     for(const [p,t] of stops)g.addColorStop(p,t)
     c.fillStyle=g;c.fillRect(0,0,1024,256)
     for(let i=0;i<700;i++){
+      if(i%128===0)yield
       const x=rand()*1024,h=19+Math.sin(x*.024)*6+rand()*22
       c.fillStyle=i%2?'#253c45aa':'#374d4faa'
       c.beginPath();c.moveTo(x-9,165);c.lineTo(x,165-h);c.lineTo(x+9,165);c.fill()
     }
     for(let i=0;i<1100;i++){
+      if(i%256===0)yield
       c.fillStyle=i%3?'#fbdeac25':'#05293130'
       c.fillRect(rand()*1024,151+rand()*105,rand()*41,rand()*1.7)
     }
@@ -208,10 +220,12 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
   for(const ring of [hall,security]){
     const main=ring===hall,y=main?foundation:5.05
     floor(ring,()=>y+.015,0xb4a28c)
-    edges(ring).forEach(([a,b],i)=>{
+    const heights=foundations[main?0:1]
+    for(const [i,[a,b]] of edges(ring).entries()){
+      yield
       const e=edge(a,b),{L,box,height,pt}=e
       const H=Math.min(height(0),height(L))-1.44
-      const base=Math.min(y-.55,ground(...a)-.1,ground(...b)-.1)
+      const base=Math.min(y-.55,heights[i]-.1,heights[(i+1)%ring.length]-.1)
       const bottom=y+((main&&[2,6,15].includes(i))||(!main&&i<=1) ? .015 : .085)
       box(0,L,base,bottom,-.18,.012,0x938a7c)
       face(solid,[pt(0,H),pt(L,H),pt(L,height(L)-.12),pt(0,height(0)-.12)],dark)
@@ -262,7 +276,7 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
         boards(e,0,L,bottom,H)
         if(main&&i===1)for(let j=1;j<=4;j++)sign(e,j,L/2,y+3.4-j*.31,1,.17,.035)
       }
-    })
+    }
   }
   // Clip the roof at the ridge before triangulation so it cannot sag across it.
   for(const side of [1,-1]){
@@ -275,10 +289,11 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
     floor(ring,x=>top(x)-.105,0xc0c895,sedum)
     floor(ring,x=>top(x)-1.38,0x493728)
   }
-  function shakes(e: Edge,s: number,t: number,rows: number,full=false){
+  function* shakes(e: Edge,s: number,t: number,rows: number,full=false){
     const {pt,height}=e
     const n=Math.ceil((t-s)/.155),w=(t-s)/n
     for(let j=0;j<rows;j++){
+      if(j%4===0)yield
       const high=j*.36,low=high+.394
       for(let i=0;i<n;i++){
         const a=s+i*w,b=a+w-.008
@@ -290,12 +305,12 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
       }
     }
   }
-  edges(footprint).forEach(([a,b],i)=>{
+  for(const [i,[a,b]] of edges(footprint).entries()){
     const crosses=(a[0]-ridge)*(b[0]-ridge)<0
     const path: XZ[]=crosses?[a,[ridge,a[1]+(b[1]-a[1])*(ridge-a[0])/(b[0]-a[0])],b]:[a,b]
-    for(let j=1;j<path.length;j++)clad(path[j-1],path[j],i)
-  })
-  function clad(a: XZ,b: XZ,i: number){
+    for(let j=1;j<path.length;j++)yield* clad(path[j-1],path[j],i)
+  }
+  function* clad(a: XZ,b: XZ,i: number){
     const e=edge(a,b),{pt,height,L}=e
     function strip(lo: number,hi: number,d: number,c: number){
       face(solid,[pt(0,height(0)-lo,d),pt(L,height(L)-lo,d),
@@ -307,9 +322,9 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
     if(i===0||i===27||i===28||i>=37){
       const start=i===27?16:0
       face(solid,[pt(start,4.7),pt(L,4.7),pt(L,height(L)-1.3),pt(start,height(start)-1.3)],dark)
-      if(start>0)shakes(e,0,start,4)
-      shakes(e,start,L,24,true)
-    }else shakes(e,0,L,4)
+      if(start>0)yield* shakes(e,0,start,4)
+      yield* shakes(e,start,L,24,true)
+    }else yield* shakes(e,0,L,4)
     if(i<=28){
       // Staggered pendants fringing the soffit, individually lit by the scene.
       for(let r=0;r<4;r++)for(let s=.05;s<L;s+=.155){
@@ -352,12 +367,13 @@ export function createZoo({ground=()=>5}: {ground?: Ground}={}) {
   for(let s=0;s<3;s+=1.29)rail.box(s-.045,s+.045,4.95,6.12,-.045,.045,metal)
   for(const y of [5.26,5.66,6.08])rail.box(0,2.64,y,y+.045,-.035,.035,bronze)
   for(const b of batches){
+    yield
     const g=new THREE.BufferGeometry()
     const attrs: [string,number[],number][]=[['position',b.p,3],['color',b.rgb,3],['uv',b.uv,2]]
     for(const [name,array,size] of attrs)
       g.setAttribute(name,new THREE.Float32BufferAttribute(array,size))
     g.setIndex(b.idx)
-    g.computeVertexNormals()
+    yield* normalSteps(g)
     const mesh=new THREE.Mesh(g,b.mat)
     mesh.castShadow=b===solid
     mesh.receiveShadow=true
