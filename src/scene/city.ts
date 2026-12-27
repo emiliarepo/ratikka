@@ -232,7 +232,8 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   yield
   const atlas=eastAccess(metro),fine=level.stations==='high'
   const replacements=new Set([...cityReplacements(expanded),...rata?.shells??[],...fit?.shells??[],...atlas?eastShells:[]])
-  const east=atlas?yield* atlas.sceneSteps(level.stations,paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-'))):undefined
+  const skipRooms=typeof location!=='undefined'&&new URLSearchParams(location.search).get('stations')==='0'
+  const east=atlas&&!skipRooms?yield* atlas.sceneSteps(level.stations,paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-'))):undefined
   if(east)ground.eastAccess=east.street
   yield
   const eastTrack=atlas&&metro?createEastTracks(metro.directions,metro.stations,fine,atlas.westFormation===true,weather.u):undefined
@@ -243,7 +244,7 @@ export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,sta
   yield
   const bridges=yield* bridgeSteps(paths.bridges,weather)
   const crossings=otherBridges(paths,weather,level.compact)
-  const scenery=metro?yield* buildScenery(stations,{metro,ground,quality:level.stations,parts}):[]
+  const scenery=metro&&!skipRooms?yield* buildScenery(stations,{metro,ground,quality:level.stations,parts}):[]
   return {paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
 }
 
