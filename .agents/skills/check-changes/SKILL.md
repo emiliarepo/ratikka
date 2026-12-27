@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
 | A missing game file during deployment must leave the chosen trip intact and never reload a running game | `tests/boot-shell.test.mts` serves 404s for 30 simulated seconds. `tests/missing-part.test.mts` checks the retry limit, refused storage and a game starting during the wait. |
 | Changing the reach of clear air or adding a CityView layer must exercise both render paths and the constructor-free tile fixtures. | The daylight contrast samples in tests/lighting.test.mts and the camera and streaming tests in tests/tiles.test.mts and tests/streaming.test.mts cover both. |
 | A finished map can recover a missing bridge without replacing checked parking or leaving stale lamp heights | `tests/test_restore_ground.py` restores a missing deck with its railing twice and checks the lamp index after a ground change. |

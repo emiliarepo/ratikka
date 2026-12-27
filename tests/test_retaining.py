@@ -217,6 +217,19 @@ def test_a_speck_in_paving_goes_and_a_terrace_corner_stays():
     assert np.array_equal(flatten_specks(h, np.full((30, 30), GRASS)), h)
 
 
+def test_a_single_paving_point_above_every_neighbour_is_no_kerb():
+    h = np.full((30, 30), 8.)
+    h[5, 5] += .5
+    h[10, 10:12] += .5
+    h[15, 15] += .18
+    h[20, 20] += .4
+    paint = np.full(h.shape, PAVE)
+    paint[20, 20] = GRASS
+    want = h.copy()
+    want[5, 5] = 8.
+    assert np.array_equal(flatten_specks(h, paint), want)
+
+
 GRASSY = np.full(x.shape, GRASS)
 LINE = np.array([[32., 10.], [32., 50.]])
 
