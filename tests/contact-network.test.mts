@@ -56,6 +56,31 @@ test('a contact ribbon keeps its centre on the staggered wire over a rising trac
   }
 })
 
+test('the two halves of a cross-span meet on the contact at full ribbon width',()=>{
+  const key='12-0',points=Array.from({length:31},(_,i):Point=>[i,0,0])
+  const routes={[key]:new Route(key,{points,length:30,first:0,last:30,speed:points.map(()=>25),stops:[]})}
+  const before=levels.indexOf(initialLevel),batches:BufferGeometry[]=[]
+  try{
+    startGraphics(4)
+    buildSupports(routes,[{s:15,bases:[],anchors:[[15,8,12],[15,8,-12]]}],mesh=>{
+      if(!mesh)return
+      batches.push(mesh.geometry)
+      if(mesh.name!=='suspension wires')return
+      const {position,wire}=mesh.geometry.attributes
+      assert.equal(position.count,8)
+      for(const i of [1,2,5,6]){
+        assert.equal(position.getX(i),15)
+        assert.equal(position.getZ(i),0)
+        assert.ok(Math.abs(Math.abs(wire.getW(i))-.018)<1e-6)
+      }
+    },null)
+    assert.equal(batches.filter(g=>g.hasAttribute('wire')).length,1)
+  }finally{
+    startGraphics(before)
+    for(const g of batches)g.dispose()
+  }
+})
+
 test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=>{
   const key='12-0',points=Array.from({length:41},(_,i):[number,number,number,number,number]=>[i,0,0,1,0])
   const routes={[key]:new Route(key,{points:points.map(([x,y,z])=>[x,y,z]),length:40,first:0,last:40,

@@ -20,7 +20,7 @@ export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:num
   outside?:boolean}
 export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cars?:readonly MovingCar[];road?:readonly RoadBody[];cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
-const SHUTTER=1/80
+const SHUTTER=1/160
 /** What the camera and the glass around it tell the last pass. */
 export const cinemaUniforms=()=>({
   motion:carMotion(),sunLens:four(),carSide:four(0,0,0,99),carAhead:four(),carUp:triple(),carLocal:matrix(),
@@ -174,11 +174,11 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     // Raw HDR and settled history both reserve alpha above one for
     // lettering. It stays sharp even beyond the dashboard depth cutoff.
     const centre=look(image,uv).toVar(),c=centre.rgb.toVar()
-    If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
+    If(smear.greaterThan(0).and(z.greaterThanEqual(1.2)).and(z.lessThan(45)).and(moves).and(centre.a.lessThanEqual(1.05)),()=>{
       const q=u.lastClip.mul(vec4(moving?u.motion.before(p):p,1)).toVar()
-      const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
-      If(q.w.greaterThan(0).and(extent.greaterThanEqual(pixel.y.mul(.7))),()=>{
-        path.mulAssign(min(1,float(.022).div(extent)))
+      const path=at.sub(q.xy.div(q.w).mul(.5).add(.5)).mul(smear).mul(one.sub(smoothstep(12,45,z))).toVar(),extent=length(path.mul(vec2(aspect,1))).toVar()
+      If(q.w.greaterThan(0).and(extent.greaterThanEqual(pixel.y.mul(1.25))),()=>{
+        path.mulAssign(min(1,float(.009).div(extent)))
         const jitter=speckle().sub(.5).toVar(),n=float(1).toVar()
         Loop({start:1,end:samples,condition:'<='},({i})=>{
           const s=uv.add(path.mul(float(i as unknown as Node<'int'>).add(jitter).div(samples).sub(.58))).toVar()
@@ -200,7 +200,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
   const [sunLens,carSide,carAhead,carUp,carLocal,blade,pane,bladeArm,lastClip]=
     [u.sunLens.value,u.carSide.value,u.carAhead.value,u.carUp.value,u.carLocal.value,u.blade.value,u.pane.value,u.bladeArm.value,u.lastClip.value]
   const eye=new T.Vector3(),before=new T.Vector3(),v=new T.Vector3(),clip=new T.Matrix4(),old=new T.Matrix4()
-  const cameraWorld=new T.Matrix4()
+  const cameraWorld=new T.Matrix4(),previousView=new T.Quaternion(),projection=new T.Matrix4()
+  const orientation=new T.Quaternion()
   let clock=NaN,car:T.Object3D|undefined,arm:T.Object3D|undefined,angle=0,rising=1,moved=-9
 
   // Follow the wiper the vehicle already draws.
@@ -246,8 +247,15 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     eye.setFromMatrixPosition(camera.matrixWorld)
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     // Hold the shutter open for a fixed time so 15 and 60 Hz streak alike.
-    const cut=!(dt>0&&dt<.25)||eye.distanceToSquared(before)>9
-    u.smear.value=on&&blur&&!cut&&!ctx.tracking?Math.min(1,SHUTTER/dt):0
+    // A view change can pivot about the same eye or move the lens without
+    // translating the camera. Never reproject the old view across a cut.
+    orientation.setFromRotationMatrix(camera.matrixWorld)
+    const travel=eye.distanceToSquared(before)
+    const cut=!(dt>0&&dt<.25)||travel>9||Math.abs(orientation.dot(previousView))<.9994||
+      !projection.equals(camera.projectionMatrix)
+    projection.copy(camera.projectionMatrix)
+    previousView.copy(orientation)
+    u.smear.value=on&&blur&&!cut&&!ctx.tracking&&travel>dt*dt?Math.min(1,SHUTTER/dt):0
     u.motion.update(camera,ctx.cars,cut?0:dt,ctx.road)
     if(!cut)lastClip.multiplyMatrices(old,camera.matrixWorld)
     old.copy(clip)

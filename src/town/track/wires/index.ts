@@ -99,7 +99,7 @@ const topOf=(contacts:Point[],median?:boolean)=>Math.max(...contacts.map(p=>p[1]
 const headsOf=([pose,contacts,{bases,median}]:PolePart):Point[]=>!median?[]:
   bases.flatMap(([x,y,z])=>[-ARM,ARM].map(side=>xyz({...pose,x,y,z},side,topOf(contacts,median)-y-.05)))
 
-function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],{bases,median,anchors,roof}:Pole){
+function suspension(m:Batch,lamps:Batch,span:Batch,pose:LinePose,contacts:Point[],{bases,median,anchors,roof}:Pole){
   if(roof!==undefined){
     for(const pt of contacts)if(roof>pt[1])m.beam(pt,level(pt,roof),.032,.032,iron)
     return
@@ -114,8 +114,8 @@ function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],{bases,me
   }
   if(!anchors&&bases.length===2){
     const [a,b]=bases.map(p=>level(p,y))
-    m.wire(a,b,.022,iron)
-    for(const base of bases)m.wire(level(base,top-.12),lerp3(a,b,.5),.015,collar)
+    span.wire(a,b,.022,iron)
+    for(const base of bases)span.wire(level(base,top-.12),lerp3(a,b,.5),.015,collar)
     for(const pt of contacts)hang(pt,a,b)
   }else if(!anchors&&bases.length===1){
     const [base]=bases
@@ -131,7 +131,7 @@ function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],{bases,me
     // Earlier cities have no measured ends.
     const centre=level(contacts[0],y)
     const ends=anchors??[xyz(pose,-24,8.05),xyz(pose,24,8.05)]
-    for(const end of ends)m.wire(end,centre,.018,iron)
+    for(const end of ends)span.wire(end,centre,.018,iron)
     for(const pt of contacts){
       const offset=(pt[2]-centre[2])*pose.tx-(pt[0]-centre[0])*pose.tz
       hang(pt,centre,ends[offset<0?0:1])
@@ -149,7 +149,9 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
     heads.push(...parts.flatMap(headsOf))
     function build(emit:ContactEmit<Layer>){
       const m=new Batch(),lamps=new Batch()
-      for(const part of parts)suspension(m,lamps,...part)
+      const spans=initialLevel.detail===2?new Ribbons():m
+      for(const part of parts)suspension(m,lamps,spans,...part)
+      if(spans instanceof Ribbons&&spans.i.length)emit(spans.finish('suspension wires'),layer,mid,472)
       emit(batchMesh(m,finish,'traction poles',true),layer,mid,735)
       emit(batchMesh(lamps,lights,'pole lights'),layer,mid,580)
     }
@@ -215,43 +217,53 @@ function wireMaterial(){
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
   const pixel=max(.00001,depth.mul(2).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
-  const radius=abs(wire.w),span=max(radius,pixel.mul(.84))
+  const radius=abs(wire.w),span=max(radius,pixel.mul(.72))
   m.side=DoubleSide
   m.vertexColors=true
-  m.alphaToCoverage=true
+  // Four coverage samples quantise a distant span to dots. Blend its
+  // width instead. Write wire depth so history tracks the wire.
+  m.transparent=true
+  m.forceSinglePass=true
   m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span))
   m.normalNode=positionViewDirection
-  m.outputNode=vec4(output.rgb,varying(radius.div(span)))
+  m.outputNode=vec4(output.rgb,varying(radius.div(span).sqrt()))
   return m
 }
 let ribbon:LitMaterial|undefined
+
+class Ribbons extends Batch {
+  private edges:number[]=[]
+  override wire(a:Point,b:Point,r:number,colour:number){
+    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
+    if(x===0&&y===0&&z===0)return
+    this.quad(a,b,b,a,colour)
+    this.edges.push(x,y,z,-r,x,y,z,-r,x,y,z,r,x,y,z,r)
+  }
+  finish(name:string){
+    const mesh=batchMesh(this,ribbon??=wireMaterial(),name)
+    mesh?.geometry.setAttribute('wire',new Float32BufferAttribute(this.edges,4))
+    return mesh
+  }
+}
 
 // Keep queued wire batches independent of the temporary route lookup curves.
 function wires<Layer>(mid:LinePose,segments:Segment[],block:ContactEmit<Layer>,layer:Layer,finish?:Material,defer?:ContactDefer<Layer>|null){
   if(!segments.length)return
   function build(emit:ContactEmit<Layer>){
-    const lines=new Batch(),edges:number[]=[]
-    const fine=initialLevel.detail===2
-    function line(a:Point,b:Point,r:number,colour:number){
-      if(!fine){lines.wire(a,b,r,colour);return}
-      const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
-      if(x===0&&y===0&&z===0)return
-      lines.quad(a,b,b,a,colour)
-      edges.push(x,y,z,-r,x,y,z,-r,x,y,z,r,x,y,z,r)
-    }
+    const fine=initialLevel.detail===2||initialLevel.compact
+    const lines=fine?new Ribbons():new Batch()
     const high=([x,y,z]:Point,j:number):Point=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
     for(const [a,b,i,j,messenger] of segments){
-      line(a,b,.016,0x393d3b)
+      lines.wire(a,b,.016,0x393d3b)
       if(!messenger)continue
       const u=high(a,i)
-      line(u,high(b,j),.012,iron)
+      lines.wire(u,high(b,j),.012,iron)
       if(i%10===0){
-        if(fine)line(a,u,.008,pole)
+        if(fine)lines.wire(a,u,.008,pole)
         else lines.beam(a,u,.016,.016,pole)
       }
     }
-    const mesh=batchMesh(lines,fine?ribbon??=wireMaterial():finish,'contact wire')
-    if(fine&&mesh)mesh.geometry.setAttribute('wire',new Float32BufferAttribute(edges,4))
+    const mesh=lines instanceof Ribbons?lines.finish('contact wire'):batchMesh(lines,finish,'contact wire')
     emit(mesh,layer,mid,472)
   }
   if(defer)defer(mid,472,build)

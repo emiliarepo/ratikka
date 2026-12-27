@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,If,reflect,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,varying,vec2,vec3} from 'three/tsl'
+import {Fn,If,reflect,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,varying,vec2,vec3,output,vec4} from 'three/tsl'
 import {initialLevel} from '../../../render/levels.js'
 import {shopGlazing} from '../../../render/rainlight/shaders.js'
 import {showing,streetSeen} from '../../streets/furniture/shader.js'
@@ -279,6 +279,9 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     print.emissiveIntensity=intensity
     print.colorNode=glass?glassOver(back):sheetColour
     print.emissiveNode=glass?glowOf(seenRoom).add(reflectedStreet):inkGlow
+    // Like the station signs, mark opaque type above the coverage
+    // range in HDR. The windows still take the motion of the street.
+    if(!glass)print.outputNode=vec4(output.rgb,2)
     return steady(print)
   }
   const print=material(atlas.texture,true)

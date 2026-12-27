@@ -355,9 +355,10 @@ export function createGround(u:GroundUniforms){
       If(real,()=>{
         const seen=vec4(MEAN,MEAN,MEAN,1).toVar(),lean=vec2(0).toVar(),drawn=vec3(1).toVar()
         If(sett,()=>{
-          const stones=setts(q,across,down)
+          // Keep the narrow axis of a grazing footprint on the granite.
+          const stones=setts(q,across.mul(.74),down.mul(.74))
           seen.assign(stones.seen)
-          lean.assign(stones.slope.mul(1.48))
+          lean.assign(stones.slope.mul(1.76))
           // Shade the lower shoulders as well as the gaps. A chipped
           // rim catches light just before the stone falls into the joint.
           recess.assign(one.sub(smoothstep(.18,.61,seen.w)))
@@ -367,7 +368,7 @@ export function createGround(u:GroundUniforms){
           seen.rgb.assign(max(seen.rgb.div(vec3(1.057,1,.953)).sub(light).mul(mix(1.6,.5,recess)).add(light),0).mul(light.div(MEAN).max(.2).pow(.3)).mul(vec3(1.02,1,.97)))
           // Sand and shade fill the joints, whatever the colour of the stones.
           const rim=smoothstep(.49,.65,seen.w).mul(one.sub(smoothstep(.65,.78,seen.w)))
-          seen.rgb.mulAssign(mix(1.1,.14,recess).add(rim.mul(.26)))
+          seen.rgb.mulAssign(mix(1.13,.11,recess).add(rim.mul(.33)))
           // The highest faces on the tram bed polish smooth.
           polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
           if(!initialLevel.compact)If(high.and(among(id,13,22)).and(reach.lessThan(46)),()=>{
