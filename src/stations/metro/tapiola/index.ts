@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import {platformLight} from '../../parts/platforms/illumination.js'
 import {plazaFront} from './plaza.js'
 import {eastHallFront,eastPassage,liftOutline,publicPlan,publicDoors,publicLifts,outside,fareLines} from './public-plan.js'
@@ -31,7 +32,11 @@ const LERP=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1]
 const magnitude=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
 const yPlus=([x,y,z]:Point,d:number):Point=>[x,y+d,z]
 
-export function createTapiola(station:Station,quality:'light'|'high',profile:TapiolaProfile,nativeDepth=false,connectPublic=nativeDepth){
+export function createTapiola(...args:Parameters<typeof tapiolaSteps>){
+  return complete(tapiolaSteps(...args))
+}
+
+export function* tapiolaSteps(station:Station,quality:'light'|'high',profile:TapiolaProfile,nativeDepth=false,connectPublic=nativeDepth){
   if(station.id!==tapiolaId||station.platform[0]?.[1]!==profile.platform)throw Error('Missing matching Tapiola berth')
   const activeH=isTapiolaH(station),publicRoom=nativeDepth&&activeH&&connectPublic
   const plan=publicRoom?publicPlan():{...tapiolaPlan(profile),openings:[]}
@@ -78,9 +83,11 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     }
   }
 
+  yield
   const mall=publicRoom?ainoaGallery(plain,glass,walkable):undefined
   const directions=concourseSigns(plain,'Tapiola','Hagalund')
   let releasePane:(()=>void)|undefined
+  yield
   const tickets=publicRoom?ticketHalls(group,labels,directions,walkable):undefined
   if(publicRoom){
     fireDoors(plain,glass,name,eastPassage(plan.rooms))
@@ -317,6 +324,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
     }
   }
 
+  yield
   const escalators=plan.banks.map(b=>{
     const run=magnitude(b.low,b.high),rise=b.high[1]-b.low[1],w=bankWidth(b.lanes)
     const model=createEscalator({run,rise,width:w,lanes:b.lanes,quality})
@@ -436,6 +444,7 @@ export function createTapiola(station:Station,quality:'light'|'high',profile:Tap
       }
     }
   }
+  yield
   const frontage=publicRoom?plazaFront(group,plain,screen,boundary):undefined
   const release=[plain,deck,studs,name,trim,ceilingGrid,rock,screen].map(batch=>batch.finish(group))
   if(frontage)release.push(frontage)

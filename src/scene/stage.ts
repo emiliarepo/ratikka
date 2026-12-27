@@ -9,7 +9,7 @@ import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
 import {levels,startGraphics,startingReduction,limitedMemory} from '../render/levels.js'
-import {queueMobileStartup} from '../render/mobile-startup.js'
+import {plannerSteps,queueMobileStartup} from '../render/mobile-startup.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
 import {Ground,bytes} from "../town/ground/spatial.js"
 import {section} from "../town/bridges/index.js"
@@ -78,7 +78,7 @@ import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
 import {stationList} from '../stations/list.js'
 import {joinStreets,type StationHall,type StationRoom,type StreetFit} from '../stations/room.js'
-import {CityView,type CityFit} from './city.js'
+import {CityView,cityFoundations,type CityFit} from './city.js'
 import {Fleet,INSIDE,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
 import {posts,wires} from './clearance.js'
@@ -187,7 +187,7 @@ export interface PlannerData {
   preview():Session
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:Display['lost'],story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>,onRoutes?:(data:PlannerData)=>void,launch?:Promise<void>,opening?:Pick<SkyTime,'hour'|'season'|'weather'>,planning?:()=>boolean){
   deferAdverts(true)
   try{
   // Do not keep a GPU context resident while large mobile startup bundles
@@ -237,8 +237,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stored=(name:string)=>activeP.then(r=>r?r.checked(name):getBytes(name))
   const read=(name:string)=>activeP.then(r=>r?r.checked(name).then(decodeEastAsset):file(name))
   const bulkLoad=queueMobileStartup(limitedMemory,nextPaint)
-  // The phone planner needs routes, not street meshes or a graphics device.
-  const atLaunch=<T>(read:()=>Promise<T>)=>launch?launch.then(read):read()
+  // Wait just once for a quiet planner or an immediate departure. Later
+  // boundaries check for new input before continuing the very same build.
+  let idle=launch&&planning?plannerSteps(launch,planning):undefined
+  if(launch)void launch.then(()=>{idle=undefined})
+  const start=idle?.()??launch
+  const atPlanner=<T>(read:()=>Promise<T>)=>start?start.then(read):read()
   const cityP=trackLoad(activeP.then(r=>r?.city??file('city.json')),.5)
   const extrasP=cityP.then(cityRaw=>{
     const extras=cityRaw&&typeof cityRaw==='object'&&'extras' in cityRaw&&Array.isArray(cityRaw.extras)?cityRaw.extras:[]
@@ -250,7 +254,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       throw Error('The released Metro pair could not be verified')
     }
     return {
-      street:atLaunch(()=>Promise.all([
+      street:atPlanner(()=>Promise.all([
         has('piers.rc')?trackLoad(read('piers.rc'),.5):undefined,
         has('signals.rc')?trackLoad(read('signals.rc'),.5):null,
         has('marine.rc')?trackLoad(read('marine.rc'),.5):undefined,
@@ -280,7 +284,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return read('paths.rc')
   }
   const pathsP=trackLoad(bulkLoad(loadPaths),4)
-  const farP=atLaunch(()=>trackLoad(read('horizon.rc'),.5))
+  const farP=atPlanner(()=>trackLoad(read('horizon.rc'),.5))
   // The planner needs the checked routes and timetable. Street traffic, facades
   // and a graphics device can finish independently while someone chooses a line.
   const routesP=Promise.all([
@@ -319,7 +323,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       })():undefined
       if(launch){
         onRoutes?.({...planner,subway:pair&&western?{...western.base,...western.extension,...pair.tracks}:metro})
-        await launch
+        await start
       }
       return {western,pair,meta,paths,rails,routes,table,network,works,metro,installed,onApproach,dedupedTrunk,trunkFiles,exactManifest}
     })
@@ -327,9 +331,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     routesP,displayP,extrasP.then(e=>e.street),
     limitedMemory?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:read('traffic.rc')),2),
     limitedMemory?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:loadWalkers()),3),
-    atLaunch(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
-    atLaunch(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
+    atPlanner(()=>trackLoad(read('fronts.json').catch(error=>activeP.then(r=>{if(r)throw error;return {tiles:{}}})),.5)),
+    atPlanner(()=>inventoryP.then(r=>r?.regional?false:loadOperatorMark().catch(()=>false))),
   ])
+  if(idle)await idle()
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
   // forces Three to multiply even the frozen city meshes again.
@@ -358,6 +363,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
   const reviewedDoors=nativeStreetAdmission(stamp,nativeStreetPair(metro),stationRooms.contract,metro?.stations??[])
   const modules=await Promise.all(stationList.filter(station=>installed||!station.regional).map(async({id,load})=>({id,...await fetched(load())})))
+  if(idle)await idle()
   let westRooms:readonly StationRoom[]=[]
   if(installed){
     // The railway supplement owns both tracks and the deck. The generic
@@ -379,7 +385,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         preparedStreet=await stationRooms.prepare({files:trunkFiles,terrain:installed,metro,scene,footing:new Ground(meta,paths,section),surfaceKeys})
       }
       candidates=limitedMemory&&preparedStreet?.buildCooperatively?
-        await preparedStreet.buildCooperatively(nextPaint,quality,metro.stations,artwork,reviewedDoors):
+        await preparedStreet.buildCooperatively(()=>idle?idle():nextPaint(),quality,metro.stations,artwork,reviewedDoors):
         (preparedStreet?.build??stationRooms.build)(quality,metro.stations,artwork,reviewedDoors)
     }catch(error){
       preparedStreet?.dispose()
@@ -387,9 +393,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       console.warn('Native Metro preparation unavailable',error)
     }
   }
+  if(idle)await idle()
   const {western,pair}=plan
   const eastern=western&&installed
     ?await (await fetched(import('./east-extension.js'))).prepareEast({...western.base,...western.extension},'both',meta,installed.checked,true,pair):undefined
+  if(idle)await idle()
   const eastScenery=eastern?.scenery
   if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
   for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
@@ -414,16 +422,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(reviewedDoors&&metro)checkPassageOwner(reviewedDoors,portals,scene,metro)
   const doors=portals?.doors??[],components=portals?.components??[]
   advance(.12)
+  if(idle)await idle()
   const nativeCenter=reviewedDoors?metro:undefined
   const halls:StationHall[]=[]
   if(portals&&preparedStreet&&trunkFiles&&metro)for(const {id,hall} of modules)try{
+    if(hall&&idle)await idle()
     const made=await hall?.({portals,metro,scene,quality,files:trunkFiles,terrain:installed})
     if(made)halls.push(made)
   }catch(error){
     nativeRoomFailures.set(id,String(error))
     console.warn('Held the hall of station '+id,error)
   }
+  if(idle)await idle()
   const display=earlyDisplay??await createDisplay(canvas,lost,note)
+  if(idle)await idle()
   if(compact||display.api==='WebGPU')installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
@@ -442,6 +454,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metroNetwork.root.matrixAutoUpdate=false
     scene.add(metroNetwork.root)
   }
+  if(idle)await idle()
   const eastPrep=preparedStreet&&trunkFiles&&metro?await prepareSourceEastAccess(trunkFiles,metro,scene,installed).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
   advance(.16)
   const far=farView(meta,await farP,stored)
@@ -459,8 +472,17 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
   }
   const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
-  const city=new CityView({scene,blendStreets:display.api==='WebGPU',meta,paths,horizon:far,weather:sky,level,screen,
-    metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])})
+  const options={scene,blendStreets:display.api==='WebGPU',meta,paths,horizon:far,weather:sky,level,screen,
+    metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])}
+  const steps=cityFoundations(options)
+  if(idle)await idle()
+  let foundation=steps.next()
+  while(!foundation.done){
+    if(idle)await idle()
+    foundation=steps.next()
+  }
+  if(launch)await launch
+  const city=new CityView(options,foundation.value)
   for(const door of components)if(door.groundCuts)
     city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
   for(const hall of halls)hall.mount?.(city.layers.landmarks,city.replacements)

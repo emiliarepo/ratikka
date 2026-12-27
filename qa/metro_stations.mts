@@ -19,7 +19,8 @@ import {createRata} from '../web/stations/rail/index.js'
 import type {StationHall,StationRoom} from '../web/stations/room.js'
 import {createStations} from '../web/stations/parts/platforms/index.js'
 import {fitEastTile} from '../web/stations/metro/admission/masks.js'
-import {joinStreets} from '../web/stations/room.js'
+import {complete} from '../web/core/works.js'
+import {buildScenery,joinStreets} from '../web/stations/room.js'
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
 import {doorWalls,stationModels,streetDoors} from '../web/stations/parts/access/door-walls.js'
 import {crossedStreetPortal,StreetPortals} from '../web/stations/parts/access/street-portal.js'
@@ -83,7 +84,7 @@ export async function wholeMetro(stage:string,quality:'light'|'high'='light'){
   scene.add(landmarks,bridges,...portals.components.map(d=>d.group),...halls.flatMap(h=>h.group??[]))
   landmarks.add(atlas.group)
   const parts=new Set([...portals.doors.flatMap(d=>d.parts??[]),...eastPrep.parts])
-  const scenery=modules.flatMap(m=>m.scenery?.({metro,ground,quality,parts})??[])
+  const scenery=complete(buildScenery(modules.flatMap(m=>m.scenery??[]),{metro,ground,quality,parts}))
   const sourceEast=eastPrep.mount(atlas,ground,landmarks)
   ground.eastAccess=sourceEast.surface
   for(const {group,room,bridge} of scenery){

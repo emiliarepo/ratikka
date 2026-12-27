@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import {platformLight} from '../../parts/platforms/illumination.js'
 import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
@@ -24,7 +25,11 @@ export const siiliDepartureScreens:readonly DepartureScreen[]=[
 ]
 
 export type SiiliDeckEdges=(x:number)=>{min:number;max:number}
-export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLevels,fitted?:SiiliDeckEdges){
+export function createSiilitieStudy(...args:Parameters<typeof siilitieSteps>){
+  return complete(siilitieSteps(...args))
+}
+
+export function* siilitieSteps(quality:Tier,levels:SiiliLevels=siiliStudyLevels,fitted?:SiiliDeckEdges){
   const high=quality==='high',group=new Group(),obstacles:Obstacle[]=[]
   group.name='Siilitie · Igelkottsvägen'
   const {platform:deck,a:basis,b:bLow,top}=levels
@@ -631,6 +636,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   poster([23.22,deck+.55,hp-.152],[22.16,deck+.55,hp-.152],1.59)
   box(16.32,deck+.52,hn+.104,1.12,1.68,.084,black)
   poster([15.79,deck+.55,hn+.152],[16.85,deck+.55,hn+.152],1.59)
+  yield
   road(aVestibule.start,siiliThresholds.a.s,basis,aVestibule.left,aVestibule.right,aApronLines)
   box((aVestibule.start-1.77+aVestibule.end)/2,basis-.64,(aVestibule.left+aVestibule.right)/2,
     aVestibule.end-aVestibule.start+1.77,.32,aVestibule.right-aVestibule.left,0x787468)
@@ -914,6 +920,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
       poster([lower+.049,basis+.69,mid+.416],[lower+.049,basis+.69,mid-.416],1.27)
     }
   }
+  yield
   const bFace=b.walkFrom,bTop=bLow+4.18
   const bLight=(x:number,z:number)=>{
     const lamps=.32+.68*Math.cos((z-.1)*.92)**4
@@ -1159,6 +1166,7 @@ export function createSiilitieStudy(quality:Tier,levels:SiiliLevels=siiliStudyLe
   }
   for(const f of aroundSiiliLift({start:0,end:bFace,left:hn,right:hp}))
     box((f.start+f.end)/2,bTop-.07,(f.left+f.right)/2,f.end-f.start,2.987,f.right-f.left,painted)
+  yield
   const draw=[hard,tiles,wood,gabion,rock,info,brushed,webs,screen].map(batch=>batch.finish(group))
   draw.push(glass.finish(group,.89))
   for(const mesh of group.children.slice(-3,-1)){
