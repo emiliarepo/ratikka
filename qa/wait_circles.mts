@@ -11,6 +11,9 @@ import {load} from './flow_sweep.mjs'
 import {loadTiles,openRegion,roadSample} from './region.mjs'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {overlaps} from '../web/life/traffic/index.js'
+import {roof} from '../web/ui/photo/roofs.js'
+import {x34Spec} from '../web/vehicles/x34/spec.js'
+import {valmetSpec} from '../web/vehicles/valmet/spec.js'
 import {Session} from '../web/travel/session.js'
 
 const {values,positionals:[city,...keys]}=parseArgs({allowPositionals:true,options:{
@@ -67,6 +70,30 @@ function chain(first:Id,users:ReadonlyMap<Id,{kind:string;reason?:string;blocked
   return names.join(' < ')+(next===undefined?'':' < '+next)
 }
 
+// Centred desktop camera, 16:9 at the default 66° vertical field of view.
+// Test the car centre against building roofs as in cars_in_view. Other road
+// users, window pillars and trees are not part of this geometric estimate.
+function cabCars(game:Session,ground:ReturnType<typeof load>['ground'],cars:readonly {x:number;y:number;z:number;speed:number;type?:string}[]){
+  const {stock,train,route}=game,{parts}=trainBody(route,train.s,stock,train.flip)
+  const reverse=train.direction===-1,back=reverse!==!!train.flip
+  const p=parts[back?parts.length-1:0],sign=back?-1:1,tx=-Math.sin(p.yaw)*sign,tz=-Math.cos(p.yaw)*sign
+  const eye=stock==='x34'?x34Spec.driver:stock==='valmet'?valmetSpec.driver:{y:1.816,z:-2.962}
+  const x=p.x-tx*eye.z,z=p.z-tz*eye.z,y=p.y+eye.y
+  const pitch=p.pitch*sign-(stock==='x34'?.283:stock==='valmet'?.17:.087)
+  const c=Math.cos(pitch),s=Math.sin(pitch),vertical=Math.tan(33*Math.PI/180)
+  let count=0
+  next:for(const a of cars){
+    if(a.type!=='car'||a.speed<.05)continue
+    const dx=a.x-x,dz=a.z-z,dy=a.y+1.2-y,d=Math.hypot(dx,dz),ahead=dx*tx+dz*tz
+    if(d>150||ahead<=0)continue
+    const half=(c*ahead+s*dy)*vertical
+    if(Math.abs(dx*tz-dz*tx)>half*16/9||Math.abs(c*dy-s*ahead)>half)continue
+    for(let i=2;i<d;i+=2)if(roof(ground.tiles,x+dx*i/d,z+dz*i/d)>y+dy*i/d)continue next
+    count++
+  }
+  return count
+}
+
 function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   const runs=table.runs[key]?.[0]
   if(!runs?.length){
@@ -78,6 +105,7 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
   const traffic=game.roads=openLayer()
   game.start({mode:'ride',key,index:0,time:Math.floor(run.depart[0])})
   const uid=game.controlled,limit=run.arrive[last]+900,open=new Map<string,Circle>(),all:Circle[]=[],holds:Hold[]=[]
+  const ahead:number[]=[]
   const contacts=new Set<string>(),nearby=new Map<string,Hold>()
   let longest:Hold|undefined,nearbyHeld=0,stop=0,late=0,total=0,arrived:number|undefined,hold:Hold|undefined,metres=0,standing=0,moving=0,samples=0,seconds=0
   for(let i=0;game.clock<limit&&game.ride;i++){
@@ -118,7 +146,10 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
       metres+=a.speed
       standing+=Number(a.speed<.05)
     }
-    if(arrived===undefined)samples++
+    if(arrived===undefined){
+      samples++
+      if(values.time==='16:30')ahead.push(cabCars(game,ground,rows))
+    }
     seconds++
     for(const {id,by,x,z} of traffic.flow.waits()){
       waits.set(id,by)
@@ -181,6 +212,11 @@ function ride({routes,table,ground}:ReturnType<typeof load>,key:string){
     's | contacts',contacts.size,'| moving cars within 215 m',cars)
   console.log('  HELD at one-second samples',sum(holds),'s on the ride,',nearbyHeld,'s nearby including the turnaround')
   if(longest)console.log('  LONGEST',longest.seconds,'s at',longest.x,longest.z,'clock',longest.clock,longest.who)
+  if(ahead.length){
+    ahead.sort((a,b)=>a-b)
+    const mid=Math.floor(ahead.length/2),median=(ahead[mid]+ahead[ahead.length-1-mid])/2
+    console.log('  CAB',key,median,'median moving cars visible within 150 m,',ahead.filter(n=>!n).length,'empty of',ahead.length,'seconds')
+  }
   const row=[key,values.time,arrived===undefined?'never':Math.round(arrived),late.toFixed(1),sum(holds),drove,stood,locks.length,most(all),contacts.size,longest?.seconds??0,cars]
   return {locks,holds:holds.filter(h=>h.seconds>=5),failed:arrived===undefined||contacts.size>0||(longest?.seconds??0)>=300,row}
 }

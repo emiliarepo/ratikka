@@ -257,10 +257,12 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
   const at=Array.from(x,(_,i)=>[x[i]+nx[i]*shift[i],z[i]+nz[i]*shift[i]] as const)
   const ground=(i:number)=>{
     const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
+    // A bridge can be split into several ways above the same rail yard.
+    // The ends of those ways are on the deck, well above the relief.
+    const deck=site.deck(u,v,NaN)
+    if(deck!==undefined)return deck
     if(site.paving(u,v)===undefined){rough=true;return site.relief(u,v)??NaN}
-    const q=site.surface(u,v,NaN)
-    // A deck overhead is not this road. Ask again from the relief below it.
-    return q.y
+    return site.surface(u,v,NaN).y
   }
   if(net.flags[e]&BRIDGE){
     const y0=ground(0),y1=ground(m)
@@ -360,6 +362,23 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
     line.z.push(a0*pz+a1*(pz+uz*k)+a2*(qz-vz*k)+a3*qz)
     line.y.push(a.y[n]+(b.y[0]-a.y[n])*t)
     if(i)line.length+=Math.hypot(line.x[i]-line.x[i-1],line.z[i]-line.z[i-1])
+  }
+  // The motion kernel advances by distance, not by the cubic parameter.
+  // On a tight bend a single step can overshoot by more than half a metre.
+  const step=line.length/count
+  if(line.x.some((x,i)=>i&&Math.hypot(x-line.x[i-1],line.z[i]-line.z[i-1])>step+.5)){
+    const x=line.x.slice(),z=line.z.slice()
+    let j=0,start=0,end=Math.hypot(x[1]-x[0],z[1]-z[0])
+    for(let i=1;i<count;i++){
+      const target=i*step
+      while(end<target){
+        start=end;j++
+        end+=Math.hypot(x[j+1]-x[j],z[j+1]-z[j])
+      }
+      const t=(target-start)/(end-start)
+      line.x[i]=x[j]+(x[j+1]-x[j])*t
+      line.z[i]=z[j]+(z[j+1]-z[j])*t
+    }
   }
   speeds(line,top)
   return line
