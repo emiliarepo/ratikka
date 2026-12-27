@@ -5,7 +5,7 @@ import type {Work} from '../core/works.js'
 // page at 1536 MB and counts what the page has on the graphics chip as well.
 
 type Numbers=BufferAttribute['array']
-type Kind=new(buffer:ArrayBufferLike|number)=>Numbers
+type Kind=new(buffer:ArrayBufferLike|number,at?:number,length?:number)=>Numbers
 type Holder=BufferAttribute|InterleavedBuffer
 
 /** Shorter lists are not worth the trouble. */
@@ -47,8 +47,7 @@ export function pack(words:Uint32Array):Uint8Array|undefined{
   return flush(count)?out.slice(0,n):undefined
 }
 
-export function unpack(bytes:Uint8Array,count:number):Uint32Array<ArrayBuffer>{
-  const words=new Uint32Array(count)
+export function unpack(bytes:Uint8Array,count:number,words=new Uint32Array(count)):Uint32Array<ArrayBuffer>{
   for(let i=0,n=0;i<count;){
     const tag=bytes[n++]
     if(tag<LITERAL){
@@ -65,6 +64,9 @@ export function unpack(bytes:Uint8Array,count:number):Uint32Array<ArrayBuffer>{
 let glancing=false
 /** Three copies the numbers to the graphics chip and does not keep them. */
 let lending=false
+/** So what it borrows shares one block, unless it is longer. A phone would keep each of them until its next collection. */
+const LOAN=1<<21
+let loan:ArrayBuffer|undefined
 const guard=(look:boolean)=>
   <A extends unknown[],R>(run:(...args:A)=>R):(...args:A)=>R=>(...args)=>{
     const glanced=glancing,lent=lending
@@ -91,7 +93,7 @@ function step(list:Numbers,by:1|-1){
  * Nobody else may hold `array` and write to it later. */
 export function chill(list:Holder,corners=false){
   if(isPacked(list))return
-  const {array}=list,bytes=array.byteLength
+  const {array}=list,{length,byteLength:bytes}=array
   // Differences of fractions would be rounded.
   const index=corners&&(array instanceof Uint32Array||array instanceof Uint16Array)
   if(bytes<LEAST||array.byteOffset||array.buffer.byteLength!==bytes)return
@@ -113,6 +115,13 @@ export function chill(list:Holder,corners=false){
   Object.defineProperty(list,'array',{configurable:true,enumerable:true,
     get(){
       if(glancing)return hollow??=Object.defineProperty(new Kind(0),'byteLength',{value:bytes})
+      if(lending&&whole<=LOAN){
+        loan??=new ArrayBuffer(LOAN)
+        unpack(packed,whole/4,new Uint32Array(loan,0,whole/4))
+        const value=new Kind(loan,0,length)
+        if(index)step(value,1)
+        return lent=value
+      }
       const {buffer}=unpack(packed,whole/4),value=new Kind(whole===bytes?buffer:buffer.slice(0,bytes))
       if(index)step(value,1)
       return lending?lent=value:install(value)

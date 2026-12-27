@@ -130,7 +130,7 @@ export function tuckAway(records:readonly object[],fields:readonly string[]){
   const store=new Store()
   for(const record of records)for(const field of fields){
     const list:unknown=Reflect.get(record,field)
-    if(!plain(list)||Object.getOwnPropertyDescriptor(record,field)?.get)continue
+    if(!plain(list)||isTucked(record,field))continue
     const at=store.add(list)
     const home={}
     let last:WeakRef<object>|undefined
@@ -151,6 +151,9 @@ export function tuckAway(records:readonly object[],fields:readonly string[]){
   }
   store.close()
 }
+
+/** Whether the lists in this field were put away. Those do not change, unless others take their place. */
+export const isTucked=(record:object,field:string)=>!!Object.getOwnPropertyDescriptor(record,field)?.get
 
 /** A copy with other values in some fields. The lists that were put away stay so, unlike in a plain copy. */
 export function altered<T extends object>(record:T,changes:Partial<T>):T{
