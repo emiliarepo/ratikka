@@ -9,9 +9,9 @@ import {asemaSteps} from '../town/landmarks/asema/index.js'
 import {teatteriSteps} from '../town/landmarks/teatteri/index.js'
 import {type createEliel,elielSteps} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
-import {createYard} from '../town/landmarks/yard/index.js'
+import {yardSteps} from '../town/landmarks/yard/index.js'
 import {at,traction} from '../town/landmarks/yard/line.js'
-import {createLaiturikatos} from '../town/landmarks/laiturikatos/index.js'
+import {laiturikatosSteps} from '../town/landmarks/laiturikatos/index.js'
 import {createTravellers} from '../life/central-passengers/index.js'
 import {stockOf,unitsOf} from '../vehicles/commuter/coupling.js'
 import {local,type Running,type Stand} from '../life/central-passengers/flow.js'
@@ -98,8 +98,9 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
 }
 type Signs=((clock:number)=>TrackSigns)|undefined
 
-function createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
-  const yard=data?createYard(data,!!central):null,roof=createLaiturikatos()
+function* createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
+  const yard=data?yield* yardSteps(data,!!central):null,roof=yield* laiturikatosSteps()
+  yield
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof],stands=[...timetable]
   if(data&&yard){

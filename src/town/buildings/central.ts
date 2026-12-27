@@ -57,7 +57,7 @@ function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:(
 export const withinYard=(x:number,z:number)=>z<=-144&&z>=-613&&x>=-392&&x<=-192
 export const withinTerminal=(x:number,z:number)=>x>=-393&&x<=-268&&z>=-335&&z<=-118
 
-export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],platforms(parent:Group):Platforms}>){
+export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],platforms(parent:Group):Work<Platforms>}>){
   const group=new Group()
   group.name='Rautatientori ja Elielinaukio'
   const facades=nearby(mobile,2260,function*(){
@@ -78,7 +78,7 @@ export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],pla
       }
     }}
   })
-  const detail=nearby(mobile,1250,function*(){return facades.get().platforms(group)})
+  const detail=nearby(mobile,1250,function*(){return yield* facades.get().platforms(group)})
   function prepare(p:Point,approaching=false){
     const distance=Math.hypot(p.x+270,p.z+226)
     detail.select(distance)
@@ -90,7 +90,7 @@ export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],pla
   function underground(p:Point){
     const distance=Math.hypot(p.x+270,p.z+226)
     facades.select(distance,'underground')
-    if(facades.current||distance>1250+SIZE)detail.select(distance)
+    if(facades.current||distance>1250+SIZE)detail.select(distance,'underground')
     group.visible=false
   }
   function update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum){

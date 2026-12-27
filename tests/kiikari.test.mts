@@ -19,7 +19,8 @@ function station(mobile:boolean){
     const facade=model()
     facades.push(facade)
     yield
-    return {models:[facade],platforms(parent){
+    return {models:[facade],*platforms(parent){
+      yield
       const roof=model()
       parent.add(roof.group)
       visits.push(roof)
@@ -108,7 +109,9 @@ test('a tunnel can cross the whole approach between street frames without forcin
   assert.equal(facades[0].disposals,1)
   view.underground(stationAt(1000))
   assert.equal(visits.length,0)
-  view.update(ctx,stationAt(1000))
+  view.underground(stationAt(995))
+  assert.equal(visits.length,0)
+  view.update(ctx,stationAt(990))
   assert.deepEqual(view.models,[facades[1],visits[0]])
   view.dispose()
 })
