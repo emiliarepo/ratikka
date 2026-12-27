@@ -1,3 +1,5 @@
+import {travellerLight} from '../stations/rail/hall-light.js'
+import {initialLevel} from '../render/levels.js'
 import {trains,trainStock,type TrainStock} from '../vehicles/train-type.js'
 import type {Frustum,Group} from 'three'
 import type {Deck} from '../town/ground/spatial.js'
@@ -129,7 +131,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
   const screens=boards?createConcourseScreens():null
   if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
-  const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)],mobile):null
+  const travellers=yard?createTravellers({surface,blocks},data,central?stands:[],share[Math.round(crowd)],mobile,initialLevel.stations==='high'?travellerLight:undefined):null
   if(travellers){travellers.group.visible=false;group.add(travellers.group)}
   let minute=NaN,source:Signs
   function update(ctx: StationFrame,p: StationPoint,ahead?: StationPoint,frustum?: Frustum){
@@ -199,5 +201,5 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
     for(const {sm5} of stock)sm5.dispose()
     for(const item of models){item.group.removeFromParent();item.dispose()}
   }
-  return {group,models,update,blocks,stock,surface,dispose}
+  return {group,models,update,blocks,stock,surface,dispose,travellers:travellers?.group}
 }

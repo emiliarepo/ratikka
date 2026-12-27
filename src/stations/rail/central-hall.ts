@@ -4,7 +4,7 @@ import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
 import {doorRow} from '../../town/landmarks/asema/door-leaf.js'
 import {doorBays,openBays,railFrontage} from '../../town/landmarks/asema/hall-frontage.js'
 import type {Deck} from '../../town/ground/spatial.js'
-import {departureBoard as board,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,lobbies,lobby,outdoors,rooms,screens,stalls,well,
+import {departureBoard as board,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,lobbies,lobby,outdoors,rooms,screens,sheltered,stalls,well,
   type Area,type Stall} from '../../town/landmarks/asema/hall-plan.js'
 import {terminalPlatforms} from './berths.js'
 import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} from './departures.js'
@@ -20,7 +20,7 @@ import {StationBatch,glowing} from './station-batch.js'
 const yard={x:-200,y:0,z:-100,tx:-Math.sin(.052),tz:-Math.cos(.052)}
 const at=(u:number,v:number,h:number):Point=>xyz(yard,u,h,-v)
 
-const plaster=0xe3cf9e,moulding=0xefe0b8,rib=0xcdb886,tile=0x2d342d,brick=0x58402f,beam=0xd9caa2,wood=0x4a2f1f,oak=0x7a4f2e
+const plaster=0xe7dabe,moulding=0xefe0b8,rib=0xcdb886,tile=0x2d342d,brick=0x58402f,beam=0xd9caa2,wood=0x4a2f1f,oak=0x7a4f2e
 const brass=0xb08a4c,bronze=0x3f352b,steel=0x2b3033,granite=0x7c4338,mat=0x2f3131,blue=0x14305c
 const amber=0xf0c877,warm=0xf5dcae
 /** Metres between the walls and under the roofs of the halls. */
@@ -90,7 +90,9 @@ class Printed extends Batch {
     this.uv.push(...uv)
   }
   hang(root:Group,material:Material,name:string){
-    this.add(root,material,name)?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(this.uv),2))
+    const mesh=this.add(root,material,name)
+    mesh?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(this.uv),2))
+    return mesh
   }
 }
 
@@ -105,6 +107,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),m=new StationBatch(),disposables:{dispose():void}[]=[]
   let job:Work<void>|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
+  let reflected:Group['children']=[]
   disposables.push(pane)
   const platforms=terminalPlatforms(routes as Parameters<typeof terminalPlatforms>[0])
 
@@ -597,7 +600,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     }
 
     // ---- One mesh of each kind
-    const stone=slabs('#524e49',(i,j)=>112+(i*5+j*3)%7*2),ribs=ribbed()
+    const stone=slabs('#756f64',(i,j)=>129+(i*5+j*3)%7*2,false,9),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const [ox,,oz]=at(0,0,0),[ex,,ez]=at(1,0,0)
     const plan:HallGloss={axis:[ex-ox,ez-oz],stone,tile:TILE,passage:ARCH,floor:F,middle,half:wide,from:hall.v0,to:hall.v1,
@@ -611,14 +614,25 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const mesh=yield* m.meshing(plain,'Asemahallit')
     if(mesh)root.add(mesh)
     red.add(root,plain,'Asemahallien graniitti')
-    floor.hang(root,paved,'Asemahallien lattia')
-    vault.hang(root,dressed,'Asemahallin holvi')
+    const pavement=floor.hang(root,paved,'Asemahallien lattia')
+    const ceiling=vault.hang(root,dressed,'Asemahallin holvi')
+    // The paint runs along an ellipse. Neighbouring strips share the
+    // normal of the curve even though each has its own texture corners.
+    if(ceiling){
+      const {normal,position}=ceiling.geometry.attributes
+      for(let i=0;i<position.count;i++){
+        const {u}=hallLocal(position.getX(i),position.getZ(i))
+        const x=(u-middle)/(wide*wide),y=(position.getY(i)-SPRING)/(RISE*RISE),length=Math.hypot(x,y)
+        normal.setXYZ(i,plan.axis[0]*x/length,y/length,plan.axis[1]*x/length)
+      }
+    }
     light.add(root,pane,'Asemahallien ikkunat')
     shine.add(root,lamplit,'Asemahallien valaistut lasit')
     print.hang(root,ink,'Asemahallien kyltit')
     adverts.hang(root,show.material,'Asemahallin mainosnäytöt')
     glass.add(root,clear,'Tuulikaappien lasit')
     m.glow.add(root,lit,'Asemahallien valaisimet')
+    reflected=root.children.filter(child=>child!==pavement)
     lamps.push(...m.lamps)
     m.clear();m.glow.clear()
     root.updateMatrixWorld(true)
@@ -642,6 +656,11 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     return Math.hypot(Math.max(rooms.west.u0-u,0,u-rooms.east.u1),Math.max(lobby.front-v,0,v))
   }
   return {
+    polishedHall(eye:{x:number;y?:number;z:number}){
+      if(!ready||!root.visible||eye.y===undefined||eye.y<F||eye.y>F+7)return null
+      const {u,v}=hallLocal(eye.x,eye.z)
+      return floorHeight(u)===F&&sheltered(eye.x,eye.z,eye.y)&&!outdoors(u,v)?{floor:F,objects:reflected}:null
+    },
     contact(from:Point,x:number,z:number){
       const to=hallLocal(x,z)
       if(to.u<-109||to.u>8||to.v<-60||to.v>1||Math.abs(from[1]-F)>1)return
@@ -668,7 +687,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       }
       root.visible=d<SEEN
       if(!ready||!root.visible)return
-      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+1.4*(1-night))
+      pane.color.lerpColors(day,dusk,Math.min(1,night*1.3)).multiplyScalar(1+(initialLevel.stations==='high'?2.7:1.4)*(1-night))
       show?.update(clock??43200,night)
       const now=clock===undefined?720:Math.floor(clock/60)
       if(!text||now===minute&&departures===source)return

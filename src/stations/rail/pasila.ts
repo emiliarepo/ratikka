@@ -5,7 +5,7 @@ import {accessDeck,deckAt,type Walk} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {pasilaHall} from './pasila-hall.js'
-import {PASILA_ARMS as ARMS,PASILA_FRONT as FRONT,doorsOf,PASILA_BALCONY as BALCONY,PASILA_DOORS,inDoorway,besideWells,pasilaArms as arms,pasilaFloor,pasilaGlass,pasilaSouth,pasilaTubes,pasilaUpstairs} from './pasila-plan.js'
+import {PASILA_ARMS as ARMS,PASILA_FRONT as FRONT,doorsOf,PASILA_BALCONY as BALCONY,PASILA_DOORS,inDoorway,besideWells,pasilaArms as arms,pasilaHallRoom,pasilaFloor,pasilaGlass,pasilaSouth,pasilaTubes,pasilaUpstairs} from './pasila-plan.js'
 import {pasilaSouthStairs} from './pasila-south.js'
 import {pasilaStairs} from './pasila-stairs.js'
 import {pasilaUnderpass} from './pasila-underpass.js'
@@ -201,7 +201,13 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
   }
   const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
     ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]
-  return {surface,cuts,roofs,lifts,screens:[...stairs.screens,...underpass.screens],approach:stairs.approach,ride(p:Walker,dt:number){stairs.ride(p,dt);hall.ride(p,dt)},show(on:boolean){hall.show(on)},
+  function polishedHall(eye:{x:number;y?:number;z:number}){
+    if(eye.y===undefined||eye.y<top||eye.y>=BALCONY)return null
+    const u=(eye.x-frame.x)*c-(eye.z-frame.z)*s,v=(eye.x-frame.x)*s+(eye.z-frame.z)*c
+    const [west,east,north,south]=pasilaHallRoom
+    return u>west&&u<east&&v>north&&v<south?{floor:top,objects:hall.reflected}:null
+  }
+  return {surface,cuts,roofs,lifts,polishedHall,screens:[...stairs.screens,...underpass.screens],approach:stairs.approach,ride(p:Walker,dt:number){stairs.ride(p,dt);hall.ride(p,dt)},show(on:boolean){hall.show(on)},
     update(clock:number,departures?:Departures){hall.update(clock,departures);stairs.update(clock)},
     dispose(){hall.dispose();south.dispose();stairs.dispose();underpass.dispose()}}
 }

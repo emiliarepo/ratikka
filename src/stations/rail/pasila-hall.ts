@@ -1,3 +1,4 @@
+import {polishedStone,roofLight} from './hall-light.js'
 import {stationPrint} from './slabs.js'
 import {initialLevel} from '../../render/levels.js'
 import {Mesh,MeshBasicMaterial,DoubleSide,BufferAttribute,type Group} from 'three'
@@ -90,6 +91,7 @@ function writing(){
  */
 export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:Place,top:number,berths:readonly Berth[]):Work<{
   surface:(x:number,z:number,y:number)=>ReturnType<ReturnType<typeof moving>['surface']>,ride:(p:Walker,dt:number)=>void
+  reflected:Group['children']
   show:(on:boolean)=>void,update:(clock:number,departures?:Departures)=>void,dispose:()=>void
 }>{
   const details=group('Pasilan asemahalli'),m=new Batch(),floor=new Batch(),print=new Batch(),uv:number[]=[]
@@ -501,10 +503,18 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
     box(u,-62.6,top+4.05,5.6,.5,.55,gold)
   }
   yield
-  const plain=roomLight(paint(),48),tiles=stone(),tiled=roomLight(paint({map:tiles}),48)
-  const clear=roomLight(paint({transparent:true,opacity:.2,depthWrite:false}),48),ink=new MeshBasicMaterial({map:text.map}),sky=new MeshBasicMaterial({vertexColors:true})
+  const sky=new MeshBasicMaterial({vertexColors:true}),tiles=stone()
+  const [x,,z]=point((well[0]+well[1])/2,(well[2]+well[3])/2,TOP)
+  const daylightFromRoof=initialLevel.stations==='high'?roofLight([-frame.tz,frame.tx],[x,z],TOP,well,sky.color):undefined
+  const plain=roomLight(paint(),48,.52,3,.2,daylightFromRoof)
+  const tiled=roomLight(paint({map:tiles}),48,.52,3,.2,daylightFromRoof?light=>{
+    daylightFromRoof(light)
+    light.directSpecular.addAssign(polishedStone(tiles,top))
+  }:undefined)
+  const clear=roomLight(paint({transparent:true,opacity:.2,depthWrite:false}),48),ink=new MeshBasicMaterial({map:text.map})
   m.add(details,plain,'Pasilan halli')
-  floor.add(details,tiled,'Pasilan lattia')?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(paving),2))
+  const pavement=floor.add(details,tiled,'Pasilan lattia')
+  pavement?.geometry.setAttribute('uv',new BufferAttribute(new Float32Array(paving),2))
   yield
   panes.add(details,clear,'Pasilan lasit')
   daylight.add(details,sky,'Pasilan taivas')
@@ -530,6 +540,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   root.add(details)
   let minute=-1,source:Departures|undefined
   return {
+    reflected:details.children.filter(child=>child!==pavement),
     surface(x,z,y){
       for(const belt of belts){
         const hit=belt.surface(x,z,y)

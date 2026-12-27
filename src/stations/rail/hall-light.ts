@@ -1,5 +1,5 @@
-import {tones,windowSun} from '../../render/rainlight/shaders.js'
-import {rooms,well} from '../../town/landmarks/asema/hall-plan.js'
+import {hall,seenIn,tones,windowSun} from '../../render/rainlight/shaders.js'
+import {hallWorld,rooms,well} from '../../town/landmarks/asema/hall-plan.js'
 import type {Color,Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {If,abs,clamp,diffuseColor,dot,exp,float,floor,fract,fwidth,length,min,normalWorldGeometry,max,mix,normalize,positionWorld,select,smoothstep,step,texture,uv,varying,vec2,vec3} from 'three/tsl'
@@ -36,7 +36,7 @@ function highWindow(x:Node<'float'>,y:Node<'float'>,bays:HallGloss['clerestory']
 
 /** Light entering the arched window is clipped by the actual head, sill and
  * glazing bars. Use the same projection on plaster, furnishings and stone. */
-export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,clerestory}:HallGloss,origin:readonly [number,number]):Shape{
+export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,clerestory,passage}:HallGloss,origin:readonly [number,number]):Shape{
   const sky=colour(window.light)
   const long=rooms.long
   return ({indirectDiffuse,directDiffuse})=>{
@@ -54,7 +54,15 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
       return smoothstep(.034,width.add(.068),abs(fract(at.add(.5)).sub(.5))).mul(.93).add(.07)
     }
     const opening=smoothstep(blur.negate(),blur,edge).oneMinus().mul(bars(hit.x.mul(8/window.half))).mul(bars(hit.y.sub(9).div(.95)))
-    const sun=opening.mul(windowSun).mul(inside).mul(smoothstep(.04,.21,light.z)).mul(max(0,dot(normalWorldGeometry,tones.sunDir)))
+    // At Helsinki's winter noon the ray can travel right through the
+    // passage. Clip it at both ends, including the low soffit.
+    const slope=light.xy.div(max(.06,light.z))
+    const jamb=(v:number)=>vec2(x,y).add(slope.mul(max(0,float(v).sub(z))))
+    const first=jamb(rooms.arch.v0),last=jamb(rooms.arch.v1)
+    const gap=max(abs(first.x),abs(last.x)).sub((rooms.arch.u1-rooms.arch.u0)/2)
+    const through=smoothstep(-.13,.13,max(gap,last.y.sub(passage))).oneMinus().mul(step(z,from))
+    const sun=opening.mul(windowSun).mul(max(inside,through)).mul(smoothstep(.04,.21,light.z))
+      .mul(max(0,dot(normalWorldGeometry,tones.sunDir)))
     const bay=(at:Node<'float'>,first:number,pitch:number,count:number)=>
       at.sub(clamp(floor(at.sub(first).div(pitch).add(.5)),0,count-1).mul(pitch).add(first))
     const row=bay(z,rings.first,rings.step,3)
@@ -84,7 +92,7 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     const port=highWindow(point.x,float(11),clerestory,float(1.8))
     const pool=port.mul(exp(float(long.v1).sub(z).abs().mul(-.16))).mul(across)
     const grazing=smoothstep(6,10,y).mul(smoothstep(11,14,y).oneMinus())
-    const spill=sky.mul(vec3(.18,.26,.38)).mul(across).mul(smoothstep(4,11,y).mul(.91).add(.25)).mul(floorSky)
+    const spill=sky.mul(vec3(.16,.23,.33)).mul(across).mul(smoothstep(4,11,y).mul(.91).add(.25)).mul(floorSky)
     const foot=smoothstep(.06,.81,inset.add(y.sub(level).abs())).mul(.72).add(.28)
     const reveal=smoothstep(.2,1.25,inset).mul(.69).add(.31)
     const upward=smoothstep(.75,.99,normalWorldGeometry.y)
@@ -101,13 +109,24 @@ export function vaultedLight({axis,middle,floor:level,half,from,to,window,rings,
     const glazed=vec3(1,.74,.5).mul(bond).add(vec3(.32,.23,.14).mul(cap))
     directDiffuse.addAssign(diffuseColor.rgb.mul(glazed).mul(facing))
     const bounced=sky.mul(pool).mul(grazing.add(.36)).mul(mix(reveal,1,upward))
-    indirectDiffuse.mulAssign(diffuse.add(spill).add(bounced).mul(mix(1,foot,across)))
-    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(4.6,3.38,1.93)).mul(shaft))
-    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.4,2.35,1.26)).mul(sun))
+    // Light reflected from the stone warms the underside of the beams.
+    // The wall facing an opening receives more sky than its deep reveals.
+    const facingWindow=turned(axis,normalWorldGeometry).z.mul(.5).add(.5)
+    const lift=smoothstep(level,level+6,y)
+    const lateral=exp(abs(abs(x).sub(6)).mul(-.36))
+    const reach=exp(abs(y.sub(window.arch-1)).mul(-.22))
+    const returnLight=mix(vec3(.22,.2,.17),vec3(.65,.53,.39),lift)
+      .mul(mix(1,lateral.mul(.94).add(.18).mul(reach),across))
+      .mul(mix(.37,1,facingWindow)).mul(upward.oneMinus()).mul(sky)
+      .mul(across.add(daylight.mul(view)).min(1)).mul(contact)
+    indirectDiffuse.mulAssign(diffuse.add(spill).add(bounced).add(returnLight).mul(mix(1,foot,across)))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(9.2,6.14,3.15)).mul(shaft))
+    const low=smoothstep(.12,.6,light.y).oneMinus()
+    directDiffuse.addAssign(diffuseColor.rgb.mul(mix(vec3(6.8,4.7,2.52),vec3(19,11,4.7),low)).mul(sun))
   }
 }
 
-/** A honed stone floor. It shows the window and the lamps softly, and more so far away, without another pass. */
+/** A honed stone floor. It shows the window and the lamps softly, and picks up the passing crowd when the room mirror is active. */
 export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from,to,window,rings,clerestory}:HallGloss):Shape{
   const pane=colour(window.light)
   return ({directSpecular})=>{
@@ -167,6 +186,59 @@ export function stoneGloss({axis,stone,tile,passage,floor:level,middle,half,from
         shine.addAssign(pane.mul(image).mul(step(.01,way.z)).mul(down.oneMinus()).mul(polish).mul(1.42))
       }
     })
+    if(clerestory.length){
+      shine.mulAssign(hall.live.mul(-.87).add(1))
+      shine.addAssign(polishedStone(stone,level))
+    }
     directSpecular.addAssign(shine)
+  }
+}
+
+/** Roughness spreads distant images. Individual slabs differ in polish,
+ * while the dull joints lose nearly all the reflected light. */
+export function polishedStone(stone:Texture,level:number){
+  const down=normalize(varying(fromEye())).y.negate().saturate()
+  const tone=texture(stone,uv()).g.toVar()
+  const polish=smoothstep(.07,.31,tone).mul(.76).add(.24)
+  const blur=down.oneMinus().mul(1.7).add(1.85).sub(polish)
+  const reflected=seenIn(hall,vec3(0),positionWorld,undefined,blur)
+  const fresnel=down.oneMinus().pow(3).mul(.32).add(.13)
+  return reflected.mul(fresnel).mul(polish).mul(smoothstep(.02,.1,positionWorld.y.sub(level).abs()).oneMinus())
+}
+
+/** Light on coats and faces under the station roof, in the same frame as the windows. */
+export const travellerLight:Shape=({indirectDiffuse})=>{
+  const origin=hallWorld(0,0),east=hallWorld(1,0)
+  const axis=[east.x-origin.x,east.z-origin.z]
+  const p=turned(axis,positionWorld.sub(vec3(origin.x,0,origin.z)))
+  const n=turned(axis,normalWorldGeometry)
+  const indoors=smoothstep(rooms.long.v0-1,rooms.long.v0,p.z).mul(smoothstep(-1,0,p.z).oneMinus())
+  const window=dot(n,vec3(0,.6,.8)).mul(.5).add(.5)
+  const day=smoothstep(-.1,.12,tones.sunDir.y)
+  const skylight=vec3(.75,.83,1).mul(window.pow2()).mul(day)
+  const bounce=vec3(.48,.35,.23).mul(day.mul(.56).add(.44))
+  indirectDiffuse.addAssign(diffuseColor.rgb.mul(skylight.add(bounce)).mul(indoors))
+}
+
+/** Sun and sky through a rectangular roof light, in the hall's own axes.
+ * The lip of the well cuts the sun off earlier than the glazing. */
+export function roofLight(axis:readonly [number,number],centre:readonly [number,number],top:number,
+    well:readonly [number,number,number,number],glass:Color):Shape{
+  const sky=colour(glass)
+  const half=vec2((well[1]-well[0])/2,(well[3]-well[2])/2)
+  return ({indirectDiffuse,directDiffuse})=>{
+    const point=turned(axis,positionWorld.sub(vec3(centre[0],0,centre[1])))
+    const light=turned(axis,tones.sunDir)
+    const rise=max(0,float(top).sub(point.y))
+    const slope=light.xz.div(max(light.y,.06))
+    const lip=point.xz.add(slope.mul(rise))
+    const hit=lip.add(slope.mul(2.45))
+    const edge=max(abs(lip),abs(hit)).sub(half)
+    const open=smoothstep(-.19,.19,max(edge.x,edge.y)).oneMinus()
+    const shade=length(max(vec2(0),abs(point.xz).sub(half)))
+    const spill=exp(shade.mul(-.17)).mul(normalWorldGeometry.y.mul(.42).add(.58))
+    indirectDiffuse.mulAssign(sky.mul(spill).mul(.78).add(.94))
+    const shaft=open.mul(windowSun).mul(smoothstep(.08,.26,light.y)).mul(max(0,dot(normalWorldGeometry,tones.sunDir)))
+    directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(3.6,2.86,1.93)).mul(shaft))
   }
 }

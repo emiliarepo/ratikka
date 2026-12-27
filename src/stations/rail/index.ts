@@ -1,3 +1,4 @@
+import type {PolishedHall} from '../../render/rainlight/reflection.js'
 import {lightPlatforms,platformPaint} from '../../render/platform-light.js'
 import {NEED,works} from '../../core/works.js'
 import {centralHall} from './central-hall.js'
@@ -596,7 +597,7 @@ function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
   return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
-    update:mouths?.update,updateHall:entrance?.update,
+    update:mouths?.update,updateHall:entrance?.update,polishedHall:entrance?.polishedHall??bole?.polishedHall,
     evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures,height=Infinity){
@@ -1057,7 +1058,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   let lastX=NaN,lastZ=NaN,departures:Departures|undefined
   // Where the tracks and bridges were last looked through, and whether any of them still has to be laid.
   let seenX=NaN,seenZ=NaN,seenInside:boolean|undefined,unfinished=true
+  let polishedHall:PolishedHall|null=null
   function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
+    polishedHall=null
     if(!eye)return
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
@@ -1076,6 +1079,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
         site.live.furniture(d,clock,departures,eye.y)
         site.live.updateHall?.(eye,clock,night,departures)
+        if(site.live.root.visible)polishedHall??=site.live.polishedHall?.(eye)??null
       }
     }
     survey(until)
@@ -1159,7 +1163,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function near(eye:{x:number;z:number},reach:number){
     return sites.flatMap(site=>site.live?.root.visible&&distance(site,eye.x,eye.z)<reach?[site.live.root]:[])
   }
-  return {group:root,near,tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){
