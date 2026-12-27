@@ -10,7 +10,7 @@ import {teatteriSteps} from '../town/landmarks/teatteri/index.js'
 import {type createEliel,elielSteps} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
 import {yardSteps} from '../town/landmarks/yard/index.js'
-import {at,traction} from '../town/landmarks/yard/line.js'
+import {at,tractionSteps} from '../town/landmarks/yard/line.js'
 import {laiturikatosSteps} from '../town/landmarks/laiturikatos/index.js'
 import {createTravellers} from '../life/central-passengers/index.js'
 import {stockOf,unitsOf} from '../vehicles/commuter/coupling.js'
@@ -108,6 +108,7 @@ function* createPlatforms(group: Group,data: TerminusData | null | undefined,cro
     for(const [index,line,destination,number] of services){
       // Real trains come here, or run on this line.
       if(central?.has(index)||central?.lines.has(line))continue
+      yield
       const pad=data.pads[index-1],type=trainStock(line),sm5=createTrain({stock:type,line,destination,number,detail:quality>0?1:0})
       yard.group.add(sm5.group)
       keepDry(sm5.group,trains[type].half*2,3.2)
@@ -126,8 +127,8 @@ function* createPlatforms(group: Group,data: TerminusData | null | undefined,cro
     const {half}=trains[type],z=pad.z-extra
     return {x:at(points,z),z,yaw:Math.atan2(at(points,z+half)-at(points,z-half),2*half)}
   }
+  const wires=data&&yard?yield* tractionSteps(yard.group,data):null
   for(const item of models){item.group.visible=false;group.add(item.group)}
-  const wires=data&&yard?traction(yard.group,data):null
   const boards=data&&yard?createRaide(data,stock,central):null
   const screens=boards?createConcourseScreens():null
   if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}

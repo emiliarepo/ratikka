@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 // Catenary positions follow the same 1,524 mm running ways as the buffers.
 // The gantries use the bays between platform pairs. Near the station the
 // contact wire hangs from the arch girders and the western undercroft.
@@ -19,13 +20,16 @@ export function at(points: readonly [YardPoint,...YardPoint[]],z: number){
   }
   return (z>points[0][1]?points[0]:points[points.length-1])[0]
 }
-export function traction(group: T.Group,data: OverheadData){
+export function traction(group: T.Group,data: OverheadData){return complete(tractionSteps(group,data))}
+
+export function* tractionSteps(group: T.Group,data: OverheadData){
   const g=batch(group,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   const {tube,box}=g
   const bulbs=batch(group,new T.MeshBasicMaterial()),lamps:Lamp[]=[]
   group.updateWorldMatrix(true,false)
   const bases: [x: number,z: number,radius: number][]=[]
   for(const z of rows){
+    yield
     let left=gantries[0]
     for(const x of gantries){
       if(z===-247&&x===.46)continue
@@ -59,6 +63,7 @@ export function traction(group: T.Group,data: OverheadData){
     for(const y of [11.77,12.29])box((start+end)/2,y,z,end-start,.109,.18,c)
   }
   for(const t of data.tracks){
+    yield
     const y=3.55+PANTOGRAPH_HEIGHT
     const pad=data.pads[t.track-1]
     const anchors=[pad.bufferZ+1.92,...[-116,-146,-176,-207,...rows].filter(z=>z<pad.bufferZ-12)]
@@ -86,6 +91,7 @@ export function traction(group: T.Group,data: OverheadData){
       last={here,cable}
     }
   }
+  yield
   const mesh=g.finish()
   mesh.name='Ajojohdot ja portaalit'
   const heads=bulbs.finish(),darkness=number()
