@@ -3,7 +3,6 @@ import {createSompa} from '../places/sompa/index.js'
 import {createVerkko} from '../track/wire-supports/index.js'
 import {genericParts,replacements} from '../landmarks/replacements.js'
 import {createKivitalo} from './stone/index.js'
-import type {Node} from 'three/webgpu'
 import {group} from '../../render/mesh.js'
 import {streetSteps} from '../../scene/street.js'
 import {createFronts} from './shopfronts/index.js'
@@ -16,7 +15,7 @@ import {createKarhupuisto} from '../places/karhupuisto/index.js'
 import {createHaakon} from '../places/haakon/index.js'
 import type {Object3D} from 'three'
 import type {Tile} from '../ground/spatial.js'
-import type {Season} from '../../render/weather.js'
+import type {Season,SkyUniforms} from '../../render/weather.js'
 import type {buildingKit} from './index.js'
 import type {Work} from '../../core/works.js'
 
@@ -37,13 +36,13 @@ interface TileDetail {
 }
 
 
-/** Shops show a room behind the glass while `rich` is above zero. */
-export function decorate(city:DecorationCity,fronts:unknown,rich?:Node<'float'>){
+/** Detailed streets share the sky with the window and wall shaders. */
+export function decorate(city:DecorationCity,fronts:unknown,sky?:SkyUniforms){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
   const quays=createQuays()
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,rich),createResidential(fronts,city),createRoofs(city),quays,
-    createKivitalo(fronts,city.buildings.plaster,excluded)]
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,sky?.film),createResidential(fronts,city),createRoofs(city),quays,
+    createKivitalo(fronts,city.buildings.plaster,excluded,sky)]
   city.customTile=function*(tile,l){
     let base=yield* streetSteps(tile,l)
     const parts=genericParts(tile,excluded)

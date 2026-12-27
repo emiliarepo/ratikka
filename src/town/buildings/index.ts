@@ -162,7 +162,13 @@ const tapuli:ReadonlySet<string>=new Set(['br1326897','bw37791445'])
 // Surveyed shells and buildings with their own finish keep it.
 export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!tapiola.has(b.id)&&!tapuli.has(b.id)
 
-function swatch(b:BuildingFinish & Finish){
+// Broad fields of mineral paint between the granite base and roof.
+// Keep mapped and individually modelled colours. Where the survey has
+// little support, choose one finish for the whole house, across tiles.
+const limewash=[0xe9d5a5,0xd4cbbc,0xc17b59,0xffedcd,0xb8c3d1,0xdaa965,0xce9382,0x92aba3]
+const clay=[0x944d38,0xc5875d,0x94503d,0x7d4835,0xb9623f,0xd9b088]
+const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
+function swatch(b:BuildingFinish & Finish & {landmark?:string|null}){
   const own=hall(b.id)
   if(own)return own.wall
   // A mapped colour is that of the glass, so it only tints the frames.
@@ -175,6 +181,11 @@ function swatch(b:BuildingFinish & Finish){
   if(finish==='office')return gradeSwatch(b,0xe3e2da)
   if(finish==='modern')return gradeSwatch(b,0xeeede7)
   const k=finish??b.kind
+  if(!finish&&!b.landmark&&ordinary(b)&&(!b.colour||b.colour[1]<.65)){
+    const tones=bareBrick(b)?clay:b.facade==='stone'?cutStone:
+      k==='jugend'||k==='classic'||k==='functional'?limewash:null
+    if(tones)return gradeSwatch(b,tones[hash(b.seed)%tones.length])
+  }
   const brick=k==='campus'||k==='works'?
     [0x9a6050,0x9e5945,0xa26b58,0xb78064,0xa57462,0x934c40]:
     [0xd6c6b1,0xa86c57,0xb6977a,0xe1d8ce,0x98675b,0x856659,0xb78665,0xcbac8f,0xaa8268,0x977263,0xd3c6b5]
@@ -964,7 +975,7 @@ const chanceOf=(grains:T.Texture|undefined)=>{
 export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
   const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,!plain,deep):()=>new FacadeMaterial(deep)
   const material=shader(false),plaster=material()
-  // Only Ultra ever asks for this one.
+  // High and Ultra share the detailed frontage shader.
   let deepMaterial:typeof material|undefined
   function* steps(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep=false):Work<Mesh|null>{
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))

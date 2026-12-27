@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {normalWorldGeometry} from 'three/tsl'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import type {SkyUniforms} from '../../../render/weather.js'
+import {masonryLight} from '../facade.js'
 import {initialLevel} from '../../../render/levels.js'
 import {buildingKit} from '../index.js'
 import {displays,type DisplayCase} from './display.js'
@@ -33,7 +37,7 @@ const sides=[-1,1]
 
 // Cache matrices in a flat arena. All returns, hoods and arch segments share
 // one unit cube and a single material, including sloping and splayed pieces.
-function batch(cube:T.BoxGeometry,material:T.MeshLambertMaterial){
+function batch(cube:T.BoxGeometry,material:T.Material){
   const m=new T.Matrix4(),c=new T.Color()
   let data=new Float32Array(19*512),n=0
   function box(x:number,y:number,z:number,dx:number,dz:number,w:number,h:number,d:number,tint:Colour,angle=0){
@@ -288,11 +292,12 @@ function bayGlass(material:T.Material){
   return {front,gable,finish}
 }
 
-export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:ReadonlySet<string>){
+export function createKivitalo(data?:unknown,plaster?:T.Material,replacements?:ReadonlySet<string>,sky?:SkyUniforms){
   const builder=buildingKit({},replacements),plan=survey<KivitaloBuilding>(builder),shops=displays()
   const fronts=record(data)?data:undefined
   const cache=new WeakMap<Tile,SurveyTile>()
-  const cube=new T.BoxGeometry(),material=new T.MeshLambertMaterial()
+  const cube=new T.BoxGeometry()
+  const material=sky?new LitMaterial(light=>masonryLight(light,sky,normalWorldGeometry)):new T.MeshLambertMaterial()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
     let measured=cache.get(tile)
