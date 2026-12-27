@@ -839,7 +839,10 @@ export class Flow{
     // The lane may lie elsewhere now. Cars on it are not to jump there.
     if(!this.settle)for(const {i,at} of was){
       const p=this.placed(i),d=this.drift.get(i)??[0,0,0]
-      this.drift.set(i,[d[0]+at[0]-p[0],d[1]+at[1]-p[1],d[2]+at[2]-p[2]])
+      // A missing bridge deck has no height to ease from. Carrying NaN
+      // forward would leave this car on every level for the rest of its trip.
+      const dy=Number.isFinite(at[1]+p[1])?d[1]+at[1]-p[1]:0
+      this.drift.set(i,[d[0]+at[0]-p[0],dy,d[2]+at[2]-p[2]])
     }
   }
   private placed(i:number):[number,number,number]{
@@ -1491,7 +1494,8 @@ export class Flow{
       // onto the final heading to cover the crossing back to the bike's current side.
       // If the rider turns again after crossing, the final heading alone
       // misses the strip they cover while the driver reacts.
-      const sweep=o.cycle&&Math.abs(along)<.7?o.speed*reaction/2:0
+      // A bend can also bring a parallel rider into the lane mid-overtake.
+      const sweep=o.cycle&&along>-.7?o.speed*reaction/2:0
       const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
@@ -1501,7 +1505,9 @@ export class Flow{
         const crossing=turn&&Math.abs((turn.x-this.rear[0])*turn.tx+(turn.z-this.rear[2])*turn.tz-back)<o.h+.7+back
           &&Math.abs((turn.x-this.rear[0])*turn.tz-(turn.z-this.rear[2])*turn.tx)<o.w+flanks[this.make[i]]+.15
         if(crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
-          const free=d-c.half[i]
+          // When the paths merge, follow the rear wheel at its current position.
+          const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
+          const free=behind-c.half[i]
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }

@@ -125,6 +125,7 @@ Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even w
 320 of them ride across the entire map. At a fork they look up to 144 m along streets with only one exit and
 take another way if the route would force them onto shared track. A
 crossing or a track on another level leaves the straight route open. Drivers look 2.5 seconds along the bicycle route for a turn across their lane, allowing a reaction interval to see the turn and another to brake.
+Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
 those two groups and from any crossing already reserved.

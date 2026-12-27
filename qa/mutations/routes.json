@@ -66,7 +66,7 @@
   {
     "name": "a driver ignores the first leg of a bicycle turn",
     "file": "life/traffic/flow/index.js",
-    "from": "const sweep = o.cycle && Math.abs(along) < .7 ? o.speed * reaction / 2 : 0;",
+    "from": "const sweep = o.cycle && along > -.7 ? o.speed * reaction / 2 : 0;",
     "to": "const sweep = 0;",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver brakes for a cyclist"

@@ -666,3 +666,40 @@ test('a driver brakes for a cyclist crossing before turning parallel to the stre
     assert.equal(flow.visible(at+.1,0,0)[0].speed<6,direction===1)
   }
 })
+
+test('a car takes the height of a newly loaded bridge over a trench',()=>{
+  let loaded=false
+  const site:Site={...flat,paving:()=>loaded?7:undefined,relief:x=>Math.abs(x)<60?0:10,deck:()=>loaded?10:undefined}
+  const bridge=road('Bridge','primary',CARS|2,[[-900,0],[900,0]])
+  const flow=new Flow(net([bridge]),site,undefined,0),streets=new Streets(flow,{})
+  const focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,123,'car',855,1))
+  assert.equal(flow.visible(at,0,0).length,0)
+  loaded=true
+  for(let i=1;i<=20;i++)streets.advance(.1,[],focus,at+i/10)
+  const [car]=flow.visible(at+2,0,0)
+  assert.equal(car.y,10)
+  assert.ok(!overlaps(covers(car)[0],{...covers(car)[0],y:0}))
+})
+
+test('a driver follows the rider where the cycle path gradually merges into the lane',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  for(const [slope,x,offset,speed] of [[.05,-20,1.8,9],[.15,-23,2.5,7]]){
+    const flow=new Flow(net([main]),flat,undefined,0),focus={x:0,z:0}
+    const z=1.675+offset,run=Math.sqrt(1-slope*slope)
+    const p:Point[]=[[x-100*run,10,z+100*slope],[x+100*run,10,z-100*slope]]
+    const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
+    const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,{},
+      [{kind:'cycle',id:10,edge:0,s:100,speed:4}])
+    const streets=new Streets(flow,{},bikes)
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,34,'car',860,speed))
+    for(let i=1;i<=120;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const [car]=flow.visible(at+i/10,0,0),[bike]=bikes.inspect(focus,200)
+      assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
+      if(i===120)assert.ok(car.x>0&&bike.x>0)
+    }
+  }
+})
