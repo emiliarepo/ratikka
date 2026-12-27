@@ -16,6 +16,7 @@ export function complete<T>(steps:Steps<T>):T{
 
 type Eye={x:number;z:number}
 interface Job {
+  opensRoom?:boolean
   readonly make:()=>Steps
   /** Seconds until the player can see the result, for the order and the pace. */
   left:number
@@ -103,7 +104,14 @@ export class Works {
     while(this.jobs.size&&this.now()<end){
       let job=this.active
       if(!job){
-        for(const next of this.jobs)if(!job||next.left<job.left)job=next
+        // The platform and the uploads for its station can have the same deadline.
+        // Only the unopened room raises the loading cover. Compare to the nearest
+        // millisecond because the two centres use different point arithmetic.
+        for(const next of this.jobs){
+          if(!job){job=next;continue}
+          const a=Math.round(next.left*1000),b=Math.round(job.left*1000)
+          if(a<b||a===b&&next.opensRoom&&!job.opensRoom)job=next
+        }
         if(!job)return false
         this.active=job
       }
@@ -194,7 +202,10 @@ export class Room<L extends {dispose():void}> {
     }
     if(distance>this.works.end&&!needed)return this.drop()
     if(!wanted&&!this.job)return
-    this.job??=this.works.add(()=>this.steps())
+    if(!this.job){
+      this.job=this.works.add(()=>this.steps())
+      this.job.opensRoom=true
+    }
     this.job.left=this.works.secondsTo(distance)
     if(!needed)return
     if(this.works.covered)this.works.late.add(this)
