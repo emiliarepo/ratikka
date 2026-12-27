@@ -16,7 +16,7 @@ import {glassRoof} from './coast-parts.js'
 import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
 import {fitEdges,plainSides,trackBands} from './platform-edge.js'
 import {clearance,deckFloor} from './coast-clearance.js'
-import {coast,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
+import {coastSteps,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
 import {westVantaa,islands as westIslands} from './west-vantaa.js'
@@ -499,7 +499,7 @@ function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
   yield
   const hill=ilmala(data.islands,station,panes,paving,root)
   yield
-  const west=coast(data.islands,station,root,panes)
+  const west=yield* coastSteps(data.islands,station,root,panes)
   // The K and T trains take nobody along yet, so the platforms where only they stop have no furniture. People still walk there.
   if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)openLamps(i.canopy,
     (x,z,y)=>{for(const sample of islands){const hit=sample(x,z,y);if(hit)return hit}return null},

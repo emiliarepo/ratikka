@@ -222,7 +222,7 @@ const JOIN=.05
 const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]-JOIN,cut.r[1]+JOIN]})
 
 /** The walks and lifts of the coast line stations among these platforms. */
-export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
+export function* coastSteps(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
   const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],posters:(readonly [Point,Point])[]=[],belts:ReturnType<typeof moving>[]=[]
   const sheets=new TileSheets()
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
@@ -287,6 +287,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
     for(const [a,b] of station.posters??[])posters.push([spot(a),spot(b)])
+    yield
     if(station.rooms){
       const own=passages(station.rooms,m,root,glass,(a,b,high)=>belowPaving(decks,[a[0],a[2]],[b[0],b[2]],high))
       rooms.push(own)
@@ -336,6 +337,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       m.beam([from[0],from[1]+.07,from[2]],[to[0],to[1]+.07,to[2]],.26,.08,0x4a4c4d)
     }
     if(station.oldHouse)woodenHouse(station.oldHouse,m)
+    yield
     for(const plan of station.bricks??[]){
       const laid=islands.filter(i=>i.ids.some(id=>plan.decks.includes(id))),openings=[
         ...(station.ways??[]).map(({top,foot,width}):Opening=>{
@@ -347,7 +349,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
           const {pose,length}=wellPose({points:[spot(a),spot(b)]})
           return {x:pose.x,z:pose.z,tx:pose.tx,tz:pose.tz,s:[0,length],r:width/2}
         })]
-      layBricks(plan,laid.map(i=>i.points),(x,z)=>{
+      yield* layBricks(plan,laid.map(i=>i.points),(x,z)=>{
         for(const deck of laid){const y=paving(deck,x,z);if(y!==undefined)return y}
         return undefined
       },openings,m,sheets)

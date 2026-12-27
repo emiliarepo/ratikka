@@ -282,6 +282,6 @@ export function* dixiPaving(p:LinePose,decks:readonly {ids:readonly string[],poi
   for(const {ids,r,out} of middles)for(const {points} of decks.filter(d=>d.ids.some(id=>ids.includes(id)))){
     yield
     const flat=(s:number):[number,number]=>{const [x,,z]=xyz(p,r,0,s);return [x,z]}
-    layBricks({decks:ids,axis:[flat(-200),flat(230)],out,rows},[points],height,[],m,sheets)
+    yield* layBricks({decks:ids,axis:[flat(-200),flat(230)],out,rows},[points],height,[],m,sheets)
   }
 }

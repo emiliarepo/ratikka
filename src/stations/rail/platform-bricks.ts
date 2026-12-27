@@ -21,7 +21,7 @@ const LIFT=.012
 const PIECE=2.5,CHECK=.4,LEAST=.16
 
 /** Lay the bricks over the paving of the map. They keep away from every opening. */
-export function layBricks({axis:[[ax,az],[bx,bz]],out,rows}:Bricks,rims:readonly (readonly Point[])[],height:(x:number,z:number)=>number|undefined,
+export function* layBricks({axis:[[ax,az],[bx,bz]],out,rows}:Bricks,rims:readonly (readonly Point[])[],height:(x:number,z:number)=>number|undefined,
   openings:readonly Opening[],m:Batch,sheets:TileSheets){
   const l=Math.hypot(bx-ax,bz-az),tx=(bx-ax)/l,tz=(bz-az)/l
   const right=(x:number,z:number)=>(z-az)*tx-(x-ax)*tz,along=(x:number,z:number)=>(x-ax)*tx+(z-az)*tz
@@ -29,6 +29,7 @@ export function layBricks({axis:[[ax,az],[bx,bz]],out,rows}:Bricks,rims:readonly
     const s=(x-o.x)*o.tx+(z-o.z)*o.tz,r=(z-o.z)*o.tx-(x-o.x)*o.tz
     return s>o.s[0]&&s<o.s[1]&&Math.abs(r)<o.r
   })
+  let pieces=0
   for(const rim of rims)for(let i=1;i<rim.length;i++){
     const a=rim[i-1],b=rim[i],ra=right(a[0],a[2]),rb=right(b[0],b[2]),side=Math.sign(ra),length=Math.hypot(b[0]-a[0],b[2]-a[2])
     if(Math.min(ra*side,rb*side)<out||Math.abs(ra-rb)>.1*length)continue
@@ -57,7 +58,11 @@ export function layBricks({axis:[[ax,az],[bx,bz]],out,rows}:Bricks,rims:readonly
     const n=Math.max(1,Math.ceil(length/PIECE))
     for(const [near,far,look] of rows){
       const end=Math.min(far,Math.max(ra*side,rb*side))
-      if(end>near)for(let j=0;j<n;j++)lay(j/n,(j+1)/n,near,end,look)
+      if(end>near)for(let j=0;j<n;j++){
+        // Each piece checks the floor every 40 cm and subdivides beside a stair or a lift.
+        if(++pieces%16===0)yield
+        lay(j/n,(j+1)/n,near,end,look)
+      }
     }
   }
 }
