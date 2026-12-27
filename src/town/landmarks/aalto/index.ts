@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import {masonry, type Point2} from '../skyline/masonry.js'
 import {sites} from './sites.js'
@@ -312,11 +313,16 @@ function build(group:T.Group,key:Site,trim:ReturnType<typeof panels>){
   return windows
 }
 
-export function createAalto(enabled:boolean){
+export function createAalto(enabled:boolean){return complete(aaltoSteps(enabled))}
+export function* aaltoSteps(enabled:boolean){
   const group=new T.Group()
   group.name='Otaniemi'
   const trim=panels()
-  const panes=enabled?(Object.keys(sites) as Site[]).map(key=>build(group,key,trim)):[]
+  const panes:T.MeshLambertMaterial[]=[]
+  if(enabled)for(const key of Object.keys(sites) as Site[]){
+    yield
+    panes.push(build(group,key,trim))
+  }
   if(enabled)trim.finish(group,new T.MeshLambertMaterial({vertexColors:true}),'Aalto campus facade trim')
   return {group,update({night=0}:{night?:number}={}){
     for(const glass of panes)glass.emissive.setHex(0xffcb8d).multiplyScalar(night*.24)

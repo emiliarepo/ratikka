@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import {footprints} from './footprints.js'
 import {masonry} from './masonry.js'
@@ -137,14 +138,17 @@ function uspenski(m: Masonry){
 const sites: [string,(m: Masonry)=>void][]=[['b743682',uspenski]]
 export const replacedIds=sites.map(([id])=>id)
 
-export function createSkyline(){
+export function createSkyline(){return complete(skylineSteps())}
+export function* skylineSteps(){
   const group=new T.Group()
   group.name='Helsinki skyline'
-  const panes=sites.map(([,build])=>{
+  const panes:T.MeshLambertMaterial[]=[]
+  for(const [,build] of sites){
+    yield
     const m=masonry(group,build.name)
     build(m)
-    return m.finish()
-  })
+    panes.push(m.finish())
+  }
   return {
     group,
     update({night=0}: {night?: number}={}){

@@ -16,7 +16,7 @@ import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
-import {createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
+import {triplaSteps,createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
 import {addPassageLights} from '../town/places/jokeri/passages.js'
@@ -25,8 +25,8 @@ import {createHalli,hallContact,halliSteps} from '../town/landmarks/halli/index.
 import {anchor as iceHall,createJaahalli} from '../town/landmarks/jaahalli/index.js'
 import {kaisaMesh} from '../town/landmarks/kaisa/index.js'
 import {createPiers} from '../town/water/piers/index.js'
-import {createAteneum} from '../town/landmarks/ateneum/index.js'
-import {createTori} from '../town/landmarks/tori/index.js'
+import {ateneumSteps,createAteneum} from '../town/landmarks/ateneum/index.js'
+import {toriSteps,createTori} from '../town/landmarks/tori/index.js'
 import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
@@ -40,8 +40,8 @@ import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {createBanks} from '../life/winter/banks.js'
 import {createRoofs} from '../life/winter/roofs.js'
 import {cityReplacements} from '../town/landmarks/replacements.js'
-import {createJokeriSites,jokeriCentres} from '../town/landmarks/jokeri/index.js'
-import {createAalto} from '../town/landmarks/aalto/index.js'
+import {jokeriSteps,createJokeriSites,jokeriCentres} from '../town/landmarks/jokeri/index.js'
+import {aaltoSteps,createAalto} from '../town/landmarks/aalto/index.js'
 import {createJokeriNeighbours} from '../town/landmarks/jokeri-neighbours/index.js'
 import {createHameentie} from '../town/landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from '../town/buildings/index.js'
@@ -51,7 +51,7 @@ import {list} from '../core/rc.js'
 import {complete,Works,type Work,type Steps} from '../core/works.js'
 import {createBridges,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
-import {createSkyline} from '../town/landmarks/skyline/index.js'
+import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {createFlora} from '../town/flora/index.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
@@ -174,14 +174,18 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
   function* make():Steps{
     const source=build()
     const model='next' in source?yield* source:source
-    const meshes:T.Mesh[]=[]
-    model.group.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
-    for(const mesh of meshes){
-      yield
-      packSurface(mesh.geometry)
+    try{
+      const meshes:T.Mesh[]=[]
+      model.group.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
+      for(const mesh of meshes){
+        yield
+        packSurface(mesh.geometry)
+      }
+      ready=model
+      job=undefined
+    }finally{
+      if(!ready)model.dispose()
     }
-    ready=model
-    job=undefined
   }
   function dispose(){
     if(job)work.cancel(job)
@@ -340,7 +344,7 @@ export class CityView {
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
     if(mobile){
-      const skyline=this.localModel(773,151,createSkyline)
+      const skyline=this.localModel(773,151,skylineSteps)
       const ring=this.localModel(236,-1166,ympyraSteps,2200)
       const market=hallContact()
       const hall=this.localModel(289,-1110,()=>halliSteps({},market),1600)
@@ -362,8 +366,8 @@ export class CityView {
       return model
     })
     if(mobile){
-      const art=this.localModel(-100,-116,createAteneum,2400)
-      const tori=this.localModel(-100,-116,createTori,820)
+      const art=this.localModel(-100,-116,ateneumSteps,2400)
+      const tori=this.localModel(-100,-116,toriSteps,820)
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
@@ -384,8 +388,8 @@ export class CityView {
     this.terminus.group.userData.open=true
     this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts,weather.u.sunDir)
     if(mobile&&expanded){
-      const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
-        const model=createJokeriSites(true,key)
+      const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,function*(){
+        const model=yield* jokeriSteps(true,key)
         if(key==='vare')fit.fitLandmark?.('vare',model.group)
         return model
       }))
@@ -393,8 +397,8 @@ export class CityView {
       group.add(...sites.map(s=>s.group))
       this.jokeri={group,update(ctx){for(const site of sites)site.current?.update(ctx)},
         dispose(){for(const site of sites)site.dispose();group.removeFromParent()}}
-      const campus=this.localModel(-6580,-1850,()=>{
-        const model=createAalto(true)
+      const campus=this.localModel(-6580,-1850,function*(){
+        const model=yield* aaltoSteps(true)
         fit.fitLandmark?.('otaniemi',model.group)
         return model
       })
@@ -433,12 +437,11 @@ export class CityView {
       this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi(daylight,parts,mobile)
       const rows=paths.pasila.rows,open=this.rata?.openPasila
-      const build=()=>createTripla(rows,'render',open)
       if(mobile){
-        const site=this.localModel(-700,-3133,build)
+        const site=this.localModel(-700,-3133,()=>triplaSteps(rows,'render',open))
         this.tripla={...site,update:night=>site.current?.update(night),
           blocks:(x,z,y=32)=>triplaBlocks(x,z,y,rows,open)}
-      }else this.tripla=build()
+      }else this.tripla=createTripla(rows,'render',open)
       this.ground.tripla=this.tripla
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)

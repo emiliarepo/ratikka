@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import type {Lamp} from "../../../render/optics/lamps.js"
 import {Batch,group,paint,type Vertex,type LinePose} from '../../../render/mesh.js'
@@ -270,14 +271,17 @@ function apron(b: Batch){
     b.beam(a,c,.4,.014,0xd6c9b3)
 }
 
-export function createTori(){
+export function createTori(){return complete(toriSteps())}
+export function* toriSteps(){
   const root=group('Rautatientori'),b=new Batch(),glass=new Batch(),sign=graphics()
   apron(b)
+  yield
   grill(b,sign)
   restroom(b,sign)
+  yield
   waiting(b,glass,sign)
-  b.add(root,paint(),'Tori · kioski ja katokset',true)
-  glass.add(root,paint({transparent:true,forceSinglePass:true,opacity:.18,depthWrite:false}),'Tori · lasi')
+  yield* b.adding(root,paint(),'Tori · kioski ja katokset',true)
+  yield* glass.adding(root,paint({transparent:true,forceSinglePass:true,opacity:.18,depthWrite:false}),'Tori · lasi')
   const lettering=sign.add(root)
   // Warm light leaking past the south and east service windows.
   const lamps:readonly Lamp[]=[[-68.25,4.24,-124.9,6.7,26,1,.46,.135],[-65.85,4.27,-128.14,6.6,22,1,.46,.135]]

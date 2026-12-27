@@ -1,3 +1,5 @@
+import {normalSteps} from '../../../render/panels.js'
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 type Point = readonly [x:number,y:number,z:number,gain?:number]
 type Profile = readonly [height:number,radius:number,offset?:number]
@@ -6,7 +8,8 @@ export const replacedIds=['b739940']
 
 // Local +x points along the square towards Mikonkatu. Depth runs into the museum.
 // The origin is the north gable ridge projected down to N2000 zero.
-export function createAteneum(){
+export function createAteneum(){return complete(ateneumSteps())}
+export function* ateneumSteps(){
   const group=new T.Group()
   group.name='Ateneum · Kaivokatu'
   group.position.set(-105.62,0,-43.35)
@@ -183,6 +186,7 @@ export function createAteneum(){
     carve(x,y+h+.3,z+.1,[[0,.35],[.22,.25],[.5,.28],[.84,.025]],stone)
   }
   for(const s of [-1,1]){
+    yield
     range(s*20.55,20.1,1.66,7)
     range(s*34.8,8.4,1.12,1,true)
     range(s*9.1,2.8,.1,1)
@@ -198,6 +202,7 @@ export function createAteneum(){
   }
   // Projecting centre. Entrance colonnade, three portrait niches and loggia.
   for(const s of [-1,1]){
+    yield
     const x=s*5.95
     block(x,3.5,1.96,3.8,-1.06,0,granite)
     block(x,3.5,3.8,9.45,-.92,0,plaster)
@@ -254,6 +259,7 @@ export function createAteneum(){
   gable(0,15.53,23.07,2.91,-1.57)
   // Low relief on ochre ground, with a central standing figure and paired scrolls.
   for(const s of [-1,1]){
+    yield
     for(let i=1;i<6;i++){
       const x=s*i*.91,h=1.81-i*.27
       const y=23.09
@@ -300,6 +306,7 @@ export function createAteneum(){
   }
   // Side elevations and rear service ranges.
   for(const s of [-1,1]){
+    yield
     wall(s*39,26.12,0,s)
     gallery(50,14)
   }
@@ -322,6 +329,7 @@ export function createAteneum(){
   roof(0,78.6,.68,51.56,22.38,25.44,7)
   roof(0,78.6,.68,21.4,22.39,25.88,6)
   for(const s of [-1,1]){
+    yield
     for(let i=0;i<5;i++){
       const q=s*(12+i*3.7)
       block(q,1.38,23.22,24.23,3.36,7,slate)
@@ -349,7 +357,7 @@ export function createAteneum(){
     for(let i=-2;i<=2;i++)panel(x+i*.17,.08,13.97,14.2,-1.17,gold)
   }
   // Build once, in local metres. Only the emission changes with the sky.
-  function mesh(data: readonly number[]){
+  function* mesh(data: readonly number[]){
     const geo=new T.BufferGeometry(),pos=new Float32Array(data.length/2),rgb=new Float32Array(pos.length)
     for(let i=0;i<data.length;i+=6){
       for(let j=0;j<3;j++){
@@ -359,14 +367,16 @@ export function createAteneum(){
     }
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
     geo.setAttribute('color',new T.BufferAttribute(rgb,3))
-    geo.computeVertexNormals()
+    yield
+    yield* normalSteps(geo)
     const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
     const part=new T.Mesh(geo,material)
     part.castShadow=part.receiveShadow=data===solid
     group.add(part)
     return material
   }
-  const masonry=mesh(solid),windows=mesh(bright),glass=mesh(dim)
+  yield
+  const masonry=yield* mesh(solid),windows=yield* mesh(bright),glass=yield* mesh(dim)
   solid.length=bright.length=dim.length=0
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=112
