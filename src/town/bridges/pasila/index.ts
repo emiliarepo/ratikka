@@ -1,3 +1,4 @@
+import {angle,local,sample} from './surface.js'
 import {deckMaterial,paving,type PavingWeather} from './finish.js'
 import {MeshBasicMaterial,DoubleSide,ShapeUtils,Vector2} from 'three'
 import {Batch,group,paint,lerp3,xyz,type Point} from '../../../render/mesh.js'
@@ -38,34 +39,11 @@ function readPasila(value:unknown):value is Pasila{
     rowsOf(value.wall,point3)&&record(value.crossings)&&Object.values(value.crossings).every(path=>rowsOf(path,pair,2))
 }
 
-const angle=.233,c=Math.cos(angle),s=Math.sin(angle)
 const concrete=0xa79f93,steel=0x354347,edge=0xd4cabc,asphalt=0x565960
 const colors=[0xaaa9a4,0x56575a,asphalt,0x797976,0x888684,0x8c8986,
   0x888684,0x797976,asphalt,0x949390,0x56575a,0xaaa9a4]
-const ids=[6,8,7,16,13,13,13,16,7,6,8,6]
 const point=(r:readonly number[],k:number,h=0):Point=>[r[0],r[14+k]+h,k===0?r[27]:r[1+k]]
 const lift=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
-
-// The same diagonal as the two triangles of each drawn quad.
-function sample(rows:readonly number[][],u:number,v:number){
-  const d=u-rows[0][0]
-  if(d<0||d>rows.length-1)return null
-  const i=Math.min(Math.floor(d),rows.length-2),t=d-i,a=rows[i],b=rows[i+1]
-  const at=(k:number)=>a[k]+t*(b[k]-a[k])
-  if(v<at(1)||v>at(13))return null
-  let k=0
-  while(k<11&&v>at(k+2))k++
-  // The western apron continues across the station square at the same
-  // grade. Keep the barrier only where the deck has a free northern edge.
-  const northEdge=u> -175&&v<at(1)+.26
-  if(k===0&&v<at(27))return {y:at(14),id:6,blocked:northEdge}
-  const start=k===0?27:k+1
-  const diagonal=a[start]*(1-t)+b[k+2]*t
-  const row=v>diagonal?a:b
-  const y=a[k+14]*(1-t)+b[k+15]*t+
-    (v-diagonal)*(row[k+15]-row[k+14])/(row[k+2]-row[start])
-  return {y,id:ids[k],blocked:v>at(13)-.32||northEdge}
-}
 
 function occupiedSample(rows:number[][],u:number,v:number){
   const hit=sample(rows,u,v)
@@ -301,9 +279,9 @@ export function createPasilansilta(paths:unknown,weather?:PavingWeather|null,ope
   yard.add(root,solid,'Pasilansilta · ratapiha')
   lights.add(root,glow,'Pasilansilta · valot')
   function surface(x:number,z:number,y=NaN){
-    const dx=x+700,dz=z+3133
-    if(dx< -240||dx>90||dz< -120||dz>90)return null
-    const u=dx*c-dz*s,v=dx*s+dz*c
+    const p=local(x,z)
+    if(!p)return null
+    const {u,v}=p
     const hit=sample(rows,u,v)
     if(hit&&hit.blocked&&v< -61.7&&open&&inDoorway(u))hit.blocked=false
     if(hit&&(!Number.isFinite(y)||Math.abs(hit.y-y)<1.65))

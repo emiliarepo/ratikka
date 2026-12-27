@@ -827,3 +827,21 @@ test('a crossing inside braking distance still needs a permit before the car ent
     if(i===100)assert.ok(car.x>10)
   }
 })
+
+test('a bus that has cleared a merge can leave before the tram behind it',()=>{
+  const z=1.675
+  const main=road('Main','secondary',BUSES,[[-900,0],[0,0],[900,0]])
+  const cross=road('Side','secondary',CARS,[[0,-900],[0,0],[0,900]])
+  const joining=line('1-0',[[-300,z+25],[-65,z+25],[-55,z+2],[-40,z],[300,z]],[0,600])
+  const straight=line('2-0',[[-300,z],[300,z]],[0,600])
+  function position(x:number){
+    const flow=new Flow(net([main,cross]),flat,undefined,0),streets=new Streets(flow,{'1-0':joining,'2-0':straight})
+    const focus={x:0,z:0},tram={uid:'one',key:'1-0',s:joining.length-300+x,speed:0,stock:'x54' as const,doors:0}
+    streets.advance(.1,[tram],focus,at)
+    assert.ok(flow.accept(0,123,'bus',872,2))
+    for(let i=1;i<=130;i++)streets.advance(.1,[tram],focus,at+i/10)
+    return flow.visible(at+13,0,0)[0].x
+  }
+  assert.ok(position(-43)>10,'the bus clears the junction before the following tram')
+  assert.ok(position(2)<-10,'the bus stays behind a tram at the junction')
+})

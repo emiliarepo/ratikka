@@ -1,5 +1,13 @@
 [
   {
+    "name": "a bus waits for the tram behind after a merge",
+    "file": "life/traffic/flow/index.js",
+    "from": "const merged = h > 3 && hit.same",
+    "to": "const merged = false && hit.same",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a bus that has cleared a merge"
+  },
+  {
     "name": "a bus takes a roundabout across the tracks before the exit loads",
     "file": "life/traffic/flow/index.js",
     "from": "if (u < 0 && !mine && this.circle(b) && l.length[b] < 2 * h + spare)",

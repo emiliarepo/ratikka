@@ -1015,8 +1015,14 @@ export class Flow{
       const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,top)+2*margin:this.takes(i,rest+out+2*h,top)+margin
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
-      // Off the track and back onto it: the tram behind waits, if it can without braking hard.
-      if(until===undefined)return false
+      // The tail of a bus may have swung across a merging track even
+      // though the whole bus is now ahead of the tram on that track.
+      if(until===undefined){
+        const merged=h>3&&hit.same&&on===a&&this.zones[on].some(z=>z.along&&z.hits.some(r=>
+          r.same&&r.key===hit.key&&r.in<=c.s[i]-h&&r.out>=c.s[i]+h))
+        if(!merged)return false
+      }
+      // The tram behind waits only if it can do so without braking hard.
       const at=holdBehind(hit,this.trams)
       if(at===undefined)return false
       holds.push([hit.key,at])
