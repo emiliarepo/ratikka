@@ -86,6 +86,23 @@ test('traffic that gets going in steps ends up like traffic that starts at once'
   assert.deepEqual(copy(early.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
 })
 
+test('a shared underground frame paces the first traffic even with several ticks, and an exit finishes it',t=>{
+  const whole=new Flow(net(),flat),stepped=new Flow(net(),flat)
+  whole.advance(at,0,20)
+  let now=0
+  t.mock.method(performance,'now',()=>now+=5)
+  stepped.underground(()=>{
+    for(let i=0;i<8;i++)stepped.advance(at,0,20)
+  })
+  assert.ok(stepped.now<whole.now)
+  stepped.advance(at,0,20)
+  assert.deepEqual(copy(stepped.visible(at,0,20)),copy(whole.visible(at,0,20)))
+  stepped.begin()
+  for(let i=0;i<500;i++)stepped.underground(()=>stepped.advance(at,0,20))
+  assert.equal(stepped.now,whole.now)
+  assert.deepEqual(copy(stepped.visible(at,0,20)),copy(whole.visible(at,0,20)))
+})
+
 test('cars never jump, overlap, appear in view or drive on the left',()=>{
   const flow=new Flow(net(),flat),known=new Map<number,FlowCar>()
   let most=0
