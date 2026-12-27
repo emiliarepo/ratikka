@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import {centralWells,centralOpening} from '../../../stations/rail/central-passage.js'
 import {lobbies,lobby} from '../asema/hall-plan.js'
 import * as T from 'three'
@@ -14,13 +15,14 @@ const steel=0x5a4940, ink=0x303638, red=0xc03725
 const beside=['deck',19,-262,-412,-147.75,-147.4,-147,-147] as const
 
 // Four metres across. Seeded aggregate, staggered paving joints and studs.
-function finish(kind: Finish){
+function* finish(kind: Finish){
   const n=512,pixels=new Uint8Array(n*n*4)
   let seed=771
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const chips=new Float64Array(128*128)
   for(let i=0;i<chips.length;i++)chips[i]=rand()
   for(let i=0;i<n*n;i++){
+    if(i%8192===0)yield
     const x=i%n,y=i>>9
     let value=219+32*rand()
     if(kind==='bed'){
@@ -66,15 +68,17 @@ function buffer(g: Batch,x: number,z: number){
   box(x,5.25,z+.05,.45,.1,.025,0xfff7df)
 }
 
-export function createYard(data: YardData,ring=false){
+export function createYard(data:YardData,ring=false){return complete(yardSteps(data,ring))}
+
+export function* yardSteps(data:YardData,ring=false){
   const group=new T.Group()
   group.name='Helsinki Central • Raiteet 1–19'
   group.position.set(-200,0,-100)
   group.rotation.y=.052
-  const make=(kind?: Finish)=>batch(group,new T.MeshPhongMaterial({
-    vertexColors:true,side:T.DoubleSide,map:kind?finish(kind):null,shininess:5
+  const make=(map:T.Texture|null=null)=>batch(group,new T.MeshPhongMaterial({
+    vertexColors:true,side:T.DoubleSide,map,shininess:5
   }))
-  const g=make(),deck=make('deck'),bed=make('bed'),studs=make('studs')
+  const g=make(),deck=make(yield* finish('deck')),bed=make(yield* finish('bed')),studs=make(yield* finish('studs'))
   function strip(target: Batch,a: number,b: number,l: number,m: number,r: number,t: number,y: number,color: number){
     target.quad([l,y,a],[r,y,a],[t,y,b],[m,y,b],color,
       [l,a,r,a,t,b,m,b].map(n=>n/4))
@@ -101,6 +105,7 @@ export function createYard(data: YardData,ring=false){
   const sleeperTop=3.4,footTop=sleeperTop+.008,headBase=3.525,headTop=3.55
   const sleepers: [x: number,z: number,yaw: number][]=[]
   for(const tr of [...data.tracks,...data.branches]){
+    yield
     let next=.24
     for(let i=1;i<tr.points.length;i++){
       const [x,a]=tr.points[i-1],[u,b]=tr.points[i]
@@ -144,11 +149,14 @@ export function createYard(data: YardData,ring=false){
   const ties=new T.InstancedMesh(new T.BoxGeometry(2.58,.15,.245),
     new T.MeshLambertMaterial({color:0x938e84}),sleepers.length)
   const matrix=new T.Matrix4()
-  sleepers.forEach(([x,z,yaw],i)=>ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z)))
+  for(const [i,[x,z,yaw]] of sleepers.entries()){
+    if(i%512===0)yield
+    ties.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,sleeperTop-.075,z))
+  }
   ties.receiveShadow=true
   group.add(ties)
   for(const target of [deck,bed,studs,g]){
-    const mesh=target.finish()
+    const mesh=yield* target.finishing()
     // The white edge and the plain lip are in the same batch as the rails.
     mesh.material.userData.platformLight=true
   }

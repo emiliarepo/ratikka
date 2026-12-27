@@ -9,9 +9,9 @@ import {asemaSteps} from '../town/landmarks/asema/index.js'
 import {teatteriSteps} from '../town/landmarks/teatteri/index.js'
 import {type createEliel,elielSteps} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
-import {createYard} from '../town/landmarks/yard/index.js'
-import {at,traction} from '../town/landmarks/yard/line.js'
-import {createLaiturikatos} from '../town/landmarks/laiturikatos/index.js'
+import {yardSteps} from '../town/landmarks/yard/index.js'
+import {at,tractionSteps} from '../town/landmarks/yard/line.js'
+import {laiturikatosSteps} from '../town/landmarks/laiturikatos/index.js'
 import {createTravellers} from '../life/central-passengers/index.js'
 import {stockOf,unitsOf} from '../vehicles/commuter/coupling.js'
 import {local,type Running,type Stand} from '../life/central-passengers/flow.js'
@@ -98,8 +98,9 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
 }
 type Signs=((clock:number)=>TrackSigns)|undefined
 
-function createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
-  const yard=data?createYard(data,!!central):null,roof=createLaiturikatos()
+function* createPlatforms(group: Group,data: TerminusData | null | undefined,crowd: number,quality: number,mobile: boolean,front: ReturnType<typeof createEliel>,central:CentralTrains|null,timetable:readonly Stand[],signs:()=>Signs){
+  const yard=data?yield* yardSteps(data,!!central):null,roof=yield* laiturikatosSteps()
+  yield
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof],stands=[...timetable]
   if(data&&yard){
@@ -107,6 +108,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
     for(const [index,line,destination,number] of services){
       // Real trains come here, or run on this line.
       if(central?.has(index)||central?.lines.has(line))continue
+      yield
       const pad=data.pads[index-1],type=trainStock(line),sm5=createTrain({stock:type,line,destination,number,detail:quality>0?1:0})
       yard.group.add(sm5.group)
       keepDry(sm5.group,trains[type].half*2,3.2)
@@ -125,8 +127,8 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
     const {half}=trains[type],z=pad.z-extra
     return {x:at(points,z),z,yaw:Math.atan2(at(points,z+half)-at(points,z-half),2*half)}
   }
+  const wires=data&&yard?yield* tractionSteps(yard.group,data):null
   for(const item of models){item.group.visible=false;group.add(item.group)}
-  const wires=data&&yard?traction(yard.group,data):null
   const boards=data&&yard?createRaide(data,stock,central):null
   const screens=boards?createConcourseScreens():null
   if(boards&&screens&&yard){boards.group.add(screens.group);yard.group.add(boards.group)}

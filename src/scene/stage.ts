@@ -1155,7 +1155,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
       if(warming){void prepareStreet(true);void prepareSurfaceFleet()}
-      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance)
+      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance,performance.now(),!warming)
+      else city.terminus.underground(p)
       if(warming&&!heavyAdvance)life.traffic?.flow.approach(game.clock,p.x,p.z,3)
       if(upload&&warming){
         stationsNear(p,()=>optics.warmStreet(passes),true)
