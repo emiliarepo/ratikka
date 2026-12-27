@@ -113,9 +113,22 @@ export function wares(kind:Piece,capacity:number,material:T.MeshLambertMaterial)
       m.beam([0,.18,-.116],[0,.081,.14],.13,.13,zinc)
       box(0,.09,.148,.107,.081,.021,iron)
       break
-    case 'cover':case 'grate':
-      box(0,.009,0,kind==='cover'?.61:1,.025,kind==='cover'?.61:.36,iron)
-      for(let i=-5;i<=5;i++)box(i*(kind==='cover'?.055:.087),.026,0,.033,.012,kind==='cover'?.56:.32,zinc)
+    case 'cover':{
+      // A street access lid has a circular seating ring. The long slotted
+      // grates belong only against the cellar wall.
+      const rim=(i:number,r:number,y:number):[number,number,number]=>[r*Math.cos(i*Math.PI/12),y,r*Math.sin(i*Math.PI/12)]
+      for(let i=0;i<24;i++){
+        m.quad(rim(i,.31,-.015),rim(i,.31,.009),rim(i+1,.31,.009),rim(i+1,.31,-.015),iron)
+        m.quad(rim(i,.31,.009),rim(i,.277,.011),rim(i+1,.277,.011),rim(i+1,.31,.009),0x6a6961)
+        if(i%2===0)m.quad(rim(i,.234,.014),rim(i,.09,.014),rim(i+1,.09,.014),rim(i+1,.234,.014),0x545450)
+      }
+      cap(.01,.278,iron)
+      cap(.014,.073,0x64635d)
+      break
+    }
+    case 'grate':
+      box(0,.009,0,1,.025,.36,iron)
+      for(let i=-5;i<=5;i++)box(i*.087,.026,0,.033,.012,.32,zinc)
       break
     case 'scuff':
       for(let i=0;i<11;i++){

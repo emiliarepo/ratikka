@@ -3,7 +3,7 @@ import {frame,type Instance} from './place.js'
 import {inside,layout,type Plane,type Residence} from './layout.js'
 import {paintedWalls,type PaintedWall} from '../index.js'
 import type {FacadeSpec} from './districts.js'
-import type {Tile} from '../../ground/spatial.js'
+import {localSurface,type Tile} from '../../ground/spatial.js'
 
 // Edges where a wall ends under a roof. Where a lower roof meets a taller
 // wall, that wall carries on above the edge and gets no coping.
@@ -51,7 +51,21 @@ export function decorateWalls(b:Residence & {landmark?:unknown},shell:unknown,ti
       if(!inside(b,x+dz*.28,z-dx*.28)||inside(b,x-dz*.28,z+dx*.28))return
       frame(solids,x,z,dx,dz)(0,(foot+top)/2,out,right-left,top-foot,depth,color)
     }
+    // A storey measured from the downhill side can run into the street
+    // uphill. Keep the whole course above grade, except the plinth itself.
+    let grade:number|undefined
     const band=(bottom:number,top:number,out:number,depth:number,color:number,foot?:number)=>{
+      if(foot===undefined){
+        if(grade===undefined){
+          grade=-Infinity
+          const n=Math.ceil(wall.hi-wall.lo)
+          for(let i=0;i<=n;i++){
+            const {x,z}=wall.at(wall.lo+(wall.hi-wall.lo)*i/n,bottom)
+            grade=Math.max(grade,localSurface(tile,x-wall.dz*.16,z+wall.dx*.16).y)
+          }
+        }
+        if(bottom<grade+.12)return
+      }
       for(const [left,right] of clearRuns(wall,wall.lo+.04,wall.hi-.04,bottom,top))strip(left,right,bottom,top,out,depth,color,foot)
     }
     if(profile.plinth.enabled&&wall.bottom<b.base+.2){

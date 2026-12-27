@@ -169,3 +169,20 @@ test('a later shop around a corner cannot take the walking strip of the first',(
   assert.equal(boards(side).length,1)
   assert.deepEqual(boards(front,side),boards(front))
 })
+
+test('the first belt course on a sloping street stays out of the pavement',{skip:!existsSync(new URL('tiles/0_-8.rc',city))},()=>{
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/0_-8.rc',city))).toString()))
+  const fronts:unknown=JSON.parse(readFileSync(new URL('fronts.json',city),'utf8'))
+  const kit=buildingKit({})
+  kit.fronts=fronts
+  const house=kit.build(tile,new Set(),true)
+  const trim=createResidential(fronts,{mobile:false,level:{passes:2}}).makeTile(tile,0)
+  assert.ok(house&&trim)
+  trim.updateMatrixWorld(true)
+  house.updateMatrixWorld(true)
+  // Kolmas linja 19. Look straight into the wall where the cream strip
+  // used to emerge from the pavement below the first window.
+  const normal=new Vector3(.787,0,.616).normalize()
+  const ray=new Raycaster(new Vector3(115.208,23.01,-1512.741).addScaledVector(normal,.5),normal.negate(),0,.9)
+  assert.ok(ray.intersectObjects([house,trim],true)[0]?.object===house,'Keep the first belt course above the uphill pavement')
+})

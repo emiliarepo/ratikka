@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {pavementBudget} from '../render/levels.js'
 import {paint} from '../render/mesh.js'
 import {frontage,pavementSites,footprintOf,type Piece,type Site} from '../town/buildings/shopfronts/pavement.js'
 import {wares} from '../town/buildings/shopfronts/wares.js'
@@ -15,20 +16,21 @@ export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2]
   const cache=new WeakMap<Tile,Site[]>(),matrix=new T.Matrix4(),scale=new T.Vector3()
   const jobs=new WeakMap<Tile,ReturnType<typeof pavementSites>>()
   const last=new T.Vector3(),clip=new T.Frustum(),bounds=new T.Sphere()
-  let pending=false,field=0
+  let pending=false,field=0,driving=false,compact=city.mobile
   let x=Infinity,z=Infinity,change=-1,winter=false
-  return (camera:T.Camera,forward:T.Vector3,snow:boolean)=>{
+  return (camera:T.Camera,forward:T.Vector3,snow:boolean,cab:boolean)=>{
     const eye=camera.position,width=camera.projectionMatrix.elements[0]
-    if(!pending&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow)return
+    if(!pending&&driving===cab&&compact===city.mobile&&field===width&&last.dot(forward)>.999&&(eye.x-x)**2+(eye.z-z)**2<1&&change===city.changed&&winter===snow)return
     x=eye.x;z=eye.z;change=city.changed;winter=snow
-    field=width
+    field=width;driving=cab;compact=city.mobile
     last.copy(forward)
     clip.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     pending=false
     // A tile can have hundreds of addresses. Prepare distant walls over
     // several frames. Finish the immediate walking area after a jump.
     const until=performance.now()+1
-    const limit=city.mobile?32:88,reach=city.mobile?38:68
+    const {count:limit,reach,cab:small}=compact?pavementBudget.compact:pavementBudget.full
+    const focal=camera.projectionMatrix.elements[5]*.5
     const distance=(s:Site)=>(s.x-x)**2+(s.z-z)**2
     const visible:Site[]=[],bodies:Solid[]=[]
     for(const {tile,props,level,hidden} of city.active.values()){
@@ -59,7 +61,11 @@ export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2]
       const {kind,tx,tz,x,y,z}=site
       const size=kind==='pot'?.72+site.seed%5*.07:1
       const d=Math.sqrt(distance(site))
-      const end=kind==='scuff'||kind==='joint'||kind==='grate'||kind==='cover'?Math.min(far,26):far
+      const low=kind==='scuff'||kind==='joint'||kind==='grate'||kind==='cover'
+      // The pavement is nearly edge-on in the cab. The desk and sill
+      // hide most of the closest ground, where a flat mark could read.
+      const height=low?.2:kind==='rail'?1.44:kind==='grit'||kind==='crate'?.7:1
+      const end=Math.min(far,low?26:reach,cab?height*focal/small:Infinity)
       const fade=size*(1-T.MathUtils.smoothstep(d,end*.78,end))
       if(fade<.01)continue
       // Looking away must not remove a solid. Allow for the next metre
@@ -71,7 +77,7 @@ export function pavement(city:CityView,stops:Parameters<typeof pavementSites>[2]
       if(!clip.intersectsSphere(bounds))continue
       let mesh=batches.get(kind)
       if(!mesh){
-        mesh=wares(kind,limit,kind==='scuff'||kind==='joint'?wear:material)
+        mesh=wares(kind,pavementBudget.full.count,kind==='scuff'||kind==='joint'?wear:material)
         batches.set(kind,mesh)
         group.add(mesh)
       }
