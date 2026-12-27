@@ -108,12 +108,12 @@ export function memoryKill(text:string){
       most:Math.round(Number(one.lifetimeMax)*size/1048576),killed:typeof one.reason==='string'?one.reason:''}))
 }
 
-interface Step {name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string}
+interface Step {name:string;verdict:string;pace:ReturnType<typeof pace>;errors:string[];lines:string[];about:string;lostPage?:string}
 class Trouble extends Error{}
 /** One run through the chosen parts, each a list of steps. */
 export async function ride(session:Session,url:string,parts:readonly string[],out:string,times={ride:60,shadows:125,maps:5,pause:3}){
   const steps:Step[]=[],heard=new Set<string>()
-  let mark='',opened:string|undefined,marks=0
+  let mark='',opened:string|undefined,marks=0,last:Report|null=null
   const lines=(all:readonly (Report|null)[])=>all.flatMap(one=>one?[...one.steps,...one.ended==='open'?[]:['ended: '+one.ended]].map(line=>[one.opened,line] as const):[])
     .filter(([when,line])=>!heard.has(when+line)&&heard.add(when+line)).map(([,line])=>line)
   const see=async(take=false)=>{
@@ -121,7 +121,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
       const at=await session.run(look,mark,take) as Look|null
       // Safari can answer with nothing while the page is very busy.
       if(!at)throw new DriverError('empty answer','')
-      if(at.here&&at.now)opened=at.now.opened
+      if(at.here&&at.now){opened=at.now.opened;last=at.now}
       return at
     }catch(fault){
       if(!(fault instanceof DriverError)||GONE.has(fault.code))throw fault
@@ -136,10 +136,11 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     return at
   }
   const until=async(what:string,ready:(at:Look)=>boolean,seconds:number)=>{
-    for(const end=Date.now()+seconds*1000;;await sleep(700)){
+    for(const end=Date.now()+seconds*1000;;){
       const at=alive(await see())
       if(ready(at))return at
       if(Date.now()>end)throw new Trouble('waited in vain for '+what)
+      await sleep(at.loading?200:700)
     }
   }
   const stay=async(seconds:number)=>{
@@ -148,6 +149,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
   const arrive=async(go:()=>Promise<unknown>)=>{
     mark='page '+ ++marks
     opened=undefined
+    last=null
     await go()
     await session.run(watch,mark)
     return until('the menu',at=>at.menu&&!at.loading,180)
@@ -185,6 +187,10 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     }catch(fault){
       if(fault instanceof DriverError&&GONE.has(fault.code))lost=true
       if(own.verdict==='ok')own.verdict=lost?'session lost':String(fault)
+    }
+    if(lost&&last){
+      own.lostPage=last.opened
+      own.lines=[...last.steps]
     }
     steps.push(own)
     console.log(`  ${name}: ${own.verdict}${own.pace?`, ${own.pace.fps} fps, slow frames ${own.pace.slow} ms, longest ${own.pace.worst} ms`:''}`)
@@ -313,6 +319,28 @@ const strings=(of:unknown):string[]=>typeof of==='string'?[of]:Array.isArray(of)
 export const wanted=(list:unknown)=>[...new Set(strings(record(list)?list.result:undefined).filter(name=>/(^|\/)(JetsamEvent|com\.apple\.WebKit)[^/]*\.ips$/.test(name)))]
 const reports=async(device:string)=>wanted(await devicectl(['device','info','files','--device',device,'--domain-type','systemCrashLogs']))
 
+// A new page shelves the previous trace as it opens. Safari can also give
+// the new automation session empty storage. Keep the last poll in that case.
+export async function recoverStep(step:Step,open:()=>Promise<Session>,url:string){
+  if(!step.lostPage)return
+  try{
+    const session=await open()
+    try{
+      await session.go(url)
+      const at=await session.run(look,'',false)
+      const saved=[at.now,...at.past].find(r=>r?.opened===step.lostPage)
+      if(saved){
+        // A later poll can have a longer trace than the one flushed to disk.
+        const last=step.lines.at(-1),index=last?saved.steps.lastIndexOf(last):-1
+        if(index>=0)step.lines.push(...saved.steps.slice(index+1))
+        else if(!last||parseFloat(saved.steps.at(-1)??'')>=parseFloat(last))step.lines=[...saved.steps]
+        if(saved.ended!=='open')step.lines.push('ended: '+saved.ended)
+      }
+    }finally{await session.close()}
+  }catch{step.about+=' (could not reopen the saved trace)'}
+  console.log('  Last step: '+(step.lines.at(-1)??'no new step recorded'))
+}
+
 async function main(){
   const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/play/'},
     runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload,shadows'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
@@ -340,11 +368,18 @@ async function main(){
       if(!versions)console.log('Run '+i)
       const folder=versions?out:join(out,'run-'+i)
       mkdirSync(folder,{recursive:true})
-      const {session,got}=await Session.open(address,{browserName:'Safari',platformName:'iOS','safari:deviceUDID':device,'safari:useSimulator':false})
-      const at=record(got)?got['safari:deviceUDID']:undefined
-      const other=typeof at==='string'&&at.toLowerCase()!==device.toLowerCase()
+      const open=async()=>{
+        const {session,got}=await Session.open(address,{browserName:'Safari',platformName:'iOS','safari:deviceUDID':device,'safari:useSimulator':false})
+        const at=record(got)?got['safari:deviceUDID']:undefined
+        if(typeof at==='string'&&at.toLowerCase()!==device.toLowerCase()){
+          await session.close(false)
+          throw Error('safaridriver opened another device, so this stops here.')
+        }
+        return session
+      }
+      const session=await open()
+      let steps:Step[]
       try{
-        if(other)throw Error('safaridriver opened another device, so this stops here.')
         if(versions){
           const {rows,failed}=await compare(session,versions,runs,out),text=duel(versions,rows,failed)
           writeFileSync(join(out,'compare.json'),JSON.stringify(rows,null,1))
@@ -352,11 +387,13 @@ async function main(){
           console.log('\n'+text)
           break
         }
-        const steps=await ride(session,url,parts,folder)
-        all.push(steps)
-        writeFileSync(join(folder,'steps.json'),JSON.stringify(steps,null,1))
-        writeFileSync(join(folder,'log.txt'),steps.map(one=>[`== ${one.name}: ${one.verdict}`,...one.lines,...one.errors.map(line=>'! '+line)].join('\n')).join('\n'))
-      }finally{await session.close(!other)}
+        steps=await ride(session,url,parts,folder)
+      }finally{await session.close()}
+      const last=steps.at(-1)
+      if(last?.lostPage)await recoverStep(last,open,url)
+      all.push(steps)
+      writeFileSync(join(folder,'steps.json'),JSON.stringify(steps,null,1))
+      writeFileSync(join(folder,'log.txt'),steps.map(one=>[`== ${one.name}: ${one.verdict}`,...one.lines,...one.errors.map(line=>'! '+line)].join('\n')).join('\n'))
     }
   }finally{
     driver.kill()
