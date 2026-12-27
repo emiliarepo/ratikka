@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.29.0 · 2026-12-27
+
+- Daylight fills the halls of Helsinki Central and Pasila. Low sun falls through the arch, and on High and Ultra the stone floors reflect the windows and the people.
+- Trips start sooner, most of all the first one on a phone, and rides pause less near Central Station and as you approach Metro platforms.
+- Traffic flows better. Drivers use the side streets in the morning, and cyclists and cars make way for trams.
+- Winter trees have finer branches, and tyres leave narrower tracks in the snow.
+- On High and Ultra, tram windows reflect the pavement, stops have textured paving and neighbouring windows show different rooms.
+- Wires, raindrops and fine edges look calmer as the tram moves.
+
 ## 2.28.0 · 2026-12-26
 
 - Streets look better by day: houses have deeper windows, panels and roof ladders, sun and shade stand apart, and the paving shows wear.
