@@ -35,6 +35,17 @@ abstract class Rows {
     }
     return NaN
   }
+  /** Whether both runs of rows are the very same stored numbers. */
+  shares(from:number,count:number,other:Rows,at:number){
+    const a=this.home(from,count),b=other.home(at,count)
+    return !!a&&!!b&&a.store===b.store&&a.row===b.row
+  }
+  private home(row:number,count:number){
+    for(const {store,from,count:rows} of this.parts){
+      if(row<rows)return row+count<=rows?{store,row:from+row}:undefined
+      row-=rows
+    }
+  }
   protected cut(from:number,to:number):Part[]{
     const out:Part[]=[]
     let at=0

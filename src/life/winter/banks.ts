@@ -46,7 +46,10 @@ export function railMap(routes:Lines):Rails{
       const x=Math.floor(points.x(first)/CELL),z=Math.floor(points.z(first)/CELL)
       let end=first+1
       while(end+1<points.length&&Math.floor(points.x(end)/CELL)===x&&Math.floor(points.z(end)/CELL)===z)end++
-      const key=x+'_'+z,span={points,first,end,keep},row=map.get(key)
+      const key=x+'_'+z,row=map.get(key),count=end-first+1
+      // Variants and duties of a line run over the same survey. One span speaks for all of them.
+      if(row?.some(o=>o.keep===keep&&o.end-o.first===end-first&&points.shares(first,count,o.points,o.first))){first=end;continue}
+      const span={points,first,end,keep}
       if(row)row.push(span)
       else map.set(key,[span])
       first=end

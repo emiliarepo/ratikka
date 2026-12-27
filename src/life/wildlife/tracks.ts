@@ -19,16 +19,20 @@ const cell=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
 export function trackIndex(lines:readonly Line[]){
   // Which points of each line lie in a block, read once while the city loads.
   const ranges=new Map<number,[Line,number,number][]>()
+  const add=(at:number,line:Line,from:number,to:number)=>{
+    const list=ranges.get(at)
+    if(!list){ranges.set(at,[[line,from,to]]);return}
+    // Services on the same track share its points, up to the first one after the block.
+    if(line instanceof Points&&list.some(([other,first,last])=>last-first===to-from&&other instanceof Points&&
+      line.shares(from,to-from+2,other,first)))return
+    list.push([line,from,to])
+  }
   for(const line of lines){
     let from=0,at=NaN
     for(let n=0;n<=line.length;n++){
       const p=pointOf(line,n),key=p?block(p[p.length-3],p[p.length-1]):NaN
       if(key===at)continue
-      if(n){
-        const list=ranges.get(at)
-        if(list)list.push([line,from,n-1])
-        else ranges.set(at,[[line,from,n-1]])
-      }
+      if(n)add(at,line,from,n-1)
       from=n;at=key
     }
   }
