@@ -230,6 +230,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       // Project all slices onto one rounded envelope.
       const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
       facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
+      if(fade==='shrub'){
+        // Grass receives light from above, even at the foot of the tuft.
+        // A crown's outward normals turn that part away from the sky.
+        const grass=cell.equal(5).or(cell.equal(6))
+        facing.assign(select(grass,up().add(facing.mul(.23)),facing))
+        tint.mulAssign(select(grass,vec3(.5,.71,.85).mul(mix(1.82,.81,position.y)),vec3(1)))
+      }
     }else{
       // Pull the smaller sprays inward about their own branch tips. The same
       // corner stays on the twig at every distance, in wind and in shadow.
@@ -310,7 +317,17 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       : texture(atlas,at).grad(dx,dy)).toVar()
     if(level===2&&initialLevel.compact){
       If(close.z.greaterThan(0),()=>{
-        const detail=texture(atlas,close.xy).grad(dx.mul(2),dy.mul(2))
+        const detail=texture(atlas,close.xy).grad(dx.mul(2),dy.mul(2)).toVar()
+        // Resolve leaf-sized changes in light from the original spray.
+        // Mirrored coordinates keep neighbouring repeats continuous.
+        const near=smoothstep(7,19,distance(positionWorld,cameraPosition)).oneMinus()
+        If(near.greaterThan(0),()=>{
+          const fold=fract(close.xy.mul(32)).mul(2).sub(1).abs()
+          const patch=texture(atlas,fold.mul(.101).add(vec2(.3245,.8245))).grad(dx.mul(12.93),dy.mul(12.93))
+          const leaf=smoothstep(.008,.045,detail.g.sub(detail.b))
+          const light=clamp(patch.g.sub(.18).mul(3),-.43,.55)
+          detail.rgb.mulAssign(float(1).add(light.mul(leaf).mul(near)))
+        })
         // Lift the bilinear fringe once, without dividing by near-zero alpha.
         const edge=detail.a.oneMinus().mul(.42).add(1)
         // Preserve the brown bark but keep the red channel of isolated

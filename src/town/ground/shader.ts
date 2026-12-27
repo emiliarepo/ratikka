@@ -289,6 +289,8 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(mix(vec3(1),growth.mul(one.add(thatch)).mul(u.night.mul(.39).add(1)),near))
         albedo.assign(mix(albedo,vec3(.23,.158,.083).mul(stain.add(.56)),rim.mul(near)))
       })
+      // The short grass beneath low shrubs continues the green verge.
+      If(id.equal(3),()=>{albedo.mulAssign(mix(vec3(.61,.86,.96),vec3(1),autumn))})
       // Lit autumn turf loses the bright straw tips visible in sunlight.
       const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
       albedo.assign(mix(albedo,albedo.mul(straw),autumn))
@@ -654,6 +656,13 @@ export function createGround(u:GroundUniforms){
       const wornEdge=vec3(.105,.078,.043).mul(light)
       const summer=mix(stripe,wornEdge,shoulder.mul(.84))
       albedo.assign(mix(albedo,summer,close.mul(one.sub(autumn)).mul(.86)))
+    })
+    // Alternating mower passes bend the turf towards and away from the light.
+    // The coarse grain breaks up the swaths where the grass grows unevenly.
+    If(id.equal(1).and(reach.lessThan(85)).and(snow.lessThan(.01)),()=>{
+      const row=dot(p,vec2(1.48,.67)).add(stain.mul(.63))
+      const bent=sin(row).mul(.13).add(stain.sub(.5).mul(.39))
+      albedo.mulAssign(one.add(bent.mul(one.sub(smoothstep(48,85,reach)))))
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{

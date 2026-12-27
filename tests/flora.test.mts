@@ -73,6 +73,20 @@ async function snapshot(plants:readonly Plant[]){
     assert.ok(roots&&'geometry' in roots)
     assert.equal(nearby.children.filter(c=>c.name==='Tree roots').length,1)
     assert.equal(flora.makeTile(plants,0,true).getObjectByName('Tree roots'),undefined)
+    // Mowing thins only anonymous tufts. The same stems survive a tile reload.
+    const lawn=Array.from({length:64},(_,i):Plant=>[i,0,0,.4,'grass',i])
+    const cut=()=>{
+      const tile=flora.makeTile([...lawn,[77,0,0,.4,'grass',0,'surveyed'],[88,0,0,.5,'flower',0]],2,'small')
+      const [mesh]=tile.children
+      assert.ok(mesh instanceof InstancedMesh)
+      const xs=Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[i*16+12])
+      tile.userData.dispose()
+      return xs
+    }
+    const stems=cut()
+    assert.ok(stems.length>16&&stems.length<40)
+    assert.deepEqual(stems.slice(-2),[77,88])
+    assert.deepEqual(cut(),stems)
     nearby.userData.dispose()
     assert.equal(nearby.children.length,0)
     const after=flora.makeTile(plants,0)
