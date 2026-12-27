@@ -1198,6 +1198,13 @@ export class Flow{
   // Whether a pedestrian or a car of the other layer is in the way of a turn. The permit over the tracks looks after trams.
   private blocked(i:number,t:number,oncomingOnly=false){
     const l=this.links,p=l.first[t],n=l.count[t]
+    if(oncomingOnly){
+      // A through lane can shift sideways across the junction. Recheck
+      // when the exit lies outside the strip swept by the entering car.
+      const dx=l.x[p+1]-l.x[p],dz=l.z[p+1]-l.z[p]
+      const shift=Math.abs(dx*(l.z[p+n]-l.z[p])-dz*(l.x[p+n]-l.x[p]))
+      if(shift<=2*flanks[this.make[i]]*Math.hypot(dx,dz))return false
+    }
     for(const o of this.bodies){
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       // An oncoming rider can reach the bend before a driver starting
