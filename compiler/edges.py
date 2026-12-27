@@ -9,7 +9,7 @@ from scipy.ndimage import distance_transform_edt
 from shapely import box
 
 from .geo import Layer, T
-from .layout import ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, WATER
+from .layout import GROUND, ROAD, ROADSETTS, PAVE, STONE, SETT, CURB, CYCLE, TRAM, ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, WATER
 from .objects import encode
 from .space import burned, floored, paint
 
@@ -47,6 +47,14 @@ def _cuts(data, ids):
     first = np.argmax(samples != samples[:,:1],axis=1)
     last = _STEPS - np.argmax(samples[:,::-1] != samples[:,-1:],axis=1)
     values = np.clip((first+last+1)//2,1,_STEPS)
+    # When the road fills an unmarked margin, the cut belongs on the surveyed bed
+    # edge. Averaging the two edges puts a kink where the margin disappears.
+    plain = ((samples == GROUND) | (samples == samples[:, :1]) | (samples == samples[:, -1:])).all(axis=1)
+    road = (*_ROADS, CURB)
+    start = plain & (samples[:, 0] == TRAM) & np.isin(samples[:, -1], road)
+    end = plain & (samples[:, -1] == TRAM) & np.isin(samples[:, 0], road)
+    values[start] = first[start]
+    values[end] = last[end]+1
     # A curb or exposed strip of rail bed may fit between two centres.
     # Reserve 10x10 pairs of subintervals for each kind of narrow strip.
     lo = ((first-.5)*10/_STEPS).astype(int)
