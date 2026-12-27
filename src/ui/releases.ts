@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.34.0',
+    date:'2026-12-27',
+    notes:[
+      'Outside the centre, bushes now sit on the slopes beside the tracks, with gaps of tall grass between them.',
+      'Grass and dry growth creep up to the edge of the track bed, where there used to be bare ground and paving.',
+      'Coming up from the Metro is smoother. The street, its cars and its cyclists get ready while you are still below.',
+      'The Metro passes stations with skylights, such as Aalto-yliopisto, with much shorter pauses.'
+    ]
+  },
+  {
     version:'2.33.0',
     date:'2026-12-27',
     notes:[
