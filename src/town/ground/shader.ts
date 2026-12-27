@@ -295,8 +295,7 @@ export function createGround(u:GroundUniforms){
           // Rails embedded in asphalt sit in a lighter cast strip.
           // Keep the street's granite and grass beds intact.
           const strip=smoothstep(.04,.4,tread).mul(close).mul(select(snow.greaterThan(0),0,1))
-          // On compact GPUs the extra colour blend here slowed the whole
-          // ground pass. Read the stain directly from the existing channel.
+          // On compact GPUs read the stain directly from the existing channel.
           if(initialLevel.compact){
             const joint=smoothstep(.65,.94,tread)
             base.assign(mix(base,vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(joint.mul(.54))),strip))

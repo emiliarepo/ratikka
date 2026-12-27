@@ -3,6 +3,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import { abs, float, Fn, materialColor, max, modelViewMatrix, positionViewDirection, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl';
 import type { VehicleState } from './index.js';
 import { desk } from './cab.js';
+import { initialLevel } from '../../render/levels.js';
 import { tones } from '../../render/rainlight/shaders.js';
 import { painted } from '../seen.js';
 
@@ -31,8 +32,10 @@ export function dashboard(parent: THREE.Group, tip: number, line: string, destin
   map.colorSpace = THREE.SRGBColorSpace;
   // Keep the CanvasTexture mip chain for the oblique wing displays.
   map.anisotropy = 4;
-  const material = new MeshBasicNodeMaterial({ map, toneMapped: false });
-  material.colorNode = cover;
+  const material = initialLevel.compact
+    ? new THREE.MeshBasicMaterial({ map, toneMapped: false })
+    : new MeshBasicNodeMaterial({ map, toneMapped: false });
+  if (material instanceof MeshBasicNodeMaterial) material.colorNode = cover;
   // Leave physical gaps between LCDs without extra draw calls.
   const geometry = new THREE.BufferGeometry(),
     vertices: number[] = [],
