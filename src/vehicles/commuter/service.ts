@@ -1,15 +1,19 @@
+import {complete} from '../../core/works.js'
 import * as T from 'three'
 import {cabDesk} from './desk.js'
 import {saloon} from './saloon.js'
-import {createTrain,trainTypes} from './index.js'
+import {trainSteps,trainTypes} from './index.js'
 import type {TrainStock} from '../train-type.js'
 import type {Service,VehicleState} from '../artic/index.js'
 import type {Lamps} from './coupling.js'
 
-export function runningTrain({line,destination,detail,number}:Service & {number:number},stock:TrainStock='sm5'){
+export function runningTrain(...args:Parameters<typeof runningTrainSteps>){
+  return complete(runningTrainSteps(...args))
+}
+export function* runningTrainSteps({line,destination,detail,number}:Service & {number:number},stock:TrainStock='sm5'){
   const {room,trim}=trainTypes[stock],{lengths,centres,seats,floorAt,deskBack,doorCentres}=room
   const sections=lengths.map(length=>({length,group:new T.Group()}))
-  const train=createTrain({stock,line,destination,number,detail:detail==='high'?1:0},sections.map(s=>s.group))
+  const train=yield* trainSteps({stock,line,destination,number,detail:detail==='high'?1:0},sections.map(s=>s.group))
   const trainDesk=detail==='high'?cabDesk(sections,deskBack,
     lengths.map((length,i)=>doorCentres.filter(z=>Math.abs(z-centres[i])<length/2).length)):undefined
   // The desk is wider than the nose, so it shows only to whoever is inside.
