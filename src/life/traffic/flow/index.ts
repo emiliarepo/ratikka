@@ -46,7 +46,6 @@ export class Flow{
   high=0            // one past the last car slot in use
   population=0
   now=0             // the last whole tick
-  private ease=1            // drivers stay away from an area already full of queues
   private started=false
   private settle=0
   /** Somebody already looks at the empty roads, so the first cars may not appear in view either. */
@@ -252,7 +251,10 @@ export class Flow{
         if((b?net.to[f]:net.from[f])!==node||!(net.open[f]&pass(b,bus)))continue
         const [u,v]=heading(net,f,b),k=b?-1:1,angle=turn(x*s,z*s,u*k,v*k)
         if(!joins(net,angle,e,f))continue
-        const straight=Math.abs(angle)<.5?2.4:1
+        // Through traffic on a divided arterial usually stays on the same road,
+        // even at a junction with another road of the same class.
+        const through=net.rank[e]===4&&net.rank[f]===4&&net.daily[e]===net.daily[f]
+        const straight=Math.abs(angle)<.5?through?6:2.4:1
         // A street for buses alone is there for their routes.
         const own=bus&&!(this.rights[f]&pass(b))?20:1
         // Class estimates cover both directions even on a one-way street, as in slots().
@@ -507,7 +509,11 @@ export class Flow{
   // Every lane has a fixed row of departures, close enough for its busiest hour.
   // Quieter hours leave some of them out, so a departure keeps its driver.
   private slots(link:number){
-    const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e],most=net.rank[e]===5?1650:net.rank[e]>2?560:300
+    const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e]
+    // A divided arterial with multiple through lanes can carry a vehicle
+    // every four seconds per lane during the peak.
+    const divided=net.rank[e]===4&&!net.back[e]&&lanes>1&&net.daily[e]>estimatedDaily[3]
+    const most=net.rank[e]===5?1650:divided?900:net.rank[e]>2?560:300
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
     // Only replace the map's default estimates on car lanes beside the tracks.
     // Measured roads, bus lanes and shared rails keep their own demand.
@@ -649,9 +655,8 @@ export class Flow{
     const {rate,part}=this.slots(link),share=(total?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
   }
-  private feed({link,rate:q,share}:{link:number;rate:number;share:number}){
-    const part=share*this.ease,lane=this.owner[link],e=lane>>3,l=this.links,{net}=this
-    if(!part)return
+  private feed({link,rate:q,share:part}:{link:number;rate:number;share:number}){
+    const lane=this.owner[link],e=lane>>3,l=this.links,{net}=this
     const t=this.now*tick,m=Math.floor(t*q)
     for(const k of [m-1,m]){
       const start=this.departure(lane,k)/q
@@ -1618,12 +1623,10 @@ export class Flow{
   }
   private move(){
     const c=this.cars,l=this.links
-    let queued=0
     for(let i=0;i<this.high;i++){
       let k=c.link[i]
       if(k<0)continue
       this.wait[i]=c.v[i]<.6?this.wait[i]+tick:0
-      if(this.wait[i]>4)queued++
       while(c.s[i]>=l.length[k]){
         const next=this.kind[k]===TURN?this.goal[k]:this.goalOf(i)
         // The next road can load inside braking distance. Reaching the
@@ -1658,7 +1661,6 @@ export class Flow{
       }
     }
     while(this.high&&c.link[this.high-1]<0)this.high--
-    this.ease=Math.min(1,Math.max(0,1.25-5*queued/Math.max(40,this.population)))
   }
   private step(){
     this.now++
@@ -1691,7 +1693,6 @@ export class Flow{
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
     this.blocks.clear();this.drift.clear()
     this.used=this.high=this.population=0
-    this.ease=1
     this.started=false
   }
   private jumped(clock:number,x:number,z:number){

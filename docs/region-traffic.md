@@ -68,7 +68,9 @@ device. Ship this client together with the city containing the access rules and 
   When choosing a turn, drivers count half a class estimate in each direction, even on
   a one-way street. A measured one-way count already describes just that direction.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
-  lower settings. Queues hold new departures back when an area fills up.
+  lower settings. When a queue lasts over 15 seconds, fewer drivers set off towards it.
+  The reduction reaches back up to six junctions along the approaches. Waiting on one road
+  does not cut off departures on unconnected roads.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
   where they meet, so nobody swerves or brakes at a point that only the map knows. Motorways, and
   roads that part or join at a small angle, keep to the line of the map. The lanes of a roundabout
