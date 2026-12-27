@@ -194,3 +194,15 @@ def test_new_banks_go_with_facing_road_decks_in_a_kept_tile():
     assert not stage.approaches(tile(low), tile(high), [pair[0], dict(pair[1], axis=[T+60, 70, 0, 1, 12, 9, 9, 0])])
     high[:, 50] = 550
     assert not stage.approaches(tile(low), tile(high), pair)
+
+
+def test_preserved_ground_keeps_its_street_lines_but_takes_new_deck_lines():
+    ground = [5, 10, 2, 2, 40, 0, [0, 0, 300, 300, 900, 0, 0, 0]]
+    bridge = [*ground, [], [], [], [500, 530]]
+    kept = dict(streets=[ground, [*bridge[:-1], [400, 440]]])
+    fresh = dict(streets=[ground, bridge])
+    for _ in range(2):
+        stage.refresh_deck_lines(kept, fresh)
+        assert kept['streets'] == [ground, bridge]
+    stage.refresh_deck_lines(kept, {})
+    assert kept['streets'] == [ground]
