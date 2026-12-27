@@ -1,7 +1,7 @@
 import {rutCentre,rutSide as SIDE,rutSpan,ruts} from '../../render/ruts.js'
 import {lanes} from '../streets/roads/layout.js'
 import {DECK,readStreets,type Street} from '../streets/roads/record.js'
-import {SIZE,type Tile} from './spatial.js'
+import {SIZE,cellKey,surfaceId,type Tile} from './spatial.js'
 
 const SCALE=SIDE/rutSpan,RADIUS=rutSpan/2
 const data=new Uint8Array(SIDE*SIDE*2)
@@ -120,12 +120,15 @@ type Rails=(x:number,z:number,radius:number)=>Iterable<{a:Point;b:Point;s:number
 
 // Outside winter the footfall channel is free. Lay the concrete and its
 // expansion joints there, so they cannot float over the ground or rails.
-function* slabs(rails:Rails,x:number,z:number){
+function* slabs(rails:Rails,x:number,z:number,tiles:ReadonlyMap<string,Tile>){
   for(const {a,b,s} of rails(x,z,RADIUS+2)){
     yield
     const l=Math.hypot(b.x-a.x,b.z-a.z)
     if(!l)continue
     const dx=(b.x-a.x)/l,dz=(b.z-a.z)/l
+    // A grass bed wears along the two rails, without transverse slab joints.
+    const cx=(a.x+b.x)*.5,cz=(a.z+b.z)*.5,tile=tiles.get(cellKey(cx,cz))
+    const lawn=tile&&surfaceId(tile,cx,cz)===1
     const col=(a.x-x+RADIUS)*SCALE,row=(a.z-z+RADIUS)*SCALE
     const endX=col+dx*l*SCALE,endZ=row+dz*l*SCALE
     const u0=Math.max(0,Math.floor(Math.min(col,endX)-5)),u1=Math.min(SIDE,Math.ceil(Math.max(col,endX)+5))
@@ -134,18 +137,25 @@ function* slabs(rails:Rails,x:number,z:number){
       const a=u+.5-col,b=v+.5-row
       const m=(a*dx+b*dz)/SCALE,side=Math.abs(a*dz-b*dx)/SCALE
       if(m<-.035||m>l+.035||side>1.12)continue
+      const offset=(v*SIDE+u)*2+1
+      if(lawn){
+        // No tyre ruts on grass. The red channel gives the lighter
+        // swath of the mower down the middle of the track.
+        data[offset-1]=Math.max(data[offset-1],Math.round(255*fade((.62-side)*4)))
+        data[offset]=Math.max(data[offset],Math.round(255*fade(1-Math.abs(side-.5)/.37)))
+        continue
+      }
       const along=(s+m)/4.5,joint=fade(1-Math.abs(along-Math.round(along))*18)
       // The metre-gauge rails collect brake dust and oil. Store a broad
       // shoulder below the joint range so filtering keeps both continuous.
       const rail=fade(1-Math.abs(side-.5)/.43)
       const edge=fade((1.12-side)*3.2),slab=94+12*Math.sin(Math.floor(along)*37)+112*rail
-      const offset=(v*SIDE+u)*2+1
       data[offset]=Math.max(data[offset],Math.round(edge*(slab+joint*(255-slab))))
     }
   }
 }
 
-const loaded=new Map<string,unknown>()
+const loaded=new Map<string,Tile|undefined>()
 let hasTread=false
 function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean,rails?:Rails){
   const west=x-RADIUS,north=z-RADIUS
@@ -155,7 +165,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
   for(let i=Math.floor(west/SIZE);i<=Math.floor((west+rutSpan)/SIZE);i++)
     for(let k=Math.floor(north/SIZE);k<=Math.floor((north+rutSpan)/SIZE);k++){
       const key=i+'_'+k,tile=tiles.get(key)
-      loaded.set(key,tile?.streets)
+      loaded.set(key,tile)
       if(!tile)continue
       const dx=tile.x-west,dz=tile.z-north
       for(const street of cachedStreets(tile.streets)){
@@ -167,7 +177,7 @@ function* redraw(tiles:ReadonlyMap<string,Tile>,x:number,z:number,winter:boolean
     }
   yield
   yield* draw(roads,winter)
-  if(rails&&!winter)yield* slabs(rails,x,z)
+  if(rails&&!winter)yield* slabs(rails,x,z,tiles)
   hasTread=winter
   rutCentre.value.set(x,z)
   ruts.image.data!.set(data)
@@ -181,7 +191,7 @@ export function wheelTracks(tiles:ReadonlyMap<string,Tile>,{x,z}:{x:number;z:num
     const centre=rutCentre.value
     if(Math.abs(x-centre.x)<=12&&Math.abs(z-centre.y)<=12&&loaded.size&&winter===hasTread){
       let changed=false
-      for(const [key,streets] of loaded)if(tiles.get(key)?.streets!==streets)changed=true
+      for(const [key,tile] of loaded)if(tiles.get(key)!==tile)changed=true
       if(!changed)return true
     }
     pending=redraw(tiles,Math.round(x),Math.round(z),winter,rails)
