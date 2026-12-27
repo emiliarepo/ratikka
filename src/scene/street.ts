@@ -2,7 +2,7 @@ import {saloonLoad} from '../vehicles/saloon/glass.js'
 import {passengerLoad} from '../vehicles/saloon/layout.js'
 import type {Node} from 'three/webgpu'
 import {materialOpacity} from 'three/tsl'
-import {disposeCopy} from '../render/gpu/forget.js'
+import {shareShaders} from '../render/gpu/forget.js'
 import {initialLevel} from '../render/levels.js'
 import {lampLit,streetLight} from '../render/lamplight.js'
 import {contactShade,lampHead} from '../render/dress.js'
@@ -308,6 +308,7 @@ function overlay(base:T.Material){
     copy.blendSrc=T.ConstantColorFactor
     copy.blendDst=T.OneMinusConstantColorFactor
   }
+  shareShaders(copy,base)
   return copy
 }
 
@@ -334,7 +335,7 @@ function detail(group:Street){
     },
     restore(){
       for(const [mesh,material] of originals)mesh.material=material
-      for(const [base,copy] of paints)disposeCopy(copy,base)
+      for(const copy of paints.values())copy.dispose()
     },
   }
 }

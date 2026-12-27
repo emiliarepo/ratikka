@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,InstancedMesh,MeshBasicMaterial,Object3D,type BufferGeometry,type Material} from 'three'
-import {forgetWithShape,disposeCopy,type Records} from '../web/render/gpu/forget.js'
+import {forgetWithShape,shareShaders,type Records} from '../web/render/gpu/forget.js'
 
 /** Three's books, as far as they count who still uses a shader. */
 function setup(){
@@ -60,9 +60,11 @@ test('street fades keep one shader until the original paint goes',()=>{
   const {objects,alive,shader,state}=setup(),base=new MeshBasicMaterial()
   for(let tile=0;tile<20;tile++){
     const copy=base.clone()
+    shareShaders(copy,base)
     const record=objects.createRenderObject(new BoxGeometry(),copy,true)
     copy.addEventListener('dispose',()=>record.dispose())
-    disposeCopy(copy,base)
+    if(tile%2)copy.dispose()
+    else record.geometry.dispose()
     assert.equal(alive.size,0)
     assert.equal(shader.usedTimes,1)
     assert.equal(state.usedTimes,1)

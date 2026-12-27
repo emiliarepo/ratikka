@@ -1,1 +1,1 @@
-The game reuses shaders when detail fades in along the next street.
+The game reuses shaders as buildings and street details come into view along the route.

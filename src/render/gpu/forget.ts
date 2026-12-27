@@ -15,12 +15,11 @@ export interface Records {
   _geometries:{has(of:object):boolean;get(of:object):{onDispose?:()=>void}}
 }
 
-// A street transition ends before either tile is released. Three drops the temporary
-// paint's records synchronously. Keep only the shader with the original paint.
+// A tile's window table or a street fade's blend weight belongs to one material.
+// Their shaders can live with the shared paint, which outlasts all its copies.
 const originals=new WeakMap<Material,Material>()
-export function disposeCopy(copy:Material,paint:Material){
+export function shareShaders(copy:Material,paint:Material){
   originals.set(copy,paint)
-  try{copy.dispose()}finally{originals.delete(copy)}
 }
 
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its
@@ -61,7 +60,7 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     record.geometry.removeEventListener('dispose',record.onGeometryDispose)
     record.object.removeEventListener('dispose',record.onObjectDispose)
     record.onGeometryDispose=record.onObjectDispose=()=>{
-      keepShader(record)
+      if(!originals.has(record._sourceMaterial??record.material))keepShader(record)
       // A shape that was made ready and never drawn is no user of its bindings yet. Three would
       // count it off all the same, and destroy the lights and the camera that others still use.
       if(!_bindings.get(record).initialized)record._bindings=[]
@@ -73,7 +72,7 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     const {onDispose}=record
     // Three also ends a record when it needs another one for the same shape.
     record.onDispose=()=>{
-      // A street fade ends with the temporary material, while the mesh lives on.
+      // Both a change of paint on a live mesh and disposal can end its record.
       const original=originals.get(record._sourceMaterial??record.material)
       if(original)keepShader(record,original)
       gone(record)
