@@ -16,17 +16,17 @@ import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
 import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
-import {createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
+import {triplaSteps,createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
 import {addPassageLights} from '../town/places/jokeri/passages.js'
 import {addKansi} from '../town/ground/decks/index.js'
-import {createHalli,hallContact} from '../town/landmarks/halli/index.js'
+import {createHalli,hallContact,halliSteps} from '../town/landmarks/halli/index.js'
 import {anchor as iceHall,createJaahalli} from '../town/landmarks/jaahalli/index.js'
 import {kaisaMesh} from '../town/landmarks/kaisa/index.js'
 import {createPiers} from '../town/water/piers/index.js'
-import {createAteneum} from '../town/landmarks/ateneum/index.js'
-import {createTori} from '../town/landmarks/tori/index.js'
+import {ateneumSteps,createAteneum} from '../town/landmarks/ateneum/index.js'
+import {toriSteps,createTori} from '../town/landmarks/tori/index.js'
 import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
@@ -40,21 +40,21 @@ import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {createBanks} from '../life/winter/banks.js'
 import {createRoofs} from '../life/winter/roofs.js'
 import {cityReplacements} from '../town/landmarks/replacements.js'
-import {createJokeriSites,jokeriCentres} from '../town/landmarks/jokeri/index.js'
-import {createAalto} from '../town/landmarks/aalto/index.js'
+import {jokeriSteps,createJokeriSites,jokeriCentres} from '../town/landmarks/jokeri/index.js'
+import {aaltoSteps,createAalto} from '../town/landmarks/aalto/index.js'
 import {createJokeriNeighbours} from '../town/landmarks/jokeri-neighbours/index.js'
 import {createHameentie} from '../town/landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from '../town/buildings/index.js'
 import {otherBridges} from '../town/bridges/raised/index.js'
 import {abutments} from '../town/bridges/abutments.js'
 import {list} from '../core/rc.js'
-import {complete,type Work} from '../core/works.js'
+import {complete,Works,type Work,type Steps} from '../core/works.js'
 import {createBridges,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
-import {createSkyline} from '../town/landmarks/skyline/index.js'
+import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {createFlora} from '../town/flora/index.js'
 import {createBlades} from '../town/flora/blades.js'
-import {createYmpyra} from '../town/landmarks/ympyra/index.js'
+import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
@@ -161,6 +161,58 @@ function freezeTree(obj:T.Object3D|null|undefined){
   if(obj)freezeStaticSubtree(obj)
 }
 const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
+
+interface LocalModel {group:T.Group;dispose():void}
+
+/** One approach queue for the city's separate buildings. The extra 64 m
+ * before the original attachment distance covers a 34 m selection stride
+ * and leaves time for two neighbours to finish one after the other. */
+export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work<M>){
+  const group=new T.Group()
+  group.matrixAutoUpdate=false
+  let job:ReturnType<Works['add']>|undefined,ready:M|undefined,current:M|undefined
+  function* make():Steps{
+    const source=build()
+    const model='next' in source?yield* source:source
+    try{
+      const meshes:T.Mesh[]=[]
+      model.group.traverse(o=>{if(o instanceof T.Mesh)meshes.push(o)})
+      for(const mesh of meshes){
+        yield
+        packSurface(mesh.geometry)
+      }
+      ready=model
+      job=undefined
+    }finally{
+      if(!ready)model.dispose()
+    }
+  }
+  function dispose(){
+    if(job)work.cancel(job)
+    job=undefined
+    ready?.dispose()
+    ready=undefined
+    current?.group.removeFromParent()
+    current?.dispose()
+    current=undefined
+  }
+  function select(distance:number,loading=false){
+    if(distance>SIZE||!current&&distance>=128){dispose();return}
+    if(current)return
+    if(distance>=64){
+      if(!loading&&!job&&!ready)job=work.add(make,distance)
+      return
+    }
+    // A loading screen or a camera jump can skip the entire approach.
+    if(!ready)work.force(job??work.add(make),()=>!!ready)
+    if(!ready)return
+    current=ready
+    ready=undefined
+    group.add(current.group)
+    freezeTree(current.group)
+  }
+  return {group:Object.assign(group,{userData:{dispose}}),dispose,select,get current(){return current}}
+}
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
 // are retained only if their key is still wanted after fast travel.
@@ -292,10 +344,10 @@ export class CityView {
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
     if(mobile){
-      const skyline=this.localModel(773,151,createSkyline)
-      const ring=this.localModel(236,-1166,createYmpyra,2200)
+      const skyline=this.localModel(773,151,skylineSteps)
+      const ring=this.localModel(236,-1166,ympyraSteps,2200)
       const market=hallContact()
-      const hall=this.localModel(289,-1110,()=>createHalli({},market),1600)
+      const hall=this.localModel(289,-1110,()=>halliSteps({},market),1600)
       this.skyline={...skyline,update:ctx=>skyline.current?.update(ctx)}
       this.ring={...ring,update:ctx=>ring.current?.update(ctx)}
       this.halli={...hall,blocks:market.blocks,update(ctx){
@@ -314,8 +366,8 @@ export class CityView {
       return model
     })
     if(mobile){
-      const art=this.localModel(-100,-116,createAteneum,2400)
-      const tori=this.localModel(-100,-116,createTori,820)
+      const art=this.localModel(-100,-116,ateneumSteps,2400)
+      const tori=this.localModel(-100,-116,toriSteps,820)
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
@@ -336,8 +388,8 @@ export class CityView {
     this.terminus.group.userData.open=true
     this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts,weather.u.sunDir)
     if(mobile&&expanded){
-      const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
-        const model=createJokeriSites(true,key)
+      const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,function*(){
+        const model=yield* jokeriSteps(true,key)
         if(key==='vare')fit.fitLandmark?.('vare',model.group)
         return model
       }))
@@ -345,8 +397,8 @@ export class CityView {
       group.add(...sites.map(s=>s.group))
       this.jokeri={group,update(ctx){for(const site of sites)site.current?.update(ctx)},
         dispose(){for(const site of sites)site.dispose();group.removeFromParent()}}
-      const campus=this.localModel(-6580,-1850,()=>{
-        const model=createAalto(true)
+      const campus=this.localModel(-6580,-1850,function*(){
+        const model=yield* aaltoSteps(true)
         fit.fitLandmark?.('otaniemi',model.group)
         return model
       })
@@ -385,12 +437,11 @@ export class CityView {
       this.ground.rata=this.rata??undefined
       this.redi=this.ground.redi=createRedi(daylight,parts,mobile)
       const rows=paths.pasila.rows,open=this.rata?.openPasila
-      const build=()=>createTripla(rows,'render',open)
       if(mobile){
-        const site=this.localModel(-700,-3133,build)
+        const site=this.localModel(-700,-3133,()=>triplaSteps(rows,'render',open))
         this.tripla={...site,update:night=>site.current?.update(night),
           blocks:(x,z,y=32)=>triplaBlocks(x,z,y,rows,open)}
-      }else this.tripla=build()
+      }else this.tripla=createTripla(rows,'render',open)
       this.ground.tripla=this.tripla
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
@@ -488,26 +539,13 @@ export class CityView {
   private frustum=new T.Frustum()
   private frustumMatrix=new T.Matrix4()
   private landmarks:((eye:Position,radius:number)=>void)[]=[]
-  private localModel<M extends {group:T.Group;dispose():void}>(x:number,z:number,build:()=>M,range=Infinity){
-    const group=new T.Group()
-    group.matrixAutoUpdate=false
-    let current:M|undefined
-    const dispose=()=>{
-      if(!current)return
-      current.group.removeFromParent()
-      current.dispose()
-      current=undefined
-    }
+  private readonly landmarkWork=new Works()
+  private localModel<M extends LocalModel>(x:number,z:number,build:()=>M|Work<M>,range=Infinity){
+    const model=nearbyLandmark(this.landmarkWork,build)
     this.landmarks.push((eye,coarse)=>{
-      const d=Math.hypot(x-eye.x,z-eye.z),reach=Math.min(range,coarse+355)
-      if(!current&&d<reach+64){
-        current=build()
-        group.add(current.group)
-        freezeTree(current.group)
-        current.group.traverse(o=>{if(o instanceof T.Mesh)packSurface(o.geometry)})
-      }else if(d>reach+SIZE)dispose()
+      model.select(Math.hypot(x-eye.x,z-eye.z)-Math.min(range,coarse+355),this.preparing)
     })
-    return {group:Object.assign(group,{userData:{dispose}}),dispose,get current(){return current}}
+    return model
   }
   /** A loading screen is up. */
   private preparing=false
@@ -908,6 +946,7 @@ export class CityView {
       this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5)
       this.force=false
     }
+    if(this.landmarks.length)this.landmarkWork.run(3,1)
     // Avoid stacking a skyline rebuild, a street mesh and a reflection
     // on the same frame at the 34 m streaming boundary. At eight times the speed every frame of a phone is
     // busy, so a hole in the ground does not wait, and nothing waits for more than two frames.

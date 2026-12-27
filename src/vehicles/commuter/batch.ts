@@ -68,7 +68,7 @@ export function batch(finishes?: ReadonlyMap<number, number>) {
       if (i > 0 && i < n - 1) quad(ring(end, 0), t, tt, tt, ink, kind);
     }
   }
-  function build() {
+  function build(bounds=true) {
     const g = new T.BufferGeometry();
     for (const [name, data, size] of [
       ['position', p, 3],
@@ -89,8 +89,11 @@ export function batch(finishes?: ReadonlyMap<number, number>) {
         n.setXYZ(i + j, v.x, v.y, v.z);
       }
     }
-    g.computeBoundingBox();
-    g.computeBoundingSphere();
+    // Running trains split this temporary mesh into individual cars.
+    if(bounds){
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+    }
     return g;
   }
   return { quad, box, rod, build };

@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import {masonry} from '../skyline/masonry.js'
 import {sites} from './sites.js'
@@ -156,11 +157,12 @@ function vare({box}:Builder,i:number,w:number,y:number,h:number){
 }
 
 const walls={maunula,korona,sello,vare}
-function build(group:T.Group,key:keyof typeof sites){
+function* build(group:T.Group,key:keyof typeof sites){
   const site:Site=sites[key]
   const {ring,base,top}=site,m=masonry(group,site.id)
   m.foundation(ring,base-1.6,top,finish[key])
   for(const [i,[x,z]] of ring.entries()){
+    yield
     const [u,v]=ring[(i+1)%ring.length]
     // Compiled outer rings run counterclockwise in east/south. Face local +Z out.
     m.place((x+u)/2,(z+v)/2,Math.atan2(v-z,x-u),()=>{
@@ -173,10 +175,12 @@ function build(group:T.Group,key:keyof typeof sites){
 const keys=['maunula','korona','sello','vare'] as const
 export const replacedIds=keys.map(key=>sites[key].id)
 
-export function createJokeriSites(enabled:boolean,only?:typeof keys[number]){
+export function createJokeriSites(enabled:boolean,only?:typeof keys[number]){return complete(jokeriSteps(enabled,only))}
+export function* jokeriSteps(enabled:boolean,only?:typeof keys[number]){
   const group=new T.Group()
   group.name='Raide-Jokeri'
-  const panes=enabled?(only?[only]:keys).map(key=>build(group,key)):[]
+  const panes:T.MeshLambertMaterial[]=[]
+  if(enabled)for(const key of only?[only]:keys)panes.push(yield* build(group,key))
   return {
     group,
     update({night=0}:{night?:number}={}){

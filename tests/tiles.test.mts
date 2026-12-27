@@ -3,7 +3,8 @@ import {calm} from './calm-sky.mjs'
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Vector3} from 'three'
-import {CityView} from '../web/scene/city.js'
+import {Works} from '../web/core/works.js'
+import {CityView,nearbyLandmark} from '../web/scene/city.js'
 import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {indexMesh,type Mesh} from '../web/core/triangles.js'
 import {list} from '../web/core/rc.js'
@@ -404,4 +405,40 @@ test('crossing collision indexes follow the walker and rebuild on return',()=>{
     assert.equal(levels.secondary(i*100+2,2,2)?.featureId,'deck-'+i)
     assert.ok(levels.meshLevels.size<=8)
   }
+})
+
+test('neighbouring landmarks finish on separate frames and attach only at the old distance',()=>{
+  let t=0
+  const work=new Works(()=>t)
+  const log:string[]=[]
+  const site=(name:string)=>nearbyLandmark(work,function*(){
+    log.push(name)
+    t+=4
+    yield
+    return {group:new Group(),dispose(){log.push('drop '+name)}}
+  })
+  const hall=site('hall'),ring=site('ring')
+  hall.select(100)
+  ring.select(84)
+  work.run(3,1)
+  assert.deepEqual(log,['ring'])
+  work.run(3,1)
+  assert.deepEqual(log,['ring'])
+  work.run(3,1)
+  work.run(3,1)
+  assert.deepEqual(log,['ring','hall'])
+  assert.equal(hall.group.children.length+ring.group.children.length,0)
+  hall.select(60)
+  ring.select(60)
+  assert.equal(hall.group.children.length+ring.group.children.length,2)
+  hall.select(210)
+  hall.select(10)
+  assert.deepEqual(log,['ring','hall','drop hall','hall'])
+  assert.equal(hall.group.children.length,1)
+  ring.dispose()
+  ring.select(90)
+  work.run(3,1)
+  ring.select(210)
+  assert.equal(ring.group.children.length,0)
+  assert.ok(work.idle)
 })

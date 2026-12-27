@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import {nodeId,construction,forecourtDetails,plazaBlocks} from '../pasila-tower/index.js'
 import * as T from 'three'
 import {atelier,noise,PI} from '../asema/atelier.js'
@@ -235,20 +236,23 @@ function mall(g: Atelier){
   }
 }
 
-export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render',open=false){
+export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render',open=false){return complete(triplaSteps(rows,mode,open))}
+export function* triplaSteps(rows?: ForecourtRows,mode:'render'|'solids'='render',open=false){
   const group=new T.Group()
   group.name='Pasila · Böle'
   group.position.set(-700,0,-3133)
   group.rotation.y=angle
   const g=atelier(group)
   construction(g)
+  yield
   if(rows)forecourtDetails(g,rows)
+  yield
   hall(g,open)
   for(const [id,[l,r,n,s]] of towers.slice(0,2).entries()){
     podium(g,l,r,open?-104:n,s,30,37,31.85,id===1 ? .32 : 0,open?[pasilaSouth[id*4].u-1.4,pasilaSouth[id*4].u+1.4,-96.2]:undefined)
   }
   mall(g)
-  towers.forEach((t,i)=>tower(g,t,i))
+  for(const [i,t] of towers.entries()){yield;tower(g,t,i)}
   g.wall(0,0)
   for(const [x,z] of parasols){
     const rows=[[30.9,.34],[35.8,.29],[36.64,.52],[37.22,1.14],[37.61,2.22],[37.91,4.1],[38,4.88],[38.16,4.88],[38.28,0]]
@@ -257,7 +261,8 @@ export function createTripla(rows?: ForecourtRows,mode:'render'|'solids'='render
     g.loft([[x,36.16,z,.42],[x,36.38,z,.48]],0xffdb9d,20,'lamp')
   }
   ratapihantie(g,open)
-  const update=light(g.finish(mode))
+  yield
+  const update=light(yield* g.finishing(mode))
   for(const mesh of group.children)mesh.name=mesh.name.replace('Asema','Tripla')
   update()
   function dispose(){
