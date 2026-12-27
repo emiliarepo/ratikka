@@ -126,12 +126,13 @@ def dig(tile, fresh, decks):
     return move(tile, np.where(inside & (after != -160), np.minimum(before, after), before))
 
 
-def relight(tile, fresh):
-    """A kept tile takes the lamps of the new bake, stood on its own ground."""
+def refresh_props(tile, fresh):
+    """A kept tile takes the lamps and parked cars of the new bake, stood on its own ground."""
     before, after = (unpack_heights(t['hPlanes'])/100. for t in (fresh, tile))
-    lights = [list(p) for p in fresh['props'] if p[0] == 'light']
-    reseat(tile['i'], tile['k'], before, after, [], lights)
-    tile['props'] = [p for p in tile['props'] if p[0] != 'light']+lights
+    replace = ('light', 'parked_car')
+    props = [list(p) for p in fresh['props'] if p[0] in replace]
+    reseat(tile['i'], tile['k'], before, after, [], props)
+    tile['props'] = [p for p in tile['props'] if p[0] not in replace]+props
     tile.pop('lamps', None)
     if 'lamps' in fresh:
         tile['lamps'] = fresh['lamps']
@@ -370,7 +371,7 @@ def assemble(folders, live, output, doors):
         for key in group:
             fresh, tile = read(output, key), read(live, key)
             dig(tile, fresh, decks)
-            relight(tile, fresh)
+            refresh_props(tile, fresh)
             tiles[key] = tile
     # A building stands in one tile only, and the kept tiles choose first.
     owned = {b['id'] for key in FROZEN for b in tiles[key]['buildings']}
