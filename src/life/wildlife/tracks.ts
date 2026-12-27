@@ -36,17 +36,28 @@ export function trackIndex(lines:readonly Line[]){
     if(found)return found
     found=new Map()
     const left=Math.floor(x/BLOCK)*BLOCK,top=Math.floor(z/BLOCK)*BLOCK
+    const right=(left+BLOCK)/CELL-1,bottom=(top+BLOCK)/CELL-1
     for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)for(const [line,from,to] of ranges.get(block(x+i*BLOCK,z+k*BLOCK))??[]){
       for(let n=from;n<=to;n++){
-        const [ax,ay,az]=line[n].slice(-3),[bx,by,bz]=(line[n+1]??line[n]).slice(-3)
+        // Most points are in the eight adjacent blocks. Reject a segment by
+        // its ends before measuring or sampling it, including on return runs.
+        const a=line[n],b=line[n+1]??a,ax=a[a.length-3],bx=b[b.length-3]
+        if(Math.max(ax,bx)<left-CELL||Math.min(ax,bx)>left+BLOCK+CELL)continue
+        const az=a[a.length-1],bz=b[b.length-1]
+        if(Math.max(az,bz)<top-CELL||Math.min(az,bz)>top+BLOCK+CELL)continue
+        const ay=a[a.length-2],by=b[b.length-2]
         const parts=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/CELL))
         for(let p=0;p<parts;p++){
           const t=p/parts,u=ax+(bx-ax)*t,y=ay+(by-ay)*t,v=az+(bz-az)*t
           if(u<left-CELL||u>left+BLOCK+CELL||v<top-CELL||v>top+BLOCK+CELL)continue
-          for(const du of [-BESIDE,0,BESIDE])for(const dv of [-BESIDE,0,BESIDE]){
-            const id=cell(u+du,v+dv),heights=found.get(id)
+          // A 1.9 m offset on a 2 m grid reaches either this cell or its
+          // neighbour. Visit each of those cells once, inside this block only.
+          const x0=Math.max(left/CELL,Math.floor((u-BESIDE)/CELL)),x1=Math.min(right,Math.floor((u+BESIDE)/CELL))
+          const z0=Math.max(top/CELL,Math.floor((v-BESIDE)/CELL)),z1=Math.min(bottom,Math.floor((v+BESIDE)/CELL))
+          for(let col=x0;col<=x1;col++)for(let row=z0;row<=z1;row++){
+            const id=col*65536+row,heights=found.get(id)
             if(!heights)found.set(id,[y])
-            else if(!heights.some(h=>Math.abs(h-y)<1))heights.push(y)
+            else if(Math.abs(heights[0]-y)>=1&&(heights.length===1||!heights.some(h=>Math.abs(h-y)<1)))heights.push(y)
           }
         }
       }

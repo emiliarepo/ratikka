@@ -192,3 +192,14 @@ test('animals keep off grass tracks and out of houses, but may stand under a tra
   assert.equal(isSafeWildlifeSpot(town, 70, 70).ok, false)
   assert.equal(isSafeWildlifeSpot(town, 40, 40).ok, true)
 })
+
+test('a rail crossing a block corner protects the adjacent cells on each level',()=>{
+  const tracks=trackIndex([[[12,-40,4,-40],[13,-24,4,-24]], [[-32,14,-32]]])
+  for(const x of [-32.2,-31.8])for(const z of [-32.2,-31.8]){
+    assert.equal(tracks(x,z,4),true)
+    assert.equal(tracks(x,z,14),true)
+    assert.equal(tracks(x,z,9),false)
+  }
+  assert.equal(tracks(-38,-26,4),false)
+  assert.equal(tracks(-24,-24,4),true)
+})
