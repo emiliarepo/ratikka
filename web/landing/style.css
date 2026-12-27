@@ -68,14 +68,14 @@ h2{font:660 clamp(34px,4.6vw,68px)/1 var(--title);letter-spacing:-.03em;margin-b
 #end li i{font:520 15px/1.7 Manrope,sans-serif;opacity:.8;text-align:right}
 #end>small{display:block;margin-top:16px;font-size:14px;opacity:.75}
 
-#line{position:fixed;z-index:5;right:var(--edge);top:50%;transform:translateY(-50%);display:grid;opacity:0;visibility:hidden}
-#line button{display:flex;justify-content:flex-end;align-items:center;height:44px;position:relative;padding-right:28px;min-width:44px;font:620 15px/1 var(--title)}
+#line{--step:44px;position:fixed;z-index:5;right:var(--edge);top:50%;transform:translateY(-50%);display:grid;opacity:0;visibility:hidden}
+#line button{display:flex;justify-content:flex-end;align-items:center;height:var(--step);position:relative;padding-right:28px;min-width:44px;font:620 15px/1 var(--title)}
 #line button:before{content:'';position:absolute;right:8px;top:0;bottom:0;width:4px;background:var(--c)}
 #line button:first-child:before{top:50%}
 #line button:nth-last-child(2):before{bottom:50%}
-#line button:after{content:'';position:absolute;right:3px;top:15px;width:14px;height:14px;border-radius:50%;background:#fffef9;box-shadow:inset 0 0 0 3px var(--c);transition:transform .15s}
+#line button:after{content:'';position:absolute;right:3px;top:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:#fffef9;box-shadow:inset 0 0 0 3px var(--c);transition:transform .15s}
 #line button:hover:after{transform:scale(1.2)}
-#line i{position:absolute;right:0;top:12px;width:20px;height:20px;border-radius:50%;background:var(--amber);box-shadow:inset 0 0 0 4px var(--deep),0 0 0 2px #fffef9;pointer-events:none}
+#line i{position:absolute;right:0;top:calc(var(--step)/2 - 10px);width:20px;height:20px;border-radius:50%;background:var(--amber);box-shadow:inset 0 0 0 4px var(--deep),0 0 0 2px #fffef9;pointer-events:none}
 #line span{opacity:0;transform:translateX(4px);transition:opacity .15s,transform .15s;background:#0c2a30;color:var(--ivory);padding:7px 11px;border-radius:7px;pointer-events:none;white-space:nowrap}
 #line button:hover span,#line button:focus-visible span{opacity:1;transform:none}
 
@@ -123,8 +123,12 @@ dialog form button{min-height:44px;padding:0 14px;font-weight:700}
   .say p{font-size:16px}
   #hero picture img{width:220px;margin-bottom:12px}
   .film{display:none}
-  #end li :is(a,button){padding:5px 0;font-size:17px}
-  #line button{height:34px}
+  #end{width:58vw}
+  #end ul{margin-top:10px}
+  #end li :is(a,button){padding:4px 0;font-size:16px}
+  #end li i{font-size:14px}
+  #end>small{max-width:360px;margin-top:8px;font-size:13px}
+  #line{--step:34px}
 }
 @media(prefers-color-scheme:dark){
   :root{--fg:var(--ivory);--ground:#17363f}

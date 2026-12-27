@@ -129,7 +129,7 @@ async function start(){
     const along=phase(u,.15,.5)
     line.style.opacity=String(along)
     line.style.visibility=along>0?'visible':'hidden'
-    marker.style.transform=`translateY(${u*44}px)`
+    marker.style.transform=`translateY(calc(var(--step)*${u}))`
     dots.forEach(({button},i)=>button.toggleAttribute('aria-current',Math.round(u)===i))
 
     const words=sign(map.tracks,now)
