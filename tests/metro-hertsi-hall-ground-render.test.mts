@@ -54,9 +54,9 @@ test('the exact mounted Herttoniemi artwork owns the cut; a different atlas does
     assert.equal(without.near,undefined)
     const owner=withHertsi.group.getObjectByName('Herttoniemi · architecture study')
     assert.ok(owner)
-    withHertsi.visible({x:farEye.x,y:13.5,z:farEye.z})
+    withHertsi.updateStreet({x:farEye.x,y:13.5,z:farEye.z},0)
     assert.equal(owner.visible,false)
-    withHertsi.visible({x:Aeye.x,y:13.5,z:Aeye.z})
+    withHertsi.updateStreet({x:Aeye.x,y:13.5,z:Aeye.z},0)
     assert.equal(owner.visible,true)
     assert.ok(withHertsi.walker('1000109'))
   }finally{withHertsi?.dispose();without?.dispose()}

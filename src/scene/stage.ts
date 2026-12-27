@@ -7,6 +7,7 @@ import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {chillShapes} from '../render/cold.js'
 import {packStationLighting} from '../render/packed.js'
+import {works as builder} from '../core/works.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
 import {updateVisibleOnly} from '../render/gpu/still.js'
@@ -543,6 +544,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
       if(root)packStationLighting(root)
     }
+    // The others are built on the way there.
+    builder.built.add(packStationLighting)
   }
   /** What stands still. The ground keeps its numbers, because it is cut again and again. */
   const still=()=>[city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,

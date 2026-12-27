@@ -73,7 +73,7 @@ export async function prepareSourceHertsiWalk(files:MetroReleaseFiles,data:Metro
       if(live)return live.atlas===atlas&&live.ground===ground&&live.landmarks===landmarks?cached:undefined
       const pairs=routes.map(route=>{
         const shape=atlas.walker(HERTSI,route,ground)
-        if(!shape||!atlas.platform(HERTSI,route.deck,route.landing))throw Error('Original Herttoniemi contact absent')
+        if(!shape||atlas.stands(HERTSI)&&!atlas.platform(HERTSI,route.deck,route.landing))throw Error('Original Herttoniemi contact absent')
         const entry=threshold(route,0),exitGate=hertsiExit(route)
         const owner:LocalHertsiWalkLeaf=Object.freeze({route,shape,exitGate,
           active:inStage,
