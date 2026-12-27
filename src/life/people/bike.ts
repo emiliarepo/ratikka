@@ -16,8 +16,10 @@ function handlebar({rod}:Pick<ShapeKit,'rod'>,s:number,rental=false){
   rod(black,cable,new V(s*.025,.72,-.435),.003,.003,4)
 }
 
+// The same windbreaker and gloves are visible at the handlebars and in the follow camera.
+export const riderJacket=0x223342,riderGloves=0x342e2b
 function gloves({rod,ball}:ShapeKit){
-  const cloth=0x223342,leather=0x342e2b
+  const cloth=riderJacket,leather=riderGloves
   for(const s of sides){
     const wrist=new V(.174*s,1.148,-.217),elbow=new V(.245*s,1.032,.035)
     rod(cloth,elbow,wrist,.067,.048)
