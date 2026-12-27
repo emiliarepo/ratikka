@@ -135,14 +135,11 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   function* paint(fresh:readonly Drawn[],left:Leaving):Steps{
     // Paint and upload a few shapes at a time, so few finished pictures are held.
     const seen=new Set<Texture>(),next:Drawn[]=[]
-    let load=0
+    let load=0,painting=false
     for(const o of fresh){
       if(!left.dropped(o))for(const map of pictures(o))if(!seen.has(map)&&!display.holds(map)){
         seen.add(map)
-        // The browser draws a canvas later than it is told to, and an upload would have to wait for it.
-        let painting=false
         for(const step of paintAhead(map)){painting=true;yield step}
-        if(painting)yield 'wait'
         // Reading a drawn picture would paint it again.
         const image:unknown=canvasOf(map.source)??map.image
         if(image&&typeof image==='object'&&'width' in image&&'height' in image)load+=4*Number(image.width)*Number(image.height)
@@ -150,6 +147,10 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
       next.push(o)
       load+=bytes(o.geometry)
       if(load<700_000&&o!==fresh.at(-1))continue
+      // The browser can finish every canvas in this batch in the same frame.
+      // Keep yielding between paint steps, then wait once before the upload.
+      if(painting)yield 'wait'
+      painting=false
       load=0
       const here=()=>next.filter(o=>!left.dropped(o))
       yield* shade(here())

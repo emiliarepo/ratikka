@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {canvasOf,drawnPicture,paintAhead,paintOnlyFor} from '../web/render/drawn.js'
 import {complete} from '../web/core/works.js'
+import {createPrimer} from '../web/render/prime.js'
 import {heldBy} from '../web/render/held.js'
 
 function page(run:()=>Promise<void>){
@@ -65,4 +66,22 @@ test('a picture painted ahead in parts is painted once, also when it is read hal
   assert.equal(read().width,64)
   await Promise.resolve()
   assert.deepEqual([done.length,canvas.width],[6,0])
+}))
+
+test('station pictures wait once per upload batch while each painter keeps its own steps',page(async()=>{
+  const scene=new T.Scene(),group=new T.Group()
+  scene.add(group)
+  let parts=0
+  for(const size of [64,64,512,64]){
+    const map=drawnPicture(size,size,function*(){parts++;yield;parts++})
+    group.add(new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({map})))
+  }
+  const primer=createPrimer({
+    ahead:()=>({done:true,ready:Promise.resolve(),dropped:()=>false}),
+    holds:()=>false,getRenderTarget:()=>null,
+  },scene,group)
+  const waits:number[]=[]
+  for(const step of primer.prepare(group))if(step==='wait')waits.push(parts)
+  assert.deepEqual(waits,[6,8])
+  primer.dispose()
 }))
