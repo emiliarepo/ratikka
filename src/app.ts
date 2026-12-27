@@ -933,7 +933,8 @@ export class Player{
     if(pageAction(a))return this.open(a)
     const effect=this.playing||a==='take'?journeyCommand(a,g,w):undefined
     if(effect){
-      if(effect.message)tell(effect.message,effect.duration)
+      if(effect.firstRide)tell(this.input.bikeHint(),5000)
+      else if(effect.message)tell(effect.message,effect.duration)
       if(effect.transition){
         if(!this.playing)this.play()
         return this.transition()

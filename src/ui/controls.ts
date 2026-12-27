@@ -86,6 +86,10 @@ export class Controls{
     this.canvas.onpointerdown=e=>{
       if(!app.playing)return
       this.canvas.focus({preventScroll:true})
+      if(e.pointerType==='mouse'&&e.button===2&&app.game.bicycle&&!app.stage.lens.bird&&!app.stage.lens.free){
+        app.action('bell')
+        return
+      }
       if(!app.metro&&!app.stage.lens.bird&&!this.pointers.size&&this.desk.down(e))return
       if(this.mouse.locked)return
       this.mouse.down(e)
@@ -105,6 +109,11 @@ export class Controls{
     this.touch.onpointermove=e=>this.stick(e)
     for(const ev of endEvents)this.touch.addEventListener(ev,e=>this.release(e))
     window.addEventListener('blur',()=>this.clear())
+  }
+  bikeHint(){
+    if(this.pad.active||this.onPad)return 'RT to pedal, LT to brake. Steer with the left stick. RB rings the bell.'
+    if(this.app.settings.touch)return 'Push up to pedal, down to brake. Steer left or right.'
+    return cap('KeyW')+' to pedal, '+cap('KeyS')+' to brake. Steer with '+cap('KeyA')+' and '+cap('KeyD')+' or drag. Right-click for the bell.'
   }
   /** The control that runs a prompted action on the device in the player's hands. */
   keyFor(action:Prompt['action']){
@@ -277,6 +286,8 @@ export class Controls{
       x.forward=clamp(x.forward+pad.forward,-1,1)
       x.right=clamp(x.right+pad.right,-1,1)
       x.run=x.run||pad.run
+      // Changing from the pedals to the brake can leave both keys down for a frame.
+      if(g.bicycle&&!a.stage.lens.bird&&!a.stage.lens.free&&x.brake)x.forward=-x.brake
     }
     if(a.stage.lens.bird){
       x.lift=clamp(x.lift+pad.lift,-1,1)

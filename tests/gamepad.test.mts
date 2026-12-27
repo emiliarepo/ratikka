@@ -137,3 +137,27 @@ test('the right bumper rings the bicycle bell only while riding',()=>{
   pad.buttons[5].pressed=true
   assert.equal(poll(),'hud')
 })
+
+test('bike triggers allow full steering, brake first and leave walking alone',()=>{
+  const {c,pad,poll}=fixture('walk')
+  const ride=()=>c.sample([pad],'walk',1,false,true)
+  pad.axes[0]=1
+  pad.buttons[7].value=.525
+  ride()
+  close(c.axes.right,1)
+  close(c.axes.forward,.5)
+  pad.buttons[6].value=1
+  ride()
+  close(c.axes.forward,-1)
+  poll()
+  close(c.axes.forward,0)
+  pad.axes[0]=0
+  pad.axes[1]=-1
+  pad.buttons[6].value=pad.buttons[7].value=0
+  ride()
+  close(c.axes.forward,1)
+  pad.buttons[7].value=1
+  poll('ui')
+  ride()
+  close(c.axes.forward,0)
+})

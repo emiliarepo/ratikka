@@ -18,16 +18,18 @@ test('take, walk the bike, ride and return at the far end of another rack',()=>{
     assert.equal(offer.label,label)
     return hire.use(offer,p)
   }
-  assert.ok(use('Take a bike'))
+  assert.ok(use('Take a bike')?.firstRide)
   assert.equal(a.bikes,15)
   p.x=100
   use('Get off')
   assert.equal(hire.pushing,true)
   use('Ride bike')
   p.x=208
-  use('Return bike')
+  assert.equal(use('Return bike')?.message,'Bike returned at '+b.name)
   assert.equal(b.bikes,24)
   assert.equal(hire.ride,undefined)
+  assert.equal(use('Take a bike')?.firstRide,undefined)
+  hire.reset()
   p.y=6
   assert.equal(hire.offer(p,ground),undefined)
 })
