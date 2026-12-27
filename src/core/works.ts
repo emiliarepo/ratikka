@@ -125,8 +125,10 @@ export class Works {
       while(this.late.size&&this.now()<end){
         for(const room of this.late)if(room.settled)this.late.delete(room);else room.hurry()
         if(!this.late.size)break
-        const waited=this.run(80)
-        if(waited||!this.late.size)frame()
+        this.run(80)
+        // The browser finishes canvases and shader orders between tasks.
+        // Draw again when the rooms open, in case that reveals another room.
+        if(!this.late.size)frame()
         await new Promise(resolve=>setTimeout(resolve,0))
       }
       for(const room of this.late)room.finish()
