@@ -19,7 +19,7 @@ export interface Records {
 // Their shaders can live with the shared paint, which outlasts all its copies.
 const originals=new WeakMap<Material,Material>()
 export function shareShaders(copy:Material,paint:Material){
-  originals.set(copy,paint)
+  originals.set(copy,originals.get(paint)??paint)
 }
 
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its

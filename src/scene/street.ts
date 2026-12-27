@@ -293,6 +293,7 @@ type Street=T.Object3D|null|undefined
 // A tile can share paint with other streets and even moving cars. Keep the
 // shader nodes and maps, but give this pass its own blend state and lifetime.
 // Material.clone() drops the nodes added by dress() to plain Three materials.
+const fadedOpacity=new WeakMap<Node<'float'>,Node<'float'>>()
 function overlay(base:T.Material){
   const copy=new T.Material(),id=copy.uuid
   Object.assign(copy,base,{uuid:id,transparent:true,forceSinglePass:true,blendColor:new T.Color()})
@@ -301,7 +302,11 @@ function overlay(base:T.Material){
   if(base.transparent){
     // Contact shadows have their own opacity node instead of materialOpacity.
     const {opacityNode}=base as {opacityNode?:Node<'float'>}
-    if(opacityNode)Object.assign(copy,{opacityNode:materialOpacity.mul(opacityNode)})
+    if(opacityNode){
+      let faded=fadedOpacity.get(opacityNode)
+      if(!faded)fadedOpacity.set(opacityNode,faded=materialOpacity.mul(opacityNode))
+      Object.assign(copy,{opacityNode:faded})
+    }
   }else{
     // Apply coverage after cutouts and lighting, leaving alpha tests intact.
     // Three includes enumerable numbers in the shader key as zero or nonzero.

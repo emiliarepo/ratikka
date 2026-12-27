@@ -4,6 +4,7 @@ import {Fn,If,reflect,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,
 import {initialLevel} from '../../../render/levels.js'
 import {shopGlazing} from '../../../render/rainlight/shaders.js'
 import {showing,streetSeen} from '../../streets/furniture/shader.js'
+import {shareShaders} from '../../../render/gpu/forget.js'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {shopRoom,tradeOf,TRADES} from './room.js'
@@ -32,6 +33,7 @@ class PrintMaterial extends LitMaterial {
 const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet) as unknown as Node<'vec4'>
 const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
 const lamp=materialEmissive as unknown as Node<'vec3'>
+const inkOutput=vec4(output.rgb,2)
 const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
 // Where a pane lies in its shop: metres along it and above its floor, its width, and what it sells. Panes without a room hold -1.
 const place=varying(attribute<'vec4'>('room','vec4')) as unknown as Node<'vec4'>
@@ -281,7 +283,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     print.emissiveNode=glass?glowOf(seenRoom).add(reflectedStreet):inkGlow
     // Like the station signs, mark opaque type above the coverage
     // range in HDR. The windows still take the motion of the street.
-    if(!glass)print.outputNode=vec4(output.rgb,2)
+    if(!glass)print.outputNode=inkOutput
     return steady(print)
   }
   const print=material(atlas.texture,true)
@@ -327,6 +329,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     const meshes=[a.mesh(solid),b.mesh(print,true)].filter(m=>m!==null)
     const materials=pages.map((page,i)=>{
       const map=labels.draw(i),sign=material(map,false)
+      shareShaders(sign,print)
       signs.set(sign,map)
       const mesh=page.mesh(sign)
       if(mesh)meshes.push(mesh)
