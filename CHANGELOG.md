@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 2.31.0 · 2026-12-27
+
+- Flower shops, cafés and second-hand shops put flowers, tables and clothes out on the pavement, among bicycles, bins and grit boxes.
+- Shops have deeper doorways, wider awnings and displays you can see from the pavement.
+- Trams wait less behind other traffic. Cars and cyclists give each other room at crossings and rarely block one another.
+- Cars crossing under a bridge no longer stop trams on the bridge.
+
 ## 2.30.0 · 2026-12-27
 
 - On clear days, warm sunlight and cool shade fall across the houses, and windows sit deeper in their walls.

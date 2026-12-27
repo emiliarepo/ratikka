@@ -1,1 +1,0 @@
-Flower shops set out buckets of blooms, cafés put out tables in warm weather and second-hand shops roll clothes rails onto wide pavements. You can walk around them and the bicycles, bins and grit boxes along the walls.
