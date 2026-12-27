@@ -42,6 +42,18 @@ test('a plough leaves banks beside the street and never on the rails, a crossing
   assert.deepEqual(layBanks(t,rails),heaps,'the same snow on every visit')
 })
 
+test('street furniture keeps clear across cell boundaries and on a return to the same square',()=>{
+  const points=[[-1,1,0],[1,1,0],[23,1,0],[25,3,0],[25,3,12],[23,3,12],[1,3,12]]
+  const make=(vehicle:string)=>createBanks({grains:{value:new Texture()}},{route:{points,vehicle}})
+  const tram=make('tram'),train=make('sm5')
+  assert.equal(tram.clearOfTracks(-1,1,-1),false)
+  assert.equal(tram.clearOfTracks(24,2,0),false)
+  assert.equal(tram.clearOfTracks(24,6,0),true,'another level')
+  assert.equal(tram.clearOfTracks(2,3,12),false,'last segment after returning')
+  assert.equal(tram.clearOfTracks(10,1,4),true)
+  assert.equal(train.clearOfTracks(10,1,4),false,'the train needs more room')
+})
+
 test('a bank is one ridge that breaks only at a crossing or a platform',()=>{
   const t=tile(),cells=layBanks(t,railMap({}))
   const at=new Map(cells.map(h=>[h.x+'_'+h.z,h]))
