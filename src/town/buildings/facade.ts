@@ -9,7 +9,7 @@ import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp
 import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
-import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
+import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom} from './shopfronts/room.js'
@@ -51,6 +51,7 @@ export function masonryLight(light:Light,u:SkyUniforms,n:V3,coverage:F=one){
 /** A tile of houses, with the table of the windows in its walls. */
 export class FacadeMaterial extends SheenMaterial {
   openings:Texture=blank
+  readonly shadowWeight={value:1}
   constructor(shaded=false,shape=deepLamps){super(shaded?shape:lamps)}
 }
 
@@ -1390,6 +1391,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     light.directDiffuse.mulAssign(facing.mul(5).clamp(-.75,.42).mul(u.raking).add(1))
     deepLamps(light)
   }
+  // Let near and distant tiles share the facade program. Only the near
+  // tiles take the sun map, and the same wall can move between levels.
+  const weight=ownNumber<FacadeMaterial>(m=>m.shadowWeight.value)
+  const receive=Fn(([shadow]:[V3])=>select(weight.greaterThan(0),shadow,vec3(1)))
   return (openings:Texture=blank)=>{
     const m=new FacadeMaterial(true,lit)
     m.openings=openings
@@ -1399,6 +1404,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true
-    return steady(m,scanned)
+    Object.assign(m,{receivedShadowNode:receive})
+    return steady(m,scanned,m.shadowWeight)
   }
 }

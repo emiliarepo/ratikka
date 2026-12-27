@@ -1,4 +1,5 @@
-import {colour,number} from '../web/render/gpu/nodes.js'
+import {calm} from './calm-sky.mjs'
+import {colour,number,editionOf} from '../web/render/gpu/nodes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crest,wallCoverage,type Triangle} from '../web/town/buildings/solid/openings.js'
@@ -65,6 +66,27 @@ function cellsOf(mesh:ReturnType<ReturnType<typeof buildingKit>['build']>){
   const start=Math.floor(Math.abs(h.getW(0))/4)*4
   return data.slice(start-4,start+4*f.getW(0)*f.getZ(0))
 }
+test('near and distant walls share the program but refresh their shadows independently',()=>{
+  const kit=buildingKit(calm())
+  const tile={x:-96,z:-96,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,11.3,12.4)))}]}
+  const near=kit.build(tile,new Set())!,far=kit.build({...tile,x:96},new Set())!
+  try{
+    const first=editionOf(near.material)
+    assert.ok(near.material.receivedShadowNode)
+    assert.equal(far.material.receivedShadowNode,near.material.receivedShadowNode)
+    far.material.shadowWeight.value=0
+    assert.notEqual(editionOf(far.material),first)
+    assert.equal(editionOf(near.material),first)
+    assert.equal(far.material.customProgramCacheKey(),near.material.customProgramCacheKey())
+    far.material.shadowWeight.value=1
+    assert.equal(editionOf(far.material),first)
+  }finally{
+    near.geometry.dispose()
+    far.geometry.dispose()
+    kit.plaster.dispose()
+  }
+})
+
 function build(parts:number[],x=-96,kind=block.kind,postwar=false,id=block.id){
   const kit=buildingKit({})
   const tri=new Int16Array(parts)
