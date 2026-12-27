@@ -6,7 +6,7 @@ import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
 import {depthOf,lightMap,look,passes,pick,pictureNode} from './gpu/passes.js'
 import type {Keep} from './gpu/openings.js'
-import {createAir,moonPos,rimmed} from './sky.js'
+import {clearAir,createAir,moonPos,rimmed} from './sky.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
 
 type F=Node<'float'>
@@ -226,7 +226,14 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       const ice=mix(vec3(.108,.175,.207),vec3(.71,.79,.82),slush).mul(one.sub(night.mul(.91)))
       col.assign(mix(col,ice,freeze.mul(.92)))
     })
-    col.assign(mix(col,rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon),one.sub(exp(d.mul(d).mul(u.haze).mul(u.haze).mul(-.9)))))
+    // Keep reflected islands attached to their banks. Clear air above
+    // the water scatters like the same path over a headland.
+    const pathLength=d.mul(u.haze).toVar()
+    const fog=mix(one.sub(exp(pathLength.mul(pathLength).mul(-.9))),clearAir(pathLength),clearSea)
+    const rim=rimmed(u,vec3(v.x.negate(),0,v.z.negate()),u.horizon)
+    const streak=smoothstep(60,340,d).mul(clearSea).mul(openSky)
+    col.mulAssign(mix(vec3(1),vec3(.54,.71,.83).mul(gust.mul(.32).add(.83)),streak))
+    col.assign(mix(col,rim,fog))
     return vec4(col,1)
   })()
 
