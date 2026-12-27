@@ -355,7 +355,7 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
     d=Math.hypot(qx-px,qz-pz)
     if(d<.2)return
   }
-  const count=Math.max(2,Math.min(28,Math.ceil(d/(d>30?3:1.3)))),line:Line={x:[],y:[],z:[],v:[],length:0}
+  const long=d>30,count=Math.max(2,Math.min(28,Math.ceil(d/(long?3:1.3)))),line:Line={x:[],y:[],z:[],v:[],length:0}
   for(let i=0;i<=count;i++){
     const t=i/count,h=1-t,k=d*.37,a0=h*h*h,a1=3*h*h*t,a2=3*h*t*t,a3=t*t*t
     line.x.push(a0*px+a1*(px+ux*k)+a2*(qx-vx*k)+a3*qx)
@@ -364,9 +364,9 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
     if(i)line.length+=Math.hypot(line.x[i]-line.x[i-1],line.z[i]-line.z[i-1])
   }
   // The motion kernel advances by distance, not by the cubic parameter.
-  // On a tight bend a single step can overshoot by more than half a metre.
+  // The coarse samples across long junctions can differ by metres.
   const step=line.length/count
-  if(line.x.some((x,i)=>i&&Math.hypot(x-line.x[i-1],line.z[i]-line.z[i-1])>step+.5)){
+  if(long){
     const x=line.x.slice(),z=line.z.slice()
     let j=0,start=0,end=Math.hypot(x[1]-x[0],z[1]-z[0])
     for(let i=1;i<count;i++){
