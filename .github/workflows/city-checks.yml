@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic]
+        options: [all, regional, world, metro, doors, client, ui, mac, views, traffic, platforms]
         default: all
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
@@ -274,7 +274,7 @@ jobs:
 
   traffic:
     name: Traffic ${{ matrix.lines }}
-    if: "inputs.suite == 'traffic'"
+    if: "inputs.suite == 'traffic' || inputs.suite == 'platforms'"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -288,7 +288,16 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/city
         id: city
+      - name: Drive with waiting passengers
+        if: inputs.suite == 'platforms'
+        shell: bash
+        env:
+          LINES: ${{ matrix.lines }}
+        run: |
+          read -ra lines <<< "$LINES"
+          node qa/platform_ride.mjs web/city "${lines[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Look for road users who wait for each other in a circle or hold the tram
+        if: inputs.suite == 'traffic'
         # With a pipe, only bash started this way reports the failure of the first command.
         shell: bash
         env:
@@ -301,7 +310,7 @@ jobs:
           done
           [ -z "$failed" ]
       - name: Look for vehicles that appear or vanish in view
-        if: "!cancelled() && steps.city.outcome == 'success'"
+        if: "inputs.suite == 'traffic' && !cancelled() && steps.city.outcome == 'success'"
         shell: bash
         env:
           LINES: ${{ matrix.lines }}
