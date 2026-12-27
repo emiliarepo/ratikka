@@ -18,7 +18,7 @@
   {
     "name": "a driver sees a crossing bike only when it reaches the lane",
     "file": "life/traffic/flow/index.js",
-    "from": "const q = o.ahead?.((oncoming ? 4 : 2) * reaction);",
+    "from": "const q = o.ahead?.(2 * reaction);",
     "to": "const q = undefined;",
     "check": "tests/one-network.test.mjs",
     "fails": "a driver brakes for a cyclist"
