@@ -125,19 +125,20 @@ export class FloraMaterial extends SheenMaterial {
     this.detail(false)
   }
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._fine,this._projected)}
-  /** High and Ultra show single leaves and twigs. The rest get a shader without any of it, and pay nothing.
+  /** High and Ultra show single leaves and twigs. The rest get a shader without any of it. Phones share the soft edges.
    * A leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
    * Alpha then says how many, and the blending puts the mark of foliage in its place. */
   detail(on:boolean){
     this._fine=on
     this.colorNode=this._paint(on)
     // Soft edges reach further out.
-    this.alphaTestNode=on?float(.04):null
+    const soft=on||initialLevel.compact
+    this.alphaTestNode=soft?float(.04):null
     // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
     // Three paints it black where it draws straight to the screen.
-    this.outputNode=vec4(output.rgb,on?this._covered:MARK)
-    this.alphaToCoverage=on
-    this.blending=on?CustomBlending:NormalBlending
+    this.outputNode=vec4(output.rgb,soft?this._covered:MARK)
+    this.alphaToCoverage=soft
+    this.blending=soft?CustomBlending:NormalBlending
     this.blendSrc=OneFactor
     this.blendDst=this.blendDstAlpha=ZeroFactor
     this.blendSrcAlpha=ConstantAlphaFactor
@@ -153,13 +154,10 @@ export function crownCoverage(alpha:F,light:F,share:F){
   return alpha.mul(smoothstep(start,start.add(.42),share))
 }
 
-/** Canvas edges already carry the leaf colour. Dividing by coverage a
- * second time blows them out. Keep the old mip correction for bare wood
- * and winter sprays, and let the brightest green tips transmit less blue. */
-export function leafColour(rgb:V3,alpha:F,summer:F,green:F){
-  const bare=rgb.div(mix(max(.35,alpha),1,summer))
-  const tip=smoothstep(.14,.46,bare.g).mul(green)
-  return bare.mul(mix(vec3(1),vec3(.70,.77,.39),tip))
+/** Let the brightest green tips transmit less blue. The atlas carries the
+ * leaf colour past every edge, so nothing here corrects for coverage. */
+export function leafColour(rgb:V3,green:F){
+  return rgb.mul(mix(vec3(1),vec3(.70,.77,.39),smoothstep(.14,.46,rgb.g).mul(green)))
 }
 
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
@@ -320,25 +318,33 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         const detail=texture(atlas,close.xy).grad(dx.mul(2),dy.mul(2)).toVar()
         // Resolve leaf-sized changes in light from the original spray.
         // Mirrored coordinates keep neighbouring repeats continuous.
-        const near=smoothstep(7,19,distance(positionWorld,cameraPosition)).oneMinus()
+        const near=smoothstep(12,30,distance(positionWorld,cameraPosition)).oneMinus()
         If(near.greaterThan(0),()=>{
           const fold=fract(close.xy.mul(32)).mul(2).sub(1).abs()
           const patch=texture(atlas,fold.mul(.101).add(vec2(.3245,.8245))).grad(dx.mul(12.93),dy.mul(12.93))
           const leaf=smoothstep(.008,.045,detail.g.sub(detail.b))
           const light=clamp(patch.g.sub(.18).mul(3),-.43,.55)
           detail.rgb.mulAssign(float(1).add(light.mul(leaf).mul(near)))
+          // The same leaves break up the outline, which the small picture rounds off.
+          detail.a.addAssign(light.mul(near).mul(detail.a.mul(detail.a.oneMinus())).mul(3.4))
         })
-        // Lift the bilinear fringe once, without dividing by near-zero alpha.
-        const edge=detail.a.oneMinus().mul(.42).add(1)
         // Preserve the brown bark but keep the red channel of isolated
         // summer edge samples within the range of the surrounding foliage.
         const red=mix(min(detail.r,detail.g.mul(1.38)),detail.r,u.autumn)
-        texel.assign(mix(texel,vec4(vec3(red,detail.gb).mul(edge),detail.a),close.z))
+        texel.assign(mix(texel,vec4(red,detail.gb,detail.a),close.z))
       })
     }
     const summer=level?step(cell,1).mul(u.broadleaf).mul(u.autumn.oneMinus()):float(0)
     const green=summer.mul(smoothstep(.002,.022,texel.g.sub(texel.b))).toVar()
-    const bare=(level?leafColour(texel.rgb,texel.a,summer,green):texel.rgb.div(max(.35,texel.a))).toVar()
+    const bare=(level?leafColour(texel.rgb,green):texel.rgb).toVar()
+    if(level===2&&initialLevel.compact){
+      // On a phone one texel holds several leaves, which share their light.
+      // The painted lime tips and black gaps belong to single leaves.
+      const even=clamp(mix(.17,.3,u.autumn).div(max(grey(bare),.02)),.5,3.2).pow(.52)
+      const leafy=step(cell,1).add(step(6.5,cell)).mul(u.broadleaf).mul(smoothstep(.2,.45,bare.g.sub(bare.b).div(max(bare.g,.01))))
+      bare.mulAssign(mix(1,even,leafy))
+      bare.assign(mix(bare,vec3(grey(bare)).mul(vec3(1.03,1.03,.88)),leafy.mul(.17)))
+    }
     const colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
     spray.assign(grey(bare))
     if(level){
@@ -357,15 +363,21 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         const shade=mix(vec3(.58,.68,.78),vec3(.26,.39,.45),smoothstep(.06,.27,spray))
         colour.mulAssign(mix(vec3(1),canopy.mul(mix(vec3(1),shade,grove)),leaf))
       }
-      // Far trees are one picture. Only the birch has a trunk pale enough to take a tint.
-      const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
-      colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
+      // Far trees are one picture. Wood is the part with hardly any green in it,
+      // and neither the sun through the leaves nor their season may colour it.
+      const wood=smoothstep(.25,.5,bare.g.sub(bare.b).div(max(bare.g,.01))).oneMinus().mul(max(step(cell,1),step(6.5,cell)))
+      colour.assign(mix(colour,vec3(min(grey(colour),mix(.9,.55,u.autumn))),wood))
     }
     // Erode filtered leaf edges in texture space. The opaque cores overlap
     // while the branches trade places, with no stipple pinned to the screen.
     const share=fade==='in'?shown:shown.oneMinus()
     const density=(fade?crownCoverage(texel.a,spray,share):texel.a).toVar()
-    if(!fine)return vec4(bare.mul(colour),density)
+    if(!fine){
+      if(!initialLevel.compact)return vec4(bare.mul(colour),density)
+      // An edge one pixel wide, however large the picture is drawn.
+      covered.assign(saturate(density.sub(cut).div(max(fwidth(density),.02)).add(.5)))
+      return vec4(bare.mul(colour),covered)
+    }
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4)

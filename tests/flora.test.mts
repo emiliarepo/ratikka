@@ -103,16 +103,14 @@ async function snapshot(plants:readonly Plant[]){
 
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'788cc1cd452b332bb136d35c3c1d2d962a6532566c1ad340fd006db89c704653')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'abbb059cd2261a93bee509398ce5a98c6f9c5c4c2e00fae68a44db70b50f6e16')
 })
 
-test('a sunlit broadleaf tip stays green as its canvas coverage falls',()=>{
+test('a sunlit broadleaf tip stays green and wood keeps its colour',()=>{
   const leaf=vec3(.52,.85,.23)
-  const tip=(a:number)=>valueOf(leafColour(leaf,float(a),float(1),float(1)))
-  const [r,g,b]=tip(1)
+  const [r,g,b]=valueOf(leafColour(leaf,float(1)))
   assert.ok(g>r&&r>b&&g<.85)
-  for(const a of [.2,.29,.38,.65])assert.deepEqual(tip(a),tip(1))
-  assert.deepEqual(valueOf(leafColour(vec3(.25),float(.5),float(0),float(0))),[.5,.5,.5])
+  assert.deepEqual(valueOf(leafColour(vec3(.25),float(0))),[.25,.25,.25])
 })
 
 test('solid sprays trade coverage without screen-door holes on a moving camera',()=>{
