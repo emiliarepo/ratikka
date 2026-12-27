@@ -710,6 +710,13 @@ def opened(stage, i, k):
     climbs = burned(ways, i, k) | lost
     even = pull_teeth(h, fresh, paint, (plain | streets) & ~climbs, plain & ~climbs)
     dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
+    # A path keeps its heights, but the steep triangles beside it must
+    # still meet the face of the wall instead of projecting through it.
+    if known and climbs.any():
+        for wall in walls:
+            x, z = np.rint(wall[:, :2]).astype(int).T
+            if climbs[z, x].any() and sh.distance(lines, sh.points(wall[:, :2])).max() < .05:
+                face(wall, even, dx, dz)
     return h, paint, (walls, dx, dz, even)
 
 
