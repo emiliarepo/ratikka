@@ -148,6 +148,19 @@ export function polished(batch:Batch,group:Group,axis:readonly number[],finish:F
   return dispose
 }
 
+/** Signs in groups with STOREY metres of height between them. */
+const STOREY=3
+function floors<S extends {edge:readonly Point[];h:number}>(signs:readonly S[]){
+  const found:S[][]=[]
+  let top=-Infinity
+  for(const sign of [...signs].sort((a,b)=>a.edge[0][1]-b.edge[0][1])){
+    if(sign.edge[0][1]>top+STOREY)found.push([])
+    found[found.length-1].push(sign)
+    top=Math.max(top,...sign.edge.map(p=>p[1]+sign.h))
+  }
+  return found
+}
+
 export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)=>void){
   const entries:{plate:T;edge:Point[];h:number}[]=[]
   function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
@@ -165,33 +178,36 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
       rows.set(key,{plate,index,height})
       return {edge,h,index,length}
     })
-    const n=rows.size
-    const band=Math.min(192,Math.floor(4096/n))
-    const map=batchArtwork(1024,band*n,function*(c){
-      for(const {plate,index,height} of rows.values()){
-        c.save()
-        c.translate(0,(n-index-1)*band)
-        c.scale(1,band/height)
-        c.beginPath()
-        c.rect(0,0,1024,height)
-        c.clip()
-        draw(c,plate,height)
-        c.restore()
-        yield
+    const band=Math.min(192,Math.floor(4096/rows.size)),release:(()=>void)[]=[]
+    // A platform and the street above it get sheets of their own, so that a sign at a door does not bring all others.
+    for(const floor of floors(signs)){
+      const own=[...rows.values()].filter(({index})=>floor.some(sign=>sign.index===index)),n=own.length
+      const map=batchArtwork(1024,band*n,function*(c){
+        for(const [index,{plate,height}] of own.entries()){
+          c.save()
+          c.translate(0,(n-index-1)*band)
+          c.scale(1,band/height)
+          c.beginPath()
+          c.rect(0,0,1024,height)
+          c.clip()
+          draw(c,plate,height)
+          c.restore()
+          yield
+        }
+      })
+      const panels=new Batch(p=>p,map)
+      for(const {edge,h,index,length} of floor){
+        const offset=(own.findIndex(row=>row.index===index)+1/band)/n
+        let u=0
+        for(let j=1;j<edge.length;j++){
+          const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
+          panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
+          u=end
+        }
       }
-    })
-    const panels=new Batch(p=>p,map)
-    for(const {edge,h,index,length} of signs){
-      const offset=(index+1/band)/n
-      let u=0
-      for(let j=1;j<edge.length;j++){
-        const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
-        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
-        u=end
-      }
+      release.push(yield* panels.finishing(group),()=>map.dispose())
     }
-    const dispose=yield* panels.finishing(group)
-    return ()=>{dispose();map.dispose()}
+    return ()=>{for(const free of release)free()}
   }
   return {strip,face,finish,finishing}
 }

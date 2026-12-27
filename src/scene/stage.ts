@@ -1063,7 +1063,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
       return entrances.length?[{root:room.group,...at(room.station),doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
-  ],limitedMemory)
+  ],limitedMemory,city.scenery.flatMap(({group})=>group??[]))
   function updatePortals(){
     for(const hall of halls)if(hall.group?.visible!==false)hall.update?.(game.clock)
     portals?.animateNearby(camera.position,game.clock)

@@ -57,6 +57,25 @@ test('on a phone, buried rooms wait until the player is close to a door',()=>{
   draw({x:450,y:12,z:0},()=>assert.equal(s.root.visible,false))
 })
 
+test('a tram on a phone that passes one door does not bring the platforms far below',()=>{
+  const s=station(),far=new T.Mesh(s.platform.geometry),deep=new T.Mesh(s.platform.geometry)
+  far.position.set(140,-10,0)
+  // Below the door on the hill beside it, although higher than the door in the square.
+  deep.position.set(90,14,0)
+  s.root.add(far,deep)
+  const open=new T.Group(),sign=new T.Mesh(s.hall.geometry,new T.MeshBasicMaterial({map:new T.Texture()})),deck=new T.Mesh(s.hall.geometry)
+  open.add(sign,deck)
+  const draw=nearbyStations([{root:s.root,doors:[[0,10,0],[92,20,0]]}],true,[open])
+  const seen=(x:number,y=12,aboard=true)=>{
+    let flags:boolean[]=[]
+    draw({x,y,z:0},()=>{flags=[s.platform,far,deep,sign,deck].map(o=>o.visible)},false,aboard)
+    return flags
+  }
+  assert.deepEqual(seen(-10),[true,false,false,true,true])
+  assert.deepEqual(seen(-10,12,false),[true,true,true,true,true],'on foot one may look down the stairs')
+  assert.deepEqual(seen(-1600).slice(3),[false,true],'a sign too small to see')
+})
+
 test('hidden branches catch up with moved parents when shown',()=>{
   const scene=new T.Scene(),s=station()
   scene.matrixAutoUpdate=false

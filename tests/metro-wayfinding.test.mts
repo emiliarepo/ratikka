@@ -203,3 +203,25 @@ test('Hakaniemi A and B have different street names but share the north landing'
     for(const half of [0,1])assert.ok(arrows.some(a=>Math.floor(a.x/512)===half&&a.dx*direction>0))
   }
 })
+
+test('signs on a platform and on the street above it have sheets of their own',t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  withStationCanvas(()=>{
+    const drawn:string[]=[],upload=uploads(),group=new Group()
+    const signs=signPanels<string>((_,plate)=>{drawn.push(plate)})
+    for(const [plate,y] of [['street',12],['platform',0],['both',12],['both',.5]] as const)signs.face([0,y,0],[4,y,0],.5,plate)
+    const free=signs.finish(group)
+    assert.equal(group.children.length,2)
+    upload(group.children[0])
+    assert.deepEqual(drawn.sort(),['both','platform'])
+    drawn.length=0
+    upload(group.children[1])
+    assert.deepEqual(drawn.sort(),['both','street'])
+    free()
+  })
+})
