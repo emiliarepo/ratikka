@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.31.0',
+    date:'2026-12-27',
+    notes:[
+      'Flower shops, cafés and second-hand shops put flowers, tables and clothes out on the pavement, among bicycles, bins and grit boxes.',
+      'Shops have deeper doorways, wider awnings and displays you can see from the pavement.',
+      'Trams wait less behind other traffic. Cars and cyclists give each other room at crossings and rarely block one another.',
+      'Cars crossing under a bridge no longer stop trams on the bridge.'
+    ]
+  },
+  {
     version:'2.30.0',
     date:'2026-12-27',
     notes:[
