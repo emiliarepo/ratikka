@@ -955,7 +955,10 @@ export class Flow{
       if(by===i||this.held[by]>=0)return false
       // Honour an existing crossing, but don't grant a new one by keeping
       // a driver in front of a tram that has already caught up.
-      if(!had?.behind.has(by)&&(this.pressed.has(by)||this.wait[by]>=6&&!this.barred[by]&&this.wait[i]<=this.wait[by]))return false
+      // A full exit is different. Whoever occupies it must leave first.
+      if(!had?.behind.has(by)&&this.barred[by]!==1){
+        if(this.pressed.has(by)||this.wait[by]>=6&&!this.barred[by]&&this.wait[i]<=this.wait[by])return false
+      }
       behind.add(by)
       return true
     }
@@ -1194,7 +1197,8 @@ export class Flow{
       // An oncoming rider can reach the bend before a driver starting
       // from rest is through it. Look as far as the approach we can see.
       const approaching=o.cycle&&o.tx*(l.x[p+1]-l.x[p])+o.tz*(l.z[p+1]-l.z[p])<0
-      const horizon=approaching?Math.max(3,Math.min(8,this.takes(i,l.length[t],7))):3
+      const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
+      const horizon=approaching?Math.max(3,Math.min(8,Math.ceil(this.takes(i,distance,7)))):3
       for(let q=0;q<=n;q+=2)for(let s=0;s<=horizon;s+=1){
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
         if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4){
@@ -1330,8 +1334,8 @@ export class Flow{
       if(this.merge[cur])press=this.zip(i,cur,rem)
       const rest=rem-half-setback-lap
       // A cyclist can reach the crossing after a driver reserved a sequence
-      // of turns. Check the way out again before entering the rails.
-      if(rest>0&&this.zones[cur].length&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur))
+      // of turns. Check again before turning across the rider or the rails.
+      if(rest>0&&(this.zones[cur].length||!this.smooth[cur])&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur))
         press=Math.max(press,term(v,rest,0))
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
