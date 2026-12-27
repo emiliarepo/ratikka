@@ -5,6 +5,7 @@ import {wheelTracks} from '../town/ground/ruts.js'
 import type {Coupled,Lamps} from '../vehicles/commuter/coupling.js'
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
+import {chillShapes} from '../render/cold.js'
 import {packStationLighting} from '../render/packed.js'
 import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {nearbyStations} from './nearby.js'
@@ -540,6 +541,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(root)packStationLighting(root)
     }
   }
+  /** What stands still. The ground keeps its numbers, because it is cut again and again. */
+  const still=()=>[city.layers.buildings,city.layers.landmarks,city.layers.bridges,city.layers.objects,
+    ...[metroNetwork?.root,eastern?.scenery.group,...halls.map(h=>h.group),
+      ...components.map(d=>d.group),...westRooms.map(room=>room.group)].flatMap(group=>group??[])]
+  /** On a phone these shapes wait packed. */
+  async function restShapes(roots:readonly T.Object3D[]){
+    if(!limitedMemory)return
+    let since=performance.now()
+    for(const root of roots)for(const _ of chillShapes(root))if(performance.now()-since>12){
+      await new Promise(resolve=>setTimeout(resolve,0))
+      since=performance.now()
+    }
+  }
+  await restShapes(still())
   dedupedTrunk?.stop()
   stopRegional?.()
   const lens=new Lens(camera,city.ground)
@@ -938,6 +953,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock)
     lastMirror=false
+    await restShapes([...still(),track.railLayer,track.wireLayer,track.stops])
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)

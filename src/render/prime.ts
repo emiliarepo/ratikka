@@ -1,6 +1,7 @@
 import {InstancedMesh,Line,Mesh,Points,Sphere,Texture,
   type BufferGeometry,type Camera,type Material,type Object3D,type RenderTarget,type Scene} from 'three'
 import type {Display,Order} from './gpu/display.js'
+import {sizeOf} from './cold.js'
 import {canvasOf,paintAhead} from './drawn.js'
 import {watchLeaving,type Leaving} from './gpu/leaving.js'
 import type {Steps} from '../core/works.js'
@@ -15,8 +16,8 @@ const kind=(o:Drawn)=>[o.type,o instanceof InstancedMesh?o.instanceColor?2:1:0,o
 const drawn=(o:Object3D):o is Drawn=>o instanceof Mesh||o instanceof Line||o instanceof Points
 
 function bytes({attributes,index}:BufferGeometry){
-  let sum=index?.array.byteLength??0
-  for(const a of Object.values(attributes))if('array' in a)sum+=a.array.byteLength
+  let sum=index?sizeOf(index):0
+  for(const a of Object.values(attributes))if('array' in a)sum+=sizeOf(a)
   return sum
 }
 
