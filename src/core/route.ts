@@ -163,7 +163,8 @@ export class Route {
     return this.#shape[piece]=values
   }
 
-  pose(s: number,lateral=0): Pose {
+  /** Whoever walks along a whole route hands in one `out` for all of it. */
+  pose(s: number,lateral=0,out={} as Pose): Pose {
     const {points}=this,t=clamp(s/this.step,0,points.length-1)
     const i=Math.min(Math.floor(t),points.length-2),j=i+1,u=t-i
     const piece=Math.floor(i/PIECE),k=(i-piece*PIECE)*3
@@ -172,10 +173,16 @@ export class Route {
     const tx=Math.sin(bearing),tz=-Math.cos(bearing)
     const over=s-t*this.step
     const grade=mix(shape[k+1],shape[k+4],u)
-    return {
-      x:mix(points.x(i),points.x(j),u)-tz*lateral+tx*over,y:mix(points.y(i),points.y(j),u)+over*grade,z:mix(points.z(i),points.z(j),u)+tx*lateral+tz*over,
-      tx,tz,bearing,grade,curvature:mix(shape[k+2],shape[k+5],u),limit:this.speed.at(Math.round(t))
-    }
+    out.x=mix(points.x(i),points.x(j),u)-tz*lateral+tx*over
+    out.y=mix(points.y(i),points.y(j),u)+over*grade
+    out.z=mix(points.z(i),points.z(j),u)+tx*lateral+tz*over
+    out.tx=tx
+    out.tz=tz
+    out.bearing=bearing
+    out.grade=grade
+    out.curvature=mix(shape[k+2],shape[k+5],u)
+    out.limit=this.speed.at(Math.round(t))
+    return out
   }
 
   /** Speed limit at `s`, without computing a full pose. */
