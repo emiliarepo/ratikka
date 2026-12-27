@@ -1102,45 +1102,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           wall.assign(mix(wall,face,one.sub(smoothstep(.62,aa.y.add(.62),up))))
           wall.mulAssign(one.sub(line(abs(up.sub(.66)),.024,aa.y.add(.012)).mul(.45)))
         })
-        if(deep)If(funz.or(historic).or(civic).and(up.greaterThan(1)).and(headRoom.greaterThan(.18)),()=>{
-          const d=abs(uv.sub(vec2(.5))).sub(vec2(.292,.274)).mul(bay)
-          const edge=max(d.x,d.y),width=max(aa.x,aa.y)
-          const lowered=one.sub(smoothstep(width.negate(),width,edge))
-          const rim=line(abs(edge.sub(.052)),.055,width)
-          const lip=line(abs(d.y.sub(.13)),.043,width).mul(line(x,.36,dd.x))
-          // A blind recess has a deep head and two projecting jambs.
-          // Only the edge facing the sun catches direct light.
-          const side=sign(uv.x.sub(.5))
-          const reveal=vec2(d.x.add(side.mul(ray.x).mul(.17)),d.y.add(sign(uv.y.sub(.5)).mul(ray.y).mul(.17)))
-          const cast=smoothstep(width.negate(),width,max(reveal.x,reveal.y)).mul(lowered)
-          sunShare.mulAssign(one.sub(cast.mul(visible).mul(inSun).mul(.92)))
-          const returnEdge=max(d.x,select(uv.y.greaterThan(.5),d.y,-2))
-          const shade=exp(min(0,returnEdge).mul(4.2)).mul(lowered)
-          // As in the glazed bays, project the eye onto the back wall.
-          // The near return hides part of each course as we walk past.
-          const view=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n)))
-          const setback=view.mul(.19).toVar()
-          const back=abs(uv.sub(.5).mul(bay).sub(setback)).sub(bay.mul(vec2(.292,.274))).toVar()
-          const jamb=smoothstep(width.negate(),width,max(back.x,back.y)).mul(lowered)
-          const course=fract(up.sub(setback.y).div(.44))
-          const bed=line(abs(course.sub(.5)),.019,aa.y.div(.44))
-          const bevel=line(abs(course.sub(.58)),.017,aa.y.div(.44))
-          const blocks=bevel.mul(.24).sub(bed.mul(.37)).mul(step(.5,glassID))
-          const returnLight=select(back.x.greaterThan(back.y),.46,select(uv.y.lessThan(.5),1.25,.25))
-          const recess=one.add(blocks.sub(.26)).sub(shade.mul(.39))
-          wall.mulAssign(mix(one,recess,lowered).mul(mix(one,returnLight,jamb)))
-          const beneath=d.y.sub(.18)
-          const tail=one.sub(smoothstep(.24,.36,x)).mul(step(0,beneath)).mul(step(uv.y,.5))
-          wall.mulAssign(one.sub(tail.mul(exp(max(0,beneath).mul(-7))).mul(.63)))
-          wall.assign(mix(wall,stucco.mul(1.09),rim.mul(.68).max(lip)))
-          const slope=select(d.x.greaterThan(d.y),vec2(side,0),vec2(0,sign(uv.y.sub(.5))))
-          relief.addAssign(slope.mul(rim).mul(.7).mul(visible))
-        })
-        If(brick.not().and(up.greaterThan(.72)),()=>{
-          const patch=abs(uv.sub(vec2(.46,.51))).add(wash.mul(.045))
-          const edge=max(patch.x.sub(.31),patch.y.sub(.18))
-          wall.mulAssign(one.add(one.sub(smoothstep(-.006,.013,edge)).mul(glassID.sub(.46)).mul(.29)))
-        })
+        // A missing opening can be the end of a wall or a solid pier.
+        // Leave the masonry continuous between the windows we do have.
         If(up.greaterThan(.24).and(up.lessThan(.57)).and(glassID.greaterThan(.53)),()=>{
           const d=abs(vec2(uv.x.sub(.49).mul(bay.x),up.sub(.41)))
           const trim=line(d.x,.244,aa.x).mul(line(d.y,.127,aa.y))
@@ -1188,6 +1151,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const returned=max(shade,u.raking.mul(.63)).mul(smoothstep(.14,1.8,height)).mul(one.sub(glassShare))
       const gold=mix(vec3(.085,.084,.103),vec3(.97,.41,.094),u.raking)
       glow.addAssign(wall.mul(gold).mul(returned))
+      // Paving and the opposite sunlit wall return light from below.
+      // Rise is in storeys. The plinth sees the pavement and the first
+      // two floors see the opposite house before the blue sky takes over.
+      const pavement=smoothstep(.04,.48,height).mul(one.sub(smoothstep(.65,3.55,height)))
+      const reflectedSun=pavement.mul(mix(shade,daylight,.28)).mul(smoothstep(.25,.60,sunDir.y))
+        .mul(one.sub(glassShare)).mul(one.sub(snow)).mul(clearWall)
+      glow.addAssign(wall.mul(vec3(.57,.295,.092)).mul(reflectedSun))
       // At night a window above the street sees a cooler sky than the
       // lower storeys, which catch the light of nearby lamps and shops.
       const upperSky=smoothstep(.86,4.7,height).mul(night).mul(clearWall)

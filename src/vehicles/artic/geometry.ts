@@ -153,6 +153,9 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
       g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, material);
       mesh.name = type;
+      // The opaque cab and body hide much of the street. Write their
+      // depth before the building shells at -1. Glass keeps its own pass.
+      if (type === 'paint') mesh.renderOrder = -2;
       mesh.castShadow = mesh.receiveShadow = type === 'paint';
       parent.add(mesh);
     }

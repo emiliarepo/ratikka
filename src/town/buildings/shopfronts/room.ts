@@ -332,9 +332,10 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     const spot=vec2(fract(across.x.div(1.3)).sub(.5).mul(1.3),z.sub(1.4))
     const bulb=smoothstep(.13,.07,spot.length())
     colour.assign(select(y.lessThan(0),boards,vec3(.72,.70,.66).add(vec3(5,4.3,3.1).mul(bulb))))
-  }).ElseIf(z.equal(deep),()=>{
+  }).Else(()=>{
+    const alongWall=select(z.equal(deep),hit.x,z).toVar()
     // Shelves, or clothes on a rail, or a counter below a board with the menu.
-    const row=hit.y.mul(2.4).toVar(),run=hit.x.mul(select(is(1),11,8)).toVar(),fine=one(wide.mul(11)).toVar()
+    const row=hit.y.mul(2.4).toVar(),run=alongWall.mul(select(is(1),11,8)).toVar(),fine=one(wide.mul(11)).toVar()
     const own=speck(vec2(floor(run),floor(row).add(trade.mul(17)))).toVar(),tone=speck(vec2(floor(run).add(61),floor(row).add(trade.mul(17)))).toVar()
     const paintOf=mix(mix(vec3(.50,.13,.08),vec3(.09,.20,.27),step(.35,own)),mix(vec3(.62,.44,.17),vec3(.60,.57,.49),step(.55,tone)),step(.62,own))
     const tint=mix(paintOf,mix(vec3(.18,.34,.14),vec3(.55,.18,.25),step(.7,tone)),select(is(4),.85,0)).toVar()
@@ -344,9 +345,9 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     things.mulAssign(float(1).sub(smoothstep(.1,.02,fract(row)).mul(.4).mul(fine)))
     If(is(0).or(is(5)).or(is(6)),()=>{
       // One menu over the counter per room, with a timber cupboard beside it.
-      const centre=width.mul(seed.mul(.46).add(.27)),along=hit.x.sub(centre)
+      const centre=select(z.equal(deep),width,deep).mul(seed.mul(.46).add(.27)),along=alongWall.sub(centre)
       const board=hit.y.greaterThan(1.39).and(hit.y.lessThan(2.24)).and(abs(along).lessThan(.94))
-      const words=step(.62,fract(hit.y.mul(13))).mul(step(.4,speck(vec2(floor(hit.x.mul(23)),floor(hit.y.mul(13)))))).mul(step(.07,fract(hit.y.mul(13).div(4)).sub(.2))).mul(one(wide.mul(18)))
+      const words=step(.62,fract(hit.y.mul(13))).mul(step(.4,speck(vec2(floor(alongWall.mul(23)),floor(hit.y.mul(13)))))).mul(step(.07,fract(hit.y.mul(13).div(4)).sub(.2))).mul(one(wide.mul(18)))
       const panel=mix(vec3(.035,.05,.045),vec3(.62,.60,.52),words.mul(.42))
       const mirror=mix(vec3(.19,.28,.3),vec3(.64,.71,.72),smoothstep(-.75,.65,along.add(hit.y).sub(1.8)))
       const shelves=abs(along).greaterThan(1.27).and(hit.y.lessThan(2.42))
@@ -360,7 +361,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     })
     // The glasses stand before a plain wall.
     colour.assign(select(is(8),wall,things))
-  }).Else(()=>{colour.mulAssign(.86)})
+  })
   // Lamps in a row along the window, 1.4 m inside.
   const pool=(p:V2,far:F|number)=>{
     const away=fract(p.x.div(1.3)).sub(.5).mul(1.3),down=height.sub(p.y),back=(typeof far==='number'?float(far):far).sub(1.4)
@@ -369,7 +370,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   // Shade the inside corners and the junction between the floor and wall.
   const edge=min(min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))
   const corner=select(z.equal(deep),edge,min(deep.sub(z),select(z.equal(flat),min(hit.x,width.sub(hit.x)),min(hit.y,height.sub(hit.y)))))
-  colour.mulAssign(pool(hit,z).add(.14).mul(smoothstep(0,.42,corner).mul(.52).add(.48)))
+  colour.mulAssign(pool(hit,z).add(.055).mul(smoothstep(0,.42,corner).mul(.52).add(.48)))
   const shows=(far:number,shift:F,light:number)=>{
     const p=at.add(slope.mul(far)).toVar()
     If(float(far).lessThan(z).and(p.y.greaterThan(.01)).and(p.y.lessThan(DRAWN)),()=>{
@@ -387,7 +388,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     })
   }
   if(!initialLevel.compact)shows(1.75,seed.mul(3.7).add(.45),1)
-  shows(.5,seed,1.25)
+  shows(.5,seed,1.7)
   return colour
 }
 /** Whether a detail of this many to a pixel can still be seen. */

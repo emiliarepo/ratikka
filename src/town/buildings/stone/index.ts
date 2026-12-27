@@ -168,18 +168,7 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
   for(let j=first;j<levels;j++){
     const floor=y0+h*j,sill=floor+.225*h,head=floor+h*(classic?(style===3?.812:.777):jugend?.824:office?.871:.766)
     if(head>H-.09||sill-.23<cap)continue
-    if(!admitted[j]){
-      // A sealed opening keeps the rhythm of the adjacent bays. Only
-      // complete piers can take a frame. Leave clipped wall ends alone.
-      if(!initialLevel.compact&&near&&!office&&levelEdge&&count>2&&i>0&&i<count-1&&admitted.some(Boolean)){
-        const width=w*.56
-        box(0,(sill+head)/2,width,head-sill,.036,wall.clone().multiplyScalar(.69))
-        for(const s of sides)box(s*width/2,(sill+head)/2,.106,head-sill,.121,trim)
-        box(0,head,width+.11,.12,.143,trim)
-        box(0,sill,width+.23,.12,.191,trim)
-      }
-      continue
-    }
+    if(!admitted[j])continue
     const r=w*(jugend||style===5?.244:style===3?.258:office?.441:style===2?.284:.301)
     const d=oriel&&j<endFloor?.72:0,arch=jugend&&j===levels-1
     if(b.ratu===360&&j===first){
