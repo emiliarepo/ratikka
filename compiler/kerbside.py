@@ -337,6 +337,8 @@ class Street:
                 if block is None:
                     return 'outside the baked tiles'
                 y, slope, material, blocked = block.at(*q)
+                if material in (CYCLE, ASPHALT_CYCLE):
+                    return 'on cycle paving'
                 if blocked or y < .35 or slope > .13 or material not in materials:
                     return 'not on open street'
                 heights.append(y)
@@ -362,6 +364,18 @@ class Street:
         if not self.clear(shape, p, .45):
             return 'against something'
         return float(np.mean(heights))
+
+    def beside_cycleway(self, polygon, p, heading):
+        """A raster edge can cut into a legal bay. Try only positions fully inside the marked polygon."""
+        normal = np.array([-sin(heading), cos(heading)])
+        for distance in (.1, .2, .3, .4):
+            for side in (1, -1):
+                q = np.round(p+side*distance*normal, 2)
+                if polygon.covers(footprint(q, heading)):
+                    y = self.car(q, heading)
+                    if not isinstance(y, str):
+                        return q, y
+        return p, 'on cycle paving'
 
     def post(self, p, kind):
         """Height of a bin or a bollard that may stand here, or why it may not."""
@@ -416,7 +430,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
         tags, doors = parking_tags(pbf) if source == SOURCE and pbf.is_file() else ({}, [])
         for x, z in doors:
             street.doors.add(x, z)
-    places, reserved = [], []
+    places, reserved, parallel = [], [], {}
     for ident, use, setting, polygons in register['bays']:
         if use not in CARS:
             reserved.extend(sh.Polygon(xz(ring)).buffer(0) for ring in polygons)
@@ -436,6 +450,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
                 else:
                     if not setting.startswith('kohtisuor'):
                         p = within_bay(street.lines, polygon, p, heading)
+                        parallel[key] = polygon
                     places.append((p, heading, key, 0))
     reserved = sh.STRtree(reserved)
     for f in ways:
@@ -453,6 +468,11 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
                 continue
         p = np.round(p, 2)
         heading = round(heading, 3)
+        y = None
+        if key in parallel:
+            y = street.car(p, heading)
+            if y == 'on cycle paving':
+                p, y = street.beside_cycleway(parallel[key], p, heading)
         shape = footprint(p, heading)
         if reserved.query(shape, predicate='intersects').size:
             continue
@@ -470,7 +490,8 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
         materials = CARRIAGEWAY if sign else PARKING
         if aisle is not None:
             materials = (*CARRIAGEWAY, CONCRETE, SETT)
-        y = street.car(p, heading, materials)
+        if y is None:
+            y = street.car(p, heading, materials)
         if isinstance(y, str):
             report['car '+y] += 1
             continue

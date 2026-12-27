@@ -30,9 +30,11 @@ def point(ident, material, x, z):
     return [ident, material, ORIGIN[0]+x, ORIGIN[1]-z]
 
 
-def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None):
+def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes=(), track=5., again=1, tags=None, cycle=False):
     ground = np.full((T+2, T+2), 6, 'u1')
     ground[95:107] = 7                    # Carriageway from z=94 to z=106.
+    if cycle:
+        ground[106:108] = kerbside.ASPHALT_CYCLE  # Starts at z=105.
     pack(root/'tiles/0_0.rc', dict(
         version=1, i=0, k=0, factor=1, h=encode(np.full((T+1, T+1), 500, '<i2')), ground=encode(ground),
         blocked=encode(np.packbits(np.zeros((T+1, T+1), 'u1'), bitorder='little')), walls=[], buildings=[],
@@ -226,3 +228,15 @@ def test_a_wide_bay_uses_its_spare_width_without_moving_a_car_out_of_a_narrow_on
     assert unchanged[3] == pytest.approx(104.75)
     for _, x, _, z, yaw, *_ in cars:
         assert kerbside.Lines([ROAD_LINE]).spare(kerbside.footprint((x, z), yaw)) >= 0
+
+
+def test_cycleway_edge_leaves_only_the_room_inside_the_marked_bay(tmp_path):
+    broad = bay(1, 50, 102.8, 6.2, 2.6)
+    narrow = bay(2, 80, 103.4, 6.2, 2.1)
+    road = Feature('w1', ROAD_LINE.g, dict(highway='residential', oneway='yes'))
+    _, cars = city(tmp_path, bays=[broad, narrow], cycle=True, ways=(road,))
+    assert [p[6] for p in cars] == ['bay:1.0:0']
+    _, x, _, z, yaw, *_ = cars[0]
+    shape = kerbside.footprint((x, z), yaw)
+    assert sh.box(50, 102.8, 56.2, 105.4).covers(shape)
+    assert shape.bounds[3] < 105.
