@@ -398,6 +398,25 @@ test('a driver joining a shared street needs room to stop before the rails',()=>
   assert.equal(canStart([{...zone,along:false}],30,2.25,7),false)
 })
 
+test('a bus waits off a roundabout crossing until its exit loads',()=>{
+  const flags=CARS|BUSES,ring=1|4 // one-way roundabout
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    road('Ring','primary',flags|ring,[[0,0],[18,0]]),
+    road('Exit','residential',flags,[[18,0],[900,0]]),
+    road('Side','primary',flags,[[0,900],[0,0]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',[[8,-300],[8,300]],[0,600])})
+  // The main roads are visible before the local exit comes into range.
+  const focus={x:-450,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,123,'bus',855,8))
+  for(let i=1;i<=60;i++)streets.advance(.1,[],focus,at+i/10)
+  const [bus]=flow.visible(at+6,0,0)
+  assert.ok(bus&&bus.x+6<8,JSON.stringify(bus))
+  focus.x=-360
+  for(let i=61;i<=260;i++)streets.advance(.1,[],focus,at+i/10)
+  assert.ok(flow.visible(at+26,0,0)[0].x>30)
+})
+
 test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
   const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]]),
     ...[0,260].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),
@@ -754,13 +773,13 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
 })
 
 test('a turning car leaves room for an oncoming bicycle on the inside of a bend',()=>{
-  for(const [rise,offset] of [[720,2],[720,5],[1170,7]]){
+  for(const [rise,offset,s] of [[720,2,80],[720,5,80],[1170,7,80],[720,7,58],[720,4,64]]){
     const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-rise]]),road('Side','residential',CARS,[[0,0],[0,900]])]
     const flow=new Flow(net(roads),flat,undefined,0),focus={x:0,z:0}
     const p:Point[]=[[100,10,1.675-offset],[-100,10,1.675-offset]]
     const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
     const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,{},
-      [{kind:'cycle',id:10,edge:0,s:80,speed:4}])
+      [{kind:'cycle',id:10,edge:0,s,speed:4}])
     const streets=new Streets(flow,{},bikes)
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,34,'car',870,4))
@@ -773,8 +792,23 @@ test('a turning car leaves room for an oncoming bicycle on the inside of a bend'
       // emergency braking. At 10 Hz a drop of 0.6 m/s is full braking.
       if(rise===1170)assert.ok(previous-car.speed<.5,'driver slows before the bend')
       previous=car.speed
-      if(i===180)assert.ok(car.x>0&&bike.x< -30)
+      if(i===180)assert.ok(car.x>0&&bike.x<100-s-65)
     }
+  }
+})
+
+test('a turning car leaves room for an oncoming bicycle that comes into view during the turn',()=>{
+  const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-720]]),road('Side','residential',CARS,[[0,0],[0,900]])]
+  const flow=new Flow(net(roads),flat,undefined,0)
+  flow.advance(at,0,0)
+  assert.ok(flow.accept(0,34,'car',870,4))
+  for(let i=1;i<=120;i++){
+    const bike={x:32-.4*i,y:10,z:1.675-6,h:1,w:.38,speed:4,cycle:true,tx:-1,tz:0}
+    const time=at+i/10
+    flow.advance(time,0,0,i>=38?[bike]:[])
+    const [car]=flow.visible(time,0,0)
+    if(i>=38)assert.ok(!overlaps(covers(car)[0],bike))
+    if(i===120)assert.ok(car.x>0)
   }
 })
 

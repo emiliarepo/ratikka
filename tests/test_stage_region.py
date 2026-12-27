@@ -156,3 +156,14 @@ def test_a_small_change_under_rails_survives_on_both_sides_of_a_tile_edge():
         stage.familiar(tile, dict(hPlanes=stage.fold(grid), buildings=[]), [], bed=beds[f'{i}_0'])
         h = stage.unpack_heights(tile['hPlanes'])
         assert h[60, T-i*T] == 498 and h[70, T-i*T] == 500
+
+
+def test_kept_metro_ground_takes_only_the_fresh_parking_and_lamps():
+    def tile(cm, props):
+        return dict(i=0, k=0, hPlanes=stage.fold(np.full((193, 193), cm, dtype='<i2')), props=props)
+
+    bench = ['bench', 1, 2, 1, 0, 1, 'kept']
+    kept = tile(200, [bench, ['parked_car', 6, 2, 7, 0, 1, 'offroute-car:old']])
+    fresh = tile(150, [['parked_car', 9, 1.5, 7, 0, 1, 'bay:new'], ['light', 3, 1.5, 4, 0, 1, 'pole']])
+    stage.refresh_props(kept, fresh)
+    assert kept['props'] == [bench, ['parked_car', 9, 2, 7, 0, 1, 'bay:new'], ['light', 3, 2, 4, 0, 1, 'pole']]

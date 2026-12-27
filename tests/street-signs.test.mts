@@ -10,7 +10,7 @@ import {buildingKit} from '../web/town/buildings/index.js'
 import {createResidential} from '../web/town/buildings/residential/index.js'
 import {createKivitalo} from '../web/town/buildings/stone/index.js'
 import {generatedRows,streetRows,streetSign,visibleStreetRows,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
-import {hydrate,type Tile} from '../web/town/ground/spatial.js'
+import {hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {replacements} from '../web/town/landmarks/replacements.js'
 
 const row=(right:boolean,shops:StreetRow['shops']=[]):StreetRow=>({wall:[0,0,30,0],doors:[],shops,
@@ -186,3 +186,45 @@ test('the first belt course on a sloping street stays out of the pavement',{skip
   const ray=new Raycaster(new Vector3(115.208,23.01,-1512.741).addScaledVector(normal,.5),normal.negate(),0,.9)
   assert.ok(ray.intersectObjects([house,trim],true)[0]?.object===house,'Keep the first belt course above the uphill pavement')
 })
+
+for(const [key,id,stores] of [
+  ['-68_5','bw22873940',1], // long department store
+  ['8_-65','bw22897959',1], // a side wall also faces paving
+  ['-4_-36','bw290002114',1], // Maunula supermarket
+  ['-42_-3','bw713901958',0], // AINOA has an authored podium
+  ['-42_-5','bw394608432',7], // Tapiola shops
+  ['29_-40','bw18591914',1], // Kivikonlaita
+  ['-42_-3','bw1175012008',0], // commercial use above street level
+  ['30_-45','bw25501899',0], // office
+] as const){
+  test('retail entrances and pavement at '+id,{skip:!existsSync(new URL('tiles/'+key+'.rc',city))},()=>{
+    const tile=hydrate(JSON.parse(gunzipSync(readFileSync(new URL('tiles/'+key+'.rc',city))).toString()))
+    const house=tile.buildings.find(b=>b.id===id)
+    assert.ok(house)
+    const rows=generatedRows(tile,house)
+    const shops=rows.flatMap(row=>row.shops)
+    assert.equal(shops.filter(s=>s.store!=='display').length,stores)
+    if(!stores)return
+    if(stores===1){
+      assert.equal(new Set(shops.map(s=>s.id)).size,1)
+      assert.ok(shops.reduce((sum,s)=>sum+s.width,0)<=43)
+      const front=rows[0].shops
+      assert.equal(front[Math.floor(front.length/2)].store,'entry')
+    }
+    if(id==='bw290002114')assert.ok(shops.every(s=>s.kind==='supermarket'))
+    for(const {wall:[x,z,a,c],shops} of rows){
+      const length=Math.hypot(a-x,c-z),dx=(a-x)/length,dz=(c-z)/length
+      assert.ok(length>=24&&shops.length>=2)
+      for(const shop of shops){
+        const ground=localSurface(tile,x+dx*shop.x-dz*2,z+dz*shop.x+dx*2)
+        assert.ok(!ground.blocked&&Math.abs(ground.y-shop.y)<.01)
+        assert.ok(shop.x>=shop.width/2-.001&&shop.x+shop.width/2<=length+.001)
+      }
+    }
+    for(const override of [{landmark:'other'},{floors:4},{mesh:true},{kind:'works'}]){
+      assert.equal(generatedRows(tile,{...house,...override}).length,0)
+    }
+    const blocked=new Uint8Array(tile.blocked.length).fill(255)
+    assert.equal(generatedRows({...tile,blocked},{...house}).length,0)
+  })
+}

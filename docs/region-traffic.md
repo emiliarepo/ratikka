@@ -66,9 +66,15 @@ device. Ship this client together with the city containing the access rules and 
   are tuning values for visual density. Local demand follows the tram streets' day curve,
   with a floor of one sixth at night and full strength from a 5% share of weekday traffic. Counted roads follow the full hourly profile.
   When choosing a turn, drivers count half a class estimate in each direction, even on
-  a one-way street. A measured one-way count already describes just that direction.
+  a one-way street. For the departure rate, named street totals on separated
+  carriageways are divided equally before distributing demand over lanes. On a
+  counted arterial the peak caps are 700 departures per hour for a single
+  lane or 1,000 per lane on a wider carriageway. On start and after a jump the
+  initial spacing uses 68% of posted speed on these roads to allow for signals.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
-  lower settings. Queues hold new departures back when an area fills up.
+  lower settings. When a queue lasts over 15 seconds, fewer drivers set off towards it.
+  Six passes spread this reduction back along the approaches. Waiting on one road
+  does not cut off departures on unconnected roads.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
   where they meet, so nobody swerves or brakes at a point that only the map knows. Motorways, and
   roads that part or join at a small angle, keep to the line of the map. The lanes of a roundabout
@@ -77,7 +83,9 @@ device. Ship this client together with the city containing the access rules and 
   before the point where two paths first touch. After 12 to 31 seconds, longer the larger the main
   road, a side road takes its turn, and traffic on the main road that is still far enough away stops
   for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
-  light would.
+  light would. A straight arterial movement away from rails gets up to sixteen seconds.
+- When stopped before an earlier crossing, a driver gives back an unused turn
+  reservation that keeps another driver in front of a tram.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.
@@ -125,6 +133,12 @@ Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even w
 320 of them ride across the entire map. At a fork they look up to 144 m along streets with only one exit and
 take another way if the route would force them onto shared track. A
 crossing or a track on another level leaves the straight route open. Drivers look 2.5 seconds along the bicycle route for a turn across their lane, allowing a reaction interval to see the turn and another to brake.
+Before starting a turn, drivers check both ends and the first two segments of the
+exit lane for riders coming either way, including those alongside the car. The prediction covers the time to clear the
+turn and two reaction intervals, up to ten seconds.
+At the edge of the view, a rider returning towards a car or across its path
+must leave room for both to stop. Drivers allow for riders accelerating from
+a stop on bends, including bends between junctions.
 Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from
@@ -180,3 +194,23 @@ two builds instead of their times: `/usr/bin/time -l node --single-threaded` cou
 `flow_watch` stands still in the evening rush and reports the longest waits, cars that overlap by
 more than 0.1 m, jumps over 0.2 m and the time spent. Without a place it watches four busy spots for
 seven minutes. With `--grid` it covers the whole region, one shard per process.
+
+
+## Counting vehicles at the roadside
+
+Run `node qa/passage_counts.mjs web/city A07` for Hesperian puisto or leave off the
+site to measure all five. A05 is Runeberginkatu and B08 is Mäkelänkatu. Each run
+starts with a fresh street network and a fixed observer for ten simulated minutes.
+The clock starts at 08:00, 12:00 or 16:30 on a weekday. A car, van, lorry or bus
+counts once when its centre crosses the line. Cross traffic, trams and bicycles
+are excluded. The two directions are towards the centre and away from it.
+Each passage changes the hourly estimate by six. The output also gives vehicles
+in a 200 m by 44 m rectangle at the start, after ten seconds and on average.
+This wider count includes side streets and stopped traffic.
+
+[Helsinki's counts](sources.md) are an independent comparison. The simulator uses
+daily road totals and class estimates with a common weekday profile. It does
+not replay the city’s hourly observations. The daily estimate for Bulevardi gives
+about 245, 188 and 272 vehicles per hour per direction with an even split and
+the weekday profile. Hämeentie at Lintulahti became a public transport street
+after the last available daily count. That figure cannot set a target for through traffic.

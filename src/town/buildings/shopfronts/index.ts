@@ -151,11 +151,16 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const s=atlas.label(name,bg,serif)
     panel(x,y,d,Math.min(w,h*s.aspect),h,0xffffff,s.uv,s.ink)
   }
-  for(const shop of row.shops){
+  // Let the sill follow the ground while the head of the glass stays level.
+  const datum=row.shops[0]?.store?Math.max(...row.shops.map(s=>s.y)):0
+  for(const [section,shop] of row.shops.entries()){
     const {x,y,width:w,kind,name}=shop
+    const rise=shop.store?datum-y:0
     const seed=Number(shop.id.slice(1))%5
     const style=(address+seed)%5
-    const food=eatery(kind),code=tradeOf(kind,seed)+(Number(shop.id.slice(1))*.618)%1*.98
+    // Group departments in pairs of adjoining windows under one fascia.
+    const goods=shop.store&&kind==='shop'?['books','clothes','florist'][(seed+Math.floor(section/2))%3]:kind
+    const food=eatery(kind),code=tradeOf(goods,seed)+(Number(shop.id.slice(1))*.618+(shop.store?x*.27:0))%1*.98
     const awning=kind==='cafe'||kind==='restaurant'&&style!==2||
       detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
     const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[style]
@@ -168,27 +173,32 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
     const left=x-w/2
     const own=frontLights(row,shop),shuts=own[0][1]
     lights.push(...own)
-    panel(x,y+1.49,.085,w,3.54,frame)
+    panel(x,y+1.49+rise/2,.085,w,3.54+rise,frame)
     box(x,y+.12,.14,w,.42,.12,plinthColor)
     for(let i=0;i<count;i++){
       const u=left+bay*(i+.5)
-      const pane=display(kind,i,seed)
+      const pane=display(goods,i,shop.store?seed+section:seed)
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
-      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
+      panel(u,y+1.52+rise/2,.10,bay-.12,2.38+rise,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
         {x0:bay*i+.06,x1:bay*(i+1)-.06,y0:.33,y1:2.71,width:w,code})
       if(near){
-        box(u,y+2.28,.157,bay,.057,.06,frame)
+        box(u,y+2.28+rise,.157,bay,.057,.06,frame)
         box(u,y+.32,.185,bay,.085,.10,bronze)
-        panel(u,y+2.64,.125,bay,.12,iron)
-        panel(u,y+2.43,.17,.044,.31,frame)
+        panel(u,y+2.64+rise,.125,bay,.12,iron)
+        panel(u,y+2.43+rise,.17,.044,.31,frame)
       }
     }
-    for(let i=0;i<=count;i++){
+    // Neighbouring store sections share a jamb. Extend it down to the
+    // lower of the two sills instead of drawing two coincident boxes.
+    const first=shop.store&&section?1:0
+    for(let i=first;i<=count;i++){
       const u=left+i*bay
-      box(u,y+1.51,.19,.115,2.51,.115,frame)
-      if(near)panel(u,y+1.51,.195,.022,2.47,bronze)
+      const next=shop.store&&i===count?row.shops[section+1]:undefined
+      const drop=next?Math.max(0,y-next.y):0
+      box(u,y+1.51+(rise-drop)/2,.19,.115,2.51+rise+drop,.115,frame)
+      if(near)panel(u,y+1.51+(rise-drop)/2,.195,.022,2.47+rise+drop,bronze)
     }
     // Set a glass entrance into one end of an unsurveyed shop. The
     // display and the door look into the same room through the transom.
@@ -201,6 +211,32 @@ function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Bat
       box(u-side*.39,y+1.13,.25,.056,.64,.15,bronze)
       panel(u,y+1.53,.125,.31,.16,ivory)
       for(let j=0;j<3;j++)panel(u,y+1.57-j*.039,.13,.21,.012,iron)
+    }
+    if(shop.store){
+      // A single shop follows the grade in short sections, with one
+      // fascia, a sheltered pair of sliding doors and nested trolleys.
+      box(x,datum+3.06,.27,w,.73,.22,paint)
+      panel(x,datum+3.39,.28,w,.045,ivory)
+      if(shop.store==='display')continue
+      text(name.toLocaleUpperCase('fi'),x,datum+3.06,.29,w-.26,.52,paint)
+      box(x,y+2.67,1.32,4.52,.18,1.24,iron)
+      panel(x,y+2.69,1.33,4.52,.08,ivory)
+      for(const side of [-1,1]){
+        box(x+side*1.23,y+1.27,.23,.12,2.54,.18,iron)
+        box(x+side*.62,y+.17,.24,1.18,.34,.14,iron)
+        panel(x+side*.62,y+1.42,.25,1.17,.085,ivory)
+      }
+      box(x,y+1.27,.24,.085,2.54,.17,iron)
+      if(detailed&&kind==='supermarket')for(let k=0;k<3;k++){
+        const u=x+1.57+k*.25,d=.46+k*.21
+        for(const h of [.16,.49,.79])box(u,y+h,d,.5,.035,.43,0x899091)
+        for(const side of [-1,1]){
+          box(u+side*.225,y+.53,d,.032,.8,.034,0x929996)
+          box(u+side*.225,y+.095,d,.084,.15,.082,iron)
+        }
+        box(u,y+.94,d,.55,.062,.07,paint)
+      }
+      continue
     }
     const sign=name.toLocaleUpperCase('fi')
     box(x,y+3.01,.26,w,.59,.22,paint)
