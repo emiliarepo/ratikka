@@ -73,7 +73,7 @@ export class BikeHire{
         this.bike=new Bicycle(p.bearing)
         if(!this.taught){
           this.taught=true
-          return 'Forward to pedal, back to brake. Get off anywhere.'
+          return {firstRide:true}
         }
         break
       }
@@ -81,7 +81,7 @@ export class BikeHire{
         if(!this.bike||changeStock(offer.station,1,offer.near)===undefined)return
         this.origin=undefined
         this.bike=undefined
-        return 'Bike returned at '+offer.station.name
+        return {message:'Bike returned at '+offer.station.name}
       case 'Get up':
         if(this.ride){
           this.ride.recover()
