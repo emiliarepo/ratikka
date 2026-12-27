@@ -10,7 +10,7 @@ import {gateways,type Gateway} from './solid/gateways.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {complete,type Work} from '../../core/works.js'
-import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
+import {dress,neighbours,outlines,skylineRows,type Row,type Finish} from './residential/dress.js'
 import {blankGable,frontScore,registerFacts} from './residential/typology.js'
 import {stationShells} from './residential/stations.js'
 import type {Ring} from './solid/outline.js'
@@ -178,10 +178,79 @@ export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!t
 // With no wall sample, choose one finish for the house across tiles.
 // Measured render in the city is mostly cream and pale grey, and measured
 // brick is more often buff than red, so strong colours stay the exception.
-const limewash=[0xe1dfd2,0xe0d8c2,0xdcceb2,0xcac9bb,0xe9d5a5,0xefe0c2,0xb7a895,0xb8c3d1,0xd9b683,0xcba08c]
+// A third yellow and ochre, a third warm cream and sand. Reserve
+// the last third for sage, rose, warm grey and occasional iron red.
+const limewash=[
+  [0xf3d4a9,0xefd39f,0xecc19e,0xf5dba5,0xecca9e,0xdfab67],
+  [0xedd8b6,0xe9ceab,0xf1dfc2,0xdfc49e,0xf2deb3,0xe7d2ad],
+  [0xbcc4a5,0xcac9ab],[0xe3b19c,0xd3a38e],[0xcebfac],[0xb87c66],
+]
+const paints=limewash.flat()
+const paint=(seed:number)=>paints[Math.floor(hash(seed)*paints.length/2**32)]
+type Front=Row&Pick<BuildingFinish,'seed'|'colour'|'kind'>
+
+// Survey outlines are rounded to decimetres. Require a metre of shared
+// frontage so a corner contact alone cannot change a house's paint.
+function adjoining(a:Row['ring'],b:Row['ring']){
+  for(let i=0;i<a.length;i++){
+    const [x,z]=a[i],[u,v]=a[(i+1)%a.length],dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
+    if(len<1)continue
+    for(let j=0;j<b.length;j++){
+      const [p,q]=b[j],[r,t]=b[(j+1)%b.length]
+      if(Math.abs((p-x)*dz-(q-z)*dx)>.25*len||Math.abs((r-x)*dz-(t-z)*dx)>.25*len)continue
+      const start=((p-x)*dx+(q-z)*dz)/len,end=((r-x)*dx+(t-z)*dz)/len
+      if(Math.min(len,Math.max(start,end))-Math.max(0,Math.min(start,end))>=1)return true
+    }
+  }
+  return false
+}
+
+// Both levels use the same simplified footprints in building ID order.
+export function plasterPaint(rows:readonly Front[]){
+  const fronts=rows.filter(b=>b.kind==='classic'||b.kind==='jugend'||b.kind==='functional')
+  if(!fronts.length)return new Map<string,number>()
+  const limits=new Map<Front,number[]>()
+  for(const b of fronts){
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+    for(const [x,z] of b.ring){x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1)}
+    limits.set(b,[x0-.25,x1+.25,z0-.25,z1+.25])
+  }
+  fronts.sort((a,b)=>Number(b.colour?.[0]!=null)-Number(a.colour?.[0]!=null)||(a.id<b.id?-1:a.id>b.id?1:0))
+  const chosen=new Map<string,number>(),families=new Map<string,number>()
+  for(const b of fronts){
+    if(families.has(b.id))continue
+    const mapped=b.colour?.[0]
+    if(mapped!=null){
+      const sample=new T.Color(mapped)
+      let best=Infinity
+      limewash.forEach((family,i)=>{
+        for(const hex of family){
+          const c=color.setHex(hex),d=(sample.r-c.r)**2+(sample.g-c.g)**2+(sample.b-c.b)**2
+          if(d<best){best=d;families.set(b.id,i)}
+        }
+      })
+      continue
+    }
+    const blocked=new Set<number>()
+    const [west,east,north,south]=limits.get(b)!
+    for(const a of fronts){
+      const family=families.get(a.id)
+      if(family===undefined||blocked.has(family))continue
+      const [x0,x1,z0,z1]=limits.get(a)!
+      if(x0<=east&&x1>=west&&z0<=south&&z1>=north&&adjoining(b.ring,a.ring))blocked.add(family)
+    }
+    const first=paint(b.seed),start=limewash.findIndex(f=>f.includes(first))
+    let family=start
+    for(let i=1;i<limewash.length&&blocked.has(family);i++)family=(start+i)%limewash.length
+    families.set(b.id,family)
+    const tones=limewash[family]
+    chosen.set(b.id,family===start?first:tones[hash(b.seed)%tones.length])
+  }
+  return chosen
+}
 const clay=[0x966353,0xbca38d,0xd1bca2,0xb08468,0x8f6557,0xd9c4a0]
 const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
-function swatch(b:BuildingFinish & Finish & {landmark?:string|null}){
+function swatch(b:BuildingFinish & Finish & {landmark?:string|null},plaster?:number){
   const own=hall(b.id)
   if(own)return own.wall
   // A mapped colour is that of the glass, so it only tints the frames.
@@ -196,7 +265,8 @@ function swatch(b:BuildingFinish & Finish & {landmark?:string|null}){
   const k=finish??b.kind
   if(!finish&&!b.landmark&&ordinary(b)&&b.colour?.[0]==null){
     const tones=bareBrick(b)?clay:b.facade==='stone'?cutStone:
-      k==='jugend'||k==='classic'||k==='functional'?limewash:null
+      k==='jugend'||k==='classic'||k==='functional'?paints:null
+    if(tones===paints)return plaster??paint(b.seed)
     if(tones)return tones[hash(b.seed)%tones.length]
   }
   const brick=k==='campus'||k==='works'?
@@ -790,14 +860,14 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
 }
 
 const ceilingPaint=new T.Color(0xc9c4b8)
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false,entries?:Entry[]){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false,entries?:Entry[],paint?:number){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
   const shape=layout(b,cx,cz,atlas,rows,h,entries?e=>entries.push(e):undefined,deep),{faces,levels,storey,typ,lanes}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
-  const facade=swatch(b),cap=metal(b)
+  const facade=swatch(b,paint),cap=metal(b)
   const random=b.seed%251
   const brick=bareBrick(b)
   // Test a whole surveyed lid together. A slope in the footway must
@@ -816,8 +886,11 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
     buried=level>area*.5
   }
   const garage=b.kind==='garage'||b.ratu===66515
-  // The register's year picks the houses with a deep cornice.
-  const old=deep&&!!b.year&&b.year<1940
+  // The shallow shader reuses the cornice flag for plastered street
+  // fronts. A recorded year takes precedence over an inferred style.
+  const plaster=(typ===3||typ===5||typ===6||typ===7)&&!brick&&
+    (!b.facade||b.facade==='other'||b.facade==='plaster'||b.facade==='render'||b.facade==='brick')
+  const old=deep?!!b.year&&b.year<1940:plaster&&(b.year?b.year<1960:!b.postwar)
   // Above the ground-line and cornice flags, reserve two bits for the
   // construction period. Zero keeps an undated elevation unclassified.
   const era=!b.year?0:b.year<1960?1:b.year<1990?2:3
@@ -905,13 +978,18 @@ function sheets(tri:Int32Array,tone:number,dst:Attributes,slot:number,cx:number,
 
 const parts=(rings:unknown)=>list(rings)?rings as readonly (readonly Ring[])[]:[]
 // Type every plain extrusion of a tile, with party walls found between them.
-function* dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,all=blocks):Work<{b:Building;roof?:PitchedRoof;plant?:Int32Array}[]>{
+function* dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Building)=>unknown,all=blocks):Work<{b:Building;roof?:PitchedRoof;plant?:Int32Array;paint?:number}[]>{
   const near=neighbours(blocks.map(b=>({id:b.id,ring:parts(b.rings)[0]?.[0]??[]})),cx,cz)
-  const shape=outlines(skylineRows(all.map(b=>({...b,rings:parts(b.rings)}))),cx,cz)
-  const out:{b:Building;roof?:PitchedRoof;plant?:Int32Array}[]=[]
+  const rows=skylineRows(all.map(b=>({...b,rings:parts(b.rings)})))
+  const shape=outlines(rows,cx,cz),byId=new Map(all.map(b=>[b.id,b]))
+  const paints=plasterPaint(rows.map(row=>{
+    const {seed,kind,colour}=byId.get(row.id)!
+    return {...row,seed,kind,colour}
+  }))
+  const out:{b:Building;roof?:PitchedRoof;plant?:Int32Array;paint?:number}[]=[]
   for(const b of blocks){
     const styled=b.mesh!==false||b.landmark||b.sompa||fronts(b)||!ordinary(b)?undefined:dress(b,cx,cz,shape(b.id),near(b.id))
-    if(!styled){out.push({b});continue}
+    if(!styled){out.push({b,paint:paints.get(b.id)});continue}
     // The walls under a pitched roof are new, so a cut of the old ones no longer
     // fits. The skyline leaves such cuts out too.
     out.push({b:styled.roof?{...styled.finish,renderTri:undefined,renderSource:undefined}:styled.finish,roof:styled.roof,plant:styled.plant})
@@ -1004,8 +1082,8 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     recent.clear()
     let i=0
     const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[],entries:Entry[]=[]
-    for(const {b,roof,plant} of dressed){
-      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries)
+    for(const {b,roof,plant,paint} of dressed){
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep,entries,paint)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
       yield
@@ -1038,4 +1116,4 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
 
 type HorizonInput=Parameters<typeof distantCity>
 export const makeHorizon=(data:HorizonInput[0],weather:HorizonInput[1],flora:HorizonInput[2],
-  stream=false,builtSites:ReadonlySet<string>=unrestricted,compact=stream):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout,compact,ordinary)
+  stream=false,builtSites:ReadonlySet<string>=unrestricted,compact=stream):ReturnType<typeof distantCity>=>distantCity(data,weather,flora,swatch,metal,stream,builtSites,layout,compact,ordinary,plasterPaint)
