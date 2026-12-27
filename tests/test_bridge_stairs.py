@@ -163,4 +163,11 @@ def test_a_stair_from_under_the_bridge_climbs_to_its_side_landing():
     flight, = flights(*ways, decks=decks)
     assert flight.get('axis')[:2] == [27, 0]
     assert flight.get('axis')[5:7] == pytest.approx([5, 11], abs=.1)
-    assert flight.g.intersects(next(d.g for d in decks if 'side' in d.get('members')))
+    side = next(d for d in decks if 'side' in d.get('members'))
+    assert flight.g.intersects(side.g)
+    rim = side.get('rim')
+    rails = sh.MultiLineString([(a[:3:2], b[:3:2]) for a, b in zip(rim, rim[1:]) if a[3]])
+    assert rails.distance(sh.Point(13.75, 7)) < .05
+    assert rails.distance(sh.Point(15, 12.8)) < .05
+    assert rails.distance(sh.Point(15, 1.6)) > 1
+    assert rails.distance(sh.Point(16.25, 10.75)) > .5
