@@ -1015,8 +1015,14 @@ export class Flow{
       const seconds=zone.along&&hit.same?this.takes(i,rest+enter+2*h,top)+2*margin:this.takes(i,rest+out+2*h,top)+margin
       const follow=zone.along&&hit.same
       if(clears(hit,this.trams,seconds,follow,stays))return true
-      // Off the track and back onto it: the tram behind waits, if it can without braking hard.
-      if(until===undefined)return false
+      // The tail of a bus may have swung across a merging track even
+      // though the whole bus is now ahead of the tram on that track.
+      if(until===undefined){
+        const merged=h>3&&hit.same&&on===a&&this.zones[on].some(z=>z.along&&z.hits.some(r=>
+          r.same&&r.key===hit.key&&r.in<=c.s[i]-h&&r.out>=c.s[i]+h))
+        if(!merged)return false
+      }
+      // The tram behind waits only if it can do so without braking hard.
       const at=holdBehind(hit,this.trams)
       if(at===undefined)return false
       holds.push([hit.key,at])
@@ -1619,6 +1625,7 @@ export class Flow{
       const q=o.ahead?.(2*reaction)
       const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
+      const step=1.4
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
@@ -1630,13 +1637,13 @@ export class Flow{
           const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
           // On a bend the rider's front wheel can still point into the
           // driver's lane after both have stopped. Leave one bicycle length
-          // for the rider to finish crossing in front of the bonnet.
-          const space=oncoming?2*o.h:0
+          // plus the interval before the first sample inside the path.
+          const space=oncoming?2*o.h+step:0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
-        s+=1.4;d+=1.4
+        s+=step;d+=step
         if(s>l.length[link]){
           s-=l.length[link]
           const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1

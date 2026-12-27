@@ -63,6 +63,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Drawing takes its budget from the graphics step, including on a desktop set to low | `tests/graphics-levels.test.mts` checks device reads and builds the road paint at both compact and full steps |
 | A tram waiting for its departure leaves time to cross. A player may set off early | `tests/one-network.test.mts` checks both at the same terminal. The tracks mutations remove the scheduled wait |
 | A bus stays off tracks on a roundabout until it has an exit | `tests/one-network.test.mts` loads a local exit after the main road and checks that the bus waits before the track, then crosses |
+| A bus fully ahead of a tram can leave a merge | `tests/one-network.test.mts` checks the same turn with a following tram and one already in the junction |
 | Traffic follows the bridge across a split above a yard and moves evenly on tight turns | `tests/parked-lanes.test.mts` checks deck height and `tests/region-traffic.test.mts` checks the distance a bus covers on a bent turn |
 | A queue only discourages drivers heading towards it | `tests/region-traffic.test.mts` blocks three parallel roads and compares every car passing on a fourth after the starting traffic is gone |
 | Local traffic keeps moving between departure waves without filling the tracks | `tests/region-traffic.test.mts` counts ten-second gaps and `tests/one-network.test.mts` compares side streets with shared tracks and bus lanes |
