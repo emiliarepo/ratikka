@@ -670,6 +670,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
     fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
     bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
+  // The street first comes into use on leaving a train underground. Send one
+  // group at a time through the same shaders and target as the street view.
+  let streetPass=0
+  const streetGroups:T.Object3D[][]=[[terrain],[buildings],[trees],[objects],[track.railLayer,track.wireLayer,track.stops]]
+  function warmWalk(p:T.Vector3,passes:number){
+    const group=streetGroups[streetPass]
+    if(tick%(group?3:12))return
+    const render=()=>stationsNear(p,()=>optics.warmStreet(passes),true)
+    if(!group)return render()
+    streetPass++
+    drawSealed(outdoors().filter(o=>!group.includes(o)),render)
+  }
   const mirrorHide:T.Object3D[]=[city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer,glass.group]
   const shoreHide=[...mirrorHide,trees,fleet.group,yard.group,farTrains.group,track.stops,city.blades.group]
   const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees,glass.group]
@@ -1184,7 +1196,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const reflective=level.reflections
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
-    city.update(camera,forward,ctx,heavyAdvance)
+    city.update(camera,forward,ctx,heavyAdvance,performance.now(),sealed)
     streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
@@ -1316,7 +1328,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     glass.update(ctx,camera)
     const drawBegan=performance.now()
     draw(()=>{
-      if(sealed&&!onBoard&&tick%12===0)stationsNear(p,()=>optics.warmStreet(passes),true)
+      if(sealed&&!onBoard)warmWalk(p,passes)
       if(passes===3&&reflective)stationsNear(p,()=>surroundings.update(camera,true,aboard?3.2:0,aroundHide),metroEye,onTram,sealed||atStation)
       else surroundings.update(camera,false,aboard?3.2:0,aroundHide)
       drawSealed(sealed||atStation?outdoors():[],()=>

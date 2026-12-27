@@ -80,7 +80,7 @@ export function createLand(level:number){
       return mask?mask.and(above):above
     },
     /** Call each frame. The map only changes when the eye or the city has moved on by a tile. */
-    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Ground}>,version:number,underground:boolean){
+    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Ground}>,version:number,underground:boolean,sealed=false){
       uniforms.underground.value=underground
       const i0=Math.floor(eye.x/SIZE)-SPAN/2,k0=Math.floor(eye.z/SIZE)-SPAN/2
       if(i0===ci&&k0===ck&&version===seen)return
@@ -91,6 +91,9 @@ export function createLand(level:number){
         // Each tile keeps its place in the texture while the eye moves.
         const col=i&SPAN-1,row=k&SPAN-1,n=row*SPAN+col,tile=active.get(i+'_'+k)?.tile
         if(slots[n]===tile)continue
+        // Below a closed roof the sea is hidden. Catch up one tile at a time,
+        // and finish the whole map at once if the sky comes into view.
+        if(sealed&&changed){seen=NaN;map.needsUpdate=true;return}
         slots[n]=tile
         changed=true
         const offset=row*PER*WIDTH+col*PER
