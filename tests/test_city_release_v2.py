@@ -92,9 +92,13 @@ class V2TransportTests(TestCase):
                  patch.object(legacy,'pinned_city',return_value=ref), patch.object(legacy,'metro_source_digest',return_value=app), \
                  patch.object(legacy,'city_producer',return_value=producer) as pin:
                 legacy.check_pages('fixture',dist,False)
+                legacy.check_pages('fixture',dist,False,client_only=True)
                 pin.return_value=app
                 with self.assertRaisesRegex(ValueError,'expected producer'):
                     legacy.check_pages('fixture',dist,False)
+                pack['release.json']=b'{}'
+                with self.assertRaisesRegex(ValueError,'release inventory'):
+                    legacy.check_pages('fixture',dist,False,client_only=True)
 
     def test_upload_rejects_another_producer(self):
         pack,ref=with_marker(kit())
