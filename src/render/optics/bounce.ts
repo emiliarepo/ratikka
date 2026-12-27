@@ -177,6 +177,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     }
   })
   keep.setName('Surroundings, kept')
+  // Each block uses one set of uniforms. Publish its light after gathering it,
+  // before the next block changes the grid coordinates and ray directions.
+  const gatherAndKeep=[gather,keep]
 
   // The eye opens up in a dark street and closes in an open square, slowly and only a little.
   const eye=instancedArray(1,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1)
@@ -208,8 +211,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     spin.random()
     turn.value.makeRotationFromQuaternion(spin)
     const size=[x,y,z].map(n=>Math.ceil(n/GROUP))
-    display.compute(gather,size)
-    display.compute(keep,size)
+    display.compute(gatherAndKeep,size)
   }
   /** Bring a grid to the eye. */
   function follow(k:number,{x,y,z}:T.Vector3){
