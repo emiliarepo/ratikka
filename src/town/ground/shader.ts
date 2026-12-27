@@ -14,7 +14,7 @@ import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
 import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
-import {WEAR_METRES,wearTexture} from './wear.js'
+import {LAWN_METRES,WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -570,21 +570,42 @@ export function createGround(u:GroundUniforms){
           albedo.mulAssign(one.add(mix(shadow.mul(-.53),light.sub(1),stone).mul(weight).mul(close).mul(fade)))
         }
       }).Else(()=>{
-        const bare=max(margin,smoothstep(.70,.84,scatter))
-        albedo.assign(mix(albedo,earth,bare.mul(close)))
-        const patch=q.mul(8.3).toVar(),seed=pickAt(patch)
-        const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
-        const angle=seed.r.mul(6.28),u=vec2(cos(angle),sin(angle))
-        const v=vec2(dot(offset,u),dot(offset,vec2(u.y.negate(),u.x))).toVar()
-        const leaf=min(length(v.add(vec2(.16,0))),length(vec2(v.x.sub(.09),abs(v.y).sub(.145))))
-        const aa=footprint.mul(4.2).max(.008),green=one.sub(smoothstep(float(.128).sub(aa),aa.add(.128),leaf))
-        const clover=green.mul(smoothstep(.66,.93,seed.g.add(stain.sub(.48)))).mul(one.sub(autumn))
-        const fallen=abs(v.x).mul(.65).add(abs(v.y)).add(abs(v.x).mul(abs(v.y)).mul(1.7))
-        const litter=one.sub(smoothstep(float(.19).sub(aa),aa.add(.19),fallen)).mul(smoothstep(.78,.96,seed.b)).mul(autumn)
-        const fade=close.mul(one.sub(smoothstep(.009,.025,footprint)))
-        albedo.assign(mix(albedo,vec3(.105,.24,.046).mul(leaf.mul(3).add(.64)),clover.mul(fade)))
-        albedo.assign(mix(albedo,vec3(.49,.21,.036).mul(select(v.y.greaterThan(0),1,.59)),litter.mul(fade)))
+        // Leave bare soil at the path edge.
+        albedo.assign(mix(albedo,earth,margin.mul(close)))
+        If(autumn.greaterThan(0),()=>{
+          const patch=q.mul(8.3).toVar(),seed=pickAt(patch)
+          const offset=fract(patch).sub(.5).add(seed.xy.sub(.5).mul(.31)).toVar()
+          const angle=seed.r.mul(6.28),u=vec2(cos(angle),sin(angle))
+          const v=vec2(dot(offset,u),dot(offset,vec2(u.y.negate(),u.x))).toVar()
+          const aa=footprint.mul(4.2).max(.008),fade=close.mul(one.sub(smoothstep(.009,.025,footprint)))
+          const fallen=abs(v.x).mul(.65).add(abs(v.y)).add(abs(v.x).mul(abs(v.y)).mul(1.7))
+          const litter=one.sub(smoothstep(float(.19).sub(aa),aa.add(.19),fallen)).mul(smoothstep(.78,.96,seed.b)).mul(autumn)
+          albedo.assign(mix(albedo,vec3(.49,.21,.036).mul(select(v.y.greaterThan(0),1,.59)),litter.mul(fade)))
+        })
       })
+    })
+    // The existing track-bed map follows the actual rail curves and
+    // excludes bridge spans. Its green channel holds footprints in snow.
+    If(id.equal(1).and(reach.lessThan(25)).and(snow.lessThan(.01)).and(autumn.lessThan(1)),()=>{
+      const close=one.sub(smoothstep(14,25,reach)).toVar()
+      // Warp each repeat over several metres. A half-size footprint
+      // keeps the cut ends visible from a grazing cab angle.
+      const uv=q.add(mineral.gb.mul(.63)).div(LAWN_METRES)
+      const lawn=as4((worn.sample(uv) as unknown as TextureNode)
+        .grad(across.mul(.52/LAWN_METRES),down.mul(.52/LAWN_METRES))).ba.toVar()
+      const light=lawn.x.sub(.51).mul(1.42).add(1).toVar()
+      const cut=mix(vec3(.073,.158,.037),vec3(.195,.268,.078),stain).mul(light)
+      // Only some parts of the lawn sustain a colony. This coarser
+      // growth pattern is independent of the repeating blade field.
+      const lush=smoothstep(.4,.69,grown(p,1.43).mul(.78).add(stain.mul(.22))).toVar()
+      const green=mix(cut,vec3(.026,.096,.021).mul(light),lawn.y.mul(lush))
+      const {tread,mark}=tyrePaths(p,across,down)
+      const painted=select(scanned.greaterThan(0),1,0)
+      const stripe=green.mul(one.add(mark.mul(.13).mul(painted)))
+      const shoulder=smoothstep(.24,.79,tread.add(speck.sub(.5).mul(.085))).mul(painted)
+      const wornEdge=vec3(.105,.078,.043).mul(light)
+      const summer=mix(stripe,wornEdge,shoulder.mul(.84))
+      albedo.assign(mix(albedo,summer,close.mul(one.sub(autumn)).mul(.86)))
     })
     lies.assign(select(vegetation,snow,max(snow.mul(.2),packed)))
     If(snow.greaterThan(.5).and(reach.lessThan(120)).and(inland(id).not()),()=>{

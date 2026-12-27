@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {wearPicture} from '../web/town/ground/wear.js'
+import {LAWN_METRES,wearPicture,wearTexture} from '../web/town/ground/wear.js'
 
 test('the wear of asphalt is the same each time, mostly plain, and repeats without a seam',()=>{
   const data=wearPicture(),side=Math.sqrt(data.length/2)
@@ -31,4 +31,21 @@ test('phone asphalt resolves small chips in a cool grey road, with the cycleway 
   assert.ok(red<=green&&green<=blue&&blue<.16)
   assert.ok(groundColours[8][0]>groundColours[8][2])
   assert.ok(groundColours[24][1]>green)
+})
+
+test('the lawn shares the road map, with sub-centimetre blades and scattered clover',()=>{
+  const road=wearPicture(),map=wearTexture(),pixels=map.image.data!
+  assert.ok(LAWN_METRES/map.image.width<.01)
+  let roots=0,tips=0,clover=0
+  for(let i=0;i<road.length/2;i++){
+    assert.equal(pixels[i*4],road[i*2])
+    assert.equal(pixels[i*4+1],road[i*2+1])
+    if(pixels[i*4+2]<65)roots++
+    if(pixels[i*4+2]>174)tips++
+    if(pixels[i*4+3])clover++
+  }
+  const area=road.length/2
+  assert.ok(roots>area*.1&&tips>area*.1)
+  assert.ok(clover>area*.03&&clover<area*.15)
+  map.dispose()
 })

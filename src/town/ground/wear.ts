@@ -1,4 +1,5 @@
-import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RGFormat,RepeatWrapping} from 'three'
+import {random} from '../../core/random.js'
+import {DataTexture,LinearFilter,LinearMipmapLinearFilter,RGBAFormat,RepeatWrapping} from 'three'
 
 /** Texels along the picture, and the metres that it covers before it repeats. */
 const SIDE=512
@@ -84,8 +85,50 @@ export function wearPicture(){
   return data
 }
 
+/** A 3 m square of cut grass. Blue holds blade light and alpha holds clover.
+ * Share the asphalt texture so compact devices need no new texture binding. */
+export const LAWN_METRES=3
+function groundPicture(){
+  const road=wearPicture(),data=new Uint8Array(SIDE*SIDE*4)
+  const rand=random(4752)
+  for(let i=0;i<SIDE*SIDE;i++){
+    data[4*i]=road[2*i]
+    data[4*i+1]=road[2*i+1]
+    data[4*i+2]=72+rand()*65
+  }
+  const at=(x:number,y:number)=>((y&SIDE-1)*SIDE+(x&SIDE-1))*4
+  // Each tuft shades the roots of the next. The cut leaves most tips
+  // pointing the same way, with a little fan around the centre blade.
+  for(let i=0;i<9800;i++){
+    const x=rand()*SIDE,y=rand()*SIDE,lean=rand()-.5,light=rand()*48
+    for(let j=-2;j<=2;j++){
+      const n=5+Math.floor(rand()*10),dx=lean+j*.32
+      for(let k=0;k<n;k++){
+        const f=k/n,u=Math.floor(x+dx*k),v=Math.floor(y-k)
+        data[at(u+1,v)+2]=43+light
+        data[at(u,v)+2]=58+light+f*148
+      }
+    }
+  }
+  // Twenty to sixty centimetres across, with three round leaves per stem.
+  for(let i=0;i<11;i++){
+    const x=rand()*SIDE,y=rand()*SIDE,r=17+rand()*34
+    for(let j=0;j<r*1.6;j++){
+      const a=rand()*TURN,d=rand()*r,u=x+Math.sin(a)*d,v=y+Math.cos(a)*d
+      for(let k=0;k<3;k++){
+        const angle=a+k*TURN/3,cx=u+Math.sin(angle)*2.5,cy=v+Math.cos(angle)*2.5
+        for(let l=-2;l<=2;l++)for(let m=-2;m<=2;m++){
+          if(l*l+m*m>5)continue
+          data[at(Math.floor(cx)+l,Math.floor(cy)+m)+3]=194+24*m
+        }
+      }
+    }
+  }
+  return data
+}
+
 export function wearTexture(){
-  const map=new DataTexture(wearPicture(),SIDE,SIDE,RGFormat)
+  const map=new DataTexture(groundPicture(),SIDE,SIDE,RGBAFormat)
   map.wrapS=map.wrapT=RepeatWrapping
   map.magFilter=LinearFilter
   // Smaller copies hold the average, so that a crack fades before it gets thinner than a pixel.

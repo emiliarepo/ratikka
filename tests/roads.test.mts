@@ -153,6 +153,26 @@ test('brake dust follows both rails and leaves the winter footpath channel clear
   assert.ok(ruts.image.data!.every(v=>v===0))
 })
 
+test('a grass bed keeps two worn shoulders without the joints of a paved track',()=>{
+  const at={x:90,z:70},tiles=new Map<string,Tile>()
+  // A concrete joint falls exactly at the middle texel, 13.5 m along the track.
+  const rails=()=>[{a:{x:90,z:60},b:{x:90,z:80},s:3.375}]
+  const tread=(offset:number)=>ruts.image.data![2*(256*512+256+offset)+1]
+  function bed(surface:number){
+    tiles.set('0_0',tile({},surface))
+    for(let i=0;i<100;i++)if(wheelTracks(tiles,at,false,rails))return
+    assert.fail('track bed did not finish')
+  }
+  bed(7)
+  assert.equal(tread(0),255)
+  bed(1)
+  assert.ok(tread(-2)>tread(-1)+140&&tread(1)>tread(0)+140)
+  assert.ok(tread(0)<20&&tread(-1)<20)
+  assert.equal(tread(4),0)
+  const stripe=(n:number)=>ruts.image.data![2*(256*512+256+n)]
+  assert.ok(stripe(0)>stripe(2)&&stripe(2)===0)
+})
+
 test('winter adds a trodden path beyond each kerb without changing the carriageway',()=>{
   const at={x:90,z:70},tiles=new Map<string,Tile>()
   tiles.set('0_0',tile({streets:[row(4,0,2,1,50,320,320)]}))
