@@ -565,6 +565,40 @@ def lifted(line, s, y, tracks, limit):
     return over_trains(line, np.array([s[0], s[-1]]), np.array(ends), tracks, limit)
 
 
+def scanned_bank(ways, land, line, s, y, tracks, limit):
+    """Where the ground survey follows the floor, look for a measured deck on both sides of the joint."""
+    if len(s) < 2 or not tracks:
+        return None
+    scan = bridge_scan.survey()
+    ends = y.copy()
+    for end in (0, -1):
+        road = approach(ways, line, end)
+        if not road:
+            continue
+        run, width = road
+        # Require a full scan section on each side, away from adjacent walkways.
+        if min(line.length, run.length) < 8:
+            continue
+        levels = []
+        for g in (sh.reverse(line) if end else line, run):
+            part = sh.LineString([g.coords[0], g.interpolate(8).coords[0]])
+            points = scan.inside(part.buffer(min(3., width/2), cap_style='flat'))
+            if len(points) < 4:
+                break
+            levels.append(np.median(points[:, 2]))
+        if len(levels) != 2 or np.ptp(levels) > ASTEP or min(levels) <= y[end]+RAMP:
+            continue
+        top = min(levels)
+        # A long approach can meet the measured deck without lifting the next junction.
+        if top-land.at(*run.coords[-1]) > CLIMB*run.length or any(
+                (w.get('highway') or w.get('railway')) and w.g.crosses(run) for w in ways.near(run)):
+            continue
+        ends[end] = top
+    if np.array_equal(ends, y) or slope(s, ends).max() > limit:
+        return None
+    return over_trains(line, s, ends, tracks, limit)
+
+
 def approach(ways, line, end):
     """The street that runs on straight past an end of a bridge, from the bridge outward, and its width."""
     if end:
@@ -754,10 +788,14 @@ def build(ways, streets, land, taken, entrances_at=()):
                 layer = max(map(level, members))
                 tracks = [u for u in beneath(ways, line, driven(members), layer, land) if u[2] == TRAIN]
                 cleared = over_trains(line, s, y, tracks, limit)
-                if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
-                    for end in (0, -1):
-                        if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
-                            RAMPS.append((*way, cleared[1][end]))
+                if cleared is None:
+                    cleared = lifted(line, s, y, tracks, limit)
+                    if cleared is None and any(map(is_road, members)):
+                        cleared = scanned_bank(ways, land, line, s, y, tracks, limit)
+                    if cleared is not None:
+                        for end in (0, -1):
+                            if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
+                                RAMPS.append((*way, cleared[1][end]))
                 if cleared is None:
                     left_out.append((members, s, y))
                     continue

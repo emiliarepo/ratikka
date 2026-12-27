@@ -63,6 +63,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Lane lines follow a bridge crest even on preserved station ground | `tests/test_roads.py` checks the rise between two slabs. `tests/test_stage_region.py` refreshes only elevated records twice. |
 | A path alongside a mapped wall keeps its level without cutting the wall short | `tests/test_retaining_stage.py` checks the length of the face and the way beside it |
 | A covered cycle bridge crosses a cutting | `tests/test_road_decks.py` leaves indoor links, private paths, tunnels and paths on level ground alone. |
+| A bridge over rail keeps a measured approach when the ground follows the cutting | `tests/test_road_decks.py` requires returns on both sides of the joint and rejects a crossing path. |
 | A diagonal paved drop has one face across the tile edge, clear of the street and doors | `tests/test_retaining.py` checks the walking mesh, tapered ends, path and door openings, shared edges, traffic islands and incomplete banks |
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
