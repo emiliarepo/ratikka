@@ -40,7 +40,7 @@ interface RoadTraffic {
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
   around(vehicles:readonly Foreign[]):void
-  cyclists(seconds:number,visit:(bike:Foreign,ahead?:Box)=>void):void
+  cyclists(visit:(bike:Foreign,ahead?:(seconds:number)=>Box)=>void):void
   /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
@@ -2238,11 +2238,12 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
     begin(){work=counters();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=0;part=1;clearance.refresh([]);clearance.hold(new Map())},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles){others=vehicles},
-    cyclists(seconds,visit){
+    cyclists(visit){
       for(const a of active??[]){
         const {id,p,speed}=a
         if(a.kind!=='cycle'||!shown(p))continue
-        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed},speed?sample(a,speed*seconds):undefined)
+        visit({id,x:p.x,y:p.y,z:p.z,tx:p.tx,tz:p.tz,h:p.h,w:p.w,speed},
+          speed?time=>sample(a,Math.min(speed*time,a.remaining-1)):undefined)
       }
     },
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,

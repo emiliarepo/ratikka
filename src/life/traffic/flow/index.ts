@@ -10,7 +10,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;ahead?:{x:number;z:number;tx:number;tz:number}}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;cycle?:boolean;ahead?:(seconds:number)=>{x:number;z:number;tx:number;tz:number}}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -1544,7 +1544,10 @@ export class Flow{
       // A bend can also bring a parallel rider into the lane mid-overtake.
       const sweep=along>-.7?travel/2:travel
       const oncoming=o.cycle&&along<0&&this.kind[k]===TURN
-      const q=o.ahead,turn=q&&(oncoming||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
+      // Allow one reaction interval to notice the turn and one to brake.
+      // On opposite bends both approach the same strip during that time.
+      const q=o.ahead?.((oncoming?4:2)*reaction)
+      const turn=q&&(oncoming||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){

@@ -664,7 +664,7 @@ test('a driver brakes for a cyclist crossing before turning parallel to the stre
     const {x,z}=flow.visible(at,0,0)[0]
     // Both routes end parallel. Only the rider heading towards the car crosses its lane.
     streets.others=[{x:x+9,y:10,z:z-4,tx:0,tz:direction,h:1,w:.38,speed:4,cycle:true,
-      ahead:{x:x+13,z:z-4+direction*6,tx:1,tz:0}}]
+      ahead:()=>({x:x+13,z:z-4+direction*6,tx:1,tz:0})}]
     streets.advance(.1,[],focus,at+.1)
     assert.equal(flow.visible(at+.1,0,0)[0].speed<6,direction===1)
   }
