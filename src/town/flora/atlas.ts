@@ -246,14 +246,14 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
  * tree, each leaf covers only one or two pixels of the portrait. */
 function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,view:number,photo?:HTMLImageElement){
   const r=random(315+view*13+id),birch=id===0,maple=id===2,street=view>=2
-  const bark=birch?'#aaa89c':'#56534a'
+  const bark=birch?'#84837e':'#56534a'
   const foot=street?260:birch?342:364
   const axis=(y:number)=>256+Math.sin(y*.022+view)*15*(1-y/498)
   c.lineCap='round'
   for(let y=498;y>68;y-=10){
     const w=(birch?9:15)*y/498+2,x=axis(y),u=axis(y-10)
     line(c,x,y,u,y-10,w,bark)
-    if(birch)line(c,x-w*.26,y,u-w*.26,y-10,w*.26,'#dedbc8')
+    if(birch)line(c,x-w*.26,y,u-w*.26,y-10,w*.26,'#bcbdba')
     if(birch&&r()<.63)line(c,x,y,x+w*.42,y-1,2,'#514c47')
   }
   if(!birch){
@@ -285,13 +285,14 @@ function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,
     const y=foot-(foot-85)*t+(r()-.5)*43
     const low=Math.min(foot+32,y+54+r()*55),joint=axis(low)
     const elbow=joint+(x-joint)*(.28+r()*.45),rise=y+14+r()*38
-    line(c,joint,low,elbow,rise,6-3*t,bark)
-    line(c,elbow,rise,x,y,3.2,bark)
+    const limb=birch?'#524e4b':bark
+    line(c,joint,low,elbow,rise,5-3*t,limb)
+    line(c,elbow,rise,x,y,2.4,limb)
     const length=(birch?68:maple?90:82)*(.76+.31*r())
     for(let j=0;j<10;j++){
       const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
       const u=x+Math.sin(a)*d,v=y+Math.cos(a)*d*(street?.55:.73)
-      line(c,x,y,u,v,2.1,bark)
+      line(c,x,y,u,v,1.8,limb)
       shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
     }
   }

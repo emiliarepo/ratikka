@@ -28,7 +28,7 @@ interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;co
 
 // Blade height in metres and share of the full density for each ground identity.
 const growth:Record<number,readonly [height:number,share:number]>={
-  0:[.21,.62],1:[.10,1],2:[.27,.42],3:[.17,.95]
+  0:[.21,.62],1:[.078,1],2:[.27,.42],3:[.10,.95]
 }
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -75,7 +75,8 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     // Some straw, and fresher tips.
     base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
     // Mown lawns stay green between the worn strips beside the rails.
-    base.assign(mix(base,base.mul(vec3(.64,1.04,.69)),step(.5,kind.y).mul(step(kind.y,1.5))))
+    base.assign(mix(base,base.mul(vec3(.58,.93,.89)),step(.5,kind.y).mul(step(kind.y,1.5))))
+    base.mulAssign(mix(vec3(1),vec3(.52,.81,.94),step(2.5,kind.y)))
     base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
     const reed=mix(vec3(.026,.089,.023),vec3(.32,.208,.069),autumn)
     const head=smoothstep(.72,1,up).mul(pick)

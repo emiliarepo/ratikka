@@ -74,6 +74,8 @@ export function createFlora(sky?:SkyUniforms) {
     for(const plant of plants) {
       const id=species.indexOf(plant[4] as typeof species[number])
       if(id<0 || !(plant[3]>0)) continue
+      // Leave space between the taller shoots in the mown grass.
+      if(blend==='small'&&id===5&&!plant[6]&&(Math.imul(plant[5],2246822519)>>>0)<0x98000000)continue
       if(patches&&woody(id)){
         const [x,y,z,h]=plant,r=Math.min(1.7,.45+h*.074)
         footprint(patches,matrix.makeTranslation(x,y,z),r,r,.21)
@@ -105,7 +107,8 @@ export function createFlora(sky?:SkyUniforms) {
         // Consume the same samples at every level to preserve tree colour.
         // Neighbours share growing conditions. Leave low gaps between thickets
         // without moving a mapped root or adding instances to a tile.
-        const patch=id===4?.73+.19*Math.sin(x*.52+z*.31)+.08*Math.sin(z*.93-x*.24):1
+        const herb=blend==='small'&&(id===5||id===6)
+        const patch=id===4?.73+.19*Math.sin(x*.52+z*.31)+.08*Math.sin(z*.93-x*.24):herb?.61:1
         const w=base*g[0]*patch,d=base*(.86+r()*.28)*g[2]*patch
         const angle=r()*Math.PI*2
         const a=level?0:angle
