@@ -7,7 +7,7 @@ import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike} from './body/pose.js'
 import {aids} from './aid.js'
 import type {Shape} from '../../render/gpu/lit.js'
-import {bicycles,cityPanel} from './bike.js'
+import {bicycles,cityPanel,riderGloves,riderJacket} from './bike.js'
 import {smallCrowd} from './budget.js'
 import {suitOf} from './body/suit.js'
 import {costumesEnabled} from './costumes.js'
@@ -43,6 +43,8 @@ const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
 const plainKeys=new Map<string,readonly [string,string,string,string]>()
 const rainKeys=new Map<string,readonly [string,string,string,string]>()
 function personKey(season:string,person:StreetPerson,suit:boolean,sitting:boolean,rain:boolean){
+  // Dismounting changes the pose, not the person wearing the helmet.
+  if(person.cityBike)return season+' rental'
   const {officer,robe,towel,wears,tall,dress,stage,pose}=person
   const cycling=pose==='cycle'
   if(!officer&&!robe&&!towel&&!cycling&&!wears&&!stage&&!tall&&!dress){
@@ -155,7 +157,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       if(!moved&&hasLast&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
       last.x=eye.x;last.y=eye.y;last.z=eye.z;hasLast=true
     }
-    const cycling=pose==='cycle',sitting=pose==='sit'
+    const cycling=pose==='cycle'||!!person.cityBike,sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!towel&&!wears&&!cycling
     const appearance=personKey(season,person,suit,sitting,rain)
@@ -182,7 +184,14 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
     const {officer,robe,towel,wears,pose,tall,dress,stage}=person
-    const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    const look=lookOf(id,season,{rain,officer,robe,towel,cycling:pose==='cycle'||!!person.cityBike,wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
+    if(person.cityBike){
+      look.top='jacket'
+      look.pattern='plain'
+      look.topInk=riderJacket
+      look.bare=false
+      look.gloves=riderGloves
+    }
     // Nobody leans back on a backpack.
     if(pose==='sit'&&(person.windowSide===undefined||suited))look.bag='none'
     // A long skirt would hang into the wheels.

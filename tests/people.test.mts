@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {playerId} from '../web/town/ground/solids.js'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
@@ -172,6 +173,24 @@ test('a crowd takes a few draws, and nobody is drawn twice while the detail chan
   assert.ok(life.group.children.every(mesh=>!mesh.visible))
   life.dispose()
   assert.equal(life.group.children.length,0)
+})
+
+test('the rider keeps the same clothes and helmet when pushing, even after the body leaves the cache',()=>{
+  const outfit=(season:string,pushing:boolean)=>{
+    const life=createLife()
+    try{
+      const rider=person(playerId,pushing?{pose:'walk',cityBike:'pushing'}:{pose:'cycle',cityBike:'follow'})
+      life.update({time:0,season,people:[rider],eye:null})
+      const [mesh]=bodies(life.group)
+      const {position,color}=mesh.geometry.attributes
+      return [...used(mesh)].map(i=>[position.getX(i),position.getY(i),position.getZ(i),color.getX(i),color.getY(i),color.getZ(i)])
+    }finally{life.dispose()}
+  }
+  for(const season of seasons){
+    const riding=outfit(season,false)
+    assert.ok(riding.length>100)
+    assert.deepEqual(outfit(season,true),riding,season)
+  }
 })
 
 test('the same frame gives the same people after others were there',()=>{
