@@ -52,7 +52,7 @@ import {complete,Works,type Work,type Steps} from '../core/works.js'
 import {createBridges,bridgeSteps,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
-import {createFlora} from '../town/flora/index.js'
+import {createFlora,understory} from '../town/flora/index.js'
 import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra,ympyraSteps} from '../town/landmarks/ympyra/index.js'
 import {zooSteps,type createZoo} from '../town/landmarks/zoo/index.js'
@@ -803,7 +803,7 @@ export class CityView {
     const groups=tall.length?[this.flora.makeTile(tall,2,blended,level===0)]:[]
     if(blended&&tall.length)groups.push(this.flora.makeTile(tall,0,true))
     if(level<2){
-      const small=plants.filter(item=>item[3]<2.2)
+      const small=plants.filter(item=>item[3]<2.2).map(item=>understory(item,tile))
       if(small.length)groups.push(this.flora.makeTile(small,2,'small'))
     }
     if(this.mobile)for(const group of groups)for(const mesh of group.children)mesh.renderOrder=2

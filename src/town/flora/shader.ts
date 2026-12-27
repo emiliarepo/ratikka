@@ -240,6 +240,12 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       tint.assign(select(bark,vec3(grey(own)),own))
     }
     const placed=matrix.mul(vec4(p,1)).xyz.toVar()
+    if(fade==='shrub'){
+      // Leave the crown upright. Bury the uphill corner and extend only
+      // the downhill foot to the ground as the card turns about the root.
+      const rise=matrix.mul(vec4(p.x,0,p.z,0)).y
+      placed.y.subAssign(max(rise,rise.mul(position.y)))
+    }
     if(u.sky&&initialLevel.detail===2){
       // A folded spray faces many directions. Measure how far it lies
       // towards the sunlit edge of the whole crown, not its card normal.

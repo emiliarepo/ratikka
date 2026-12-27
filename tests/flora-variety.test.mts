@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {Color,InstancedMesh} from 'three'
 import {crown,geometry,model,species} from '../web/town/flora/trees.js'
 import {growth,seasonal} from '../web/town/flora/seasons.js'
-import {createFlora,type Plant} from '../web/town/flora/index.js'
+import {createFlora,understory,type Plant} from '../web/town/flora/index.js'
 
 const seasons=['spring','summer','autumn','winter'] as const
 const trees=['pine','spruce','birch','linden','maple','oak','rowan','willow','cherry',
@@ -252,4 +252,31 @@ test('deciduous crowns divide at secondary leaders above the trunk',()=>{
     })
     assert.ok(Math.max(...forks)>=3,name)
   }
+})
+
+test('wild banks keep their roots, planted beds and clearances as the canopy changes',()=>{
+  const ground=new Uint8Array(194*194).fill(3),h=new Int16Array(193*193)
+  const tile={ground,h,x:0,z:0,factor:1,dim:194}
+  const roots=Array.from({length:384},(_,i):Plant=>[i%24*4,5,Math.floor(i/24)*6,1.3,'bush',i])
+  const grow=(p:Plant)=>understory(p,tile)
+  const bank=roots.map(grow)
+  assert.deepEqual(bank,roots.slice().reverse().map(grow).reverse())
+  assert.deepEqual(new Set(bank.map(p=>p[4])),new Set(['bush','grass']))
+  for(const [i,p] of bank.entries()){
+    const root=roots[i]
+    assert.equal(p[0],root[0])
+    assert.equal(p[2],root[2])
+    assert.equal(p[5],root[5])
+    assert.ok(p[1]<=root[1]&&p[1]>=root[1]-.23)
+    assert.ok(p[3]>0&&p[3]<2.2)
+  }
+  ground.fill(2)
+  for(let i=0;i<h.length;i++)h[i]=20*(i%193)-30*Math.floor(i/193)
+  const bush=roots.map(grow).find(p=>p[4]==='bush')
+  assert.ok(bush)
+  assert.deepEqual(bush.slice(7),[.2,-.3])
+  const bed:Plant=[12,5,6,1.3,'bush',53,'planted']
+  assert.equal(grow(bed),bed)
+  ground.fill(1)
+  for(const p of roots)assert.equal(grow(p),p)
 })

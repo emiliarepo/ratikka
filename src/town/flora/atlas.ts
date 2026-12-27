@@ -402,10 +402,19 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           // Match the folded broadleaf skirt and foreshorten edge-on sprays.
           // Keep some width for the raised centre of each fold.
           const inset=broad?w*.16*Math.sin(yaw):0
-          const drop=cell===8?.10:cell===9?.05:0
+          // Pull the low sprays down around the stems of a projected
+          // bush. Keep the high shoots and the surveyed crown unchanged.
+          const drop=cell===8?.10:cell===9?.05:cell===12&&shade<.7?.37:0
           c.translate(X(p.x-inset),Y(p.y-h*drop,p.x))
           c.scale((broad?.38+.62*Math.abs(Math.cos(yaw)):1)/width,1)
           c.rotate(-angle)
+          if(cell===12&&shade<.7){
+            c.scale(1.08,1.22)
+            // Individual, shaded shoots at the foot of the bush. Break
+            // up the straight lower edge before the atlas is filtered.
+            c.globalAlpha=.78
+            c.drawImage(canvas,0,512,512,512,-181*w,26*h,360*w,390*h)
+          }
           // Preserve gaps between whorls and between broadleaf sprays in the
           // flattened image. Keep the same branch anchors as the near mesh.
           if(broad||cell===10){
