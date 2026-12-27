@@ -2,7 +2,7 @@
   {
     "name": "a rider checks only the cycle path for a bend",
     "file": "life/traffic/index.js",
-    "from": "Math.abs((q.x - p.x) * b.tz - (q.z - p.z) * b.tx) < 2 * p.w",
+    "from": "Math.abs(q.tx * b.tz - q.tz * b.tx) * b.h < b.w + p.w",
     "to": "true",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a straight cycle path can cross the nose of a turning oncoming car"
