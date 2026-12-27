@@ -419,6 +419,22 @@ test('a driver joining a shared street needs room to stop before the rails',()=>
   assert.equal(canStart([{...zone,along:false}],30,2.25,7),false)
 })
 
+test('a bus takes a free exit instead of reserving a second lap across the tracks',()=>{
+  const flags=CARS|BUSES,ring=1|4
+  const corners:[number,number][]=[[0,0],[16,0],[16,16],[0,16]]
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    ...corners.map((p,i)=>road('Ring '+i,'primary',flags|ring,[p,corners[(i+1)%4]])),
+    road('Exit','residential',flags,[[16,0],[900,0]]),
+    road('Other','residential',flags,[[16,16],[16,900]]),
+    road('West','residential',flags,[[0,16],[-900,16]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',[[3,-300],[3,300]],[0,600])})
+  const focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,1,'bus',855,8))
+  for(let i=1;i<=180;i++)streets.advance(.1,[],focus,at+i/10)
+  assert.ok(flow.visible(at+18,0,0)[0].x>30)
+})
+
 test('a bus waits off a roundabout crossing until its exit loads',()=>{
   const flags=CARS|BUSES,ring=1|4 // one-way roundabout
   const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),

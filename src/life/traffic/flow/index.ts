@@ -948,7 +948,7 @@ export class Flow{
   // Tracks are for trams. A car takes them only if it is off them again before a tram can be there,
   // and never to wait on them: the way is free as far as the first place where all of it can stand.
   // Looks along a lane from a distance on, or from its end into a turn.
-  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i]){
+  private crosses(i:number,rest:number,at:number,t:number,round=this.arcs[i],leaveRing=false):boolean{
     const had=this.plans.get(i)
     let arcs=had?.start===t?had.round:round
     const went=arcs
@@ -977,6 +977,13 @@ export class Flow{
       if(n)pass(b,true)
       if(n||!lane){
         let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        // A long vehicle may need several short arcs before it can
+        // stand clear of the tracks. A second lap creates no new room.
+        // Plan again via the first legal exit, checking its queue too.
+        if(n&&u>=0&&this.circle(b)&&this.circle(this.goal[u])){
+          if(!leaveRing&&turns.some(v=>this.goal[v]===this.goal[u]))return this.crosses(i,rest,at,t,round,true)
+          if(leaveRing)u=this.turns[b].find(v=>!this.circle(this.goal[v])&&this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??u
+        }
         // A crossing can leave less than a vehicle length before the
         // next junction. Find a loaded exit before committing the rear.
         if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>!z.along&&z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
