@@ -9,7 +9,7 @@ import {watchLeaving,type Part} from './leaving.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
 import {Idle,IdlePictures,type Pictures,type Shapes} from './idle.js'
-import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {keepNarrow,keepPacked,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
@@ -593,7 +593,10 @@ export class Display extends WebGPURenderer {
       }
     }
     uploadChanges(this as unknown as Uploads)
-    if(!backend.gl)keepNarrow(backend as unknown as Widening)
+    if(!backend.gl){
+      keepNarrow(backend as unknown as Widening)
+      keepPacked(this as unknown as Parameters<typeof keepPacked>[0],backend as unknown as Parameters<typeof keepPacked>[1])
+    }
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.

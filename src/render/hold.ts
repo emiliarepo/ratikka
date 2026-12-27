@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {glance} from './cold.js'
 import {paintAhead} from './drawn.js'
 import type {Steps} from '../core/works.js'
 import type {Display,Order} from './gpu/display.js'
@@ -10,11 +11,9 @@ export function drawable(o:T.Object3D):o is Drawn{
 }
 
 const kinds=new WeakMap<object,string>()
-/** A look at numbers that are packed away would unpack them. The first answer
- * stays, or a shape would ask again when its shader unpacks them. */
 function kind(list:T.BufferAttribute|T.InterleavedBuffer){
   let name=kinds.get(list)
-  if(!name)kinds.set(list,name=Object.getOwnPropertyDescriptor(list,'array')?.get?'packed':list.array.constructor.name)
+  if(!name)kinds.set(list,name=glance(()=>list.array.constructor.name)())
   return name
 }
 

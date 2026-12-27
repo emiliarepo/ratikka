@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createHold} from '../web/render/hold.js'
+import {chill,isPacked} from '../web/render/cold.js'
 import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
@@ -234,14 +235,16 @@ test('a mirrored shape, one with other numbers and one that changes its form wai
 test('numbers that are packed away stay so until the shader is built, and are not asked for twice',()=>{
   const s=setup()
   s.hold.begin(0)
-  const {geometry}=s.mesh('wall'),list=geometry.attributes.position as T.BufferAttribute,{array}=list
-  let unpacked=0
-  const unpack=()=>{unpacked++;Object.defineProperty(list,'array',{value:array,writable:true,configurable:true});return array}
-  Object.defineProperty(list,'array',{configurable:true,get:unpack})
+  const list=new T.BufferAttribute(new Float32Array(9000),3)
+  s.mesh('wall').geometry.setAttribute('position',list)
+  chill(list)
+  assert.ok(isPacked(list))
   assert.deepEqual(s.frame(),[])
-  assert.equal(unpacked,0)
+  assert.ok(isPacked(list))
   s.frame()
-  unpack()
+  // The shader is built from the real numbers.
+  assert.equal(list.getX(0),0)
+  assert.ok(!isPacked(list))
   s.orders[0].done=true
   s.frame()
   assert.deepEqual(s.frame(),['wall'])
