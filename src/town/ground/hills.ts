@@ -14,19 +14,31 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
   // every 64 and the outer districts every 128.
   const at=(i:number)=>Math.sign(i)*step*(Math.abs(i)+Math.max(0,Math.abs(i)-48)+(land.regional?2*Math.max(0,Math.abs(i)-64):0))
   const p=new Float32Array(n*n*3),indices=new Uint16Array((n-1)**2*6)
-  let t=0
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const k=j*n+i
     p[k*3]=at(i-half)
     p[k*3+2]=at(j-half)
-    if(i&&j){
-      indices[t++]=k-n-1;indices[t++]=k-1;indices[t++]=k-n
-      indices[t++]=k-n;indices[t++]=k-1;indices[t++]=k
-    }
   }
   const g=new BufferGeometry()
   g.setAttribute('position',new BufferAttribute(p,3))
   g.setIndex(new BufferAttribute(indices,1))
+  // A detailed patch extends at most 408 m from its centre, and is
+  // drawn out to reach + 410 m. Keep 96 m for the snapped grid origin
+  // (under 46 m), camera travel before reselection (34 m) and rounding.
+  function omitCentre(reach:number){
+    const inner=Math.max(0,reach-96)**2
+    let t=0
+    for(let j=1;j<n;j++)for(let i=1;i<n;i++){
+      const k=j*n+i
+      const x=Math.max(Math.abs(p[k*3]),Math.abs(p[(k-1)*3]))
+      const z=Math.max(Math.abs(p[k*3+2]),Math.abs(p[(k-n)*3+2]))
+      if(x*x+z*z<inner)continue
+      indices[t++]=k-n-1;indices[t++]=k-1;indices[t++]=k-n
+      indices[t++]=k-n;indices[t++]=k-1;indices[t++]=k
+    }
+    g.setDrawRange(0,t)
+    g.index!.needsUpdate=true
+  }
   const side=land.wrap/4
   const width=Math.ceil(land.columns/4),height=Math.ceil(land.rows/4)
   const relief=land.regional?new DataTexture(land.hills,width,height,RGFormat):new DataTexture(land.hills,side,side)
@@ -69,6 +81,7 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
   })()
   const mesh=new Mesh(g,steady(m,relief,coverage,horizonMap))
   mesh.frustumCulled=false
+  mesh.renderOrder=11 // Let the detailed ground write depth first.
   mesh.name='Kaukoranta'
   const group=new Group()
   group.add(mesh)
@@ -76,6 +89,7 @@ export function hills(land:FarGround,u:Pick<SkyUniforms,'night'|'snow'>,terrain:
   group.add(blocks.mesh)
   let seen=0
   return {mesh:group,update(reach:number,x:number,z:number){
+    if(radius.value!==reach)omitCentre(reach)
     radius.value=reach
     blocks.update(x,z)
     if(!land.regional&&land.arrivals!==seen){seen=land.arrivals;relief.needsUpdate=true}
@@ -125,6 +139,7 @@ function districts(land:FarGround,width:number,height:number,radius:ReturnType<t
   })()
   const mesh=new Mesh(g,steady(m))
   mesh.frustumCulled=false
+  mesh.renderOrder=12
   mesh.name='Kaupunkikuva'
   let a=Infinity,b=Infinity,last=-1,previous=0
   return {mesh,update(x:number,z:number){

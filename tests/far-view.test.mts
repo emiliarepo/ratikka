@@ -1,3 +1,4 @@
+import {hills} from '../web/town/ground/hills.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
@@ -277,4 +278,26 @@ test('the shore keeps the signed map page and the optional regional grid replace
   assert.equal(land.regional,true)
   assert.deepEqual(land.hills,grid)
   assert.throws(()=>farView(meta,{...index,relief:base64(grid.slice(2))},load),/Invalid regional relief/)
+})
+
+test('the relief omits the centre, stays out of shadows and restores its inner ring on phone',async()=>{
+  const land=await landOf(bounds,heights,kinds),sky=calm()
+  const layer=hills(land,sky.u,terrainKit({bounds},land,sky))
+  const [surface,blocks]=layer.mesh.children
+  assert.ok(surface instanceof Mesh&&blocks instanceof Mesh)
+  assert.ok(!surface.castShadow&&!blocks.castShadow)
+  const grid=surface.geometry,triangles=[]
+  for(const reach of [720,1850,720]){
+    layer.update(reach,0,0)
+    const size=grid.drawRange.count
+    assert.ok(size>0&&size<grid.index!.count)
+    triangles.push(size/3)
+    const p=grid.attributes.position
+    for(let i=0;i<size;i+=6){
+      const ids=[0,1,2,5].map(j=>grid.index!.getX(i+j))
+      assert.ok(ids.some(id=>Math.hypot(p.getX(id),p.getZ(id))>=reach-96))
+    }
+  }
+  assert.equal(triangles[0],triangles[2])
+  assert.ok(triangles[1]<triangles[0])
 })
