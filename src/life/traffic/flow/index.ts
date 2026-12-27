@@ -1373,10 +1373,12 @@ export class Flow{
         const exit=l.first[this.goal[t]]
         return !!o.cycle&&(meets(exit)||meets(exit+1)||meets(exit+2))
       }
+      // An oncoming rider can start again before the driver clears
+      // the bend. Do not predict a start through a car in their way.
+      const approaching=o.cycle&&o.waitingFor===undefined&&
+        (l.x[p+n]-l.x[p])*o.tx+(l.z[p+n]-l.z[p])*o.tz<0
       for(let s=0;s<=horizon+(recheck?1:0);s++){
-        // A rider pausing on the approach can start again before the
-        // rear of the car has left the turn.
-        const bike=o.cycle&&s?o.ahead?.(s,o.waitingFor!==this.id[i]):undefined
+        const bike=o.cycle&&s?o.ahead?.(s,approaching):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
           // A rider holding the turn can be beyond the stopped driver's braking range.
           this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
