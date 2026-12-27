@@ -580,7 +580,7 @@ test('a stopped tram lets the cyclist clear '+queue,()=>{
   streets.advance(.1,[tram],focus,at)
   assert.ok(flow.accept(0,34,'car',892,0))
   if(queued)for(let n=1;n<=2;n++)assert.ok(flow.accept(0,34+n,'car',892-6.5*n,0))
-  const ticks=pair?160:100
+  const ticks=pair?130:100
   for(let i=1;i<=ticks;i++){
     streets.room.claim!(tram,1)
     streets.advance(.1,[tram],focus,at+i/10)

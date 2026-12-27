@@ -590,8 +590,14 @@ export class Flow{
   private release(i:number){
     if(this.held[i]>=0){this.users[this.held[i]]--;this.held[i]=-1}
   }
+  private giveBackTurns(i:number){
+    const plan=this.plans.get(i)
+    if(!plan)return
+    for(const t of plan.turns){this.users[t]--;this.claims.delete(t)}
+    plan.turns.length=0
+  }
   private drop(i:number){
-    for(const t of this.plans.get(i)?.turns??[]){this.users[t]--;this.claims.delete(t)}
+    this.giveBackTurns(i)
     this.plans.delete(i)
   }
   private remove(i:number){
@@ -1336,8 +1342,15 @@ export class Flow{
       const rest=rem-half-setback-lap
       // A cyclist can reach the crossing after a driver reserved a sequence
       // of turns. Check again before turning across the rider or the rails.
-      if(rest>0&&(this.zones[cur].length||!this.smooth[cur])&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur))
+      if(rest>0&&(this.zones[cur].length||!this.smooth[cur])&&(this.held[i]===cur||this.claims.get(cur)===i)&&this.blocked(i,cur)){
         press=Math.max(press,term(v,rest,0))
+        // A queue of bikes can fill a turn reserved several streets ago.
+        // Keep the crossing under the car and seek a new grant for the exit.
+        if(this.claims.get(cur)===i&&this.pressed.has(i)&&this.wait[i]>3){
+          const exit=this.detour(i,k,cur)
+          if(exit!==cur){this.giveBackTurns(i);cur=exit}
+        }
+      }
       // A tram may come sooner than it seemed. As long as there is room to stop, the way over the tracks can be taken back.
       if(this.held[i]===cur&&this.plans.get(i)?.start===cur&&rest>v*v/3.4&&!this.crosses(i,rest,l.length[k]-lap,cur)){this.release(i);this.drop(i)}
       if((this.clash[cur].length||this.bodies.length||this.onTracks(k,cur))&&this.held[i]!==cur&&this.claims.get(cur)!==i){

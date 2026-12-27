@@ -1868,7 +1868,9 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
     let rider=actors.find(a=>a.id===t.clearing)
     for(let n=0;rider&&!rider.speed&&n<actors.length;n++){
       const next:Actor|Tram|undefined=rider.blockedBy
-      if(!next||!('id' in next)||next.kind!=='cycle'||next.speed)break
+      // The leader keeps priority as it starts. Taking it away after
+      // the first pedal stroke would stop it again on the next tick.
+      if(!next||!('id' in next)||next.kind!=='cycle')break
       rider=next
     }
     return rider&&rider.id!==t.clearing?{...t,clearing:rider.id}:t
