@@ -6,7 +6,7 @@ import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
 import {halves} from '../web/life/traffic/hitch.js'
-import type {Site} from '../web/life/traffic/flow/lanes.js'
+import {turnLine,type Site} from '../web/life/traffic/flow/lanes.js'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const way=(p:number[],rank:number,more:Partial<Way>={}):Way=>({p,rank,speed:rank===5?22:13,daily:rank===5?50000:9000,
@@ -470,4 +470,14 @@ test('an estimated one-way street draws the same turns as one direction of its t
   const both=turns(false)
   assert.ok(both.length>0&&both.length<24)
   assert.deepEqual(turns(true),both)
+})
+
+test('a bus does not speed up halfway across a long bent junction',()=>{
+  const lane=(x:number,z:number)=>({x:[x,x],z:[z-5,z],y:[2,2],v:[8,8],length:5})
+  const turn=turnLine(lane(-142,-96),lane(-180,-115),8)!
+  const step=turn.length/(turn.x.length-1)
+  for(let i=1;i<turn.x.length;i++){
+    const d=Math.hypot(turn.x[i]-turn.x[i-1],turn.z[i]-turn.z[i-1])
+    assert.ok(d<=step+.01,'expected at most '+step+' m, drove '+d)
+  }
 })
