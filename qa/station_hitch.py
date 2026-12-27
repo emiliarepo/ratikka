@@ -72,7 +72,7 @@ HOOKS = {
         (r'live\?\.dispose\(\);', "built('free room ' + [x, z].map(Math.round), () => live?.dispose());"),
     ],
     '**/stations/rail/index.js*': [
-        (r'const step = (\(site\.job \?\?= buildStation\(.*?\)\)\.next\(\));', "const step = built('train step', () => (site.job ??= buildStation(site.data, mat, lit, sky)).next());"),
+        (r'const step = (\(site\.job \?\?= buildStation\(.*?\)\)\.next\(\));', lambda match: f"const step = built('train step', () => {match[1]});"),
         (r'site.live = buildStation\(site\.data, mat, sky\)', "site.live = built('train station ' + [site.x0, site.z0].map(Math.round), () => buildStation(site.data, mat, sky))"),
     ],
     '**/life/metro-crowd/index.js*': [
@@ -205,7 +205,7 @@ def hooked(page, trace=False):
                 body = '\n'.join(re.sub(r'\byield;', f"yield void (window.pause='{name}:{i}');", line)
                                  for i, line in enumerate(body.split('\n'), 1))
             for pattern, text in edits:
-                body = re.sub(pattern, lambda _: text, body)
+                body = re.sub(pattern, text, body)
             route.fulfill(response=response, body=body)
         return handle
     if trace:
