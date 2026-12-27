@@ -149,9 +149,9 @@ export function buildSupports<Layer>(routes:Routes,records:unknown,block:Contact
     heads.push(...parts.flatMap(headsOf))
     function build(emit:ContactEmit<Layer>){
       const m=new Batch(),lamps=new Batch()
-      const spans=initialLevel.detail===2?new Ribbons():m
+      const spans=initialLevel.detail===2?new WireRibbons():m
       for(const part of parts)suspension(m,lamps,spans,...part)
-      if(spans instanceof Ribbons&&spans.i.length)emit(spans.finish('suspension wires'),layer,mid,472)
+      if(spans instanceof WireRibbons&&spans.i.length)emit(spans.finish('suspension wires'),layer,mid,472)
       emit(batchMesh(m,finish,'traction poles',true),layer,mid,735)
       emit(batchMesh(lamps,lights,'pole lights'),layer,mid,580)
     }
@@ -231,7 +231,7 @@ function wireMaterial(){
 }
 let ribbon:LitMaterial|undefined
 
-class Ribbons extends Batch {
+export class WireRibbons extends Batch {
   private edges:number[]=[]
   override wire(a:Point,b:Point,r:number,colour:number){
     const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
@@ -251,7 +251,7 @@ function wires<Layer>(mid:LinePose,segments:Segment[],block:ContactEmit<Layer>,l
   if(!segments.length)return
   function build(emit:ContactEmit<Layer>){
     const fine=initialLevel.detail===2||initialLevel.compact
-    const lines=fine?new Ribbons():new Batch()
+    const lines=fine?new WireRibbons():new Batch()
     const high=([x,y,z]:Point,j:number):Point=>[x,y+.39+.16*Math.cos(j/37*Math.PI*2),z]
     for(const [a,b,i,j,messenger] of segments){
       lines.wire(a,b,.016,0x393d3b)
@@ -263,7 +263,7 @@ function wires<Layer>(mid:LinePose,segments:Segment[],block:ContactEmit<Layer>,l
         else lines.beam(a,u,.016,.016,pole)
       }
     }
-    const mesh=lines instanceof Ribbons?lines.finish('contact wire'):batchMesh(lines,finish,'contact wire')
+    const mesh=lines instanceof WireRibbons?lines.finish('contact wire'):batchMesh(lines,finish,'contact wire')
     emit(mesh,layer,mid,472)
   }
   if(defer)defer(mid,472,build)
