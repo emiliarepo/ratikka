@@ -5,6 +5,7 @@
 - Line 4 no longer gets stuck before Tove Janssonin puisto behind a car that waits for people on the platform.
 - Neighbouring old houses have different plaster colours, and on phones they also have a dark stone ground floor and shaded ledges.
 - On phones, windows look right all the way down the street, and the asphalt shows worn wheel tracks.
+- Delivery vans now stand among the parked cars, in more colours and with tinted windows instead of bright blue ones.
 - Leaves in bright sunlight stay green instead of turning white.
 - The Metro stops for a moment less often, above all near Finnoo and Aalto-yliopisto.
 
