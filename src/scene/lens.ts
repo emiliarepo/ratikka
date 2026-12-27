@@ -337,7 +337,10 @@ export class Lens{
       // The raised touch view already shows the lever and the two switch banks.
       const rise=mode==='cab'&&!lift&&(g.stock==='x54'||g.stock==='valmet'||g.stock==='x34')?
         clamp((1-innerWidth/innerHeight)*.28,0,.139):0
-      this.frame(vertical,0,-lift*.402-rise)
+      // The Valmet visor sits lower than the Artic header. Narrow the
+      // vertical field as the street moves down, keeping the gauges in view.
+      const visor=g.stock==='valmet'?rise:0
+      this.frame(vertical-visor*94,0,-lift*.402-rise+visor*.21)
     }else if(mode==='front'){
       const a=route.pose(g.car.s+dir*nose(g.stock))
       cam.position.set(a.x,a.y+2.01,a.z)

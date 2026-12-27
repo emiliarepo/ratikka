@@ -64,6 +64,8 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
     update()
     assert.ok(eye.view?.enabled && eye.view.offsetY < -innerHeight*.1)
     assert.equal(eye.view.offsetX,0)
+    // Keep the lower Valmet visor above the street, without cropping the dials.
+    if(stock==='valmet')assert.ok(eye.fov>=64 && eye.fov<=68)
   }
   Object.defineProperty(globalThis,'innerWidth',{value:1280})
   update()
