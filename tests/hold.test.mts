@@ -11,7 +11,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:
   const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    api:'WebGPU',preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
+    api:'WebGPU',missed:0,preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
     ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){
@@ -510,10 +510,27 @@ test('shadersOnly gather compiles each shader once without uploading every tile 
     o.updateMatrixWorld()
     return map
   })
-  const ready=s.hold.gather(0,()=>true,4000,true)
+  const ready=s.hold.gather(0,()=>true,4000,'shaders')
   await new Promise(resolve=>setTimeout(resolve,10))
   for(const order of s.orders)order.done=true
   await ready
   assert.equal(s.orders.length,1,'only one representative compiled for the shared shader')
   assert.deepEqual(s.uploaded,[maps[0]],'only the nearest tile picture was uploaded')
+})
+
+test('a whole first picture can show while the last off-camera batch finishes',async()=>{
+  const s=setup(undefined,undefined,()=>undefined)
+  const street=s.mesh('street'),house=s.mesh('house')
+  house.visible=false
+  assert.deepEqual(s.frame(),['street'])
+  house.visible=true
+  await s.hold.gather(50,o=>o===street,4000,'follow')
+  assert.deepEqual(s.orders.map(order=>order.shapes),[[house]])
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),['street'])
+  assert.equal(s.display.missed,1)
+  s.orders[0].done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['street','house'])
+  assert.equal(s.orders.length,1)
 })

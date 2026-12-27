@@ -1,5 +1,5 @@
 import {complete,type Steps} from '../core/works.js'
-import {BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
+import {Box3, Sphere, BufferAttribute, DataUtils, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
 // linear colour together in one 16-byte stride. WebGPU has no format of three
@@ -104,9 +104,27 @@ export function* storingPanels(geometry:BufferGeometry):Steps{
   const position=geometry.attributes.position
   if(!position||position.count*12<8192)return
   // Frustum tests must not wake a distant room.
-  geometry.computeBoundingSphere()
-  yield
-  geometry.computeBoundingBox()
+  // Three finds the same box again inside computeBoundingSphere. Reuse its
+  // centre and measure to the farthest vertex, keeping the tight sphere.
+  if(position instanceof BufferAttribute&&position.itemSize===3&&!position.normalized&&
+     position.array instanceof Float32Array&&!geometry.morphAttributes.position){
+    const xyz=position.array
+    const box=geometry.boundingBox??=new Box3(),sphere=geometry.boundingSphere??=new Sphere()
+    box.setFromArray(xyz)
+    box.getCenter(sphere.center)
+    yield
+    const {x,y,z}=sphere.center
+    let far=0
+    for(let i=0;i<xyz.length;i+=3){
+      const dx=xyz[i]-x,dy=xyz[i+1]-y,dz=xyz[i+2]-z
+      far=Math.max(far,dx*dx+dy*dy+dz*dz)
+    }
+    sphere.radius=Math.sqrt(far)
+  }else{
+    geometry.computeBoundingSphere()
+    yield
+    geometry.computeBoundingBox()
+  }
   for(const attr of [position,geometry.index,geometry.attributes.uv]){
     yield
     if(attr&&!(attr instanceof InterleavedBufferAttribute)&&attr.usage===StaticDrawUsage)storeCold(attr)

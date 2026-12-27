@@ -48,7 +48,7 @@ const NEARBY=150
 
 interface Wanted {
   o:Drawn;material:T.Material;key:string;target:T.RenderTarget|null
-  near:number;seen:boolean;first:boolean;order?:Order;patience:number
+  near:number;seen:boolean;first:boolean;order?:Order;patience:number;follow?:boolean
 }
 
 /** What is seen now goes first, then the ground, then what is near. */
@@ -110,7 +110,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
   function want(o:Drawn,material:T.Material,key:string,seen:boolean){
     const item=asked(material,key)
-    if(item)item.seen||=seen
+    if(item){
+      // A shape that moved into view during warmup keeps the cover up.
+      if(seen&&item.follow)display.missed++
+      item.seen||=seen
+    }
     else queue.push(wanted(o,material,key,seen))
   }
   /** The material to draw this with now. None if it has to wait. */
@@ -280,9 +284,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   /** Get ready what stands this near to the eye, also behind it, and what `all` names at any distance, most needed
    * first. The loading cover must be up. What takes longer than `patience` comes later.
-   * When `shadersOnly` is true, materials with un-uploaded pictures only gather one representative per shader
-   * instead of uploading every off-screen tile's textures. */
-  async function gather(metres:number,all:(o:T.Object3D)=>boolean=()=>false,patience=4000,shadersOnly=false){
+   * In `shaders` mode, materials with un-uploaded pictures only gather one representative per shader
+   * instead of uploading every off-screen tile's textures. Use `follow` after a full first frame, so the
+   * last off-camera batch can finish alongside the first shadows. */
+  async function gather(metres:number,all:(o:T.Object3D)=>boolean=()=>false,patience=4000,mode:'all'|'shaders'|'follow'='all'){
+    const shadersOnly=mode==='shaders'
     const end=now()+patience,items:Wanted[]=[],plain=new Map<string,Drawn>(),stack:T.Object3D[]=[scene]
     const sampled=shadersOnly?new Map<string,Wanted>():undefined
     eye.setFromMatrixPosition(camera.matrixWorld)
@@ -311,11 +317,21 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     items.unshift(...[...plain].map(([key,o])=>wanted(o,o.material as T.Material,key,true)))
     // Three limits compileAsync to 16 pipelines. On line 12 even 64 nearby shapes
     // needed only nine at once. Keep the smaller batches for a camera cut.
-    const batch=phone&&display.api==='WebGPU'&&metres>0&&!shadersOnly?64:4
+    const nearby=phone&&display.api==='WebGPU'&&metres>0&&!shadersOnly
+    const batch=nearby?64:4
     while(items.length&&now()<end){
       // A tile can leave while the ones before it are made ready. The stand-ins are in no scene.
       const some=items.splice(0,batch).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))
       if(!some.length)continue
+      // The first full frame already drew everything in view. Let its last
+      // off-camera order finish while the shadows start. Keep a single order
+      // in flight, as during the ride, and remember every completed material.
+      if(nearby&&mode==='follow'&&!items.length){
+        for(const item of some){item.seen=true;item.follow=true}
+        start(some)
+        working.push(...some)
+        return
+      }
       const order=display.ahead(scene,camera,some.map(item=>item.o),target)
       // Start the next batch as soon as this one finishes, even for shapes already on the card.
       let timer:ReturnType<typeof setTimeout>|undefined

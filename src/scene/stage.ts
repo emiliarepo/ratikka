@@ -857,7 +857,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
    * their shaders. The loading cover must be up. */
   async function prepareStreets(sealed=false){
     if(!started){started=true;fetchScans();fetchLamps();deferAdverts(false)}
-    if(!sealed)await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,true)
+    if(!sealed)await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,'shaders')
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
@@ -913,8 +913,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     note('first picture')
     frame(0,{})
     if(gameMode!=='menu'){
-      // With limited memory, prepare nearby ground before the first uncovered ride frame.
-      if(limitedMemory)await hold.gather(AROUND,base,12000)
+      // After a whole picture, finish the last nearby batch alongside the first shadows.
+      if(limitedMemory)await hold.gather(AROUND,base,12000,'follow')
       hold.begin(limitedMemory?0:undefined)
       covered=false
     }
