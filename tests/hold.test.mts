@@ -11,7 +11,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:(o:T.Object3D,easy:
   const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
+    api:'WebGPU',preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
     ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){
@@ -331,6 +331,24 @@ test('the next four shapes start as soon as the previous batch finishes behind t
   await gathered
   s.hold.begin(0)
   assert.equal(s.frame().length,8)
+})
+
+test('only nearby WebGPU shapes on a phone use larger loading batches',async()=>{
+  for(const [api,metres,size] of [['WebGPU',50,64],['WebGL 2',50,4],['WebGPU',0,4]] as const){
+    const s=setup(undefined,undefined,()=>undefined)
+    s.display.api=api
+    for(let i=0;i<65;i++)s.mesh('shop '+i)
+    const gathered=s.hold.gather(metres,()=>true)
+    for(let i=0;i<Math.ceil(65/size);i++){
+      assert.equal(s.orders.length,i+1)
+      assert.equal(s.orders[i].shapes.length,Math.min(size,65-i*size))
+      s.orders[i].done=true
+      await new Promise<void>(resolve=>setImmediate(resolve))
+    }
+    await gathered
+    s.hold.begin(0)
+    assert.equal(s.frame().length,65)
+  }
 })
 
 test('a shader that never comes does not keep the loading cover up',async()=>{
