@@ -82,6 +82,8 @@ A tile that changed since the bake, or came from a published city, counts as aut
 
 ## Ground materials
 
+On the three-sample grid, a street or kerb fills one or two bare samples between it and a tram bed. The surface cut follows the bed outline through that margin. A marked path, a planted strip or a full metre of open ground keeps its own surface. Area bakes carry a moved cut across even when both centre samples keep their materials, provided the staged edge still matches the old one.
+
 Each tile has a 193 × 193 height lattice and a material raster at one or three samples per metre. Heights are sampled at lattice points and materials at cell centres, with a guard band. [The seam test](../tests/test_material_seams.py) keeps both detail levels aligned.
 
 - Existing mapped and authored surfaces win over anything inferred.
