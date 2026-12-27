@@ -456,3 +456,22 @@ test('neighbouring landmarks finish on separate frames and attach only at the ol
   assert.equal(ring.group.children.length,0)
   assert.ok(work.idle)
 })
+
+test('a jump underground leaves the landmark in the queue until the street is visible',()=>{
+  let t=0
+  const work=new Works(()=>t)
+  const hall=nearbyLandmark(work,function*(){
+    t+=4
+    yield
+    return {group:new Group(),dispose(){}}
+  })
+  hall.select(0,false,true)
+  assert.equal(t,0)
+  work.run(3,1)
+  assert.equal(t,4)
+  assert.equal(hall.group.children.length,0)
+  hall.select(0)
+  assert.equal(hall.group.children.length,1)
+  assert.equal(t,4)
+  assert.ok(work.idle)
+})

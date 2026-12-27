@@ -1073,9 +1073,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   // Where the tracks and bridges were last looked through, and whether any of them still has to be laid.
   let seenX=NaN,seenZ=NaN,seenInside:boolean|undefined,unfinished=true
   let polishedHall:PolishedHall|null=null
-  function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
+  function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true,sealed=false){
     polishedHall=null
     if(!eye)return
+    // A train deep under the railway can plan the switches in slices. Leave the
+    // last position alone so a jump into the open still gets the complete track.
+    if(sealed&&!plan){layFor(PLAN);return}
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     const clock=record(_ctx)&&finite(_ctx.clock)?_ctx.clock:undefined

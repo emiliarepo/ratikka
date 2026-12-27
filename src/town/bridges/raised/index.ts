@@ -157,15 +157,24 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
   }
   // There are thousands of them, and all distances here are far longer than this.
   const step=8,last={x:Infinity,z:Infinity}
-  function update({x,z}:{x:number,z:number}){
-    if(Math.hypot(x-last.x,z-last.z)<step)return
-    Object.assign(last,{x,z})
-    for(const item of models){
+  let next=0,underCover=false
+  function update({x,z}:{x:number,z:number},sealed=false){
+    // A view from the street checks every deck, including any visited while underground.
+    const opening=underCover&&!sealed
+    underCover=sealed
+    if(opening)next=0
+    if(!opening&&!next&&Math.hypot(x-last.x,z-last.z)<step)return
+    const end=sealed?performance.now()+3:Infinity
+    for(;next<models.length;next++){
+      const item=models[next]
       const dist=Math.sqrt((x-item.x)**2+(z-item.z)**2)-item.L*.53
       const slab=item.slab(dist)
       if(slab)slab.castShadow=dist<145
       item.fine(dist)
+      if(sealed&&performance.now()>=end){next++;return}
     }
+    next=0
+    Object.assign(last,{x,z})
     for(const item of watched){
       item.mesh.visible=Math.hypot(x-item.x,z-item.z)-item.r<item.range
     }
