@@ -13,8 +13,8 @@ R = 48
 AXIS = np.arange(-R, R+1)
 
 
-def way(name, points, **tags):
-    return Feature(name, sh.LineString(points), tags)
+def way(ident, points, **tags):
+    return Feature(ident, sh.LineString(points), tags)
 
 
 @pytest.fixture
@@ -53,15 +53,26 @@ def test_a_short_bump_goes_and_the_street_keeps_its_level(lay, kind, bump):
     assert at(h, 30, 0) == pytest.approx(6, abs=.02)
 
 
-@pytest.mark.parametrize('apart, together', [(3, True), (9, False)])
-def test_lanes_of_one_street_lie_on_one_level_and_a_terrace_keeps_its_wall(lay, apart, together):
+@pytest.mark.parametrize('apart, named, together', [(3, False, True), (4, False, False), (4, True, False),
+                                                   (4.8, True, False), (5, True, False), (9, True, False)])
+def test_lanes_of_one_street_lie_on_one_level_and_a_terrace_keeps_its_wall(lay, apart, named, together):
     # The survey shows a face between the two streets, and they meet beyond it.
     face = np.interp(AXIS, [apart/2-.5, apart/2+.5], [0, 2.5])[:, None]*np.interp(AXIS, [-30, -20], [0, 1])
-    lanes = [way(n, [(-46, z), (46, z)], highway='unclassified', oneway='yes') for n, z in (('low', 0), ('high', apart))]
+    lanes = [way(n, [(-46, z), (46, z)], highway='unclassified', oneway='yes', name='Katu' if named else n)
+             for n, z in (('low', 0), ('high', apart))]
     h, _ = lay(6+face, *lanes)
-    step = at(h, 10, apart)-at(h, 10, 0)
+    step = at(h, 10, round(apart))-at(h, 10, 0)
     assert abs(step) < .3 if together else step == pytest.approx(2.5, abs=.2)
     assert at(h, -40, 0) == pytest.approx(6, abs=.15)
+
+
+@pytest.mark.parametrize('apart', [4, 4.8])
+def test_one_way_lanes_with_a_shared_crossover_stay_level(lay, apart):
+    face = np.interp(AXIS, [apart/2-.5, apart/2+.5], [0, 2.5])[:, None]*np.interp(AXIS, [-30, -20], [0, 1])
+    tags = dict(highway='unclassified', oneway='yes', name='Katu')
+    lanes = [way(n, [(-46, z), (-35, z), (46, z)], **tags) for n, z in (('low', 0), ('high', apart))]
+    h, _ = lay(6+face, *lanes, way('link', [(-35, 0), (-35, apart)], **tags))
+    assert abs(at(h, 10, round(apart))-at(h, 10, 0)) < .3
 
 
 def test_a_link_across_such_lanes_cuts_no_slot_into_them(lay):

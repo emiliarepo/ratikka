@@ -2,8 +2,8 @@ import {levels} from '../web/render/levels.js'
 import {calm} from './calm-sky.mjs'
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Raycaster,Vector3} from 'three'
-import {Works} from '../web/core/works.js'
+import {DataTexture,Group,Raycaster,Vector3} from 'three'
+import {Works,complete} from '../web/core/works.js'
 import {CityView,nearbyLandmark} from '../web/scene/city.js'
 import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {indexMesh,type Mesh} from '../web/core/triangles.js'
@@ -19,6 +19,26 @@ const plain={
 }
 const ring=[[-2,384],[-1,384],[-1,385]]
 const building={id:'b1',rings:[[ring]],tri:zeros(18)}
+
+test('a station prepares only the distinct ground masks that the mesh cannot cut',()=>{
+  const bounds:[number,number,number,number]=[-192,192,192,576]
+  const flat='if(worldPos.x>5.&&worldPos.x<8.&&worldPos.z>205.&&worldPos.z<211.)discard;'
+  const skirt='if(dFdx(worldPos.x)>0.)discard;'
+  const kit=terrainKit({bounds},noLand(bounds),calm(),undefined,'',(_x,z)=>z===384?skirt:flat)
+  const masks:unknown[]=[]
+  complete(kit.entrances({x:0,z:384},10,mesh=>{
+    masks.push(mesh.material.maskNode)
+    assert.equal(mesh.receiveShadow,true)
+    assert.ok(mesh.material.land instanceof DataTexture)
+    assert.equal(mesh.material.land.image.width,1)
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+  }))
+  const real=kit.create(hydrate({...plain}),0)
+  assert.ok(real.material.maskNode)
+  assert.equal(masks.length,1)
+  assert.equal(masks[0],real.material.maskNode)
+})
 
 test('packed centimetres restore the entire grid including a negative height, edge and signed wrap',()=>{
   const {h:old,...tile}=plain
@@ -189,7 +209,7 @@ function streamingCity(mobile:boolean){
   const cells:string[]=[]
   for(let i=-5;i<=15;i++)for(let k=-5;k<=5;k++)cells.push(i+'_'+k)
   const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
-  const disposed:string[]=[]
+  const disposed:string[]=[],skyline:number[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
     ground,level:levels[mobile?1:3],travel:{x:0,z:0},fast:false,skipped:0,fit:{},scenery:[],landmarks:[],generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
     active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),unready:new Map(),
@@ -199,15 +219,25 @@ function streamingCity(mobile:boolean){
     }},
     layers:{terrain:new Group()},buildings:{*steps(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
-    horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
+    hills:{update(_reach:number,x:number){skyline.push(x)}},horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
     terrain:{mark(){},cull(){},prepare(){},arrived:()=>false,async ready(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
       return field
     }},
   })
-  return {view,ground,disposed}
+  return {view,ground,disposed,skyline}
 }
+
+test('the first open selection rebuilds the skyline after moving underground',()=>{
+  const {view,skyline}=streamingCity(false)
+  view.select(0,0)
+  view.select(570,0,1,0,Infinity,false,true)
+  view.select(590,0,1,0,Infinity,false,true)
+  assert.deepEqual(skyline,[0])
+  view.select(590,0)
+  assert.deepEqual(skyline,[0,590])
+})
 
 test('mobile tile reads wait for rendering and fast travel releases old ground',async()=>{
   const {view,ground,disposed}=streamingCity(true)
@@ -360,6 +390,16 @@ test('a street directly above a sealed platform builds in steps until the exit',
   assert.equal(clock.steps,10)
 })
 
+test('a warming station finishes the first nearby batch under the cover and leaves distant streets for later',async t=>{
+  const {view,key,clock}=await slowTile(t,20,true)
+  view.loaded.set('4_0',hydrate({...plain,i:4,k:0,plants:[]}))
+  view.renderQueue.push({key:'4_0',distance:150,level:1,score:150})
+  await view.prepareMouth()
+  assert.equal(clock.steps,10)
+  assert.ok(view.active.has(key))
+  assert.ok(!view.active.has('4_0'))
+})
+
 test('missing ground beside the player does not wait',async t=>{
   const {view,ground}=await slowTile(t,20,true)
   view.process()
@@ -454,5 +494,24 @@ test('neighbouring landmarks finish on separate frames and attach only at the ol
   work.run(3,1)
   ring.select(210)
   assert.equal(ring.group.children.length,0)
+  assert.ok(work.idle)
+})
+
+test('a jump underground leaves the landmark in the queue until the street is visible',()=>{
+  let t=0
+  const work=new Works(()=>t)
+  const hall=nearbyLandmark(work,function*(){
+    t+=4
+    yield
+    return {group:new Group(),dispose(){}}
+  })
+  hall.select(0,false,true)
+  assert.equal(t,0)
+  work.run(3,1)
+  assert.equal(t,4)
+  assert.equal(hall.group.children.length,0)
+  hall.select(0)
+  assert.equal(hall.group.children.length,1)
+  assert.equal(t,4)
   assert.ok(work.idle)
 })

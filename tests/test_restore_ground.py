@@ -161,3 +161,29 @@ def test_keep_a_fitted_house_on_the_same_footprint_only(tmp_path):
     path.write_bytes(gzip.compress(json.dumps(tile).encode()))
     with pytest.raises(ValueError, match='footprint'):
         restore_ground.apply(stage, old/'city', [], houses=[('0_0', 'a', 'ground below the wall')])
+
+
+def test_restore_missing_bridge_with_its_rail_and_leave_other_decks(tmp_path):
+    stage, old = city(tmp_path/'new', 1000, 1, []), city(tmp_path/'old', 1000, 1, [])
+    bridge = slab('w3', 10, 12, 4, 5)
+    bridge['rim'] = [[10, 4, 0, 1], [22, 5, 0, 1]]
+    (old/'city/paths.rc').write_bytes(gzip.compress(json.dumps(dict(crossings=[bridge])).encode()))
+    path = stage/'city/paths.rc'
+    before = read(path)['crossings']
+    for _ in range(2):
+        restore_ground.apply(stage, old/'city', [], whole=['w3'])
+        assert read(path)['crossings'] == before+[bridge]
+
+
+def test_finished_ground_keeps_the_checked_parking_and_relists_moved_lamps(tmp_path):
+    stage, old = city(tmp_path/'new', 1500, 1, []), city(tmp_path/'old', 1000, 1, [])
+    path = stage/'city/tiles/0_0.rc'
+    tile = read(path)
+    tile['props'] = [['parked_car', 60, 15, 60, 0, 1, 'bay:1'], ['light', 62, 15, 60, 0, 1, 'pole']]
+    path.write_bytes(gzip.compress(json.dumps(tile).encode()))
+    lamps = stage/'city/lamps.rc'
+    lamps.write_bytes(gzip.compress(json.dumps(dict(kinds=[['post', 1]], tiles={})).encode()))
+    restore_ground.apply(stage, old/'city', [(60, 60, 12)], finished=True)
+    assert [p[2] for p in read(path)['props']] == [10, 10]
+    assert read(lamps)['tiles']['0_0'] == [0, 310, 50, 300, 0]
+    assert json.loads((stage/'release.json').read_bytes())['files']['lamps.rc'] == hashlib.sha256(lamps.read_bytes()).hexdigest()

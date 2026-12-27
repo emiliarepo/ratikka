@@ -9,7 +9,7 @@ import {Fn,If,abs,attribute,bool,cameraPosition,cameraViewMatrix,dFdx,dFdy,clamp
 import {addLamplight} from '../../render/lamplight.js'
 import {ASPHALT,BRICK,MEAN,METRES,PLASTER,SLAB,ZINC,askew,scan,scanned,scanSlope} from '../../render/materials.js'
 import {SheenMaterial,type Light} from '../../render/gpu/lit.js'
-import {among,ownTexture,steady} from '../../render/gpu/nodes.js'
+import {among,ownNumber,ownTexture,steady} from '../../render/gpu/nodes.js'
 import {showing,streetSeen} from '../streets/furniture/shader.js'
 import {createAir} from '../../render/sky.js'
 import {COMMON,shopRoom} from './shopfronts/room.js'
@@ -51,6 +51,7 @@ export function masonryLight(light:Light,u:SkyUniforms,n:V3,coverage:F=one){
 /** A tile of houses, with the table of the windows in its walls. */
 export class FacadeMaterial extends SheenMaterial {
   openings:Texture=blank
+  readonly shadowWeight={value:1}
   constructor(shaded=false,shape=deepLamps){super(shaded?shape:lamps)}
 }
 
@@ -307,7 +308,8 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     const street=one.sub(smoothstep(.12,2.1,rise.add(wash.mul(.46))))
     const deposit=end.mul(.26).add(crown.mul(.36)).add(street.mul(.38)).mul(worn).mul(clearWall)
     const pigment=luminance(wall).toVar()
-    const lime=mix(vec3(pigment),wall,deep?select(brick,1.18,1.07):select(brick,.81,.66))
+    // Carry the house paint across distance. Only the relief fades.
+    const lime=mix(vec3(pigment),wall,deep?select(brick,1.18,1.07):select(brick,.81,rooms?.66:select(old,1.08,.66)))
     wall.assign(lime.mul(wash.mul(.41).mul(worn).mul(clearWall).add(1)).mul(one.sub(deposit)))
     const wallReach=select(finer,151,80).toVar()
     If(masonry.and(dist.lessThan(wallReach)),()=>{
@@ -451,6 +453,22 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
       const detailed=held(carved.and(tower.not()).and(dist.lessThan(185)))
       // The depth fades in over a stretch of street, so nothing pops as a tram comes near.
       const nearby=held(one.sub(smoothstep(126,182,dist)))
+      const streetView=one.sub(smoothstep(67,112,dist)).mul(one.sub(night))
+      if(!rooms)If(streetView.greaterThan(0).and(works.or(office)),()=>{
+        // A course of granite runs level above the sloping foot of the wall.
+        const up=rise.mul(size.y).toVar()
+        const base=one.sub(smoothstep(.72,.86,up))
+        const damp=one.sub(smoothstep(.02,.53,up.add(wash.mul(.29))))
+        wall.assign(mix(wall,wall.mul(.31).add(vec3(.061,.062,.063)),base.mul(streetView)))
+        wall.mulAssign(one.sub(damp.mul(.76).mul(streetView)))
+        // Broad service walls have a darker lower storey and panel returns.
+        If(works,()=>{
+          const seam=line(min(uv.x,one.sub(uv.x)),.012,dd.x)
+          const joint=line(min(y,one.sub(y)),.015,dd.y)
+          const foot=one.sub(smoothstep(.92,1,rise))
+          wall.mulAssign(one.sub(seam.mul(.44).add(joint.mul(.28)).add(foot.mul(.23)).mul(streetView)))
+        })
+      })
       const occupied=ground.and(flags.greaterThan(int(1))).and(cell.x.lessThan(23)).and(cell.x.greaterThanEqual(0))
         .and(flags.bitAnd(int(uint(2).shiftLeft(uint(max(cell.x,0))))).notEqual(int(0)))
       const bare=held(wall),base=held(float(0)),stoneTop=held(float(-9))
@@ -624,6 +642,34 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
         ledge(top,float(.26),select(historic.or(civic),.46,.24),stucco,one)
         If(historic.or(civic).or(funz),()=>{ledge(one.sub(wp.y).mul(size.y).add(.02),float(.15),float(.19),stucco,one)})
       })
+      if(!rooms)If(works.or(office).and(streetView.greaterThan(0)),()=>{
+        const top=headRoom.mul(size.y)
+        const belt=one.sub(wp.y).mul(size.y)
+        const down=min(top,select(belt.greaterThan(0),belt,99))
+        const shade=one.sub(smoothstep(.04,.48,down)).mul(smoothstep(.015,.07,down))
+        wall.mulAssign(one.sub(shade.mul(.66).mul(streetView)))
+      })
+      if(!rooms)If(old.and(clearWall.greaterThan(0)),()=>{
+        // The shop storey has six courses of stone below the plaster.
+        const upper=smoothstep(.94,1.03,wp.y)
+        const lift=fract(wp.y.mul(6))
+        const bed=line(min(lift,one.sub(lift)),.038,dd.y.mul(6))
+        const stone=vec3(.48,.43,.38).mul(one.sub(bed.mul(.65)))
+        wall.mulAssign(mix(vec3(1),stone,one.sub(upper).mul(clearWall)))
+        // The outer lip catches sky, the recess underneath remains in shade.
+        const top=headRoom.mul(size.y)
+        const belt=one.sub(wp.y).mul(size.y).add(.2)
+        const down=min(top,select(belt.greaterThan(0),belt,top))
+        const shade=one.sub(smoothstep(.23,.94,down)).mul(smoothstep(.12,.2,down))
+        const lip=line(abs(down.sub(.08)),.075,fine.y)
+        wall.mulAssign(one.add(lip.mul(1.42).sub(shade.mul(.85)).mul(clearWall)))
+        // One raised pier between bays with a lit and a shaded return.
+        const pier=min(uv.x,one.sub(uv.x))
+        const side=sign(uv.x.sub(.5))
+        const shoulder=line(abs(pier.sub(.085)),.031,dd.x)
+        const raised=line(pier,.078,dd.x)
+        wall.mulAssign(one.add(raised.mul(.19).sub(shoulder.mul(side.mul(.57).add(.24))).mul(upper).mul(clearWall)))
+      })
       const inBay=style.notEqual(0).and(wp.y.greaterThanEqual(0)).and(wp.y.lessThan(floorNo)).and(field.w.greaterThanEqual(.91)).and(headRoom.greaterThanEqual(.05))
         .and(cell.x.greaterThanEqual(0)).and(cell.x.lessThan(field.w)).and(occupied.not())
       const blindWall=bool(false).toVar()
@@ -787,7 +833,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const shallow=shop.or(entry).or(balcony).or(surveyed).not()
           const closeFrame=one.sub(smoothstep(34,63,dist)).mul(select(shallow,1,0)).toVar()
           const depth=mix(mix(.09,setback,nearby),select(plaster,deep?.39:.235,deep?.31:.198),closeFrame).toVar()
-          const inset=vec2(uv.x,y).sub(ang.mul(vec2(depth).div(size))).toVar()
+          const shift=ang.mul(vec2(depth).div(size))
+          const opening=streetView.mul(select(shop.or(entry).or(balcony),0,1))
+          // Limit the projected recess on narrow bays so the jamb cannot
+          // cover the entire pane when seen down the street.
+          const recess=rooms?shift:mix(shift,shift.clamp(vec2(halfW.mul(-.65),-.14),vec2(halfW.mul(.65),.14)),opening)
+          const inset=vec2(uv.x,y).sub(recess).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.028)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.028))).toVar()
           const room=hash(address.add(27)).toVar(),tint=hash(address.add(53)).toVar()
@@ -993,6 +1044,20 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             mirrored.assign(mix(1,shaded,nearby.mul(.66)))
             shaded.assign(mix(1,shaded.mul(mix(1,mix(.72,1,open),inSun)),nearby))
           })
+          if(!rooms){
+            const under=sill.sub(y).mul(size.y)
+            const width=line(x,halfW.add(.049),dd.x)
+            const lip=line(abs(under.sub(.05)),.06,fine.y)
+            const cast=smoothstep(.08,.14,under).mul(one.sub(smoothstep(.16,.42,under)))
+            const span=width.mul(opening)
+            wall.mulAssign(one.add(lip.mul(.89).sub(cast.mul(.77)).mul(span)))
+            const head=one.sub(smoothstep(.015,.11,edge.y)).mul(step(.5,y))
+            const cheek=smoothstep(.005,.095,edge.x)
+            const light=select(uv.x.lessThan(.5),ray.x,ray.x.negate()).clamp(0,1).mul(inSun)
+            const face=wall.mul(cheek.mul(.25).add(.11).add(light.mul(.64))).mul(one.sub(head.mul(.75)))
+            lining.assign(mix(lining,face,opening))
+            mirrored.mulAssign(one.sub(head.mul(.69).mul(opening)))
+          }
           const result=mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
           If(upperBay,()=>{
             // A recessed opening sees little sky at the head and jambs.
@@ -1028,6 +1093,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const rim=one.sub(smoothstep(.02,.21,abs(min(halfW.sub(x).mul(size.x),min(lintel.sub(y),y.sub(sill)).mul(size.y)))))
             const spill=lit.mul(night).mul(nearby).mul(one.sub(aperture)).mul(rim)
             glow.addAssign(warmth.mul(spill).mul(mix(.09,.42,inner)))
+          }
+          if(!rooms){
+            const horizon=smoothstep(.18,.37,reflectedRay.y.add(cell.y.mul(.051)).add(coating.mul(.12)))
+            const sky=mix(vec3(.024,.019,.016),skyMid.mul(.52),horizon)
+            const flash=sky.mul(coating.mul(.92).add(.09)).mul(mirrored)
+            glow.assign(mix(glow,glow.mul(.38).add(flash.mul(aperture)),opening))
           }
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
@@ -1093,6 +1164,13 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           const axis=select(edge.x.lessThan(edge.y),vec2(sign(uv.x.sub(.5)),0),vec2(0,sign(y.sub(.5))))
           relief.assign(mix(relief,axis.mul(.68),bevel).mul(one.sub(inner)))
           // Only the pane has a polished finish. Paint on the sash stays matte.
+          if(!rooms){
+            // As the sash and jamb merge into a pixel, keep the shadow
+            // of the whole opening instead of averaging it into pale paint.
+            const narrow=smoothstep(.08,.38,dd.x.div(max(halfW,.035))).mul(opening)
+            const hollow=mix(vec3(.026,.034,.045),wall.mul(.34),tint)
+            result.assign(mix(result,hollow,inner.mul(narrow).mul(.87)))
+          }
           glassShare.assign(aperture.mul(sunBright))
           rough.assign(mix(rough,.24,aperture))
           wall.assign(mix(result,wall.mul(.79),fade.mul(deep?middle.mul(-.4).add(.75):.75)))
@@ -1186,6 +1264,12 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     if(!rooms){
       const above=max(0,wp.y.sub(soil)),street=one.sub(smoothstep(1.7,4.2,above))
       const warm=shade.mul(smoothstep(.35,.68,sunDir.y)).mul(street).mul(one.sub(glassShare))
+      // Diffuse sky falls away towards the pavement. Light from the
+      // opposite frontage still reaches the first residential storey.
+      const plaster=select(old,1,0).mul(clearWall).mul(one.sub(glassShare))
+      const spill=smoothstep(.15,.83,above).mul(one.sub(smoothstep(1.18,3.8,above)))
+      wall.mulAssign(mix(vec3(1),mix(vec3(.56,.58,.61),vec3(1.42,1.48,1.55),exposure),plaster.mul(shade)))
+      glow.addAssign(wall.mul(vec3(.135,.119,.101)).mul(spill).mul(plaster).mul(shade))
       wall.mulAssign(vec3(.28,.20,.12).mul(warm).add(1))
     }
   }
@@ -1307,6 +1391,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     light.directDiffuse.mulAssign(facing.mul(5).clamp(-.75,.42).mul(u.raking).add(1))
     deepLamps(light)
   }
+  // Let near and distant tiles share the facade program. Only the near
+  // tiles take the sun map, and the same wall can move between levels.
+  const weight=ownNumber<FacadeMaterial>(m=>m.shadowWeight.value)
+  const receive=Fn(([shadow]:[V3])=>select(weight.greaterThan(0),shadow,vec3(1)))
   return (openings:Texture=blank)=>{
     const m=new FacadeMaterial(true,lit)
     m.openings=openings
@@ -1316,6 +1404,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
     m.roughnessNode=rough
     m.emissiveNode=glow
     m.userData.panes=true
-    return steady(m,scanned)
+    Object.assign(m,{receivedShadowNode:receive})
+    return steady(m,scanned,m.shadowWeight)
   }
 }

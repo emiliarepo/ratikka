@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {vec2} from 'three/tsl'
 import {complete,type Work} from '../../core/works.js'
-import {SIZE,type Shift,type Tile} from './spatial.js'
+import {SIZE,cellDistance,type Shift,type Tile} from './spatial.js'
 import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
 import {shareShaders} from '../../render/gpu/forget.js'
@@ -335,6 +335,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   }
   distant.name='Maa • far'
   const stride=72,patches:Patch[]=[]
+  const across=Math.ceil(nx/stride),down=Math.ceil(nz/stride)
+  const laid=new Uint8Array(across*down),coverage=arrayTexture(laid,across,down)
   for(let row=0;row<nz;row+=stride)for(let col=0;col<nx;col+=stride){
     const dx=Math.min(nx-col,stride),dz=Math.min(nz-row,stride)
     patches.push({origin:[x+(col+dx*.5)*step,z+(row+dz*.5)*step],col,row,dx,dz,mesh:null,away:0})
@@ -396,13 +398,14 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   }
   // Expand only nearby patches, with a margin on either side of the original cutoff.
   /** Returns how many patches had to be laid at once, because nobody had come near them before. Without `hurry` none are. */
-  function cull(cx:number,cz:number,radius:number,hurry=true){
+  function cull(cx:number,cz:number,radius:number,hurry:boolean|'ahead'=true){
     const limit=reach=radius+410
     let hurried=0
     if(hurry)far.want(cx,cz,limit+AHEAD+stride*step)
     if(seen!==far.arrivals)horizonMap.needsUpdate=true
     seen=far.arrivals
     late=false
+    let changed=false
     for(const patch of patches){
       const {origin,col,row,dx,dz}=patch
       const d2=patch.away=(origin[0]-cx)**2+(origin[1]-cz)**2
@@ -425,7 +428,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
       }else if(patch.laying&&d2>(limit+AHEAD+100)**2)forget(patch)
       if(!patch.mesh&&patch.laid!==null&&d2<(limit+48)**2){
         if(!patch.laid){
-          if(!hurry)continue
+          // Under cover, request the same patches but let prepare() lay them in slices.
+          if(hurry!==true)continue
           // After a jump the ground cannot wait.
           hurried++
           patch.laid=complete(patch.laying!)
@@ -442,7 +446,10 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         freezeStaticSubtree(mesh)
       }
       if(patch.mesh)patch.mesh.visible=d2<limit**2
+      const index=row/stride*across+col/stride,value=patch.mesh?.visible?255:0
+      if(laid[index]!==value){laid[index]=value;changed=true}
     }
+    if(changed)coverage.needsUpdate=true
     return hurried
   }
   /** Whether distant ground has arrived that `cull` has not seen. */
@@ -575,5 +582,32 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
   /** All that opens the near ground of a tile. */
   const texts=(x:number,z:number)=>opening(x,z)+(nearFragment?.(x,z,SIZE)??'')
-  return {distant,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
+  // The only part of a station opening that needs a new program is what
+  // could not be cut from the mesh. Survey it without loading any tiles.
+  function* entrances(at:{x:number;z:number},reach:number,offer:(mesh:TerrainMesh)=>void):Work{
+    const seen=new Set<string>()
+    for(let i=Math.floor((at.x-reach)/SIZE);i<=Math.floor((at.x+reach)/SIZE);i++){
+      for(let j=Math.floor((at.z-reach)/SIZE);j<=Math.floor((at.z+reach)/SIZE);j++){
+        if(cellDistance(at.x,at.z,i,j)>reach)continue
+        yield
+        const x=i*SIZE,z=j*SIZE,cuts=texts(x,z)
+        if(!cuts.trim())continue
+        const {rest}=yield* readHoles(cuts,[x,z,x+SIZE,z+SIZE])
+        if(!rest||seen.has(rest))continue
+        seen.add(rest)
+        // The layout of a street tile, with just one texel of each picture.
+        const land=arrayTexture(new Uint8Array(1),1,1),edges=arrayTexture(new Uint8Array(4),1,1,T.RGBAFormat)
+        const material=ground.near(land,new T.Vector3(x,z,1),noRock,edges,false)
+        material.maskNode=ground.mask(rest)
+        material.addEventListener('dispose',()=>{land.dispose();edges.dispose()})
+        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),material)
+        mesh.geometry.deleteAttribute('uv')
+        mesh.receiveShadow=true
+        mesh.name='maa '+i+'_'+j+' ahead'
+        offer(mesh)
+        yield
+      }
+    }
+  }
+  return {entrances,distant,coverage,horizonMap,patchSize:stride*step,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
 }

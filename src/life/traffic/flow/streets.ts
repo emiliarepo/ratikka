@@ -96,6 +96,10 @@ export class Streets {
       }
       near.push(tram)
       if(distance>far)continue
+      if(!speed&&!t.doors&&this.clearance.room(t)<=.1){
+        const car=this.clearance.blocker(t)
+        if(car)tram.queuedBehind=Math.floor(car.id/2)
+      }
       // Section by section, since a tram in a bend is anything but straight.
       // A tram driven from the other cab still follows its route forwards.
       const {parts,spec}=this.body(t),forward=t.flip?1:-1
@@ -119,7 +123,11 @@ export class Streets {
       return {id,p,prev:was.get(id)??p,speed:car.speed}
     }))
     this.clearance.refresh(this.users)
-    if(this.cycles)this.cycles.around(this.users.map(({id,p,speed})=>({...p,id,speed})))
+    if(this.cycles){
+      const around=this.users.map(({id,p,speed})=>({...p,id,speed}))
+      for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)around.push({...rider,id:rider.id})
+      this.cycles.around(around)
+    }
   }
 }
 

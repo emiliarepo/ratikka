@@ -98,8 +98,8 @@
   {
     "name": "a late road connection admits a car without a rail crossing permit",
     "file": "life/traffic/flow/index.js",
-    "from": "if (next >= 0 && this.kind[k] === LANE && this.held[i] !== next",
-    "to": "if (false && this.kind[k] === LANE && this.held[i] !== next",
+    "from": "if (next >= 0 && this.kind[k] === LANE && !this.owns(i, next)",
+    "to": "if (false && this.kind[k] === LANE && !this.owns(i, next)",
     "check": "tests/one-network.test.mjs",
     "fails": "a crossing inside braking distance"
   },

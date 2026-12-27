@@ -1,1 +1,0 @@
-The bridges at Malmi and Porkkalankatu follow the measured road surface, giving trains more room at Malmi. More Helsinki bridges now follow the laser survey, with longer ramps where the road meets a raised or lowered deck.

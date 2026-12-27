@@ -48,7 +48,7 @@ export function load(dir:string){
   table.sharing=createSharing(paths.sharing)
   const meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
   const ground=new Ground(meta,paths,section)
-  return {routes,table,ground,roads,dir}
+  return {routes,table,ground,roads,dir,paths}
 }
 type World=ReturnType<typeof load>
 interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean;board?:boolean}

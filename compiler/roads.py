@@ -780,7 +780,12 @@ class Painter:
         for row, a, b, deck in runs:
             if b-a < 1:
                 continue
-            at = self.corners(street, a, b)
+            at = corners = self.corners(street, a, b)
+            # A straight street can rise over several slabs. Keep the profile
+            # within half a centimetre before rounding heights to centimetres.
+            if deck is not None:
+                at = np.r_[np.concatenate([np.linspace(u, v, math.ceil((v-u)/.5), endpoint=False)
+                                           for u, v in zip(at, at[1:])]), b]
             p, _, left, right = street.at(at)
             y = None
             if isinstance(deck, list):
@@ -793,6 +798,15 @@ class Painter:
                     if deck.get('bridge', 'no') != 'no':
                         continue
                     row = (row[0] & ~DECK, *row[1:])
+            if deck is not None:
+                keep = corners
+                if y is not None:
+                    profile = sh.LineString(np.column_stack((at, y))).simplify(.005)
+                    keep = np.union1d(keep, sh.get_coordinates(profile)[:, 0])
+                take = np.searchsorted(at, keep)
+                at, p, left, right = at[take], p[take], left[take], right[take]
+                if y is not None:
+                    y = y[take]
             cell = np.floor((p[:-1]+p[1:])/2/T).astype(int)
             first = 0
             for j in range(1, len(cell)+1):
@@ -855,11 +869,47 @@ class Painter:
         return out
 
 
+def lane_guards(city):
+    """Protect the open side of a bank carrying parallel lanes of one street."""
+    for way in city.ways:
+        name = way.get('name')
+        if not name or way.get('oneway') != 'yes' or not road(way) or level(way) or way.g.length < 6:
+            continue
+        half = width(way, way.get('highway'))/2
+        if half < 2.2:
+            continue
+        near = [f for f in city.ways.near(way.g, half+5) if f.id != way.id]
+        lanes = [f.g for f in near if f.get('name') == name and f.get('oneway') == 'yes' and road(f) and not level(f)]
+        if not lanes:
+            continue
+        p = sh.get_coordinates(sh.segmentize(way.g, 1))
+        middle = city.land.height(p)
+        for side in (-1, 1):
+            out = normals(p)*side
+            # Keep the posts on the high side of the last metre of sloping ground.
+            edge = p+out*(half-.75)
+            drop = middle-city.land.height(p+out*(half+1.5))
+            on = (drop > 1.2) & (np.abs(middle-city.land.height(edge)) < .35)
+            if not on.any():
+                continue
+            on &= sh.dwithin(sh.points(p-out*4), sh.MultiLineString(lanes), 1.2)
+            points = sh.points(edge)
+            for f in near:
+                if main_surface(f) and (f.get('barrier') or f.get('highway') or f.get('railway')):
+                    reach = max(2, width(f, f.get('highway'))/2+.5) if road(f) else 2
+                    on &= ~sh.dwithin(points, f.g, reach)
+            for layer in (city.tracks, city.crossings):
+                on[layer.index.query(points, predicate='dwithin', distance=2)[0]] = False
+            for a, b in np.flatnonzero(np.diff(np.r_[False, on, False])).reshape(-1, 2):
+                if b-a > 1 and (line := sh.LineString(edge[a:b])).length >= 5:
+                    yield Feature(way.id, line, {'barrier': 'guard_rail'})
+
+
 def barrier_rows(city, walls):
     """Mapped guard rails and noise walls as packed polylines on the ground.
 
     scripts/bridge_rails.py gives the rails of bridges to their decks."""
-    for f in [*(w for w in city.ways if w.get('barrier') == 'guard_rail'), *walls]:
+    for f in [*(w for w in city.ways if w.get('barrier') == 'guard_rail'), *walls, *lane_guards(city)]:
         kind = 1 if f.get('wall') == 'noise_barrier' else 0
         if level(f) < 0 or f.g.length < 2:
             continue

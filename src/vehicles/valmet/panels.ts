@@ -8,6 +8,7 @@ export type { CarSection };
 export type Materials = TramMaterials & {
   rubber: T.MeshLambertMaterial;
   instruments?: T.MeshBasicMaterial;
+  spill?: T.MeshBasicMaterial;
 };
 export type Move = (fraction: number) => void;
 type Door = typeof valmetSpec.doors[number];

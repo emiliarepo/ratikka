@@ -52,7 +52,10 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     // Lose the outer strands of a tuft first.
     const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)).toVar()
     const spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
-    const kept=one.sub(smoothstep(reach.mul(.42),reach.mul(.93),away.add(pick.mul(reach).mul(.19)))).mul(spare).toVar()
+    // In the short phone radius the cab hides the first few metres.
+    // Keep blades upright until they clear the sill, then taper to zero.
+    const short=one.sub(smoothstep(6,11,reach)).toVar()
+    const kept=one.sub(smoothstep(reach.mul(mix(.42,.73,short)),reach.mul(mix(.93,.99,short)),away.add(pick.mul(reach).mul(mix(.19,.07,short))))).mul(spare).toVar()
     const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
     const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
     // A blade never gets thinner than its pixel. Far rows stay calm.
@@ -71,6 +74,8 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
     base.mulAssign(mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry))
     // Some straw, and fresher tips.
     base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
+    // Mown lawns stay green between the worn strips beside the rails.
+    base.assign(mix(base,base.mul(vec3(.64,1.04,.69)),step(.5,kind.y).mul(step(kind.y,1.5))))
     base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
     const reed=mix(vec3(.026,.089,.023),vec3(.32,.208,.069),autumn)
     const head=smoothstep(.72,1,up).mul(pick)

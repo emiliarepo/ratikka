@@ -7,10 +7,15 @@ import type {Sill} from '../walkers/pose.js'
 interface MovingActor extends Position {id:number;speed:number;yaw:number}
 export interface StreetPerson extends MovingActor {
   pose?:'sit'|'cycle'|'walk'|'stand'|'wait'
+  cityBike?:'saddle'|'follow'|'pushing'
+  steer?:number
+  wheel?:number
+  bank?:number
   hand?:number
   grip?:number
   sill?:Sill
   aboard?:boolean
+  crossing?:boolean
   /** How far somebody who has just come into view has taken shape, from 0 to 1. */
   fade?:number
   footing?:Footing

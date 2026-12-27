@@ -476,3 +476,50 @@ def test_grass_follows_a_diagonal_slope_inside_a_metre_square():
     ground = rw.bank_cover(tile, heights, rw.Ways(), [], rw.EASY)
     edge = (ground[145:157] == GRASS).argmax(axis=1)
     assert np.all(np.diff(edge) == -1)
+
+
+def test_a_kept_station_tile_can_grow_grass_without_moving_its_floor(stage):
+    from base64 import b64decode
+    from compiler.layout import GRASS
+
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    tile['hPlanes'] = fold(np.tile(1000 - 70*np.clip(np.arange(193)-35, 0, 8), (193, 1)))
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1, keep={(0, 0)})
+    result = rw.read(path)
+    ground = np.frombuffer(b64decode(result.pop('ground')), 'u1').reshape(194, 194)
+    assert ground[40, 40] == GRASS and ground[40, 30] == PAVE
+    tile.pop('ground')
+    assert result == tile
+
+
+def test_a_mapped_wall_alone_does_not_hold_paving_on_a_cliff():
+    from compiler.layout import GRASS
+
+    paint = np.full((194, 194), PAVE, 'u1')
+    tile = dict(i=0, k=0, factor=1, ground=b64encode(paint).decode())
+    h = np.tile(20-np.clip(np.arange(197)-30, 0, 8), (197, 1))
+    ways = rw.Ways([sh.LineString([(10, 55), (70, 55)])], [1.5], [sh.LineString([(33, 10), (33, 80)])])
+    drawn = [[0, [33, 60, 12, 20, 33, 80, 12, 20]]]
+    out = rw.bank_cover(tile, h, ways, drawn, rw.EASY)
+    assert out[40, 33] == GRASS and out[55, 33] == out[70, 33] == PAVE
+
+
+def test_a_path_along_a_mapped_wall_keeps_its_level_and_the_wall():
+    from types import SimpleNamespace
+    z, x = np.mgrid[:rw.SIZE, :rw.SIZE].astype(float)-rw.HALO
+    h = 7+np.clip((x-70-.2*(z-12)+1)*1.25+2.5, 0, 5)
+    wall = sh.LineString([(70, 12), (102.6, 175)])
+    path = sh.affinity.translate(wall, xoff=-1.4)
+    ways = rw.Ways([path], [1.05], walls=[wall])
+    stage = SimpleNamespace(ways=ways, landings=sh.STRtree([]),
+                            window=lambda i, k: (h, np.full(x.shape, PAVE), np.ones(x.shape, bool)))
+    _, _, (rows, dx, dz, ground) = rw.opened(stage, 0, 0)
+    lines = [q-np.array([rw.HALO, rw.HALO, 0, 0]) for q in rows]
+    assert not ways.lost(0, 0, h, ground, lines)
+    assert any(sh.LineString(q[:, :2]).intersection(wall.buffer(.1)).length > 160 for q in lines)
+    # The walking surface meets the wall on the diagonal, including beside the path.
+    distance = x-70-.2*(z-12)
+    beside = (z > 20) & (z < 160) & (abs(distance) < .95)
+    assert np.max(abs(distance+dx-.2*dz)[beside]) < .08

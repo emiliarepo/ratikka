@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {BikeHire,bikeTrial} from '../web/travel/bike-hire.js'
+import {tramSession} from './fixtures/tram-session.mjs'
+import {journeyCommand} from '../web/ui/journey-command.js'
+import {surfacePrompt} from '../web/ui/prompt.js'
+import {occupied,stations} from '../web/travel/city-bikes.js'
+
+test('take, walk the bike, ride and return at the far end of another rack',()=>{
+  const a={...stations[0],x:0,z:0,yaw:0,docks:24,bikes:16}
+  const b={...a,x:200,bikes:23}
+  const hire=new BikeHire([a,b])
+  const p={x:-8,y:0,z:1.55,bearing:0}
+  const ground={surface:()=>({y:0,blocked:false})}
+  function use(label:string){
+    const offer=hire.offer(p,ground)
+    assert.ok(offer)
+    assert.equal(offer.label,label)
+    return hire.use(offer,p)
+  }
+  assert.ok(use('Take a bike'))
+  assert.equal(a.bikes,15)
+  p.x=100
+  use('Get off')
+  assert.equal(hire.pushing,true)
+  use('Ride bike')
+  p.x=208
+  use('Return bike')
+  assert.equal(b.bikes,24)
+  assert.equal(hire.ride,undefined)
+  p.y=6
+  assert.equal(hire.offer(p,ground),undefined)
+})
+
+test('empty stations, full racks, abandoned trips and repeated taps conserve bikes',()=>{
+  const a={...stations[0],x:0,z:0,yaw:0,docks:6,bikes:0}
+  const b={...a,x:30,bikes:6}
+  const hire=new BikeHire([a,b])
+  const p={x:0,y:0,z:1,bearing:0}
+  const ground={surface:()=>({y:0,blocked:false})}
+  assert.equal(hire.offer(p,ground),undefined)
+  p.x=30
+  const offer=hire.offer(p,ground)
+  assert.ok(offer)
+  hire.use(offer,p)
+  hire.use(offer,p)
+  assert.equal(b.bikes,5)
+  a.bikes=6
+  p.x=0
+  assert.equal(hire.offer(p,ground)?.label,'Get off')
+  hire.reset()
+  assert.equal(b.bikes,6)
+  assert.equal(hire.ride,undefined)
+})
+
+test('the street prompt and transfer action move only the bike nearest the player',()=>{
+  const game=tramSession('walk'),row=stations.find(s=>s.name==='Karhupuisto')!
+  const before=Array.from({length:row.docks},(_,i)=>occupied(row,i))
+  const p=game.walker!
+  p.x=row.x-row.docks*.375*Math.cos(row.yaw)
+  p.z=row.z+row.docks*.375*Math.sin(row.yaw)
+  const prompt=()=>surfacePrompt(game,{served:false,departing:false})
+  assert.equal(game.bikeOffer(),undefined)
+  assert.notEqual(prompt()?.label,'Take a bike')
+  journeyCommand('transfer',game)
+  assert.equal(game.bicycle,undefined)
+  game.bikesEnabled=true
+  assert.deepEqual(prompt(),{action:'transfer',label:'Take a bike'})
+  journeyCommand('transfer',game)
+  assert.ok(game.bicycle)
+  assert.deepEqual(before.map((_,i)=>occupied(row,i)),before.map((full,i)=>full&&i!==before.indexOf(true)))
+  p.x+=30
+  assert.equal(prompt()?.label,'Get off')
+  journeyCommand('transfer',game)
+  assert.ok(game.hire.pushing)
+  game.stride(1/60,{forward:1})
+  assert.equal(prompt()?.label,'Ride bike')
+  journeyCommand('transfer',game)
+  p.x-=30
+  assert.equal(prompt()?.label,'Return bike')
+  journeyCommand('transfer',game)
+  assert.equal(game.bicycle,undefined)
+  assert.deepEqual(before.map((_,i)=>occupied(row,i)),before)
+})
+
+test('one press after a fall restores the same heading',()=>{
+  const game=tramSession('walk'),row=stations[0],p=game.walker!
+  game.bikesEnabled=true
+  Object.assign(p,{x:row.x,z:row.z,bearing:.7})
+  journeyCommand('transfer',game)
+  const bike=game.bicycle!
+  bike.speed=5
+  for(let i=0;i<70;i++)game.stride(1/60,{forward:1})
+  bike.slip()
+  assert.equal(surfacePrompt(game,{served:false,departing:false})?.label,'Get up')
+  const heading=bike.heading
+  journeyCommand('transfer',game)
+  assert.equal(bike.fallen,false)
+  assert.equal(p.bearing,heading)
+  assert.equal(bike.speed,0)
+  game.hire.reset()
+})
+
+test('passing a tram door cannot board the rider or take a bike aboard',()=>{
+  const game=tramSession('walk'),p=game.walker!
+  assert.ok(game.wait())
+  const entry=game.boardable()
+  assert.ok(entry)
+  const station={...stations[0],x:p.x,z:p.z,bikes:2}
+  game.hire.use({label:'Take a bike',station,near:0},p)
+  assert.equal(game.boardable(),null)
+  assert.equal(game.board(entry),false)
+  game.hire.use({label:'Get off'},p)
+  assert.equal(game.boardable(),null)
+  game.hire.use({label:'Return bike',station,near:0},p)
+  assert.ok(game.board())
+})
+
+test('only an explicit trial address on beta or a local server opens bike hire',()=>{
+  for(const hostname of ['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]']){
+    assert.ok(bikeTrial({hostname,search:'?stage&bike=1'}))
+    for(const search of ['','?bike','?bike=0','?bike=true','?bikes=1'])
+      assert.equal(bikeTrial({hostname,search}),false)
+  }
+  for(const hostname of ['ratikka.pages.dev','other.ratikka.pages.dev','beta.ratikka.pages.dev.example.org'])
+    assert.equal(bikeTrial({hostname,search:'?bike=1'}),false)
+})

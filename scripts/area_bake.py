@@ -449,7 +449,8 @@ def merge(staged, old, new, fade):
                 rows.append(r)
         staged[field] = rows
     n = T*staged['factor']+2
-    if old['ground'] != new['ground'] and staged['factor'] == old['factor'] == new['factor']:
+    cuts = 'edges' in old and 'edges' in new and old['edges'] != new['edges']
+    if (old['ground'] != new['ground'] or cuts) and staged['factor'] == old['factor'] == new['factor']:
         g, a, b = (np.frombuffer(b64decode(t['ground']), 'u1').reshape(n, n) for t in (staged, old, new))
         repaint = a != b
         out = np.where(repaint, b, g)
@@ -461,6 +462,15 @@ def merge(staged, old, new, fade):
         if 'edges' in staged and 'edges' in new:
             kept, fresh = (_unpack(q, np.frombuffer(b64decode(t['edges']), 'u1')) for q, t in ((g, staged), (b, new)))
             h, v, ao, bevel = (np.where(near, f, s) for s, f in zip(kept, fresh))
+            # A boundary can move between two unchanged cell centres. Keep later
+            # edits by applying only cuts whose starting value matches the stage.
+            if cuts:
+                prior = _unpack(a, np.frombuffer(b64decode(old['edges']), 'u1'))
+                same = (g == a) & (a == b)
+                for axis, dst, before_cut, after_cut in zip((1, 0), (h, v), prior, fresh):
+                    move_cut = (dst == before_cut) & (before_cut != after_cut) & (dst > 0) & (after_cut > 0)
+                    move_cut &= same & np.roll(same, -1, axis=axis)
+                    dst[move_cut] = after_cut[move_cut]
             staged['edges'] = encode(np.concatenate([h[:, :-1][out[:, :-1] != out[:, 1:]],
                                                      v[:-1][out[:-1] != out[1:]], _runs(ao), _runs(bevel)]))
         staged['ground'] = encode(out)

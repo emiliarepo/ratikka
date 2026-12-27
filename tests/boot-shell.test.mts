@@ -1,3 +1,5 @@
+import {createServer} from 'node:http'
+import {once} from 'node:events'
 import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import test from 'node:test'
@@ -49,4 +51,51 @@ test('the first picture follows the local sun, snow cover and last sky',()=>{
   for(const season of ['summer','winter'] as const)
     for(const [light,[hour,weather]] of Object.entries(menuSkies[season]))
       assert.deepEqual(menuLight(hour,season,weather),{hour,season,weather,light})
+})
+
+test('a phone keeps its departure until the new app files reach the server',async t=>{
+  let elapsed=0,notices=0,reloads=0
+  const requests:number[]=[]
+  const server=createServer((_req,res)=>{
+    requests.push(elapsed)
+    res.writeHead(elapsed<30000?404:200,{'Cache-Control':'no-store','Content-Type':'text/javascript'})
+    res.end('export const ready=true')
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const address=server.address()
+  assert.ok(address&&typeof address!=='string')
+  const {sessionStorage,location}=globalThis,tab=new Map<string,string>()
+  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,writable:true,value:{
+    getItem:(k:string)=>tab.get(k)??null,setItem:(k:string,v:string)=>tab.set(k,v),removeItem:(k:string)=>tab.delete(k)
+  }})
+  Object.assign(globalThis,{location:{reload(){reloads++}}})
+  t.mock.timers.enable({apis:['setTimeout']})
+  const choice={pending:'metro',metroDeparture:{mode:'ride',line:'M1',direction:0,index:16,time:43200}}
+  try{
+    for(const seconds of [3,6,12,24,0]){
+      const page=await import('../web/core/part.js?visit='+elapsed) as typeof import('../web/core/part.js')
+      const restored=page.recovering(()=>notices++,()=>choice)
+      assert.deepEqual(restored,elapsed?choice:undefined)
+      const res=await fetch('http://127.0.0.1:'+address.port+'/app-123.js')
+      const body=await res.text()
+      if(res.ok){
+        assert.equal(await page.part(Promise.resolve(body)),'export const ready=true')
+        page.started(()=>assert.fail('all parts have arrived'))
+        break
+      }
+      void page.part(Promise.reject(TypeError('Failed to fetch dynamically imported module')))
+      await Promise.resolve()
+      t.mock.timers.tick(seconds*1000)
+      elapsed+=seconds*1000
+      assert.equal(reloads,requests.length)
+    }
+    assert.deepEqual(requests,[0,3000,9000,21000,45000])
+    assert.equal(notices,4)
+    assert.equal(tab.size,0)
+  }finally{
+    server.close()
+    Object.defineProperty(globalThis,'sessionStorage',{configurable:true,writable:true,value:sessionStorage})
+    Object.assign(globalThis,{location})
+  }
 })

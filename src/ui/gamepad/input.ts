@@ -21,14 +21,14 @@ export const trigger=(value:number)=>Math.max(0,(unit(value)-.05)/.95)
 const down=(mask:number,i:number)=>!!(mask&(1<<i))
 const idle={power:0,brake:0,emergency:false,forward:0,right:0,lift:0,run:false,turn:0,pitch:0,zoom:0}
 
-function command(mode:PadMode,edge:number,swap:boolean){
+function command(mode:PadMode,edge:number,swap:boolean,cycling=false){
   if(down(edge,9))return 'pause'
   if(down(edge,8))return 'trip'
   if(down(edge,11))return 'reset'
   if(down(edge,3))return mode==='bird'?'bird':'camera'
   if(down(edge,swap?2:0))return mode==='bird'?'cruise':'transfer'
   if(down(edge,swap?0:2))return mode==='drive'?'doors':mode==='walk'?'wait':mode==='ride'?'seats':'orbit'
-  if(down(edge,5))return mode==='drive'?'bell':mode==='ride'?'rate':mode==='bird'?'pace':'hud'
+  if(down(edge,5))return mode==='drive'||cycling?'bell':mode==='ride'?'rate':mode==='bird'?'pace':'hud'
   if(down(edge,4))return mode==='drive'?'reverse':mode==='ride'?'take':'hud'
   if(mode==='drive'&&down(edge,10))return 'wait'
   if(mode==='ride'&&down(edge,1))return 'reverse'
@@ -58,7 +58,7 @@ export class Controller{
     this.context=''
     this.direction=0
   }
-  sample(pads:readonly (Pad|null)[],mode:PadMode,now:number,swap:boolean):PadAction|PadNavigation|''{
+  sample(pads:readonly (Pad|null)[],mode:PadMode,now:number,swap:boolean,cycling=false):PadAction|PadNavigation|''{
     const pad=pads.find(p=>p?.connected&&p.mapping==='standard'&&p.axes.length>=4&&p.buttons.length>=16)
     this.axes=idle
     if(!pad){this.reset();return ''}
@@ -100,6 +100,6 @@ export class Controller{
       turn:down(this.blocked,17)?0:right.x*2.35,pitch:down(this.blocked,17)?0:right.y*1.65,
       zoom:(Number(down(held,13))-Number(down(held,12)))*740
     }
-    return command(mode,edge,swap)
+    return command(mode,edge,swap,cycling)
   }
 }

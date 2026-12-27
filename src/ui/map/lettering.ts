@@ -226,5 +226,27 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.restore()
   }
   const taken=(u:number,v:number)=>boxes.some(([l,t,r,b])=>u>l-3&&u<r+3&&v>t-3&&v<b+3)
-  return {reserve,clear,taken,stem,metro,bridges,stops,geography,hits,take:(r:Bounds)=>boxes.push(r),protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
+  function bikes(rows:readonly {x:number;y:number;name:string;bikes:number}[]){
+    c.save()
+    for(const {x,y,name,bikes} of rows){
+      const label=name+',',count=' '+bikes+(bikes===1?' bike':' bikes')
+      c.font='600 11px system-ui'
+      const first=c.measureText(label).width
+      c.font='500 10px system-ui'
+      const last=c.measureText(count).width,width=first+last
+      const offset=width/2+7
+      for(const [u,v] of [[x+offset,y],[x-offset,y],[x,y-15],[x,y+15]]){
+        const r=box(u,v,width+3,14)
+        if(!clear(r)||!free(r))continue
+        c.font='600 11px system-ui'
+        text(label,u-last/2,v,ink,paper,3)
+        c.font='500 10px system-ui'
+        text(count,u+first/2,v,ink,paper,3)
+        boxes.push(r)
+        break
+      }
+    }
+    c.restore()
+  }
+  return {reserve,clear,taken,stem,metro,bridges,stops,bikes,geography,hits,take:(r:Bounds)=>boxes.push(r),protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

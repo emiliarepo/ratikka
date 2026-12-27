@@ -68,3 +68,18 @@ test('banked ground meets the paving, keeps its fall and leaves the river alone'
   assert.equal(tile.h[65*193+70],200,'the packed tile is untouched')
   assert.equal(gradeGround({...tile,x:1920},[pad]).h,tile.h)
 })
+
+test('overlapping banks reach the same dry samples across the tile edge in either order',()=>{
+  const h=new Int16Array(193**2).fill(100)
+  h[192]=99
+  const tile:Tile={version:1,key:'-1_0',i:-1,k:0,x:-192,z:0,factor:1,dim:194,h,ground:new Uint8Array(194**2),
+    blocked:new Uint8Array(4657),edgePixels:null,props:[],plants:[],buildings:[],walls:[]}
+  const pad={outline:[[1,0],[4,0],[4,3],[1,3]] as [number,number][],height:2.26,slope:.25}
+  const other={...pad,height:1.75,slope:.1}
+  const graded=gradeGround(tile,[pad,other],1)
+  assert.deepEqual(graded.h,gradeGround(tile,[other,pad],1).h)
+  assert.equal(graded.h[192],99)
+  assert.equal(graded.h[193+192],201)
+  assert.equal(graded.h[193+186],105)
+  assert.equal(graded.h[193+185],100)
+})

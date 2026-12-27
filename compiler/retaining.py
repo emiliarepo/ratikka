@@ -158,10 +158,11 @@ def straighten(rows, tolerance):
     return rows[sorted(keep)]
 
 
-def within(rows, size):
-    """Pieces of a wall inside a tile, each half a metre past its border."""
+def within(rows, size, extra=1):
+    """Pieces of a wall inside a tile, keeping adjacent samples for the joint."""
     inside = ((rows[:, :2] >= HALO) & (rows[:, :2] <= HALO+size)).all(axis=1)
-    inside = np.convolve(inside, np.ones(3), 'same') > 0
+    for _ in range(extra):
+        inside = np.convolve(inside, np.ones(3), 'same') > 0
     cuts = np.flatnonzero(np.diff(np.r_[0, inside, 0]))
     for a, b in cuts.reshape(-1, 2):
         if b-a > 2:
@@ -188,6 +189,11 @@ def trim(h, near, paint):
 
 def flatten_specks(h, paint):
     """Take away single high points in paved ground, where the survey caught a sign, a pillar or a van."""
+    # Even half a step stands out on a footway when all eight neighbours lie below it.
+    # A kerb or the crest of a ramp has another point at its own height.
+    walk = np.isin(paint, (PAVE, STONE, SETT, CONCRETE, ASPHALT_WALK, ASPHALT_CYCLE))
+    beside = maximum_filter(h, footprint=[[1, 1, 1], [1, 0, 1], [1, 1, 1]])
+    h = np.where(walk & (h-beside > STEP/2) & (beside > WET), beside, h)
     paved = maximum_filter(np.isin(paint, PAVED).astype('u1'), 3) > 0
     level = grey_opening(h, size=(3, 3))
     high = h-level > STEP
@@ -537,7 +543,8 @@ def bank_cover(tile, heights, ways, walls, limit):
     cells = at.round().astype(int)
     paving = np.isin(old, (PAVE, STONE, SETT, CONCRETE, ASPHALT_WALK, ASPHALT_CYCLE))
     z, x = np.nonzero(near[np.ix_(cells, cells)] & paving)
-    keep = map_coordinates(slope, [at[z], at[x]], order=1) > limit
+    grade = map_coordinates(slope, [at[z], at[x]], order=1)
+    keep = grade > limit
     z, x = z[keep], x[keep]
     if not len(x):
         return None
@@ -549,6 +556,9 @@ def bank_cover(tile, heights, ways, walls, limit):
     on = sh.distance(points[p], ways.tree.geometries[line]) <= ways.half[line]
     bank[z[p[on]], x[p[on]]] = False
     wall = ways.walls.query(points, predicate='dwithin', distance=ASIDE)[0]
+    # A mapped wall can be absent from the mesh. On an exposed slope twice as steep as a ramp,
+    # keep the stone only where a drawn face actually covers it.
+    wall = wall[grade[keep][wall] <= 2*limit]
     bank[z[wall], x[wall]] = False
     if walls:
         faces = sh.STRtree([sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]) for w in walls])
@@ -568,3 +578,105 @@ def bank_cover(tile, heights, ways, walls, limit):
     large[0] = False
     if large.any():
         return np.where(large[patches], np.uint8(GRASS), old)
+
+
+def ledges(h, paint, free):
+    """Continuous drops at a paved edge, with the ground above on the left.
+
+    Only snap an existing step. Unlike a smeared bank, it needs no change of height, even at
+    the edge of a traffic lane. Use the same halo on both sides of a tile boundary.
+    """
+    top, foot = edges(h, free)
+    paved = maximum_filter(np.isin(paint, PAVED), 3)
+    upper = top & ~foot & paved & (h-minimum_filter(h, 3) > 1)
+    if upper.sum() < SHORT:
+        return
+    lower = foot & ~top & maximum_filter(upper, 3)
+    field = gaussian_filter(upper.astype(float)-lower, 1, truncate=3)
+    near = maximum_filter(upper, 3) & maximum_filter(lower, 3) & free
+    live = near[1:, 1:] & near[1:, :-1] & near[:-1, 1:] & near[:-1, :-1]
+    for points in chains(field, live):
+        length = np.hypot(*np.diff(points, axis=0).T).sum()
+        if length < 2*SHORT or np.linalg.norm(points[-1]-points[0]) < .8*length:
+            continue
+        line = gaussian_filter1d(points, 1.5, axis=0, mode='nearest', truncate=3)
+        levels = beside(h, line, lower, upper)
+        if levels is None:
+            continue
+        low, high = levels
+        if not 1 < np.median(high-low) < ROCKY or (high-low).min() < STEP:
+            continue
+        yield np.column_stack((line, low-SUNK, high+LIP))
+
+
+def whole_drop(wall, h, paint):
+    """Cover at least 70% of a connected step, away from islands between traffic lanes."""
+    points = wall[:, :2]
+    tangent = np.gradient(points, axis=0)
+    normal = tangent[:, ::-1]*[1, -1]/np.maximum(np.linalg.norm(tangent, axis=1)[:, None], 1e-6)
+    x, z = np.rint([points+normal, points-normal]).astype(int).T
+    x, z = np.clip(x, 0, h.shape[1]-1), np.clip(z, 0, h.shape[0]-1)
+    traffic = np.isin(paint[z, x], (ROAD, ROADSETTS, CAST_ROAD, TRAM, STOP))
+    if traffic.all(axis=1).mean() >= .5 or np.median(wall[:, 3]-wall[:, 2])-SUNK-LIP <= 1:
+        return False
+
+    # Measure before any doors, ways or patches of grass cut the bank into fragments.
+    # Close breaks of up to two samples in the crest, counting only surveyed points.
+    top, foot = edges(h, np.ones_like(h, bool))
+    crest = top & ~foot & (h-minimum_filter(h, 3) > 1)
+    connected = np.ones((3, 3), bool)
+    ids, _ = label(crest | binary_closing(crest, connected), connected)
+    z, x = np.nonzero(crest)
+    if not len(z):
+        return False
+    peaks = np.column_stack((x, z))
+    near, index = cKDTree(peaks).query(points)
+    hits = ids[z[index], x[index]][near < 1.5]
+    if not len(hits):
+        return False
+    bank = peaks[ids[z, x] == np.bincount(hits).argmax()]
+    return (cKDTree(points).query(bank)[0] < 1.5).mean() >= .7
+
+
+def align_face(wall, h, dx, dz, *, mapped=False):
+    """Bring the terrain triangles to the coping without changing path heights."""
+    line = Lines([wall[:, :2]])
+    z, x = line.around(h.shape, 1)
+    p = np.column_stack((x, z))
+    spot, normal, at, distance = line.nearest(p)
+    side = h[z, x] > wall[at, 2:].mean(axis=1)
+    # A diagonal triangle reaches farther than a metre. Its low corner must also
+    # stand behind the face, even when the nearest higher point lies across the diagonal.
+    # A preserved path can put the upper vertex at the front of the 30 cm
+    # half-wall. Its lower neighbour may be another grid diagonal beyond it.
+    reach = np.sqrt(2)+.3 if mapped else 1.55
+    close = (distance < FAR) | ((distance < reach) & ~side & (maximum_filter(h, 3)[z, x]-h[z, x] > STEP))
+    delta = np.clip(spot+normal*np.where(side, GAP, -GAP)[:, None]-p, -FAR, FAR)
+    if mapped:
+        # A clipped move across a diagonal may fall short. Spend what is left
+        # on the other axis to tuck the corner just behind the masonry.
+        short = ((spot-p-delta)*normal).sum(axis=1)-(.3-GAP)
+        spare = np.sign(normal)*FAR-delta
+        fraction = np.clip(short/np.maximum((spare*normal).sum(axis=1), 1e-9), 0, 1)
+        delta += spare*fraction[:, None]
+    z, x = z[close], x[close]
+    dx[z, x], dz[z, x] = delta[close].T
+    empty = np.zeros_like(h, bool)
+    for _ in range(6):
+        bad = turned(dx, dz, empty, empty)[z, x]
+        if not bad.any():
+            break
+        dx[z[bad], x[bad]] *= .7
+        dz[z[bad], x[bad]] *= .7
+
+
+def face(wall, h, dx, dz):
+    """Bring the terrain triangles to the coping and taper both ends into the bank."""
+    align_face(wall, h, dx, dz)
+    # A perpendicular return here would run into the lane above. Bring the foot
+    # to the underside of the coping over the last metre, before cutting into tiles.
+    along = np.r_[0., np.cumsum(np.linalg.norm(np.diff(wall[:, :2], axis=0), axis=1))]
+    depth = np.minimum(1., np.minimum(along, along[-1]-along))
+    rows = wall.copy()
+    rows[:, 2] += (1-depth)*(wall[:, 3]-.15-wall[:, 2])
+    return rows

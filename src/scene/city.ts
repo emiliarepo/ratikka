@@ -33,6 +33,7 @@ import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
+import {hills} from '../town/ground/hills.js'
 import {groundColours,terrainKit} from '../town/ground/terrain.js'
 import type {Screen} from '../render/screen.js'
 import type {Hold} from '../render/hold.js'
@@ -196,10 +197,10 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
     current?.dispose()
     current=undefined
   }
-  function select(distance:number,loading=false){
+  function select(distance:number,loading=false,sealed=false){
     if(distance>SIZE||!current&&distance>=128){dispose();return}
     if(current)return
-    if(distance>=64){
+    if(distance>=64||sealed&&!ready){
       if(!loading&&!job&&!ready)job=work.add(make,distance)
       return
     }
@@ -255,6 +256,7 @@ export class CityView {
   paths:Paths
   ground:Ground
   terrain:TerrainKit
+  private hills:ReturnType<typeof hills>
   buildings:ReturnType<typeof buildingKit>
   flora:ReturnType<typeof createFlora>
   blades:ReturnType<typeof createBlades>
@@ -491,7 +493,8 @@ export class CityView {
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
-    this.layers.terrain.add(this.terrain.distant)
+    this.hills=hills(horizon.land,weather.u,this.terrain)
+    this.layers.terrain.add(this.terrain.distant,this.hills.mesh)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed)
@@ -556,12 +559,13 @@ export class CityView {
 
   private frustum=new T.Frustum()
   private frustumMatrix=new T.Matrix4()
-  private landmarks:((eye:Position,radius:number)=>void)[]=[]
+  private landmarks:((eye:Position,radius:number,sealed:boolean)=>void)[]=[]
+  private underCover=false
   private readonly landmarkWork=new Works()
   private localModel<M extends LocalModel>(x:number,z:number,build:()=>M|Work<M>,range=Infinity){
     const model=nearbyLandmark(this.landmarkWork,build)
-    this.landmarks.push((eye,coarse)=>{
-      model.select(Math.hypot(x-eye.x,z-eye.z)-Math.min(range,coarse+355),this.preparing)
+    this.landmarks.push((eye,coarse,sealed)=>{
+      model.select(Math.hypot(x-eye.x,z-eye.z)-Math.min(range,coarse+355),this.preparing,sealed)
     })
     return model
   }
@@ -572,12 +576,13 @@ export class CityView {
   /** Offline cameras can cross several blocks in seconds. Keep the whole set dressed. */
   recording?:Level['tiles']
   private lod(){return this.recording??this.level.tiles}
-  select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false){
+  select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity,deferHorizon=false,sealed=false){
     this.force=deferHorizon
     this.origin={x,z}
     this.generation++
     const {radius,high,mid,coarse}=this.lod()
-    for(const visit of this.landmarks)visit(this.origin,coarse)
+    this.underCover=sealed
+    for(const visit of this.landmarks)visit(this.origin,coarse,sealed)
     const wanted:Selection[]=[]
     const ahead=93,{fast}=this,way=this.way()
     const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+Math.max(ahead,Math.hypot(way.x,way.z)))/SIZE)+1
@@ -616,11 +621,14 @@ export class CityView {
     this.pump()
     if(!deferHorizon){
       this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget,this.fast)
-      this.layLand(true)
+      this.layLand(sealed?'ahead':true)
     }
   }
   /** Shows the distant ground around the eye. In a hurry it lays now what should have been there already. */
-  private layLand(hurry:boolean){
+  private layLand(hurry:boolean|'ahead'){
+    // Tunnel arrivals can prepare patches in slices. Rebuild the skyline
+    // on the first open selection, even if the camera barely moved.
+    if(!this.underCover)this.hills.update(this.lod().coarse,this.origin.x,this.origin.z)
     this.terrain.cull(this.origin.x,this.origin.z,this.lod().coarse,hurry)
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
@@ -755,7 +763,7 @@ export class CityView {
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
       }
       house.castShadow=level<2
-      house.receiveShadow=level<2
+      house.material.shadowWeight.value=level<2?1:0
     }
     if(props){
       this.layers.objects.add(props)
@@ -885,6 +893,17 @@ export class CityView {
     this.zoo=zoo
     this.zooJob=undefined
   }
+  /** Finish the nearby tiles already here under the loading cover. Never
+   * hold a train underground for a street download. */
+  async prepareMouth(){
+    if(this.underCover)return
+    const generation=this.generation
+    const near=this.renderQueue.filter(r=>r.distance<NEAR&&this.loaded.has(r.key))
+    while(generation===this.generation&&near.some(r=>this.loaded.has(r.key)&&!this.active.has(r.key))){
+      this.process(12,true)
+      await pause()
+    }
+  }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
     this.preparing=true
@@ -957,8 +976,19 @@ export class CityView {
   private get hole(){
     return this.renderQueue.some(({key,distance,score})=>!this.active.has(key)&&this.loaded.has(key)&&(distance<NEAR||this.fast&&score<NEAR))
   }
-  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),sealed=false){
+  /** In the bore these buildings and bridges have their own frames between tile updates. */
+  underground(camera:T.Camera,ctx:Frame,phase:number){
     const p=camera.position
+    this.terminus.underground(p)
+    if(phase===3)this.university.update(ctx,p)
+    if(phase===6)this.crossings.update(p,true)
+    if(phase===9)this.south.update(ctx,camera,true)
+    // A bore gets a street update only every twelfth frame. Use the other
+    // frames to cut distant terrain before the approach needs it all at once.
+    this.terrain.prepare(this.mobile?.9:1.5)
+  }
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'|'warm'=false){
+    const p=camera.position,sealed=!!cover&&cover!=='warm'
     this.follow(p,now)
     const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
     this.fast=fast
@@ -967,9 +997,10 @@ export class CityView {
     this.eastLining?.update(p)
     if(this.unready.size)this.settle()
     let selected=false
-    if(this.force||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
+    // The first open view must finish the street even if the camera has not moved.
+    if(this.force||this.underCover&&!sealed||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force
-      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5)
+      this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5,false,sealed)
       this.force=false
     }
     if(this.landmarks.length||this.zooJob)this.landmarkWork.run(3,1)
@@ -981,7 +1012,8 @@ export class CityView {
       if(selected)this.busy=true
     }else{
       this.skipped=0
-      this.process(undefined,sealed)
+      // Warm streets upload before daylight but their unseen gaps can wait.
+      this.process(undefined,!!cover)
     }
     this.streets?.update(now)
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
@@ -989,11 +1021,11 @@ export class CityView {
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)
     this.bridges.update(ctx)
-    this.crossings.update(p)
+    if(cover!=='bore')this.crossings.update(p)
     this.junatie?.update(p)
     this.metrosilta?.update(p)
     this.skyline.update(ctx)
-    this.south.update(ctx,camera)
+    if(cover!=='bore')this.south.update(ctx,camera)
     this.jokeri.update(ctx)
     const lmRange=this.mobile?820:1250
     const lmRange2=lmRange*lmRange
@@ -1012,7 +1044,7 @@ export class CityView {
       model.group.visible=fromSquare<(i?820:2400)
       if(model.group.visible)model.update(ctx)
     }
-    this.university.update(ctx,p)
+    if(cover!=='bore')this.university.update(ctx,p)
     this.ring.group.visible=Math.hypot(p.x-236,p.z+1166)<2200
     if(this.ring.group.visible)this.ring.update(ctx)
     this.halli.group.visible=Math.hypot(p.x-289,p.z+1110)<1600
@@ -1047,7 +1079,7 @@ export class CityView {
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2
       if(this.pasila.group.visible)this.pasila.update(ctx.night)
-      this.rata?.update(ctx,p,this.buried(p))
+      this.rata?.update(ctx,p,this.buried(p),sealed)
       if(this.tripla){
         this.tripla.group.visible=distance<3900**2
         if(this.tripla.group.visible)this.tripla.update(ctx.night)

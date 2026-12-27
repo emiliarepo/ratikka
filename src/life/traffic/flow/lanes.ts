@@ -8,6 +8,7 @@ export interface Site {
   relief(x:number,z:number):number|undefined
   paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
   parked?(x:number,z:number):boolean            // a car in a marked bay stands here
+  platformEdge?(x:number,z:number,nx:number,nz:number):number|undefined
   track?(x:number,z:number):boolean             // trams pass here behind a kerb
 }
 export interface Course {
@@ -161,11 +162,11 @@ function sides({x,z,nx,nz,step}:Axis,full?:(x:number,z:number)=>boolean):Sides|u
 }
 // Keep the outer lanes off the parked cars and the trams behind a kerb. The compiler leaves room for cars on the
 // line of the map itself. A track may ask for a little more.
-function squeeze(net:Net,e:number,{shift,width}:Pick<Cross,'shift'|'width'>,both:Sides|undefined,past=0){
+function squeeze(net:Net,e:number,{shift,width}:Pick<Cross,'shift'|'width'>,both:Sides|undefined,past=0,clearance=1.05){
   if(!both)return
   const [left,right]=both
   for(let i=0;i<shift.length;i++){
-    const most=offset(net,e,false,0,width[i])+1.05,least=(net.back[e]?offset(net,e,true,0,width[i]):offset(net,e,false,net.forward[e]-1,width[i]))-1.05
+    const most=offset(net,e,false,0,width[i])+clearance,least=(net.back[e]?offset(net,e,true,0,width[i]):offset(net,e,false,net.forward[e]-1,width[i]))-clearance
     const high=right[i]-most,low=-left[i]-least
     if(shift[i]>high)shift[i]=Math.max(high,Math.min(-past,shift[i]))
     if(shift[i]<low)shift[i]=Math.min(low,Math.max(past,shift[i]))
@@ -254,6 +255,24 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
   const own=survey(net,e,site,known),{x,z,nx,nz,step:ds,share}=own,{shift,width}=level(net,e,site,known,own)
   const n=x.length,m=n-1,y=new Float64Array(n)
   part(net,e,x,z,nx,nz,shift,ds)
+  // Keep the entire carriageway on its side of a platform, including a
+  // bus flank and a little room by the kerb. Ease out before the ramp.
+  if(site.platformEdge&&!(net.flags[e]&BRIDGE)){
+    let edges:Sides|undefined
+    for(let i=0;i<n;i++){
+      const d=site.platformEdge(x[i],z[i],nx[i],nz[i])
+      if(d===undefined||Math.abs(d)>14)continue
+      edges??=[new Float64Array(n).fill(Infinity),new Float64Array(n).fill(Infinity)]
+      edges[d>0?1:0][i]=Math.abs(d)
+    }
+    if(edges){
+      for(const row of edges){
+        for(let i=1;i<n;i++)row[i]=Math.min(row[i],row[i-1]+ds*.08)
+        for(let i=n-2;i>=0;i--)row[i]=Math.min(row[i],row[i+1]+ds*.08)
+      }
+      squeeze(net,e,{shift,width},edges,4,1.5)
+    }
+  }
   let rough=false,blocked=0,paved=share
   const at=Array.from(x,(_,i)=>[x[i]+nx[i]*shift[i],z[i]+nz[i]*shift[i]] as const)
   const ground=(i:number)=>{

@@ -17,6 +17,7 @@ interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;sta
 const crossing=1,offsetLane=2
 interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;actors:LoopActor[];rush():readonly LoopActor[]}
 interface Frame {
+  roads?:Roads
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
   aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
   /** Places in front of shop windows nearby. */
@@ -37,7 +38,7 @@ import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
 import {taken,type Spot} from './windows.js'
 import {UNSEEN} from './fade.js'
-import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling} from './exchange.js'
+import {createExchange,createExchangeSteps,x54,valmet,x34,type Rolling,type Roads} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
 import {complete} from '../../core/works.js'
@@ -80,9 +81,9 @@ function* sweep(at:(ahead:number)=>readonly Pose[],speed:number,forward:number,l
     for(const [i,p] of at(speed*(from+PIECE/2)).entries())
       if(!straight(i))yield body(p,forward*speed,lengths[i]/2+.55,1.66,from,from+PIECE)
 }
-function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:number){
+function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:number,movingOnly=false){
   for(const b of bodies){
-    if(Math.abs(p.y-b.y)>2.35)continue
+    if(Math.abs(p.y-b.y)>2.35||seconds>0&&!b.speed&&movingOnly)continue
     const until=Math.min(seconds,b.until)
     if(until<b.from)continue
     // Most are nowhere near each other in the middle of this piece.
@@ -95,6 +96,27 @@ function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:num
     if(Math.max(b.from,Math.min(lo,hi),Math.min(l,h))<=Math.min(until,Math.max(lo,hi),Math.max(l,h)))return true
   }
   return false
+}
+// Pass a stationary vehicle on the nearer side of its body. A crossing
+// perpendicular to the vehicle leads around the bonnet or rear instead.
+// Ease out over the last two metres, then follow the side until clear.
+function aroundStopped(p:Planar,y:number,dx:number,dz:number,bodies:readonly Body[]){
+  let at=p
+  for(const b of bodies){
+    if(b.speed>0||Math.abs(b.y-y)>2.35)continue
+    const x=at.x-b.x,z=at.z-b.z
+    if(Math.abs(x)>b.half+4||Math.abs(z)>b.half+4)continue
+    const along=Math.abs(dx*b.u+dz*b.v)>.707
+    const u=along?b.v:b.u,v=along?-b.u:b.v
+    const side=x*u+z*v,end=Math.abs(x*v-z*u)-(along?b.half:b.width)
+    const room=(along?b.width:b.half)+.1
+    if(end>=2||Math.abs(side)>=room)continue
+    const direction=(p.x-b.x)*dz-(p.z-b.z)*dx
+    const sign=Math.sign(direction*(u*dz-v*dx))||Math.sign(side)||1
+    const move=(sign*room-side)*(1-Math.max(0,end)/2)
+    at={x:at.x+move*u,z:at.z+move*v}
+  }
+  return at
 }
 interface Sample {x:number;z:number;cross:number}
 function sampleInto(loop:Loop,s:number,dir:number,out:Sample){
@@ -306,7 +328,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
   const aheadSample:Sample={x:0,z:0,cross:0},behindSample:Sample={x:0,z:0,cross:0},stepSample:Sample={x:0,z:0,cross:0},originProbe:Sample={x:0,z:0,cross:0}
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
+  function update({clock,focus,roads,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,beside}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -331,7 +353,7 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       const first=!beside?.47:!known&&!reset&&d<100**2&&off(p)<UNSEEN?1:.2
       return d*(framed(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(known?.42:1)
     }
-    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54)
+    exchange.begin(focus,density,queueCar?layoutFor(queueCar):x54,roads)
     for(const car of cars){
       const large=car.kind==='bus'||car.kind==='truck'
       const cycle=car.kind==='cycle'
@@ -465,12 +487,13 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
       // if standing still would put this person under the approaching body.
       // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
       const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
-      const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6)
+      const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6,true)
       const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sampleInto(loop,s+speed*dt,sign,stepSample)
-      const round=aside?.(p,base.y,dx,dz)??p
+      const clear=aroundStopped(p,base.y,dx,dz,bodies)
+      const round=aside?.(clear,base.y,dx,dz)??clear
       // Nobody out of view is drawn, so they need no ground to stand on.
       if(!inView(p,dist(focus,p))&&(round===p||!inView(round,dist(focus,round))))continue
       // Reuse `base` when the walker stayed at `origin` with no lateral detour.
@@ -489,7 +512,9 @@ export function* createWalkersSteps(bundle:WalkerBundle|ReturnType<typeof pedest
         const front=ground.surface(p.x-Math.sin(yaw),p.z-Math.cos(yaw)),rise=front.y-groundPoint.y
         if(!front.blocked&&Math.abs(rise)<.3)climb=Math.atan(rise)
       }
+      const count=people.length
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
+      if(people.length>count&&(origin.cross||ahead.cross))people[count].crossing=true
     }
     for(const spot of windows){
       const {id,yaw,look}=spot

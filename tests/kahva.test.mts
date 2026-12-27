@@ -105,6 +105,28 @@ test('single cab on a turned and graded A section, held axes and release on paus
   car.dispose();
 });
 
+test('changing light repaints the dials once, then a moving needle reuses the scale', () => {
+  const { car } = fixture();
+  const print = car.group.getObjectByName('print');
+  assert.ok(print instanceof T.Mesh && print.material.map instanceof T.CanvasTexture);
+  const map = print.material.map;
+  car.update({ night: 0 });
+  const day = map.version;
+  const light = car.group.getObjectByName('Valmet dial light');
+  assert.ok(light && !light.visible);
+  ink.clear();
+  car.update({ night: 1 });
+  assert.equal(map.version, day + 1);
+  assert.ok(ink.has('km/h') && light.visible);
+  car.update({ night: 1 });
+  assert.equal(map.version, day + 1);
+  ink.clear();
+  car.update({ night: 1, speed: 8 });
+  assert.equal(map.version, day + 2);
+  assert.ok(!ink.has('km/h'));
+  car.dispose();
+});
+
 test('effective effort, displayed side, interlock, reverse, sound edges and cached instruments', () => {
   const { car, part, sounds, camera } = fixture();
   const print=car.group.getObjectByName('print');

@@ -59,12 +59,36 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
+| People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
+| The road meets the surveyed tram bed without a sawtooth edge | `tests/test_rail_verges.py` checks both directions and keeps planted strips. `tests/test_area_bake.py` moves a boundary between unchanged centres and preserves later edits. |
+| Lane lines follow a bridge crest even on preserved station ground | `tests/test_roads.py` checks the rise between two slabs. `tests/test_stage_region.py` refreshes only elevated records twice. |
+| A path alongside a mapped wall keeps its level without cutting the wall short | `tests/test_retaining_stage.py` checks the length of the face and the way beside it |
+| A covered cycle bridge crosses a cutting | `tests/test_road_decks.py` leaves indoor links, private paths, tunnels and paths on level ground alone. |
+| A bridge over rail keeps a measured approach when the ground follows the cutting | `tests/test_road_decks.py` requires returns on both sides of the joint and rejects a crossing path. |
+| A diagonal paved drop has one face across the tile edge, clear of the street and doors | `tests/test_retaining.py` checks the walking mesh, tapered ends, path and door openings, shared edges, traffic islands and incomplete banks |
+| Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
+| A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
+| The airport taxi lanes share a level and a guard follows the drop beside them | `tests/test_graded_streets.py` leaves separate terraces apart. `tests/test_roads.py` keeps the guard over a tunnel and opens it at a footway. |
+| A lone half-metre peak in paving goes while a kerb or a terrace stays | `tests/test_retaining.py` compares a single high point with a kerb, a ridge, grass and the corner of a terrace |
+| A stair joining two bridge walks has no rail across the treads | `tests/test_bridge_stairs.py` checks the lower landing, a split upper slab, a reversed incline and an unrelated path nearby |
+| The stair at Malmi climbs from beneath the bridge to a landing clear of trains | `tests/test_bridge_stairs.py` checks the direction, the continuous footway and a railing on each exposed side. `tests/test_over_tracks.py` lifts the landing with the last tread and keeps the foot fixed. |
+| A preserved station tile keeps the approaches of its new bridges | `tests/test_stage_region.py` joins two facing decks and leaves a lower crossing, a doorway and a tram bed alone |
+| A missing game file during deployment must leave the chosen trip intact and never reload a running game | `tests/boot-shell.test.mts` serves 404s for 30 simulated seconds. `tests/missing-part.test.mts` checks the retry limit, refused storage and a game starting during the wait. |
+| Changing the reach of clear air or adding a CityView layer must exercise both render paths and the constructor-free tile fixtures. | The daylight contrast samples in tests/lighting.test.mts and the camera and streaming tests in tests/tiles.test.mts and tests/streaming.test.mts cover both. |
+| A finished map can recover a missing bridge without replacing checked parking or leaving stale lamp heights | `tests/test_restore_ground.py` restores a missing deck with its railing twice and checks the lamp index after a ground change. |
 | Horizontal façade trim clears the uphill pavement | `tests/street-signs.test.mts` casts a ray at the wall below the first window at Kolmas linja 19. It must hit the building before any trim. |
 | Drawing takes its budget from the graphics step, including on a desktop set to low | `tests/graphics-levels.test.mts` checks device reads and builds the road paint at both compact and full steps |
 | A tram waiting for its departure leaves time to cross. A player may set off early | `tests/one-network.test.mts` checks both at the same terminal. The tracks mutations remove the scheduled wait |
 | A bus stays off tracks on a roundabout until it has an exit | `tests/one-network.test.mts` loads a local exit after the main road and checks that the bus waits before the track, then crosses |
 | A bus fully ahead of a tram can leave a merge | `tests/one-network.test.mts` checks the same turn with a following tram and one already in the junction |
 | Traffic follows the bridge across a split above a yard and moves evenly on tight turns | `tests/parked-lanes.test.mts` checks deck height and `tests/region-traffic.test.mts` checks the distance a bus covers on a bent turn |
+| A bus must not plan a second lap of a roundabout over the rails | `tests/one-network.test.mts` checks a ring with four short arcs. The traffic suite rides 5-0 at noon past the queue at clock 44019. |
+| A driver who reserved a crossing has the same priority at the merge | `tests/one-network.test.mts` checks that the two drivers clear without contact at 15 and 60 Hz. The evening 6-0 reaches the queue at clock 60823. |
+| Cars leave shared track by a loaded exit and take a gap offered to their queue | `tests/one-network.test.mts` checks both shared and crossing tracks. The evening rides cover 13-0 at clock 59732 and 3-1 near 3-0 at 61659. |
+| The head of a queue clears the crossing for the tram trapped behind it | `tests/one-network.test.mts` checks a moving tram, a gap and an unrelated queue. The departures suite replays the fourth noon 9-1 at clock 45933 and third 9-0 at 46817. |
+| A vehicle needs room to leave the rails when its exit has yet to load | `tests/one-network.test.mts` brings a road into range after the driver stops and checks both sides of the crossing. The departures suite traces every hold over a minute through the queue. |
+| A platform junction must leave unrelated driver identities alone | `tests/one-network.test.mts` compares the original road indices with and without a short street beside a platform. |
 | A queue only discourages drivers heading towards it | `tests/region-traffic.test.mts` blocks three parallel roads and compares every car passing on a fourth after the starting traffic is gone |
 | Local traffic keeps moving between departure waves without filling the tracks | `tests/region-traffic.test.mts` counts ten-second gaps and `tests/one-network.test.mts` compares side streets with shared tracks and bus lanes |
 | A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |
@@ -100,6 +124,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
+| Valmet desk, polished shelf and reflected light stay separated | `tests/flush.test.mts` checks the whole Valmet mesh for overlapping colours. Run it with the cab tests. |
 | No clipped bracket at the desktop windscreen edge | `tests/tram.test.mts` checks the shift card disappears when cropped and returns in full view. `tests/flush.test.mts` checks print clearance. |
 | The desk leaves room for the street in portrait | `tests/lens.test.mts` checks the cab framing and return to landscape. Compare noon, rain and midnight with the same tram and camera at phone width. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |

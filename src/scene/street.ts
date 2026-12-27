@@ -17,7 +17,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
-  {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+  {hire?:Session['hire'];bicycle?:Session['bicycle'];showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
@@ -26,6 +26,7 @@ import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,footprint,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
 import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
+import {roofSnow} from '../vehicles/cars/paintwork.js'
 import {parkedCars} from '../town/streets/parked.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
@@ -481,7 +482,7 @@ export class Neighbours{
     this.motorway?.update(clock,ctx.night,focus)
     // On Light mode or mobile (outside third-person walk), update pedestrians
     // and cars in every second frame. The frame between moves what is drawn.
-    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&(game.showAvatar??game.view==='follow'))
+    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&(game.bicycle||(game.showAvatar??game.view==='follow')))
     const tick=this.stepTick++
     if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock)){
       this.life.step()
@@ -512,16 +513,22 @@ export class Neighbours{
     }
     const {traffic,extra}=this
     if(traffic){
-      const others=[...extra.boxes]
-      for(const a of this.people)if(!a.aboard&&a.pose!=='cycle')
-        others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed})
-      if(game.mode==='walk'&&game.walker)others.push({...game.walker,tx:1,tz:0,h:.5,w:.5,speed:0})
+      const others:Array<Streets['others'][number]>=[...extra.boxes]
+      for(const a of this.people)if((!game.bicycle||a.id!==playerId)&&!a.aboard&&a.pose!=='cycle')
+        others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed,crossing:a.crossing})
+      if(game.mode==='walk'&&game.walker){
+        const bike=game.bicycle
+        others.push(bike?{...game.walker,id:playerId,cycle:true,tx:Math.sin(bike.heading),tz:-Math.cos(bike.heading),h:.93,w:.38,speed:bike.speed}
+          :{...game.walker,tx:Math.sin(game.walker.bearing),tz:-Math.cos(game.walker.bearing),h:.5,w:.5,speed:game.pace})
+      }
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)
     }
     const actors:RoadUser[]=traffic?.visible(clock,focus)??[]
     this.roadUsers=actors.filter(a=>a.d<320**2)
+    if(game.bicycle&&game.walker)this.roadUsers.push({...game.walker,id:playerId,kind:'cycle',pose:'cycle',
+      yaw:-game.bicycle.heading,speed:game.bicycle.speed,d:0})
     const cars:Neighbours['cars']=[],cycles=[],large:RoadUser[]=[]
     for(const a of actors){
       const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
@@ -535,6 +542,7 @@ export class Neighbours{
     this.cars=cars.slice(0,most)
     // Only snow ploughs and the car under a blanket of snow have bodies of their own.
     const own=cars.filter(a=>a.plough)
+    roofSnow.value=ctx.season==='winter'?1:0
     this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
     for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
@@ -542,13 +550,16 @@ export class Neighbours{
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
     const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
-    this.people=this.fade(this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
+    this.people=this.fade(this.walkers.update({clock,roads:traffic?.flow,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:this.roadUsers,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
     this.people.push(...cycles.slice(0,4+this.detail*3))
-    if(gait&&game.walker&&game.mode==='walk'&&(game.showAvatar??game.view==='follow')){
+    if(gait&&game.walker&&game.mode==='walk'&&(game.bicycle||(game.showAvatar??game.view==='follow'))){
       const pose=playerPose(gait,game.walker),{hop=0,lean=0}=game.aside?.stumble??{}
-      this.people.push({id:playerId,...pose,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
+      const bike=game.bicycle
+      if(bike)this.people.push({id:playerId,x:pose.x,y:pose.y,z:pose.z,yaw:-bike.heading,pose:'cycle',
+        speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:(game.showAvatar??game.view==='follow')?'follow':'saddle',d:0})
+      else this.people.push({id:playerId,...pose,cityBike:game.hire?.pushing?'pushing':undefined,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})

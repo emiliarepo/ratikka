@@ -1,0 +1,235 @@
+"""Fit the two CC BY 4.0 station snapshots against a read-only city."""
+import argparse
+from base64 import b64decode
+from collections import Counter
+import gzip
+import json
+from pathlib import Path
+
+import numpy as np
+from pyproj import Transformer
+import shapely as sh
+from scipy.ndimage import map_coordinates, distance_transform_edt, gaussian_filter
+
+from scripts.compact_tiles import unpack_heights
+
+SIZE = 192
+PITCH = .75
+# Dry walking surfaces. Cycleways, crossings, road setts and platforms are separate materials.
+PAVING = {6, 9, 10, 11, 17, 19, 23}
+
+
+def stations(folder, origin):
+    project = Transformer.from_crs(4326, 3879, always_xy=True)
+    for source in ('hsl', 'vantaa'):
+        for feature in json.loads((folder / f'{source}.geojson').read_bytes())['features']:
+            p = feature['properties']
+            e, n = feature['geometry']['coordinates']
+            if source == 'vantaa':
+                e, n = project.transform(e, n)
+            yield dict(id=source+'-'+p['ID'], name=p['Nimi'], sv=p['Namn'], en=p['Name'],
+                       capacity=p['Kapasiteet']), e-origin[0], origin[1]-n
+
+
+def survey(city, x, z, radius):
+    # A patch spans tile seams. Leave absent cells impassable.
+    reach = radius+11
+    offset = np.arange(-reach, reach, 1/3)+1/6
+    xx, zz = np.meshgrid(x+offset, z+offset)
+    paving = np.zeros(xx.shape, bool)
+    heights = np.zeros(xx.shape)
+    keep = []
+    axes = []
+    for i in range(int((x-reach)//SIZE), int((x+reach)//SIZE)+1):
+        for k in range(int((z-reach)//SIZE), int((z+reach)//SIZE)+1):
+            file = city/'tiles'/f'{i}_{k}.rc'
+            if not file.exists():
+                continue
+            t = json.loads(gzip.decompress(file.read_bytes()))
+            a, b = xx-i*SIZE, zz-k*SIZE
+            mask = (a >= 0) & (b >= 0) & (a < SIZE) & (b < SIZE)
+            a, b = a[mask], b[mask]
+            f = t['factor']
+            ground = np.frombuffer(b64decode(t['ground']), 'u1').reshape([SIZE*f+2]*2)
+            cells = ground[(b*f).astype(int)+1, (a*f).astype(int)+1]
+            paving[mask] = np.isin(cells, list(PAVING))
+            heights[mask] = map_coordinates(unpack_heights(t['hPlanes']), [b, a], order=1)*.01
+            for _, rings, *_ in t.get('walls', []):
+                keep.append(sh.Polygon(rings[0]).buffer(2))
+            # Away from traffic circuits only the painted street sections remain.
+            for street in t.get('streets', []):
+                sections = np.cumsum(np.reshape(street[6], (-1, 4)), axis=0)*.01
+                line = sh.LineString(sections[:, :2]+[i*SIZE, k*SIZE])
+                if line.distance(sh.Point(x, z)) < reach+9:
+                    axes.append(line)
+                    keep.append(line.buffer(sections[:, 2:].max()+.25))
+            for key, width in [('roads', 2.4), ('paths', 1.05), ('rails', 2.2)]:
+                for _, points, *_ in t.get(key, []):
+                    if len(points) < 2:
+                        continue
+                    line = sh.LineString([(p[0], p[2]) for p in points])
+                    if line.distance(sh.Point(x, z)) > reach+2:
+                        continue
+                    keep.append(line.buffer(width))
+                    if key != 'rails':
+                        axes.append(line)
+            for kind, px, _, pz, _, size, *_ in t.get('props', []):
+                keep.append(sh.Point(px, pz).buffer(size/2+1 if kind == 'zebra' else .8))
+            for px, _, pz, *_ in t.get('plants', []):
+                keep.append(sh.Point(px, pz).buffer(.8))
+            for _, _, steps, *_ in t.get('barriers', []):
+                points = np.cumsum(np.reshape(steps, (-1, 2)), axis=0)*.01+[i*SIZE, k*SIZE]
+                if len(points) >= 2:
+                    keep.append(sh.LineString(points).buffer(.6))
+    return xx, zz, paving, heights, axes, keep
+
+
+def station_access(city):
+    paths = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))
+    keep = []
+    # Helsinki Central's east steps project beyond its packed wall. See asema/wings.ts.
+    angle = .052
+    def station_point(u, v):
+        return -200+u*np.cos(angle)+v*np.sin(angle), -100-u*np.sin(angle)+v*np.cos(angle)
+    keep.append(sh.LineString([station_point(8.56+2.91, v) for v in (-28.5, -11.5)]).buffer(2))
+    for crossing in paths['crossings']:
+        keep.append(sh.Polygon(crossing['outline']).buffer(.25))
+    for platform in paths['platforms']:
+        line = sh.LineString([(p[0], p[2]) for p in platform['points']])
+        keep.append(line.buffer(1.35+platform['width']+.25))
+    for bridge in paths['bridges']:
+        line = sh.LineString([(p[0], p[2]) for p in bridge['points']])
+        keep.append(line.buffer(max(bridge['left'], bridge['right'])+.25))
+    for path in paths['rata']['access']:
+        line = sh.LineString([(a, b) for a, _, b in path['points']])
+        keep.append(line.buffer(max(1, path['width']/2)))
+    metro = json.loads(gzip.decompress((city/'trunk/metro.rc').read_bytes()))
+    for route in [metro, *(json.loads(path.read_bytes()) for path in city.glob('*.json')
+                           if path.stem in ('matinkyla', 'kivenlahti', 'mellunmaki', 'vuosaari'))]:
+        for station in route['stations']:
+            for door in station['entrances']:
+                keep.append(sh.Point(door['x'], door['z']).buffer(5))
+    return sh.STRtree(keep)
+
+
+def fit(city, x, z, capacity, previous, access=None, radius=25):
+    xx, zz, paving, heights, axes, keep = survey(city, x, z, radius)
+    reach = radius+11
+    if not paving.any():
+        return None, 'no pavement'
+    if access is not None:
+        keep.extend(access.geometries.take(access.query(sh.box(x-reach, z-reach, x+reach, z+reach))))
+    # Orient the row along the nearest mapped way. Prefer a long row near the source.
+    clearance = distance_transform_edt(paving)/3
+    rows, cols = np.where((clearance >= 1.25) & (np.hypot(xx-x, zz-z) <= radius-.01))
+    if not len(rows):
+        return None, 'no clear paved footprint'
+    points = sh.points(xx[rows, cols], zz[rows, cols])
+    obstacles = sh.STRtree(keep+previous)
+    clear = np.ones(len(rows), bool)
+    clear[obstacles.query(points, predicate='dwithin', distance=1.15)[0]] = False
+    rows, cols = rows[clear], cols[clear]
+    if not len(rows):
+        return None, 'pavement obstructed'
+    u, v = xx[rows, cols], zz[rows, cols]
+    if axes:
+        if radius > 25:
+            # Follow the same street round the corner, never hop to a parallel one.
+            axis = min(axes, key=lambda a: a.distance(sh.Point(x, z)))
+            near = sh.distance(axis, sh.points(u, v)) <= axis.distance(sh.Point(x, z))+6
+            rows, cols, u, v = rows[near], cols[near], u[near], v[near]
+            if not len(rows):
+                return None, 'no room along the street'
+            axes = [axis]
+        ways = np.take(axes, sh.STRtree(axes).nearest(sh.points(u, v)))
+        s = sh.line_locate_point(ways, sh.points(u, v))
+        start = sh.line_interpolate_point(ways, np.maximum(0, s-2))
+        end = sh.line_interpolate_point(ways, s+2)
+        angle = np.arctan2(sh.get_y(end)-sh.get_y(start), sh.get_x(end)-sh.get_x(start))
+    else:
+        # On a square the gradient of distance to the paving edge is its normal.
+        # Smooth over a metre so a diagonal kerb does not become a staircase.
+        gz, gx = np.gradient(gaussian_filter(clearance, 3))
+        angle = np.arctan2(gx[rows, cols], -gz[rows, cols])
+    best = None
+    reason = 'no clear paved footprint'
+    cos, sin = np.cos(angle), np.sin(angle)
+    ok = np.ones(len(rows), bool)
+    # Grow both ends one dock at a time. A failed strip rules out longer rows.
+    lengths = {}
+    for pair in range(1, min(capacity, 24)//2+1):
+        for d in (pair*PITCH-.5, pair*PITCH-.09):
+            for side in (-.87, 0, .87):
+                for sign in (-1, 1):
+                    a = np.rint(cols+3*(sign*d*cos-side*sin)).astype(int)
+                    b = np.rint(rows+3*(sign*d*sin+side*cos)).astype(int)
+                    ok &= clearance[b, a] >= .67
+        if not ok.any():
+            break
+        if pair >= 2:
+            lengths[pair*2] = np.flatnonzero(ok)
+    for docks, indices in reversed(lengths.items()):
+        half = docks*PITCH/2+.18
+        for j in indices[np.argsort(np.hypot(u[indices]-x, v[indices]-z))]:
+            score = np.hypot(u[j]-x, v[j]-z)-docks
+            if best and score >= best[0]:
+                break
+            c, sn = np.cos(angle[j]), np.sin(angle[j])
+            box = sh.Polygon([(u[j]+a*c-b*sn, v[j]+a*sn+b*c)
+                              for a, b in [(-half,-1.15), (half,-1.15), (half,1.15), (-half,1.15)]])
+            if len(obstacles.query(box, predicate='intersects')):
+                continue
+            if not axes:
+                # Reserve a two-metre through walk along one full side of the row.
+                def passage(side):
+                    strip = sh.Polygon([(u[j]+a*c-b*sn, v[j]+a*sn+b*c)
+                                        for a, b in [(-half, side*1.15), (half, side*1.15),
+                                                     (half, side*3.15), (-half, side*3.15)]])
+                    if len(obstacles.query(strip, predicate='intersects')):
+                        return False
+                    return not sh.contains_xy(strip, xx[~paving], zz[~paving]).any()
+                if not passage(1) and not passage(-1):
+                    reason = 'no clear two-metre walk'
+                    continue
+            reason = 'uneven ground'
+            cells = int(3*half)+6
+            patch = np.s_[rows[j]-cells:rows[j]+cells+1, cols[j]-cells:cols[j]+cells+1]
+            h = heights[patch][sh.contains_xy(box, xx[patch], zz[patch])]
+            if np.ptp(h) > .16:
+                continue
+            best = score, dict(x=round(float(u[j]), 2), z=round(float(v[j]), 2),
+                               yaw=round(float(-angle[j]), 5), docks=docks), box
+            break
+    if not best:
+        return None, reason
+    previous.append(best[2].buffer(1))
+    return best[1], None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('sources', type=Path)
+    parser.add_argument('city', type=Path)
+    args = parser.parse_args()
+    origin = json.loads((args.city/'city.json').read_bytes())['origin']
+    access = station_access(args.city)
+    racks, previous, skipped = [], [], {}
+    for station, x, z in stations(args.sources, origin):
+        rack, reason = fit(args.city, x, z, station['capacity'], previous, access)
+        if not rack:
+            rack, reason = fit(args.city, x, z, station['capacity'], previous, access, 40)
+        if rack:
+            racks.append(station | rack)
+        else:
+            skipped[station['id']] = (station['name'], reason)
+    print(len(racks), 'racks,', len(skipped), 'omitted', Counter(r for _, r in skipped.values()))
+    for key, (name, reason) in skipped.items():
+        print(key, name, reason)
+    rows = ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in racks)
+    Path('src/travel/bike-stations.ts').write_text(
+        '// Generated by scripts/city_bikes.py from HSL and City of Vantaa, CC BY 4.0. See docs/sources.md.\n'
+        'export const bikeStations = [\n'+rows+'\n]\n')
+
+
+if __name__ == '__main__':
+    main()

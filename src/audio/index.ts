@@ -19,6 +19,7 @@ export interface SoundFrame {
   curvature?: number;
   doors?: number;
   /** The foot that has just come down, -1 for left and 1 for right, and how much of a run it is. */
+  cycling?: number;
   footfall?: -1 | 0 | 1;
   running?: number;
   distance?: number;
@@ -53,6 +54,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
   let closed = false, unavailable = false, paused = false, silent = false;
   let stock: TramVoice = 'x54', pauseId = 0;
   let previous: Motion | undefined;
+  let freewheel = 0;
   let lastBell = -Infinity, nextBird = 9, joint = 17, axle = 0;
   const random = seeded(612);
 
@@ -205,7 +207,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     }
 
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
-      brake = 0, curvature = 0, doors = 0, footfall = 0, running = 0, distance = 0,
+      brake = 0, curvature = 0, doors = 0, cycling = 0, footfall = 0, running = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
       rave, work, passing, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
@@ -347,6 +349,13 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         hit(car, 1370, .23 * roll, .115, 0, 1.3);
         joint += axle++ % 2 ? 31 + random() * 48 : short ? 1.7 : 1.85;
       }
+      if (view === 'walk' && cycling > .4) {
+        freewheel -= cycling * step;
+        if (freewheel <= 0) {
+          hit(ground, 1180, .009, .032, 0, 2.4);
+          freewheel = .42;
+        }
+      }
       if (view === 'walk' && footfall) voices.step(ground, footfall, running, weather === 'snow' ? 2200 : 940);
       if (wet && random() < step * 6) {
         hit(street, 1800 + random() * 3500, .018 + random() * .028, .077, 0, 3.2);
@@ -362,9 +371,16 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         }
       }
     }
-    function bell() {
+    function bell(bicycle=false) {
       if (c.currentTime - lastBell < .28 || silent || paused) return;
       lastBell = c.currentTime;
+      if (bicycle) {
+        for (const delay of [0, .107]) {
+          hit(car, 2170, .075, .52, delay);
+          hit(car, 3575, .033, .25, delay);
+        }
+        return;
+      }
       if (stock === 'sparakoff') {
         hit(car, 1640, .12, .085, 0, 1.3);
         for (const [hz, level, tail] of [[538,.088,2.1],[542,.048,1.8],
@@ -487,7 +503,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       state = frame;
       if (!paused) mix?.frame(frame);
     },
-    bell() { mix?.bell(); },
+    bell(bicycle=false) { mix?.bell(bicycle); },
     antic(kind: Antic, seconds?: number) { mix?.antic(kind, seconds); },
     async suspend() {
       paused = true;

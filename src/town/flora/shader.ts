@@ -148,6 +148,15 @@ export function crownCoverage(alpha:F,light:F,share:F){
   return alpha.mul(smoothstep(start,start.add(.42),share))
 }
 
+/** Canvas edges already carry the leaf colour. Dividing by coverage a
+ * second time blows them out. Keep the old mip correction for bare wood
+ * and winter sprays, and let the brightest green tips transmit less blue. */
+export function leafColour(rgb:V3,alpha:F,summer:F,green:F){
+  const bare=rgb.div(mix(max(.35,alpha),1,summer))
+  const tip=smoothstep(.14,.46,bare.g).mul(green)
+  return bare.mul(mix(vec3(1),vec3(.70,.77,.39),tip))
+}
+
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
@@ -246,7 +255,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const rise=matrix.mul(vec4(p.x,0,p.z,0)).y
       placed.y.subAssign(max(rise,rise.mul(position.y)))
     }
-    if(u.sky&&initialLevel.detail===2){
+    if(u.sky&&(initialLevel.detail===2||level===2)){
       // A folded spray faces many directions. Measure how far it lies
       // towards the sunlit edge of the whole crown, not its card normal.
       const height=max(.1,matrix.mul(vec4(0,1,0,0)).y)
@@ -256,7 +265,8 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const growth=fract(phase.mul(.37))
       const summer=u.broadleaf.mul(u.autumn.oneMinus())
       const foliage=level?step(at.y,.5).mul(step(.25,at.y)).mul(step(at.x,.5)):step(.75,uv().y).mul(step(uv().x,.5))
-      const leaf=mix(vec3(.39,.57,.67),vec3(.99,1,.85),sun)
+      const leaf=initialLevel.detail===2?mix(vec3(.39,.57,.67),vec3(.99,1,.85),sun)
+        :mix(vec3(.46,.72,.54),vec3(1.13,1.08,.72),sun)
       const hue=mix(vec3(.61,.79,.9),vec3(1.13,1.03,.82),growth)
       tint.mulAssign(mix(vec3(1),leaf.mul(hue),summer.mul(foliage).mul(u.sky.sunBright)))
     }
@@ -278,8 +288,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const texel=(fine&&!level
       ? texture(atlas,at).grad(dx.mul(Math.SQRT1_2),dy.mul(Math.SQRT1_2))
       : texture(atlas,at).grad(dx,dy)).toVar()
-    // Mip filtering mixes the cutout with transparent black.
-    const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
+    const summer=level?step(cell,1).mul(u.broadleaf).mul(u.autumn.oneMinus()):float(0)
+    const green=summer.mul(smoothstep(.002,.022,texel.g.sub(texel.b))).toVar()
+    const bare=(level?leafColour(texel.rgb,texel.a,summer,green):texel.rgb.div(max(.35,texel.a))).toVar()
+    const colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
     spray.assign(grey(bare))
     if(level){
       // Light filters through the thinner sprays at the edge of a crown.
@@ -287,7 +299,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const leaf=step(at.y,.5).mul(step(.25,at.y)).mul(max(u.broadleaf,step(.5,at.x)))
       // Each distant card already integrates many leaves in its
       // albedo. Only the outermost sprays transmit a bright rim.
-      colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf)).add(1))
+      colour.mulAssign(vec3(.28,.39,.09).mul(rim.mul(leaf).mul(summer.oneMinus())).add(1))
       if(level===2&&!initialLevel.compact){
         // Seen across a bay, single trees merge into a canopy. Lower
         // branches see the neighbouring crowns instead of the full sky.
@@ -304,7 +316,20 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Erode filtered leaf edges in texture space. The opaque cores overlap
     // while the branches trade places, with no stipple pinned to the screen.
     const share=fade==='in'?shown:shown.oneMinus()
-    const density=fade?crownCoverage(texel.a,spray,share):texel.a
+    const density=(fade?crownCoverage(texel.a,spray,share):texel.a).toVar()
+    if(level&&initialLevel.compact){
+      // A near street tree can magnify the 128-pixel crown several
+      // times. Break up only its fringe with the atlas's own leaf tips.
+      const size=max(length(dx),length(dy)).mul(2048)
+      const reach=smoothstep(.88,1.8,size).oneMinus().mul(summer)
+      If(reach.greaterThan(0),()=>{
+        const local=fract(at.mul(48)).mul(.16).add(vec2(.295,.795))
+        const tips=texture(atlas,local).grad(dx.mul(7.68),dy.mul(7.68)).a
+        const edge=smoothstep(.24,.79,texel.a).oneMinus().mul(reach)
+        density.mulAssign(mix(1,tips.mul(.96).add(.18),edge))
+        colour.mulAssign(mix(1,tips.mul(.38).add(.76),reach))
+      })
+    }
     if(!fine)return vec4(bare.mul(colour),density)
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))

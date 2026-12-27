@@ -37,6 +37,7 @@ const cases:Record<string,string>={
   'a box':'if(worldPos.x>8.&&worldPos.x<14.25&&worldPos.z>8.&&worldPos.z<9.5)discard;',
   'corners exactly on the grid':'{vec2 p=worldPos.xz;if(p.x>8.&&p.x<16.&&p.y>8.&&p.y<16.)discard;}',
   'a turned box between two heights':'{vec2 p=worldPos.xz-vec2(20.,20.);float s=dot(p,vec2(.8,.6)),v=dot(p,vec2(-.6,.8));if(abs(s)<6.&&abs(v)<2.5&&worldPos.y>4.&&worldPos.y<6.2)discard;}',
+  'a flared entrance with two ramps':'{float s=worldPos.x,u=worldPos.z-20.;float a=clamp((s-4.)/3.,0.,1.),b=clamp((s-15.)/2.,0.,1.);if(s>1.&&s<32.&&u>-(2.+3.*a-b)&&u<2.+2.*a+2.*b+.25*max(0.,s-23.))discard;}',
   'a stair under a sloping roof':'{vec2 p=worldPos.xz;float s=(p.x-5.)/20.;if(min(s,1.-s)>0.&&abs(p.y-20.)<3.&&worldPos.y>mix4)discard;}'.replace('mix4','3.*(1.-s)+7.*s'),
   'an outline with a bay':`{vec2 p=worldPos.xz;bool inside=false;${turns}if(inside&&worldPos.y>1.)discard;}`,
   'two that overlap':'if(worldPos.x>8.&&worldPos.x<14.&&worldPos.z>8.&&worldPos.z<12.)discard;{vec2 q=worldPos.xz-vec2(12.,11.);if(max(abs(q.x+q.y),abs(q.x-q.y))<4.)discard;}',
@@ -69,8 +70,15 @@ test('what has round sides or follows the eye stays with the shader',()=>{
 })
 
 test('all distant ground of the city opens where its stations say',{skip:root?false:'needs a compiled city'},async t=>{
-  const {stage:{city},stop}=await startGame()
+  const {stage:{city,camera,ctx},stop}=await startGame()
   t.after(stop)
+  // Approach Aalto underground. Between street updates the bore can finish
+  // the queued cuts, so the first open frame has none to do synchronously.
+  city.terrain.cull(-7100,-1630,500,'ahead')
+  await city.terrain.ready()
+  city.terrain.cull(-7100,-1630,500,'ahead')
+  for(let i=0;i<1000;i++)city.underground(camera,ctx,1)
+  assert.equal(city.terrain.cull(-7100,-1630,500),0)
   // A ride through the city at 45 metres a second, 60 frames a second, with eight short steps of work in a frame.
   const steps:number[]=[],ride=async(z:number)=>{
     let late=0

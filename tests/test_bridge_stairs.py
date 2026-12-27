@@ -19,6 +19,9 @@ class Land:
         self.h = np.where((x > 2) & (x < 40), 5., 11.)
         self.water = np.zeros(self.h.shape, bool)
 
+    def at(self, x, z):
+        return self.height([[x, z]])[0]
+
     def height(self, p):
         p = np.rint(np.atleast_2d(p)).astype(int)
         return self.h[p[:, 1]-self.z0, p[:, 0]-self.x0]
@@ -147,3 +150,83 @@ def test_a_stair_through_the_air_leaves_the_ground_alone():
     assert not bridge_stairs.aloft(ways, land, STAIR)
     # And this one leads to a street.
     assert not bridge_stairs.aloft(Layer([STAIR, way('street', [(0, 0), (45, 0)], highway='footway')]), Land(), STAIR)
+
+
+def test_a_stair_from_under_the_bridge_climbs_to_its_side_landing():
+    bridge = way('main', [(0, 0), (15, 0), (45, 0)], highway='cycleway', bridge='yes')
+    landing = way('side', [(15, 0), (15, 12)], highway='footway', bridge='yes')
+    stair = way('steps', [(27, 0), (15, 12)], highway='steps', incline='up')
+    path = way('path', [(27, -10), (27, 0)], highway='footway')
+    ways = [bridge, landing, stair, path]
+    decks = built(*ways)
+    assert len([d for d in decks if 'main' in d.get('members')]) == 1
+    flight, = flights(*ways, decks=decks)
+    assert flight.get('axis')[:2] == [27, 0]
+    assert flight.get('axis')[5:7] == pytest.approx([5, 11], abs=.1)
+    side = next(d for d in decks if 'side' in d.get('members'))
+    assert flight.g.intersects(side.g)
+    rim = side.get('rim')
+    rails = sh.MultiLineString([(a[:3:2], b[:3:2]) for a, b in zip(rim, rim[1:]) if a[3]])
+    assert rails.distance(sh.Point(13.75, 7)) < .05
+    assert rails.distance(sh.Point(15, 12.8)) < .05
+    assert rails.distance(sh.Point(15, 1.6)) > 1
+    assert rails.distance(sh.Point(16.25, 10.75)) > .5
+
+
+def walk_slab(walk, y):
+    (x, z), (end, _) = walk.g.coords
+    shape = walk.g.buffer(1, cap_style='flat')
+    return Feature(walk.id, shape, dict(axis=[x, z, 1, 0, end-x, y, y, 0], source='road', members=[walk.id],
+                                        rim=[[a, y, b, 1] for a, b in shape.exterior.coords]))
+
+
+def test_a_stair_between_two_walks_uses_their_decks_even_when_the_incline_is_reversed():
+    low = way('low', [(-10, 4), (0, 4)], highway='footway', bridge='yes')
+    high = way('high', [(0, 0), (10, 0)], highway='footway', bridge='yes')
+    stair = way('step', [(0, 0), (0, 4)], highway='steps', bridge='yes', incline='up')
+    decks = Layer([walk_slab(low, 11), walk_slab(high, 14)])
+    flight, bottom, top = bridge_stairs.stair_links(Layer([low, high, stair]), Land(), decks, set())
+    assert flight.get('axis')[5:7] == [11, 14]
+    assert flight.get('axis')[0] < 0
+    assert bottom.id == 'low' and top.id == 'high'
+    assert any(not p[3] for p in top.get('rim'))
+
+
+def test_a_ground_stair_opens_the_guard_only_at_a_shared_node():
+    stair = way('step', [(0, 8), (0, 0)], highway='steps', bridge='yes')
+    for shared in (False, True):
+        walk = way('walk', [(0 if shared else -1, 0), (10, 0)], highway='footway', bridge='yes')
+        d = walk_slab(walk, 11)
+        assert bridge_stairs.stair_links(Layer([walk, stair]), Land(), Layer([d]), set()) == [d]
+        assert any(not p[3] for p in d.get('rim')) == shared
+
+
+def test_the_opening_spans_both_slabs_of_the_same_walk():
+    walk = way('walk', [(-10, 0), (0, 0), (10, 0)], highway='footway', bridge='yes')
+    left, right = [walk_slab(way(n, points), 11) for n, points in (
+        ('left', [(-10, 0), (0, 0)]), ('right', [(0, 0), (10, 0)]))]
+    left.p['members'] = [walk.id, 'deck']
+    right.p['members'] = ['deck']
+    gap = sh.box(-1, .9, 1, 1.1)
+    bridge_stairs.open_joint(Layer([left, right]), [(left, walk)], gap)
+    for slab in (left, right):
+        rim = slab.get('rim')
+        rails = sh.MultiLineString([(a[:3:2], b[:3:2]) for a, b in zip(rim, rim[1:]) if a[3]])
+        assert not rails.intersects(gap.buffer(-.01))
+        assert rails.length > 10
+
+
+@pytest.mark.parametrize('crest', [9, 17])
+def test_boardwalk_treads_end_where_the_bank_flattens(crest):
+    class Bank:
+        def height(self, p):
+            return 8+np.minimum(np.asarray(p)[:, 1], crest)*.5
+
+    walk = way('walk', [(0, 0), (10, 0)], highway='footway', bridge='yes')
+    stair = way('step', [(0, 0), (0, 25)], highway='steps', bridge='boardwalk')
+    decks = Layer([walk_slab(walk, 10)])
+    _, flight = bridge_stairs.stair_links(Layer([walk, stair]), Bank(), decks, set())
+    axis = flight.get('axis')
+    assert axis[5] == 10
+    assert axis[6] == pytest.approx(8+.5*crest, abs=.2)
+    assert axis[1]+axis[3]*axis[4] == pytest.approx(crest, abs=.5)

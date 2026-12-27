@@ -101,14 +101,12 @@ async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(
       return null
     }
     if(what==='/screenshot')return Buffer.from('picture').toString('base64')
-    if(what==='/element')return {element:Buffer.from(String(body.value)).toString('hex')}
-    if(what.endsWith('/click')){
-      const at=Buffer.from(what.slice('/element/'.length,-'/click'.length),'hex').toString()
-      press[at]()
-      strike(at,phone)
-      return null
-    }
     const args=body.args as [string,boolean?],code=String(body.script)
+    if(code.includes('.click()')){
+      press[args[0]]()
+      strike(args[0],phone)
+      return true
+    }
     if(code.includes('lay('))return null
     if(code.includes('clock('))return null
     if(code.includes('timing('))return timed(20,10)

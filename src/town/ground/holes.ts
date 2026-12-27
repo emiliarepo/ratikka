@@ -146,6 +146,13 @@ function read(e:Expr,names:Names):Value{
           return size(a.map((p,i)=>product(p,b[i])).reduce(plus))
         }
         case 'abs':return each(of(args[0]),size(fixed(0)),p=>({most:[p,times(p,-1)]}))
+        case 'clamp':{
+          // A flared entrance is straight between its two changes of slope.
+          // Keep the choices explicit so several ramps can be added together.
+          const [v,lo,hi]=sizes(args)
+          const ramp:Size={when:above(plus(v,times(lo,-1))),a:v,b:lo}
+          return size({when:above(plus(v,times(hi,-1))),a:hi,b:ramp})
+        }
         case 'min':return size({least:sizes(args)})
         case 'max':return size({most:sizes(args)})
         default:return curved('the function '+name)

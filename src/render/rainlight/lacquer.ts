@@ -30,7 +30,7 @@ const lacquer=(straight:number,along:number,pane=false,window?:F,occupant?:F):Sh
   const ray=reflect(eye,face).toVar()
   const smoothness:F=pane?float(1):mix(.15,1,smoothstep(.015,.045,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))
   const share=away.mul(away).mul(away).mul(away).mul(along).add(straight).mul(smoothness).mul(openSky).toVar()
-  if(window)share.assign(mix(share,away.mul(away).mul(.42).add(.39).mul(openSky),window))
+  if(window)share.assign(mix(share,away.pow(4).mul(.69).add(.044).mul(openSky),window))
   // Skin and cloth share the body mesh, but have no clear coat. The
   // instrument panel returns a little light into the shadow of the roof.
   if(occupant){

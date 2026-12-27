@@ -39,7 +39,7 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, bank_cover, build, clear_houses, flatten_specks, pull_teeth, straighten, trim, within  # noqa: E402
+from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -560,6 +560,8 @@ class Stage:
                 paint[z0:z1, x0:x1] = found[1][z0-z:z1-z, x0-x:x1-x]
                 solid += found[2]
                 houses += found[3]
+        if (i, k) in self.keep:
+            return h/100, paint, np.zeros_like(h, bool)
         x, z = i*T-HALO, k*T-HALO
         survey = h.copy()
         area = sh.box(x, z, x+SIZE, z+SIZE)
@@ -628,6 +630,32 @@ def parted(wall, gaps):
     return out
 
 
+def clear_faces(stage, wall, solid):
+    """Leave room for crossings, track beds, doors and all ways through a paved bank."""
+    line = sh.LineString(wall[:, :2])
+    if not line.is_simple:
+        return
+    ways = stage.ways
+    gaps = ways.through(wall, np.inf)
+    for tree in (stage.rails, stage.berths, stage.decks, stage.landings, stage.bridges.tree):
+        gaps += [tree.geometries[n].buffer(1.5) for n in tree.query(line, predicate='dwithin', distance=1.5)]
+    gaps += [q.buffer(1.2) for q in solid if q.dwithin(line, 1.2)]
+    for n in ways.open.query(line, predicate='dwithin', distance=max(ways.widest, CARS)+1):
+        half = ways.wide[n]
+        # The edge of a one-lane road is closer than the normal lorry buffer. Preserve
+        # the running width instead of treating its entire shoulder as another lane.
+        reach = min(half-FRONT, CARS) if half >= NARROW else half+.6
+        way = ways.open.geometries[n]
+        if way.dwithin(line, reach):
+            gaps.append(way.buffer(reach))
+    for part in parted(wall, gaps) if gaps else [wall]:
+        if len(part) < 3 or np.linalg.norm(part[-1, :2]-part[0, :2]) < 6:
+            continue
+        if stage.crossed(part).any() or ways.through(part, np.inf):
+            continue
+        yield part
+
+
 def opened(stage, i, k):
     """Walls and ground of a tile as `build` returns them, with openings for the ways through, and the paint."""
     h, paint, free = stage.window(i, k)
@@ -647,7 +675,12 @@ def opened(stage, i, k):
             break
         open_ = [g for rows, _ in gaps for g in rows]
         ways += [q for g in open_ for q in stage.ways.near(g.centroid.buffer(AWAY))]+lost
-        gaps.append((lost, True))
+        # A way beside a mapped wall can lose its level when the bank is fitted.
+        # Keep the survey there. Only open the wall itself where it blocks the
+        # original way, otherwise the cut can eat several metres of sound wall.
+        if lost and known:
+            blocked = stage.ways.lost(i, k, h, h, [wall+origin for wall in found[0]])
+            gaps.append((blocked, True))
         open_ += lost
         free = free & ~burned(open_, i, k)
         # The way through a guessed wall says nothing about a mapped one beside it.
@@ -677,6 +710,13 @@ def opened(stage, i, k):
     climbs = burned(ways, i, k) | lost
     even = pull_teeth(h, fresh, paint, (plain | streets) & ~climbs, plain & ~climbs)
     dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
+    # A path keeps its heights, but the steep triangles beside it must
+    # still meet the face of the wall instead of projecting through it.
+    if known and climbs.any():
+        for wall in walls:
+            x, z = np.rint(wall[:, :2]).astype(int).T
+            if climbs[z, x].any() and sh.distance(lines, sh.points(wall[:, :2])).max() < .05:
+                align_face(wall, even, dx, dz, mapped=True)
     return h, paint, (walls, dx, dz, even)
 
 
@@ -778,8 +818,19 @@ def convert(names):
     """For each tile its new bytes and metres of wall, or none if it stays."""
     stage, out = STAGE, []
     for name in names:
-        shift, rows, blocks, ground, heights = finish(stage, *map(int, name.split('_')))
+        key = tuple(map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
+        if key in stage.keep:
+            # Fitted station rooms depend on the exact ground and walls. Only the surface may change.
+            heights = stage.window(*key)[0][HALO-2:2-HALO, HALO-2:2-HALO]
+            cover = bank_cover(tile, heights, stage.ways, tile.get('retaining', []), EASY)
+            if cover is None:
+                out.append(None)
+            else:
+                repaint(tile, cover)
+                out.append((packed(tile), 0.))
+            continue
+        shift, rows, blocks, ground, heights = finish(stage, *key)
         cover = bank_cover(tile, heights, stage.ways, rows, EASY)
         if cover is not None:
             repaint(tile, cover)
@@ -847,6 +898,115 @@ def seams(city, names, jobs, keep=()):
     return out
 
 
+def paved_faces(stage, names):
+    """Catch the paved drops whose upper row was too near a road for the bank fitter.
+
+    Read the finished ground including its earlier walls. Choose each continuous line once,
+    then send the same vertices to every tile it touches before writing any changes.
+    """
+    @lru_cache(maxsize=96)
+    def load(i, k):
+        path = stage.city/f'tiles/{i}_{k}.rc'
+        if not path.exists():
+            return None
+        tile = read(path)
+        grid = layers(tile)
+        f = tile['factor']
+        paint = np.frombuffer(b64decode(tile['ground']), 'u1').reshape((f*T+2,)*2)[1+f//2:-1:f, 1+f//2:-1:f]
+        old = [sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]) for r in tile.get('retaining', ())]
+        return grid[..., 0], paint, (grid[..., 1:] != 0).any(2), old
+
+    def candidates(i, k):
+        tile = load(i, k)
+        if tile is None or (i, k) in stage.keep:
+            return
+        y = tile[0].astype(int)
+        if max(np.abs(np.diff(y, axis=n)).max() for n in (0, 1)) <= 100:
+            return
+        h = np.full((SIZE, SIZE), WET, '<i2')
+        paint = np.zeros_like(h, 'u1')
+        occupied = np.zeros_like(h, bool)
+        solid = [*stage.doors, *stage.keep.values()]
+        around = []
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                other = load(i+a, k+b)
+                if other is None:
+                    continue
+                x, z = HALO+a*T, HALO+b*T
+                here = np.s_[max(0, z):min(z+T, SIZE), max(0, x):min(x+T, SIZE)]
+                there = np.s_[max(0, -z):min(T, SIZE-z), max(0, -x):min(T, SIZE-x)]
+                h[here], paint[here], occupied[here] = (q[there] for q in other[:3])
+                if (i+a, k+b) in stage.keep:
+                    occupied[here] = True
+                solid.extend(other[3])
+                around.append((i+a, k+b))
+        free = ~maximum_filter((paint == ROCK) | (h <= WET) | occupied, 5)
+        shore = maximum_filter(h <= WET+10, HALO+1)
+        origin = np.array([i*T-HALO, k*T-HALO, 0, 0])
+        obstacles = None
+        for line in ledges(h/100, paint, free):
+            x, z = np.rint(line[:, :2]).astype(int).T
+            if shore[z, x].any() or not ((line[:, :2] >= HALO) & (line[:, :2] <= HALO+T)).all(1).any():
+                continue
+            if obstacles is None:
+                for key in around:
+                    solid.extend(stage.tile(*key)[2])
+                obstacles = sh.STRtree(solid)
+            wall = line+origin
+            close = obstacles.query(sh.LineString(wall[:, :2]), predicate='dwithin', distance=1.2)
+            for part in clear_faces(stage, wall, obstacles.geometries[close]):
+                if whole_drop(part-origin, h/100, paint):
+                    yield part
+
+    stage.tile.cache_clear()
+    cells = {tuple(map(int, name.split('_'))) for name in names}
+    rows = (wall for key in sorted(cells, key=lambda p: (p[0]//8, p[1]//8, *p)) for wall in candidates(*key))
+    chosen, parts = [], {}
+    for wall in sorted(rows, key=lambda w: -len(w)):
+        line = sh.LineString(wall[:, :2])
+        if any(line.dwithin(other, FRONT) for other in chosen):
+            continue
+        x, z, end, bottom = line.buffer(1.1).bounds
+        tiles = [(i, k) for i in range(int(x//T), int(end//T)+1) for k in range(int(z//T), int(bottom//T)+1)]
+        if any(key not in cells or key in stage.keep for key in tiles):
+            continue
+        chosen.append(line)
+        for key in tiles:
+            parts.setdefault(key, []).append(wall)
+    for (i, k), walls in parts.items():
+        name = f'{i}_{k}'
+        tile = read(stage.city/f'tiles/{name}.rc')
+        length = fit_faces(tile, walls)
+        yield name, packed(tile), length
+
+
+def fit_faces(tile, walls):
+    """Use one centre line for the coping, the wall body and the shifted walking surface."""
+    i, k = tile['i'], tile['k']
+    origin = np.array([i*T, k*T, 0, 0])
+    offset = np.array([HALO, HALO, 0, 0])
+    grid = layers(tile)/100
+    dx, dz = grid[..., 1], grid[..., 2]
+    length = 0.
+    for wall in walls:
+        rows = face(wall-origin, grid[..., 0], dx, dz)
+        # Keep a full half-metre of tangent for the crossing test on both sides of a seam.
+        for piece in within(rows+offset, T, extra=3):
+            piece = straighten(piece, .04)+origin-offset
+            body = outline(piece[:, :2])
+            if body is None:
+                continue
+            length += np.hypot(*np.diff(piece[:, :2], axis=0).T).sum()
+            tile.setdefault('retaining', []).append([0, piece.round(2).ravel().tolist()])
+            ring = np.asarray(body.exterior.coords)[:-1].round(2).tolist()
+            blocks = tile.setdefault('walls', [])
+            blocks.append([f'rw{i}_{k}_{len(blocks)}', [ring]])
+    if shift := encode(dx, dz):
+        tile['shift'] = shift
+    return length
+
+
 def write(path, data):
     """Replace a tile. A trial shares its files with the stage, so never write into one."""
     part = path.with_suffix('.part')
@@ -857,14 +1017,14 @@ def write(path, data):
 def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
     """Write the walls of the named tiles into a stage. Returns metres of wall and bytes added.
 
-    Walls stay clear of the tiles in `keep`, which are left as they are, and of `doors` as (x, z, metres)."""
+    Walls stay clear of the tiles in `keep`, where only bank cover may change, and of `doors` as (x, z, metres)."""
     global STAGE
     stage = Path(stage)
     # The workers fork, so they share what is built here.
     STAGE = Stage(stage/'city', keep, doors, Ways.mapped(source), mapped(source), Ways.bridges(source))
     near, rest = STAGE.around()
     release = json.loads((stage/'release.json').read_bytes())
-    names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
+    names = sorted(names, key=lambda n: tuple(int(v)//8 for v in n.split('_')))
     known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], near, RULES, rest)
 
     def compute(order):
@@ -879,6 +1039,12 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
         if row is None:
             continue
         data, metres = row
+        path = stage/f'city/tiles/{name}.rc'
+        size += len(data)-path.stat().st_size
+        length += metres
+        write(path, data)
+        release['files'][f'tiles/{name}.rc'] = hashlib.sha256(data).hexdigest()
+    for name, data, metres in paved_faces(STAGE, names):
         path = stage/f'city/tiles/{name}.rc'
         size += len(data)-path.stat().st_size
         length += metres

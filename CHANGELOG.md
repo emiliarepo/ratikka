@@ -1,5 +1,30 @@
 # RATIKKA changelog
 
+## 2.38.0 · 2026-12-27
+
+- Yellow city bikes stand in racks at 542 real stations, and yellow dots on the map show where they are. Riding them comes later.
+- Neighbouring old houses have different plaster colours, and on phones they also have a dark stone ground floor and shaded ledges.
+- On phones, windows look right all the way down the street, and the asphalt shows worn wheel tracks.
+- Delivery vans now stand among the parked cars, in more colours and with tinted windows instead of bright blue ones.
+- Leaves in bright sunlight stay green instead of turning white.
+- The Metro stops for a moment less often, above all near Finnoo and Aalto-yliopisto.
+
+## 2.37.0 · 2026-12-27
+
+- Three times as many cars are parked along the kerbs and in the car parks, and they keep off the tram tracks.
+- From the bridges you can now see the islands and the far neighbourhoods across the bay.
+- Bridges follow their measured heights, the roads up to them climb more gently, and Ilmala has its deck and railings back.
+- On phones, the street trees have fuller crowns and the grass between the rails looks freshly cut.
+- Trips on the Metro and the commuter trains stop for a moment less often. If a new version is still arriving, the start page tries again by itself.
+
+## 2.36.0 · 2026-12-27
+
+- Rides on the A train and the Metro are smoother. The game gets grass, trees and buildings ready in smaller steps along the way.
+- The Metro comes up from the tunnel after Sörnäinen with a much shorter pause, and arrives in Kamppi without a loading screen.
+- Cars, buses and vans no longer vanish on the bridge in Pasila or jump ahead in long turns.
+- A tram waits less when a bus ahead has already moved onto its tracks.
+- The largest stores have shorter window displays around the entrance, with books, clothes and flowers.
+
 ## 2.35.0 · 2026-12-27
 
 - The streets are busier. More cars drive on the main roads, and a queue in one place no longer empties the rest.

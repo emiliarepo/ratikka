@@ -12,7 +12,7 @@ import {setback} from '../buildings/roof.js'
 import {hall,unglazed} from '../buildings/halls.js'
 import {bytes,renderTriangles,SIZE} from './spatial.js'
 import {packSurface} from '../../render/packed.js'
-import {dress,neighbours,outlines,type Finish} from '../buildings/residential/dress.js'
+import {dress,neighbours,outlines,type Row,type Finish} from '../buildings/residential/dress.js'
 import type {RegisterFacts} from '../buildings/residential/typology.js'
 import type {Sky} from '../../render/weather.js'
 import {complete,type Work} from '../../core/works.js'
@@ -203,8 +203,9 @@ function indexPacked(g:T.BufferGeometry){
 }
 
 export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora,
-  swatch:(b:BuildingFinish & Finish)=>number,metal:(b:BuildingFinish & Finish)=>number,stream=false,
-  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream,ordinary?:(b:{id:string})=>boolean){
+  swatch:(b:BuildingFinish & Finish,paint?:number)=>number,metal:(b:BuildingFinish & Finish)=>number,stream=false,
+  builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream,ordinary?:(b:{id:string})=>boolean,
+  plasterPaint?:(rows:readonly (Row&Pick<BuildingFinish,'seed'|'colour'|'kind'>)[])=>Map<string,number>){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
   const macros=new Map<string,MacroCanopy>()
   const color=new T.Color(),skyline=createSkyline(weather.u)
@@ -226,8 +227,9 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   /** The houses of one place, a house at a time. None of them is in the city before the last step. */
   function *buildings(row:Cell,source:readonly SkylineEntry[]|SkylineCell){
     const items='rows' in source?source.rows():source
-    const rows=ordinary?items.map(([,,,ring,id])=>({id,ring:pairs(ring)})):[]
+    const rows=ordinary?items.map(([,,kind,ring,id,seed,,,,colour])=>({id,ring:pairs(ring),kind,seed:seed||0,colour})):[]
     yield
+    const paints=plasterPaint?.(rows)
     const near=neighbours(rows,row.x,row.z),shape=outlines(rows,row.x,row.z)
     const batches=new Map<Proxy|undefined,{pos:number[],rgb:number[],field:number[],atlas:number[]}>()
     for(const [base,top,kind,ring,id,seed,facade,floors,raw,colour,wide,cuts,register] of items){
@@ -249,7 +251,7 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
           continue
         }
       }
-      const wall=swatch(info),roof=metal(info)
+      const wall=swatch(info,paints?.get(id)),roof=metal(info)
       // Same bays, colours and slopes as the close shell, without eave boards.
       function extrusion(b:NonNullable<ReturnType<typeof dress<typeof info & {tri:Int32Array}>>>['finish'],slopes?:Int32Array){
         const plan=layout!({...b,mesh:false},row.x,row.z,atlas)

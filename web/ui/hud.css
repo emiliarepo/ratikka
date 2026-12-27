@@ -76,6 +76,7 @@ body:has(#hud:not([hidden]) #minimap) :is(#speech-caption,#notice){max-width:min
 #joystick.pressed #lever{background:var(--amber)}
 #touch :is(#pedals,.fixed){position:absolute;bottom:var(--floor);display:flex;gap:var(--space-4);align-items:end}
 #touch .fixed{left:var(--west)}
+#touch #joystick+.fixed{left:auto;right:var(--east);bottom:calc(var(--floor) + 60px)}
 #pedals{right:var(--east)}
 #pedals button,#touch .fixed button{background:var(--night);box-shadow:inset 0 0 0 1px var(--rim-strong),var(--lift);color:var(--ivory);
   min-width:48px;height:49px;display:flex;align-items:center;justify-content:center;flex-direction:column;

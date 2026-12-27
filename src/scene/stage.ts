@@ -1,3 +1,4 @@
+import {Grooves} from '../travel/bike-surface.js'
 import {setPassengerPainter} from '../vehicles/saloon/portraits.js'
 import {paintPassengers} from '../life/people/portraits.js'
 import {wheelTracks} from '../town/ground/ruts.js'
@@ -120,7 +121,7 @@ export interface StageSettings {
   time:number|null
 }
 type SceneFrame=SkyTime & {
-  clock:number; walker:Pedestrian|null; night:number; watery?:number
+  clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
   cars?:CinemaFrame['cars']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -552,6 +553,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   showDepartures(timetabled(table))
   const track=createTrack(rails,paths,table,{mobile:compact})
+  game.grooves=new Grooves(track.trackBed)
   city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
   let lampsStarted=false
   const fetchLamps=()=>{
@@ -595,7 +597,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
   async function loadStreets(data:TrafficData){
-    return createStreets(await allRoads(data,meta.bounds),data,routes,city.ground,far.land)
+    return createStreets(await allRoads(data,meta.bounds,paths.platforms),data,routes,city.ground,far.land)
   }
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
@@ -638,7 +640,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const streetsP=trafficP.then(async data=>{
         if(!sliced)return loadStreets(data)
         if(!hurryStreet)await nextPaint()
-        const net=await allRoads(data,meta.bounds)
+        const net=await allRoads(data,meta.bounds,paths.platforms)
         return paceStreet(createStreetsSteps(net,data,routes,city.ground,far.land))
       })
       const [streets,walkers]=await Promise.all([streetsP,walkersP])
@@ -707,7 +709,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
-    return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
+    return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
   }
@@ -893,7 +895,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
    * their shaders. The loading cover must be up. */
   async function prepareStreets(sealed=false){
     if(!started){started=true;fetchScans();fetchLamps();deferAdverts(false)}
-    if(!sealed)await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,'shaders')
+    if(sealed)await city.prepareMouth()
+    else await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,'shaders')
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
@@ -1102,6 +1105,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         works.season=game.work?.season??settings.season
         game.most=streetsAhead(game,at=>city.stands(at))
         const tAdv=performance.now()
+        if(game.bicycle){
+          game.snowy=ctx?.weather==='snow'||ctx?.season==='winter'
+          game.wetSetts=(ctx?.wet??0)>.16
+        }
         game.advance(dt,inputs)
         spent.trams=performance.now()-tAdv
         heavyAdvance=spent.trams>2.5
@@ -1168,8 +1175,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
       if(warming){void prepareStreet(true);void prepareSurfaceFleet()}
-      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance,performance.now(),!warming)
-      else city.terminus.underground(p)
+      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance,performance.now(),warming?'warm':'bore')
+      else city.underground(camera,ctx,tick%12)
       if(warming&&!heavyAdvance){
         life.traffic?.flow.approach(game.clock,p.x,p.z,3)
         track.prepare(p,performance.now()+6)
@@ -1201,7 +1208,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const reflective=level.reflections
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
-    city.update(camera,forward,ctx,heavyAdvance,performance.now(),sealed)
+    // The street stays hidden while the station lighting settles, too.
+    city.update(camera,forward,ctx,heavyAdvance,performance.now(),atStation?'warm':sealed)
     streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
@@ -1371,7 +1379,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     sound.update({...ctx,...indoors&&{weather:'clouds' as const,wind:0},rave,work:streetFleet?yard.sound(camera):undefined,passing:streetFleet?farTrains.sound(camera):undefined,stock:game.walking?close?.stock:game.stock,dt:step,view:game.walking?'walk':game.view==='cab'?'cab':
       game.view==='saloon'||game.view==='aisle'?'saloon':'exterior',speed:t?.speed||0,traction:t&&'traction' in t&&typeof t.traction==='number'?t.traction||0:0,
       brake:t&&'brake' in t&&typeof t.brake==='number'?t.brake||0:0,doors:t?.doors||0,curvature:t?route.pose(t.s).curvature:0,
-      bridge:!!(t&&route.bridgeAt(t.s)),footfall:game.walking&&step>0?lens.gait.landed:0,running:lens.gait.run,distance,
+      bridge:!!(t&&route.bridgeAt(t.s)),cycling:game.bicycle?.speed,footfall:game.walking&&!game.bicycle&&step>0?lens.gait.landed:0,running:lens.gait.run,distance,
       volume:settings.volume*(settings.effects??1),muted:settings.muted,watery:wet?.83:.04,city:indoors?.2:p.x<670?.93:p.x>4100?.48:.23})
   }
   resize()

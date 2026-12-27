@@ -4,7 +4,7 @@
 
 ## Before the first run
 
-On the phone, turn on **Settings › Apps › Safari › Advanced › Web Inspector** and **Remote Automation** there. On iOS 18 and older, Safari is directly under Settings. Set **Display & Brightness › Auto-Lock** to Never, connect the cable, unlock the phone and trust the Mac. On the Mac, run `safaridriver --enable` once.
+On the phone, turn on **Settings › Apps › Safari › Advanced › Web Inspector** and **Remote Automation** there. On iOS 18 and older, Safari is directly under Settings. Set **Display & Brightness › Auto-Lock** to Never, or to the longest time it offers (the test then asks Safari to keep the screen on), connect the cable, unlock the phone and trust the Mac. On the Mac, run `safaridriver --enable` once.
 
 The tool only accepts the two models that are kept for tests. It stops at any other, also when it cannot tell the model. Do not write a UDID, the name of a phone or a report from one into Git, an issue or a pull request.
 

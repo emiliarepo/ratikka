@@ -1,8 +1,40 @@
 [
   {
+    "name": "a merge ignores the turn reserved before crossing the rails",
+    "file": "life/traffic/flow/index.js",
+    "from": "granted = this.owns(i, t)",
+    "to": "granted = this.held[i] === t",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a reserved crossing takes its turn at a merge"
+  },
+  {
+    "name": "a bus plans another lap across the tracks with no place to stop",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (!leaveRing && turns.some(v => this.goal[v] === this.goal[u]))",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a bus takes a free exit instead of reserving a second lap"
+  },
+  {
+    "name": "a driver waits for a tram held by the back of the same queue",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.queueBehind(i, t.queuedBehind)",
+    "to": "true",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram held by the same queue"
+  },
+  {
+    "name": "a driver enters shared track before there is an exit",
+    "file": "life/traffic/flow/index.js",
+    "from": "over(b).some(z => z.from < 2 * h + spare",
+    "to": "over(b).some(z => !z.along && z.from < 2 * h + spare",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car stays before the rails when shared track runs to an unloaded exit"
+  },
+  {
     "name": "a driver enters a crossing before there is an exit",
     "file": "life/traffic/flow/index.js",
-    "from": "if (u < 0 && n && !mine && !this.circle(b) && this.zones[b].some(z => !z.along && z.from <= 1 && z.to >= l.length[b] - 1))",
+    "from": "if (u < 0 && n && !mine && !this.circle(b) && over(b).some(z => z.from < 2 * h + spare && z.to + 2 * h + spare > l.length[b]))",
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "a car stays before the rails when a crossing runs to an unloaded exit"
