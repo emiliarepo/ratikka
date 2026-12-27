@@ -1326,7 +1326,8 @@ export class Flow{
         // the car simply leaves. In sight it waits there like any other queue.
         // A crossing can start well before the end of a shared lane.
         // If the far road loads as we approach, we still need room to stop.
-        if(!this.leaves(i,k)||lap>0&&this.zones[k].some(z=>!z.along&&z.to>l.length[k]-lap))
+        // A driver already on a long crossing has to finish it.
+        if(!this.leaves(i,k)||lap>0&&this.zones[k].some(z=>!z.along&&z.from>c.s[i]+half&&z.to>l.length[k]-lap))
           press=term(v,rem-half-.8-lap,0)
         c.brake[i]=press
         return
@@ -1529,7 +1530,8 @@ export class Flow{
       // misses the strip they cover while the driver reacts.
       // A bend can also bring a parallel rider into the lane mid-overtake.
       const sweep=along>-.7?travel/2:travel
-      const q=o.ahead,turn=q&&Math.abs(q.tx*tx+q.tz*tz)<.7?q:undefined
+      const oncoming=o.cycle&&along<0&&this.kind[k]===TURN
+      const q=o.ahead,turn=q&&(oncoming||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){
@@ -1540,7 +1542,11 @@ export class Flow{
         if(crossing||Math.abs(u*o.tx+w*o.tz+sweep)<o.h+.7+sweep&&Math.abs(u*o.tz-w*o.tx)<o.w+flanks[this.make[i]]+(o.tram?.35:.15)){
           // When the paths merge, follow the rear wheel at its current position.
           const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
-          const free=behind-c.half[i]
+          // On a bend the rider's front wheel can still point into the
+          // driver's lane after both have stopped. Leave one bicycle length
+          // for the rider to finish crossing in front of the bonnet.
+          const space=oncoming?2*o.h:0
+          const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
