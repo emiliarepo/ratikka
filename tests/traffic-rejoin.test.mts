@@ -287,14 +287,14 @@ test('cyclists take the last fork before a chain of streets leads onto rails',()
 })
 
 test('a returning cyclist leaves a moving driver braking room',()=>{
-  function join(x:number,z:number,speed:number){
+  function join(x:number,z:number,speed:number,tx=1,tz=0){
     const cycle=[lane(1,[[-100,10,0],[100,10,0]],0,4),lane(2,[[5000,10,6000],[56000,10,6000]],1,4)]
     const starts:RoadStart[]=[{id:1,kind:'cycle',edge:0,s:100,speed:3}]
     for(let i=0;i<319;i++)starts.push({id:i+2,kind:'cycle',edge:1,s:10+9*i,speed:0})
     const sim=createTraffic({version:1,modes:{cycle}},{surface:(_x,_z,y)=>({y})},{},starts)
     const focus={x:0,z:330},visible=()=>sim.inspect({x:0,z:0},30).length
     sim.advance(0,[],{x:0,z:500})
-    sim.around([{id:444,x,y:10,z,tx:1,tz:0,h:2.25,w:.95,speed}])
+    sim.around([{id:444,x,y:10,z,tx,tz,h:2.25,w:.95,speed}])
     sim.advance(.1,[],focus)
     const first=visible()
     sim.around([])
@@ -302,6 +302,10 @@ test('a returning cyclist leaves a moving driver braking room',()=>{
     assert.equal(visible(),1,'the cyclist joins as soon as the car clears')
     return first
   }
+  assert.equal(join(9,5,3,0,-1),0,'the driver has started crossing the returning rider’s path')
+  assert.equal(join(9,5,3,0,1),1,'the driver has already crossed')
+  assert.equal(join(7,1,4,-1),0,'the rider would meet a turning car head on')
+  assert.equal(join(7,2,4,-1),1,'an oncoming car in a separate lane')
   assert.equal(join(-6,1.25,9.35),0,'too close to stop')
   assert.equal(join(-6,1.25,0),1,'standing car')
   assert.equal(join(-16,1.25,9.35),1,'room to stop')

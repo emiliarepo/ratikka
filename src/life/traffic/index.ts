@@ -1831,7 +1831,17 @@ function besides(p:RoadSample,b:Foreign,wait:number){
 function blocksReturn(p:RoadSample,b:Foreign){
   const dx=p.x-b.x,dz=p.z-b.z
   if(dx*dx+dz*dz<20**2&&overlaps(p,b,2))return true
-  if(!b.speed||dx*b.tx+dz*b.tz<=0||Math.abs(dx*b.tz-dz*b.tx)>b.w+p.h+p.w+.35)return false
+  if(!b.speed||dx*b.tx+dz*b.tz<=0)return false
+  // On a bend the driver may already be committed to the rider’s lane.
+  // Leave both of them room to stop, including the rider's front wheel
+  // beyond the point of crossing, before the rider returns to view.
+  if(p.tx*b.tx+p.tz*b.tz<.7){
+    const bike=brakingRange(p.v)+2*p.h,car=brakingRange(b.speed)
+    if(dx*dx+dz*dz>(bike+car+p.h+b.h+2)**2)return false
+    const stretch=(a:Box,d:number)=>({...a,x:a.x+d*a.tx/2,z:a.z+d*a.tz/2,h:a.h+d/2})
+    return overlaps(stretch(p,bike),stretch(b,car),.35)
+  }
+  if(Math.abs(dx*b.tz-dz*b.tx)>b.w+p.h+p.w+.35)return false
   return overlaps(p,brakingPath(b),.35)
 }
 function brakingPath(b:Foreign){

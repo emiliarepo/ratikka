@@ -193,6 +193,24 @@ test('roads that cross without a shared point have no junction',()=>{
   assert.equal(build(roads,bounds,false).from.length,4)
 })
 
+test('queues on unrelated roads leave the same traffic passing on a clear road',()=>{
+  const roads=[0,50,100,150].map(z=>way([-1500,z,1500,z],4,{oneway:true,back:0,daily:20000}))
+  const stops=[50,100,150].map(z=>({x:0,y:10,z,tx:1,tz:0,h:4,w:3,speed:0}))
+  const passing=(obstacles:Body[])=>{
+    const flow=new Flow(build(roads,bounds),flat),ids=new Set<number>()
+    for(let i=0;i<3600;i++){
+      flow.advance(at+i/10,0,20,obstacles)
+      // Let the initial cars pass. Only later arrivals cross in the last two minutes.
+      if(i>=2400)for(const car of flow.visible(at+i/10,0,20))
+        if(Math.abs(car.z)<10&&Math.abs(car.x)<4)ids.add(car.id)
+    }
+    return ids
+  }
+  const clear=passing([])
+  assert.ok(clear.size>0)
+  assert.deepEqual(passing(stops),clear)
+})
+
 test('two motorway carriageways that join let both queues through',()=>{
   const roads=[way([-1500,0,0,0],5,{oneway:true,forward:1,back:0,daily:30000}),
     way([-1450,-400,-150,-30,0,0],5,{oneway:true,forward:1,back:0,daily:30000}),

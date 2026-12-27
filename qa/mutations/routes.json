@@ -48,6 +48,14 @@
     "fails": "a car already on a short shared track"
   },
   {
+    "name": "a returning cyclist checks only the oncoming driver's braking distance",
+    "file": "life/traffic/index.js",
+    "from": "return overlaps(stretch(p, bike), stretch(b, car), .35);",
+    "to": "return overlaps(p, stretch(b, car), .35);",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a returning cyclist leaves a moving driver braking room"
+  },
+  {
     "name": "a rider returns without checking the braking distance of passing cars",
     "file": "life/traffic/index.js",
     "from": "const half = (step * b.speed + brakingTravel(b.speed)) / 2;",
@@ -62,6 +70,14 @@
     "to": "if (along < -.75 && o.h > 1)",
     "check": "tests/one-network.test.mjs",
     "fails": "a van waits for the overhang"
+  },
+  {
+    "name": "a driver checks the curve but misses the bicycle just beyond it",
+    "file": "life/traffic/flow/index.js",
+    "from": "return !!o.cycle && (meets(exit) || meets(exit + 1) || meets(exit + 2));",
+    "to": "return false;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a turning car leaves room for an oncoming bicycle on the inside"
   },
   {
     "name": "a driver turns without allowing for an approaching bicycle",
