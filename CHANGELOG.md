@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 2.34.0 · 2026-12-27
+
+- Outside the centre, bushes now sit on the slopes beside the tracks, with gaps of tall grass between them.
+- Grass and dry growth creep up to the edge of the track bed, where there used to be bare ground and paving.
+- Coming up from the Metro is smoother. The street, its cars and its cyclists get ready while you are still below.
+- The Metro passes stations with skylights, such as Aalto-yliopisto, with much shorter pauses.
+
 ## 2.33.0 · 2026-12-27
 
 - The street stays sharp through the windscreen while the tram moves, and overhead wires are smooth lines.
