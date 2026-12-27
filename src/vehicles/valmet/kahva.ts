@@ -86,8 +86,9 @@ export function controller(b:Batch, board:Batch, group:T.Group, materials:Record
   b.box(0x35443e, -0.486, 1.531, -4.28, 0.265, 0.198, 0.388);
   b.box(steel, pivot.x, 1.632, pivot.z, 0.126, 0.009, 0.226);
   b.box(seal, pivot.x, 1.641, pivot.z, 0.083, 0.012, 0.213);
+  // Etched detents lie flush on the steel quadrant alongside the slot.
   for (let i = -4; i <= 4; i++)
-    b.box(0xe4ddbb, -0.541, 1.631, pivot.z + i * 0.025, i % 2 ? 0.017 : 0.031, 0.008, 0.004);
+    b.box(seal, pivot.x - .052, 1.636, pivot.z + i * .023, i % 2 ? .008 : .016, .001, .002);
   for (let i = 0; i < 4; i++)
     b.rod(
       seal,
