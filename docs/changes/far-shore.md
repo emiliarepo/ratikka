@@ -1,1 +1,2 @@
-On clear days the bridge cab looks across green islands to the districts beyond. Distant shores and buildings stay in view on phones, and the water carries their reflections.
+On clear days you can see islands and distant neighbourhoods from the tram cab as you cross the bay.
+On phones, the far shore and its buildings stay in view and reflect in the water.
