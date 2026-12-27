@@ -101,6 +101,9 @@ function batch(){
     g.setIndex(indices)
     g.computeVertexNormals()
     const m=new T.Mesh(g,material)
+    // Put the opaque frame in front of the room shader in the draw
+    // order, and both before the building shell at -1.
+    m.renderOrder=panes?-2:-3
     m.receiveShadow=true
     return m
   }
