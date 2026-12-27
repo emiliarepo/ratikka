@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh} from 'three'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {streetScene} from '../web/scene/street.js'
 
@@ -46,4 +47,18 @@ test('older city bundles have no lamp rows and malformed rows are rejected',()=>
   assert.deepEqual(streetScene(tile(),0)?.userData.lamps,[])
   for(const bad of [{},[span.slice(0,6)],[['x','pole',...span.slice(2)]],[[...wall.slice(0,5),[80,null,50]]]])
     assert.throws(()=>streetScene(tile({lamps:bad}),0),/Bad RC hanging lamps/)
+})
+
+test('on High a continuous ribbon joins the lamp to both anchors',()=>{
+  const before=levels.indexOf(initialLevel)
+  try{
+    startGraphics(4)
+    const scene=streetScene(tile({lamps:[span,wall]}),0)
+    const wires=scene?.getObjectByName('lamp wires')
+    assert.ok(wires instanceof Mesh)
+    const {position,wire}=wires.geometry.attributes
+    assert.equal(wire.count,8)
+    assert.deepEqual([0,1,4,5].map(i=>position.getZ(i)),[50,60,70,60])
+    assert.equal(streetScene(tile({lamps:[wall]}),0)?.getObjectByName('lamp wires'),undefined)
+  }finally{startGraphics(before)}
 })

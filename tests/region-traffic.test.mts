@@ -104,6 +104,33 @@ test('a shared underground frame paces the first traffic even with several ticks
   assert.deepEqual(copy(stepped.visible(at,0,20)),copy(whole.visible(at,0,20)))
 })
 
+test('a slow underground start catches up without throwing away the settled cars',t=>{
+  const whole=new Flow(net(),flat),stepped=new Flow(net(),flat)
+  let now=0
+  t.mock.method(performance,'now',()=>now+=20)
+  for(let i=0;i<=100;i++){
+    const clock=at+i/10
+    whole.advance(clock,0,20)
+    stepped.underground(()=>stepped.advance(clock,0,20))
+  }
+  for(let i=0;i<500&&stepped.starting;i++)stepped.underground(()=>stepped.advance(at+10,0,20))
+  assert.equal(stepped.starting,false)
+  stepped.advance(at+10,0,20)
+  assert.deepEqual(copy(stepped.visible(at+10,0,20)),copy(whole.visible(at+10,0,20)))
+})
+
+test('a timetable jump during setup starts at the new time',t=>{
+  const whole=new Flow(net(),flat),stepped=new Flow(net(),flat)
+  let now=0
+  t.mock.method(performance,'now',()=>now+=20)
+  stepped.underground(()=>stepped.advance(at,0,20))
+  const later=at+3600
+  stepped.underground(()=>stepped.advance(later,0,20))
+  assert.ok(stepped.now>=later*10-50)
+  for(const flow of [whole,stepped])flow.advance(later,0,20)
+  assert.deepEqual(copy(stepped.visible(later,0,20)),copy(whole.visible(later,0,20)))
+})
+
 test('phone detail does not shrink the traffic area partway through the first start',t=>{
   const whole=new Flow(net(),flat),stepped=new Flow(net(),flat)
   const street=new Streets(stepped,{}),reference=new Streets(whole,{})

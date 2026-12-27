@@ -28,7 +28,7 @@ const lightOf=([,mount,x,y,z]:Row)=>hangingLight(mount,x,y,z)
 /** The light of these lamps alone, for tiles that are too far away to draw them. */
 export const hangingLights=(rows:unknown)=>checked(rows).map(lightOf)
 
-export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batch,lights:Lamp[]){
+export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batch,lights:Lamp[],spans:Batch=props){
   for(const own of checked(rows)){
     const [,mount,x,y,z,...anchors]=own
     lights.push(lightOf(own))
@@ -44,7 +44,7 @@ export function hangingLamps(rows:unknown,level:number,props:Batch,lanterns:Batc
       continue
     }
     for(const end of anchors){
-      if(mount==='span')props.wire(end,at,.014,wire)
+      if(mount==='span')spans.wire(end,at,.014,wire)
       else props.beam(end,at,.05,.05,hood)
       if(level===0)props.beam([end[0],end[1]-.11,end[2]],[end[0],end[1]+.11,end[2]],.12,.12,plate)
     }

@@ -661,6 +661,9 @@ const ROOTED=1
 const START=1000,SEEN=832,DRAWN=740,SOON=400
 // Milliseconds of building in one frame.
 const STEP=1.5
+// A train at 30 m/s has 200 pictures at 10 Hz between START and SOON.
+// The largest station needed nearly two seconds for the platforms alone on a slowed phone.
+const APPROACH=12,PER_METRE=4
 // The same for planning the switches, once after loading.
 const PLAN=3
 type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,cuts?:readonly Cut[],shown?:boolean
@@ -1077,14 +1080,22 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     const clock=record(_ctx)&&finite(_ctx.clock)?_ctx.clock:undefined
     const night=record(_ctx)&&finite(_ctx.night)?_ctx.night:0
-    const until=performance.now()+STEP
+    const start=performance.now(),until=start+STEP
+    const own=record(_ctx)&&record(_ctx.own)?_ctx.own:null
+    const key=own&&typeof own.key==='string'?own.key:undefined,s=own&&finite(own.s)?own.s:undefined
     // Someone who has just arrived expects to see the whole neighbourhood.
-    const jumped=!(Math.hypot(eye.x-lastX,eye.z-lastZ)<100)
+    const moved=Math.hypot(eye.x-lastX,eye.z-lastZ),jumped=!(moved<100)
+    const approach=start+Math.min(APPROACH,Math.max(STEP,(moved||0)*PER_METRE))
     lastX=eye.x;lastZ=eye.z
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
       if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site)&&!held.has(site))releaseStation(site)
-      if(d<START)show(site,jumped&&d<SEEN?0:d,until)
+      if(d<START&&!site.shown){
+        // Share the extra time only with platforms ahead on the player's track.
+        // Leave the draw, retention and jump distances alone.
+        const ahead=key!==undefined&&s!==undefined&&site.data.berths.some(({marks})=>marks[key]>=s)
+        show(site,jumped&&d<SEEN?0:d,ahead?approach:until)
+      }
       if(site.live){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)

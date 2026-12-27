@@ -6,6 +6,16 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.33.0',
+    date:'2026-12-27',
+    notes:[
+      'The street stays sharp through the windscreen while the tram moves, and overhead wires are smooth lines.',
+      'Trams are rarely held up by cars and cyclists any more, and a few more cars use the streets beside them.',
+      'In daylight, houses further down the street reflect the sky and catch warm light.',
+      'Fewer and shorter pauses on the way to Korkeasaari and Pasila, on the M1 through the centre and when you come up from a station.'
+    ]
+  },
+  {
     version:'2.32.0',
     date:'2026-12-27',
     notes:[

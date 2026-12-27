@@ -1,5 +1,12 @@
 # RATIKKA changelog
 
+## 2.33.0 · 2026-12-27
+
+- The street stays sharp through the windscreen while the tram moves, and overhead wires are smooth lines.
+- Trams are rarely held up by cars and cyclists any more, and a few more cars use the streets beside them.
+- In daylight, houses further down the street reflect the sky and catch warm light.
+- Fewer and shorter pauses on the way to Korkeasaari and Pasila, on the M1 through the centre and when you come up from a station.
+
 ## 2.32.0 · 2026-12-27
 
 - Daylight falls into the cab. Sun moves across the controls as you turn, and street lamps light the desk after dark.
