@@ -1,6 +1,6 @@
 // The compiler owns all mast positions. Both tracks share each cross-span.
 import {DoubleSide,Float32BufferAttribute,MeshBasicMaterial,type BufferGeometry,type Material,type Mesh} from 'three'
-import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,length,max,output,positionGeometry,positionViewDirection,screenSize,sign,varying,vec4} from 'three/tsl'
+import {abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cross,length,max,output,positionGeometry,positionViewDirection,screenSize,sign,smoothstep,varying,vec4} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {initialLevel} from '../../../render/levels.js'
 import {Batch,xyz,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
@@ -217,16 +217,24 @@ function wireMaterial(){
   const across=cross(sight,wire.xyz)
   const depth=cameraViewMatrix.mul(vec4(sight,0)).z
   const pixel=max(.00001,depth.mul(2).div(screenSize.y.mul(cameraProjectionMatrix.mul(vec4(0,1,0,0)).y)))
-  const radius=abs(wire.w),span=max(radius,pixel.mul(.72))
+  const radius=abs(wire.w),width=max(radius.div(pixel),1)
+  const span=width.add(1)
   m.side=DoubleSide
   m.vertexColors=true
-  // Four coverage samples quantise a distant span to dots. Blend its
-  // width instead. Write wire depth so history tracks the wire.
+  // Extend each edge by the filter radius. Interpolate the signed
+  // distance in pixels so subpixel motion transfers coverage to the
+  // adjacent pixel even when the centre line crosses a sample.
   m.transparent=true
   m.forceSinglePass=true
-  m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span))
+  m.positionNode=positionGeometry.add(across.div(max(length(across),.00001)).mul(sign(wire.w)).mul(span.mul(pixel)))
   m.normalNode=positionViewDirection
-  m.outputNode=vec4(output.rgb,varying(radius.div(span).sqrt()))
+  const distance=abs(varying(sign(wire.w).mul(span)))
+  const edge=distance.sub(varying(width))
+  const coverage=smoothstep(-1,1,edge).oneMinus()
+  // Fade fine spans by projected area. Leave room for contrast
+  // restoration in the temporal pass before reaching full opacity.
+  const opacity=varying(radius.div(pixel.mul(width)).mul(.72))
+  m.outputNode=vec4(output.rgb,coverage.mul(opacity))
   return m
 }
 let ribbon:LitMaterial|undefined
