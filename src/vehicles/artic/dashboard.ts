@@ -4,7 +4,7 @@ import { abs, float, Fn, materialColor, max, modelViewMatrix, positionViewDirect
 import type { VehicleState } from './index.js';
 import { desk } from './cab.js';
 import { initialLevel } from '../../render/levels.js';
-import { tones } from '../../render/rainlight/shaders.js';
+import { tones, windowSun } from '../../render/rainlight/shaders.js';
 import { painted } from '../seen.js';
 
 // Reflect the side windows in the protective glass, in the tilted screen's
@@ -18,7 +18,7 @@ const cover = Fn(() => {
   const window = smoothstep(.22, .39, across).mul(smoothstep(.44, .47, across).oneMinus().add(smoothstep(.49, .53, across)));
   const sky = smoothstep(-.4, .26, eye.y).mul(window);
   const light = vec3(.08, .125, .17).mul(sky).add(vec3(.008, .015, .023).mul(window));
-  return panel.add(light.mul(float(1).sub(panel)).mul(tones.skyMid.min(1))).mul(edge.mul(-.55).add(1));
+  return panel.add(light.add(.059).mul(float(1).sub(panel)).mul(tones.skyMid.min(1)).mul(windowSun.add(1))).mul(edge.mul(-.55).add(1));
 })();
 
 export function dashboard(parent: THREE.Group, tip: number, line: string, destination: string, fleetNumber: number) {

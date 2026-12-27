@@ -268,6 +268,24 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
     const [y, d] = mat[j];
     return [...at([-0.365, -0.36, 0.36, 0.365][i], y, d), i === 0 || i === 3 ? 0.46 : 1];
   });
+  // A shift card under a spring clip on the rubber writing mat. Keep its
+  // edges inside the mat and well clear of the two banks of touch controls.
+  const card = tip + .814;
+  box(0x141d23, -.067, 1.291, card, .208, .004, .088);
+  box(0xdedbc8, -.067, 1.294, card, .202, .002, .083);
+  function ink(color: number, x: number, z: number, w: number, h: number) {
+    grid(color, 2, 2, (i, j) => [x + (i - .5) * w, 1.296, z + (.5 - j) * h, 1]);
+  }
+  ink(0x286772, -.067, card - .032, .195, .011);
+  for (let i = 0; i < 5; i++) {
+    const z = card - .019 + .013 * i;
+    for (const x of [-.158, -.061]) {
+      ink(0x444c4e, x + .009, z, .018, .004);
+      ink(0x717672, x + .05, z, .045 + .007 * (i % 3), .003);
+    }
+  }
+  box(steel, -.067, 1.298, card - .038, .046, .005, .012);
+  box(rubber, -.067, 1.302, card - .039, .035, .004, .008);
   block(0x20292e, 0, -0.116, 0.007, 1.55, 0.009, 0.012);
   // Raised radiused rims and a return down to the actual live LCD plane.
   function bezel(cx: number, cy: number, w: number, h: number, steps: THREE.Vector3Tuple[], color: number) {
@@ -397,10 +415,11 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
   for (let i = -4; i <= 4; i++)
     box(i ? steel : 0xebb144, -0.403, 1.196, tip + 1.175 + i * 0.029, i ? 0.017 : 0.031, 0.007, 0.004);
   masterController(lever, tip);
-  surface(0);
+  surface(2);
   box(dark, 0, 0.923, tip + 1.348, 0.54, 0.161, 0.52);
   box(0x253342, 0, 1.393, tip + 1.593, 0.52, 0.893, 0.111);
   box(dark, 0, 1.892, tip + 1.593, 0.366, 0.201, 0.12);
+  surface(0);
 }
 
 function masterController({ rod, surface, grid }: Batch, tip: number) {

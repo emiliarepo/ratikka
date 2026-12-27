@@ -22,8 +22,10 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   b.box(0x293535, 0, 1.572, -4.514, 1.578, 0.116, 0.525);
   const centre = -0.049;
   b.box(seal, centre, 1.735, -4.55, 0.615, 0.253, 0.164, 'paint', -0.198);
+  b.surface(2);
   b.box(0x2d4556, 0, 1.327, -3.678, 0.472, 0.144, 0.49);
   b.box(0x253747, 0, 1.642, -3.42, 0.48, 0.716, 0.11);
+  b.surface(3);
   b.box(lining, -0.246, 1.439, -3.253, 1.677, 1.058, 0.061);
   b.box(0x859e9f, -0.246, 2.44975, -3.253, 1.677, 0.9635, 0.026, 'glass');
   for (const x of [-1.047, 0.17, 0.578]) b.box(dark, x, 2.429, -3.253, 0.041, 1.019, 0.044);

@@ -1,10 +1,19 @@
 import * as T from 'three'
 import {dress} from '../../render/dress.js'
-import {shelter} from '../../render/gpu/lit.js'
+import {diffuseColor,float,positionGeometry as p} from 'three/tsl'
+import {skyLight,throughCab} from '../desk/light.js'
+import {type Shape,shelter} from '../../render/gpu/lit.js'
 import type {DeskAction} from '../desk/parts.js'
 import type {CarSection} from '../artic/index.js'
 import {batch,type Vertex} from './batch.js'
 import {instruments} from './instruments.js'
+
+// Both desks face local -Z, including the reversed car at the far end.
+const deskLighting:Shape=light=>{
+  shelter(light)
+  const incoming=throughCab(p,skyLight,p.z.sub(.48),float(.30),float(1.31),float(3.02))
+  light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(incoming).mul(.61))
+}
 
 function consoleBody(){
   const b=batch(),{box,rod}=b
@@ -85,7 +94,7 @@ export function cabDesk(sections:CarSection[],back:number,doors:readonly number[
   const display=new T.MeshBasicMaterial({map:panel.texture,toneMapped:false})
   const body=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.66})
   const frame=new T.MeshStandardMaterial({color:0x222a30,roughness:.45})
-  dress(body,{},shelter)
+  dress(body,{},deskLighting)
   dress(frame,{},shelter)
   const cabinet=new T.BoxGeometry(.923,.394,.11)
   const base=consoleBody()

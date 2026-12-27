@@ -5,9 +5,27 @@ import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
-import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
+import {cabGlow,overhead,Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 import {easedLamps,mirroredLamps} from '../web/render/lamplight.js'
 import {cabBeam,eachLamp,eachShop,pooled,window as shopWindow,type Lamp,type LightCity} from '../web/render/optics/lamps.js'
+
+test('only nearby overhead lamps light the cab, fading between poles',()=>{
+  const eye=new Vector3(0,2,0),glow=cabGlow.value
+  glow.set(0,0,0,0)
+  overhead(eye,0,2,1,16,130)
+  overhead(eye,0,8,16,16,130)
+  assert.equal(glow.w,0)
+  overhead(eye,-4,8,0,16,130)
+  assert.ok(glow.x<0 && glow.y>0)
+  const power=glow.w
+  overhead(eye,4,8,0,16,130)
+  assert.equal(glow.x,0)
+  assert.equal(glow.w,2*power)
+  glow.set(0,0,0,0)
+  overhead(eye,-4,8,12,16,130)
+  assert.ok(glow.w>0 && glow.w<power)
+  glow.set(0,0,0,0)
+})
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)

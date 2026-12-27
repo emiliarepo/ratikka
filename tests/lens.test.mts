@@ -58,6 +58,16 @@ test('camera sequence, cab reversal, aisle, walking occlusion and free inspectio
   g.train.direction=-1
   update()
   assert.equal(eye.position.z,3)
+  Object.defineProperty(globalThis,'innerWidth',{value:390})
+  for(const stock of ['x54','valmet','x34'] as const){
+    g.stock=stock
+    update()
+    assert.ok(eye.view?.enabled && eye.view.offsetY < -innerHeight*.1)
+    assert.equal(eye.view.offsetX,0)
+  }
+  Object.defineProperty(globalThis,'innerWidth',{value:1280})
+  update()
+  assert.ok(!eye.view?.enabled)
   lens.choose(g,'front')
   for(const [stock,offset] of [['valmet',13.44],['x54',16.79]] as const){
     g.stock=stock

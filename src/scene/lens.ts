@@ -333,7 +333,11 @@ export class Lens{
         cameraInCar(cam,fleet.player,mode,this,turn,g.seat,touch,lift)
         if(mode==='cab')this.passenger.drive(cam,g,fleet.player,turn&&!('cabView' in fleet.player)?fleet.player.sections.length-1:0,dt,opts.reduced)
       }
-      this.frame(vertical,0,-lift*.402)
+      // Give the street the space below the instrument shelf in portrait.
+      // The raised touch view already shows the lever and the two switch banks.
+      const rise=mode==='cab'&&!lift&&(g.stock==='x54'||g.stock==='valmet'||g.stock==='x34')?
+        clamp((1-innerWidth/innerHeight)*.28,0,.139):0
+      this.frame(vertical,0,-lift*.402-rise)
     }else if(mode==='front'){
       const a=route.pose(g.car.s+dir*nose(g.stock))
       cam.position.set(a.x,a.y+2.01,a.z)

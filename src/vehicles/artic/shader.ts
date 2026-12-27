@@ -1,3 +1,4 @@
+import {throughCab} from '../desk/light.js'
 import {vehicleView} from '../../render/rainlight/fronts.js'
 import {desk} from './geometry.js'
 import {initialLevel} from '../../render/levels.js'
@@ -59,6 +60,20 @@ const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,posit
 }
 const glass=(stable:boolean)=>seen(sum=>{
   outer(sum,stable)
+  // Dust is fixed to the pane. Let the shelf reflect only in the lowest
+  // part of the glass, fading towards the driver's line of sight.
+  const old=valmet.greaterThan(.5)
+  const front=select(old,place.z.lessThan(-4.18),place.z.lessThan(nose.add(1.02)))
+  if(!initialLevel.compact)If(frontFacing.not().and(front).and(length(positionView).lessThan(2.2)),()=>{
+    const edge=smoothstep(.57,1.08,abs(place.x))
+    const sill=one.sub(smoothstep(0,.35,place.y.sub(select(old,1.76,1.345))))
+    const cell=floor(place.xy.mul(396))
+    const dust=smoothstep(.983,1,fract(fract(dot(cell,vec2(.06711,.005837))).mul(52.982)))
+    const sun=dot(normalWorldGeometry,tones.sunDir).abs().mul(windowSun).mul(openSky)
+    sum.addAssign(vec3(.18,.24,.29).mul(sill).mul(daylight))
+    sum.addAssign(vec3(.64,.54,.39).mul(dust).mul(sun))
+    diffuseColor.a.addAssign(edge.mul(.11).add(sill.mul(.041)).mul(daylight))
+  })
   // Only side windows seen from inside can mirror the seats and ceiling.
   const dark=one.sub(smoothstep(.04,.58,daylight))
   If(frontFacing.not().and(abs(place.x).greaterThan(1)).and(dark.greaterThan(0)),()=>{
@@ -105,7 +120,7 @@ function valmetCab(sum:Sum){
     const sheen=pow(one.sub(facing),2).mul(ledge.mul(.38).add(.16)).add(scuff.mul(.04))
     const rim=smoothstep(1.54,1.635,p.y)
     const reflected=vec3(.54,.65,.71).mul(sheen).mul(rim).mul(sky)
-    const top=sum.mul(rim.mul(.68).add(.42)).add(reflected).mul(one.sub(contact.mul(.85)))
+    const top=sum.mul(rim.mul(.68).add(.42)).add(diffuseColor.rgb.mul(cabLight()).mul(rim)).add(reflected).mul(one.sub(contact.mul(.85)))
     sum.assign(mix(sum,top,front))
   }).ElseIf(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(length(p).lessThan(.32)),()=>{
     // Moving switches and the handle have their own origins. A curved
@@ -113,14 +128,14 @@ function valmetCab(sum:Sum){
     const facing=abs(dot(normalView,positionViewDirection))
     const roll=one.sub(smoothstep(.04,.31,abs(normalView.y.sub(.55))))
     const light=roll.mul(.12).add(pow(one.sub(facing),3).mul(.055)).mul(sky)
-    sum.assign(sum.mul(.73).add(vec3(.81,.88,.92).mul(light)))
+    sum.assign(sum.mul(.73).add(vec3(.81,.88,.92).mul(light)).add(diffuseColor.rgb.mul(sky).mul(.78)))
   }).ElseIf(surface.lessThan(1.5).and(p.z.lessThan(-4.14)).and(p.y.greaterThan(1.4)),()=>{
     // The inside of the front surround sees the dark desk and the narrow
     // side lights. Its outside keeps the street reflection.
     const inset=one.sub(smoothstep(.012,.13,abs(abs(p.x).sub(.765))))
     const corner=one.sub(smoothstep(.015,.17,abs(p.y.sub(1.76))))
     const reveal=one.sub(smoothstep(.002,.021,abs(abs(p.x).sub(.744)))).mul(smoothstep(1.76,1.93,p.y))
-    const tint=sum.mul(inset.mul(-.28).add(.54).sub(corner.mul(.14)))
+    const tint=sum.mul(inset.mul(-.28).add(.54).sub(corner.mul(.14))).add(diffuseColor.rgb.mul(cabLight()).mul(.46))
     const shine=vec3(.145,.134,.10).mul(sky).mul(reveal.mul(.48).add(.041))
     const inward=step(0,modelViewMatrix.mul(vec4(0,0,1,0)).xyz.dot(positionViewDirection))
     sum.assign(mix(sum,tint.add(shine),front.mul(inward)))
@@ -144,16 +159,14 @@ const windowLight=Fn(()=>{
   const facing=dot(normalWorldGeometry,tones.sunDir).clamp(0,1)
   return sidePane(at,windows).mul(reach).mul(facing).mul(windowSun).mul(openSky)
 })
-// The front glass slopes back .345 m per metre above the waist.
-// Intersect the ray from each control with that plane, then clip to the pillars.
+const cabLight=Fn(()=>{
+  const old=valmet.greaterThan(.5)
+  const p=initialLevel.compact?positionGeometry:place
+  return throughCab(p,daylight,select(old,p.z.add(4.93),p.z.sub(nose)),
+    select(old,.09,.345),select(old,.77,1.08),select(old,2.88,2.55))
+})
 const deskLight=Fn(()=>{
   const p=place,depth=p.z.sub(nose)
-  const toward=localSun.y.mul(.345).sub(localSun.z)
-  const travel=depth.sub(p.y.sub(.97).mul(.345)).div(max(.05,toward))
-  const hit=p.xy.add(localSun.xy.mul(travel))
-  const clear=smoothstep(.86,1.08,abs(hit.x)).oneMinus().mul(smoothstep(2.4,2.64,hit.y).oneMinus())
-  const sun=clear.mul(smoothstep(.07,.38,toward)).mul(windowSun).mul(openSky)
-  const up=normalWorldGeometry.y.max(0)
   // The screens sit on a sloping plane. Their bezels cast a short
   // shadow onto the shelf and catch light from the nearest LCD.
   const dy=p.y.sub(desk.height),dz=depth.sub(desk.depth)
@@ -162,12 +175,10 @@ const deskLight=Fn(()=>{
   const screenX=abs(p.x).sub(step(desk.step/2,abs(p.x)).mul(desk.step))
   const screenEdge=length(max(vec2(0),abs(vec2(screenX,v)).sub(vec2(.15,.084))))
   const spill=smoothstep(.006,.095,screenEdge).oneMinus().mul(smoothstep(.08,.19,abs(out)).oneMinus())
-  const hood=smoothstep(.014,.064,out).mul(.67).add(.33)
-  const sill=smoothstep(.55,1.08,abs(p.x)).oneMinus()
-  const key=vec3(4.5,3.8,2.52).mul(sun).mul(dot(normalWorldGeometry,tones.sunDir).max(0))
-  const sky=vec3(.68,.92,1.21).mul(daylight).mul(up.add(.09)).mul(sill)
-  const screens=vec3(.23,1.02,1.35).mul(spill).mul(daylight.mul(-.87).add(1))
-  return key.add(sky).mul(hood).add(screens)
+  const hood=smoothstep(.094,.118,v).mul(one.sub(smoothstep(.113,.129,v)))
+  const shade=one.sub(hood.mul(.84)).mul(smoothstep(-.17,-.05,v).mul(.7).add(.3))
+  const screens=vec3(.13,.74,1.06).mul(spill).mul(daylight.mul(-.87).add(1))
+  return cabLight().mul(shade).add(screens)
 })
 
 // Two diffusers run parallel to the aisle. Integrate their spread across
@@ -221,7 +232,7 @@ const saloon=seen((sum,light)=>{
     // The sun map covers 74 mm per texel, wider than a key. Model
     // diffuse cabin light on the desk and controls, retaining a soft direct accent.
     If(surface.greaterThan(2.5).and(surface.lessThan(3.5)),()=>{
-      sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.8))
+      sum.subAssign(light.directDiffuse.add(light.directSpecular).mul(.36))
       sum.addAssign(rgb.mul(.088).mul(daylight))
     })
     const cloth=threads,footprint=length(fwidth(cloth)).toVar()
@@ -264,8 +275,8 @@ const saloon=seen((sum,light)=>{
       If(onDesk,()=>{
         const top=normalWorldGeometry.y.max(0)
         const glint=smoothstep(.66,.98,top).mul(daylight).mul(smoothstep(.78,1.16,abs(p.x)).oneMinus())
-        sum.mulAssign(.48)
-        sum.addAssign(rgb.mul(deskLight()))
+        sum.mulAssign(.84)
+        sum.addAssign(rgb.mul(deskLight()).mul(moulding))
         // The curved instrument hood reflects the windscreen, with a
         // break at each A-pillar. Keep this on the moulding, off the LCDs.
         const reflected=reflect(positionViewDirection.negate(),normalView)
@@ -284,6 +295,9 @@ const saloon=seen((sum,light)=>{
         sum.addAssign(rgb.mul(coachLight()))
       })
     }
+    if(initialLevel.compact)If(surface.greaterThan(2.5).and(surface.lessThan(3.5)).and(p.z.lessThan(nose.add(1.62))),()=>{
+      sum.addAssign(rgb.mul(cabLight()))
+    })
     // The cab desk has its own windscreen. Seats occlude the sides of
     // the floor while the aisle keeps the overhead light at dusk.
     If(surface.lessThan(2.5).or(surface.greaterThan(4.5)),()=>{
