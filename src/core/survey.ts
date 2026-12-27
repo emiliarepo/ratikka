@@ -1,0 +1,78 @@
+import type {Point} from './route.js'
+
+type Numbers=Int32Array|Float64Array
+/** A run of rows that somebody stored. Routes that share a track share the store. */
+interface Part {store:Numbers;unit:number;from:number;count:number}
+
+const UNITS=[1,1e3,1e4] as const
+
+/** Whole numbers that give back exactly the same values when divided by the unit, or the values themselves. */
+function pack(count:number,width:number,value:(row:number,column:number)=>number):Part{
+  for(const unit of UNITS){
+    const store=new Int32Array(count*width)
+    let exact=true
+    for(let i=0;exact&&i<count;i++)for(let k=0;k<width;k++){
+      const v=value(i,k)
+      if(!Object.is((store[i*width+k]=Math.round(v*unit))/unit,v)){exact=false;break}
+    }
+    if(exact)return {store,unit,from:0,count}
+  }
+  const store=new Float64Array(count*width)
+  for(let i=0;i<count;i++)for(let k=0;k<width;k++)store[i*width+k]=value(i,k)
+  return {store,unit:1,from:0,count}
+}
+
+/** Rows of numbers in a few shared blocks of memory, instead of a list of small lists. */
+abstract class Rows {
+  readonly length:number
+  protected constructor(protected readonly parts:readonly Part[],protected readonly width:number){
+    this.length=parts.reduce((n,p)=>n+p.count,0)
+  }
+  protected value(i:number,k:number){
+    for(const part of this.parts){
+      if(i<part.count)return part.store[(part.from+i)*this.width+k]/part.unit
+      i-=part.count
+    }
+    return NaN
+  }
+  protected cut(from:number,to:number):Part[]{
+    const out:Part[]=[]
+    let at=0
+    for(const part of this.parts){
+      const a=Math.max(0,from-at),b=Math.min(part.count,to-at)
+      if(b>a)out.push({...part,from:part.from+a,count:b-a})
+      at+=part.count
+    }
+    return out
+  }
+}
+
+/** The middle of a track: x, y and z of every point. */
+export class Points extends Rows {
+  private constructor(parts:readonly Part[]){super(parts,3)}
+  /** Any further columns are left out. */
+  static of(points:readonly (readonly number[])[]|Points){
+    return points instanceof Points?points:new Points([pack(points.length,3,(i,k)=>points[i][k])])
+  }
+  /** Points whose coordinates, times `unit`, are these whole numbers. */
+  static whole(store:Int32Array,unit:number){return new Points([{store,unit,from:0,count:store.length/3}])}
+  static join(lists:readonly Points[]){return new Points(lists.flatMap(p=>p.parts))}
+  x(i:number){return this.value(i,0)}
+  y(i:number){return this.value(i,1)}
+  z(i:number){return this.value(i,2)}
+  at(i:number):Point{return [this.value(i,0),this.value(i,1),this.value(i,2)]}
+  slice(from=0,to=this.length){return new Points(this.cut(from,to))}
+  *[Symbol.iterator](){for(let i=0;i<this.length;i++)yield this.at(i)}
+}
+
+/** One number for every point of a track. */
+export class Column extends Rows {
+  private constructor(parts:readonly Part[]){super(parts,1)}
+  static of(values:readonly number[]|Column){
+    return values instanceof Column?values:new Column([pack(values.length,1,i=>values[i])])
+  }
+  static join(lists:readonly Column[]){return new Column(lists.flatMap(p=>p.parts))}
+  at(i:number){return this.value(i,0)}
+  slice(from=0,to=this.length){return new Column(this.cut(from,to))}
+  *[Symbol.iterator](){for(let i=0;i<this.length;i++)yield this.at(i)}
+}

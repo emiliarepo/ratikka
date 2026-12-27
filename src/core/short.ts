@@ -1,4 +1,5 @@
 import {list,numbers,record} from './rc.js'
+import {Column,Points} from './survey.js'
 
 export const SHORT_PATHS='paths-short.rc'
 
@@ -59,8 +60,31 @@ function restore(value:unknown):unknown{
   return value
 }
 
+/** The line and speeds of a route, straight into the few blocks of numbers that stay in memory. */
+function track(route:unknown){
+  if(!record(route))return
+  const {points,speed}=route,flat=record(points)?points['~rows']:undefined
+  if(numbers(flat)&&flat[0]===3){
+    const count=(flat.length-3)/3,store=new Int32Array(count*3)
+    // An Int32Array cannot say when a number is too large for it.
+    let fits=true
+    for(let k=0;k<3;k++){
+      const values=column(flat,3+k*count,count,flat[2])
+      for(let i=0;i<count;i++)fits&&=(store[i*3+k]=values[i])===values[i]
+    }
+    if(fits)route.points=Points.whole(store,10**flat[1])
+  }
+  const levels=record(speed)?speed['~runs']:undefined
+  if(numbers(levels))route.speed=Column.of(runs(levels))
+}
+
 /** The contents of `paths.rc` from its short form, or nothing when that was made from other paths. */
 export function fromShort(value:unknown,digest:string):unknown{
   if(!record(value)||value.version!==1||value.of!==digest)return undefined
-  return restore(value.paths)
+  const {paths}=value
+  if(record(paths)&&record(paths.routes))for(const route of Object.values(paths.routes)){
+    track(route)
+    if(record(route)){track(route.start);track(route.end)}
+  }
+  return restore(paths)
 }

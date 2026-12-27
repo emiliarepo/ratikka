@@ -1,5 +1,8 @@
+import {Points} from '../../core/route.js'
+
 /** The middle of a track: x, y and z last in each point. Points stand at most 32 m apart. */
-export type Line=readonly (readonly number[])[]
+export type Line=Points|readonly (readonly number[])[]
+const pointOf=(line:Line,n:number):readonly number[]|undefined=>n>=line.length?undefined:line instanceof Points?line.at(n):line[n]
 /** Blocks of 32 m hold cells of 2 m. Small blocks keep each build short. Animals act within
  * three by three tiles, or 400 blocks with the edges, so none is built twice on one street. */
 const BLOCK=32,KEPT=512
@@ -19,7 +22,7 @@ export function trackIndex(lines:readonly Line[]){
   for(const line of lines){
     let from=0,at=NaN
     for(let n=0;n<=line.length;n++){
-      const p=line[n],key=p?block(p[p.length-3],p[p.length-1]):NaN
+      const p=pointOf(line,n),key=p?block(p[p.length-3],p[p.length-1]):NaN
       if(key===at)continue
       if(n){
         const list=ranges.get(at)
@@ -41,7 +44,7 @@ export function trackIndex(lines:readonly Line[]){
       for(let n=from;n<=to;n++){
         // Most points are in the eight adjacent blocks. Reject a segment by
         // its ends before measuring or sampling it, including on return runs.
-        const a=line[n],b=line[n+1]??a,ax=a[a.length-3],bx=b[b.length-3]
+        const a=pointOf(line,n)!,b=pointOf(line,n+1)??a,ax=a[a.length-3],bx=b[b.length-3]
         if(Math.max(ax,bx)<left-CELL||Math.min(ax,bx)>left+BLOCK+CELL)continue
         const az=a[a.length-1],bz=b[b.length-1]
         if(Math.max(az,bz)<top-CELL||Math.min(az,bz)>top+BLOCK+CELL)continue

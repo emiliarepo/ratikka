@@ -1,5 +1,5 @@
 import {finite,list,numbers,record} from '../../core/rc.js'
-import {berth,lineKey,type Route} from '../../core/route.js'
+import {Points,berth,lineKey,type Route} from '../../core/route.js'
 import type {LinePose,Point} from '../../render/mesh.js'
 
 /** Trains of one line and direction that call at a platform. */
@@ -36,10 +36,10 @@ const home:Call['to']=['Helsinki','Helsingfors']
 
 /** The line of a compiled route in the frame of the platforms beside it. */
 function lineOf({points,length}:Record<string,unknown>){
-  if(!list(points)||!finite(length))return
+  if(!(points instanceof Points)&&!list(points)||!finite(length))return
   const step=length/(points.length-1)
   const point=(i:number):Point=>{
-    const p=points[Math.max(0,Math.min(points.length-1,i))]
+    const n=Math.max(0,Math.min(points.length-1,i)),p=points instanceof Points?points.at(n):points[n]
     if(!numbers(p)||p.length<3)throw Error('Bad RC railway line point')
     return [p[0],p[1],p[2]]
   }

@@ -128,7 +128,7 @@ function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
   }
   for(const [key,r] of Object.entries(world.routes))
     // Beyond the last served stop a line may run on out of the map.
-    if(key.indexOf('-')>0)yield* along(r.vehicle==='sm5'?'train':'tram',r.line??key,r.points as unknown as number[][])
+    if(key.indexOf('-')>0)yield* along(r.vehicle==='sm5'?'train':'tram',r.line??key,[...r.points])
   for(const file of METRO.filter(f=>existsSync(join(world.city,f)))){
     const {directions,stations}=world.read(file) as MetroData
     const rooms=file==='mellunmaki.json'?stations.filter(s=>[myllypuro,kontula,mellunmaki].includes(s.id)).map(s=>stationRoom(stationPlan(s))):[]

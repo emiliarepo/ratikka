@@ -241,7 +241,7 @@ function jump(p:readonly {x:number;z:number;y:number|undefined}[]){
 }
 /** Ground that stands above the rails within the width of a vehicle. The map source decides later whether a tunnel is there. */
 function buried(world:World){
-  const lines=world.paths.rata,tracks:[string,readonly (readonly number[])[]][]=Object.entries(world.routes).map(([name,route])=>[name,route.points])
+  const lines=world.paths.rata,tracks:[string,readonly (readonly number[])[]][]=Object.entries(world.routes).map(([name,route])=>[name,[...route.points]])
   for(const line of record(lines)&&list(lines.lines)?lines.lines:[])if(record(line)&&list(line.points))tracks.push(['railway',line.points.filter(numbers)])
   const seen=new Set<string>(),out:{key:number;name:string;x:number;y:number;z:number;nx:number;nz:number}[]=[]
   for(const [name,p] of tracks)for(let i=1;i<p.length-1;i++){

@@ -1,4 +1,5 @@
 import {complete} from '../../core/works.js'
+import {Points,type Lines} from '../../core/route.js'
 import {groundTint} from '../ground/colours.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
@@ -22,8 +23,6 @@ const GRAVEL=2
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
 /** Whether a station has taken the ground of a tile away at a place. */
 export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
-interface Track {points:readonly (readonly number[])[];vehicle?:string}
-const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
 
 // Blade height in metres and share of the full density for each ground identity.
@@ -91,18 +90,18 @@ function bladePosition({grains,t,wind,autumn,rain}:Shared,pixel:F,reach:F){
 }
 
 /** Track centres near a cell. Mown turf stays below the railheads. */
-export function trackMap(routes:Record<string,unknown>){
+export function trackMap(routes:Lines){
   // Keep contiguous runs of track in each city tile. Copying every segment into
   // a separate grass cell stalls the first frame that sees a lawn.
-  const tiles=new Map<number,{track:Track;from:number;end:number}[]>()
+  const tiles=new Map<number,{points:Points;vehicle?:string;from:number;end:number}[]>()
   const key=(x:number,z:number)=>Math.floor(x/SIZE)+65536*Math.floor(z/SIZE)
-  for(const track of Object.values(routes).filter(isTrack)){
-    const {points}=track
+  for(const {points:survey,vehicle} of Object.values(routes)){
+    const points=Points.of(survey)
     for(let from=0;from+1<points.length;){
-      const tile=key(points[from][0],points[from][2])
+      const tile=key(points.x(from),points.z(from))
       let end=from+1
-      while(end+1<points.length&&key(points[end][0],points[end][2])===tile)end++
-      const row=tiles.get(tile),run={track,from,end}
+      while(end+1<points.length&&key(points.x(end),points.z(end))===tile)end++
+      const row=tiles.get(tile),run={points,vehicle,from,end}
       if(row)row.push(run)
       else tiles.set(tile,[run])
       from=end
@@ -111,12 +110,11 @@ export function trackMap(routes:Record<string,unknown>){
   return (i:number,k:number)=>{
     const near:number[]=[]
     for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
-      for(const {track:{points,vehicle},from,end} of tiles.get(key(a*CELL,b*CELL))??[]){
+      for(const {points,vehicle,from,end} of tiles.get(key(a*CELL,b*CELL))??[]){
         for(let j=from;j<end;j++){
-          const p=points[j]
-          if(Math.floor(p[0]/CELL)!==a||Math.floor(p[2]/CELL)!==b)continue
-          const q=points[j+1]
-          near.push(p[0],p[2],q[0],q[2],vehicle==='sm5'?(p[1]+q[1])/2:NaN)
+          const x=points.x(j),z=points.z(j)
+          if(Math.floor(x/CELL)!==a||Math.floor(z/CELL)!==b)continue
+          near.push(x,z,points.x(j+1),points.z(j+1),vehicle==='sm5'?(points.y(j)+points.y(j+1))/2:NaN)
         }
       }
     }
@@ -258,7 +256,7 @@ export function aboveReach(tile:Tile,i:number,k:number,eyeY:number,reach:number)
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
-export function createBlades(shared:Shared,routes:Record<string,unknown>,removed:Removed,walked:Walked){
+export function createBlades(shared:Shared,routes:Lines,removed:Removed,walked:Walked){
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()

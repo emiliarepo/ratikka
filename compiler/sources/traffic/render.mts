@@ -79,7 +79,7 @@ window.capture=async name=>{
           for(const [,p] of e.next)draw(p,color,2)
         }
       }
-      for(const r of Object.values(routes))draw(r.points,'#ff496c',5)
+      for(const r of Object.values(routes))draw([...r.points],'#ff496c',5)
       ctx.restore()
     }
     ctx.font='bold 23px sans-serif';ctx.fillStyle='white'

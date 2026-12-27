@@ -1,5 +1,5 @@
 import {contains,SIZE,type Surface} from '../town/ground/spatial.js'
-import {clamp,mix} from '../core/route.js'
+import {clamp,mix,type Points} from '../core/route.js'
 import {isIsland,sheltered,signAlong,signDepth} from '../town/stops/footprint.js'
 import {boxes,type Box,type RoofTile} from '../ui/photo/roofs.js'
 
@@ -58,10 +58,10 @@ export function posts(masts:readonly (readonly number[])[],stops:readonly {origi
 /** A length of contact wire. */
 export type Wire=readonly [a:Place,b:Place]
 /** The wires over the tracks. Routes that share a track share its wire. */
-export function wires(routes:Iterable<{points:readonly (readonly number[])[]}>):Wire[]{
+export function wires(routes:Iterable<{points:Points}>):Wire[]{
   const out:Wire[]=[],seen=new Set<string>(),step=6
   for(const {points} of routes)for(let i=0;i<points.length-1;i+=step){
-    const [a,b]=[points[i],points[Math.min(points.length-1,i+step)]].map(([x,y,z])=>({x,y:y+5.5,z}))
+    const [a,b]=[points.at(i),points.at(Math.min(points.length-1,i+step))].map(([x,y,z])=>({x,y:y+5.5,z}))
     const key=[a.x+b.x,a.y+b.y,a.z+b.z].map(Math.round).join()
     if(!seen.has(key))out.push([a,b])
     seen.add(key)
