@@ -190,7 +190,9 @@ export class Flow{
   private growSamples(n:number){
     for(const k of ['x','y','z','v'] as const){const b=new Float32Array(n);b.set(this.links[k]);this.links[k]=b}
   }
+  revision=0
   private addLink(kind:number,line:Line){
+    this.revision++
     if(!this.unused.length)this.growLinks(this.kind.length*2)
     const k=this.unused.pop()!,l=this.links,n=line.x.length
     const size=2**Math.ceil(Math.log2(Math.max(4,n))),row=this.blocks.get(size)
@@ -463,13 +465,23 @@ export class Flow{
   }
   // Whether a point is too close to a link to be driven side by side with it. Skips
   // the samples that lie too far along it to come that near.
-  private near(x:number,z:number,k:number){
+  // Select nearby lanes and turns once for a platform, before trying places
+  // by each door. Allow for a bus flank, the passenger and 15 cm of clearance.
+  waitingRoom(center:{x:number;z:number},radius:number){
+    const paths:number[]=[],space=1.28+.4+.15
+    for(const k of this.lanes.values()){
+      if(this.near(center.x,center.z,k,radius+space))paths.push(k)
+      for(const t of this.turns[k])if(this.near(center.x,center.z,t,radius+space))paths.push(t)
+    }
+    return (p:{x:number;y:number;z:number})=>!paths.some(k=>this.near(p.x,p.z,k,space,p.y))
+  }
+  private near(x:number,z:number,k:number,width=wide,y?:number){
     const l=this.links,n=l.count[k],h=1.2*l.length[k]/n
     for(let i=l.first[k],end=i+n;i<end;){
       const u=l.x[i],v=l.z[i],dx=l.x[i+1]-u,dz=l.z[i+1]-v,t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
       const off=Math.sqrt((x-u-t*dx)**2+(z-v-t*dz)**2)
-      if(off<wide)return true
-      i+=1+Math.floor((off-wide)/h)
+      if(off<width&&(y===undefined||Math.abs(y-l.y[i]-t*(l.y[i+1]-l.y[i]))<2.6))return true
+      i+=1+Math.max(0,Math.floor((off-width)/h))
     }
     return false
   }
@@ -836,6 +848,7 @@ export class Flow{
     if(!row)return
     const c=course(this.net,e,this.site,this.survey),l=this.links,a=this.trim(e,false),b=this.trim(e,true)
     if(!c.open)return
+    this.revision++
     row.course=c
     const touched=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
     for(const k of row.links)for(const on of [k,...this.turns[k],...this.entries[k]])if(this.head[on]>=0)

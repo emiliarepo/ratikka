@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Ground,type Platform} from '../web/town/ground/spatial.js'
+import {createExchange,x54} from '../web/life/walkers/exchange.js'
 import {Route,type Point} from '../web/core/route.js'
 import {trainBody} from '../web/life/traffic/clearance.js'
 import {Flow} from '../web/life/traffic/flow/index.js'
@@ -844,4 +846,32 @@ test('a bus that has cleared a merge can leave before the tram behind it',()=>{
   }
   assert.ok(position(-43)>10,'the bus clears the junction before the following tram')
   assert.ok(position(2)<-10,'the bus stays behind a tram at the junction')
+})
+
+test('a queue on a shared street leaves the car ahead of the tram room to pass, even when lanes load late',()=>{
+  const platform:Platform={track:'4-0',code:'stop',side:1,width:3,start:45,end:95,s:70,
+    points:Array.from({length:17},(_,i)=>[45+i*50/16,10,0,1,0])}
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[platform]})
+  const route=new Route('4-0',{length:140,first:0,last:140,line:'4',stops:[{s:70,side:1,code:'stop'}],
+    points:Array.from({length:141},(_,x)=>[x,10,0]),speed:Array(141).fill(25)})
+  const routes={'4-0':route},exchange=createExchange(routes,[platform],ground,()=>.5)
+  const flow=new Flow(net([road('Main','secondary',CARS,[[-900,0],[900,0]])]),flat,undefined,0)
+  const streets=new Streets(flow,routes),focus=route.pose(40)
+  function queue(){
+    exchange.begin(focus,1,x54,flow)
+    const people:Point[]=[]
+    exchange.platform((_,p)=>people.push([p.x,p.y,p.z]),0)
+    return people
+  }
+  const before=queue()
+  streets.advance(.1,[],focus,at)
+  const after=queue()
+  assert.ok(before.some(p=>p[2]<3))
+  assert.ok(after.length>0)
+  assert.ok(after.every(p=>p[2]>3.4))
+  assert.ok(flow.waitingRoom(focus,60)({x:70,y:14,z:1.75}),'a different level is clear')
+  assert.ok(flow.accept(0,123,'car',930,8))
+  streets.others=after.map(([x,y,z])=>({x,y,z,h:.4,w:.4,speed:0,tx:0,tz:-1}))
+  for(let i=1;i<=120;i++)streets.advance(.1,[],focus,at+i/10)
+  assert.ok(flow.visible(at+12,70,0)[0].x>100,'the car passes the platform')
 })
