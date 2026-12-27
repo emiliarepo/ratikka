@@ -186,13 +186,14 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
     /** Whether shapes that were left out wait for their turn. */
     get waiting(){return streets.size+rooms.size>0},
     *catchUp():Steps{
-      while(streets.size+rooms.size){
+      // More streets arrive as the train moves. End this job after one batch
+      // so the next platform can take its turn before the next batch.
+      if(streets.size+rooms.size){
         const queue=rooms.size?rooms:streets,next=[...queue].slice(0,8)
         for(const o of next)queue.delete(o)
         const shapes=next.filter(attached)
         if(queue===streets)yield* shade(shapes.filter(o=>!drawnHere(o)))
         yield* prepare(queue===rooms?shapes:shapes.filter(drawnHere))
-        yield
       }
     },
     dispose(){
