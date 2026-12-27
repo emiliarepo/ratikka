@@ -69,11 +69,10 @@ device. Ship this client together with the city containing the access rules and 
   a one-way street. For the departure rate, named street totals on separated
   carriageways are divided equally before distributing demand over lanes. On a
   counted arterial the peak caps are 700 departures per hour for a single
-  lane or 900 per lane on a wider carriageway. On start and after a jump the
+  lane or 1,000 per lane on a wider carriageway. On start and after a jump the
   initial spacing uses 68% of posted speed on these roads to allow for signals.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
-  lower settings. Fewer drivers set off towards a queue after four seconds of waiting,
-  or fifteen seconds on a divided arterial where a group can still clear the junction.
+  lower settings. When a queue lasts over 15 seconds, fewer drivers set off towards it.
   Six passes spread this reduction back along the approaches. Waiting on one road
   does not cut off departures on unconnected roads.
 - A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
@@ -132,6 +131,9 @@ Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even w
 320 of them ride across the entire map. At a fork they look up to 144 m along streets with only one exit and
 take another way if the route would force them onto shared track. A
 crossing or a track on another level leaves the straight route open. Drivers look 2.5 seconds along the bicycle route for a turn across their lane, allowing a reaction interval to see the turn and another to brake.
+Before starting a turn, drivers check both ends and the first two segments of the
+exit lane for approaching riders. The prediction covers the time to clear the
+turn and two reaction intervals, up to ten seconds.
 Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from

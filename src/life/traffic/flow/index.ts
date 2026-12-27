@@ -242,7 +242,7 @@ export class Flow{
   private count(e:number,back:boolean){return back?this.net.back[e]:this.net.forward[e]}
   private arterial(e:number){
     const {net}=this
-    return net.rank[e]===4&&!net.back[e]&&!(net.flags[e]&RING)&&net.daily[e]>estimatedDaily[3]
+    return net.rank[e]===4&&!(net.flags[e]&RING)&&net.daily[e]>estimatedDaily[3]
   }
   // Where a car or a bus can go from the end of a road, by who may drive there.
   private exits(e:number,back:boolean,bus=false){
@@ -516,9 +516,9 @@ export class Flow{
   // Quieter hours leave some of them out, so a departure keeps its driver.
   private slots(link:number){
     const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e]
-    // A divided arterial with multiple through lanes can carry a vehicle
-    // every four seconds per lane during the peak.
-    const most=net.rank[e]===5?1650:this.arterial(e)?lanes>1?900:700:net.rank[e]>2?560:300
+    // A counted arterial with multiple through lanes can carry a vehicle
+    // every 3.6 seconds per lane during the peak.
+    const most=net.rank[e]===5?1650:this.arterial(e)?lanes>1?1000:700:net.rank[e]>2?560:300
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
     // Only replace the map's default estimates on car lanes beside the tracks.
     // Measured roads, bus lanes and shared rails keep their own demand.
@@ -661,7 +661,7 @@ export class Flow{
       if(!this.active.has(from>>1))missing+=daily[from>>1]
     }
     const l=this.links,p=l.first[link],end=p+l.count[link]
-    // The short approach roads outside street view do not all load.
+    // Some short approach roads beyond street view have yet to load.
     // Replace their missing traffic at the last unseen arterial entrance.
     const inbound=this.arterial(e)&&!this.zones[link].length&&
       this.unseen(l.x[p],l.z[p],e)&&!this.unseen(l.x[end],l.z[end],e)
@@ -696,10 +696,9 @@ export class Flow{
     const jam=new Map<number,number>(),c=this.cars
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
-      if(k<0||this.wait[i]<=4)continue
+      if(k<0||this.wait[i]<=15)continue
       const lane=this.owner[this.kind[k]===TURN?this.source[k]:k],key=(lane>>3)*2+(lane&4?1:0)
-      const delay=this.arterial(lane>>3)?15:4
-      if(this.wait[i]>delay)jam.set(key,Math.max(jam.get(key)??0,Math.min(1,(this.wait[i]-delay)/(2*delay))))
+      jam.set(key,Math.max(jam.get(key)??0,Math.min(1,(this.wait[i]-15)/30)))
     }
     if(jam.size){
       const rows:{key:number;all:Exit[];total:number}[]=[]
@@ -1232,10 +1231,15 @@ export class Flow{
       // when the exit lies outside the strip swept by the entering car.
       const dx=l.x[p+1]-l.x[p],dz=l.z[p+1]-l.z[p]
       const shift=Math.abs(dx*(l.z[p+n]-l.z[p])-dz*(l.x[p+n]-l.x[p]))
-      if(shift<=2*flanks[this.make[i]]*Math.hypot(dx,dz))return false
+      // Even with a straight exit, a long connection can cross a
+      // cycle path and return before the driver reaches the far lane.
+      if(l.length[t]<15&&shift<=2*flanks[this.make[i]]*Math.hypot(dx,dz))return false
     }
+    // A rider can approach from beyond the far end of the junction.
+    // Ten seconds at 4.5 m/s covers 45 m beyond that end.
+    const reach=45+l.length[t]
     for(const o of this.bodies){
-      if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
+      if((o.x-l.x[p])**2+(o.z-l.z[p])**2>reach**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
       // An oncoming rider can reach the bend before a driver starting
       // from rest is through it. Look as far as the approach we can see.
       const against=(j:number)=>o.tx*(l.x[j+1]-l.x[j])+o.tz*(l.z[j+1]-l.z[j])<0
@@ -1243,7 +1247,7 @@ export class Flow{
       const approaching=o.cycle&&(against(p)||against(p+n-1))
       if(oncomingOnly&&(!approaching||!o.ahead))continue
       const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
-      const horizon=approaching?Math.max(3,Math.min(8,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
+      const horizon=approaching?Math.max(3,Math.min(10,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
       // A nominally straight connection can bend across an oncoming
       // cycle path. Check the planned curve as well as the tangent.
       const across=(x:number,z:number,tx:number,tz:number)=>{

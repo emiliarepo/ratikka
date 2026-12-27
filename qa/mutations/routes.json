@@ -64,6 +64,14 @@
     "fails": "a van waits for the overhang"
   },
   {
+    "name": "a driver checks the curve but misses the bicycle just beyond it",
+    "file": "life/traffic/flow/index.js",
+    "from": "return approaching && (meets(exit) || meets(exit + 1) || meets(exit + 2));",
+    "to": "return false;",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a turning car leaves room for an oncoming bicycle on the inside"
+  },
+  {
     "name": "a driver turns without allowing for an approaching bicycle",
     "file": "life/traffic/flow/index.js",
     "from": "const sweep = along > -.7 ? travel / 2 : travel;",

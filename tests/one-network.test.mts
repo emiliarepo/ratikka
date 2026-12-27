@@ -773,8 +773,23 @@ test('a turning car leaves room for an oncoming bicycle on the inside of a bend'
       // emergency braking. At 10 Hz a drop of 0.6 m/s is full braking.
       if(rise===1170)assert.ok(previous-car.speed<.5,'driver slows before the bend')
       previous=car.speed
-      if(i===180)assert.ok(car.x>0&&bike.x< (s===80?-30:-25))
+      if(i===180)assert.ok(car.x>0&&bike.x<100-s-65)
     }
+  }
+})
+
+test('a turning car leaves room for an oncoming bicycle that comes into view during the turn',()=>{
+  const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-720]]),road('Side','residential',CARS,[[0,0],[0,900]])]
+  const flow=new Flow(net(roads),flat,undefined,0)
+  flow.advance(at,0,0)
+  assert.ok(flow.accept(0,34,'car',870,4))
+  for(let i=1;i<=120;i++){
+    const bike={x:32-.4*i,y:10,z:1.675-6,h:1,w:.38,speed:4,cycle:true,tx:-1,tz:0}
+    const time=at+i/10
+    flow.advance(time,0,0,i>=38?[bike]:[])
+    const [car]=flow.visible(time,0,0)
+    if(i>=38)assert.ok(!overlaps(covers(car)[0],bike))
+    if(i===120)assert.ok(car.x>0)
   }
 })
 
