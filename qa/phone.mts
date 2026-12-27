@@ -70,7 +70,16 @@ export class Session{
     if(!found)throw new DriverError('no such element',find)
   }
   async picture(){return Buffer.from(String(await this.ask('GET','/screenshot')),'base64')}
-  async close(){await this.ask('DELETE','').catch(()=>undefined)}
+  /** Leave the game before ending automation. WebKit can otherwise keep its city
+   * alive while the next session opens. A dead tab must not prevent DELETE. */
+  async close(leaveGame=true){
+    try{
+      if(leaveGame){
+        await this.ask('POST','/url',{url:'about:blank'},5000).catch(()=>undefined)
+        await sleep(2000)
+      }
+    }finally{await this.ask('DELETE','',undefined,5000).catch(()=>undefined)}
+  }
 }
 
 /** Codes after which there is no page left to ask. */
@@ -332,9 +341,10 @@ async function main(){
       const folder=versions?out:join(out,'run-'+i)
       mkdirSync(folder,{recursive:true})
       const {session,got}=await Session.open(address,{browserName:'Safari',platformName:'iOS','safari:deviceUDID':device,'safari:useSimulator':false})
+      const at=record(got)?got['safari:deviceUDID']:undefined
+      const other=typeof at==='string'&&at.toLowerCase()!==device.toLowerCase()
       try{
-        const at=record(got)?got['safari:deviceUDID']:undefined
-        if(typeof at==='string'&&at.toLowerCase()!==device.toLowerCase())throw Error('safaridriver opened another device, so this stops here.')
+        if(other)throw Error('safaridriver opened another device, so this stops here.')
         if(versions){
           const {rows,failed}=await compare(session,versions,runs,out),text=duel(versions,rows,failed)
           writeFileSync(join(out,'compare.json'),JSON.stringify(rows,null,1))
@@ -346,7 +356,7 @@ async function main(){
         all.push(steps)
         writeFileSync(join(folder,'steps.json'),JSON.stringify(steps,null,1))
         writeFileSync(join(folder,'log.txt'),steps.map(one=>[`== ${one.name}: ${one.verdict}`,...one.lines,...one.errors.map(line=>'! '+line)].join('\n')).join('\n'))
-      }finally{await session.close()}
+      }finally{await session.close(!other)}
     }
   }finally{
     driver.kill()
