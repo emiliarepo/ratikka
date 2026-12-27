@@ -88,6 +88,8 @@ test('the street scene draws Kiasma once at road level and preserves its packed 
   const find=()=>root.getObjectByName('Kiasma')
   try{
     camera.position.set(anchor.x,10,anchor.z+50)
+    scene.update({clock:0,night:1},camera,true)
+    assert.equal(find(),undefined)
     scene.update({clock:0,night:1},camera)
     const group=find()
     assert.ok(group?.visible)

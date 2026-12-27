@@ -396,7 +396,7 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   }
   // Expand only nearby patches, with a margin on either side of the original cutoff.
   /** Returns how many patches had to be laid at once, because nobody had come near them before. Without `hurry` none are. */
-  function cull(cx:number,cz:number,radius:number,hurry=true){
+  function cull(cx:number,cz:number,radius:number,hurry:boolean|'ahead'=true){
     const limit=reach=radius+410
     let hurried=0
     if(hurry)far.want(cx,cz,limit+AHEAD+stride*step)
@@ -425,7 +425,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
       }else if(patch.laying&&d2>(limit+AHEAD+100)**2)forget(patch)
       if(!patch.mesh&&patch.laid!==null&&d2<(limit+48)**2){
         if(!patch.laid){
-          if(!hurry)continue
+          // Under cover, request the same patches but let prepare() lay them in slices.
+          if(hurry!==true)continue
           // After a jump the ground cannot wait.
           hurried++
           patch.laid=complete(patch.laying!)

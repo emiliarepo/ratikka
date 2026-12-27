@@ -49,16 +49,22 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
         model=undefined
       }
     }
-    function draw(ctx:Light,camera:Position){
+    function draw(ctx:Light,camera:Position,allowBuild:boolean){
       const p=camera.position,d2=(p.x-x)**2+(p.z-z)**2
       if(d2>limit*limit){
         if(model)model.group.visible=false
         if(d2>(limit+260)**2)retire()
         return
       }
-      if(!model){model=build();root.add(model.group)}
+      const fresh=!model
+      if(!model){
+        if(!allowBuild)return
+        model=build()
+        root.add(model.group)
+      }
       model.group.visible=true
       update(model,ctx,camera)
+      return fresh
     }
     return {draw,retire}
   }
@@ -91,10 +97,12 @@ export function createSouth(root:Group,ground:Ground,quality:number,mobile:boole
     site(698,1026,2100,()=>createOlympia(quality,ground),(b,c,a)=>b.update(c,a,quality)),
   ]
   return {
-    update(ctx:Light,camera:Position){
+    update(ctx:Light,camera:Position,sealed=false){
       cathedral.update(ctx.night)
       church.update(ctx.night)
-      for(const entry of sites)entry.draw(ctx,camera)
+      // One new landmark per underground update. Always retire distant ones.
+      let allowBuild=true
+      for(const entry of sites)if(entry.draw(ctx,camera,allowBuild)&&sealed)allowBuild=false
     },
     dispose(){
       for(const entry of sites)entry.retire()
