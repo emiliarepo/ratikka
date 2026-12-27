@@ -30,7 +30,7 @@ export function trackIndex(lines:readonly Line[]){
   for(const line of lines){
     let from=0,at=NaN
     for(let n=0;n<=line.length;n++){
-      const p=pointOf(line,n),key=p?block(p[p.length-3],p[p.length-1]):NaN
+      const key=n===line.length?NaN:line instanceof Points?block(line.x(n),line.z(n)):block(line[n][line[n].length-3],line[n][line[n].length-1])
       if(key===at)continue
       if(n)add(at,line,from,n-1)
       from=n;at=key

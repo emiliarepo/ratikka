@@ -3,7 +3,7 @@ import {CanvasTexture,Group} from 'three'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {batchArtwork,paint,polished,signPanels,signs} from '../web/stations/parts/platforms/finishes.js'
+import {batchArtwork,paint,paintNow,polished,signPanels,signs} from '../web/stations/parts/platforms/finishes.js'
 import {hallMaterials} from '../web/stations/metro/kamppi/materials.js'
 import {printSigns} from '../web/stations/metro/tapiola/boards.js'
 import {arrivalBoards} from '../web/stations/parts/platforms/wayfinding.js'
@@ -41,7 +41,7 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
       batch.box(x,0,0,1,1,1,0xffffff)
       return batch.finish(group)
     })
-    const composite=paint(64,64,()=>draws.push('composite'))
+    const late=paint(64,64,()=>draws.push('late')),composite=paintNow(64,64,()=>draws.push('composite'))
     assert.deepEqual(draws,['composite'])
     for(const mesh of group.children.slice().reverse()){
       upload(mesh)
@@ -53,6 +53,7 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
     for(const free of release)free()
     map.dispose()
     composite.dispose()
+    late.dispose()
   })
 })
 
@@ -201,4 +202,26 @@ test('Hakaniemi A and B have different street names but share the north landing'
     const direction=x<83?-side:side
     for(const half of [0,1])assert.ok(arrows.some(a=>Math.floor(a.x/512)===half&&a.dx*direction>0))
   }
+})
+
+test('signs on a platform and on the street above it have sheets of their own',t=>{
+  const before=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:true})})
+  t.after(()=>{
+    if(before)Object.defineProperty(globalThis,'matchMedia',before)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
+  })
+  withStationCanvas(()=>{
+    const drawn:string[]=[],upload=uploads(),group=new Group()
+    const signs=signPanels<string>((_,plate)=>{drawn.push(plate)})
+    for(const [plate,y] of [['street',12],['platform',0],['both',12],['both',.5]] as const)signs.face([0,y,0],[4,y,0],.5,plate)
+    const free=signs.finish(group)
+    assert.equal(group.children.length,2)
+    upload(group.children[0])
+    assert.deepEqual(drawn.sort(),['both','platform'])
+    drawn.length=0
+    upload(group.children[1])
+    assert.deepEqual(drawn.sort(),['both','street'])
+    free()
+  })
 })

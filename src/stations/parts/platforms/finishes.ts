@@ -19,7 +19,8 @@ export function ticketMachine(b:Batch,s:number,z:number){
   box(s,1.776,z+.339,.79,.095,.08,0xfff6d8)
 }
 
-export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+/** Paint at once and keep the canvas. For pictures that share their random numbers with others, so that the order counts. */
+export function paintNow(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w
   canvas.height=h
@@ -27,7 +28,11 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   return stationTexture(new CanvasTexture(canvas))
 }
 
-// Painted for its upload, or when another picture samples it.
+/** Painted for its upload. Most stations are far away and never need it. `draw` must give the same picture each time. */
+export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+  return stationTexture(drawnPicture(w,h,c=>{draw(c)}))
+}
+/** Like `paint`, a part at a time. */
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>Steps|void){
   return stationTexture(drawnPicture(w,h,draw))
 }
@@ -96,12 +101,12 @@ function shareTexture(key:string,make:()=>CanvasTexture){
 
 export function terrazzo(){
   const {draw,noise}=terrazzoPainter()
-  return {stone:shareTexture('terrazzo:stone',()=>paint(512,512,draw)),noise}
+  return {stone:shareTexture('terrazzo:stone',()=>paintNow(512,512,draw)),noise}
 }
 
 export function finishes(){
   const {stone,noise}=terrazzo()
-  const floor=shareTexture('finishes:floor',()=>paint(512,512,c=>{
+  const floor=shareTexture('finishes:floor',()=>paintNow(512,512,c=>{
     c.fillStyle='#787772'
     c.fillRect(0,0,512,512)
     for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){
@@ -143,6 +148,19 @@ export function polished(batch:Batch,group:Group,axis:readonly number[],finish:F
   return dispose
 }
 
+/** Signs in groups with STOREY metres of height between them. */
+const STOREY=3
+function floors<S extends {edge:readonly Point[];h:number}>(signs:readonly S[]){
+  const found:S[][]=[]
+  let top=-Infinity
+  for(const sign of [...signs].sort((a,b)=>a.edge[0][1]-b.edge[0][1])){
+    if(sign.edge[0][1]>top+STOREY)found.push([])
+    found[found.length-1].push(sign)
+    top=Math.max(top,...sign.edge.map(p=>p[1]+sign.h))
+  }
+  return found
+}
+
 export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)=>void){
   const entries:{plate:T;edge:Point[];h:number}[]=[]
   function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
@@ -160,33 +178,36 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
       rows.set(key,{plate,index,height})
       return {edge,h,index,length}
     })
-    const n=rows.size
-    const band=Math.min(192,Math.floor(4096/n))
-    const map=batchArtwork(1024,band*n,function*(c){
-      for(const {plate,index,height} of rows.values()){
-        c.save()
-        c.translate(0,(n-index-1)*band)
-        c.scale(1,band/height)
-        c.beginPath()
-        c.rect(0,0,1024,height)
-        c.clip()
-        draw(c,plate,height)
-        c.restore()
-        yield
+    const band=Math.min(192,Math.floor(4096/rows.size)),release:(()=>void)[]=[]
+    // A platform and the street above it get sheets of their own, so that a sign at a door does not bring all others.
+    for(const floor of floors(signs)){
+      const own=[...rows.values()].filter(({index})=>floor.some(sign=>sign.index===index)),n=own.length
+      const map=batchArtwork(1024,band*n,function*(c){
+        for(const [index,{plate,height}] of own.entries()){
+          c.save()
+          c.translate(0,(n-index-1)*band)
+          c.scale(1,band/height)
+          c.beginPath()
+          c.rect(0,0,1024,height)
+          c.clip()
+          draw(c,plate,height)
+          c.restore()
+          yield
+        }
+      })
+      const panels=new Batch(p=>p,map)
+      for(const {edge,h,index,length} of floor){
+        const offset=(own.findIndex(row=>row.index===index)+1/band)/n
+        let u=0
+        for(let j=1;j<edge.length;j++){
+          const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
+          panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
+          u=end
+        }
       }
-    })
-    const panels=new Batch(p=>p,map)
-    for(const {edge,h,index,length} of signs){
-      const offset=(index+1/band)/n
-      let u=0
-      for(let j=1;j<edge.length;j++){
-        const a=edge[j-1],b=edge[j],end=u+dist(a,b)/length
-        panels.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],0xffffff,light,end,(1-2/band)/n,offset,u)
-        u=end
-      }
+      release.push(yield* panels.finishing(group),()=>map.dispose())
     }
-    const dispose=yield* panels.finishing(group)
-    return ()=>{dispose();map.dispose()}
+    return ()=>{for(const free of release)free()}
   }
   return {strip,face,finish,finishing}
 }

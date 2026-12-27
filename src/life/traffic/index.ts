@@ -430,13 +430,14 @@ function* railIndexSteps(routes:Routes){
   const stride=survey.reduce((n,[,,points])=>Math.max(n,points.length),1)
   const key=(x:number,z:number)=>Math.floor(x/12)+65536*Math.floor(z/12)
   for(const [index,[,route,line]] of survey.entries()){
-    let previous:XYZ|undefined
+    let px=NaN,pz=NaN
     for(let i=1;i<line.length-1;i++){
       if((i&4095)===0)yield
       const x=line.x(i),z=line.z(i)
       const bend=Math.abs(route.curve?.(i)??0)>.034
-      if(!bend&&previous&&(x-previous[0])**2+(z-previous[2])**2<4)continue
-      previous=line.at(i)
+      if(!bend&&(x-px)**2+(z-pz)**2<4)continue
+      px=x
+      pz=z
       add(samples,key(x,z),index*stride+i)
     }
     yield

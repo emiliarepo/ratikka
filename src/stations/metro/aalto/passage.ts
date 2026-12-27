@@ -656,7 +656,7 @@ export function* createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'
     if(live){
       tietotieAisle(route,b,panes,metal,floorwork,signs,lightSlot)
       const door=glazedDoors(route,b,panes,signs)
-      landingBoards(b,maps,signs,world,shapes,lower.s-lower.liftLead,door,info.image.width/info.image.height)
+      landingBoards(b,maps,signs,world,shapes,lower.s-lower.liftLead,door,768/448)
       for(let x=upper.s+upper.run+9.62,i=0;x<lower.s-lower.liftLead-7.5;x+=3.21,i++)
         lightSlot(x,i%2?-.21:.34,i%3===0?-.54:.32)
     }else{
@@ -758,7 +758,7 @@ export function* createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'
         board(.06,.12,2.41)
         board(.075,.16,.29)
         const map=(x:number,y:number)=>world(place(x,y,.085))
-        maps.quad(...fitPanel([map(a+.044,.7),map(c-.044,.7),map(c-.044,2.3),map(a+.044,2.3)],info.image.width/info.image.height),0xffffff)
+        maps.quad(...fitPanel([map(a+.044,.7),map(c-.044,.7),map(c-.044,2.3),map(a+.044,2.3)],768/448),0xffffff)
       }
     }
     const rails=readerRails(route)

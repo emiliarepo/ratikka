@@ -166,18 +166,28 @@ function paintDirection(c:CanvasRenderingContext2D,direction:0|1,rows:Rows,swedi
   }
 }
 
-function screenContext(canvas:HTMLCanvasElement,scale:number){
+interface Screen {canvas:HTMLCanvasElement;draw():CanvasRenderingContext2D;rest():void}
+/** Every station has screens, and only those near the player hold a picture. */
+function screenOf(width:number,height:number,scale:number):Screen{
+  const canvas=document.createElement('canvas')
   let context:CanvasRenderingContext2D|undefined
-  return ()=>{
+  function rest(){
+    canvas.width=canvas.height=0
+    context=undefined
+  }
+  rest()
+  return {canvas,rest,draw(){
     if(!context){
+      canvas.width=width*scale
+      canvas.height=height*scale
       context=canvas.getContext('2d')!
       context.scale(scale,scale)
     }
     return context
-  }
+  }}
 }
 
-function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[],
+function monitor(group:Group,map:CanvasTexture,screen:Screen,[a,b,d]:Point,release:(()=>void)[],
     next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number,swedish:boolean)=>void,alternate=false,rods?:Rods){
   let lastTime=NaN,lastText=''
   group.visible=false
@@ -185,7 +195,14 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
   Object.assign(map,{version:0})
   return {group,rods,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
-    if(!group.visible)return
+    if(!group.visible){
+      if(lastText){
+        lastText=''
+        lastTime=NaN
+        screen.rest()
+      }
+      return
+    }
     const time=changes?.size||Number.isInteger(clock)?NaN:Math.floor(clock)
     if(time===lastTime)return
     lastTime=time
@@ -253,16 +270,14 @@ function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScree
     const v=screen.wall?d+.077:d
     return [x+s*dx-v*dz,y+h,z+s*dz+v*dx]
   }
-  const group=new Group(),canvas=document.createElement('canvas')
+  const group=new Group()
   room.group.add(group)
   group.name=station.fi+(connections?' · buses':' · departures')
   const portrait=direction!==undefined&&!amber&&!screen.landscape
   const w=portrait?768:1024,h=portrait?1024:576
   const scale=quality==='high'?1:.5
-  canvas.width=w*scale
-  canvas.height=h*scale
-  const context=screenContext(canvas,scale)
-  const map=new CanvasTexture(canvas)
+  const picture=screenOf(w,h,scale),context=picture.draw
+  const map=new CanvasTexture(picture.canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map),height=width*h/w
   shell.box(0,-.045,0,width+.09,height+.09,.15,0x211f20)
@@ -272,12 +287,12 @@ function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScree
   }
   const release=[shell.finish(group),faces.finish(group)]
   const rods=screen.wall?undefined:new Rods(group,world,[1,0],[-1,1].map(k=>({foot:[k*width*.34,height+.045,0],width:.039})),0x323234)
-  if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(context(),connections,minute),false,rods)
-  if(portrait)return monitor(group,map,screen.at,release,
+  if(connections)return monitor(group,map,picture,screen.at,release,()=>[],(_,minute)=>paintConnections(context(),connections,minute),false,rods)
+  if(portrait)return monitor(group,map,picture,screen.at,release,
     (clock,changes)=>departures(calls[0].route,calls[0].index,clock,changes,5),
     (rows,_,sv)=>paintDirection(context(),direction,rows,sv),true,rods)
   const count=amber?5:4
-  return monitor(group,map,screen.at,release,
+  return monitor(group,map,picture,screen.at,release,
     (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes,count))
       .filter(r=>!r.dropOff).sort((a,b)=>a.depart-b.depart).slice(0,count),
     (rows,minute,sv)=>amber?paintAmber(context(),rows,minute,sv):paintHall(context(),station,next,rows,minute),amber,rods)
@@ -294,12 +309,10 @@ function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
     station.id==='1000108'?{bays:[6,30,54,78],offset:1.52,width:2.53}:undefined
   const width=compact?.width??Math.min(3.38,deck?2*half(x)-1.5:half(x)-1.95)
   const z=deck?0:(route.id===0?1:-1)*(compact?.offset??half(x)-1.81-width/2)
-  const group=new Group(),canvas=document.createElement('canvas')
+  const group=new Group()
   group.name=station.fi+'/'+route.id
-  canvas.width=quality==='high'?1024:512
-  canvas.height=canvas.width/4
-  const context=screenContext(canvas,canvas.width/1024)
-  const map=new CanvasTexture(canvas)
+  const picture=screenOf(1024,256,quality==='high'?1:.5),context=picture.draw
+  const map=new CanvasTexture(picture.canvas)
   map.colorSpace=SRGBColorSpace
   const shell=new Batch(world),faces=new Batch(world,map)
   map.wrapS=RepeatWrapping
@@ -316,7 +329,7 @@ function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
   const release=[shell.finish(group),faces.finish(group)]
   const rods=new Rods(group,world,[0,1],mounts.flatMap(at=>[-1,1].map(k=>
     ({foot:[at,2.4+height,z+k*(compact?width*.28:width/2-.47)],width:.05}))),0x767a80)
-  return monitor(group,map,world([x,2.85,z]),release,
+  return monitor(group,map,picture,world([x,2.85,z]),release,
     (clock,changes)=>routes.flatMap(r=>departures(r,index,clock,changes,3)).sort((a,b)=>a.depart-b.depart).slice(0,3),
     (rows,minute)=>paint(context(),rows,minute,route.id+1),false,rods)
 }

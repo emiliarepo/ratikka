@@ -1,4 +1,4 @@
-import {InstancedMesh,Mesh,type Object3D} from 'three'
+import {InstancedMesh,Mesh,Vector3,type Object3D} from 'three'
 
 type Eye={x:number;y:number;z:number}
 type Point=readonly [number,number,number]
@@ -11,7 +11,22 @@ export interface StationSite {root:Object3D;doors:readonly Point[];station?:stri
 const REACH=900,STREET=200,BELOW=450,REFRESH=45
 // Drawing a buried hall uploads its signs, which a browser then holds several
 // times over. A phone waits until the player is close enough to look in.
+// Metres around a room in which its stairs come up.
+const LANDING=15
+// A sign half a metre high covers a sixth of a dot of a phone from here.
+const SIGNS=1500
 const PHONE={reach:400,street:60,aboard:25}
+
+/** A mesh below the doors, and the circle around it on the map. */
+interface Buried {mesh:Mesh;x:number;z:number;radius:number}
+const at=new Vector3()
+function circle(mesh:Mesh){
+  if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
+  const {center,radius}=mesh.geometry.boundingSphere!
+  at.copy(center).applyMatrix4(mesh.matrixWorld)
+  // People share one shape, and only its shader knows where they stand.
+  return {x:at.x,z:at.z,radius:mesh instanceof InstancedMesh||!mesh.frustumCulled?Infinity:radius*mesh.matrixWorld.getMaxScaleOnAxis()}
+}
 
 function top(mesh:Mesh){
   let box=mesh.geometry.boundingBox
@@ -28,19 +43,40 @@ function top(mesh:Mesh){
 }
 
 /** Station models stay mounted for walking, lifts and doors. Submit only the
- * ones that can be seen from this eye, and give every flag back afterwards. */
-export function nearbyStations(sites:readonly StationSite[],phone=false){
-  const rows=sites.map(({root,doors,station,middle},i)=>({root,doors,station,middle,level:Math.min(...doors.map(d=>d[1])),buried:[] as Mesh[],age:REFRESH+i}))
+ * ones that can be seen from this eye, and give every flag back afterwards. Stations that stand in the `open` are seen
+ * from far away, but a phone leaves out their printed parts then. */
+export function nearbyStations(sites:readonly StationSite[],phone=false,open:readonly Object3D[]=[]){
+  const rows=sites.map(({root,doors,station,middle},i)=>({root,doors,station,middle,level:Math.min(...doors.map(d=>d[1])),buried:[] as Buried[],age:REFRESH+i}))
+  const printed:Buried[]=[]
+  if(phone)for(const root of open){
+    root.updateMatrixWorld(false)
+    root.traverse(o=>{if(o instanceof Mesh&&[o.material].flat().some(m=>'map' in m&&m.map))printed.push({mesh:o,...circle(o)})})
+  }
   const hidden:Object3D[]=[]
   function hide(o:Object3D){
     if(!o.visible)return
     o.visible=false
     hidden.push(o)
   }
+  /** The lowest door that leads here. A station can reach from a deep square to a street on a hill. */
+  function levelNear(row:typeof rows[number],{x,z,radius}:Omit<Buried,'mesh'>){
+    if(!phone||!Number.isFinite(radius))return row.level
+    let level=Infinity,nearest=Infinity,lowest=row.level
+    for(const [dx,y,dz] of row.doors){
+      const far=Math.hypot(dx-x,dz-z)
+      if(far<radius+LANDING)level=Math.min(level,y)
+      if(far<nearest){nearest=far;lowest=y}
+    }
+    return level<Infinity?level:lowest
+  }
   function survey(row:typeof rows[number]){
     row.buried.length=0
     row.root.updateMatrixWorld(false)
-    row.root.traverse(o=>{if(o instanceof Mesh&&top(o)<row.level-.5)row.buried.push(o)})
+    row.root.traverse(o=>{
+      if(!(o instanceof Mesh))return
+      const place=circle(o),high=top(o)
+      if(high<levelNear(row,place)-.5)row.buried.push({mesh:o,...place})
+    })
   }
   /** The rooms with a door within `reach` metres. */
   function near(eye:Pick<Eye,'x'|'z'>,reach:number){
@@ -61,12 +97,18 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
       let near=Infinity
       for(const [x,,z] of row.doors)near=Math.min(near,(x-eye.x)**2+(z-eye.z)**2)
       if(near>reach**2||here!==undefined&&row.station!==undefined&&row.station!==here)hide(row.root)
+      else if(phone&&aboard&&!onTrack&&near<=street**2&&eye.y>=row.level-1.5){
+        // A tram passes a door. That shows the stairs behind it, and not the platforms far below.
+        if(++row.age>=REFRESH){row.age=0;survey(row)}
+        for(const {mesh,x,z,radius} of row.buried)if(Math.hypot(x-eye.x,z-eye.z)-radius>street)hide(mesh)
+      }
       else if(near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
         // Interiors stream in and out, and lifts change floor.
         if(++row.age>=REFRESH){row.age=0;survey(row)}
-        row.buried.forEach(hide)
+        for(const {mesh} of row.buried)hide(mesh)
       }
     }
+    for(const {mesh,x,z,radius} of printed)if(Math.hypot(x-eye.x,z-eye.z)-radius>SIGNS)hide(mesh)
     try{render()}
     finally{
       for(const o of hidden)o.visible=true
