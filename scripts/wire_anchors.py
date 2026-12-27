@@ -1,5 +1,7 @@
 """Fit tram cross-spans to a finished city. Run python scripts/wire_anchors.py SOURCE_STAGE NEW_STAGE."""
 import argparse
+from collections import defaultdict
+from itertools import chain
 import gzip
 import hashlib
 import json
@@ -112,12 +114,22 @@ def deck_at(paths, origin, y, tree, decks):
     return None, None
 
 
-def traffic_lanes(modes):
+def traffic_lanes(modes, ways=(), access=()):
     """The directed graph includes turns that the individual road fragments omit."""
     for mode, radius in [('cycle', .75), ('bus', 1.6), ('car', 1.35)]:
-        lanes = [line(p) for edge in modes[mode] for p in [edge['p'], *(q for _, q in edge['next'])]
+        lanes = [line(p) for edge in modes.get(mode, ()) for p in [edge['p'], *(q for _, q in edge['next'])]
                  if len(p) > 1]
         yield sh.STRtree(lanes), radius
+
+    # Motor traffic now follows delta-coded roads. Reserve the full carriageway
+    # at the same nominal 3.35 m per lane used by the client before paving loads.
+    roads = defaultdict(list)
+    for row in chain(ways, access):
+        count = row[2]+row[3]
+        points = np.cumsum(np.reshape(row[6:], (-1, 2)), axis=0)/10
+        roads[count].append(sh.LineString(points))
+    for count, lines in roads.items():
+        yield sh.STRtree(lines), count*3.35/2
 
 
 def fit(city, paths):
@@ -153,8 +165,8 @@ def fit(city, paths):
     region = sh.union_all(sh.buffer(sh.points([site[3] for site in sites]), REACH+15))
     index = Clearance(dict(paths, routes=routes), names, Layer([]), Layer([]), load=load, region=region)
     walls = Walls(houses)
-    traffic = json.load(gzip.open(city/'traffic.rc'))['modes']
-    lanes = [(sh.STRtree(walks), 1.2), *traffic_lanes(traffic)]
+    traffic = json.load(gzip.open(city/'traffic.rc'))
+    lanes = [(sh.STRtree(walks), 1.2), *traffic_lanes(traffic['modes'], traffic['ways'], traffic['access'])]
     free, through, fixed, poles = set(), set(), set(), 0
     decks = [d for d in paths['crossings'] if d.get('axis') and d.get('outline')]
     tree = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in decks])
