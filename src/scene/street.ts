@@ -450,8 +450,6 @@ export class Neighbours{
     if(this.motorway)this.group.add(this.motorway.group)
   }
   installTraffic(traffic:Streets){
-    // The session advances before the first street update. Use the same reach from the first tick.
-    traffic.scale(this.detail,this.mobile)
     this.traffic=traffic
     this.windows=undefined
     this.lastClock=NaN

@@ -1728,6 +1728,7 @@ export class Flow{
     do if(this.returning.next().done){this.returning=undefined;return}
     while(performance.now()<until)
   }
+  get starting(){return !!this.returning}
   /** Share one first-start budget across all the simulation ticks of a sealed Metro frame. */
   underground<T>(step:()=>T){
     if(this.started&&!this.returning)return step()
@@ -1738,7 +1739,7 @@ export class Flow{
     this.trams=trams
     if(this.startUntil!==undefined&&!this.seen&&(this.returning||!this.started)){
       // The first road tick can come late in the frame. Start its budget here.
-      if(!this.startUntil)this.startUntil=performance.now()+9
+      if(!this.startUntil)this.startUntil=performance.now()+16
       else if(performance.now()>=this.startUntil)return
       this.prepareStart(clock,x,z,bodies,this.startUntil)
       return

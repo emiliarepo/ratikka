@@ -60,6 +60,9 @@ export class Streets {
     return h
   }
   scale(detail:number,mobile:boolean){
+    // Settlement used to finish in the first tick. Keep its original catchment
+    // and density until all fifty ticks have run, even across several frames.
+    if(this.flow.starting)return
     const reach=[{fast:480,street:215},{fast:720,street:290},{fast:900,street:330}][detail],scale=mobile?.75:1
     this.flow.reach={fast:reach.fast*scale,street:reach.street*scale}
     this.flow.strength=[.7,1,1.25][detail]*(mobile?.8:1)
