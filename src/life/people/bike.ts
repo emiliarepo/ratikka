@@ -1,5 +1,5 @@
 import type {Matrix4} from 'three'
-import type {Part} from './kit.js'
+import type {Part,ShapeKit} from './kit.js'
 import {V,pi,sides} from './kit.js'
 
 export function bicycles(part:Part) {
@@ -13,20 +13,7 @@ export function bicycles(part:Part) {
       rod(0x858988,new V((i%2-.5)*.064,0,0),new V(0,.3*Math.sin(t),.3*Math.cos(t)),.002,.002,3)
     }
   })
-  const frame=part(24,({rod,tube})=>{
-    const seat=new V(0,.76,.158), crank=new V(0,.304,.032), stem=new V(0,.8,-.4)
-    rod(undefined,seat,crank,.022)
-    rod(undefined,crank,stem,.024)
-    rod(undefined,new V(0,.59,.109),new V(0,.73,-.42),.016)
-    rod(undefined,new V(0,.70,-.427),new V(0,.906,-.372),.023)
-    for(const s of sides){
-      const rear=new V(s*.048,.344,.57)
-      rod(undefined,rear,seat,.011)
-      rod(undefined,rear,crank,.012)
-      rod(undefined,new V(s*.048,.344,-.54),new V(s*.018,.714,-.426),.014)
-      tube(undefined,0,.344,s>0?.57:-.54,.369,.012,21,2.52,.31)
-    }
-  },'paint')
+  const frame=part(24,kit=>bikeFrame(kit),'paint')
   const fittings=part(24,({rod,ball,box,tube})=>{
     rod(alloy,new V(0,.74,.15),new V(0,.873,.19),.016)
     ball(black,0,.854,.17,.088,.034,.132)
@@ -60,6 +47,39 @@ export function bicycles(part:Part) {
     for(const s of sides){
       wheel(base,undefined,0,.344,s>0?.57:-.54,angle*1.384)
       pedal(base,undefined,.059*s,.304,.032,angle, s>0?0:pi)
+    }
+  }
+}
+
+export function bikeFrame({rod,tube}:ShapeKit,colour?:number){
+  const seat=new V(0,.76,.158), crank=new V(0,.304,.032), stem=new V(0,.8,-.4)
+  rod(colour,seat,crank,.022)
+  rod(colour,crank,stem,.024)
+  rod(colour,new V(0,.59,.109),new V(0,.73,-.42),.016)
+  rod(colour,new V(0,.70,-.427),new V(0,.906,-.372),.023)
+  for(const s of sides){
+    const rear=new V(s*.048,.344,.57)
+    rod(colour,rear,seat,.011)
+    rod(colour,rear,crank,.012)
+    rod(colour,new V(s*.048,.344,-.54),new V(s*.018,.714,-.426),.014)
+    tube(colour,0,.344,s>0?.57:-.54,.369,.012,21,2.52,.31)
+  }
+}
+
+export function cityKit({box}:ShapeKit){
+  const yellow=0xffc400,ink=0x202c32
+  box(yellow,0,.545,.56,.127,.26,.45)
+  box(0xe7402a,0,.6,.79,.07,.045,.02)
+  box(ink,0,.8,-.59,.38,.025,.28)
+  for(const side of sides){
+    box(ink,.066*side,.55,.56+.05*side,.01,.15,.025)
+    for(const dy of [-1,1]){
+      box(ink,.066*side,.55+dy*.038,.56,.01,.025,.12,dy*.68*side)
+      box(ink,side*.19,.89,-.59+dy*.13,.018,.2,.018)
+    }
+    for(const y of [.86,.92,.99]){
+      box(ink,0,y,-.59+side*.13,.39,.015,.017)
+      box(ink,side*.19,y,-.59,.017,.015,.26)
     }
   }
 }

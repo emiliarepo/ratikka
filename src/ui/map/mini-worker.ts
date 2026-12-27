@@ -1,3 +1,4 @@
+import {bikeDots} from './bikes.js'
 import {fetchCity} from '../../town/ground/files.js'
 import {draw,type Prepared} from './atlas.js'
 import {AtlasReader,CompactWays,trace,type Batch} from './compact.js'
@@ -167,6 +168,7 @@ function paint(frame:Frame){
   const screen=(u:number,v:number):XY=>[(u-x)*k+size/2,(v-z)*k+size/2]
   const seen=([u,v]:XY)=>u>-9&&v>-9&&u<size+9&&v<size+9
   if(map)draw(c,map,x,z,k,size,size,colours)
+  if(!under)bikeDots(c,screen,size,size,k,true)
   if(under&&k>.1)for(const platform of platforms){
     linePath(c,platform.map(p=>screen(...p)))
     c.closePath();stroke(c,colours.platformEdge,2)
