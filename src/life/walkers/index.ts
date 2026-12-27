@@ -197,7 +197,8 @@ export function pedestrianIndex(){
     for(const group of cells.values())total+=group.length
     const cellKeys=new Int32Array(cells.size),cellOffsets=new Int32Array(cells.size+1),cellSpans=new Int32Array(total)
     let c=0,at=0
-    for(const [key,group] of cells){
+    // In order, so that a cell can be looked up in the lists themselves.
+    for(const [key,group] of [...cells].sort((a,b)=>a[0]-b[0])){
       cellKeys[c]=key
       cellOffsets[c++]=at
       for(let i=0;i<group.length;i++)cellSpans[at++]=ids.get(group[i])!
@@ -209,20 +210,34 @@ export function pedestrianIndex(){
     for(const b of batches)transfer.push(b.coords.buffer,b.bits.buffer)
     return {packed,transfer}
   }
-  function restore(packed:PackedWalkers){
-    const count=packed.spanBatch.length,list:Span[]=new Array(count)
-    for(let i=0;i<count;i++){
-      const {coords,bits}=packed.batches[packed.spanBatch[i]]
-      const h=packed.spanHot[i],b=packed.spanBusy[i]
-      list[i]={coords,bits,start:packed.spanStart[i],end:packed.spanEnd[i],seed:packed.spanSeed[i],
-        ...h?{hot:h===2}:{},...Number.isNaN(b)?{}:{busy:b}}
+  // A whole city has a hundred thousand loops, so they stay in the lists they came in until somebody is near.
+  let whole:PackedWalkers|undefined
+  const spanOf=(i:number,{batches,spanBatch,spanHot,spanBusy,spanStart,spanEnd,spanSeed}:PackedWalkers):Span=>{
+    const h=spanHot[i],b=spanBusy[i]
+    return {...batches[spanBatch[i]],start:spanStart[i],end:spanEnd[i],seed:spanSeed[i],
+      ...h?{hot:h===2}:{},...Number.isNaN(b)?{}:{busy:b}}
+  }
+  function restore(packed:PackedWalkers){whole=packed}
+  /** The loops of the nine cells around one, each once, by a name that stays the same. */
+  function around(key:number){
+    const found=new Map<Span|number,()=>Span>()
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const cell=key+i+j*4096
+      for(const span of cells.get(cell)??[])found.set(span,()=>span)
+      if(!whole)continue
+      const packed=whole,{cellKeys,cellOffsets,cellSpans}=packed
+      let lo=0,hi=cellKeys.length
+      while(lo<hi){
+        const mid=(lo+hi)>>1
+        if(cellKeys[mid]<cell)lo=mid+1
+        else hi=mid
+      }
+      if(cellKeys[lo]===cell)for(let n=cellOffsets[lo];n<cellOffsets[lo+1];n++){
+        const id=cellSpans[n]
+        found.set(id,()=>spanOf(id,packed))
+      }
     }
-    const {cellKeys,cellOffsets,cellSpans}=packed
-    for(let c=0;c<cellKeys.length;c++){
-      const from=cellOffsets[c],to=cellOffsets[c+1],group:Span[]=new Array(to-from)
-      for(let i=from;i<to;i++)group[i-from]=list[cellSpans[i]]
-      cells.set(cellKeys[c],group)
-    }
+    return found
   }
   function activate({coords,bits,start,end,seed,hot,busy}:Span):Loop{
     const xy=coords.subarray(2*start,2*end),flags=bits.subarray(start,end)
@@ -244,16 +259,12 @@ export function pedestrianIndex(){
     return {xy,flags,length,d,actors:people(count,0),rush:()=>extra??=people(Math.ceil(length/EXTRA*(1-(busy??0)**2)),0x5bd1e995)}
   }
   // Missing one frame resets lag. Keep only loops in the current neighbourhood.
-  let active=new Map<Span,Loop>(),previous=NaN
+  let active=new Map<Span|number,Loop>(),previous=NaN
   function nearby(focus:Planar){
     const key=bin(focus.x,focus.z)
     if(key!==previous){
-      const next=new Map<Span,Loop>()
-      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-        for(const span of cells.get(key+i+j*4096)??[]){
-          if(!next.has(span))next.set(span,active.get(span)??activate(span))
-        }
-      }
+      const next=new Map<Span|number,Loop>()
+      for(const [id,span] of around(key))next.set(id,active.get(id)??activate(span()))
       active=next
       previous=key
     }
@@ -261,13 +272,14 @@ export function pedestrianIndex(){
   }
   /** Segments near a point. Leaves the active neighbourhood alone. */
   function ways(x:number,z:number,reach:number){
-    const spans=new Set<Span>(),found:[number,number,number,number][]=[]
-    const key=bin(x,z)
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const span of cells.get(key+i+j*4096)??[])spans.add(span)
-    for(const {coords,start,end} of spans)for(let i=start;i<end;i++){
-      const a=2*i,b=2*(i+1<end?i+1:start)
-      const ax=coords[a],az=coords[a+1],bx=coords[b],bz=coords[b+1]
-      if(Math.max(ax,bx)>x-reach&&Math.min(ax,bx)<x+reach&&Math.max(az,bz)>z-reach&&Math.min(az,bz)<z+reach)found.push([ax,az,bx,bz])
+    const found:[number,number,number,number][]=[]
+    for(const span of around(bin(x,z)).values()){
+      const {coords,start,end}=span()
+      for(let i=start;i<end;i++){
+        const a=2*i,b=2*(i+1<end?i+1:start)
+        const ax=coords[a],az=coords[a+1],bx=coords[b],bz=coords[b+1]
+        if(Math.max(ax,bx)>x-reach&&Math.min(ax,bx)<x+reach&&Math.max(az,bz)>z-reach&&Math.min(az,bz)<z+reach)found.push([ax,az,bx,bz])
+      }
     }
     return found
   }

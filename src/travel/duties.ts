@@ -375,6 +375,23 @@ function reservePlatforms(table: Timetable,runs: DutyRun[],shared: Set<string>,v
   }
 }
 
+/** One list for all equal ones. Most runs keep the same times on several days of the week. */
+function oneOfEach(){
+  const known=new Map<number,number[][]>()
+  return (list:number[])=>{
+    let hash=list.length
+    for(let i=0;i<list.length;i++)hash=Math.imul(hash^list[i]*16,16777619)
+    const alike=known.get(hash)
+    const same=alike?.find(l=>l===list||l.length===list.length&&l.every((v,i)=>v===list[i]))
+    if(same)return same
+    // A list that grew has room to spare. A copy has none.
+    const own=list.slice()
+    if(alike)alike.push(own)
+    else known.set(hash,[own])
+    return own
+  }
+}
+
 export class DutyTable extends Timetable{
   works?: WorkCars
   turns: Turns
@@ -444,6 +461,15 @@ export class DutyTable extends Timetable{
       if(shared.size)reservePlatforms(this,trams,shared,visits)
       protectStarts(this,trams)
       assignRestaurants(runs,routes)
+    }
+    // The times are settled. From here on a change gives a run lists of its own.
+    const one=oneOfEach()
+    for(const run of this.byId.values()){
+      run.arrive=one(run.arrive)
+      run.depart=one(run.depart)
+      const {trip}=run
+      trip.arrivals=one(trip.arrivals)
+      trip.departures=one(trip.departures)
     }
   }
 

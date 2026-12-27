@@ -283,7 +283,7 @@ export function walkersWorkerMain(){
     for(const group of cells.values())total+=group.length
     const cellKeys=new Int32Array(cells.size),cellOffsets=new Int32Array(cells.size+1),cellSpans=new Int32Array(total)
     let c=0,at=0
-    for(const [key,group] of cells){
+    for(const [key,group] of [...cells].sort((a,b)=>a[0]-b[0])){
       cellKeys[c]=key;cellOffsets[c++]=at
       for(let i=0;i<group.length;i++)cellSpans[at++]=group[i]
     }
