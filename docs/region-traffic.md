@@ -84,6 +84,8 @@ device. Ship this client together with the city containing the access rules and 
   road, a side road takes its turn, and traffic on the main road that is still far enough away stops
   for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
   light would. A straight arterial movement away from rails gets up to sixteen seconds.
+- When stopped before an earlier crossing, a driver gives back an unused turn
+  reservation that keeps another driver in front of a tram.
 - When a tram is catching up to a driver blocked at a junction on shared track, the driver
   tries another legal turn after three seconds. The turn still needs a free exit and permission
   to cross the tracks.
@@ -134,7 +136,9 @@ crossing or a track on another level leaves the straight route open. Drivers loo
 Before starting a turn, drivers check both ends and the first two segments of the
 exit lane for riders coming either way, including those alongside the car. The prediction covers the time to clear the
 turn and two reaction intervals, up to ten seconds.
-At the edge of the view a cyclist returning opposite a car must leave room for both to stop.
+At the edge of the view, a rider returning towards a car or across its path
+must leave room for both to stop. Drivers allow for riders accelerating from
+a stop on bends, including bends between junctions.
 Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from

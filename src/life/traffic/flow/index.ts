@@ -1146,6 +1146,14 @@ export class Flow{
     if(zone.from>=stop-1&&on===k)return 0
     if(d>brakes+v*.6+7||this.crosses(i,d-.6,Math.min(zone.from,stop)-.6,-1))return 0
     if(plan?.zones.has(zone.id))this.drop(i)
+    // A driver stopped short of an earlier crossing cannot use the
+    // reserved turn yet. Don't keep a bus in front of a tram on the
+    // strength of that reservation. Reapply once this crossing clears.
+    else if(plan?.behind.size&&v===0&&d>brakes&&plan.start>=0&&
+      this.held[i]===plan.start&&this.source[plan.start]===k&&!this.shares(i)){
+      this.release(i)
+      this.drop(i)
+    }
     return term(v,d-.6,0)
   }
   // How long the first car on the way to a turn puts up with a better one going first.
@@ -1577,9 +1585,12 @@ export class Flow{
       const dx=o.x-x,dz=o.z-z
       // An oncoming rider can reach a bend during both the driver's
       // reaction and braking. Include the approach in the distance check.
-      const travel=o.cycle?reaction*o.speed:0
-      if(dx*dx+dz*dz>(range+o.h+2*travel)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
+      // When both approach a bend, a rider pulling away from a stop
+      // can gain 1.1 m/s each second over the two reaction intervals.
       const along=o.tx*tx+o.tz*tz
+      const gain=along<=-.7&&o.speed>0?Math.min(1.1*reaction,Math.max(0,4-o.speed)):0
+      const travel=o.cycle?reaction*(o.speed+gain):0
+      if(dx*dx+dz*dz>(range+o.h+2*travel)**2||Math.abs(o.y-y)>2.6||dx*tx+dz*tz<-1)continue
       // A cyclist following the car through a merge waits for its rear to leave.
       // Braking for that cyclist as well would hold both of them here.
       if(o.cycle&&along>.7){
@@ -1597,10 +1608,11 @@ export class Flow{
       // misses the strip they cover while the driver reacts.
       // A bend can also bring a parallel rider into the lane mid-overtake.
       const sweep=along>-.7?travel/2:travel
-      const oncoming=o.cycle&&along<0&&this.kind[k]===TURN
+      // A street can bend across the cycle path between junctions too.
+      const oncoming=o.cycle&&(along<=-.7||along<0&&this.kind[k]===TURN)
       // Allow one reaction interval to notice the turn and one to brake.
       const q=o.ahead?.(2*reaction)
-      const turn=q&&(this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
+      const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){

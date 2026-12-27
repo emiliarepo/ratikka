@@ -50,8 +50,8 @@
   {
     "name": "a returning cyclist checks only the oncoming driver's braking distance",
     "file": "life/traffic/index.js",
-    "from": "const half = brakingRange(p.v) / 2;",
-    "to": "const half = 0;",
+    "from": "return overlaps(stretch(p, bike), stretch(b, car), .35);",
+    "to": "return overlaps(p, stretch(b, car), .35);",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "a returning cyclist leaves a moving driver braking room"
   },
