@@ -187,6 +187,22 @@ export function createGround(u:GroundUniforms){
     const groundUV=clamp(rawUV,vec2(0),dim.sub(2)).toVar()
     const found=material(ivec2(floor(groundUV.add(1)))).toVar()
     const {id,second,blend,occlusion,curb,drainage}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
+    // Under continuous snow, small earth beds take the surrounding
+    // paving's snow cover. The trunk already casts a soft contact shadow.
+    If(snow.greaterThan(.5).and(id.equal(0)).and(reach.lessThan(120)),()=>{
+      const around=(x:number,y:number)=>{
+        const at=groundUV.add(vec2(x,y).mul(origin.z.mul(1.67)))
+        return material(ivec2(floor(clamp(at,vec2(0),dim.sub(2)).add(1))))
+      }
+      // Two corners can land on the cycleway beside the pavement.
+      const a=around(-1,-1).toVar(),b=around(1,-1).toVar(),c=around(-1,1).toVar(),d=around(1,1).toVar()
+      const paving=min(min(a,b),min(c,d)).toVar()
+      const same=(sample:F)=>sample.equal(paving).or(sample.equal(24))
+      If(among(paving,6,10,11,12).and(same(a)).and(same(b)).and(same(c)).and(same(d)),()=>{
+        id.assign(paving)
+        blend.assign(0)
+      })
+    })
     rough.assign(.88)
     spec.assign(0)
     look.lean.assign(vec2(0))
