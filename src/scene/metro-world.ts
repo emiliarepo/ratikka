@@ -70,6 +70,8 @@ export interface MetroRideSurfaceOptions {
   skylit?:ReadonlySet<string>
   /** Simulation time-scale multiplier (1..8); scales tile warming lead ahead of portals/skylights. */
   rate?:number
+  /** Start the street simulation without showing or uploading the street. */
+  prepareTraffic?:()=>void
   /** True when the camera is the platform-side `exterior` view rather than inside the train. */
   exterior?:boolean
   /** Overburden above the eye in metres when the tile is resident (`-Infinity` if not yet loaded). */
@@ -134,7 +136,11 @@ export function metroRideSurface({id,bore,surface,stops,points}:Direction,pose:(
   }
   if(mouth<=PORTAL_UNSEAL||skylitDist<=SKYLIT_UNSEAL)return 'full'
 
-  const warmLead=WARM_LEAD*Math.max(1,options?.rate??1)
+  const rate=Math.max(1,options?.rate??1)
+  // At 22 m/s and ten frames a second, 600 m gives the road index about
+  // 270 six-millisecond slices before the first street frame needs it.
+  if(Math.min(mouth-PORTAL_UNSEAL,skylitDist-SKYLIT_UNSEAL)<600*rate)options?.prepareTraffic?.()
+  const warmLead=WARM_LEAD*rate
   const warming=mouth<PORTAL_UNSEAL+warmLead||skylitDist<SKYLIT_UNSEAL+warmLead
   if(!exterior&&stopDist>300)return warming?'warm':'hidden'
   return warming?'sealed-warm':'sealed'
@@ -416,6 +422,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       if(!j.train.path){
         surfaceMode=metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye,{
           skylit,
+          prepareTraffic:stage.prepareTraffic,
           rate:j.mode==='ride'?j.rate:1,
           exterior:view==='exterior',
           cover:eyeCover,

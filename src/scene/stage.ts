@@ -1009,6 +1009,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(dt,{},true,!!doorEye,undefined,sealed)
     return true
   }
+  function prepareTraffic(){
+    if(!pendingStreet&&!streetInstalled)void prepareStreet(true)
+  }
   function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full'){
     if(surface==='full'){void prepareStreet();void prepareSurfaceFleet()}
     if(!game.shareWalk(clock,undefined,undefined,eye.position))return false
@@ -1374,7 +1377,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {get level(){return level},waitForScans,reduce,act,screen,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    releaseMenuLight,lens,sound,talk,surroundings,rainlight,frame,foresee,frameSharedWalk,frameSharedMetroRide,prepareTraffic,spent,resize,rest,prepare,prepareEmergence,prepareStreets,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
   }catch(error){
     deferAdverts(false)
     throw error

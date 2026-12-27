@@ -73,6 +73,19 @@ test('the city stays in sight from stations with an open end, and not from other
   assert.equal(nearDaylight({stops:[]},10),undefined)
 })
 
+test('street traffic starts in the bore while the street itself stays hidden',()=>{
+  let starts=0
+  const prepareTraffic=()=>{starts++}
+  assert.equal(view(900,943,track,{prepareTraffic}),'hidden')
+  assert.equal(starts,0)
+  assert.equal(view(900,943,track,{prepareTraffic,rate:4}),'hidden')
+  assert.equal(starts,1)
+  assert.equal(view(1800,1843,track,{prepareTraffic}),'sealed')
+  assert.equal(starts,2)
+  assert.equal(view(3400,3443,track,{prepareTraffic,skylit:new Set()}),'sealed')
+  assert.equal(starts,3)
+})
+
 test('8x speed expands tile warming lead ahead of daylight mouths and skylit halls, and jumps unseal immediately',()=>{
   // At 1x, 1000 m before the daylight mouth (hi = 3000 -> mouth = 1000) is not warming yet.
   // At 8x, warmLead = 120 * 8 = 960 m, so warming begins at mouth < 350 + 960 = 1310 m.
