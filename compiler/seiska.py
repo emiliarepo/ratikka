@@ -109,7 +109,7 @@ def _velodromi(city, rails):
     axis = [*a, *u, length, 20.10, 19.82, 1.24]
     deck = span(ways[0].id, None, poly, axis, .45,
                 [(PAVE, f.id, f.g) for f in parts], ways, True)
-    deck.p.update(kansi=[], flanks=[])
+    deck.p.update(kansi=[])
     for r in rails:
         xy = sh.get_coordinates(poly.intersection(r.line).segmentize(.1))
         if not len(xy) or np.min(grade(axis, xy)-.45-project_rail(r, xy)[2]) < 5.5:

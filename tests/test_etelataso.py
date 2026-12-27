@@ -100,6 +100,12 @@ def test_underpasses(routes, city):
             link = ways.by_id['w26345590']
             faces = [sh.polygons(np.reshape(v, (-1, 3, 3))[:, :, [0, 2]]) for _, _, v in deck.get('faces')]
             assert link.g.difference(sh.union_all(np.concatenate(faces))).length < .01
+            assert len(deck.get('flanks')) == len(deck.g.interiors) == 3
+            for hole, rim in zip(deck.g.interiors, deck.get('flanks')):
+                assert all(a[3] for a in rim[:-1])
+                edge = sh.LineString([(x, z) for x, _, z, _ in rim])
+                assert edge.hausdorff_distance(hole) < .001
+                assert edge.distance(link.g) > 1.3
         high = SimpleNamespace(**vars(rails[0]))
         high.h = high.h+4
         with pytest.raises(ValueError, match='soffit'):
@@ -136,3 +142,16 @@ def test_only_a_mapped_link_between_the_two_paths_crosses_a_deck_opening():
     assert not result.covers(sh.Point(10, 5))
     assert not result.covers(sh.Point(15, 5))
     assert carried == [*paths, link]
+
+
+def test_inner_rail_opens_only_where_a_path_meets_it():
+    from compiler.layout import PAVE
+    from compiler.vallila import span
+
+    shape = sh.box(0, 0, 20, 10).difference(sh.box(2, 3, 18, 7))
+    path = Feature('path', sh.LineString([(10, 1), (10, 3)]), dict(highway='footway'))
+    deck = span('deck', '', shape, [0, 0, 1, 0, 20, 8, 8, 0], .4, [(PAVE, 'path', shape)], [path], True)
+    rim, = deck.get('flanks')
+    rails = sh.union_all([sh.LineString([a[:3:2], b[:3:2]]) for a, b in zip(rim, rim[1:]) if a[3]])
+    assert rails.distance(path.g) > .5
+    assert rails.covers(sh.Point(10, 7))

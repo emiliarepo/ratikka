@@ -129,7 +129,7 @@ def _upper(city, rails, ids, parts, direction, start, end, rise, depth):
     axis = [*a, *u, length, start, end, rise]
     deck = span(ways[0].id, ways[0].get('name'), poly, axis, depth,
                 lanes(poly, city.streets, ways), ways, True)
-    deck.p.update(kansi=[], flanks=[])
+    deck.p.update(kansi=[])
     for r in rails:
         _check(deck, r, below=True)
     patch = Patch(city.land, poly.buffer(10).bounds)
