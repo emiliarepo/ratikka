@@ -489,7 +489,7 @@ export class CityView {
       (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size,!!tile&&!!railCut)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regional?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
-      ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround)
+      ()=>this.mobile?0:this.level.deep?3:this.level.detail,this.rata?.surveyGround,this.rata?.finishSurvey)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)

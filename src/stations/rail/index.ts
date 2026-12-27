@@ -398,7 +398,8 @@ type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'dixiWe
 const looks:Partial<Record<string,Look>>={Huopalahti:huopalahti,Malmi:malmi,Vantaankoski:vantaankoski,Rekola:rekola}
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
-function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
+function* buildStation(site:Site,lit:MeshBasicMaterial,sky?:Sky){
+  const {data}=site
   const mat=platformPaint(),root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
@@ -522,6 +523,8 @@ function* buildStation(data:StationData,lit:MeshBasicMaterial,sky?:Sky){
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   const cuts=[...car.cuts,...cave?.cuts??[],...covers?.cuts??[],...mouths?.cuts??[],...eastern.cuts,...hill?.cuts??[],...north.cuts,
     ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[],...west.cuts,...wells.map(w=>w.cut)]
+  // Distant ground needs only these openings, long before meshing and furnishing the platforms.
+  site.cuts=cuts
   if(cave)barriers.push(cave.blocked)
   yield
   const links=[...data.access,...west.links].sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
@@ -875,10 +878,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   function* prepare(site:Site):Work<Station>{
     while(!site.live){
-      const step=(site.job??=buildStation(site.data,lit,sky)).next()
+      const step=(site.job??=buildStation(site,lit,sky)).next()
       if(step.done){
         site.live=step.value
-        site.cuts=step.value.cuts
         site.job=undefined
       }else yield
     }
@@ -1038,6 +1040,15 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function surveyGround(x:number,z:number,size:number){
     for(const site of sites)if(!site.cuts&&distance(site,x,z,size)<=accessMargin)surveys.add(site)
   }
+  /** A distant patch can catch up with the survey. Keep its remaining work inside the patch budget. */
+  function* finishSurvey(x:number,z:number,size:number){
+    for(const site of sites)if(!site.cuts&&distance(site,x,z,size)<=accessMargin){
+      surveys.add(site)
+      const work=prepare(site)
+      while(!site.cuts&&!work.next().done)yield
+      surveys.delete(site)
+    }
+  }
   function survey(until:number){
     for(const site of surveys){
       const work=prepare(site)
@@ -1164,7 +1175,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return sites.flatMap(site=>site.live?.root.visible&&distance(site,eye.x,eye.z)<reach?[site.live.root]:[])
   }
   return {group:root,near,get polishedHall(){return polishedHall},tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,finishSurvey,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){
       if(list(tile.retaining))tile.retaining=clearWay.retaining(tile.key,clear.retaining(tile.key,tile.retaining))

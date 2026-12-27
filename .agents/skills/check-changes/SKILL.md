@@ -117,3 +117,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Keep the five stone seats in each airport platform group | `tests/aviapolis-shaft.test.mts` checks the solid sides, bevelled tops and walking clearance against the layout in [the Aviapolis photograph](https://commons.wikimedia.org/wiki/File:Aviapolis_railway_station_1.jpg) |
 | A measured bridge still meets a side ramp and has a driveable approach | `tests/test_bridge_scan.py` joins three clipped decks at a bank. `tests/test_road_decks.py` measures each metre of both approaches as the deck rises and falls |
 | A second cab accessory also uses a draw callback | `tests/driver-screens.test.mts` checks the two driver displays by name and verifies they upload only when seen |
+| Distant ground can reach a station before its furniture is ready | `tests/station-ground.test.mts` checks the same openings from a partial survey and a complete station, including the airport’s painted granite. |
