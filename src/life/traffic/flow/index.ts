@@ -53,6 +53,7 @@ export class Flow{
   seen=false
   private focus={x:0,z:0}
   private last={clock:0,x:0,z:0}
+  private startClock=0
   private startUntil?:number
   private returning?:Work      // a fresh start that is being made in steps
   // Links. A lane belongs to a road section and a turn to a junction.
@@ -1720,13 +1721,32 @@ export class Flow{
     if(!this.returning&&!this.jumped(clock,x,z)){this.advance(clock,x,z);return}
     this.prepareStart(clock,x,z,[],performance.now()+pace)
   }
+  // Finishing the initial five seconds can take more than six seconds of a walk.
+  // Keep the ticks since then in the same budget, or the next call sees a clock
+  // jump and starts every car again in one frame.
+  private* catchUp(clock:number,x:number,z:number,goal:number):Work{
+    while(this.now<goal){
+      this.follow(clock,x,z)
+      yield
+    }
+    this.last={clock,x,z}
+  }
   private prepareStart(clock:number,x:number,z:number,bodies:readonly Body[],until:number){
-    if(!this.returning){
+    // A real timetable jump still begins anew, even halfway through setup.
+    if(!this.returning||clock<this.startClock||clock-this.startClock>60*tick){
       this.bodies=bodies
       this.returning=this.restarting(clock,x,z)
     }
-    do if(this.returning.next().done){this.returning=undefined;return}
-    while(performance.now()<until)
+    this.startClock=clock
+    do{
+      if(this.returning.next().done){
+        this.returning=undefined
+        const goal=Math.floor(clock/tick+1e-6)
+        if(this.startUntil===undefined||goal<=this.now+1||(x-this.last.x)**2+(z-this.last.z)**2>120**2)return
+        this.bodies=bodies
+        this.returning=this.catchUp(clock,x,z,goal)
+      }
+    }while(performance.now()<until)
   }
   get starting(){return !!this.returning}
   /** Share one first-start budget across all the simulation ticks of a sealed Metro frame. */
@@ -1754,14 +1774,15 @@ export class Flow{
       this.refresh()
     }else if(jump){
       complete(this.restarting(clock,x,z))
-    }else while(this.now<goal){
-      // Sample the path of the player at the tick itself, not at the frame.
-      const t=clock>this.last.clock?((this.now+1)*tick-this.last.clock)/(clock-this.last.clock):1
-      this.focus.x=this.last.x+(x-this.last.x)*Math.min(1,Math.max(0,t))
-      this.focus.z=this.last.z+(z-this.last.z)*Math.min(1,Math.max(0,t))
-      this.step()
-    }
+    }else while(this.now<goal)this.follow(clock,x,z)
     this.last={clock,x,z}
+  }
+  private follow(clock:number,x:number,z:number){
+    // Sample the path of the player at the tick itself, not at the frame.
+    const t=clock>this.last.clock?((this.now+1)*tick-this.last.clock)/(clock-this.last.clock):1
+    this.focus.x=this.last.x+(x-this.last.x)*Math.min(1,Math.max(0,t))
+    this.focus.z=this.last.z+(z-this.last.z)*Math.min(1,Math.max(0,t))
+    this.step()
   }
   // Drawn one tick behind, straight between the two last positions.
   visible(clock:number,x:number,z:number,past=0,radius=Infinity):readonly FlowCar[]{
