@@ -620,3 +620,28 @@ def test_lowering_a_deck_does_not_cut_a_new_pit_in_the_ground_below_it():
         deck.p['axis'][5:7] = [9., 9.]
     road_decks.empty(land, decks)
     assert np.array_equal(land.h, before)
+
+
+def test_a_covered_cycle_bridge_spans_a_cutting_but_an_indoor_link_stays_out():
+    def span(**extra):
+        return way('span', [(0, 0), (30, 3.4)], highway='cycleway', bridge='yes', layer='1', covered='yes', **extra)
+
+    ends = [way('west', [(-40, 0), (0, 0)], highway='cycleway'), way('east', [(30, 3.4), (100, 3.4)], highway='cycleway')]
+    deck, = build(*ends, span())
+    rim = deck.get('rim')
+    guarded = sum(np.hypot(a[0]-b[0], a[2]-b[2]) for a, b in zip(rim, rim[1:]) if a[3])
+    assert guarded > 2*(30-5)
+    assert not build(*ends, span(indoor='yes'))
+    assert not build(*ends, span(tunnel='yes'))
+    assert not build(*ends, span(access='private'))
+    flat = Land()
+    flat.h[:] = 10.
+    assert not build(*ends, span(), land=flat)
+
+
+def test_a_narrow_paved_shoulder_does_not_cover_the_cycleway_after_rounding():
+    shoulder = sh.Polygon([(0, 0), (0, 60), (.3, 60), (.3, .001), (1.6, 0)])
+    shoulder = sh.affinity.rotate(shoulder, -6.926, origin=(0, 0))
+    packed = road_decks.triangles(shoulder, [0, 0, 0, 1, 60, 10, 10, 0])
+    faces = np.array(packed).reshape(-1, 3, 3)[:, :, (0, 2)]
+    assert sum(sh.area(sh.polygons(faces))) == pytest.approx(shoulder.area, abs=.6)

@@ -126,12 +126,15 @@ def shown(land, f, stops):
     return deep.max() < GAP and (deep > 1).mean() < .1
 
 
-def wanted(f):
+def wanted(f, land=None):
     """A public street or path on a bridge. Indoor links and authored bridges keep their own models."""
     return (traversable(f) and (is_road(f) or f.get('highway') in PATHS) and f.id not in DRAWN and
-            f.get('indoor') in (None, 'no') and f.get('covered') in (None, 'no') and
+            f.get('indoor') in (None, 'no') and
             f.get('tunnel') in (None, 'no') and
-            not f.g.is_ring and f.g.length > 3 and BOUND.contains(f.g))
+            not f.g.is_ring and f.g.length > 3 and BOUND.contains(f.g) and
+            (f.get('covered') in (None, 'no') or
+             land is not None and f.get('covered') == 'yes' and f.get('highway') == 'cycleway' and
+             f.get('access') not in ('private', 'no') and level(f) > 0 and gap(land, f.g)))
 
 
 def level(f):
@@ -478,8 +481,11 @@ def triangles(shape, axis):
         if g.geom_type != 'Polygon' or g.area < .05:
             continue
         rings = [np.asarray(r.coords)[:-1, :2] for r in (g.exterior, *g.interiors)]
-        xy = np.vstack(rings).round(2)
+        # A thin lip can fold over at centimetre precision. Choose the
+        # diagonals while the polygon still has its original topology.
+        xy = np.vstack(rings)
         ix = earcut.triangulate_float64(xy, np.cumsum([len(r) for r in rings], dtype=np.uint32)).reshape(-1, 3)
+        xy = xy.round(2)
         if len(ix):
             out.append(np.column_stack((xy[:, 0], grade(axis, xy).round(2), xy[:, 1]))[ix[:, ::-1]])
     return np.concatenate(out).reshape(-1).tolist() if out else []
@@ -700,7 +706,7 @@ def build(ways, streets, land, taken, entrances_at=()):
     sh.prepare(built)
     doors = sh.MultiPoint(list(entrances_at)) if len(entrances_at) else sh.Point()
     streets_over = street_bridges(ways)
-    chosen = sorted((f for f in ways if wanted(f) and f.id not in OWNED and f.id not in LEFT_OUT and
+    chosen = sorted((f for f in ways if wanted(f, land) and f.id not in OWNED and f.id not in LEFT_OUT and
                      f.g.intersection(built).length < (COVERED if '-over-' in f.id else .5)*f.g.length and
                      (is_road(f) or doors.is_empty or f.g.distance(doors) > DOOR or gap(land, f.g) or
                       carried(f, streets_over) and not on_station(ways, f))), key=lambda f: f.id)
@@ -865,6 +871,9 @@ def models(slabs, ways, streets, land, ground=()):
 
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
         open_ends = entrances(members, ways)
+        # A long side can be a single edge all the way from one bank to the other.
+        # Cut it at the entrances so that an opening never erases the entire guard.
+        mouths = [open_ends.buffer(.3)] if not open_ends.is_empty and not any(map(is_road, members)) else []
         # Nor does a railing stand across a path that crosses the slab at its level.
         paths = [area for p, y0, area in level_crossings(ways, shape, land, ground) if abs(y0-height(line.project(p))) < ASTEP]
         # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
@@ -906,13 +915,13 @@ def models(slabs, ways, streets, land, ground=()):
                          for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
                 # Beside the gap in a wide road another bridge often only touches the corner of a long side.
                 touching = [neighbours.buffer(.3)] if len(split) > 1 and not neighbours.is_empty else []
-                ring = with_cuts(piece.exterior, paths+touching).round(2)
+                ring = with_cuts(piece.exterior, paths+touching+mouths).round(2)
                 sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
                 middles = sh.line_interpolate_point(sides, .5, normalized=True)
                 d = np.diff(ring, axis=0)
                 rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
                 rail &= sh.distance(middles, shape.boundary) < .1
-                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, sides)):
+                for gap, at_side in ((neighbours, middles if touching else sides), (open_ends, middles if mouths else sides)):
                     if not gap.is_empty:
                         rail &= ~sh.dwithin(at_side, gap, .3)
                 for area in paths:
