@@ -82,9 +82,17 @@
   {
     "name": "a tram claims the exit of a cyclist holding a car across its track",
     "file": "life/traffic/flow/streets.js",
-    "from": "const clearing = car && waiting.get(Math.floor(car.id / 2));",
+    "from": "const clearing = car && this.flow.cyclistAhead(Math.floor(car.id / 2));",
     "to": "const clearing = undefined;",
     "check": "tests/one-network.test.mjs",
-    "fails": "a stopped tram lets the cyclist"
+    "fails": "a stopped tram lets the cyclist clear the car"
+  },
+  {
+    "name": "a tram ignores the cyclist holding up the head of its queue",
+    "file": "life/traffic/flow/index.js",
+    "from": "let i = this.id.indexOf(id);",
+    "to": "return this.waitingForCycle.get(id);",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram lets the cyclist clear the head"
   }
 ]

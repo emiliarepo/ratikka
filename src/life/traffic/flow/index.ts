@@ -126,7 +126,7 @@ export class Flow{
   private shut=new Set<number>()   // roads with no way out of the active area
   private bodies:readonly Body[]=[]
   // A tram stopped by a driver must leave that driver's cyclist an exit.
-  readonly waitingForCycle=new Map<number,number>()
+  private waitingForCycle=new Map<number,number>()
   private room=Infinity;private pace=0   // to the first body on a car's way
   private spot=new Float64Array(6)
   private rear=new Float64Array(6)
@@ -1432,6 +1432,24 @@ export class Flow{
     }
     return this.halt[t]===this.now
   }
+  // The head of a queue can already be in the turn while the last
+  // car still blocks the tram on the approach.
+  cyclistAhead(id:number){
+    const c=this.cars
+    let i=this.id.indexOf(id)
+    for(let n=0;i>=0&&n<this.high&&c.link[i]>=0&&c.v[i]<.05;n++){
+      const rider=this.waitingForCycle.get(this.id[i])
+      if(rider!==undefined)return rider
+      const k=c.link[i]
+      if(c.ahead[i]>=0)i=c.ahead[i]
+      else{
+        const next=this.kind[k]===TURN?this.goal[k]:this.goalOf(i)
+        if(next<0)return
+        i=this.tail[next]
+      }
+    }
+  }
+  get waitingForRider(){return !!this.waitingForCycle.size}
   private obstacles(){
     this.waitingForCycle.clear()
     const c=this.cars
