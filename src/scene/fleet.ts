@@ -31,6 +31,7 @@ interface Frame {
   night:number
   weather:string
   season?:string
+  metroRide?:boolean
   contactHeight?(p:Position):number
 }
 type Car=Finished<typeof carSteps>
@@ -355,6 +356,12 @@ export class Fleet{
       const near=own||game.mode==='walk',detail=near&&dist<DETAIL**2?'high':'low'
       const high=detailKey(route,stock,entry)
       const key=detail==='high'?high:isTrain(stock)?'low'+high.slice(4):'low/'+stock+'/'+fleetFor(route.line)
+      // A Metro and an oncoming Artic can close 27 m each second. Use
+      // the approach already in view to start one body before the last 45 m.
+      if(ctx.metroRide&&stock==='x54'&&entry.speed>0&&detail==='low'&&depth>0&&dist-depth*depth<DETAIL**2&&
+        dx*pos.tx+dz*pos.tz<0&&(!this.makings.size||this.makings.has(high))){
+        this.plan(entry,route,stock,dist,ctx.time)
+      }
       // While city tiles delay a distant spawn, spend only a slice on it.
       // Keep one candidate outside the pool and reconsider it every frame.
       const deferred=(deferSpawn||spawned>=1)&&dist>110*110

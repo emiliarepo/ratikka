@@ -893,6 +893,17 @@ export class CityView {
     this.zoo=zoo
     this.zooJob=undefined
   }
+  /** Finish the nearby tiles already here under the loading cover. Never
+   * hold a train underground for a street download. */
+  async prepareMouth(){
+    if(this.underCover)return
+    const generation=this.generation
+    const near=this.renderQueue.filter(r=>r.distance<NEAR&&this.loaded.has(r.key))
+    while(generation===this.generation&&near.some(r=>this.loaded.has(r.key)&&!this.active.has(r.key))){
+      this.process(12,true)
+      await pause()
+    }
+  }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
     this.preparing=true
@@ -976,8 +987,8 @@ export class CityView {
     // frames to cut distant terrain before the approach needs it all at once.
     this.terrain.prepare(this.mobile?.9:1.5)
   }
-  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'=false){
-    const p=camera.position,sealed=!!cover
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),cover:boolean|'bore'|'warm'=false){
+    const p=camera.position,sealed=!!cover&&cover!=='warm'
     this.follow(p,now)
     const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
     this.fast=fast
@@ -1001,7 +1012,8 @@ export class CityView {
       if(selected)this.busy=true
     }else{
       this.skipped=0
-      this.process(undefined,sealed)
+      // Warm streets upload before daylight but their unseen gaps can wait.
+      this.process(undefined,!!cover)
     }
     this.streets?.update(now)
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p),sealed)
