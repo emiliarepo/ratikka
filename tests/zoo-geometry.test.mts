@@ -72,3 +72,20 @@ test('Korkeasaari preserves all six rendered batches and its generated atlas, ro
   assert.equal(texturesDisposed,3)
   assert.equal(model.group.children.length,0)
 })
+
+test('the approach samples the foundation together and finishes the roof over several turns',async()=>{
+  const {zooSteps,hall,security}=await import('../web/town/landmarks/zoo/index.js')
+  let reads=0,steps=0
+  const making=zooSteps({ground(){reads++;return 5}})
+  let next=making.next()
+  assert.equal(next.done,false)
+  assert.equal(reads,hall.length+security.length)
+  while(!next.done){
+    steps++
+    next=making.next()
+  }
+  assert.equal(reads,hall.length+security.length,'no further reads of a tile that might have left')
+  assert.ok(steps>1)
+  assert.equal(next.value.group.children.length,4)
+  next.value.dispose()
+})
