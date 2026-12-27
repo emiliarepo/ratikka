@@ -709,18 +709,12 @@ export class Flow{
   // Fewer drivers set out for a queue the longer it makes them wait, as in any
   // town. The share that stays away spreads back along the busiest ways in.
   private findJams(){
-    const jam=new Map<number,number>(),queues=new Map<number,number>(),c=this.cars
+    const jam=new Map<number,number>(),c=this.cars
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
       if(k<0||this.wait[i]<=15)continue
-      const lane=this.owner[this.kind[k]===TURN?this.source[k]:k]
-      queues.set(lane,Math.max(queues.get(lane)??0,Math.min(1,(this.wait[i]-15)/30)))
-    }
-    // A queue in a turning lane only removes that lane's share of
-    // capacity. The neighbouring through lanes may still be moving.
-    for(const [lane,delay] of queues){
-      const key=lane>>2
-      jam.set(key,(jam.get(key)??0)+delay/this.count(lane>>3,!!(lane&4)))
+      const lane=this.owner[this.kind[k]===TURN?this.source[k]:k],key=(lane>>3)*2+(lane&4?1:0)
+      jam.set(key,Math.max(jam.get(key)??0,Math.min(1,(this.wait[i]-15)/30)))
     }
     if(jam.size){
       const rows:{key:number;all:Exit[];total:number}[]=[]
@@ -976,7 +970,13 @@ export class Flow{
       // Whoever finds no place on a lane drives over all the tracks on it.
       if(n)pass(b,true)
       if(n||!lane){
-        const u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        // An unloaded exit cannot end a reservation in the middle of
+        // a crossing. Reserve another legal way out before entering.
+        if(u<0&&n&&!mine&&!this.circle(b)&&end>=begin+l.length[b]-1){
+          u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
+          if(u<0)return this.deny(i)
+        }
         // A short arc cannot hold the whole vehicle while its exit loads.
         // Wait before entering, but let drivers already on shared track leave.
         if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare)return this.deny(i)
