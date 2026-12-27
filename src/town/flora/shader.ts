@@ -311,7 +311,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
         const detail=texture(atlas,close.xy).grad(dx.mul(2),dy.mul(2))
         // Lift the bilinear fringe once, without dividing by near-zero alpha.
         const edge=detail.a.oneMinus().mul(.42).add(1)
-        texel.assign(mix(texel,vec4(detail.rgb.mul(edge),detail.a),close.z))
+        // Preserve the brown bark but keep the red channel of isolated
+        // summer edge samples within the range of the surrounding foliage.
+        const red=mix(min(detail.r,detail.g.mul(1.38)),detail.r,u.autumn)
+        texel.assign(mix(texel,vec4(vec3(red,detail.gb).mul(edge),detail.a),close.z))
       })
     }
     const summer=level?step(cell,1).mul(u.broadleaf).mul(u.autumn.oneMinus()):float(0)

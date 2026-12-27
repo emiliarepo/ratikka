@@ -75,3 +75,13 @@ test('panes keep the same wall, lamp and tree when the street map recentres',()=
   for(let i=0;i<8;i++)sky.update(active,{x:-64,z:64},2)
   assert.equal(sky.map.image.data!.slice(0,96*96*4).some(Boolean),false)
 })
+
+test('the ground sees more sky at both ends of a covered passage than in its middle',()=>{
+  const {east,settle,at}=scene()
+  const roof=east.house.userData.skyline
+  for(let j=0;j<48;j++)roof.fill(26,48*j+2,48*j+9)
+  settle(1)
+  const middle=at(22)[0]
+  assert.ok(at(10)[0]<middle&&at(34)[0]<middle)
+  assert.ok(at(6)[0]<at(10)[0]&&at(38)[0]<at(34)[0])
+})

@@ -244,17 +244,36 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
 
 /** Paint the existing fine shoots in groups. At the scale of a street
  * tree, each leaf covers only one or two pixels of the portrait. */
-function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,view:number){
+function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,view:number,photo?:HTMLImageElement){
   const r=random(315+view*13+id),birch=id===0,maple=id===2,street=view>=2
-  const bark=birch?'#aaa89c':'#373d32'
+  const bark=birch?'#aaa89c':'#56534a'
   const foot=street?260:birch?342:364
   const axis=(y:number)=>256+Math.sin(y*.022+view)*15*(1-y/498)
   c.lineCap='round'
   for(let y=498;y>68;y-=10){
     const w=(birch?9:15)*y/498+2,x=axis(y),u=axis(y-10)
     line(c,x,y,u,y-10,w,bark)
-    line(c,x-w*.26,y,u-w*.26,y-10,w*.26,birch?'#dedbc8':'#82725f')
+    if(birch)line(c,x-w*.26,y,u-w*.26,y-10,w*.26,'#dedbc8')
     if(birch&&r()<.63)line(c,x,y,x+w*.42,y-1,2,'#514c47')
+  }
+  if(!birch){
+    // Crop a narrow strip from the same bark used on the full mesh.
+    // Follow the taper with a continuous highlight instead of separate dashes.
+    c.save()
+    c.beginPath()
+    for(const side of [-1,1])for(let i=0;i<=40;i++){
+      const y=side<0?498-i*10:98+i*10
+      c.lineTo(axis(y)+side*(1+7.5*y/498),y)
+    }
+    c.clip()
+    if(photo)c.drawImage(photo,592+view*68,0,66,512,239,98,34,400)
+    const light=c.createLinearGradient(247,0,265,0)
+    light.addColorStop(0,'rgba(200,192,161,.55)')
+    light.addColorStop(.58,'rgba(65,60,48,.06)')
+    light.addColorStop(1,'rgba(32,29,25,.75)')
+    c.fillStyle=light
+    c.fillRect(230,98,52,400)
+    c.restore()
   }
   // Draw all the wood before the first leaf. A few front boughs cross
   // the trunk, breaking the gap between the left and right leaders.
@@ -357,7 +376,7 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
           c.beginPath()
           c.rect(14,14,484,484)
           c.clip()
-          roadside(c,canvas,slot,i-8)
+          roadside(c,canvas,slot,i-8,barkPhoto)
           c.restore()
           slot++
           yield
