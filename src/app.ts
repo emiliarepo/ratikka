@@ -959,6 +959,7 @@ export class Player{
       s.lens.reset()
       if(g.walking&&g.walker)g.walker.pitch=-.055
       if(g.standing&&g.rider){g.rider.pitch=-.105;g.rider.bearing=g.train.flip?Math.PI:0}
+    }else if(a==='bell'&&g.bicycle){s.sound.bell(true)
     }else if(a==='bell'&&g.mode==='drive'){this.score.soften(2.9);s.sound.bell();g.lastBellTime=s.ctx.time}
     else if(a==='bell'&&w)this.antics?.water()
     else if(a==='reverse'&&!w&&g.mode==='ride'&&g.atEnd)
