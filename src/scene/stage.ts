@@ -1182,7 +1182,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const reflective=level.reflections
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
-    city.update(camera,forward,ctx,heavyAdvance)
+    city.update(camera,forward,ctx,heavyAdvance,performance.now(),sealed)
     streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)

@@ -346,6 +346,16 @@ for(const mobile of [true,false])test('a tile far away is built over several pic
   assert.deepEqual(disposed,[key])
 })
 
+test('a street directly above a sealed platform builds in steps until the exit',async t=>{
+  const {view,ground,clock}=await slowTile(t,20,true)
+  view.process(undefined,true)
+  assert.ok(clock.steps>0&&clock.steps<10)
+  assert.equal(ground.tiles.size,0)
+  view.process()
+  assert.equal(ground.tiles.size,1)
+  assert.equal(clock.steps,10)
+})
+
 test('missing ground beside the player does not wait',async t=>{
   const {view,ground}=await slowTile(t,20,true)
   view.process()
