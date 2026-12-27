@@ -55,6 +55,7 @@ export function dashboard(parent: THREE.Group, tip: number, line: string, destin
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'Driver display';
   mesh.position.set(0, desk.height, tip + desk.depth);
   mesh.rotation.x = -desk.angle;
   parent.add(mesh);
