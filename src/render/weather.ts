@@ -200,7 +200,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     sky.material.addEventListener('dispose',panorama.dispose)
   }
   const land=createLand(SEA)
-  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),coast:land.coast,mirror,sun,renderer})
+  const {water,clearSea,mirrorClip,follow,gridStep}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),coast:land.coast,mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -258,8 +258,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   function update({time,hour,season,date,weather,wet,turning,wind=.57,below=0,platform=0,roof=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
-    water.position.x=Math.round(camera.position.x/200)*200
-    water.position.z=Math.round(camera.position.z/200)*200
+    water.position.x=Math.round(camera.position.x/gridStep)*gridStep
+    water.position.z=Math.round(camera.position.z/gridStep)*gridStep
     u.t.value=mod(time,18000)
     // `rain` is water on the ground. Drops make rings in it only while they fall.
     u.rain.value=wetness({weather,wet})

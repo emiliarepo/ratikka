@@ -272,12 +272,28 @@ test('the mirror covers rolled windows, preserves skipped frames and stays opaqu
   assert.ok(sky.water.material.depthWrite&&sky.water.material.depthTest&&!sky.water.material.transparent)
 })
 
+test('the open sea resolves crests near the eye and reaches both sides of the horizon',()=>{
+  const {geometry,material}=sky.water
+  assert.ok(material.positionNode)
+  const p=geometry.attributes.position
+  const row=Array.from(new Set(Array.from({length:p.count},(_,i)=>p.getX(i)))).sort((a,b)=>a-b)
+  assert.ok(row[0]<=-10000&&row[row.length-1]>=10000)
+  const centre=row.indexOf(0)
+  assert.ok(centre>0)
+  for(let i=1;i<=32;i++){
+    assert.equal(row[centre+i],i*.5)
+    assert.equal(row[centre-i],-i*.5)
+  }
+  assert.ok(p.count<65536,'use 16-bit indices')
+})
+
 test('the sea follows distant cameras on its fixed world grid within one weather tick',()=>{
   for(const p of [new Vector3(-8060,8,2492),new Vector3(21500,4,-15300),driver]){
     sample(day,post,p)
+    const step=sky.water.material.positionNode?4:200
     for(const axis of ['x','z'] as const){
-      assert.ok(Math.abs(sky.water.position[axis]-p[axis])<=100)
-      assert.ok(sky.water.position[axis]%200===0)
+      assert.ok(Math.abs(sky.water.position[axis]-p[axis])<=step/2)
+      assert.ok(sky.water.position[axis]%step===0)
     }
     assert.equal(sky.water.position.y,.2)
   }

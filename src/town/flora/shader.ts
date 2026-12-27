@@ -91,6 +91,17 @@ class LeafLight extends PhysicalLightingModel {
     // side of the crown as well. Keep the sky on bark and evergreen needles.
     const deciduous=step(cell,1).mul(u.autumn)
     sky.mulAssign(mix(vec3(1),vec3(2.15,1.31,.61),deciduous.mul(open.oneMinus())))
+    if(this.projected&&u.sky&&!initialLevel.compact){
+      // Distant stands lose contrast behind the first wooded headland.
+      // The denser air at the foot of the trees leaves the crown in sun.
+      const d=distance(positionWorld,cameraPosition)
+      const day=smoothstep(.06,.31,u.sky.sunDir.y).mul(u.sky.mist.oneMinus())
+      const high=smoothstep(.33,.91,this.height)
+      const land=smoothstep(230,470,d).mul(day)
+      const veil=smoothstep(525,1220,d).mul(land).mul(mix(.36,.14,high))
+      sky.addAssign(u.sky.hazeTint.mul(vec3(.56,.79,.96)).mul(veil))
+      light.directDiffuse.mulAssign(mix(1,mix(.51,1.56,high),land))
+    }
     if(!this.fine)return
     // On High and Ultra the shade of a crown is green light from the leaves around it, most towards the sun.
     const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf)
@@ -171,6 +182,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       }
       if(level===1)at.assign(select(cell.equal(5).and(position.z.lessThan(0)),at.add(vec2(-.125,-.125)),at))
       tint.assign(vec3(own.x.sub(projection.mul(2)),own.yz))
+      if(level===2&&!initialLevel.compact){
+        // Stands of trees share the colour of the soil and exposure.
+        // Keep the variation rooted at the trunk as each card turns.
+        const patch=sin(dot(origin.xz,vec2(.044,.075))).add(sin(dot(origin.xz,vec2(.13,-.04))))
+        const group=mix(vec3(.32,.54,.67),vec3(1.38,1.16,.65),smoothstep(-1.3,1.3,patch))
+        tint.mulAssign(mix(vec3(1),group,smoothstep(165,360,distance(origin.xz,cameraPosition.xz))))
+      }
       // Mirror the same atlas projection at both distances.
       const x=position.x.mul(select(fract(phase).lessThan(.5),-1,1)).add(sway).toVar()
       // A tree's bearing depends on eye position only. Panning inside

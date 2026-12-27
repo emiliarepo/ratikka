@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
 import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
 import {sweep} from '../web/town/buildings/walls.js'
+import {waterline} from '../web/town/ground/bank.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import {noLand} from './far-land.mjs'
 import {calm} from './calm-sky.mjs'
@@ -98,4 +99,28 @@ test('rocks keep their material at every level of a tile, or their shader would 
   assert.equal(gone,0)
   field.userData.dispose()
   assert.equal(gone,1)
+})
+
+test('waterline detail follows low natural land, respects paving and leaves a bathing beach open',()=>{
+  const {u}=calm()
+  function coast(id:number,blocked=false){
+    const t=tile(()=>id)
+    for(let i=0;i<t.h.length;i++)t.h[i]=i%193<95?-60:44
+    if(blocked)t.blocked.fill(255)
+    return waterline(t,u.snow,u.snow)
+  }
+  assert.equal(coast(ROAD),null)
+  assert.equal(coast(5),null)
+  assert.equal(coast(ROCK,true),null)
+  assert.equal(waterline(tile(()=>GRASS),u.snow,u.snow),null)
+  const rocks=coast(ROCK)
+  assert.ok(rocks?.stones.length)
+  assert.deepEqual(rocks.stones,coast(ROCK)?.stones)
+  assert.ok(rocks.stones.every(([x])=>Math.abs(x-95)<6))
+  const a=coast(GRASS)?.reeds,b=coast(GRASS)?.reeds
+  assert.ok(a&&b)
+  const p=a.geometry.attributes.position
+  assert.deepEqual(p.array,b.geometry.attributes.position.array)
+  for(let i=0;i<p.count;i++)assert.ok(Math.abs(p.getX(i)-95)<6)
+  for(const part of [a,b]){part.geometry.dispose();part.material.dispose()}
 })
