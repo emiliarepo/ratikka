@@ -9,7 +9,7 @@ import {build} from '../web/life/traffic/flow/net.js'
 
 export async function openRegion(dir:string,traffic:TrafficData,ground:Ground,routes:Routes){
   const {land,bounds}=await openFarView(dir)
-  const net=build(packedWays(flatWays(traffic,true)!),bounds)
+  const net=build(packedWays(flatWays(traffic,true)!),bounds,true,ground.levels.platforms)
   return ()=>createStreets({...net,open:net.open.slice()},traffic,routes,ground,land)
 }
 /** Loads the ground on which the layer places its cars. */

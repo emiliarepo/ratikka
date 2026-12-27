@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |

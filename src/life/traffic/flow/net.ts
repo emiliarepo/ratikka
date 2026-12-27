@@ -1,3 +1,4 @@
+import type {Platform} from '../../../town/ground/spatial.js'
 import type {Way} from './map.js'
 
 // Joined road sections and the junctions between them, packed for a transfer
@@ -184,7 +185,12 @@ export function exits(net:Net,e:number,against:boolean,bus=false){
 }
 
 // Estimates from the street map do not name roundabouts, so theirs can lack an arc.
-export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
+export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:readonly Platform[]=[]):Net{
+  // A junction is crossed with a single curve. Keep the short streets
+  // around a platform so the curve cannot cut across the whole island.
+  const stops=new Set<number>(),block=(x:number,z:number)=>Math.floor(x/16)+65536*Math.floor(z/16)
+  for(const p of platforms)for(const [x,,z] of p.points)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)stops.add(block(x+i*16,z+j*16))
   const rows=join(sections(ways,exact))
   const ids=new Map<number,number>(),parent:number[]=[]
   const node=(x:number,z:number)=>{
@@ -206,6 +212,7 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true):Net{
     const a=find(ends[i][0]),b=find(ends[i][1]),short=lengths[i]<7
     if(way.ring?!exact||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
     if(!way.ring&&(ringed[a]||ringed[b])&&(!short||ringed[a]&&ringed[b]))return false
+    if(!short&&!(way.bridge||way.ring)&&rows[i].p.some((x,j,p)=>!(j%2)&&stops.has(block(x,p[j+1]))))return false
     if(a===b)return true
     if(span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
     parent[a]=b

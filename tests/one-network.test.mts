@@ -875,3 +875,27 @@ test('a queue on a shared street leaves the car ahead of the tram room to pass, 
   for(let i=1;i<=120;i++)streets.advance(.1,[],focus,at+i/10)
   assert.ok(flow.visible(at+12,70,0)[0].x>100,'the car passes the platform')
 })
+
+test('a driver passes a standing player slowly only with clearance, and gives a crossing priority',()=>{
+  function passBy(offset:number,crossing:boolean){
+    const flow=new Flow(net([road('Main','secondary',CARS,[[-900,0],[900,0]])]),flat,undefined,0)
+    const streets=new Streets(flow,{}),focus={x:0,z:0}
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,123,'car',870,6))
+    const z=flow.visible(at,0,0)[0].z+offset
+    streets.others=[{x:0,y:10,z,h:.5,w:.5,tx:1,tz:0,speed:0,crossing}]
+    let speed=0,x=0
+    for(let i=1;i<=200;i++){
+      streets.advance(.1,[],focus,at+i/10)
+      const car=flow.visible(at+i/10,0,0)[0]
+      x=car.x
+      if(x>=-2.25&&x<=0)speed=Math.max(speed,car.speed)
+      if(x>5)break
+    }
+    return {x,speed}
+  }
+  const beside=passBy(1.7,false)
+  assert.ok(beside.x>5&&beside.speed>0&&beside.speed<1.6,JSON.stringify(beside))
+  assert.ok(passBy(1,false).x< -2.25,'part of the player would be in the lane')
+  assert.ok(passBy(1.7,true).x< -2.25,'a person at the crossing goes first')
+})

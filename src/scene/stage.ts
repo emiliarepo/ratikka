@@ -595,7 +595,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
   async function loadStreets(data:TrafficData){
-    return createStreets(await allRoads(data,meta.bounds),data,routes,city.ground,far.land)
+    return createStreets(await allRoads(data,meta.bounds,paths.platforms),data,routes,city.ground,far.land)
   }
   const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
@@ -638,7 +638,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const streetsP=trafficP.then(async data=>{
         if(!sliced)return loadStreets(data)
         if(!hurryStreet)await nextPaint()
-        const net=await allRoads(data,meta.bounds)
+        const net=await allRoads(data,meta.bounds,paths.platforms)
         return paceStreet(createStreetsSteps(net,data,routes,city.ground,far.land))
       })
       const [streets,walkers]=await Promise.all([streetsP,walkersP])

@@ -512,10 +512,10 @@ export class Neighbours{
     }
     const {traffic,extra}=this
     if(traffic){
-      const others=[...extra.boxes]
+      const others:Array<Streets['others'][number]>=[...extra.boxes]
       for(const a of this.people)if(!a.aboard&&a.pose!=='cycle')
-        others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed})
-      if(game.mode==='walk'&&game.walker)others.push({...game.walker,tx:1,tz:0,h:.5,w:.5,speed:0})
+        others.push({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed,crossing:a.crossing})
+      if(game.mode==='walk'&&game.walker)others.push({...game.walker,tx:Math.sin(game.walker.bearing),tz:-Math.cos(game.walker.bearing),h:.5,w:.5,speed:game.pace})
       traffic.scale(this.detail,this.mobile)
       traffic.others=others
       if(game.mode==='menu')traffic.advance(elapsed>0&&elapsed<=1?elapsed:0,[],focus,clock)

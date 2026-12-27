@@ -211,3 +211,26 @@ test('rush hour fills busy places near the eye, and nobody appears close by',()=
   assert.ok(met>20,`${met} people came into view`)
   tram.dispose()
 })
+
+test('people on a marked crossing walk round a stopped bonnet and clear the lane',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'setts',tile:'fixture'})
+  const walkers=createWalkers({version:1,loops:[
+    {hot:true,points:[[-15,0,31,0,1],[15,0,32],[15,10,33],[-15,10,34]]}
+  ]},ground,{},{platforms:[]})
+  const cars=[{x:0,y:0,z:-2.3,yaw:Math.PI,speed:0,kind:'car'}],focus={x:0,y:1,z:0}
+  const entered=new Map<number,number>()
+  let passed=0
+  for(let i=0;i<600;i++){
+    const people=walkers.update({clock:43200+i/10,focus,cars})
+    for(const p of people){
+      if(!p.crossing)continue
+      if(Math.abs(p.x)<1.35)assert.ok(p.z>.4,'clear of the bumper')
+      if(Math.abs(p.x)>4){
+        if(p.x*(entered.get(p.id)??0)<0)passed++
+        entered.set(p.id,p.x)
+      }
+    }
+  }
+  assert.ok(passed>0)
+})

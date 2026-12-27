@@ -33,7 +33,7 @@ for(const key of keys){
     if(game.lastStop&&train.stop!==undefined){arrived=true;break}
     if(i%2===0){
       const forward={x:focus.tx,z:focus.tz}
-      traffic.others=visible.filter(a=>!a.aboard&&a.pose!=='cycle').map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed}))
+      traffic.others=visible.filter(a=>!a.aboard&&a.pose!=='cycle').map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:.4,w:.4,speed:a.speed,crossing:a.crossing}))
       users=traffic.visible(clock,focus).filter(a=>a.d<320**2)
       const player={s:game.car.s,uid,key,stock:game.stock,speed:train.speed,doors:train.doors,doorSide:train.doorSide,flip:train.flip,player:true}
       visible=walkers.update({roads:traffic.flow,clock,focus,forward,trams:[...game.others,player],cars:users,walking:false,limit:22,rush:false})
