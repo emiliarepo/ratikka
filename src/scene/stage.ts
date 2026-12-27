@@ -120,7 +120,7 @@ export interface StageSettings {
   time:number|null
 }
 type SceneFrame=SkyTime & {
-  clock:number; walker:Pedestrian|null; night:number; watery?:number
+  clock:number; walker:Pedestrian|null; metroRide?:boolean; night:number; watery?:number
   cars?:CinemaFrame['cars']; road?:CinemaFrame['road']; dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
   trains?:Session['traffic']; own?:{key:string; s:number; doors?:number; run?:Coupled}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
@@ -707,7 +707,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   function conditions(season:SkyTime['season'],weather:SkyTime['weather'],turning?:SkyTime['turning'],aboard=false):SceneFrame{
-    return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,season,date:!game.work&&settings.live?new Date:undefined,
+    return {time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:aboard?null:game.walker,metroRide:aboard,season,date:!game.work&&settings.live?new Date:undefined,
       weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors,run:game.train},far:farDoors(game.traffic)}
   }
@@ -893,7 +893,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
    * their shaders. The loading cover must be up. */
   async function prepareStreets(sealed=false){
     if(!started){started=true;fetchScans();fetchLamps();deferAdverts(false)}
-    if(!sealed)await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,'shaders')
+    if(sealed)await city.prepareMouth()
+    else await hold.gather(0,o=>within(o,city.layers.buildings,city.layers.objects,city.layers.trees),4000,'shaders')
     hold.begin(limitedMemory?0:undefined)
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
@@ -1168,7 +1169,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // only near its mouth, so that the first street frame does not upload the entire view.
       const upload=tick%12===0,warming=onBoard==='warm'||onBoard==='sealed-warm'
       if(warming){void prepareStreet(true);void prepareSurfaceFleet()}
-      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance,performance.now(),warming?false:'bore')
+      if(upload||warming)city.update(camera,forward,ctx,heavyAdvance,performance.now(),warming?'warm':'bore')
       else city.underground(camera,ctx,tick%12)
       if(warming&&!heavyAdvance){
         life.traffic?.flow.approach(game.clock,p.x,p.z,3)
@@ -1201,7 +1202,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const reflective=level.reflections
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
-    city.update(camera,forward,ctx,heavyAdvance,performance.now(),sealed)
+    // The street stays hidden while the station lighting settles, too.
+    city.update(camera,forward,ctx,heavyAdvance,performance.now(),atStation?'warm':sealed)
     streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)

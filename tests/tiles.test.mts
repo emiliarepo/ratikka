@@ -390,6 +390,16 @@ test('a street directly above a sealed platform builds in steps until the exit',
   assert.equal(clock.steps,10)
 })
 
+test('a warming station finishes the first nearby batch under the cover and leaves distant streets for later',async t=>{
+  const {view,key,clock}=await slowTile(t,20,true)
+  view.loaded.set('4_0',hydrate({...plain,i:4,k:0,plants:[]}))
+  view.renderQueue.push({key:'4_0',distance:150,level:1,score:150})
+  await view.prepareMouth()
+  assert.equal(clock.steps,10)
+  assert.ok(view.active.has(key))
+  assert.ok(!view.active.has('4_0'))
+})
+
 test('missing ground beside the player does not wait',async t=>{
   const {view,ground}=await slowTile(t,20,true)
   view.process()
