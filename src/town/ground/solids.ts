@@ -93,12 +93,12 @@ export class Solids{
   /** Whether nothing stands here. */
   free(p:Place,people:readonly Bystander[]=[]){return this.near(p,people).list.every(s=>gap(s,p).d>=s.r+body)}
   /** Correct the step from `previous` to `p`, where the walls have had their say. */
-  guide(p:Place,previous:Place,dt:number,people:readonly Bystander[]=[]){
+  guide(p:Place,previous:Place,dt:number,people:readonly Bystander[]=[],riding=false){
     this.pass-=dt
     const wx=p.x-previous.x,wz=p.z-previous.z,want=Math.hypot(wx,wz)
     if(!want){this.press=Math.max(0,this.press-dt);return}
     const {list,fixed}=this.near(p,people)
-    let crowd=false,turned=false
+    let crowd=false,turned=false,slide:number|undefined
     for(let round=0;round<3;round++){
       let touched=false
       for(const [i,s] of list.entries()){
@@ -113,7 +113,12 @@ export class Solids{
         let x=nx*(least-now.d),z=nz*(least-now.d)
         // Walking straight at a pole would end there, so step to a side.
         const along=wx*-nz+wz*nx
-        if(!turned&&Math.abs(along)<.6*want){
+        if(riding&&i<fixed){
+          // A wheel can glance along an edge but cannot sidestep a head-on hit.
+          // Align it once so the same contact does not brake it again each tick.
+          if(Math.abs(along)<Math.cos(Math.PI/6)*want){this.back(p,previous);return}
+          slide=Math.atan2(-nz*along,-nx*along)
+        }else if(!turned&&Math.abs(along)<.6*want){
           // Met head on, a bench has a nearer end. Rounding must not choose, or the walker turns back and forth.
           const nearer=(p.x-s.x)*-nz+(p.z-s.z)*nx
           const side=Math.abs(along)>1e-6*want?along:Math.abs(nearer)>1e-6?nearer:1
@@ -130,6 +135,7 @@ export class Solids{
     if(crowd&&Math.hypot(p.x-previous.x,p.z-previous.z)<.75*want){
       if((this.press+=dt)>.6){this.pass=1.4;this.press=0}
     }else this.press=Math.max(0,this.press-dt)
+    if(p.x!==previous.x||p.z!==previous.z)return slide
   }
   /** Bend a pedestrian's straight path round furniture. The detour grows and fades along the way. */
   aside<P extends Horizontal>(p:P,y:number,dx:number,dz:number):P{

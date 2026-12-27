@@ -1029,9 +1029,10 @@ export class Session{
       if(rail==='groove')bike.slip()
       bike.step(this.walker,input,dt,this.ground,grip)
     }else stepWalker(this.walker,this.velocity,input,dt,this.ground)
-    this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
+    const slide=this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders,!!this.bicycle)
     this.pacing={x:this.walker.x-x,z:this.walker.z-z}
     if(this.bicycle){
+      if(slide!==undefined)this.walker.bearing=this.bicycle.heading=slide
       this.velocity.x=this.pacing.x/dt
       this.velocity.z=this.pacing.z/dt
       this.bicycle.speed=Math.min(this.bicycle.speed,this.pace)
