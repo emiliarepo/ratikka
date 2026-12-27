@@ -1,4 +1,5 @@
 import type {Point} from '../../parts/platforms/frame.js'
+import {horizontalFrame} from '../../parts/platforms/projection.js'
 
 type PortalName='A'|'B'|'C1'|'C2'
 // World uses ETRS-GK25 local X/Z; metres, N2000. Both ticket halls are at
@@ -14,7 +15,7 @@ export const HERTSI_LEVELS={platform:6.9,hall:11.78} as const
 const z0=-2791.092,x0=4718.321
 export const hertsiBearing=Math.atan2(-.692,.722)
 const c=Math.cos(hertsiBearing),s=Math.sin(hertsiBearing)
-export function hertsiWorld([x,y,z]:Point):Point{return [x0+x*c-z*s,y,z0+x*s+z*c]}
+export const hertsiWorld=horizontalFrame(x0,z0,c,s)
 export function hertsiLocal([x,y,z]:Point):Point{return [(x-x0)*c+(z-z0)*s,y,-(x-x0)*s+(z-z0)*c]}
 
 export const HERTSI_HALLS={

@@ -18,17 +18,17 @@ test('take, walk the bike, ride and return at the far end of another rack',()=>{
     assert.equal(offer.label,label)
     return hire.use(offer,p)
   }
-  assert.ok(use('Take a bike')?.firstRide)
+  use('Take a bike')
   assert.equal(a.bikes,15)
   p.x=100
   use('Get off')
   assert.equal(hire.pushing,true)
   use('Ride bike')
   p.x=208
-  assert.equal(use('Return bike')?.message,'Bike returned at '+b.name)
+  use('Return bike')
   assert.equal(b.bikes,24)
   assert.equal(hire.ride,undefined)
-  assert.equal(use('Take a bike')?.firstRide,undefined)
+  use('Take a bike')
   hire.reset()
   p.y=6
   assert.equal(hire.offer(p,ground),undefined)
@@ -68,11 +68,14 @@ test('the street prompt and transfer action move only the bike nearest the playe
   assert.equal(game.bicycle,undefined)
   game.bikesEnabled=true
   assert.deepEqual(prompt(),{action:'transfer',label:'Take a bike'})
-  journeyCommand('transfer',game)
+  game.elapsed=60
+  assert.deepEqual(journeyCommand('transfer',game),{transition:true})
   assert.ok(game.bicycle)
   assert.deepEqual(before.map((_,i)=>occupied(row,i)),before.map((full,i)=>full&&i!==before.indexOf(true)))
   p.x+=30
-  assert.equal(prompt()?.label,'Get off')
+  assert.deepEqual(prompt(),{action:'transfer',label:'Get off'})
+  game.elapsed+=5
+  assert.match(prompt()?.detail??'',/^Free dock/)
   journeyCommand('transfer',game)
   assert.ok(game.hire.pushing)
   game.stride(1/60,{forward:1})
@@ -80,7 +83,7 @@ test('the street prompt and transfer action move only the bike nearest the playe
   journeyCommand('transfer',game)
   p.x-=30
   assert.equal(prompt()?.label,'Return bike')
-  journeyCommand('transfer',game)
+  assert.deepEqual(journeyCommand('transfer',game),{transition:true})
   assert.equal(game.bicycle,undefined)
   assert.deepEqual(before.map((_,i)=>occupied(row,i)),before)
 })
@@ -145,4 +148,48 @@ test('the nearest return skips full racks and keeps dismount available at one',(
   assert.equal(hire.destination(p)?.station,b)
   hire.use(hire.offer(p,ground)!,p)
   assert.equal(hire.destination(p),undefined)
+})
+
+test('a glancing wheel coasts along a bench, a frontal hit stops and a stopped rider can turn away',()=>{
+  for(const angle of [0,Math.PI/9,-Math.PI/9]){
+    const game=tramSession('walk'),p=game.walker!
+    const side=angle<0?-1:1
+    Object.assign(p,{x:angle?side*.5+Math.sin(angle)*.5:0,z:.55+Math.cos(angle)*.5,bearing:-angle})
+    game.bikesEnabled=true
+    game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+    game.solids!.stand([{x:0,y:p.y,z:0,r:.25,dz:angle?.68:0,dx:angle?0:.68}])
+    const bike=game.bicycle!
+    bike.speed=4
+    for(let i=0;i<120;i++){
+      game.stride(1/120,{})
+      if(angle)assert.ok(side*p.x>=.5-1e-6)
+      else assert.ok(p.z>=.5-1e-6)
+    }
+    if(angle){
+      assert.ok(bike.speed>3.4&&p.z<-1.5)
+      assert.ok(Math.abs(bike.heading)<1e-6)
+    }else{
+      assert.equal(bike.speed,0)
+      assert.equal(p.x,0)
+      for(let i=0;i<120;i++)game.stride(1/120,{right:1})
+      for(let i=0;i<120;i++)game.stride(1/120,{forward:1})
+      assert.ok(p.x>.6)
+    }
+  }
+})
+
+test('brushing a bin deflects the wheel without crossing its edge',()=>{
+  const game=tramSession('walk'),p=game.walker!
+  Object.assign(p,{x:.42,z:2,bearing:0})
+  game.bikesEnabled=true
+  game.hire.use({label:'Take a bike',station:{...stations[0]},near:0},p)
+  game.solids!.stand([{x:0,y:p.y,z:0,r:.2}])
+  const bike=game.bicycle!
+  bike.speed=4
+  for(let i=0;i<120;i++){
+    game.stride(1/120,{})
+    assert.ok(Math.hypot(p.x,p.z)>=.45-1e-6)
+  }
+  assert.ok(p.x>.45&&p.z<-1&&bike.speed>3)
+  assert.ok(bike.heading>0&&bike.heading<=Math.PI/6)
 })

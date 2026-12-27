@@ -3,7 +3,7 @@ import {clock} from '../core/route.js'
 import type {Session} from '../travel/session.js'
 import type {Underground} from '../scene/metro-world.js'
 
-type Effect={firstRide?:boolean;message?:string;duration?:number;transition?:boolean;cab?:boolean;save?:boolean}
+type Effect={message?:string;duration?:number;transition?:boolean;cab?:boolean;save?:boolean}
 
 /** Run a passenger or driver command. A key with nothing to do stays quiet;
  * only a driver pressing a real control hears why it is locked. */
@@ -17,9 +17,9 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
   if(name==='transfer'){
     const bike=!train&&game.walking&&game.bikeOffer?.()
     if(bike&&game.walker){
-      const result=game.hire.use(bike,game.walker)
+      game.hire.use(bike,game.walker,game.elapsed)
       game.velocity.x=game.velocity.z=0
-      return {...result,duration:3500,transition:true}
+      return {transition:true}
     }
     if(train?.crossing||train?.lift(true)||(!train&&game.walking&&game.railLift?.(true)))return {}
     const action=train?null:game.interaction()

@@ -36,6 +36,8 @@ python3 qa/turn.py browser .venv/bin/python -m qa.look "$STAGE" --against ../bas
 - The cab of line 12 in both directions, `12-0` and `12-1`, at `--hz 15` and `--hz 60`.
 - Street level for ground, roads and buildings. Aerial views hide steps, gaps and floating parts.
 
+Look for text too. Buttons carry short labels and live facts such as a distance. Do not add boxes that explain controls or messages about what the player can already see. Controls belong on the controls page.
+
 A camera inside a wall, a tree or the sea proves nothing. Move it and take both pictures again.
 
 ## Report

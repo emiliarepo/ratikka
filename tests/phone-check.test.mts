@@ -6,7 +6,7 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs
 import type {AddressInfo} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {Session,compare,duel,fate,memoryKill,pace,ride,table,testPhone,wanted} from '../qa/phone.mjs'
+import {Session,compare,duel,fate,memoryKill,pace,recoverStep,ride,table,testPhone,wanted} from '../qa/phone.mjs'
 import type {Look,Report,Timing} from '../qa/page/phone.mjs'
 
 const ID='00000000-0000000000000001',listed=(productType:string|undefined,udid=ID)=>
@@ -73,14 +73,14 @@ test('pace and table',()=>{
 })
 
 /** A phone that is only a script: it answers as Safari would, and `strike` can take its page away. */
-async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(why:string):void})=>void){
+async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(why:string):void;trace(line:string):void})=>void){
   let state:Look={here:true,url:'',graphics:'webgpu',loading:false,problem:'',menu:true,riding:false,map:false,saved:true,rate:'1×',errors:[],gaps:[16,17],now:null,past:[]}
   let mark='',pages=0,gone=false
   const page=()=>{
     state={...state,problem:'',menu:true,riding:false,map:false,rate:'1×',past:state.now?[state.now,...state.past]:[],now:report('page '+ ++pages,'open',['0.1 page opened'])}
     mark=''
   }
-  const phone={die:page,hangUp(){gone=true},fail(why:string){state.problem=why}}
+  const phone={die:page,trace(line:string){state.now?.steps.push(line)},hangUp(){gone=true},fail(why:string){state.problem=why}}
   const press:Record<string,()=>void>={
     '#journeys [data-do="trip"]'(){Object.assign(state,{map:true})},
     '[data-do="launch"][data-mode="ride"]'(){Object.assign(state,{menu:false,map:false,riding:true})},
@@ -177,7 +177,35 @@ test('a lost session ends the run',async()=>{
     const steps=await ride(session,'https://beta.example/',['ride','fast','map'],out,quick)
     assert.equal(steps.at(-1)?.name,'ride at 8x')
     assert.equal(steps.at(-1)?.verdict,'session lost')
+    assert.deepEqual(steps.at(-1)?.lines,['0.1 page opened'])
+    assert.equal(steps.at(-1)?.lostPage,'page 1')
   }finally{stop();rmSync(out,{recursive:true,force:true})}
+})
+
+test('reopening a lost ride reads only its own trace and leaves the recovery page',async()=>{
+  const seen:string[]=[]
+  const {session,stop}=await pretend((what,phone)=>{
+    seen.push(what)
+    if(seen.length===1)phone.trace('8.3 loading 45%')
+  })
+  const url='https://beta.example/'
+  const step={name:'start a ride',verdict:'session lost',pace:undefined,about:'',errors:[],lines:['0.1 page opened'],lostPage:'page 1'}
+  try{
+    await session.go(url)
+    await recoverStep(step,async()=>session,url)
+    assert.deepEqual(step.lines,['0.1 page opened','8.3 loading 45%','ended: closed'])
+    assert.deepEqual(seen,['/url '+url,'/url '+url,'/url about:blank','close'])
+    assert.equal(step.verdict,'session lost')
+  }finally{stop()}
+})
+
+test('a fresh automation session without the original trace keeps the last live poll',async()=>{
+  const {session,stop}=await pretend(()=>{})
+  const step={name:'start a ride',verdict:'session lost',pace:undefined,about:'',errors:[],lines:['8.3 loading 45%'],lostPage:'other'}
+  try{
+    await recoverStep(step,async()=>session,'https://beta.example/')
+    assert.deepEqual(step.lines,['8.3 loading 45%'])
+  }finally{stop()}
 })
 
 const timed=(gap:number,work:number,more:Partial<Timing>={}):Timing=>({frames:100,gap,work,width:390,height:844,left:[],graphics:'',riding:true,...more})

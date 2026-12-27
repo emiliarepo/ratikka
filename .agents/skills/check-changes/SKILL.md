@@ -59,8 +59,10 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| A city bike shows its yellow panel from the first view of the rear rack | `tests/people.test.mts` checks that the rack and yellow panel draw together even while other materials load. |
 | People waiting for a tram must leave room for the car ahead of it | `tests/one-network.test.mts` loads a shared road after the queue forms and drives past it. |
 | People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
+| A lost phone session keeps its last known loading step | `tests/phone-check.test.mts` checks the last live poll, a matching saved trace and an unrelated new session. |
 | A phone test leaves the game before ending the session | `tests/phone-check.test.mts` checks the blank page, a failed navigation and closing a mismatched session without navigating it. |
 | The road meets the surveyed tram bed without a sawtooth edge | `tests/test_rail_verges.py` checks both directions and keeps planted strips. `tests/test_area_bake.py` moves a boundary between unchanged centres and preserves later edits. |
 | Lane lines follow a bridge crest even on preserved station ground | `tests/test_roads.py` checks the rise between two slabs. `tests/test_stage_region.py` refreshes only elevated records twice. |
@@ -148,6 +150,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Keep the five stone seats in each airport platform group | `tests/aviapolis-shaft.test.mts` checks the solid sides, bevelled tops and walking clearance against the layout in [the Aviapolis photograph](https://commons.wikimedia.org/wiki/File:Aviapolis_railway_station_1.jpg) |
 | A measured bridge still meets a side ramp and has a driveable approach | `tests/test_bridge_scan.py` joins three clipped decks at a bank. `tests/test_road_decks.py` measures each metre of both approaches as the deck rises and falls |
 | A second cab accessory also uses a draw callback | `tests/driver-screens.test.mts` checks the two driver displays by name and verifies they upload only when seen |
+| A surface walk has no train route index | Run the station clock walk in `tests/metro-central-street-runtime.test.mts`. Read the route list only when separating scheduled traffic. |
 | Distant ground can reach a station before its furniture is ready | `tests/station-ground.test.mts` checks the same openings from a partial survey and a complete station, including the airport’s painted granite. |
 | Timing a railway station must leave its builder arguments alone | Run the rail hook in `qa/station_hitch.py` on the compiled station. The timed call must still have the same arguments in the same order, including the sky. |
 | A restored building changes shape at a distance | `tests/test_restore_ground.py` checks the same mesh and cuts in the tile and both skyline formats, and rejects mismatched sources. |
