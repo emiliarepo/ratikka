@@ -763,7 +763,7 @@ export class CityView {
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
       }
       house.castShadow=level<2
-      house.receiveShadow=level<2
+      house.material.shadowWeight.value=level<2?1:0
     }
     if(props){
       this.layers.objects.add(props)

@@ -33,7 +33,8 @@ type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
 type Person={id:number,yaw:number,speed:number,hand:number,grip:number,wheels?:Wheels}
 type Waiting=Person & {home:Point,claimed:boolean,ride?:Ride}
-type Bay={queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,loaded:boolean,visit:number}
+export interface Roads {revision:number;waitingRoom(center:Foot,radius:number):(p:Point)=>boolean}
+type Bay={revision?:number;free?:(p:Point)=>boolean;queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number,room?:Point}
 type Rider=Person & {door:Door,from?:Bay}
 type Motion={
@@ -128,7 +129,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
     for(const bay of bays){bay.queue.length=0;bay.left.length=0;bay.loaded=false;bay.visit=0}
     cars.clear();serial=0
   }
-  function begin(focus:Point,density:number,preferred:Layout=x54){
+  function begin(focus:Point,density:number,preferred:Layout=x54,roads?:Roads){
     frame++
     for(const [key,car] of cars)if(frame-car.last>1)cars.delete(key)
     for(const [i,bay] of bays.entries()){
@@ -141,6 +142,16 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
         }
         continue
       }
+      // Streets may finish loading after the queue. Recheck the places
+      // before a driver encounters somebody who is waiting for this tram.
+      if(roads&&(!bay.loaded||bay.revision!==roads.revision)){
+        bay.revision=roads.revision
+        bay.free=roads.waitingRoom(bay.center,p.end-p.start+p.width+2)
+        if(bay.loaded)for(let j=queue.length-1;j>=0;j--){
+          const a=queue[j]
+          if(!a.claimed&&!bay.free(a.home)){queue.splice(j,1);bay.loaded=false}
+        }
+      }
       if(bay.loaded)continue
       bay.loaded=true
       bay.acts??=performers(p,ground)
@@ -152,12 +163,13 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
       const parts=queueLayout===x34?x34Sections(route,stop.s):queueLayout===valmet?valmetSections(route,stop.s):route.sections(stop.s,queueLayout.lengths)
       const accessible=queueLayout.doors.find(d=>d.side===p.side&&d.section===queueLayout.bay?.section)
       const lot=random(i*31+bay.visit%20*7+3511)
-      const keep=accessible&&lot<.2?wheelsWaiting(bay,queueLayout,parts,accessible,lot<.14?'pram':'chair',700000+i*200+bay.visit%20*9):[]
+      const keep=accessible&&!queue.some(a=>a.wheels)&&lot<.2?wheelsWaiting(bay,queueLayout,parts,accessible,lot<.14?'pram':'chair',700000+i*200+bay.visit%20*9):[]
       const way=accessible?wayAway(bay,queueLayout,parts,accessible):[]
       for(const [j,d] of queueLayout.doors.filter(d=>d.side===p.side).entries()){
         // One person gets on at each door in a visit.
         if(d===accessible&&keep.length)continue
         const id=510000+i*100+j+bay.visit%20*5
+        if(queue.some(a=>a.id===id))continue
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
         const home=waitingSpot(bay,queueLayout,parts,d,id,j+i,keep,way)
         if(home)queue.push({...person(id,parts[d.section].yaw+d.side*(.8+.6*random(id+7))),home,claimed:false})
@@ -176,7 +188,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
       const stand=waitingAt(aid,d.side,z,along,deep),ride=new Ride(wayIn(aid,layout.bay!,d.side,z,stand))
       const room=[...ride.room(d.side)].map(o=>passage(part,o,bay))
       const home=platformPoint(part,stand.person,bay)
-      if(!home||room.some(at=>!at))continue
+      if(!home||room.some(at=>!at||bay.free&&!bay.free(at)))continue
       bay.queue.push({...person(owner(aid,from),part.yaw+stand.person.yaw),wheels:aid,home,claimed:false,ride})
       return room.filter(at=>at!==undefined)
     }
@@ -245,7 +257,7 @@ export function* createExchangeSteps(routes:Routes,platforms:Platform[],ground:G
     const others=layout.doors.filter(o=>o.side===side)
     for(const spot of spots){
       const deck=platformPoint(part,spot,bay)
-      if(!deck||edge&&(Math.abs(deck.y-edge.y)>.1||gap(deck,edge)>=reach))continue
+      if(!deck||bay.free&&!bay.free(deck)||edge&&(Math.abs(deck.y-edge.y)>.1||gap(deck,edge)>=reach))continue
       if(queue.some(q=>gap(q.home,deck)<1.1)||keep.some(q=>gap(q,deck)<.85)||bay.acts?.some(q=>gap(q,deck)<stage))continue
       if(p.s!==undefined&&!clearOfStop(p.width,p.code,Math.abs(deck.lateral??0)-1.35,(deck.s??0)+p.start-p.s))continue
       if(others.every(o=>{
