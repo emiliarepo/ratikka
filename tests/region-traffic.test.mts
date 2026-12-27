@@ -481,3 +481,20 @@ test('a bus does not speed up halfway across a long bent junction',()=>{
     assert.ok(d<=step+.01,'expected at most '+step+' m, drove '+d)
   }
 })
+
+test('both through lanes stay in use where an arterial widens to three lanes',()=>{
+  const road=(a:number,b:number,forward:number)=>way([a,0,b,0],4,{oneway:true,forward,back:0,daily:36000})
+  const flow=new Flow(build([road(-1500,0,2),road(0,1500,3)],bounds),flat)
+  const before=new Set<number>(),lanes=new Map<number,Set<number>>()
+  for(let i=0;i<1800;i++){
+    flow.advance(at+i/10,0,20)
+    for(const a of flow.visible(at+i/10,0,20)){
+      if(a.x< -20)before.add(a.id)
+      if(!before.has(a.id)||a.x<=20||a.x>=50)continue
+      const z=Math.round(a.z),ids=lanes.get(z)??new Set<number>()
+      ids.add(a.id);lanes.set(z,ids)
+    }
+  }
+  assert.equal(lanes.size,3)
+  for(const ids of lanes.values())assert.ok(ids.size>5)
+})

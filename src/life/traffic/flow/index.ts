@@ -319,7 +319,11 @@ export class Flow{
     while(i<to&&(r-=weigh(all[i]))>=0)i++
     const {f,back:b,angle}=all[i],m=this.count(f,b)
     let target=n===m?k:Math.min(k,m-1)
-    if(i!==main||n<m)target=n===1&&i===main&&m>1&&make<2&&hash(id,lane,4)&1?1:angle>-.25||i<main?0:m-1
+    // A bend can still be the continuation of the same road. Keep each
+    // through lane and let the inside lane fan out into the new lanes.
+    if(i===main&&m>n&&n>1){
+      if(k===n-1&&make<2)target=k+hash(id,lane,4)%(m-k)
+    }else if(i!==main||n<m)target=n===1&&i===main&&m>1&&make<2&&hash(id,lane,4)&1?1:angle>-.25||i<main?0:m-1
     return this.lane(f,b,Math.min(m-1,Math.max(0,target)))
   }
 
@@ -379,6 +383,12 @@ export class Flow{
       const same=this.goal[u]===b,q=l.first[u],m=l.count[u],side=this.source[u]
       const lap=this.alongside(a,side,u),back=this.alongside(side,a,t)
       this.lap[a]=Math.max(this.lap[a],lap);this.lap[side]=Math.max(this.lap[side],back)
+      // Two lanes of the same arterial narrowing into one share a queue.
+      // Crossing turns from other roads still need the junction grant.
+      if(same&&gentle&&this.smooth[u]&&this.owner[side]>>3===e&&this.arterial(e)&&this.arterial(f)){
+        this.join(t,u)
+        continue
+      }
       // Motorway lanes and their ramps join by taking turns, without stopping.
       if(gentle&&this.smooth[u]&&(net.rank[f]===5||net.rank[e]===5||this.confluence(this.owner[t]))){
         if(same){this.join(t,u);continue}
