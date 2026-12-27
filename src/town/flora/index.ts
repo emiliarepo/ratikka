@@ -76,7 +76,9 @@ export function createFlora(sky?:SkyUniforms) {
       if(id<0 || !(plant[3]>0)) continue
       if(patches&&woody(id)){
         const [x,y,z,h]=plant,r=Math.min(1.7,.45+h*.074)
-        footprint(patches,matrix.makeTranslation(x,y,z),r,r,.21)
+        // The shared patch sits 28 mm above the ground. On an upright
+        // trunk this draws a dark band across the cut end.
+        footprint(patches,matrix.makeTranslation(x,y-.022,z),r,r,.21)
       }
       const key=level?far+level:id
       const bucket=buckets.get(key)
