@@ -188,6 +188,11 @@ def trim(h, near, paint):
 
 def flatten_specks(h, paint):
     """Take away single high points in paved ground, where the survey caught a sign, a pillar or a van."""
+    # Even half a step stands out on a footway when all eight neighbours lie below it.
+    # A kerb or the crest of a ramp has another point at its own height.
+    walk = np.isin(paint, (PAVE, STONE, SETT, CONCRETE, ASPHALT_WALK, ASPHALT_CYCLE))
+    beside = maximum_filter(h, footprint=[[1, 1, 1], [1, 0, 1], [1, 1, 1]])
+    h = np.where(walk & (h-beside > STEP/2) & (beside > WET), beside, h)
     paved = maximum_filter(np.isin(paint, PAVED).astype('u1'), 3) > 0
     level = grey_opening(h, size=(3, 3))
     high = h-level > STEP
