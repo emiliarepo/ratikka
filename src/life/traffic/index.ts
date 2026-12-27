@@ -1861,6 +1861,18 @@ function yieldTo(a:Request,others:readonly Foreign[]){
 // A steady stream would keep a side road closed for good. After a while whoever can still
 // stop for a car that waits there lets it out, unless they are in its way already.
 function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[]){
+  // The rider holding a car on the rails can be waiting for another rider.
+  // Let the front of that queue cross first, still clear of the tram itself.
+  if(trams.some(t=>t.clearing!==undefined))trams=trams.map(t=>{
+    if(t.speed||t.clearing===undefined)return t
+    let rider=actors.find(a=>a.id===t.clearing)
+    for(let n=0;rider&&!rider.speed&&n<actors.length;n++){
+      const next:Actor|Tram|undefined=rider.blockedBy
+      if(!next||!('id' in next)||next.kind!=='cycle'||next.speed)break
+      rider=next
+    }
+    return rider&&rider.id!==t.clearing?{...t,clearing:rider.id}:t
+  })
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
   // Propagate that right through the queue towards its head. Other

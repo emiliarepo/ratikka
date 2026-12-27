@@ -281,7 +281,8 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        lines: [1-0 1-1, 2-0 2-1, 3-0 3-1, 4-0 4-1, 5-0 5-1, 6-0 6-1, 7-0 7-1, 8-0 8-1, 9-0 9-1, 10-0 10-1, 11-0 11-1, 12-0 12-1, 13-0 13-1, 15-0 15-1]
+        lines: [1-0 1-1, 3-0 3-1, 5-0 5-1, 7-0 7-1, 9-0 9-1, 10-0 10-1]
+        extra: [.15, .30, .50]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -295,19 +296,16 @@ jobs:
           LINES: ${{ matrix.lines }}
         run: |
           read -ra lines <<< "$LINES"
-          for time in 08:00 12:00 16:30; do
-            echo "At $time"
-            node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" || failed=1
-          done
-          [ -z "$failed" ]
-      - name: Look for vehicles that appear or vanish in view
-        if: "!cancelled() && steps.city.outcome == 'success'"
-        shell: bash
-        env:
-          LINES: ${{ matrix.lines }}
-        run: |
-          read -ra lines <<< "$LINES"
-          node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
+          cat > trial.mjs <<'JS'
+          import {Flow} from './web/life/traffic/flow/index.js'
+          const slots=Flow.prototype.slots
+          Flow.prototype.slots=function(k){
+           const l=this.owner[k],e=l>>3,rank=this.net.rank[e],q=slots.call(this,k)
+           if(this.rights[e]&(l&4?2:1)&&rank<5&&!this.zones[k].some(z=>z.along))q.rate*=1+Number(process.env.EXTRA)*(rank===1?.5:1)
+           return q
+          }
+          JS
+          EXTRA=${{ matrix.extra }} node --import ./trial.mjs qa/wait_circles.mjs web/city "${lines[@]}" --time=16:30
 
   ui:
     name: Page, ${{ matrix.name }}

@@ -566,25 +566,27 @@ test('a van waits for the overhang of an oncoming tram on a bend',()=>{
   }
 })
 
-for(const queued of [false,true])test('a stopped tram lets the cyclist clear '+(queued?'the head of a queue':'the car on the track'),()=>{
+for(const queue of ['none','cars','bikes'])test('a stopped tram lets the cyclist clear the track with a queue of '+queue,()=>{
+  const queued=queue==='cars',pair=queue==='bikes'
   const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
   const routes={'1-0':line('1-0',queued?[[-300,1.675],[-8,1.675],[0,4.7],[300,4.7]]:[[0,-300],[0,300]],[0,600])}
   const p:Point[]=[[3.8,10,-100],[3.8,10,3.6],[-100,10,3.6]]
   const next:[number,Point[]][]=[[0,[p[2],[100,10,-100],p[0]]]]
   const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,routes,
-    [{kind:'cycle',id:10,edge:0,s:101.675,speed:0}])
+    [{kind:'cycle',id:10,edge:0,s:101.675,speed:0},...pair?[{kind:'cycle' as const,id:11,edge:0,s:104.75,speed:0}]:[]])
   const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,routes,bikes),focus={x:0,z:0}
   const tram={uid:'behind',key:'1-0',s:queued?266:281.675,speed:0,stock:'x54' as const,doors:0}
   streets.advance(.1,[tram],focus,at)
   assert.ok(flow.accept(0,34,'car',892,0))
   if(queued)for(let n=1;n<=2;n++)assert.ok(flow.accept(0,34+n,'car',892-6.5*n,0))
-  for(let i=1;i<=100;i++){
+  const ticks=pair?160:100
+  for(let i=1;i<=ticks;i++){
     streets.room.claim!(tram,1)
     streets.advance(.1,[tram],focus,at+i/10)
-    const cars=flow.visible(at+i/10,0,0),[bike]=bikes.inspect(focus,200)
-    for(const car of cars)assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
+    const cars=flow.visible(at+i/10,0,0),riders=bikes.inspect(focus,200)
+    for(const car of cars)for(const bike of riders)assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
     if(i===2)assert.equal(streets.blocker(tram),queued?36:34)
-    if(i===100)assert.ok(cars.every(car=>car.x>5)&&bike.z>3,'the cyclist leaves the lane and the car clears the tracks')
+    if(i===ticks)assert.ok(cars.every(car=>car.x>5)&&riders.every(bike=>bike.z>3),'the cyclist leaves the lane and the car clears the tracks')
   }
 })
 

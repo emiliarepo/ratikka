@@ -946,7 +946,7 @@ export class Flow{
     }
     const behind=new Set<number>(),holds:[string,number][]=[]
     // One after the other could keep somebody there for good. Whoever could go by now is next, unless this one has waited longer.
-    const stays=(by:number)=>by!==i&&this.held[by]<0&&(this.wait[by]<6||this.barred[by]>0||had?.behind.has(by)||this.wait[i]>this.wait[by])&&!!behind.add(by)
+    const stays=(by:number)=>by!==i&&this.held[by]<0&&(!this.pressed.has(by)||had?.behind.has(by)===true)&&(this.wait[by]<6||this.barred[by]>0||had?.behind.has(by)||this.wait[i]>this.wait[by])&&!!behind.add(by)
     // Whoever stays on a track that they share with the trams stays in front of the next one.
     const on=c.link[i],begins=(on===a?0:-l.length[on])-at
     const covered=new Map([...mine??[]].map(key=>[key,begins+Math.max(...this.under(i,on).flatMap(z=>z.hits).filter(h=>h.key===key&&h.same).map(h=>h.out))] as const))
@@ -1179,7 +1179,11 @@ export class Flow{
     const l=this.links,p=l.first[t],n=l.count[t]
     for(const o of this.bodies){
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>45**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
-      for(let q=0;q<=n;q+=2)for(let s=0;s<3.1;s+=1){
+      // An oncoming rider can reach the bend before a driver starting
+      // from rest is through it. Look as far as the approach we can see.
+      const approaching=o.cycle&&o.tx*(l.x[p+1]-l.x[p])+o.tz*(l.z[p+1]-l.z[p])<0
+      const horizon=approaching?Math.max(3,Math.min(8,this.takes(i,l.length[t],7))):3
+      for(let q=0;q<=n;q+=2)for(let s=0;s<=horizon;s+=1){
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
         if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4){
           // A rider holding the turn can be beyond the stopped driver's braking range.
