@@ -476,3 +476,31 @@ def test_grass_follows_a_diagonal_slope_inside_a_metre_square():
     ground = rw.bank_cover(tile, heights, rw.Ways(), [], rw.EASY)
     edge = (ground[145:157] == GRASS).argmax(axis=1)
     assert np.all(np.diff(edge) == -1)
+
+
+def test_a_kept_station_tile_can_grow_grass_without_moving_its_floor(stage):
+    from base64 import b64decode
+    from compiler.layout import GRASS
+
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    tile['hPlanes'] = fold(np.tile(1000 - 70*np.clip(np.arange(193)-35, 0, 8), (193, 1)))
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1, keep={(0, 0)})
+    result = rw.read(path)
+    ground = np.frombuffer(b64decode(result.pop('ground')), 'u1').reshape(194, 194)
+    assert ground[40, 40] == GRASS and ground[40, 30] == PAVE
+    tile.pop('ground')
+    assert result == tile
+
+
+def test_a_mapped_wall_alone_does_not_hold_paving_on_a_cliff():
+    from compiler.layout import GRASS
+
+    paint = np.full((194, 194), PAVE, 'u1')
+    tile = dict(i=0, k=0, factor=1, ground=b64encode(paint).decode())
+    h = np.tile(20-np.clip(np.arange(197)-30, 0, 8), (197, 1))
+    ways = rw.Ways([sh.LineString([(10, 55), (70, 55)])], [1.5], [sh.LineString([(33, 10), (33, 80)])])
+    drawn = [[0, [33, 60, 12, 20, 33, 80, 12, 20]]]
+    out = rw.bank_cover(tile, h, ways, drawn, rw.EASY)
+    assert out[40, 33] == GRASS and out[55, 33] == out[70, 33] == PAVE

@@ -542,7 +542,8 @@ def bank_cover(tile, heights, ways, walls, limit):
     cells = at.round().astype(int)
     paving = np.isin(old, (PAVE, STONE, SETT, CONCRETE, ASPHALT_WALK, ASPHALT_CYCLE))
     z, x = np.nonzero(near[np.ix_(cells, cells)] & paving)
-    keep = map_coordinates(slope, [at[z], at[x]], order=1) > limit
+    grade = map_coordinates(slope, [at[z], at[x]], order=1)
+    keep = grade > limit
     z, x = z[keep], x[keep]
     if not len(x):
         return None
@@ -554,6 +555,9 @@ def bank_cover(tile, heights, ways, walls, limit):
     on = sh.distance(points[p], ways.tree.geometries[line]) <= ways.half[line]
     bank[z[p[on]], x[p[on]]] = False
     wall = ways.walls.query(points, predicate='dwithin', distance=ASIDE)[0]
+    # A mapped wall can be absent from the mesh. On an exposed slope twice as steep as a ramp,
+    # keep the stone only where a drawn face actually covers it.
+    wall = wall[grade[keep][wall] <= 2*limit]
     bank[z[wall], x[wall]] = False
     if walls:
         faces = sh.STRtree([sh.LineString(np.reshape(w[1], (-1, 4))[:, :2]) for w in walls])

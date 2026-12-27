@@ -560,6 +560,8 @@ class Stage:
                 paint[z0:z1, x0:x1] = found[1][z0-z:z1-z, x0-x:x1-x]
                 solid += found[2]
                 houses += found[3]
+        if (i, k) in self.keep:
+            return h/100, paint, np.zeros_like(h, bool)
         x, z = i*T-HALO, k*T-HALO
         survey = h.copy()
         area = sh.box(x, z, x+SIZE, z+SIZE)
@@ -778,8 +780,19 @@ def convert(names):
     """For each tile its new bytes and metres of wall, or none if it stays."""
     stage, out = STAGE, []
     for name in names:
-        shift, rows, blocks, ground, heights = finish(stage, *map(int, name.split('_')))
+        key = tuple(map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
+        if key in stage.keep:
+            # Fitted station rooms depend on the exact ground and walls. Only the surface may change.
+            heights = stage.window(*key)[0][HALO-2:2-HALO, HALO-2:2-HALO]
+            cover = bank_cover(tile, heights, stage.ways, tile.get('retaining', []), EASY)
+            if cover is None:
+                out.append(None)
+            else:
+                repaint(tile, cover)
+                out.append((packed(tile), 0.))
+            continue
+        shift, rows, blocks, ground, heights = finish(stage, *key)
         cover = bank_cover(tile, heights, stage.ways, rows, EASY)
         if cover is not None:
             repaint(tile, cover)
@@ -857,14 +870,14 @@ def write(path, data):
 def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
     """Write the walls of the named tiles into a stage. Returns metres of wall and bytes added.
 
-    Walls stay clear of the tiles in `keep`, which are left as they are, and of `doors` as (x, z, metres)."""
+    Walls stay clear of the tiles in `keep`, where only bank cover may change, and of `doors` as (x, z, metres)."""
     global STAGE
     stage = Path(stage)
     # The workers fork, so they share what is built here.
     STAGE = Stage(stage/'city', keep, doors, Ways.mapped(source), mapped(source), Ways.bridges(source))
     near, rest = STAGE.around()
     release = json.loads((stage/'release.json').read_bytes())
-    names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
+    names = sorted(names, key=lambda n: tuple(int(v)//8 for v in n.split('_')))
     known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], near, RULES, rest)
 
     def compute(order):
