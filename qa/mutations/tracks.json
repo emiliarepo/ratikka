@@ -2,7 +2,7 @@
   {
     "name": "a driver enters a crossing before there is an exit",
     "file": "life/traffic/flow/index.js",
-    "from": "if (u < 0 && n && !mine && !this.circle(b) && row.some(r => r.to >= begin + l.length[b] - 1))",
+    "from": "if (u < 0 && n && !mine && !this.circle(b) && this.zones[b].some(z => !z.along && z.from <= 1 && z.to >= l.length[b] - 1))",
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "a car stays before the rails when a crossing runs to an unloaded exit"

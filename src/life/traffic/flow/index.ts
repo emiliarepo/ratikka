@@ -971,10 +971,10 @@ export class Flow{
       if(n)pass(b,true)
       if(n||!lane){
         let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
-        // An unloaded exit cannot end a reservation in the middle of
-        // a crossing. A lane shared in the tram’s direction is different.
-        // Its drivers can keep travelling ahead of the tram.
-        if(u<0&&n&&!mine&&!this.circle(b)&&row.some(r=>r.to>=begin+l.length[b]-1)){
+        // If a crossing spans the entire lane, entering it commits the
+        // driver to the next turn. Allow one metre for the track samples.
+        // A vehicle whose tail only swings across can stop on the lane.
+        if(u<0&&n&&!mine&&!this.circle(b)&&this.zones[b].some(z=>!z.along&&z.from<=1&&z.to>=l.length[b]-1)){
           u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
           if(u<0)return this.deny(i)
         }
