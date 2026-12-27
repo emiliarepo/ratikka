@@ -132,8 +132,9 @@ Cyclists use the compiled cycle paths in `modes.cycle`. They plan locally even w
 take another way if the route would force them onto shared track. A
 crossing or a track on another level leaves the straight route open. Drivers look 2.5 seconds along the bicycle route for a turn across their lane, allowing a reaction interval to see the turn and another to brake.
 Before starting a turn, drivers check both ends and the first two segments of the
-exit lane for approaching riders. The prediction covers the time to clear the
+exit lane for riders coming either way, including those alongside the car. The prediction covers the time to clear the
 turn and two reaction intervals, up to ten seconds.
+At the edge of the view a cyclist returning opposite a car must leave room for both to stop.
 Drivers follow the rear wheel when a cycle path merges with a lane. At angled crossings, cyclists leave room for an approaching driver to brake.
 The street controller passes every active cyclist on a road surface to drivers
 and the shapes of the motor vehicles back to cyclists. Trams use the shortest clearance from

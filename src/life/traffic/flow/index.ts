@@ -1224,30 +1224,27 @@ export class Flow{
     return !this.blocked(i,t)
   }
   // Whether a pedestrian or a car of the other layer is in the way of a turn. The permit over the tracks looks after trams.
-  private blocked(i:number,t:number,oncomingOnly=false){
+  private blocked(i:number,t:number,recheck=false){
     const l=this.links,p=l.first[t],n=l.count[t]
-    if(oncomingOnly){
+    if(recheck){
       // A through lane can shift sideways across the junction. Recheck
       // when the exit lies outside the strip swept by the entering car.
       const dx=l.x[p+1]-l.x[p],dz=l.z[p+1]-l.z[p]
       const shift=Math.abs(dx*(l.z[p+n]-l.z[p])-dz*(l.x[p+n]-l.x[p]))
       // Even with a straight exit, a long connection can cross a
       // cycle path and return before the driver reaches the far lane.
-      if(l.length[t]<15&&shift<=2*flanks[this.make[i]]*Math.hypot(dx,dz))return false
+      if(l.length[t]<8&&shift<=2*flanks[this.make[i]]*Math.hypot(dx,dz))return false
     }
     // A rider can approach from beyond the far end of the junction.
     // Ten seconds at 4.5 m/s covers 45 m beyond that end.
     const reach=45+l.length[t]
     for(const o of this.bodies){
       if((o.x-l.x[p])**2+(o.z-l.z[p])**2>reach**2||Math.abs(o.y-l.y[p])>3||o.tram)continue
-      // An oncoming rider can reach the bend before a driver starting
-      // from rest is through it. Look as far as the approach we can see.
-      const against=(j:number)=>o.tx*(l.x[j+1]-l.x[j])+o.tz*(l.z[j+1]-l.z[j])<0
-      // A driver turning left can face a rider who was originally behind.
-      const approaching=o.cycle&&(against(p)||against(p+n-1))
-      if(oncomingOnly&&(!approaching||!o.ahead))continue
+      // A bicycle beside the car can turn into its lane. Include riders
+      // travelling in either direction, even if they have stopped to yield.
+      if(recheck&&!o.cycle)continue
       const distance=l.length[this.source[t]]-this.cars.s[i]+l.length[t]+this.cars.half[i]
-      const horizon=approaching?Math.max(3,Math.min(10,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
+      const horizon=o.cycle?Math.max(3,Math.min(10,Math.ceil(this.takes(i,distance,7)+2*reaction))):3
       // A nominally straight connection can bend across an oncoming
       // cycle path. Check the planned curve as well as the tangent.
       const across=(x:number,z:number,tx:number,tz:number)=>{
@@ -1259,10 +1256,10 @@ export class Flow{
         // The bike path can cross just beyond the curve. Allow the
         // driver to straighten up and clear the bend with the rear too.
         const exit=l.first[this.goal[t]]
-        return approaching&&(meets(exit)||meets(exit+1)||meets(exit+2))
+        return !!o.cycle&&(meets(exit)||meets(exit+1)||meets(exit+2))
       }
-      for(let s=0;s<=horizon+(oncomingOnly?1:0);s++){
-        const bike=approaching&&s?o.ahead?.(s):undefined
+      for(let s=0;s<=horizon+(recheck?1:0);s++){
+        const bike=o.cycle&&s?o.ahead?.(s):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
           // A rider holding the turn can be beyond the stopped driver's braking range.
           if(o.cycle&&o.id!==undefined&&this.cars.v[i]<.05)this.waitingForCycle.set(this.id[i],o.id)
@@ -1603,7 +1600,7 @@ export class Flow{
       const oncoming=o.cycle&&along<0&&this.kind[k]===TURN
       // Allow one reaction interval to notice the turn and one to brake.
       const q=o.ahead?.(2*reaction)
-      const turn=q&&(oncoming||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
+      const turn=q&&(this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       let link=k,s=c.s[i],d=0
       while(d<range){
