@@ -82,6 +82,26 @@ function build(parts:number[],x=-96,kind=block.kind,postwar=false,id=block.id){
   return {cells,f,h}
 }
 
+test('street finishes keep a measured wall across detail levels and vary unsurveyed plaster by house',()=>{
+  const kit=buildingKit({})
+  const tri=new Int16Array(shell(rect(0,0,15,12)))
+  function paint(seed:number,deep:boolean,colour?:[string,number,string,number]){
+    const house={...block,kind:'functional',tri,seed,colour}
+    const mesh=kit.build({x:-96,z:-96,buildings:[house]},new Set(),deep)
+    assert.ok(mesh)
+    const rgb=mesh.geometry.attributes.color
+    const tone=new Color(rgb.getX(0),rgb.getY(0),rgb.getZ(0)).getHex()
+    mesh.geometry.dispose()
+    return tone
+  }
+  const survey:[string,number,string,number]=['#907361',.91,'#b5b4b1',1]
+  assert.equal(paint(25,true,survey),paint(25,false,survey))
+  const houses=Array.from({length:32},(_,i)=>paint(i,true))
+  assert.ok(new Set(houses).size>=6)
+  assert.equal(paint(25,true),houses[25])
+  kit.plaster.dispose()
+})
+
 test('garage cladding keeps storey bands without residential windows or doors',()=>{
   const wall=shell(rect(0,0,15,12))
   const garage=build(wall,-96,'garage')
