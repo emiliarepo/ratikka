@@ -431,3 +431,16 @@ The tree atlas takes its bark from `web/materials/bark.webp`. These photographs 
 | Birch | WiseMan42, [Birch bark from Denmark](https://commons.wikimedia.org/wiki/File:Birch_bark_from_Denmark.jpg), [original](https://upload.wikimedia.org/wikipedia/commons/4/4b/Birch_bark_from_Denmark.jpg) | `657542a7245988fe6f902d8b6f94066cbdc4726ce9360da396fc62680bb3ca45` |
 | Linden and other furrowed bark | Poly Haven, [Bark Brown 02](https://polyhaven.com/a/bark_brown_02), [1K diffuse](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg) | `920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a` |
 | Pine and spruce | Poly Haven, [Pine Bark](https://polyhaven.com/a/pine_bark), [1K diffuse](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_diff_1k.jpg) | `89ddfbff0388d30caff902ba600cdf75eb1e651ca71ece6594b5a9b27abb47ab` |
+
+## City bike stations
+
+[HSL via HRI](https://hri.fi/data/en_GB/dataset/hsl-n-kaupunkipyoraasemat) and the City of Vantaa supply the station names, positions and capacities under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The HSL dataset dates from 2021. Stations may have moved. The game places a shorter row where the street has room and simulates availability locally.
+
+| Snapshot | SHA-256 |
+| --- | --- |
+| [hsl.geojson](https://opendata.arcgis.com/datasets/726277c507ef4914b0aec3cbcfcbfafc_0.geojson), 457 Helsinki and Espoo stations, EPSG:3879 geometry | `90d4f5db6a1eacbe830892fc634d0528b124f2617cd41441f080238e3fa86c8f` |
+| [vantaa.geojson](https://opendata.arcgis.com/api/v3/datasets/681a1aea01e34c0d9e11fa06ac4e2c47_0/downloads/data?format=geojson&spatialRefId=4326), 120 stations, longitude and latitude transformed to EPSG:3879 | `af08a39b247891b18a4d60c24d8277dc7b2dba17370fd73dae7142e18134edc8` |
+
+Save the two downloads under those names in one folder. Run `python -m scripts.city_bikes FOLDER STAGE/city` to regenerate the client list and print omitted stations. Repeat after street or building changes. The script reads the packed ground and keeps the city files untouched.
+
+Each row follows a mapped street or path. On an open square it follows the paving edge and leaves a two-metre passage. Rows fit 4 to 24 docks within 25 m of the source point. A second search extends to 40 m along the same street. The script excludes platform and bridge footprints, rail access, Metro entrances, walls, vegetation and street furniture. Helsinki Central’s east steps extend 2.91 m beyond the wall in [the station model](../src/town/landmarks/asema/wings.ts), so the approach starts at the foot of those steps.
