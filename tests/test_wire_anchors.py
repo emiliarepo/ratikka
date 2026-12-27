@@ -52,3 +52,16 @@ def test_a_finished_stage_does_not_acquire_more_poles_on_a_second_pass(tmp_path)
              'routes': {'12-0': {}, '12-1': {}},
              'contactNetwork': {'rows': [{'bases': [], 'roof': 8}]}}
     assert fit(tmp_path, paths) == 0
+
+
+def test_packed_roads_keep_poles_out_of_the_full_width_and_the_access_road():
+    from scripts.wire_anchors import traffic_lanes
+    main = [3, 0, 2, 1, 50, 900, 100, -200, 100, 0, 0, 200]
+    access = [1, 1, 1, 0, 20, 15, -100, 100, 50, 0]
+    lanes = list(traffic_lanes({'cycle': []}, [main], [access]))
+
+    def blocked(x, z):
+        return any(tree.query(sh.Point(x, z), predicate='dwithin', distance=r).size for tree, r in lanes)
+
+    assert blocked(24.9, -10) and not blocked(26, -10)
+    assert blocked(-7, 11.5) and not blocked(-7, 12.5)
