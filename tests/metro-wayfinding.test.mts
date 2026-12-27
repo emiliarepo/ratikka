@@ -3,7 +3,7 @@ import {CanvasTexture,Group} from 'three'
 import {test} from 'node:test'
 import {Batch,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {batchArtwork,paint,polished,signPanels,signs} from '../web/stations/parts/platforms/finishes.js'
+import {batchArtwork,paint,paintNow,polished,signPanels,signs} from '../web/stations/parts/platforms/finishes.js'
 import {hallMaterials} from '../web/stations/metro/kamppi/materials.js'
 import {printSigns} from '../web/stations/metro/tapiola/boards.js'
 import {arrivalBoards} from '../web/stations/parts/platforms/wayfinding.js'
@@ -41,7 +41,7 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
       batch.box(x,0,0,1,1,1,0xffffff)
       return batch.finish(group)
     })
-    const composite=paint(64,64,()=>draws.push('composite'))
+    const late=paint(64,64,()=>draws.push('late')),composite=paintNow(64,64,()=>draws.push('composite'))
     assert.deepEqual(draws,['composite'])
     for(const mesh of group.children.slice().reverse()){
       upload(mesh)
@@ -53,6 +53,7 @@ for(const coarse of [true,false])test(`static artwork paints once at full size o
     for(const free of release)free()
     map.dispose()
     composite.dispose()
+    late.dispose()
   })
 })
 

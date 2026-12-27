@@ -441,11 +441,10 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   for(const d of [-1.52,1.9])box(island-.19,hi+3.306,d,.052,.213,.053,steel)
   detail(island-.115,hi+2.533,centre,0,-1,4.159,.731,7)
   plate(island-.266,hi+2.533,centre,1,0,4.159,.731,'platform')
-  let face:CanvasRenderingContext2D|undefined,minute=-1
+  let minute=-1
   const board=typeof document==='undefined'?undefined:paint(768,345,c=>{
     c.fillStyle='#24272a';c.fillRect(0,0,768,345)
-    face=c
-    clockDial(c,175,173,165,0)
+    clockDial(c,175,173,165,Math.max(0,minute))
     c.fillStyle='#fff';c.font='bold 76px Arial';c.fillText('WC',410,133)
     c.font='47px Arial';c.fillText('Esteetön',410,202);c.fillText('Tillgänglig',410,259)
   })
@@ -463,9 +462,8 @@ export function dressHall(root:Group,solid:Batch,glass:Batch,p:typeof plan,world
   return {screen,
     update(clock:number){
       const now=Math.floor(clock/60)
-      if(!face||!board||minute===now)return
+      if(!board||minute===now)return
       minute=now
-      clockDial(face,175,173,165,minute)
       board.needsUpdate=true
     },
     dispose(){dispose.forEach(f=>f());tile?.dispose();board?.dispose();artwork?.dispose()}

@@ -19,7 +19,8 @@ export function ticketMachine(b:Batch,s:number,z:number){
   box(s,1.776,z+.339,.79,.095,.08,0xfff6d8)
 }
 
-export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+/** Paint at once and keep the canvas. For pictures that share their random numbers with others, so that the order counts. */
+export function paintNow(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
   const canvas=document.createElement('canvas')
   canvas.width=w
   canvas.height=h
@@ -27,7 +28,11 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
   return stationTexture(new CanvasTexture(canvas))
 }
 
-// Painted for its upload, or when another picture samples it.
+/** Painted for its upload. Most stations are far away and never need it. `draw` must give the same picture each time. */
+export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
+  return stationTexture(drawnPicture(w,h,c=>{draw(c)}))
+}
+/** Like `paint`, a part at a time. */
 export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>Steps|void){
   return stationTexture(drawnPicture(w,h,draw))
 }
@@ -96,12 +101,12 @@ function shareTexture(key:string,make:()=>CanvasTexture){
 
 export function terrazzo(){
   const {draw,noise}=terrazzoPainter()
-  return {stone:shareTexture('terrazzo:stone',()=>paint(512,512,draw)),noise}
+  return {stone:shareTexture('terrazzo:stone',()=>paintNow(512,512,draw)),noise}
 }
 
 export function finishes(){
   const {stone,noise}=terrazzo()
-  const floor=shareTexture('finishes:floor',()=>paint(512,512,c=>{
+  const floor=shareTexture('finishes:floor',()=>paintNow(512,512,c=>{
     c.fillStyle='#787772'
     c.fillRect(0,0,512,512)
     for(let x=0;x<512;x+=64)for(let y=0;y<512;y+=64){

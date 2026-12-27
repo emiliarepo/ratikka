@@ -408,16 +408,16 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     sign.face(island(.289,w),opposite(walk),platform+2.305,1.42,.235,'lift')
   }
   let minute=-1
-  const dialMap=typeof document==='undefined'?undefined:paint(256,256,()=>{})
+  const dialMap=typeof document==='undefined'?undefined:paint(256,256,c=>{
+    c.fillStyle='#242524'
+    c.beginPath();c.arc(128,128,127,0,Math.PI*2);c.fill()
+    clockDial(c,128,128,119,Math.max(0,minute))
+  })
   const dial=new Batch(p=>p,dialMap)
   const update=(time:number)=>{
     const current=Math.floor(time/60)
     if(!dialMap||current===minute)return
     minute=current
-    const c=dialMap.image.getContext('2d')!
-    c.fillStyle='#242524'
-    c.beginPath();c.arc(128,128,127,0,Math.PI*2);c.fill()
-    clockDial(c,128,128,119,minute)
     dialMap.needsUpdate=true
   }
   release.push(()=>dialMap?.dispose())
