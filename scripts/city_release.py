@@ -117,14 +117,21 @@ def fetch_public(origin, path):
         return response.read()
 
 
-def check_pages(origin, dist, live):
+def check_pages(origin, dist, live, *, client_only=False):
     commit = git('rev-parse', 'HEAD').decode().strip()
     revision = pinned_city(commit)
 
     def fetch(path):
         return fetch_public(origin, path)
 
-    if revision:
+    if revision and client_only:
+        # The full check has just read this city from the live address. Both read
+        # the same storage, so the marker shows that this deployment reaches it.
+        app_source = metro_source_digest(commit)
+        producer = city_producer(commit, revision, app_source)
+        require(sha(fetch(f'city/r/{revision}/release.json')) == revision,
+                'Missing or mismatched release inventory')
+    elif revision:
         # Keep every playable cell from the legacy deployment, including
         # hand-built landmarks and walkable areas outside tram corridors.
         legacy = json.loads(fetch('city/city.json'))
@@ -163,6 +170,8 @@ if __name__ == '__main__':
     parser.add_argument('origin')
     parser.add_argument('--dist', type=Path, default=Path('.local/cloudflare/dist'))
     parser.add_argument('--live', action='store_true', help='Also verify the newly deployed Pages client')
+    parser.add_argument('--client-only', action='store_true',
+                        help='Check the client and the city marker, after a full check of the same city')
     parser.add_argument("--pages-preview-project", help="Require a hash-addressed deployment on this Pages project")
     args = parser.parse_args()
     if args.pages_preview_project:
@@ -172,7 +181,7 @@ if __name__ == '__main__':
     waits = [5, 10, 15, 30, 30, 30, 30, 30] if args.live else [5, 5, 5]
     for wait in [*waits, None]:
         try:
-            check_pages(args.origin, args.dist, args.live)
+            check_pages(args.origin, args.dist, args.live, client_only=args.client_only)
             print('Pages check passed:', args.origin)
             break
         except Exception as error:
