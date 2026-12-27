@@ -7,7 +7,7 @@ import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike} from './body/pose.js'
 import {aids} from './aid.js'
 import type {Shape} from '../../render/gpu/lit.js'
-import {bicycles} from './bike.js'
+import {bicycles,cityPanel} from './bike.js'
 import {smallCrowd} from './budget.js'
 import {suitOf} from './body/suit.js'
 import {costumesEnabled} from './costumes.js'
@@ -82,7 +82,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
       add(plane)
     },'shade')
   }
-  let bike:ReturnType<typeof bicycles>|undefined
+  let rental:ReturnType<typeof part>|undefined
+  let bike:ReturnType<typeof bicycles>|undefined,hireBike:ReturnType<typeof bicycles>|undefined
   /** Everybody of this update. Without a body they are still to be made. */
   const cast:CastEntry[]=[],castPool:CastEntry[]=[]
   const worn:{cap?:Instance;phones?:Instance;phone?:Instance;fine?:Instance;mouth?:Instance}={}
@@ -143,6 +144,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     return slot
   }
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null,unseen=false){
+    if(person.cityBike==='saddle'){
+      const base=standing(person).multiply(frame.makeRotationZ(-(person.bank??0)))
+      ;(rental??=part(1,cityPanel,'paint'))(base)
+      ;(hireBike??=bicycles(part,true))(base,0xffc400,person.footing?.phase??0,person.wheel,person.steer,true)
+      return
+    }
     const {id,x,y,z,pose,robe,towel,wears}=person
     if(eye){
       if(!moved&&hasLast&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
@@ -198,7 +205,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
     // What is not part of the body cannot fade, and comes when half of its owner is there.
     if((person.fade??1)<.5)return
     if(!person.aboard&&pose!=='sit'&&!person.sill)(shade??=footShade())(standing(person),undefined,0,.026)
-    if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
+    if(person.cityBike==='pushing'){
+      const base=standing(person).multiply(frame.makeTranslation(.47,0,-.12))
+      ;(rental??=part(1,cityPanel,'paint'))(base)
+      ;(hireBike??=bicycles(part,true))(base,0xffc400,0)
+    }else if(person.cityBike)(rental??=part(1,cityPanel,'paint'))(at.base)
+    if(person.cityBike==='follow')(hireBike??=bicycles(part,true))(at.base,0xffc400,at.gait,person.wheel,person.steer)
+    else if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait,person.wheel)
     const {aid}=person
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
     if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)

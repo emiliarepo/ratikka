@@ -123,7 +123,11 @@ export class Streets {
       return {id,p,prev:was.get(id)??p,speed:car.speed}
     }))
     this.clearance.refresh(this.users)
-    if(this.cycles)this.cycles.around(this.users.map(({id,p,speed})=>({...p,id,speed})))
+    if(this.cycles){
+      const around=this.users.map(({id,p,speed})=>({...p,id,speed}))
+      for(const rider of this.others)if(rider.cycle&&rider.id!==undefined)around.push({...rider,id:rider.id})
+      this.cycles.around(around)
+    }
   }
 }
 

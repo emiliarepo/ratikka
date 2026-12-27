@@ -154,7 +154,7 @@ export class HUD{
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
     const work=drive&&!m?g.work:undefined
-    const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
+    const ticket=g.hire?.active?undefined:this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
     if(work)this.offer({action:'transfer',label:work.done?'End shift':(work.on?'Switch off ':'Switch on ')+work.name})
     else if(g.errand?.report)this.offer({action:'transfer',label:'Finish errand'})
     else this.offer(ticket?.urgent?ticket.prompt:(trouble&&troublePrompt(trouble,g.train.s,Math.abs(g.train.speed)))??(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null,this.app.shiftSkip!=null))??ticket?.prompt??null)

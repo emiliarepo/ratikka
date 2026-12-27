@@ -1,3 +1,5 @@
+import type {Grooves} from './bike-surface.js'
+import {BikeHire} from './bike-hire.js'
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
 import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
@@ -289,6 +291,15 @@ export class Session{
   view:JourneyView
   train:Train|Cab
   walker:Pedestrian|null
+  bikesEnabled=false
+  readonly hire=new BikeHire()
+  grooves?:Grooves
+  snowy=false
+  wetSetts=false
+  get bicycle(){return this.hire.ride}
+  bikeOffer(){
+    if(this.bikesEnabled&&this.walking&&this.walker&&this.ground&&!this.aside.active)return this.hire.offer(this.walker,this.ground)
+  }
   declare rider?:Rider|null
   declare lastBellTime?:number
   /** Free metres ahead of the driver's tram, when something stands on the track. */
@@ -450,6 +461,7 @@ export class Session{
   private begin({mode,key,work,stock,assignment,index=0,time,point,view,number=638,s,rideId,offset,manual,parked,displaced,meters=0,seat=3,unit=0,queue,rider}:StartOptions,supported?:Pedestrian){
     if(!knownRoute(key,this.routes)||!['walk','drive','ride'].includes(mode))throw Error('Unknown journey')
     const route=this.routes[key]
+    this.hire.reset()
     const loop=work&&mode==='drive'?nightLoop(route):undefined
     this.work=work&&loop?new NightWork(work,loop.from,loop.to):undefined
     index=clamp(index|0,0,mode==='ride'?route.serviceCount-2:route.stops.length-1)
@@ -837,7 +849,7 @@ export class Session{
   // An entry point must be on the platform side of the car. Avoid offering a
   // train on the adjacent track or on the other level of a crossing.
   boardable(){
-    if(!this.walking)return null
+    if(!this.walking||this.hire.active)return null
     const p=this.walker
     if(!p)return null
     let best:SessionTraffic|null=null,near=Infinity
@@ -915,7 +927,7 @@ export class Session{
     return true
   }
   board(entry=this.boardable()){
-    if(!entry||!this.walker||!this.walking||isScenery(entry.stock)||this.routes[entry.key].passing||!openAtRest(entry))return false
+    if(!entry||!this.walker||!this.walking||this.hire.active||isScenery(entry.stock)||this.routes[entry.key].passing||!openAtRest(entry))return false
     if(!this.traffic.includes(entry)||(!entry.parked&&(entry.stop>=this.routes[entry.key].serviceCount-1||displayService(this.routes[entry.key],entry.run,entry).phase==='depot-leg')))return false
     const found=this.entrance(entry,this.walker)
     if(!found)return false
@@ -1007,9 +1019,20 @@ export class Session{
     this.ground.rata?.advanceStreetLifts?.(this.walker,dt)
     if(this.aside.active){this.velocity=zero();this.pacing=zero();return}
     const {x,y,z}=this.walker
-    stepWalker(this.walker,this.velocity,input,dt,this.ground)
+    if(this.bicycle){
+      const bike=this.bicycle
+      const kind=this.wetSetts&&this.ground.surface(x,z,y).kind
+      const grip=this.snowy?.52:kind==='setts'||kind==='roadsetts'?.75:1
+      if(bike.speed>2.1&&this.grooves?.catches(this.walker,bike.heading))bike.slip()
+      bike.step(this.walker,input,dt,this.ground,grip)
+    }else stepWalker(this.walker,this.velocity,input,dt,this.ground)
     this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
     this.pacing={x:this.walker.x-x,z:this.walker.z-z}
+    if(this.bicycle){
+      this.velocity.x=this.pacing.x/dt
+      this.velocity.z=this.pacing.z/dt
+      this.bicycle.speed=Math.min(this.bicycle.speed,this.pace)
+    }
     this.meters+=Math.hypot(this.pacing.x,this.pacing.z)
   }
   private readonly tracks=()=>Object.values(this.routes).map(r=>r.points)
@@ -1033,6 +1056,7 @@ export class Session{
     if(!ground?.surface)return
     const maker=this.aside.update(walker,previous,dt,this.vehiclesNear(walker),ground,this.tracks,this.vacant)
     if(maker){
+      if(this.bicycle)this.bicycle.speed=0
       this.velocity=zero()
       if(this.aside.far)this.onAside?.(maker)
     }

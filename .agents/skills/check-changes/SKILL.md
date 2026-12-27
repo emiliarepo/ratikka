@@ -63,6 +63,9 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | People on a crossing can pass a stopped bonnet and drivers must give them priority | `tests/walkers.test.mts` checks the path around the bonnet. `tests/one-network.test.mts` compares a crossing with a standing player. |
 | The road meets the surveyed tram bed without a sawtooth edge | `tests/test_rail_verges.py` checks both directions and keeps planted strips. `tests/test_area_bake.py` moves a boundary between unchanged centres and preserves later edits. |
 | Lane lines follow a bridge crest even on preserved station ground | `tests/test_roads.py` checks the rise between two slabs. `tests/test_stage_region.py` refreshes only elevated records twice. |
+| A path alongside a mapped wall keeps its level without cutting the wall short | `tests/test_retaining_stage.py` checks the length of the face and the way beside it |
+| A covered cycle bridge crosses a cutting | `tests/test_road_decks.py` leaves indoor links, private paths, tunnels and paths on level ground alone. |
+| A bridge over rail keeps a measured approach when the ground follows the cutting | `tests/test_road_decks.py` requires returns on both sides of the joint and rejects a crossing path. |
 | A diagonal paved drop has one face across the tile edge, clear of the street and doors | `tests/test_retaining.py` checks the walking mesh, tapered ends, path and door openings, shared edges, traffic islands and incomplete banks |
 | Station paving ends at a steep bank even on a tile with a fitted floor | `tests/test_retaining_stage.py` compares every field except the ground paint and checks a path across a mapped wall |
 | A ramp beside a street of the same name stays below it | `tests/test_graded_streets.py` requires a mapped crossover before joining more widely spaced lanes |
@@ -121,6 +124,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
+| Valmet desk, polished shelf and reflected light stay separated | `tests/flush.test.mts` checks the whole Valmet mesh for overlapping colours. Run it with the cab tests. |
 | No clipped bracket at the desktop windscreen edge | `tests/tram.test.mts` checks the shift card disappears when cropped and returns in full view. `tests/flush.test.mts` checks print clearance. |
 | The desk leaves room for the street in portrait | `tests/lens.test.mts` checks the cab framing and return to landscape. Compare noon, rain and midnight with the same tram and camera at phone width. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |

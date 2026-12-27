@@ -120,7 +120,7 @@ export class GamepadInput extends Controller{
     try{pads=navigator.getGamepads?.()}catch{return this.reset()}
     if(!pads)return this.reset()
     const mode=!app.playing?'ui':metroControlMode(app.metro)??(game.mode==='menu'?'ui':lens.bird?'bird':game.mode)
-    const action=this.sample(pads,mode,now,!!settings.padSwap)
+    const action=this.sample(pads,mode,now,!!settings.padSwap,mode==='walk'&&!app.metro&&!!game.bicycle)
     if(mode==='ui'){
       if(action&&navigation(action)){
         navigate(app,action)

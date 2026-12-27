@@ -6,7 +6,7 @@ import pytest
 import shapely as sh
 
 from compiler.layout import GRASS, PAVE, ROAD, ROCK, TRAM
-from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, build, clear_houses, flatten_specks, pull_teeth, straighten,
+from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, align_face, build, clear_houses, flatten_specks, pull_teeth, straighten,
                                 trim, turned, within)
 from scripts.retaining_walls import BACK, FENCE, FRONT, PARAPET, PATH, RAIL, RAILING, SIZE, Ways, encode, guards, outline
 
@@ -481,3 +481,14 @@ def test_a_partial_face_leaves_the_connected_bank_alone():
     kerb = wall.copy()
     kerb[:, 3] = kerb[:, 2]+SUNK+LIP+.3
     assert not whole_drop(kerb, h, PAVED)
+
+
+def test_a_diagonal_low_corner_stays_behind_the_mapped_wall_when_one_axis_reaches_its_limit():
+    wall = np.linspace([20., 2., 7., 12.], [38., 62., 7., 12.], 61)
+    distance = x-20-.3*(z-2)
+    h = np.where(distance > -.25, 12., 7.)
+    dx, dz = np.zeros_like(x), np.zeros_like(x)
+    align_face(wall, h, dx, dz, mapped=True)
+    corners = (distance >= -1.5) & (distance < -1) & (z > 6) & (z < 56)
+    assert np.min((distance+dx-.3*dz)[corners])/np.hypot(1, .3) > -.3
+    assert max(abs(dx).max(), abs(dz).max()) <= FAR

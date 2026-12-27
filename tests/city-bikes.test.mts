@@ -7,7 +7,7 @@ import {lettering} from '../web/ui/map/lettering.js'
 import {mapPalette} from '../web/ui/map/palette.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {stations,dockOccupied} from '../web/life/city-bikes.js'
+import {stations,dockOccupied} from '../web/travel/city-bikes.js'
 
 test('city bike stations have distinct identities and fit their source capacity',()=>{
   assert.equal(new Set(stations.map(s=>s.id)).size,stations.length)

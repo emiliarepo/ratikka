@@ -134,7 +134,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit
   const h=cycling?1:look.height,old=Math.max(0,look.age-66)/24
-  transform(null,0,0,0,0,0,0,h,h,h,scaleOnly)
+  transform(null,0,0,0,0,0,-(actor.bank??0),h,h,h,scaleOnly)
   const gait=footing?.phase??(distance*(cycling?-2.1:4.48/h)+beat)
   const run=footing?.run??0
   const stride=footing?.effort??(walking?Math.min(1,Math.abs(speed)):0)

@@ -43,6 +43,31 @@ for(const [stock,line] of [['x54','12'],['x34','4']] as const)test(`a detailed $
   assert.equal(making().size,0,'the pool still has it')
 })
 
+test('a Metro prepares one oncoming Artic early and still changes the model at 100 m',()=>{
+  const route=new Route('test',{line:'15',length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
+    points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
+  let joined=0
+  const fleet=new Fleet({test:route},()=>{joined++;return ()=>{}},0),camera=new PerspectiveCamera()
+  const entry={key:'test',s:0,uid:'b',unit:0,run:{number:703},stock:'x54',speed:14,doors:0,doorSide:1,direction:1}
+  const game={mode:'walk',view:'walk',others:[entry],ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0]
+  const frame={time:1,clock:0,night:0,weather:'clear'}
+  fleet.setRoute('test')
+  function look(metres:number,aboard=true){
+    camera.position.set(0,2,-metres)
+    fleet.update(game,{...frame,metroRide:aboard},camera,false,{x:0,z:1},0)
+    return fleet.visible[0].train
+  }
+  for(let i=0;i<300;i++)look(240,false)
+  assert.equal(joined,1,'a walker does not need the detailed body so far away')
+  look(235)
+  assert.equal(joined,1,'only the first step')
+  for(let i=0;i<300;i++)look(220)
+  assert.equal(joined,2,'the whole body is ready before the ordinary approach')
+  assert.equal(look(101).seats.length,0)
+  assert.ok(look(99).seats.length>0)
+  assert.equal(joined,2,'the prepared body is reused')
+})
+
 test('a surface tram prepared from the bore joins the scene only in the first open frame',()=>{
   const route=new Route('test',{line:'12',length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
     points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})

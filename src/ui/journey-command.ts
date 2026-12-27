@@ -15,6 +15,12 @@ export function journeyCommand(name:string,game:Session,metro?:Pick<Underground,
   }
   if(name==='take')return active.takeOver()?{transition:true}:{}
   if(name==='transfer'){
+    const bike=!train&&game.walking&&game.bikeOffer?.()
+    if(bike&&game.walker){
+      const message=game.hire.use(bike,game.walker)
+      game.velocity.x=game.velocity.z=0
+      return {message,duration:3500,transition:true}
+    }
     if(train?.crossing||train?.lift(true)||(!train&&game.walking&&game.railLift?.(true)))return {}
     const action=train?null:game.interaction()
     if(action==='take'||train?.facingControls)return journeyCommand('take',game,metro)

@@ -3,7 +3,7 @@ import {contactShade} from '../../render/dress.js'
 import {pavementBudget} from '../../render/levels.js'
 import type {Solid} from '../../town/ground/solids.js'
 import {cellKey,localSurface,type Ground} from '../../town/ground/spatial.js'
-import {stations,dockOccupied} from '../city-bikes.js'
+import {stations,occupied} from '../../travel/city-bikes.js'
 import {bikeFrame,cityKit} from './bike.js'
 import {type ShapeKit,shape,V,sides} from './kit.js'
 
@@ -72,7 +72,7 @@ export function createRacks(group:Group,material:Material,ground:Ground){
         dock.setMatrixAt(dock.count++,matrix)
         matrix.makeScale(1.45,1,.6).premultiply(rotation).setPosition(u-.69*s,front+.025,v-.69*c)
         shade.setMatrixAt(shade.count++,matrix)
-        if(dockOccupied(i,station.bikes,docks)){
+        if(occupied(station,i)){
           bike.setMatrixAt(bike.count++,matrix.copy(rotation).setPosition(u,y,v))
           matrix.makeScale(1.1,1,2.52).premultiply(rotation).setPosition(u,y+.025,v)
           matrix.elements[9]=rise*2.52
