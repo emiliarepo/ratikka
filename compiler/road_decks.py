@@ -481,8 +481,11 @@ def triangles(shape, axis):
         if g.geom_type != 'Polygon' or g.area < .05:
             continue
         rings = [np.asarray(r.coords)[:-1, :2] for r in (g.exterior, *g.interiors)]
-        xy = np.vstack(rings).round(2)
+        # A thin lip can fold over at centimetre precision. Choose the
+        # diagonals while the polygon still has its original topology.
+        xy = np.vstack(rings)
         ix = earcut.triangulate_float64(xy, np.cumsum([len(r) for r in rings], dtype=np.uint32)).reshape(-1, 3)
+        xy = xy.round(2)
         if len(ix):
             out.append(np.column_stack((xy[:, 0], grade(axis, xy).round(2), xy[:, 1]))[ix[:, ::-1]])
     return np.concatenate(out).reshape(-1).tolist() if out else []
