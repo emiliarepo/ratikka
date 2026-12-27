@@ -189,6 +189,20 @@ test('the floor lookup gives what going through every triangle gives',()=>{
   }
 })
 
+test('a sign sees a pillar across the next square and hangs from the roof directly above',()=>{
+  const root=new Group(),x=3.9,z=3.9,y=.55
+  const board:Spot={berth,r:0,s:0,at:[x,y,z],box:new Box3(new Vector3(x-.3,y+.14,z-.3),new Vector3(x+.3,y+2.3,z+.3)),
+    hanging:new Box3(new Vector3(x-1,y+2.36,z-1),new Vector3(x+1,y+2.94,z+1)),blocked:false,crowded:false,roof:Infinity,
+    board:{tx:0,tz:1,supports:[Infinity,Infinity]}}
+  const post=new Mesh(new BoxGeometry(.1,3,.1)),roof=new Mesh(new BoxGeometry(3,.2,2))
+  post.position.set(x+.8,y+1.5,z+4.9)
+  roof.position.set(x,y+5,z)
+  root.add(post,roof)
+  finish(survey(root,[board]))
+  assert.ok(board.hidden&&!board.blocked&&!board.crowded)
+  for(const height of board.board!.supports)assert.ok(Math.abs(height-y-4.9)<1e-5)
+})
+
 test('the search for free spots finds what looking at every triangle finds',()=>{
   const roll=dice(11),root=new Group()
   for(let n=0;n<6;n++){
