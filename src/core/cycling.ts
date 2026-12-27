@@ -12,6 +12,23 @@ export class Bicycle{
   private safe=1
   private turning=0
   bar=0
+  pedalling=false
+  effort=0
+  surface:'paved'|'setts'|'snow'|'gravel'='paved'
+  railHits=0
+  private onRail=false
+  private jolt=0
+  contact(crossing:boolean){
+    if(crossing&&!this.onRail&&this.speed>.4){
+      this.railHits++
+      this.jolt=1
+    }
+    this.onRail=crossing
+  }
+  get shake(){
+    const setts=this.surface==='setts'?.005*Math.min(1,this.speed/3)*Math.sin(7*this.wheel):0
+    return setts+.014*this.jolt*Math.sin((1-this.jolt)*Math.PI*2)
+  }
   recover(){
     this.down=0
     this.safe=1.5
@@ -55,6 +72,9 @@ export class Bicycle{
   }
 
   step<P extends Walker&{y:number}>(p:P,input:WalkInput,dt:number,ground:WalkGround<P>,grip=1){
+    this.jolt=Math.max(0,this.jolt-8*dt)
+    this.pedalling=false
+    this.effort*=Math.exp(-dt*8)
     this.safe=Math.max(0,this.safe-dt)
     if(this.down>0){
       this.down=this.down<=dt+1e-9?0:this.down-dt
@@ -108,6 +128,10 @@ export class Bicycle{
     const slope=clamp((p.y-y)/Math.max(.001,moved),-.25,.25)
     this.grade+=(slope-this.grade)*(1-Math.exp(-moved/.8))
     this.wheel+=moved/.344
-    if(effort)this.crank+=moved*2*Math.PI/5.2
+    this.pedalling=effort>0&&moved>0
+    if(this.pedalling){
+      this.crank+=moved*2*Math.PI/5.2
+      this.effort+=effort*(1-Math.exp(-dt*8))
+    }
   }
 }
