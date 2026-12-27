@@ -1,0 +1,1 @@
+More cars stand along marked kerbs and around the edges of car parks. Lamp posts leave the tracks clear, including at Pasila and Tapanila. At Leppävaara the crossing over line 15 is clear of ramp railings. The stairs beside bridges such as Soukanraitti have individual steps.

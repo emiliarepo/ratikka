@@ -225,9 +225,14 @@ SIDE = [('w9', dict(PATH, bridge='yes', layer='1'), [(90, 60), (100, 60), (110, 
         ('w2', {'highway': 'steps'}, [(100, 53), (100, 39)]), ('w3', PATH, [(100, 39), (100, 20)])]
 
 
-def test_a_stair_beside_a_bridge_runs_from_its_slab_to_the_path_below(clear):
+def test_a_stair_beside_a_bridge_runs_from_its_slab_to_the_path_below(clear, tmp_path):
     # The survey shows no landing, and a heap where the foot of the stair is.
     _, _, after = clear(SIDE, crest=10., notch=np.s_[38:42, 98:103])
+    _, steps = read(tmp_path/'city/paths.rc')['crossings']
+    assert steps['source'] == 'stair' and steps['members'] == ['w2']
+    triangles = np.reshape(steps['faces'][0][2], (-1, 3, 3))
+    assert np.ptp(triangles[::4, :, 1], axis=1).max() == 0
+    assert np.diff(triangles[::4, 0, 1]).min() > .1
     way = after[36:54, 100]
     assert after[53:55, 100] == pytest.approx(16, abs=.1) and way[:2] == pytest.approx(10, abs=.05)
     assert np.diff(way).min() >= 0 and np.diff(way).max() < .5

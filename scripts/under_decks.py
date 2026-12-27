@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler.bridge_stairs import flight  # noqa: E402
 from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
@@ -548,7 +549,7 @@ def flights(ground, ways, rails, decks, standing, rows):
     stairs, bridges, places = {}, {}, []
     for line, half, stair, bridge, ident in rows:
         for end in (0, -1) if stair and not bridge and ident not in built else ():
-            stairs.setdefault(Ways.key(line.coords[end]), []).append((line if end == 0 else sh.reverse(line), half-SHOULDER))
+            stairs.setdefault(Ways.key(line.coords[end]), []).append((line if end == 0 else sh.reverse(line), half-SHOULDER, ident))
         for point in line.coords[1:-1] if bridge and not stair else ():
             bridges.setdefault(Ways.key(point), set()).add(ident)
     slabs = [(sh.Polygon(d['outline']).buffer(0), np.asarray(d['axis'], float), {str(m).split('-over-')[0] for m in d.get('members') or ()})
@@ -563,15 +564,20 @@ def flights(ground, ways, rails, decks, standing, rows):
             if not on:
                 continue
             slab, axis, _ = on[0]
-            stair, half = stairs[foot][0]
+            stair, half, member = stairs[foot][0]
             top = float(grade(axis, np.array([way.coords[0]]))[0])-SEAT
             out = [ways.lines[m] if end == 0 else sh.reverse(ways.lines[m]) for m, end in ways.ends.get(Ways.key(stair.coords[-1]), ())]
             # The bank hides the foot of the stair too, so the way that goes on from it tells how low it is.
             head, *low = ground.at([way.coords[-1], stair.coords[-1], *(way_on.interpolate(PAST).coords[0] for way_on in out)])
             low = min(low)
-            # Only a stair that a person can climb, and only where its head is missing.
-            if not np.isfinite((head, low)).all() or top-head < NOTCH or not STAIR[0] < (top-low)/stair.length < STAIR[1]:
+            # A landing may already be level with the slab while its flight is still missing.
+            if not np.isfinite((head, low)).all() or (top-head < NOTCH and abs(top-head) > .15) or not STAIR[0] < (top-low)/stair.length < STAIR[1]:
                 continue
+            steps = flight(f'stair-{member}', sh.reverse(stair), low, top+SEAT, 2*half, [member])
+            if steps is None or member in built or rails.beds.query(steps.g, predicate='intersects').size:
+                continue
+            decks.append(steps.p)
+            built.add(member)
             whole = sh.LineString([*way.coords, *stair.coords[1:]])
             reach = max(ways.half[n], half)+SIDE
 
@@ -614,10 +620,12 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
         ground.shave(rails.beside(area), standing.climb(area))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
     print(len(banks(ground, ends, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
-    print(len(flights(ground, ways, rails, paths['crossings'], standing, rows)), 'stairs built beside bridges')
+    stairs = flights(ground, ways, rails, paths['crossings'], standing, rows)
+    print(len(stairs), 'stairs built beside bridges')
     release = json.loads((stage/'release.json').read_bytes())
     if areas:
         print(relaid(paths, ground, sh.union_all(areas)), 'slabs laid for train tracks over cleared ways')
+    if areas or stairs:
         data = packed(paths)
         write(stage/'city/paths.rc', data)
         release['files']['paths.rc'] = hashlib.sha256(data).hexdigest()

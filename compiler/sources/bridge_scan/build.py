@@ -9,6 +9,7 @@ import tempfile
 import urllib.request
 
 import numpy as np
+import shapely as sh
 
 SCAN = 'https://ptp.hel.fi/DataHandlers/Lidar_kaikki/Default.ashx?q={}&y=2021'
 
@@ -35,6 +36,19 @@ def measure(path):
     return points[middle[count >= 8]].round(2).tolist()
 
 
+def quarter(name):
+    """Extent of an EPSG:3879 laser sheet. Letters run south to north in each column."""
+    index = 'abcd'.index(name[-1])
+    x = 25_000_000 + int(name[3:6])*1000 + (index//2)*500
+    y = 6_000_000 + int(name[:3])*1000 + (index%2)*500
+    return sh.box(x, y, x+500, y+500)
+
+
+def helsinki(path):
+    features = json.loads(path.read_bytes())['features']
+    return sh.geometry.shape(next(f['geometry'] for f in features if f['properties']['nimi'] == 'Helsinki'))
+
+
 def sheets(city):
     """Helsinki quarter sheets touched by road slabs, including the ends of long bridges."""
     paths = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))
@@ -55,10 +69,14 @@ def main():
     parser.add_argument('folder', type=Path)
     parser.add_argument('names', nargs='*')
     parser.add_argument('--list', type=Path, metavar='CITY', help='list sheets still missing for this city')
+    parser.add_argument('--boundary', type=Path, help='limit --list to Helsinki using EPSG:3879 municipal polygons')
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=True)
     if args.list:
+        boundary = helsinki(args.boundary) if args.boundary else None
         for name in sorted(set(sheets(args.list))):
+            if boundary is not None and not boundary.intersects(quarter(name)):
+                continue
             if not (args.folder/(name+'.json')).exists():
                 print(name)
         return

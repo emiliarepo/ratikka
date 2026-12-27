@@ -2,9 +2,10 @@ import type {Session} from '../web/travel/session.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
+import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Vector3} from 'three'
 import {MeshBasicNodeMaterial,MeshStandardNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {Gait} from '../web/core/gait.js'
 import {markSetts} from '../web/town/streets/paint.js'
 import {streetScene,Neighbours} from '../web/scene/street.js'
@@ -85,6 +86,22 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
   assert.equal(digest(roots,rows),'857ed1731176fa77d0524594bd1bb2069ce437cc339225d622c752e5c6076bc2')
   crowd.life.dispose()
+})
+
+test('the rain cap covers the middle of a street bin from above on High',()=>{
+  const tile:Tile={version:1,i:0,k:0,edgePixels:null,buildings:[],plants:[],key:'0_0',x:0,z:0,dim:194,factor:1,
+    h:new Int16Array(193**2).fill(320),ground:new Uint8Array(194**2).fill(7),
+    blocked:new Uint8Array(4657),walls:[],rails:[],props:[['bin',44,3.2,82,.2,1,'w']]}
+  const before=levels.indexOf(initialLevel)
+  try{
+    startGraphics(4)
+    const bin=streetScene(tile,0)?.getObjectByName('street furniture')
+    assert.ok(bin instanceof Mesh)
+    const ray=new Raycaster(new Vector3(44.04,5,82.02),new Vector3(0,-1,0))
+    const [hit]=ray.intersectObject(bin)
+    assert.ok(hit&&hit.point.y>4.18&&hit.point.y<=4.2)
+    bin.geometry.dispose()
+  }finally{startGraphics(before)}
 })
 
 test('only paint on setts is marked, and its other colours stay',()=>{

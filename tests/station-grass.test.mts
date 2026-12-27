@@ -28,7 +28,7 @@ const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).path
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(`${city}/${name}.rc`)).toString())
 const skip=!existsSync(city+'/paths.rc')&&'No local city'
 type Island=Parameters<typeof coastIslands>[0][number]&{seams?:number[]}
-type Paths={rata?:{islands:Island[],lines:{points:[number,number,number][]}[]},yard?:YardData,routes:Record<string,unknown>}
+type Paths={rata?:{islands:Island[],lines:{points:[number,number,number][]}[]},yard?:YardData,routes:Record<string,{vehicle?:string,points?:number[][]}>}
 /** The tallest blade, and a floor this much higher hides it. */
 const TALL=.55
 
@@ -364,12 +364,13 @@ test('people walk between the street and the platform on every ramp',{skip},t=>{
   const {paths,rata,ground,tileAt}=world()
   if(!rata||!paths.rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
   const STEP=.41,wrong:string[]=[],near=new Set<string>(),here=ramps.filter(r=>paths.rata?.islands.some(i=>i.ids.includes(r.deck)))
+  const tracks=[...paths.rata.lines.map(l=>l.points),...Object.values(paths.routes).flatMap(r=>!r.vehicle&&r.points?[r.points]:[])]
   for(const {id,width,line,top,foot} of here){
     const [ax,az]=line[0],[bx,bz]=line[line.length-1]
     rata.update({},{x:ax,y:top+2,z:az})
     const stands=uprights(rata),length=line.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-line[i][0],p[1]-line[i][1]),0)
-    // A train and its passengers need 1.9 m beside the middle of the track.
-    for(const {points} of paths.rata.lines)for(const [i,q] of points.entries()){
+    // A crossing of a tram track must stay level and clear of ramp railings too.
+    for(const points of tracks)for(const [i,q] of points.entries()){
       const p=points[i-1]
       if(!p||Math.hypot(q[0]-ax,q[2]-az)>60)continue
       for(const [k,b] of line.entries()){

@@ -5,7 +5,7 @@ import {interior as university} from '../../metro/university/platform.js'
 import {interior as koivusaari} from '../../metro/koivusaari/platform.js'
 import {interior as ruoholahti} from '../../metro/ruoholahti/platform.js'
 import {interior as kamppi} from '../../metro/kamppi/platform.js'
-import {platformLight} from './illumination.js'
+import {platformLightSteps} from './illumination.js'
 import {lightIsland} from '../../metro/central/rautatientori-finishes.js'
 import {interior as rautatientori} from '../../metro/central/rautatientori.js'
 import {createTapiola} from '../../metro/tapiola/index.js'
@@ -628,7 +628,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     const central=interior===rautatientori
     if(central)lightIsland(group,frame,maps.stone)
     const bright=island&&island!=='sea'&&island!=='ice'
-    const lamps=platformLight(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile)
+    const lamps=yield* platformLightSteps(group,frame,maps.stone,central?'central':bright?'island':'vault',maps.tactile)
     if(lamps)dispose.push(lamps)
     if(opening?.length){
       const materials=new Set<Material>(),keep=outside(opening)

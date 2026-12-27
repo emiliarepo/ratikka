@@ -101,24 +101,33 @@ export function model(species:number):TreeModel {
     // Keep tips and spray hinges at their measured clearance envelopes.
     const joint=root.clone().add(radial(a-.12,d*.48,dy*.48))
     const tip=root.clone().add(radial(a+.16,d,dy))
-    const b=radius*(spruce?.32:broad?.78:.58)*(1-t*.75)
+    const b=radius*(spruce?.32:broad?.61:.58)*(1-t*.75)
     let stem=attachment(root.y)
     if(broad){
-      let best=.18
+      let best=.132
       for(const fork of forks){
         const rise=joint.y-fork.y
-        if(rise<.054||rise>.19||fork.x*joint.x+fork.z*joint.z<=0)continue
+        if(rise<.054||rise>.128||fork.x*joint.x+fork.z*joint.z<=0)continue
         const score=Math.hypot(joint.x-fork.x,joint.z-fork.z)+Math.abs(.115-rise)
         if(score<best){stem=fork;best=score}
       }
       forks.push(joint)
     }
     const elbow=stem.clone().lerp(joint,.54)
-    elbow.y+=d*(spruce?.12:birch?.16:pine?-.09:-.07)
-    if(broad)elbow.add(radial(a+1.57,.16*d*Math.sin(i*3.7),d*(.081+.14*Math.cos(i*2.7))))
-    if(t<.5)limbs.push([stem,elbow,b,b*.88,4],[elbow,joint,b*.88,b*.69,4])
+    if(broad){
+      // A secondary leader starts well away from the trunk. Bend it in
+      // proportion to its own span, or short forks turn back on themselves.
+      const span=joint.distanceTo(stem)
+      elbow.add(radial(a+1.57,.14*span*Math.sin(i*3.7),span*((birch?.072:-.06)+.09*Math.cos(i*2.7))))
+    }else elbow.y+=d*(spruce?.12:-.09)
+    const sides=t<.5?4:3
+    if(broad||t<.5)limbs.push([stem,elbow,b,b*.88,sides],[elbow,joint,b*.88,b*.69,sides])
     else limbs.push([stem,joint,b,b*.69,3])
-    limbs.push([joint,tip,b*.69,b*.19,3])
+    // The main shoot bends towards the light. Side shoots leave it
+    // successively, instead of forming a fan of equally heavy spokes.
+    const bend=broad?joint.clone().lerp(tip,.49).add(radial(a+1.57,.087*d*Math.cos(i*4),-.061*d)):joint
+    if(broad)limbs.push([joint,bend,b*.64,b*.39,3],[bend,tip,b*.39,b*.12,3])
+    else limbs.push([joint,tip,b*.69,b*.19,3])
     const scale=(.87+r()*.27)*(1-(broad?.39:.53)*t)
     for(let j=0;j<(spruce?3:broad?4:5);j++) {
       const yaw=broad?a+(j-2)*1.13+r()*.38:a+j*2.4+r()*.7
@@ -128,11 +137,13 @@ export function model(species:number):TreeModel {
       if(!spruce && !j) p.copy(joint)
       p.y=Math.max(0,Math.min(1,p.y))
       if(broad&&j){
-        // A fork carries the spray out from the main bough. A shallow
-        // upward crook leaves the lower branches visible against the sky.
-        const knee=joint.clone().lerp(p,.47+.19*Math.sin(yaw*4))
-          .add(radial(yaw,.14*w,h*(.12*Math.sin(i*2.8+j)-.046)))
-        limbs.push([joint,knee,b*.48,b*.26,3],[knee,p,b*.26,0,3])
+        const start=j===1?joint:j===2?bend:tip
+        if(j===3||j===2&&t>=.5)limbs.push([start,p,b*.16,0,3])
+        else{
+          const knee=start.clone().lerp(p,.46).add(radial(yaw,.076*w,h*(.049*Math.sin(i*2.8+j)-.014)))
+          const thick=b*(j===1?.37:.26)
+          limbs.push([start,knee,thick,thick*.48,3],[knee,p,thick*.48,0,3])
+        }
       }else if(!spruce&&j)limbs.push([joint,p,b*.42,0,3])
       const angle=(r()-.5)*(birch?.76:pine?.63:1.45)
       card(p,w,h,yaw,angle,spruce?1.65+r()*1.25:(r()-.44)*(birch?.84:broad?1.28:pine?1.1:1.85),

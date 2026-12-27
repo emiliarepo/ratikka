@@ -65,7 +65,10 @@ export function snowCover(p:V2,x:V2,y:V2,{pavement}:{pavement:F}){
     .add(part(ASPHALT,v=>v.div(2.6),0).mul(mix(.1,.06,pavement)))
   const {mark,tread,close}=tyrePaths(p,x,y)
   const walk=float(.94).sub(tread.mul(.54)).add(field.sub(.54).mul(.25)).clamp(.34,1)
-  const road=field.sub(.54).mul(.65).add(.9).sub(mark.mul(.83)).clamp(.06,1)
+  // Only the centre of the road wear map is packed down to ice.
+  // Leave powder between passes and break the edges with the snow field.
+  const core=smoothstep(.39,.55,mark.sub(field.sub(.54).mul(.57)))
+  const road=field.sub(.54).mul(.65).add(.9).sub(core.mul(.54)).clamp(.18,1)
   return mix(mix(COVERED[0],road,close),mix(COVERED[1],walk,close),pavement)
 }
 /** Linear colour of trodden snow. */

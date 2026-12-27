@@ -4,6 +4,7 @@ import {BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,
 import {createTrack,type TrackPaths} from '../web/town/track/index.js'
 import {buildSupports,networkWires} from '../web/town/track/wires/index.js'
 import {lowRoofs} from '../web/town/track/wires/low-roof.js'
+import {initialLevel,levels,startGraphics} from '../web/render/levels.js'
 import {Route,type Routes,type Point} from '../web/core/route.js'
 
 test('all compiled directions can support a span, including new lines and chained joins',()=>{
@@ -25,6 +26,34 @@ test('all compiled directions can support a span, including new lines and chaine
   assert.equal(geometry.length,4)
   geometry.forEach(g=>g.dispose())
   material.dispose()
+})
+
+test('a contact ribbon keeps its centre on the staggered wire over a rising track',()=>{
+  const key='12-0',points=Array.from({length:61},(_,i):Point=>[5*i,i*.04,2])
+  const routes={[key]:new Route(key,{points,length:300,first:0,last:300,speed:points.map(()=>25),stops:[]})}
+  const before=levels.indexOf(initialLevel),batches:BufferGeometry[]=[]
+  try{
+    startGraphics(4)
+    const at=networkWires(routes,{shared:{[key]:[]}},mesh=>{assert.ok(mesh);batches.push(mesh.geometry)},null)
+    assert.equal(batches.length,1)
+    const {position,wire}=batches[0].attributes
+    assert.equal(position.count,48)
+    assert.notEqual(at(key,150)[2],2)
+    for(let i=0;i<position.count;i+=4){
+      const start=at(key,i/4*25),end=at(key,(i/4+1)*25)
+      for(const [j,point] of [start,end,end,start].entries()){
+        const v=i+j
+        for(let k=0;k<3;k++){
+          assert.ok(Math.abs(position.getComponent(v,k)-point[k])<.00001)
+          assert.ok(Math.abs(wire.getComponent(v,k)-(end[k]-start[k]))<.00001)
+        }
+        assert.ok(Math.abs(wire.getW(v)-(j<2?-.016:.016))<.00001)
+      }
+    }
+  }finally{
+    startGraphics(before)
+    for(const g of batches)g.dispose()
+  }
 })
 
 test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=>{
