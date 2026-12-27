@@ -26,14 +26,23 @@ function distance(outline:readonly Plan[],x:number,z:number){
  * ground: river banks and open cuts below `dry` stay as surveyed.
  */
 export function gradeGround(tile:Tile,pads:readonly Pad[],dry=.5):Tile{
-  const h=tile.h.slice(),near=pads.filter(({outline:[[x,z]]})=>
+  const near=pads.filter(({outline:[[x,z]]})=>
     x>tile.x-120&&x<tile.x+312&&z>tile.z-120&&z<tile.z+312)
   if(!near.length)return tile
   const bank=(x:number,z:number)=>Math.max(...near.map(p=>p.height-p.slope*distance(p.outline,x,z)))
-  for(let k=0;k<193;k++)for(let i=0;i<193;i++){
-    const at=k*193+i,old=tile.h[at]
-    if(old<dry*100)continue
-    h[at]=Math.max(old,Math.round(100*bank(tile.x+i,tile.z+k)))
+  const h=tile.h.slice()
+  // Even the lowest dry sample cannot be raised beyond this margin from the paving.
+  for(const {height,slope,outline} of near){
+    const reach=slope>0?Math.max(0,(height-dry)/slope):Infinity
+    const xs=outline.map(([x])=>x-tile.x),zs=outline.map(([,z])=>z-tile.z)
+    const left=Math.max(0,Math.floor(Math.min(...xs)-reach)),right=Math.min(192,Math.ceil(Math.max(...xs)+reach))
+    const top=Math.max(0,Math.floor(Math.min(...zs)-reach)),bottom=Math.min(192,Math.ceil(Math.max(...zs)+reach))
+    for(let k=top;k<=bottom;k++)for(let i=left;i<=right;i++){
+      const at=k*193+i
+      if(tile.h[at]<dry*100||slope>=0&&h[at]>=height*100)continue
+      const grade=height-slope*distance(outline,tile.x+i,tile.z+k)
+      h[at]=Math.max(h[at],Math.round(100*grade))
+    }
   }
   // Trees and lamps stand on the new surface.
   return {...tile,h,
