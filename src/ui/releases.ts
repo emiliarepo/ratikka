@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.30.0',
+    date:'2026-12-27',
+    notes:[
+      'On clear days, warm sunlight and cool shade fall across the houses, and windows sit deeper in their walls.',
+      'Houses keep the wall colour that was measured from the real ones.',
+      'Waves rise and fall near the bridges, with loose granite and reeds along natural shores.',
+      'Rides pause less as trains, trams and large landmarks such as those at Hakaniemi come into view.',
+      'On phones, the first street can appear sooner.'
+    ]
+  },
+  {
     version:'2.29.0',
     date:'2026-12-27',
     notes:[

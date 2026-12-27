@@ -45,7 +45,7 @@ const deepLamps=(light:Light)=>{
 export function masonryLight(light:Light,u:SkyUniforms,n:V3,coverage:F=one){
   const clear=u.sunBright.mul(smoothstep(.26,.64,u.sunDir.y)).mul(one.sub(u.snow))
   const masonry=clear.mul(coverage).mul(one.sub(abs(n.y)))
-  light.indirectDiffuse.mulAssign(mix(vec3(1),vec3(.55,.72,1.02),masonry))
+  light.indirectDiffuse.mulAssign(mix(vec3(1),vec3(.69,.72,.77),masonry))
   light.directDiffuse.mulAssign(mix(vec3(1),vec3(1.19,1.09,.98),masonry))
 }
 /** A tile of houses, with the table of the windows in its walls. */

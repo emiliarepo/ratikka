@@ -1,5 +1,13 @@
 # RATIKKA changelog
 
+## 2.30.0 · 2026-12-27
+
+- On clear days, warm sunlight and cool shade fall across the houses, and windows sit deeper in their walls.
+- Houses keep the wall colour that was measured from the real ones.
+- Waves rise and fall near the bridges, with loose granite and reeds along natural shores.
+- Rides pause less as trains, trams and large landmarks such as those at Hakaniemi come into view.
+- On phones, the first street can appear sooner.
+
 ## 2.29.0 · 2026-12-27
 
 - Daylight fills the halls of Helsinki Central and Pasila. Low sun falls through the arch, and on High and Ultra the stone floors reflect the windows and the people.
