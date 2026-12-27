@@ -36,7 +36,9 @@ function taken(tile:{kerbParking?:boolean;props?:readonly (readonly [string,numb
     }
     parked.set(tile,cars=squares)
   }
-  return !!cars.get(square(Math.floor(x/SQUARE),Math.floor(z/SQUARE)))?.some(([u,v,c,s])=>Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side)
+  const near=cars.get(square(Math.floor(x/SQUARE),Math.floor(z/SQUARE)))
+  if(near)for(const [u,v,c,s] of near)if(Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side)return true
+  return false
 }
 
 // The rebuilt motorway at Kalasatama brings its own cars on its own deck.
