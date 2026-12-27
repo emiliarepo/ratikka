@@ -138,3 +138,24 @@ test('deck faces distinguish track, cycleway and footpath without changing handr
     assert.deepEqual(tags,new Set([0,1,2]))
   }finally{bridge.dispose()}
 })
+
+test('a long bridge outside the view stops drawing while either end stays visible on approach',()=>{
+  const bridge=createBridges([{name:'span',way:'test',kind:'slab',a:0,b:200,left:8,right:12,piers:[],
+    points:[[0,0,0,1,0],[200,0,0,1,0]],heights:[[0,0],[0,0]]}])
+  try{
+    const deck=bridge.group.getObjectByName('span / grain')
+    assert.ok(deck instanceof THREE.Mesh)
+    const eye=new THREE.OrthographicCamera(-2,2,2,-2,.1,300)
+    eye.position.set(100,30,-40)
+    eye.lookAt(100,0,-40)
+    eye.updateMatrixWorld()
+    const view=new THREE.Frustum().setFromProjectionMatrix(eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse))
+    assert.ok(view.intersectsObject(deck),'the broad sphere alone reaches the camera')
+    assert.equal(deck.intersectsFrustum(view),false)
+    for(const x of [1,199]){
+      bridge.group.position.set(100-x,0,-40)
+      bridge.group.updateMatrixWorld()
+      assert.ok(deck.intersectsFrustum(view))
+    }
+  }finally{bridge.dispose()}
+})
