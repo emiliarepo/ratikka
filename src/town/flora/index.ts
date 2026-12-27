@@ -2,6 +2,7 @@ import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {Batch,footprint} from '../../render/mesh.js'
 import {contactShade} from '../../render/dress.js'
 import type {SkyUniforms} from '../../render/weather.js'
+import {surfaceId,type Tile} from '../ground/spatial.js'
 import {random} from '../../core/random.js'
 import {atlas,type Season} from './atlas.js'
 import { seasonal, growth } from './seasons.js'
@@ -13,6 +14,31 @@ export interface FloraFrame {time?:number;season?:Season;wind?:number}
 
 const far=species.length-1
 const woody=(id:number)=>id<4||id>=7
+
+type Shoot=readonly [...Plant,east?:number,south?:number]
+
+// Keep the compiler's root and clearance. Only the anonymous undergrowth
+// on woodland and scrub can change habit. Planted beds keep their species.
+export function understory(plant:Plant,tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'|'h'>):Shoot {
+  const [x,y,z,h,kind,seed,id]=plant
+  if(kind!=='bush'||id||h<1)return plant
+  const ground=surfaceId(tile,x,z)
+  if(ground!==2&&ground!==3)return plant
+  const i=Math.max(1,Math.min(191,Math.round(x-tile.x)))
+  const j=Math.max(1,Math.min(191,Math.round(z-tile.z))),at=i+j*193
+  const east=(tile.h[at+1]-tile.h[at-1])*.005,south=(tile.h[at+193]-tile.h[at-193])*.005
+  // North-facing banks and woodland retain moisture. Gaps follow the
+  // terrain, with individual shoots breaking up the edges of a stand.
+  const shade=Math.min(.35,Math.max(-.25,south*.6+(ground===2?.18:0)))
+  const patch=Math.sin(.31*x+.17*z+Math.sin(z*.43))*.31+Math.sin(.57*z-.21*x)*.22
+  const pick=(Math.imul(seed,2246822519)>>>0)/4294967296
+  const vigour=patch+shade+.34*(pick-.5)
+  if(vigour<-.18||pick<.19)return [x,y,z,h*(.34+pick*.34),'grass',seed]
+  const foot=Math.min(.19,.08+.17*(Math.abs(east)+Math.abs(south)))
+  const age=((Math.imul(seed,3266489917)>>>8)&255)/255
+  const size=.57+.49*vigour+.76*age*age
+  return [x,y-foot,z,Math.min(2.16,h*size+foot),kind,seed,id,east,south]
+}
 
 export function createFlora(sky?:SkyUniforms) {
   const shade=contactShade()
@@ -42,8 +68,8 @@ export function createFlora(sky?:SkyUniforms) {
     out.setRGB(level?Math.min(1.97,red)+projection*2:red,light*sg,light*(.92+r()*.33)*sb)
   }
 
-  function makeTile(plants:readonly Plant[],level=0,blend:boolean|'small'=false,roots=false) {
-    const group=new Group(), buckets=new Map<number,[Plant,number][]>()
+  function makeTile(plants:readonly Shoot[],level=0,blend:boolean|'small'=false,roots=false) {
+    const group=new Group(), buckets=new Map<number,[Shoot,number][]>()
     const patches=roots?new Batch():undefined
     for(const plant of plants) {
       const id=species.indexOf(plant[4] as typeof species[number])
@@ -70,7 +96,7 @@ export function createFlora(sky?:SkyUniforms) {
       mesh.receiveShadow=level===0
       for(let i=0;i<count;i++){
         const [plant,id]=items[i]
-        const [x,y,z,h,,seed]=plant
+        const [x,y,z,h,,seed,,east,south]=plant
         ids[i]=id
         seeds[i]=seed
         const r=random(Math.imul(seed,2654435761))
@@ -83,7 +109,13 @@ export function createFlora(sky?:SkyUniforms) {
         const w=base*g[0]*patch,d=base*(.86+r()*.28)*g[2]*patch
         const angle=r()*Math.PI*2
         const a=level?0:angle
-        matrix.makeRotationY(a).scale(scale.set(w,h*g[1]*patch,level?w:d)).setPosition(x,y,z)
+        matrix.makeRotationY(a).scale(scale.set(w,h*g[1]*(east===undefined?patch:.91),level?w:d)).setPosition(x,y,z)
+        // The card turns about its root in world space. A shear along
+        // both terrain axes keeps its lower edge on the bank at any bearing.
+        if(east!==undefined&&south!==undefined){
+          matrix.elements[1]=w*Math.max(-.8,Math.min(.8,east))
+          matrix.elements[9]=w*Math.max(-.8,Math.min(.8,south))
+        }
         mesh.setMatrixAt(i,matrix)
       }
       mesh.computeBoundingSphere()

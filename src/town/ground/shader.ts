@@ -262,6 +262,17 @@ export function createGround(u:GroundUniforms){
         albedo.mulAssign(vec3(.64,.85,.91).mul(blades.mul(near).add(1)))
         look.lean.assign(vec2(tuft.add(tips),turf.sub(.5)).mul(.64).mul(near).mul(one.sub(snow)))
       })
+      if(!initialLevel.compact)If(high.and(among(id,2,3)),()=>{
+        // Dry crowns of grass stand above a cooler mat. Keep their colour
+        // in clumps large enough to see across the verge from a moving cab.
+        const patch=mineral.b.mul(.57).add(scatter.mul(.43)).toVar()
+        const crown=smoothstep(.33,.69,patch.add(speck.sub(.5).mul(.18))).toVar()
+        const growth=mix(vec3(.48,.69,.66),vec3(1.34,1.19,.78),crown)
+        const thatch=turf.sub(.5).mul(.61).add(fines.b.sub(.5).mul(.41))
+        const rim=blend.mul(select(second.equal(9),1,.38)).mul(one.sub(stain.mul(.58)))
+        albedo.mulAssign(mix(vec3(1),growth.mul(one.add(thatch)).mul(u.night.mul(.39).add(1)),near))
+        albedo.assign(mix(albedo,vec3(.23,.158,.083).mul(stain.add(.56)),rim.mul(near)))
+      })
       // Lit autumn turf loses the bright straw tips visible in sunlight.
       const straw=mix(vec3(1.55,.88,.68),vec3(.76,.72,.69),u.night)
       albedo.assign(mix(albedo,albedo.mul(straw),autumn))
@@ -343,6 +354,12 @@ export function createGround(u:GroundUniforms){
         a.assign(clamp(chips.mul(depth).add(speck.sub(.5).mul(.26)).add(.96),.28,1.82))
         look.lean.assign(fines.gb.sub(.5).mul(depth).mul(.78).mul(one.sub(snow)))
         If(id.equal(9),()=>{
+          if(!initialLevel.compact)If(high,()=>{
+            // Fine dust on compacted gravel, darker stones at its shoulder.
+            const bank=blend.mul(select(second.lessThan(3.5),1,.36))
+            const stone=smoothstep(.24,.74,mineral.b.mul(.7).add(speck.mul(.3))).sub(.5)
+            albedo.mulAssign(vec3(.97,.91,.84).mul(one.add(stone.mul(.47)).sub(bank.mul(.8))))
+          })
           // Compacted fine gravel between loose, rain-darkened patches.
           const pressed=smoothstep(.34,.67,mineral.b.mul(.65).add(speck.mul(.35))).mul(near)
           albedo.mulAssign(mix(vec3(.56,.51,.46),vec3(1.08,1.04,.98),pressed).mul(one.sub(water.mul(.31))))
@@ -469,6 +486,42 @@ export function createGround(u:GroundUniforms){
       })
       const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
       albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(among(id,7,8,13,24,25),.12,.66)).mul(select(trodden,0,1))))
+    })
+    // A paved path can share a material cell with the bank between
+    // tracks. Dress only the slopes next to ballast and the narrow
+    // strips enclosed by it. Keep level paths and crossings clear.
+    if(!initialLevel.compact)If(high.and(near.greaterThan(0)).and(snow.lessThan(1)).and(among(id,6,15)),()=>{
+      const clear=near.mul(one.sub(snow))
+      const beside=(x:number,z:number)=>{
+        const at=groundUV.add(vec2(x,z).mul(origin.z)).add(mineral.gb.sub(.5).mul(.48)).add(1)
+        return material(ivec2(clamp(at,vec2(0),dim.sub(1)))).toVar()
+      }
+      const slope=length(normalLocal.xz).toVar()
+      const shoulder=smoothstep(.07,.20,slope).toVar()
+      If(id.equal(6),()=>{
+        const rail=(x:number,z:number)=>beside(x,z).equal(15)
+        const north=rail(0,-9).or(rail(0,-4)),south=rail(0,9).or(rail(0,4))
+        const west=rail(-9,0).or(rail(-4,0)),east=rail(9,0).or(rail(4,0))
+        const enclosed=north.and(south).or(west.and(east))
+        const bank=north.or(south).or(west).or(east)
+        // Even at a flat crest, keep the ballast colour between tracks.
+        // On the outer side leave the level pavement beside the bank.
+        shoulder.assign(select(enclosed,1,select(bank,smoothstep(.014,.067,slope),0)))
+      }).Else(()=>{
+        // Dry grass creeps onto the ballast from the outside of the
+        // cutting. Vary the reach with the same field as the turf.
+        const verge=(x:number,z:number)=>select(beside(x,z).lessThan(3.5),1,0)
+        const edge=verge(1,0).add(verge(-1,0)).add(verge(0,1)).add(verge(0,-1)).min(1)
+        shoulder.assign(max(shoulder,edge.mul(smoothstep(.21,.69,stain.add(speck.sub(.5).mul(.61))))))
+      })
+      const earth=mix(vec3(.086,.08,.066),vec3(.19,.154,.068),smoothstep(.26,.65,stain))
+      const scrub=mix(earth,vec3(.068,.106,.036),smoothstep(.28,.65,mineral.b.add(speck.sub(.5).mul(.3))))
+      const cover=shoulder.mul(clear)
+      const straw=smoothstep(.51,.76,speck.mul(.7).add(patina.mul(.3))).mul(cover)
+      albedo.mulAssign(mix(1,wear.mul(.94),select(id.equal(15),clear,0)))
+      albedo.assign(mix(albedo,scrub.mul(wear),cover))
+      albedo.assign(mix(albedo,vec3(.31,.24,.086),straw.mul(.64)))
+      look.lean.assign(mix(look.lean,fines.gb.sub(.5),cover))
     })
     // A second grain scale stays fixed to the ground. Fade it before
     // individual grains become smaller than the footprint of a pixel.
