@@ -1,4 +1,4 @@
-import {clamp} from './route.js'
+import {clamp,smooth} from './route.js'
 import type {Walker,WalkGround,WalkInput} from './stride.js'
 
 /** One cyclist on the same fixed clock and contact surface as a walker.
@@ -48,6 +48,28 @@ export class Bicycle{
   private grade=0
   private steering=0
   constructor(public heading:number){}
+
+  private bell?:{x:number;y:number;z:number;tx:number;tz:number;time:number}
+  ring(p:{x:number;y:number;z:number},time:number){
+    if(this.bell&&time-this.bell.time<.28)return
+    this.bell={x:p.x,y:p.y,z:p.z,tx:Math.sin(this.heading),tz:-Math.cos(this.heading),time}
+  }
+  /** The bell was heard ahead of the bike. Keep that line fixed as the rider turns. */
+  detour<P extends {x:number;z:number}>(p:P,y:number,time:number,ground:{surface(x:number,z:number,y:number):{blocked:boolean;y:number;kind:string}}){
+    const b=this.bell
+    if(!b)return p
+    const age=time-b.time
+    if(age>=2.6){this.bell=undefined;return p}
+    if(age<=.12||Math.abs(y-b.y)>1.2)return p
+    const x=p.x-b.x,z=p.z-b.z,along=x*b.tx+z*b.tz,side=z*b.tx-x*b.tz
+    if(along<0||along>10||Math.abs(side)>=1.2)return p
+    const ease=smooth((age-.12)/.65)*smooth((2.6-age)/.75)*smooth((10-along)/2)
+    const step=(side<0?-1:1)*(1.2-Math.abs(side))*ease
+    const q={...p,x:p.x-b.tz*step,z:p.z+b.tx*step}
+    const floor=ground.surface(q.x,q.z,y)
+    if(floor.blocked||Math.abs(floor.y-y)>.18||!['pavement','setts','path','gravel'].includes(floor.kind))return p
+    return q
+  }
 
   step<P extends Walker&{y:number}>(p:P,input:WalkInput,dt:number,ground:WalkGround<P>,grip=1){
     this.jolt=Math.max(0,this.jolt-8*dt)
