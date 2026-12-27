@@ -1022,7 +1022,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     frame(dt,{},true,!!doorEye,undefined,sealed)
     return true
   }
-  function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full'){
+  function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full',prepareTraffic=false){
+    if(prepareTraffic)void prepareStreet(true)
     if(surface==='full'){void prepareStreet();void prepareSurfaceFleet()}
     const step=()=>game.shareWalk(clock,undefined,undefined,eye.position)
     if(!(surface!=='full'&&life.traffic?life.traffic.flow.underground(step):step()))return false
