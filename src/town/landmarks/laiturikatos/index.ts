@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import {abs,dot,float,materialEmissive,max,min,mod,positionLocal,vec3} from 'three/tsl'
 import {dress} from '../../../render/dress.js'
@@ -12,7 +13,9 @@ const axes=[-79.6,-63.6,-47.6,-31.6,-15.6]
 const ends=[cross,-81,-97,-113,-129,-145,-161,-177,-193,-209,north]
 const sides=[-1,1]
 
-export function createLaiturikatos() {
+export function createLaiturikatos(){return complete(laiturikatosSteps())}
+
+export function* laiturikatosSteps() {
   const group=new T.Group(), columns: [x: number,z: number,radius: number][]=[]
   group.name='Päärautatieaseman laiturikatos'
   group.position.set(-200,0,-100)
@@ -51,7 +54,7 @@ export function createLaiturikatos() {
     box(x,13.31,z,4.49,.22,.38,iron)
   }
 
-  function spine(x: number) {
+  function* spine(x: number) {
     const length=cross-north, mid=(cross+north)/2
     primary.box(x,13.59,mid,4.48,.25,length,lead)
     box(x,12.23,mid,.33,.23,length,iron)
@@ -63,6 +66,7 @@ export function createLaiturikatos() {
       box(x+s*.87,13.75,mid,.1,.11,length,zinc)
       tube([x+s*.43,12.5,cross],[x+s*.43,12.5,north],.13,copper,6)
       for (let i=0;i<ends.length-1;i++) {
+        yield
         const a=ends[i], step=(ends[i+1]-a)/(i===9?4:8)
         for (let j=0;j<(i===9?4:8);j++) {
           const z=a+step*j
@@ -87,7 +91,7 @@ export function createLaiturikatos() {
     }
   }
 
-  function vault(x: number) {
+  function* vault(x: number) {
     // Circular segment. The lower chord curves more gently than the glass.
     const point=(i: number,z: number,drop=0): Point3=>{
       const dx=(i-6)*.96
@@ -100,6 +104,7 @@ export function createLaiturikatos() {
       if (i%2===0 && i) primary.tube(point(i,cross,.09),point(i,north,.09),.095,zinc)
     }
     for (const z of ends) {
+      yield
       const end=z===cross||z===north
       for (let i=0;i<12;i++) {
         const a=point(i,z,.18), b=point(i+1,z,.18)
@@ -131,8 +136,8 @@ export function createLaiturikatos() {
     }
   }
 
-  for (const x of axes) spine(x)
-  for (const x of axes.slice(0,4)) vault(x+8)
+  for (const x of axes) yield* spine(x)
+  for (const x of axes.slice(0,4)) yield* vault(x+8)
 
   // High transverse light over the departure concourse.
   const west=-81.9, east=-13.3
@@ -169,10 +174,10 @@ export function createLaiturikatos() {
       if (j===0||j===4) lights.box(p+1,16.51,cross,1.85,.115,.26)
     }
   }
-  primary.finish().castShadow=true
-  frame.finish()
-  lights.finish()
-  glass.finish()
+  (yield* primary.finishing()).castShadow=true
+  yield* frame.finishing()
+  yield* lights.finishing()
+  yield* glass.finishing()
   function update({night=0}: {night?: number}={}) {
     dusk.value=night
     opal.color.setRGB(1+night*1.5,.89+night,.68+night*.49)
