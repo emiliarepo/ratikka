@@ -117,10 +117,10 @@ const grants = inputs.map(([entrantKind, occupantKind, bystander]) => {
   const occupant = actor(2, occupantKind, 0)
   const approachLength = entrant.h + sizes.bus[0] + .45 + 1
   entrant.path = [{length:approachLength}, {ring}]
-  occupant.path = network([
+  occupant.path = complete(network([
     {w:1,v:4,p:[[0,0,0],[4,0,0]],next:[]},
     {w:2,v:4,p:[[4,0,0],[34,0,0]],next:[]}
-  ])
+  ]))
   occupant.path[0].ring = ring
   const base = {exit:0, horizon:36, limit:10, independentLimit:10, onRail:()=>false, rails:[]}
   const incoming = {...base, actor:entrant, near:[occupant]}

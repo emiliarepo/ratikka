@@ -24,6 +24,19 @@ test('sliced street setup yields incrementally and matches synchronous setup',()
   const trafficData={version:1,modes:{car:carEdges}}
   const ground={surface:()=>({y:10,kind:'road'}),tiles:new Map()} as unknown as Parameters<typeof createTraffic>[1]
 
+  // With no routes to index, the cycle graph itself still has to share the frame.
+  const bikes=createTrafficSteps({version:1,modes:{cycle:carEdges}},ground,{})
+  assert.equal(bikes.next().done,false)
+  let ready=bikes.next()
+  while(!ready.done)ready=bikes.next()
+  const ride=ready.value
+  ride.advance(.1,[],{x:0,z:0},43200)
+  const first=ride.inspect({x:0,z:0},1000)
+  assert.ok(first.length)
+  ride.begin()
+  ride.advance(.1,[],{x:0,z:0},43200)
+  assert.deepEqual(ride.inspect({x:0,z:0},1000),first)
+
   const steps=createTrafficSteps(trafficData,ground,routes,undefined,1)
   let yields=0,step=steps.next()
   while(!step.done){yields++;step=steps.next()}
