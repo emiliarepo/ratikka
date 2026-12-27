@@ -7,7 +7,7 @@ import {readReleasedEastService} from '../../../travel/metro/data.js'
 import {hydrate} from '../../../town/ground/spatial.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import type {AccessRoute,Deck} from './geometry.js'
-import type {easternAccessScene} from './scene.js'
+import type {easternAccessScene,easternAccessSteps} from './scene.js'
 import type {createBranchLining} from '../east/branch-lining.js'
 import type {readItisTrench} from '../itakeskus/trench-receipt.js'
 
@@ -16,6 +16,7 @@ export interface EastAccessProof {
   readonly production:true
   readonly routes:readonly AccessRoute[]
   readonly scene:(quality:'high'|'light',itisStreets?:boolean)=>ReturnType<typeof easternAccessScene>
+  readonly sceneSteps:(quality:'high'|'light',itisStreets?:boolean)=>ReturnType<typeof easternAccessSteps>
   readonly lining:()=>ReturnType<typeof createBranchLining>
   readonly directions?:MetroData['directions']
   readonly westTrench?:ReturnType<typeof readItisTrench>
@@ -83,7 +84,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
   const data=readReleasedEastService(await decodeEastAsset(pack),{
     manifestSha256:releasedEast.manifest,inventorySha256:releasedEast.world,fitSha256:releasedEast.branchFit,
   },files.hashMap['tiles/-41_-3.rc'])
-  const [{eastRoutes},{easternAccessScene},{publishedEastDock},{readReleasedLining,createBranchLining},
+  const [{eastRoutes},{easternAccessScene,easternAccessSteps},{publishedEastDock},{readReleasedLining,createBranchLining},
     {readReleasedTrench,correctItisTrench},{readReleasedFormation},...tiles]=await Promise.all([
     part(import('./routes.js')),part(import('./scene.js')),part(import('./dock-study.js')),part(import('../east/branch-lining.js')),
     part(import('../itakeskus/trench-receipt.js')),part(import('../itakeskus/formation-mask.js')),...guards.map(files.checked),
@@ -120,6 +121,7 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
     if(trench.has(key))correctItisTrench(tile,trench)
   }))
   issued.set(data,{production:true,pack:releasedEast.metro,routes,scene:(quality,itisStreets)=>easternAccessScene(quality,fit,true,true,itisStreets),
+    sceneSteps:(quality,itisStreets)=>easternAccessSteps(quality,fit,true,true,itisStreets),
     lining:()=>createBranchLining(lining),directions:data.directions,westTrench:trench,westFormation:formation})
   const bytes=new Map<string,ArrayBuffer>(guards.map((name,i)=>[name,tiles[i]]))
   bytes.set('city.json',files.cityBytes)

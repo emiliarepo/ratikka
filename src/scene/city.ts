@@ -49,7 +49,7 @@ import {otherBridges} from '../town/bridges/raised/index.js'
 import {abutments} from '../town/bridges/abutments.js'
 import {list} from '../core/rc.js'
 import {complete,Works,type Work,type Steps} from '../core/works.js'
-import {createBridges,section} from '../town/bridges/index.js'
+import {createBridges,bridgeSteps,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {skylineSteps,createSkyline} from '../town/landmarks/skyline/index.js'
 import {createFlora} from '../town/flora/index.js'
@@ -214,6 +214,43 @@ export function nearbyLandmark<M extends LocalModel>(work:Works,build:()=>M|Work
   return {group:Object.assign(group,{userData:{dispose}}),dispose,select,get current(){return current}}
 }
 
+type Foundations=Pick<CityView,'paths'|'piers'|'ground'|'rata'|'replacements'|'east'|'eastTrack'|'eastLining'|
+  'buildings'|'flora'|'horizon'|'bridges'|'crossings'|'scenery'>&{expanded:boolean}
+
+/** Nothing consumes the city until the same builder has finished all its layers. */
+export function* cityFoundations({paths,level,meta,weather,metro,fit,horizon,stations=[],parts=new Set()}:CityParts):Work<Foundations>{
+  const piers=paths.piers?createPiers(paths.piers):undefined
+  if(piers)paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
+  if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
+  if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
+  const ground=new Ground(meta,paths,section)
+  ground.piers=piers
+  yield
+  const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
+  const rata=createRata(paths,true,weather)
+  yield
+  const atlas=eastAccess(metro),fine=level.stations==='high'
+  const replacements=new Set([...cityReplacements(expanded),...rata?.shells??[],...fit?.shells??[],...atlas?eastShells:[]])
+  const east=atlas?yield* atlas.sceneSteps(level.stations,paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-'))):undefined
+  if(east)ground.eastAccess=east.street
+  yield
+  const eastTrack=atlas&&metro?createEastTracks(metro.directions,metro.stations,fine,atlas.westFormation===true,weather.u):undefined
+  const eastLining=atlas?.lining()
+  yield
+  const buildings=buildingKit(weather,replacements,level.compact),flora=createFlora(weather.u)
+  const skyline=makeHorizon(horizon,weather,flora,true,replacements,level.compact)
+  yield
+  const bridges=yield* bridgeSteps(paths.bridges,weather)
+  const crossings=otherBridges(paths,weather,level.compact)
+  const scenery:StationScenery[]=[]
+  if(metro)for(const build of stations){
+    yield
+    const station=build({metro,ground,quality:level.stations,parts})
+    if(station)scenery.push(station)
+  }
+  return {paths,piers,ground,expanded,scenery,rata,replacements,east,eastTrack,eastLining,buildings,flora,horizon:skyline,bridges,crossings}
+}
+
 // Each generation takes a snapshot of the desired tile set. Old worker replies
 // are retained only if their key is still wanted after fast travel.
 export class CityView {
@@ -301,7 +338,8 @@ export class CityView {
   private readonly fit:CityFit
   private readonly regional?:MetroData
 
-  constructor({scene,blendStreets,meta,paths,horizon,weather,level,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
+  constructor(options:CityParts,base:Foundations=complete(cityFoundations(options))){
+    const {scene,blendStreets,meta,horizon,weather,level,metro,regional,fit={},parts=new Set(),screen}=options
     if(blendStreets)this.streets=new StreetChanges(remove)
     this.level=level
     const {detail:quality,compact:mobile}=level
@@ -309,40 +347,25 @@ export class CityView {
     this.weather=weather
     this.fit=fit
     this.regional=regional
-    const {cut:stationCut,shells=[]}=fit
+    const {cut:stationCut}=fit
     const daylight=!!metro?.directions[0].surface
-    // Large station signs cost a phone more than their extra sharpness shows.
-    const fine=level.stations==='high'
     this.scene=scene
     this.meta=meta
-    if(paths.piers){
-      this.piers=createPiers(paths.piers)
-      paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
-    }
-    if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
-    if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
+    const {paths,expanded}=base
     this.paths=paths
-    this.ground=new Ground(meta,paths,section)
-    this.ground.piers=this.piers
-    const expanded=!!paths.routes?.['15-0']&&!!paths.routes['15-1']
-    this.rata=createRata(paths,true,weather)
-    this.replacements=cityReplacements(expanded)
-    if(this.rata)this.replacements=new Set([...this.replacements,...this.rata.shells])
-    if(shells.length)this.replacements=new Set([...this.replacements,...shells])
-    const atlas=eastAccess(metro)
-    if(atlas){
-      this.eastAtlas=metro
-      this.east=atlas.scene(fine?'high':'light',paths.crossings.some(d=>d.way.startsWith('slab-itakeskus-')))
-      this.eastTrack=createEastTracks(metro!.directions,metro!.stations,fine,atlas.westFormation===true,weather.u)
-      this.eastLining=atlas.lining()
-      this.ground.eastAccess=this.east.street
-      this.replacements=new Set([...this.replacements,...eastShells])
-    }
-    this.buildings=buildingKit(weather,this.replacements,mobile)
-    this.flora=createFlora(weather.u)
-    this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
-    this.bridges=createBridges(paths.bridges,weather)
-    this.crossings=otherBridges(paths,weather,mobile)
+    this.piers=base.piers
+    this.ground=base.ground
+    this.rata=base.rata
+    this.replacements=base.replacements
+    this.eastAtlas=base.east?metro:undefined
+    this.east=base.east
+    this.eastTrack=base.eastTrack
+    this.eastLining=base.eastLining
+    this.buildings=base.buildings
+    this.flora=base.flora
+    this.horizon=base.horizon
+    this.bridges=base.bridges
+    this.crossings=base.crossings
     if(mobile){
       const skyline=this.localModel(773,151,skylineSteps)
       const ring=this.localModel(236,-1166,ympyraSteps,2200)
@@ -421,8 +444,7 @@ export class CityView {
       model.group.userData.open=true
       this.layers.landmarks.add(model.group)
     }
-    const {ground}=this
-    this.scenery=metro?stations.flatMap(build=>build({metro,ground,quality:level.stations,parts})??[]):[]
+    this.scenery=base.scenery
     for(const {group,room,bridge} of this.scenery){
       for(const model of [group,room])if(model){
         model.userData.open=true

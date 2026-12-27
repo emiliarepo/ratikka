@@ -1,3 +1,4 @@
+import {complete} from '../../core/works.js'
 import type {RenderBridge} from './profile.js'
 import type {Finish,DeckUniforms} from './finish.js'
 import {deckFinish,studyWeather,underDeck} from './finish.js'
@@ -11,7 +12,11 @@ type Lighting={time?:number;night?:number;weather?:string}
 
 export {section} from './profile.js'
 
-export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUniforms}|null) {
+export function createBridges(...args:Parameters<typeof bridgeSteps>){
+  return complete(bridgeSteps(...args))
+}
+
+export function* bridgeSteps(bridges:readonly RenderBridge[],weather?:{u:DeckUniforms}|null) {
   const u=weather?.u??studyWeather()
   const group=new Group()
   group.name='Line 12 bridges'
@@ -37,6 +42,7 @@ export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUn
     supports(b,m)
     if(b.kind==='cable')tower(b,m)
     m.finish()
+    yield
   }
   function update({time=0,night=0,weather:sky}:Lighting={}){
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}

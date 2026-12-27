@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import {Group} from 'three'
 import {joinStationContact} from '../../parts/access/street-portal.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
@@ -12,7 +13,7 @@ import {buildItisPlatforms,itisPlatformObstacles} from '../itakeskus/platform.js
 import {buildItisInterchange} from '../itakeskus/surface.js'
 import {buildItisStreetProof,itisProofSurface} from '../itakeskus/street-proof.js'
 import {ITAKESKUS,itisLocal,itisDeckAt,itisHallAt} from '../itakeskus/layout.js'
-import {createSiilitieStudy,siiliDepartureScreens} from '../siilitie/model.js'
+import {siilitieSteps,siiliDepartureScreens} from '../siilitie/model.js'
 import {siiliPublicFloor} from '../siilitie/surface.js'
 import {siiliStudyLevels,siiliLocal,siiliMainBank,SIILITIE} from '../siilitie/survey.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
@@ -29,14 +30,25 @@ export interface EastPoseProof extends StationContact {
   lift?(state:ReturnType<EastLift['state']>):void
 }
 
-export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false,itisStreets=false){
-  const group=new Group(),itis=new Group(),siili=createSiilitieStudy(quality,undefined,trial?.siili),halls=buildItisHalls(itis,quality)
+export function easternAccessScene(...args:Parameters<typeof easternAccessSteps>){
+  return complete(easternAccessSteps(...args))
+}
+
+export function* easternAccessSteps(quality:'high'|'light',trial?:ReturnType<typeof eastDockStudy>,withHertsi=false,hasCorridorRails=false,itisStreets=false){
+  const group=new Group(),itis=new Group(),siili=yield* siilitieSteps(quality,undefined,trial?.siili)
+  yield
+  const halls=buildItisHalls(itis,quality)
+  yield
   const disposeDeck=buildItisPlatforms(itis,quality,trial?.itis)
+  yield
   const disposeStreet=buildItisStreetProof(itis,itisStreets)
+  yield
   const disposeInterchange=buildItisInterchange(itis,quality==='high',false,itisStreets)
   group.add(itis,siili.group)
+  yield
   const hertsi=withHertsi?createHerttoniemiStudy(quality,'all',trial?.hertsi,hasCorridorRails):undefined
   if(hertsi)group.add(hertsi.group)
+  yield
   group.updateMatrixWorld(true)
   const i=eastMeshProbe(itis,halls.dynamic),s=siili.probe
   function siiliFloor(from:Point,x:number,z:number,signedBelts=false){
@@ -51,6 +63,7 @@ export function easternAccessScene(quality:'high'|'light',trial?:ReturnType<type
     }
     return s.contact(from,x,z)
   }
+  yield
   const h=hertsi&&eastMeshProbe(hertsi.group,hertsi.dynamic)
   const westAndEastItisContact={...joinStationContact(halls.contact,{floor:i.contact,obstructed:i.body}),debug:i.debug}
   function hertsiContact(routes:readonly AccessRoute[],ground?:Pick<Ground,'surface'>){

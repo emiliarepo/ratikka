@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {queueMobileStartup} from '../web/render/mobile-startup.js'
+import {plannerSteps,queueMobileStartup} from '../web/render/mobile-startup.js'
 
 test('mobile bulk startup serializes fetch/decode and yields a paint between assets',async()=>{
   const events:string[]=[]
@@ -31,4 +31,53 @@ test('desktop starts both downloads synchronously without yielding',async()=>{
   const a=enqueue(read),b=enqueue(read)
   assert.equal(opened,2)
   assert.deepEqual(await Promise.all([a,b]),[1,2])
+})
+
+test('planner waits for quiet after input and animation, and Ride releases an unfinished step',async t=>{
+  let now=0,visible=false,moving=false,ready=0
+  t.mock.method(performance,'now',()=>now)
+  const page=Object.assign(new EventTarget(),{getAnimations:()=>moving?[{playState:'running'}]:[]})
+  const frames=new Set<()=>void>()
+  const globals={
+    document:page,PointerEvent:class extends Event{pointerId=1},
+    requestAnimationFrame:(fn:()=>void)=>{frames.add(fn);return fn},
+    cancelAnimationFrame:(fn:()=>void)=>frames.delete(fn),
+  }
+  for(const [name,value] of Object.entries(globals)){
+    const old=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{value,configurable:true})
+    t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else Reflect.deleteProperty(globalThis,name)})
+  }
+  const frame=async(ms:number)=>{
+    now+=ms
+    const callbacks=[...frames]
+    frames.clear()
+    callbacks.forEach(fn=>fn())
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  let ride!:()=>void
+  const idle=plannerSteps(new Promise<void>(resolve=>{ride=resolve}),()=>visible)
+  const first=idle().then(()=>ready++)
+  await frame(1000)
+  visible=true
+  await frame(399)
+  page.dispatchEvent(new Event('scroll'))
+  await frame(399)
+  moving=true
+  await frame(500)
+  moving=false
+  await frame(399)
+  assert.equal(ready,0)
+  await frame(1)
+  await first
+  assert.equal(ready,1)
+  page.dispatchEvent(new globals.PointerEvent('pointerdown'))
+  const next=idle().then(()=>ready++)
+  await frame(600)
+  assert.equal(ready,1)
+  ride()
+  await next
+  assert.equal(ready,2)
+  assert.equal(frames.size,0)
 })

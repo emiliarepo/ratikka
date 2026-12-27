@@ -23,6 +23,7 @@ export interface BootShell {
   readonly today:Today
   readonly light:ReturnType<typeof menuLight>
   readonly launch?:Promise<void>
+  planning():boolean
   readonly metroDeparture?:MetroStart&{shift?:boolean}
   departMetro(options:MetroStart&{shift?:boolean}):void
   readonly pending:string|undefined
@@ -232,6 +233,7 @@ function mountShell():BootShell{
   }
   const shell:BootShell={
     today,light,share:0,launch,
+    planning:()=>root.hidden&&trip?.type==='trip',
     get metroDeparture(){return metroDeparture},
     departMetro(options){
       if(!active||pending)return
