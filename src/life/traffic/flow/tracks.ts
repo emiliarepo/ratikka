@@ -17,6 +17,7 @@ export interface Zone {id:number;from:number;to:number;hits:Hit[];along:boolean}
 
 const reach=1.35+.95+.3      // half a tram, half a car and some room
 const cell=24
+const empty:readonly [Track,number][]=[]
 const bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
 // Reject a segment only when both ends lie beyond the same side of the search square.
 function outside(t:Track,k:number,x:number,z:number,r:number){
@@ -91,7 +92,8 @@ export class Tracks {
       const a=Math.max(0,i-1),b=Math.min(n-1,i+1),x=line.x[i],z=line.z[i],d=Math.hypot(line.x[b]-line.x[a],line.z[b]-line.z[a])||1,tx=(line.x[b]-line.x[a])/d,tz=(line.z[b]-line.z[a])/d
       nx[i]=-tz;nz[i]=tx
       let own:number|undefined,other:number|undefined       // metres to the right of the lane
-      for(let p=-1;p<2;p++)for(let q=-1;q<2;q++)for(const [t,k] of this.cells.get(bin(x+p*need,z+q*need))??[]){
+      for(let p=-1;p<2;p++)for(let q=-1;q<2;q++)for(const [t,k] of this.cells.get(bin(x+p*need,z+q*need))??empty){
+        if(outside(t,k,x,z,need+.01))continue
         const dx=t.x[k]-t.x[k-1],dz=t.z[k]-t.z[k-1],along=(dx*tx+dz*tz)/(Math.hypot(dx,dz)||1),u=Math.max(0,Math.min(1,((x-t.x[k-1])*dx+(z-t.z[k-1])*dz)/(dx*dx+dz*dz||1)))
         const ox=t.x[k-1]+dx*u-x,oz=t.z[k-1]+dz*u-z,side=ox*-tz+oz*tx
         if(Math.abs(along)<.9||Math.hypot(ox,oz)>need||Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*u-line.y[i])>3)continue
@@ -132,19 +134,24 @@ export class Tracks {
     if(s.length<2)return []
     // As close as trams dare to pass. In a bend their sections cut the corner.
     const h=6,w=1.28+1.35+.3,base=.62*h,zones:Zone[]=[]
-    const pick=(u:number)=>{
+    const f:number[]=[],r:number[]=[],found=new Map<string,[number,number,boolean]>()
+    const pick=(u:number,out:number[])=>{
       let j=1
       while(j<s.length-1&&s[j]<u)j++
       const t=(u-s[j-1])/(s[j]-s[j-1])
-      return [x[j-1]+(x[j]-x[j-1])*t,y[j-1]+(y[j]-y[j-1])*t,z[j-1]+(z[j]-z[j-1])*t]
+      out[0]=x[j-1]+(x[j]-x[j-1])*t
+      out[1]=y[j-1]+(y[j]-y[j-1])*t
+      out[2]=z[j-1]+(z[j]-z[j-1])*t
     }
     let open:Zone|undefined
     for(let u=before?-h:0;u<=turn.length+(after?h:0);u++){
-      const f=pick(u+base),r=pick(u-base),d=Math.hypot(f[0]-r[0],f[2]-r[2])||1,tx=(f[0]-r[0])/d,tz=(f[2]-r[2])/d
-      const cx=(f[0]+r[0])/2,cy=(f[1]+r[1])/2,cz=(f[2]+r[2])/2,found=new Map<string,[number,number,boolean]>()
+      pick(u+base,f);pick(u-base,r)
+      if(found.size)found.clear()
+      const d=Math.hypot(f[0]-r[0],f[2]-r[2])||1,tx=(f[0]-r[0])/d,tz=(f[2]-r[2])/d
+      const cx=(f[0]+r[0])/2,cy=(f[1]+r[1])/2,cz=(f[2]+r[2])/2
       // The 18 m search fits within two cells on each axis. Visit each cell once, in order.
       const right=Math.floor((cx+9)/cell),bottom=Math.floor((cz+9)/cell)
-      for(let i=Math.floor((cx-9)/cell);i<=right;i++)for(let j=Math.floor((cz-9)/cell);j<=bottom;j++)for(const [t,k] of this.cells.get(i+65536*j)??[]){
+      for(let i=Math.floor((cx-9)/cell);i<=right;i++)for(let j=Math.floor((cz-9)/cell);j<=bottom;j++)for(const [t,k] of this.cells.get(i+65536*j)??empty){
         // Even the widest corner is within 8 m. A folded path can have no direction at all.
         if((tx||tz)&&outside(t,k,cx,cz,8))continue
         const n=Math.ceil(t.s[k]-t.s[k-1])||1,wide=w+wider(t,k)
@@ -153,7 +160,8 @@ export class Tracks {
           if(Math.abs(dx*tx+dz*tz)>h+.35||Math.abs(dx*tz-dz*tx)>wide||Math.abs(t.y[k-1]+(t.y[k]-t.y[k-1])*a-cy)>3)continue
           const at=t.s[k-1]+(t.s[k]-t.s[k-1])*a,was=found.get(t.key)
           const same=(t.x[k]-t.x[k-1])*tx+(t.z[k]-t.z[k-1])*tz>.8*(t.s[k]-t.s[k-1])
-          found.set(t.key,was?[Math.min(was[0],at),Math.max(was[1],at),was[2]&&same]:[at,at,same])
+          if(was){was[0]=Math.min(was[0],at);was[1]=Math.max(was[1],at);was[2]&&=same}
+          else found.set(t.key,[at,at,same])
         }
       }
       if(!found.size){open=undefined;continue}
@@ -271,7 +279,7 @@ export function kerbed(rows:unknown){
   return (x:number,z:number)=>{
     const parts=squares.get(square(x,z))
     if(parts)for(let i=0;i<parts.length;i+=4){
-      const [a,b,u,v]=parts.slice(i,i+4),dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+      const a=parts[i],b=parts[i+1],dx=parts[i+2]-a,dz=parts[i+3]-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
       if((a+dx*t-x)**2+(b+dz*t-z)**2<near*near)return true
     }
     return false
