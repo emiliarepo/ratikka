@@ -235,7 +235,12 @@ export class Lens{
     }
     // The instruments stay in the picture. The view widens for them as the driver sits down.
     const cab=view==='cab',least=cab?Math.max(2*Math.atan(sight.panel/aspect)*180/Math.PI,sight.least):0
-    this.frame(mix(Math.max(least,wide),wide,j.settling?.movement.left??0)*zoom,0,0,view==='exterior'?.4:.065,[32,cab?sight.most:105])
+    const left=j.settling?.movement.left??0,field=mix(Math.max(least,wide),wide,left)*zoom
+    // An upright phone would spend its height on the ceiling. Come closer and look past it at the line ahead.
+    // The route and speed stay whole, and the third screen gives way.
+    const tall=cab?clamp((.82-aspect)/.36,0,1)*(1-left):0
+    const near=2*Math.atan(Math.tan(field*Math.PI/360)/(1+.3*tall))*180/Math.PI
+    this.frame(tall?near:field,-.09*tall,.17*tall,view==='exterior'?.4:.065,[32,cab?sight.most:105])
     return view
   }
   walk(g:CameraGame,dt:number,opts:LensSettings){
