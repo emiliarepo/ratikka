@@ -273,6 +273,11 @@ test('a main road in the distance cannot hold a tram beyond the area where drive
 })
 
 test('the front corner of a waiting bus leaves room for a tram as their paths draw together',()=>{
+  // A parallel approach inside the 30 cm reserve also needs a grant.
+  const straight=new Tracks([{key:'straight',x:[-30,130],z:[0,0],y:[10,10],s:[0,160]}])
+  const approach=(z:number)=>straight.swings(undefined,{x:[0,100],y:[10,10],z:[z,z],length:100},undefined)
+  assert.ok(approach(1.28+1.35+.2).length)
+  assert.equal(approach(1.28+1.35+.4).length,0)
   const length=200*Math.hypot(1,.08)
   const points=Array.from({length:101},(_,i):Point=>{
     const x=i*2-50
@@ -633,6 +638,7 @@ test('a car already on a short shared track leaves before the tram behind it',()
   assert.ok(leave(-15,860)<-20,'a driver outside the merge waits')
   assert.ok(leave(-15,880,true)>10,'a distant tram on the crossing behind the car does not hold it')
   assert.ok(leave(-15,880)>10,'the last fourteen metres are already shared')
+  assert.ok(leave(-14,880,true)>10,'the rear has cleared the crossing on the shorter merge too')
 })
 
 test('a van waits for the overhang of an oncoming tram on a bend',()=>{
