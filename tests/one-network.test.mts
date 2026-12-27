@@ -754,8 +754,8 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
 })
 
 test('a turning car leaves room for an oncoming bicycle on the inside of a bend',()=>{
-  const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-720]]),road('Side','residential',CARS,[[0,0],[0,900]])]
-  for(const offset of [2,5]){
+  for(const [rise,offset] of [[720,2],[720,5],[1170,7]]){
+    const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-rise]]),road('Side','residential',CARS,[[0,0],[0,900]])]
     const flow=new Flow(net(roads),flat,undefined,0),focus={x:0,z:0}
     const p:Point[]=[[100,10,1.675-offset],[-100,10,1.675-offset]]
     const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
@@ -764,10 +764,15 @@ test('a turning car leaves room for an oncoming bicycle on the inside of a bend'
     const streets=new Streets(flow,{},bikes)
     streets.advance(.1,[],focus,at)
     assert.ok(flow.accept(0,34,'car',870,4))
+    let previous=4
     for(let i=1;i<=180;i++){
       streets.advance(.1,[],focus,at+i/10)
       const [car]=flow.visible(at+i/10,0,0),[bike]=bikes.inspect(focus,210)
       assert.ok(!overlaps(covers(car)[0],{...bike,h:1,w:.38,y:10}))
+      // On the sharp bend the rider is visible early enough to avoid
+      // emergency braking. At 10 Hz a drop of 0.6 m/s is full braking.
+      if(rise===1170)assert.ok(previous-car.speed<.5,'driver slows before the bend')
+      previous=car.speed
       if(i===180)assert.ok(car.x>0&&bike.x< -30)
     }
   }
