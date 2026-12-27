@@ -263,3 +263,18 @@ test('terrain skirts close every gap between detail steps without hanging into r
     assert.ok(drop[60]<.0501)
   }
 })
+
+test('the shore keeps the signed map page and the optional regional grid replaces it',async()=>{
+  const sea=new Uint8Array(9*9).fill(255),h=new Int16Array(9*9).fill(420)
+  sea[0]=2
+  const far=await landOf([-32,-32,32,32],h,sea)
+  assert.deepEqual([...far.hills.slice(-4)],[24,255,127,127])
+  assert.deepEqual([...far.hills.slice(0,4)],[0,0,128,128])
+  const meta={bounds:[-32,-32,32,32]},index={version:2,step:8,square:1536,raised:{}}
+  const grid=Uint8Array.from({length:18},(_,i)=>i)
+  const load=()=>Promise.reject(Error('No file expected'))
+  const {land}=farView(meta,{...index,relief:base64(grid)},load)
+  assert.equal(land.regional,true)
+  assert.deepEqual(land.hills,grid)
+  assert.throws(()=>farView(meta,{...index,relief:base64(grid.slice(2))},load),/Invalid regional relief/)
+})

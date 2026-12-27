@@ -468,6 +468,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Nearby air takes its colour from the open sky. Only the far shore
       // reaches the much brighter horizon, even when looking into the sun.
       const openAir=smooth((h+.03)/.26)*(1-grey)*(1-mist)
+      const visibility=look.open*high*(1-mist)
+      // At noon only the direction of the sun has a warm aureole.
+      u.horizon.value.lerp(u.skyMid.value,.44*visibility)
+      u.sunside.value.lerp(u.horizon.value,.56*visibility)
+      u.rim.value.y+=14*visibility
       u.hazeTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.13+.58*openAir)
       u.hazeTint.value.multiplyScalar(1-.24*openAir)
       fog.color.copy(u.hazeTint.value)
@@ -478,6 +483,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       if(lighting?.post)density*=1-strength*(.11+.45*mist)
       // Each successive block loses a little contrast to the light of the sky.
       streetHaze=density+.00145*lowClear+(lighting?.post ? .00112 : .00142)*clear+.00042*openAir*(1-clear)
+      // Retain distinct shores across a clear bay. Keep the existing
+      // street layer through rain, mist, cloud and a low sun.
+      streetHaze=mix(streetHaze,.00043,visibility)
+      // The ground mist pass ends at 2.6 km. On a clear day leave
+      // distance scattering to the continuous fog shared by all surfaces.
+      if(lighting?.post)u.air.value*=1-.97*visibility
       const indoors=Math.max(below,platform*night)
       // Lamps light a station the same at noon and at midnight. Its walls have
       // their own fixed brightness, so the trains and the exposure must match them.
