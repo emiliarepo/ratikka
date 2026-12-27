@@ -34,7 +34,11 @@ test('a driven car has the size of the parked one, open windows and somebody ins
     const parked=coachwork(shape),driven=coachwork(shape,true),panes=coachGlass(shape)
     for(const g of [parked,driven,panes])g.computeBoundingBox()
     const a=parked.boundingBox!,b=driven.boundingBox!,c=panes.boundingBox!
-    assert.ok(a.max.distanceTo(b.max)<.02&&a.min.distanceTo(b.min)<.2)
+    // Mirrors fold in at the kerb. The roof and both bumpers stay put.
+    assert.ok(b.max.x-a.max.x>.1&&b.max.x-a.max.x<.16)
+    assert.ok(a.min.x-b.min.x>.1&&a.min.x-b.min.x<.16)
+    assert.ok(Math.abs(a.max.y-b.max.y)<.02&&Math.abs(a.min.y-b.min.y)<.2)
+    assert.ok(Math.abs(a.max.z-b.max.z)<.02&&Math.abs(a.min.z-b.min.z)<.02)
     assert.ok(b.containsBox(c.expandByScalar(-.05)))
     assert.ok(driven.index!.count/3<2600,`${driven.index!.count/3} triangles`)
     // The driver sits under the roof on the left, hands on the wheel.

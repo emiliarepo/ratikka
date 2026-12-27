@@ -780,7 +780,12 @@ class Painter:
         for row, a, b, deck in runs:
             if b-a < 1:
                 continue
-            at = self.corners(street, a, b)
+            at = corners = self.corners(street, a, b)
+            # A straight street can rise over several slabs. Keep the profile
+            # within half a centimetre before rounding heights to centimetres.
+            if deck is not None:
+                at = np.r_[np.concatenate([np.linspace(u, v, math.ceil((v-u)/.5), endpoint=False)
+                                           for u, v in zip(at, at[1:])]), b]
             p, _, left, right = street.at(at)
             y = None
             if isinstance(deck, list):
@@ -793,6 +798,15 @@ class Painter:
                     if deck.get('bridge', 'no') != 'no':
                         continue
                     row = (row[0] & ~DECK, *row[1:])
+            if deck is not None:
+                keep = corners
+                if y is not None:
+                    profile = sh.LineString(np.column_stack((at, y))).simplify(.005)
+                    keep = np.union1d(keep, sh.get_coordinates(profile)[:, 0])
+                take = np.searchsorted(at, keep)
+                at, p, left, right = at[take], p[take], left[take], right[take]
+                if y is not None:
+                    y = y[take]
             cell = np.floor((p[:-1]+p[1:])/2/T).astype(int)
             first = 0
             for j in range(1, len(cell)+1):

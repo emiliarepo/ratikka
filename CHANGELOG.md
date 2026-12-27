@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.38.0 · 2026-12-27
+
+- Yellow city bikes stand in racks at 542 real stations, and yellow dots on the map show where they are. Riding them comes later.
+- Neighbouring old houses have different plaster colours, and on phones they also have a dark stone ground floor and shaded ledges.
+- On phones, windows look right all the way down the street, and the asphalt shows worn wheel tracks.
+- Delivery vans now stand among the parked cars, in more colours and with tinted windows instead of bright blue ones.
+- Leaves in bright sunlight stay green instead of turning white.
+- The Metro stops for a moment less often, above all near Finnoo and Aalto-yliopisto.
+
 ## 2.37.0 · 2026-12-27
 
 - Three times as many cars are parked along the kerbs and in the car parks, and they keep off the tram tracks.

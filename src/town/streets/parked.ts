@@ -1,19 +1,19 @@
 import * as T from 'three'
 import {footprint,type Batch} from '../../render/mesh.js'
 
-import {bodyOf,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
+import {bodyOf,carColours,coachGlass,coachwork,coachworks} from '../../vehicles/cars/coachwork.js'
 import {lightCar} from '../../vehicles/cars/hull.js'
-import {paintwork} from '../../vehicles/cars/paintwork.js'
+import {paintwork,windscreen} from '../../vehicles/cars/paintwork.js'
 import {localSurface,type Tile} from '../ground/spatial.js'
 
 // Cars that stand at the kerb all day. The yaw of the city data points along the street.
-const paints=[0x283544,0xe3e4df,0x454954,0xb02a23,0x0f3a68,0x9ca3a8,0x23252c,0xf0f0ec,0x35564c,0x686f76,0xb7babe,0x7a1f2b,0x1f6a8c,0xc98f2e,0x303437,0x51606e]
-
-const kit:{round:(T.BufferGeometry|undefined)[];light:(T.BufferGeometry|undefined)[]}={round:[],light:[]}
+const kit:{round:T.BufferGeometry[];light:T.BufferGeometry[];panes:T.BufferGeometry[]}={round:[],light:[],panes:[]}
+let windows:ReturnType<typeof windscreen>|undefined
 const hash=(id:string|number)=>{
   let h=0
   for(const c of String(id))h=(Math.imul(h,31)+c.charCodeAt(0))>>>0
   h=Math.imul(h^h>>>15,0x45d9f3b)>>>0
+  h=Math.imul(h^h>>>16,0x45d9f3b)>>>0
   return (h^h>>>16)>>>0
 }
 
@@ -29,29 +29,36 @@ interface Car {at:T.Matrix4;color:number;x:number;z:number;near:boolean}
 /** The parked cars of a tile, with one mesh for each body, or nothing where nobody parks. */
 export function parkedCars(tile:Tile,shade?:Batch){
   const rows=new Map<number,Car[]>()
-  for(const [type,x,y,z,yaw,,id] of tile.props){
+  for(const [type,cx,y,cz,yaw,,id] of tile.props){
     if(type!=='parked_car')continue
-    const h=hash(id),shape=bodyOf(h),tx=Math.cos(yaw),tz=Math.sin(yaw)
+    const h=hash(id),shape=bodyOf(h),{w,l,axles}=coachworks[shape]
+    // Fit the turned body inside the surveyed 4.86 × 1.90 m bay.
+    // Only the distance along its centreline varies, never the offset towards the tracks.
+    const halfWidth=w+.045 // arch flare and handles
+    const spare=2.43-l-.035 // number plates
+    const turn=((h>>>16)/65535*2-1)*Math.min(.035,(.95-halfWidth)/2.43,spare/halfWidth)
+    const slide=(((h>>>8)&255)/255*2-1)*Math.min(.36,spare-halfWidth*Math.abs(turn))
+    const x=cx+Math.cos(yaw)*slide,z=cz+Math.sin(yaw)*slide
+    const tx=Math.cos(yaw+turn),tz=Math.sin(yaw+turn)
     const ends=[1,-1].map(d=>localSurface(tile,x+tx*d*AXLE,z+tz*d*AXLE).y)
     // A wall or a kerb beside the car is no slope.
     const level=ends.some(e=>Math.abs(e-y)>.45),pitch=level?0:Math.atan2(ends[0]-ends[1],2*AXLE)
     const at=new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch,Math.atan2(-tx,-tz),0,'YXZ'))
       .setPosition(x,level?y:(ends[0]+ends[1])/2,z)
     if(shade){
-      const {w,l,axles}=coachworks[shape]
-      footprint(shade,at,w+.77,l+.61,.79)
+      footprint(shade,at,w+1.04,l+.94,1)
       const wheel=new T.Matrix4()
       for(const axle of axles)for(const side of [-1,1]){
         wheel.makeTranslation(side*(w-.08),0,axle).premultiply(at)
-        footprint(shade,wheel,.57,.69,.36)
+        footprint(shade,wheel,.53,.64,.85)
       }
     }
-    const row=rows.get(shape),car={at,color:paints[(h>>>8)%paints.length],x,z,near:false}
+    const row=rows.get(shape),car={at,color:carColours[(h>>>4)%carColours.length],x,z,near:false}
     if(row)row.push(car)
     else rows.set(shape,[car])
   }
   if(!rows.size)return null
-  const group=new T.Group(),paint=paintwork(),ink=new T.Color()
+  const group=new T.Group(),paint=paintwork(true),ink=new T.Color()
   group.name='parked cars'
   const kinds=[...rows].map(([shape,cars])=>{
     const crowd=(geometry:T.BufferGeometry,name:string)=>{
@@ -64,7 +71,15 @@ export function parkedCars(tile:Tile,shade?:Batch){
       group.add(mesh)
       return mesh
     }
-    return {cars,round:crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars'),
+    const round=crowd(kit.round[shape]??=coachwork(coachworks[shape]),'parked cars')
+    // The glass follows the same instances and the same distance cut as its body.
+    const panes=new T.InstancedMesh(kit.panes[shape]??=coachGlass(coachworks[shape]),windows??=windscreen(),cars.length)
+    panes.name='parked windows'
+    panes.instanceMatrix=round.instanceMatrix
+    panes.boundingSphere=round.boundingSphere
+    for(let i=0;i<cars.length;i++)panes.setColorAt(i,ink.set(0x162026))
+    round.add(panes)
+    return {cars,round,panes,
       light:crowd(kit.light[shape]??=lightCar(coachworks[shape],true),'parked cars far')}
   })
   const fill=(mesh:T.InstancedMesh,cars:readonly Car[])=>{
@@ -80,18 +95,20 @@ export function parkedCars(tile:Tile,shade?:Batch){
     if(from&&Math.hypot(x-from.x,z-from.z)<STEP)return
     const first=!from
     from={x,z}
-    for(const {cars,round,light} of kinds){
+    for(const {cars,round,panes,light} of kinds){
       let changed=first
       for(const car of cars){
         const near=Math.hypot(car.x-x,car.z-z)<(car.near?KEEP:CLOSE)
         if(near!==car.near){car.near=near;changed=true}
       }
       if(!changed)continue
-      fill(round,cars.filter(c=>c.near))
+      const close=cars.filter(c=>c.near)
+      fill(round,close)
+      panes.count=round.count
       fill(light,cars.filter(c=>!c.near))
     }
   }
   approach(Infinity,Infinity)
   from=undefined
-  return Object.assign(group,{approach,dispose(){for(const {round,light} of kinds){round.dispose();light.dispose()}}})
+  return Object.assign(group,{approach,dispose(){for(const {round,panes,light} of kinds){round.dispose();panes.dispose();light.dispose()}}})
 }

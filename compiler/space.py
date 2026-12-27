@@ -129,6 +129,26 @@ _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
                 CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM, CONCRETE, CROSSING)
 
 
+def bed_margins(ground):
+    """Continue the road up to the track bed across less than a metre of unmarked ground.
+
+    Only on the three-sample grid. Read all four directions from the same survey so a
+    repaired strip cannot carry a second one past a kerb, a lawn or a junction.
+    """
+    if TRAM not in ground:
+        return ground
+    out = ground.copy()
+    road = np.isin(ground, (ROAD, ROADSETTS, CAST_ROAD, CURB))
+    for src, dst, edge in ((ground, out, road), (ground.T, out.T, road.T)):
+        for a, b, street in ((src, dst, edge), (src[:, ::-1], dst[:, ::-1], edge[:, ::-1])):
+            bare = (a[:, :-2] == TRAM) & (a[:, 1:-1] == GROUND)
+            one = bare & street[:, 2:]
+            b[:, 1:-1][one] = a[:, 2:][one]
+            two = bare[:, :-1] & (a[:, 2:-1] == GROUND) & street[:, 3:]
+            b[:, 1:-2][two] = b[:, 2:-1][two] = a[:, 3:][two]
+    return out
+
+
 def heal_slivers(ground, passes=2):
     """Eliminate 1- and 2-texel bare/grass seam slivers trapped between paved surfaces."""
     if ground.shape[0] < 3 or ground.shape[1] < 3:
@@ -354,6 +374,8 @@ class Space:
         floor = ground != painted
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
+        if factor == 3:
+            ground = bed_margins(ground)
         # The earth around a house is no gap between its floor and a path.
         ground = np.where(floor, ground, heal_slivers(np.where(floor, painted, ground)))
         ground = heal_kerb_dashes(heal_orphan_specks(ground))

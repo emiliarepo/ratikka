@@ -193,6 +193,19 @@ def approaches(tile, fresh, decks, doors=(), bed=None):
     return move(tile, np.rint(before+weight*np.maximum(0, after.astype(int)-before)))
 
 
+def refresh_deck_lines(tile, fresh):
+    """The bridge slabs come from the new city even on preserved station ground."""
+    def raised(row):
+        return len(row) > 10 and bool(row[10])
+
+    ground = [r for r in tile.get('streets', ()) if not raised(r)]
+    decks = [r for r in fresh.get('streets', ()) if raised(r)]
+    if ground or decks:
+        tile['streets'] = ground + decks
+    else:
+        tile.pop('streets', None)
+
+
 def refresh_props(tile, fresh):
     """A kept tile takes the lamps and parked cars of the new bake, stood on its own ground."""
     before, after = (unpack_heights(t['hPlanes'])/100. for t in (fresh, tile))
@@ -441,6 +454,7 @@ def assemble(folders, live, output, doors):
             approaches(tile, fresh, decks, beside(doors, cell), beds.get(cell))
             dig(tile, fresh, decks)
             refresh_props(tile, fresh)
+            refresh_deck_lines(tile, fresh)
             tiles[key] = tile
     # A building stands in one tile only, and the kept tiles choose first.
     owned = {b['id'] for key in FROZEN for b in tiles[key]['buildings']}

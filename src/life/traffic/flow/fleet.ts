@@ -4,12 +4,12 @@ import type {Lamp} from '../../../render/optics/lamps.js'
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
-import {bodyOf,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
+import {bodyOf,carColours,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,type Wheels} from '../../../vehicles/cars/coachwork.js'
 import * as round from '../../../vehicles/cars/heavy.js'
 import {contactShade,dress} from '../../../render/dress.js'
 import {carGlass,clearGlass} from '../../../render/rainlight/lacquer.js'
 import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
-import {paintwork} from '../../../vehicles/cars/paintwork.js'
+import {paintwork,windscreen} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
 import {PIN} from '../hitch.js'
@@ -164,7 +164,7 @@ export function createFleet(glide?:Glide){
     }
   }
   const builds:[string,(near:boolean)=>T.BufferGeometry,number][]=[
-    ...coachworks.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near,glass,false),64]),
+    ...coachworks.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near,undefined,false),64]),
     ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16],['tractor',tractor,16]]
   const models=builds.map(([name,build,n])=>[crowd(build(true),paint,n,name),crowd(build(false),paint,n*2,name+' far')] as const)
   const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
@@ -173,11 +173,11 @@ export function createFleet(glide?:Glide){
     ...([[round.van,'van'],[round.lorry,'lorry'],[round.trailer,'trailer'],[round.bus,'bus'],[()=>round.tractor(PIN),'tractor']] as const)
       .map(([build,name])=>crowd(build(),paint,8,name+' close',true))]
   const glazing=(opacity:number,finish=carGlass)=>dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,shininess:65,specular:finish===clearGlass?0x39464d:0x96a6b0}),{},finish)
-  const pane=glazing(.66),windscreen=glazing(.08,clearGlass)
+  const pane=glazing(.66),busPane=glazing(.08,clearGlass),carPane=windscreen()
   // By shape, as above. A trailer has no windows.
   const windows=new Map(([...coachworks.map((s,i):[number,()=>T.BufferGeometry]=>[i,()=>coachGlass(s)]),
     [VAN,round.vanGlass],[LORRY,round.lorryGlass],[BUS,round.busGlass],[TRACTOR,()=>round.tractorGlass(PIN)]] satisfies [number,()=>T.BufferGeometry][])
-    .map(([shape,build])=>[shape,crowd(build(),shape<CARS||shape===BUS?windscreen:pane,8,'windows')]))
+    .map(([shape,build])=>[shape,crowd(build(),shape<CARS?carPane:shape===BUS?busPane:pane,8,'windows')]))
 
   const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
   // Lacquer would mirror the sky and the street lamps here, so the dark road under a body is plain.
@@ -188,8 +188,8 @@ export function createFleet(glide?:Glide){
   const dark=new T.MeshBasicMaterial({color:0x0b0c0e}),[under,underFar]=([[gloom,'dark road'],[dark,'dark road far']] as const)
     .map(([material,name])=>crowd(material===gloom?patch:new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),material,32,name))
   function shade([w,from,to]:round.Shade,at:{x:number;y:number;z:number},yaw:number,pitch:number,close:boolean){
-    const l=(from+to)/2,h=close?.03:.05,width=close?2*w+.96:2*w-.12
-    ;(close?under:underFar).add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,width,1,plain,to-from+(close?.92:0))
+    const l=(from+to)/2,h=close?.03:.05,width=close?2*w+1.42:2*w-.12
+    ;(close?under:underFar).add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,width,1,plain,to-from+(close?1.38:0))
   }
   // A bus has its own light inside: hardly to be seen by day, and warm at night.
   const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()
@@ -238,7 +238,7 @@ export function createFleet(glide?:Glide){
       const a=glide?.place('car',car)??car
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?bodyOf(h>>>9):shapes[type],bend=a.bend??0,wheels=type==='artic'?pulled:axles[shape]
-      ink.set(type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
+      ink.set(type==='car'?carColours[h%carColours.length]:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
       const close=near.advance({id:a.id,yaw:car.yaw+bend,speed:car.speed,d:a.d},span(wheels),now,reach),level=a.d<150*150?0:1,body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
         (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,pitch,1,1,ink)
         if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
@@ -320,6 +320,6 @@ export function createFleet(glide?:Glide){
     flush(){for(const m of all)m.flush();near.finish()},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();windscreen.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();busPane.dispose();carPane.dispose();inside.dispose();mist.dispose();gloom.dispose();dark.dispose();group.clear()},
   }
 }

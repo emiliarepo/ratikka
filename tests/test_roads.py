@@ -243,3 +243,13 @@ def test_guard_keeps_the_open_side_of_parallel_lanes_and_leaves_the_crossing_cle
     assert all(np.allclose(p[:, 1], 26.15) and np.min(abs(p[:, 0]-40)) > 2 for p in rail)
     block.land.height = lambda p: np.full(len(p), 7.)
     assert not roads(*ways).tiles(block, {})[0, 0].get('barriers')
+
+
+def test_lines_follow_the_crest_between_two_straight_bridge_spans():
+    w = way('w1', [(10, 50), (41, 50)], lanes='2', bridge='yes', layer='1')
+    slabs = [Feature(f'w1/{i}', sh.box(x, 45, x+15.5, 55), dict(
+        source='road', members=['w1'], axis=[x, 50, 1, 0, 15.5, a, b, 0]))
+        for i, (x, a, b) in enumerate([(10, 5.66, 5.74), (25.5, 5.74, 5.56)])]
+    row, = roads(w).tiles(city([w], crossings=slabs), {})[0, 0]['streets']
+    x = np.cumsum(row[6][::4])/100
+    assert np.interp(25.5, x, row[10]) == pytest.approx(574, abs=1)
