@@ -378,7 +378,8 @@ export class MetroJourney {
     const {run,offset,depart}=this.route.next(options.index,this.clock,undefined,options.line)
     this.clock=depart-8
     this.train=this.route.sample(run,this.clock,offset)
-    if(this.mode==='ride')this.rider={x:0,z:-this.saloon.leadingDoor,bearing:0,pitch:-.08}
+    // Look down the train at the other passengers, not at the closed cab door.
+    if(this.mode==='ride')this.rider={x:0,z:-this.saloon.leadingDoor,bearing:Math.PI,pitch:-.08}
     this.opening=true
   }
   save():MetroSave|null{
