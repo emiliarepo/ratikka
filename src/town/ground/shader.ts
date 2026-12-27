@@ -666,6 +666,13 @@ export function createGround(u:GroundUniforms){
       const wear=dry.mul(.68).add(polish.mul(select(asphalt,.31,.08))).sub(shoulder).sub(select(asphalt,.17,.085))
       albedo.assign(mix(albedo,clean.mul(wear.add(1)),coat))
     })
+    // Road granite takes up tyre rubber on both sides of the rails.
+    // Carry a rough tar joint across the change to asphalt, off the kerbs.
+    if(!initialLevel.compact)If(blend.greaterThan(0).and(id.equal(7).and(second.equal(22)).or(id.equal(22).and(second.equal(7)))),()=>{
+      const joint=smoothstep(.04,.48,blend.add(speck.sub(.5).mul(.17)))
+      const tar=vec3(.039,.035,.032).mul(speck.mul(.7).add(.65))
+      albedo.assign(mix(albedo,tar,joint.mul(near).mul(one.sub(snow))))
+    })
     const pond=inland(id).toVar()
     If(pond,()=>{
       // Still water: a dark body under broken sky colour. Ice carries snow.

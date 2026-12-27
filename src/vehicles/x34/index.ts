@@ -7,7 +7,7 @@ import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
 import type { Behind } from '../saloon/glass.js';
-import { instrumentDesk } from '../artic/cab.js';
+import { instrumentDesk, shiftCard } from '../artic/cab.js';
 import { dashboard } from '../artic/dashboard.js';
 import { joint } from '../artic/joint.js';
 import { collector } from '../artic/running.js';
@@ -125,6 +125,7 @@ export function* x34Steps({
     cockpit.add(lever);
     const grip = batch(lever, materials);
     instrumentDesk(b, tip, grip);
+    shiftCard(cockpit, tip, materials.paint);
     grip.finish();
     b.finish();
     return { lever, screen: dashboard(cockpit, tip, line, destination, number), wipe: wiper(a) };

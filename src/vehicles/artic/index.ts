@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { finishes } from './finishes.js';
 import { joint } from './joint.js';
 import { dashboard } from './dashboard.js';
-import { wipers } from './cab.js';
+import { shiftCard, wipers } from './cab.js';
 import { bodySteps, type BodySection, type DoorMotion } from './body.js';
 import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
@@ -90,12 +90,15 @@ export function* tramSteps({
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
   materials.paint.userData.deskTip = tip;
+  materials.glass.userData.deskTip = tip;
+  if (!low) shiftCard(sections[0].group, tip, materials.paint);
   const screen = low ? null : dashboard(sections[0].group, tip, line, destination, fleetNumber);
   const blades = low ? null : wipers(sections[0].group, tip);
   if (screen && blades && !classic) {
     const rear = new THREE.Group();
     rear.rotation.y = Math.PI;
     sections[sections.length - 1].group.add(rear);
+    shiftCard(rear, tip, materials.paint);
     rear.add(screen.copy());
     rear.add(blades.mesh.clone());
   }

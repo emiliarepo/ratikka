@@ -1,3 +1,4 @@
+import {initialLevel} from '../../../render/levels.js'
 import type {Node,TextureNode} from 'three/webgpu'
 import {If,abs,bool,clamp,dFdx,dFdy,dot,float,floor,fract,int,ivec2,max,mix,select,smoothstep,step,vec2,vec4} from 'three/tsl'
 import {among} from '../../../render/gpu/nodes.js'
@@ -95,7 +96,11 @@ export function resolveEdges(land:TextureNode,edges:TextureNode,groundUV:Node<'v
       second.assign(select(first,other,ids.x))
       If(second.notEqual(result),()=>{
         const across=(d:Node<'vec2'>)=>abs(chord(t,f.add(d)).sub(away))
-        blend.assign(float(1).sub(smoothstep(0,max(across(dx).add(across(dy)),.004),abs(away))).mul(.5))
+        // The last course of carriageway setts is bedded in bitumen.
+        // Keep a shoulder even when the pixel is narrower than the seal.
+        const seal=initialLevel.compact?null:result.equal(7).and(second.equal(22)).or(result.equal(22).and(second.equal(7)))
+        const width=max(across(dx).add(across(dy)),seal?select(seal,.45,.004):.004)
+        blend.assign(float(1).sub(smoothstep(0,width,abs(away))).mul(.5))
       })
     }).ElseIf(count.greaterThan(0),()=>{
       // Fan from the centre for saddles and multi-way junctions. Adjacent

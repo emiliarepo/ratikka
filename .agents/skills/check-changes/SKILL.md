@@ -96,6 +96,8 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A portico keeps light stone on every face in the sun | `tests/landmark-depth.test.mts` checks the material at the shared corners of the cathedral walls. Only the indirect light falls off inside |
 | Passengers leave the Metro seat camera clear even at rush hour | `tests/metro-passengers.test.mts` checks the occupied rows on both sides of each stock. |
 | Vehicle models must not import people or silently lose their passengers | `python3 qa/check_layers.py` checks the import direction. `tests/tram-windows.test.mts` loads the scene and checks both poses in every profile column. |
+| No clipped bracket at the desktop windscreen edge | `tests/tram.test.mts` checks the shift card disappears when cropped and returns in full view. `tests/flush.test.mts` checks print clearance. |
+| The desk leaves room for the street in portrait | `tests/lens.test.mts` checks the cab framing and return to landscape. Compare noon, rain and midnight with the same tram and camera at phone width. |
 | No seat backs in the windscreen of a passing tram | `tests/tram-windows.test.mts` checks separate glass codes for the cab and the saloon on all three light models. Look at a passing car from the front quarter |
 | Sun patches stop at the window frame of each tram | `tests/tram-windows.test.mts` checks the sill, lintel and posts. Look down the aisle as well as out of a window when comparing the floor |
 | A stone belt must leave the shop name visible | `tests/street-signs.test.mts` checks the trim against the lettering next to Kultamuru on Kaisaniemenkatu. Check line 12 at noon and in rain |
@@ -114,3 +116,4 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A shop entrance sits in the windows under the canopy | `tests/metro-central-sokos.test.mts` checks the glazed leaves, canopy on both sides, stairs and lift. Look back at E from the Lasipalatsi pavement after dark |
 | Keep the five stone seats in each airport platform group | `tests/aviapolis-shaft.test.mts` checks the solid sides, bevelled tops and walking clearance against the layout in [the Aviapolis photograph](https://commons.wikimedia.org/wiki/File:Aviapolis_railway_station_1.jpg) |
 | A measured bridge still meets a side ramp and has a driveable approach | `tests/test_bridge_scan.py` joins three clipped decks at a bank. `tests/test_road_decks.py` measures each metre of both approaches as the deck rises and falls |
+| A second cab accessory also uses a draw callback | `tests/driver-screens.test.mts` checks the two driver displays by name and verifies they upload only when seen |

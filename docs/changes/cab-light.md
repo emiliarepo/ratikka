@@ -1,0 +1,1 @@
+Sunlight moves across tram controls as you turn, and passing lamps light the desk after dark. In portrait you see more street above the gauges. The Artic touch view keeps the lever in reach and adds a shift card between the buttons. Daylight also reaches the Metro and commuter train desks above ground.

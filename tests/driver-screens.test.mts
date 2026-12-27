@@ -42,7 +42,7 @@ test('a screen is painted when it is drawn, five times a second near by and ever
 
 test('a tram that nobody looks at sends no picture of its driver’s screens, and both ends show them',()=>{
   const car=createTram(),screens:Mesh[]=[]
-  car.group.traverse(o=>{if(o instanceof Mesh&&Object.hasOwn(o,'onBeforeRender'))screens.push(o)})
+  car.group.traverse(o=>{if(o instanceof Mesh&&o.name==='Driver display')screens.push(o)})
   assert.equal(screens.length,2)
   const map=(screens[0].material as MeshBasicMaterial).map as Texture
   const before=map.version

@@ -1,7 +1,8 @@
+import {skyLight,throughCab} from '../desk/light.js'
 import {moulding,brushing,tread,paneLight} from '../saloon/wear.js'
 import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {ownNumber,pair} from '../../render/gpu/nodes.js'
 import {seen,type Shape} from '../../render/gpu/lit.js'
@@ -67,9 +68,15 @@ const lining=(vertex:Paint)=>Fn(()=>{
   const edge=smoothstep(.015,.22,reflected.z.sub(.54).abs()).oneMinus()
   const polished=wall.mul(select(seat.greaterThan(.1),moulding,select(steel.greaterThan(.1),brushing,1))).add(lamp.mul(light).mul(.33).add(edge.mul(.19)).mul(seat.add(steel)))
     .mul(steel.mul(.37).mul(smoothstep(.25,.68,reflected.x.abs())).oneMinus())
-  return select(y.sub(1.1).abs().lessThan(.002),floor,
+  const colour=select(y.sub(1.1).abs().lessThan(.002),floor,
     select(y.sub(3.251).abs().lessThan(.002).and(x.lessThan(.58)),ceiling,
-      select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base)))
+      select(y.greaterThan(1.15).and(y.lessThan(3.175)).and(spot.z.abs().lessThan(10.67)),polished,base))).toVar()
+  // Only the leading desk, seen from inside. Tunnel lighting has its own pass.
+  If(spot.z.lessThan(-9.66).and(y.greaterThan(1.75)).and(y.lessThan(2.92)).and(localEye.z.lessThan(-8.1)).and(localEye.z.greaterThan(-10.8)),()=>{
+    const incoming=throughCab(at,skyLight,at.z.add(11.1),float(.15),float(1.32),float(3.16))
+    colour.addAssign(base.mul(incoming).mul(.48))
+  })
+  return colour
 })() as Paint
 export const liningColour=lining(ink.mul(saloonShade))
 

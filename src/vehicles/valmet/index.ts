@@ -174,6 +174,7 @@ export function* valmetSteps({
     mark: 0xffffff,
   }, false, behind);
   finishesByName.paint.userData.valmet = true;
+  finishesByName.glass.userData.valmet = true;
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Cannot draw Valmet markings without a 2D context');
   ctx.save();

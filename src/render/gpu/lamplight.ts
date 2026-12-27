@@ -39,6 +39,20 @@ export const WARM=[1,.87,.68] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 
+// The roof excludes the street light grid from the interior. Keep the
+// weighted direction and power of nearby overhead lamps for the cab panes.
+export const cabGlow=four()
+export function overhead(eye:PerspectiveCamera['position'],x:number,y:number,z:number,reach:number,power:number){
+  const dx=x-eye.x,dy=y-eye.y,dz=z-eye.z,d=dx*dx+dy*dy+dz*dz
+  if(dy<1||d>=reach*reach||power<=0)return
+  const w=power*(1-d/(reach*reach))**2/(d+30)
+  const v=cabGlow.value
+  v.x+=dx*w
+  v.y+=dy*w
+  v.z+=dz*w
+  v.w+=w
+}
+
 /** Whether wet ground can show a lamp this far from the eye. One that shines away from it cannot. */
 export function mirrors(dx:number,dz:number,ahead?:number){
   const gap=Math.hypot(dx,dz)
