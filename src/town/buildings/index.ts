@@ -2,6 +2,7 @@ import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,type 
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
+import {shareShaders} from '../../render/gpu/forget.js'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
 import {roofFinish,sheet,setback,soffit,vault,deck,type WallExtent} from './roof.js'
@@ -1015,6 +1016,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     yield
     const map=openingMap(g,atlas)
     const surface=(deep?deepMaterial??=shader(true):material)(map)
+    shareShaders(surface,plaster)
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
     const mesh=new T.Mesh(g,surface)
     // Draw the shell before its trim regardless of tile material creation order.

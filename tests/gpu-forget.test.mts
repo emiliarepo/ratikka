@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,InstancedMesh,MeshBasicMaterial,Object3D,type BufferGeometry,type Material} from 'three'
-import {forgetWithShape,type Records} from '../web/render/gpu/forget.js'
+import {forgetWithShape,shareShaders,type Records} from '../web/render/gpu/forget.js'
 
 /** Three's books, as far as they count who still uses a shader. */
 function setup(){
@@ -52,6 +52,27 @@ test('a tile that goes takes its record along, and leaves its shader for the nex
   assert.equal(gone.length,20)
   assert.equal(shader.usedTimes,1)
   material.dispose()
+  assert.equal(shader.usedTimes,0)
+  assert.equal(state.usedTimes,0)
+})
+
+test('street fades keep one shader until the original paint goes',()=>{
+  const {objects,alive,shader,state}=setup(),base=new MeshBasicMaterial()
+  for(let tile=0;tile<20;tile++){
+    const copy=base.clone()
+    const sheet=base.clone()
+    shareShaders(sheet,base)
+    shareShaders(copy,sheet)
+    const record=objects.createRenderObject(new BoxGeometry(),copy,true)
+    copy.addEventListener('dispose',()=>record.dispose())
+    if(tile%2)copy.dispose()
+    else record.geometry.dispose()
+    sheet.dispose()
+    assert.equal(alive.size,0)
+    assert.equal(shader.usedTimes,1)
+    assert.equal(state.usedTimes,1)
+  }
+  base.dispose()
   assert.equal(shader.usedTimes,0)
   assert.equal(state.usedTimes,0)
 })
