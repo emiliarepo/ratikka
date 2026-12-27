@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.36.0',
+    date:'2026-12-27',
+    notes:[
+      'Rides on the A train and the Metro are smoother. The game gets grass, trees and buildings ready in smaller steps along the way.',
+      'The Metro comes up from the tunnel after Sörnäinen with a much shorter pause, and arrives in Kamppi without a loading screen.',
+      'Cars, buses and vans no longer vanish on the bridge in Pasila or jump ahead in long turns.',
+      'A tram waits less when a bus ahead has already moved onto its tracks.',
+      'The largest stores have shorter window displays around the entrance, with books, clothes and flowers.'
+    ]
+  },
+  {
     version:'2.35.0',
     date:'2026-12-27',
     notes:[

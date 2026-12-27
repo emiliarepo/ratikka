@@ -3,6 +3,7 @@ import {BRIDGE,heading,ONEWAY,RING,turn,type Net} from './net.js'
 // What the lanes need from the city. Tiles arrive later than the distant relief.
 export interface Site {
   surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}
+  roadDeck?(x:number,z:number):number|undefined // a road with its own surveyed deck
   deck(x:number,z:number,y:number):number|undefined
   relief(x:number,z:number):number|undefined
   paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
@@ -257,10 +258,12 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
   const at=Array.from(x,(_,i)=>[x[i]+nx[i]*shift[i],z[i]+nz[i]*shift[i]] as const)
   const ground=(i:number)=>{
     const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
+    // A bridge can be split into several ways above the same rail yard.
+    // The ends of those ways are on the deck, well above the relief.
+    const deck=site.roadDeck?.(u,v)
+    if(deck!==undefined)return deck
     if(site.paving(u,v)===undefined){rough=true;return site.relief(u,v)??NaN}
-    const q=site.surface(u,v,NaN)
-    // A deck overhead is not this road. Ask again from the relief below it.
-    return q.y
+    return site.surface(u,v,NaN).y
   }
   if(net.flags[e]&BRIDGE){
     const y0=ground(0),y1=ground(m)
@@ -353,13 +356,32 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
     d=Math.hypot(qx-px,qz-pz)
     if(d<.2)return
   }
-  const count=Math.max(2,Math.min(28,Math.ceil(d/(d>30?3:1.3)))),line:Line={x:[],y:[],z:[],v:[],length:0}
+  const long=d>30,count=Math.max(2,Math.min(28,Math.ceil(d/(long?3:1.3)))),line:Line={x:[],y:[],z:[],v:[],length:0}
   for(let i=0;i<=count;i++){
     const t=i/count,h=1-t,k=d*.37,a0=h*h*h,a1=3*h*h*t,a2=3*h*t*t,a3=t*t*t
     line.x.push(a0*px+a1*(px+ux*k)+a2*(qx-vx*k)+a3*qx)
     line.z.push(a0*pz+a1*(pz+uz*k)+a2*(qz-vz*k)+a3*qz)
     line.y.push(a.y[n]+(b.y[0]-a.y[n])*t)
     if(i)line.length+=Math.hypot(line.x[i]-line.x[i-1],line.z[i]-line.z[i-1])
+  }
+  // The motion kernel advances by distance, not by the cubic parameter.
+  // The coarse samples across long junctions can differ by metres.
+  const step=line.length/count
+  // Re-space only curves with a visible burst of speed over one interval.
+  // Allow the same 30% and half metre as the camera continuity check.
+  if(long&&line.x.some((x,i)=>i>0&&Math.hypot(x-line.x[i-1],line.z[i]-line.z[i-1])>1.3*step+.5)){
+    const x=line.x.slice(),z=line.z.slice()
+    let j=0,start=0,end=Math.hypot(x[1]-x[0],z[1]-z[0])
+    for(let i=1;i<count;i++){
+      const target=i*step
+      while(end<target){
+        start=end;j++
+        end+=Math.hypot(x[j+1]-x[j],z[j+1]-z[j])
+      }
+      const t=(target-start)/(end-start)
+      line.x[i]=x[j]+(x[j+1]-x[j])*t
+      line.z[i]=z[j]+(z[j+1]-z[j])*t
+    }
   }
   speeds(line,top)
   return line

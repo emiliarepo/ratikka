@@ -1,3 +1,4 @@
+import {pasilaDeck} from '../bridges/pasila/surface.js'
 import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from '../buildings/kurvi.js'
 import {tunnelBarriers} from '../places/jokeri/barriers.js'
@@ -551,6 +552,7 @@ export class Ground{
   keys:Set<string>
   declare terminus?:SurfaceProvider & FlatBarrier
   declare piers?:SurfaceProvider
+  readonly pasilaDeck?:ReturnType<typeof pasilaDeck>
   declare pasila?:SurfaceProvider
   declare rata?:RailSurface
   declare tapiola?:SurfaceProvider
@@ -567,6 +569,7 @@ export class Ground{
     if(!groundMeta(meta))throw Error('Bad RC ground metadata')
     this.meta=meta
     this.levels=new Levels(paths,section)
+    this.pasilaDeck=pasilaDeck(paths)
     this.junatie=readJunatie(paths)
     this.tunnel=tunnelBarriers(paths)
     this.keys=new Set(meta.cells)

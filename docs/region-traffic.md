@@ -214,3 +214,16 @@ not replay the city’s hourly observations. The daily estimate for Bulevardi gi
 about 245, 188 and 272 vehicles per hour per direction with an even split and
 the weekday profile. Hämeentie at Lintulahti became a public transport street
 after the last available daily count. That figure cannot set a target for through traffic.
+
+## Cars ahead of the driver
+
+The 16:30 rides in `qa/wait_circles.mts` count moving passenger cars once a
+second before arrival. The CAB line gives the median and the number of seconds
+with none visible. It uses the front section of the tram, a centred desktop
+view at 16:9 and 66° vertical field of view, and a 150 m radius. A building
+roof above the sightline to the car excludes it. This estimate omits occlusion
+by window pillars, trees and other vehicles.
+
+The traffic simulation reads the same deck triangles as the Pasilansilta
+scene, including before the station loads. A bridge split above the yard
+uses the deck height at the split. A missing deck still leaves a gap.
