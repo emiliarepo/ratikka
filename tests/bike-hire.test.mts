@@ -121,8 +121,9 @@ test('passing a tram door cannot board the rider or take a bike aboard',()=>{
   assert.ok(game.board())
 })
 
-test('only an explicit trial address on beta or a local server opens bike hire',()=>{
-  for(const hostname of ['beta.ratikka.pages.dev','localhost','127.0.0.1','[::1]']){
+test('bike hire is open on the beta, and on a local server only when asked',()=>{
+  assert.ok(bikeTrial({hostname:'beta.ratikka.pages.dev',search:''}))
+  for(const hostname of ['localhost','127.0.0.1','[::1]']){
     assert.ok(bikeTrial({hostname,search:'?stage&bike=1'}))
     for(const search of ['','?bike','?bike=0','?bike=true','?bikes=1'])
       assert.equal(bikeTrial({hostname,search}),false)
