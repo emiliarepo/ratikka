@@ -933,7 +933,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       throw Error('Pick a pavement or a park closer to the tram line.')
     }
     note('vehicles')
-    if(gameMode!=='menu')game.start(options)
+    const placeTraffic=gameMode==='menu'?undefined:game.start(options,limitedMemory&&game.mode==='menu'&&gameMode==='ride'&&new URLSearchParams(location.search).get('order')!=='0')
     if(game.work)await yard.start(game.route,game.work)
     if(game.stock==='valmet')await loadValmet()
     lens.free=null
@@ -944,6 +944,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     note('shaders')
     if(display.gathers)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
     else if(gameMode!=='menu')await warm(()=>frame(0,{}),note)
+    if(placeTraffic){
+      note('placing traffic after shaders')
+      placeTraffic()
+      lens.reset()
+    }
     cadence.forgive()
     // A rehearsed frame draws neither the reflection nor the shadows.
     lastMirror=false
