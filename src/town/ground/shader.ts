@@ -594,7 +594,7 @@ export function createGround(u:GroundUniforms){
       const lawn=as4((worn.sample(uv) as unknown as TextureNode)
         .grad(across.mul(.52/LAWN_METRES),down.mul(.52/LAWN_METRES))).ba.toVar()
       const light=lawn.x.sub(.51).mul(1.42).add(1).toVar()
-      const cut=mix(vec3(.073,.158,.037),vec3(.195,.268,.078),stain).mul(light)
+      const cut=mix(vec3(.071,.155,.048),vec3(.181,.263,.093),stain).mul(light)
       // Only some parts of the lawn sustain a colony. This coarser
       // growth pattern is independent of the repeating blade field.
       const lush=smoothstep(.4,.69,grown(p,1.43).mul(.78).add(stain.mul(.22))).toVar()
