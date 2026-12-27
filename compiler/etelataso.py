@@ -88,6 +88,28 @@ def _check(deck, rail, *, below=False, tolerance=.09):
         raise ValueError(f'Check {deck.id} support on {rail.key}')
 
 
+def cross_paths(poly, members, ways):
+    """Keep openings between bridge panels except where a mapped path connects their two sides."""
+    from .crossings import walkway_width
+
+    if not poly.interiors or len(members) < 2:
+        return poly, members
+    outline = sh.Polygon(poly.exterior)
+    links = []
+    for path in ways.near(poly):
+        if (path.get('highway') not in ('cycleway', 'footway', 'path') or path.get('bridge') != 'yes'
+                or path.g.geom_type != 'LineString' or not outline.covers(path.g) or poly.covers(path.g)):
+            continue
+        a, b = path.g.coords[0], path.g.coords[-1]
+        same = [w for w in members if w.get('layer', '0') == path.get('layer', '0') and w.id != path.id]
+        if any(a in u.g.coords and b in v.g.coords for u in same for v in same if u.id != v.id):
+            links.append(path)
+    for path in links:
+        strip = path.g.buffer(walkway_width(path)/2, cap_style='flat')
+        poly = poly.union(strip.intersection(outline))
+    return poly, members+links
+
+
 def _upper(city, rails, ids, parts, direction, start, end, rise, depth):
     from .crossings import lanes
     from .landings import Patch, ease
@@ -102,6 +124,7 @@ def _upper(city, rails, ids, parts, direction, start, end, rise, depth):
             w.get('bridge') != 'yes' or w.g.intersection(poly.buffer(.6)).length < 2
             for w in ways):
         raise ValueError(f'Recheck bridge inventory at {ids}')
+    poly, ways = cross_paths(poly, ways, city.ways)
     a, u, _, length = frame(poly, direction)
     axis = [*a, *u, length, start, end, rise]
     deck = span(ways[0].id, ways[0].get('name'), poly, axis, depth,

@@ -44,7 +44,7 @@ def test_pitka(routes):
 def inventory():
     root = CACHE/'kaari'
     ids = {f'w{i}' for row in e.UPPER for i in row[1]}
-    ids.update(('w26829967', 'w26829981', 'w205152112'))
+    ids.update(('w26345590', 'w26829967', 'w26829981', 'w205152112'))
     ids |= {f'w{i}' for i in (696192175, 772942444, 772942447, 696192131, 696192133,
            696192163, 696192164, 696192167, 696192168, 696192172, 203860681,
            28563029, 26427987, 26427985, 26427986, 26427992, 28582275, 21486415,
@@ -96,6 +96,10 @@ def test_underpasses(routes, city):
         rails = [r for k,r in routes.items() if k.startswith(prefix)]
         deck = e._upper(city, rails, *args)
         assert deck.get('faces') and deck.get('kansi') == []
+        if deck.id == 'w24552631':
+            link = ways.by_id['w26345590']
+            faces = [sh.polygons(np.reshape(v, (-1, 3, 3))[:, :, [0, 2]]) for _, _, v in deck.get('faces')]
+            assert link.g.difference(sh.union_all(np.concatenate(faces))).length < .01
         high = SimpleNamespace(**vars(rails[0]))
         high.h = high.h+4
         with pytest.raises(ValueError, match='soffit'):
@@ -116,3 +120,19 @@ def test_reused_decks(routes, city):
     for key,r in routes.items():
         if key.startswith(('9-', '5T-')):
             e._check(atlantic, r)
+
+
+def test_only_a_mapped_link_between_the_two_paths_crosses_a_deck_opening():
+    def path(key, points, layer='1'):
+        return Feature(key, sh.LineString(points), dict(highway='cycleway', bridge='yes', layer=layer))
+
+    deck = sh.box(0, 0, 20, 10).difference(sh.box(2, 3, 18, 7))
+    paths = [path(str(z), [(0, z), (5, z), (10, z), (15, z), (20, z)]) for z in (2, 8)]
+    link = path('link', [(5, 2), (5, 8)])
+    below = path('below', [(10, 2), (10, 8)], '0')
+    loose = path('loose', [(15, 2), (15, 7.5)])
+    result, carried = e.cross_paths(deck, paths, Layer([*paths, link, below, loose]))
+    assert result.covers(link.g.buffer(1, cap_style='flat'))
+    assert not result.covers(sh.Point(10, 5))
+    assert not result.covers(sh.Point(15, 5))
+    assert carried == [*paths, link]
