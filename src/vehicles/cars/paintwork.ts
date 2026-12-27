@@ -1,14 +1,17 @@
 import * as T from 'three'
-import {Fn,attribute,distance,instanceColor,luminance,max,min,mix,positionLocal,sin,smoothstep,step,varyingProperty,vec3} from 'three/tsl'
+import {Fn,attribute,distance,instanceColor,luminance,max,min,mix,normalLocal,positionLocal,sin,smoothstep,step,varyingProperty,vec3} from 'three/tsl'
 import {SheenMaterial} from '../../render/gpu/lit.js'
-import {both,bodyPaint} from '../../render/rainlight/lacquer.js'
+import {dress} from '../../render/dress.js'
+import {both,bodyPaint,clearGlass} from '../../render/rainlight/lacquer.js'
 import {streetLight} from '../../render/lamplight.js'
 import {alloy,chrome,driverShirts,driverSkin,glazing,lens,tailLamp} from './coachwork.js'
 import {glass} from './hull.js'
-import {steady} from '../../render/gpu/nodes.js'
+import {number,steady} from '../../render/gpu/nodes.js'
+
+export const roofSnow=number()
 
 /** Lacquer for many cars at once. White takes the paint of each car. Glass, tyres and grilles keep their own colour. */
-function lacquer(){
+function lacquer(parked:boolean){
   const coat=varyingProperty('vec3','carTint'),finish=varyingProperty('vec3','carFinish')
   const occupant=varyingProperty('float','carOccupant')
   const paint=new SheenMaterial(both(streetLight(),bodyPaint(finish.x,occupant)))
@@ -32,6 +35,12 @@ function lacquer(){
     coat.assign(base.mul(mix(vec3(1),road,enamel)))
     // The road hides much of the sky at the tyre patch and under the sill.
     coat.mulAssign(mix(.33,1,smoothstep(.03,.68,positionLocal.y)))
+    if(parked){
+      // Snow settles on the upper pressings. The moving fleet keeps its cleared glass and roof.
+      const dust=roofSnow.mul(enamel).mul(smoothstep(.72,.96,normalLocal.y.abs())).mul(smoothstep(.66,1.3,positionLocal.y))
+      coat.assign(mix(coat,vec3(.78,.83,.88),dust))
+      finish.y.assign(mix(finish.y,.94,dust))
+    }
     instanceColor.assign(vec3(1))
     return positionLocal
   })()
@@ -40,6 +49,12 @@ function lacquer(){
   return paint
 }
 
-let shared:SheenMaterial|undefined
-/** The one lacquer of all moving and parked cars. It stays for as long as the page, so nobody disposes of it. */
-export const paintwork=()=>shared??=lacquer()
+let shared:SheenMaterial|undefined,standing:SheenMaterial|undefined
+/** Each fleet shares one lacquer. It stays for as long as the page, so nobody disposes of it. */
+export const paintwork=(parked=false)=>parked?(standing??=lacquer(true)):(shared??=lacquer(false))
+
+/** Tinted windscreens reveal the shaded interior through the reflected street. */
+export function windscreen(){
+  return dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.38,
+    depthWrite:false,shininess:65,specular:0x263039}),{},clearGlass)
+}

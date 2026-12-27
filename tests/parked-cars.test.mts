@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DoubleSide,InstancedMesh,Mesh,MeshBasicMaterial,Raycaster,Vector3,Matrix4} from 'three'
 import {streetScene} from '../web/scene/street.js'
-import {carLights,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {coachGlass,carLights,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import {hydrate,type Tile} from '../web/town/ground/spatial.js'
@@ -15,7 +15,7 @@ test('every body stands on its wheels and stays inside its length and width',()=
     assert(Math.abs(min.y)<.05&&max.y<car.roof+.08&&max.y>car.roof-.05)
     assert(-min.z<car.l+.08&&max.z<car.l+.08)
     assert(max.x<car.w+.22&&-min.x<car.w+.22)
-    assert(g.index!.count/3<3000,'a car stays cheap')
+    assert((g.index!.count+coachGlass(car).index!.count)/3<3000,'body and glazing stay cheap')
     // The body is closed from outside: its paint looks away from the middle of the car.
     const {position:p,normal:n,color:c}=g.attributes
     let out=0,all=0
@@ -45,9 +45,44 @@ test('a parked car points along the yaw of the city data and lies on the slope',
   const m=new Matrix4()
   mesh.getMatrixAt(0,m)
   const nose=new Vector3(0,0,-1).transformDirection(m)
-  assert(nose.x>.99&&Math.abs(nose.z)<1e-6)
+  assert(nose.x>.99&&Math.abs(nose.z)<.036)
   assert(Math.abs(nose.y/nose.x-.1)<.01,`the slope is ${nose.y/nose.x}`)
   assert.equal(parkedCars({...tile,props:[]}),null)
+})
+
+test('uneven parking keeps the body inside its bay and the glass on the body',()=>{
+  const yaw=.73,c=Math.cos(yaw),s=Math.sin(yaw)
+  const tile={x:0,z:0,h:new Float32Array(193**2),dim:194,factor:1,ground:new Uint8Array(194**2),blocked:new Uint8Array(8000),
+    props:Array.from({length:96},(_,i)=>['parked_car',50,0,50,yaw,1,'bay:'+i])} as unknown as Tile
+  const group=parkedCars(tile)!
+  group.approach(50,50)
+  const matrix=new Matrix4(),newGlass=new Matrix4(),point=new Vector3()
+  let along=0,turn=0,count=0
+  for(const body of group.children){
+    if(!(body instanceof InstancedMesh)||!body.visible)continue
+    const panes=body.getObjectByName('parked windows')
+    assert.ok(panes instanceof InstancedMesh&&panes.material.transparent&&panes.count===body.count)
+    const p=body.geometry.attributes.position
+    for(let i=0;i<body.count;i++){
+      body.getMatrixAt(i,matrix)
+      panes.getMatrixAt(i,newGlass)
+      assert.ok(matrix.equals(newGlass))
+      point.setFromMatrixPosition(matrix).subScalar(50)
+      along=Math.max(along,Math.abs(point.x*c+point.z*s))
+      assert.ok(Math.abs(point.x*s-point.z*c)<1e-5)
+      point.setFromMatrixColumn(matrix,2)
+      turn=Math.max(turn,Math.abs(point.x*s-point.z*c))
+      for(let j=0;j<p.count;j++){
+        point.fromBufferAttribute(p,j).applyMatrix4(matrix).subScalar(50)
+        assert.ok(Math.abs(point.x*c+point.z*s)<2.431)
+        assert.ok(Math.abs(point.x*s-point.z*c)<.951)
+      }
+      count++
+    }
+  }
+  assert.equal(count,96)
+  assert.ok(along>.12&&turn>.015)
+  group.dispose()
 })
 
 test('a street with parked cars gives all of its shapes back when it is left',()=>{
@@ -130,4 +165,25 @@ test('the glowing strip stays inside the tail lens even at night',()=>{
       assert.ok(z-along*Math.sin(turn)<car.l+.03)
     }
   }
+})
+
+test('the panel van has two small rear windows, solid cargo sides and clear front doors',()=>{
+  const van=coachworks.find(car=>car.van)
+  assert.ok(van)
+  const material=new MeshBasicMaterial({side:DoubleSide})
+  const glass=new Mesh(coachGlass(van),material),body=new Mesh(coachwork(van),material)
+  const hits=(origin:Vector3,direction:Vector3)=>{
+    const ray=new Raycaster(origin,direction)
+    return (ray.intersectObject(glass)[0]?.distance??Infinity)<(ray.intersectObject(body)[0]?.distance??Infinity)
+  }
+  for(const s of [-1,1]){
+    const rear=(x:number,y:number)=>hits(new Vector3(x,y,4),new Vector3(0,0,-1))
+    assert.ok(rear(s*.32,1.43))
+    assert.ok(!rear(s*.32,1.12)&&!rear(s*.32,1.82)&&!rear(0,1.43))
+    const side=(z:number)=>hits(new Vector3(s*3,1.42,z),new Vector3(-s,0,0))
+    assert.ok(side(-.62)&&!side(.94))
+  }
+  body.geometry.dispose()
+  glass.geometry.dispose()
+  material.dispose()
 })

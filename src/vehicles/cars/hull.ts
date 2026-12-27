@@ -56,10 +56,16 @@ export class Hull {
 }
 
 /** A car of some 150 triangles, or of 40 without wheels and trim. */
-export function lightCar({l,w,belt,roof,foot,front,back,tail,taxi}:Pick<Coachwork,'l'|'w'|'belt'|'roof'|'foot'|'front'|'back'|'tail'|'taxi'>,near:boolean,window=glass,ground=true){
-  const h=new Hull(),top=w-.2
+export function lightCar({l,w,belt,roof,foot,front,back,tail,taxi,van}:Pick<Coachwork,'l'|'w'|'belt'|'roof'|'foot'|'front'|'back'|'tail'|'taxi'|'van'>,near:boolean,window=glass,ground=true){
+  const h=new Hull(),top=w-(van?.135:.2)
   h.side([[-l+.05,.2,w-.08],[-l,.42,w-.05],[-l+.06,.68,w-.02],[foot,belt,w-.02],[tail,belt,w-.02],[l-.05,belt-.06,w-.04],[l,.42,w-.05],[l-.05,.2,w-.08]],white)
-  h.side([[foot,belt-.01,w-.07],[front,roof-.05,top],[back,roof-.05,top],[tail,belt-.01,w-.07]],window,[window,white,window])
+  h.side([[foot,belt-.01,w-.07],[front,roof-.05,top],[back,roof-.05,top],[tail,belt-.01,w-.07]],van?white:window,[window,white,van?white:window])
+  if(van)for(const s of [-1,1]){
+    const x=s*(w-.055),u=s*(top+.015)
+    h.face([[x,belt,foot+.09],[x,belt,.04],[u,roof-.09,.04],[u,roof-.09,front+.08]],window)
+    const row=(t:number):P[]=>[.08,top-.12].map(q=>[s*q,belt+(roof-.05-belt)*t,tail+(back-tail)*t+.012])
+    h.face([...row(.25),...row(.75).reverse()],window)
+  }
   if(taxi)h.box(.09,.23,roof-.045,roof+.077,.18,0xffbd30)
   if(!near)return h.geometry()
   h.side([[front-.03,roof-.07,top+.02],[front+.12,roof,top-.06],[back-.1,roof,top-.06],[back+.03,roof-.07,top+.02]],white)
