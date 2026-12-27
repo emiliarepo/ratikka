@@ -118,6 +118,7 @@ export interface MapShow {
   network?:boolean
 }
 export interface MapState {
+  dock?:{x:number;z:number}
   delivery?:{x:number;z:number}
   key?:string; live?:boolean; clock?:number
   player?:Pick<Pose,'x'|'z'|'tx'|'tz'>|null
@@ -218,7 +219,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   let left=0,low=0,wide=false
   let interactive=false,trains:Train[]=[]
   let key=Object.keys(routes)[0],line=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
-  let delivery:MapState['delivery']
+  let delivery:MapState['delivery'],dock:MapState['dock']
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,unnumbered:string[]=[],player:MapState["player"]=null
   let underground:readonly MetroTrain[]=[],follow:string|undefined,crowded=false
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
@@ -524,6 +525,12 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
       g.fillText('!',x,y+5)
       g.restore()
     }
+    if(dock){
+      const [x,y]=screen(dock.x,dock.z)
+      const r=pos&&Math.hypot(pos[0]-x,pos[1]-y)<20?23:12
+      dot(g,x,y,r,'#ffdf1233',marker,5)
+      dot(g,x,y,r,'transparent','#ffdf12',3)
+    }
     if(pos&&player){
       g.save();g.translate(...pos);g.rotate(Math.atan2(player.tx,-player.tz))
       dot(g,0,0,21,'#00705525');dot(g,0,0,14,marker,rim,2)
@@ -557,6 +564,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     const located=!!player,changed=state.key!=null&&key!==state.key
     if(state.key!=null&&changed){key=state.key;line=lineOf(key)}
     delivery=state.delivery
+    dock=state.dock
     player=state.player??null;traffic=state.traffic??[]
     underground=state.metro??[];follow=state.follow
     panel.classList.toggle('located',!!player)
