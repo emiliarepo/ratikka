@@ -17,7 +17,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'others'|'controlled'|'displaced'|'mode'|'work'|'train'|'car'|'unit'|'table'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
-  {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+  {bicycle?:Session['bicycle'];showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;weather?:string;season?:string;far?:readonly AtPlatform[]}
 import {createItavayla} from '../town/places/itavayla/index.js'
@@ -482,7 +482,7 @@ export class Neighbours{
     this.motorway?.update(clock,ctx.night,focus)
     // On Light mode or mobile (outside third-person walk), update pedestrians
     // and cars in every second frame. The frame between moves what is drawn.
-    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&(game.showAvatar??game.view==='follow'))
+    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&(game.bicycle||(game.showAvatar??game.view==='follow')))
     const tick=this.stepTick++
     if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock)){
       this.life.step()
@@ -548,9 +548,12 @@ export class Neighbours{
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
     this.people.push(...cycles.slice(0,4+this.detail*3))
-    if(gait&&game.walker&&game.mode==='walk'&&(game.showAvatar??game.view==='follow')){
+    if(gait&&game.walker&&game.mode==='walk'&&(game.bicycle||(game.showAvatar??game.view==='follow'))){
       const pose=playerPose(gait,game.walker),{hop=0,lean=0}=game.aside?.stumble??{}
-      this.people.push({id:playerId,...pose,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
+      const bike=game.bicycle
+      if(bike)this.people.push({id:playerId,x:pose.x,y:pose.y,z:pose.z,yaw:-bike.heading,pose:'cycle',
+        speed:bike.speed,bank:bike.lean,steer:bike.bar,wheel:-bike.wheel,footing:{phase:-bike.crank,effort:0},cityBike:(game.showAvatar??game.view==='follow')?'follow':'saddle',d:0})
+      else this.people.push({id:playerId,...pose,y:pose.y+hop*.16,fined:game.fined,d:0,...lean?{bow:lean*.75}:{}})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far,approach:this.city.rata?.approach})

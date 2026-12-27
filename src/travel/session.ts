@@ -1,3 +1,4 @@
+import type {Bicycle} from '../core/cycling.js'
 import {NightWork,nightLoop,type Tool} from '../vehicles/workcars/night-work.js'
 import type {Errand} from './errands.js'
 import {isPedestrian,isRider,openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
@@ -289,6 +290,7 @@ export class Session{
   view:JourneyView
   train:Train|Cab
   walker:Pedestrian|null
+  bicycle?:Bicycle
   declare rider?:Rider|null
   declare lastBellTime?:number
   /** Free metres ahead of the driver's tram, when something stands on the track. */
@@ -1007,9 +1009,15 @@ export class Session{
     this.ground.rata?.advanceStreetLifts?.(this.walker,dt)
     if(this.aside.active){this.velocity=zero();this.pacing=zero();return}
     const {x,y,z}=this.walker
-    stepWalker(this.walker,this.velocity,input,dt,this.ground)
+    if(this.bicycle)this.bicycle.step(this.walker,input,dt,this.ground)
+    else stepWalker(this.walker,this.velocity,input,dt,this.ground)
     this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
     this.pacing={x:this.walker.x-x,z:this.walker.z-z}
+    if(this.bicycle){
+      this.velocity.x=this.pacing.x/dt
+      this.velocity.z=this.pacing.z/dt
+      this.bicycle.speed=Math.min(this.bicycle.speed,this.pace)
+    }
     this.meters+=Math.hypot(this.pacing.x,this.pacing.z)
   }
   private readonly tracks=()=>Object.values(this.routes).map(r=>r.points)

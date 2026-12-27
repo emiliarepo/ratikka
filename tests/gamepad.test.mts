@@ -126,3 +126,14 @@ test('B starts the return trip while riding, on a button nothing else uses',()=>
   assert.equal(poll('ui'),'')
   assert.equal(poll('ride'),'')
 })
+
+test('the right bumper rings the bicycle bell only while riding',()=>{
+  const {c,pad,poll}=fixture('walk')
+  pad.buttons[5].pressed=true
+  assert.equal(c.sample([pad],'walk',1,false,true),'bell')
+  assert.equal(c.sample([pad],'walk',2,false,true),'')
+  pad.buttons[5].pressed=false
+  poll()
+  pad.buttons[5].pressed=true
+  assert.equal(poll(),'hud')
+})

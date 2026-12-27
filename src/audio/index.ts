@@ -362,9 +362,16 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         }
       }
     }
-    function bell() {
+    function bell(bicycle=false) {
       if (c.currentTime - lastBell < .28 || silent || paused) return;
       lastBell = c.currentTime;
+      if (bicycle) {
+        for (const delay of [0, .107]) {
+          hit(car, 2170, .075, .52, delay);
+          hit(car, 3575, .033, .25, delay);
+        }
+        return;
+      }
       if (stock === 'sparakoff') {
         hit(car, 1640, .12, .085, 0, 1.3);
         for (const [hz, level, tail] of [[538,.088,2.1],[542,.048,1.8],
@@ -487,7 +494,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       state = frame;
       if (!paused) mix?.frame(frame);
     },
-    bell() { mix?.bell(); },
+    bell(bicycle=false) { mix?.bell(bicycle); },
     antic(kind: Antic, seconds?: number) { mix?.antic(kind, seconds); },
     async suspend() {
       paused = true;

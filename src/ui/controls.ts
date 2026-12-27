@@ -225,7 +225,7 @@ export class Controls{
   draw(){
     const a=this.app,g=a.stage.game
     const mode=metroControlMode(a.metro)??g.mode
-    const key=[a.settings.touch,!!a.metro&&mode!=='walk',mode,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
+    const key=[a.settings.touch,!!a.metro&&mode!=='walk',mode,!!g.bicycle,g.standing,!!a.stage.lens.bird,a.playing,!!a.stage.lens.free,a.hidden].join()
     if(key===this.last)return
     this.last=key
     const t=this.touch
@@ -234,7 +234,8 @@ export class Controls{
     if(t.hidden)return
     if(a.stage.lens.bird)t.innerHTML=birdPad
     else if(mode==='walk'||(!a.metro&&g.standing)){
-      t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="Walk"><i id="lever"></i></div>`
+      t.innerHTML=`<div id="joystick" data-hold="pad" aria-label="${g.bicycle?'Pedal, brake and steer':'Walk'}"><i id="lever"></i></div>`
+      if(g.bicycle)t.innerHTML+=`<div class="fixed">${button('bell','Bell','bell')}</div>`
     }else if(mode==='drive'){
       t.innerHTML=`<div id="pedals">
         <button data-hold="power">${icon('next')}<span>Power</span></button>
@@ -261,7 +262,7 @@ export class Controls{
     const onFoot=walking||(!a.metro&&g.standing)
     // Blend the outer ring into running without a speed jump at the threshold.
     const radius=Math.hypot(this.mx,this.my)
-    const blend=walking&&!a.stage.lens.bird&&!a.stage.lens.free&&!k.ShiftLeft&&!k.ShiftRight&&!pad.run
+    const blend=walking&&!g.bicycle&&!a.stage.lens.bird&&!a.stage.lens.free&&!k.ShiftLeft&&!k.ShiftRight&&!pad.run
     const t=clamp((radius-.8)/.2,0,1)
     const scale=blend&&t>0?(walkSpeed+(runSpeed-walkSpeed)*t*t*(3-2*t))/runSpeed:1
     x.forward=clamp(x.power-x.brake+this.my*scale,-1,1)

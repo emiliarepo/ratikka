@@ -243,12 +243,22 @@ export class Lens{
     if(!p)throw Error('Missing walker')
     const {eye,gait}=this
     gait.advance(p,dt,{ahead:g.ahead,velocity:g.aside?.active?undefined:g.velocity,floor:this.floor,look:!third,cut:this.cut})
-    const height=gait.floor+1.657,bob=headBob(gait,p.bearing,opts.reduced)
+    const bike=g.bicycle,seat=bike?1.68:1.657
+    const height=gait.floor+seat,bob=bike?{
+      y:0,side:opts.reduced?0:bike.lean*.38,pitch:0,
+      roll:opts.reduced?0:-bike.lean*.18,fov:opts.reduced?0:bike.speed*.55
+    }:headBob(gait,p.bearing,opts.reduced)
     this.back=this.cut||opts.reduced||this.back===undefined?Number(third):clamp(this.back+(third?dt:-dt)/(glide*.6),0,1)
     if(this.back!==Number(third))this.wheel=damp(this.wheel,0,12,dt)
-    this.stride(p,1.657,bob)
+    this.stride(p,seat,bob)
     if(!this.back){
       g.showAvatar=false
+      if(bike){
+        eye.position.x-=.33*Math.sin(bike.heading)
+        eye.position.z+=.33*Math.cos(bike.heading)
+        eye.rotation.y-=bike.bar*.24
+        eye.rotateX(-.12)
+      }
       this.boom.reset();this.lane.reset()
       this.trail.set(0,0,0)
     }else{
