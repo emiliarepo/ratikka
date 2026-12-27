@@ -48,7 +48,7 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
     const x = (i - 20) / 20, depth = j / 10;
     const polish = Math.exp(-((Math.abs(x) - .42) ** 2 * 19 + (depth - .27) ** 2 * 9));
     const shade = .94 + .38 * polish + .08 * wear() - .56 * depth ** 2 * (1 - x ** 4);
-    return [centre + x * .37, 1.6306, -4.275 - depth * .157, shade + (j === 0 ? .43 : 0)];
+    return [centre + x * .37, 1.6315, -4.275 - depth * .157, shade + (j === 0 ? .43 : 0)];
   });
   // Two pools of light on the metal below the dials. Only their strength changes.
   const spill = new T.PlaneGeometry(.62, .15, 24, 6).rotateX(-Math.PI / 2);
@@ -64,7 +64,7 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
     blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
   const reflection = new T.Mesh(spill, materials.spill);
   reflection.name = 'Valmet dial light';
-  reflection.position.set(centre, 1.6315, -4.352);
+  reflection.position.set(centre, 1.633, -4.352);
   group.add(reflection);
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
