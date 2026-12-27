@@ -141,10 +141,12 @@ function circulation(start:Road,longest:number){
   for(let link=last;link;link=link.prev)link.road.ring=ring
 }
 
-function network(edges:readonly Edge[]){
+function* network(edges:readonly Edge[]):Job<Road[]>{
+  let work=0
   // Share one buffer per mode. Each point stores x, y, z and chainage.
   let count=0
   for(const edge of edges){
+    if(++work%256===0)yield
     count+=edge.p.length
     for(const [,p] of edge.next)count+=p.length
   }
@@ -163,9 +165,14 @@ function network(edges:readonly Edge[]){
     }
     return {points,start,end:cursor-4,length,v}
   }
-  const roads:Road[]=edges.map(e=>({...profile(e.p,e.v),w:e.w,
-    demand:Number.isFinite(e.d)?clamp(e.d as number,.2,2.2):1,exits:[],capacity:0}))
-  edges.forEach(({next},i)=>{
+  const roads:Road[]=[]
+  for(const e of edges){
+    if(++work%128===0)yield
+    roads.push({...profile(e.p,e.v),w:e.w,
+      demand:Number.isFinite(e.d)?clamp(e.d as number,.2,2.2):1,exits:[],capacity:0})
+  }
+  for(const [i,{next}] of edges.entries()){
+    if(++work%64===0)yield
     const road=roads[i]
     road.exits=next.map(([j,p])=>{
       const line=edges[i].p,a=line[line.length-2],b=line[line.length-1],c=edges[j].p[0],d=edges[j].p[1]
@@ -175,16 +182,22 @@ function network(edges:readonly Edge[]){
       return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],...(next.length<2&&{veer:0 as const}),
         weight:(straight?3:1)*roads[j].demand}
     })
-  })
+  }
   // Short loops first. Otherwise a lane towards a roundabout claims half of it
   // for a longer loop, and nobody counts who is in the roundabout.
-  for(const d of [2,2.5,3])for(const road of roads)circulation(road,d*lookahead)
+  for(const d of [2,2.5,3])for(const road of roads){
+    if(++work%64===0)yield
+    circulation(road,d*lookahead)
+  }
   // Small recurrent street systems funnel most long journeys through
   // the same junctions. Scale initial demand to the available choices.
   for(const start of roads){
     if(start.capacity)continue
     const component=new Set([start])
-    for(const road of component)for(const e of road.exits)component.add(e.dest)
+    for(const road of component){
+      if(++work%256===0)yield
+      for(const e of road.exits)component.add(e.dest)
+    }
     for(const road of component)road.capacity=clamp(component.size/370,.64,1)
   }
   return roads
@@ -297,7 +310,7 @@ export interface RoadStart {
 }
 // Prefer a side street to riding along the rails for a whole block. A crossing
 // at the junction or a tram on a bridge still leaves the straight route open.
-function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
+function* cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
   const [h,w]=sizes.cycle
   function shared(dest:Road){
     if(dest.length<20)return false
@@ -322,28 +335,31 @@ function cycleTurns(roads:Road[],rail:ReturnType<typeof railIndex>){
     return false
   }
   const forks=new Map<Road,Turn[]>()
+  let forksSeen=0
   for(const road of roads)if(road.exits.length>1){
+    if(++forksSeen%8===0)yield
     const clear=road.exits.filter(exit=>!leadsToTrack(exit))
     if(clear.length)forks.set(road,clear)
   }
   for(const [road,clear] of forks)road.exits=clear
 }
-// Only geometry and connectivity survive begin(). Drop each decoded mode
-// once packed, without modifying the caller's bundle.
-function roadNetwork(data:TrafficData,rail:ReturnType<typeof railIndex>){
-  const pending={...data.modes},roads:Partial<Record<Kind,Road[]>>={}
-  return (kind:Kind)=>{
-    if(roads[kind])return roads[kind]
-    const result=roads[kind]=network(pending[kind]??[])
-    if(kind==='cycle')cycleTurns(result,rail)
-    delete pending[kind]
-    return result
+type Roads=Record<Kind,Road[]>
+// Build the street graph while setup can still yield. The first frame supplies
+// the actual trains, so leave placement and clearance until then.
+function* roadNetwork(data:TrafficData,rail:ReturnType<typeof railIndex>,starts?:readonly RoadStart[]):Job<Roads>{
+  const roads:Roads={bus:[],car:[],cycle:[]}
+  for(const kind of kinds){
+    const edges=data.modes[kind]
+    if(!edges||starts&&!starts.some(s=>s.kind===kind))continue
+    roads[kind]=yield* network(edges)
+    if(kind==='cycle')yield* cycleTurns(roads[kind],rail)
   }
+  return roads
 }
-function replay(roads:ReturnType<typeof roadNetwork>,starts:readonly RoadStart[]):Actor[]{
+function replay(roads:Roads,starts:readonly RoadStart[]):Actor[]{
   const actors:Actor[]=[]
   for(const {id,kind,edge,s,speed} of starts){
-    const road=roads(kind)[edge]
+    const road=roads[kind][edge]
     if(!road||!Number.isSafeInteger(id)||!(s>=0&&s<=road.length&&speed>=0&&speed<=road.v))throw Error('Invalid road start')
     const [h,w]=sizes[kind]
     const state={id,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,wait:0,seed:id,factor:1}
@@ -355,14 +371,13 @@ function replay(roads:ReturnType<typeof roadNetwork>,starts:readonly RoadStart[]
   return actors.sort((a,b)=>a.id-b.id)
 }
 
-function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean,cars:number){
+function spawn(roads:Roads,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean,cars:number){
   const actors:Actor[]=[],grid:Grid<Actor>=new Map(),rng={seed:121212}
-  const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   // Index the same 20 m samples once. The spacing and random stream must
   // be identical regardless of how many services share a street.
   const cells:Grid<XYZ>=new Map(),cellKey=(x:number,z:number)=>Math.floor(x/300)+65536*Math.floor(z/300)
-  for(const p of rail){
-    const at=cellKey(p[0],p[2])
+  for(const {points} of Object.values(routes||{}))for(let i=0;i<(points?.length??0);i+=20){
+    const p=points[i],at=cellKey(p[0],p[2])
     add(cells,at,p)
   }
   function nearLine(x:number,z:number){
@@ -377,16 +392,16 @@ function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly
   for(const kind of kinds){
     const [h,w,spacing]=sizes[kind]
     let gap=random(rng)*spacing
-    for(const road of roads(kind)){
+    for(const road of roads[kind]){
       const x=road.points[road.start],z=road.points[road.start+2]
-      const remote=rail.length&&!nearLine(x,z)
+      const remote=cells.size&&!nearLine(x,z)
       const density=(remote?.19:kind==='car'?cars:1)*road.demand
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
         const s=gap/density
         const seed={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,
           wait:0,seed:Math.floor(random(rng)*2**32),factor:.8+.19*random(rng)}
         // Keep the seeding stream stable for other components and modes.
-        if(kind==='car'&&rail.length&&seed.seed/2**32>road.capacity)continue
+        if(kind==='car'&&cells.size&&seed.seed/2**32>road.capacity)continue
         plan(seed)
         const p=sample(seed,0)
         const a:Actor=Object.assign(seed,{p,prev:p,speed:0,lease:0})
@@ -1993,7 +2008,7 @@ export function* createTrafficSteps(data:TrafficData,ground:Ground,routes:Routes
   if(data.version!==1)throw Error('Unsupported traffic network')
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
-  const rail=yield* railIndexSteps(routes),roads=roadNetwork(data,rail)
+  const rail=yield* railIndexSteps(routes),roads=yield* roadNetwork(data,rail,starts)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
