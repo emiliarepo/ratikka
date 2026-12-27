@@ -21,7 +21,7 @@ import type {SkyTime} from '../render/weather.js'
 import {createDisplays} from '../stations/parts/displays/index.js'
 import {platformReflections} from '../stations/parts/platforms/reflection.js'
 import {createApproach} from './metro-approach.js'
-import {works} from '../core/works.js'
+import {NEED,works,type Work} from '../core/works.js'
 import {createStations} from '../stations/parts/platforms/index.js'
 import {Lens,type MetroGame,type MetroView} from './lens.js'
 import {createExchange} from '../life/metro-exchange/index.js'
@@ -299,7 +299,37 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
   const skylit=skylitStations(data.stations,street?.portals,westRooms)
   const eyes=metroSight(journey,camera,stage.city.ground,settings)
+  // Keep the program until the train reaches the next platform. The real
+  // ground then owns it, even after the stand-in has gone.
+  const entrances:T.Mesh<T.BufferGeometry,T.Material>[]=[]
+  let destination:ReturnType<typeof stopCoords>[number]|undefined
+  let survey:Work|undefined
+  function clearEntrances(){
+    destination=undefined
+    survey=undefined
+    for(const mesh of entrances){mesh.geometry.dispose();mesh.material.dispose()}
+    entrances.length=0
+  }
+  function prepareEntrances(){
+    const train=journey.train
+    if(!train||train.path||train.stop===undefined||train.doors<.95||journey.walking)return
+    const next=train.stop<train.run.last?stopCoords(journey.route)[train.stop+1]:undefined
+    if(next!==destination){
+      clearEntrances()
+      destination=next
+      if(next)survey=stage.city.terrain.entrances(next,NEED,mesh=>{
+        entrances.push(mesh)
+        stage.hold.preview(mesh)
+      })
+    }
+    if(!survey)return
+    const until=performance.now()+1,count=entrances.length
+    do{
+      if(survey.next().done){survey=undefined;break}
+    }while(entrances.length===count&&performance.now()<until)
+  }
   function reset(){
+    clearEntrances()
     eyes.reset()
     fresh=true
     previousSpeed=journey.train?.speed??0
@@ -436,6 +466,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera,sealed(eye))
       :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode,prepareTraffic)
     if(!presented)throw Error('Metro and street clocks diverged')
+    if(!paused)prepareEntrances()
     return true
   }
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
@@ -480,6 +511,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function dispose(){
     silence()
     for(const train of platformTrains)train.front.value.copy(train.rear.value)
+    clearEntrances()
     approach.dispose()
     if(branch)stage.scene.add(branch.group)
     for(const west of westRooms){stage.scene.add(west.group);west.group.visible=true}

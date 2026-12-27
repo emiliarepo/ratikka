@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {vec2} from 'three/tsl'
 import {complete,type Work} from '../../core/works.js'
-import {SIZE,type Shift,type Tile} from './spatial.js'
+import {SIZE,cellDistance,type Shift,type Tile} from './spatial.js'
 import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
 import {shareShaders} from '../../render/gpu/forget.js'
@@ -582,5 +582,32 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
   /** All that opens the near ground of a tile. */
   const texts=(x:number,z:number)=>opening(x,z)+(nearFragment?.(x,z,SIZE)??'')
-  return {distant,coverage,horizonMap,patchSize:stride*step,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
+  // The only part of a station opening that needs a new program is what
+  // could not be cut from the mesh. Survey it without loading any tiles.
+  function* entrances(at:{x:number;z:number},reach:number,offer:(mesh:TerrainMesh)=>void):Work{
+    const seen=new Set<string>()
+    for(let i=Math.floor((at.x-reach)/SIZE);i<=Math.floor((at.x+reach)/SIZE);i++){
+      for(let j=Math.floor((at.z-reach)/SIZE);j<=Math.floor((at.z+reach)/SIZE);j++){
+        if(cellDistance(at.x,at.z,i,j)>reach)continue
+        yield
+        const x=i*SIZE,z=j*SIZE,cuts=texts(x,z)
+        if(!cuts.trim())continue
+        const {rest}=yield* readHoles(cuts,[x,z,x+SIZE,z+SIZE])
+        if(!rest||seen.has(rest))continue
+        seen.add(rest)
+        // The layout of a street tile, with just one texel of each picture.
+        const land=arrayTexture(new Uint8Array(1),1,1),edges=arrayTexture(new Uint8Array(4),1,1,T.RGBAFormat)
+        const material=ground.near(land,new T.Vector3(x,z,1),noRock,edges,false)
+        material.maskNode=ground.mask(rest)
+        material.addEventListener('dispose',()=>{land.dispose();edges.dispose()})
+        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),material)
+        mesh.geometry.deleteAttribute('uv')
+        mesh.receiveShadow=true
+        mesh.name='maa '+i+'_'+j+' ahead'
+        offer(mesh)
+        yield
+      }
+    }
+  }
+  return {entrances,distant,coverage,horizonMap,patchSize:stride*step,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
 }

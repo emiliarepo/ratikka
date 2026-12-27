@@ -343,6 +343,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   return {
     gather,
+    /** Prepare a stand-in outside the scene, using the target of the street pass. */
+    preview:(shape:T.Mesh)=>display.ahead(scene,camera,[shape],target),
     /** Whether something in view is still left out. A paused game must keep drawing. */
     get busy(){return on&&(after>0||[...working,...queue].some(item=>item.seen))},
     /** Start holding once a few whole pictures have been drawn. */
