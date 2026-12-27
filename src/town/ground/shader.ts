@@ -295,13 +295,21 @@ export function createGround(u:GroundUniforms){
           // Rails embedded in asphalt sit in a lighter cast strip.
           // Keep the street's granite and grass beds intact.
           const strip=smoothstep(.04,.4,tread).mul(close).mul(select(snow.greaterThan(0),0,1))
-          const joint=smoothstep(.65,.94,tread)
-          base.assign(mix(base,vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(joint.mul(.54))),strip))
+          // On compact GPUs the extra colour blend here slowed the whole
+          // ground pass. Read the stain directly from the existing channel.
+          if(initialLevel.compact){
+            const joint=smoothstep(.65,.94,tread)
+            base.assign(mix(base,vec3(.157,.151,.139).mul(tread.mul(.54).add(.71)).mul(one.sub(joint.mul(.54))),strip))
+          }else{
+            const dust=smoothstep(.40,.79,tread).mul(speck.mul(.32).add(.84))
+            const concrete=mix(vec3(.165,.154,.139),vec3(.058,.041,.032),dust)
+            base.assign(mix(base,concrete.mul(one.sub(smoothstep(.8,.96,tread).mul(.32))),strip))
+          }
         })
         gutter.assign(clamp(one.sub(curb).mul(3).add(occlusion.mul(4)).add(drainage.mul(.63)),0,1).mul(near))
         const grit=fines.b.sub(fines.g).mul(.58).mul(one.sub(smoothstep(.008,.04,max(metre.x,metre.y))))
         albedo.assign(base)
-        a.assign(grit.add(1).mul(polish.mul(.47).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
+        a.assign(grit.add(1).mul(polish.mul(-.29).add(1)).mul(gutter.mul(speck.mul(.66).sub(.53)).add(1)))
         If(near.greaterThan(0),()=>{
           // Some streets are old and some are new. Two turned layers never repeat together.
           const old=smoothstep(.39,.57,scatter.mul(.7).add(patina.mul(.3))).toVar()
@@ -314,7 +322,7 @@ export function createGround(u:GroundUniforms){
             const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
             const mended=one.y.sub(128/255).mul(old).toVar()
             const oil=smoothstep(.67,.84,patina.mul(.67).add(speck.mul(.14)).add(mineral.g.mul(.19))).mul(polish)
-            a.mulAssign(mended.mul(2.4).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
+            a.mulAssign(mended.mul(3.1).add(1).mul(line.mul(-.74).add(1)).mul(oil.mul(-.45).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         })
@@ -360,7 +368,7 @@ export function createGround(u:GroundUniforms){
           seen.rgb.assign(max(seen.rgb.div(vec3(1.057,1,.953)).sub(light).mul(mix(1.6,.5,recess)).add(light),0).mul(light.div(MEAN).max(.2).pow(.3)).mul(vec3(1.02,1,.97)))
           // Sand and shade fill the joints, whatever the colour of the stones.
           const rim=smoothstep(.49,.65,seen.w).mul(one.sub(smoothstep(.65,.78,seen.w)))
-          seen.rgb.mulAssign(mix(1.07,.23,recess).add(rim.mul(.17)))
+          seen.rgb.mulAssign(mix(1.1,.14,recess).add(rim.mul(.26)))
           // The highest faces on the tram bed polish smooth.
           polish.assign(select(id.equal(13),smoothstep(.48,.74,seen.w),0))
           if(!initialLevel.compact)If(high.and(among(id,13,22)).and(reach.lessThan(46)),()=>{
@@ -370,10 +378,13 @@ export function createGround(u:GroundUniforms){
             const rolling=smoothstep(.03,.55,mark).mul(close).mul(one.sub(snow))
             const crown=one.sub(recess).mul(rolling)
             const bed=smoothstep(.16,.66,tread).mul(close)
-            const tar=smoothstep(.58,.93,tread).mul(close)
+            const tar=smoothstep(.39,.8,tread).mul(close).mul(speck.mul(.4).add(.8)).toVar()
             const worn=mix(vec3(.74,.79,.84),vec3(.39,.42,.45),stain)
             seen.rgb.mulAssign(mix(vec3(1),worn,crown))
-            seen.rgb.mulAssign(one.sub(bed.mul(.19)).sub(tar.mul(.38)))
+            seen.rgb.mulAssign(vec3(1).sub(bed.mul(.10)).sub(vec3(.5,.61,.66).mul(tar)))
+            // The steel channels carry water along the worn edges. Keep
+            // the raised middle of each stone proud of the wet film.
+            seen.w.mulAssign(one.sub(tar.mul(.43)))
             lean.mulAssign(one.sub(crown.mul(.55)))
             polish.assign(max(polish,crown))
           })
@@ -409,7 +420,7 @@ export function createGround(u:GroundUniforms){
             const x=askew(across).div(metres),y=askew(down).div(metres)
             const chips=scan(layer,at,x,y)
             const mean=scan(layer,at,vec2(.036,0),vec2(0,.036))
-            const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(2.15).add(MEAN).max(.035)
+            const grey=luminance(chips.rgb).sub(luminance(mean.rgb)).mul(3.25).add(MEAN).max(.035)
             seen.rgb.assign(vec3(mix(MEAN,grey,visible)))
             lean.assign(scanSlope(layer,at,x,y).mul(.75).mul(one.sub(polish.mul(.48))).mul(visible))
           })

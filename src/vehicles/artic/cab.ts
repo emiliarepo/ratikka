@@ -347,7 +347,9 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
         const angle = (i - 1) * 0.63 * s;
         const pointer = (r: number) => at(x + r * Math.sin(angle), 0.05 + r * Math.cos(angle), 0.028);
         rod(rubber, pointer(-0.015), pointer(0.015), 0.006);
-        rod(silver, pointer(0.003), pointer(0.017), 0.0025);
+        // The silver index is set into the raised grip, above its dark core.
+        const index = (r: number) => at(x + r * Math.sin(angle), 0.05 + r * Math.cos(angle), 0.034);
+        rod(silver, index(0.003), index(0.017), 0.0025);
         for (let j = 0; j < 5; j++) {
           const a = (j - 2) * 0.63;
           block(silver, x + 0.033 * Math.sin(a), 0.05 + 0.033 * Math.cos(a), -0.014, 0.003, 0.004, 0.003);
@@ -363,7 +365,7 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
         for (const a of sides)
           for (const b of sides) {
             const dx = a * (i === 0 ? 0.011 : 0.003);
-            rod(rubber, at(x + dx, -0.038, 0.017), at(x + a * 0.007, -0.038 + b * 0.006, 0.017), 0.0016);
+            rod(rubber, at(x + dx, -0.038, 0.020), at(x + a * 0.007, -0.038 + b * 0.006, 0.020), 0.0016);
           }
       }
     }

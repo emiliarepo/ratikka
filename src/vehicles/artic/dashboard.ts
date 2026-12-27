@@ -1,7 +1,24 @@
 import * as THREE from 'three';
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
+import { abs, float, Fn, materialColor, max, modelViewMatrix, positionViewDirection, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl';
 import type { VehicleState } from './index.js';
 import { desk } from './cab.js';
+import { tones } from '../../render/rainlight/shaders.js';
 import { painted } from '../seen.js';
+
+// Reflect the side windows in the protective glass, in the tilted screen's
+// own frame. Keep the recessed edge dark where it sits beneath the bezel.
+const cover = Fn(() => {
+  const panel = (materialColor as unknown as Node<'vec4'>).rgb;
+  const eye = vec4(positionViewDirection, 0).mul(modelViewMatrix).xyz.toVar();
+  const face = abs(uv().mul(vec2(3, 1)).fract().sub(.5));
+  const edge = smoothstep(.417, .5, max(face.x, face.y));
+  const across = abs(eye.x.add(eye.y.mul(.26))).toVar();
+  const window = smoothstep(.22, .39, across).mul(smoothstep(.44, .47, across).oneMinus().add(smoothstep(.49, .53, across)));
+  const sky = smoothstep(-.4, .26, eye.y).mul(window);
+  const light = vec3(.08, .125, .17).mul(sky).add(vec3(.008, .015, .023).mul(window));
+  return panel.add(light.mul(float(1).sub(panel)).mul(tones.skyMid.min(1))).mul(edge.mul(-.55).add(1));
+})();
 
 export function dashboard(parent: THREE.Group, tip: number, line: string, destination: string, fleetNumber: number) {
   const panel = document.createElement('canvas');
@@ -14,7 +31,8 @@ export function dashboard(parent: THREE.Group, tip: number, line: string, destin
   map.colorSpace = THREE.SRGBColorSpace;
   // Keep the CanvasTexture mip chain for the oblique wing displays.
   map.anisotropy = 4;
-  const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+  const material = new MeshBasicNodeMaterial({ map, toneMapped: false });
+  material.colorNode = cover;
   // Leave physical gaps between LCDs without extra draw calls.
   const geometry = new THREE.BufferGeometry(),
     vertices: number[] = [],

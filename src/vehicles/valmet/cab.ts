@@ -1,3 +1,4 @@
+import { initialLevel } from '../../render/levels.js';
 import type { Materials } from './panels.js';
 import { controller, legends } from './kahva.js';
 import * as T from 'three';
@@ -29,7 +30,13 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   b.box(seal, -0.249, 2.951, -3.253, 1.686, 0.066, 0.073);
   for (let i = 0; i < 11; i++) b.box(steel, -(0.376 + i * 0.032), 1.635, -4.684, 0.013, 0.014, 0.105);
   b.box(0x29302e, centre, 1.864, -4.513, 0.628, 0.019, 0.19, 'paint', -0.198);
-  b.box(steel, 0, 1.632, -4.265, 1.528, 0.008, 0.015);
+  // An inset strip protects the rolled lip. Stop it at the controller plate.
+  if (initialLevel.compact) b.box(steel, 0, 1.632, -4.265, 1.528, 0.008, 0.015);
+  else for (const [left, right] of [[-0.764, -0.52], [-0.394, 0.764]]) {
+    const mid = (left + right) / 2;
+    b.box(seal, mid, 1.632, -4.265, right - left, 0.006, 0.02);
+    b.box(steel, mid, 1.636, -4.265, right - left, 0.003, 0.006);
+  }
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 400;
@@ -41,17 +48,24 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
   materials.instruments = new T.MeshBasicMaterial({ map, toneMapped: false });
   const board = batch(group, { ...materials, print: materials.instruments });
   const desk = controller(b, board, group, materials, sound);
+  // Coordinates on the raked fascia, in the same pixels as the needles.
+  // Brass rings stand proud of the glass, with a black rubber seat behind.
+  const fascia = (x: number, y: number, d: number): T.Vector3Tuple => [
+    centre + (x / 1024 - 0.5) * 0.59, 1.85 - y * 0.206 / 320 + d * 0.195, -4.47 + y * 0.041 / 320 + d * 0.981,
+  ];
+  const dials = [[445, 158, 155], [141, 134, 132]] as const;
+  const section = [[1.025, -0.001, 0.11], [1.01, 0.008, 0.28], [0.985, 0.012, 1.35], [0.948, 0.012, 0.87], [0.926, 0, 0.12]];
+  if (!initialLevel.compact) for (const [x, y, radius] of dials) {
+    b.grid(0xb7af94, 32, section.length, (i, j) => {
+      const [scale, depth, shade] = section[j], angle = (i * Math.PI) / 16;
+      return [...fascia(x + radius * scale * Math.cos(angle), y - radius * scale * Math.sin(angle) * 0.875, depth), shade];
+    }, true);
+  }
   b.surface(0);
   board.strip(
     0xffffff,
-    [
-      [centre - 0.295, 1.644, -4.429],
-      [centre + 0.295, 1.644, -4.429],
-    ],
-    [
-      [centre - 0.295, 1.85, -4.47],
-      [centre + 0.295, 1.85, -4.47],
-    ],
+    [fascia(0, 320, 0), fascia(1024, 320, 0)],
+    [fascia(0, 0, 0), fascia(1024, 0, 0)],
     'print',
     [0, 0.2, 1, 1],
   );
@@ -118,13 +132,25 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
           );
       }
       label(unit, x, y + 0.31 * r, r * 0.165);
+      // The needle sits above the face, casting a short shadow.
+      const [nx, ny] = point(Math.min(value, limit), 0.82);
+      c.strokeStyle = '#070a09';
+      c.lineWidth = 9;
+      c.beginPath();
+      c.moveTo(x + 3, y + 6);
+      c.lineTo(nx + 3, ny + 6);
+      c.stroke();
       c.strokeStyle = '#ff7339';
       c.lineWidth = 6;
       c.beginPath();
       c.moveTo(x, y);
-      c.lineTo(...point(Math.min(value, limit), 0.82));
+      c.lineTo(nx, ny);
       c.stroke();
-      c.fillStyle = '#eee';
+      c.fillStyle = bezel;
+      c.beginPath();
+      c.arc(x, y, 14, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#2c302e';
       c.beginPath();
       c.arc(x, y, 7, 0, Math.PI * 2);
       c.fill();
@@ -140,8 +166,8 @@ export function cab(b: Batch, group: T.Group, materials: Materials, number: numb
       c.ellipse(x, y, r * 0.94, r * 0.82, 0, 0, Math.PI * 2);
       c.fill();
     };
-    dial(445, 158, 155, speed, 'km/h', 80);
-    dial(141, 134, 132, percent, '−  %  +', 100, -100);
+    dial(...dials[0], speed, 'km/h', 80);
+    dial(...dials[1], percent, '−  %  +', 100, -100);
     label('VALMET   ' + number, 141, 287, 27);
     c.fillStyle = '#101511';
     c.fillRect(619, 14, 391, 116);
