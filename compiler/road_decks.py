@@ -576,7 +576,10 @@ def scanned_bank(ways, land, line, s, y, tracks, limit):
         road = approach(ways, line, end)
         if not road:
             continue
-        run, width = road
+        run, street = road
+        if not is_road(street):
+            continue
+        width = walkway_width(street)
         # Require a full scan section on each side, away from adjacent walkways.
         if min(line.length, run.length) < 8:
             continue
@@ -591,11 +594,11 @@ def scanned_bank(ways, land, line, s, y, tracks, limit):
             continue
         top = min(levels)
         # A long approach can meet the measured deck without lifting the next junction.
-        if top-land.at(*run.coords[-1]) > CLIMB*run.length or any(
+        if abs(top-land.at(*run.coords[-1])) > CLIMB*run.length or any(
                 (w.get('highway') or w.get('railway')) and w.g.crosses(run) for w in ways.near(run)):
             continue
         ends[end] = top
-        extensions.append((end, run, width, land.at(*run.coords[-1])))
+        extensions.append((end, run, street, land.at(*run.coords[-1])))
     if np.array_equal(ends, y) or slope(s, ends).max() > limit:
         return None
     cleared = over_trains(line, s, ends, tracks, limit)
@@ -621,11 +624,14 @@ def extend_span(ways, line, cleared, pieces, extensions, members):
         shape = shape.union(patch)
         if f not in members:
             members.append(f)
-    for end, run, width, bank in extensions:
+    for end, run, street, bank in extensions:
+        members.append(street)
+        width = walkway_width(street)
         # The paths alongside the approach can share the same surveyed span.
         apron = run.buffer(width/2+.3, cap_style='flat')
         for f in ways.near(run, width*2):
-            if (f.get('highway') not in PATHS or traversable(f) or not shape.intersects(f.g) or
+            if (f.get('highway') not in PATHS or traversable(f) or f.get('tunnel') not in (None, 'no') or
+                    not shape.intersects(f.g) or
                     f.g.hausdorff_distance(run) > width*2):
                 continue
             points = scan.inside(driven([f]))
@@ -643,7 +649,7 @@ def extend_span(ways, line, cleared, pieces, extensions, members):
 
 
 def approach(ways, line, end):
-    """The street that runs on straight past an end of a bridge, from the bridge outward, and its width."""
+    """The outward line and street that run straight past the end of a bridge."""
     if end:
         line = sh.reverse(line)
     tip, u = np.array(line.coords[0]), np.subtract(line.coords[0], line.coords[1])
@@ -655,7 +661,7 @@ def approach(ways, line, end):
             v = np.subtract(g.coords[1], g.coords[0])
             turn = float(u@v)/max(np.linalg.norm(u)*np.linalg.norm(v), 1e-6)
             if np.hypot(*np.subtract(g.coords[0], tip)) < .02 and turn > best:
-                best, found = turn, (g, walkway_width(f))
+                best, found = turn, (g, f)
     return found
 
 
@@ -839,7 +845,7 @@ def build(ways, streets, land, taken, entrances_at=()):
                     elif cleared is not None:
                         for end in (0, -1):
                             if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
-                                RAMPS.append((*way, cleared[1][end]))
+                                RAMPS.append((way[0], walkway_width(way[1]), cleared[1][end]))
                 if cleared is None:
                     left_out.append((members, s, y))
                     continue
