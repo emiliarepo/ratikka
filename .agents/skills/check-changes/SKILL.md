@@ -62,6 +62,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | Horizontal façade trim clears the uphill pavement | `tests/street-signs.test.mts` casts a ray at the wall below the first window at Kolmas linja 19. It must hit the building before any trim. |
 | Drawing takes its budget from the graphics step, including on a desktop set to low | `tests/graphics-levels.test.mts` checks device reads and builds the road paint at both compact and full steps |
 | A tram waiting for its departure leaves time to cross. A player may set off early | `tests/one-network.test.mts` checks both at the same terminal. The tracks mutations remove the scheduled wait |
+| A bus stays off tracks on a roundabout until it has an exit | `tests/one-network.test.mts` loads a local exit after the main road and checks that the bus waits before the track, then crosses |
 | A queue only discourages drivers heading towards it | `tests/region-traffic.test.mts` blocks three parallel roads and compares every car passing on a fourth after the starting traffic is gone |
 | Local traffic keeps moving between departure waves without filling the tracks | `tests/region-traffic.test.mts` counts ten-second gaps and `tests/one-network.test.mts` compares side streets with shared tracks and bus lanes |
 | A traffic survey must find ground tiles by their numeric coordinates | `compiler/sources/traffic/city.mts` keeps both cell indices, and `tests/test_city_release_v3.py` rejects a package with missing or empty cycle circuits |

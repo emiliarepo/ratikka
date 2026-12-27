@@ -398,6 +398,25 @@ test('a driver joining a shared street needs room to stop before the rails',()=>
   assert.equal(canStart([{...zone,along:false}],30,2.25,7),false)
 })
 
+test('a bus waits off a roundabout crossing until its exit loads',()=>{
+  const flags=CARS|BUSES,ring=1|4 // one-way roundabout
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    road('Ring','primary',flags|ring,[[0,0],[18,0]]),
+    road('Exit','residential',flags,[[18,0],[900,0]]),
+    road('Side','primary',flags,[[0,900],[0,0]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',[[8,-300],[8,300]],[0,600])})
+  // The main roads are visible before the local exit comes into range.
+  const focus={x:-450,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,123,'bus',855,8))
+  for(let i=1;i<=60;i++)streets.advance(.1,[],focus,at+i/10)
+  const [bus]=flow.visible(at+6,0,0)
+  assert.ok(bus&&bus.x+6<8,JSON.stringify(bus))
+  focus.x=-360
+  for(let i=61;i<=260;i++)streets.advance(.1,[],focus,at+i/10)
+  assert.ok(flow.visible(at+26,0,0)[0].x>30)
+})
+
 test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
   const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]]),
     ...[0,260].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),

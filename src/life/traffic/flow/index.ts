@@ -951,6 +951,9 @@ export class Flow{
       if(n)pass(b,true)
       if(n||!lane){
         const u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        // An unloaded exit is not a place to wait on a roundabout.
+        // Reserve a way off the tracks before entering the next arc.
+        if(u<0&&this.circle(b))return this.deny(i)
         if(u<0)break
         begin+=l.length[b]
         // Whoever left the lane by another turn may still be in the way where the two part.

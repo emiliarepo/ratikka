@@ -1,5 +1,13 @@
 [
   {
+    "name": "a bus takes a roundabout across the tracks before the exit loads",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (u < 0 && this.circle(b))",
+    "to": "if (false)",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a bus waits off a roundabout crossing"
+  },
+  {
     "name": "a tram already stopped behind a car needs braking distance",
     "file": "life/traffic/flow/tracks.js",
     "from": "tram.speed > 0 || front >= hit.from",
