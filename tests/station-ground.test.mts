@@ -359,6 +359,28 @@ test('distant ground learns of the airport in steps and is cut the same',t=>{
   whole.dispose();stepped.dispose()
 })
 
+test('a commuter train can finish Pasila before the immediate build distance',t=>{
+  if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
+  const paths=read('paths')
+  const route=record(paths)&&record(paths.routes)&&paths.routes['A-0']
+  if(!record(route)||!Array.isArray(route.stops))return t.skip('No A train')
+  const stop:unknown=route.stops.find((s:unknown)=>record(s)&&s.name==='Pasila')
+  assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number'&&typeof stop.s==='number')
+  const context=stationCanvas()
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  const rata=createRata(paths,true)
+  assert.ok(rata)
+  const {x,z,s}=stop
+  let now=0
+  t.mock.method(performance,'now',()=>now+=.25)
+  for(let d=1350;d>=650;d-=3)rata.update({own:{key:'A-0',s:s-d}},{x,z:z+d})
+  const [approach]=rata.near({x,z},50)
+  assert.ok(approach)
+  rata.update({own:{key:'A-0',s}},{x,z})
+  assert.equal(rata.near({x,z},50)[0],approach)
+  rata.dispose()
+})
+
 test('a station stays whole while a tile is fitted to it',async t=>{
   if(!existsSync(city+'/paths.rc'))return t.skip('No local city')
   const paths=read('paths'),stops=record(paths)&&record(paths.routes)&&record(paths.routes['I-0'])&&paths.routes['I-0'].stops
