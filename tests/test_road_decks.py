@@ -662,7 +662,8 @@ def test_a_bridge_scan_can_recover_a_bank_above_the_floor_of_a_cutting(monkeypat
     monkeypatch.setattr(scan, 'survey', lambda: scan.Scan(points))
     decks = build(*APPROACH, BRIDGE, rail, land=land)
     assert decks and road_decks.run(decks, [[5, 0]])[0] >= 10.
-    assert len(road_decks.RAMPS) == 1
+    assert not road_decks.RAMPS
+    assert any(d.g.covers(sh.Point(-20, 0)) for d in decks)
     road_decks.RAMPS.clear()
     across = way('across', [(-10, -20), (-10, 20)], highway='cycleway')
     assert not build(*APPROACH, BRIDGE, rail, across, land=land)
