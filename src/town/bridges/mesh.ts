@@ -1,7 +1,7 @@
 import type {Group,Material,ColorRepresentation} from 'three'
 import type {Strip} from './profile.js'
 import type {Point} from '../../core/route.js'
-import {BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
+import {Box3, BufferAttribute, BufferGeometry, Float32BufferAttribute, Color, Mesh, Vector3, DataTexture,
   RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace} from 'three'
 
 type Part='plain'|'hull'|'grain'|'pave'|'stone'|'fins'|'tower'|'pier'|'beacon'|'lamp'
@@ -106,6 +106,14 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
   return map
 }
 
+// A kilometre-long deck has a bounding sphere that can reach the cab even
+// when the whole bridge is behind it. Test the narrow span for each camera.
+const worldBox=new Box3()
+const inView:Mesh['intersectsFrustum']=function(this:Mesh,frustum){
+  const box=this.geometry.boundingBox
+  return box?frustum.intersectsBox(worldBox.copy(box).applyMatrix4(this.matrixWorld).expandByScalar(.01)):frustum.intersectsObject(this)
+}
+
 export function batch(name:string,group:Group,materials:Record<Part,Material>,origin:Point) {
   const parts=new Map<Part,Buffers>(), tint=new Color()
   function quad(a:Point,b:Point,c:Point,d:Point,color:ColorRepresentation,key:Part='plain',uv?:UV|null,light?:Lights,lane?:Strip['kind']) {
@@ -173,7 +181,9 @@ export function batch(name:string,group:Group,materials:Record<Part,Material>,or
       const source=g.attributes.normal.array,normals=new Int8Array(source.length)
       for(let i=0;i<source.length;i++)normals[i]=Math.round(source[i]*127)
       g.setAttribute('normal',new BufferAttribute(normals,3,true))
+      g.computeBoundingBox()
       const mesh=new Mesh(g,materials[key])
+      mesh.intersectsFrustum=inView
       mesh.name=name+' / '+key;mesh.receiveShadow=true
       mesh.castShadow=key==='hull'
       group.add(mesh)
