@@ -136,7 +136,7 @@ test('masked shadow passes preserve vertex displacement, transparent flag, and u
   assert.ok(instancedShadow,'maskNode reading uv and instanceColor varying from positionNode should still work in the shadow pass')
 })
 
-test('the shadows of what moves are drawn in one pass that starts from those that stand still',async()=>{
+test('the shadows of what moves are drawn over a copy of those that stand still',async()=>{
   const {display,passes,pipelines,submits,copies,reset}=await setup()
   const cam=new PerspectiveCamera(50,16/9,.5,200)
   cam.position.set(0,5,15);cam.lookAt(0,0,0)
@@ -159,41 +159,12 @@ test('the shadows of what moves are drawn in one pass that starts from those tha
     return [copies(),submits()-passes.length]
   }
   usual()
-  assert.deepEqual(usual(),[1,1],'two steps unless asked')
-  display.shadowTurns={one:true}
-  reset()
+  const drawn=()=>{const [copied]=usual();return [copied,passes.length]}
+  const [copied,rest]=drawn()
+  assert.equal(copied,1)
   shadows.refresh()
-  const frame=()=>{
-    reset()
-    display.beginFrame()
-    display.render(scene,cam)
-    assert.equal(copies(),0,'a copy takes a turn of its own')
-    assert.equal(submits(),passes.length)
-    return passes.map(p=>p.depthLoad)
-  }
-  // What stands still, what moves, the scene and the step to the canvas.
-  const first=frame(),[still,moving]=first,count=first.length
-  assert.deepEqual([still,moving],['clear','clear'])
-  const standing=pipelines.filter(p=>p.fCode.includes('frag_depth'))
-  assert.equal(standing.length,1)
-  assert.match(standing[0].fCode,/textureLoad/)
-  assert.equal(standing[0].depth,'depth24plus')
-  assert.equal(standing[0].compare,'always')
-  assert.ok(standing[0].writes)
-  assert.equal(frame().length,count-1,'what stands still is not drawn again')
-  tram.position.x=3
-  assert.equal(frame()[0],'clear','the old map is never fetched')
-  shadows.refresh()
-  assert.equal(frame().length,count)
-  // Another size of the map needs both anew.
-  sun.shadow.mapSize.set(512,512)
-  assert.equal(frame().length,count)
-  assert.equal(frame().length,count-1)
-  // And back, as when the two take turns.
-  display.shadowTurns.one=false
-  assert.deepEqual(usual(),[1,1])
-  display.shadowTurns.one=true
-  assert.equal(frame().length,count-1)
+  assert.deepEqual(drawn(),[1,rest+1],'what stands still is drawn only when asked')
+  assert.deepEqual(drawn(),[1,rest])
 })
 
 test('scenePicture discards MSAA depth unless a depthTexture is requested',async()=>{
@@ -410,7 +381,7 @@ test('the distant sun and the rain cover never wait for a shader, and draw their
   picture()
   assert.deepEqual([pipelines.length,display.built.length,casters.complete(map),casters.due(map)],[0,0,false,false])
   assert.ok(display.missed>1,'a paused game goes on drawing')
-  assert.deepEqual([display.patient,display.casting],[false,undefined])
+  assert.deepEqual([display.patient,display.casting],[false,false])
   await new Promise(resolve=>setTimeout(resolve,20))
   assert.equal(casters.due(map),true)
   picture()
@@ -468,33 +439,30 @@ test('two views in one frame and a paused film camera turn do not leak culling o
 })
 
 test('a picture that must not wait lets shadows come later, and draws the kept map again for them',async()=>{
-  for(const one of [false,true]){
-    const {display,pipelines,reset}=await setup(),cam=new PerspectiveCamera(50,16/9,.5,200)
-    cam.position.set(0,5,15);cam.lookAt(0,0,0)
-    const sun=new DirectionalLight(0xffffff,2)
-    sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
-    const cast=(side:Side)=>{
-      const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial({side}))
-      box.castShadow=box.receiveShadow=true
-      return box
-    }
-    // Another side to draw needs another shader.
-    const scene=new Scene(),tram=cast(DoubleSide),shadows=createShadows(display,sun)
-    scene.add(sun,cast(FrontSide),tram)
-    shadows.moving.add(tram)
-    display.shadowTurns={one}
-    display.patient=true
-    // Even a tram right beside the eye.
-    display.urgent=()=>true
-    const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.depth==='depth24plus').length}
-    assert.equal(picture(),one?1:0,'only what brings the kept map over')
-    assert.ok(display.missed)
-    assert.equal(shadows.holes,true,'the house has no shadow yet')
-    await new Promise(resolve=>setTimeout(resolve,20))
-    assert.equal(picture(),0)
-    assert.equal(display.missed,0,'the tram casts too')
-    assert.equal(shadows.holes,false,'nobody had to ask for the house again')
+  const {display,pipelines,reset}=await setup(),cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const cast=(side:Side)=>{
+    const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial({side}))
+    box.castShadow=box.receiveShadow=true
+    return box
   }
+  // Another side to draw needs another shader.
+  const scene=new Scene(),tram=cast(DoubleSide),shadows=createShadows(display,sun)
+  scene.add(sun,cast(FrontSide),tram)
+  shadows.moving.add(tram)
+  display.patient=true
+  // Even a tram right beside the eye.
+  display.urgent=()=>true
+  const picture=()=>{reset();display.beginFrame();display.render(scene,cam);return pipelines.filter(p=>p.depth==='depth24plus').length}
+  assert.equal(picture(),0)
+  assert.ok(display.missed)
+  assert.equal(shadows.holes,true,'the house has no shadow yet')
+  await new Promise(resolve=>setTimeout(resolve,20))
+  assert.equal(picture(),0)
+  assert.equal(display.missed,0,'the tram casts too')
+  assert.equal(shadows.holes,false,'nobody had to ask for the house again')
 })
 
 test('phone sun waits for finished pictures, warms one layer at a time and forgets an old scene',async()=>{

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {NodeMaterial,ShadowNode,type Node,type NodeBuilder,type NodeFrame,type TextureNode} from 'three/webgpu'
-import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
+import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
+import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,min,mix,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {phoneSun} from './levels.js'
 import {isNoShadowSubtree} from './gpu/still.js'
@@ -77,23 +77,6 @@ declare module 'three/webgpu' {
   }
 }
 
-/** Fills the depth of a map with that of another one of the same size, as the first draw of a pass. A copy between two
- * maps takes a turn of its own on the graphics chip, and the pass after it has to fetch the whole map once more. */
-function carryOver(){
-  const from=texture(new T.DepthTexture(1,1)) as TextureNode,material=new NodeMaterial()
-  // Three orders the shader at once for a pass of shadows. Without it nothing that stands still would have one.
-  Object.assign(material,{name:'Standing shadows',isShadowPassMaterial:true,allowOverride:false,vertexNode:vec4(positionGeometry.xy,.5,1),
-    colorNode:vec4(0,0,0,1),depthNode:from.load(ivec2(screenCoordinate.xy)).x,depthFunc:T.AlwaysDepth,blending:T.NoBlending,fog:false,lights:false})
-  // One triangle, twice as large as the map.
-  const mesh=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3)),material)
-  mesh.name=material.name
-  mesh.renderOrder=-Infinity
-  mesh.frustumCulled=false
-  mesh.castShadow=true
-  mesh.layers.enableAll()
-  return {mesh,from}
-}
-
 /** Rehearse one layer at a time with the sun shadow invisible. The first
  * visible map is drawn afresh, since the vehicles and eye have moved. */
 class FirstSun {
@@ -155,7 +138,6 @@ class LayeredShadow extends ShadowNode {
   private progress=0
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
-  private standing:ReturnType<typeof carryOver>|undefined
   private drawnIn:unknown
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
@@ -227,7 +209,6 @@ class LayeredShadow extends ShadowNode {
     if(!live||!liveDepth)return
     this.showAll()
     const {roots,joined}=this.actors(!!this.first),{camera}=shadow
-    const one=this.display.shadowTurns?.one
     let {still}=this,allocated=false
     if(!still||still.width!==width||live.width!==width){
       live.setSize(width,height)
@@ -250,11 +231,11 @@ class LayeredShadow extends ShadowNode {
           this.casters.overrideMaterial=scene.overrideMaterial
         }else for(const root of roots)root.visible=false
         renderer.setRenderTarget(moving?live:still)
-        this.display.casting={}
+        this.display.casting=true
         try{first.batch(renderer,()=>renderer.render(moving?this.casters:scene,camera))}
         finally{
           this.casters.children=[]
-          this.display.casting=undefined
+          this.display.casting=false
           for(const root of roots)root.visible=true
         }
         this.due=true
@@ -267,40 +248,34 @@ class LayeredShadow extends ShadowNode {
         for(const root of roots)root.visible=false
         try{
           renderer.setRenderTarget(still)
-          this.display.casting={}
+          this.display.casting=true
           renderer.render(scene,camera)
           this.submitted('full still')
         }finally{
-          this.display.casting=undefined
+          this.display.casting=false
           for(const root of roots)root.visible=true
         }
         this.holes=this.display.missed>missed
         this.progress=this.display.progress
         // The first pass over a new map also allocates it.
-        if(allocated&&!one){
+        if(allocated){
           renderer.setRenderTarget(live)
           renderer.render(this.casters,camera)
         }
       }else if(this.holes)this.display.missed++
       this.casters.children=[...roots,...joined]
-      if(one){
-        this.standing??=carryOver()
-        this.standing.from.value=still.depthTexture!
-        this.casters.children.unshift(this.standing.mesh)
-      }else{
-        renderer.copyTextureToTexture(still.depthTexture!,liveDepth)
-        renderer.autoClear=false
-      }
+      renderer.copyTextureToTexture(still.depthTexture!,liveDepth)
+      renderer.autoClear=false
       this.casters.overrideMaterial=scene.overrideMaterial
       renderer.setRenderTarget(live)
-      this.display.casting={below:one?this.standing?.mesh:undefined}
+      this.display.casting=true
       try{
         if(this.casters.children.length){
           renderer.render(this.casters,camera)
           this.submitted('full moving')
         }
         this.report=undefined
-      }finally{this.casters.children=[];this.display.casting=undefined}
+      }finally{this.casters.children=[];this.display.casting=false}
     },vsm?undefined:isNoShadowSubtree)
   }
   /** Give the memory of both maps back. The next frame with shadows makes them again, and only such

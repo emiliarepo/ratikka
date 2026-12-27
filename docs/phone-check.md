@@ -23,7 +23,6 @@ node qa/phone.mjs --device UDID --runs 3
 | `fast` | A minute at 8×, then back |
 | `map` | Opens and closes the map five times during the ride |
 | `reload` | Reloads in the middle of a ride and continues it |
-| `shadows` | Two minutes with `?shadowturns`, where the address knows it |
 
 After each run, even a failed one, the driver asks Safari to open `about:blank`, waits two seconds and closes the session. This gives WebKit time to let go of the game before the next run.
 

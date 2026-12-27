@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {BikeHire,bikeTrial} from '../web/travel/bike-hire.js'
+import {BikeHire,bikesOpen} from '../web/travel/bike-hire.js'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {surfacePrompt} from '../web/ui/prompt.js'
@@ -121,15 +121,10 @@ test('passing a tram door cannot board the rider or take a bike aboard',()=>{
   assert.ok(game.board())
 })
 
-test('bike hire is open on the beta, and on a local server only when asked',()=>{
-  assert.ok(bikeTrial({hostname:'beta.ratikka.pages.dev',search:''}))
-  for(const hostname of ['localhost','127.0.0.1','[::1]']){
-    assert.ok(bikeTrial({hostname,search:'?stage&bike=1'}))
-    for(const search of ['','?bike','?bike=0','?bike=true','?bikes=1'])
-      assert.equal(bikeTrial({hostname,search}),false)
-  }
-  for(const hostname of ['ratikka.pages.dev','other.ratikka.pages.dev','beta.ratikka.pages.dev.example.org'])
-    assert.equal(bikeTrial({hostname,search:'?bike=1'}),false)
+test('bike hire is open on the beta and closed in the released game',()=>{
+  for(const hostname of ['beta.ratikka.pages.dev','localhost'])assert.ok(bikesOpen(hostname))
+  for(const hostname of ['ratikka.emiliarepo.dev','other.ratikka.pages.dev','beta.ratikka.pages.dev.example.org'])
+    assert.equal(bikesOpen(hostname),false)
 })
 
 test('the nearest return skips full racks and keeps dismount available at one',()=>{
