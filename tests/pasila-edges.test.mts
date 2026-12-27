@@ -4,9 +4,17 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createRata} from '../web/stations/rail/index.js'
 import {roofWidth} from '../web/stations/rail/pasila.js'
-import {fitEdges} from '../web/stations/rail/platform-edge.js'
+import {fitEdges,plainSides} from '../web/stations/rail/platform-edge.js'
 import {trains} from '../web/vehicles/train-type.js'
 import type {Point} from '../web/render/mesh.js'
+
+test('a warning line needs a parallel track strictly inside the platform margin',()=>{
+  const deck:Point[]=[[0,1,0],[100,1,0],[100,1,8],[0,1,8],[0,1,0]]
+  const lines:Point[][]=[[[-100,0,-2.6],[200,0,-2.6]],[[50,0,8],[50,0,8]],[[50,0,-20],[50,0,20]]]
+  assert.deepEqual(plainSides(deck,lines),[0,1,2,3])
+  assert.deepEqual(plainSides(deck,lines,3.4),[1,2,3])
+  assert.deepEqual(plainSides(deck,[...lines,[[200,0,9],[-100,0,9]]]),[0,1,3])
+})
 
 test('the side of a platform moves to its track, and the end stays',()=>{
   // Two metres and a half from one track, and too near to the other.
