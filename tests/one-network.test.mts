@@ -454,13 +454,14 @@ test('a bus waits off a roundabout crossing until its exit loads',()=>{
   assert.ok(flow.visible(at+26,0,0)[0].x>30)
 })
 
-test('a car stays before the rails when a crossing runs to an unloaded exit',()=>{
+for(const shared of [false,true])test('a car stays before the rails when '+(shared?'shared track':'a crossing')+' runs to an unloaded exit',()=>{
   const flags=CARS|BUSES
   const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
     road('Crossing','primary',flags|1,[[0,0],[60,0]]),
     road('Exit','residential',flags,[[60,0],[900,0]]),
     road('Side','primary',flags,[[0,900],[0,0]])]
-  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',[[53,4],[5,4],[5,-300]],[0,600])})
+  const path:[number,number][]=shared?[[5,-300],[5,1.7],[64,1.7]]:[[53,4],[5,4],[5,-300]]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',path,[0,600])})
   // The main roads are visible before the local exit comes into range.
   const focus={x:-450,z:0}
   streets.advance(.1,[],focus,at)
@@ -908,6 +909,9 @@ test('a platform splits a junction without changing driver seeds on other street
   const ways=packedWays(flatWays({ways:packRoads(roads)},true)!)
   const before=build(ways,bounds),after=build(ways,bounds,true,[{track:'9-1',code:'stop',side:1,width:3,start:0,end:20,s:10,
     points:[[0,10,2,1,0],[20,10,2,1,0]]}])
+  const beside=build(ways,bounds,true,[{track:'9-1',code:'near',side:1,width:3,start:0,end:20,s:10,
+    points:[[0,10,22,1,0],[20,10,22,1,0]]}])
+  assert.deepEqual(beside.points,before.points,'a nearby platform leaves an unrelated junction alone')
   assert.equal(after.length.length,before.length.length+1)
   assert.deepEqual(after.points.slice(0,before.points.length),before.points)
   assert.deepEqual(after.first.slice(0,before.first.length),before.first)

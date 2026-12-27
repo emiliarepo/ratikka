@@ -16,9 +16,17 @@
     "fails": "a stopped tram held by the same queue"
   },
   {
+    "name": "a driver enters shared track before there is an exit",
+    "file": "life/traffic/flow/index.js",
+    "from": "over(b).some(z => z.from < 2 * h + spare",
+    "to": "over(b).some(z => !z.along && z.from < 2 * h + spare",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a car stays before the rails when shared track runs to an unloaded exit"
+  },
+  {
     "name": "a driver enters a crossing before there is an exit",
     "file": "life/traffic/flow/index.js",
-    "from": "if (u < 0 && n && !mine && !this.circle(b) && over(b).some(z => !z.along && z.from < 2 * h + spare && z.to + 2 * h + spare > l.length[b]))",
+    "from": "if (u < 0 && n && !mine && !this.circle(b) && over(b).some(z => z.from < 2 * h + spare && z.to + 2 * h + spare > l.length[b]))",
     "to": "if (false)",
     "check": "tests/one-network.test.mjs",
     "fails": "a car stays before the rails when a crossing runs to an unloaded exit"

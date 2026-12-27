@@ -986,7 +986,7 @@ export class Flow{
         }
         // A crossing can leave less than a vehicle length before the
         // next junction. Find a loaded exit before committing the rear.
-        if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>!z.along&&z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
+        if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
           u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
           if(u<0)return this.deny(i,'unloaded crossing exit',b)
         }
@@ -1301,6 +1301,9 @@ export class Flow{
       const a=this.source[u],j=this.head[a]
       if(j<0||this.barred[j]&&(this.goal[u]!==b||this.barred[j]>1)||this.goalOf(j)!==u)continue
       if(this.pressed.has(i)&&!this.pressed.has(j))continue
+      // The driver on the main road has already agreed to let this
+      // queue drain. Its first car must be able to take that offer.
+      if(c.v[j]<.05&&(this.wanted.get(t)?.at??-Infinity)>=this.now-1&&this.yields(j,u))continue
       const left=l.length[a]-this.ends(a,c.half[j])-c.s[j]-c.half[j],eta=left/Math.max(c.v[j],.8)
       const other=this.rank(u)
       if(other>own){

@@ -188,9 +188,19 @@ export function exits(net:Net,e:number,against:boolean,bus=false){
 export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:readonly Platform[]=[]):Net{
   // A junction is crossed with a single curve. Keep the short streets
   // around a platform so the curve cannot cut across the whole island.
-  const stops=new Set<number>(),block=(x:number,z:number)=>Math.floor(x/16)+65536*Math.floor(z/16)
+  const stops=new Map<number,Platform[]>(),block=(x:number,z:number)=>Math.floor(x/16)+65536*Math.floor(z/16)
   for(const p of platforms)for(const [x,,z] of p.points)
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)stops.add(block(x+i*16,z+j*16))
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const k=block(x+i*16,z+j*16),row=stops.get(k)
+      if(!row)stops.set(k,[p])
+      else if(row[row.length-1]!==p)row.push(p)
+    }
+  // The lookup square only finds candidates. A road beyond the outer
+  // lane and the platform edge cannot cut through that platform.
+  const beside=(x:number,z:number,lanes:number)=>stops.get(block(x,z))?.some(p=>{
+    const distance=1.35+p.width+3.35*lanes+2.25  // include the nose of a turning car
+    return p.points.some(([u,,v])=>(x-u)**2+(z-v)**2<=distance**2)
+  })
   const rows=join(sections(ways,exact))
   const ids=new Map<number,number>(),parent:number[]=[]
   const node=(x:number,z:number)=>{
@@ -202,7 +212,7 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
   const find=(i:number,tree=parent):number=>{while(tree[i]!==i)i=tree[i]=tree[tree[i]];return i}
   const lengths=rows.map(r=>size(r.p)),ends=rows.map(({p})=>[node(p[0],p[1]),node(p[p.length-2],p[p.length-1])])
   // One junction covers every node joined by a stretch too short to queue on.
-  const span=new Float64Array(parent.length),local=parent.slice()
+  const span=new Float64Array(parent.length),local=parent.slice(),near=new Uint8Array(parent.length)
   // Wide junctions of divided main roads leave longer stretches in the middle.
   const inner:boolean[]=new Array(rows.length).fill(false)
   // The arms of a roundabout stay apart, however short its arcs and islands are.
@@ -213,8 +223,10 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
     if(way.ring?!exact||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
     if(!way.ring&&(ringed[a]||ringed[b])&&(!short||ringed[a]&&ringed[b]))return false
     if(a!==b&&span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
-    const platform=stops.size&&!short&&!way.bridge&&!way.ring&&rows[i].p.some((x,j,p)=>!(j%2)&&stops.has(block(x,p[j+1])))
-    if(!platform)local[find(ends[i][0],local)]=find(ends[i][1],local)
+    const platform=stops.size&&!short&&!way.bridge&&!way.ring&&rows[i].p.some((x,j,p)=>!(j%2)&&beside(x,p[j+1],Math.max(way.forward,way.back)))
+    if(platform)near[b]=1
+    near[b]|=near[a]
+    if(short||way.bridge||way.ring)local[find(ends[i][0],local)]=find(ends[i][1],local)
     if(a===b)return true
     parent[a]=b
     ringed[b]|=ringed[a]
@@ -225,6 +237,9 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
   rows.forEach(({way},i)=>{if(!way.ring&&lengths[i]<90&&find(ends[i][0])===find(ends[i][1]))inner[i]=true})
   // Road numbers seed demand, route choice and driver identity. Splitting
   // a platform junction must not change the traffic on unrelated roads.
+  // Split the whole junction together. Leaving half of it merged can
+  // introduce a new turn across the platform from the opposite corner.
+  for(let i=0;i<parent.length;i++)if(!near[find(i)])local[i]=find(i)
   const kept=rows.map((_,i)=>i).filter(i=>!inner[i])
   if(stops.size)ends.forEach(([a,b],i)=>{if(inner[i]&&find(a,local)!==find(b,local))kept.push(i)})
   const n=kept.length
