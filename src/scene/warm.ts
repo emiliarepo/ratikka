@@ -31,6 +31,11 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void){
   }
   return async function warm(frame:()=>void,note:(step:string)=>void=()=>{}){
     if(document.hidden)return
+    if(display.limitedMemory&&new URLSearchParams(location.search).get('pauseview')==='4'){
+      note('waiting 4 s before the first view')
+      await new Promise(resolve=>setTimeout(resolve,4000))
+      if(document.hidden)return
+    }
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
     let view=0
