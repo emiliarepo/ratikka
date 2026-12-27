@@ -1,3 +1,4 @@
+import type {Shape} from '../../render/gpu/lit.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import type {Position} from '../../vehicles/saloon/index.js'
 
@@ -49,12 +50,12 @@ const still=(p:Loiterer):ReturnType<typeof sample>=>({...world(p.u,p.v),y:under(
 
 const scratch=new Matrix4()
 
-export function createTravellers(terminus:Station,data:StationData|null|undefined,stands:readonly Stand[]=[],share=1,mobile=false){
+export function createTravellers(terminus:Station,data:StationData|null|undefined,stands:readonly Stand[]=[],share=1,mobile=false,light?:Shape){
   const group=new Group()
   group.name='Matkustajat'
   const glide=mobile?new Glide():undefined
-  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters()],pool=batches(group,glide)
-  const people=createPeople(group,pool.part,glide),luggage=cases(pool)
+  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters()],pool=batches(group,glide,light)
+  const people=createPeople(group,pool.part,glide,light),luggage=cases(pool)
   const colors=[0xba5336,0x366779,0x494257,0xc0995b,0x667759]
   const shadows=contacts(group,192),shadowOwners:number[]=[]
   let away=true,lastClock=NaN,stepTick=0

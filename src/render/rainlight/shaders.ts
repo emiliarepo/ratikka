@@ -26,7 +26,7 @@ const probe=():Probe=>{
 }
 // Ground and vehicles each have one shader for all their materials, so these
 // belong to the page and not to a stage.
-export const street=probe(),pane=probe()
+export const street=probe(),pane=probe(),hall=probe()
 /** Horizontal normal, plane constant and a flag for shop rather than tram glass. */
 export const shopPlane=four()
 /** Which way the panes of the nearest vehicle face, and the sky they show. */
@@ -40,7 +40,7 @@ const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
 
 /** What a probe shows at a point of the world. Its outer edge fades into the
  * fallback instead of smearing its last pixels. */
-function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F){
+export function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F){
   const out=fallback.toVar()
   If(from.live.greaterThan(.001).and(watched(from)),()=>{
     const projected=from.clip.mul(vec4(point,1)).toVar()
@@ -48,7 +48,7 @@ function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F){
     const valid=smoothstep(0,.085,min(edge.x,edge.y)).mul(step(.02,projected.w))
     const at=clamp(vec2(uv.x,one.sub(uv.y)),vec2(0),vec2(1))
     // Main clipped these pictures at white, and lamps would sparkle without it.
-    const image=min((from.image.sample(at) as unknown as TextureNode).level(blur) as unknown as Node<'vec4'>,1).rgb
+    const image=min((from.image.sample(at) as unknown as TextureNode).level(blur) as unknown as Node<'vec4'>,from===hall?5:1).rgb
     out.assign(mix(fallback,image,valid.mul(from.live)))
   })
   return out

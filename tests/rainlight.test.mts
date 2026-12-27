@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
 import {levels,type Level} from '../web/render/levels.js'
 import {createRainlight} from '../web/render/rainlight/index.js'
-import {floorBelow,reflectFloor,spread} from '../web/render/rainlight/reflection.js'
+import {floorBelow,reflectFloor,spread,type PolishedHall} from '../web/render/rainlight/reflection.js'
 import {window} from '../web/render/optics/lamps.js'
-import {mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
+import {hall,mirrorNormal,pane,shopPlane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
 
 type Weather='rain'|'clear'
@@ -25,7 +25,9 @@ function stand(){
   const named=(name:string)=>Object.assign(new Group(),{name})
   const row=(x:number,name:string)=>({tile:{x,z:-96},field:empty,house:named(name),trees:[named('tree')]})
   const props=named('decorations')
-  const city={active:new Map([['near',{...row(-96,'near'),props}],['far',{...row(96,'far'),props:empty}]]),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
+  const rata:{polishedHall:PolishedHall|null}={polishedHall:null}
+  const terminus={group:named('station'),travellers:named('travellers')}
+  const city={rata,terminus,active:new Map([['near',{...row(-96,'near'),props}],['far',{...row(96,'far'),props:empty}]]),layers,square:[],university:model,ring:model,ground:{surface:()=>({y:0})}}
   const tram={group:car,sections:[{group:new Group(),length:20}]}
   const rainlight=createRainlight(display as unknown as Parameters<typeof createRainlight>[0],scene,camera,city,sky,{player:tram,visible:[]})
   const frame=(x:number,weather:Weather='clear',quality:Level['rainlight']=3)=>{
@@ -33,11 +35,31 @@ function stand(){
     camera.updateMatrixWorld()
     drawn.length=0
     seen.clear()
-    rainlight.update({weather,season:'autumn',hour:12},quality)
+    rainlight.update({weather,season:'autumn',hour:12},quality,false,[named('pedestrians')])
     return drawn
   }
-  return {frame,seen,props,car,rebound:()=>rebound}
+  return {frame,seen,props,car,rata,terminus,rebound:()=>rebound}
 }
+
+test('a station mirror borrows just the room and visible people while the eye is inside on High',()=>{
+  const {frame,rata,terminus,seen}=stand()
+  rata.polishedHall={floor:2,objects:[Object.assign(new Group(),{name:'room'})]}
+  assert.ok(!frame(4,'rain',1).includes(hall.target))
+  assert.equal(hall.live.value,0)
+  assert.deepEqual(frame(4,'rain',2),[hall.target])
+  assert.equal(hall.live.value,1)
+  assert.equal(street.live.value,0)
+  assert.equal(pane.live.value,0)
+  assert.ok(seen.has('room')&&seen.has('travellers')&&seen.has('pedestrians'))
+  assert.ok(!seen.has('station')&&!seen.has('near'))
+  terminus.travellers.visible=false
+  frame(4)
+  assert.ok(!seen.has('travellers'))
+  rata.polishedHall=null
+  assert.ok(frame(4,'rain',2).includes(street.target))
+  assert.equal(hall.live.value,0)
+  assert.ok(!seen.has('room'))
+})
 
 test('the mirror in the panes keeps its side while the eye crosses the middle of the tram',()=>{
   const {frame}=stand()

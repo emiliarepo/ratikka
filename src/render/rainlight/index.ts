@@ -1,10 +1,10 @@
 import type {Level} from '../levels.js'
 import {wetness} from '../wetness.js'
-import {floorBelow,reflectFloor,drawReflection,spread} from './reflection.js'
+import {floorBelow,reflectFloor,drawReflection,spread,type PolishedHall} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {windowSun,shopPlane,mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
+import {windowSun,shopPlane,mirrorNormal,hall as hallProbe,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import type {ShopLight} from '../optics/lamps.js'
 import {tiltNear,type Sky,type Season,type Weather} from '../weather.js'
@@ -15,7 +15,8 @@ type TileRow={tile:Point; field:T.Object3D; house?:T.Object3D|null; trees:readon
 type City={
   active:ReadonlyMap<string,TileRow>
   layers:Record<'terrain'|'buildings'|'trees'|'objects'|'landmarks'|'bridges',T.Object3D>
-  terminus?:Model|null; square:readonly Model[]; university:Model; ring:Model; halli?:Model|null; zoo?:Model|null
+  rata?:{readonly polishedHall?:PolishedHall|null}|null
+  terminus?:(Model & {travellers?:T.Object3D})|null; square:readonly Model[]; university:Model; ring:Model; halli?:Model|null; zoo?:Model|null
   ground:{surface(x:number,z:number):{y:number}}
 }
 type Section={group:T.Object3D; length:number}
@@ -30,8 +31,8 @@ function material(object:T.Object3D){
 
 export function createRainlight(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
   const eyes=(probe:Probe)=>({probe,eye:new T.PerspectiveCamera(),last:-100,seen:new WeakMap<T.Object3D,T.Material>()})
-  const street=eyes(streetProbe),pane=eyes(paneProbe),cars=new WeakMap<Car,CarData>()
-  for(const {probe} of [street,pane]){
+  const street=eyes(streetProbe),pane=eyes(paneProbe),hall=eyes(hallProbe),cars=new WeakMap<Car,CarData>()
+  for(const {probe} of [street,pane,hall]){
     probe.viewer.value=camera.position
     probe.live.value=0
   }
@@ -76,25 +77,8 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     }
     return best<Infinity
   }
-  function draw(source:typeof street,w:number,body?:readonly T.Object3D[]|null){
-    const {probe:{target,clip},eye}=source,h=w*9/16
-    if(target.width!==w||target.height!==h){
-      target.setSize(w,h)
-      // Steady ground would go on reading the old one.
-      display.rebind()
-    }
-    display.adopt(eye)
-    eye.updateMatrixWorld()
-    if(source===pane&&shopPlane.value.w===1){
-      clipWall.copy(wall)
-      clipWall.constant-=.15
-      tiltNear(eye,clipWall.applyMatrix4(eye.matrixWorldInverse))
-    }
-    clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
-    pass.fog=scene.fog
-    pass.fogNode=scene.fogNode
-    const list=pass.children
-    list.push(sun,fill,sky.sky)
+  function fillStreets(source:typeof street,w:number){
+    const list=pass.children,{eye}=source
     const p=eye.position
     const isStreet=source===street
     const compact=lastQuality===0
@@ -117,6 +101,33 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
       if(!obj||!obj.visible)continue
       list.push(obj)
     }
+  }
+  function draw(source:typeof street,w:number,body?:readonly T.Object3D[]|null,pedestrians?:readonly T.Object3D[]){
+    const {probe:{target,clip},eye}=source
+    const h=source===hall?Math.round(w/Math.max(1,camera.aspect)):w*9/16
+    if(source===hall&&camera.aspect<1)w=Math.round(h*camera.aspect)
+    if(target.width!==w||target.height!==h){
+      target.setSize(w,h)
+      // Steady ground would go on reading the old one.
+      display.rebind()
+    }
+    display.adopt(eye)
+    eye.updateMatrixWorld()
+    if(source===pane&&shopPlane.value.w===1){
+      clipWall.copy(wall)
+      clipWall.constant-=.15
+      tiltNear(eye,clipWall.applyMatrix4(eye.matrixWorldInverse))
+    }
+    clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+    pass.fog=scene.fog
+    pass.fogNode=scene.fogNode
+    const list=pass.children
+    list.push(sun,fill,sky.sky)
+    if(source===hall){
+      const people=city.terminus?.travellers
+      if(people?.visible)list.push(people)
+      if(pedestrians)list.push(...pedestrians)
+    }else fillStreets(source,w)
     if(body)list.push(...body)
     // Nobody misses a shape in a blurred picture for a moment. Its shader would stop the whole game for that long.
     const {patient}=display
@@ -141,7 +152,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     return result
   }
 
-  function update(ctx:Frame,quality:Level['rainlight']=1,defer=false){
+  function update(ctx:Frame,quality:Level['rainlight']=1,defer=false,pedestrians?:readonly T.Object3D[]){
     tick++
     windowSun.value=sky.u.sunBright.value*(1-sky.u.mist.value)
     for(const [name,tone] of Object.entries(tones))(tone.value as T.Color).copy(sky.u[name as keyof typeof tones].value as T.Color)
@@ -172,6 +183,17 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
     if(!wet)street.last=-100
     street.probe.live.value=0
+    // A polished floor uses its own room and the people crossing it.
+    // The floor itself must never render back into its reflection.
+    const room=high&&city.rata?.polishedHall
+    hall.probe.live.value=room?1:0
+    if(room){
+      pane.probe.live.value=0
+      reflectFloor(camera,hall.eye,room.floor)
+      draw(hall,ultra?960:640,room.objects,pedestrians)
+      street.last=pane.last=-100
+      return
+    }
     let drewStreet=false
     if(wet){
       const floor=floorBelow(city.ground,p)
@@ -248,6 +270,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
   function dispose(){
     street.probe.target.dispose()
     pane.probe.target.dispose()
+    hall.probe.target.dispose()
   }
   return {update,again,dispose}
 }

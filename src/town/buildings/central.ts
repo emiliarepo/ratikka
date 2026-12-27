@@ -14,6 +14,7 @@ interface Model {
   dispose():void
 }
 interface Platforms extends NonNullable<Ground['terminus']> {
+  travellers?:Group
   stock:readonly {pad:{track:number},sm5:{group:Group}}[]
   models:readonly Model[]
   update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum):void
@@ -107,6 +108,7 @@ export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],pla
   }
   return {group,prepare,update,surface,blocks,dispose,
     get models(){return [...(facades.current?.models??[]),...(detail.current?.models??[])]},
+    get travellers(){return detail.current?.travellers},
     get stock(){return detail.current?.stock??[]}}
 }
 

@@ -2,6 +2,9 @@ import {Vector3,type Material,type Object3D,type RenderTarget,type Scene,type Pe
 import type {Display} from '../gpu/display.js'
 import {copyEye} from '../depth.js'
 
+/** Visible above a station floor. Exclude the surface that samples this picture. */
+export interface PolishedHall {floor:number;objects:readonly Object3D[]}
+
 const direction=new Vector3()
 /** The street, deck or ground right below the eye. A bridge overhead does not count. */
 export function floorBelow(ground:{surface(x:number,z:number,y:number):{y:number}},{x,y,z}:{x:number;y:number;z:number}){

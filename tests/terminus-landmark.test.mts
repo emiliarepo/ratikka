@@ -36,6 +36,8 @@ test('compiled railway yard keeps its trains, support collision and mobile retir
   terminal.update({night:.42,clock:29100,hour:8},new Vector3(-270,4.1,-226))
   assert.deepEqual(names(terminal.models),[...facadeNames,'Elielinaukio · bussiterminaali',
     'Päärautatieaseman laiturikatos','Helsinki Central • Raiteet 1–19'])
+  assert.ok(terminal.travellers instanceof Group)
+  assert.equal(terminal.travellers.parent,terminal.group)
   assert.ok(Array.isArray(terminal.stock))
   assert.deepEqual(terminal.stock.map((entry:unknown)=>{
     assert.ok(entry && typeof entry==='object' && 'pad' in entry && 'sm5' in entry)
@@ -59,6 +61,7 @@ test('compiled railway yard keeps its trains, support collision and mobile retir
 
   terminal.update({night:0,clock:29200,hour:8},new Vector3(1500,4.1,-226))
   assert.deepEqual(terminal.stock,[])
+  assert.equal(terminal.travellers,undefined)
   assert.deepEqual(names(terminal.models),facadeNames)
   terminal.dispose()
   assert.equal(terminal.group.children.length,0)
@@ -88,7 +91,7 @@ async function createTerminal(data?:unknown){
   try{
     const terminal:unknown=module.createTerminus(data,1,true)
     assert.ok(terminal && typeof terminal==='object' && 'group' in terminal && terminal.group instanceof Group)
-    assert.ok('models' in terminal && 'stock' in terminal)
+    assert.ok('models' in terminal && 'stock' in terminal && 'travellers' in terminal)
     assert.ok('surface' in terminal && typeof terminal.surface==='function')
     assert.ok('update' in terminal && typeof terminal.update==='function')
     assert.ok('dispose' in terminal && typeof terminal.dispose==='function')
@@ -96,6 +99,7 @@ async function createTerminal(data?:unknown){
     return {group:terminal.group,surface:terminal.surface,dispose:terminal.dispose,
       get models(){return terminal.models},
       get stock(){return terminal.stock},
+      get travellers(){return terminal.travellers},
       update(ctx: unknown,position: Vector3){
         const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
         Object.defineProperty(globalThis,'document',{configurable:true,value:{

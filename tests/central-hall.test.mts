@@ -98,6 +98,41 @@ test('rain stops at the doors',()=>{
   }
 })
 
+test('the mirror follows the level hall floor and never draws that floor into itself',()=>withHall((hall,root)=>{
+  const at=(u:number,v:number,y=5.8)=>({...hallWorld(u,v),y})
+  const eye=at(-47,-46)
+  assert.equal(hall.polishedHall(eye),null)
+  hall.update(eye,43200,0)
+  const room=hall.polishedHall(eye)
+  assert.ok(room)
+  assert.equal(room.floor,floorHeight(-47))
+  const floor=root.getObjectByName('Asemahallien lattia'),windows=root.getObjectByName('Asemahallien ikkunat')
+  assert.ok(floor&&windows)
+  assert.ok(room.objects.includes(windows)&&!room.objects.includes(floor))
+  assert.equal(hall.polishedHall(at(-47,-32))?.objects,room.objects)
+  for(const outside of [at(-47,3),at(-47,-46,2),at(-47,-46,25),at(-99,-46)])
+    assert.equal(hall.polishedHall(outside),null)
+  hall.update(at(400,200),43200,0)
+  assert.equal(hall.polishedHall(eye),null)
+}))
+
+test('the floor sees a smooth plaster vault up to its raised bands',()=>withHall((hall,root)=>{
+  hall.update(hallWorld(-47,-30),43200,0)
+  const vault=root.getObjectByName('Asemahallin holvi')
+  assert.ok(vault instanceof Mesh)
+  const {normal,position}=vault.geometry.attributes
+  const byCorner=new Map<string,Vector3>()
+  for(let i=0;i<position.count;i++){
+    const corner=new Vector3().fromBufferAttribute(position,i).toArray().join(',')
+    const n=new Vector3().fromBufferAttribute(normal,i)
+    assert.ok(Math.abs(n.length()-1)<.001)
+    const previous=byCorner.get(corner)
+    if(previous)assert.ok(n.dot(previous)>.9999)
+    byCorner.set(corner,n)
+  }
+  assert.ok(byCorner.size<position.count)
+}))
+
 test('the drawn halls leave every way open to the eye and close the rest',()=>withHall((hall,root,lamps)=>{
   const asema=createAsema(true),all=new Group()
   hall.contact([-250,4.15,-125],-250,-125.1)

@@ -1206,7 +1206,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game,passes,camera,vehicles)
-    rainlight.update(ctx,level.rainlight,heavyAdvance||tileBuilt)
+    rainlight.update(ctx,level.rainlight,heavyAdvance||tileBuilt,life.group.visible?life.life.pedestrians:undefined)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=mirrorMoved?level.mirrorStride:level.stillMirror
