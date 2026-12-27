@@ -54,3 +54,14 @@ test('a repeated shape stops a body, and its name says which',()=>{
   assert.equal(probe.body([1.5,.9,11],[1.8,.9,11]),false)
   assert.equal(probe.body([1.5,.9,11],[2.8,.9,11],false),false)
 })
+
+test('indexed and unindexed floors share cells across the world origin',()=>{
+  const root=new Group()
+  const slab=(x:number,y:number)=>new PlaneGeometry(4,4).rotateX(-Math.PI/2).translate(x,y,0)
+  root.add(new Mesh(slab(-1,0),paint),new Mesh(slab(1,.1).toNonIndexed(),paint))
+  const probe=eastMeshProbe(root)
+  for(const x of [-2.5,-.5,0,.5,2.5]){
+    const y=probe.renderedFloor([x,0,0],x,0)
+    assert.ok(y!==undefined&&Math.abs(y-(x< -1?0:.1))<1e-6,`floor at ${x} gave ${y}`)
+  }
+})
