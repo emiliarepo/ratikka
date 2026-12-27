@@ -603,29 +603,43 @@ def scanned_bank(ways, land, line, s, y, tracks, limit):
         return cleared, extensions
 
 
-def extend_span(ways, line, cleared, pieces, extensions):
+def extend_span(ways, line, cleared, pieces, extensions, members):
     """Continue the slab over a low bank, leaving the ground beneath it open."""
     s, y = cleared
     shape = sh.union_all(pieces)
+    members = list(members)
     scan = bridge_scan.survey()
     # Short walks to a stair or a concourse can lie outside the road outline.
     # Only follow them where the laser returns agree with the deck.
     for f in ways.near(shape, 1):
         if not traversable(f) or f.get('highway') not in PATHS or f.g.length > 12 or not shape.intersects(f.g):
             continue
-        points = scan.inside(f.g.buffer(walkway_width(f)/2))
+        patch = f.g.buffer(walkway_width(f)/2+.3, cap_style='square')
+        points = scan.inside(patch)
         if len(points) < 2 or abs(np.median(points[:, 2])-np.interp(line.project(f.g.centroid), s, y)) > ASTEP:
             continue
-        shape = shape.union(driven([f]))
+        shape = shape.union(patch)
+        if f not in members:
+            members.append(f)
     for end, run, width, bank in extensions:
-        shape = shape.union(run.buffer(width/2+.3, cap_style='flat'))
+        # The paths alongside the approach can share the same surveyed span.
+        apron = run.buffer(width/2+.3, cap_style='flat')
+        for f in ways.near(run, width*2):
+            if (f.get('highway') not in PATHS or traversable(f) or not shape.intersects(f.g) or
+                    f.g.hausdorff_distance(run) > width*2):
+                continue
+            points = scan.inside(driven([f]))
+            if len(points) >= 4 and abs(np.median(points[:, 2])-y[end]) < ASTEP:
+                apron = apron.union(driven([f])).convex_hull
+                members.append(f)
+        shape = shape.union(apron)
         if end:
             s, y = np.r_[s, line.length+run.length], np.r_[y, bank]
             line = sh.LineString([*line.coords, *list(run.coords)[1:]])
         else:
             s, y = np.r_[0., s+run.length], np.r_[bank, y]
             line = sh.LineString([*list(run.coords)[:0:-1], *line.coords])
-    return line, (s, y), list(parts(area_only(shape)))
+    return line, (s, y), list(parts(area_only(shape))), members
 
 
 def approach(ways, line, end):
@@ -821,7 +835,7 @@ def build(ways, streets, land, taken, entrances_at=()):
                     cleared = lifted(line, s, y, tracks, limit)
                     if cleared is None and any(map(is_road, members)):
                         if bank := scanned_bank(ways, land, line, s, y, tracks, limit):
-                            line, cleared, pieces = extend_span(ways, line, bank[0], pieces, bank[1])
+                            line, cleared, pieces, members = extend_span(ways, line, bank[0], pieces, bank[1], members)
                     elif cleared is not None:
                         for end in (0, -1):
                             if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
@@ -947,7 +961,7 @@ def models(slabs, ways, streets, land, ground=()):
         # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
         chords = sh.LineString(sh.line_interpolate_point(line, at))
         reach = float(sh.distance(sh.points(sh.get_coordinates(shape)), chords).max())+1
-        through = max(members, key=lambda f: f.g.length)
+        through = max(members, key=lambda f: (traversable(f), f.g.length))
         laid = []
         for i, (box, a, b, u) in enumerate(slices(line, at, reach)):
             piece = area_only(shape.intersection(area_only(box)))
