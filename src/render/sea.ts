@@ -1,6 +1,6 @@
 import {Mesh,PlaneGeometry,Matrix4,WebGLCoordinateSystem,type DirectionalLight,type PerspectiveCamera,type RenderTarget,type Texture} from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,cameraPosition,clamp,dot,exp,float,floor,fract,length,max,min,mix,normalize,positionWorld,pow,reflect,select,sin,smoothstep,
+import {Fn,If,cameraPosition,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,modelWorldMatrix,normalize,positionLocal,positionWorld,pow,reflect,select,sin,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {initialLevel} from './levels.js'
 import {four,matrix,number,pair} from './gpu/nodes.js'
@@ -22,6 +22,21 @@ interface Around {
   coast:(radius:number)=>Node<'vec4'>
 }
 
+// A half-metre lattice at the eye, doubling its pitch as the shorter
+// waves disappear. Outside the swell the sea can span long distances.
+function seaGrid(){
+  const axis=[0]
+  for(const [count,pitch] of [[36,.5],[16,1],[12,2],[8,8],[6,64],[19,500]]){
+    for(let i=0;i<count;i++)axis.push(axis[axis.length-1]+pitch)
+  }
+  const half=axis.length-1,grid=new PlaneGeometry(2,2,2*half,2*half)
+  const p=grid.attributes.position
+  const at=(i:number)=>Math.sign(i)*axis[Math.abs(i)]
+  for(let i=0;i<p.count;i++)p.setXY(i,at(i%(half*2+1)-half),at(half-Math.floor(i/(half*2+1))))
+  grid.computeBoundingSphere()
+  return grid
+}
+
 /** One endless plane of water with the sky, the sun and the shore in it. */
 export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,coast}:Around){
   const {noise,gradient,glow}=createAir(u,grains)
@@ -37,6 +52,28 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
   const vRay=varying(mirrorClip.mul(vec4(surface.sub(cameraPosition).mul(vec3(1,-1,1)),0)))
   const slope=(p:V2)=>texture(waves,p).bias(float(.08)).rg.sub(.5) as V2
 
+  // Height and gradient use the same travelling gravity waves. Each
+  // train dies out while its wavelength still spans several grid cells.
+  // Local z points up after the sea mesh is rotated into the horizontal.
+  const relief=!initialLevel.compact
+  const wavesAt=Fn(()=>{
+    const p=modelWorldMatrix.mul(vec4(positionLocal,1)).xz.toVar()
+    const d=length(p.sub(cameraPosition.xz)).toVar()
+    const sum=vec3(0).toVar()
+    const wave=(x:number,z:number,amplitude:number,end:number)=>{
+      const frequency=Math.sqrt(9.81*Math.hypot(x,z))
+      const phase=dot(p,vec2(x,z)).sub(u.t.mul(frequency)).toVar()
+      const a=one.sub(smoothstep(end*.54,end,d)).mul(amplitude)
+      const slope=cos(phase).mul(a)
+      sum.addAssign(vec3(slope.mul(-x),slope.mul(-z),sin(phase).mul(a)))
+    }
+    wave(.48,.74,.112,50)
+    wave(-.66,1.14,.073,33)
+    wave(1.46,1.17,.041,20)
+    const strength=wind.mul(1.36).add(.13).mul(one.sub(u.snow.mul(.93)))
+    return sum.mul(strength)
+  })()
+  const swellField=relief?varying(wavesAt):vec3(0)
   const look3=Fn(()=>{
     const eye=cameraPosition.sub(surface).toVar(),d=length(eye).toVar(),v=eye.div(d).toVar()
     const uv=turn(surface.xz,.84,-.544).toVar(),phase=u.t.mul(wind.mul(.73).add(.35)).toVar()
@@ -69,6 +106,10 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
       .mul(gust.mul(1.32).add(.16)).mul(lanes.mul(.91).add(.53)).add(cross.mul(.135))
       .mul(mix(1,.15,smoothstep(40,350,d)))
     const r=turn(swell.mul(mix(.083,.017,smoothstep(55,440,d))).add(choppy).mul(wind.add(.51)).mul(mix(1.26,.46,shelter)).mul(one.sub(freeze.mul(.94))),.84,.544).toVar()
+    if(relief){
+      const exposed=one.sub(shelter.mul(.71)).mul(one.sub(freeze))
+      r.addAssign(swellField.xy.mul(exposed))
+    }
     const n=normalize(vec3(r.x,1,r.y)).toVar(),ref=reflect(v.negate(),n).toVar(),c=clamp(dot(v,n),0,1).toVar()
     const fresnel=pow(one.sub(c),4.6).mul(.91).add(.035).toVar(),angle=max(0,one.sub(dot(ref,sunDir))).toVar()
     const sky=gradient(ref).add(glow(angle).mul(.58)).toVar(),openSky=float(1).toVar()
@@ -149,6 +190,19 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     // The undisturbed mirror still meets each bridge footing.
     if(!initialLevel.compact)fresnel.mulAssign(one.sub(lanes.mul(.31).mul(smoothstep(.02,.16,v.y)).mul(one.sub(freeze))))
     const col=mix(deep.mul(mix(one.sub(cloud.mul(.33)),.054,night)),sky,fresnel).toVar()
+    if(relief){
+      // A low eye looks through the shoulder of a crest into the sky.
+      // Let the same height field darken troughs and transmit green light
+      // at a crest. Only a steep, wind-ruffled cap breaks into foam.
+      const moving=one.sub(freeze).mul(one.sub(shelter.mul(.74))).mul(one.sub(night))
+      const high=smoothstep(.018,.19,swellField.z).mul(moving).toVar()
+      const low=smoothstep(.008,.137,swellField.z.negate()).mul(moving)
+      col.mulAssign(one.sub(low.mul(.38)))
+      col.addAssign(vec3(.006,.102,.091).mul(high).mul(openSky.mul(.74).add(.26)))
+      const broken=smoothstep(.17,.43,chop.y.add(fine.x.mul(.4)).add(gust.sub(.5).mul(.43)))
+      const white=high.mul(broken).mul(smoothstep(.33,.86,wind))
+      col.assign(mix(col,skyMid.mul(.63).add(vec3(.27,.29,.26)),white.mul(.74)))
+    }
     // Subsurface scatter through sunlit wave crests
     // and subtle wind-driven whitecap flecks on choppy water.
     const crest=max(0,swell.y.mul(.7).add(chop.y.mul(.65))),sss=pow(max(0,dot(sunDir,v.negate())),3).mul(.55).add(.25)
@@ -183,7 +237,8 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
   material.maskNode=keep
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
-  const water=new Mesh(new PlaneGeometry(20000,20000,56,56),material)
+  if(relief)material.positionNode=positionLocal.add(vec3(0,0,wavesAt.z))
+  const water=new Mesh(relief?seaGrid():new PlaneGeometry(20000,20000,56,56),material)
   // Three creates the comparison texture during the first shadow pass.
   water.onBeforeRender=()=>{
     const depth=sun.shadow.map?.depthTexture,lit=renderer.shadowMap.enabled&&sun.shadow.intensity>0&&depth?.compareFunction!=null
@@ -201,5 +256,5 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep,c
     mirrorMetres.value.set(a,b,c,p[14])
     if(half)mirrorMetres.value.set(a/2,b/2,(c-1)/2,p[14]/2)
   }
-  return {water,clearSea,mirrorClip,follow}
+  return {water,clearSea,mirrorClip,follow,gridStep:relief?4:200}
 }

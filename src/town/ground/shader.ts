@@ -663,6 +663,15 @@ export function createGround(u:GroundUniforms){
       albedo.assign(mix(mix(base,skyMid.mul(.30),.36).mul(drift.mul(.20).add(.90)),vec3(.74,.79,.84).mul(patina.mul(.12).add(.9)),snow.mul(.85)))
       moisture.assign(1)
     })
+    if(!initialLevel.compact)If(id.equal(4).or(id.equal(5)).and(world.y.lessThan(9)),()=>{
+      // Broad bands of wet stone and sand are still visible across a bay,
+      // where the fine grain and individual seams no longer resolve.
+      const level=world.y.add(noise(p.mul(.081)).sub(.5).mul(1.13))
+      const wash=one.sub(smoothstep(.35,2.4,level))
+      const beach=mix(vec3(.34,.26,.18),vec3(1.22,1.06,.87),one.sub(wash))
+      const stone=mix(vec3(.18,.21,.23),vec3(.86,.81,.76),one.sub(wash))
+      albedo.mulAssign(mix(vec3(1),select(id.equal(4),stone,beach),smoothstep(42,160,reach).mul(one.sub(snow))))
+    })
     // Saturated shoreline band and a narrow, wet granite edge.
     const rocky=rockLook.cover
     wet.assign(one.sub(smoothstep(.21,.89,world.y)))
@@ -852,7 +861,10 @@ export function createGround(u:GroundUniforms){
       if(!initialLevel.compact){
         // Wet rock and sand follow the waterline, even beyond the last
         // detailed tile. A broad drying band breaks up the distant bank.
-        const wet=smoothstep(.12,1.1,world.y.add(noise(world.xz.mul(.13)).mul(.72))).oneMinus()
+        const patch=noise(world.xz.mul(.081)).sub(.5)
+        const wet=smoothstep(.35,2.4,world.y.add(patch.mul(1.13))).oneMinus()
+        const bank=select(id.equal(5),vec3(1.22,1.06,.87),vec3(.86,.81,.76))
+        base.mulAssign(mix(vec3(1),bank,select(id.equal(4).or(id.equal(5)),1,0)))
         base.mulAssign(mix(vec3(1),vec3(.29,.34,.41),wet))
       }
       base.assign(mix(base,vec3(.77,.8,.82),snow.mul(.64)))

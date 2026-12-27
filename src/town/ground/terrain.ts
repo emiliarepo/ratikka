@@ -6,6 +6,7 @@ import type {FarGround} from './far-ground.js'
 import {decodeEdges} from './edges/index.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {freezeStaticSubtree,markStaticLayer} from '../../render/gpu/still.js'
+import {waterline} from './bank.js'
 import {facets} from './rock/facets.js'
 import {openingAt} from '../../render/gpu/openings.js'
 import {carve,type Sheet} from './carve.js'
@@ -525,9 +526,11 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
     field.name='maa '+tile.key
     // Broken faces and boulders near the camera, in the ground's own finish.
     const tier=shared.rcRockTier.value=rockTier(),own=skins.get(material)
+    const bank=tier>=2&&!cuts.trim()?waterline(tile,shared.snow,shared.autumn):null
     let relief:TerrainMesh|null=null
-    if(bed&&own&&level<2&&(tier>0||bed.boulders.length)){
-      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],material,field.geometry.boundingSphere)
+    if(bed&&own&&(level<2||bank?.stones.length)&&(tier>0||bed.boulders.length)){
+      const boulders=level===2?bank?.stones??[]:bank?.stones.length?[...bed.boulders,...bank.stones]:bed.boulders
+      relief=facets(tile,{map:bed.map,boulders},level===0&&tier>0,[4,4,7,10][tier],material,field.geometry.boundingSphere)
       if(relief){
         // Rocks take their shape in the shader, so there their holes have to be too.
         const text=holes.length&&beside(relief.geometry.attributes.rockCell.array,holes)?cuts:rest
@@ -539,7 +542,10 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         field.add(relief)
       }
     }
+    if(bank?.reeds)field.add(bank.reeds)
     field.userData.dispose=(keepMaterial?:boolean)=>{
+      bank?.reeds?.geometry.dispose()
+      bank?.reeds?.material.dispose()
       field.geometry.dispose()
       relief?.geometry.dispose()
       if(!keepMaterial)material.userData.dispose()
