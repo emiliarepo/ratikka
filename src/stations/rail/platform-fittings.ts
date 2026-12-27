@@ -130,7 +130,7 @@ function picture(berths:readonly Berth[],list:boolean){
 }
 
 // The spots are sorted into squares of the ground this many metres wide.
-const CELL=10
+const CELL=4
 /** Spots and triangles to look at before others get their turn. */
 const TURN=60000
 /** Strips of a platform to measure in one go. */
@@ -140,26 +140,27 @@ const cell=(v:number)=>Math.floor(v/CELL)
 /** Find what already stands near the spots, and the seats that are there. */
 export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
   const found:Point[]=[],all=new Box3(),triangle=new Triangle(),bounds=new Box3(),centre=new Vector3()
-  const near=new Map<string,Spot[]>(),view=new Box3(),turned=new Triangle()
-  /** The spots of each square, with the area in which they look around. */
-  const squares=new Map<string,{x0:number;x1:number;z0:number;z1:number;spots:Spot[]}>()
+  const view=new Box3(),turned=new Triangle()
+  // Keep one reference per spot. Most of a station is roof or floor, where
+  // only the supports directly over a spot can matter.
+  const columns=new Map<number,Map<number,Spot[]>>()
+  let low=Infinity,high=-Infinity,top=-Infinity,reach=1
   for(const spot of spots){
     all.union(spot.box)
-    // Everything within 10 m of a spot matters, so a spot belongs to its own square and those around it.
-    const {at:[x,,z]}=spot,home=cell(x)+' '+cell(z),square=squares.get(home)
-    if(square){
-      square.spots.push(spot)
-      square.x0=Math.min(square.x0,x-10);square.x1=Math.max(square.x1,x+10)
-      square.z0=Math.min(square.z0,z-10);square.z1=Math.max(square.z1,z+10)
-    }else squares.set(home,{x0:x-10,x1:x+10,z0:z-10,z1:z+10,spots:[spot]})
-    for(let i=cell(x-10);i<=cell(x+10);i++)for(let k=cell(z-10);k<=cell(z+10);k++){
-      const key=i+' '+k,list=near.get(key)
-      if(list)list.push(spot)
-      else near.set(key,[spot])
-    }
+    const {at:[x,y,z],box,hanging}=spot
+    low=Math.min(low,y);high=Math.max(high,y)
+    top=Math.max(top,box.max.y,hanging.max.y)
+    for(const b of [box,hanging])reach=Math.max(reach,x-b.min.x,b.max.x-x,z-b.min.z,b.max.z-z)
+    const i=cell(x),k=cell(z)
+    let column=columns.get(i)
+    if(!column)columns.set(i,column=new Map())
+    const list=column.get(k)
+    if(list)list.push(spot)
+    else column.set(k,[spot])
   }
   all.expandByVector(new Vector3(10,0,10));all.max.y+=9
-  const {min,max}=all,none:Spot[]=[],wide:Spot[]=[],groups=[...squares.values()]
+  const {min,max}=all,close:Spot[]=[]
+  const sight=Math.hypot(ACROSS,READ[1])
   let work=0
   root.updateMatrixWorld(true)
   const meshes:Mesh[]=[]
@@ -189,25 +190,32 @@ export function* survey(root:Object3D,spots:readonly Spot[]):Work<Point[]>{
       if(z1<min.z||z0>max.z)continue
       const y0=Math.min(p[a+1],p[b+1],p[c+1]),y1=Math.max(p[a+1],p[b+1],p[c+1])
       if(y1<min.y||y0>max.y)continue
-      const i0=cell(x0),k0=cell(z0)
-      // A triangle inside one square has the spots of that square to look at.
-      let close=wide
-      if(cell(x1)===i0&&cell(z1)===k0)close=near.get(i0+' '+k0)??none
-      else{
-        wide.length=0
-        work+=groups.length
-        for(const g of groups)if(x0<=g.x1&&x1>=g.x0&&z0<=g.z1&&z1>=g.z0)wide.push(...g.spots)
+      const flat=y1-y0<.02
+      let seat=flat&&y0-low>.38&&y0-high<.58&&x1-x0+z1-z0<6
+      const reader=y1>low+EYES[0]&&y0<high+EYES[1]
+      // Read a sign from either end. Look for an existing bench within ten metres.
+      // Above the fixtures only the two suspension rods and the post itself matter.
+      const margin=seat?10:reader?Math.max(sight,reach):y0>top?1:reach
+      close.length=0
+      const u1=cell(Math.min(max.x,x1+margin)),v0=cell(Math.max(min.z,z0-margin)),v1=cell(Math.min(max.z,z1+margin))
+      for(let u=cell(Math.max(min.x,x0-margin));u<=u1;u++){
+        const column=columns.get(u)
+        if(!column)continue
+        for(let v=v0;v<=v1;v++){
+          const list=column.get(v)
+          if(list)close.push(...list)
+        }
       }
       if(!close.length)continue
       work+=close.length*4
       triangle.a.fromArray(p,a);triangle.b.fromArray(p,b);triangle.c.fromArray(p,c)
       bounds.min.set(x0,y0,z0);bounds.max.set(x1,y1,z1)
-      const flat=y1-y0<.02
       for(const spot of close){
         const {box,at:[x,y,z]}=spot
-        if(x0>x+10||x1<x-10||z0>z+10||z1<z-10)continue
+        if(x0>x+margin||x1<x-margin||z0>z+margin||z1<z-margin)continue
         const above=y0-y
-        if(flat&&above>.38&&above<.58&&x1-x0+z1-z0<6){
+        if(seat&&above>.38&&above<.58){
+          seat=false
           triangle.getMidpoint(centre)
           if(!found.some(([u,,w])=>Math.hypot(u-centre.x,w-centre.z)<1))found.push([centre.x,centre.y,centre.z])
         }
