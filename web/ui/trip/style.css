@@ -97,7 +97,7 @@
  .trip-row{min-height:var(--tap)}
  .trip-rows{margin-top:var(--space-1)}
  /* Rows fade out above the buttons instead of being cut in half. */
- .trip #page .scroll:has(+.trip-go){padding-bottom:32px;mask-image:linear-gradient(#000 calc(100% - 32px),transparent)}
+ .trip #page .scroll:has(+.trip-go){padding-bottom:32px;mask-image:linear-gradient(black calc(100% - 32px),transparent)}
  .trip-go{padding:var(--space-4) var(--space-5) var(--space-2);border-top:0}
  .trip .map-controls button:not(:nth-child(n+3)){display:none!important}
 }
