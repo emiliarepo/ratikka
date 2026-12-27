@@ -399,6 +399,8 @@ def test_a_stair_with_a_flight_of_its_own_opens_no_wall():
     wall = np.array([[x, 0., 5., 8.] for x in range(-10, 31)])
     flight = dict(way='stair-w1', source='stair', outline=[[-1.1, 9], [1.1, 9], [1.1, -10], [-1.1, -10]])
     assert len(ways.entered([]).through(wall)) == 2
+    # A flight laid on a bank still needs the wall and the ground opened for its steps.
+    assert len(ways.entered([dict(flight, onBank=True)]).through(wall)) == 2
     found = ways.entered([flight])
     assert [round(g.centroid.x, 3) for g in found.through(wall)] == [20]
     assert len(found.open.geometries) == len(found.wide) == len(found.modelled) == 2 and not found.stairs.any()
