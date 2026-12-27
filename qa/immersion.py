@@ -18,6 +18,7 @@ Timing uses a Retina page, so High draws about 3.7 megapixels.
 Add --motion to score shimmer while line 12 drives both ways at 15 and 60 Hz.
 The score is the mean second difference of luminance over three frames, on an
 eight-bit scale. Steady motion scores low and popping or crawling scores high.
+The rainy cab covers a full wiper cycle so that a parked blade cannot win by chance.
 """
 import argparse
 import base64
@@ -160,7 +161,10 @@ MOTION = """async ([key,at,view,hour,weather,season,hz,quality])=>{
   await s.prepare({mode:'drive',key,time:hour*3600,s:at,view})
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,old=[]
   let total=0,worst=0,n=0
-  for(let i=0;i<26;i++){
+  // The Artic wipers take 1.65 s to sweep and return in rain. An 18-frame
+  // sample at 60 Hz sometimes caught the pause and sometimes the fast sweep.
+  const samples=view==='cab'&&weather==='rain'?Math.round(1.65*hz):18
+  for(let i=0;i<8+samples;i++){
     g.train.s=at+8*i/hz
     s.frame(1/hz,{})
     const rgba=graphics.pixels(s.display),y=new Float32Array(w*h)

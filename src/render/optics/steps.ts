@@ -305,7 +305,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       If(cinema.wetGlass.greaterThan(0),()=>{
         drop.assign(raindrops(on.xy,on.xy.fwidth()))
         drop.z.mulAssign(glass.mul(cinema.wetGlass))
-        uv.assign(clamp(uv.sub(drop.xy.mul(cinema.wetGlass).mul(step(.001,drop.z)).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
+        // Ease the refraction away at a bead's edge. A partly covered
+        // pixel used to jump straight to a lamp many pixels away.
+        const bend=smoothstep(.03,.85,drop.z)
+        uv.assign(clamp(uv.sub(drop.xy.mul(cinema.wetGlass).mul(bend).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
         // A bead beside the frame still looks out at the street.
         If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
       })

@@ -193,8 +193,9 @@ const saloon=seen((sum,light)=>{
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(PANE-.5),()=>{
-    // The street mirror includes paint, but the side mirror excludes it.
-    // Both the transparent and the merged panes can use that side view.
+    // The low-detail panes share the shader of every cab surface.
+    // Keep the live side reflection on the separate close-up glass.
+    const street=(ray:Node<'vec3'>)=>vehicleView(positionWorld,ray,skyAt(tones,ray),tones.sunDir)
     const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
     const room=vec3(.014,.021,.027).toVar(),{a}=diffuseColor
     If(surface.lessThan(WINDSCREEN-.5),()=>{room.assign(saloonBehind(outside,lamps))}).Else(()=>{
@@ -207,8 +208,8 @@ const saloon=seen((sum,light)=>{
       // The X34 has a continuous, slightly tinted glass wall. Keep its
       // reflection independent of the specular lighting on its body.
       const ray=paneRay()
-      sum.assign(sideView(ray).mul(vec3(.65,.77,.84)).mul(openSky))
-    }).Else(()=>outer(sum,false,sideView))
+      sum.assign(street(ray).mul(vec3(.65,.77,.84)).mul(openSky))
+    }).Else(()=>outer(sum,false,street))
     const rim=pow(one.sub(abs(dot(normalView,positionViewDirection)).clamp(0,1)),3)
     sum.assign(mix(room,sum,select(surface.lessThan(WINDSCREEN-.5),saloonReflection(rim),a.mul(.78))))
     a.assign(1)
