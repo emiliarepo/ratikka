@@ -454,6 +454,7 @@ export class Separation{
     if(!cars)this.groups.set(key,cars=[])
     return cars
   }
+  private readonly routeKeys:string[]
   private readonly connections=new Map<string,Map<number,Approach[]>>()
 
   // Only for ordinary forward scheduled traffic. Group leaders by the
@@ -470,7 +471,7 @@ export class Separation{
     const own=this.table.routes[key],train=isRail(own),room=train?2*LONGEST+couplers:spacing
     const lo=block*150,hi=lo+150+(train?trainBraking:reach)+room
     const result:Approach[]=[]
-    for(const other of Object.keys(this.table.routes)){
+    for(const other of this.routeKeys){
       if(other===key){
         result.push({group:this.group(other),min:lo,max:hi})
         continue
@@ -495,7 +496,8 @@ export class Separation{
         min=Math.min(min,theirs.last-LEFT,yardStart(this.table,other,roomFor(longestReach(theirs))))-LONGEST-trainBraking
         max=Infinity
       }
-      for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){
+      const crossings=this.table.crossings?.get(key)?.get(other)
+      if(crossings)for(const [[from,to],[start,end]] of crossings){
         if(from-LONGEST>hi||to+LONGEST<lo)continue
         min=Math.min(min,start-LONGEST-trainBraking)
         max=Math.max(max,end+LONGEST)
@@ -521,6 +523,7 @@ export class Separation{
 
   constructor(table: TrafficTable,time: number,saved: readonly SavedCar[]=[],project?: Projection){
     this.table=table
+    this.routeKeys=Object.keys(table.routes)
     this.time=time
     this.networkProjection=(a,b,dir)=>dutyDistance(table,a,b,dir)
     this.project=project??this.networkProjection
