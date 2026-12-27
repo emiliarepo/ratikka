@@ -10,7 +10,7 @@ import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 // Traffic for every road. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
 // journey continued at the same time meets the same traffic at any frame rate.
-export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;waitingFor?:number;ahead?:(seconds:number)=>{x:number;z:number;tx:number;tz:number}}
+export interface Body {id?:number;uid?:string;x:number;y:number;z:number;tx:number;tz:number;h:number;w:number;speed:number;tram?:boolean;crossing?:boolean;cycle?:boolean;waitingFor?:number;ahead?:(seconds:number,accelerate?:boolean)=>{x:number;z:number;tx:number;tz:number}}
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
@@ -1374,7 +1374,9 @@ export class Flow{
         return !!o.cycle&&(meets(exit)||meets(exit+1)||meets(exit+2))
       }
       for(let s=0;s<=horizon+(recheck?1:0);s++){
-        const bike=o.cycle&&s?o.ahead?.(s):undefined
+        // A rider pausing on the approach can start again before the
+        // rear of the car has left the turn.
+        const bike=o.cycle&&s?o.ahead?.(s,o.waitingFor!==this.id[i]):undefined
         if(s<=horizon&&across(o.x+o.tx*o.speed*s,o.z+o.tz*o.speed*s,o.tx,o.tz)||bike&&across(bike.x,bike.z,bike.tx,bike.tz)){
           // A rider holding the turn can be beyond the stopped driver's braking range.
           this.delays?.set(this.id[i],{why:(o.cycle?'cyclist':'person')+' across turn at '+o.x.toFixed(1)+','+o.z.toFixed(1),by:o.id})
@@ -1738,7 +1740,7 @@ export class Flow{
       // A street can bend across the cycle path between junctions too.
       const oncoming=o.cycle&&(along<=-.7||along<0&&this.kind[k]===TURN)
       // Allow one reaction interval to notice the turn and one to brake.
-      const q=o.ahead?.(2*reaction)
+      const q=o.speed?o.ahead?.(2*reaction):undefined
       const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
       const interval=1.4

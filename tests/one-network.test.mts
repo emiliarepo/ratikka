@@ -841,16 +841,20 @@ test('a driver checks the rail crossing again if a cyclist stops after the turn 
 })
 
 test('a turning car leaves room for an oncoming bicycle on the inside of a bend',()=>{
-  for(const [rise,offset,s] of [[720,2,80],[720,5,80],[1170,7,80],[720,7,58],[720,4,64]]){
+  // Include a rider starting from rest while a driver approaches the bend.
+  for(const [rise,offset,s,speed=4,start=870] of [
+    [720,2,80],[720,5,80],[1170,7,80],[720,7,58],[720,4,64],
+    [720,2,80,0,875],[720,7,70,0,875],
+  ]){
     const roads=[road('Main','primary',CARS,[[-900,0],[0,0],[900,-rise]]),road('Side','residential',CARS,[[0,0],[0,900]])]
     const flow=new Flow(net(roads),flat,undefined,0),focus={x:0,z:0}
     const p:Point[]=[[100,10,1.675-offset],[-100,10,1.675-offset]]
     const next:[number,Point[]][]=[[0,[p[1],[100,10,-100],p[0]]]]
     const bikes=createTraffic({version:1,modes:{cycle:[{w:1,p,v:4,next}]}},flat,{},
-      [{kind:'cycle',id:10,edge:0,s,speed:4}])
+      [{kind:'cycle',id:10,edge:0,s,speed}])
     const streets=new Streets(flow,{},bikes)
     streets.advance(.1,[],focus,at)
-    assert.ok(flow.accept(0,34,'car',870,4))
+    assert.ok(flow.accept(0,34,'car',start,4))
     let previous=4
     for(let i=1;i<=180;i++){
       streets.advance(.1,[],focus,at+i/10)
@@ -860,7 +864,7 @@ test('a turning car leaves room for an oncoming bicycle on the inside of a bend'
       // emergency braking. At 10 Hz a drop of 0.6 m/s is full braking.
       if(rise===1170)assert.ok(previous-car.speed<.5,'driver slows before the bend')
       previous=car.speed
-      if(i===180)assert.ok(car.x>0&&bike.x<100-s-65)
+      if(i===180)assert.ok(car.x>0&&bike.x<100-s-(speed?65:60))
     }
   }
 })
