@@ -1,5 +1,5 @@
 import type {Texture} from 'three'
-import {Fn,If,abs,clamp,max,min,mix,select,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,abs,clamp,max,min,mix,select,smoothstep,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {number} from '../gpu/nodes.js'
 import {look,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
@@ -36,7 +36,11 @@ export function createHistory(raw:Texture,space:Space,cinema:CinemaUniforms){
           lo.assign(min(lo,c))
           hi.assign(max(hi,c))
         }
-        now.assign(mix(now,clamp(seen.rgb,lo,hi),select(split,keep.mul(.64),keep)))
+        // Preserve the history of high-contrast lines for longer than
+        // smooth surfaces. Reprojection has already passed the depth test.
+        const contrast=hi.g.sub(lo.g).div(hi.g.add(.05))
+        const weight=keep.add(smoothstep(.22,.84,contrast).mul(.15))
+        now.assign(mix(now,clamp(seen.rgb,lo,hi),select(split,weight.mul(.85),weight)))
       })
     })
     return vec4(now,select(print,2,p.z))
