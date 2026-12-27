@@ -1004,7 +1004,7 @@ export class Flow{
         }
         // A crossing can leave less than a vehicle length before the
         // next junction. Find a loaded exit before committing the rear.
-        if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
+        if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>!z.along&&z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
           u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
           if(u<0)return this.deny(i,'unloaded crossing exit',b)
         }
@@ -1628,7 +1628,14 @@ export class Flow{
         const d=l.length[u]+l.length[a]-c.s[j]
         if(d>own+160)break
         // Whoever holds a grant does not wait for someone still asking for one.
-        if(this.goalOf(j)===u&&!(granted&&this.clash[u].includes(t)&&!this.owns(j,u)))see(j,u,d,credit)
+        if(this.goalOf(j)!==u)continue
+        if(granted&&!this.owns(j,u)){
+          if(this.clash[u].includes(t))continue
+          // The other lane must wait for a tram. Do not make the car
+          // blocking that tram yield to a driver still short of the join.
+          if(this.barred[j]===2&&c.v[j]<.05&&!bound(j,u,d)&&this.trams.some(q=>q.queuedBehind===this.id[i]))continue
+        }
+        see(j,u,d,credit)
       }
     }
     // Falling in behind is enough, and so is stopping before the shared part.

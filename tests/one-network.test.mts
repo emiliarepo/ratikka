@@ -85,6 +85,17 @@ test('a track spanning several cells crosses the lane even when both ends are fa
   assert.deepEqual(tracks.swings(undefined,bridge,undefined),[])
 })
 
+test('a tram section reaches across the straight before the bend in either direction',()=>{
+  const lane={x:[-3,-2],y:[10,10],z:[-3,-3],length:1}
+  for(const reverse of [false,true]){
+    const x=[-8,-4,0,4],z=[0,0,0,4]
+    if(reverse){x.reverse();z.reverse()}
+    const tracks=new Tracks([{key:'bend',x,y:[10,10,10,10],z,s:reverse?[0,5.66,9.66,13.66]:[0,4,8,13.66]}])
+    assert.equal(tracks.zones(lane).length,1)
+    assert.deepEqual(tracks.zones({...lane,z:[-3.5,-3.5]}),[])
+  }
+})
+
 test('a lane that scrapes the other track moves over to its own, and lies on that one alone',()=>{
   const tracks=new Tracks(tramTracks({'1-0':line('1-0',[[-100,1.7],[100,1.7]],[0,200]),'1-1':line('1-1',[[100,-1.7],[-100,-1.7]],[0,200])}))
   const path=(z:number)=>{const x=Array.from({length:41},(_,i)=>-100+5*i);return {x,y:x.map(()=>10),z:x.map(()=>z),length:200}}
