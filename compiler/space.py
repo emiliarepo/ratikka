@@ -510,10 +510,10 @@ class Space:
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
-        from .kerbside import Lines, by_the_kerb
+        from .kerbside import SOURCE, Lines, by_the_kerb
         from .roads import carriageways
         from .streetlamps import Spots
-        lines = Lines(self.city.ways)
+        lines = None if SOURCE.is_file() else Lines(self.city.ways)
         survey = carriageways(self.city.streets)
         existing_lights = Layer(f for f in self.furniture if f.get('kind') == 'light')
         added_lights = Spots()
@@ -564,7 +564,7 @@ class Space:
                 added_lights.add(lx, lz)
 
                 # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
-                if hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
+                if lines is not None and hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
                     street, _ = self.city.roads.of[f.id]
                     spot = by_the_kerb(lines, street, (cx, cz), survey)
                     if not spot:

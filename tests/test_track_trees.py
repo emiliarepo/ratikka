@@ -106,3 +106,21 @@ def test_the_same_rule_clears_the_east_steps_and_the_foot_across_a_tile_boundary
     here.update(i=i, k=k)
     fit(here, Tracks([line('tram')]))
     assert not here['plants']
+
+
+def test_poles_keep_clear_of_trains_at_their_own_level():
+    here = tile()
+    here['props'] = [['light', x, y, 50., 0., 1., str(i)]
+                     for i, (x, y) in enumerate([(100., 5.), (103., 5.), (100., 11.), (100., -6.)])]
+    tracks = Tracks([line('train')])
+    assert fit(here, tracks)[0][:2] == ('light removed', ['train'])
+    assert [p[-1] for p in here['props']] == ['1', '2', '3']
+    assert not fit(here, tracks)
+
+
+def test_a_car_bumper_cannot_reach_a_late_train_track():
+    here = tile()
+    here['props'] = [['parked_car', 103., y, 50., yaw, 1., str(i)]
+                     for i, (y, yaw) in enumerate([(5., 0.), (5., np.pi/2), (12., 0.)])]
+    assert fit(here, Tracks([line('train')]))[0][:2] == ('parked_car removed', ['train'])
+    assert [p[-1] for p in here['props']] == ['1', '2']

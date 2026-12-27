@@ -14,6 +14,7 @@ test('traffic does not count the road under parked cars as free',()=>{
   const site=createSite(ground,{relief:()=>0})
   const free=(x:number,z:number)=>site.paving(x,z)===7
   assert.ok(!free(50,100)&&!free(52.5,100.5),'under a car and in front of it')
+  assert.ok(site.parked?.(52.4,100.94)&&!free(50,101.11),'the longest bumper and the widest mirrors')
   assert.ok(free(50,101.5)&&free(54,100),'beside it and beyond')
   assert.ok(!free(90,102.5)&&free(92.5,100),'a car across the kerb')
   assert.ok(!free(143.8,60)&&free(143.8,64),'an empty bay between two cars of one row, and the road beside it')
@@ -70,7 +71,7 @@ function sameAsEveryCar(tile:Lot){
   let taken=0
   const ask=(x:number,z:number)=>{
     if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192)return
-    const under=near(x,z,2.15,.875),beside=near(x,z,3.2,1)
+    const under=near(x,z,2.43,.95),beside=near(x,z,3.2,1.125)
     if(site.parked?.(x,z)!==under)assert.fail(`a car stands at ${x}, ${z}: ${String(under)}`)
     const material=tile.ground[(1+Math.floor((z-tile.z)*tile.factor))*tile.dim+Math.floor((x-tile.x)*tile.factor)+1]
     if(site.paving(x,z)!==(beside?10:material))assert.fail(`no room at ${x}, ${z}: ${String(beside)}`)
@@ -81,7 +82,7 @@ function sameAsEveryCar(tile:Lot){
   for(const [x,z,yaw] of cars){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     for(let a=-4;a<=4;a+=.8)for(let b=-1.5;b<=1.5;b+=.3)ask(x+a*c-b*s,z+a*s+b*c)
-    for(const [along,side] of [[2.15,.875],[3.2,1]])for(const e of [-1e-6,1e-6])for(const i of [-1,1])for(const j of [-1,1]){
+    for(const [along,side] of [[2.43,.95],[3.2,1.125]])for(const e of [-1e-6,1e-6])for(const i of [-1,1])for(const j of [-1,1]){
       const a=i*(along+e),b=j*(side+e)
       ask(x+a*c-b*s,z+a*s+b*c)
     }

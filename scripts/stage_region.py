@@ -12,6 +12,7 @@ ground and buildings, and the ground around them eases into the new bake.
 """
 import argparse
 from base64 import b64decode
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 import gzip
@@ -172,12 +173,34 @@ def same_shell(old, new, doors):
     return abs(old['base']-new['base']) < .3 and any(walls.distance(sh.Point(d)) < 40 for d in doors)
 
 
-def familiar(tile, old, doors, own=()):
+def rail_ground(paths):
+    """Lattice points under each tram bed, including both copies of a tile edge."""
+    beds = defaultdict(list)
+    for route in paths['routes'].values():
+        if route.get('vehicle') or 'points' not in route:
+            continue
+        xz = np.asarray(route['points'])[:, [0, 2]]
+        for x, z in np.unique(np.rint(xz).astype(int), axis=0):
+            for i in range((x-3)//T, (x+2)//T+1):
+                for k in range((z-3)//T, (z+2)//T+1):
+                    beds[f'{i}_{k}'].append((x-i*T, z-k*T))
+    return {name: np.unique(points, axis=0) for name, points in beds.items()}
+
+
+def familiar(tile, old, doors, own=(), bed=None):
     """Keep published values that barely changed, and those at a station's own doors.
 
     Rooms and sills were fitted to them. Returns the kept buildings."""
     fresh, known = (unpack_heights(t['hPlanes']) for t in (tile, old))
-    move(tile, sills(tile, known, np.where(np.abs(fresh.astype(int)-known) <= STILL, known, fresh), own))
+    keep = np.abs(fresh.astype(int)-known) <= STILL
+    if bed is not None:
+        # Even a centimetre of old ground can cover the new rail head.
+        for dx in range(-2, 3):
+            for dz in range(-2, 3):
+                x, z = (bed+[dx, dz]).T
+                inside = (x >= 0) & (x <= T) & (z >= 0) & (z <= T)
+                keep[z[inside], x[inside]] = False
+    move(tile, sills(tile, known, np.where(keep, known, fresh), own))
     before, kept = {b['id']: b for b in old['buildings']}, []
     for n, b in enumerate(tile['buildings']):
         last = before.get(b['id'])
@@ -194,11 +217,11 @@ def beside(doors, key):
 
 
 def convert(job):
-    source, live, target, doors, own = job
+    source, live, target, doors, own, bed = job
     data = compact_tile(source.read_bytes())
     tile = v2.body(data)
     # The published stage has no tile where the map has grown.
-    kept = familiar(tile, v2.body(live.read_bytes()), doors, own) if live.exists() else []
+    kept = familiar(tile, v2.body(live.read_bytes()), doors, own, bed) if live.exists() else []
     data = packed_json(tile)
     target.write_bytes(data)
     return v2.sha(data), kept
@@ -315,9 +338,11 @@ def assemble(folders, live, output, doors):
     meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'],
                 extras=[name for name in meta['extras'] if name != short_paths.NAME and not far_view.FILE.fullmatch(name)])
     names = [f'tiles/{k}.rc' for k in cells]
+    paths = json.loads(gzip.decompress(newest('paths.rc', *folders).read_bytes()))
+    beds = rail_ground(paths)
     with ProcessPoolExecutor(3) as pool:
         done = dict(zip(names, pool.map(convert, [
-            (newest(n, *folders), live/'city'/n, city/n, beside(doors, key), beside(own, key)) for n, key in zip(names, cells)], chunksize=32)))
+            (newest(n, *folders), live/'city'/n, city/n, beside(doors, key), beside(own, key), beds.get(key)) for n, key in zip(names, cells)], chunksize=32)))
     files = {n: digest for n, (digest, _) in done.items()}
     kept = {b for _, ids in done.values() for b in ids}
 
@@ -336,7 +361,7 @@ def assemble(folders, live, output, doors):
             tile = read(folder, key)
             return None if tile is None else unpack_heights(tile['hPlanes'])
         return load
-    tiles, decks = {}, json.loads(gzip.decompress(newest('paths.rc', *folders).read_bytes()))['crossings']
+    tiles, decks = {}, paths['crossings']
     for group in clusters(FROZEN):
         for key, after in ease(group, grid(live), grid(output)).items():
             tile = read(output, key)

@@ -658,7 +658,7 @@ The [exit check](#can-passengers-get-out) covers all four stations.
 
 ## Ramps from the street
 
-The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 20 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and four at Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
+The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 19 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 2, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and four at Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Crossings of tram tracks, paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
 
 At the south end of platform 6 the ramp w462166782, the stair w666290755 and the platform share a landing. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
 

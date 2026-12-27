@@ -1,4 +1,4 @@
-"""Keep crowns and bushes out of the space of passing trains and trams.
+"""Keep poles, parked cars, crowns and bushes out of the space of passing trains and trams.
 
 The compiler keeps a trunk three metres from a tram track, but a crown is often wider than that, and only this pass
 knows the finished lines of the Metro and the trains. A plant that reaches into a passing vehicle moves back on soft
@@ -105,6 +105,20 @@ class Tracks:
     def tiles(self):
         around = self.points[:, None, ::2]+np.array([(a, b) for a in (-FAR, FAR) for b in (-FAR, FAR)])
         return {(int(i), int(k)) for i, k in np.unique((around//T).reshape(-1, 2), axis=0)}
+
+    def obstructed(self, prop):
+        """Lines whose vehicles would touch a pole or a parked car at this level."""
+        from compiler.kerbside import footprint
+        kind, x, y, z, yaw, scale, *_ = prop
+        pole = kind == 'light'
+        top = y+(8 if pole else 1.7)*scale
+        near = self.tree.query_ball_point((x, z), WIDEST+(.25 if pole else 2.6))
+        if not near:
+            return set()
+        body = sh.Point(x, z) if pole else footprint((x, z), yaw)
+        return {self.names[self.owner[j]] for j in near
+                if self.points[j, 1]+self.space[j, 2] > y and self.points[j, 1]+self.space[j, 1] < top
+                and body.dwithin(sh.Point(self.points[j, ::2]), self.space[j, 0]+.2)}
 
     def reach(self, plant, at=None, height=None, kind=None):
         """How far a plant at `at` (x, y, z) reaches into a passing vehicle, by point of a track."""
@@ -218,6 +232,17 @@ def fit(tile, tracks):
             else:
                 out.append(plant)
     tile['plants'] = out
+    # The lamp register predates the final commuter and Metro lines. A pole on a
+    # bridge above the train or below a high viaduct can stay.
+    kept = []
+    for prop in tile['props']:
+        if prop[0] in ('light', 'parked_car'):
+            hit = tracks.obstructed(prop)
+            if hit:
+                rows.append((prop[0]+' removed', sorted(hit), prop, None))
+                continue
+        kept.append(prop)
+    tile['props'] = kept
     return rows
 
 
