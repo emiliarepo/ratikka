@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Flow,type Body,type FlowCar} from '../web/life/traffic/flow/index.js'
+import {Streets} from '../web/life/traffic/flow/streets.js'
 import {share} from '../web/life/traffic/flow/day.js'
 import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
 import {build,type Net} from '../web/life/traffic/flow/net.js'
@@ -84,6 +85,45 @@ test('traffic that gets going in steps ends up like traffic that starts at once'
   }
   assert.deepEqual(copy(flow.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
   assert.deepEqual(copy(early.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
+})
+
+test('a shared underground frame paces the first traffic even with several ticks, and an exit finishes it',t=>{
+  const whole=new Flow(net(),flat),stepped=new Flow(net(),flat)
+  whole.advance(at,0,20)
+  let now=0
+  t.mock.method(performance,'now',()=>now+=5)
+  stepped.underground(()=>{
+    for(let i=0;i<8;i++)stepped.advance(at,0,20)
+  })
+  assert.ok(stepped.now<whole.now)
+  stepped.advance(at,0,20)
+  assert.deepEqual(copy(stepped.visible(at,0,20)),copy(whole.visible(at,0,20)))
+  stepped.begin()
+  for(let i=0;i<500;i++)stepped.underground(()=>stepped.advance(at,0,20))
+  assert.equal(stepped.now,whole.now)
+  assert.deepEqual(copy(stepped.visible(at,0,20)),copy(whole.visible(at,0,20)))
+})
+
+test('phone detail does not shrink the traffic area partway through the first start',t=>{
+  const whole=new Flow(net(),flat),stepped=new Flow(net(),flat)
+  const street=new Streets(stepped,{}),reference=new Streets(whole,{})
+  let now=0
+  t.mock.method(performance,'now',()=>now+=10)
+  whole.advance(at,0,20)
+  reference.scale(0,true)
+  do{
+    stepped.underground(()=>stepped.advance(at,0,20))
+    street.scale(0,true)
+    if(stepped.starting)assert.deepEqual(stepped.visible(at,0,20),[])
+    assert.ok(now<20000)
+  }while(stepped.starting)
+  assert.deepEqual(stepped.reach,whole.reach)
+  for(const time of [at,at+1,at+5,at+10]){
+    for(const flow of [stepped,whole])flow.advance(time,0,20)
+    const cars=copy(whole.visible(time,0,20,215,215))
+    assert.ok(cars.length)
+    assert.deepEqual(copy(stepped.visible(time,0,20,215,215)),cars)
+  }
 })
 
 test('cars never jump, overlap, appear in view or drive on the left',()=>{

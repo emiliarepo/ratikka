@@ -53,6 +53,7 @@ export class Flow{
   seen=false
   private focus={x:0,z:0}
   private last={clock:0,x:0,z:0}
+  private startUntil?:number
   private returning?:Work      // a fresh start that is being made in steps
   // Links. A lane belongs to a road section and a turn to a junction.
   private kind=new Uint8Array(0)
@@ -1717,13 +1718,32 @@ export class Flow{
    * picture, so that the first look at the street does not wait for all of it. */
   approach(clock:number,x:number,z:number,pace:number){
     if(!this.returning&&!this.jumped(clock,x,z)){this.advance(clock,x,z);return}
-    this.bodies=[]
-    const start=performance.now(),steps=this.returning??=this.restarting(clock,x,z)
-    do if(steps.next().done){this.returning=undefined;return}
-    while(performance.now()-start<pace)
+    this.prepareStart(clock,x,z,[],performance.now()+pace)
+  }
+  private prepareStart(clock:number,x:number,z:number,bodies:readonly Body[],until:number){
+    if(!this.returning){
+      this.bodies=bodies
+      this.returning=this.restarting(clock,x,z)
+    }
+    do if(this.returning.next().done){this.returning=undefined;return}
+    while(performance.now()<until)
+  }
+  get starting(){return !!this.returning}
+  /** Share one first-start budget across all the simulation ticks of a sealed Metro frame. */
+  underground<T>(step:()=>T){
+    if(this.started&&!this.returning)return step()
+    this.startUntil=0
+    try{return step()}finally{this.startUntil=undefined}
   }
   advance(clock:number,x:number,z:number,bodies:readonly Body[]=[],trams:readonly TrackTram[]=[]){
     this.trams=trams
+    if(this.startUntil!==undefined&&!this.seen&&(this.returning||!this.started)){
+      // The first road tick can come late in the frame. Start its budget here.
+      if(!this.startUntil)this.startUntil=performance.now()+16
+      else if(performance.now()>=this.startUntil)return
+      this.prepareStart(clock,x,z,bodies,this.startUntil)
+      return
+    }
     if(this.returning){complete(this.returning);this.returning=undefined}
     const goal=Math.floor(clock/tick+1e-6),jump=this.jumped(clock,x,z)
     this.bodies=bodies
@@ -1745,6 +1765,7 @@ export class Flow{
   }
   // Drawn one tick behind, straight between the two last positions.
   visible(clock:number,x:number,z:number,past=0,radius=Infinity):readonly FlowCar[]{
+    if(this.returning)return []
     const c=this.cars,l=this.links,lag=tick*(1-Math.min(1,Math.max(0,clock/tick-this.now))),out=this.shown
     let n=0
     const locate=(i:number,s:number,to:Float64Array)=>{

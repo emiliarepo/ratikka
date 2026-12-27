@@ -1000,7 +1000,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera,sealed=false){
     void prepareStreet(true)
     void prepareSurfaceFleet()
-    if(!game.shareWalk(clock,point,velocity))return false
+    const step=()=>game.shareWalk(clock,point,velocity)
+    if(!(sealed&&life.traffic?life.traffic.flow.underground(step):step()))return false
     if(doorEye){
       if(camera!==doorEye)camera.copy(doorEye,false)
       // Another lens has carried the eye here, so begin afresh from this floor.
@@ -1011,7 +1012,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full'){
     if(surface==='full'){void prepareStreet();void prepareSurfaceFleet()}
-    if(!game.shareWalk(clock,undefined,undefined,eye.position))return false
+    const step=()=>game.shareWalk(clock,undefined,undefined,eye.position)
+    if(!(surface!=='full'&&life.traffic?life.traffic.flow.underground(step):step()))return false
     if(camera!==eye)camera.copy(eye,false)
     frame(dt,{},true,true,surface)
     return true
