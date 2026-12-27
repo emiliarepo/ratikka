@@ -199,10 +199,10 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
     if(id===undefined){id=parent.length;ids.set(k,id);parent.push(id)}
     return id
   }
-  const find=(i:number):number=>{while(parent[i]!==i)i=parent[i]=parent[parent[i]];return i}
+  const find=(i:number,tree=parent):number=>{while(tree[i]!==i)i=tree[i]=tree[tree[i]];return i}
   const lengths=rows.map(r=>size(r.p)),ends=rows.map(({p})=>[node(p[0],p[1]),node(p[p.length-2],p[p.length-1])])
   // One junction covers every node joined by a stretch too short to queue on.
-  const span=new Float64Array(parent.length)
+  const span=new Float64Array(parent.length),local=parent.slice()
   // Wide junctions of divided main roads leave longer stretches in the middle.
   const inner:boolean[]=new Array(rows.length).fill(false)
   // The arms of a roundabout stay apart, however short its arcs and islands are.
@@ -212,9 +212,10 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
     const a=find(ends[i][0]),b=find(ends[i][1]),short=lengths[i]<7
     if(way.ring?!exact||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
     if(!way.ring&&(ringed[a]||ringed[b])&&(!short||ringed[a]&&ringed[b]))return false
-    if(!short&&!(way.bridge||way.ring)&&rows[i].p.some((x,j,p)=>!(j%2)&&stops.has(block(x,p[j+1]))))return false
+    if(a!==b&&span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
+    const platform=stops.size&&!short&&!way.bridge&&!way.ring&&rows[i].p.some((x,j,p)=>!(j%2)&&stops.has(block(x,p[j+1])))
+    if(!platform)local[find(ends[i][0],local)]=find(ends[i][1],local)
     if(a===b)return true
-    if(span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
     parent[a]=b
     ringed[b]|=ringed[a]
     span[b]+=span[a]+lengths[i]
@@ -222,10 +223,14 @@ export function build(ways:readonly Way[],bounds:Bounds,exact=true,platforms:rea
   })(rows[i])
   // A stretch from a junction back to itself lies inside it. The turns cover it.
   rows.forEach(({way},i)=>{if(!way.ring&&lengths[i]<90&&find(ends[i][0])===find(ends[i][1]))inner[i]=true})
-  const kept=rows.map((_,i)=>i).filter(i=>!inner[i]),n=kept.length
+  // Road numbers seed demand, route choice and driver identity. Splitting
+  // a platform junction must not change the traffic on unrelated roads.
+  const kept=rows.map((_,i)=>i).filter(i=>!inner[i])
+  if(stops.size)ends.forEach(([a,b],i)=>{if(inner[i]&&find(a,local)!==find(b,local))kept.push(i)})
+  const n=kept.length
   const total=kept.reduce((s,i)=>s+rows[i].p.length/2,0)
   const names=new Map<number,number>()
-  const slot=(i:number)=>{const k=find(i);let v=names.get(k);if(v===undefined)names.set(k,v=names.size);return v}
+  const slot=(i:number)=>{const k=find(i,local);let v=names.get(k);if(v===undefined)names.set(k,v=names.size);return v}
   const net:Net={points:new Float32Array(2*total),first:new Uint32Array(n+1),from:new Int32Array(n),to:new Int32Array(n),
     rank:new Uint8Array(n),flags:new Uint8Array(n),open:new Uint8Array(n),forward:new Uint8Array(n),back:new Uint8Array(n),
     speed:new Float32Array(n),daily:new Float32Array(n),length:new Float32Array(n),

@@ -419,6 +419,25 @@ test('a bus waits off a roundabout crossing until its exit loads',()=>{
   assert.ok(flow.visible(at+26,0,0)[0].x>30)
 })
 
+test('a car stays before the rails when a crossing runs to an unloaded exit',()=>{
+  const flags=CARS|BUSES
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    road('Crossing','primary',flags|1,[[0,0],[60,0]]),
+    road('Exit','residential',flags,[[60,0],[900,0]]),
+    road('Side','primary',flags,[[0,900],[0,0]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',[[53,4],[5,4],[5,-300]],[0,600])})
+  // The main roads are visible before the local exit comes into range.
+  const focus={x:-450,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,123,'car',855,8))
+  for(let i=1;i<=100;i++)streets.advance(.1,[],focus,at+i/10)
+  const [car]=flow.visible(at+10,0,0)
+  assert.ok(car&&car.x+2.25<5,JSON.stringify(car))
+  focus.x=-360
+  for(let i=101;i<=260;i++)streets.advance(.1,[],focus,at+i/10)
+  assert.ok(flow.visible(at+26,0,0)[0].x>65)
+})
+
 test('unloading a reserved turn and loading another junction leaves a driver a way off the tracks',()=>{
   const roads=[road('Main','tertiary',CARS,[[-900,0],[0,0],[260,0],[900,0]]),
     ...[0,260].map(x=>road('Side','residential',CARS,[[x,-900],[x,0],[x,900]])),
@@ -846,6 +865,17 @@ test('a bus that has cleared a merge can leave before the tram behind it',()=>{
   }
   assert.ok(position(-43)>10,'the bus clears the junction before the following tram')
   assert.ok(position(2)<-10,'the bus stays behind a tram at the junction')
+})
+
+test('a platform splits a junction without changing driver seeds on other streets',()=>{
+  const roads=[road('Main','secondary',CARS,[[-300,0],[0,0],[20,0],[300,0]]),
+    ...[0,20,600].map(x=>road('Side','secondary',CARS,[[x,-300],[x,0],[x,300]]))]
+  const ways=packedWays(flatWays({ways:packRoads(roads)},true)!)
+  const before=build(ways,bounds),after=build(ways,bounds,true,[{track:'9-1',code:'stop',side:1,width:3,start:0,end:20,s:10,
+    points:[[0,10,2,1,0],[20,10,2,1,0]]}])
+  assert.equal(after.length.length,before.length.length+1)
+  assert.deepEqual(after.points.slice(0,before.points.length),before.points)
+  assert.deepEqual(after.first.slice(0,before.first.length),before.first)
 })
 
 test('a queue on a shared street leaves the car ahead of the tram room to pass, even when lanes load late',()=>{

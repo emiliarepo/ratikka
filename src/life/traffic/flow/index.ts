@@ -967,10 +967,16 @@ export class Flow{
       // Whoever finds no place on a lane drives over all the tracks on it.
       if(n)pass(b,true)
       if(n||!lane){
-        const u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        let u=n||lane?this.toward(b,this.choose(this.owner[b],this.id[i],this.make[i],arcs,this.road(n>1?turns[turns.length-1]:a)),this.make[i]):t
+        // A crossing can leave less than a vehicle length before the
+        // next junction. Find a loaded exit before committing the rear.
+        if(u<0&&n&&!mine&&!this.circle(b)&&over(b).some(z=>!z.along&&z.from<2*h+spare&&z.to+2*h+spare>l.length[b])){
+          u=this.turns[b].find(v=>this.allows(v,this.make[i])&&!this.dead(this.owner[this.goal[v]]))??-1
+          if(u<0)return this.deny(i,'unloaded crossing exit',b)
+        }
         // A short arc cannot hold the whole vehicle while its exit loads.
         // Wait before entering, but let drivers already on shared track leave.
-        if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare)return this.deny(i,"unloaded roundabout exit",b)
+        if(u<0&&!mine&&this.circle(b)&&l.length[b]<2*h+spare)return this.deny(i,'unloaded roundabout exit',b)
         if(u<0)break
         begin+=l.length[b]
         // Whoever left the lane by another turn may still be in the way where the two part.
@@ -978,6 +984,12 @@ export class Flow{
         stuck||=other>=0&&other!==i&&this.parting(other,b,u)>=0
         if(n){
           const queue=b!==a?this.tail[b]:!lane?-1:this.kind[c.link[i]]===LANE?c.ahead[i]:this.tail[a]
+          // A vehicle already turning into this lane will be ahead of
+          // us. Reserving its only exit would trap both drivers.
+          if(b!==a)for(const entry of this.entries[b]){
+            const ahead=this.tail[entry]
+            if(ahead>=0&&ahead!==i)return this.deny(i,'entering ahead',entry,ahead)
+          }
           const claim=this.claims.get(u)
           const other=queue>=0?queue:this.tail[u]>=0?this.tail[u]:claim!==undefined&&claim!==i?claim:-1
           const clash=other<0?this.clash[u].find((w,q)=>this.users[w]>0&&this.crossing(w,this.past[u][q])):undefined
