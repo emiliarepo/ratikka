@@ -917,8 +917,12 @@ export class Flow{
       const busy=this.wait[i]>6||this.clash[t].some(u=>this.level[u]>=this.level[t]&&this.comes(u,6))
       for(const u of this.clash[t])this.until[u]=0
       if(busy){
-        // Give the through lanes a second group only away from the rails.
-        const a=this.source[t],through=this.smooth[t]&&this.arterial(this.owner[a]>>3)&&!this.onTracks(a,t)
+        // A through group can also cross rails between two clear lanes.
+        // Each driver still needs a fresh tram gap and a free exit above.
+        const a=this.source[t],b=this.goal[t]
+        const through=this.smooth[t]&&this.arterial(this.owner[a]>>3)&&
+          (!this.onTracks(a,t)||this.arterial(this.owner[b]>>3)&&!this.zones[a].length&&!this.zones[b].length&&
+            this.zones[t].every(z=>!z.along))
         this.until[t]=this.now+(through?green*2:green)
       }
     }
