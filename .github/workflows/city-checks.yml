@@ -309,6 +309,12 @@ jobs:
           read -ra lines <<< "$LINES"
           node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Count street traffic at the three surveyed sections
+        if: "matrix.lines == '5-0 5-1' || matrix.lines == '12-0 12-1' || matrix.lines == '11-0 11-1'"
+        env:
+          SITE: ${{ matrix.lines == '5-0 5-1' && 'A07' || matrix.lines == '12-0 12-1' && 'B08' || 'A05' }}
+        run: node qa/passage_counts.mjs web/city "$SITE"
+
   ui:
     name: Page, ${{ matrix.name }}
     needs: city
