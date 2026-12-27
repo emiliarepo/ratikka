@@ -1,5 +1,13 @@
 [
   {
+    "name": "a merge ignores the turn reserved before crossing the rails",
+    "file": "life/traffic/flow/index.js",
+    "from": "granted = this.owns(i, t)",
+    "to": "granted = this.held[i] === t",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a reserved crossing takes its turn at a merge"
+  },
+  {
     "name": "a bus plans another lap across the tracks with no place to stop",
     "file": "life/traffic/flow/index.js",
     "from": "if (!leaveRing && turns.some(v => this.goal[v] === this.goal[u]))",

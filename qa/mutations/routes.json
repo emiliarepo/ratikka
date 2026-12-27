@@ -1,5 +1,13 @@
 [
   {
+    "name": "a rider checks only the cycle path for a bend",
+    "file": "life/traffic/index.js",
+    "from": "Math.abs(q.tx * b.tz - q.tz * b.tx) * b.h < b.w + p.w",
+    "to": "true",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "a straight cycle path can cross the nose of a turning oncoming car"
+  },
+  {
     "name": "a class estimate counts twice on a one-way street",
     "file": "life/traffic/flow/index.js",
     "from": "const split = net.back[f] || net.daily[f] === estimatedDaily[net.rank[f] - 1];",
@@ -90,8 +98,8 @@
   {
     "name": "a late road connection admits a car without a rail crossing permit",
     "file": "life/traffic/flow/index.js",
-    "from": "if (next >= 0 && this.kind[k] === LANE && this.held[i] !== next",
-    "to": "if (false && this.kind[k] === LANE && this.held[i] !== next",
+    "from": "if (next >= 0 && this.kind[k] === LANE && !this.owns(i, next)",
+    "to": "if (false && this.kind[k] === LANE && !this.owns(i, next)",
     "check": "tests/one-network.test.mjs",
     "fails": "a crossing inside braking distance"
   },

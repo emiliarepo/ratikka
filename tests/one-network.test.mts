@@ -885,6 +885,29 @@ test('a crossing inside braking distance still needs a permit before the car ent
   }
 })
 
+for(const hz of [15,60])test('a reserved crossing takes its turn at a merge at '+hz+' Hz',()=>{
+  const flags=CARS|1
+  const roads=[road('Main','primary',flags,[[-900,0],[0,0]]),
+    road('Join','primary',flags,[[-900,300],[0,0]]),
+    road('Side','secondary',flags,[[0,-900],[0,0]]),
+    road('Exit','primary',flags,[[0,0],[900,0]])]
+  const flow=new Flow(net(roads),flat,undefined,0),streets=new Streets(flow,{'1-0':line('1-0',[[-17,-300],[-17,300]],[0,600])})
+  const focus={x:0,z:0}
+  streets.advance(.1,[],focus,at)
+  assert.ok(flow.accept(0,123,'car',855,3))
+  // The main road has to reserve its exit before crossing the rails.
+  // The side road reaches the merge first but must honour that reservation.
+  for(let i=1;i<=18*hz;i++){
+    if(i===hz)assert.ok(flow.accept(32,321,'car',881,0))
+    streets.advance(1/hz,[],focus,at+i/hz)
+    if(i>=hz){
+      const [a,b]=flow.visible(at+i/hz,0,0)
+      assert.ok(!overlaps(covers(a)[0],covers(b)[0]),'cars overlap at the merge')
+    }
+  }
+  assert.ok(flow.visible(at+18,0,0).every(car=>car.x>30))
+})
+
 test('a bus that has cleared a merge can leave before the tram behind it',()=>{
   const z=1.675
   const main=road('Main','secondary',BUSES,[[-900,0],[0,0],[900,0]])
