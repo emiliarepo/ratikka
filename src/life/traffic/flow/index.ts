@@ -240,6 +240,10 @@ export class Flow{
   // Global lane numbers survive streaming: section, direction and lane.
   private lane=(e:number,back:boolean,k:number)=>e*8+(back?4:0)+k
   private count(e:number,back:boolean){return back?this.net.back[e]:this.net.forward[e]}
+  private arterial(e:number){
+    const {net}=this
+    return net.rank[e]===4&&!net.back[e]&&!(net.flags[e]&RING)&&net.daily[e]>estimatedDaily[3]
+  }
   // Where a car or a bus can go from the end of a road, by who may drive there.
   private exits(e:number,back:boolean,bus=false){
     const key=e*4+(back?2:0)+(bus?1:0),known=this.routes.get(key)
@@ -251,9 +255,11 @@ export class Flow{
         if((b?net.to[f]:net.from[f])!==node||!(net.open[f]&pass(b,bus)))continue
         const [u,v]=heading(net,f,b),k=b?-1:1,angle=turn(x*s,z*s,u*k,v*k)
         if(!joins(net,angle,e,f))continue
-        // Through traffic on a divided arterial usually stays on the same road,
-        // even at a junction with another road of the same class.
-        const through=net.rank[e]===4&&net.rank[f]===4&&net.daily[e]===net.daily[f]
+        // Preserve through trips across a series of short blocks. At a
+        // crossroads with two equal alternatives, six to one gives three
+        // quarters of the flow to the continuation of the same road.
+        const through=net.rank[e]===net.rank[f]&&net.daily[e]===net.daily[f]&&
+          (this.arterial(e)||net.rank[e]===2&&net.daily[e]===estimatedDaily[1])
         const straight=Math.abs(angle)<.5?through?6:2.4:1
         // A street for buses alone is there for their routes.
         const own=bus&&!(this.rights[f]&pass(b))?20:1
@@ -512,8 +518,7 @@ export class Flow{
     const lane=this.owner[link],e=lane>>3,{net}=this,lanes=net.forward[e]+net.back[e]
     // A divided arterial with multiple through lanes can carry a vehicle
     // every four seconds per lane during the peak.
-    const divided=net.rank[e]===4&&!net.back[e]&&lanes>1&&net.daily[e]>estimatedDaily[3]
-    const most=net.rank[e]===5?1650:divided?900:net.rank[e]>2?560:300
+    const most=net.rank[e]===5?1650:this.arterial(e)?lanes>1?900:700:net.rank[e]>2?560:300
     const busy=net.daily[e]*(net.back[e]?1:.5)*this.strength/lanes
     // Only replace the map's default estimates on car lanes beside the tracks.
     // Measured roads, bus lanes and shared rails keep their own demand.
@@ -629,7 +634,10 @@ export class Flow{
     if(q<=0||this.dead(lane))return
     const lap=this.ends(link,6),end=length-Math.max(3,lap&&lap+8)
     const crossed=this.turns[link].some(t=>this.clash[t].length)
-    const v=this.net.speed[e]*.9,t=this.now*tick,last=Math.floor((t+1/q)*q)
+    // Density is flow divided by travel speed. On signalised arterials
+    // use about 27 km/h between junctions on a posted 40 km/h road.
+    const urban=this.arterial(e)&&(this.rights[e]&pass(!!(lane&4)))
+    const v=this.net.speed[e]*(urban?.68:.9),t=this.now*tick,last=Math.floor((t+1/q)*q)
     for(let m=last;m>=0;m--){
       const s=v*(t-this.departure(lane,m)/q)
       if(s>length)break
@@ -652,7 +660,12 @@ export class Flow{
       total+=daily[from>>1]
       if(!this.active.has(from>>1))missing+=daily[from>>1]
     }
-    const {rate,part}=this.slots(link),share=(total?missing/total:1)*part*(1-(this.jam.get(key)??0))
+    const l=this.links,p=l.first[link],end=p+l.count[link]
+    // The short approach roads outside street view do not all load.
+    // Replace their missing traffic at the last unseen arterial entrance.
+    const inbound=this.arterial(e)&&!this.zones[link].length&&
+      this.unseen(l.x[p],l.z[p],e)&&!this.unseen(l.x[end],l.z[end],e)
+    const {rate,part}=this.slots(link),share=(total&&!inbound?missing/total:1)*part*(1-(this.jam.get(key)??0))
     if(share)this.ways.push({link,rate,share})
   }
   private feed({link,rate:q,share:part}:{link:number;rate:number;share:number}){
@@ -664,6 +677,12 @@ export class Flow{
       const at=l.first[link]
       const s=Math.min(9,l.length[link]*.3),v=Math.min(net.speed[e]*.85,l.v[at])
       if(this.unseen(l.x[at],l.z[at],e)&&this.clear(link,s,v)){
+        // A visible gap can already belong to a driver on the approach.
+        // Leave the length of a bus and three seconds to react.
+        if(this.entries[link].some(t=>{
+          const a=this.source[t],j=this.head[a]
+          return this.users[t]>0||this.head[t]>=0||j>=0&&l.length[a]-this.cars.s[j]+l.length[t]<15+this.cars.v[j]*3
+        }))continue
         const i=this.put(link,s,v,lane,k)?this.tail[link]:-1
         // Nobody sets out along a track whose end is full.
         if(i>=0&&this.shares(i)&&!this.runs(i,link,0))this.remove(i)
@@ -885,7 +904,11 @@ export class Flow{
     if(this.until[t]<=this.now){
       const busy=this.wait[i]>6||this.clash[t].some(u=>this.level[u]>=this.level[t]&&this.comes(u,6))
       for(const u of this.clash[t])this.until[u]=0
-      if(busy)this.until[t]=this.now+green
+      if(busy){
+        // Give the through lanes a second group only away from the rails.
+        const a=this.source[t],through=this.smooth[t]&&this.arterial(this.owner[a]>>3)&&!this.onTracks(a,t)
+        this.until[t]=this.now+(through?green*2:green)
+      }
     }
     return true
   }
@@ -949,8 +972,15 @@ export class Flow{
       if(!row.length&&!run)return true
       if(stuck){if(n)this.want(i,[t,...turns]);return this.deny(i)}
       const stop=begin+l.length[b]-this.ends(b,h)
-      // A place to stand is off the tracks, and on the lane rather than in the junction before it.
-      if(!mine)end=Math.max(end,along)
+      // A driver joining a long lane behind traffic going the same way
+      // needs space beyond the rails for that whole queue. With that space
+      // available, check the crossing here instead of claiming every junction
+      // on the street. Approaching trams still have to clear every hit below.
+      if(!mine){
+        const follow=b!==a&&along>=begin+2*h+spare&&l.length[b]>short&&
+          this.zones[b].some(z=>z.along&&z.from<2*h&&z.hits.every(hit=>hit.same))
+        if(!follow||!this.runs(i,b,arcs))end=Math.max(end,along)
+      }
       if(stop-end>=2*h+spare&&(b===a||stop-begin>=2*h-.8)){
         if(b===a){
           const u=c.ahead[i]
