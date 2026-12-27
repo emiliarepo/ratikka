@@ -528,6 +528,19 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
     }
     c.restore()
   }
+  // Clear texels are black. The filter would mix that black into every leaf
+  // edge, so give the empty space a trace of the colour beside it. The trace
+  // stays below every cutout.
+  const leaves:Record<Season,string>={summer:'#4b6d30',autumn:'#916d30',spring:'#6d9248',winter:'#6d6d6d'}
+  c.save()
+  c.globalCompositeOperation='destination-over'
+  c.globalAlpha=7/255
+  for(let i=0;i<16;i++){
+    const kind=i&7
+    c.fillStyle=kind===2||kind===3?'#486d48':kind===7?'#6d6d6d':leaves[season]
+    c.fillRect(i%4*size,Math.floor(i/4)*size,size,size)
+  }
+  c.restore()
 }
 
 /** Set `needsUpdate` after the season has changed, or `fine`, which draws single leaves and twigs. */
