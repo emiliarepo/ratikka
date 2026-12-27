@@ -309,9 +309,9 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     items.sort(before)
     const alone=new Set(plain.values())
     items.unshift(...[...plain].map(([key,o])=>wanted(o,o.material as T.Material,key,true)))
-    // The first WebGPU view already lets Three compile up to 16 pipelines together.
-    // Nearby shapes often share a pipeline, so four at a time leaves most slots idle.
-    const batch=phone&&display.api==='WebGPU'&&!shadersOnly?16:4
+    // Three limits compileAsync to 16 pipelines. On line 12 even 64 nearby shapes
+    // needed only nine at once. Keep the smaller batches for a camera cut.
+    const batch=phone&&display.api==='WebGPU'&&metres>0&&!shadersOnly?64:4
     while(items.length&&now()<end){
       // A tile can leave while the ones before it are made ready. The stand-ins are in no scene.
       const some=items.splice(0,batch).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))

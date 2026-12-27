@@ -333,21 +333,21 @@ test('the next four shapes start as soon as the previous batch finishes behind t
   assert.equal(s.frame().length,8)
 })
 
-test('phone loading batches nearby WebGPU shapes up to the view compiler limit',async()=>{
-  for(const [api,size] of [['WebGPU',16],['WebGL 2',4]] as const){
+test('only nearby WebGPU shapes on a phone use larger loading batches',async()=>{
+  for(const [api,metres,size] of [['WebGPU',50,64],['WebGL 2',50,4],['WebGPU',0,4]] as const){
     const s=setup(undefined,undefined,()=>undefined)
     s.display.api=api
-    for(let i=0;i<17;i++)s.mesh('shop '+i)
-    const gathered=s.hold.gather(50)
-    for(let i=0;i<Math.ceil(17/size);i++){
+    for(let i=0;i<65;i++)s.mesh('shop '+i)
+    const gathered=s.hold.gather(metres,()=>true)
+    for(let i=0;i<Math.ceil(65/size);i++){
       assert.equal(s.orders.length,i+1)
-      assert.equal(s.orders[i].shapes.length,Math.min(size,17-i*size))
+      assert.equal(s.orders[i].shapes.length,Math.min(size,65-i*size))
       s.orders[i].done=true
       await new Promise<void>(resolve=>setImmediate(resolve))
     }
     await gathered
     s.hold.begin(0)
-    assert.equal(s.frame().length,17)
+    assert.equal(s.frame().length,65)
   }
 })
 
