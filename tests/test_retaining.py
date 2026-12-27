@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler.layout import GRASS, PAVE, ROAD, ROCK
+from compiler.layout import GRASS, PAVE, ROAD, ROCK, TRAM
 from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, build, clear_houses, flatten_specks, pull_teeth, straighten,
                                 trim, turned, within)
 from scripts.retaining_walls import BACK, FENCE, FRONT, PARAPET, PATH, RAIL, RAILING, SIZE, Ways, encode, guards, outline
@@ -399,3 +399,85 @@ def test_edges_corners_and_ridges_are_no_teeth():
     assert np.array_equal(pull_teeth(uneven(), h, paint, free, free), h)
     h[34, 25:30] += [.3, .6, .9, .6, .3]  # A bump of the survey
     assert np.array_equal(pull_teeth(h, h, paint, free, free), h)
+
+
+def test_a_paved_drop_keeps_its_levels_and_dies_into_the_bank():
+    from compiler.retaining import face, ledges
+    h = step(.6)
+    wall, = ledges(h, PAVED, FREE)
+    dx, dz = np.zeros_like(h), np.zeros_like(h)
+    rows = face(wall, h, dx, dz)
+    np.testing.assert_allclose(rows[[0, -1], 3]-rows[[0, -1], 2], .15)
+    np.testing.assert_array_equal(rows[:, :2], wall[:, :2])
+    assert np.array_equal(h, step(.6))
+    assert not turned(dx, dz, h > 11, h < 11).any()
+    assert np.abs([dx, dz]).max() <= FAR
+    line = sh.LineString(rows[:, :2])
+    moved = (dx != 0) | (dz != 0)
+    assert moved.sum() > 80
+    assert sh.distance(line, sh.points((x+dx)[moved], (z+dz)[moved])).max() < FRONT
+
+
+def test_a_natural_cliff_gradual_bank_and_road_across_a_drop_keep_their_ground():
+    from compiler.retaining import ledges
+    assert not list(ledges(step(.5), np.full_like(PAVED, GRASS), FREE))
+    assert not list(ledges(10+.4*x, PAVED, FREE))
+    assert not list(ledges(step(.5, high=10.95), PAVED, FREE))
+    free = FREE.copy()
+    free[25:36] = False
+    walls = list(ledges(step(.5), PAVED, free))
+    assert len(walls) == 2
+    assert all(not ((w[:, 1] > 25) & (w[:, 1] < 35)).any() for w in walls)
+
+
+def test_a_path_and_a_door_keep_their_openings_across_a_roadside_wall():
+    from types import SimpleNamespace
+    from scripts.retaining_walls import clear_faces
+    way = sh.LineString([(15, -8), (15, 8)])
+    empty = sh.STRtree([])
+    stage = SimpleNamespace(ways=Ways([way], [1.2]), bridges=Ways(), rails=empty, berths=empty, decks=empty,
+                            landings=empty, crossed=lambda row: np.zeros(len(row), bool))
+    wall = np.array([[x, 0, 5, 8] for x in range(50)], float)
+    door = sh.Point(32, 0).buffer(1.5)
+    kept = list(clear_faces(stage, wall, [door]))
+    assert len(kept) == 3
+    for part in kept:
+        body = outline(part[:, :2])
+        assert body.disjoint(way.buffer(1.2)) and body.disjoint(door)
+
+
+def test_a_wall_crossing_a_tile_edge_uses_one_profile_for_both_sides():
+    from scripts.compact_tiles import put_heights
+    from scripts.retaining_walls import fit_faces, layers
+    z, x = np.mgrid[:193, :193]
+    line = np.array([[p, 100-.5*(p-192), 8-SUNK, 10+LIP] for p in np.arange(170., 218., .5)])
+    grids = []
+    for i in range(2):
+        tile = dict(i=i, k=0, hPlanes='')
+        put_heights(tile, np.where(z < 100-.5*(x+i*192-192), 1000, 800).astype('<i2'))
+        assert fit_faces(tile, [line]) > 15
+        assert len(tile['walls']) == len(tile['retaining']) == 1
+        grids.append(layers(tile))
+    assert np.array_equal(grids[0][:, -1], grids[1][:, 0])
+
+
+def test_a_wall_end_never_turns_into_the_lane_beside_it():
+    from compiler.retaining import face
+    wall = np.array([[x, 30, 8, 10] for x in range(10, 52)], float)
+    lane = Ways([sh.LineString([(0, 27.9), (62, 27.9)])], [2.2])
+    h = np.where(z < 30, 10., 8.)
+    rows = face(wall, h, np.zeros_like(h), np.zeros_like(h))
+    assert not lane.through(rows, np.inf)
+    assert outline(rows[:, :2]).distance(lane.tree.geometries[0]) == pytest.approx(2.1-FRONT-.01)
+
+
+def test_a_partial_face_leaves_the_connected_bank_alone():
+    from compiler.retaining import ledges, whole_drop
+    h = step(.5)
+    wall, = ledges(h, PAVED, FREE)
+    assert whole_drop(wall, h, PAVED)
+    assert not whole_drop(wall[:len(wall)//2], h, PAVED)
+    assert not whole_drop(wall, h, np.where(h > 11, ROAD, TRAM))
+    kerb = wall.copy()
+    kerb[:, 3] = kerb[:, 2]+SUNK+LIP+.3
+    assert not whole_drop(kerb, h, PAVED)
