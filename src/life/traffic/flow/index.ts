@@ -928,6 +928,16 @@ export class Flow{
           (!this.onTracks(a,t)||this.arterial(this.owner[b]>>3)&&!this.zones[a].length&&!this.zones[b].length&&
             this.zones[t].every(z=>!z.along))
         this.until[t]=this.now+(through?green*2:green)
+        // Parallel through lanes take their turn together. This gives
+        // precedence only. Each lane still checks occupants and trams.
+        if(through&&this.arterial(this.owner[b]>>3)){
+          for(const k of this.active.get(this.owner[a]>>3)!.links){
+            if(k===a||(this.owner[k]&4)!==(this.owner[a]&4))continue
+            for(const u of this.turns[k])if(this.smooth[u]&&this.goal[u]!==b&&
+              this.owner[this.goal[u]]>>2===this.owner[b]>>2&&!this.clash[t].includes(u)&&
+              !this.clash[u].some(v=>this.until[v]>this.now))this.until[u]=this.until[t]
+          }
+        }
       }
     }
     return true
