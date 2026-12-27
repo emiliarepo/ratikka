@@ -335,6 +335,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   }
   distant.name='Maa • far'
   const stride=72,patches:Patch[]=[]
+  const across=Math.ceil(nx/stride),down=Math.ceil(nz/stride)
+  const laid=new Uint8Array(across*down),coverage=arrayTexture(laid,across,down)
   for(let row=0;row<nz;row+=stride)for(let col=0;col<nx;col+=stride){
     const dx=Math.min(nx-col,stride),dz=Math.min(nz-row,stride)
     patches.push({origin:[x+(col+dx*.5)*step,z+(row+dz*.5)*step],col,row,dx,dz,mesh:null,away:0})
@@ -396,13 +398,14 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   }
   // Expand only nearby patches, with a margin on either side of the original cutoff.
   /** Returns how many patches had to be laid at once, because nobody had come near them before. Without `hurry` none are. */
-  function cull(cx:number,cz:number,radius:number,hurry=true){
+  function cull(cx:number,cz:number,radius:number,hurry:boolean|'ahead'=true){
     const limit=reach=radius+410
     let hurried=0
     if(hurry)far.want(cx,cz,limit+AHEAD+stride*step)
     if(seen!==far.arrivals)horizonMap.needsUpdate=true
     seen=far.arrivals
     late=false
+    let changed=false
     for(const patch of patches){
       const {origin,col,row,dx,dz}=patch
       const d2=patch.away=(origin[0]-cx)**2+(origin[1]-cz)**2
@@ -425,7 +428,8 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
       }else if(patch.laying&&d2>(limit+AHEAD+100)**2)forget(patch)
       if(!patch.mesh&&patch.laid!==null&&d2<(limit+48)**2){
         if(!patch.laid){
-          if(!hurry)continue
+          // Under cover, request the same patches but let prepare() lay them in slices.
+          if(hurry!==true)continue
           // After a jump the ground cannot wait.
           hurried++
           patch.laid=complete(patch.laying!)
@@ -442,7 +446,10 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
         freezeStaticSubtree(mesh)
       }
       if(patch.mesh)patch.mesh.visible=d2<limit**2
+      const index=row/stride*across+col/stride,value=patch.mesh?.visible?255:0
+      if(laid[index]!==value){laid[index]=value;changed=true}
     }
+    if(changed)coverage.needsUpdate=true
     return hurried
   }
   /** Whether distant ground has arrived that `cull` has not seen. */
@@ -575,5 +582,5 @@ export function terrainKit(meta:Bounds,far:FarGround,weather:{u:SkyUniforms&{gra
   const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
   /** All that opens the near ground of a tile. */
   const texts=(x:number,z:number)=>opening(x,z)+(nearFragment?.(x,z,SIZE)??'')
-  return {distant,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
+  return {distant,coverage,horizonMap,patchSize:stride*step,create,cutTile,mark,shared,cull,arrived,ready:()=>far.ready(),prepare,opening,removed,texts}
 }

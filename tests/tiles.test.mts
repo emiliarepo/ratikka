@@ -189,7 +189,7 @@ function streamingCity(mobile:boolean){
   const cells:string[]=[]
   for(let i=-5;i<=15;i++)for(let k=-5;k<=5;k++)cells.push(i+'_'+k)
   const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
-  const disposed:string[]=[]
+  const disposed:string[]=[],skyline:number[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
     ground,level:levels[mobile?1:3],travel:{x:0,z:0},fast:false,skipped:0,fit:{},scenery:[],landmarks:[],generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
     active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),unready:new Map(),
@@ -199,15 +199,25 @@ function streamingCity(mobile:boolean){
     }},
     layers:{terrain:new Group()},buildings:{*steps(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
-    horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
+    hills:{update(_reach:number,x:number){skyline.push(x)}},horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
     terrain:{mark(){},cull(){},prepare(){},arrived:()=>false,async ready(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
       return field
     }},
   })
-  return {view,ground,disposed}
+  return {view,ground,disposed,skyline}
 }
+
+test('the first open selection rebuilds the skyline after moving underground',()=>{
+  const {view,skyline}=streamingCity(false)
+  view.select(0,0)
+  view.select(570,0,1,0,Infinity,false,true)
+  view.select(590,0,1,0,Infinity,false,true)
+  assert.deepEqual(skyline,[0])
+  view.select(590,0)
+  assert.deepEqual(skyline,[0,590])
+})
 
 test('mobile tile reads wait for rendering and fast travel releases old ground',async()=>{
   const {view,ground,disposed}=streamingCity(true)
@@ -454,5 +464,24 @@ test('neighbouring landmarks finish on separate frames and attach only at the ol
   work.run(3,1)
   ring.select(210)
   assert.equal(ring.group.children.length,0)
+  assert.ok(work.idle)
+})
+
+test('a jump underground leaves the landmark in the queue until the street is visible',()=>{
+  let t=0
+  const work=new Works(()=>t)
+  const hall=nearbyLandmark(work,function*(){
+    t+=4
+    yield
+    return {group:new Group(),dispose(){}}
+  })
+  hall.select(0,false,true)
+  assert.equal(t,0)
+  work.run(3,1)
+  assert.equal(t,4)
+  assert.equal(hall.group.children.length,0)
+  hall.select(0)
+  assert.equal(hall.group.children.length,1)
+  assert.equal(t,4)
   assert.ok(work.idle)
 })

@@ -92,3 +92,14 @@ test('a kerb or band of stone that crosses a square of the ground grid slantwise
   // The other way, between equal corners.
   assert.deepEqual([at([1,12,1,12],.05),at([1,12,1,12],.5),at([1,12,1,12],.95)],[1,12,1])
 })
+
+test('the first open view finishes distant ground queued under cover',async()=>{
+  const {terrainKit}=await import('../web/town/ground/terrain.js')
+  const heights=new Int16Array(97*97).fill(500)
+  const kit=terrainKit({bounds:[0,0,768,768]},await landOf([0,0,768,768],heights),calm())
+  assert.equal(kit.cull(384,384,1000,'ahead'),0)
+  assert.equal(kit.distant.children.length,0)
+  assert.ok(kit.prepare(0))
+  kit.cull(384,384,1000)
+  assert.equal(kit.distant.children.length,4)
+})
