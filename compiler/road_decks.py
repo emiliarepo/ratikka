@@ -230,7 +230,17 @@ def levels(ways, chosen, taken, land):
              abs(out[n]-out[m]) > STEEP[is_road(f)]*max(f.g.length, 4)]
     if loose:
         out = relax(land, edges, {n: y for n, y in fixed.items() if n not in loose})
-    return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+    # A stair landing takes its height from the bridge. Its side junction must not split the
+    # continuous footway across the bridge into two independently fitted slabs.
+    landings = set()
+    for f in chosen:
+        if f.get('highway') != 'footway' or len(stops[f.id]) != 2:
+            continue
+        for (_, end), (_, joint) in (stops[f.id], stops[f.id][::-1]):
+            if len(seen[joint]) == 2 and any(bridge_stairs.from_ground(ways, w, end) for w in ways.near(sh.Point(end), .02)):
+                landings.add(joint)
+    return {f.id: [(s, out[n]) for s, n in rows if n not in landings or s == 0 or s == rows[-1][0]]
+            for f in chosen for rows in [stops[f.id]]}
 
 
 def floating(ways, chosen, stops, fixed, land):

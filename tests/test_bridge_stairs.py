@@ -19,6 +19,9 @@ class Land:
         self.h = np.where((x > 2) & (x < 40), 5., 11.)
         self.water = np.zeros(self.h.shape, bool)
 
+    def at(self, x, z):
+        return self.height([[x, z]])[0]
+
     def height(self, p):
         p = np.rint(np.atleast_2d(p)).astype(int)
         return self.h[p[:, 1]-self.z0, p[:, 0]-self.x0]
@@ -147,3 +150,24 @@ def test_a_stair_through_the_air_leaves_the_ground_alone():
     assert not bridge_stairs.aloft(ways, land, STAIR)
     # And this one leads to a street.
     assert not bridge_stairs.aloft(Layer([STAIR, way('street', [(0, 0), (45, 0)], highway='footway')]), Land(), STAIR)
+
+
+def test_a_stair_from_under_the_bridge_climbs_to_its_side_landing():
+    bridge = way('main', [(0, 0), (15, 0), (45, 0)], highway='cycleway', bridge='yes')
+    landing = way('side', [(15, 0), (15, 12)], highway='footway', bridge='yes')
+    stair = way('steps', [(27, 0), (15, 12)], highway='steps', incline='up')
+    path = way('path', [(27, -10), (27, 0)], highway='footway')
+    ways = [bridge, landing, stair, path]
+    decks = built(*ways)
+    assert len([d for d in decks if 'main' in d.get('members')]) == 1
+    flight, = flights(*ways, decks=decks)
+    assert flight.get('axis')[:2] == [27, 0]
+    assert flight.get('axis')[5:7] == pytest.approx([5, 11], abs=.1)
+    side = next(d for d in decks if 'side' in d.get('members'))
+    assert flight.g.intersects(side.g)
+    rim = side.get('rim')
+    rails = sh.MultiLineString([(a[:3:2], b[:3:2]) for a, b in zip(rim, rim[1:]) if a[3]])
+    assert rails.distance(sh.Point(13.75, 7)) < .05
+    assert rails.distance(sh.Point(15, 12.8)) < .05
+    assert rails.distance(sh.Point(15, 1.6)) > 1
+    assert rails.distance(sh.Point(16.25, 10.75)) > .5
