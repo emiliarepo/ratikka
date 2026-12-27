@@ -650,3 +650,19 @@ test('a cyclist stops short of an angled crossing and both road users get throug
     }
   }
 })
+
+test('a driver brakes for a cyclist crossing before turning parallel to the street',()=>{
+  const main=road('Through road','primary',CARS,[[-900,0],[900,0]])
+  for(const direction of [1,-1]){
+    const flow=new Flow(net([main]),flat,undefined,0),streets=new Streets(flow,{})
+    const focus={x:0,z:0}
+    streets.advance(.1,[],focus,at)
+    assert.ok(flow.accept(0,34,'car',860,6))
+    const {x,z}=flow.visible(at,0,0)[0]
+    // Both routes end parallel. Only the rider heading towards the car crosses its lane.
+    streets.others=[{x:x+9,y:10,z:z-4,tx:0,tz:direction,h:1,w:.38,speed:4,cycle:true,
+      ahead:{x:x+13,z:z-4+direction*6,tx:1,tz:0}}]
+    streets.advance(.1,[],focus,at+.1)
+    assert.equal(flow.visible(at+.1,0,0)[0].speed<6,direction===1)
+  }
+})
