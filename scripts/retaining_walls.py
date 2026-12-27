@@ -39,7 +39,7 @@ from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_
                              ROADSETTS, SETT, STONE, STOP, width)
 from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
-from compiler.retaining import HALO, LIP, PAVED, SUNK, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, whole_drop, within  # noqa: E402
+from compiler.retaining import HALO, LIP, PAVED, SUNK, align_face, bank_cover, build, clear_houses, face, flatten_specks, ledges, pull_teeth, straighten, trim, whole_drop, within  # noqa: E402
 from compiler.regional_ground import move  # noqa: E402
 from compiler.tunnel_mouths import MODELLED  # noqa: E402
 from compiler.sornainen import world  # noqa: E402
@@ -675,7 +675,12 @@ def opened(stage, i, k):
             break
         open_ = [g for rows, _ in gaps for g in rows]
         ways += [q for g in open_ for q in stage.ways.near(g.centroid.buffer(AWAY))]+lost
-        gaps.append((lost, True))
+        # A way beside a mapped wall can lose its level when the bank is fitted.
+        # Keep the survey there. Only open the wall itself where it blocks the
+        # original way, otherwise the cut can eat several metres of sound wall.
+        if lost and known:
+            blocked = stage.ways.lost(i, k, h, h, [wall+origin for wall in found[0]])
+            gaps.append((blocked, True))
         open_ += lost
         free = free & ~burned(open_, i, k)
         # The way through a guessed wall says nothing about a mapped one beside it.
@@ -705,6 +710,13 @@ def opened(stage, i, k):
     climbs = burned(ways, i, k) | lost
     even = pull_teeth(h, fresh, paint, (plain | streets) & ~climbs, plain & ~climbs)
     dx, dz = (np.where(even == fresh, v, 0) for v in (dx, dz))
+    # A path keeps its heights, but the steep triangles beside it must
+    # still meet the face of the wall instead of projecting through it.
+    if known and climbs.any():
+        for wall in walls:
+            x, z = np.rint(wall[:, :2]).astype(int).T
+            if climbs[z, x].any() and sh.distance(lines, sh.points(wall[:, :2])).max() < .05:
+                align_face(wall, even, dx, dz, mapped=True)
     return h, paint, (walls, dx, dz, even)
 
 
