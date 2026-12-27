@@ -85,6 +85,25 @@ test('where the loading cover can hide it, a late station waits behind it',async
   assert.ok(it.live&&group.visible&&!b.works.late.size&&frames>0)
 })
 
+test('waiting for pictures under cover does not redraw the city for every upload',async()=>{
+  const b=bench(),first=room(b),next=room(b)
+  b.works.covered=true
+  let frames=0,waits=0
+  b.works.prepare=function*(){
+    for(let i=0;i<5;i++){waits++;yield 'wait'}
+  }
+  first.it.visit(100,true)
+  await b.works.settle(()=>{
+    frames++
+    assert.ok(first.it.live)
+    if(!next.it.live)next.it.visit(100,true)
+  })
+  assert.ok(next.it.live)
+  assert.equal(waits,10)
+  assert.ok(frames<=3)
+  assert.ok(b.works.idle&&!b.works.late.size)
+})
+
 test('a cover that has been up too long finishes the station whatever it waits for',async()=>{
   const b=bench(),{it}=room(b)
   b.works.prepare=function*(){for(;;){b.spend(50);yield 'wait'}}
