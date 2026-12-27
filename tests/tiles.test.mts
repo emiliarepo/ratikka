@@ -2,8 +2,8 @@ import {levels} from '../web/render/levels.js'
 import {calm} from './calm-sky.mjs'
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Raycaster,Vector3} from 'three'
-import {Works} from '../web/core/works.js'
+import {DataTexture,Group,Raycaster,Vector3} from 'three'
+import {Works,complete} from '../web/core/works.js'
 import {CityView,nearbyLandmark} from '../web/scene/city.js'
 import {Ground,Levels,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {indexMesh,type Mesh} from '../web/core/triangles.js'
@@ -19,6 +19,26 @@ const plain={
 }
 const ring=[[-2,384],[-1,384],[-1,385]]
 const building={id:'b1',rings:[[ring]],tri:zeros(18)}
+
+test('a station prepares only the distinct ground masks that the mesh cannot cut',()=>{
+  const bounds:[number,number,number,number]=[-192,192,192,576]
+  const flat='if(worldPos.x>5.&&worldPos.x<8.&&worldPos.z>205.&&worldPos.z<211.)discard;'
+  const skirt='if(dFdx(worldPos.x)>0.)discard;'
+  const kit=terrainKit({bounds},noLand(bounds),calm(),undefined,'',(_x,z)=>z===384?skirt:flat)
+  const masks:unknown[]=[]
+  complete(kit.entrances({x:0,z:384},10,mesh=>{
+    masks.push(mesh.material.maskNode)
+    assert.equal(mesh.receiveShadow,true)
+    assert.ok(mesh.material.land instanceof DataTexture)
+    assert.equal(mesh.material.land.image.width,1)
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+  }))
+  const real=kit.create(hydrate({...plain}),0)
+  assert.ok(real.material.maskNode)
+  assert.equal(masks.length,1)
+  assert.equal(masks[0],real.material.maskNode)
+})
 
 test('packed centimetres restore the entire grid including a negative height, edge and signed wrap',()=>{
   const {h:old,...tile}=plain
