@@ -3,7 +3,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
   select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
-import {localSurface,SIZE,type Tile} from '../ground/spatial.js'
+import {localSurface,surfaceId,SIZE,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
 import {rockAt} from '../ground/rock/field.js'
@@ -125,8 +125,8 @@ const side=CELL/PAVED+3
 export function survey(tile:Tile,i:number,k:number,removed:ReturnType<Removed>,taken:Uint8Array,from=0,until=Infinity){
   let n=from
   for(;n<taken.length&&(n%16||performance.now()<until);n++){
-    const at=localSurface(tile,i*CELL+(n%side-1)*PAVED,k*CELL+(Math.floor(n/side)-1)*PAVED)
-    if(growth[at.id])taken[n]=removed(at.x,at.y,at.z)?2:1
+    const x=i*CELL+(n%side-1)*PAVED,z=k*CELL+(Math.floor(n/side)-1)*PAVED
+    if(growth[surfaceId(tile,x,z)])taken[n]=removed(x,localSurface(tile,x,z).y,z)?2:1
   }
   return n
 }
@@ -165,14 +165,16 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
     const px=x+random()*CELL,pz=z+random()*CELL,chance=random(),pick=random()
-    const at=localSurface(tile,px,pz),type=growth[at.id]
-    if(!type||chance>type[1]||at.blocked||rockAt(tile,px,pz)>.35)continue
+    const type=growth[surfaceId(tile,px,pz)]
+    if(!type||chance>type[1])continue
     // Keep off kerbs, where the drawn edge is smoother than these samples.
     const clear=(x:number,z:number)=>{
-      const id=localSurface(tile,x,z).id
+      const id=surfaceId(tile,x,z)
       return growth[id]||id===9&&pick>.32
     }
     if(!clear(px+.3,pz)||!clear(px-.3,pz)||!clear(px,pz+.3)||!clear(px,pz-.3))continue
+    const at=localSurface(tile,px,pz)
+    if(at.blocked||rockAt(tile,px,pz)>.35)continue
     let tall=type[0],rail=false
     for(let s=0;s<near.length;s+=5){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
@@ -213,6 +215,18 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
   return {n,root,kind,low,high}
 }
 
+/** Grass fades by 3D distance. From a tunnel, skip a cell only when even
+ * its lowest corner is out of reach. Shifted triangles can use the next
+ * metre of ground, and low reeds can stand up to 81 cm below it. */
+export function aboveReach(tile:Tile,i:number,k:number,eyeY:number,reach:number){
+  const x=i*CELL-tile.x,z=k*CELL-tile.z,limit=(eyeY+reach+1)*100
+  for(let b=Math.max(0,z-1);b<=Math.min(SIZE,z+CELL+1);b++){
+    const row=b*(SIZE+1)
+    for(let a=Math.max(0,x-1);a<=Math.min(SIZE,x+CELL+1);a++)if(tile.h[row+a]<=limit)return false
+  }
+  return true
+}
+
 // Short grass around the eye. Every blade stands on the compiled
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
@@ -247,7 +261,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
     // Skip paved cells before placing anything.
     let green=false
-    for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[localSurface(tile,x+a,z+b).id]){green=true;break}
+    for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
     if(!green)return cell
     rails??=trackMap(routes)
     const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
@@ -295,7 +309,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     for(const [,i,k] of wanted){
       if(budget<=0)break
       const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))?.tile
-      if(!tile)continue
+      if(!tile||aboveReach(tile,i,k,eye.y,radius))continue
       const key=i+'_'+k
       if(next.key!==key||next.tile!==tile)next={key,tile,taken:new Uint8Array(side*side),done:0}
       next.done=survey(tile,i,k,removed(tile),next.taken,next.done,until)

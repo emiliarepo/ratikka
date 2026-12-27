@@ -101,7 +101,10 @@ export class Batch {
     return withCleanup(o,()=>g.dispose())
   }
   add<M extends T.Material | T.Material[]>(group:T.Object3D,mat:M,name:string,shadow=false){
-    const mesh=this.mesh(mat,name,shadow)
+    return complete(this.adding(group,mat,name,shadow))
+  }
+  *adding<M extends T.Material | T.Material[]>(group:T.Object3D,mat:M,name:string,shadow=false){
+    const mesh=yield* this.meshing(mat,name,shadow)
     if(mesh)group.add(mesh)
     return mesh
   }

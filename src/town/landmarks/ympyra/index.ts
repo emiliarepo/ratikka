@@ -1,3 +1,5 @@
+import {complete} from '../../../core/works.js'
+import {normalSteps} from '../../../render/panels.js'
 import * as T from 'three'
 import type {Scene} from 'three'
 import type {Node,NodeBuilder} from 'three/webgpu'
@@ -95,7 +97,8 @@ const facade=()=>steady(dress(new T.MeshStandardMaterial({vertexColors:true,roug
   })
 })))
 
-export function createYmpyra(){
+export function createYmpyra(){return complete(ympyraSteps())}
+export function* ympyraSteps(){
   const group=new T.Group()
   group.name='Ympyrätalo · 2078'
   group.position.set(X,0,Z)
@@ -121,6 +124,7 @@ export function createYmpyra(){
     for(let i=0;i<bays;i++)sweep(i,i+1,r,y,s,y,paint,kind)
   }
   for(let floor=0;floor<7;floor++){
+    yield
     const r=floor===6?35.32:38.2
     const y=10.68+floor*2.95, top=y+(floor===6?2.9:2.95)
     deck(r-.19,r,y,dark)
@@ -139,6 +143,7 @@ export function createYmpyra(){
       }
     }
   }
+  yield
   deck(38.2,35.13,28.38,0x777677)
   deck(35.32,32.62,31.28,0x858585)
   drum(32.68,31.28,35.2,copper,patina,288)
@@ -188,6 +193,7 @@ export function createYmpyra(){
   // Two-storey shopping arcade. Leave the court accessible through the
   // radial passage facing the square, with a second opening to the bay.
   for(let i=0;i<bays;i++){
+    if(i%36===0)yield
     const a=i%72
     if(a>=14 && a<26){
       if(a%4===0)for(const r of [36.8,30.1,23.4])column(i+2,r)
@@ -233,12 +239,15 @@ export function createYmpyra(){
     }
   }
 
+  yield
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   geo.setAttribute('panel',new T.Float32BufferAttribute(panel,4))
   geo.setIndex(indices)
-  geo.computeVertexNormals()
+  yield
+  yield* normalSteps(geo)
+  yield
   const shell=new T.Mesh(geo,facade())
   shell.castShadow=shell.receiveShadow=true
   group.add(shell)

@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import type {Object3D} from 'three'
 import {Batch,paint,type Vertex} from '../../../render/mesh.js'
 import {pitches} from '../halli/market.js'
@@ -123,10 +124,15 @@ function cloth(panel: Panel){
 }
 
 export function addToriha(root: Object3D,market?: Object3D | null){
+  return complete(torihaSteps(root,market))
+}
+export function* torihaSteps(root:Object3D,market?:Object3D|null){
   const b=new Batch(),atlas=sheet(),glass=atlas.layer()
+  yield
   pavilion(b,glass.panel)
   furniture(b)
-  b.add(root,paint(),'Hakaniementori',true)
+  yield
+  yield* b.adding(root,paint(),'Hakaniementori',true)
   glass.add(root,'Hakaniemi – Hagnäs C')
   let slates: ReturnType<Layer['add']> | undefined
   if(market){

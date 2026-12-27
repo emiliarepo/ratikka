@@ -230,10 +230,18 @@ function shifted(h:ArrayLike<number>,{points,near}:Shift,x:number,z:number){
   }
   return y
 }
+/** The surface material alone needs neither a height nor a wall triangle search. */
+export function surfaceId(tile:Pick<Tile,'ground'|'dim'|'factor'|'x'|'z'>,x:number,z:number){
+  const a=clamp(x-tile.x,0,SIZE),b=clamp(z-tile.z,0,SIZE)
+  return groundId(tile,a,b)
+}
+function groundId(tile:Pick<Tile,'ground'|'dim'|'factor'>,a:number,b:number){
+  return tile.ground[(1+Math.floor(b*tile.factor))*tile.dim+Math.floor(a*tile.factor)+1]
+}
 export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"factor"|"x"|"z"|"shift">,x:number,z:number){
   const a=clamp(x-tile.x,0,192),b=clamp(z-tile.z,0,192)
   const cell=Math.round(a)+193*Math.round(b)
-  const id=tile.ground[(1+Math.floor(b*tile.factor))*tile.dim+Math.floor(a*tile.factor)+1]
+  const id=groundId(tile,a,b)
   return {x,z,y:tile.shift?shifted(tile.h,tile.shift,a,b):elevation(tile.h,a,b),id,blocked:!!(tile.blocked[cell>>3]&(1<<(cell&7))),tile:tile.key}
 }
 
@@ -587,7 +595,7 @@ export class Ground{
     }
     const a=clamp(x-tile.x,0,192),b=clamp(z-tile.z,0,192)
     const cell=Math.round(a)+193*Math.round(b)
-    const id=tile.ground[(1+Math.floor(b*tile.factor))*tile.dim+Math.floor(a*tile.factor)+1]
+    const id=groundId(tile,a,b)
     let py=tile.shift?shifted(tile.h,tile.shift,a,b):elevation(tile.h,a,b)
     if(tile.flights)py=tread(tile.flights,x,z)??py
     let blocked=tile.walls?occupied(tile,x,z):!!(tile.blocked[cell>>3]&(1<<(cell&7)))

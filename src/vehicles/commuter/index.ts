@@ -27,7 +27,7 @@ const cache = new Map<string, {parts: Part[]; refs: number}>();
 interface TrainOptions {stock?: TrainStock; line?: string; destination?: string; number?: number; detail?: number}
 interface TrainFrame {night?: number; leading?: boolean; lamps?: 'both' | 'white' | 'red' | 'none'; doors?: number; side?: number}
 
-function build(type: TrainType, high: boolean) {
+function build(type: TrainType, high: boolean, running:boolean) {
   const { room, leaf, print, gap, bogies } = type;
   const DOORS = room.doorCentres;
   const body = batch(),
@@ -69,7 +69,7 @@ function build(type: TrainType, high: boolean) {
           face(1.593, z, 2.85, 0.19, 0.018, slate);
         }
       }
-      leaves.push({ geo: buf.build(), s, dir });
+      leaves.push({ geo: buf.build(!running), s, dir });
     }
   }
   for (const z of bogies.shared) bogie(body, z, false, high);
@@ -104,32 +104,38 @@ function build(type: TrainType, high: boolean) {
     }
     box(0, 2.89, z, 2.83, 0.042, 0.18, 0xffefd2, STRIP);
   }
-  return [{ geo: body.build() }, ...leaves];
+  return [{ geo: body.build(!running) }, ...leaves];
 }
 
 // Split complete faces between the cars. Static station sets retain the
 // original five batches. Running sets share one set of local section meshes.
 function split(part: Part, { centres, sectionAt }: TrainInterior): Part[] {
   const {geo}=part, position=geo.getAttribute('position'), index=geo.getIndex()!;
-  const groups=centres.map(()=>[] as number[]);
-  for(let i=0;i<index.count;i+=3){
-    const a=index.getX(i), b=index.getX(i+1), c=index.getX(i+2);
-    const first=a-a%4;
+  // Each batch face owns four consecutive vertices, even a triangle
+  // (whose fourth corner is unused). Keep first-use order without hashing.
+  const groups=centres.map(()=>({indices:[] as number[],vertices:[] as number[]}));
+  for(let i=0;i<index.count;){
+    const first=index.getX(i);
     const z=(position.getZ(first)+position.getZ(first+1)+position.getZ(first+2)+position.getZ(first+3))/4;
-    groups[sectionAt(z)].push(a,b,c);
-  }
-  return groups.map((indices,section)=>{
-    const mesh=new T.BufferGeometry();
-    const vertices=[...new Set(indices)];
-    const ids=new Map(vertices.map((v,i)=>[v,i]));
-    for(const [name,attr] of Object.entries(geo.attributes)){
-      const data=new Float32Array(vertices.length*attr.itemSize);
-      vertices.forEach((v,i)=>{
-        for(let j=0;j<attr.itemSize;j++)data[i*attr.itemSize+j]=attr.array[v*attr.itemSize+j];
-      });
-      mesh.setAttribute(name,new T.BufferAttribute(data,attr.itemSize));
+    const {indices,vertices}=groups[sectionAt(z)],base=vertices.length;
+    vertices.push(first,first+1,first+2);
+    indices.push(base,base+1,base+2);
+    i+=3;
+    if(i<index.count&&index.getX(i)===first){
+      vertices.push(first+3);
+      indices.push(base,base+2,base+3);
+      i+=3;
     }
-    mesh.setIndex(indices.map(v=>ids.get(v)!));
+  }
+  return groups.map(({indices,vertices},section)=>{
+    const mesh=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(geo.attributes)){
+      const {itemSize,array}=attr,data=new Float32Array(vertices.length*itemSize);
+      let at=0;
+      for(const v of vertices)for(let j=v*itemSize,end=j+itemSize;j<end;j++)data[at++]=array[j];
+      mesh.setAttribute(name,new T.BufferAttribute(data,itemSize));
+    }
+    mesh.setIndex(indices);
     mesh.translate(0,0,-centres[section]);
     return {...part,geo:mesh,section};
   });
@@ -141,7 +147,7 @@ export function createTrain({ stock: model = 'sm5', line = 'I', destination = 'L
   const key=model+(Number(high)+(sections?2:0));
   let stock = cache.get(key);
   if (!stock) {
-    const parts=build(type,high);
+    const parts=build(type,high,!!sections);
     stock = {parts: sections?parts.flatMap(part=>split(part,type.room)):parts, refs: 0};
     cache.set(key, stock);
   }

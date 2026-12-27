@@ -97,7 +97,8 @@ export class Works {
     const base=Math.min(12,Math.max(4,this.interval*.35))
     return base+(left<1.2?Math.min(1,(1.2-left)/.8)*4:0)
   }
-  run(budget=this.budget){
+  /** A queue of large independent buildings stops after one, even if time remains. */
+  run(budget=this.budget,limit=Infinity){
     const end=this.now()+budget
     while(this.jobs.size&&this.now()<end){
       let job=this.active
@@ -111,6 +112,7 @@ export class Works {
       if(step.done){
         this.jobs.delete(job)
         this.active=undefined
+        if(--limit<=0)break
       }else if(step.value==='wait')return true
     }
     return false

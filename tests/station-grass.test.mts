@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {CELL,sow,survey,trackMap} from '../web/town/flora/blades.js'
+import {aboveReach,CELL,sow,survey,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
@@ -443,4 +443,14 @@ test('reed clumps straddle the low meadow bank but leave inland turf short',()=>
   }
   assert(water>0&&bank>0&&gap>0)
   assert(n<=inland.n)
+})
+
+test('grass above a tunnel waits only when all neighbouring ground is beyond the fade',()=>{
+  const h=new Int16Array(193*193).fill(1000)
+  const tile={x:192,z:-192,h} as Tile
+  const i=192/CELL+1,k=-192/CELL+1
+  assert.ok(aboveReach(tile,i,k,2,6))
+  assert.equal(aboveReach(tile,i,k,3,6),false)
+  h[(CELL-1)*193+2*CELL+1]=850
+  assert.equal(aboveReach(tile,i,k,2,6),false)
 })

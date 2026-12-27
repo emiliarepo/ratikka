@@ -1,4 +1,5 @@
-import {pavilionId,addToriha,furnitureHit} from '../toriha/index.js'
+import {complete} from '../../../core/works.js'
+import {pavilionId,torihaSteps,furnitureHit} from '../toriha/index.js'
 import * as T from 'three'
 import {Fn,abs,cos,exp,float,materialEmissive,positionLocal,property,sin,smoothstep,vec3} from 'three/tsl'
 import {dress,painted} from '../../../render/dress.js'
@@ -74,7 +75,10 @@ export function hallContact(){
     }}
 }
 
-export function createHalli({stalls=true}: {stalls?: boolean}={},contact=hallContact()){
+export function createHalli(options:{stalls?:boolean}={},contact=hallContact()){
+  return complete(halliSteps(options,contact))
+}
+export function* halliSteps({stalls=true}:{stalls?:boolean}={},contact=hallContact()){
   const root=group('Hakaniemen kauppahalli'),hall=group('Hämeentie 1a')
   hall.position.set(265.19,0,-1126.44)
   hall.rotation.y=Math.atan2(.5946,.804)
@@ -178,6 +182,7 @@ export function createHalli({stalls=true}: {stalls?: boolean}={},contact=hallCon
   }
   // The registration ring is reduced to its long straight runs. Keep the
   // projecting portal blocks and the low, faceted courtyard rotunda.
+  yield
   const right=pi/2
   for(const [x,z,a,w,base] of [[8.1,-2.96,pi,10.48,2.77],[47.68,-2.87,pi,10.56,2.82],
     [8.1,19.24,0,10.48,2.52],[47.37,44.43,0,10.38,3.18]]){
@@ -192,6 +197,7 @@ export function createHalli({stalls=true}: {stalls?: boolean}={},contact=hallCon
   }
   for(const [x,z,a,w,n] of [[27.88,.26,pi,29.09,5],[26.55,16.16,0,26.43,5],
     [55.37,20.79,right,41.28,8],[39.77,20.97,-right,9.7,2]]){
+    yield
     wall(x,z,a).bays(w,n)
   }
   for(const [x,z,a,w] of [[1.43,0,pi,2.87],[1.43,16.18,0,2.87],[54.2,.16,pi,2.52],
@@ -246,6 +252,7 @@ export function createHalli({stalls=true}: {stalls?: boolean}={},contact=hallCon
     box(0,16.63,0,1.32,1.64,1.17,roof)
     box(0,17.42,0,1.57,.14,1.46,cap)
   }
+  yield
   const windows=paint({emissive:0xffa756})
   steady(dress(windows,{colorNode:pane,emissiveNode:room}),dusk)
   const halo=texture(128,128,g=>{
@@ -257,27 +264,28 @@ export function createHalli({stalls=true}: {stalls?: boolean}={},contact=hallCon
   })
   const spill=new T.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,
     blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true})
-  const lights=glow.add(hall,spill,'Valo')
+  const lights=yield* glow.adding(hall,spill,'Valo')
   if(!lights)throw new TypeError('Empty market hall lighting geometry')
   lights.geometry.setAttribute('uv',new T.Float32BufferAttribute(lightUV,2))
   const text=paint({map:name,transparent:true,depthWrite:false,forceSinglePass:true,emissive:0xffb541,emissiveMap:name})
-  b.add(hall,paint(),'Graniitti ja kupari',true)
-  const bricks=brick.add(hall,paint({map}),'Tiilimuuraus',true)
+  yield* b.adding(hall,paint(),'Graniitti ja kupari',true)
+  const bricks=yield* brick.adding(hall,paint({map}),'Tiilimuuraus',true)
   if(!bricks)throw new TypeError('Empty market hall masonry geometry')
   bricks.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  glass.add(hall,windows,'Ikkunat')
-  const signs=sign.add(hall,text,'Valokirjaimet')
+  yield* glass.adding(hall,windows,'Ikkunat')
+  const signs=yield* sign.adding(hall,text,'Valokirjaimet')
   if(!signs)throw new TypeError('Empty market hall lettering geometry')
   signs.geometry.setAttribute('uv',new T.Float32BufferAttribute(labels,2))
   let market: T.Object3D | null | undefined
   if(stalls){
     const batch=new Batch()
     tents(batch)
-    market=batch.add(root,paint(),'Torikojut',true)
+    market=yield* batch.adding(root,paint(),'Torikojut',true)
     if(!market)throw new TypeError('Empty market stall geometry')
     market.visible=false
   }
-  const square=addToriha(root,market)
+  yield
+  const square=yield* torihaSteps(root,market)
   return {group:root,
     blocks:contact.blocks,
     update(ctx: HallContext){
