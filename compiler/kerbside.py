@@ -26,9 +26,10 @@ SOURCE = CACHE/'kerbside/kerbside.json'
 CARS = {'', 'henkilöauto, pakettiauto'}
 LENGTH, WIDTH = 4.86, 1.90      # Largest bumpers and body in vehicles/cars/coachwork.ts.
 MIRRORS = 2.25                  # Full width at the mirrors for passing traffic.
-PITCH = 6.2                     # One bay along a kerb.
+PITCH = 5.6                     # Leave about 75 cm between the longest cars.
 ACROSS = 2.5                    # One bay at a right angle to it.
-FULL = 3                        # Out of four bays, this many are taken.
+FULL = 7                        # Candidate street bays out of eight, before clearance checks.
+LOT_FULL = 3                    # Out of four along the edge of a surface car park.
 RAIL = 1.95                     # From a track's centre line to paintwork.
 ZEBRA = 5.                      # The law's distance before a crossing, from its middle.
 CARRIAGEWAY = (ROAD, ROADSETTS, CAST_ROAD)
@@ -89,7 +90,7 @@ def lane_places(way, tags):
             continue
         for n, at in enumerate(np.arange(7.5, way.g.length-7., PITCH)):
             key = f'bay:{way.id}:{side}:{n}'
-            if digest(key) % 4 >= FULL:
+            if digest(key) % 8 >= FULL:
                 continue
             a, p, b = points_at(way.g, [at-2, at, at+2])
             if np.linalg.norm(b-a) < 3.95:
@@ -140,7 +141,7 @@ def parking_rows(way, tags):
         heading = atan2(inward[1], inward[0])
         for n, at in enumerate(np.arange(3., length-3., ACROSS)):
             key = f'bay:{way.id}:edge{j}:{n}'
-            if digest(key) % 4 >= FULL:
+            if digest(key) % 4 >= LOT_FULL:
                 continue
             kerb = a+at*along
             # The whole bay and the manoeuvring aisle behind it must fit.
@@ -430,7 +431,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1, tags=None
                 # A bay that bends has corners of its box outside the paint.
                 if paint.intersection(footprint(p, heading)).area < .97*LENGTH*WIDTH:
                     report['bay too bent or small'] += 1
-                elif digest(key) % 4 >= FULL:
+                elif digest(key) % 8 >= FULL:
                     report['bay left free'] += 1
                 else:
                     if not setting.startswith('kohtisuor'):

@@ -49,14 +49,15 @@ def city(root, *, bays=(), points=(), props=(), ways=(ROAD_LINE, FOOTWAY), nodes
 
 @pytest.fixture(autouse=True)
 def no_free_bays(monkeypatch):
-    monkeypatch.setattr(kerbside, 'FULL', 4)
+    monkeypatch.setattr(kerbside, 'FULL', 8)
+    monkeypatch.setattr(kerbside, 'LOT_FULL', 4)
 
 
 def test_cars_line_the_kerb_in_their_bays_and_face_the_traffic(tmp_path):
     report, props = city(tmp_path, bays=[bay(1, 30, 103.7, 62), bay(2, 30, 94.2, 62)])
-    assert report['parked_car'] == 20 and all(p[0] == 'parked_car' for p in props)
+    assert report['parked_car'] == 22 and all(p[0] == 'parked_car' for p in props)
     south = [p for p in props if p[3] > 100]
-    assert np.diff(sorted(p[1] for p in south)) == pytest.approx([6.2]*9, abs=.02)
+    assert np.diff(sorted(p[1] for p in south)) == pytest.approx([62/11]*10, abs=.02)
     # Traffic keeps right: eastwards on the south side, where z is larger, and back on the other.
     assert all(cos(p[4]) == pytest.approx(1, abs=.01) for p in south)
     assert all(cos(p[4]) == pytest.approx(-1, abs=.01) for p in props if p[3] < 100)
@@ -127,7 +128,7 @@ def test_a_second_run_changes_nothing(tmp_path):
     options = dict(bays=[bay(1, 30, 103.7, 62)], points=[point(1, 'HKR - roska-astia, 30 litraa', 150, 107)],
                    props=[['bin', 20, 5., 107, 0., 1., 'n5']])
     once, twice = city(tmp_path, **options), city(tmp_path, again=2, **options)
-    assert once == twice and once[0]['parked_car'] == 10 and once[0]['bin'] == 1
+    assert once == twice and once[0]['parked_car'] == 11 and once[0]['bin'] == 1
 
 
 def test_registers_must_be_complete():

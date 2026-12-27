@@ -609,3 +609,14 @@ def test_surveyed_bank_has_a_driveable_grade_and_keeps_the_lower_road(monkeypatc
         assert abs(bank[1]-top) < .1
         assert bank[-1] == 10.
         assert abs(np.diff(bank)).max() <= .121
+
+
+def test_lowering_a_deck_does_not_cut_a_new_pit_in_the_ground_below_it():
+    decks = build(*APPROACH, BRIDGE, land=Land())
+    land = Land()
+    land.h[60-6:60+7, 60+12:60+19] = 6.
+    before = land.h.copy()
+    for deck in decks:
+        deck.p['axis'][5:7] = [9., 9.]
+    road_decks.empty(land, decks)
+    assert np.array_equal(land.h, before)

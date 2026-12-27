@@ -681,7 +681,7 @@ def apart(slabs):
 
 class Deck(Feature):
     """A crossing record with its place in the whole bridge."""
-    __slots__ = ('ends', 'extra')
+    __slots__ = ('ends', 'extra', 'original_axis')
 
 
 def build(ways, streets, land, taken, entrances_at=()):
@@ -838,7 +838,7 @@ def profiles(slabs, ways, land):
             s, y, crest = span.at, measured, 0.
         extra = tuple((change[i]+SEAT)/span.limit if span.banks[i] and change[i] > .0005 else 0.
                       for i in (0, -1))
-        yield s, y, crest, depth, span.at, span.banks, extra
+        yield s, y, crest, depth, span.at, span.banks, extra, span.original
 
 
 def models(slabs, ways, streets, land, ground=()):
@@ -847,7 +847,7 @@ def models(slabs, ways, streets, land, ground=()):
     for n, (slab, profile) in enumerate(zip(slabs, profiles(slabs, ways, land))):
         members, line, shape, *_ = slab
         layer = max(map(level, members))
-        s, y, crest, depth, at, banked, extra = profile
+        s, y, crest, depth, at, banked, extra, original = profile
 
         def height(at):
             t = np.clip(at/line.length, 0, 1)
@@ -921,6 +921,7 @@ def models(slabs, ways, streets, land, ground=()):
                     depth=depth, outline=ring[:-1].tolist(),
                     rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
                     kinds=sorted({roadclass(f) for f in on})))
+                deck.original_axis = [*axis[:5], *original[i:i+2], 0.]
                 deck.extra = extra
                 deck.ends = first and banked[0], last and banked[1]
                 deck.p['supports'] = [q for q in piers(ways, axis, piece, layer, first)
@@ -1064,7 +1065,10 @@ def empty(land, decks):
         near, on = d < VERGE, [q for q in decks if q.g.intersects(shape)]
         points = np.column_stack((xx[near], zz[near]))
         top = np.full(h.shape, np.inf)
-        top[near] = run(on, points)
+        # Identify remnants in the terrain using the profile it came from.
+        # Lowering a surveyed deck must not turn a bank into a false crown.
+        original = [Feature(q.id, q.g, dict(axis=getattr(q, 'original_axis', q.get('axis')))) for q in on]
+        top[near] = run(original, points)
         # Raised ground at an end of the bridge or well past its sides is a bank or another street.
         ends = np.zeros(h.shape, bool)
         for q in on:
