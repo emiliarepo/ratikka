@@ -7,6 +7,7 @@ export interface Track {key:string;x:ArrayLike<number>;y:ArrayLike<number>;z:Arr
 export interface TrackTram {key:string;s:number;speed:number;top:number;half:number;doors?:boolean
   halt?:number                                    // where it stops next, if it is sure to
   depart?:number                                  // seconds until the scheduled departure at halt
+  queuedBehind?:number                           // stopped against this vehicle in the road clearance check
   stop?:readonly [at:number,by:number]            // where somebody stands in front of it, and who
 }
 /** A stretch of a track that a car on a lane would be in the way of, where on the lane that is, and whether both go the same way. */

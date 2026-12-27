@@ -291,6 +291,25 @@ test('a small cycle fleet only plans moves near the player',()=>{
   assert.equal(demand(2000),0)
 })
 
+test('a stopped tram held by the same queue lets its head clear the crossing',()=>{
+  function cross(speed:number,queuedBehind?:number,gap=6.5){
+    const flow=new Flow(net([road('Main','primary',CARS,[[-900,0],[900,0]])]),flat,undefined,0)
+    flow.tracks=new Tracks([{key:'9-1',x:[0,0],y:[10,10],z:[-100,100],s:[0,200]}])
+    const tram={key:'9-1',s:83,speed,top:14,half:13,queuedBehind}
+    flow.advance(at,0,0,[],[tram])
+    for(let i=0;i<7;i++)assert.ok(flow.accept(0,i+1,'car',884-i*gap,0))
+    for(let i=1;i<=30;i++)flow.advance(at+i/10,0,0,[],[tram])
+    const x=flow.visible(at+3,0,0).find(a=>a.id===1)!.x
+    if(x>-3)assert.ok(flow.limit('9-1',96)<102,'tram waits for the rear to clear')
+    return x
+  }
+  assert.ok(cross(0,7)>-3)
+  assert.ok(cross(1,7)<-5,'moving tram')
+  assert.ok(cross(0)<-5,'tram free to start')
+  assert.ok(cross(0,7,11)<-5,'gap in the queue')
+  assert.ok(cross(0,99)<-5,'another queue')
+})
+
 test('drivers plan a crossing beyond street view before they commit to it',()=>{
   const roadAcross=road('Through road','primary',CARS,[[0,-900],[0,900]])
   const route=line('1-0',[[-300,0],[300,0]],[0,600])

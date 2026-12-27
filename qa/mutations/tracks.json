@@ -1,5 +1,13 @@
 [
   {
+    "name": "a driver waits for a tram held by the back of the same queue",
+    "file": "life/traffic/flow/index.js",
+    "from": "!this.queueBehind(i, t.queuedBehind)",
+    "to": "true",
+    "check": "tests/one-network.test.mjs",
+    "fails": "a stopped tram held by the same queue"
+  },
+  {
     "name": "a driver enters a crossing before there is an exit",
     "file": "life/traffic/flow/index.js",
     "from": "if (u < 0 && n && !mine && !this.circle(b) && over(b).some(z => !z.along && z.from < 2 * h + spare && z.to + 2 * h + spare > l.length[b]))",

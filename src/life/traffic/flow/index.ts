@@ -936,6 +936,15 @@ export class Flow{
     const v=Math.min(this.cars.v[i],top),a=.8*this.cars.pull[i],run=(top*top-v*v)/2/a
     return d<run?(Math.sqrt(v*v+2*a*d)-v)/a:(top-v)/a+(d-run)/top
   }
+  private queueBehind(i:number,id:number){
+    const c=this.cars
+    for(let j=this.behind[i];j>=0;j=this.behind[j]){
+      if(c.v[j]>=.05||c.s[i]-c.half[i]-c.s[j]-c.half[j]>=4)return false
+      if(this.id[j]===id)return true
+      i=j
+    }
+    return false
+  }
   // Tracks are for trams. A car takes them only if it is off them again before a tram can be there,
   // and never to wait on them: the way is free as far as the first place where all of it can stand.
   // Looks along a lane from a distance on, or from its end into a turn.
@@ -1023,7 +1032,7 @@ export class Flow{
       }
       if(n===5)return this.deny(i,'no stopping place within six links',b)
     }
-    const behind=new Set<number>(),holds:[string,number][]=[]
+    const behind=new Set<number>(),holds:[string,number][]=[],firm=new Set<number>()
     // One after the other could keep somebody there for good. Whoever could go by now is next, unless this one has waited longer.
     const stays=(by:number)=>{
       if(by===i||this.held[by]>=0)return false
@@ -1055,7 +1064,14 @@ export class Flow{
       if(until===undefined){
         const merged=h>3&&hit.same&&on===a&&this.zones[on].some(z=>z.along&&z.hits.some(r=>
           r.same&&r.key===hit.key&&r.in<=c.s[i]-h&&r.out>=c.s[i]+h))
-        if(!merged)return false
+        if(!merged){
+          // A stopped tram caught by this very queue cannot go first.
+          // Keep the crossing reserved until the head has cleared it.
+          if(c.v[i]>=.05)return false
+          const others=this.trams.filter(t=>t.key!==hit.key||t.speed!==0||t.queuedBehind===undefined||!this.queueBehind(i,t.queuedBehind))
+          if(others.length===this.trams.length||!clears(hit,others,seconds,follow,stays))return false
+          firm.add(zone.id)
+        }
       }
       // The tram behind waits only if it can do so without braking hard.
       const at=holdBehind(hit,this.trams)
@@ -1068,7 +1084,8 @@ export class Flow{
       this.delays?.set(this.id[i],{why:'tram '+conflict.hit.key+' crossing at '+conflict.hit.from.toFixed(1)+' m'})
       this.barred[i]=2;return false
     }
-    const zones=new Set([...row,...joins].map(r=>r.zone.id)),firm=new Set(t>=0?zones:[])
+    const zones=new Set([...row,...joins].map(r=>r.zone.id))
+    if(t>=0)for(const id of zones)firm.add(id)
     // What is left of the way they are on already stays theirs.
     if(had?.firm.size&&(t<0||had.start!==t)&&!this.over(i,had)){
       for(const z of had.firm){zones.add(z);firm.add(z)}
