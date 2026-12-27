@@ -1,3 +1,4 @@
+import {normalSteps} from '../web/render/panels.js'
 import {vec3} from 'three/tsl'
 import {dress} from '../web/render/dress.js'
 import test from 'node:test'
@@ -285,4 +286,22 @@ test('a dressed material stays the same object and may be dressed twice',()=>{
   assert.ok(material.customProgramCacheKey().startsWith(once))
   assert.equal(Reflect.get(material,'emissiveNode'),glow)
   assert.ok(!material.vertexColors)
+})
+
+test('landmark normal steps match Three on curved indexed panels and separate faces',()=>{
+  const shell=new T.SphereGeometry(3,128,100)
+  for(const geometry of [shell,shell.toNonIndexed()]){
+    geometry.deleteAttribute('normal')
+    const reference=geometry.clone()
+    reference.computeVertexNormals()
+    let pauses=0
+    for(const _ of normalSteps(geometry)){
+      assert.equal(geometry.attributes.normal,undefined)
+      pauses++
+    }
+    assert.ok(pauses>1)
+    assert.deepEqual(geometry.attributes.normal.array,reference.attributes.normal.array)
+    geometry.dispose()
+    reference.dispose()
+  }
 })

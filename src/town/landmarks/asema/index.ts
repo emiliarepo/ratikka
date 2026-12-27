@@ -1,3 +1,4 @@
+import {complete} from '../../../core/works.js'
 import * as T from 'three'
 import {atelier,PI,cos,sin,stone,shade,slate,seam,bronze,plinth,type Point3} from './atelier.js'
 import {lighting} from './light.js'
@@ -12,6 +13,10 @@ export const replacedIds=['b739621','b873275','b873276','b873277','b873278']
 // RATU 324. Survey axes rotated into local metres, +z towards Kaivokatu.
 // All levels retain the city model's N2000 datum.
 export function createAsema(openPublicHall=false){
+  return complete(asemaSteps(openPublicHall))
+}
+
+export function* asemaSteps(openPublicHall=false){
   const group=new T.Group()
   group.name='Helsingin päärautatieasema'
   group.position.set(-200,0,-100)
@@ -22,6 +27,7 @@ export function createAsema(openPublicHall=false){
 
   wall(-47.5,0)
   portal(g,clock,true,openPublicHall)
+  yield
   // Barrel vault and its north lunette.
   for(let i=0;i<32;i++){
     const p=(j: number,z: number): Point3=>[10.93*cos(j*PI/32),12.75+11.46*sin(j*PI/32),z]
@@ -83,6 +89,7 @@ export function createAsema(openPublicHall=false){
     roof(s*(32.81+trim/2),45.8-trim,0,16.3,15.91,5, s<0?0x879ba2:slate)
   }
   wall(-104.02,-24.19,PI/2)
+  yield
   gallery(0,23.33,6,15.78,3.54)
   wall(-106.53,-44.84,PI/2)
   if(openPublicHall){
@@ -115,10 +122,14 @@ export function createAsema(openPublicHall=false){
     roof(0,69,0,25.29,15.03,1.95)
     block(41,17.91,1.41,15.02,-.08,-26.44,stone,true)
   }
+  yield
   platforms(openPublicHall?{arch,lobbies:lobbies.map(u=>[-47.5-u,lobby.half,4,7.6] as const),front:lobby.front}:undefined)
+  yield
   west(openPublicHall)
+  yield
   east(openPublicHall?doors.filter(d=>d.id.startsWith('east')).map(d=>[-45-d.at,d.half,d.floor,6.4] as const):undefined)
 
+  yield
   // Historic administration ranges enclose the courtyard on three sides.
   const pink=0xe0b595
   wall(32.96,-140.43)
@@ -133,6 +144,7 @@ export function createAsema(openPublicHall=false){
   block(0,89.87,1.2,19.51,-.47,-16.32,pink,true)
   hotel(0,91.21,24,19.54,1.9,pink)
   roof(0,91.21,0,16.89,19.56,4.19)
+  yield
   wall(44.93,-187.42,PI/2)
   hotel(0,58.74,16,19.2,2.35,pink)
   wall(4.21,-195.57,-PI/2)
@@ -165,7 +177,8 @@ export function createAsema(openPublicHall=false){
     for(let i=0;i<4;i++)windowBay(0,1.39,3.4+i*4.2,6.19+i*4.2,.03,j+17*i,2)
   }
 
-  const time=clock.hands(),light=lighting(g.finish())
+  yield
+  const time=clock.hands(),light=lighting(yield* g.finishing())
   function update({hour=12,night=0}: {hour?: number; night?: number}){
     time(hour)
     light(night)

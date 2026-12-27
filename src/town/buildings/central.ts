@@ -1,3 +1,4 @@
+import {complete,type Work} from '../../core/works.js'
 import {Group, Mesh, type Frustum} from 'three'
 import {SIZE, type Ground} from '../ground/spatial.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
@@ -21,16 +22,32 @@ interface Platforms extends NonNullable<Ground['terminus']> {
 
 // Build ahead of the visible edge. Keep one cell on departure so reversing
 // near the edge won't repeatedly rebuild atlases. Desktop keeps eager warmup.
-function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:()=>M){
-  let model:M|undefined
-  const get=()=>model??=build()
+function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:()=>Work<M>){
+  let model:M|undefined,pending:Work<M>|undefined
+  function get(){
+    if(!model){
+      model=complete(pending??build())
+      pending=undefined
+    }
+    return model
+  }
   function dispose(){
+    // Partial meshes are still private to the builder and have never reached the GPU.
+    pending=undefined
     model?.dispose()
     model=undefined
   }
-  function select(distance:number){
-    if(distance<radius+SIZE/4)get()
-    else if(mobile&&distance>radius+SIZE)dispose()
+  function select(distance:number,approaching=false){
+    if(mobile&&distance>radius+SIZE)dispose()
+    if(model||distance>=radius+SIZE/4)return
+    if(!approaching||distance<radius){get();return}
+    // At 8× the 48 m approach took 31 frames for roughly 125 ms of work.
+    const end=performance.now()+4
+    pending??=build()
+    do{
+      const step=pending.next()
+      if(step.done){model=step.value;pending=undefined;return}
+    }while(performance.now()<end)
   }
   if(!mobile)get()
   return {get,select,dispose,get current(){return model}}
@@ -39,15 +56,20 @@ function nearby<M extends {dispose():void}>(mobile:boolean,radius:number,build:(
 export const withinYard=(x:number,z:number)=>z<=-144&&z>=-613&&x>=-392&&x<=-192
 export const withinTerminal=(x:number,z:number)=>x>=-393&&x<=-268&&z>=-335&&z<=-118
 
-export function centralStation(mobile:boolean,build:()=>{models:Model[],platforms(parent:Group):Platforms}){
+export function centralStation(mobile:boolean,build:()=>Work<{models:Model[],platforms(parent:Group):Platforms}>){
   const group=new Group()
   group.name='Rautatientori ja Elielinaukio'
-  const facades=nearby(mobile,2260,()=>{
-    const {models,platforms}=build()
-    for(const item of models){
-      if(mobile)item.group.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
-      group.add(item.group)
+  const facades=nearby(mobile,2260,function*(){
+    const {models,platforms}=yield* build()
+    if(mobile)for(const item of models){
+      const meshes:Mesh[]=[]
+      item.group.traverse(o=>{if(o instanceof Mesh)meshes.push(o)})
+      for(const mesh of meshes){
+        yield
+        packSurface(mesh.geometry)
+      }
     }
+    for(const item of models)group.add(item.group)
     return {models,platforms,dispose(){
       for(const item of models){
         item.group.removeFromParent()
@@ -55,15 +77,15 @@ export function centralStation(mobile:boolean,build:()=>{models:Model[],platform
       }
     }}
   })
-  const detail=nearby(mobile,1250,()=>facades.get().platforms(group))
-  function prepare(p:Point){
+  const detail=nearby(mobile,1250,function*(){return facades.get().platforms(group)})
+  function prepare(p:Point,approaching=false){
     const distance=Math.hypot(p.x+270,p.z+226)
     detail.select(distance)
-    facades.select(distance)
+    facades.select(distance,approaching)
     return distance
   }
   function update(ctx:Frame,p:Eye,ahead?:Eye,frustum?:Frustum){
-    group.visible=prepare(p)<2260
+    group.visible=prepare(p,true)<2260
     if(!group.visible)return
     for(const item of facades.get().models)item.update(ctx)
     detail.current?.update(ctx,p,ahead,frustum)
@@ -91,7 +113,7 @@ export function centralStation(mobile:boolean,build:()=>{models:Model[],platform
 export function campus(mobile:boolean,build:()=>Model){
   const group=new Group()
   group.name='Vuorikatu 12 · Helsingin yliopisto'
-  const detail=nearby(mobile,1650,()=>{
+  const detail=nearby(mobile,1650,function*(){
     const model=build()
     if(mobile)model.group.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
     group.add(model.group)

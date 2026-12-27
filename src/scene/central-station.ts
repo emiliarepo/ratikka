@@ -3,9 +3,9 @@ import type {Frustum,Group} from 'three'
 import type {Deck} from '../town/ground/spatial.js'
 import type {YardData} from '../town/landmarks/yard/data.js'
 import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
-import {createAsema} from '../town/landmarks/asema/index.js'
-import {createTeatteri} from '../town/landmarks/teatteri/index.js'
-import {createEliel} from '../town/landmarks/eliel/index.js'
+import {asemaSteps} from '../town/landmarks/asema/index.js'
+import {teatteriSteps} from '../town/landmarks/teatteri/index.js'
+import {type createEliel,elielSteps} from '../town/landmarks/eliel/index.js'
 import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
 import {createYard} from '../town/landmarks/yard/index.js'
 import {at,traction} from '../town/landmarks/yard/line.js'
@@ -80,9 +80,9 @@ export function createTerminus(data: TerminusData | null | undefined,quality: nu
   ReturnType<typeof centralStation>&{showDepartures(routes:Routes,departures:Departures):void}{
   let signs:Signs
   // The railway draws the halls when its trains run. Without them the building stays closed.
-  const station=centralStation(mobile,()=>{
-    const front=createEliel(data?.supports||[])
-    return {models:[createAsema(!!data&&!!trains),createTeatteri(),front],
+  const station=centralStation(mobile,function*(){
+    const front=yield* elielSteps(data?.supports||[])
+    return {models:[yield* asemaSteps(!!data&&!!trains),yield* teatteriSteps(),front],
       platforms:group=>createPlatforms(group,data,quality*(mobile?.5:1),quality,mobile,front,trains,stands,()=>signs)}
   })
   return Object.assign(station,{
