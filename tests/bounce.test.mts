@@ -12,7 +12,13 @@ const whole=WIDE*WIDE*HIGH/64
 function setup(){
   let maps=0,points=0,lacks=false,due=false
   const surroundings=new Surroundings()
-  const display={surroundings,adopt(){},compute(node:{name:string},size?:number[]){if(node.name==='Surroundings'&&size)points+=size[0]*size[1]*size[2]/whole}}
+  type Work={name:string}
+  const display={surroundings,adopt(){},compute(work:Work|Work[],size?:number[]){
+    if(!size)return
+    assert.ok(Array.isArray(work))
+    assert.deepEqual(work.map(node=>node.name),['Surroundings','Surroundings, kept'])
+    points+=size[0]*size[1]*size[2]/whole
+  }}
   const sky={u:skyUniforms(),sun:new DirectionalLight(),fill:new HemisphereLight()}
   const layers={buildings:new Group(),terrain:new Group(),bridges:new Group(),landmarks:new Group()},city={active:new Map(),changed:0,layers,palette:[]}
   const sun=texture(new Texture()),bounce=createBounce(display as unknown as Given[0],sky as unknown as Given[1],city as unknown as Given[2],
@@ -25,6 +31,12 @@ function setup(){
     return {maps,points,share:surroundings.share.value}
   }}
 }
+
+test('the first light grid is gathered and published in one submission',()=>{
+  const {step}=setup()
+  const fills=Array.from({length:12},()=>step().points)
+  assert.ok(fills.includes(1))
+})
 
 test('no picture carries more than one map or one look around, also after a jump',()=>{
   const {eye,city,step}=setup()
