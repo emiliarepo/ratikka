@@ -60,11 +60,14 @@ export class Session{
   async run<A extends unknown[],R>(code:(...all:A)=>R,...args:A){
     return await this.ask('POST','/execute/sync',{script:`return (${code.toString()})(...arguments)`,args},30000) as R
   }
+  /** Press by script. On iOS 26 the driver's own click puts a finger down and never lifts it. */
   async press(find:string){
-    const found=await this.ask('POST','/element',{using:'css selector',value:find})
-    const id=record(found)?Object.values(found)[0]:undefined
-    if(typeof id!=='string')throw new DriverError('no such element',find)
-    await this.ask('POST',`/element/${id}/click`,{})
+    const found=await this.run((find:string)=>{
+      const one=[...document.querySelectorAll<HTMLElement>(find)].find(one=>one.getClientRects().length)
+      one?.click()
+      return !!one
+    },find)
+    if(!found)throw new DriverError('no such element',find)
   }
   async picture(){return Buffer.from(String(await this.ask('GET','/screenshot')),'base64')}
   async close(){await this.ask('DELETE','').catch(()=>undefined)}
@@ -106,13 +109,15 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     .filter(([when,line])=>!heard.has(when+line)&&heard.add(when+line)).map(([,line])=>line)
   const see=async(take=false)=>{
     for(let tries=0;;tries++)try{
-      const at=await session.run(look,mark,take)
+      const at=await session.run(look,mark,take) as Look|null
+      // Safari can answer with nothing while the page is very busy.
+      if(!at)throw new DriverError('empty answer','')
       if(at.here&&at.now)opened=at.now.opened
       return at
     }catch(fault){
       if(!(fault instanceof DriverError)||GONE.has(fault.code))throw fault
       // The page may be between two documents just now.
-      if(tries===5)throw new Trouble('the page does not answer, '+fault.message)
+      if(tries===20)throw new Trouble('the page does not answer, '+fault.message)
       await sleep(1000)
     }
   }
@@ -160,6 +165,7 @@ export async function ride(session:Session,url:string,parts:readonly string[],ou
     catch(fault){
       lost=fault instanceof DriverError&&GONE.has(fault.code)
       own.verdict=lost?'session lost':fault instanceof Trouble?fault.message:fault instanceof DriverError?'could not press, '+fault.message:'tool fault, '+String(fault)
+      if(lost)own.about=String(fault).slice(0,300)
       ready=false
     }
     if(!lost)try{

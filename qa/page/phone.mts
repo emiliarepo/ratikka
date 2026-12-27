@@ -29,6 +29,13 @@ export function watch(mark:string){
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
+  // Some phones cannot turn Auto-Lock off. Safari may refuse this until something has been pressed.
+  const awake=()=>{
+    if(!document.hidden)navigator.wakeLock?.request('screen').then(()=>removeEventListener('click',awake,true),()=>{})
+  }
+  addEventListener('click',awake,true)
+  document.addEventListener('visibilitychange',awake)
+  awake()
 }
 
 /** How the page stands. `take` also hands over the errors and frames, and starts to count anew. */
