@@ -36,7 +36,7 @@ SAMPLES = np.array([-.8, -.55, -.3, 0, .3, .55, .8])
 STIFF = {True: 260., False: 60.}  # How far a profile bridges survey noise: about 9 m for streets, 6 m for paths
 FALL = {True: .03, False: .025}
 SAME = .6     # Streets closer in height than this are one surface
-LANES = 4.2   # Two streets whose middles are closer than this have no room for a wall between them
+LANES = 5.    # Maximum spacing of lanes across a shared carriageway
 STOREY = 4.   # and at this difference one runs over the other
 KEEP = .05    # Holds the streets around such lanes. Their slope to the new level is about 20 m long
 VERGE = 3.    # Soil beside a street follows a bank at least this far out
@@ -99,6 +99,7 @@ class Sections:
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
         count = 0
+        self.lanes = []
         self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
@@ -127,6 +128,7 @@ class Sections:
             # A side street that ends on the middle of another way shares its height there.
             rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel),
                                          np.full(n, raised), np.full(n, deck))))
+            self.lanes.append((f.get('name') or '') if f.get('oneway') == 'yes' else '')
             chains.append(np.full(n, len(chains)))
             unknown.append(ids)
         q = np.concatenate(rows or [np.empty((0, 10))])
@@ -298,8 +300,14 @@ class Sections:
         a, b = (q[self.chain[a] != self.chain[b]] for q in (a, b))
         off = self.p[a]-self.p[b]
         aside, ahead = np.abs((off*self.normal[b]).sum(axis=1)), np.abs((off*self.u[b]).sum(axis=1))
+        # Separate lanes of a named one-way street can leave a narrow strip between their painted edges.
+        # Unrelated streets must overlap by half a metre before we treat them as one.
+        names = np.asarray(self.lanes, object)
+        left, right = names[self.chain[a]], names[self.chain[b]]
+        shared = (left != '') & (left == right)
+        gap = aside-self.half[a]-self.half[b]
         beside = ((np.abs((self.u[a]*self.u[b]).sum(axis=1)) > .95) & (ahead < STEP/2+.1) &
-                  (aside < np.minimum(LANES, self.half[a]+self.half[b]-.5)))
+                  np.where(shared, (aside < LANES) & (gap < .5), (aside < 4.2) & (gap < -.5)))
         apart = np.abs(self.h[a]-self.h[b])
         low, high = np.minimum(self.chain[a], self.chain[b]), np.maximum(self.chain[a], self.chain[b])
         pair = low*(self.chain.max()+1)+high
