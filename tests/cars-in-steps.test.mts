@@ -43,6 +43,28 @@ for(const [stock,line] of [['x54','12'],['x34','4']] as const)test(`a detailed $
   assert.equal(making().size,0,'the pool still has it')
 })
 
+test('a surface tram prepared from the bore joins the scene only in the first open frame',()=>{
+  const route=new Route('test',{line:'12',length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
+    points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
+  let joined=0
+  const fleet=new Fleet({test:route},()=>{joined++;return ()=>{}},0),camera=new PerspectiveCamera()
+  const entry={key:'test',s:0,uid:'b',unit:0,run:{number:641},stock:'x54',speed:0,doors:0,doorSide:1,direction:1}
+  const game={mode:'walk',view:'walk',others:[entry],ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0]
+  const frame={time:1,clock:0,night:0,weather:'clear'}
+  fleet.setRoute('test')
+  camera.position.set(0,2,60)
+  fleet.prepare(game,frame,camera.position)
+  assert.equal(joined,1,'only the player car after one step')
+  for(let i=0;i<300;i++)fleet.prepare(game,frame,camera.position)
+  assert.equal(joined,2)
+  assert.equal(fleet.pool.size,0)
+  assert.equal(fleet.visible.length,0)
+  fleet.update(game,frame,camera)
+  assert.equal(joined,2,'no new build on the street')
+  assert.equal(fleet.visible.length,1)
+  assert.ok(fleet.visible[0].train.seats.length)
+})
+
 const shapeOf=(root:Object3D)=>{
   const found:BufferGeometry[]=[]
   root.traverse(o=>{if('geometry' in o)found.push(o.geometry as BufferGeometry)})
