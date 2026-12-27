@@ -87,6 +87,11 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
   const {noise,gradient,glow}=createAir(u,grains)
   const {amber,night,cloud,sunBright}=u
   const {sunlight,horizon,sunDir}=u
+  /** The same grain without the creases that straight blends leave between large cells. */
+  const soft=(p:Node<'vec2'>)=>{
+    const at=p.sub(.5).toVar(),f=fract(at)
+    return noise(floor(at).add(.5).add(f.mul(f).mul(vec2(3).sub(f.mul(2)))))
+  }
   const density=(p:Node<'vec3'>)=>texture3D(banks,p,float(0)).r
   const look=Fn(()=>{
     const d=normalize(varying(positionGeometry)).toVar()
@@ -97,11 +102,15 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clou
     If(cloud.lessThan(.36).and(sunDir.y.greaterThan(.08)),()=>{
       const p=d.xz.div(max(h,.045)).add(vec2(.00091,.00036).mul(u.cloudPhase)).add(vec2(.73,.41).mul(u.cloudField))
       const q=vec2(p.x.add(p.y.mul(.4)),p.y.sub(p.x.mul(.4))).toVar()
-      const wave=noise(q.mul(1.7)).sub(.5)
-      const band=q.mul(vec2(3.1,5.6)).add(vec2(0,wave)).toVar()
-      const streak=noise(band).mul(.45).add(noise(band.mul(3.7)).mul(.31)).add(noise(band.mul(13)).mul(.24))
-      const veil=smoothstep(.51,.83,streak).mul(smoothstep(.065,.29,h)).mul(smoothstep(.04,.21,sunDir.y))
-      col.assign(mix(col,u.cloudLight,veil.mul(.42).mul(smoothstep(.23,.36,cloud).oneMinus())))
+      // Ice crystals fall out of thin air and the wind combs them into long
+      // fibres. Broad curls bend the fibres, and most of the sky stays open.
+      const curl=vec2(soft(q.mul(vec2(.83,1.24))),soft(q.mul(vec2(.71,1.4)).add(vec2(17.2,5.7)))).sub(.5).toVar()
+      const where=soft(q.mul(vec2(.52,1.07)).add(curl.mul(.7)).add(vec2(3.4,8.1)))
+      const comb=q.add(curl.mul(vec2(.3,.62))).toVar()
+      const fibre=soft(comb.mul(vec2(1.3,8.3))).mul(.58).add(noise(comb.mul(vec2(3.6,29))).mul(.28)).add(noise(comb.mul(vec2(7.9,71))).mul(.14))
+      const body=smoothstep(.43,.83,where)
+      const veil=body.mul(smoothstep(.2,.82,fibre.add(body.mul(.22)))).mul(smoothstep(.05,.27,h)).mul(smoothstep(.04,.21,sunDir.y))
+      col.assign(mix(col,u.cloudLight,veil.mul(.53).mul(smoothstep(.23,.36,cloud).oneMinus())))
     })
     If(night.greaterThan(.25),()=>{
       const dark=smoothstep(.25,.94,night).mul(smoothstep(-.12,-.22,sunDir.y)).mul(float(1).sub(u.high.mul(smoothstep(.55,.95,cloud)))).toVar()
