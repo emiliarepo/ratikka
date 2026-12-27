@@ -128,13 +128,21 @@ function bareBrick(b:BuildingFinish){
 // Glazed walkways, lift towers and greenhouses are mapped as sheds. They get the wide panes of an office between dark frames.
 const glazed=(b:BuildingFinish)=>b.facade==='glass'&&(b.kind==='small'||b.kind==='timber')
 const frames=[0x5a6874,0x6c7985,0x4d5964,0x7d8892]
+// Mappers write pure red or yellow for a painted wall. Real paint is never
+// that strong in daylight, so hold the hue and limit how far it leaves grey.
+function painted(hex:number){
+  const v=[hex>>16,hex>>8&255,hex&255],top=Math.max(...v),span=top-Math.min(...v),limit=top*.62
+  if(span<=limit)return hex
+  const [r,g,b]=v.map(c=>Math.round((top-(top-c)*limit/span)*.92))
+  return r<<16|g<<8|b
+}
 function gradeSwatch(b:BuildingFinish,fallback:number,offset:0|2=0){
   const c=b.colour
   if(!c)return fallback
   const sample=c[offset]
   if(sample==null)return fallback
   // Wall samples are already sRGB. Even a weak one beats an invented hue.
-  if(offset===0)return color.set(sample).getHex()
+  if(offset===0)return painted(color.set(sample).getHex())
   const support=c[3]
   const weight=support>=.65?.87:support>=.45?.59:.22
   return color.setHex(fallback).lerp(new T.Color(sample),weight).getHex()
@@ -166,8 +174,10 @@ export const ordinary=(b:{id:string})=>!hall(b.id)&&!stationShells.has(b.id)&&!t
 
 // Broad fields of mineral paint between the granite base and roof.
 // With no wall sample, choose one finish for the house across tiles.
-const limewash=[0xe9d5a5,0xd4cbbc,0xc17b59,0xffedcd,0xb8c3d1,0xdaa965,0xce9382,0x92aba3]
-const clay=[0x944d38,0xc5875d,0x94503d,0x7d4835,0xb9623f,0xd9b088]
+// Measured render in the city is mostly cream and pale grey, and measured
+// brick is more often buff than red, so strong colours stay the exception.
+const limewash=[0xe1dfd2,0xe0d8c2,0xdcceb2,0xcac9bb,0xe9d5a5,0xefe0c2,0xb7a895,0xb8c3d1,0xd9b683,0xcba08c]
+const clay=[0x966353,0xbca38d,0xd1bca2,0xb08468,0x8f6557,0xd9c4a0]
 const cutStone=[0xbab9af,0xe3d7c6,0x9ca5a6,0xb49588]
 function swatch(b:BuildingFinish & Finish & {landmark?:string|null}){
   const own=hall(b.id)
