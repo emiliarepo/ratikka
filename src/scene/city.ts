@@ -948,7 +948,7 @@ export class CityView {
   private get hole(){
     return this.renderQueue.some(({key,distance,score})=>!this.active.has(key)&&this.loaded.has(key)&&(distance<NEAR||this.fast&&score<NEAR))
   }
-  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now()){
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now(),sealed=false){
     const p=camera.position
     this.follow(p,now)
     const fast=!this.recording&&Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
@@ -1032,7 +1032,8 @@ export class CityView {
       this.frustum.setFromProjectionMatrix(this.frustumMatrix)
       frustum=this.frustum
     }
-    this.terminus.update(ctx,p,this.level.reflections?undefined:forward,frustum)
+    if(sealed)this.terminus.underground(p)
+    else this.terminus.update(ctx,p,this.level.reflections?undefined:forward,frustum)
     if(this.pasila){
       const distance=(p.x+700)**2+(p.z+3133)**2
       this.pasila.group.visible=distance<1620**2

@@ -90,6 +90,29 @@ test('approaching Central works off scene and a jump finishes the same facade',t
   view.dispose()
 })
 
+test('a tunnel can cross the whole approach between street frames without forcing Central',t=>{
+  let time=0
+  t.mock.method(performance,'now',()=>time+=5)
+  const {view,facades,visits}=station(true)
+  view.underground(stationAt(2200))
+  assert.equal(facades.length,1)
+  assert.equal(view.models.length,0)
+  view.underground(stationAt(2193))
+  assert.deepEqual(view.models,[facades[0]])
+  assert.equal(view.group.visible,false)
+  assert.equal(facades[0].frames,0)
+  view.update(ctx,stationAt(2186))
+  assert.equal(view.group.visible,true)
+  assert.equal(facades[0].frames,1)
+  view.underground(stationAt(2453))
+  assert.equal(facades[0].disposals,1)
+  view.underground(stationAt(1000))
+  assert.equal(visits.length,0)
+  view.update(ctx,stationAt(1000))
+  assert.deepEqual(view.models,[facades[1],visits[0]])
+  view.dispose()
+})
+
 test('remote ground probes load supports and walls only inside their own bounds',()=>{
   const {view,visits}=station(true)
   assert.equal(view.surface(-393,-200,4),null)
