@@ -359,6 +359,22 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
   }
   return {
     group,
+    /** Reuse the track survey for street furniture as well as snow. */
+    clearOfTracks(x:number,y:number,z:number){
+      if(raised?.(x,z,y))return false
+      rails??=railMap(routes)
+      for(let i=Math.floor(x/CELL)-1;i<=Math.floor(x/CELL)+1;i++)for(let j=Math.floor(z/CELL)-1;j<=Math.floor(z/CELL)+1;j++){
+        const tracks=rails.get(i+'_'+j)
+        if(!tracks)continue
+        for(let k=0;k<tracks.length;k+=7){
+          const u=x-tracks[k],v=z-tracks[k+2],dx=tracks[k+3]-tracks[k],dz=tracks[k+5]-tracks[k+2]
+          const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz||1)))
+          const floor=tracks[k+1]+t*(tracks[k+4]-tracks[k+1])
+          if((u-t*dx)**2+(v-t*dz)**2<(tracks[k+6]+1.2)**2&&Math.abs(y-floor)<3)return false
+        }
+      }
+      return true
+    },
     get heaps(){let n=0;for(const bed of beds.values())n+=bed.count;return n},
     update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean,now=performance.now()){
       group.visible=on

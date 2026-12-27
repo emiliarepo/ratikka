@@ -26,6 +26,7 @@ import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPa
 import {canSharpen,createCadence,drawingRatio} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
 import {createLamplight,usePhoneLamps} from '../render/lamplight.js'
+import {pavement} from './pavement.js'
 import {lampPlaces} from '../render/optics/lamp-places.js'
 import {hangingLight} from '../town/streets/hanging-lamps.js'
 import {shine} from './street.js'
@@ -542,6 +543,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
   game.solids?.stand([...upright.map(s=>({...s,r:.09})),...stopSolids(track.furniture)])
+  const streetLife=pavement(city,track.furniture,game.solids)
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
@@ -1158,6 +1160,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Under the ground no water is in view. The first frame outside draws a new mirror.
     const mirror=(reflective||level.shore&&display.api==='WebGPU')&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
+    streetLife(camera,forward,ctx.season==='winter'||ctx.weather==='snow',onTram&&game.view==='cab'&&!lens.free&&!lens.bird)
     // Make the distant shore visible under the fade without blocking a departure on downloads.
     if(light&&!limitedMemory&&openingAge<1.8)city.horizon.pump(3,8)
     spent.city=performance.now()-cityBegan

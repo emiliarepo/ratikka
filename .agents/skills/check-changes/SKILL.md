@@ -59,6 +59,7 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 
 | Rule | What enforces it |
 | --- | --- |
+| Horizontal façade trim clears the uphill pavement | `tests/street-signs.test.mts` casts a ray at the wall below the first window at Kolmas linja 19. It must hit the building before any trim. |
 | Drawing takes its budget from the graphics step, including on a desktop set to low | `tests/graphics-levels.test.mts` checks device reads and builds the road paint at both compact and full steps |
 | A tram waiting for its departure leaves time to cross. A player may set off early | `tests/one-network.test.mts` checks both at the same terminal. The tracks mutations remove the scheduled wait |
 | Local traffic keeps moving between departure waves without filling the tracks | `tests/region-traffic.test.mts` counts ten-second gaps and `tests/one-network.test.mts` compares side streets with shared tracks and bus lanes |

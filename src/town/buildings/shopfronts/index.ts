@@ -124,7 +124,7 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[]){
+function furnish(row:StreetRow,address:number,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[]){
   const detailed=near&&!initialLevel.compact
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -152,15 +152,16 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
   for(const shop of row.shops){
     const {x,y,width:w,kind,name}=shop
     const seed=Number(shop.id.slice(1))%5
+    const style=(address+seed)%5
     const food=eatery(kind),code=tradeOf(kind,seed)+(Number(shop.id.slice(1))*.618)%1*.98
-    const awning=kind==='cafe'||kind==='restaurant'&&seed!==2||
+    const awning=kind==='cafe'||kind==='restaurant'&&style!==2||
       detailed&&['craft','florist','second_hand','bakery','pub','books'].includes(kind)
-    const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[seed]
+    const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[style]
     // Wood mullions divide cafés and bookshops into narrow bays. A
     // dress window needs a wider, uninterrupted view of the display.
     const timber=food||kind==='books'||kind==='bakery'
     const frame=timber?0x49332b:iron
-    const span=initialLevel.compact?2.5:timber?2.28:3.26
+    const span=(initialLevel.compact?2.5:timber?2.28:3.26)*(.87+address%7*.045)
     const count=Math.max(1,Math.round(w/span)),bay=w/count
     const left=x-w/2
     const own=frontLights(row,shop),shuts=own[0][1]
@@ -205,7 +206,7 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
     panel(x,y+2.75,.266,w,.029,bronze)
     text(sign,x,y+3.005,.27,w-.28,.47,paint,food)
     if(near&&awning){
-      const stripes=seed===3?1:Math.round(w/.44)|1
+      const stripes=style===3?1:Math.round(w/(.34+style*.055))|1
       for(let j=0;j<stripes;j++){
         const a=left+j*w/stripes,b=a+w/stripes,col=j%2?ivory:paint
         solid.quad(pt(a,y+2.49,1.21),pt(b,y+2.49,1.21),pt(b,y+2.74,.22),pt(a,y+2.74,.22),col)
@@ -220,7 +221,7 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
     }
     if(near&&w>(detailed?2.25:4)){
       // A double-sided projecting blade, high enough for the pavement below.
-      const u=x+w/2-.48,h=y+3.03
+      const u=x+(address%2?1:-1)*(w/2-.48),h=y+3.03
       box(u,h+.41,1.24,.055,.056,1.06,iron)
       box(u,h,1.21,.075,.72,.92,paint)
       const s=atlas.label(sign,paint,food)
@@ -292,7 +293,9 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     if(level>1)return null
     const walls=tile.buildings.flatMap(b=>{
       const mapped=frontsOf(data,b)
-      return mapped.length?mapped:generatedRows(tile,b)
+      let address=0
+      for(const c of String(b.address||b.id))address=(Math.imul(address,31)+c.charCodeAt(0))>>>0
+      return (mapped.length?mapped:generatedRows(tile,b)).map(row=>({row,address}))
     })
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
@@ -303,7 +306,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
       const ink=pages[page]??=batch()
       return {...place,ink}
     }}
-    for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b,lights)
+    for(const {row,address} of walls)furnish(row,address,level===0,tileAtlas,a,b,lights)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7

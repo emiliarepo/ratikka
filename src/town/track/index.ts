@@ -68,7 +68,11 @@ const film=smoothstep(0,.52,surfaceWater)
 const soaking=film.mul(slab.mul(.12).add(.37))
 const pores=grit.mul(mix(1,.09,film)).add(mottling.mul(mix(1,.38,film)))
 const meniscus=film.mul(max(lip.x,lip.y)).mul(joint.oneMinus())
-const face=shade.mul(soaking.oneMinus()).mul(pores.add(1))
+// Foot traffic darkens a broken path along the boarding edge, especially
+// in the hollows that hold water. Leave the tactile strip unmarked.
+const tread=smoothstep(.04,.31,uv().x).mul(float(1).sub(smoothstep(.31,1.12,uv().x)))
+const dirt=tread.mul(grain(metres.mul(1.7))).mul(film.mul(.19).add(.31))
+const face=shade.mul(soaking.oneMinus()).mul(pores.add(1)).mul(dirt.oneMinus())
 const stone=attribute<'vec3'>('color','vec3').mul(face).mul(float(1).add(max(lip.x,lip.y).mul(.33)).sub(meniscus.mul(.47)).sub(joint.mul(mix(.98,.75,film))))
 // A cleared walking strip follows the length of the platform. Keep
 // its warning band visible and let snow settle into the slab joints.
