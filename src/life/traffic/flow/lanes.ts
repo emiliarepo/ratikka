@@ -3,6 +3,7 @@ import {BRIDGE,heading,ONEWAY,RING,turn,type Net} from './net.js'
 // What the lanes need from the city. Tiles arrive later than the distant relief.
 export interface Site {
   surface(x:number,z:number,y:number):{y:number;blocked?:boolean;kind?:string}
+  roadDeck?(x:number,z:number):number|undefined // a road with its own surveyed deck
   deck(x:number,z:number,y:number):number|undefined
   relief(x:number,z:number):number|undefined
   paving(x:number,z:number):number|undefined    // ground material, or nothing without its tile
@@ -259,7 +260,7 @@ export function course(net:Net,e:number,site:Site,known:Survey=new Map()):Course
     const u=x[i]+nx[i]*shift[i],v=z[i]+nz[i]*shift[i]
     // A bridge can be split into several ways above the same rail yard.
     // The ends of those ways are on the deck, well above the relief.
-    const deck=site.deck(u,v,NaN)
+    const deck=site.roadDeck?.(u,v)
     if(deck!==undefined)return deck
     if(site.paving(u,v)===undefined){rough=true;return site.relief(u,v)??NaN}
     return site.surface(u,v,NaN).y
@@ -366,7 +367,9 @@ export function turnLine(a:Line,b:Line,top:number):Line|undefined{
   // The motion kernel advances by distance, not by the cubic parameter.
   // The coarse samples across long junctions can differ by metres.
   const step=line.length/count
-  if(long){
+  // Keep the original curve where its samples already fit within half
+  // a metre of the distance advanced by the traffic simulation.
+  if(long&&line.x.some((x,i)=>i>0&&Math.hypot(x-line.x[i-1],line.z[i]-line.z[i-1])>step+.5)){
     const x=line.x.slice(),z=line.z.slice()
     let j=0,start=0,end=Math.hypot(x[1]-x[0],z[1]-z[0])
     for(let i=1;i<count;i++){

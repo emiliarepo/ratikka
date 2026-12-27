@@ -135,7 +135,7 @@ test('cars cross an underpass on its slab, and a road below a bridge stays below
 })
 
 test('a bridge section starting above the yard takes its height from the deck',()=>{
-  const site:Site={paving:()=>7,relief:()=>15,surface:()=>({y:15}),deck:()=>28}
+  const site:Site={paving:()=>7,relief:()=>15,surface:()=>({y:15}),roadDeck:()=>28,deck:()=>28}
   const net=build([{p:[0,0,70,0],rank:4,speed:8,daily:500,oneway:true,forward:1,back:0,bridge:true,ring:false}],[0,0,100,100])
   const line=laneLine(net,0,course(net,0,site),false,0,0,0)
   assert.ok(line.y.every(y=>y===28))

@@ -1625,7 +1625,6 @@ export class Flow{
       const q=o.ahead?.(2*reaction)
       const turn=q&&(oncoming||this.kind[k]===TURN||Math.abs(q.tx*tx+q.tz*tz)<.7)?q:undefined
       const back=turn?Math.max(0,(turn.x-o.x)*turn.tx+(turn.z-o.z)*turn.tz)/2:0
-      const step=1.4
       let link=k,s=c.s[i],d=0
       while(d<range){
         pose(l,link,Math.min(s,l.length[link]),this.rear,0)
@@ -1637,13 +1636,13 @@ export class Flow{
           const behind=sweep&&along>.7?Math.min(d,dx*tx+dz*tz-o.h):d
           // On a bend the rider's front wheel can still point into the
           // driver's lane after both have stopped. Leave one bicycle length
-          // plus the interval before the first sample inside the path.
-          const space=oncoming?2*o.h+step:0
+          // for the rider to finish crossing in front of the bonnet.
+          const space=oncoming?2*o.h:0
           const free=behind-c.half[i]-space
           if(free<gap){gap=free;lead=crossing?0:Math.max(0,o.speed*along);first=o}
           break
         }
-        s+=step;d+=step
+        s+=1.4;d+=1.4
         if(s>l.length[link]){
           s-=l.length[link]
           const n=this.kind[link]===TURN?this.goal[link]:link===k?this.goalOf(i):-1
