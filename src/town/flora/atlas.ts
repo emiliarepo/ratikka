@@ -2,6 +2,7 @@ import type {TreeModel} from './trees.js'
 import {random} from '../../core/random.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
 import { SRGBColorSpace } from 'three'
+import {initialLevel} from '../../render/levels.js'
 import {drawnPicture} from '../../render/drawn.js'
 
 const size = 512
@@ -241,6 +242,50 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
   }
 }
 
+/** Paint the existing fine shoots in groups. At the scale of a street
+ * tree, each leaf covers only one or two pixels of the portrait. */
+function roadside(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,id:number,view:number){
+  const r=random(315+view*13+id),birch=id===0,maple=id===2,street=view>=2
+  const bark=birch?'#aaa89c':'#373d32'
+  const foot=street?260:birch?342:364
+  const axis=(y:number)=>256+Math.sin(y*.022+view)*15*(1-y/498)
+  c.lineCap='round'
+  for(let y=498;y>68;y-=10){
+    const w=(birch?9:15)*y/498+2,x=axis(y),u=axis(y-10)
+    line(c,x,y,u,y-10,w,bark)
+    line(c,x-w*.26,y,u-w*.26,y-10,w*.26,birch?'#dedbc8':'#82725f')
+    if(birch&&r()<.63)line(c,x,y,x+w*.42,y-1,2,'#514c47')
+  }
+  // Draw all the wood before the first leaf. A few front boughs cross
+  // the trunk, breaking the gap between the left and right leaders.
+  const shoots=[]
+  for(let i=0;i<10;i++){
+    const side=i%2?1:-1,t=i/9
+    const spread=i===9?16:i===3||i===6?38:94+r()*51
+    const x=256+side*spread*(1-t*t*(maple?.23:.49))
+    const y=foot-(foot-85)*t+(r()-.5)*43
+    const low=Math.min(foot+32,y+54+r()*55),joint=axis(low)
+    const elbow=joint+(x-joint)*(.28+r()*.45),rise=y+14+r()*38
+    line(c,joint,low,elbow,rise,6-3*t,bark)
+    line(c,elbow,rise,x,y,3.2,bark)
+    const length=(birch?68:maple?90:82)*(.76+.31*r())
+    for(let j=0;j<10;j++){
+      const a=j*2.4+r()*.64,d=Math.sqrt(j/10)*length
+      const u=x+Math.sin(a)*d,v=y+Math.cos(a)*d*(street?.55:.73)
+      line(c,x,y,u,v,2.1,bark)
+      shoots.push({u,v,w:(birch?65:maple?91:79)*(.65+.57*r()),a:a*.31})
+    }
+  }
+  for(const {u,v,w,a} of shoots){
+    c.save()
+    c.translate(u,v)
+    c.rotate(a)
+    c.scale(1,birch?1.36:maple?.77:.91)
+    c.drawImage(canvas,birch?0:512,0,512,512,-w/2,-w/2,w,w)
+    c.restore()
+  }
+}
+
 /** Turn both ends of each branch together with the sprays it carries. */
 function turnCrown(tree:TreeModel,view:number):TreeModel{
   const angle=view*Math.PI/4,c=Math.cos(angle),s=Math.sin(angle)
@@ -303,6 +348,21 @@ function* draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readon
       // latter square between four bearings, each with its own silhouette.
       const ordered=[...models[i-8].cards].sort((a,b)=>a.p.z-b.p.z)
       for(let slot=0,view=0;slot<4;){
+        // Compact streets use one card. The three unused depth slices
+        // in each of four cells hold a larger birch, lime and maple.
+        if(initialLevel.compact&&i<12&&slot<3&&season!=='winter'){
+          c.save()
+          c.translate(slot%2*256,Math.floor(slot/2)*256)
+          c.scale(.5,.5)
+          c.beginPath()
+          c.rect(14,14,484,484)
+          c.clip()
+          roadside(c,canvas,slot,i-8)
+          c.restore()
+          slot++
+          yield
+          continue
+        }
         const maple=i===13&&slot===1,layer=maple?3:slot,cell=maple?9:i
         // The lower two broadleaf views show the actual street trees.
         // Their first boughs start much higher than those in the park.
