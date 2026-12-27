@@ -638,7 +638,7 @@ def whole_drop(wall, h, paint):
     return (cKDTree(points).query(bank)[0] < 1.5).mean() >= .7
 
 
-def align_face(wall, h, dx, dz, reach):
+def align_face(wall, h, dx, dz, *, mapped=False):
     """Bring the terrain triangles to the coping without changing path heights."""
     line = Lines([wall[:, :2]])
     z, x = line.around(h.shape, 1)
@@ -647,8 +647,18 @@ def align_face(wall, h, dx, dz, reach):
     side = h[z, x] > wall[at, 2:].mean(axis=1)
     # A diagonal triangle reaches farther than a metre. Its low corner must also
     # stand behind the face, even when the nearest higher point lies across the diagonal.
+    # A preserved path can put the upper vertex at the front of the 30 cm
+    # half-wall. Its lower neighbour may be another grid diagonal beyond it.
+    reach = np.sqrt(2)+.3 if mapped else 1.55
     close = (distance < FAR) | ((distance < reach) & ~side & (maximum_filter(h, 3)[z, x]-h[z, x] > STEP))
     delta = np.clip(spot+normal*np.where(side, GAP, -GAP)[:, None]-p, -FAR, FAR)
+    if mapped:
+        # A clipped move across a diagonal may fall short. Spend what is left
+        # on the other axis to tuck the corner just behind the masonry.
+        short = ((spot-p-delta)*normal).sum(axis=1)-(.3-GAP)
+        spare = np.sign(normal)*FAR-delta
+        fraction = np.clip(short/np.maximum((spare*normal).sum(axis=1), 1e-9), 0, 1)
+        delta += spare*fraction[:, None]
     z, x = z[close], x[close]
     dx[z, x], dz[z, x] = delta[close].T
     empty = np.zeros_like(h, bool)
@@ -662,7 +672,7 @@ def align_face(wall, h, dx, dz, reach):
 
 def face(wall, h, dx, dz):
     """Bring the terrain triangles to the coping and taper both ends into the bank."""
-    align_face(wall, h, dx, dz, 1.55)
+    align_face(wall, h, dx, dz)
     # A perpendicular return here would run into the lane above. Bring the foot
     # to the underside of the coping over the last metre, before cutting into tiles.
     along = np.r_[0., np.cumsum(np.linalg.norm(np.diff(wall[:, :2], axis=0), axis=1))]

@@ -716,9 +716,7 @@ def opened(stage, i, k):
         for wall in walls:
             x, z = np.rint(wall[:, :2]).astype(int).T
             if climbs[z, x].any() and sh.distance(lines, sh.points(wall[:, :2])).max() < .05:
-                # A path point may lie on the front of the 30 cm half-wall.
-                # Its low neighbour can be another grid diagonal beyond that.
-                align_face(wall, even, dx, dz, np.sqrt(2)+.3)
+                align_face(wall, even, dx, dz, mapped=True)
     return h, paint, (walls, dx, dz, even)
 
 
