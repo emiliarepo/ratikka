@@ -1,3 +1,4 @@
+import {complete} from '../../core/works.js'
 import {groundTint} from '../ground/colours.js'
 import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
@@ -131,8 +132,25 @@ export function survey(tile:Tile,i:number,k:number,removed:ReturnType<Removed>,t
   return n
 }
 
+// Only test a tuft against rails that can reach its two-metre square. At a junction a
+// cell can have hundreds of segments, repeated for every service using the tracks.
+function railSquares(x:number,z:number,near:readonly number[]){
+  const size=2,width=CELL/size,squares=Array.from({length:width*width},():number[]=>[])
+  for(let s=0;s<near.length;s+=5){
+    const ax=near[s]-x,az=near[s+1]-z,bx=near[s+2]-x,bz=near[s+3]-z
+    // Allow the same tenth of a segment beyond each end as the projection below.
+    // Coincident ends give zero offset everywhere in that test.
+    const margin=ax===bx&&az===bz?Infinity:GRAVEL
+    const mx=margin+Math.abs(bx-ax)*.1,mz=margin+Math.abs(bz-az)*.1
+    const left=Math.max(0,Math.floor((Math.min(ax,bx)-mx)/size)),right=Math.min(width-1,Math.floor((Math.max(ax,bx)+mx)/size))
+    const top=Math.max(0,Math.floor((Math.min(az,bz)-mz)/size)),bottom=Math.min(width-1,Math.floor((Math.max(az,bz)+mz)/size))
+    for(let b=top;b<=bottom;b++)for(let a=left;a<=right;a++)squares[b*width+a].push(s)
+  }
+  return (px:number,pz:number)=>squares[Math.floor((pz-z)/size)*width+Math.floor((px-x)/size)]
+}
+
 /** Places the tufts of one cell. Tracks nearby come as pairs of points, each with the height of a gravel bed or NaN for a lawn. */
-export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY){
+export function* sowSteps(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false,taken=new Uint8Array(side*side),density=DENSITY){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*density,root=new Float32Array(total*4),kind=new Float32Array(total*2)
   const known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
@@ -161,9 +179,11 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     }
     return false
   }
+  const rails=near.length?railSquares(x,z,near):undefined
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
+    if(j&&j%512===0)yield
     const px=x+random()*CELL,pz=z+random()*CELL,chance=random(),pick=random()
     const type=growth[surfaceId(tile,px,pz)]
     if(!type||chance>type[1])continue
@@ -176,7 +196,7 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     const at=localSurface(tile,px,pz)
     if(at.blocked||rockAt(tile,px,pz)>.35)continue
     let tall=type[0],rail=false
-    for(let s=0;s<near.length;s+=5){
+    if(rails)for(const s of rails(px,pz)){
       const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
       const along=((px-ax)*dx+(pz-az)*dz)/l2
       if(along<-.1||along>1.1)continue
@@ -214,6 +234,8 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
   }
   return {n,root,kind,low,high}
 }
+
+export function sow(...args:Parameters<typeof sowSteps>){return complete(sowSteps(...args))}
 
 /** Grass fades by 3D distance. From a tunnel, skip a cell only when even
  * its lowest corner is out of reach. Shifted triangles can use the next
@@ -254,17 +276,19 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
   material.colorNode=colour
   steady(material)
   let rails:ReturnType<typeof trackMap>|undefined
-  // The next cell, while we still look where its ground is gone.
+  // Keep the random sequence and coverage tests for a partly planted cell.
   let next={key:'',tile:undefined as Tile|undefined,taken:new Uint8Array(0),done:0}
 
-  function fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>):Cell{
+  let planting:ReturnType<typeof fill>|undefined
+
+  function* fill(i:number,k:number,tile:Tile,taken:Uint8Array<ArrayBuffer>){
     const x=i*CELL,z=k*CELL,cell:Cell={mesh:null,x:x+CELL/2,z:z+CELL/2,count:0}
     // Skip paved cells before placing anything.
     let green=false
     for(let a=.5;a<CELL&&!green;a+=1)for(let b=.5;b<CELL;b+=1)if(growth[surfaceId(tile,x+a,z+b)]){green=true;break}
     if(!green)return cell
     rails??=trackMap(routes)
-    const {n,root,kind,low,high}=sow(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
+    const {n,root,kind,low,high}=yield* sowSteps(tile,i,k,rails(i,k),walked,removed(tile),taken,reach.value===REACH?DENSITY:68)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
@@ -288,12 +312,12 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     cell.mesh?.geometry.dispose()
     cells.delete(key)
   }
-  function clear(){for(const [key,cell] of cells)drop(key,cell)}
+  function clear(){planting=undefined;next.tile=undefined;for(const [key,cell] of cells)drop(key,cell)}
 
   function update(camera:T.Camera,active:ReadonlyMap<string,{tile:Tile}>,radius:number,season?:Season){
     if(radius!==reach.value){clear();reach.value=radius}
     group.visible=radius>0&&season!=='winter'
-    if(!group.visible){if(cells.size)clear();return}
+    if(!group.visible){clear();return}
     const eye=camera.position
     pixel.value=2/(camera.projectionMatrix.elements[5]*Math.max(1,innerHeight*devicePixelRatio))
     const ci=Math.floor(eye.x/CELL),ck=Math.floor(eye.z/CELL),n=Math.ceil(radius/CELL)
@@ -306,15 +330,24 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,removed
     wanted.sort((a,b)=>a[0]-b[0])
     let budget=radius<REACH?1:cells.size?2:Infinity
     const until=cells.size||radius<REACH?performance.now()+SURVEY:Infinity
+    const finish=until===Infinity?Infinity:performance.now()+12
     for(const [,i,k] of wanted){
       if(budget<=0)break
       const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))?.tile
       if(!tile||aboveReach(tile,i,k,eye.y,radius))continue
       const key=i+'_'+k
-      if(next.key!==key||next.tile!==tile)next={key,tile,taken:new Uint8Array(side*side),done:0}
+      if(next.key!==key||next.tile!==tile){
+        next={key,tile,taken:new Uint8Array(side*side),done:0}
+        planting=undefined
+      }
       next.done=survey(tile,i,k,removed(tile),next.taken,next.done,until)
       if(next.done<next.taken.length)break
-      const cell=fill(i,k,tile,next.taken)
+      planting??=fill(i,k,tile,next.taken)
+      let step=planting.next()
+      while(!step.done&&performance.now()<finish)step=planting.next()
+      if(!step.done)break
+      const cell=step.value
+      planting=undefined
       cells.set(key,cell)
       if(cell.mesh)budget--
     }

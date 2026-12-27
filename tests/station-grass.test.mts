@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {aboveReach,CELL,sow,survey,trackMap} from '../web/town/flora/blades.js'
+import {aboveReach,CELL,sow,sowSteps,survey,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
@@ -111,6 +111,26 @@ test('no grass grows in the gravel of a train track, and a tram lawn and the law
   assert.equal(count('sm5',5.2),0)
   assert(count('artic',5.2)>500)
   assert(count('sm5',-9)>500)
+})
+
+test('a diagonally crossing track keeps the same tufts after each planting pause',()=>{
+  const dim=196,tile={key:'0_0',i:0,k:0,x:0,z:0,dim,factor:1,h:new Int16Array(193*193).fill(500),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const plain=sow(tile,2,1,[],()=>null),steps=sowSteps(tile,2,1,[20,10,30,20,5],()=>null)
+  const first=steps.next()
+  assert(!first.done)
+  const planted=complete(steps)
+  let kept=0
+  for(let j=0;j<plain.n;j++){
+    const [x,,z]=plain.root.subarray(j*4,j*4+4)
+    const along=(x-20+z-10)/20,off=Math.abs(x-z-10)/Math.SQRT2
+    if(along>=-.1&&along<=1.1&&off<2)continue
+    assert.deepEqual(planted.root.subarray(kept*4,kept*4+4),plain.root.subarray(j*4,j*4+4))
+    assert.deepEqual(planted.kind.subarray(kept*2,kept*2+2),plain.kind.subarray(j*2,j*2+2))
+    kept++
+  }
+  assert(kept>0&&kept<plain.n)
+  assert.equal(planted.n,kept)
 })
 
 /** Height of a platform over a place. */
